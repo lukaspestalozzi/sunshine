@@ -83,9 +83,8 @@ downloads are limited to 5 requests per second per server.
 
 ## Licence
 
-Sunshine is free software: you can redistribute it and/or modify it under the terms of the GNU
-General Public License as published by the Free Software Foundation, either version 3 of the
-License, or (at your option) any later version (SPDX: `GPL-3.0-or-later`). It is distributed
-without any warranty. See [`LICENSE`](LICENSE) for the full text.
+Sunshine is licensed under the Apache License, Version 2.0 (SPDX: `Apache-2.0`). See
+[`LICENSE`](LICENSE) for the full text and [`NOTICE`](NOTICE). Commits up to `dafd57d` were
+published under the GNU General Public License, version 3 or later.
 
 The map and elevation data and the icons keep their own licences (see "Data sources").
