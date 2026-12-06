@@ -107,7 +107,9 @@ to `spec/`, the licence and a short README (D19). Sections 0.5 and 9.2 of the sp
   describes it as built.
 - The OpenStreetMap Foundation's attribution guidelines ask for attribution on the map itself,
   not only on an About page. Hence D17.
-- OpenTopoMap's site asks to be told about uses of its tiles. Q decides whether to write to them.
+- OpenTopoMap's about page asks for a short note about each use of its tiles (checked
+  2026-12-06). Q writes to them once the website runs; the draft is in the spec doc's "Finishing
+  this spec".
 
 ## Known risks
 
