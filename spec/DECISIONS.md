@@ -2,7 +2,7 @@
 
 The draft of the specification ended with 93 open questions. The product owner decided them on 2026-12-05: some in an interview, the rest by accepting the draft's proposals, and the user interface questions by ordering a complete overhaul of the interface (section 4). The specification (`spec/SPEC.md`) states every outcome; this record only keeps what was asked, what was decided and where the text said it. It is informative and not an input to a generation (section 9.2). "Proposal" means the draft's proposal was accepted; "Interview" means the product owner chose in the interview; "Overhaul" means section 4's redesign decided it.
 
-Rule ids are those of draft 0.3. Draft 0.4 removed redundant text and retired some ids; D.5 lists them with their successors.
+Rule ids are those of draft 0.3. Draft 0.4 removed redundant text and retired some ids; D.5 lists them with their successors. Draft 0.5 removed the `Sun hours` heatmap; D.7 lists the ids it retired.
 
 ### D.1 Decided in the interview
 
@@ -209,3 +209,27 @@ The consolidation found these contradictions in draft 0.3. On 2026-12-06 the pro
 | Empty search field while offline: notice (SRCH-6) or nothing (UI-42) | The notice; UI-42 holds only while online | UI-42 |
 | Approved scenarios never changed (TEST-3) or updated for changed rules (9.9, PROJ-9) | Updated first, then approved again | TEST-3 |
 | CI only on pull requests and `main` (PROJ-11) or a job started by hand (9.6) | Jobs started by hand too | PROJ-11 |
+
+### D.7 The `Sun hours` heatmap removed in draft 0.5
+
+On 2026-12-06 the product owner removed the `Sun hours` heatmap from the specification. Using the first implementation showed that the map of sun and shade is useful and the heatmap of sun hours is not. The overlay keeps one mode, `Sun & shade`, and its toggle has two segments, `Off` and `Sun & shade`. The greyscale base map, the `Sun hours` line of the information panel and the two `Sun hours` values of the shade resolution went with it. Sections 3.9 to 3.12 became 3.8 to 3.11. Earlier rows keep the ids and section numbers of their draft. Of the rows of D.1 to D.6, those about the heatmap no longer apply: OQ-24 to OQ-26, OQ-89, the `Sun hours` part of OQ-60 and D.6's PERF-12 row. In D.5, HEAT-12 and HEAT-13 moved into MAP-13 and PERF-12, which are now retired too, and HEAT-5 and HEAT-10 into SHADE-7 and SHADE-14, which lost their heatmap parts.
+
+These ids are retired and not reused:
+
+| Retired id | Was |
+| --- | --- |
+| HEAT-1 | The `Sun hours` mode |
+| HEAT-2 | Heatmap cells |
+| HEAT-3 | Sun hours of a cell |
+| HEAT-4 | Accuracy of the sun hours |
+| HEAT-6 | Colour scale |
+| HEAT-7 | Unknown time in the heatmap |
+| HEAT-8 | Heatmap legend |
+| HEAT-9 | Heatmap updates |
+| HEAT-11 | Sun hours in the information panel |
+| MAP-13 | Map colours under the heatmap |
+| PERF-12 | Sun hours budgets |
+| WEB-18 | Greyscale base map on the website |
+| REF-23 | Sun hours of a cell that is sun at every step |
+| REF-24 | Heatmap scale |
+| REF-66 | Sun hours of the centre cell at Interlaken |
