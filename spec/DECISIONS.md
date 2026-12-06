@@ -1,0 +1,211 @@
+# Decision record
+
+The draft of the specification ended with 93 open questions. The product owner decided them on 2026-12-05: some in an interview, the rest by accepting the draft's proposals, and the user interface questions by ordering a complete overhaul of the interface (section 4). The specification (`spec/SPEC.md`) states every outcome; this record only keeps what was asked, what was decided and where the text said it. It is informative and not an input to a generation (section 9.2). "Proposal" means the draft's proposal was accepted; "Interview" means the product owner chose in the interview; "Overhaul" means section 4's redesign decided it.
+
+Rule ids are those of draft 0.3. Draft 0.4 removed redundant text and retired some ids; D.5 lists them with their successors.
+
+### D.1 Decided in the interview
+
+| Question | Decision | Where |
+| --- | --- | --- |
+| OQ-1 Night on the time tape's strip | A strip step is night when the sun's upper edge is at or below 0° apparent elevation. On a summit whose horizon is below 0°, the strip can show night while the headline shows sun; this is accepted. | DOM-23, TIME-14, PSUN-4 |
+| OQ-54 Reference devices | Android: a mid-range phone with 8 cores released in the last 3 years. iOS: an iPhone of similar single-core speed. Web: a 4-core laptop with a current Chromium-based browser and Safari for compute budgets, and the Android reference phone's browser for responsiveness. | PERF-1, WEB-21 |
+| OQ-57 Horizon budget | The original budgets stay MUST: ≤ 300 ms with every tile held, ≤ 2 s from stored tiles. The first implementation's 1.1–2.0 s stay a measured fact. The draft's options were rejected. | PERF-5, HOR-12 |
+| OQ-58 Sun periods budget | Stays ≤ 50 ms, MUST. The proposed ≤ 200 ms on the device was rejected. | PERF-6, PSUN-13 |
+| OQ-59 `Sun & shade` at map zoom 11 | ≤ 500 ms at map zoom 11 and 12 with `Normal`, MUST. The proposed ≤ 800 ms at zoom 11 was rejected. | PERF-7, SHADE-16 |
+| OQ-60 Whole-day budgets | The whole `Sun & shade` day stays SHOULD ≤ 110 s, and the `Sun hours` budgets stay as written. Neither proposal was added. | PERF-9, PERF-12, SHADE-16, HEAT-13 |
+| OQ-71 iOS versions and devices | iOS 18 and every newer version, iPhone and iPad, portrait and landscape; iPad uses the wide layout. | IOS-1 |
+| OQ-72 and OQ-40 Licence | The code of all three implementations is licensed Apache-2.0 (SPDX `Apache-2.0`); the About section shows `Licence: Apache-2.0`. The repository was relicensed accordingly. | ABOUT-2, ABOUT-4, AND-2, IOS-2, WEB-2 |
+| OQ-79 Supported browsers | The latest two major versions of Chrome, Edge, Firefox and Safari, on desktop, phones and tablets. | WEB-1, SET-7 |
+| OQ-80 Identification of the website's requests | The website is for the product owner's personal use: not announced or listed, not indexed (`noindex, nofollow`, `robots.txt`). It identifies itself by `Referer` and `Origin` and limits its own request rates per page. | WEB-2, WEB-5, WEB-22, NET-5 |
+| OQ-93 Pinned test data | All 1055 Mapterhorn tiles of Appendix B are pinned in the repository under `spec/testdata/`, with an attribution file. No tile set is optional. | B intro, B.11, 0.5 |
+| Source of truth and build | `spec/SPEC.md` is the single source of truth. Code is generated with the OpenSpec workflow, unsupervised, with no drift from `spec/SPEC.md`. How the drift is prevented changed with D.4. | 0.1, PROJ-1, TEST-2; D.4 |
+| Interface | A complete overhaul of the interface, its interaction and its palette, independent of the first design. | Section 4; D.3 |
+
+### D.2 Proposals accepted
+
+| Question | Decision | Where |
+| --- | --- | --- |
+| OQ-2 Meaning of "offline" | A working internet connection everywhere, also for resuming downloads. | DOM-29, MAP-12, OFF-16, SRCH-26 |
+| OQ-4 Night count in the debug box | The `night` count counts overlay night steps. | DOM-23, DEBUG-4 |
+| OQ-5 Latitude limit | ±85.0511287798° everywhere. | DOM-2, OFF-9, OFF-10 |
+| OQ-6 Start view after recreation | The camera is restored; `Start at` is not followed. | UI-7, AND-10 |
+| OQ-8 `Earlier` and `Later` | The previous and the next step, within the day. | TIME-12 |
+| OQ-9 Selectable dates | Exactly 1900-01-01 to 2100-12-31. | TIME-5 |
+| OQ-10 Repeated wall-clock time | The first occurrence, in the date change and in the clock dialog. | TIME-5, TIME-7 |
+| OQ-11 Time after the last step | Shown at the last step's position. | TIME-11 |
+| OQ-12 Refraction at or below 0° | The decided model stays on every platform. | DOM-21, SUN-2 |
+| OQ-13 Two sunrises or two sunsets | The details show the first occurrence; the day length is the true total above the horizon. | SUN-4, SUN-5 |
+| OQ-14 Altitude and eye height | Altitude from zoom 12, eye height from zoom 14, as written. | HOR-2, DOM-9 |
+| OQ-15 Heights out of range | A pixel below −1000 m or above 15 383.5 m makes the tile undecodable; its results are unknown. | ELEV-2, SHADE-4 |
+| OQ-16 Open sea | Rays over the sea stay incomplete, so results near coasts can be unknown. To be revisited before the product targets the Maritime Alps. | ELEV-4, C.1 |
+| OQ-18 Sun model of the reference | The reference result uses the specification's own sun model; only the data resolution differs. | PSUN-8, B intro |
+| OQ-19 Periods against the reference | A period, or a gap of shade, shorter than 5 min in either result may be absent from the other. The gap case was added when the decisions were applied. | PSUN-8, REF-60 to REF-62 |
+| OQ-21 Kept days | At least 4 on every platform. | PERF-11, SHADE-13 |
+| OQ-22 Cell orientation | Any orientation. | SHADE-1 |
+| OQ-23 Agreement at map zoom 11 to 12 | At least 99 % at zoom 11 to 12 (12 excluded), 99.5 % from 12. The 99 % figure was never measured on the first implementation. | SHADE-6 |
+| OQ-26 Heatmap sample point | May differ per step; should be the cell's centre. | HEAT-2 |
+| OQ-28 Size limit and free-space check | Neither, apart from the region limit. | OFF-12 |
+| OQ-30 `Map tiles` after removals | The number reflects removals within 10 s (±1 MiB). | OFF-22, OFF-26, PERF-16 |
+| OQ-31 Notification permission | Asked at every download start while not granted (not on iOS, see OQ-75). | OFF-14 |
+| OQ-32 Stored tiles claimed | Whatever their age. | OFF-12 |
+| OQ-34 Return from the background | Old at the latest 30 s after the return. | LOC-12 |
+| OQ-35 Photon's time limit | 10 s and `Searching…`; the device check records how often requests reach it. | SRCH-10, SRCH-31 |
+| OQ-36 Smart punctuation in DMS | `’` and `‘` accepted for minutes, `”` and `“` for seconds, on every platform. | SRCH-22, DOM-34, IOS-13 |
+| OQ-37 Letters that are not accented forms | The rule as stated; `grosser` does not match `Großer Mythen`. | SRCH-18 |
+| OQ-38 Search areas across 180° | Zoom 5. | SRCH-28 |
+| OQ-55 Other hosts | No requests to any other server than the three data servers and the website's own origin, apart from links the user opens. | NET-3, WEB-6 |
+| OQ-56 Reference screen | 400 × 850 pt; a device within ±15 % of its area counts, with the visible-area budgets scaled by the area ratio. | PERF-1 |
+| OQ-61 Responsiveness | Frame rate as the goal; no frame interval longer than 100 ms while panning or dragging the tape during a computation, as the pass/fail rule. | PERF-2, TIME-18, SHADE-16 |
+| OQ-62 Timing checks | CI asserts pure computations of 20 ms or less and same-run ratios; device budgets are a manual checklist, median of 3 runs. | PERF-1 |
+| OQ-63 Budgets never measured | Stay MUST; each is checked at least once per platform. | PERF-1, OFF-26, SRCH-31 |
+| OQ-64 Data-volume budgets | SHOULD for the horizon and the overlay, MUST for the 4 tiles of an altitude. | PERF-18 |
+| OQ-65 `Retry-After` | MUST for every request: after a 429, or a 503 with `Retry-After`, nothing more to that server until then (5 s without the header). A request needed meanwhile waits. | NET-11, ELEV-10, OFF-13 |
+| OQ-66 Retry schedule for region tiles | 5 s doubling to 5 min for map and elevation tiles. | NET-10 |
+| OQ-67 Browsing concurrency | The caps are maximums on every platform. | NET-5 |
+| OQ-68 Storage full while browsing | The tile is used without being kept; nothing fails, no notice. | STORE-7, ELEV-9, OFF-1 |
+| OQ-69 Release and distribution | Release signing, launcher icon, version 1.0.0 and the channel are decided before the first public release; until then the builds of CI are the deliverable. | AND-2, IOS-2 |
+| OQ-70 Daily data-sync limit | The download continues as ordinary background work without the notification. | AND-7, 3.9 notes |
+| OQ-73 Request identification on iOS | `Sunshine/<version> (iOS; <bundle identifier>)`, identifier `com.sunshine.app` where free. | NET-1, IOS-2, IOS-3 |
+| OQ-75 Region downloads on iOS | Background transfers where allowed, else resumed in the foreground; progress only on the Offline page; no notification. | IOS-5, OFF-14, OFF-16 |
+| OQ-76 Background computation on iOS and the web | Compute as far as the platform allows, keep the computed steps, resume on return. | SHADE-12, IOS-7, WEB-8 |
+| OQ-77 Low storage on iOS | A tile cannot be written for lack of space, or less than 500 MiB are free. | IOS-6 |
+| OQ-83 Web budgets | PERF-5 to PERF-12 on the web reference laptop, twice their time in the phone's browser; the browser cache counts as stored. | WEB-21, PERF-1 |
+| OQ-84 Navigation and addresses | Pages have no addresses; browser back acts as the back arrow; a reload or a new tab starts at the map screen. | WEB-9 |
+| OQ-86 Browser storage unavailable | The site keeps working without saving. | WEB-10, SET-17, 3.11 notes |
+| OQ-87 Debug tile sources on the web | Line formats kept; undetectable cache answers count as `network`. | WEB-20, 3.12 notes |
+| OQ-88 Provenance of the sun-period oracles | Confirmed on a device; recomputed on the pinned tiles with the specification's sun model before the test scenarios are written; ±5 min kept. | REF-60 to REF-62 |
+| OQ-89 Heatmap value at Interlaken | Kept as derived from REF-60, ±40 min with `Normal`, ±60 min with `Fast`; unverified. | REF-66, HEAT-4 |
+| OQ-90 Elevation tolerance by slope | ±1 m below 10°, ±2 m for 10–30°, ±3 m for 30–45°, ±10 m from 45°. The three villages' slopes are still to be measured. | B.5, REF-35 to REF-41 |
+| OQ-91 Plausibility horizons | A smoke test, not a gate: ±1.0° where the reference is 3° or more, below that at most 1.0° under it. | B.9 |
+| OQ-92 Sunless seasons | Viganella dates 3 weeks or more outside the season added; Rjukan kept as the high-latitude case. | REF-81, REF-82 |
+
+### D.3 Decided by the interface overhaul
+
+| Question | Decision | Where |
+| --- | --- | --- |
+| OQ-3 Units in visible texts | `pt` on every platform (`2 pt`, `Area 400×850 pt`). | DOM-31, SET-11, DEBUG-6 |
+| OQ-7 Double-tap zoom | One zoom level in about the tapped point, animated; no animation under reduced motion. | MAP-1, MAP-8 |
+| OQ-17 Sunshine all day | `Sunshine all day`. | PSUN-9 |
+| OQ-20 Untinted parts after a pan | The overlay notice is shown while any part of the visible area lacks the overlay of the selected time, so that untinted map never reads as sun. | SHADE-11 |
+| OQ-24 Legend after a date change | Kept: the legend follows the selected date. | HEAT-8 |
+| OQ-25 Legend labels on long days | A label every 4 h where 2-hour labels would touch. | HEAT-8 |
+| OQ-27 Repeated taps on `Download visible area` | The button is disabled after a tap until the page is opened again, with `Added to the list below.` | OFF-12, UI-30 |
+| OQ-29 Region waiting for storage | `Incomplete (0 %) · waiting for storage`. | OFF-18 |
+| OQ-33 Position dot colours | A red dot (#D42A20) with a white ring and a red accuracy circle; grey (#8A949E) when the fix is old. Red, so that the dot is never mistaken for the blue shade tint. | LOC-11, UI-34 |
+| OQ-39 Map attribution prefix | `Map data: ` before the map attribution. | ABOUT-2, UI-50 |
+| OQ-41 `Clear saved places` fails | `Saved places could not be cleared. Try again.` | SRCH-29 |
+| OQ-42 Button state at page open | Disabled without the note until the regions' state is known. | OFF-25 |
+| OQ-43 Interface colours | A new light palette built from sun and shade: Ink text on white surfaces, sun yellow for selection, a blue for shade, a deep blue for night. | UI-33, UI-34 |
+| OQ-44 Coordinates on 360 pt screens | Resolved by the search pill, which has the row's full width and wraps after the comma. | MAP-9, UI-14 |
+| OQ-45 Short windows | The panel never covers the crosshair; its content scrolls with the date and time row pinned; the sun line shortens before floating elements. | UI-14, UI-16, UI-17, UI-24 |
+| OQ-46 Pages on wide windows | Content at most 600 pt wide, centred, on windows wider than 632 pt. | UI-26, IOS-1, WEB-19 |
+| OQ-47 Touch targets | 48 pt everywhere, except links inside text (24 pt). | UI-45, SET-2 |
+| OQ-48 Transient state across rotation | Proposal accepted. | UI-6, SET-12, SET-14 |
+| OQ-49 System bar icons | Always dark. | AND-13 |
+| OQ-50 Large text sizes | Proposal accepted, adapted to the new layout. | UI-47 |
+| OQ-51 Language of platform dialogs | Proposal accepted. | UI-48, AND-14 |
+| OQ-52 How tests read drawn states | Proposal accepted, with the state badge's state added. | UI-49 |
+| OQ-53 Hatching formula | SHADE-8's form, one pixel per pt. | SHADE-8, UI-35 |
+| OQ-74 Location purpose text (iOS) | `Sunshine shows where you are on the map and can move the map there.` | IOS-4 |
+| OQ-78 Icons | Material Symbols Rounded on every platform. | UI-37, IOS-14, ABOUT-3 |
+| OQ-81 Attributions | On the map on every platform: shown at each launch until the first interaction or 5 s, then an (i) button. This follows the OpenStreetMap Foundation's attribution guidelines; the first design showed no attribution on the map. | UI-50, ABOUT-1, WEB-16 |
+| OQ-82 Location notices on the website | Proposal accepted. | WEB-13 |
+| OQ-85 Keyboard use on the website | Proposal accepted, with a visible 2 pt focus ring. | WEB-11, UI-38 |
+
+### D.4 Decided by adopting the Weyerguet method
+
+On 2026-12-05 the product owner asked for this spec to follow the method of the Weyerguet energy pipeline, a project of the product owner's that was generated the same way. The product owner decided the rows below on 2026-12-06.
+
+| Topic | Decision | Where |
+| --- | --- | --- |
+| The method | This spec and the approved cases go in; one unattended generation per platform follows one round of questions; the scenarios are written from the spec alone before any code; the product owner reviews the scenarios, the cases and the trust-critical files; a generation report closes each run. | 0.3, 0.4, 9 |
+| OpenSpec requirements | Written by the agent that writes the scenarios, not copied by a script. Each name starts with the rule's id, and a check fails when a rule has none. A script cannot copy the rules: 13 of the 409 rules have no MUST or SHALL, so OpenSpec's strict validation refuses them, and 263 are longer than 500 characters, the length above which OpenSpec 1.13.2 advises splitting a requirement. Where a requirement differs from the rule, the rule applies. | TEST-2, PROJ-2 |
+| Appendix C | Stays informative, as before; the Weyerguet method's binding recommendations were rejected. | 0.1, Appendix C |
+| Gaps | Recorded in the generation report, instead of a `SPEC-GAPS.md` next to each implementation. | PROJ-6, 9.5 |
+| Reference values | Each becomes an approved case in `spec/cases/`, locked by CI. | TEST-4, TEST-5 |
+| Platforms | One platform per generation, which does not read another platform's code. The website comes first and also tests the spec. | PROJ-7, 9.1 |
+| First implementation | Not an input. It stays in git's history under the tag `v1-final`, and `main` holds only `spec/` before the first generation. A new repository and keeping `app/` and `core/` until the generated Android app passes were rejected. | 9.2 |
+| Attribution | Commits and pull requests of a generation carry no attribution line and no link to a session. | 9.9 |
+
+### D.5 Rule ids retired in draft 0.4
+
+A retired id is never reused. Its content now stands in the successor.
+
+| Retired id | Now in |
+| --- | --- |
+| ABOUT-3 | UI-37 (icons) and UI-36 (fonts) |
+| AND-3 | NET-1 |
+| AND-11 | SET-7 |
+| DEBUG-8 | PERF-20 |
+| ELEV-9 | OFF-1 |
+| ELEV-10 | NET-9 |
+| ELEV-12 | NET-1 |
+| ELEV-13 | PERF-4 |
+| HEAT-5 | SHADE-7 |
+| HEAT-10 | SHADE-14 |
+| HEAT-12 | MAP-13 |
+| HEAT-13 | PERF-12, PERF-11 |
+| HOR-11 | HOR-10 |
+| IOS-3 | NET-1 |
+| IOS-10 | SET-7 |
+| IOS-14 | UI-37, ABOUT-3 |
+| LOC-16 | PERF-2 |
+| MAP-2 | DOM-5 |
+| MAP-3 | NET-1 |
+| MAP-7 | DOM-11 |
+| MAP-15 | UI-12 |
+| OFF-2 | STORE-2 |
+| OFF-3 | STORE-2 |
+| OFF-13 | NET-5 (pacing, browsing not delayed) and NET-11 (pause on 429/503 Retry-After) |
+| OFF-26 | PERF-16 (with PERF-2 and PERF-4) |
+| PERF-15 | NET-5, NET-6 |
+| PROD-1 | UI-41 (bounds: DOM-25, DOM-26; DOM-27) |
+| PROD-2 | OFF-23 (apps), SRCH-26 (saved places offline), WEB-3 and WEB-4 (website online only, browser cache, no offline guarantee) |
+| PROD-3 | UI-39 (never blocked); SHADE-7 and HEAT-5 (whole visible area, no limit on cells) |
+| PROD-4 | UI-40 |
+| PROD-5 | NET-1, NET-2/WEB-5, NET-5, NET-7, NET-11 (5.1); WEB-22 |
+| PSUN-1 | DOM-22 |
+| PSUN-4 | DOM-23 |
+| PSUN-12 | SHADE-4 |
+| PSUN-13 | PERF-6 |
+| SHADE-16 | PERF-2, PERF-7 to PERF-11, PERF-17 (5.3); platform notes in AND-8, AND-10, IOS-7, WEB-8, WEB-9, WEB-21, WEB-22, DOM-29 |
+| SRCH-2 | UI-14, UI-17 |
+| SRCH-7 | SRCH-5 |
+| SRCH-9 | NET-1, NET-2 |
+| SRCH-10 | SRCH-6 |
+| SRCH-26 | SRCH-5 |
+| SRCH-30 | SRCH-3 |
+| SRCH-31 | PERF-14 |
+| SUN-2 | DOM-21 |
+| SUN-3 | DOM-23 |
+| TIME-1 | DOM-15 |
+| TIME-18 | PERF-2 |
+| UI-5 | SRCH-27 |
+| WEB-4 | STORE-6 |
+| WEB-5 | NET-2 |
+| WEB-12 | DOM-15 |
+| WEB-15 | SET-7 |
+| WEB-17 | DOM-5, DOM-7 |
+
+### D.6 Contradictions resolved in draft 0.4
+
+The consolidation found these contradictions in draft 0.3. On 2026-12-06 the product owner took the recommended resolution of each.
+
+| Contradiction | Decision | Where |
+| --- | --- | --- |
+| Map credit with or without `Map data: ` | With the prefix everywhere | Appendix A, ABOUT-1 |
+| DEBUG-7's example checked 200 cells, the rule 50 | The example checks 50 cells | DEBUG-7 |
+| ABOUT-1's example: the card or the button is always visible | Except while the first-run hint holds the two lines | ABOUT-1 |
+| Photon link with or without a trailing slash | `https://photon.komoot.io/` everywhere | SRCH-3 |
+| Heatmap day: SHOULD (HEAT-13) or MUST (PERF-12) | SHOULD; the values are estimates | PERF-12 |
+| Stored-tile horizon budget for the apps only (HOR-12) or also for the website (PERF-5, WEB-21) | Also for the website, with the browser's cache as stored | HOR-12 |
+| Headline line breaks of PSUN-11 or of UI-18 | UI-18's rules | PSUN-11 |
+| REF-26's tolerance: ±1e-9 m (ELEV-5) or ±0.01 m (Appendix B) | ±0.01 m, as Appendix B gives | ELEV-5 |
+| Horizon computed again at every new location (HOR-10) or reused for the 4 most recent (PERF-6) | Reused for the 4 most recent (SHOULD) | HOR-10 |
+| Values at every displayed frame (DOM-12) or intermediate inputs skipped (SUN-10) | Skipping allowed; a frame shows the latest computed values | DOM-12 |
+| Centring on the position animated (LOC-13) or not a listed motion (UI-52) | No animation | LOC-13, UI-52 |
+| Idle means no fresh position (LOC-2), but LOC-3 turns a ready button idle | LOC-3's table | LOC-2 |
+| Empty search field while offline: notice (SRCH-6) or nothing (UI-42) | The notice; UI-42 holds only while online | UI-42 |
+| Approved scenarios never changed (TEST-3) or updated for changed rules (9.9, PROJ-9) | Updated first, then approved again | TEST-3 |
+| CI only on pull requests and `main` (PROJ-11) or a job started by hand (9.6) | Jobs started by hand too | PROJ-11 |
