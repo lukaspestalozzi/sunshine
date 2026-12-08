@@ -103,6 +103,7 @@ export function simInit(): void {
   const setItem = proto.setItem;
   const removeItem = proto.removeItem;
   const clear = proto.clear;
+  w.__sunshineSimStorage = { setItem, removeItem };
   function removesPlaces(store: Storage, key: string, value: string | null): boolean {
     if (!S().placesLocked || !PLACE_KEYS.includes(key)) return false;
     const old = store.getItem(key);

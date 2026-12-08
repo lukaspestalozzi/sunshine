@@ -122,6 +122,8 @@ export class World {
   cdp: CDPSession | null = null;
   private anims = new Map<string, Anim>();
   private appNavigations = 0;
+  /** Tabs the steps open on the site to write and read its storage; their requests are not the app's. */
+  private helperPages = new WeakSet<Page>();
   private appUrl: string | null = null;
 
   constructor(
@@ -167,6 +169,7 @@ export class World {
     this.context = ctx;
     this.anims.clear();
     if (this.requestBase === null) this.requestBase = this.simNow;
+    this.noteClock();
     await ctx.exposeBinding('__sunshineSimCall', (source, op: string, arg: any) => this.simCall(source.page, op, arg));
     await ctx.exposeBinding('__sunshineTestMark', (_source, name: string) => {
       this.marks.push({ name: String(name), requestIndex: this.requests.length, at: this.simNow });
@@ -202,16 +205,18 @@ export class World {
   }
 
   private onRequest(r: Request): void {
-    let fromApp = true;
-    let isLink = false;
+    let page: Page | null = null;
+    let frameKnown = true;
     try {
-      const p = r.frame().page();
-      fromApp = p === this.page;
-      isLink = !fromApp;
+      page = r.frame().page();
     } catch {
-      fromApp = true; // a worker's request: the app's
+      // A worker's request has no frame (the app's); so has the first navigation of a new tab.
+      frameKnown = false;
     }
+    if (page && this.helperPages.has(page)) return;
     const url = r.url();
+    const isLink = frameKnown ? page !== this.page : r.isNavigationRequest();
+    const fromApp = !isLink;
     if (isLink) {
       if (r.isNavigationRequest() && /^https?:/.test(url)) this.links.push(url);
       return;
@@ -222,7 +227,7 @@ export class World {
       url,
       host: u.hostname,
       method: r.method(),
-      sentAt: this.simNow,
+      sentAt: this.simAt(r.timing().startTime),
       headers: r.allHeaders().catch(() => r.headers()),
       body: r.postData(),
       finished: false,
@@ -234,7 +239,7 @@ export class World {
     if (u.origin !== this.origin && !NET3_HOSTS.includes(u.hostname)) {
       this.violations.push(`request to a server outside NET-3 and the website's origin: ${url}`);
     }
-    if (r.isNavigationRequest() && r.frame() === this.page?.mainFrame()) this.appNavigations++;
+    if (frameKnown && r.isNavigationRequest() && r.frame() === this.page?.mainFrame()) this.appNavigations++;
   }
 
   private onRequestEnd(r: Request, failed: string | null): void {
@@ -254,7 +259,7 @@ export class World {
     const writes = this.storageWrites.map((f) => f());
     this.storageWrites = [];
     const target = this.page && !this.page.isClosed() ? this.page : null;
-    const p = target ?? (await this.context!.newPage());
+    const p = target ?? (await this.helperPage());
     try {
       if (!target) {
         const resp = await p.goto('/robots.txt', { waitUntil: 'commit' });
@@ -263,13 +268,21 @@ export class World {
       }
       await p.evaluate((all) => {
         for (const w of all) for (const [k, v] of Object.entries(w)) {
-          if (v === null) Storage.prototype.removeItem.call(localStorage, k);
-          else localStorage.setItem(k, v);
+          // The storage as it is, also where the scenario makes the browser refuse it.
+          const orig = (window as any).__sunshineSimStorage;
+          if (v === null) orig.removeItem.call(localStorage, k);
+          else orig.setItem.call(localStorage, k, v);
         }
       }, writes);
     } finally {
       if (!target) await p.close();
     }
+  }
+
+  private async helperPage(): Promise<Page> {
+    const p = await this.context!.newPage();
+    this.helperPages.add(p);
+    return p;
   }
 
   /** Arranges a write of the site's storage before launch. */
@@ -280,7 +293,7 @@ export class World {
   async readStorage(): Promise<Record<string, string>> {
     if (!this.context) return {};
     const open = this.page && !this.page.isClosed() ? this.page : null;
-    const p = open ?? (await this.context.newPage());
+    const p = open ?? (await this.helperPage());
     try {
       if (!open) await p.goto('/robots.txt', { waitUntil: 'commit' });
       return await p.evaluate(() => {
@@ -492,6 +505,24 @@ export class World {
   // ===========================================================================================
   // The clock
 
+  /**
+   * The simulated time at a moment of real time (epoch ms, as the browser stamps a request's start):
+   * the clock moves only in jumps, and work the page starts during a jump belongs to its end.
+   */
+  private simAt(real: number): number {
+    if (!(real > 0)) return this.simNow;
+    for (let i = this.clockLog.length - 1; i >= 0; i--) {
+      if (this.clockLog[i].real <= real) return this.clockLog[i].sim;
+    }
+    return this.clockLog.length ? this.clockLog[0].sim : this.simNow;
+  }
+  private clockLog: { real: number; sim: number }[] = [];
+  /** Notes a change of the simulated clock at this moment of real time. */
+  noteClock(): void {
+    this.clockLog.push({ real: Date.now(), sim: this.simNow });
+    if (this.clockLog.length > 5000) this.clockLog.splice(0, 1000);
+  }
+
   private until(at: number): Promise<void> {
     if (this.simNow >= at) return Promise.resolve();
     return new Promise<void>((resolve) => this.waiters.push({ at, resolve }));
@@ -530,6 +561,7 @@ export class World {
   /** Moves the simulated clock by `ms` (≥ 0) without looking at what is due: one jump. */
   private async jump(ms: number): Promise<void> {
     ms = Math.max(0, Math.round(ms));
+    this.clockLog.push({ real: Date.now(), sim: this.simNow + ms });
     if (this.context) {
       if (ms > 0) await this.context.clock.runFor(ms);
       else if (this.page && !this.page.isClosed()) await this.context.clock.runFor(0);

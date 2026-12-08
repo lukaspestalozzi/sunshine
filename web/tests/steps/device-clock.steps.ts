@@ -26,6 +26,7 @@ Step('the current time is {string}', async ({ world }, text: string) => {
   const t = instantOfDateTime(text, world.timezone);
   world.simNow = t;
   if (world.context) await world.context.clock.setSystemTime(t);
+  world.noteClock();
   if (world.page && !world.page.isClosed()) await world.tick();
 });
 

@@ -220,7 +220,14 @@ Step('the icon of {string} is drawn at {int} % opacity', async ({ world }, id: s
 
 Step('the link {string} was opened outside the app', async ({ world }, url: string) => {
   await world.tick();
-  check(world.links.includes(url), `the link ${url} was not opened in a new tab (opened: ${JSON.stringify(world.links)})`);
+  const norm = (u: string) => {
+    try {
+      return new URL(u).href;
+    } catch {
+      return u;
+    }
+  };
+  check(world.links.some((l) => norm(l) === norm(url)), `the link ${url} was not opened in a new tab (opened: ${JSON.stringify(world.links)})`);
   check(!(await world.appNavigatedAway()), "the app's own tab did not stay as it was: it navigated");
 });
 
