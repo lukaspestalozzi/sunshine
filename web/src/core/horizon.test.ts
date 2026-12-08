@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CURV, heightBound } from './geo';
-import { bandSamples, boundTangent, computeProfile, GRID, unreachedIndices, type HorizonProfile } from './horizon';
+import { bandSamples, boundTangent, computeProfile, GRID, unreachedEdge, unreachedIndices, type HorizonProfile } from './horizon';
+import { stateFor } from './sunshine';
 import { fnTerrain } from './test-terrain';
 import { TileHeights, type Terrain } from './terrain';
 
@@ -191,4 +192,37 @@ describe('azimuths the sun never reaches (HOR-5)', () => {
     expect(a.skipped!.length).toBeGreaterThan(0);
     for (const i of a.skipped!) expect(a.angle[i]).toBe(90);
   });
+
+  it('give the same sunshine as the full profile where their terrain is missing, unknown included', async () => {
+    const lat = 47.4399;
+    const lon = 11.8941;
+    const s = unreachedIndices(lat, 521.7);
+    const edge = unreachedEdge(521.7);
+    // North of the observer, every tile is unavailable from 5 m on (the NE sector) or from 3 km on
+    // (the NW sector, over a low plain); elsewhere a plain at 520 m.
+    const t = fnTerrain(lat, lon, (d, b) => {
+      if (d < 5) return 520;
+      if (inSector(b, 0, 40)) return null;
+      if (inSector(b, 320, 360) && d >= 3000) return null;
+      return inSector(b, 320, 360) ? 400 : 520;
+    });
+    // The grid azimuths from 300° to 65°: the skipped ones and their traced neighbours.
+    const idx = Array.from({ length: GRID }, (_, i) => i).filter((i) => i >= 1200 || i <= 260);
+    const a = (await computeProfile(t, lat, lon, { indices: idx }))!;
+    const b = (await computeProfile(t, lat, lon, { indices: idx, allAzimuths: true }))!;
+    expect(a.skipped!.length).toBeGreaterThan(0);
+    // Where the sun can be there, the state is that of the full profile, at every azimuth and edge.
+    let unknown = 0;
+    for (let az = 0; az < 360; az += 0.05) {
+      const i0 = Math.floor(az / 0.25) % GRID;
+      if (!s.has(i0) && !s.has((i0 + 1) % GRID)) continue;
+      for (let e = -6; e <= edge; e += 0.05) {
+        const full = stateFor(b, az, e);
+        expect(stateFor(a, az, e)).toBe(full);
+        if (full === 'unknown') unknown++;
+      }
+    }
+    expect(unknown).toBeGreaterThan(0);
+    expect(stateFor(a, 10, -2)).toBe('unknown');
+  }, 30_000);
 });

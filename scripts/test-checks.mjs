@@ -99,6 +99,7 @@ try {
   report('a case missing from the report fails', 1, entries.filter((e) => e.id !== caseIds[0]));
   if (featureIds.length) report('a scenario missing from the report fails', 1, entries.filter((e) => e.id !== featureIds[0]));
   report('an extra entry fails', 1, [...entries, { kind: 'scenario', id: 'nowhere: nothing', status: 'passed' }]);
+  report('a duplicated entry fails', 1, [...entries, entries[0]]);
   report('a skipped entry fails', 1, entries.map((e, i) => (i === 0 ? { ...e, status: 'skipped' } : e)));
   report('a pending entry fails', 1, entries.map((e, i) => (i === 0 ? { ...e, status: 'pending' } : e)));
   report('an entry expected to fail fails', 1, entries.map((e, i) => (i === 0 ? { ...e, status: 'expected-to-fail' } : e)));
