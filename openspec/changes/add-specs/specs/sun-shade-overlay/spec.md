@@ -22,7 +22,7 @@ While the overlay shows `Sun & shade` at map zoom 11 or more, the app MUST divid
 - **AND** the overlay is drawn "shade" at 150 pt right and -125 pt down from the crosshair
 
 ### Requirement: SHADE-2 Sun position used for a cell
-A cell's state MUST be decided with the sun's azimuth and upper edge (DOM-21, DOM-22) at the selected instant at one reference point: the centre of the area the cell was computed for, normally the map centre when its computation started; all cells computed for one area SHALL use the same reference point, and a reused cell (SHADE-14) that of its own area. At map zoom 11 or more this sun position SHALL equal the map centre's at most 2 min away. Proven by the cases ref-58-overlay and ref-59-overlay.
+A cell's state MUST be decided with the sun's azimuth and upper edge (DOM-21, DOM-22) at the selected instant at one reference point: the centre of the area the cell was computed for, normally the map centre when its computation started. All cells of one area SHALL use the same reference point; a reused cell (SHADE-14) uses its own area's. At map zoom 11 or more this sun position SHALL equal the map centre's at most 2 min away. Proven by the cases ref-58-overlay and ref-59-overlay.
 
 #### Scenario: Case ref-58-overlay proves SHADE-2
 - **PLATFORMS** @android @ios @web
@@ -37,7 +37,7 @@ A cell's state MUST be decided with the sun's azimuth and upper edge (DOM-21, DO
 - **THEN** the result of the case is as expected
 
 ### Requirement: SHADE-3 Terrain horizon of a sample point
-The horizon deciding a cell MUST be the horizon angle (DOM-24) of its sample point in the one direction of the sun's azimuth used, with the eye, curvature, refraction and sampling of HOR-2 to HOR-4. Its data SHALL come from zoom z_v = min(14, ⌊map zoom⌋ + 2) inside the computed area and up to 1.5 km beyond, 12 to 6 km, 11 to 25 km and 10 to 150 km beyond, the next coarser published zoom where one is not published. Proven by the cases ref-50-cell-sun, ref-50-cell-unknown, ref-53, ref-54-shade and ref-54-sun.
+A cell's horizon MUST be the horizon angle (DOM-24) of its sample point in the sun's direction, with the eye, curvature, refraction and sampling of HOR-2 to HOR-4. Its data SHALL be of zoom z_v = min(14, ⌊map zoom⌋ + 2) in the computed area and up to 1.5 km beyond, then 12 to 6 km, 11 to 25 km and 10 to 150 km beyond, or the next coarser published zoom. Proven by the cases ref-50-cell-sun, ref-50-cell-unknown, ref-53, ref-54-shade and ref-54-sun.
 
 #### Scenario: Case ref-50-cell-sun proves SHADE-3
 - **PLATFORMS** @android @ios @web
@@ -201,7 +201,7 @@ A cell's state MUST be the sunshine state (DOM-26; PSUN-2, PSUN-3) at its sample
 - **AND** the overlay is drawn "unknown" at 150 pt right and -125 pt down from the crosshair
 
 ### Requirement: SHADE-5 Night
-When the sun's upper edge at the reference point is below −3.5°, every cell whose sample point lies where the height bound H of DOM-25 is 4810 m MUST be shade if its ground height is known and unknown if not; every other cell is decided as SHADE-4 says. For these cells the app MUST NOT request elevation tiles other than those of zoom z_v covering the computed area grown by one cell side and one pixel of z_v, or the coarser tiles ELEV-4 reads in their place. Proven by the cases ref-55-shade, ref-56, ref-64-z12 and ref-64-z17.
+When the sun's upper edge at the reference point is below −3.5°, every cell whose sample point lies where the height bound H (DOM-25) is 4810 m MUST be shade if its ground is known, else unknown; other cells follow SHADE-4. For them the app MUST NOT request elevation tiles other than those of zoom z_v covering the computed area grown by one cell side and one pixel of z_v, or their ELEV-4 fallbacks. Proven by the cases ref-55-shade, ref-56, ref-64-z12 and ref-64-z17.
 
 #### Scenario: Case ref-55-shade proves SHADE-5
 - **PLATFORMS** @android @ios @web
@@ -575,7 +575,7 @@ In `Sun & shade` the overlay of the visible area at the selected time MUST be co
 - **AND** the overlay is drawn "shade" at -150 pt right and -125 pt down from the crosshair
 
 ### Requirement: SHADE-11 Updates: computing notice and what is shown meanwhile
-At map zoom 11 or more the notice `Computing sun and shade …` MUST be shown exactly while some part of the visible area is not covered by an overlay of the selected time and shade resolution. Until the visible area's own overlay is shown, the map MUST show: after a camera move, the previous overlay on its own terrain with new parts untinted; after a time or date change, a kept overlapping day's overlay of that time, else the previous one; after a resolution change or reconnect, the previous one; else none.
+At map zoom 11 or more the notice `Computing sun and shade …` MUST be shown exactly while part of the visible area lacks an overlay of the selected time and resolution. Until the area's own overlay is shown, the map MUST show: after a camera move, the previous overlay on its own terrain, new parts untinted; after a time or date change, a kept overlapping day's overlay of that time, else the previous one; after a resolution change or reconnect, the previous one; else none.
 
 #### Scenario: At the first switch-on no overlay is shown while it is computed
 - **PLATFORMS** @android @ios @web

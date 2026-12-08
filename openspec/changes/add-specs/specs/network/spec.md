@@ -385,7 +385,7 @@ Photon sends no validators, so no conditional request MUST be sent to it. A save
 - **AND** no request to "photon.komoot.io" carried a header named "If-Modified-Since"
 
 ### Requirement: NET-9 HTTP answers
-Only HTTP 404 MUST mean "not published"; any other error status, such as 401, 403, 429 or 503, MUST NOT be recorded as missing. A 404 SHALL leave a map tile's area blank and be recorded for an elevation tile (the coarser zoom above 12, unknown at 12 and below); any other status, a timeout, a network error or an unreadable answer SHALL use a stored tile whatever its age, else blank or unknown; for Photon every error fails (SRCH-6). A failed elevation tile MUST be requested again at its next need.
+Only HTTP 404 MUST mean "not published"; any other error status, such as 401, 403, 429 or 503, MUST NOT be recorded as missing. A 404 SHALL leave a map tile's area blank and be recorded for an elevation tile (the coarser zoom above 12, unknown at 12 and below); any other status, a timeout, a network error or an unreadable answer SHALL use a stored tile whatever its age, else blank or unknown; for Photon every error fails. A failed elevation tile MUST be requested again at its next need.
 
 #### Scenario: A map tile answered with 404 leaves its area blank
 - **PLATFORMS** @android @ios @web
@@ -439,7 +439,7 @@ Only HTTP 404 MUST mean "not published"; any other error status, such as 401, 40
 - **AND** the text of "search-none-found" is "No places found"
 
 ### Requirement: NET-10 Retrying failed requests
-Failed requests MUST NOT be repeated in a loop: a failed elevation tile for browsing MUST NOT be requested again for the same location until the location changes or the network returns; a failed map tile is requested again when needed again or after a back-off of at least 1 s that grows; a failed Photon request MUST NOT be retried, the text being handled again when the network returns or the text changes; a failed region tile (apps) MUST be tried again after 5 s, then after waits doubling up to 5 min.
+Failed requests MUST NOT be repeated in a loop: a failed browsing elevation tile MUST NOT be requested again for the same location until the location changes or the network returns; a failed map tile is requested again when needed again or after a growing back-off of at least 1 s; a failed Photon request MUST NOT be retried, the text being handled again when the network returns or the text changes; a failed region tile (apps) MUST be tried again after 5 s, then after doubling waits up to 5 min.
 
 #### Scenario: A failed elevation tile is requested again only after a move or the network's return
 - **PLATFORMS** @android @ios @web

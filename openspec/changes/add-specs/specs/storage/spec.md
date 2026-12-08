@@ -48,7 +48,7 @@ Kept tiles (OFF-1), regions, saved places, saved answers and the settings MUST b
 - **THEN** the map shows its tiles around Lauterbrunnen without blank areas, the search pill shows LV95 coordinates, the search page lists `Eiger` for the text `eig` as a saved place, and Settings, `Offline maps` lists the region with its completed status line and the same storage lines as before
 
 ### Requirement: STORE-2 Limits and defaults
-Browsed map tiles and browsed elevation tiles MUST each be limited by `Browsed tiles limit` (SET-13), counted separately: when a newly stored browsed tile takes a total over its limit, the least recently used browsed tiles of that kind MUST be removed until it is within. Region tiles MUST NOT count towards a limit nor be removed while a region uses them. Lowering the limit MUST remove the least recently used browsed tiles at once; raising it MUST NOT remove any tile. Saved places and answers have no limit.
+Browsed map tiles and browsed elevation tiles MUST each be limited by `Browsed tiles limit` (SET-13), counted separately: when a newly stored browsed tile takes a total over its limit, the least recently used browsed tiles of that kind MUST be removed until it is within. Region tiles MUST NOT count towards a limit nor be removed while a region uses them. Lowering the limit MUST trim at once; raising it MUST NOT remove any tile. Saved places and answers SHALL have no limit.
 
 #### Scenario: Lowering the limit removes the least recently used browsed elevation tiles
 - **PLATFORMS** @android @ios

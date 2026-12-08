@@ -425,7 +425,7 @@ Tapping the enabled `Download visible area` MUST add a region for the area to th
 - **AND** the text of "region-1-status" contains "Downloading"
 
 ### Requirement: OFF-14 Background download
-A region download MUST continue while the app is in the background or the screen is off (iOS: as far as the platform allows, IOS-5) and MUST use any network connection, mobile data included, without asking. On Android a notification MUST show the title `Downloading offline map`, the progress `<p> %` and a progress bar while it runs, make no sound on progress changes and disappear when no region is left; its permission SHALL be asked when a download starts, and a refusal MUST NOT stop the download. The iOS app shows no notification.
+A region download MUST continue while the app is in the background or the screen is off (iOS: as far as the platform allows, IOS-5) and MUST use any network, mobile data included, without asking. On Android a silent notification MUST show `Downloading offline map`, the progress `<p> %` and a bar while it runs and disappear when no region is left; its permission SHALL be asked at a download's start, and a refusal MUST NOT stop the download. The iOS app shows no notification.
 
 #### Scenario: Android asks for the notification permission and shows the download's progress
 - **PLATFORMS** @android
@@ -705,7 +705,7 @@ The Offline page MUST list the regions newest first, by when they were added. Ea
 - **AND** the text of "region-2-name" is "46.5935° N, 7.9091° E"
 
 ### Requirement: OFF-18 Region status lines
-A region's status line MUST read, updating while the page is shown: `<date> · <size> MiB` when complete, with the day the download completed in the device's zone as `yyyy-MM-dd` and the size of all its tiles (STORE-3), shared ones in full; `Downloading <p> %` while it downloads; `Waiting` while it waits for another region; for the next region to download, `Incomplete (<p> %) · waiting for network` while offline and `Incomplete (<p> %) · waiting for storage` while storage is low, also before it started.
+A region's status line MUST read, updating while shown: `<date> · <size> MiB` when complete, the date the download completed in the device's zone as `yyyy-MM-dd` and the size of all its tiles, shared ones in full (STORE-3); `Downloading <p> %` while downloading; `Waiting` while waiting for another region; for the next region, `Incomplete (<p> %) · waiting for network` while offline and `Incomplete (<p> %) · waiting for storage` while storage is low.
 
 #### Scenario: The status line of a complete region names the day the download completed
 - **PLATFORMS** @android @ios
