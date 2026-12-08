@@ -17,7 +17,7 @@ Kept current by the overlay implementer so that a successor can resume.
 
 ## Done
 
-- Core sweep with unit tests (13 pass).
+- Unit tests: 23 pass (core sweep 14, engine 9).
 - Cases: all 12 overlay cases pass (ref-50-cell-sun/-unknown, ref-53, ref-54-shade/-sun,
   ref-55-shade/-sun, ref-58-overlay, ref-59-overlay, ref-64-z12/-z17, ref-65).
 - Workers, scheduler, kept days, reuse, drawing, controller; the factory switched to the overlay
@@ -46,6 +46,30 @@ Kept current by the overlay implementer so that a successor can resume.
   real time in a plain test; with a running clock the same day completes in 14–21 s with 162–189
   requests. Interplay of the test clock with platform/limiter.ts / the tile worker; not overlay code.
 
+## Other features (overlay scenarios, local copy)
+
+- debug-info + performance (DEBUG-1/4/5/6/7, PERF-7/8/10/11/18 without the flat-terrain day ones):
+  22 of 27 pass, then `Switching the check off cancels a running check` passes with the
+  `agreementSwitched` call (needs file). Not passing: `On flat terrain at noon 50 of 50 cells agree`,
+  `The result stays until the next check starts`, PERF-10 `The day after a half-screen pan …` (the
+  150-request window on the page clock, needs file item 9); `The check's profiles do not change the
+  selected location's values` fails on `Horizon 115 ms` (the crosshair's horizon line, map screen).
+- time-selection + user-interface overlay scenarios: 25 of 29 pass; `The overlay follows the visible
+  area after a change of the window's size` fixed since (the controller follows `resize`);
+  `A complete Sun & shade day reads 100 %` (request window), `The position dot is drawn over …` and
+  `800 × 360 pt … status card …` (map screen) remain.
+- Day-complete scenarios on default flat terrain at Interlaken were excluded (they stall, see above).
+
+## Case values
+
+| Case | Result |
+| --- | --- |
+| ref-58-overlay | centre cell shade; 37 713 shade, 48 174 sun; 50 tiles read (40 z14, 5 z12, 5 z11), all in T-INT-O |
+| ref-59-overlay | centre cell sun; 40 tiles read |
+| ref-65 | 99.907 % agreement (80 of 85 887 cells differ), 49 tiles read |
+| ref-64-z12 / -z17 | every known cell shade; only z14 tiles of SHADE-5's allowance (28 at zoom 12) |
+| ref-50, ref-53, ref-54, ref-55 | as expected (synthetic terrain) |
+
 ## Measured (this machine: 4 cores, Chromium headless, pinned tiles held, `timed`)
 
 | What | Values (5 runs) | Budget |
@@ -57,7 +81,7 @@ Kept current by the overlay implementer so that a successor can resume.
 | Lauterbrunnen 15:00, `Detailed` | 116–174 ms | 1 s |
 | Interlaken 02:00 (night step) | 8–17 ms | 20 ms (CI) |
 | Drawing one grid / combined from two | 11.5–15 / 12.7–17.9 ms (ratio 0.8–1.4) | ratio 1.5 (PERF-8) |
-| A whole day, Interlaken, flat terrain, 2 background workers of 4 | 14–21 s (175 night steps) | 110 s (PERF-9) |
+| A whole day, Interlaken, flat terrain, 4 background workers (8 cores reported) | 14–21 s (175 night steps) | 110 s (PERF-9) |
 | Sweep, single thread, Node, synthetic Alpine tiles | 170–240 ms, ~60 ns per sample, 1.9–2.7 M samples | – |
 
 ## How to run locally while the map screen is being changed
