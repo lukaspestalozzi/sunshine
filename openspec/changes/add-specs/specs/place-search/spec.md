@@ -161,7 +161,7 @@ Each time the search page opens, the field MUST be empty and focused, with the k
 - **AND** the text of "search-result-1-distance" is "16 km"
 
 ### Requirement: SRCH-5 Handling the text: steps
-After every change of the text, and after every change between online and offline while the page is shown, the page MUST handle the text: field empty or only spaces, no entries; coordinates (SRCH-22), the coordinates entry only, no request; otherwise at once the saved matches (SRCH-19), then, only online and with a normalized text of at least 3 characters, 300 ms (±50 ms) after the change unless a further change comes first, a reusable saved answer's entries (SRCH-21) or else a request to Photon.
+After every change of the text, and every change between online and offline while the page is shown, the page MUST handle the text: empty or only spaces, no entries; coordinates (SRCH-22), the coordinates entry only, no request; otherwise at once the saved matches (SRCH-19), then, only online and with a normalized text of at least 3 characters, 300 ms (±50 ms) after the change unless another comes first, a reusable saved answer (SRCH-21) or else a request to Photon.
 
 #### Scenario: Only spaces give no entries and no request
 - **PLATFORMS** @android @ios @web
@@ -284,7 +284,7 @@ Each change of the text MUST cancel the handling of the previous one, including 
 - **THEN** the request "https://photon.komoot.io/api/?q=eige&lat=46.7&lon=7.9&limit=10" was sent 1.0 s after the request "https://photon.komoot.io/api/?q=eig&lat=46.7&lon=7.9&limit=10" within 0.05 s
 
 ### Requirement: SRCH-6 Notices and the empty result
-The notice line and `No places found` MUST follow SRCH-6's table: empty field or coordinates, `Offline · showing saved places` when offline; a name text right after the change, saved matches, that notice when offline and `No places found` only offline without a saved match; a reusable saved answer or an answer, no notice and `No places found` for no entry; a request in progress, `Searching…`; a failed request, `Search unavailable · showing saved places` and `No places found` without a saved match.
+The notice line and `No places found` MUST follow SRCH-6's table: empty field or coordinates, `Offline · showing saved places` when offline; a name text right after the change, the same notice offline, `No places found` only offline without a saved match; a saved answer or an answer, no notice, `No places found` without entries; a request in progress, `Searching…`; a failed request, `Search unavailable · showing saved places`, `No places found` without a saved match.
 
 #### Scenario: Empty field online shows no notice
 - **PLATFORMS** @android @ios @web
@@ -807,7 +807,7 @@ The saved matches of a text that is not coordinates MUST be the saved places of 
 - **AND** the text of "search-result-10-title" is "Alp 10"
 
 ### Requirement: SRCH-20 Saved places and saved answers
-Every result Photon returns MUST be saved as a saved place (key, title, type label, place, region, country code, position, extent, time received); a place returned again MUST replace its saved copy. Every answer MUST be saved too, empty ones included, with its normalized text, rounded crosshair, arrival time and its places' keys in order. They are stored until cleared (SRCH-29). Typed coordinates MUST NOT be saved. Web: in the browser's storage; when it is refused, the search works without them (WEB-10).
+Every result Photon returns MUST be saved as a saved place (key, title, type label, place, region, country code, position, extent, time received); a place returned again MUST replace its saved copy. Every answer MUST be saved, empty ones included, with its normalized text, rounded crosshair, arrival time and keys in order, until cleared (SRCH-29). Typed coordinates MUST NOT be saved. Web: in the browser's storage; when refused, the search works without them (WEB-10).
 
 #### Scenario: Results and the answer are saved and found offline later
 - **PLATFORMS** @android @ios @web
@@ -972,19 +972,7 @@ While online, a saved answer MUST be reused when its normalized text and rounded
 - **THEN** the request "https://photon.komoot.io/api/?q=eiger&lat=46.7&lon=7.9&limit=10" was sent 2 times
 
 ### Requirement: SRCH-22 Coordinates as search text: decimal degrees
-Text MUST be recognised as coordinates, offline and online, without a request, when its values are in range (SRCH-23), ignoring leading and trailing spaces. Decimal degrees: two numbers, whole or decimal, with an optional sign, separated by a comma, spaces or both, each optionally followed by `°` and a hemisphere letter (either case); either both have a letter, one of latitude and one of longitude, in either order, without a minus sign, `S` and `W` negative; or neither has one, latitude first. Proven by the cases ref-78 and ref-79.
-
-#### Scenario: Case ref-78 proves SRCH-22
-- **PLATFORMS** @android @ios @web
-- **GIVEN** the case `ref-78`
-- **WHEN** the case runs
-- **THEN** the result of the case is as expected
-
-#### Scenario: Case ref-79 proves SRCH-22
-- **PLATFORMS** @android @ios @web
-- **GIVEN** the case `ref-79`
-- **WHEN** the case runs
-- **THEN** the result of the case is as expected
+Text MUST be recognised as coordinates, offline and online, without a request, when in range (SRCH-23), ignoring outer spaces. Decimal degrees: two numbers with an optional sign, separated by a comma, spaces or both, each optionally followed by `°` and a hemisphere letter (any case); both with a letter, one of latitude and one of longitude, either order, no minus, `S` and `W` negative; or no letters, latitude first.
 
 #### Scenario: Decimal degrees in their accepted forms
 - **PLATFORMS** @android @ios @web
@@ -1041,7 +1029,7 @@ Text MUST be recognised as coordinates, offline and online, without a request, w
 ### Requirement: SRCH-22 Coordinates as search text: degrees, minutes, seconds
 Degrees, minutes and seconds MUST be recognised as coordinates: two values, each 1 to 3 digits of whole degrees with `°`, 1 or 2 digits of whole minutes with `′`, `'`, `’` or `‘`, 1 or 2 digits of seconds with an optional decimal part and `″`, `"`, `”` or `“`, and a hemisphere letter as for decimal degrees, required for both values; spaces between the parts and an optional comma between the values are allowed. Proven by the case ref-78.
 
-#### Scenario: Case ref-78 proves SRCH-22 for degrees, minutes, seconds
+#### Scenario: Case ref-78 proves SRCH-22
 - **PLATFORMS** @android @ios @web
 - **GIVEN** the case `ref-78`
 - **WHEN** the case runs
@@ -1076,7 +1064,7 @@ Degrees, minutes and seconds MUST be recognised as coordinates: two values, each
 ### Requirement: SRCH-22 Coordinates as search text: Swiss grid LV95
 Swiss grid LV95 MUST be recognised as coordinates: two numbers of 7 digits with an optional decimal part, the digits optionally grouped as 1, 3 and 3 by `'` or `’`, separated by a comma, spaces or both. The one starting with `2` SHALL be the easting and the one starting with `1` the northing, in either order; they are converted by SRCH-24. Proven by the case ref-79.
 
-#### Scenario: Case ref-79 proves SRCH-22 for LV95
+#### Scenario: Case ref-79 proves SRCH-22
 - **PLATFORMS** @android @ios @web
 - **GIVEN** the case `ref-79`
 - **WHEN** the case runs

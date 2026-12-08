@@ -691,3 +691,1157 @@ Opening a page and returning to the map screen SHOULD each be complete within 10
 - **GIVEN** the platform's reference device of PERF-1 (web: the Android reference phone's browser), Sunshine at Interlaken at map zoom 12 with the map tiles loaded, and a screen recording at 60 frames per second running
 - **WHEN** the person taps the Settings button, waits 2 s, taps the back arrow, and repeats this three times
 - **THEN** in the recording, counted frame by frame from the frame with the tap, the Settings page is complete within 6 frames (100 ms) and the map screen at its previous camera within 6 frames after each back tap, in the median of the three runs
+
+### Requirement: UI-10 Edge to edge and safe area
+The map MUST fill the whole window, behind the system bars and cutouts. Every other element of the map screen MUST lie inside the safe area, at least 8 pt from its edges; elements are 8 pt apart unless stated otherwise. In the compact layout the panel's background SHALL reach the window's bottom and side edges while its padding keeps its content inside the safe area. The crosshair MUST sit at the centre of the whole map. Positions that follow from the rules alone are checked within ±0.5 pt.
+
+#### Scenario: The map fills the whole window, insets included
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **WHEN** the app is launched
+- **THEN** "map" spans x 0 to 360 and y 0 to 800 pt within 0.5 pt
+- **AND** "crosshair" spans x 164 to 196 and y 384 to 416 pt within 0.5 pt
+
+#### Scenario: Floating elements keep 8 pt from the edges of the safe area
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **WHEN** the app is launched
+- **THEN** "coordinates-label" spans x 8 to 296 and y 32 to 80 pt within 0.5 pt
+- **AND** "settings-button" spans x 304 to 352 and y 32 to 80 pt within 0.5 pt
+- **AND** "settings-button" lies inside the safe area
+- **AND** "location-button" lies inside the safe area
+- **AND** "overlay-toggle" lies inside the safe area
+
+#### Scenario: The docked panel reaches the window's edges while its content stays in the safe area
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** "sun-panel" spans x 0 to 360 and y 546 to 800 pt within 0.5 pt
+- **AND** "time-tape" spans x 16 to 344 pt within 0.5 pt
+- **AND** "date-button" lies inside the safe area
+- **AND** "details-toggle" lies inside the safe area
+- **AND** "tape-progress" lies inside the safe area
+
+#### Scenario: A left inset in a compact landscape window moves the content but not the panel's background
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 640 × 360 pt with the insets top 0, bottom 0, left 48 and right 0
+- **WHEN** the app is launched
+- **THEN** "sun-panel" spans x 0 to 640 pt within 0.5 pt
+- **AND** "time-tape" spans x 64 to 624 pt within 0.5 pt
+- **AND** "date-button" spans x 64 to 188.1 pt within 1 pt
+- **AND** "coordinates-label" spans x 56 to 576 pt within 0.5 pt
+
+#### Scenario: A right inset moves the buttons at the right end
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 640 × 360 pt with the insets top 0, bottom 0, left 0 and right 48
+- **WHEN** the app is launched
+- **THEN** "settings-button" spans x 536 to 584 pt within 0.5 pt
+- **AND** "location-button" spans x 536 to 584 pt within 0.5 pt
+- **AND** "time-tape" spans x 16 to 576 pt within 0.5 pt
+
+### Requirement: UI-11 Stacking order
+From bottom to top the map screen MUST draw: the map tiles; the overlay; the position dot with its accuracy circle; the sun line; the crosshair; the floating elements; transient notices; dialogs. Floating elements SHALL block touches only within their own touch boxes; drags and taps outside them reach the map. A drag inside the information panel scrolls its content or operates the time tape, and does not move the map.
+
+#### Scenario: The crosshair is drawn over the sun line
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the current time is "2025-12-21 12:25"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the sun line points to 180.0° within 1.0°
+- **AND** the pixel at 200, 435 pt has the colour "#14202B" within 8 per channel
+- **AND** the pixel at 200, 455 pt has the colour "#FFC400" within 8 per channel
+
+#### Scenario: The sun line is drawn over the overlay
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the current time is "2025-12-21 01:54"
+- **AND** the stored last view is 46.8182, 8.2275 at zoom 12
+- **AND** the app is launched
+- **AND** the user taps "overlay-option-sun-shade"
+- **WHEN** the app settles
+- **THEN** the sun line points to 45.0° within 1.0°
+- **AND** the overlay is drawn "shade" at -100 pt right and 100 pt down from the crosshair
+- **AND** the pixel at 221.21, 403.79 pt has the colour "#FFC400" within 8 per channel
+
+#### Scenario: The position dot is drawn over the overlay and the sun line
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the current time is "2025-12-21 01:54"
+- **AND** the stored last view is 46.8182, 8.2275 at zoom 12
+- **AND** location access is "precise"
+- **AND** the app is launched
+- **AND** the user taps "overlay-option-sun-shade"
+- **AND** the app settles
+- **WHEN** the device reports the position 46.820692, 8.231141 with an accuracy of 20 m
+- **THEN** "position-dot" is shown
+- **AND** the pixel at 221.21, 403.79 pt has the colour "#D42A20" within 8 per channel
+
+#### Scenario: Floating elements are drawn over the position dot
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the stored last view is 46.8182, 8.2275 at zoom 12
+- **AND** location access is "precise"
+- **AND** the app is launched
+- **WHEN** the device reports the position 46.864346, 8.253593 with an accuracy of 20 m
+- **THEN** "position-dot" is shown
+- **AND** the pixel at 348, 32 pt has the colour "#FFFFFF" within 8 per channel
+
+#### Scenario: A tap outside the floating elements reaches the map
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the stored last view is 46.6863, 7.8632 at zoom 12
+- **AND** the app is launched
+- **WHEN** the user taps the map at 100 pt right and 0 pt down from the crosshair
+- **AND** the app settles
+- **THEN** the map centre is 46.6863, 7.8804 within 0.0001°
+
+#### Scenario: Taps and drags on the information panel do not move the map
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the stored last view is 46.6863, 7.8632 at zoom 12
+- **AND** the app is launched
+- **WHEN** the user taps "sunshine-headline"
+- **AND** the user drags "sunshine-headline" by 100 pt right
+- **AND** the app settles
+- **THEN** the map centre is 46.6863, 7.8632 within 0.0001°
+- **AND** the map zoom is 12 within 0.01
+
+### Requirement: UI-12 Floating elements: map controls
+The search pill MUST be the column less 56 pt wide and at least 48 pt tall, Paper, fully rounded, with a 1 pt Rule outline, padding 14 pt left and right, the 20 pt search icon, 8 pt, then the coordinates in Label Ink. The Settings and location buttons MUST be 48 × 48 pt Paper with 10 pt corners and a 24 pt Ink icon; the attribution button a Paper circle 32 pt across in a 48 × 48 pt touch box; the toggle the column × 48 pt with a 1.5 pt Ink outline.
+
+#### Scenario: The search pill's size, outline and content
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **WHEN** the app is launched
+- **THEN** "coordinates-label" is 288 pt wide and 48 pt tall within 0.5 pt
+- **AND** "coordinates-search-icon" spans x 22 to 42 and y 46 to 66 pt within 0.5 pt
+- **AND** "coordinates-search-icon" shows the icon "search"
+- **AND** the pixel of "coordinates-label" at 144, 0.25 pt has the colour "#C5CDD5" within 8 per channel
+- **AND** the pixel of "coordinates-label" at 144, 6 pt has the colour "#FFFFFF" within 2 per channel
+- **AND** the text of "coordinates-label" is set in "Atkinson Hyperlegible Next" at 15 pt with weight 600
+
+#### Scenario: The Settings and location buttons are 48 pt Paper squares with an icon
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **WHEN** the app is launched
+- **THEN** "settings-button" is 48 pt wide and 48 pt tall within 0.5 pt
+- **AND** "location-button" is 48 pt wide and 48 pt tall within 0.5 pt
+- **AND** the pixel of "settings-button" at 4, 24 pt has the colour "#FFFFFF" within 2 per channel
+- **AND** the pixel of "location-button" at 4, 24 pt has the colour "#FFFFFF" within 2 per channel
+- **AND** "settings-button" shows the icon "settings"
+
+#### Scenario: The attribution button is a 32 pt circle in a 48 pt touch box
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the stored setting "First-run hint" is "dismissed"
+- **AND** the app is launched
+- **AND** the app settles
+- **WHEN** the clock advances by 5.5 s
+- **THEN** "attribution-button" spans x 16 to 48 and y 498 to 530 pt within 0.5 pt
+- **AND** the touch box of "attribution-button" spans x 8 to 56 and y 490 to 538 pt within 0.5 pt
+- **AND** "attribution-button" shows the icon "info"
+
+#### Scenario: The overlay toggle is as wide as the column with an Ink outline
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **WHEN** the app is launched
+- **THEN** "overlay-toggle" is 344 pt wide and 48 pt tall within 0.5 pt
+- **AND** the pixel of "overlay-toggle" at 172, 0.5 pt has the colour "#14202B" within 8 per channel
+
+### Requirement: UI-12 Floating elements: cards and the panel
+The status card MUST be as wide as its content, at most the column, with 12 pt corners and padding 8 pt / 12 pt; the attribution card and the first-run hint as wide as the column. In the compact layout the panel MUST span the window's full width, docked to its bottom edge, with 16 pt top corners; in the wide layout it is W wide and floating. Floating elements MUST be opaque: nothing over the map is translucent except the overlay and the accuracy circle.
+
+#### Scenario: The status card's legend swatch is opaque Shade
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the app is launched
+- **WHEN** the user taps "overlay-option-sun-shade"
+- **THEN** "overlay-status-card" spans y 144 to 200 pt within 0.5 pt
+- **AND** the text of "overlay-notice" is "Zoom in to see sun and shade"
+- **AND** the text of "overlay-notice" is set in "Atkinson Hyperlegible Next" at 14 pt with weight 600
+- **AND** the pixel of "legend-shade" at 8, 8 pt has the colour "#3A6496" within 2 per channel
+
+#### Scenario: The attribution card and the first-run hint are as wide as the column
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **WHEN** the app is launched
+- **THEN** "first-run-hint" spans x 8 to 352 pt within 0.5 pt
+- **WHEN** the user taps "first-run-hint-got-it"
+- **AND** the user taps "attribution-button"
+- **THEN** "attribution" spans x 8 to 352 pt within 0.5 pt
+
+#### Scenario: The compact panel is docked across the window's full width
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** "sun-panel" spans x 0 to 360 and y 546 to 800 pt within 0.5 pt
+- **AND** the pixel of "sun-panel" at 180, 6 pt has the colour "#FFFFFF" within 2 per channel
+
+#### Scenario: The wide panel floats in the left column
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 800 × 360 pt
+- **AND** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** "sun-panel" spans x 8 to 368 and y 132 to 352 pt within 0.5 pt
+
+#### Scenario: A card over the overlay is opaque
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the current time is "2025-12-21 02:00"
+- **AND** the stored last view is 46.8182, 8.2275 at zoom 12
+- **AND** the stored setting "First-run hint" is "dismissed"
+- **AND** the app is launched
+- **AND** the user taps "overlay-option-sun-shade"
+- **WHEN** the app settles
+- **THEN** "attribution" spans y 186 to 250 pt within 0.5 pt
+- **AND** the pixel of "attribution" at 4, 32 pt has the colour "#FFFFFF" within 2 per channel
+- **AND** the overlay is drawn "shade" at -100 pt right and 100 pt down from the crosshair
+
+### Requirement: UI-12 Floating elements: notices, debug box and shadows
+Transient notices MUST be at least 48 pt tall, as wide as their content, at most min(safe area width − 16 pt, 600 pt), with Ink fill and 10 pt corners. The debug box SHALL have 10 pt corners, padding 6 pt / 8 pt and one line per value in Mono Ink. The floating shadow MUST be #3314202B offset 2 pt down with an 8 pt blur, the docked shadow #2914202B offset 2 pt up with a 12 pt blur; a shadow is not part of its element's size or touch box.
+
+#### Scenario: A transient notice is an Ink card at least 48 pt tall
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** location access is "refused for good"
+- **AND** the app is launched
+- **WHEN** the user taps "location-button"
+- **THEN** "location-notice" is shown
+- **AND** the pixel of "location-notice" at 4, 24 pt has the colour "#14202B" within 8 per channel
+
+#### Scenario: The debug box uses Atkinson Hyperlegible Mono
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the stored setting "Timings" is "on"
+- **WHEN** the app is launched
+- **THEN** "debug-box" is shown
+- **AND** the text of "debug-box" is set in "Atkinson Hyperlegible Mono" at 12 pt with weight 500
+
+#### Scenario: Manual check: floating and docked shadows
+- **PLATFORMS** @android @ios @web
+- **GIVEN** Sunshine on the platform's reference device in a portrait window, with plain light map tiles around the Settings button and the information panel
+- **WHEN** the person takes a screenshot and zooms into the Settings button and the panel's top edge
+- **THEN** a soft dark shadow lies below the Settings button, about 2 pt lower than the button and fading out over about 8 pt, with none above it; a soft dark shadow lies above the docked panel, fading out over about 12 pt; the button and panel themselves keep their 48 pt and docked sizes, and no page or dialog other than the platform's own dialogs shows a shadow
+
+### Requirement: UI-13 Layouts
+The map screen MUST use the compact layout when the window is in portrait (w ≤ h) and w < 600 pt, and in every window in which W < 240 pt or Wr < 240 pt; it MUST use the wide layout in every other window, and choose again at every change of the window's size. The layout is observed through the place of the overlay toggle: row 2 of the top column in the compact layout, the top of the right column in the wide layout, within ±0.5 pt.
+
+#### Scenario: 360 × 800 pt with T 24 and B 34 is compact
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **WHEN** the app is launched
+- **THEN** "overlay-toggle" spans x 8 to 352 and y 88 to 136 pt within 0.5 pt
+
+#### Scenario: 400 × 850 pt with T 24 and B 34 is compact
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 400 × 850 pt with the insets top 24, bottom 34, left 0 and right 0
+- **WHEN** the app is launched
+- **THEN** "overlay-toggle" spans x 8 to 392 and y 88 to 136 pt within 0.5 pt
+
+#### Scenario: 412 × 915 pt with T 24 and B 34 is compact
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 412 × 915 pt with the insets top 24, bottom 34, left 0 and right 0
+- **WHEN** the app is launched
+- **THEN** "overlay-toggle" spans x 8 to 404 and y 88 to 136 pt within 0.5 pt
+
+#### Scenario: 599 × 960 pt with T 24 is compact
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 599 × 960 pt with the insets top 24, bottom 0, left 0 and right 0
+- **WHEN** the app is launched
+- **THEN** "overlay-toggle" spans x 8 to 591 and y 88 to 136 pt within 0.5 pt
+
+#### Scenario: 600 × 960 pt with T 24 is wide with W and Wr of 260 pt
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 600 × 960 pt with the insets top 24, bottom 0, left 0 and right 0
+- **WHEN** the app is launched
+- **THEN** "overlay-toggle" spans x 332 to 592 and y 32 to 80 pt within 0.5 pt
+- **AND** "sun-panel" spans x 8 to 268 pt within 0.5 pt
+
+#### Scenario: 820 × 1180 pt with T 24 and B 20 is wide with W and Wr of 360 pt
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 820 × 1180 pt with the insets top 24, bottom 20, left 0 and right 0
+- **WHEN** the app is launched
+- **THEN** "overlay-toggle" spans x 452 to 812 and y 32 to 80 pt within 0.5 pt
+- **AND** "sun-panel" spans x 8 to 368 pt within 0.5 pt
+
+#### Scenario: 800 × 360 pt is wide with W and Wr of 360 pt
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 800 × 360 pt
+- **WHEN** the app is launched
+- **THEN** "overlay-toggle" spans x 432 to 792 and y 8 to 56 pt within 0.5 pt
+- **AND** "sun-panel" spans x 8 to 368 pt within 0.5 pt
+
+#### Scenario: 732 × 412 pt with L 48 is wide with W 278 pt and Wr 326 pt
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 732 × 412 pt with the insets top 0, bottom 0, left 48 and right 0
+- **WHEN** the app is launched
+- **THEN** "overlay-toggle" spans x 398 to 724 and y 8 to 56 pt within 0.5 pt
+- **AND** "sun-panel" spans x 56 to 334 pt within 0.5 pt
+
+#### Scenario: 1280 × 800 pt is wide with W and Wr of 360 pt
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 1280 × 800 pt
+- **WHEN** the app is launched
+- **THEN** "overlay-toggle" spans x 912 to 1272 and y 8 to 56 pt within 0.5 pt
+- **AND** "sun-panel" spans x 8 to 368 pt within 0.5 pt
+
+#### Scenario: 640 × 360 pt without insets is wide with W and Wr of 280 pt
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 640 × 360 pt
+- **WHEN** the app is launched
+- **THEN** "overlay-toggle" spans x 352 to 632 and y 8 to 56 pt within 0.5 pt
+- **AND** "sun-panel" spans x 8 to 288 pt within 0.5 pt
+
+#### Scenario: 640 × 360 pt with L 48 is compact because W is 232 pt
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 640 × 360 pt with the insets top 0, bottom 0, left 48 and right 0
+- **WHEN** the app is launched
+- **THEN** "overlay-toggle" spans x 56 to 632 and y 64 to 112 pt within 0.5 pt
+- **AND** "sun-panel" spans x 0 to 640 pt within 0.5 pt
+
+#### Scenario: The layout is chosen again when the window grows from 599 to 600 pt wide
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 599 × 960 pt with the insets top 24, bottom 0, left 0 and right 0
+- **AND** the app is launched
+- **WHEN** the window is resized to 600 × 960 pt
+- **THEN** "overlay-toggle" spans x 332 to 592 and y 32 to 80 pt within 0.5 pt
+- **WHEN** the window is resized to 599 × 960 pt
+- **THEN** "overlay-toggle" spans x 8 to 591 and y 88 to 136 pt within 0.5 pt
+
+### Requirement: UI-14 Compact layout: top column
+In the compact layout the crosshair's box MUST span x w/2 − 16 to w/2 + 16 and y h/2 − 16 to h/2 + 16. The top column SHALL span x L + 8 to w − R − 8 (width C) from y T + 8, its items left-aligned and 8 pt apart: row 1 (48 pt: the search pill, C − 56 pt wide, 8 pt, the Settings button); row 2, the overlay toggle; the status card; the offline notice; the top card; the debug box. Positions that follow from the rules alone are checked within ±0.5 pt.
+
+#### Scenario: 360 × 800 pt: crosshair, row 1 and toggle segments
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **WHEN** the app is launched
+- **THEN** "crosshair" spans x 164 to 196 and y 384 to 416 pt within 0.5 pt
+- **AND** "coordinates-label" spans x 8 to 296 and y 32 to 80 pt within 0.5 pt
+- **AND** "settings-button" spans x 304 to 352 and y 32 to 80 pt within 0.5 pt
+- **AND** "overlay-toggle" spans x 8 to 352 and y 88 to 136 pt within 0.5 pt
+- **AND** "overlay-option-off" spans x 9.5 to 179.5 pt within 0.5 pt
+- **AND** "overlay-option-sun-shade" spans x 180.5 to 350.5 pt within 0.5 pt
+
+#### Scenario: 400 × 850 pt: crosshair, row 1 and toggle segments
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 400 × 850 pt with the insets top 24, bottom 34, left 0 and right 0
+- **WHEN** the app is launched
+- **THEN** "crosshair" spans x 184 to 216 and y 409 to 441 pt within 0.5 pt
+- **AND** "coordinates-label" spans x 8 to 336 and y 32 to 80 pt within 0.5 pt
+- **AND** "settings-button" spans x 344 to 392 and y 32 to 80 pt within 0.5 pt
+- **AND** "overlay-option-off" spans x 9.5 to 199.5 pt within 0.5 pt
+- **AND** "overlay-option-sun-shade" spans x 200.5 to 390.5 pt within 0.5 pt
+
+#### Scenario: 412 × 915 pt: crosshair, row 1 and toggle segments
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 412 × 915 pt with the insets top 24, bottom 34, left 0 and right 0
+- **WHEN** the app is launched
+- **THEN** "crosshair" spans x 190 to 222 and y 441.5 to 473.5 pt within 0.5 pt
+- **AND** "coordinates-label" spans x 8 to 348 and y 32 to 80 pt within 0.5 pt
+- **AND** "settings-button" spans x 356 to 404 and y 32 to 80 pt within 0.5 pt
+- **AND** "overlay-option-off" spans x 9.5 to 205.5 pt within 0.5 pt
+- **AND** "overlay-option-sun-shade" spans x 206.5 to 402.5 pt within 0.5 pt
+
+#### Scenario: The status card without a notice below the toggle
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the current time is "2025-12-21 02:00"
+- **AND** the stored last view is 46.8182, 8.2275 at zoom 12
+- **AND** the app is launched
+- **AND** the user taps "overlay-option-sun-shade"
+- **WHEN** the app settles
+- **THEN** "overlay-notice" is not shown
+- **AND** "overlay-status-card" spans y 144 to 178 pt within 0.5 pt
+
+#### Scenario: The status card with a one-line notice below the toggle
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the app is launched
+- **WHEN** the user taps "overlay-option-sun-shade"
+- **THEN** the text of "overlay-notice" is "Zoom in to see sun and shade"
+- **AND** "overlay-status-card" spans y 144 to 200 pt within 0.5 pt
+
+#### Scenario: The offline notice below a status card without a notice
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the device is offline
+- **AND** the current time is "2025-12-21 02:00"
+- **AND** the stored last view is 46.8182, 8.2275 at zoom 12
+- **AND** the app is launched
+- **AND** the user taps "overlay-option-sun-shade"
+- **WHEN** the app settles
+- **THEN** "overlay-status-card" spans y 144 to 178 pt within 0.5 pt
+- **AND** "offline-notice" spans y 186 to 216 pt within 0.5 pt
+
+#### Scenario: The offline notice below a status card with a notice
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the device is offline
+- **AND** the app is launched
+- **WHEN** the user taps "overlay-option-sun-shade"
+- **THEN** "overlay-status-card" spans y 144 to 200 pt within 0.5 pt
+- **AND** "offline-notice" spans y 208 to 238 pt within 0.5 pt
+
+#### Scenario: The same top column items in a 412 × 915 pt window
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 412 × 915 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the device is offline
+- **AND** the app is launched
+- **WHEN** the user taps "overlay-option-sun-shade"
+- **THEN** "overlay-status-card" spans y 144 to 200 pt within 0.5 pt
+- **AND** "offline-notice" spans y 208 to 238 pt within 0.5 pt
+
+#### Scenario: At launch offline, the offline notice and the attribution card below it
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the device is offline
+- **AND** the stored setting "First-run hint" is "dismissed"
+- **WHEN** the app is launched
+- **THEN** "offline-notice" spans y 144 to 174 pt within 0.5 pt
+- **AND** "attribution" spans y 182 to 246 pt within 0.5 pt
+
+#### Scenario: At launch offline, the first-run hint below the offline notice
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 400 × 850 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the device is offline
+- **WHEN** the app is launched
+- **THEN** "offline-notice" spans y 144 to 174 pt within 0.5 pt
+- **AND** "first-run-hint" spans y 182 to 346 pt within 0.5 pt
+
+#### Scenario: At launch online, the attribution card below the toggle
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 400 × 850 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the stored setting "First-run hint" is "dismissed"
+- **WHEN** the app is launched
+- **THEN** "attribution" spans y 144 to 208 pt within 0.5 pt
+
+#### Scenario: At launch online, the first-run hint below the toggle
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **WHEN** the app is launched
+- **THEN** "first-run-hint" spans y 144 to 308 pt within 0.5 pt
+
+#### Scenario: An attribution card reopened below the status card with a notice and the offline notice
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the device is offline
+- **AND** the stored setting "First-run hint" is "dismissed"
+- **AND** the app is launched
+- **AND** the clock advances by 5.5 s
+- **AND** the user taps "overlay-option-sun-shade"
+- **WHEN** the user taps "attribution-button"
+- **THEN** "overlay-status-card" spans y 144 to 200 pt within 0.5 pt
+- **AND** "offline-notice" spans y 208 to 238 pt within 0.5 pt
+- **AND** "attribution" spans y 246 to 310 pt within 0.5 pt
+
+### Requirement: UI-14 Compact layout: room above the crosshair
+The top column's lowest item MUST end at least 8 pt above the crosshair's box (y ≤ h/2 − 24). When its items do not fit they SHALL give way in this order: the debug box loses its lowest lines; the top card takes the room left and scrolls, down to 32 pt (attribution card) or 42 pt (hint); the status card does the same, down to 34 pt; the top card is not shown; the status card is not shown. Row 1, row 2 and the offline notice keep their size. A top card not shown for lack of room keeps its state.
+
+#### Scenario: 360 × 800 pt, the worst case: the debug box keeps two lines and ends before the crosshair's room ends
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the device is offline
+- **AND** the stored setting "First-run hint" is "dismissed"
+- **AND** the stored setting "Timings" is "on"
+- **AND** the app is launched
+- **AND** the clock advances by 5.5 s
+- **AND** the user taps "overlay-option-sun-shade"
+- **WHEN** the user taps "attribution-button"
+- **THEN** "attribution" spans y 246 to 310 pt within 0.5 pt
+- **AND** "debug-box" spans y 318 to 362 pt within 0.5 pt
+- **AND** the text of "debug-box" is shown on 2 lines
+
+#### Scenario: 640 × 360 pt with L 48, offline: neither the status card nor a top card fits
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 640 × 360 pt with the insets top 0, bottom 0, left 48 and right 0
+- **AND** the device is offline
+- **AND** the current time is "2025-12-21 02:00"
+- **AND** the stored last view is 46.8182, 8.2275 at zoom 12
+- **AND** the stored setting "First-run hint" is "dismissed"
+- **AND** the app is launched
+- **AND** the user taps "overlay-option-sun-shade"
+- **WHEN** the app settles
+- **THEN** "coordinates-label" spans x 56 to 576 and y 8 to 56 pt within 0.5 pt
+- **AND** "settings-button" spans x 584 to 632 and y 8 to 56 pt within 0.5 pt
+- **AND** "overlay-toggle" spans x 56 to 632 and y 64 to 112 pt within 0.5 pt
+- **AND** "overlay-option-off" spans x 57.5 to 343.5 pt within 0.5 pt
+- **AND** "offline-notice" spans y 120 to 150 pt within 0.5 pt
+- **AND** "overlay-status-card" is not shown
+- **AND** "attribution" is not shown
+- **AND** "sun-panel" spans y 214 to 360 pt within 0.5 pt
+- **AND** "location-button" spans y 158 to 206 pt within 0.5 pt
+
+#### Scenario: 640 × 360 pt with L 48: a status card without a notice fits
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 640 × 360 pt with the insets top 0, bottom 0, left 48 and right 0
+- **AND** the current time is "2025-12-21 02:00"
+- **AND** the stored last view is 46.8182, 8.2275 at zoom 12
+- **AND** the stored setting "First-run hint" is "dismissed"
+- **AND** the app is launched
+- **AND** the clock advances by 5.5 s
+- **AND** the user taps "overlay-option-sun-shade"
+- **WHEN** the app settles
+- **THEN** "overlay-status-card" spans y 120 to 154 pt within 0.5 pt
+- **AND** "sun-panel" spans y 218 to 360 pt within 0.5 pt
+- **AND** "location-button" spans y 162 to 210 pt within 0.5 pt
+- **AND** "sun-panel" can be scrolled
+
+#### Scenario: 640 × 360 pt with L 48: a status card with its notice takes the room left and scrolls
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 640 × 360 pt with the insets top 0, bottom 0, left 48 and right 0
+- **AND** the stored setting "First-run hint" is "dismissed"
+- **AND** the app is launched
+- **AND** the clock advances by 5.5 s
+- **WHEN** the user taps "overlay-option-sun-shade"
+- **THEN** "overlay-status-card" spans y 120 to 156 pt within 0.5 pt
+- **AND** "overlay-status-card" can be scrolled
+- **AND** "sun-panel" spans y 220 to 360 pt within 0.5 pt
+- **AND** "location-button" spans y 164 to 212 pt within 0.5 pt
+
+#### Scenario: 640 × 360 pt with L 48: at launch the attribution card takes the room left and scrolls
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 640 × 360 pt with the insets top 0, bottom 0, left 48 and right 0
+- **AND** the stored setting "First-run hint" is "dismissed"
+- **WHEN** the app is launched
+- **THEN** "attribution" spans y 120 to 156 pt within 0.5 pt
+- **AND** "attribution" can be scrolled
+- **AND** "sun-panel" spans y 220 to 360 pt within 0.5 pt
+
+#### Scenario: 640 × 360 pt with L 48: the first-run hint does not fit and stays undismissed
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 640 × 360 pt with the insets top 0, bottom 0, left 48 and right 0
+- **WHEN** the app is launched
+- **THEN** "first-run-hint" is not shown
+- **AND** "attribution" is not shown
+- **AND** "sun-panel" spans y 204 to 360 pt within 0.5 pt
+- **AND** "location-button" spans y 148 to 196 pt within 0.5 pt
+- **WHEN** the window is resized to 640 × 800 pt
+- **THEN** "first-run-hint" is shown
+
+### Requirement: UI-14 Compact layout: information panel
+The panel MUST be docked to the window's bottom edge across its full width, with an inner width of w − L − R − 32 pt. Its height SHALL be its content's height plus its padding, but its top MUST stay at least 8 pt below the crosshair's box (y ≥ h/2 + 24) and at least 64 pt below the top column's lowest item; where the content is taller, the panel takes the room left and its content scrolls below the pinned date/time row. Positions that follow from the rules alone are checked within ±0.5 pt.
+
+#### Scenario: 360 × 800 pt, case (a): the panel starts at y 546
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the text of "sunshine-headline" is shown on 1 lines
+- **AND** "sun-panel" spans y 546 to 800 pt within 0.5 pt
+- **AND** "sun-panel" cannot be scrolled
+
+#### Scenario: 400 × 850 pt, case (a): the panel starts at y 596
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 400 × 850 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the text of "sunshine-headline" is shown on 1 lines
+- **AND** "sun-panel" spans y 596 to 850 pt within 0.5 pt
+
+#### Scenario: 412 × 915 pt, case (a): the panel starts at y 661
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 412 × 915 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the text of "sunshine-headline" is shown on 1 lines
+- **AND** "sun-panel" spans y 661 to 915 pt within 0.5 pt
+
+#### Scenario: 360 × 800 pt, case (b): the panel is 276 pt tall and starts at y 524 without scrolling
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth and 30.0° in the sectors "170-175, 195-200"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the text of "sunshine-headline" is shown on 2 lines
+- **AND** "sun-panel" spans y 524 to 800 pt within 0.5 pt
+- **AND** "sun-panel" cannot be scrolled
+
+#### Scenario: 360 × 800 pt, case (b) with B 24: the panel starts at y 534
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 24, left 0 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth and 30.0° in the sectors "170-175, 195-200"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the text of "sunshine-headline" is shown on 2 lines
+- **AND** "sun-panel" spans y 534 to 800 pt within 0.5 pt
+
+#### Scenario: 400 × 850 pt, case (b): the panel starts at y 574, 149 pt below the crosshair's centre
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 400 × 850 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth and 30.0° in the sectors "170-175, 195-200"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the text of "sunshine-headline" is shown on 2 lines
+- **AND** "sun-panel" spans y 574 to 850 pt within 0.5 pt
+
+#### Scenario: 412 × 915 pt, case (b): the panel starts at y 639, 181.5 pt below the crosshair's centre
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 412 × 915 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth and 30.0° in the sectors "170-175, 195-200"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the text of "sunshine-headline" is shown on 2 lines
+- **AND** "sun-panel" spans y 639 to 915 pt within 0.5 pt
+
+#### Scenario: 360 × 800 pt, case (c): the panel is 324 pt tall and starts at y 476
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the stored last view is -46.7, -11.6 at zoom 10
+- **AND** the current time is "2025-12-21 02:30"
+- **AND** the app is launched
+- **AND** the user taps "date-button"
+- **AND** the user picks the date "2027-10-31" in the date dialog
+- **AND** the user taps "date-dialog-ok"
+- **WHEN** the app settles
+- **THEN** the text of "date-button" is "Sunday 31 Oct 2027"
+- **AND** the text of "selected-time" is "02:30 UTC+2"
+- **AND** the text of "sunshine-headline" is shown on 2 lines
+- **AND** "sun-panel" spans y 476 to 800 pt within 0.5 pt
+
+#### Scenario: 400 × 850 pt with a three-line headline: the panel starts at y 549
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 400 × 850 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth and 30.0° in the sectors "160-165, 180-185, 200-205"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the text of "sunshine-headline" is shown on 3 lines
+- **AND** "sun-panel" spans y 549 to 850 pt within 0.5 pt
+
+#### Scenario: 360 × 800 pt, case (b) with the details expanded: the panel stops at y 424 and scrolls below the pinned row
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth and 30.0° in the sectors "170-175, 195-200"
+- **AND** the stored setting "Details" is "expanded"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** "sun-panel" spans y 424 to 800 pt within 0.5 pt
+- **AND** "sun-panel" can be scrolled
+- **AND** "date-button" spans y 440 to 480 pt within 0.5 pt
+- **WHEN** the user scrolls "sun-panel" by 100 pt
+- **THEN** "date-button" spans y 440 to 480 pt within 0.5 pt
+- **AND** the scroll position of "sun-panel" is 100 pt within 0.5 pt
+
+### Requirement: UI-14 Compact layout: buttons above the panel
+The location button MUST sit with its right edge at x w − R − 8 and its bottom 8 pt above the panel's top; the attribution button, while shown, with its touch box at x L + 8 to L + 56 and the touch box's bottom 8 pt above the panel's top. Both SHALL move with the panel's top. Positions that follow from the rules alone are checked within ±0.5 pt.
+
+#### Scenario: 360 × 800 pt, case (b): the location and attribution buttons above the panel
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth and 30.0° in the sectors "170-175, 195-200"
+- **AND** the stored setting "First-run hint" is "dismissed"
+- **AND** the app is launched
+- **AND** the app settles
+- **WHEN** the clock advances by 5.5 s
+- **THEN** "location-button" spans x 304 to 352 and y 468 to 516 pt within 0.5 pt
+- **AND** the touch box of "attribution-button" spans x 8 to 56 and y 468 to 516 pt within 0.5 pt
+- **AND** "attribution-button" spans x 16 to 48 and y 476 to 508 pt within 0.5 pt
+
+#### Scenario: 400 × 850 pt, case (b): the location button above the panel
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 400 × 850 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth and 30.0° in the sectors "170-175, 195-200"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** "location-button" spans x 344 to 392 and y 518 to 566 pt within 0.5 pt
+
+#### Scenario: 412 × 915 pt, case (b): the location button above the panel
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 412 × 915 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth and 30.0° in the sectors "170-175, 195-200"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** "location-button" spans x 356 to 404 and y 583 to 631 pt within 0.5 pt
+
+#### Scenario: The buttons move with the panel's top when the details expand
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth and 30.0° in the sectors "170-175, 195-200"
+- **AND** reduce motion is on
+- **AND** the app is launched
+- **AND** the app settles
+- **WHEN** the user taps "details-toggle"
+- **THEN** "sun-panel" spans y 424 to 800 pt within 0.5 pt
+- **AND** "location-button" spans x 304 to 352 and y 368 to 416 pt within 0.5 pt
+
+### Requirement: UI-15 Crosshair
+The crosshair MUST be drawn at the centre of the map in a 32 × 32 pt box: a horizontal and a vertical line through the centre, each reaching 16 pt from the centre on both sides, each Ink 2 pt wide drawn on a Paper line 5 pt wide, with round ends. It SHALL NOT be a touch target: taps on it reach the map. Positions are checked within ±0.5 pt; colours of pixels within 8 per channel.
+
+#### Scenario: The crosshair is an Ink cross on a Paper cross in a 32 pt box
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the device is offline
+- **WHEN** the app is launched
+- **THEN** "crosshair" spans x 184 to 216 and y 409 to 441 pt within 0.5 pt
+- **AND** the pixel of "crosshair" at 26, 16 pt has the colour "#14202B" within 8 per channel
+- **AND** the pixel of "crosshair" at 26, 17.75 pt has the colour "#FFFFFF" within 8 per channel
+- **AND** the pixel of "crosshair" at 26, 19.5 pt has the colour "#E1E6EB" within 8 per channel
+- **AND** the pixel of "crosshair" at 16, 6 pt has the colour "#14202B" within 8 per channel
+
+#### Scenario: A double tap on the crosshair reaches the map
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the stored last view is 46.6863, 7.8632 at zoom 12
+- **AND** the app is launched
+- **WHEN** the user double-taps the map at 0 pt right and 0 pt down from the crosshair
+- **AND** the app settles
+- **THEN** the map zoom is 13 within 0.01
+- **AND** the map centre is 46.6863, 7.8632 within 0.0001°
+
+### Requirement: UI-16 Sun line: length
+The sun line MUST start at the crosshair's centre and point towards the sun's azimuth, north up. Its nominal length SHALL be 30 % of the map's shorter side; it MUST end 8 pt before the first floating element it would reach within its nominal length plus 8 pt, but MUST NOT be shorter than 40 pt, passing under an element that begins less than 48 pt from the centre. Lengths that follow from the rules alone are checked within ±0.5 pt, or ±1 pt where the sun's azimuth tolerance (±0.2°, DOM-20) moves the end.
+
+#### Scenario: Shorter side 400 pt, an element 60 pt from the centre in the line's direction: 52 pt
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 400 × 560 pt
+- **AND** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the current time is "2025-12-21 12:25"
+- **AND** the stored setting "First-run hint" is "dismissed"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** "sun-panel" spans y 340 to 560 pt within 0.5 pt
+- **AND** the sun line points to 180.0° within 1.0°
+- **AND** the sun line is 52 pt long within 0.5 pt
+
+#### Scenario: Shorter side 400 pt, an element 30 pt from the centre: 40 pt, passing under it
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 400 × 500 pt
+- **AND** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the current time is "2025-12-21 12:25"
+- **AND** the stored setting "First-run hint" is "dismissed"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** "sun-panel" spans y 280 to 500 pt within 0.5 pt
+- **AND** the sun line is 40 pt long within 0.5 pt
+- **AND** the pixel at 200, 285 pt has the colour "#FFFFFF" within 8 per channel
+
+#### Scenario: 411 × 891 pt, nothing in the line's way: 123.3 pt
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 411 × 891 pt
+- **AND** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the sun line is 123.3 pt long within 1 pt
+
+#### Scenario: 360 × 800 pt, azimuth 90°: from 180, 400 to 288, 400
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the current time is "2025-06-21 09:05"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the sun line points to 90.0° within 1.0°
+- **AND** the sun line is "solid"
+- **AND** the sun line is 108 pt long within 0.5 pt
+- **AND** "sun-line" spans x 180 to 288 pt within 0.5 pt
+
+#### Scenario: 360 × 800 pt, case (b): 108 pt
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth and 30.0° in the sectors "170-175, 195-200"
+- **AND** the current time is "2025-12-21 12:25"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** "sun-panel" spans y 524 to 800 pt within 0.5 pt
+- **AND** the sun line points to 180.0° within 1.0°
+- **AND** the sun line is 108 pt long within 0.5 pt
+
+#### Scenario: 360 × 800 pt, case (c), panel top y 476: 68 pt at azimuth 180°
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the stored last view is -46.7, -11.6 at zoom 10
+- **AND** the current time is "2025-12-21 02:30"
+- **AND** the app is launched
+- **AND** the user taps "date-button"
+- **AND** the user picks the date "2027-10-31" in the date dialog
+- **AND** the user taps "date-dialog-ok"
+- **WHEN** the app settles
+- **THEN** "sun-panel" spans y 476 to 800 pt within 0.5 pt
+- **AND** the sun line points to 180.0° within 1.0°
+- **AND** the sun line is 68 pt long within 0.5 pt
+
+#### Scenario: 360 × 800 pt, case (b), details expanded, panel top y 424: 40 pt southward, its last 16 pt under the panel
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth and 30.0° in the sectors "170-175, 195-200"
+- **AND** the current time is "2025-12-21 12:25"
+- **AND** the stored setting "Details" is "expanded"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** "sun-panel" spans y 424 to 800 pt within 0.5 pt
+- **AND** the sun line is "solid"
+- **AND** the sun line is 40 pt long within 0.5 pt
+- **AND** the pixel at 180, 420 pt has the colour "#FFC400" within 8 per channel
+- **AND** the pixel at 180, 430 pt has the colour "#FFFFFF" within 8 per channel
+
+#### Scenario: 400 × 850 pt, case (b) with the attribution card at launch: 120 pt northward and southward
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 400 × 850 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth and 30.0° in the sectors "170-175, 195-200"
+- **AND** the current time is "2025-12-21 00:25"
+- **AND** the stored setting "First-run hint" is "dismissed"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** "attribution" spans y 144 to 208 pt within 0.5 pt
+- **AND** the sun line points to 0.0° within 1.0°
+- **AND** the sun line is 120 pt long within 0.5 pt
+- **WHEN** the user taps "selected-time"
+- **AND** the user sets the clock dialog to "12:25"
+- **AND** the user taps "time-dialog-ok"
+- **THEN** the sun line points to 180.0° within 1.0°
+- **AND** the sun line is 120 pt long within 0.5 pt
+
+#### Scenario: 400 × 850 pt with a three-line headline, panel top y 549: 116 pt southward
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 400 × 850 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth and 30.0° in the sectors "160-165, 180-185, 200-205"
+- **AND** the current time is "2025-12-21 12:25"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** "sun-panel" spans y 549 to 850 pt within 0.5 pt
+- **AND** the sun line points to 180.0° within 1.0°
+- **AND** the sun line is 116 pt long within 0.5 pt
+
+#### Scenario: 400 × 850 pt, the first-run hint at y 144–308: 109 pt northward
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 400 × 850 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the current time is "2025-12-21 00:25"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** "first-run-hint" spans y 144 to 308 pt within 0.5 pt
+- **AND** the sun line points to 0.0° within 1.0°
+- **AND** the sun line is 109 pt long within 0.5 pt
+
+#### Scenario: 400 × 850 pt, the first-run hint at y 182–346 below the offline notice: 71 pt northward
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 400 × 850 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the device is offline
+- **AND** the current time is "2025-12-21 00:25"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** "first-run-hint" spans y 182 to 346 pt within 0.5 pt
+- **AND** the sun line points to 0.0° within 1.0°
+- **AND** the sun line is 71 pt long within 0.5 pt
+
+#### Scenario: 400 × 850 pt, an attribution card reopened at y 246–310: 107 pt northward
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 400 × 850 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the device is offline
+- **AND** the current time is "2025-12-21 00:25"
+- **AND** the stored setting "First-run hint" is "dismissed"
+- **AND** the app is launched
+- **AND** the clock advances by 5.5 s
+- **AND** the user taps "overlay-option-sun-shade"
+- **WHEN** the user taps "attribution-button"
+- **THEN** "attribution" spans y 246 to 310 pt within 0.5 pt
+- **AND** the sun line points to 0.0° within 1.0°
+- **AND** the sun line is 107 pt long within 0.5 pt
+
+#### Scenario: 412 × 915 pt, case (b): 123.6 pt
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 412 × 915 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth and 30.0° in the sectors "170-175, 195-200"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** "sun-panel" spans y 639 to 915 pt within 0.5 pt
+- **AND** the sun line is 123.6 pt long within 0.5 pt
+
+#### Scenario: 800 × 360 pt (wide), case (b): 108 pt southward, 56 pt at 210°, 40 pt at 225°, 270° and 315°
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 800 × 360 pt
+- **AND** the horizon of every location is a complete 10.0° at every azimuth and 30.0° in the sectors "170-175, 195-200"
+- **AND** the current time is "2025-12-21 12:25"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** "sun-panel" spans y 110 to 352 pt within 0.5 pt
+- **AND** the sun line points to 180.0° within 1.0°
+- **AND** the sun line is 108 pt long within 0.5 pt
+- **WHEN** the user taps "selected-time"
+- **AND** the user sets the clock dialog to "14:33"
+- **AND** the user taps "time-dialog-ok"
+- **THEN** the sun line points to 210.0° within 1.0°
+- **AND** the sun line is 56 pt long within 1 pt
+- **WHEN** the user taps "selected-time"
+- **AND** the user sets the clock dialog to "15:45"
+- **AND** the user taps "time-dialog-ok"
+- **THEN** the sun line points to 225.0° within 1.0°
+- **AND** the sun line is 40 pt long within 0.5 pt
+- **WHEN** the user taps "selected-time"
+- **AND** the user sets the clock dialog to "20:01"
+- **AND** the user taps "time-dialog-ok"
+- **THEN** the sun line points to 270.0° within 1.0°
+- **AND** the sun line is 40 pt long within 0.5 pt
+- **WHEN** the user taps "selected-time"
+- **AND** the user sets the clock dialog to "22:57"
+- **AND** the user taps "time-dialog-ok"
+- **THEN** the sun line points to 315.0° within 1.0°
+- **AND** the sun line is 40 pt long within 0.5 pt
+
+#### Scenario: 800 × 360 pt, Sun & shade, the status card without a notice at y 64–98: 80 pt towards its lower left corner
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 800 × 360 pt
+- **AND** the current time is "2025-12-21 01:03"
+- **AND** the stored last view is 46.8182, 8.2275 at zoom 12
+- **AND** the app is launched
+- **AND** the user taps "overlay-option-sun-shade"
+- **WHEN** the app settles
+- **THEN** "overlay-status-card" spans y 64 to 98 pt within 0.5 pt
+- **AND** the sun line points to 21.3° within 1.0°
+- **AND** the sun line is 80 pt long within 1 pt
+
+#### Scenario: 800 × 360 pt, the status card with a one-line notice at y 64–120: 76.9 pt at azimuth 45°
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 800 × 360 pt
+- **AND** the current time is "2025-12-21 01:54"
+- **AND** the app is launched
+- **WHEN** the user taps "overlay-option-sun-shade"
+- **THEN** "overlay-status-card" spans y 64 to 120 pt within 0.5 pt
+- **AND** the sun line points to 45.0° within 1.0°
+- **AND** the sun line is 76.9 pt long within 1 pt
+
+#### Scenario: 732 × 412 pt with L 48 (wide): nominal 123.6 pt
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 732 × 412 pt with the insets top 0, bottom 0, left 48 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the current time is "2025-12-21 12:25"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the sun line points to 180.0° within 1.0°
+- **AND** the sun line is 123.6 pt long within 0.5 pt
+
+#### Scenario: 1280 × 800 pt (wide): 240 pt
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 1280 × 800 pt
+- **AND** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the sun line is 240 pt long within 0.5 pt
+
+#### Scenario: 820 × 1180 pt (wide): 246 pt
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 820 × 1180 pt with the insets top 24, bottom 20, left 0 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the sun line is 246 pt long within 0.5 pt
+
+### Requirement: UI-16 Sun line: look and style
+The sun line MUST be a Sun line 3 pt wide drawn on an Ink line 6 pt wide, with flat ends, its pattern starting at the crosshair's centre. Its style SHALL follow SUN-9: solid; dashed with dashes 8 pt drawn and 6 pt gaps; dotted with dots 2 pt drawn and 6 pt gaps. Colours of pixels are checked within 8 per channel, over plain white map tiles.
+
+#### Scenario: A solid sun line is Sun with an Ink edge
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the current time is "2025-12-21 12:25"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the sun line is "solid"
+- **AND** the sun line points to 180.0° within 1.0°
+- **AND** the pixel at 200, 455 pt has the colour "#FFC400" within 8 per channel
+- **AND** the pixel at 202.25, 455 pt has the colour "#14202B" within 8 per channel
+- **AND** the pixel at 204, 455 pt has the colour "#FFFFFF" within 8 per channel
+
+#### Scenario: A dashed sun line has 8 pt dashes and 6 pt gaps from the centre
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the horizon of every location is a complete 30.0° at every azimuth
+- **AND** the current time is "2025-12-21 12:25"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the sun line is "dashed"
+- **AND** the pixel at 200, 450 pt has the colour "#FFFFFF" within 8 per channel
+- **AND** the pixel at 200, 455 pt has the colour "#FFC400" within 8 per channel
+
+#### Scenario: A dotted sun line has 2 pt dots and 6 pt gaps from the centre
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the server "tiles.mapterhorn.com" fails every request with a network error
+- **AND** the current time is "2025-12-21 12:25"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the sun line is "dotted"
+- **AND** the pixel at 200, 450 pt has the colour "#FFC400" within 8 per channel
+- **AND** the pixel at 200, 453 pt has the colour "#FFFFFF" within 8 per channel
+
+### Requirement: UI-17 Wide layout: columns
+In the wide layout the left column MUST be W = min(360 pt, w/2 − L − 40 pt) wide, spanning x L + 8 to L + 8 + W, and the right column Wr = min(360 pt, w/2 − R − 40 pt) wide, spanning x w − R − 8 − Wr to w − R − 8. The left column SHALL hold row 1, the offline notice, the top card and the debug box from y T + 8, and the panel with its bottom at y h − B − 8; the right column the toggle and the status card from y T + 8, and the buttons at its bottom. Positions are checked within ±0.5 pt.
+
+#### Scenario: 800 × 360 pt without insets
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 800 × 360 pt
+- **AND** the horizon of every location is a complete 10.0° at every azimuth and 30.0° in the sectors "170-175, 195-200"
+- **AND** the stored setting "First-run hint" is "dismissed"
+- **AND** the app is launched
+- **AND** the app settles
+- **WHEN** the clock advances by 5.5 s
+- **THEN** "crosshair" spans x 384 to 416 pt within 0.5 pt
+- **AND** "coordinates-label" spans x 8 to 312 and y 8 to 56 pt within 0.5 pt
+- **AND** "settings-button" spans x 320 to 368 and y 8 to 56 pt within 0.5 pt
+- **AND** "overlay-toggle" spans x 432 to 792 and y 8 to 56 pt within 0.5 pt
+- **AND** "overlay-option-off" spans x 433.5 to 611.5 pt within 0.5 pt
+- **AND** "overlay-option-sun-shade" spans x 612.5 to 790.5 pt within 0.5 pt
+- **AND** "sun-panel" spans x 8 to 368 and y 110 to 352 pt within 0.5 pt
+- **AND** "time-tape" spans x 24 to 352 pt within 0.5 pt
+- **AND** "location-button" spans x 744 to 792 and y 304 to 352 pt within 0.5 pt
+- **AND** the touch box of "attribution-button" spans x 688 to 736 and y 304 to 352 pt within 0.5 pt
+
+#### Scenario: 732 × 412 pt with L 48
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 732 × 412 pt with the insets top 0, bottom 0, left 48 and right 0
+- **AND** the stored setting "First-run hint" is "dismissed"
+- **AND** the app is launched
+- **WHEN** the clock advances by 5.5 s
+- **THEN** "crosshair" spans x 350 to 382 pt within 0.5 pt
+- **AND** "coordinates-label" spans x 56 to 278 and y 8 to 56 pt within 0.5 pt
+- **AND** "settings-button" spans x 286 to 334 and y 8 to 56 pt within 0.5 pt
+- **AND** "overlay-toggle" spans x 398 to 724 and y 8 to 56 pt within 0.5 pt
+- **AND** "overlay-option-off" spans x 399.5 to 560.5 pt within 0.5 pt
+- **AND** "overlay-option-sun-shade" spans x 561.5 to 722.5 pt within 0.5 pt
+- **AND** "sun-panel" spans x 56 to 334 pt within 0.5 pt
+- **AND** "location-button" spans x 676 to 724 and y 356 to 404 pt within 0.5 pt
+- **AND** the touch box of "attribution-button" spans x 620 to 668 and y 356 to 404 pt within 0.5 pt
+
+#### Scenario: 1280 × 800 pt without insets
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 1280 × 800 pt
+- **AND** the horizon of every location is a complete 10.0° at every azimuth and 30.0° in the sectors "170-175, 195-200"
+- **AND** the stored setting "First-run hint" is "dismissed"
+- **AND** the app is launched
+- **AND** the app settles
+- **WHEN** the clock advances by 5.5 s
+- **THEN** "crosshair" spans x 624 to 656 pt within 0.5 pt
+- **AND** "coordinates-label" spans x 8 to 312 and y 8 to 56 pt within 0.5 pt
+- **AND** "settings-button" spans x 320 to 368 and y 8 to 56 pt within 0.5 pt
+- **AND** "overlay-toggle" spans x 912 to 1272 and y 8 to 56 pt within 0.5 pt
+- **AND** "sun-panel" spans x 8 to 368 and y 550 to 792 pt within 0.5 pt
+- **AND** "location-button" spans x 1224 to 1272 and y 744 to 792 pt within 0.5 pt
+- **AND** the touch box of "attribution-button" spans x 1168 to 1216 and y 744 to 792 pt within 0.5 pt
+
+#### Scenario: 820 × 1180 pt with T 24 and B 20: row 1 and the toggle span y 32–80
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 820 × 1180 pt with the insets top 24, bottom 20, left 0 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth and 30.0° in the sectors "170-175, 195-200"
+- **AND** the stored setting "First-run hint" is "dismissed"
+- **AND** the app is launched
+- **AND** the app settles
+- **WHEN** the clock advances by 5.5 s
+- **THEN** "crosshair" spans x 394 to 426 pt within 0.5 pt
+- **AND** "coordinates-label" spans x 8 to 312 and y 32 to 80 pt within 0.5 pt
+- **AND** "settings-button" spans x 320 to 368 and y 32 to 80 pt within 0.5 pt
+- **AND** "overlay-toggle" spans x 452 to 812 and y 32 to 80 pt within 0.5 pt
+- **AND** "sun-panel" spans x 8 to 368 and y 910 to 1152 pt within 0.5 pt
+- **AND** "location-button" spans x 764 to 812 and y 1104 to 1152 pt within 0.5 pt
+- **AND** the touch box of "attribution-button" spans x 708 to 756 and y 1104 to 1152 pt within 0.5 pt
+
+#### Scenario: 732 × 412 pt with L 48: the coordinates get 166 pt
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 732 × 412 pt with the insets top 0, bottom 0, left 48 and right 0
+- **AND** the stored last view is 46.6863, 7.8632 at zoom 12
+- **WHEN** the app is launched
+- **THEN** the text of "coordinates-label" is "46.6863° N, 7.8632° E"
+- **AND** the text of "coordinates-label" is shown on 1 lines
+- **AND** "coordinates-label" is 222 pt wide and 48 pt tall within 0.5 pt
+
+#### Scenario: 732 × 412 pt with L 48: Swiss grid LV95 fits on one line
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 732 × 412 pt with the insets top 0, bottom 0, left 48 and right 0
+- **AND** the stored setting "Coordinates" is "Swiss grid LV95"
+- **AND** the stored last view is 46.6863, 7.8632 at zoom 12
+- **WHEN** the app is launched
+- **THEN** the text of "coordinates-label" is "2'632'479, 1'170'652"
+- **AND** the text of "coordinates-label" is shown on 1 lines
+
+#### Scenario: 732 × 412 pt with L 48: degrees, minutes, seconds wrap after the comma within the 48 pt pill
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 732 × 412 pt with the insets top 0, bottom 0, left 48 and right 0
+- **AND** the stored setting "Coordinates" is "Degrees, minutes, seconds"
+- **AND** the stored last view is 46.6863, 7.8632 at zoom 12
+- **WHEN** the app is launched
+- **THEN** the text of "coordinates-label" is shown on 2 lines
+- **AND** line 1 of "coordinates-label" is "46°41′10.7″ N,"
+- **AND** line 2 of "coordinates-label" is "7°51′47.5″ E"
+- **AND** "coordinates-label" is 222 pt wide and 48 pt tall within 0.5 pt
+
+### Requirement: UI-17 Wide layout: when the groups meet
+Within each column the top group MUST end at least 8 pt above the bottom elements. In the left column, step by step: the debug box loses its lowest lines; the top card takes the room left and scrolls, down to its minimum; the panel takes the room left and its content scrolls below the pinned date/time row; the top card is not shown. In the right column the status card SHALL take the room left and scroll, down to 34 pt, and is otherwise not shown. Positions are checked within ±0.5 pt.
+
+#### Scenario: 800 × 360 pt at launch: the attribution card gets 38 of its 64 pt and scrolls
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 800 × 360 pt
+- **AND** the horizon of every location is a complete 10.0° at every azimuth and 30.0° in the sectors "170-175, 195-200"
+- **AND** the stored setting "First-run hint" is "dismissed"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** "attribution" spans y 64 to 102 pt within 0.5 pt
+- **AND** "attribution" can be scrolled
+- **AND** "sun-panel" spans y 110 to 352 pt within 0.5 pt
+
+#### Scenario: 800 × 360 pt offline at launch: the attribution card keeps its minimum and the panel scrolls by 32 pt
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 800 × 360 pt
+- **AND** the horizon of every location is a complete 10.0° at every azimuth and 30.0° in the sectors "170-175, 195-200"
+- **AND** the device is offline
+- **AND** the stored setting "First-run hint" is "dismissed"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** "offline-notice" spans y 64 to 94 pt within 0.5 pt
+- **AND** "attribution" spans y 102 to 134 pt within 0.5 pt
+- **AND** "sun-panel" spans y 142 to 352 pt within 0.5 pt
+- **AND** "sun-panel" can be scrolled
+
+#### Scenario: 732 × 412 pt with L 48 on the terrain of Interlaken: a 315 pt panel with two date/time lines and a three-line headline
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 732 × 412 pt with the insets top 0, bottom 0, left 48 and right 0
+- **AND** the elevation tiles of the set "T-INT" are served
+- **AND** the stored last view is 46.6863, 7.8632 at zoom 12
+- **AND** the stored setting "First-run hint" is "dismissed"
+- **AND** the app is launched
+- **AND** the app settles
+- **WHEN** the clock advances by 5.5 s
+- **THEN** the text of "sunshine-headline" is shown on 3 lines
+- **AND** line 1 of "sunshine-headline" is "Sunshine"
+- **AND** line 2 of "sunshine-headline" has the form "##:##–##:##,"
+- **AND** line 3 of "sunshine-headline" has the form "##:##–##:##"
+- **AND** "sun-panel" spans y 89 to 404 pt within 0.5 pt
+- **AND** "sun-panel" cannot be scrolled
+
+#### Scenario: 732 × 412 pt with L 48 at launch: the four-line attribution card keeps its minimum and the panel scrolls by 15 pt
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 732 × 412 pt with the insets top 0, bottom 0, left 48 and right 0
+- **AND** the elevation tiles of the set "T-INT" are served
+- **AND** the stored last view is 46.6863, 7.8632 at zoom 12
+- **AND** the stored setting "First-run hint" is "dismissed"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** "attribution" spans y 64 to 96 pt within 0.5 pt
+- **AND** "attribution" can be scrolled
+- **AND** "sun-panel" spans y 104 to 404 pt within 0.5 pt
+- **AND** "sun-panel" can be scrolled
+
+#### Scenario: 1280 × 800 pt: the first-run hint above the panel
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 1280 × 800 pt
+- **AND** the horizon of every location is a complete 10.0° at every azimuth and 30.0° in the sectors "170-175, 195-200"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** "first-run-hint" spans y 64 to 228 pt within 0.5 pt
+- **AND** "sun-panel" spans y 550 to 792 pt within 0.5 pt
+
+#### Scenario: A low wide window: the status card takes the room left above the location button and scrolls
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 800 × 170 pt
+- **AND** the app is launched
+- **WHEN** the user taps "overlay-option-sun-shade"
+- **THEN** "location-button" spans y 114 to 162 pt within 0.5 pt
+- **AND** "overlay-status-card" spans y 64 to 106 pt within 0.5 pt
+- **AND** "overlay-status-card" can be scrolled
+
+#### Scenario: A lower wide window: the status card does not fit and is not shown
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 800 × 160 pt
+- **AND** the app is launched
+- **WHEN** the user taps "overlay-option-sun-shade"
+- **THEN** "location-button" spans y 104 to 152 pt within 0.5 pt
+- **AND** "overlay-status-card" is not shown

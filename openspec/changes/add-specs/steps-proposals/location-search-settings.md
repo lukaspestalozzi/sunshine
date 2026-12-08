@@ -30,9 +30,9 @@ need and that `openspec/STEPS.md` lacks. A later merge moves them into `openspec
 
 ## Steps: debug box
 
-- `line {int} of {string} has the form {string}` — The element's line of this number, as `line
-  {int} of {string} is {string}` counts it (for the debug box: its value line), equals this text
-  in which `<n>` stands for a whole number of ASCII digits, `<d>` for a number (an optional `-`,
+- `line {int} of {string} matches the pattern {string}` — The element's line of this number, as
+  `line {int} of {string} is {string}` counts it (for the debug box: its value line), equals this
+  text in which `<n>` stands for a whole number of ASCII digits, `<d>` for a number (an optional `-`,
   digits, an optional dot and decimals) and `<t>` for a duration as DEBUG-3 writes it (`<n> ms`
   with n below 10000, or `<s> s` with one decimal and s at least 10.0); every other character
   matches itself.
