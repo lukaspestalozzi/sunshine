@@ -1,0 +1,14 @@
+{
+  "name": "sunshine-checks",
+  "private": true,
+  "description": "The checks of spec/SPEC.md section 0, run locally (scripts/verify-local.sh) and in CI.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": { "node": ">=22.20.0" },
+  "dependencies": {
+    "@cucumber/cucumber-expressions": "20.2.0",
+    "@cucumber/gherkin": "43.1.0",
+    "@cucumber/messages": "35.0.0",
+    "smol-toml": "1.9.1"
+  }
+}
