@@ -691,15 +691,15 @@ export class World {
       const reqs = this.busyRequests();
       const ok = !act.computing && reqs === 0 && (!extra || (await extra()));
       last = `computing ${act.computing}, background day ${act.backgroundDay}, agreement check ${act.agreementCheck}, requests in progress ${reqs}`;
-      if (ok) {
-        if (++quiet >= 3) return;
-        await sleep(25);
-      } else if (act.held && !act.computing && reqs === 0 && next !== null) {
-        // The app waits only for a request limit (WEB-22) to free a held request: the clock moves
-        // to that time (STEPS.md, `the app settles`).
+      if (act.held && !act.computing && reqs === 0 && next !== null) {
+        // The app waits only for a request limit (WEB-22) to free a held request: it is not idle,
+        // and the clock moves to that time so the held request starts (STEPS.md, `the app settles`).
         quiet = 0;
         await this.jump(next);
         await this.tick();
+      } else if (ok) {
+        if (++quiet >= 3) return;
+        await sleep(25);
       } else {
         quiet = 0;
         await sleep(20);
