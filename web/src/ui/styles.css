@@ -241,10 +241,23 @@ a {
 
 .toggle {
   display: flex;
+  padding: 1.5px;
+  border-radius: 10px;
+  min-height: 48px;
+}
+.toggle::after {
+  content: '';
+  position: absolute;
+  inset: 0;
   border: 1.5px solid var(--ink);
   border-radius: 10px;
-  overflow: hidden;
-  min-height: 48px;
+  pointer-events: none;
+}
+.toggle .segment:first-child {
+  border-radius: 8.5px 0 0 8.5px;
+}
+.toggle .segment:last-child {
+  border-radius: 0 8.5px 8.5px 0;
 }
 .toggle .segment {
   flex: 1 1 0;
@@ -253,7 +266,7 @@ a {
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: 4px;
+  padding: 2.5px 4px;
   background: var(--paper);
   color: var(--ink);
   overflow-wrap: normal;
@@ -338,15 +351,11 @@ a {
 }
 
 .primary-small {
-  height: 48px;
-  display: flex;
-  align-items: center;
-}
-.primary-small > span {
-  display: flex;
-  align-items: center;
+  position: relative;
   height: 40px;
-  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  padding: 0 10.5px;
   border: 1.5px solid var(--ink);
   border-radius: 10px;
   background: var(--sun);
@@ -433,24 +442,28 @@ a {
 }
 .chip {
   position: absolute;
-  height: 48px;
-  display: flex;
-  align-items: center;
-}
-.chip > span {
-  display: flex;
-  align-items: center;
   height: 40px;
+  display: flex;
+  align-items: center;
   padding: 0 10.5px;
   border: 1.5px solid var(--ink);
   border-radius: 10px;
   background: var(--paper);
   white-space: nowrap;
 }
-.chip.now > span {
+.chip.now {
   padding: 0 12px;
   border: none;
   background: var(--mist);
+}
+/* Touch boxes of 48 pt around controls drawn 40 pt tall (UI-45). */
+.touch48::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -4px;
+  bottom: -4px;
 }
 .state-row {
   position: relative;
@@ -823,4 +836,77 @@ a.about-line {
 }
 .search-text {
   padding: 8px 16px;
+}
+
+.dialog-field {
+  padding: 0 16px 8px;
+}
+.dialog-input {
+  width: 100%;
+  height: 48px;
+  padding: 0 12px;
+  border: 1.5px solid var(--ink);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font);
+}
+input[type='search']::-webkit-search-cancel-button,
+input[type='search']::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+.search-field:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+.search-field-box:focus-within {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px var(--paper);
+}
+
+/* Native range input styled as the slider of UI-38: 20 pt Ink thumb, Ink 4 pt active track,
+   Outline 2 pt inactive track, 48 pt tall to touch. */
+input.range {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 48px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  --fill: 0%;
+}
+input.range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--ink) 0 var(--fill), transparent var(--fill)),
+    linear-gradient(to bottom, transparent 1px, var(--outline) 1px 3px, transparent 3px);
+}
+input.range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -8px;
+  border-radius: 50%;
+  background: var(--ink);
+  border: none;
+}
+input.range::-moz-range-track {
+  height: 2px;
+  background: var(--outline);
+}
+input.range::-moz-range-progress {
+  height: 4px;
+  background: var(--ink);
+}
+input.range::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--ink);
+  border: none;
 }

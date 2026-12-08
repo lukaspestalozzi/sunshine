@@ -171,8 +171,7 @@ export class LocationController {
     } else if (answer === 'unavailable') {
       this.switchedOff();
     } else {
-      await this.readAccess();
-      if (this.access === 'denied') this.refusedForGood();
+      if ((await this.readAccess()) === 'denied') this.refusedForGood();
       // Refused but not remembered: nothing else happens (LOC-5).
     }
   }

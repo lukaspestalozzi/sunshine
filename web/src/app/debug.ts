@@ -108,3 +108,6 @@ export function countReads(reads: { source: string }[]): TileSourceCounts {
   }
   return c;
 }
+
+/** Every elevation tile read by a computation since launch, from any source (tests: SEAMS.md). */
+export const elevationReadLog: { key: string; source: string }[] = [];

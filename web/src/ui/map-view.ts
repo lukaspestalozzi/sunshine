@@ -9,8 +9,10 @@
 // clicks, the keyboard and the screen reader's zoom actions are handled here (MAP-1, MAP-8,
 // WEB-11, UI-46, UI-52).
 
-import { addProtocol, Map as MapLibreMap, setMaxParallelImageRequests } from 'maplibre-gl';
+import { addProtocol, Map as MapLibreMap, setMaxParallelImageRequests, setWorkerUrl } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+// MapLibre's worker, served from the site's own origin (WEB-6) as an asset of the build.
+import mapWorkerUrl from '../../node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { fetchWithTimeouts, HttpError, retryAfterMs } from '../platform/http';
 import { RequestLimiter } from '../platform/limiter';
 
@@ -45,6 +47,7 @@ let protocolAdded = false;
 function addTileProtocol(): void {
   if (protocolAdded) return;
   protocolAdded = true;
+  setWorkerUrl(new URL(mapWorkerUrl, location.href).href);
   setMaxParallelImageRequests(32);
   addProtocol(PROTOCOL, async (params, abort) => {
     const m = /^sunshine-otm:\/\/(\d+)\/(\d+)\/(\d+)$/.exec(params.url);
@@ -138,10 +141,36 @@ export class MapView {
       canvasContextAttributes: { preserveDrawingBuffer: true, antialias: false },
     });
     this.map.touchZoomRotate.disableRotation();
+    this.patchInertia();
     this.map.getCanvas().setAttribute('tabindex', '-1');
     this.map.getCanvas().removeAttribute('aria-label');
     this.map.getCanvas().setAttribute('aria-hidden', 'true');
     this.listen();
+  }
+
+  /**
+   * A gesture whose last movements all came at one instant has no speed (STEPS.md: a drag that
+   * lifts without speed): no inertia then. MapLibre would take the zero interval as top speed.
+   */
+  private patchInertia(): void {
+    const inertia = (this.map as unknown as { handlers?: { _inertia?: InertiaLike } }).handlers?._inertia;
+    if (!inertia || typeof inertia._onMoveEnd !== 'function') return;
+    const orig = inertia._onMoveEnd.bind(inertia);
+    inertia._onMoveEnd = (opts: unknown) => {
+      const buf = inertia._inertiaBuffer ?? [];
+      const last = buf[buf.length - 1];
+      if (last && performance.now() - last.time > 50) {
+        // Held still before the lift: no speed.
+        inertia.clear();
+        return undefined;
+      }
+      const recent = buf.filter((e) => last && last.time - e.time <= 60);
+      if (recent.length >= 2 && recent[recent.length - 1].time - recent[0].time <= 0) {
+        inertia.clear();
+        return undefined;
+      }
+      return orig(opts);
+    };
   }
 
   private listen(): void {
@@ -230,16 +259,50 @@ export class MapView {
     this.map.jumpTo({ center: target });
   }
 
-  /** Loads again the map tiles that could not be loaded (MAP-12). */
-  reloadFailedTiles(): void {
-    if (!failedMapTiles.size) return;
-    failedMapTiles.clear();
-    // MapLibre keeps failed tiles as errored; reloading the source asks for the tiles again.
-    const style = (this.map as unknown as { style?: { sourceCaches?: Record<string, { reload(): void }> } }).style;
-    const cache = style?.sourceCaches?.otm;
-    if (cache) cache.reload();
-    else this.map.triggerRepaint();
+  private tileManager(): TileManagerLike | null {
+    const style = (this.map as unknown as { style?: { tileManagers?: Record<string, TileManagerLike> } }).style;
+    return style?.tileManagers?.otm ?? null;
   }
+
+  /** Loads again the map tiles of the view that could not be loaded (MAP-12). */
+  reloadFailedTiles(): void {
+    failedMapTiles.clear();
+    const tm = this.tileManager();
+    if (!tm) return;
+    for (const id of tm.getIds()) {
+      const tile = tm.getTileByID(id);
+      if (tile && tile.state === 'errored') void tm._reloadTile(id, 'loading');
+    }
+    this.map.triggerRepaint();
+  }
+
+  /** The map tiles drawn now, with their width on the screen in pt (DOM-7). */
+  tilesDrawn(): { key: string; widthPt: number }[] {
+    const tm = this.tileManager();
+    if (!tm) return [];
+    const z = this.map.getZoom();
+    const out: { key: string; widthPt: number }[] = [];
+    for (const id of tm.getRenderableIds()) {
+      const tile = tm.getTileByID(id);
+      if (!tile || tile.state !== 'loaded') continue;
+      const c = tile.tileID.canonical;
+      out.push({ key: `${c.z}/${c.x}/${c.y}`, widthPt: (512 * 2 ** z) / 2 ** c.z });
+    }
+    return out;
+  }
+}
+
+interface TileManagerLike {
+  getIds(): (string | number)[];
+  getRenderableIds(): (string | number)[];
+  getTileByID(id: string | number): { state: string; tileID: { canonical: { z: number; x: number; y: number } } } | undefined;
+  _reloadTile(id: string | number, state: string): Promise<void> | void;
+}
+
+interface InertiaLike {
+  _inertiaBuffer?: { time: number }[];
+  _onMoveEnd(opts: unknown): unknown;
+  clear(): void;
 }
 
 export function clampZoom(z: number): number {

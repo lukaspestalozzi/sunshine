@@ -20,6 +20,11 @@ const FAMILY = "'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Ne
 const MONO = "'Atkinson Hyperlegible Mono Variable', 'Atkinson Hyperlegible Mono', monospace";
 
 let ctx: CanvasRenderingContext2D | null = null;
+
+/** Forgets the measuring context, whose font resolution a browser may keep from before the fonts loaded. */
+export function resetMeasure(): void {
+  ctx = null;
+}
 function context(): CanvasRenderingContext2D {
   if (!ctx) ctx = document.createElement('canvas').getContext('2d')!;
   return ctx;

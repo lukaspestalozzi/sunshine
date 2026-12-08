@@ -10,7 +10,7 @@ import type { Day } from '../core/time';
 import { altitude, altitudeIfHeld } from '../engine/altitude';
 import type { Elevation } from '../engine/elevation';
 import type { HorizonResult, HorizonService } from '../engine/horizon-service';
-import { countReads, type DebugRecords } from './debug';
+import { countReads, elevationReadLog, type DebugRecords } from './debug';
 import type { StepState } from '../ui/overlay-contract';
 
 export type AltitudeState = { kind: 'loading' } | { kind: 'known'; m: number } | { kind: 'unknown' };
@@ -162,12 +162,13 @@ export class PointModel {
         const target = this.altitudeFor!;
         const client = this.elevation.client;
         // A new location asks again for tiles that failed before (NET-10).
-        client.beginComputation();
+        const record = client.beginComputation();
         let v: number | null;
         try {
           v = await altitude(client, target.lat, target.lon);
         } finally {
           client.endComputation();
+          elevationReadLog.push(...record);
         }
         if (this.altitudeFor === target || sameLocation(this.altitudeFor, target)) {
           this.altitude = v === null ? { kind: 'unknown' } : { kind: 'known', m: v };
@@ -234,6 +235,7 @@ export class PointModel {
         if (ctrl.signal.aborted) return;
         this.debug.set('horizon', { totalMs: r.totalMs, tilesMs: r.tilesMs });
         this.debug.set('horizonTiles', countReads(r.reads));
+        elevationReadLog.push(...r.reads);
         this.finish(at, r);
       },
       () => {},

@@ -34,6 +34,8 @@ export interface OverlayHost {
   cores(): number;
   /** Called by the overlay whenever what it shows changed: the notice, the strip, the progress. */
   changed(): void;
+  /** Records elevation tiles read by an overlay computation (DEBUG-5; the tests count them). */
+  recordReads(reads: { key: string; source: string }[]): void;
 }
 
 /** The overlay as the map screen drives it. */
@@ -64,6 +66,12 @@ export interface OverlayController {
   stripStates(stepTimes: number[]): StepState[] | null;
   /** The share of the `Sun & shade` day computed, 0 … 100, rounded down (TIME-17); null when not the source. */
   progress(): number | null;
+  /** Work for the tests' `the app settles` (SEAMS.md): the overlay of the selected time computing. */
+  computing(): boolean;
+  /** The background part of the `Sun & shade` day running (SHADE-12). */
+  backgroundDay(): boolean;
+  /** The agreement check running or due (DEBUG-7). */
+  agreementCheck(): boolean;
 }
 
 export const ZOOM_IN_NOTICE = 'Zoom in to see sun and shade';
@@ -101,6 +109,15 @@ export class StubOverlay implements OverlayController {
   }
   progress(): number | null {
     return this.source() ? 0 : null;
+  }
+  computing(): boolean {
+    return false;
+  }
+  backgroundDay(): boolean {
+    return false;
+  }
+  agreementCheck(): boolean {
+    return false;
   }
 }
 

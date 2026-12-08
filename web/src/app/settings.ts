@@ -9,12 +9,15 @@
 //     "Overlay opacity": "60 %", "Shade resolution": "Normal", "Sun & shade cell": "2 pt",
 //     "Sun & shade step": "5 min", "Reuse searches for": "30 days", "Timings": "off", "Tiles": "off",
 //     "Day state": "off", "Agreement check": "off", "Details": "collapsed",
-//     "First-run hint": "not dismissed", "Last view": { "lat": 46.8, "lon": 8.2, "zoom": 10 } }
+//     "First-run hint": "not dismissed" }
 // Keys are the settings' labels, values their option texts; a key that is absent is the default.
+// The last view is stored apart, under LAST_VIEW_KEY.
 
 import type { CoordinateFormat } from '../core/coords';
 
 export const STORAGE_KEY = 'sunshine.settings';
+/** The last view (MAP-6, DOM-14): { "lat": …, "lon": …, "zoom": … } under its own key. */
+export const LAST_VIEW_KEY = 'sunshine.lastView';
 
 export type StartAt = 'Last view' | 'My location' | 'Alps overview';
 export type ShadeResolution = 'Fast' | 'Normal' | 'Detailed' | 'Custom';
@@ -146,7 +149,7 @@ export function parseSettings(doc: Doc | null): Settings {
     debugAgreement: onOff(doc['Agreement check'], 'on', 'off', false),
     detailsExpanded: onOff(doc['Details'], 'expanded', 'collapsed', false),
     hintDismissed: onOff(doc['First-run hint'], 'dismissed', 'not dismissed', false),
-    lastView: lastViewOf(doc['Last view']),
+    lastView: null,
   };
 }
 
@@ -168,7 +171,6 @@ export function serialize(s: Settings): Doc {
     Details: s.detailsExpanded ? 'expanded' : 'collapsed',
     'First-run hint': s.hintDismissed ? 'dismissed' : 'not dismissed',
   };
-  if (s.lastView) o['Last view'] = { ...s.lastView };
   return o;
 }
 
@@ -180,6 +182,16 @@ export class SettingsStore {
 
   constructor(private readonly storage: Storage | null = safeLocalStorage()) {
     this.value = parseSettings(this.readDoc());
+    this.value.lastView = this.readLastView();
+  }
+
+  private readLastView(): LastView | null {
+    try {
+      const raw = this.storage?.getItem(LAST_VIEW_KEY);
+      return raw == null ? null : lastViewOf(JSON.parse(raw));
+    } catch {
+      return null;
+    }
   }
 
   private readDoc(): Doc | null {
@@ -201,13 +213,18 @@ export class SettingsStore {
   update(patch: Partial<Settings>): void {
     const old = this.value;
     this.value = { ...old, ...patch };
-    this.write();
+    this.write(old);
     for (const l of this.listeners) l(this.value, old);
   }
 
-  private write(): void {
+  private write(old: Settings): void {
     try {
-      this.storage?.setItem(STORAGE_KEY, JSON.stringify(serialize(this.value)));
+      if (this.value.lastView !== old.lastView) {
+        if (this.value.lastView) this.storage?.setItem(LAST_VIEW_KEY, JSON.stringify(this.value.lastView));
+        else this.storage?.removeItem(LAST_VIEW_KEY);
+      }
+      const doc = JSON.stringify(serialize(this.value));
+      if (doc !== JSON.stringify(serialize(old)) || this.storage?.getItem(STORAGE_KEY) == null) this.storage?.setItem(STORAGE_KEY, doc);
     } catch {
       // The browser refuses storage (private browsing, a full quota): keep working without saving.
     }

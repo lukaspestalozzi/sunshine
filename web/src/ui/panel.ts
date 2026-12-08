@@ -78,9 +78,9 @@ export class InfoPanel {
   private readonly pinned = el('div', 'pinned');
   private readonly row = el('div', 'dt-row');
   private readonly scroller = el('div', 'scroller');
-  readonly dateChip = el('button', 'chip pressable', 'date-button');
-  readonly timeChip = el('button', 'chip pressable', 'selected-time');
-  readonly nowButton = el('button', 'chip now pressable', 'now-button');
+  readonly dateChip = el('button', 'chip pressable touch48', 'date-button');
+  readonly timeChip = el('button', 'chip pressable touch48', 'selected-time');
+  readonly nowButton = el('button', 'chip now pressable touch48', 'now-button');
   private readonly dateText = el('span', 't-label');
   private readonly timeText = el('span', 't-label');
   private readonly stateRow = el('div', 'state-row');
@@ -193,11 +193,9 @@ export class InfoPanel {
     }
     const place = (b: HTMLElement, x: number, y: number, w: number) => {
       b.style.left = `${x}px`;
-      b.style.top = `${y}px`;
+      b.style.top = `${y + (lineH - chipH) / 2}px`;
       b.style.width = `${w}px`;
-      b.style.height = `${lineH}px`;
-      (b.firstElementChild as HTMLElement).style.height = `${chipH}px`;
-      (b.firstElementChild as HTMLElement).style.width = `${w}px`;
+      b.style.height = `${chipH}px`;
     };
     place(this.dateChip, 0, 0, dw);
     place(this.timeChip, tx, ty, tw);
