@@ -86,6 +86,7 @@ export class SettingsPage {
       OPACITY_VALUES.map((v) => `${v} %`),
       () => {},
       (i) => app.settings.update({ overlayOpacity: OPACITY_VALUES[i] }),
+      false,
     );
     inner.append(this.opacity.root);
 

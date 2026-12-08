@@ -113,8 +113,8 @@ export function sliderEntry(
   onCommit: (index: number) => void,
   idOnEntry = true,
 ): SliderEntry {
-  // The test id names the entry (Settings: label, value and slider) or the slider alone (Custom
-  // resolution, whose value is read before its slider, UI-29).
+  // The test id names the whole entry (label, value and slider), or with `idOnEntry` false the
+  // slider alone, which then carries the role `slider` (SET-9, UI-29).
   const root = el('div', 'slider-entry', idOnEntry ? testid : '');
   const row = el('div', 'row');
   const l = el('span', 't-body');

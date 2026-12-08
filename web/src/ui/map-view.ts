@@ -201,6 +201,9 @@ export class MapView {
         d.active = true;
         this.opts.onUserGesture();
       }
+      // A movement repeated later (`pointermove` after its `pointerrawupdate`) is no new sample:
+      // its later time would give a resting finger a speed.
+      if (e.clientX === d.lastX && e.clientY === d.lastY) return;
       this.panPixels(e.clientX - d.lastX, e.clientY - d.lastY);
       d.lastX = e.clientX;
       d.lastY = e.clientY;
@@ -221,9 +224,12 @@ export class MapView {
       if (d && d.id === e.pointerId) {
         this.drag = null;
         if (d.active) {
-          if (e.clientX !== d.lastX || e.clientY !== d.lastY) this.panPixels(e.clientX - d.lastX, e.clientY - d.lastY);
-          d.samples.push({ x: e.clientX, y: e.clientY, t: performance.now() });
-          this.fling(d.samples);
+          const moved = e.clientX !== d.lastX || e.clientY !== d.lastY;
+          if (moved) {
+            this.panPixels(e.clientX - d.lastX, e.clientY - d.lastY);
+            d.samples.push({ x: e.clientX, y: e.clientY, t: performance.now() });
+          }
+          this.fling(d.samples, performance.now());
         }
       }
       const dn = this.down;
@@ -276,7 +282,8 @@ export class MapView {
     const [a, b] = [...ids.values()];
     const rect = this.opts.container.getBoundingClientRect();
     const mid = [(a.x + b.x) / 2 - rect.left, (a.y + b.y) / 2 - rect.top] as [number, number];
-    const zoom = clampZoom(p.zoom + Math.log2(Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)) / p.dist));
+    // The zoom follows the distance down to the fingers meeting; MAP-1's limits stop it (DOM-5).
+    const zoom = clampZoom(p.zoom + Math.log2(Math.max(1e-3, Math.hypot(b.x - a.x, b.y - a.y)) / p.dist));
     if (!this.pinchMoved) {
       this.pinchMoved = true;
       this.opts.onUserGesture();
@@ -295,15 +302,18 @@ export class MapView {
   }
 
   /**
-   * The speed of the last 60 ms before the lift continues as a decelerating move, as a platform's
-   * map does; a lift without speed (the last movements at one instant, or held still) ends at once.
+   * The speed of the finger's movements in the last 60 ms before the lift continues as a
+   * decelerating move, as a platform's map does; a lift without speed (the last movements at one
+   * instant, or held still) ends at once. A lift where the finger rests adds no movement: the
+   * speed is measured over the movements alone.
    */
-  private fling(samples: { x: number; y: number; t: number }[]): void {
-    const last = samples[samples.length - 1];
-    const recent = samples.filter((s) => last.t - s.t <= 60);
+  private fling(samples: { x: number; y: number; t: number }[], liftAt: number): void {
+    const recent = samples.filter((s) => liftAt - s.t <= 60);
+    if (recent.length < 2) return;
+    const last = recent[recent.length - 1];
     const first = recent[0];
     const dt = (last.t - first.t) / 1000;
-    if (recent.length < 2 || dt <= 0) return;
+    if (dt <= 0) return;
     const vx = (last.x - first.x) / dt;
     const vy = (last.y - first.y) / dt;
     let speed = Math.hypot(vx, vy);
