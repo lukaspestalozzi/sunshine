@@ -1,0 +1,16 @@
+ref = "REF-30"
+description = "Zoom-12 elevation: Lauterbrunnen valley, where four tiles meet"
+rules = ["DOM-8", "ELEV-5"]
+kind = "elevation"
+dem = ["T-ELE"]
+
+[input]
+lat = 46.55886
+lon = 7.91016
+zoom = 12
+
+[expected]
+elevation_m = 1132.1
+
+[tolerance]
+elevation_m = 1.0

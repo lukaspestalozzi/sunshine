@@ -1,0 +1,17 @@
+ref = "REF-16"
+description = "Day length at Interlaken on 21 December"
+rules = ["DOM-23", "SUN-5"]
+kind = "sun-events"
+dem = []
+
+[input]
+lat = 46.6863
+lon = 7.8632
+date = "2025-12-21"
+zone = "Europe/Zurich"
+
+[expected]
+day_length_minutes = 513  # 8 h 33 min
+
+[tolerance]
+day_length_minutes = 2

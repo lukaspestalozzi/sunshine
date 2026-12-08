@@ -1,0 +1,15 @@
+ref = "REF-80"
+description = "Great-circle distances from Interlaken to the Eiger and to Eigerstrasse"
+rules = ["DOM-3", "SRCH-15"]
+kind = "distance"
+dem = []
+
+[input]
+from = [46.6863, 7.8632]
+to = [[46.57763, 8.00547], [46.68377, 7.84393]]
+
+[expected]
+distances_m = [16249.0, 1497.0]
+
+[tolerance]
+distances_m = 1.0

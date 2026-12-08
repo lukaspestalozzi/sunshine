@@ -1,0 +1,14 @@
+ref = "REF-52"
+description = "Height bound H by region"
+rules = ["DOM-25", "HOR-7"]
+kind = "height-bound"
+dem = []
+
+[input]
+points = [[46.7, 7.9], [59.9, 8.6], [27.9, 86.9], [43.35, 42.44]]
+
+[expected]
+height_bound_m = [4810.0, 4810.0, 8849.0, 8849.0]
+
+[tolerance]
+# none: exact (B.6)

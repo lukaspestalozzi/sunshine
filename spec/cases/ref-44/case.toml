@@ -1,0 +1,22 @@
+ref = "REF-44"
+description = "Horizon of a peak 4000 m above the eye at 100 km, with curvature and refraction"
+rules = ["DOM-3", "DOM-24", "HOR-3"]
+kind = "horizon"
+dem = []
+
+[input]
+lat = 46.6863
+lon = 7.8632
+azimuth_deg = 90.0
+
+[input.terrain]
+ground_m = 500.0
+rings = [
+  { from_m = 100000.0, to_m = 100100.0, above_eye_m = 4000.0, azimuth_from_deg = 80.0, azimuth_to_deg = 100.0 },
+]
+
+[expected]
+angle_deg = 1.90
+
+[tolerance]
+angle_deg = 0.05

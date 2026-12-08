@@ -1,0 +1,18 @@
+ref = "REF-76"
+description = "LV95 is defined only inside its area of use, bounds included"
+rules = ["DOM-1", "MAP-10", "SRCH-23"]
+kind = "wgs84-to-lv95"
+dem = []
+
+[input]
+points = [
+  [45.81, 8.0], [47.81, 8.0], [46.8, 5.95], [46.8, 10.50],
+  [45.8099, 8.0], [47.8101, 8.0], [46.8, 5.9499], [46.8, 10.5001],
+  [47.4211, 10.9853],
+]
+
+[expected]
+defined = [true, true, true, true, false, false, false, false, false]
+
+[tolerance]
+# none: exact

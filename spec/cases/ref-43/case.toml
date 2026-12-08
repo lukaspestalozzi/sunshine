@@ -1,0 +1,22 @@
+ref = "REF-43"
+description = "Horizon of a ridge 1000 m above the eye at 5 km, with curvature and refraction"
+rules = ["DOM-3", "DOM-24", "HOR-3"]
+kind = "horizon"
+dem = []
+
+[input]
+lat = 46.6863
+lon = 7.8632
+azimuth_deg = 180.0
+
+[input.terrain]
+ground_m = 500.0
+rings = [
+  { from_m = 5000.0, to_m = 5100.0, above_eye_m = 1000.0, azimuth_from_deg = 170.0, azimuth_to_deg = 190.0 },
+]
+
+[expected]
+angle_deg = 11.29
+
+[tolerance]
+angle_deg = 0.05

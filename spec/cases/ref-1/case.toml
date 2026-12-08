@@ -1,0 +1,20 @@
+ref = "REF-1"
+description = "Sun position at Interlaken at noon on 21 December"
+rules = ["DOM-20", "DOM-21", "SUN-1"]
+kind = "sun-position"
+dem = []
+
+[input]
+lat = 46.6863
+lon = 7.8632
+date = "2025-12-21"
+time = "12:00 UTC+1"
+zone = "Europe/Zurich"
+
+[expected]
+azimuth_deg = 173.5
+elevation_deg = 19.7
+
+[tolerance]
+azimuth_deg = 0.2
+elevation_deg = 0.1

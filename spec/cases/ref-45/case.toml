@@ -1,0 +1,19 @@
+ref = "REF-45"
+description = "Horizon of flat terrain seen from 1.7 m: the highest sample is about 5 km away"
+rules = ["DOM-3", "DOM-24", "HOR-2", "HOR-3", "HOR-4"]
+kind = "horizon"
+dem = []
+
+[input]
+lat = 46.6863
+lon = 7.8632
+every_azimuth = true
+
+[input.terrain]
+ground_m = 500.0
+
+[expected]
+angle_deg = -0.039
+
+[tolerance]
+angle_deg = 0.01

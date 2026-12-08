@@ -1,0 +1,17 @@
+ref = "REF-33"
+description = "Zoom-12 elevation: Finsteraarhorn summit"
+rules = ["DOM-8", "ELEV-5"]
+kind = "elevation"
+dem = ["T-ELE"]
+
+[input]
+lat = 46.53729
+lon = 8.12618
+zoom = 12
+
+[expected]
+elevation_m = 4273.3
+
+[tolerance]
+elevation_m_below = 10.0
+elevation_m_above = 1.0

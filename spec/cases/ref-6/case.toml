@@ -1,0 +1,20 @@
+ref = "REF-6"
+description = "Sun above the horizon although its shown elevation is negative"
+rules = ["DOM-23", "SUN-5"]
+kind = "sun-position"
+dem = []
+
+[input]
+lat = 46.6863
+lon = 7.8632
+date = "2025-12-21"
+time = "08:11 UTC+1"
+zone = "Europe/Zurich"
+
+[expected]
+above_horizon = true
+geometric_elevation_deg = -0.725
+elevation_below_zero = true
+
+[tolerance]
+geometric_elevation_deg = 0.1

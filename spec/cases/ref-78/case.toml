@@ -1,0 +1,17 @@
+ref = "REF-78"
+description = "Degrees, minutes and seconds typed as search text"
+rules = ["SRCH-22"]
+kind = "coordinate-search"
+dem = []
+
+[input]
+texts = [
+  "46°41′10.7″ N, 7°51′47.5″ E",
+  "46°41'10.7\" N 7°51'47.5\" E",
+]
+
+[expected]
+positions = [[46.686306, 7.863194], [46.686306, 7.863194]]
+
+[tolerance]
+positions = 0.00001

@@ -1,0 +1,17 @@
+ref = "REF-73"
+description = "WGS84 to LV95 at Interlaken"
+rules = ["MAP-10"]
+kind = "wgs84-to-lv95"
+dem = []
+
+[input]
+lat = 46.6863
+lon = 7.8632
+
+[expected]
+e_m = 2632479.47
+n_m = 1170652.02
+
+[tolerance]
+e_m = 0.01
+n_m = 0.01

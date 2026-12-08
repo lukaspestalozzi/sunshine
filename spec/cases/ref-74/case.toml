@@ -1,0 +1,17 @@
+ref = "REF-74"
+description = "LV95 to WGS84: swisstopo's reference point"
+rules = ["SRCH-24"]
+kind = "lv95-to-wgs84"
+dem = []
+
+[input]
+e_m = 2700000.0
+n_m = 1100000.0
+
+[expected]
+lat = 46.04413
+lon = 8.73050
+
+[tolerance]
+lat = 0.00002
+lon = 0.00002

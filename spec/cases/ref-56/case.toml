@@ -1,0 +1,20 @@
+ref = "REF-56"
+description = "The lowest possible horizon: eye at 4812 m above ground at -1000 m"
+rules = ["HOR-3", "HOR-4", "SHADE-5"]
+kind = "horizon"
+dem = []
+
+[input]
+lat = 46.6863
+lon = 7.8632
+every_azimuth = true
+
+[input.terrain]
+ground_m = 4810.3  # eye at 4812 m
+base_m = -1000.0
+
+[expected]
+angle_deg = -2.80
+
+[tolerance]
+angle_deg = 0.01

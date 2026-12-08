@@ -1,0 +1,20 @@
+ref = "REF-19"
+description = "Tromsø on 16 May: a sunrise but no sunset"
+rules = ["SUN-4"]
+kind = "sun-events"
+dem = []
+
+[input]
+lat = 69.6492
+lon = 18.9553
+date = "2025-05-16"
+zone = "Europe/Oslo"
+
+[expected]
+sunrise = "present"
+sunset = "absent"
+civil_dawn = "absent"
+civil_dusk = "absent"
+
+[tolerance]
+# none: presence and absence are compared exactly

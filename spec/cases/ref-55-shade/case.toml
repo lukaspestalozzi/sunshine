@@ -1,0 +1,24 @@
+ref = "REF-55"
+description = "Every cell of a flat plain is shade with the upper edge at -10.0°"
+rules = ["SHADE-4", "SHADE-5"]
+kind = "overlay"
+dem = []
+
+[input]
+lat = 46.6863
+lon = 7.8632
+zoom = 12.0
+width_pt = 400
+height_pt = 850
+resolution = "Normal"
+sun_azimuth_deg = 180.0
+upper_edge_deg = -10.0
+
+[input.terrain]
+ground_m = 500.0
+
+[expected]
+all_cells = "shade"
+
+[tolerance]
+# none: every expected value is compared exactly

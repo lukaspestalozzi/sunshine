@@ -1,0 +1,22 @@
+ref = "REF-3"
+description = "Apparent and geometric elevation of the sun just above the horizon"
+rules = ["DOM-20", "DOM-21", "SUN-1"]
+kind = "sun-position"
+dem = []
+
+[input]
+lat = 46.6863
+lon = 7.8632
+date = "2025-12-21"
+time = "08:20 UTC+1"
+zone = "Europe/Zurich"
+
+[expected]
+azimuth_deg = 126.1
+elevation_deg = 0.9
+geometric_elevation_deg = 0.53
+
+[tolerance]
+azimuth_deg = 0.2
+elevation_deg = 0.1
+geometric_elevation_deg = 0.1

@@ -1,0 +1,17 @@
+ref = "REF-22"
+description = "Day window and its steps on an ordinary winter day"
+rules = ["DOM-17", "DOM-19", "TIME-8"]
+kind = "day-steps"
+dem = []
+
+[input]
+date = "2025-12-21"
+zone = "Europe/Zurich"
+step_minutes = [5, 10]
+
+[expected]
+day_length_hours = 24
+step_counts = [288, 144]
+
+[tolerance]
+# none: every expected value is compared exactly

@@ -1,0 +1,19 @@
+ref = "REF-27"
+description = "Zoom-12 tiles that the elevation at a point needs"
+rules = ["DOM-6", "DOM-8", "ELEV-5"]
+kind = "elevation"
+dem = []
+
+[input]
+points = [[46.6863, 7.8632], [46.6863, 7.91016], [46.55886, 7.91016]]
+zoom = 12
+
+[expected]
+tiles = [
+  ["12/2137/1445"],
+  ["12/2137/1445", "12/2138/1445"],
+  ["12/2137/1447", "12/2138/1447", "12/2137/1448", "12/2138/1448"],
+]
+
+[tolerance]
+# none: the sets of tiles must be equal

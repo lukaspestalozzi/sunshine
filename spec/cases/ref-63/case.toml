@@ -1,0 +1,17 @@
+ref = "REF-63"
+description = "Viganella has no sun period on 21 December"
+rules = ["PSUN-6", "PSUN-8"]
+kind = "sun-periods"
+dem = ["T-VIG"]
+
+[input]
+lat = 46.0519
+lon = 8.1939
+date = "2025-12-21"
+zone = "Europe/Rome"
+
+[expected]
+periods = []
+
+[tolerance]
+# none: exact (B.7): no period at all

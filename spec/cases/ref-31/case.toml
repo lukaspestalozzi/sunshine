@@ -1,0 +1,17 @@
+ref = "REF-31"
+description = "Zoom-12 elevation: Jungfrau summit"
+rules = ["DOM-8", "ELEV-5"]
+kind = "elevation"
+dem = ["T-ELE"]
+
+[input]
+lat = 46.53679
+lon = 7.96258
+zoom = 12
+
+[expected]
+elevation_m = 4157.8
+
+[tolerance]
+elevation_m_below = 10.0
+elevation_m_above = 1.0

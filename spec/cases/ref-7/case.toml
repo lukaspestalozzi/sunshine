@@ -1,0 +1,18 @@
+ref = "REF-7"
+description = "Sun below the horizon six minutes earlier"
+rules = ["DOM-23", "SUN-5"]
+kind = "sun-position"
+dem = []
+
+[input]
+lat = 46.6863
+lon = 7.8632
+date = "2025-12-21"
+time = "08:05 UTC+1"
+zone = "Europe/Zurich"
+
+[expected]
+above_horizon = false
+
+[tolerance]
+# none: every expected value is compared exactly

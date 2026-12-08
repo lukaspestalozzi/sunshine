@@ -1,0 +1,16 @@
+ref = "REF-27"
+description = "No tile and an unknown elevation beyond the Web-Mercator limit"
+rules = ["DOM-2", "DOM-6", "ELEV-5", "ELEV-6"]
+kind = "elevation"
+dem = []
+
+[input]
+points = [[85.1, 7.8632], [-85.1, 7.8632]]
+zoom = 12
+
+[expected]
+tiles = [[], []]
+known = [false, false]
+
+[tolerance]
+# none: exact

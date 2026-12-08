@@ -1,0 +1,18 @@
+ref = "REF-69"
+description = "Vicosoprano village has no sun period on 21 December, inside its sunless season"
+rules = ["PSUN-6", "PSUN-8"]
+kind = "sun-periods"
+dem = ["T-VIC"]
+
+[input]
+lat = 46.3507
+lon = 9.6216
+date = "2025-12-21"
+zone = "Europe/Zurich"
+
+[expected]
+periods = []
+
+[tolerance]
+boundary_minutes = 5  # PSUN-8; B.8 gives no tolerance
+sliver_minutes = 5    # PSUN-8: a period shorter than 5 min may be present

@@ -1,0 +1,17 @@
+ref = "REF-81"
+description = "Viganella has sun on 15 October, before its sunless season"
+rules = ["PSUN-6", "PSUN-8"]
+kind = "sun-periods"
+dem = ["T-VIG"]
+
+[input]
+lat = 46.0519
+lon = 8.1939
+date = "2025-10-15"
+zone = "Europe/Rome"
+
+[expected]
+min_period_count = 1
+
+[tolerance]
+# none: exact (B.8): at least one period

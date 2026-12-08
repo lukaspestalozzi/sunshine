@@ -1,0 +1,17 @@
+ref = "REF-32"
+description = "Zoom-12 elevation: Eiger summit"
+rules = ["DOM-8", "ELEV-5"]
+kind = "elevation"
+dem = ["T-ELE"]
+
+[input]
+lat = 46.57755
+lon = 8.00522
+zoom = 12
+
+[expected]
+elevation_m = 3966.9
+
+[tolerance]
+elevation_m_below = 10.0
+elevation_m_above = 1.0

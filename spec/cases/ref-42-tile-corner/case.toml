@@ -1,0 +1,24 @@
+ref = "REF-42"
+description = "Decoding, sample indexing and bilinear interpolation from four pinned pixels: Tile corner in the Lauterbrunnen valley"
+rules = ["DOM-8", "ELEV-2", "ELEV-5"]
+kind = "elevation"
+dem = []
+
+[input]
+lat = 46.55886
+lon = 7.91016
+zoom = 12
+samples = [
+  { tile = "12/2137/1447", column = 511, row = 511, rgb = "#846400" },
+  { tile = "12/2138/1447", column = 0, row = 511, rgb = "#846E00" },
+  { tile = "12/2137/1448", column = 511, row = 0, rgb = "#846A80" },
+  { tile = "12/2138/1448", column = 0, row = 0, rgb = "#847400" },
+]
+
+[expected]
+elevation_m = 1132.35
+sample_heights_m = [1124.0, 1134.0, 1130.5, 1140.0]
+
+[tolerance]
+elevation_m = 0.01
+# sample_heights_m: exact (decoding is exact, ELEV-2)

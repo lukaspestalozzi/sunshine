@@ -1,0 +1,16 @@
+ref = "REF-37"
+description = "Zoom-12 elevation: Mürren"
+rules = ["DOM-8", "ELEV-5"]
+kind = "elevation"
+dem = ["T-ELE"]
+
+[input]
+lat = 46.5590
+lon = 7.8920
+zoom = 12
+
+[expected]
+elevation_m = 1634.4
+
+[tolerance]
+elevation_m = 1.0

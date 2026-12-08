@@ -1,0 +1,17 @@
+ref = "REF-15"
+description = "Day length at Interlaken on 21 June"
+rules = ["DOM-23", "SUN-5"]
+kind = "sun-events"
+dem = []
+
+[input]
+lat = 46.6863
+lon = 7.8632
+date = "2025-06-21"
+zone = "Europe/Zurich"
+
+[expected]
+day_length_minutes = 951  # 15 h 51 min
+
+[tolerance]
+day_length_minutes = 2

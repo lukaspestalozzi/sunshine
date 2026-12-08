@@ -1,0 +1,18 @@
+ref = "REF-46"
+description = "The eye is 1.7 m above the ground"
+rules = ["HOR-2"]
+kind = "horizon"
+dem = []
+
+[input]
+lat = 46.6863
+lon = 7.8632
+
+[input.terrain]
+ground_m = 100.0
+
+[expected]
+eye_m = 101.7
+
+[tolerance]
+# eye_m: exact (B.6)
