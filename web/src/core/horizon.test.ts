@@ -1,0 +1,136 @@
+import { describe, expect, it } from 'vitest';
+import { CURV, heightBound } from './geo';
+import { bandSamples, boundTangent, computeProfile, GRID, type HorizonProfile } from './horizon';
+import { fnTerrain } from './test-terrain';
+import { TileHeights, type Terrain } from './terrain';
+
+const LAT = 46.6863;
+const LON = 7.8632;
+const deg = (r: number) => (r * 180) / Math.PI;
+const inSector = (b: number, from: number, to: number) => b >= from && b <= to;
+
+describe('sample distances (HOR-4)', () => {
+  it('are half a pixel of each band zoom apart and end with 150 km', () => {
+    const bands = bandSamples(LAT);
+    expect(bands.map((b) => b.zoom)).toEqual([14, 12, 11, 10]);
+    expect(bands[0].dist[0]).toBe(5);
+    expect(bands[1].dist[0]).toBe(1500);
+    const s14 = bands[0].dist[1] - bands[0].dist[0];
+    expect(s14).toBeCloseTo((2 * Math.PI * 6_371_000 * Math.cos((LAT * Math.PI) / 180)) / (2 ** 14 * 512) / 2, 9);
+    expect(bands[0].dist[bands[0].dist.length - 1]).toBeLessThan(1500);
+    const last = bands[3].dist;
+    expect(last[last.length - 1]).toBe(150_000);
+    expect(last[last.length - 2]).toBeLessThan(150_000);
+  });
+});
+
+describe('the upper bound (HOR-7)', () => {
+  it('is maximal at the gap while the eye is below H', () => {
+    expect(deg(Math.atan(boundTangent(20_000, 500, 4810)))).toBeCloseTo(12.088, 2);
+    expect(deg(Math.atan(boundTangent(20_000, 2500, 4810)))).toBeCloseTo(6.51, 2);
+  });
+  it('is maximal at √((eye − H)/c) above H, clamped to the gap', () => {
+    const eye = 4812;
+    const star = Math.sqrt((eye - 4810) / CURV);
+    expect(boundTangent(10, eye, 4810)).toBeCloseTo((4810 - eye) / star - CURV * star, 12);
+    expect(boundTangent(star + 1000, eye, 4810)).toBeCloseTo((4810 - eye) / (star + 1000) - CURV * (star + 1000), 12);
+  });
+  it('bounds f(d) for every d at or beyond (property)', () => {
+    for (const eye of [500, 2500, 4812, 6000]) {
+      for (let d = 10; d < 150_000; d *= 1.7) {
+        const b = boundTangent(d, eye, 4810);
+        for (let x = d; x <= 150_000; x *= 1.05) expect((4810 - eye) / x - CURV * x).toBeLessThanOrEqual(b + 1e-12);
+      }
+    }
+  });
+});
+
+describe('horizon profile on analytic terrain (HOR-1 to HOR-7)', () => {
+  it('sees a ridge with curvature and refraction (REF-43 form)', async () => {
+    const t = fnTerrain(60, LON, (d, b) => (d < 5 ? 500 : d >= 5000 && d < 5100 && inSector(b, 170, 190) ? 501.7 + 1000 : 500));
+    const p = (await computeProfile(t, 60, LON, { indices: [720] }))!;
+    expect(p.eye).toBeCloseTo(501.7, 9);
+    expect(p.angle[720]).toBeCloseTo(11.29, 1);
+    expect(p.complete[720]).toBe(1);
+  });
+
+  it('gives −0.039° over a flat plain (REF-45 form), with or without early termination', async () => {
+    const t = fnTerrain(LAT, LON, () => 500);
+    const a = (await computeProfile(t, LAT, LON, { indices: [0, 360] }))!;
+    const b = (await computeProfile(t, LAT, LON, { indices: [0, 360], exhaustive: true }))!;
+    expect(a.angle[360]).toBeCloseTo(-0.039, 3);
+    expect(a.angle[0]).toBe(b.angle[0]);
+  });
+
+  it('keeps the lower bound past a gap and bounds it above (REF-48, REF-49 forms)', async () => {
+    const make = (extra: boolean) =>
+      fnTerrain(LAT, LON, (d, b) => {
+        if (inSector(b, 80, 100) && d >= 20_000 && d < 25_000) return null;
+        if (d < 5) return 498.3;
+        if (inSector(b, 80, 100) && d >= 5000 && d < 10_000) return 500 + d * Math.tan((2 * Math.PI) / 180) + CURV * d * d;
+        if (extra && inSector(b, 80, 100) && d >= 30_000 && d < 30_100) return 500 + d * Math.tan((6 * Math.PI) / 180) + CURV * d * d;
+        return 498.3;
+      });
+    const p = (await computeProfile(make(false), LAT, LON, { indices: [360, 0] }))!;
+    expect(p.complete[360]).toBe(0);
+    expect(p.angle[360]).toBeCloseTo(2, 1);
+    expect(Math.abs(p.upper[360] - 12.09)).toBeLessThan(0.05);
+    expect(p.complete[0]).toBe(1);
+    const q = (await computeProfile(make(true), LAT, LON, { indices: [360] }))!;
+    expect(Math.abs(q.angle[360] - 6)).toBeLessThan(0.05);
+  });
+
+  it('is complete when a near ridge hides the gap (REF-47 form)', async () => {
+    const t = fnTerrain(LAT, LON, (d, b) => {
+      if (inSector(b, 170, 190) && d >= 40_000 && d < 66_800) return null;
+      if (inSector(b, 170, 190) && d >= 1000 && d < 1100) return 501.7 + d * Math.tan(Math.PI / 6) + CURV * d * d;
+      return 500;
+    });
+    const p = (await computeProfile(t, LAT, LON, { indices: [720] }))!;
+    expect(p.complete[720]).toBe(1);
+    expect(Math.abs(p.angle[720] - 30)).toBeLessThan(0.05);
+  });
+
+  it('has no profile without the ground height (HOR-8)', async () => {
+    const t = fnTerrain(LAT, LON, (d) => (d < 5 ? null : 500));
+    expect(await computeProfile(t, LAT, LON)).toBeNull();
+  });
+
+  it('gives the same profile with and without early termination on rough terrain (property)', async () => {
+    const t = fnTerrain(LAT, LON, (d, b) => 600 + 900 * Math.sin(d / 1700 + b / 7) * Math.cos(d / 5300 - b / 3) + (d > 60_000 ? 1500 : 0));
+    const idx = Array.from({ length: 24 }, (_, i) => i * 60 + 7);
+    const a = (await computeProfile(t, LAT, LON, { indices: idx }))!;
+    const b = (await computeProfile(t, LAT, LON, { indices: idx, exhaustive: true }))!;
+    for (const i of idx) {
+      expect(a.angle[i]).toBe(b.angle[i]);
+      expect(a.complete[i]).toBe(b.complete[i]);
+    }
+  });
+});
+
+describe('tile loading of a profile', () => {
+  it('loads only the tiles its rays read, then completes', async () => {
+    const loads: string[][] = [];
+    const held = new Map<string, Float32Array>();
+    const size = 512;
+    const heights = new TileHeights({ tile: (z, x, y) => held.get(`${z}/${x}/${y}`) }, size);
+    const t: Terrain = {
+      usesTiles: true,
+      tilesFor: () => ['14/8549/5783'],
+      async load(keys) {
+        loads.push(keys);
+        for (const k of keys) held.set(k, new Float32Array(size * size).fill(k.startsWith('14/') ? 500 : 3000));
+        heights.reset();
+      },
+      heightAt: (z, la, lo) => heights.heightAt(z, la, lo),
+      heightAtMerc: (z, mx, my, w) => heights.heightAtMerc(z, mx, my, w),
+    };
+    const p = (await computeProfile(t, LAT, LON)) as HorizonProfile;
+    expect(p.angle.length).toBe(GRID);
+    // A uniform wall of 3000 m from 1.5 km on: every ray stops early in the zoom-12 band.
+    const keys = loads.flat();
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(keys.some((k) => k.startsWith('11/') || k.startsWith('10/'))).toBe(false);
+    expect(heightBound(LAT, LON)).toBe(4810);
+  });
+});
