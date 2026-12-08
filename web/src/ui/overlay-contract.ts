@@ -34,6 +34,8 @@ export interface OverlayHost {
   cores(): number;
   /** Called by the overlay whenever what it shows changed: the notice, the strip, the progress. */
   changed(): void;
+  /** Whether the `Agreement check` debug switch is on (DEBUG-1, DEBUG-7). */
+  agreementCheckOn?(): boolean;
   /** Records elevation tiles read by an overlay computation (DEBUG-5; the tests count them). */
   recordReads(reads: { key: string; source: string }[]): void;
 }
@@ -56,6 +58,10 @@ export interface OverlayController {
   networkReturned(): void;
   /** The map screen is shown again after a page, or the page became visible (UI-3, SHADE-12). */
   visibilityChanged(visible: boolean): void;
+  /** The `Agreement check` switch changed (DEBUG-7: off cancels a running check at once). */
+  agreementSwitched?(on: boolean): void;
+  /** The tests' CI timings of the overlay (SEAMS.md `timed`). */
+  timed?(name: string): Promise<number>;
   /** The status card's notice (SHADE-7, SHADE-11), or null for none. */
   notice(): string | null;
   /**

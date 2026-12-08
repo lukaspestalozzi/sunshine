@@ -39,8 +39,27 @@ export class ElevationAdapter {
     this.client = new TileClient(this.provider, { maxTiles: 8 });
   }
 
+  private heartbeat: ReturnType<typeof setTimeout> | null = null;
+
+  /**
+   * While WEB-22's windows hold requests back, a timer less than 1 s ahead stays pending, so that
+   * the page's clock is seen to have work due until the window frees (it changes nothing itself;
+   * the limiter starts the requests at their time).
+   */
+  private keepAlive(): void {
+    if (this.heartbeat !== null) return;
+    const tick = () => {
+      this.heartbeat = null;
+      if (this.source.limiter.waiting > 0) this.heartbeat = setTimeout(tick, 900);
+    };
+    this.heartbeat = setTimeout(tick, 900);
+  }
+
   private async fetch(id: number, key: string): Promise<void> {
     this.inFlight++;
+    queueMicrotask(() => {
+      if (this.source.limiter.waiting > 0) this.keepAlive();
+    });
     let reply: AdapterToWorker;
     try {
       const r = await this.source.fetch(key);

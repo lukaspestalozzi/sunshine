@@ -234,6 +234,7 @@ export class MapScreen {
       cores: () => navigator.hardwareConcurrency || 1,
       changed: () => app.changed(),
       recordReads: (reads) => elevationReadLog.push(...reads),
+      agreementCheckOn: () => app.s.debugAgreement,
     };
     this.overlay = (overlayFactory ?? ((h) => new StubOverlay(h)))(host);
 
@@ -259,6 +260,7 @@ export class MapScreen {
         this.overlay.resolutionChanged();
       }
       if (s2.overlayOpacity !== old.overlayOpacity) this.overlay.opacityChanged();
+      if (s2.debugAgreement !== old.debugAgreement) this.overlay.agreementSwitched?.(s2.debugAgreement);
     });
     this.render();
   }

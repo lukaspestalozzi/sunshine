@@ -179,7 +179,7 @@ export class TimeTape {
       this.opts.onGesture?.();
       e.preventDefault();
     });
-    el.addEventListener('pointermove', (e) => {
+    const onMove = (e: PointerEvent) => {
       const d = this.drag;
       if (!d || d.id !== e.pointerId) return;
       const dx = e.clientX - d.x0;
@@ -188,11 +188,15 @@ export class TimeTape {
       d.samples.push({ x: e.clientX, t: performance.now() });
       if (d.samples.length > 8) d.samples.shift();
       this.moveTo(d.view0 - dx / PT_PER_MS);
-    });
+    };
+    el.addEventListener('pointermove', onMove);
+    // Raw updates come at once; `pointermove` may wait for the next frame.
+    if ('onpointerrawupdate' in window) el.addEventListener('pointerrawupdate' as 'pointermove', onMove);
     const end = (e: PointerEvent) => {
       const d = this.drag;
       if (!d || d.id !== e.pointerId) return;
       this.drag = null;
+      if (!d.moved && Math.abs(e.clientX - d.x0) >= 4) d.moved = true;
       if (!d.moved) {
         // Tap: the step nearest to the time under the tapped point (TIME-10).
         const r = this.el.getBoundingClientRect();
@@ -203,6 +207,8 @@ export class TimeTape {
         this.invalidate();
         return;
       }
+      // The lift's own position ends the drag first.
+      if (Math.abs(e.clientX - d.x0) >= 4) this.moveTo(d.view0 - (e.clientX - d.x0) / PT_PER_MS);
       d.samples.push({ x: e.clientX, t: performance.now() });
       // The speed of the last 60 ms; movements all at one instant, or held still, have none.
       const b = d.samples[d.samples.length - 1];
