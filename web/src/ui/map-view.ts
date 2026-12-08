@@ -184,8 +184,8 @@ export class MapView {
       }
     });
     // `pointerrawupdate` comes at once for every movement; `pointermove` may wait for the next frame.
-    const moveEvent = 'onpointerrawupdate' in window ? 'pointerrawupdate' : 'pointermove';
-    el.addEventListener(moveEvent as 'pointermove', (e: PointerEvent) => {
+    // Both are handled (movements are applied as positions, so a repeated one changes nothing).
+    const onMove = (e: PointerEvent) => {
       if (ids.has(e.pointerId)) ids.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (this.pinch && ids.size === 2) {
         this.movePinch(ids);
@@ -203,8 +203,15 @@ export class MapView {
       d.lastY = e.clientY;
       d.samples.push({ x: e.clientX, y: e.clientY, t: performance.now() });
       if (d.samples.length > 8) d.samples.shift();
-    });
+    };
+    el.addEventListener('pointermove', onMove);
+    if ('onpointerrawupdate' in window) el.addEventListener('pointerrawupdate' as 'pointermove', onMove);
     const up = (e: PointerEvent) => {
+      // The lift's own position ends the movement first.
+      if (ids.has(e.pointerId)) {
+        ids.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (this.pinch && ids.size === 2) this.movePinch(ids);
+      }
       ids.delete(e.pointerId);
       if (ids.size < 2) this.pinch = null;
       const d = this.drag;
@@ -273,10 +280,9 @@ export class MapView {
   /** Moves the map content by a screen offset at once: the map follows the finger exactly (MAP-1). */
   private panPixels(dx: number, dy: number): void {
     if (!dx && !dy) return;
-    const c = this.map.getCanvas();
-    const cx = c.clientWidth / 2;
-    const cy = c.clientHeight / 2;
-    this.map.jumpTo({ center: this.map.unproject([cx - dx, cy - dy]) });
+    // The centre's own screen point (the canvas's size may lag behind the transform's).
+    const c = this.map.project(this.map.getCenter());
+    this.map.jumpTo({ center: this.map.unproject([c.x - dx, c.y - dy]) });
   }
 
   /**
