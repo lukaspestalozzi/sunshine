@@ -35,3 +35,15 @@
 - TIME-5 range tested at its two ends only.
 - HOR-10 reuse of 4 recent locations (SHOULD) not tested; "not recomputed on network return" checked by no request only.
 - MAP-10 ` ,  ` and PSUN-9 ` Sunshine  ` read as markup artefacts: `, ` and `Sunshine `.
+
+## Scenario author: location, search, settings, about, debug
+- iOS asks once: "refused, would ask again" scenarios tagged @android @web.
+- location-notice text: contains for apps, exact on web.
+- DEBUG-3 example literal incl. `Memory –` (launch with Mapterhorn delayed 60 s).
+- Horizon/Sun periods lines stay `–` without a profile.
+- Agreement 49/50 not arrangeable: 50/50 and 0/0 covered.
+- `Reused 50 %` (±2 %) tested although SHADE-14 reuse is SHOULD.
+- SRCH-24 examples at ±0.000001° vs SRCH-27 ±0.0001°; SRCH-15 distance examples assume an exact crosshair.
+- Attribution line shown under the coordinates entry; Turkish lower-casing tested.
+- No case for typed decimal degrees.
+- SET-12 "no computation" shown by no requests.
