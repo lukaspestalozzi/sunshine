@@ -412,8 +412,8 @@ export class OverlayScheduler {
   }
 
   /** The selected time's computation is running (not only waiting for a server). */
-  computing(): boolean {
-    return this.sel !== null && this.pool.busy('sel');
+  computing(serverBusy = true): boolean {
+    return this.sel !== null && this.pool.busy('sel', serverBusy);
   }
 
   /** The background part of the day is running or queued (SHADE-12). */
