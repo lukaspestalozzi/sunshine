@@ -1391,7 +1391,7 @@ The crosshair MUST be drawn at the centre of the map in a 32 × 32 pt box: a hor
 - **AND** the map centre is 46.6863, 7.8632 within 0.0001°
 
 ### Requirement: UI-16 Sun line: length
-The sun line MUST start at the crosshair's centre and point towards the sun's azimuth, north up. Its nominal length SHALL be 30 % of the map's shorter side; it MUST end 8 pt before the first floating element it would reach within its nominal length plus 8 pt, but MUST NOT be shorter than 40 pt, passing under an element that begins less than 48 pt from the centre. Lengths that follow from the rules alone are checked within ±0.5 pt, or ±1 pt where the sun's azimuth tolerance (±0.2°, DOM-20) moves the end.
+The sun line MUST start at the crosshair's centre and point towards the sun's azimuth, north up; its nominal length SHALL be 30 % of the map's shorter side. It MUST end 8 pt before the first floating element it would reach within its nominal length plus 8 pt, but MUST NOT be shorter than 40 pt, passing under an element less than 48 pt away. Lengths are checked within ±0.5 pt, or ±1 pt where the sun's azimuth tolerance (±0.2°, DOM-20) moves the end.
 
 #### Scenario: Shorter side 400 pt, an element 60 pt from the centre in the line's direction: 52 pt
 - **PLATFORMS** @android @ios @web
@@ -1902,7 +1902,7 @@ Within its padding the panel MUST hold, top to bottom at its inner width: the da
 - **AND** "sun-panel" cannot be scrolled
 
 ### Requirement: UI-18 Information panel layout: date/time row
-The date/time row MUST hold the date chip, 8 pt, the time chip, free space of at least 8 pt, and `Now` at the right end. When they do not fit on one line, `Now` SHALL move to a second line at its right end; when the two chips still do not fit, the time chip moves to the second line too, at its left. The row grows by 48 pt per line and stays at the top of the panel while the rest scrolls. Widths from text measurement are checked within ±1 pt, other positions within ±0.5 pt, line placement exactly.
+The date/time row MUST hold the date chip, 8 pt, the time chip, at least 8 pt, and `Now` at its right end. When they do not fit on one line, `Now` SHALL move to a second line at its right end; when the chips still do not fit, the time chip moves there too, at its left. The row grows by 48 pt per line and stays at the panel's top while the rest scrolls. Widths from text measurement are checked within ±1 pt, other positions within ±0.5 pt, line placement exactly.
 
 #### Scenario: 360 × 800 pt on the terrain of Interlaken on 2025-12-21 at 12:00: chips, badge and headline
 - **PLATFORMS** @android @ios @web
@@ -2180,3 +2180,1857 @@ The location notices MUST be drawn above every other element of the map screen e
 - **WHEN** the user drags the map by 100 pt right and 0 pt down
 - **AND** the app settles
 - **THEN** the map centre is 46.6863, 7.8460 within 0.0001°
+
+### Requirement: UI-23 Elements that stay uncovered
+At the default text size, in windows at least 360 pt wide and 2 × T + 348 pt tall, the Settings, location and attribution buttons and the toggle MUST lie inside the safe area and overlap nothing; the pill MUST end 8 pt left of the Settings button; nothing floating covers the crosshair's box; the status card covers neither the panel nor the Settings button, the top card neither the toggle nor the panel. In lower windows row 1, row 2 and the offline notice SHALL keep their size and place.
+
+#### Scenario: 360 × 800 pt with every top column item: nothing covers the controls, the crosshair or the panel
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the device is offline
+- **AND** the stored setting "First-run hint" is "dismissed"
+- **AND** the stored setting "Timings" is "on"
+- **AND** the app is launched
+- **AND** the clock advances by 5.5 s
+- **AND** the user taps "overlay-option-sun-shade"
+- **WHEN** the user taps "attribution-button"
+- **THEN** "settings-button" lies inside the safe area
+- **AND** "location-button" lies inside the safe area
+- **AND** "overlay-toggle" lies inside the safe area
+- **AND** "coordinates-label" spans x 8 to 296 pt within 0.5 pt
+- **AND** "settings-button" spans x 304 to 352 pt within 0.5 pt
+- **AND** "settings-button" does not overlap "location-button"
+- **AND** "coordinates-label" does not overlap "overlay-toggle"
+- **AND** "overlay-status-card" does not overlap "settings-button"
+- **AND** "overlay-status-card" does not overlap "sun-panel"
+- **AND** "overlay-status-card" does not overlap "crosshair"
+- **AND** "attribution" does not overlap "overlay-toggle"
+- **AND** "attribution" does not overlap "sun-panel"
+- **AND** "attribution" does not overlap "crosshair"
+- **AND** "debug-box" does not overlap "crosshair"
+- **AND** "offline-notice" does not overlap "crosshair"
+- **AND** "sun-panel" does not overlap "crosshair"
+- **AND** "location-button" does not overlap "sun-panel"
+
+#### Scenario: 360 × 396 pt with T 24, the lowest window of the rule: the buttons stay inside the safe area and off the crosshair
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 396 pt with the insets top 24, bottom 0, left 0 and right 0
+- **AND** the stored setting "First-run hint" is "dismissed"
+- **AND** the app is launched
+- **WHEN** the clock advances by 5.5 s
+- **THEN** "crosshair" spans y 182 to 214 pt within 0.5 pt
+- **AND** "sun-panel" spans y 222 to 396 pt within 0.5 pt
+- **AND** "location-button" spans x 304 to 352 and y 166 to 214 pt within 0.5 pt
+- **AND** the touch box of "attribution-button" spans x 8 to 56 and y 166 to 214 pt within 0.5 pt
+- **AND** "location-button" lies inside the safe area
+- **AND** "attribution-button" lies inside the safe area
+- **AND** "location-button" does not overlap "crosshair"
+- **AND** "attribution-button" does not overlap "crosshair"
+- **AND** "overlay-toggle" does not overlap "crosshair"
+- **AND** "settings-button" does not overlap "overlay-toggle"
+
+#### Scenario: 360 × 300 pt, lower than the rule: row 1, row 2 and the offline notice keep their size and place
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 300 pt
+- **AND** the device is offline
+- **WHEN** the app is launched
+- **THEN** "coordinates-label" spans x 8 to 296 and y 8 to 56 pt within 0.5 pt
+- **AND** "settings-button" spans x 304 to 352 and y 8 to 56 pt within 0.5 pt
+- **AND** "overlay-toggle" spans x 8 to 352 and y 64 to 112 pt within 0.5 pt
+- **AND** "offline-notice" spans y 120 to 150 pt within 0.5 pt
+
+### Requirement: UI-24 Narrow windows
+In a compact window 360 pt wide without side insets, at the default text size, row 1 MUST span x 8–352 (the pill x 8–296, the Settings button x 304–352); the toggle MUST span x 8–352 with two segments of 170 pt and show `Off` and `Sun & shade` each on one line, untruncated; the coordinates MUST fit on one line in each format. `Sun & shade` SHALL wrap onto two lines only in a toggle narrower than 196.4 pt, which then stays 48 pt tall. Positions within ±0.5 pt; line breaks exactly.
+
+#### Scenario: 360 × 800 pt: row 1, the toggle and its one-line labels
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **WHEN** the app is launched
+- **THEN** "coordinates-label" spans x 8 to 296 pt within 0.5 pt
+- **AND** "settings-button" spans x 304 to 352 pt within 0.5 pt
+- **AND** "overlay-toggle" spans x 8 to 352 pt within 0.5 pt
+- **AND** "overlay-option-off" spans x 9.5 to 179.5 pt within 0.5 pt
+- **AND** "overlay-option-sun-shade" spans x 180.5 to 350.5 pt within 0.5 pt
+- **AND** the text of "overlay-option-off" is "Off"
+- **AND** the text of "overlay-option-off" is shown on 1 lines
+- **AND** the text of "overlay-option-sun-shade" is "Sun & shade"
+- **AND** the text of "overlay-option-sun-shade" is shown on 1 lines
+
+#### Scenario: 360 × 800 pt: decimal coordinates fit on one line
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the stored last view is 46.6863, 7.8632 at zoom 12
+- **WHEN** the app is launched
+- **THEN** the text of "coordinates-label" is "46.6863° N, 7.8632° E"
+- **AND** the text of "coordinates-label" is shown on 1 lines
+- **AND** "coordinates-label" is 288 pt wide and 48 pt tall within 0.5 pt
+
+#### Scenario: 360 × 800 pt: degrees, minutes and seconds fit on one line
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the stored setting "Coordinates" is "Degrees, minutes, seconds"
+- **AND** the stored last view is 46.6863, 7.8632 at zoom 12
+- **WHEN** the app is launched
+- **THEN** the text of "coordinates-label" is "46°41′10.7″ N, 7°51′47.5″ E"
+- **AND** the text of "coordinates-label" is shown on 1 lines
+- **AND** "coordinates-label" is 288 pt wide and 48 pt tall within 0.5 pt
+
+#### Scenario: 360 × 800 pt: Swiss grid LV95 fits on one line
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the stored setting "Coordinates" is "Swiss grid LV95"
+- **AND** the stored last view is 46.6863, 7.8632 at zoom 12
+- **WHEN** the app is launched
+- **THEN** the text of "coordinates-label" is "2'632'479, 1'170'652"
+- **AND** the text of "coordinates-label" is shown on 1 lines
+
+#### Scenario: A toggle 184 pt wide, narrower than 196.4 pt: Sun & shade wraps and the toggle stays 48 pt tall
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 200 × 400 pt
+- **WHEN** the app is launched
+- **THEN** "overlay-toggle" is 184 pt wide and 48 pt tall within 0.5 pt
+- **AND** the text of "overlay-option-sun-shade" is shown on 2 lines
+- **AND** line 1 of "overlay-option-sun-shade" is "Sun &"
+- **AND** line 2 of "overlay-option-sun-shade" is "shade"
+- **AND** the text of "overlay-option-off" is shown on 1 lines
+
+#### Scenario: A toggle 204 pt wide, wider than 196.4 pt: Sun & shade stays on one line
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 220 × 440 pt
+- **WHEN** the app is launched
+- **THEN** "overlay-toggle" is 204 pt wide and 48 pt tall within 0.5 pt
+- **AND** the text of "overlay-option-sun-shade" is shown on 1 lines
+
+#### Scenario: 640 × 360 pt without insets (wide, Wr 280 pt): segments of 138 pt, labels on one line
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 640 × 360 pt
+- **WHEN** the app is launched
+- **THEN** "overlay-option-off" spans x 353.5 to 491.5 pt within 0.5 pt
+- **AND** "overlay-option-sun-shade" spans x 492.5 to 630.5 pt within 0.5 pt
+- **AND** the text of "overlay-option-off" is shown on 1 lines
+- **AND** the text of "overlay-option-sun-shade" is shown on 1 lines
+
+#### Scenario: 600 × 960 pt with T 24 (W and Wr 260 pt): segments of 128 pt, Sun & shade on one line
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 600 × 960 pt with the insets top 24, bottom 0, left 0 and right 0
+- **WHEN** the app is launched
+- **THEN** "overlay-option-off" spans x 333.5 to 461.5 pt within 0.5 pt
+- **AND** "overlay-option-sun-shade" spans x 462.5 to 590.5 pt within 0.5 pt
+- **AND** the text of "overlay-option-sun-shade" is shown on 1 lines
+
+### Requirement: UI-25 Nothing else on the map
+The map screen MUST NOT show zoom buttons, a compass, a scale bar or a map provider's logo. Its only attribution SHALL be the attribution card and its button, or the first-run hint holding the same lines.
+
+#### Scenario: The attribution is the card at launch, then its button
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the stored setting "First-run hint" is "dismissed"
+- **AND** the app is launched
+- **AND** "attribution" is shown
+- **AND** "attribution-button" is not shown
+- **WHEN** the clock advances by 5.5 s
+- **THEN** "attribution" is not shown
+- **AND** "attribution-button" is shown
+
+#### Scenario: Manual check: no zoom buttons, compass, scale bar or provider logo on the map
+- **PLATFORMS** @android @ios @web
+- **GIVEN** Sunshine on the platform's reference device, launched with `First-run hint` dismissed, the map at map zoom 12 over Interlaken
+- **WHEN** the person waits 6 s, then pans, pinches to map zoom 15, tries to rotate and tilt the map with two fingers, and taps the map once
+- **THEN** at every moment the map screen shows only the crosshair, the sun line, the search pill, the Settings button, the overlay toggle, the information panel, the location button and the attribution card or its `info` button; no zoom buttons, no compass or north arrow, no scale bar and no logo or attribution text of a map provider or map library appear anywhere on the map
+
+### Requirement: UI-50 Map attribution: card
+The attribution card MUST be the top card, holding the two lines of ABOUT-1 in Small Ink, 16 pt per text line, its links underlined Ink. A line that does not fit SHALL break right after the `|` of its separator, and a part that still does not fit wraps between words. Line breaks are checked exactly, heights and positions within ±0.5 pt.
+
+#### Scenario: 360 × 800 pt: three lines, 64 pt, y 144–208 at launch
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the stored setting "First-run hint" is "dismissed"
+- **WHEN** the app is launched
+- **THEN** "attribution" spans x 8 to 352 and y 144 to 208 pt within 0.5 pt
+- **AND** the text of "attribution" is shown on 3 lines
+- **AND** line 1 of "attribution" is "Map data: © OpenStreetMap contributors, SRTM |"
+- **AND** line 2 of "attribution" is "Map style: © OpenTopoMap (CC-BY-SA)"
+- **AND** line 3 of "attribution" is "Elevation: © Mapterhorn and its sources"
+- **AND** the text of "attribution" is set in "Atkinson Hyperlegible Next" at 12 pt with weight 600
+
+#### Scenario: Inner width 254 pt: four lines and 80 pt
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 732 × 800 pt with the insets top 0, bottom 0, left 48 and right 0
+- **AND** the stored setting "First-run hint" is "dismissed"
+- **WHEN** the app is launched
+- **THEN** "attribution" spans x 56 to 334 and y 64 to 144 pt within 0.5 pt
+- **AND** the text of "attribution" is shown on 4 lines
+- **AND** line 1 of "attribution" is "Map data: © OpenStreetMap contributors,"
+- **AND** line 2 of "attribution" is "SRTM |"
+- **AND** line 3 of "attribution" is "Map style: © OpenTopoMap (CC-BY-SA)"
+- **AND** line 4 of "attribution" is "Elevation: © Mapterhorn and its sources"
+
+#### Scenario: A compact window 536 pt wide: the first line fits whole and the card is 48 pt tall
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 536 × 900 pt
+- **AND** the stored setting "First-run hint" is "dismissed"
+- **WHEN** the app is launched
+- **THEN** "attribution" spans x 8 to 528 and y 120 to 168 pt within 0.5 pt
+- **AND** the text of "attribution" is shown on 2 lines
+- **AND** line 1 of "attribution" is "Map data: © OpenStreetMap contributors, SRTM | Map style: © OpenTopoMap (CC-BY-SA)"
+- **AND** line 2 of "attribution" is "Elevation: © Mapterhorn and its sources"
+
+### Requirement: UI-50 Map attribution: when the card and the button are shown
+The card MUST be shown as ABOUT-1 specifies, unless the first-run hint is shown, which holds the same lines; taps on the card and its links SHALL NOT collapse it; time spent on pages counts towards the 5 s; after `Got it` the attribution is collapsed. The attribution button MUST be shown only while the card is collapsed and no first-run hint is shown; a tap shows the card again, expanded, collapsing 5 s after the tap. Web: the card is shown at every page load.
+
+#### Scenario: At a launch of the app the card is shown expanded
+- **PLATFORMS** @android @ios
+- **GIVEN** the stored setting "First-run hint" is "dismissed"
+- **AND** the app is launched
+- **AND** the clock advances by 6.0 s
+- **WHEN** the user closes the app
+- **AND** the app is launched
+- **THEN** "attribution" is shown
+- **AND** "attribution-button" is not shown
+
+#### Scenario: On the website the card is shown expanded at every page load
+- **PLATFORMS** @web
+- **GIVEN** the stored setting "First-run hint" is "dismissed"
+- **AND** the app is launched
+- **AND** the clock advances by 6.0 s
+- **AND** "attribution" is not shown
+- **WHEN** the page is reloaded
+- **THEN** "attribution" is shown
+- **AND** "attribution-button" is not shown
+
+#### Scenario: Taps on the card and on its links do not collapse it; 5 s after it was shown it collapses
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the stored setting "First-run hint" is "dismissed"
+- **AND** the app is launched
+- **WHEN** the user taps "attribution"
+- **AND** the user taps the link "OpenStreetMap" in "attribution"
+- **THEN** the link "https://www.openstreetmap.org/copyright" was opened outside the app
+- **AND** "attribution" is still shown after 4.9 s
+- **AND** "attribution" disappears within 0.2 s
+- **AND** "attribution-button" is shown
+
+#### Scenario: The first map gesture collapses the card to its button
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the stored setting "First-run hint" is "dismissed"
+- **AND** the app is launched
+- **WHEN** the user drags the map by 50 pt right and 0 pt down
+- **THEN** "attribution" is not shown
+- **AND** "attribution-button" is shown
+
+#### Scenario: The button shows the card again, which collapses 5 s after the tap
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the stored setting "First-run hint" is "dismissed"
+- **AND** the app is launched
+- **AND** the clock advances by 10.0 s
+- **WHEN** the user taps "attribution-button"
+- **THEN** "attribution" is shown
+- **AND** "attribution-button" is not shown
+- **AND** "attribution" is still shown after 4.9 s
+- **AND** "attribution" disappears within 0.2 s
+- **AND** "attribution-button" is shown
+
+#### Scenario: No button while the first-run hint holds the lines; after Got it the attribution is collapsed
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the app is launched
+- **AND** the clock advances by 10.0 s
+- **AND** "first-run-hint" is shown
+- **AND** "attribution-button" is not shown
+- **AND** "attribution" is not shown
+- **WHEN** the user taps "first-run-hint-got-it"
+- **THEN** "first-run-hint" is not shown
+- **AND** "attribution" is not shown
+- **AND** "attribution-button" is shown
+
+### Requirement: UI-51 State badge
+The state badge MUST be a fully rounded pill 28 pt tall, its text in Badge, centred, and as wide as it would be for `Unknown` at the same text size (79.5 pt at the default text size). It SHALL be `Sun` on Sun with Ink text, `Shade` on Shade with Paper text, `Night` on Night with Paper text, `Unknown` on Fog with Ink text and a 1 pt Ink outline, and `…` on Fog with Ink text without outline. Widths from text measurement within ±1 pt; pixel colours within 8 per channel.
+
+#### Scenario: Sun: a Sun pill 79.5 pt wide
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the text of "sun-state" is "Sun"
+- **AND** "sun-state" spans x 16 to 95.5 and y 698 to 726 pt within 1 pt
+- **AND** the pixel of "sun-state" at 6, 14 pt has the colour "#FFC400" within 8 per channel
+- **AND** the text of "sun-state" is set in "Atkinson Hyperlegible Next" at 14 pt with weight 700
+
+#### Scenario: Shade: a Shade pill of the same width
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the horizon of every location is a complete 30.0° at every azimuth
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the text of "sun-state" is "Shade"
+- **AND** "sun-state" is 79.5 pt wide and 28 pt tall within 1 pt
+- **AND** the pixel of "sun-state" at 6, 14 pt has the colour "#3A6496" within 8 per channel
+
+#### Scenario: Night: a Night pill of the same width
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the current time is "2025-12-21 02:00"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the text of "sun-state" is "Night"
+- **AND** "sun-state" is 79.5 pt wide and 28 pt tall within 1 pt
+- **AND** the pixel of "sun-state" at 6, 14 pt has the colour "#0E1B2C" within 8 per channel
+
+#### Scenario: Unknown: a Fog pill with an Ink outline
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the server "tiles.mapterhorn.com" fails every request with a network error
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the text of "sun-state" is "Unknown"
+- **AND** "sun-state" is 79.5 pt wide and 28 pt tall within 1 pt
+- **AND** the pixel of "sun-state" at 6, 14 pt has the colour "#E1E6EB" within 8 per channel
+- **AND** the pixel of "sun-state" at 0.25, 14 pt has the colour "#14202B" within 16 per channel
+
+#### Scenario: Not computed yet: a Fog pill without an outline
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the server "tiles.mapterhorn.com" answers every request after 60 s
+- **WHEN** the app is launched
+- **THEN** the text of "sun-state" is "…"
+- **AND** "sun-state" is 79.5 pt wide and 28 pt tall within 1 pt
+- **AND** the pixel of "sun-state" at 6, 14 pt has the colour "#E1E6EB" within 8 per channel
+- **AND** the pixel of "sun-state" at 0.25, 14 pt has the colour "#E1E6EB" within 16 per channel
+
+### Requirement: UI-26 Page frame
+Each page MUST fill the window with Paper, behind the system bars, its content inside the safe area. Its top bar MUST be 64 pt tall with 4 pt padding left and right and a 1 pt Rule line below, holding the back arrow `arrow_back` (48 × 48 pt, described `Back`) and the title in Title Ink, fixed while the content scrolls. The content SHALL have 16 pt padding and a width of min(600 pt, w − L − R − 32 pt), centred on windows wider than 632 pt. Positions are checked within ±0.5 pt.
+
+#### Scenario: 360 × 800 pt: the Settings page's frame
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the app is launched
+- **WHEN** the user taps "settings-button"
+- **THEN** "settings-page" spans x 0 to 360 and y 0 to 800 pt within 0.5 pt
+- **AND** the pixel of "settings-page" at 180, 4 pt has the colour "#FFFFFF" within 2 per channel
+- **AND** the touch box of "settings-back" spans x 4 to 52 and y 32 to 80 pt within 0.5 pt
+- **AND** "settings-back" shows the icon "arrow_back"
+- **AND** the accessible name of "settings-back" is "Back"
+- **AND** the text of "settings-title" is "Settings"
+- **AND** the text of "settings-title" is set in "Atkinson Hyperlegible Next" at 23 pt with weight 700
+- **AND** the pixel at 180, 88.25 pt has the colour "#C5CDD5" within 8 per channel
+- **AND** "setting-coordinates" spans x 16 to 344 pt within 0.5 pt
+
+#### Scenario: 1280 × 800 pt: the content is 600 pt wide and centred, the back arrow at the window's left end
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 1280 × 800 pt
+- **AND** the app is launched
+- **WHEN** the user taps "settings-button"
+- **THEN** "setting-coordinates" spans x 340 to 940 pt within 0.5 pt
+- **AND** the touch box of "settings-back" spans x 4 to 52 and y 8 to 56 pt within 0.5 pt
+
+#### Scenario: The top bar stays fixed while the content scrolls
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the app is launched
+- **AND** the user taps "settings-button"
+- **WHEN** the user scrolls "settings-page" by 300 pt
+- **THEN** the scroll position of "settings-page" is 300 pt within 0.5 pt
+- **AND** the touch box of "settings-back" spans x 4 to 52 and y 32 to 80 pt within 0.5 pt
+- **AND** "settings-title" is shown
+
+#### Scenario: The Custom resolution page's top bar
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the stored setting "Shade resolution" is "Custom"
+- **AND** the app is launched
+- **AND** the user taps "settings-button"
+- **WHEN** the user taps "setting-custom-resolution"
+- **THEN** the touch box of "custom-resolution-back" spans x 4 to 52 and y 32 to 80 pt within 0.5 pt
+- **AND** the accessible name of "custom-resolution-back" is "Back"
+- **AND** the text of "custom-resolution-title" is "Custom resolution"
+- **AND** "custom-sun-shade-cell" spans x 16 to 344 pt within 0.5 pt
+
+#### Scenario: The Offline page's top bar
+- **PLATFORMS** @android @ios
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the app is launched
+- **AND** the user taps "settings-button"
+- **WHEN** the user taps "settings-offline-maps"
+- **THEN** the touch box of "offline-back" spans x 4 to 52 and y 32 to 80 pt within 0.5 pt
+- **AND** the accessible name of "offline-back" is "Back"
+- **AND** the text of "offline-title" is "Offline maps"
+- **AND** the text of "offline-title" is set in "Atkinson Hyperlegible Next" at 23 pt with weight 700
+
+### Requirement: UI-27 Settings page structure
+Below the top bar the Settings page MUST show, in the apps, first `Offline maps` without a section heading, then the sections `Display`, `Map`, `Calculation`, `Storage`, `Debug` and `About`, each starting with its name in Heading Ink. Choice entries SHALL show the label in Body Ink over the value in Secondary Slate; switch entries a label and a switch; link entries `chevron_right`; notes Secondary Slate; buttons outlined and left-aligned; About lines Body Ink.
+
+#### Scenario: The apps' Settings page lists Offline maps, then the six sections in order
+- **PLATFORMS** @android @ios
+- **GIVEN** the app is launched
+- **WHEN** the user taps "settings-button"
+- **THEN** the screen reader reads the children of "settings-page" in the order "settings-offline-maps, settings-section-display, setting-coordinates, setting-keep-screen-on, settings-section-map, setting-start-at, setting-overlay-opacity, settings-section-calculation, setting-shade-resolution, settings-section-storage, setting-browsed-limit, setting-browsed-limit-note, clear-browsed-button, setting-reuse-searches, setting-reuse-searches-note, clear-saved-button, settings-section-debug, debug-switch-timings, debug-switch-tiles, debug-switch-day-state, debug-switch-agreement, settings-section-about, about-version, about-licence, about-map-attribution, about-elevation-attribution, about-search-attribution, about-icons, about-font"
+
+#### Scenario: The website's Settings page starts with Display and lists the sections in order
+- **PLATFORMS** @web
+- **GIVEN** the app is launched
+- **WHEN** the user taps "settings-button"
+- **THEN** the screen reader reads the children of "settings-page" in the order "settings-section-display, setting-coordinates, settings-section-map, setting-start-at, setting-overlay-opacity, settings-section-calculation, setting-shade-resolution, settings-section-storage, setting-reuse-searches, setting-reuse-searches-note, clear-saved-button, settings-section-debug, debug-switch-timings, debug-switch-tiles, debug-switch-day-state, debug-switch-agreement, settings-section-about, about-version, about-licence, about-map-attribution, about-elevation-attribution, about-search-attribution, about-icons, about-font"
+- **AND** "settings-offline-maps" is not shown
+
+#### Scenario: Section headings, choice entries, notes and buttons use their roles
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the app is launched
+- **WHEN** the user taps "settings-button"
+- **THEN** the text of "settings-section-display" is "Display"
+- **AND** the text of "settings-section-display" is set in "Atkinson Hyperlegible Next" at 16 pt with weight 700
+- **AND** the accessible role of "settings-section-display" is "heading"
+- **AND** the text of "setting-coordinates" is "Coordinates Decimal"
+- **AND** "setting-coordinates" spans x 16 to 344 pt within 0.5 pt
+- **AND** the text of "setting-reuse-searches-note" is "A search repeated within this time is answered without a request."
+- **AND** the text of "setting-reuse-searches-note" is set in "Atkinson Hyperlegible Next" at 14 pt with weight 400
+- **AND** the text of "clear-saved-button" is "Clear saved places"
+- **AND** the text of "clear-saved-button" is set in "Atkinson Hyperlegible Next" at 15 pt with weight 600
+
+#### Scenario: A switch entry toggles from a tap anywhere on its row
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the app is launched
+- **AND** the user taps "settings-button"
+- **AND** "debug-switch-timings" is not selected
+- **WHEN** the user taps "debug-switch-timings" at -100 pt right of its centre
+- **THEN** "debug-switch-timings" is selected
+- **AND** the text of "debug-switch-timings" is "Timings"
+- **AND** the accessible role of "debug-switch-timings" is "switch"
+
+#### Scenario: The slider entry shows its label and value, the link entry its chevron
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the stored setting "Shade resolution" is "Custom"
+- **AND** the app is launched
+- **WHEN** the user taps "settings-button"
+- **THEN** the text of "setting-overlay-opacity-value" is "60 %"
+- **AND** the text of "setting-overlay-opacity" contains "Overlay opacity"
+- **AND** the text of "setting-custom-resolution" is "Custom resolution"
+- **AND** "setting-custom-resolution" shows the icon "chevron_right"
+
+#### Scenario: The Offline maps entry shows its icon, label, line and chevron
+- **PLATFORMS** @android @ios
+- **GIVEN** the app is launched
+- **WHEN** the user taps "settings-button"
+- **THEN** the text of "settings-offline-maps" is "Offline maps Download areas to use without a connection"
+- **AND** "settings-offline-maps" shows the icon "download_for_offline"
+- **AND** "settings-offline-maps" shows the icon "chevron_right"
+
+#### Scenario: About lines are Body text, a link line opens its address
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the app's version name is "1.2.3"
+- **AND** the app is launched
+- **AND** the user taps "settings-button"
+- **WHEN** the user taps "about-version"
+- **THEN** the text of "about-version" is "Sunshine 1.2.3"
+- **AND** the text of "about-version" is set in "Atkinson Hyperlegible Next" at 16 pt with weight 400
+- **AND** no link was opened
+- **WHEN** the user taps "about-search-attribution"
+- **THEN** the link "https://photon.komoot.io/" was opened outside the app
+
+### Requirement: UI-28 Choice dialog
+The choice dialog of a choice entry MUST be titled with the entry's label and list one row per option, each at least 48 pt tall, with a radio button, a 16 pt gap and the option's text in Body Ink. The dialog SHALL have a `Cancel` text button and look as UI-38 specifies for dialogs.
+
+#### Scenario: The Coordinates dialog lists its three options with the selected one marked
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the app is launched
+- **AND** the user taps "settings-button"
+- **WHEN** the user taps "setting-coordinates"
+- **THEN** the text of "choice-dialog" contains "Coordinates"
+- **AND** the text of "choice-option-decimal" is "Decimal"
+- **AND** the text of "choice-option-degrees-minutes-seconds" is "Degrees, minutes, seconds"
+- **AND** the text of "choice-option-swiss-grid-lv95" is "Swiss grid LV95"
+- **AND** "choice-option-decimal" is selected
+- **AND** "choice-option-swiss-grid-lv95" is not selected
+- **AND** the accessible role of "choice-option-decimal" is "radio button"
+- **AND** the text of "choice-option-decimal" is set in "Atkinson Hyperlegible Next" at 16 pt with weight 400
+- **AND** the text of "choice-dialog-cancel" is "Cancel"
+
+#### Scenario: The Browsed tiles limit dialog lists its options
+- **PLATFORMS** @android @ios
+- **GIVEN** the app is launched
+- **AND** the user taps "settings-button"
+- **WHEN** the user taps "setting-browsed-limit"
+- **THEN** the text of "choice-dialog" contains "Browsed tiles limit"
+- **AND** "choice-option-512-mib" is selected
+- **AND** the text of "choice-option-2048-mib" is "2048 MiB"
+
+### Requirement: UI-29 Custom resolution page
+Below the top bar the Custom resolution page MUST show two slider entries 16 pt apart, `Sun & shade cell` then `Sun & shade step`, each with its label in Body Ink at the left and its value in Secondary Slate at the right end of a row, and below it a full-width slider with one stop per allowed value (1 to 8 pt; 5, 10, 15, 20, 30 min).
+
+#### Scenario: The two slider entries in order with their values
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the stored setting "Shade resolution" is "Custom"
+- **AND** the app is launched
+- **AND** the user taps "settings-button"
+- **WHEN** the user taps "setting-custom-resolution"
+- **THEN** the screen reader reads the children of "custom-resolution-page" in the order "custom-sun-shade-cell-value, custom-sun-shade-cell, custom-sun-shade-step-value, custom-sun-shade-step"
+- **AND** the text of "custom-sun-shade-cell-value" is "2 pt"
+- **AND** the text of "custom-sun-shade-step-value" is "5 min"
+- **AND** the text of "custom-sun-shade-cell-value" is set in "Atkinson Hyperlegible Next" at 14 pt with weight 400
+- **AND** "custom-sun-shade-cell" spans x 16 to 344 pt within 0.5 pt
+- **AND** "custom-sun-shade-step" spans x 16 to 344 pt within 0.5 pt
+- **AND** the accessible role of "custom-sun-shade-cell" is "adjustable"
+
+#### Scenario: Each slider has a stop for every allowed value
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the stored setting "Shade resolution" is "Custom"
+- **AND** the app is launched
+- **AND** the user taps "settings-button"
+- **AND** the user taps "setting-custom-resolution"
+- **WHEN** the user moves the slider "custom-sun-shade-cell" to "1 pt"
+- **THEN** the text of "custom-sun-shade-cell-value" is "1 pt"
+- **WHEN** the user moves the slider "custom-sun-shade-cell" to "8 pt"
+- **THEN** the text of "custom-sun-shade-cell-value" is "8 pt"
+- **WHEN** the user moves the slider "custom-sun-shade-step" to "20 min"
+- **THEN** the text of "custom-sun-shade-step-value" is "20 min"
+- **WHEN** the user moves the slider "custom-sun-shade-step" to "30 min"
+- **THEN** the text of "custom-sun-shade-step-value" is "30 min"
+
+### Requirement: UI-30 Offline page (apps only)
+Below the top bar the Offline page MUST show, 16 pt apart: the primary button `Download visible area`; its line in Secondary Slate; `Regions` in Heading Ink; the empty list's line in Body Ink, or the region entries, each with its name in Body Ink over its status in Secondary Slate and the `delete` button, 48 × 48 pt; the storage lines in Body Ink; the limit sentence in Secondary Slate. The delete confirmation SHALL have no title and the text buttons `Cancel` and `Delete`, in this order.
+
+#### Scenario: The items of an empty Offline page in order and in their roles
+- **PLATFORMS** @android @ios
+- **GIVEN** the stored last view is 46.5935, 7.9091 at zoom 11
+- **AND** the app is launched
+- **AND** the user taps "settings-button"
+- **WHEN** the user taps "settings-offline-maps"
+- **THEN** the screen reader reads the children of "offline-page" in the order "download-button, download-info, regions-heading, no-regions, storage-map, storage-elevation, storage-limit-note"
+- **AND** the text of "download-button" is "Download visible area"
+- **AND** the text of "download-button" is set in "Atkinson Hyperlegible Next" at 15 pt with weight 600
+- **AND** the text of "download-info" is set in "Atkinson Hyperlegible Next" at 14 pt with weight 400
+- **AND** the text of "regions-heading" is "Regions"
+- **AND** the text of "regions-heading" is set in "Atkinson Hyperlegible Next" at 16 pt with weight 700
+- **AND** the text of "no-regions" is "No offline regions yet"
+- **AND** the text of "no-regions" is set in "Atkinson Hyperlegible Next" at 16 pt with weight 400
+- **AND** the text of "storage-map" is set in "Atkinson Hyperlegible Next" at 16 pt with weight 400
+- **AND** the text of "storage-limit-note" is set in "Atkinson Hyperlegible Next" at 14 pt with weight 400
+
+#### Scenario: A region entry and its delete confirmation
+- **PLATFORMS** @android @ios
+- **GIVEN** the stored last view is 46.5935, 7.9091 at zoom 11
+- **AND** the app is launched
+- **AND** the user taps "settings-button"
+- **AND** the user taps "settings-offline-maps"
+- **AND** the user taps "download-button"
+- **AND** "region-1" is shown
+- **WHEN** the user taps "region-1-delete"
+- **THEN** the text of "region-1-name" is "46.5935° N, 7.9091° E"
+- **AND** the text of "region-1-name" is set in "Atkinson Hyperlegible Next" at 16 pt with weight 400
+- **AND** the text of "region-1-status" is set in "Atkinson Hyperlegible Next" at 14 pt with weight 400
+- **AND** "region-1-delete" shows the icon "delete"
+- **AND** the accessible name of "region-1-delete" is "Delete region"
+- **AND** "delete-dialog" is shown
+- **AND** the text of "delete-dialog-text" is "Delete the offline region 46.5935° N, 7.9091° E?"
+- **AND** the text of "delete-dialog-text" is set in "Atkinson Hyperlegible Next" at 16 pt with weight 400
+- **AND** the screen reader reads the children of "delete-dialog" in the order "delete-dialog-text, delete-dialog-cancel, delete-dialog-confirm"
+- **AND** the text of "delete-dialog-cancel" is "Cancel"
+- **AND** the text of "delete-dialog-confirm" is "Delete"
+
+### Requirement: UI-31 Search page
+The Search page's top bar MUST be 64 pt tall with a 1 pt Rule line below, holding the back arrow 4 pt from the left edge and the search field up to 8 pt from the right edge, with 8 pt above and below it, and, while the field is not empty, its clear button `close`, 48 × 48 pt, at its right end. The keyboard SHALL be outside the safe area. Below come the notice, `No places found`, the result list, each entry with its title, second line and distance, and the attribution line at the list's end.
+
+#### Scenario: 400 × 850 pt: the top bar of the Search page
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the app is launched
+- **AND** the user taps "coordinates-label"
+- **WHEN** the user types "eiger"
+- **THEN** the touch box of "search-back" spans x 4 to 52 and y 8 to 56 pt within 0.5 pt
+- **AND** "search-back" shows the icon "arrow_back"
+- **AND** "search-field" spans y 8 to 56 pt within 0.5 pt
+- **AND** the touch box of "search-clear" spans x 344 to 392 and y 8 to 56 pt within 0.5 pt
+- **AND** "search-clear" shows the icon "close"
+- **AND** the pixel at 200, 64.25 pt has the colour "#C5CDD5" within 8 per channel
+- **AND** the text of "search-field" is set in "Atkinson Hyperlegible Next" at 16 pt with weight 400
+
+#### Scenario: The clear button is shown only while the field is not empty
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the app is launched
+- **WHEN** the user taps "coordinates-label"
+- **THEN** "search-clear" is not shown
+- **WHEN** the user types "e"
+- **THEN** "search-clear" is shown
+- **WHEN** the user taps "search-clear"
+- **THEN** "search-clear" is not shown
+- **AND** the text field "search-field" is empty
+
+#### Scenario: A result entry with its title, second line, distance and the attribution line
+- **PLATFORMS** @android @ios @web
+- **GIVEN** Photon's answer for "eiger" holds the result "name=Eiger; osm_type=N; osm_id=31664302; osm_key=natural; osm_value=peak; city=Grindelwald; state=Bern/Berne; countrycode=CH; lat=46.5776321; lon=8.0054694"
+- **AND** the stored last view is 46.6863, 7.8632 at zoom 12
+- **AND** the app is launched
+- **AND** the user taps "coordinates-label"
+- **WHEN** the user types "eiger"
+- **AND** the app settles
+- **THEN** 1 entries "search-result" are shown
+- **AND** the text of "search-result-1-title" is "Eiger"
+- **AND** the text of "search-result-1-title" is set in "Atkinson Hyperlegible Next" at 16 pt with weight 600
+- **AND** the text of "search-result-1-line" is "peak · Grindelwald, Bern/Berne, CH"
+- **AND** the text of "search-result-1-line" is set in "Atkinson Hyperlegible Next" at 14 pt with weight 400
+- **AND** the text of "search-result-1-distance" is "16 km"
+- **AND** the text of "search-result-1-distance" is set in "Atkinson Hyperlegible Next" at 14 pt with weight 600
+- **AND** "search-result-1-distance" does not overlap "search-result-1-title"
+- **AND** "search-result-1-distance" does not overlap "search-result-1-line"
+- **AND** the text of "search-attribution" is "Search: Photon by komoot, © OpenStreetMap contributors"
+- **AND** the text of "search-attribution" is set in "Atkinson Hyperlegible Next" at 12 pt with weight 600
+
+#### Scenario: The notice and No places found in Secondary
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the device is offline
+- **AND** the app is launched
+- **AND** the user taps "coordinates-label"
+- **WHEN** the user types "nowhere"
+- **THEN** the text of "search-notice" is "Offline · showing saved places"
+- **AND** the text of "search-notice" is set in "Atkinson Hyperlegible Next" at 14 pt with weight 400
+- **AND** the text of "search-none-found" is "No places found"
+- **AND** the text of "search-none-found" is set in "Atkinson Hyperlegible Next" at 14 pt with weight 400
+
+#### Scenario: Nothing on the page hides behind the keyboard
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the app is launched
+- **AND** the user taps "coordinates-label"
+- **WHEN** the user sets the text of "search-field" to "46.5935, 7.9091"
+- **THEN** the keyboard is shown
+- **AND** "search-result-1" lies inside the safe area
+- **AND** "search-field" lies inside the safe area
+
+### Requirement: UI-32 Light appearance only
+The app MUST always use the light appearance of section 4.4, whatever the device's dark mode setting: no dark theme, and no colour taken from the wallpaper or another system palette. Where the platform draws status bar or navigation bar icons over the app, they MUST always be dark, also while the device's dark mode is on. Pixel colours are checked within 2 per channel.
+
+#### Scenario: Under dark mode the map screen keeps its light colours
+- **PLATFORMS** @android @ios @web
+- **GIVEN** dark mode is on
+- **WHEN** the app is launched
+- **THEN** the pixel of "settings-button" at 4, 24 pt has the colour "#FFFFFF" within 2 per channel
+- **AND** the pixel of "sun-panel" at 200, 6 pt has the colour "#FFFFFF" within 2 per channel
+- **AND** the pixel of "now-button" at 4, 20 pt has the colour "#EEF1F4" within 2 per channel
+- **AND** the pixel of "overlay-option-off" at 10, 10 pt has the colour "#FFC400" within 2 per channel
+
+#### Scenario: Under dark mode the Settings page stays Paper
+- **PLATFORMS** @android @ios @web
+- **GIVEN** dark mode is on
+- **AND** the app is launched
+- **WHEN** the user taps "settings-button"
+- **THEN** the pixel of "settings-page" at 180, 4 pt has the colour "#FFFFFF" within 2 per channel
+
+#### Scenario: Manual check: dark status bar icons and no wallpaper colours on Android
+- **PLATFORMS** @android
+- **GIVEN** the Android reference phone with dark theme on, a strongly coloured wallpaper and the system's wallpaper colours (Material You) switched on
+- **WHEN** the person opens Sunshine, looks at the status bar and the navigation bar over the map, opens the Settings page and opens the `Coordinates` dialog
+- **THEN** the status bar and navigation bar icons are dark over the map and over the page; the map screen, the page and the dialog show white (#FFFFFF) surfaces, the dark ink text and the yellow #FFC400 selected toggle segment, with no colour of the wallpaper and no dark surface anywhere
+
+#### Scenario: Manual check: dark status bar icons on iOS
+- **PLATFORMS** @ios
+- **GIVEN** the reference iPhone with Dark Mode on
+- **WHEN** the person opens Sunshine, looks at the status bar and the home indicator over the map, and opens the Settings page
+- **THEN** the clock, battery and signal icons of the status bar and the home indicator are dark, and the map screen and the page show white (#FFFFFF) surfaces with dark ink text
+
+### Requirement: UI-33 Interface colours
+The app's surfaces, texts, icons and controls MUST use only the tokens Paper #FFFFFF, Ink #14202B, Slate #4A5866, Outline #5B6875, Rule #C5CDD5, Mist #EEF1F4, Sun #FFC400, Shade #3A6496, Night #0E1B2C, Fog #E1E6EB, Hatch #66717D, Here #D42A20 and Stale #8A949E, each for the uses UI-33 lists. Pixel colours are checked within 2 per channel.
+
+#### Scenario: Surfaces and fills of the map screen use their tokens
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the device is offline
+- **WHEN** the app is launched
+- **THEN** the pixel of "settings-button" at 4, 24 pt has the colour "#FFFFFF" within 2 per channel
+- **AND** the pixel of "now-button" at 4, 20 pt has the colour "#EEF1F4" within 2 per channel
+- **AND** the pixel of "overlay-option-off" at 10, 10 pt has the colour "#FFC400" within 2 per channel
+- **AND** the pixel of "overlay-option-sun-shade" at 10, 10 pt has the colour "#FFFFFF" within 2 per channel
+- **AND** the pixel of "offline-notice" at 4, 15 pt has the colour "#14202B" within 2 per channel
+- **AND** the pixel of "map" at 60, 500 pt has the colour "#E1E6EB" within 2 per channel
+
+#### Scenario: The search field is a Mist fill
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the app is launched
+- **WHEN** the user taps "coordinates-label"
+- **THEN** the pixel of "search-field" at 4, 24 pt has the colour "#EEF1F4" within 2 per channel
+
+### Requirement: UI-34 Map and data colours
+The map's background where no tile is shown MUST be Fog; the overlay's shade Shade and its unknown hatching Hatch at the chosen `Overlay opacity`, sun untinted; the strip opaque Sun, Shade, Night, Hatch on Fog, and Fog when not computed; the position dot a Here disc 14 pt across in a 3 pt Paper ring, its accuracy circle Here at 12 % with a 1 pt outline at 40 %, both Stale for an old position. Pixel colours over white tiles are checked within 2 per channel, 3 where layers blend.
+
+#### Scenario: Overlay opacity 60 %: a shade cell over a white map pixel is #89A2C0
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the current time is "2025-12-21 02:00"
+- **AND** the stored last view is 46.8182, 8.2275 at zoom 12
+- **AND** the app is launched
+- **AND** the user taps "overlay-option-sun-shade"
+- **WHEN** the app settles
+- **THEN** the pixel at 100, 600 pt has the colour "#89A2C0" within 2 per channel
+- **AND** the pixel of "legend-shade" at 8, 9 pt has the colour "#3A6496" within 2 per channel
+
+#### Scenario: Overlay opacity 30 %: a shade cell over a white map pixel is #C4D1E0
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the stored setting "Overlay opacity" is "30 %"
+- **AND** the current time is "2025-12-21 02:00"
+- **AND** the stored last view is 46.8182, 8.2275 at zoom 12
+- **AND** the app is launched
+- **AND** the user taps "overlay-option-sun-shade"
+- **WHEN** the app settles
+- **THEN** the pixel at 100, 600 pt has the colour "#C4D1E0" within 2 per channel
+
+#### Scenario: Overlay opacity 60 %: unknown cells carry Hatch stripes at 60 %, white between them
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the server "tiles.mapterhorn.com" fails every request with a network error
+- **AND** the current time is "2025-12-21 02:00"
+- **AND** the stored last view is 46.8182, 8.2275 at zoom 12
+- **AND** the app is launched
+- **AND** the user taps "overlay-option-sun-shade"
+- **WHEN** the app settles
+- **THEN** the overlay is drawn "unknown" at -100 pt right and 175 pt down from the crosshair
+- **AND** the overlay is drawn "unknown" at 100 pt right and 100 pt down from the crosshair
+
+#### Scenario: Sun on the overlay is not tinted
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the current time is "2025-12-21 12:00"
+- **AND** the stored last view is 46.8182, 8.2275 at zoom 12
+- **AND** the app is launched
+- **AND** the user taps "overlay-option-sun-shade"
+- **WHEN** the app settles
+- **THEN** the overlay is drawn "sun" at -100 pt right and 175 pt down from the crosshair
+- **AND** the pixel at 100, 600 pt has the colour "#FFFFFF" within 2 per channel
+
+#### Scenario: The tape strip is opaque Sun where the step is sun
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the strip state at "12:15" is "sun"
+- **AND** the pixel at 220, 754 pt has the colour "#FFC400" within 2 per channel
+
+#### Scenario: The tape strip is opaque Shade where the step is terrain shade
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the horizon of every location is a complete 30.0° at every azimuth
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the strip state at "12:15" is "shade"
+- **AND** the pixel at 220, 754 pt has the colour "#3A6496" within 2 per channel
+
+#### Scenario: The tape strip is opaque Night where the step is night
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the current time is "2025-12-21 02:00"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the strip state at "02:15" is "night"
+- **AND** the pixel at 220, 754 pt has the colour "#0E1B2C" within 2 per channel
+
+#### Scenario: The tape strip is Fog where the step is not computed yet
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the server "tiles.mapterhorn.com" answers every request after 60 s
+- **WHEN** the app is launched
+- **THEN** the strip state at "12:15" is "not computed"
+- **AND** the pixel at 220, 754 pt has the colour "#E1E6EB" within 2 per channel
+
+#### Scenario: The tape strip shows unknown steps with the hatching
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the server "tiles.mapterhorn.com" fails every request with a network error
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the strip state at "12:15" is "unknown"
+- **AND** the strip state at "02:00" is "night"
+
+#### Scenario: A fresh position: a Here dot and a Here accuracy circle at 12 %
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the stored last view is 46.8182, 8.2275 at zoom 12
+- **AND** location access is "precise"
+- **AND** the app is launched
+- **WHEN** the device reports the position 46.8182, 8.2375 with an accuracy of 1000 m
+- **THEN** the position dot is "fresh"
+- **AND** the pixel at 258.25, 425 pt has the colour "#D42A20" within 2 per channel
+- **AND** the pixel at 288.25, 425 pt has the colour "#FAE5E4" within 3 per channel
+
+#### Scenario: An old position: a Stale dot and a Stale accuracy circle at 12 %
+- **PLATFORMS** @android @ios
+- **GIVEN** the stored last view is 46.8182, 8.2275 at zoom 12
+- **AND** location access is "precise"
+- **AND** the device's last known position is 46.8182, 8.2375 with an accuracy of 1000 m
+- **WHEN** the app is launched
+- **THEN** the position dot is "old"
+- **AND** the pixel at 258.25, 425 pt has the colour "#8A949E" within 2 per channel
+- **AND** the pixel at 288.25, 425 pt has the colour "#F1F2F3" within 3 per channel
+
+### Requirement: UI-35 Unknown hatching
+Wherever the app shows unknown graphically it MUST use one hatching: diagonal Hatch stripes rising to the right, each 2 pt wide along a horizontal line and repeating every 8 pt, so that a point at (x, y) pt from the pattern's origin lies on a stripe when (⌊x⌋ + ⌊y⌋) mod 8 < 2. The origin SHALL be the overlay's north-west corner, on the strip the top-left corner of the day's first step, and a swatch's own top-left corner. Pixel colours are checked within 8 per channel.
+
+#### Scenario: The legend's Unknown swatch is hatched from its own top-left corner
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the app is launched
+- **WHEN** the user taps "overlay-option-sun-shade"
+- **THEN** "legend-unknown" is shown
+- **AND** the pixel of "legend-unknown" at 8.25, 1.25 pt has the colour "#66717D" within 8 per channel
+- **AND** the pixel of "legend-unknown" at 7.25, 2.25 pt has the colour "#66717D" within 8 per channel
+- **AND** the pixel of "legend-unknown" at 12.25, 1.25 pt has the colour "#E1E6EB" within 8 per channel
+- **AND** the pixel of "legend-unknown" at 3.25, 4.25 pt has the colour "#E1E6EB" within 8 per channel
+
+#### Scenario: Unknown cells of the overlay carry the hatching, clear between the stripes
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the server "tiles.mapterhorn.com" fails every request with a network error
+- **AND** the current time is "2025-12-21 02:00"
+- **AND** the stored last view is 46.8182, 8.2275 at zoom 12
+- **AND** the app is launched
+- **AND** the user taps "overlay-option-sun-shade"
+- **WHEN** the app settles
+- **THEN** the overlay is drawn "unknown" at -60 pt right and 120 pt down from the crosshair
+
+### Requirement: UI-36 Typography
+Every text MUST use Atkinson Hyperlegible Next, the debug box Atkinson Hyperlegible Mono, shipped with each implementation (Web: from the site's own origin), never a system font, in the roles Title 23/700, Headline 19/600, Heading 16/700, Body 16/400, Label 15/600 (700 for the selected segment), Secondary 14/400, Value 14/600, Badge 14/700, Small 12/600, Mono 12/500. The fonts MUST hold every character of the texts; a missing glyph SHALL come from the fallback font, the text unaltered.
+
+#### Scenario: The map screen's texts use their roles
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the stored setting "First-run hint" is "dismissed"
+- **AND** the device is offline
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the text of "sunshine-headline" is set in "Atkinson Hyperlegible Next" at 19 pt with weight 600
+- **AND** the text of "coordinates-label" is set in "Atkinson Hyperlegible Next" at 15 pt with weight 600
+- **AND** the text of "date-button" is set in "Atkinson Hyperlegible Next" at 15 pt with weight 600
+- **AND** the text of "now-button" is set in "Atkinson Hyperlegible Next" at 15 pt with weight 600
+- **AND** the text of "overlay-option-off" is set in "Atkinson Hyperlegible Next" at 15 pt with weight 700
+- **AND** the text of "overlay-option-sun-shade" is set in "Atkinson Hyperlegible Next" at 15 pt with weight 600
+- **AND** the text of "details-toggle" is set in "Atkinson Hyperlegible Next" at 15 pt with weight 600
+- **AND** the text of "tape-progress" is set in "Atkinson Hyperlegible Next" at 14 pt with weight 600
+- **AND** the text of "offline-notice" is set in "Atkinson Hyperlegible Next" at 14 pt with weight 600
+- **AND** the text of "sun-state" is set in "Atkinson Hyperlegible Next" at 14 pt with weight 700
+- **AND** the text of "attribution" is set in "Atkinson Hyperlegible Next" at 12 pt with weight 600
+
+#### Scenario: The first-run hint's text, Got it and the Settings page's texts use their roles
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the app is launched
+- **AND** the text of "first-run-hint-got-it" is set in "Atkinson Hyperlegible Next" at 15 pt with weight 600
+- **WHEN** the user taps "settings-button"
+- **THEN** the text of "settings-title" is set in "Atkinson Hyperlegible Next" at 23 pt with weight 700
+- **AND** the text of "settings-section-map" is set in "Atkinson Hyperlegible Next" at 16 pt with weight 700
+- **AND** the text of "about-licence" is set in "Atkinson Hyperlegible Next" at 16 pt with weight 400
+- **AND** the text of "setting-reuse-searches-note" is set in "Atkinson Hyperlegible Next" at 14 pt with weight 400
+
+#### Scenario: The Mono role of the debug box
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the stored setting "Tiles" is "on"
+- **WHEN** the app is launched
+- **THEN** the text of "debug-box" is set in "Atkinson Hyperlegible Mono" at 12 pt with weight 500
+
+#### Scenario: Prime and double prime come from the fallback font and the text is unaltered
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the stored setting "Coordinates" is "Degrees, minutes, seconds"
+- **AND** the stored last view is 46.6863, 7.8632 at zoom 12
+- **WHEN** the app is launched
+- **THEN** the text of "coordinates-label" is "46°41′10.7″ N, 7°51′47.5″ E"
+- **AND** the text of "coordinates-label" is set in "Atkinson Hyperlegible Next" at 15 pt with weight 600
+
+#### Scenario: The website loads its fonts from its own origin
+- **PLATFORMS** @web
+- **GIVEN** the app is launched
+- **WHEN** the app settles
+- **THEN** every request went to a server of NET-3
+- **AND** no request was sent to "fonts.googleapis.com"
+- **AND** no request was sent to "fonts.gstatic.com"
+
+#### Scenario: Manual check: the shipped fonts hold every character of the texts
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the font files of Atkinson Hyperlegible Next and Atkinson Hyperlegible Mono that the platform's build ships (the APK's assets, the iOS bundle, the website's own files) and a font inspection tool such as `fc-query` or `ttx`
+- **WHEN** the person lists the code points each file covers
+- **THEN** both files are the full fonts, not subsets, and each covers U+2212 −, U+2026 …, U+00B7 ·, U+00A9 ©, U+00B0 °, U+2019 ’, U+2013 – and U+00D7 ×, besides the ASCII letters, digits and punctuation; Atkinson Hyperlegible Next covers the weights 200 to 800
+
+### Requirement: UI-37 Icons
+Every icon MUST be Material Symbols Rounded, weight 500, fill 0, grade 0, 24 × 24 pt unless stated, shipped with each implementation (Web: from its own origin): `settings`, `location_searching` (idle, waiting), `my_location` (ready), `search` and `info` at 20 pt, `arrow_back`, `close`, `delete`, `expand_more` or `expand_less`, `chevron_right`, `download_for_offline`. While waiting the location button's icon SHALL pulse from 100 % to 30 % opacity and back, 500 ms each way.
+
+#### Scenario: The map screen's icons
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the stored setting "First-run hint" is "dismissed"
+- **AND** the app is launched
+- **WHEN** the clock advances by 5.5 s
+- **THEN** "settings-button" shows the icon "settings"
+- **AND** "location-button" shows the icon "location_searching"
+- **AND** "coordinates-search-icon" shows the icon "search"
+- **AND** "coordinates-search-icon" is 20 pt wide and 20 pt tall within 0.5 pt
+- **AND** "attribution-button" shows the icon "info"
+- **AND** "details-toggle" shows the icon "expand_more"
+
+#### Scenario: A ready location button shows my_location
+- **PLATFORMS** @android @ios @web
+- **GIVEN** location access is "precise"
+- **AND** the app is launched
+- **WHEN** the device reports the position 46.6863, 7.8632 with an accuracy of 10 m
+- **THEN** "location-button" shows the icon "my_location"
+- **AND** the icon of "location-button" does not pulse
+
+#### Scenario: The waiting pulse goes from 100 % to 30 % and back in 500 ms each way
+- **PLATFORMS** @android @ios @web
+- **GIVEN** location access is "precise"
+- **AND** the app is launched
+- **WHEN** the user taps "location-button"
+- **THEN** "location-button" shows the icon "location_searching"
+- **AND** the icon of "location-button" is drawn at 100 % opacity
+- **WHEN** the clock advances by 0.5 s
+- **THEN** the icon of "location-button" is drawn at 30 % opacity
+- **WHEN** the clock advances by 0.5 s
+- **THEN** the icon of "location-button" is drawn at 100 % opacity
+- **AND** the icon of "location-button" pulses
+
+#### Scenario: The website loads its icons from its own origin
+- **PLATFORMS** @web
+- **GIVEN** the app is launched
+- **AND** the user taps "coordinates-label"
+- **WHEN** the user types "e"
+- **THEN** "search-clear" shows the icon "close"
+- **AND** every request went to a server of NET-3
+- **AND** no request was sent to "fonts.gstatic.com"
+
+### Requirement: UI-38 Controls
+Controls MUST look as UI-38 lists: the selected toggle segment Sun at weight 700, the other Paper; chips Paper with a 1.5 pt Ink outline, 40 pt tall, 48 pt to touch; `Now` Mist; primary buttons Sun with an Ink outline; outlined buttons Paper with an Ink outline, 48 pt tall; disabled buttons Mist with Slate text; the search field Mist. A pressed control SHALL show Mist at 50 % over its fill; the focused element a 2 pt Ink ring 2 pt outside it inside a 2 pt Paper ring.
+
+#### Scenario: The toggle marks the selected segment by its Sun fill and weight 700
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the app is launched
+- **WHEN** the user taps "overlay-option-sun-shade"
+- **THEN** "overlay-option-sun-shade" is selected
+- **AND** the pixel of "overlay-option-sun-shade" at 10, 10 pt has the colour "#FFC400" within 2 per channel
+- **AND** the pixel of "overlay-option-off" at 10, 10 pt has the colour "#FFFFFF" within 2 per channel
+- **AND** the text of "overlay-option-sun-shade" is set in "Atkinson Hyperlegible Next" at 15 pt with weight 700
+- **AND** the text of "overlay-option-off" is set in "Atkinson Hyperlegible Next" at 15 pt with weight 600
+
+#### Scenario: The chips and Now are 40 pt tall and 48 pt to touch
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** "date-button" spans x 16 to 140.1 pt within 1 pt
+- **AND** "date-button" spans y 646 to 686 pt within 0.5 pt
+- **AND** the touch box of "date-button" spans x 16 to 140.1 and y 642 to 690 pt within 1 pt
+- **AND** the touch box of "now-button" spans x 330.2 to 384 and y 642 to 690 pt within 1 pt
+- **AND** the pixel of "date-button" at 0.75, 20 pt has the colour "#14202B" within 8 per channel
+- **AND** the pixel of "date-button" at 6, 20 pt has the colour "#FFFFFF" within 2 per channel
+- **AND** the pixel of "now-button" at 4, 20 pt has the colour "#EEF1F4" within 2 per channel
+
+#### Scenario: Got it is a small primary button 40 pt tall and 48 pt to touch
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **WHEN** the app is launched
+- **THEN** "first-run-hint-got-it" spans y 256 to 296 pt within 0.5 pt
+- **AND** the touch box of "first-run-hint-got-it" spans x 277.3 to 340 and y 252 to 300 pt within 1 pt
+- **AND** the pixel of "first-run-hint-got-it" at 6, 20 pt has the colour "#FFC400" within 2 per channel
+- **AND** the pixel of "first-run-hint-got-it" at 0.75, 20 pt has the colour "#14202B" within 8 per channel
+
+#### Scenario: An outlined button is Paper with an Ink outline
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the app is launched
+- **WHEN** the user taps "settings-button"
+- **THEN** the pixel of "clear-saved-button" at 8, 24 pt has the colour "#FFFFFF" within 2 per channel
+- **AND** the pixel of "clear-saved-button" at 0.75, 24 pt has the colour "#14202B" within 8 per channel
+
+#### Scenario: The primary button Download visible area and its disabled look
+- **PLATFORMS** @android @ios
+- **GIVEN** the stored last view is 46.5935, 7.9091 at zoom 11
+- **AND** the app is launched
+- **AND** the user taps "settings-button"
+- **AND** the user taps "settings-offline-maps"
+- **AND** the pixel of "download-button" at 8, 26 pt has the colour "#FFC400" within 2 per channel
+- **WHEN** the user taps "download-button"
+- **THEN** "download-button" is disabled
+- **AND** the pixel of "download-button" at 8, 26 pt has the colour "#EEF1F4" within 2 per channel
+
+#### Scenario: The focused element shows the focus ring
+- **PLATFORMS** @web
+- **GIVEN** the app is launched
+- **AND** the user taps "coordinates-label"
+- **AND** the user types "e"
+- **WHEN** the user presses the key "Tab"
+- **THEN** "search-clear" has the keyboard focus
+- **AND** "search-clear" shows the focus ring
+
+#### Scenario: Manual check: pressed states and the colours of switches, sliders and radio buttons
+- **PLATFORMS** @android @ios @web
+- **GIVEN** Sunshine on the platform's reference device, on the Settings page
+- **WHEN** the person presses and holds the `Clear saved places` button, then looks at the `Timings` switch off and on, the `Overlay opacity` slider and the radio buttons of the `Coordinates` dialog
+- **THEN** while held, the button is covered by a light grey-blue veil (#EEF1F4 at 50 %); the switch off shows a white track with a grey #5B6875 edge and thumb, on a dark #14202B track with a yellow #FFC400 thumb; the slider shows a 4 pt dark active track, a thinner grey inactive track and a dark thumb 20 pt across; the selected radio button is a dark ring with a dark dot and the others grey rings, wherever the platform lets the app set these colours
+
+### Requirement: UI-52 Motion and reduced motion
+The app MUST move things only in answer to the user: details expand and collapse in 200 ms, a tap to centre and a double-tap zoom take 300 ms (±50 ms), page transitions end within 100 ms, the waiting pulse takes 1 s per cycle; under reduce motion all of them SHALL happen at once, the pulse a steady 60 % opacity. Everything else happens at once: cards, notices, a chosen search result, a tap of the location button; nothing animates at launch; drags follow the finger.
+
+#### Scenario: A tap to centre is animated over 300 ms
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the stored last view is 46.6863, 7.8632 at zoom 12
+- **AND** the app is launched
+- **WHEN** the user taps the map at 100 pt right and 0 pt down from the crosshair
+- **AND** the app settles
+- **THEN** the last camera move was animated over 300 ms within 50 ms
+
+#### Scenario: A double-tap zoom is animated over 300 ms
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the stored last view is 46.6863, 7.8632 at zoom 12
+- **AND** the app is launched
+- **WHEN** the user double-taps the map at 100 pt right and 0 pt down from the crosshair
+- **AND** the app settles
+- **THEN** the last camera move was animated over 300 ms within 50 ms
+- **AND** the map zoom is 13 within 0.01
+
+#### Scenario: Under reduce motion a tap to centre and a double-tap zoom happen at once
+- **PLATFORMS** @android @ios @web
+- **GIVEN** reduce motion is on
+- **AND** the stored last view is 46.6863, 7.8632 at zoom 12
+- **AND** the app is launched
+- **WHEN** the user taps the map at 100 pt right and 0 pt down from the crosshair
+- **THEN** the last camera move happened at once
+- **AND** the map centre is 46.6863, 7.8804 within 0.0001°
+- **WHEN** the user double-taps the map at 0 pt right and 0 pt down from the crosshair
+- **THEN** the last camera move happened at once
+- **AND** the map zoom is 13 within 0.01
+
+#### Scenario: The details expand within 200 ms
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 400 × 1000 pt
+- **AND** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the app is launched
+- **AND** the app settles
+- **AND** "sun-panel" spans y 780 to 1000 pt within 0.5 pt
+- **WHEN** the user taps "details-toggle"
+- **AND** the clock advances by 0.2 s
+- **THEN** "sun-panel" spans y 560 to 1000 pt within 0.5 pt
+
+#### Scenario: Under reduce motion the details expand at once and the pulse is a steady 60 %
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 400 × 1000 pt
+- **AND** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** reduce motion is on
+- **AND** location access is "precise"
+- **AND** the app is launched
+- **AND** the app settles
+- **WHEN** the user taps "details-toggle"
+- **THEN** "sun-panel" spans y 560 to 1000 pt within 0.5 pt
+- **WHEN** the user taps "location-button"
+- **THEN** the icon of "location-button" does not pulse
+- **AND** the icon of "location-button" is drawn at 60 % opacity
+
+#### Scenario: Cards, the status card and a chosen search result appear at once
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the stored setting "First-run hint" is "dismissed"
+- **AND** the app is launched
+- **WHEN** the user taps "overlay-option-sun-shade"
+- **THEN** "overlay-status-card" is shown
+- **WHEN** the user taps "coordinates-label"
+- **AND** the user sets the text of "search-field" to "46.5935, 7.9091"
+- **AND** the user taps "search-result-1"
+- **THEN** the last camera move happened at once
+- **AND** the map centre is 46.5935, 7.9091 within 0.0001°
+
+#### Scenario: A tap of the ready location button shows the map at the position at once
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the stored last view is 46.6863, 7.8632 at zoom 12
+- **AND** location access is "precise"
+- **AND** the app is launched
+- **AND** the device reports the position 46.5935, 7.9091 with an accuracy of 10 m
+- **WHEN** the user taps "location-button"
+- **THEN** the last camera move happened at once
+- **AND** the map centre is 46.5935, 7.9091 within 0.0001°
+
+#### Scenario: A drag follows the finger, also under reduce motion
+- **PLATFORMS** @android @ios @web
+- **GIVEN** reduce motion is on
+- **AND** the stored last view is 46.6863, 7.8632 at zoom 12
+- **AND** the app is launched
+- **WHEN** the user drags the map by 100 pt right and 0 pt down
+- **THEN** the map centre is 46.6863, 7.8460 within 0.0001°
+
+### Requirement: UI-39 Never blocked
+Loading data or computing MUST NOT block input on any screen: while tiles load, horizons or overlays compute, or a search request runs, the map SHALL stay draggable and zoomable, and the toggle, panel, tape and buttons stay usable. The app MUST NOT show a modal loading screen, a spinner over the content, or a dialog that waits for a computation.
+
+#### Scenario: While a horizon waits for its tiles the map, the toggle, the tape and the buttons work
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the server "tiles.mapterhorn.com" answers every request after 60 s
+- **AND** the stored last view is 46.6863, 7.8632 at zoom 12
+- **AND** the app is launched
+- **AND** the text of "sunshine-headline" is "Sunshine …"
+- **WHEN** the user drags the map by 100 pt right and 0 pt down
+- **THEN** the map centre is 46.6863, 7.8460 within 0.0001°
+- **WHEN** the user pinches the map by 1 zoom levels
+- **THEN** the map zoom is 13 within 0.01
+- **WHEN** the user taps "overlay-option-sun-shade"
+- **THEN** "overlay-option-sun-shade" is selected
+- **WHEN** the user taps "time-tape" at 70 pt right of its centre
+- **THEN** the text of "selected-time" is "13:00"
+- **WHEN** the user taps "settings-button"
+- **THEN** "settings-page" is shown
+
+#### Scenario: While a search request runs the field and the back arrow work
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the server "photon.komoot.io" answers every request after 30 s
+- **AND** the app is launched
+- **AND** the user taps "coordinates-label"
+- **AND** the user types "eiger"
+- **AND** the clock advances by 0.4 s
+- **AND** the text of "search-notice" is "Searching…"
+- **WHEN** the user types " nordwand"
+- **THEN** the text of "search-field" is "eiger nordwand"
+- **WHEN** the user taps "search-back"
+- **THEN** "map-screen" is shown
+
+### Requirement: UI-40 Loading shown in place
+A value being loaded or computed MUST be visibly marked as incomplete in place: `…` in the headline and `Altitude`; the badge `…` or `Night`; the strip's steps without a state in Fog and its progress; the status card's computing notice; the previous overlay kept; Fog where a map tile is not loaded; the dotted or dashed sun line; `Searching…`; the regions' downloading or waiting statuses. A value of another location or time MUST NOT be shown in place of a loading one.
+
+#### Scenario: While the horizon and the altitude load, every value says so in place
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the server "tiles.mapterhorn.com" answers every request after 60 s
+- **AND** the stored setting "Details" is "expanded"
+- **WHEN** the app is launched
+- **THEN** the text of "sunshine-headline" is "Sunshine …"
+- **AND** the text of "details-altitude" is "Altitude …"
+- **AND** the text of "sun-state" is "…"
+- **AND** the strip state at "12:00" is "not computed"
+- **AND** the text of "tape-progress" is "0 %"
+- **AND** the sun line is "dotted"
+
+#### Scenario: After a move, the new location's values load without showing the previous ones
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the stored setting "Details" is "expanded"
+- **AND** the stored last view is 46.6863, 7.8632 at zoom 12
+- **AND** the app is launched
+- **AND** the app settles
+- **AND** the text of "details-altitude" is "Altitude 500 m"
+- **AND** the server "tiles.mapterhorn.com" answers every request after 60 s
+- **WHEN** the map is centred on 46.5935, 7.9091 at zoom 12
+- **THEN** the text of "details-altitude" is "Altitude …"
+- **AND** the text of "sunshine-headline" is "Sunshine …"
+
+#### Scenario: While the overlay computes, the status card says so
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the server "tiles.mapterhorn.com" answers every request after 60 s
+- **AND** the stored last view is 46.6863, 7.8632 at zoom 12
+- **AND** the app is launched
+- **WHEN** the user taps "overlay-option-sun-shade"
+- **THEN** the text of "overlay-notice" is "Computing sun and shade …"
+
+#### Scenario: Map tiles not loaded yet leave Fog
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the server "tile.opentopomap.org" answers every request after 60 s
+- **WHEN** the app is launched
+- **THEN** the pixel of "map" at 60, 500 pt has the colour "#E1E6EB" within 2 per channel
+
+#### Scenario: A search request in progress shows Searching…
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the server "photon.komoot.io" answers every request after 30 s
+- **AND** the app is launched
+- **AND** the user taps "coordinates-label"
+- **WHEN** the user types "eiger"
+- **AND** the clock advances by 0.4 s
+- **THEN** the text of "search-notice" is "Searching…"
+
+### Requirement: UI-41 Unknown shown as unknown
+Where data is missing, the network is off or a server fails, a value MUST NOT be replaced by a default such as flat ground, 0 m or sun. It MUST be shown as unknown, or bounded where its feature gives a bound: the text `unknown` in the headline and `Altitude`, the badge `Unknown`, the hatching on the overlay and the strip, or a dotted sun line.
+
+#### Scenario: Failing elevation tiles make every value unknown
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the server "tiles.mapterhorn.com" fails every request with a network error
+- **AND** the stored setting "Details" is "expanded"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the text of "sunshine-headline" is "Sunshine unknown"
+- **AND** the text of "details-altitude" is "Altitude unknown"
+- **AND** the text of "sun-state" is "Unknown"
+- **AND** the strip state at "12:00" is "unknown"
+- **AND** the sun line is "dotted"
+
+#### Scenario: Offline without stored tiles, values are unknown, not defaults
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the device is offline
+- **AND** the stored setting "Details" is "expanded"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the text of "sunshine-headline" is "Sunshine unknown"
+- **AND** the text of "details-altitude" is "Altitude unknown"
+- **AND** the text of "sun-state" is "Unknown"
+
+### Requirement: UI-42 Empty states
+Empty lists and absent values MUST be stated in words: no offline region, no place found, no sun period on the selected day, an event absent on the selected day. While the search field is empty and the device is online, the Search page SHALL show no list, no notice and no attribution line.
+
+#### Scenario: A day without sun says none this day
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the horizon of every location is a complete 80.0° at every azimuth
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the text of "sunshine-headline" is "Sunshine none this day"
+
+#### Scenario: Absent events are stated in words
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the stored last view is 78.2232, 15.6267 at zoom 10
+- **AND** the stored setting "Details" is "expanded"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the text of "details-sunrise" is "Sunrise none this day"
+- **AND** the text of "details-sunset" is "Sunset none this day"
+- **AND** the text of "details-whole-day" is "Sun below the horizon all day"
+
+#### Scenario: No place found is stated in words
+- **PLATFORMS** @android @ios @web
+- **GIVEN** Photon's answer for "xyzzy" holds no result
+- **AND** the app is launched
+- **AND** the user taps "coordinates-label"
+- **WHEN** the user types "xyzzy"
+- **AND** the app settles
+- **THEN** the text of "search-none-found" is "No places found"
+- **AND** "search-result-1" is not shown
+
+#### Scenario: An empty search field online shows nothing below the top bar
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the app is launched
+- **WHEN** the user taps "coordinates-label"
+- **THEN** "search-result-1" is not shown
+- **AND** "search-notice" is not shown
+- **AND** "search-none-found" is not shown
+- **AND** "search-attribution" is not shown
+
+#### Scenario: No offline region is stated in words
+- **PLATFORMS** @android @ios
+- **GIVEN** the app is launched
+- **AND** the user taps "settings-button"
+- **WHEN** the user taps "settings-offline-maps"
+- **THEN** the text of "no-regions" is "No offline regions yet"
+
+### Requirement: UI-43 Errors
+Errors MUST be shown as inline texts next to what they concern, never in an error dialog: the Search page's notice when a search fails; the Settings page's result line when browsed tiles or saved places could not be cleared; a region's incomplete status, waiting for network or for storage; the location notices.
+
+#### Scenario: A failed search is a notice on the Search page
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the server "photon.komoot.io" answers every request with status 503
+- **AND** the app is launched
+- **AND** the user taps "coordinates-label"
+- **WHEN** the user types "eiger"
+- **AND** the app settles
+- **THEN** "search-page" is shown
+- **AND** the text of "search-notice" is "Search unavailable · showing saved places"
+- **AND** the text of "search-none-found" is "No places found"
+
+#### Scenario: A region without network says so in its status line
+- **PLATFORMS** @android @ios
+- **GIVEN** the stored last view is 46.5935, 7.9091 at zoom 11
+- **AND** the app is launched
+- **AND** the user taps "settings-button"
+- **AND** the user taps "settings-offline-maps"
+- **AND** the device is offline
+- **WHEN** the user taps "download-button"
+- **THEN** "offline-page" is shown
+- **AND** the text of "region-1-status" contains "waiting for network"
+
+#### Scenario: A refused location access is a notice on the map screen
+- **PLATFORMS** @android @ios @web
+- **GIVEN** location access is "refused for good"
+- **AND** the app is launched
+- **WHEN** the user taps "location-button"
+- **THEN** the text of "location-notice" contains "Location access is off for Sunshine."
+- **AND** "map-screen" is shown
+
+### Requirement: UI-44 Offline notices
+The offline notice MUST sit in the top column below the status card (compact) or in the left column below row 1 (wide). It SHALL be as wide as its text, at most the column, its text wrapping, with Ink fill, 10 pt corners, the floating shadow, padding 6 pt above and below and 12 pt left and right, and text in Value Paper; it is not styled as an error. Web: the slowed notice takes the same place and look. Widths from text measurement within ±1 pt, other positions within ±0.5 pt.
+
+#### Scenario: 360 × 800 pt, Off: the offline notice is 294.1 × 30 pt at x 8–302.1, y 144–174
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the device is offline
+- **WHEN** the app is launched
+- **THEN** the text of "offline-notice" is "You are offline. Map tiles may be missing."
+- **AND** "offline-notice" spans x 8 to 302.1 pt within 1 pt
+- **AND** "offline-notice" spans y 144 to 174 pt within 0.5 pt
+- **AND** the text of "offline-notice" is shown on 1 lines
+- **AND** the text of "offline-notice" is set in "Atkinson Hyperlegible Next" at 14 pt with weight 600
+- **AND** the pixel of "offline-notice" at 4, 15 pt has the colour "#14202B" within 2 per channel
+
+#### Scenario: 732 × 412 pt with L 48: the text wraps onto two lines and the notice is 48 pt tall
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 732 × 412 pt with the insets top 0, bottom 0, left 48 and right 0
+- **AND** the device is offline
+- **WHEN** the app is launched
+- **THEN** the text of "offline-notice" is shown on 2 lines
+- **AND** "offline-notice" spans x 56 to 334 and y 64 to 112 pt within 0.5 pt
+
+#### Scenario: On the website the slowed notice takes the offline notice's place below row 1
+- **PLATFORMS** @web
+- **GIVEN** the window is 1280 × 800 pt
+- **AND** the app is launched
+- **WHEN** the user drags the map by -620 pt right and 0 pt down
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **THEN** "slowed-notice" is shown within 5 s
+- **AND** the text of "slowed-notice" is "Loading slowed to spare the free map servers."
+- **AND** "slowed-notice" spans y 64 to 94 pt within 0.5 pt
+- **AND** the pixel of "slowed-notice" at 4, 15 pt has the colour "#14202B" within 2 per channel
+- **AND** the text of "slowed-notice" is set in "Atkinson Hyperlegible Next" at 14 pt with weight 600
+
+### Requirement: UI-45 Touch targets
+Every element that reacts to a tap MUST be at least 48 × 48 pt to touch, and at least 48 pt tall when it spans the full width: buttons, toggle segments, the pill, the chips, `Now`, the details toggle, the tape, `Got it`, the notices' actions, page entries, dialog rows, About lines, search results, the clear and delete buttons. The target MAY exceed the visible bounds; links inside a line of text SHALL have no minimum. Touch boxes are checked within ±0.5 pt, ±1 pt where a width comes from text.
+
+#### Scenario: The map screen's touch targets are at least 48 pt
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the stored setting "First-run hint" is "dismissed"
+- **AND** the app is launched
+- **AND** the app settles
+- **WHEN** the clock advances by 5.5 s
+- **THEN** the touch box of "settings-button" spans x 304 to 352 and y 32 to 80 pt within 0.5 pt
+- **AND** the touch box of "location-button" spans x 304 to 352 and y 490 to 538 pt within 0.5 pt
+- **AND** the touch box of "attribution-button" spans x 8 to 56 and y 490 to 538 pt within 0.5 pt
+- **AND** the touch box of "coordinates-label" spans x 8 to 296 and y 32 to 80 pt within 0.5 pt
+- **AND** the touch box of "date-button" spans x 16 to 140.1 and y 558 to 606 pt within 1 pt
+- **AND** the touch box of "now-button" spans x 290.2 to 344 and y 558 to 606 pt within 1 pt
+- **AND** "time-tape" spans y 654 to 710 pt within 0.5 pt
+
+#### Scenario: The Search page's clear button is 48 × 48 pt to touch
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the app is launched
+- **AND** the user taps "coordinates-label"
+- **WHEN** the user types "e"
+- **THEN** the touch box of "search-clear" spans x 344 to 392 and y 8 to 56 pt within 0.5 pt
+
+### Requirement: UI-46 Descriptions for screen readers: names and roles
+Elements without visible text MUST carry these descriptions: `Settings`, `My location` in every state, `Map attribution`, `Search places` for the search icon, `Show details` or `Hide details`, `Timeline` with its time and the actions `Earlier` and `Later`, `Back`, `Clear`, `Delete region`; elements with visible text SHALL be read by it. The toggle MUST be one group with a single choice; switches and radio buttons announce their state; the chips and the details toggle are buttons.
+
+#### Scenario: The map screen's buttons carry their descriptions
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the stored setting "First-run hint" is "dismissed"
+- **AND** location access is "precise"
+- **AND** the app is launched
+- **AND** the clock advances by 5.5 s
+- **THEN** the accessible name of "settings-button" is "Settings"
+- **AND** the accessible name of "location-button" is "My location"
+- **AND** the accessible name of "attribution-button" is "Map attribution"
+- **AND** the accessible name of "coordinates-search-icon" is "Search places"
+- **AND** the accessible name of "details-toggle" is "Show details"
+- **AND** the accessible role of "date-button" is "button"
+- **AND** the accessible role of "selected-time" is "button"
+- **AND** the accessible role of "details-toggle" is "button"
+- **WHEN** the user taps "details-toggle"
+- **THEN** the accessible name of "details-toggle" is "Hide details"
+- **WHEN** the user taps "location-button"
+- **THEN** the accessible name of "location-button" is "My location"
+- **WHEN** the device reports the position 46.6863, 7.8632 with an accuracy of 10 m
+- **THEN** the accessible name of "location-button" is "My location"
+
+#### Scenario: The time tape is the Timeline with its time and the actions Earlier and Later
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the app is launched
+- **THEN** the accessible name of "time-tape" is "Timeline"
+- **AND** the accessible value of "time-tape" is "12:00"
+- **AND** "time-tape" offers the accessible action "Earlier"
+- **AND** "time-tape" offers the accessible action "Later"
+- **WHEN** the screen reader performs the action "Later" on "time-tape"
+- **THEN** the accessible value of "time-tape" is "12:05"
+
+#### Scenario: The overlay toggle is one group with a single choice
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the app is launched
+- **THEN** the accessible role of "overlay-toggle" is "radio group"
+- **AND** the accessible role of "overlay-option-off" is "radio button"
+- **AND** the accessible name of "overlay-option-off" is "Off"
+- **AND** the accessible name of "overlay-option-sun-shade" is "Sun & shade"
+- **AND** "overlay-option-off" is selected
+- **AND** "overlay-option-sun-shade" is not selected
+
+#### Scenario: Back arrows, the clear button and switches carry their descriptions and states
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the app is launched
+- **AND** the user taps "settings-button"
+- **AND** the accessible name of "settings-back" is "Back"
+- **AND** the accessible role of "debug-switch-tiles" is "switch"
+- **AND** "debug-switch-tiles" is not selected
+- **AND** the user taps "settings-back"
+- **WHEN** the user taps "coordinates-label"
+- **AND** the user types "e"
+- **THEN** the accessible name of "search-back" is "Back"
+- **AND** the accessible name of "search-clear" is "Clear"
+
+#### Scenario: The details are read row by row, each cell as its label and value
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the stored setting "Details" is "expanded"
+- **AND** the stored last view is 46.6863, 7.8632 at zoom 12
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the screen reader reads the children of "details" in the order "details-altitude, details-day-length, details-azimuth, details-elevation, details-sunrise, details-sunset, details-civil-dawn, details-civil-dusk, details-time-zone"
+- **AND** the accessible name of "details-altitude" is "Altitude 500 m"
+- **AND** the accessible name of "details-time-zone" is "Time zone Europe/Zurich"
+
+#### Scenario: The crosshair, the sun line and the overlay are not announced
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the current time is "2025-12-21 02:00"
+- **AND** the stored last view is 46.8182, 8.2275 at zoom 12
+- **AND** the app is launched
+- **AND** the user taps "overlay-option-sun-shade"
+- **WHEN** the app settles
+- **THEN** "crosshair" is hidden from screen readers
+- **AND** "sun-line" is hidden from screen readers
+- **AND** "overlay-layer" is hidden from screen readers
+
+### Requirement: UI-46 Descriptions for screen readers: status messages and zoom actions
+Status messages MUST be announced politely, after the current speech and without moving the focus: the offline notice and the website's request-limit notice, the status card's notice, the location notices, `Added to the list below.`, the Search page's notices and changes of its results count, and the results of `Clear browsed tiles` and `Clear saved places`. The map MUST offer the actions `Zoom in` and `Zoom out`, one zoom level about the map's centre, within the limits of MAP-1.
+
+#### Scenario: The map screen's notices are announced politely
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the device is offline
+- **AND** location access is "refused for good"
+- **AND** the app is launched
+- **AND** the user taps "overlay-option-sun-shade"
+- **WHEN** the user taps "location-button"
+- **THEN** "offline-notice" is announced politely
+- **AND** "overlay-notice" is announced politely
+- **AND** "location-notice" is announced politely
+
+#### Scenario: The Search page's notices and results count are announced politely
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the device is offline
+- **AND** the app is launched
+- **WHEN** the user taps "coordinates-label"
+- **AND** the user types "eiger"
+- **THEN** "search-notice" is announced politely
+- **AND** "search-results" is announced politely
+
+#### Scenario: The results of Clear saved places are announced politely
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the app is launched
+- **AND** the user taps "settings-button"
+- **WHEN** the user taps "clear-saved-button"
+- **THEN** "clear-saved-message" is announced politely
+
+#### Scenario: The Offline page's line and the result of Clear browsed tiles are announced politely
+- **PLATFORMS** @android @ios
+- **GIVEN** the stored last view is 46.5935, 7.9091 at zoom 11
+- **AND** the app is launched
+- **AND** the user taps "settings-button"
+- **AND** the user taps "clear-browsed-button"
+- **AND** "clear-browsed-message" is announced politely
+- **WHEN** the user taps "settings-offline-maps"
+- **AND** the user taps "download-button"
+- **THEN** the text of "download-info" is "Added to the list below."
+- **AND** "download-info" is announced politely
+
+#### Scenario: The website's request-limit notice is announced politely
+- **PLATFORMS** @web
+- **GIVEN** the app is launched
+- **THEN** "slowed-notice" is announced politely
+
+#### Scenario: The map offers Zoom in and Zoom out within the zoom limits
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the stored last view is 46.6863, 7.8632 at zoom 12
+- **AND** the app is launched
+- **THEN** "map" offers the accessible action "Zoom in"
+- **AND** "map" offers the accessible action "Zoom out"
+- **WHEN** the screen reader performs the action "Zoom in" on "map"
+- **AND** the app settles
+- **THEN** the map zoom is 13 within 0.01
+- **AND** the map centre is 46.6863, 7.8632 within 0.0001°
+- **WHEN** the screen reader performs the action "Zoom out" on "map"
+- **AND** the screen reader performs the action "Zoom out" on "map"
+- **AND** the app settles
+- **THEN** the map zoom is 11 within 0.01
+- **WHEN** the map is centred on 46.6863, 7.8632 at zoom 17
+- **AND** the screen reader performs the action "Zoom in" on "map"
+- **AND** the app settles
+- **THEN** the map zoom is 17 within 0.01
+
+#### Scenario: Manual check: a real screen reader reads the map screen
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the platform's reference device with its screen reader on (TalkBack, VoiceOver; web: VoiceOver with Safari or NVDA with Chrome), Sunshine at Interlaken with the details expanded and the device offline
+- **WHEN** the person swipes through the map screen element by element, then switches `Sun & shade` on
+- **THEN** the screen reader reads `Search places` with the coordinates, `Settings`, the toggle as one group with `Off` selected, `Timeline` with the time and its actions `Earlier` and `Later`, `Show details` or `Hide details` as a button, and each detail as its label and value such as `Altitude unknown`; it never reads the crosshair, the sun line or the overlay; `You are offline. Map tiles may be missing.` and `Zoom in to see sun and shade` are announced once each without moving the focus
+
+### Requirement: UI-47 Text size
+Texts MUST follow the platform's text size setting, line heights 1.3 times the font size rounded to whole pt. Elements holding text SHALL grow: the pill wraps the coordinates after the comma, the toggle's labels wrap and it grows, chips and rows grow, the date/time row takes more lines; what does not fit scrolls; no text is cut off but the debug box's lower lines. The tape MUST be 40 pt plus Small's line height; non-text sizes stay. Web: WCAG 1.4.12 text spacing cuts off nothing. Sizes ±0.5 pt.
+
+#### Scenario: At 200 % text size the pill and the toggle wrap and grow, the tape grows, the buttons and the crosshair keep their size
+- **PLATFORMS** @android @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the text size is 200 %
+- **WHEN** the app is launched
+- **THEN** the text of "coordinates-label" is shown on 2 lines
+- **AND** line 1 of "coordinates-label" is "46.8182° N,"
+- **AND** line 2 of "coordinates-label" is "8.2275° E"
+- **AND** the text of "overlay-option-sun-shade" is shown on 2 lines
+- **AND** "overlay-toggle" is 344 pt wide and 86 pt tall within 0.5 pt
+- **AND** "time-tape" is 328 pt wide and 71 pt tall within 0.5 pt
+- **AND** "settings-button" is 48 pt wide and 48 pt tall within 0.5 pt
+- **AND** "crosshair" spans x 164 to 196 and y 384 to 416 pt within 0.5 pt
+- **AND** "sun-panel" can be scrolled
+
+#### Scenario: At the largest text sizes texts wrap and no size in pt of a non-text element changes
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the text size is 200 %
+- **WHEN** the app is launched
+- **THEN** the text of "coordinates-label" is shown on 2 lines
+- **AND** the text of "overlay-option-sun-shade" is shown on 2 lines
+- **AND** the text of "coordinates-label" is "46.8182° N, 8.2275° E"
+- **AND** "settings-button" is 48 pt wide and 48 pt tall within 0.5 pt
+- **AND** "location-button" is 48 pt wide and 48 pt tall within 0.5 pt
+- **AND** "crosshair" spans x 164 to 196 and y 384 to 416 pt within 0.5 pt
+- **AND** "time-tape" spans x 16 to 344 pt within 0.5 pt
+
+#### Scenario: At 200 % text size the tape keeps 70 pt per hour
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the text size is 200 %
+- **AND** the app is launched
+- **WHEN** the user taps "time-tape" at 70 pt right of its centre
+- **THEN** the text of "selected-time" is "13:00"
+
+#### Scenario: On the website the text spacing of WCAG 1.4.12 cuts off and overlaps no text
+- **PLATFORMS** @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the user style sheet sets the text spacing of WCAG 1.4.12
+- **AND** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the text of "coordinates-label" is "46.8182° N, 8.2275° E"
+- **AND** "coordinates-label" does not overlap "settings-button"
+- **AND** "date-button" does not overlap "selected-time"
+- **AND** "selected-time" does not overlap "now-button"
+- **AND** "sun-state" does not overlap "sunshine-headline"
+- **AND** "sunshine-headline" does not overlap "time-tape"
+- **AND** "overlay-option-off" does not overlap "overlay-option-sun-shade"
+- **AND** the text of "first-run-hint-got-it" is "Got it"
+
+### Requirement: UI-48 Language and direction
+Every text the app shows MUST be English and the same on every device, whatever the device's language; numbers, dates, times and sizes are formatted independently of the device's locale. The layout MUST NOT be mirrored for right-to-left languages. Dialogs supplied by the platform MAY use the device's language for their own texts.
+
+#### Scenario: A German-speaking device shows the English texts and formats
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the device's language and region are "de-CH"
+- **AND** the stored setting "Details" is "expanded"
+- **AND** the stored last view is 46.6863, 7.8632 at zoom 12
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the text of "now-button" is "Now"
+- **AND** the text of "date-button" is "Sunday 21 Dec"
+- **AND** the text of "selected-time" is "12:00"
+- **AND** the text of "coordinates-label" is "46.6863° N, 7.8632° E"
+- **AND** the text of "details-altitude" is "Altitude 500 m"
+- **AND** the text of "details-toggle" is "Details"
+- **AND** the text of "overlay-option-sun-shade" is "Sun & shade"
+
+#### Scenario: A right-to-left language does not mirror the layout
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the device's language and region are "ar-EG"
+- **AND** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **WHEN** the app is launched
+- **THEN** "coordinates-label" spans x 8 to 296 pt within 0.5 pt
+- **AND** "settings-button" spans x 304 to 352 pt within 0.5 pt
+- **AND** "overlay-option-off" spans x 9.5 to 179.5 pt within 0.5 pt
+- **AND** "date-button" spans x 16 to 140.1 pt within 1 pt
+- **AND** the text of "now-button" is "Now"
+
+### Requirement: UI-53 Contrast
+Text in the roles Body, Secondary, Label and Value, and Small text, MUST have a contrast ratio of at least 7:1 against its background (WCAG 2 relative luminance), as the pairs of UI-33 give. The only exceptions SHALL be `Delete` in the delete confirmation (Here on Paper, 5.06:1), the search field's placeholder and disabled buttons' labels (Slate on Mist, 6.43:1) and the state badge (6.10:1, 17.33:1, 10.34:1, 13.15:1).
+
+#### Scenario: Text colours on their backgrounds meet 7:1
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the app is launched
+- **WHEN** the user taps "settings-button"
+- **THEN** the pixel of "settings-page" at 180, 4 pt has the colour "#FFFFFF" within 2 per channel
+- **AND** the pixel of "clear-saved-button" at 8, 24 pt has the colour "#FFFFFF" within 2 per channel
+
+#### Scenario: Manual check: the contrast of texts and their backgrounds
+- **PLATFORMS** @android @ios @web
+- **GIVEN** screenshots from the platform's reference device of the map screen (with the details expanded, `Sun & shade` on and the device offline), the Settings page, the Search page with an entry and its placeholder, and, in the apps, the Offline page with a region and its delete confirmation
+- **WHEN** the person samples the colour of the glyphs and of the background of every text with a colour picker and computes the WCAG 2 contrast ratio
+- **THEN** every text in the roles Body, Secondary, Label, Value and Small is #14202B or #4A5866 on #FFFFFF, #EEF1F4 or #E1E6EB, or #FFFFFF on #14202B, at least 7:1; the only lower ratios are `Delete` in #D42A20 on white (5.06:1), the placeholder `Search places or coordinates` and disabled button labels in #4A5866 on #EEF1F4 (6.43:1), and the state badge's texts (#FFFFFF on #3A6496 6.10:1, on #0E1B2C 17.33:1; #14202B on #FFC400 10.34:1, on #E1E6EB 13.15:1)
+
+### Requirement: UI-49 Test ids: map screen
+Every element of the map screen that a test may touch or read MUST carry its test id of UI-49 in kebab case, addressable on every platform, unique per screen; a repeated element carries its 1-based position and its parts append their name. Ids SHALL NOT change with the language, the state or the content.
+
+#### Scenario: The map screen's ids at the first launch
+- **PLATFORMS** @android @ios @web
+- **WHEN** the app is launched
+- **THEN** "map-screen" is shown
+- **AND** "map" is shown
+- **AND** "crosshair" is shown
+- **AND** "sun-line" is shown
+- **AND** "settings-button" is shown
+- **AND** "location-button" is shown
+- **AND** "coordinates-label" is shown
+- **AND** "coordinates-search-icon" is shown
+- **AND** "overlay-toggle" is shown
+- **AND** "overlay-option-off" is shown
+- **AND** "overlay-option-sun-shade" is shown
+- **AND** "first-run-hint" is shown
+- **AND** "first-run-hint-got-it" is shown
+- **AND** "sun-panel" is shown
+- **AND** "date-button" is shown
+- **AND** "selected-time" is shown
+- **AND** "now-button" is shown
+- **AND** "sun-state" is shown
+- **AND** "sunshine-headline" is shown
+- **AND** "time-tape" is shown
+- **AND** "time-tape-strip" is shown
+- **AND** "time-tape-needle" is shown
+- **AND** "tape-progress" is shown
+- **AND** "details-toggle" is shown
+
+#### Scenario: The ids of the details
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 400 × 1000 pt
+- **AND** the stored setting "Details" is "expanded"
+- **WHEN** the app is launched
+- **THEN** "details" is shown
+- **AND** "details-altitude" is shown
+- **AND** "details-day-length" is shown
+- **AND** "details-azimuth" is shown
+- **AND** "details-elevation" is shown
+- **AND** "details-sunrise" is shown
+- **AND** "details-sunset" is shown
+- **AND** "details-civil-dawn" is shown
+- **AND** "details-civil-dusk" is shown
+- **AND** "details-time-zone" is shown
+
+#### Scenario: The ids of the overlay and its status card
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the current time is "2025-12-21 02:00"
+- **AND** the stored last view is 46.8182, 8.2275 at zoom 12
+- **AND** the app is launched
+- **AND** the user taps "overlay-option-sun-shade"
+- **WHEN** the app settles
+- **THEN** "overlay-layer" is shown
+- **AND** "overlay-status-card" is shown
+- **AND** "overlay-legend" is shown
+- **AND** "legend-shade" is shown
+- **AND** "legend-unknown" is shown
+- **WHEN** the map is centred on 46.8182, 8.2275 at zoom 10
+- **THEN** "overlay-notice" is shown
+
+#### Scenario: The ids of the attribution, the offline notice, the debug box and the position dot
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the device is offline
+- **AND** the stored setting "First-run hint" is "dismissed"
+- **AND** the stored setting "Timings" is "on"
+- **AND** location access is "precise"
+- **AND** the app is launched
+- **AND** "attribution" is shown
+- **WHEN** the clock advances by 5.5 s
+- **AND** the device reports the position 46.8182, 8.2375 with an accuracy of 1000 m
+- **THEN** "attribution-button" is shown
+- **AND** "offline-notice" is shown
+- **AND** "debug-box" is shown
+- **AND** "position-dot" is shown
+- **AND** "position-accuracy" is shown
+
+#### Scenario: The ids of a location notice and its action
+- **PLATFORMS** @android @ios
+- **GIVEN** location access is "refused for good"
+- **AND** the app is launched
+- **WHEN** the user taps "location-button"
+- **THEN** "location-notice" is shown
+- **AND** "location-notice-action" is shown
+
+#### Scenario: The id of a location notice on the website, which has no action
+- **PLATFORMS** @web
+- **GIVEN** location access is "refused for good"
+- **AND** the app is launched
+- **WHEN** the user taps "location-button"
+- **THEN** "location-notice" is shown
+- **AND** "location-notice-action" is not shown
+
+#### Scenario: The ids of the date and clock dialogs
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the app is launched
+- **WHEN** the user taps "date-button"
+- **THEN** "date-dialog" is shown
+- **AND** "date-dialog-ok" is shown
+- **AND** "date-dialog-cancel" is shown
+- **WHEN** the user taps "date-dialog-cancel"
+- **AND** the user taps "selected-time"
+- **THEN** "time-dialog" is shown
+- **AND** "time-dialog-ok" is shown
+- **AND** "time-dialog-cancel" is shown
+
+#### Scenario: The ids do not change with the device's language
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the device's language and region are "de-CH"
+- **WHEN** the app is launched
+- **THEN** "settings-button" is shown
+- **AND** "now-button" is shown
+- **AND** "overlay-option-sun-shade" is shown
+- **AND** "first-run-hint-got-it" is shown
+
+### Requirement: UI-49 Test ids: pages
+Every element of the Settings, Custom resolution, Offline (apps only) and Search pages that a test may touch or read MUST carry its test id of UI-49, such as `settings-page`, `setting-coordinates`, `choice-option-<option text in kebab case>`, `custom-sun-shade-cell`, `region-<n>-delete` and `search-result-<n>-distance`. Links inside the attribution lines SHALL have no ids; tests find them by their text.
+
+#### Scenario: The Settings page's ids in the apps
+- **PLATFORMS** @android @ios
+- **GIVEN** the stored setting "Start at" is "My location"
+- **AND** the stored setting "Shade resolution" is "Custom"
+- **AND** the app is launched
+- **WHEN** the user taps "settings-button"
+- **AND** the user taps "clear-browsed-button"
+- **AND** the user taps "clear-saved-button"
+- **THEN** "settings-page" is shown
+- **AND** "settings-back" is shown
+- **AND** "settings-title" is shown
+- **AND** "settings-offline-maps" is shown
+- **AND** "settings-section-display" is shown
+- **AND** "settings-section-map" is shown
+- **AND** "settings-section-calculation" is shown
+- **AND** "settings-section-storage" is shown
+- **AND** "settings-section-debug" is shown
+- **AND** "settings-section-about" is shown
+- **AND** "setting-coordinates" is shown
+- **AND** "setting-keep-screen-on" is shown
+- **AND** "setting-start-at" is shown
+- **AND** "setting-start-at-note" is shown
+- **AND** "setting-overlay-opacity" is shown
+- **AND** "setting-overlay-opacity-value" is shown
+- **AND** "setting-shade-resolution" is shown
+- **AND** "setting-custom-resolution" is shown
+- **AND** "setting-browsed-limit" is shown
+- **AND** "setting-browsed-limit-note" is shown
+- **AND** "clear-browsed-button" is shown
+- **AND** "clear-browsed-message" is shown
+- **AND** "setting-reuse-searches" is shown
+- **AND** "setting-reuse-searches-note" is shown
+- **AND** "clear-saved-button" is shown
+- **AND** "clear-saved-message" is shown
+- **AND** "debug-switch-timings" is shown
+- **AND** "debug-switch-tiles" is shown
+- **AND** "debug-switch-day-state" is shown
+- **AND** "debug-switch-agreement" is shown
+- **AND** "about-version" is shown
+- **AND** "about-licence" is shown
+- **AND** "about-map-attribution" is shown
+- **AND** "about-elevation-attribution" is shown
+- **AND** "about-search-attribution" is shown
+- **AND** "about-icons" is shown
+- **AND** "about-font" is shown
+
+#### Scenario: The Settings page's ids on the website
+- **PLATFORMS** @web
+- **GIVEN** the stored setting "Start at" is "My location"
+- **AND** the app is launched
+- **WHEN** the user taps "settings-button"
+- **AND** the user taps "clear-saved-button"
+- **THEN** "settings-page" is shown
+- **AND** "settings-back" is shown
+- **AND** "settings-title" is shown
+- **AND** "settings-section-display" is shown
+- **AND** "setting-coordinates" is shown
+- **AND** "setting-start-at" is shown
+- **AND** "setting-start-at-note" is shown
+- **AND** "setting-overlay-opacity" is shown
+- **AND** "setting-overlay-opacity-value" is shown
+- **AND** "setting-shade-resolution" is shown
+- **AND** "setting-reuse-searches" is shown
+- **AND** "setting-reuse-searches-note" is shown
+- **AND** "clear-saved-button" is shown
+- **AND** "clear-saved-message" is shown
+- **AND** "debug-switch-timings" is shown
+- **AND** "about-version" is shown
+- **AND** "about-font" is shown
+- **AND** "setting-browsed-limit" is not shown
+- **AND** "clear-browsed-button" is not shown
+
+#### Scenario: The ids of a choice dialog
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the app is launched
+- **AND** the user taps "settings-button"
+- **WHEN** the user taps "setting-reuse-searches"
+- **THEN** "choice-dialog" is shown
+- **AND** "choice-option-1-hour" is shown
+- **AND** "choice-option-30-days" is shown
+- **AND** "choice-option-365-days" is shown
+- **AND** "choice-dialog-cancel" is shown
+
+#### Scenario: The Custom resolution page's ids
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the stored setting "Shade resolution" is "Custom"
+- **AND** the app is launched
+- **AND** the user taps "settings-button"
+- **WHEN** the user taps "setting-custom-resolution"
+- **THEN** "custom-resolution-page" is shown
+- **AND** "custom-resolution-back" is shown
+- **AND** "custom-resolution-title" is shown
+- **AND** "custom-sun-shade-cell" is shown
+- **AND** "custom-sun-shade-step" is shown
+- **AND** "custom-sun-shade-cell-value" is shown
+- **AND** "custom-sun-shade-step-value" is shown
+
+#### Scenario: The Offline page's ids
+- **PLATFORMS** @android @ios
+- **GIVEN** the stored last view is 46.5935, 7.9091 at zoom 11
+- **AND** the app is launched
+- **AND** the user taps "settings-button"
+- **WHEN** the user taps "settings-offline-maps"
+- **THEN** "offline-page" is shown
+- **AND** "offline-back" is shown
+- **AND** "offline-title" is shown
+- **AND** "download-button" is shown
+- **AND** "download-info" is shown
+- **AND** "regions-heading" is shown
+- **AND** "no-regions" is shown
+- **AND** "storage-map" is shown
+- **AND** "storage-elevation" is shown
+- **AND** "storage-limit-note" is shown
+- **WHEN** the user taps "download-button"
+- **THEN** 1 entries "region" are shown
+- **AND** "region-1-name" is shown
+- **AND** "region-1-status" is shown
+- **AND** "region-1-delete" is shown
+- **WHEN** the user taps "region-1-delete"
+- **THEN** "delete-dialog" is shown
+- **AND** "delete-dialog-text" is shown
+- **AND** "delete-dialog-confirm" is shown
+- **AND** "delete-dialog-cancel" is shown
+
+#### Scenario: The Search page's ids
+- **PLATFORMS** @android @ios @web
+- **GIVEN** Photon's answer for "eiger" holds the result "name=Eiger; osm_type=N; osm_id=31664302; osm_key=natural; osm_value=peak; city=Grindelwald; state=Bern/Berne; countrycode=CH; lat=46.5776321; lon=8.0054694"
+- **AND** the app is launched
+- **AND** the user taps "coordinates-label"
+- **WHEN** the user types "eiger"
+- **AND** the app settles
+- **THEN** "search-page" is shown
+- **AND** "search-back" is shown
+- **AND** "search-field" is shown
+- **AND** "search-clear" is shown
+- **AND** "search-results" is shown
+- **AND** 1 entries "search-result" are shown
+- **AND** "search-result-1-title" is shown
+- **AND** "search-result-1-line" is shown
+- **AND** "search-result-1-distance" is shown
+- **AND** "search-attribution" is shown
+- **WHEN** the device is offline
+- **AND** the user types "x"
+- **THEN** "search-notice" is shown
+- **AND** "search-none-found" is shown
+
+### Requirement: UI-54 Drawn states readable by tests
+For UI tests only, each implementation MUST expose under the elements' test ids, without showing them to the user: the state of each step of the time tape's strip (`sun`, `shade`, `night`, `unknown` or `not computed`) with the step's time; the sun line's style, azimuth in degrees and length in pt; the state badge's state; and whether the position dot's position is fresh or old.
+
+#### Scenario: The strip, the sun line and the badge expose their drawn states
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the current time is "2025-12-21 12:25"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the time tape strip has 288 steps
+- **AND** the strip states from "00:00" to "08:00" are "night"
+- **AND** the strip state at "12:00" is "sun"
+- **AND** the strip states from "18:00" to "23:55" are "night"
+- **AND** the sun line is "solid"
+- **AND** the sun line points to 180.0° within 1.0°
+- **AND** the sun line is 120 pt long within 0.5 pt
+- **AND** the state badge shows the state "sun"
+- **AND** the text of "sun-state" is "Sun"
+
+#### Scenario: The position dot exposes whether its position is fresh or old
+- **PLATFORMS** @android @ios @web
+- **GIVEN** location access is "precise"
+- **AND** the app is launched
+- **AND** the device reports the position 46.8182, 8.2375 with an accuracy of 50 m
+- **AND** the position dot is "fresh"
+- **WHEN** the clock advances by 31 s
+- **THEN** the position dot is "old"

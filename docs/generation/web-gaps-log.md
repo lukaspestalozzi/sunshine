@@ -56,3 +56,15 @@
 - NET-10 schedule measured between sends.
 - STORE-3 examples (183.4/183.5 MiB) not arrangeable; half-up proven with set sums.
 - No scenario: NET-11 web unreadable Retry-After; OFF-21 memberships kept; SHADE-13 LRU dropping; SHADE-14 reuse itself (SHOULD); SHADE-1 rotation and cell size beyond the debug line; OFF-25 transient state.
+
+## Scenario author: user interface
+- Case (c) at 360 × 800 tested with the first 02:30 at 46.7° S, 11.6° W; not testable at 400 × 850 / 412 × 915.
+- Three-line headlines via a sector-seam horizon.
+- UI-16 "about" ranges not tested; only exact azimuths.
+- Toggle segment bounds between outlines and separator; headline bounds full width beside the badge.
+- UI-35 origin not observable: checked on the swatch; example points in the rounded corner untestable.
+- `Search places` checked as accessible name of the icon.
+- Status card width not checked; several paddings/touch boxes not checked.
+- 200 % text size numbers @android @web only.
+- Web slowed notice forced by 20 drags at 1280 × 800.
+- UI-4 estimate: only `10.5 × 22.3 km` checked.

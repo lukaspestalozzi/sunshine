@@ -243,6 +243,7 @@ last `the recorded requests are cleared`, or from the scenario's start.
   written is absent. The answer is the same for any `lat` and `lon`.
 - `Photon's answer for {string} holds no result` — Photon answers this normalized text with a
   FeatureCollection without features.
+- `the elevation tile {string} is answered after {float} s` — Every request for the elevation tile with this key is answered as otherwise arranged for it, but only this long after it was sent, on the simulated clock; other tiles are answered as arranged.
 
 ## Steps: stored data and the app's life
 
@@ -297,6 +298,7 @@ last `the recorded requests are cleared`, or from the scenario's start.
 - `the user closes the app` — Apps: the user removes the app from the recent apps (the app
   switcher). Web: the user closes the tab.
 - `the app's process ends` — Apps: the platform ends the app's process at once, while it runs.
+- `the stored elevation tile {string} cannot be removed` — Apps: from now on, every attempt of the app to remove the stored elevation tile with this key `z/x/y` from its storage fails, as when its file cannot be deleted; the tile stays stored and readable, and other tiles are removed as usual.
 
 ## Steps: the map
 
@@ -461,6 +463,8 @@ last `the recorded requests are cleared`, or from the scenario's start.
 - `the app keeps the screen on` — The screen timeout is suspended for the app (Android: the
   keep-screen-on flag; iOS: the idle timer disabled; web: a screen wake lock held).
 - `the app lets the screen turn off` — The screen timeout applies.
+- `the text of {string} does not contain {string}` — The element's visible text does not contain this text.
+- `the sun periods in {string} match {string} within {int} min, ignoring periods and gaps shorter than {int} min` — Reads the periods `<start>–<end>` of the element's visible text (a headline of PSUN-9), each time an instant of the selected day (DOM-17): `HH:mm` at the offset written after it, else at the selected time's offset, and an end `00:00` the next midnight. The expected periods are written the same way, separated by `, `. They match as the field `periods` of the kind `sun-periods` matches (`spec/cases/README.md` 3.4), with `boundary_minutes` the first number and `sliver_minutes` the second. Fails when the text holds no period (`all day`, `none this day`, `…`, `unknown`).
 
 ## Steps: drawn states
 
@@ -489,6 +493,7 @@ last `the recorded requests are cleared`, or from the scenario's start.
   drawn at.
 - `the accuracy circle has a radius of {float} m within {float} %` — The accuracy circle's radius
   on the ground.
+- `the time tape labels its hour ticks {string}` — The labels of the time tape's hour ticks (TIME-9) over the whole selected day, from the day's start to its end, are these texts in this order, separated by `, ` (e.g. `0, 1, 3, 4`); they are read whether or not they lie inside the window, without moving the tape or changing the selected time.
 
 ## Steps: camera and geometry
 
@@ -598,6 +603,13 @@ last `the recorded requests are cleared`, or from the scenario's start.
   a zoom in this range, both included.
 - `no elevation tile was read` — The app read no elevation tile, from memory, from its storage or
   from the network.
+- `every request to {string} carried a header named {string}` — Every request to this host carried a header of this name, whatever its value (e.g. `Referer`, `Origin`).
+- `no preflight request was sent to {string}` — No CORS preflight, an `OPTIONS` request carrying `Access-Control-Request-Method`, went to this host (in the apps, no `OPTIONS` request went to it).
+- `the requests {string} were sent at intervals of {string} s within {float} s` — The requests with this URL, in the order they were sent, are separated on the simulated clock by these comma-separated durations in seconds, from the first request on (e.g. `5, 10, 20` for four requests), each within the tolerance; requests after the last listed interval are not checked.
+- `at most {int} elevation tiles were requested for the overlay of the selected time` — Requests
+  went to at most this many distinct elevation tiles from the last `the recorded requests are
+  cleared` (or the scenario's start) until the `Sun & shade` overlay of the selected time was first
+  drawn, before the background `Sun & shade` day (SHADE-12) requested any tile (PERF-18).
 
 ## Steps: stored values
 
@@ -633,3 +645,57 @@ last `the recorded requests are cleared`, or from the scenario's start.
   same machine in the same run.
 - `the interval between two frames stayed at most {float} ms` — During the gestures of the
   scenario so far, no two successive frames were further apart.
+
+## Steps: text fields and links
+
+- `the placeholder of {string} is {string}` — The text field is empty and shows exactly this
+  placeholder text (SRCH-3).
+- `the text field {string} is empty` — The text field holds no text; a placeholder it shows does
+  not count as text.
+- `the user taps the link {string} in {string}` — Taps the link whose visible text is this text
+  inside the element (links inside attribution lines have no test ids, UI-49).
+
+## Steps: order on a page
+
+- `{string} lies above {string}` — The first element's visible bounds end at or above the top of
+  the second element's visible bounds, both measured in the coordinates of the content they
+  scroll with, also when one of them is scrolled out of view.
+
+## Steps: storage faults and browser features
+
+- `the saved places cannot be removed` — From now on, every attempt of the app to remove saved
+  places or saved answers from its storage (web: the browser's storage for the site) fails, and
+  the stored places and answers stay as they are (SRCH-29).
+- `the browser offers no screen wake lock` — Web: before launch, the browser offers no Screen
+  Wake Lock API to the page (SET-7).
+
+## Steps: debug box
+
+- `line {int} of {string} matches the pattern {string}` — The element's line of this number, as
+  `line {int} of {string} is {string}` counts it (for the debug box: its value line), equals this
+  text in which `<n>` stands for a whole number of ASCII digits, `<d>` for a number (an optional `-`,
+  digits, an optional dot and decimals) and `<t>` for a duration as DEBUG-3 writes it (`<n> ms`
+  with n below 10000, or `<s> s` with one decimal and s at least 10.0); every other character
+  matches itself.
+- `the number in line {int} of {string} is {float} within {float}` — The first number in the
+  element's line of this number (as the previous step counts it) lies within the tolerance of
+  this value.
+- `the agreement check is complete` — Waits as `the app settles` does, and also until no
+  agreement check (DEBUG-7) is running or due within 1 s on the simulated clock. It fails after
+  600 s of real time.
+
+## Steps: test seams of the horizon
+
+- `the horizon of every location is a complete {float}° at every azimuth and {float}° in the sectors {string}` —
+  As `the horizon of every location is a complete … at every azimuth`, except that at the grid
+  azimuths of HOR-1 inside the listed sectors the complete angle is the second value. The sectors
+  are written `<from>-<to>` in degrees and separated by `, ` (e.g. `170-175, 195-200`); each runs
+  from its first azimuth clockwise to its second, both included.
+
+## Steps: layout
+
+- `line {int} of {string} has the form {string}` — The element's text, as laid out, has on its line
+  of this number, counted from 1, a text that equals this one when each `#` in it stands for any
+  one ASCII digit (e.g. `Sunshine ##:##–##:##,`).
+- `{string} ends at y {float} pt within {float} pt` — The bottom edge of the element's visible
+  bounds in the window (shadows excluded, UI-12) lies at this y.
