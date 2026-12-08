@@ -185,3 +185,13 @@
   protocol omits it; STEPS.md: "what screen readers read"); `the browser offers no screen wake
   lock` removes `navigator.wakeLock` before the page runs; a tap at an offset of an element
   scrolls it into the window first, as `the user taps {string}` does.
+- Steps' clock against WEB-22 (decided by the orchestrator): `the app settles` (and the steps that
+  wait as it does) advances the clock to the next timer, however far ahead, while the app waits
+  for nothing but a request that a limit of WEB-22 holds back (STEPS.md, SEAMS.md; `activity().held`).
+  The app keeps no timer for it. Without this, overlays after a pan, HOR-10's network return and
+  a resize cannot finish at Interlaken, where the horizon and the overlay need more than 150
+  Mapterhorn requests per 10 s. With it, two scenarios that expect the clock to stand still while
+  the app settles cannot hold on the web: `user-interface: A card over the overlay is opaque`
+  (the attribution card's 5 s pass) and `debug-info: No check before 3 s` (DEBUG-7's 3 s pass).
+  Proposed fix (product owner): arrange flat zoom-10 to zoom-12 terrain the horizon reads from
+  memory, or a view that needs fewer than 150 tiles, in these two scenarios.
