@@ -237,6 +237,18 @@ The day length MUST be the total time within the selected day during which the s
 - **AND** the text of "details-sunset" shows the time "00:07" within 2 min
 - **AND** the text of "details-sunrise" shows the time "01:13" within 2 min
 
+#### Scenario: A day with two sunsets counts every interval and shows the first occurrences
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the device's time zone is "Europe/Oslo"
+- **AND** the current time is "2025-07-27 12:00"
+- **AND** the stored setting "Details" is "expanded"
+- **AND** the stored last view is 69.6492, 18.9553 at zoom 12
+- **WHEN** the app is launched
+- **THEN** the text of "details-day-length" shows the duration "22 h 33 min" within 2 min
+- **AND** the text of "details-sunset" shows the time "00:10" within 2 min
+- **AND** the text of "details-sunrise" shows the time "01:33" within 2 min
+- **AND** "details-whole-day" is not shown
+
 #### Scenario: Above the horizon all day the day length is the day's length
 - **PLATFORMS** @android @ios @web
 - **GIVEN** the device's time zone is "Europe/Oslo"

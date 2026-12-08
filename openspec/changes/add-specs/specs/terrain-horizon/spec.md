@@ -393,7 +393,7 @@ The crosshair's horizon MUST be computed once the camera rests at a location (DO
 - **AND** the app settles
 - **AND** the text of "sunshine-headline" is "Sunshine unknown"
 - **AND** the device is offline
-- **AND** the server "tiles.mapterhorn.com" answers normally again
+- **AND** every elevation tile of zoom 10 is served as a flat tile at 500.0 m
 - **WHEN** the device is online
 - **AND** the app settles
 - **THEN** an elevation tile of zoom 10 was requested

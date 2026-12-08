@@ -68,3 +68,10 @@
 - 200 % text size numbers @android @web only.
 - Web slowed notice forced by 20 drags at 1280 × 800.
 - UI-4 estimate: only `10.5 × 22.3 km` checked.
+
+## Checker 1 (domain and calculations)
+- 8 defects fixed (MAP-12 slowed notice arrangement, TIME-15/17 and PSUN-10 delayed-tile arrangements, ELEV-5 details expanded, ELEV-7 horizon seam, HOR-10 zoom-10 tiles, SUN-5 example scenario at Tromsø 2025-07-27).
+- DOM-7: round(z + 1) at exact halves undefined (e.g. map zoom 12.5).
+- WEB-22: the slowed notice needs a final view that still needs new tiles.
+- HOR-12/PERF-5 ratio ≤ 1.0 may be noisy on CI.
+- PSUN-11 headline bounds read as the full column.

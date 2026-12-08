@@ -705,7 +705,8 @@ The strip's source MUST be the `Sun & shade` day of the visible area (the state 
 - **WHEN** the app is launched
 - **AND** the app settles
 - **THEN** the strip states from "09:00" to "15:00" are "not computed"
-- **WHEN** the clock advances by 61 s
+- **WHEN** the server "tiles.mapterhorn.com" answers normally again
+- **AND** the clock advances by 61 s
 - **AND** the app settles
 - **THEN** the strip state at "12:00" is "sun"
 
@@ -765,7 +766,8 @@ The panel MUST always show the strip's progress as `<p> %` (UI-18). While the st
 - **WHEN** the app is launched
 - **AND** the app settles
 - **THEN** the text of "tape-progress" is "0 %"
-- **WHEN** the clock advances by 61 s
+- **WHEN** the server "tiles.mapterhorn.com" answers normally again
+- **AND** the clock advances by 61 s
 - **AND** the app settles
 - **THEN** the text of "tape-progress" is "100 %"
 

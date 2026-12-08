@@ -528,7 +528,7 @@ Web: in the place and style of the offline notice, the website MUST show the not
 
 #### Scenario: Requests held back by the request limits show the slowed notice
 - **PLATFORMS** @web
-- **GIVEN** the stored last view is 46.6863, 7.8632 at zoom 16.5
+- **GIVEN** the stored last view is 46.6863, 7.8632 at zoom 16.6
 - **AND** the app is launched
 - **WHEN** the user pinches the map by -1 zoom levels
 - **AND** the user pinches the map by -1 zoom levels
@@ -541,24 +541,13 @@ Web: in the place and style of the offline notice, the website MUST show the not
 - **AND** the user pinches the map by -1 zoom levels
 - **AND** the user pinches the map by -1 zoom levels
 - **AND** the user pinches the map by -1 zoom levels
-- **AND** the user pinches the map by 1 zoom levels
-- **AND** the user pinches the map by 1 zoom levels
-- **AND** the user pinches the map by 1 zoom levels
-- **AND** the user pinches the map by 1 zoom levels
-- **AND** the user pinches the map by 1 zoom levels
-- **AND** the user pinches the map by 1 zoom levels
-- **AND** the user pinches the map by 1 zoom levels
-- **AND** the user pinches the map by 1 zoom levels
-- **AND** the user pinches the map by 1 zoom levels
-- **AND** the user pinches the map by 1 zoom levels
-- **AND** the user pinches the map by 1 zoom levels
 - **THEN** "slowed-notice" is shown within 4 s
 - **AND** the text of "slowed-notice" is "Loading slowed to spare the free map servers."
 - **AND** "offline-notice" is not shown
 
 #### Scenario: The offline notice wins over the slowed notice
 - **PLATFORMS** @web
-- **GIVEN** the stored last view is 46.6863, 7.8632 at zoom 16.5
+- **GIVEN** the stored last view is 46.6863, 7.8632 at zoom 16.6
 - **AND** the app is launched
 - **AND** the user pinches the map by -1 zoom levels
 - **AND** the user pinches the map by -1 zoom levels
@@ -571,17 +560,6 @@ Web: in the place and style of the offline notice, the website MUST show the not
 - **AND** the user pinches the map by -1 zoom levels
 - **AND** the user pinches the map by -1 zoom levels
 - **AND** the user pinches the map by -1 zoom levels
-- **AND** the user pinches the map by 1 zoom levels
-- **AND** the user pinches the map by 1 zoom levels
-- **AND** the user pinches the map by 1 zoom levels
-- **AND** the user pinches the map by 1 zoom levels
-- **AND** the user pinches the map by 1 zoom levels
-- **AND** the user pinches the map by 1 zoom levels
-- **AND** the user pinches the map by 1 zoom levels
-- **AND** the user pinches the map by 1 zoom levels
-- **AND** the user pinches the map by 1 zoom levels
-- **AND** the user pinches the map by 1 zoom levels
-- **AND** the user pinches the map by 1 zoom levels
 - **AND** "slowed-notice" is shown within 4 s
 - **WHEN** the device is offline
 - **THEN** "offline-notice" is shown

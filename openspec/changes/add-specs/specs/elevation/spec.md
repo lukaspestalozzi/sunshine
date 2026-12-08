@@ -226,6 +226,7 @@ For a location within the Web-Mercator latitude limit (DOM-2), the elevation MUS
 #### Scenario: Next to a tile border the neighbouring tile is needed too
 - **PLATFORMS** @android @ios @web
 - **GIVEN** the horizon of every location is a complete 0.0° at every azimuth
+- **AND** the stored setting "Details" is "expanded"
 - **AND** the stored last view is 46.6863, 7.91016 at zoom 12
 - **WHEN** the app is launched
 - **AND** the app settles
@@ -457,7 +458,8 @@ The details MUST show the crosshair's elevation in the altitude cell: `Altitude 
 
 #### Scenario: While its tile is loading the altitude reads Altitude …
 - **PLATFORMS** @android @ios @web
-- **GIVEN** the server "tiles.mapterhorn.com" answers every request after 60 s
+- **GIVEN** the horizon of every location is a complete 0.0° at every azimuth
+- **AND** the server "tiles.mapterhorn.com" answers every request after 60 s
 - **AND** the stored setting "Details" is "expanded"
 - **AND** the stored last view is 46.6863, 7.8632 at zoom 12
 - **WHEN** the app is launched

@@ -491,7 +491,8 @@ The headline MUST update when the crosshair rests at a new location, when the se
 - **WHEN** the user lifts the finger
 - **AND** the app settles
 - **THEN** the text of "sunshine-headline" is "Sunshine …"
-- **WHEN** the clock advances by 61 s
+- **WHEN** the server "tiles.mapterhorn.com" answers normally again
+- **AND** the clock advances by 61 s
 - **AND** the app settles
 - **THEN** the text of "sunshine-headline" is not "Sunshine …"
 
