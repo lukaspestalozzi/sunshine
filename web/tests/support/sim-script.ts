@@ -7,8 +7,6 @@
 // gives the app its test configuration `window.__SUNSHINE_TEST_CONFIG__` (SEAMS.md). The app's
 // code is not changed. Part of the step definitions (trust-critical, PROJ-3).
 
-/* eslint-disable @typescript-eslint/no-this-alias */
-
 export interface SimState {
   hardwareConcurrency: number;
   online: boolean;

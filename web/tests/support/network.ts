@@ -60,6 +60,9 @@ export interface ServerRecord {
   cancelled: boolean;
   preflight: boolean;
   done: boolean;
+  /** Order of arrival and of ending among the server's events, for requests in progress at once. */
+  seq: number;
+  endSeq: number | null;
 }
 
 export function parseHeader(text: string): [string, string] {
@@ -127,6 +130,12 @@ export class NetworkSim {
   failAll = false;
   records: ServerRecord[] = [];
   private nextId = 1;
+  private seq = 0;
+
+  private ended(rec: ServerRecord): void {
+    if (rec.answeredAt === null) this.ended(rec);
+    if (rec.endSeq === null) rec.endSeq = ++this.seq;
+  }
 
   constructor(private clock: SimClock) {}
 
@@ -246,7 +255,7 @@ export class NetworkSim {
     const preflight = req.method === 'OPTIONS' && 'access-control-request-method' in headers;
     const rec: ServerRecord = {
       id: this.nextId++, host, method: req.method, url, headers, sentAt: this.clock.now(), dueAt: null,
-      answeredAt: null, cancelled: false, preflight, done: false,
+      answeredAt: null, cancelled: false, preflight, done: false, seq: ++this.seq, endSeq: null,
     };
     this.records.push(rec);
     const finish = () => {
@@ -254,20 +263,21 @@ export class NetworkSim {
     };
     res.on('close', () => {
       if (rec.answeredAt === null) rec.cancelled = true;
+      if (rec.endSeq === null) rec.endSeq = ++this.seq;
       finish();
     });
 
     if (!NET3_HOSTS.includes(host)) {
       // A link the user opened in a new tab (ABOUT-2) lands here; whether a request to another host
       // breaks NET-3 is decided by the page's request log (world.ts).
-      rec.answeredAt = this.clock.now();
+      this.ended(rec);
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
       res.end('<!doctype html><title>Opened link</title><p>A page outside the app.</p>');
       return;
     }
     const hs = this.host(host);
     const resetStream = () => {
-      rec.answeredAt = this.clock.now();
+      this.ended(rec);
       if (res.stream) res.stream.close(constants.NGHTTP2_INTERNAL_ERROR);
       else (req as any).socket?.destroy();
     };
@@ -278,7 +288,7 @@ export class NetworkSim {
     if (preflight) {
       const allow =
         host === MAP_HOST ? 'Origin, Authorization, Accept' : headers['access-control-request-headers'] ?? '';
-      rec.answeredAt = this.clock.now();
+      this.ended(rec);
       res.writeHead(204, {
         'access-control-allow-origin': '*',
         'access-control-allow-methods': 'GET, HEAD, OPTIONS',
@@ -338,7 +348,7 @@ export class NetworkSim {
     const send = (status: number, base: Record<string, string>, body: Buffer) => {
       const h: Record<string, string> = { ...base, ...cors };
       for (const [n, v] of added) h[n.toLowerCase()] = v;
-      rec.answeredAt = this.clock.now();
+      this.ended(rec);
       res.writeHead(status, h);
       if (status === 304 || req.method === 'HEAD') res.end();
       else res.end(body);

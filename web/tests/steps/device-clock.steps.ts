@@ -101,8 +101,8 @@ Step('the user style sheet sets the text spacing of WCAG 1.4.12', async ({ world
 });
 
 Step('reduce motion is on', async ({ world }) => {
-  beforeLaunch(world, 'reduce motion');
   world.reducedMotion = true;
+  if (world.page && !world.page.isClosed()) await world.page.emulateMedia({ reducedMotion: 'reduce' });
 });
 
 Step('dark mode is on', async ({ world }) => {
@@ -158,7 +158,7 @@ Step('the device is connected to a network without internet access', async ({ wo
   await network(world, true, false);
 });
 
-Step("the device's storage is low", async () => notStep("the device's storage is low"));
-Step("the device's storage is no longer low", async () => notStep("the device's storage is no longer low"));
-Step("the device's storage is full", async () => notStep("the device's storage is full"));
+Step("the device's storage is low", async ({ world: _world }) => notStep("the device's storage is low"));
+Step("the device's storage is no longer low", async ({ world: _world }) => notStep("the device's storage is no longer low"));
+Step("the device's storage is full", async ({ world: _world }) => notStep("the device's storage is full"));
 

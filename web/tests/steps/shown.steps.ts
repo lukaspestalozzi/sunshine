@@ -230,10 +230,10 @@ Step('no link was opened', async ({ world }) => {
   check(!(await world.appNavigatedAway()), "the app's own tab navigated away");
 });
 
-Step('the download notification shows the title {string} and the progress {string}', async () =>
+Step('the download notification shows the title {string} and the progress {string}', async ({ world: _world }, _p1: unknown, _p2: unknown) =>
   notStep('the download notification'),
 );
-Step('no download notification is shown', async () => notStep('no download notification is shown'));
+Step('no download notification is shown', async ({ world: _world }) => notStep('no download notification is shown'));
 
 async function wakeLocks(world: World): Promise<number> {
   return world.requirePage().evaluate(() => {
@@ -251,7 +251,7 @@ Step('the app lets the screen turn off', async ({ world }) => {
 });
 
 /** The periods `<start>–<end>` of a headline (PSUN-9) as instants of the selected day. */
-async function periodsOf(world: World, s: string, date: string, zone: string, selectedOffset: string): Promise<[number, number][]> {
+function periodsOf(s: string, date: string, zone: string, selectedOffset: string): [number, number][] {
   const out: [number, number][] = [];
   const re = /(\d{2}:\d{2})( UTC(?:[+-]\d{1,2}(?::\d{2})?)?)?–(\d{2}:\d{2})( UTC(?:[+-]\d{1,2}(?::\d{2})?)?)?/g;
   let m: RegExpExecArray | null;
@@ -276,9 +276,9 @@ Step(
     const off = offsetMinutes(selInstant, zone);
     const a = Math.abs(off);
     const selectedOffset = off === 0 ? 'UTC' : `UTC${off < 0 ? '-' : '+'}${Math.floor(a / 60)}${a % 60 ? ':' + String(a % 60).padStart(2, '0') : ''}`;
-    const gotPeriods = await periodsOf(world, got, d, zone, selectedOffset);
+    const gotPeriods = periodsOf(got, d, zone, selectedOffset);
     if (!gotPeriods.length) fail(`the text of "${id}" is ${q(got)}: it holds no sun period`);
-    const wantPeriods = await periodsOf(world, want, d, zone, selectedOffset);
+    const wantPeriods = periodsOf(want, d, zone, selectedOffset);
     if (!wantPeriods.length) fail(`no expected period in ${q(want)}`);
     check(
       periodListsMatch(wantPeriods, gotPeriods, boundary * 60000, sliver * 60000),

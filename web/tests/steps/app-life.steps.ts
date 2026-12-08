@@ -3,8 +3,7 @@
 
 import { Step } from '../support/fixtures';
 import { fail, notStep } from '../support/helpers';
-import { photonFeature } from '../support/network';
-import { LAST_VIEW_KEY, SETTINGS_KEY } from '../support/world';
+import { LAST_VIEW_KEY } from '../support/world';
 
 Step('the app is freshly installed', async ({ world }) => {
   await world.freshInstall();
@@ -23,12 +22,11 @@ Step('the stored settings cannot be read', async ({ world }) => {
   let seed = 0x5eed;
   let raw = '';
   for (let i = 0; i < 256; i++) {
-    seed = (seed * 1103515245 + 12345) >>> 0;
+    seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
     raw += String.fromCharCode((seed >>> 16) & 255);
   }
   world.settingWrites = [];
   world.settingsRaw = raw;
-  void SETTINGS_KEY;
 });
 
 Step('the stored last view is {float}, {float} at zoom {float}', async ({ world }, lat: number, lon: number, zoom: number) => {
@@ -65,13 +63,13 @@ Step(
   },
 );
 
-Step('the elevation tiles of the set {string} are stored on the device', async () =>
+Step('the elevation tiles of the set {string} are stored on the device', async ({ world: _world }, _p1: unknown) =>
   notStep('the elevation tiles of a set are stored on the device'),
 );
-Step('the map tile {string} is stored, received {float} s ago with the headers {string}', async () =>
+Step('the map tile {string} is stored, received {float} s ago with the headers {string}', async ({ world: _world }, _p1: unknown, _p2: unknown, _p3: unknown) =>
   notStep('a map tile is stored with headers'),
 );
-Step('the elevation tile {string} is stored, received {float} s ago with the headers {string}', async () =>
+Step('the elevation tile {string} is stored, received {float} s ago with the headers {string}', async ({ world: _world }, _p1: unknown, _p2: unknown, _p3: unknown) =>
   notStep('an elevation tile is stored with headers'),
 );
 
@@ -97,7 +95,7 @@ Step('the app returns to the foreground', async ({ world }) => {
   await world.afterInput();
 });
 
-Step('the platform ends the app in the background and recreates it', async () =>
+Step('the platform ends the app in the background and recreates it', async ({ world: _world }) =>
   notStep('the platform ends the app in the background and recreates it'),
 );
 
@@ -105,8 +103,7 @@ Step('the user closes the app', async ({ world }) => {
   await world.closeApp();
 });
 
-Step("the app's process ends", async () => notStep("the app's process ends"));
+Step("the app's process ends", async ({ world: _world }) => notStep("the app's process ends"));
 
-Step('the stored elevation tile {string} cannot be removed', async () => notStep('a stored elevation tile cannot be removed'));
+Step('the stored elevation tile {string} cannot be removed', async ({ world: _world }, _p1: unknown) => notStep('a stored elevation tile cannot be removed'));
 
-export { photonFeature };

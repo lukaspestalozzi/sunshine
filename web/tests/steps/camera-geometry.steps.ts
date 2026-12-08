@@ -247,15 +247,21 @@ Step(
     const kind = px.map((row) => row.map((c) => (tinted(c, HATCH, a) ? 1 : within(c, [255, 255, 255], 0) ? 0 : -1)));
     const badAt = kind.flat().indexOf(-1);
     if (badAt >= 0) fail(`the overlay at ${dx}, ${dy} pt from the crosshair has ${hex(all[badAt])}, neither a Hatch stripe at ${Math.round(a * 100)} % nor white`);
-    const ok = [0, 1, 2, 3, 4, 5, 6, 7].some((k) =>
-      kind.every((row, j) =>
-        row.every((v, i) => {
-          const ptx = Math.floor((sx + i) / d);
-          const pty = Math.floor((sy + j) / d);
-          return v === (((ptx + pty + k) % 8 + 8) % 8 < 2 ? 1 : 0);
-        }),
-      ),
-    );
+    // The overlay's corner may lie anywhere on the device pixel grid: try every alignment.
+    let ok = false;
+    for (let ox = 0; ox < Math.ceil(d) && !ok; ox++) {
+      for (let oy = 0; oy < Math.ceil(d) && !ok; oy++) {
+        ok = [0, 1, 2, 3, 4, 5, 6, 7].some((k) =>
+          kind.every((row, j) =>
+            row.every((v, i) => {
+              const ptx = Math.floor((sx + i + ox) / d);
+              const pty = Math.floor((sy + j + oy) / d);
+              return (((ptx + pty + k) % 8) + 8) % 8 < 2 ? v === 1 : v === 0;
+            }),
+          ),
+        );
+      }
+    }
     check(ok, `the overlay at ${dx}, ${dy} pt from the crosshair does not show the unknown hatching of UI-35`);
   },
 );

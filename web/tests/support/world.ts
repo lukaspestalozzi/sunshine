@@ -327,6 +327,10 @@ export class World {
 
   private async preparePage(page: Page): Promise<void> {
     await page.setViewportSize(this.viewport);
+    await page.emulateMedia({
+      reducedMotion: this.reducedMotion ? 'reduce' : 'no-preference',
+      colorScheme: this.dark ? 'dark' : 'light',
+    });
     const cdp = await this.context!.newCDPSession(page);
     this.cdp = cdp;
     cdp.on('Animation.animationStarted', (e: any) => {

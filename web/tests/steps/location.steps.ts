@@ -40,9 +40,9 @@ Step('the location dialog was shown {int} times', async ({ world }, n: number) =
   check(world.dialogsShown === n, `the location dialog was shown ${world.dialogsShown} times, not ${n}`);
 });
 
-Step('the notification dialog will be answered with {string}', async () => notStep('the notification dialog will be answered'));
-Step('the notification dialog was shown', async () => notStep('the notification dialog was shown'));
-Step('the notification dialog was not shown', async () => notStep('the notification dialog was not shown'));
+Step('the notification dialog will be answered with {string}', async ({ world: _world }, _p1: unknown) => notStep('the notification dialog will be answered'));
+Step('the notification dialog was shown', async ({ world: _world }) => notStep('the notification dialog was shown'));
+Step('the notification dialog was not shown', async ({ world: _world }) => notStep('the notification dialog was not shown'));
 
 Step(
   'the device reports the position {float}, {float} with an accuracy of {float} m',
@@ -59,7 +59,7 @@ Step('the device reports the position {float}, {float} without an accuracy', asy
 
 Step(
   "the device's last known position is {float}, {float} with an accuracy of {float} m",
-  async () => {
+  async ({ world: _world }, _lat: number, _lon: number, _accuracy: number) => {
     // Web: browsers give a page no last known position (WEB-13); nothing the page can read.
   },
 );
@@ -72,5 +72,5 @@ Step('the app receives no position updates', async ({ world }) => {
   check(!(await world.receivesUpdates()), 'the app is listening for position updates (a geolocation watch is active)');
 });
 
-Step("the app's page in the system settings was opened", async () => notStep("the app's page in the system settings was opened"));
-Step("the device's location settings were opened", async () => notStep("the device's location settings were opened"));
+Step("the app's page in the system settings was opened", async ({ world: _world }) => notStep("the app's page in the system settings was opened"));
+Step("the device's location settings were opened", async ({ world: _world }) => notStep("the device's location settings were opened"));
