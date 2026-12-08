@@ -51,8 +51,9 @@ What the map screen must call or provide:
 2. `overlay.timeChanged()` after every change of the selected time or date (also the rounding of
    TIME-13). The controller also re-reads `host.selectedTime()` and `host.resolution()` in
    `notice()`, `stripStates()` and `progress()`, so a missed call only delays it to the next render.
-3. `overlay.cameraRested()` after the 300 ms rest and after a change of the map's size (UI-6) —
-   already done; `cameraMoving()` at the first move — already done.
+3. `overlay.cameraRested()` after the 300 ms rest — done; `cameraMoving()` at the first move — done.
+   A change of the map's size (UI-6) is followed by the controller itself (MapLibre's `resize`
+   event, a rest 300 ms later on the page clock), as the map screen does not report it.
 4. Host member `agreementCheckOn(): boolean` — the `Agreement check` debug switch
    (`app.s.debugAgreement`). The controller calls it as an optional member
    (`host.agreementCheckOn?.()`); add it to `OverlayHost` and the host object. Without it the
@@ -76,6 +77,15 @@ What the map screen must call or provide:
    and 300 pt up from the crosshair; there the expanded attribution card (shown at launch, still
    expanded on the simulated clock) covers the map, so the pixel reads white although the overlay is
    drawn there. Either the card's place or its collapse is for the map screen to check.
+9. Possible conflict with `app/elevation-adapter.ts` (Mapterhorn requests on the page clock): WEB-22
+   allows 150 started requests per 10 s; `the app settles` and `the Sun & shade day is complete`
+   advance the simulated clock only by less than 1 s, so once 150 requests are started the rest wait
+   for ever. On the default world (flat 500 m tiles everywhere) the crosshair's horizon alone takes
+   115 tiles and a sunlit `Sun & shade` day another 50–100 (zoom-10 tiles up to 150 km in every sun
+   direction, SHADE-3), so the day never completes (seen: requests stop at exactly 150; the same day
+   completes in 14–21 s with a running clock). Affected: every `the Sun & shade day is complete` on
+   default terrain at Interlaken (debug-info, time-selection `A complete Sun & shade day reads 100 %`,
+   user-interface resize after the horizon's 115 tiles). For the test author and the UI implementer.
 
 - WEB-22, "A search request held by the 1-second limit is sent 1 s after the previous one" and "A
   waiting search request whose text changed is dropped unsent": the steps measure 0.697 s / 0.747 s
