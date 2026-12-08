@@ -907,7 +907,8 @@ export class MapScreen {
       for (const p of placed) {
         if (p.id === 'status') {
           place(this.statusCard, x, p.y, statusW, p.h);
-          this.statusScroll.style.height = `${p.h}px`;
+          // The card keeps its padding of 8 pt above and below; its content scrolls within (UI-12).
+          this.statusScroll.style.height = `${p.h - 16}px`;
           this.statusScroll.style.overflowY = p.h < statusH - 0.5 ? 'auto' : 'hidden';
           visibleRect(x, p.y, statusW, p.h);
         } else if (p.id === 'notice' && noticeEl) {
