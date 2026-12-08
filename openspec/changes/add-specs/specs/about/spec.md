@@ -193,13 +193,13 @@ The code of each of the three implementations (the Android app, the iOS app and 
 - **PLATFORMS** @android
 - **GIVEN** the repository at the commit of the Android build
 - **WHEN** the person opens the repository's licence file and the build files and source files under `android/`
-- **THEN** the licence file holds the text of the Apache License, Version 2.0, every licence declaration of the Android code (build files, headers or notices) names `Apache-2.0` and no other licence, and the only other licences named under `android/` are those of the bundled icons (Apache License 2.0) and fonts (SIL Open Font License 1.1)
+- **THEN** the licence file holds the text of the Apache License, Version 2.0, every licence declaration of the Android code (build files, headers or notices) names `Apache-2.0` and no other licence, and the only other licences named under `android/` are those of the bundled icons (Apache License 2.0), fonts (SIL Open Font License 1.1) and third-party libraries
 
 #### Scenario: Manual check: the iOS app's code is licensed under Apache-2.0
 - **PLATFORMS** @ios
 - **GIVEN** the repository at the commit of the iOS build
 - **WHEN** the person opens the repository's licence file and the project and source files under `ios/`
-- **THEN** the licence file holds the text of the Apache License, Version 2.0, every licence declaration of the iOS code names `Apache-2.0` and no other licence, and the only other licences named under `ios/` are those of the bundled icons (Apache License 2.0) and fonts (SIL Open Font License 1.1)
+- **THEN** the licence file holds the text of the Apache License, Version 2.0, every licence declaration of the iOS code names `Apache-2.0` and no other licence, and the only other licences named under `ios/` are those of the bundled icons (Apache License 2.0), fonts (SIL Open Font License 1.1) and third-party libraries
 
 #### Scenario: Manual check: the website's code is licensed under Apache-2.0
 - **PLATFORMS** @web

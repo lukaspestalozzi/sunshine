@@ -1,6 +1,6 @@
 ## ADDED Requirements
 
-### Requirement: NET-1 App identification
+### Requirement: NET-1 App identification (apps only)
 Every request of the apps to a tile server or to Photon MUST carry the User-Agent header `Sunshine/<version> (<platform>; <application id>)`, replacing any User-Agent a library would set: on Android `Sunshine/<versionName> (Android; com.sunshine.app)` with the version name of AND-2, on iOS `Sunshine/<version> (iOS; <bundle identifier>)` (IOS-2).
 
 #### Scenario: The Android app identifies itself to every server

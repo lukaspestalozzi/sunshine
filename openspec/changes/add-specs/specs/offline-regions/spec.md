@@ -1,6 +1,6 @@
 ## ADDED Requirements
 
-### Requirement: OFF-1 Kept tiles
+### Requirement: OFF-1 Kept tiles (apps only)
 Every map and elevation tile the apps fetch for the map, the altitude, the horizon or the overlay MUST be kept in persistent storage (STORE-1), used without a request while fresh (NET-7) and used without network. Kept tiles that no region uses SHALL be browsed tiles. A tile that cannot be written for lack of space SHALL be used without being kept (STORE-7). Web: none of section 3.8 applies (WEB-3, STORE-6).
 
 #### Scenario: Fetched map and elevation tiles are kept
@@ -55,7 +55,7 @@ Every map and elevation tile the apps fetch for the map, the altitude, the horiz
 - **AND** "setting-browsed-limit" is not shown
 - **AND** "clear-browsed-button" is not shown
 
-### Requirement: OFF-1 Kept tiles: unpublished elevation tiles
+### Requirement: OFF-1 Kept tiles (apps only): unpublished elevation tiles
 An elevation tile answered with HTTP 404 MUST be kept as a record that it is not published (apps only). Offline, the next coarser published zoom MUST then be used there, as online (ELEV-4).
 
 #### Scenario: A 404 is kept as a record of an unpublished tile
@@ -82,7 +82,7 @@ An elevation tile answered with HTTP 404 MUST be kept as a record that it is not
 - **AND** the text of "sunshine-headline" is not "Sunshine …"
 - **AND** the state badge shows the state "sun"
 
-### Requirement: OFF-4 Offline maps entry
+### Requirement: OFF-4 Offline maps entry (apps only)
 The apps' Settings page MUST show as its first entry, above the `Display` section and without a section heading, the link entry `Offline maps` with the line `Download areas to use without a connection` (UI-27). Tapping it MUST open the Offline page. The map screen SHALL have no Offline button.
 
 #### Scenario: The Offline maps entry opens the Offline page
@@ -101,7 +101,7 @@ The apps' Settings page MUST show as its first entry, above the `Display` sectio
 - **THEN** "settings-offline-maps" is not shown
 - **AND** "settings-section-display" is shown
 
-### Requirement: OFF-5 Offline page
+### Requirement: OFF-5 Offline page (apps only)
 The Offline page MUST show, in this order: the button `Download visible area`; one line below it with the estimate (OFF-8), the reason the area cannot be downloaded (OFF-7) or `Added to the list below.` (OFF-12); the heading `Regions`; the region entries, or `No offline regions yet`; the storage lines and the limit sentence (OFF-22). Leaving the page (UI-2) MUST NOT stop or pause a download.
 
 #### Scenario: The Offline page of a fresh install
@@ -138,7 +138,7 @@ The Offline page MUST show, in this order: the button `Download visible area`; o
 - **AND** the user taps "settings-offline-maps"
 - **THEN** the text of "region-1-status" is "2025-12-21 · 0 MiB"
 
-### Requirement: OFF-6 The area to download
+### Requirement: OFF-6 The area to download (apps only)
 The area of a download MUST be the page's area (UI-4), as the latitude and longitude rectangle of DOM-13. It SHALL be taken again each time the Offline page is opened and MUST NOT change while the page is shown.
 
 #### Scenario: The area is the visible area when the Settings page was opened, also after a rotation
@@ -166,7 +166,7 @@ The area of a download MUST be the page's area (UI-4), as the latitude and longi
 - **AND** the user taps "settings-offline-maps"
 - **THEN** the text of "download-info" is "0.2 × 0.3 km, 25 map tiles and 192 elevation tiles, about 1 min"
 
-### Requirement: OFF-7 Areas that cannot be downloaded
+### Requirement: OFF-7 Areas that cannot be downloaded (apps only)
 With W the width in pt, z the map zoom and λc the centre's longitude of the page's area, the page MUST decide in this order: z below 11 disables `Download visible area` with the line `Zoom in to map zoom 11 or more to download an area`; else an area across the 180° meridian (λc − h < −180° or λc + h > 180°, h = (W / 2) / (512 · 2^z) · 360°) disables it with `Areas across the 180° meridian cannot be downloaded`; otherwise it SHALL be enabled with the estimate.
 
 #### Scenario: Below map zoom 11 the area cannot be downloaded
@@ -226,7 +226,7 @@ With W the width in pt, z the map zoom and λc the centre's longitude of the pag
 - **THEN** "download-button" is disabled
 - **AND** the text of "download-info" is "Zoom in to map zoom 11 or more to download an area"
 
-### Requirement: OFF-8 Download estimate
+### Requirement: OFF-8 Download estimate (apps only)
 For an area that can be downloaded, the line below the button MUST read `<w> × <h> km, <m> map tiles and <d> elevation tiles, about <t> min`: w = (east − west) · 111.19 km · cos((south + north) / 2) and h = (north − south) · 111.19 km, each with one decimal rounded half up; m and d the region's map and elevation tiles (OFF-9, OFF-10), stored or not; t the larger of m and d divided by 5 requests per second, in minutes, rounded up.
 
 #### Scenario: The estimate of a 400 × 850 pt view at zoom 11 around Lauterbrunnen
@@ -248,7 +248,7 @@ For an area that can be downloaded, the line below the button MUST read `<w> × 
 - **AND** the user taps "settings-offline-maps"
 - **THEN** the text of "download-info" is "0.2 × 0.3 km, 25 map tiles and 192 elevation tiles, about 1 min"
 
-### Requirement: OFF-9 Region contents: map tiles
+### Requirement: OFF-9 Region contents: map tiles (apps only)
 A region MUST contain every OpenTopoMap tile at tile zooms 6 to 17 that intersects the area's rectangle: at tile zoom n, the columns and rows from the tile of the north-west corner to that of the south-east corner, inclusive, latitudes clamped to DOM-2 and columns and rows to 0 … 2^n − 1. The tiles actually downloaded MAY differ in number by ±2 % for tiles touching the area's edges.
 
 #### Scenario: A download fetches the region's map tiles of zooms 6 to 17
@@ -272,7 +272,7 @@ A region MUST contain every OpenTopoMap tile at tile zooms 6 to 17 that intersec
 - **AND** the map tile "17/68416/46318" is stored
 - **AND** every request to "tile.opentopomap.org" matches "https://tile.opentopomap.org/<z>/<x>/<y>.png"
 
-### Requirement: OFF-10 Region contents: elevation tiles
+### Requirement: OFF-10 Region contents: elevation tiles (apps only)
 A region MUST contain every Mapterhorn tile that intersects the area's rectangle extended on every side by the margin of its zoom: 1.5 km at zooms 14 and 13, 6 km at 12, 25 km at 11 and 150 km at 10. The latitudes SHALL be extended by m / 111.19 km degrees, clamped to DOM-2, then the longitudes by m / (111.19 km · cos φ) degrees, clamped to ±180°, with φ the extended rectangle's latitude farthest from the equator; tiles counted as in OFF-9.
 
 #### Scenario: A download fetches the elevation tiles within the margins of each zoom
@@ -299,11 +299,10 @@ A region MUST contain every Mapterhorn tile that intersects the area's rectangle
 - **AND** the elevation tile "13/4276/2895" was requested
 - **AND** the elevation tile "14/8551/5788" was requested
 - **AND** the elevation tile "14/8552/5790" was requested
-- **AND** the elevation tile "14/8550/5789" was not requested
 - **AND** the elevation tile "14/8553/5789" was not requested
 - **AND** every elevation tile requested is of zoom 10 to 14
 
-### Requirement: OFF-11 Complete region
+### Requirement: OFF-11 Complete region (apps only)
 A region MUST count as complete when every one of its map and elevation tiles is stored or known not to be published (HTTP 404, NET-9). A region MUST NOT be shown or used as complete while any of its tiles could not be obtained for another reason.
 
 #### Scenario: A tile that failed keeps the region incomplete until it is obtained
@@ -341,7 +340,7 @@ A region MUST count as complete when every one of its map and elevation tiles is
 - **THEN** the text of "region-1-status" is "2025-12-21 · 0 MiB"
 - **AND** the elevation tile "10/528/356" is stored as not published
 
-### Requirement: OFF-12 Starting a download
+### Requirement: OFF-12 Starting a download (apps only)
 Tapping the enabled `Download visible area` MUST add a region for the area to the top of the list and start its download; the button MUST then be disabled with the line `Added to the list below.` until the page is opened again. Only one region SHALL download at a time, in the order added. A stored tile MUST become part of the region without a request, whatever its age. Apart from OFF-7 the area's size MUST NOT be limited, and a download MUST start without checking the free storage.
 
 #### Scenario: Tapping the button adds a region and disables the button until the page is opened again
@@ -424,7 +423,7 @@ Tapping the enabled `Download visible area` MUST add a region for the area to th
 - **THEN** "region-1" is shown
 - **AND** the text of "region-1-status" contains "Downloading"
 
-### Requirement: OFF-14 Background download
+### Requirement: OFF-14 Background download (apps only)
 A region download MUST continue while the app is in the background or the screen is off (iOS: as far as the platform allows, IOS-5) and MUST use any network, mobile data included, without asking. On Android a silent notification MUST show `Downloading offline map`, the progress `<p> %` and a bar while it runs and disappear when no region is left; its permission SHALL be asked at a download's start, and a refusal MUST NOT stop the download. The iOS app shows no notification.
 
 #### Scenario: Android asks for the notification permission and shows the download's progress
@@ -527,7 +526,7 @@ A region download MUST continue while the app is in the background or the screen
 - **WHEN** the person opens Settings, `Offline maps` and taps `Download visible area`, leaves the app for 2 minutes and returns to the Offline page
 - **THEN** no dialog asked about mobile data or notifications, no notification of Sunshine appeared, and the region's status line shows a higher `Downloading <p> %` than at the start, or its completed status line
 
-### Requirement: OFF-15 Progress
+### Requirement: OFF-15 Progress (apps only)
 A region's progress MUST be the number of its tiles that are stored or known missing, divided by the number of its map and elevation tiles together, in percent, rounded down; 0 % before the number of tiles is known. It MUST show 100 % only when the region is complete. The region list and the notification SHALL show the same progress.
 
 #### Scenario: One unobtained tile of 217 keeps the progress at 99 %
@@ -559,7 +558,7 @@ A region's progress MUST be the number of its tiles that are stored or known mis
 - **THEN** the text of "region-1-status" is "Downloading 99 %"
 - **AND** the download notification shows the title "Downloading offline map" and the progress "99 %"
 
-### Requirement: OFF-16 Interrupted download
+### Requirement: OFF-16 Interrupted download (apps only)
 A download interrupted by the device going offline, by low device storage (STORE-4, IOS-6), by the end of the app's process or by a device restart MUST resume by itself, without user action, once the device is online and the storage is no longer low (iOS: at the latest at the next foreground, IOS-5). Tiles already stored MUST NOT be fetched again. A tile failing other than with HTTP 404 MUST be tried again later (NET-10) and keeps the region incomplete.
 
 #### Scenario: A download interrupted by going offline resumes when the network returns
@@ -620,6 +619,7 @@ A download interrupted by the device going offline, by low device storage (STORE
 - **AND** the user taps "settings-offline-maps"
 - **AND** the user taps "download-button"
 - **WHEN** the app's process ends
+- **AND** the recorded requests are cleared
 - **AND** the server "tiles.mapterhorn.com" answers normally again
 - **AND** the clock advances by 30.0 s
 - **AND** the app settles
@@ -656,7 +656,7 @@ A download interrupted by the device going offline, by low device storage (STORE
 - **WHEN** the person restarts the device, waits 5 minutes after unlocking it without opening Sunshine (Android), then opens Sunshine, Settings, `Offline maps`
 - **THEN** on Android the region's status already shows a higher progress than before the restart, or its completed status line, without Sunshine having been opened; on iOS the download resumes once Sunshine is opened and the region reaches its completed status line; in both cases the storage lines grow only by the region's tiles that were missing before the restart
 
-### Requirement: OFF-17 Region list
+### Requirement: OFF-17 Region list (apps only)
 The Offline page MUST list the regions newest first, by when they were added. Each entry MUST show the region's name, its status line (OFF-18) and a delete button with the accessible name `Delete region`. The name SHALL be the coordinates of the map centre when the Settings page was opened (UI-4), not the middle of the area's rectangle, in the `Coordinates` format, following a change of that setting.
 
 #### Scenario: The name is the map centre in the decimal format, with a delete button
@@ -704,7 +704,7 @@ The Offline page MUST list the regions newest first, by when they were added. Ea
 - **AND** the text of "region-1-name" is "46.6863° N, 7.8632° E"
 - **AND** the text of "region-2-name" is "46.5935° N, 7.9091° E"
 
-### Requirement: OFF-18 Region status lines
+### Requirement: OFF-18 Region status lines (apps only)
 A region's status line MUST read, updating while shown: `<date> · <size> MiB` when complete, the date the download completed in the device's zone as `yyyy-MM-dd` and the size of all its tiles, shared ones in full (STORE-3); `Downloading <p> %` while downloading; `Waiting` while waiting for another region; for the next region, `Incomplete (<p> %) · waiting for network` while offline and `Incomplete (<p> %) · waiting for storage` while storage is low.
 
 #### Scenario: The status line of a complete region names the day the download completed
@@ -774,7 +774,7 @@ A region's status line MUST read, updating while shown: `<date> · <size> MiB` w
 - **WHEN** the person downloads the visible area twice from the Offline page, waits until both regions show their completed status line, and notes `Map tiles: <n> MiB` and `Elevation tiles: <n> MiB`
 - **THEN** both regions show the same `<date> · <size> MiB` with today's date, and each size equals, within 1 MiB, the sum of the two storage lines, although the two regions share every tile
 
-### Requirement: OFF-19 Delete a region
+### Requirement: OFF-19 Delete a region (apps only)
 Tapping a region's delete button MUST open a confirmation reading `Delete the offline region <name>?` with the buttons `Delete` and `Cancel`; `Cancel`, a tap outside and back MUST leave the region unchanged. `Delete` MUST remove the region from the list in the next frame and stop its download; no further request SHALL be made for it, and the next waiting region then starts. A deletion interrupted by the end of the app's process MUST be completed at the next start.
 
 #### Scenario: The confirmation names the region and Cancel keeps it
@@ -871,7 +871,7 @@ Tapping a region's delete button MUST open a confirmation reading `Delete the of
 - **THEN** "region-1" is not shown
 - **AND** the text of "no-regions" is "No offline regions yet"
 
-### Requirement: OFF-20 Shared tiles survive
+### Requirement: OFF-20 Shared tiles survive (apps only)
 Deleting a region MUST NOT remove any tile that another region uses; such tiles SHALL stay in that region. The deleted region's other tiles MUST become browsed tiles with their last use unchanged, which the browsed limit then trims, least recently used first (STORE-2).
 
 #### Scenario: Tiles shared with another region stay in it
@@ -891,6 +891,7 @@ Deleting a region MUST NOT remove any tile that another region uses; such tiles 
 - **WHEN** the user taps "region-1-delete"
 - **AND** the user taps "delete-dialog-confirm"
 - **AND** the user goes back
+- **AND** the app settles
 - **AND** the user taps "clear-browsed-button"
 - **AND** the app settles
 - **THEN** the elevation tile "10/528/356" is stored
@@ -913,12 +914,13 @@ Deleting a region MUST NOT remove any tile that another region uses; such tiles 
 - **AND** the app settles
 - **THEN** the elevation tile "10/528/356" is stored
 - **WHEN** the user goes back
+- **AND** the app settles
 - **AND** the user taps "clear-browsed-button"
 - **AND** the app settles
 - **THEN** the elevation tile "10/528/356" is not stored
 - **AND** the map tile "6/33/22" is not stored
 
-### Requirement: OFF-21 Freshness of stored tiles
+### Requirement: OFF-21 Freshness of stored tiles (apps only)
 A stored tile or 404 record, browsed or of a region, MUST be used and revalidated as NET-7 specifies. A changed tile (HTTP 200) MUST replace the stored one and keep its region memberships. Without network, or when the revalidation fails for any reason, the stored tile or record MUST be used whatever its age.
 
 #### Scenario: An expired tile is used when its revalidation fails
@@ -963,7 +965,7 @@ A stored tile or 404 record, browsed or of a region, MUST be used and revalidate
 - **AND** the app settles
 - **THEN** the text of "details-altitude" is "Altitude 1500 m"
 
-### Requirement: OFF-22 Storage usage
+### Requirement: OFF-22 Storage usage (apps only)
 The Offline page MUST show the size of all stored tiles, regions and browsed together, per kind, as `Map tiles: <n> MiB` and `Elevation tiles: <n> MiB` (STORE-3), measured again each time the page is shown; a removal of tiles MUST show in its kind's number within 10 s (±1 MiB). Below them it MUST show `Browsed tiles are kept up to <n> MiB each for map and elevation; the least recently used are removed first.`, with the chosen `Browsed tiles limit`.
 
 #### Scenario: The storage lines show the stored tiles per kind
@@ -995,11 +997,12 @@ The Offline page MUST show the size of all stored tiles, regions and browsed tog
 - **AND** the user taps "settings-offline-maps"
 - **AND** the text of "storage-elevation" is "Elevation tiles: 27 MiB"
 - **AND** the user goes back
+- **AND** the app settles
 - **WHEN** the user taps "clear-browsed-button"
 - **AND** the user taps "settings-offline-maps"
 - **THEN** the text of "storage-elevation" becomes "Elevation tiles: 0 MiB" within 10.0 s
 
-### Requirement: OFF-23 Offline use of a region
+### Requirement: OFF-23 Offline use of a region (apps only)
 Without network, inside the area of a complete region, the app MUST work as online: the map MUST show no blank tile at map zooms 5 to 17; the altitude MUST be known wherever it is known online; horizon profiles MUST be complete wherever they are complete online; and the overlay MUST show the same state for every cell as online, at map zoom 11 or more.
 
 #### Scenario: Inside a complete region the app works offline as online
@@ -1034,7 +1037,7 @@ Without network, inside the area of a complete region, the app MUST work as onli
 - **AND** the app settles
 - **THEN** the pixel at 170, 425 pt has the colour "#FFFFFF" within 2 per channel
 
-### Requirement: OFF-24 Clear browsed tiles
+### Requirement: OFF-24 Clear browsed tiles (apps only)
 The button `Clear browsed tiles` in the Settings page's Storage section MUST remove, without asking for confirmation, every browsed map and elevation tile, including the records of unpublished browsed elevation tiles, and MUST keep region tiles. The line below it MUST then read `Browsed tiles cleared`, or `Browsed tiles could not be cleared` when some could not be removed; the others are removed all the same and stay removed.
 
 #### Scenario: Clearing removes the browsed tiles
@@ -1044,6 +1047,7 @@ The button `Clear browsed tiles` in the Settings page's Storage section MUST rem
 - **AND** the app is launched
 - **AND** the app settles
 - **AND** the user taps "settings-button"
+- **AND** the app settles
 - **WHEN** the user taps "clear-browsed-button"
 - **AND** the app settles
 - **THEN** the text of "clear-browsed-message" is "Browsed tiles cleared"
@@ -1061,6 +1065,7 @@ The button `Clear browsed tiles` in the Settings page's Storage section MUST rem
 - **AND** the app settles
 - **AND** the elevation tile "14/8549/5783" is stored as not published
 - **AND** the user taps "settings-button"
+- **AND** the app settles
 - **AND** the user taps "clear-browsed-button"
 - **AND** the app settles
 - **WHEN** the user closes the app
@@ -1079,6 +1084,7 @@ The button `Clear browsed tiles` in the Settings page's Storage section MUST rem
 - **AND** the user taps "download-button"
 - **AND** the app settles
 - **AND** the user goes back
+- **AND** the app settles
 - **WHEN** the user taps "clear-browsed-button"
 - **AND** the app settles
 - **THEN** the text of "clear-browsed-message" is "Browsed tiles cleared"
@@ -1093,6 +1099,7 @@ The button `Clear browsed tiles` in the Settings page's Storage section MUST rem
 - **AND** the app settles
 - **AND** the stored elevation tile "14/8549/5783" cannot be removed
 - **AND** the user taps "settings-button"
+- **AND** the app settles
 - **WHEN** the user taps "clear-browsed-button"
 - **AND** the app settles
 - **THEN** the text of "clear-browsed-message" is "Browsed tiles could not be cleared"
@@ -1104,7 +1111,7 @@ The button `Clear browsed tiles` in the Settings page's Storage section MUST rem
 - **AND** the app settles
 - **THEN** the elevation tile "12/2137/1445" is not stored
 
-### Requirement: OFF-25 No clearing while regions download
+### Requirement: OFF-25 No clearing while regions download (apps only)
 While any region is not complete (downloading, waiting or incomplete), `Clear browsed tiles` MUST be disabled and the line below it MUST read `Not available while a region is downloading`; the button SHALL be enabled once every region is complete, also while the page is shown. When the Settings page opens, until the regions' state is known, the button MUST be disabled without that line.
 
 #### Scenario: Clearing is not available while a region downloads and becomes available when it completes

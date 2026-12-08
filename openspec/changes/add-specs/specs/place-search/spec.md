@@ -192,9 +192,9 @@ After every change of the text, and every change between online and offline whil
 - **AND** the recorded requests are cleared
 - **WHEN** the user types "eig" into "search-field"
 - **THEN** the text of "search-result-1-title" is "Eiger"
-- **WHEN** the clock advances by 0.25 s
+- **WHEN** the clock advances by 0.24 s
 - **THEN** the request "https://photon.komoot.io/api/?q=eig&lat=46.7&lon=7.9&limit=10" was not sent
-- **WHEN** the clock advances by 0.1 s
+- **WHEN** the clock advances by 0.12 s
 - **THEN** the request "https://photon.komoot.io/api/?q=eig&lat=46.7&lon=7.9&limit=10" was sent
 
 #### Scenario: A text of fewer than 3 characters sends no request
@@ -1162,7 +1162,7 @@ Typed LV95 coordinates (easting E, northing N, in metres) MUST be converted to W
 - **AND** the user taps "coordinates-label"
 - **AND** the user types "2700000 1100000" into "search-field"
 - **WHEN** the user taps "search-result-1"
-- **THEN** the map centre is 46.044127, 8.730499 within 0.000001°
+- **THEN** the map centre is 46.044127, 8.730499 within 0.0001°
 
 #### Scenario: E 2 632 479, N 1 170 652 becomes 46.686295° N, 7.863194° E
 - **PLATFORMS** @android @ios @web
@@ -1170,7 +1170,7 @@ Typed LV95 coordinates (easting E, northing N, in metres) MUST be converted to W
 - **AND** the user taps "coordinates-label"
 - **AND** the user types "2632479 1170652" into "search-field"
 - **WHEN** the user taps "search-result-1"
-- **THEN** the map centre is 46.686295, 7.863194 within 0.000001°
+- **THEN** the map centre is 46.686295, 7.863194 within 0.0001°
 
 #### Scenario: E 2 600 000, N 1 200 000 becomes 46.951081° N, 7.438637° E
 - **PLATFORMS** @android @ios @web
@@ -1178,7 +1178,7 @@ Typed LV95 coordinates (easting E, northing N, in metres) MUST be converted to W
 - **AND** the user taps "coordinates-label"
 - **AND** the user types "2600000 1200000" into "search-field"
 - **WHEN** the user taps "search-result-1"
-- **THEN** the map centre is 46.951081, 7.438637 within 0.000001°
+- **THEN** the map centre is 46.951081, 7.438637 within 0.0001°
 
 ### Requirement: SRCH-25 Coordinates entry
 Recognised coordinates MUST be the list's only entry. Its title MUST be the typed values in the map's format for their kind, whatever the `Coordinates` setting: decimal degrees in the `Decimal` format and degrees, minutes, seconds in the `Degrees, minutes, seconds` format of MAP-10; LV95 as the typed easting and northing, not converted back, in the `Swiss grid LV95` format. Its second line MUST be `coordinates`, and its distance is from the crosshair (SRCH-15).

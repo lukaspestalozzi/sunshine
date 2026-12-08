@@ -1,6 +1,6 @@
 ## ADDED Requirements
 
-### Requirement: STORE-1 Persistent storage
+### Requirement: STORE-1 Persistent storage (apps only)
 Kept tiles (OFF-1), regions, saved places, saved answers and the settings MUST be kept in the apps' persistent storage: across app restarts, app updates and device restarts, and not removed when the operating system or the user clears the app's cache. They MUST be removed only by the app's own rules (STORE-2, OFF-20, OFF-24, SRCH-29), or when the user deletes the app's data or uninstalls the app.
 
 #### Scenario: Tiles, regions, saved places and settings are kept across a restart of the app
@@ -47,7 +47,7 @@ Kept tiles (OFF-1), regions, saved places, saved answers and the settings MUST b
 - **WHEN** the person installs a newer build of Sunshine over it, restarts the iPhone, switches on flight mode and opens Sunshine
 - **THEN** the map shows its tiles around Lauterbrunnen without blank areas, the search pill shows LV95 coordinates, the search page lists `Eiger` for the text `eig` as a saved place, and Settings, `Offline maps` lists the region with its completed status line and the same storage lines as before
 
-### Requirement: STORE-2 Limits and defaults
+### Requirement: STORE-2 Limits and defaults (apps only)
 Browsed map tiles and browsed elevation tiles MUST each be limited by `Browsed tiles limit` (SET-13), counted separately: when a newly stored browsed tile takes a total over its limit, the least recently used browsed tiles of that kind MUST be removed until it is within. Region tiles MUST NOT count towards a limit nor be removed while a region uses them. Lowering the limit MUST trim at once; raising it MUST NOT remove any tile. Saved places and answers SHALL have no limit.
 
 #### Scenario: Lowering the limit removes the least recently used browsed elevation tiles
@@ -161,7 +161,7 @@ Sizes MUST be shown in whole MiB (1 048 576 bytes, DOM-31), rounded half up (DOM
 - **AND** the user taps "settings-offline-maps"
 - **THEN** the text of "storage-elevation" is "Elevation tiles: 25 MiB"
 
-### Requirement: STORE-4 Low device storage
+### Requirement: STORE-4 Low device storage (apps only)
 The device's storage MUST count as low by the platform's own low-storage condition (iOS: IOS-6). While it is low, region downloads MUST pause, and SHALL resume as OFF-16 specifies.
 
 #### Scenario: Low storage pauses a download until it ends
@@ -184,7 +184,7 @@ The device's storage MUST count as low by the platform's own low-storage conditi
 - **AND** the app settles
 - **THEN** the text of "region-1-status" is "2025-12-21 · 0 MiB"
 
-### Requirement: STORE-5 Intact tiles
+### Requirement: STORE-5 Intact tiles (apps only)
 A tile MUST be stored completely or not at all. When the app is ended or the device loses power while a tile is being written, the app MUST NOT use a partial tile afterwards; a tile whose data is gone SHALL count as not stored and be fetched again when needed.
 
 #### Scenario: After the process ends during a download every stored tile is whole
@@ -241,7 +241,7 @@ Web: the website MUST keep no tiles, regions or tile limits of its own and SHALL
 - **AND** no request to "tile.opentopomap.org" carried a header named "Pragma"
 - **AND** no request to "tiles.mapterhorn.com" carried a header named "Pragma"
 
-### Requirement: STORE-7 Storage full while browsing
+### Requirement: STORE-7 Storage full while browsing (apps only)
 When a tile fetched while browsing cannot be stored for lack of space, the apps MUST use it for the map and the computations that need it, without keeping it. Nothing SHALL fail because of it and no notice is shown. The tile counts as not stored and is fetched again when needed again. Region downloads follow STORE-4 instead.
 
 #### Scenario: A tile that cannot be stored is used, not kept, and fetched again at the next need
