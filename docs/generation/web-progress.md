@@ -42,12 +42,23 @@ wrapping exact (recorded as a gap) · 6a fontsource files together + a coverage 
   fail. Seven my-location scenarios were mis-authored (dot outside the window) and fixed.
 - `docs/user-manual.md` written.
 
-## In progress (2026-12-08 15:45 UTC)
+- Four fixers (overlay/debug/perf, network/search, settings/tape/location, layout) merged. Their
+  worktrees started on the base branch's tip (the first implementation); each states it opened no
+  file of it (recorded for the report).
+- Steps' clock: `the app settles` follows requests held by WEB-22 (`activity().held`); the app's
+  keep-alive timer is gone.
+- 9.6 headline check: the app at Interlaken, 2025-12-21, T-INT shows
+  `Sunshine 10:09–14:51, 15:11–15:52` (REF-60).
+- Fresh-context review done (findings in the report). HOR-5, report duplicates, second offsets and
+  the night-step debug sun fixed and merged.
+- Second full run (17:45 UTC, 51ab6b3 minus the review fixes): 95/95 cases, 1448/1468 tests pass;
+  report check passes; 12 failures are recorded scenario conflicts, 8 are being fixed.
 
-- Four fixers in separate worktrees on the 53 remaining failures: overlay/debug/perf,
-  network/search/limits, settings/tape/location, map-screen layout.
+## In progress (2026-12-08 17:50 UTC)
+
+- Review findings 1-4 (one elevation pipeline, dropping unneeded requests, dead code, test-only
+  logic) and the 8 remaining failures, in one fixer.
 
 ## Next
 
-- Merge the fixes, full run, archive steps 5 and 7; five runs, fresh review, documents, report,
-  pull request.
+- Merge, full run, five runs, archive steps 5, 7 and 8, update docs, report, pull request.
