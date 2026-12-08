@@ -52,6 +52,8 @@ export class Day {
   /** When the computation of the day started and how long it took to complete (DEBUG-4). */
   startedAt: number | null = null;
   completedMs: number | null = null;
+  /** The time the workers spent on the computed steps, summed (real time, ms; PERF-10). */
+  workMs = 0;
   /** Reported complete (DEBUG-4 recorded once). */
   reported = false;
   /** The night step shared by every step that SHADE-5 decides (SHADE-12: ready at once). */
@@ -98,6 +100,7 @@ export class Day {
     this.nightStep = null;
     this.startedAt = null;
     this.completedMs = null;
+    this.workMs = 0;
     this.reported = false;
     this.reusedPercent = 0;
     this.reuse = null;

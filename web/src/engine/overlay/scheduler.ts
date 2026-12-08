@@ -362,6 +362,7 @@ export class OverlayScheduler {
     const day = job.day;
     if (job.gen !== this.gen(day)) return; // the day was reset meanwhile
     day.store(job.index, data);
+    day.workMs += fresh.ms;
     if (data.night && data.layers.length === 1 && !day.nightStep) day.nightStep = data;
     if (day === this.day && this.active) {
       const i = this.selectedIndex(day);

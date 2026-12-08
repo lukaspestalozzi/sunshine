@@ -13,18 +13,11 @@ import type { HorizonProfile } from '../../core/horizon';
 import { lineOfCell, pointOf, viewMerc, codeAt, stateOfCode, type OverlayView } from '../../core/overlay-grid';
 import { dayContaining, steps as dayStepsOf } from '../../core/time';
 import { OverlayPool, type StepResult } from '../../engine/overlay/overlay-pool';
+import type { Day } from '../../engine/overlay/days';
 import { OverlayScheduler, type ShownOverlay } from '../../engine/overlay/scheduler';
 import type { RasterLayerMessage } from '../../engine/overlay/protocol';
 import { COMPUTING_NOTICE, ZOOM_IN_NOTICE, type OverlayController, type OverlayFactory, type OverlayHost, type StepState } from '../overlay-contract';
 import { OverlayLayer } from './overlay-layer';
-
-/** Optional members of the host this controller uses when the map screen provides them. */
-interface HostExtras {
-  /** The `Agreement check` debug switch (DEBUG-1, DEBUG-7). */
-  agreementCheckOn?(): boolean;
-  /** Elevation requests to Mapterhorn waiting or in progress on the page. */
-  elevationRequests?(): number;
-}
 
 const MIN_ZOOM = 11;
 /** DOM-12: the camera is at rest once it has not moved for this long. */
@@ -47,7 +40,7 @@ export class SunShadeOverlay implements OverlayController {
   private agreementTimer: ReturnType<typeof setTimeout> | null = null;
   private agreementCtrl: AbortController | null = null;
 
-  constructor(private readonly host: OverlayHost & HostExtras) {
+  constructor(private readonly host: OverlayHost) {
     this.pool = new OverlayPool(host.elevation, host.cores());
     this.layer = new OverlayLayer(host.map);
     this.layer.setOpacity(host.opacity());
@@ -172,7 +165,7 @@ export class SunShadeOverlay implements OverlayController {
 
   notice(): string | null {
     this.sync();
-    if ((this.agreementTimer || this.agreementCtrl) && !this.host.agreementCheckOn?.()) this.cancelAgreement();
+    if ((this.agreementTimer || this.agreementCtrl) && !this.host.agreementCheckOn()) this.cancelAgreement();
     if (!this.active) return null;
     if (this.host.map.getZoom() < MIN_ZOOM) return ZOOM_IN_NOTICE;
     return this.covered() ? null : COMPUTING_NOTICE;
@@ -211,7 +204,7 @@ export class SunShadeOverlay implements OverlayController {
 
   computing(): boolean {
     // Waiting for a server is not computing (SEAMS.md 3), but only while a request is open.
-    const serverBusy = (this.host.elevationRequests?.() ?? 1) > 0;
+    const serverBusy = this.host.elevationRequests() > 0;
     return this.scheduler.computing(serverBusy) || this.rasterPending > 0;
   }
 
@@ -305,11 +298,11 @@ export class SunShadeOverlay implements OverlayController {
   }
 
   private scheduleAgreement(s: ShownOverlay): void {
-    if (!this.host.agreementCheckOn?.()) return;
+    if (!this.host.agreementCheckOn()) return;
     if (this.agreementTimer || this.agreementCtrl) return;
     this.agreementTimer = setTimeout(() => {
       this.agreementTimer = null;
-      if (this.scheduler.shown !== s || !this.active || !this.host.agreementCheckOn?.()) return;
+      if (this.scheduler.shown !== s || !this.active || !this.host.agreementCheckOn()) return;
       void this.runAgreement(s);
     }, AGREEMENT_DELAY_MS);
   }
@@ -424,12 +417,46 @@ export class SunShadeOverlay implements OverlayController {
     return this.pool.findDayMs(cal.start, cal.end, dayStepsOf(cal, 5));
   }
 
-  /** PERF-10: the day after a pan by half a screen, reusing the earlier complete day, against a fresh day. */
+  /** PERF-10's complete day of the area before the pan, kept for the next runs. */
+  private panBefore: { key: string; day: Day } | null = null;
+
+  /**
+   * PERF-10: the day of the visible area after a pan by half a screen (from the west), computed by
+   * the day scheduler with the complete day of the area before the pan kept (SHADE-14), or fresh,
+   * without the before day. Its duration is the time the workers spent on its steps (real time).
+   */
   private async timePanDay(fresh: boolean): Promise<number> {
-    const { panDayTiming } = await import('../../engine/overlay/pan-timing');
     const view = this.scheduler.view ?? this.currentView();
     if (!view) throw new Error('no visible area at map zoom 11 or more');
-    return panDayTiming(this.pool, view, this.host.resolution(), this.host.selectedTime(), this.host.zone, this.horizonOverride(), fresh);
+    if (fresh) return (await this.computeDay(view, null)).workMs;
+    const m = viewMerc(view);
+    const before: OverlayView = { ...view, lon: lonOfMercX(m.x0), lat: latOfMercY((m.y0 + m.y1) / 2) };
+    const res = this.host.resolution();
+    const key = `${JSON.stringify(before)}|${dayContaining(this.host.selectedTime(), this.host.zone).start}|${res.cell}/${res.step}`;
+    if (this.panBefore?.key !== key) this.panBefore = { key, day: await this.computeDay(before, null) };
+    return (await this.computeDay(view, this.panBefore.day)).workMs;
+  }
+
+  /** A whole `Sun & shade` day of `view`, computed by a day scheduler of its own that keeps `kept`. */
+  private computeDay(view: OverlayView, kept: Day | null): Promise<Day> {
+    return new Promise((resolve) => {
+      const scheduler = new OverlayScheduler(this.pool, {
+        zone: this.host.zone,
+        online: () => this.host.online(),
+        horizon: () => this.horizonOverride(),
+        cores: () => this.host.cores(),
+        now: () => performance.now(),
+        recordReads: () => {},
+        show: () => {},
+        changed: () => {},
+        dayComplete: (day) => resolve(day),
+      });
+      if (kept) scheduler.cache.add(kept);
+      scheduler.time = this.host.selectedTime();
+      scheduler.res = this.host.resolution();
+      scheduler.setActive(true);
+      scheduler.setArea(view);
+    });
   }
 }
 
