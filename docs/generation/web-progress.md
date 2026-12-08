@@ -35,14 +35,19 @@ wrapping exact (recorded as a gap) · 6a fontsource files together + a coverage 
   the map screen: `docs/generation/web-ui-needs.md`; its progress: `web-overlay-progress.md`.
 - Network simulation: a later flat-tile step now replaces an earlier status fault (STEPS.md).
 
-## In progress (2026-12-08 14:25 UTC)
+- Steps 5 and 7 implemented (UI implementer); overlay wired. Change records written; archived
+  when their scenarios pass. `add-test-harness` recorded and archived (a 0.05° error in the sun's
+  elevation fails 2 cases).
+- First integrated run (15:09 UTC): 95 of 95 cases pass, 1408 of 1468 tests pass, 60 scenarios
+  fail. Seven my-location scenarios were mis-authored (dot outside the window) and fixed.
+- `docs/user-manual.md` written.
 
-- Steps 5 and 7 (UI implementer): map screen, time tape, location, search, settings, and the
-  overlay wiring (`setActive`, `timeChanged`, `agreementCheckOn`, `agreementSwitched`).
-- Open conflict: Mapterhorn requests on the page clock stall at WEB-22's 150 per 10 s, because
-  the scenarios advance the clock by less than 1 s; the UI implementer is fixing it at the root.
+## In progress (2026-12-08 15:45 UTC)
+
+- Four fixers in separate worktrees on the 53 remaining failures: overlay/debug/perf,
+  network/search/limits, settings/tape/location, map-screen layout.
 
 ## Next
 
-- Integrate, run every @web scenario and all 95 cases; OpenSpec changes for steps 5 to 8;
-  five runs, fresh review, documents, report, pull request.
+- Merge the fixes, full run, archive steps 5 and 7; five runs, fresh review, documents, report,
+  pull request.
