@@ -5,7 +5,7 @@ kind = "horizon"
 dem = []
 
 [input]
-lat = 46.6863
+lat = 60.0  # where the sun at azimuth 180° reaches 11.29° (HOR-5); README 3.7
 lon = 7.8632
 azimuth_deg = 180.0
 

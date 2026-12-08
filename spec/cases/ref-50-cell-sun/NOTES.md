@@ -15,7 +15,6 @@ expected value.
 
 **Catches.**
 
-- A cell whose missing data upwind is ignored or filled with a default height: sun at 5°.
 - A cell that is unknown whenever any tile is missing: unknown at 20°.
 - An overlay upper bound computed from the area's edge instead of from the cell (a few km closer or
   farther, a different bound; caught when it crosses 20.0°).

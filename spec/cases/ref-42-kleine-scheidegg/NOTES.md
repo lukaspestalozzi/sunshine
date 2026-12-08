@@ -1,7 +1,8 @@
 # ref-42-kleine-scheidegg
 
 Kleine Scheidegg: the point of REF-29, 46.5853° N, 7.9610° E, with only its four nearest zoom-12
-samples supplied; every other pixel is absent, so reading a wrong pixel fails the case.
+samples supplied; every other pixel holds the sentinel −10 000 m (README 3.6), so reading a wrong
+pixel fails the case.
 
 **Expected values.** B.5, REF-42 (analytic, from the pinned values): the samples' heights follow
 from their colours by DOM-8 (2061.5, 2061.0, 2061.5, 2061.5 m, exact, ELEV-2), and the expected
@@ -13,4 +14,5 @@ value depends on them.
 
 - Weights swapped between east and south, or 1 − f used instead of f: 2061.43 m.
 - B / 256 dropped in decoding: 2061.0 instead of 2061.5 for three samples.
-- Pixel corners instead of centres: column 297 or row 289 is read, which is absent.
+- Pixel corners instead of centres: column 297 is read (rows stay 287–288), which holds the
+  sentinel.

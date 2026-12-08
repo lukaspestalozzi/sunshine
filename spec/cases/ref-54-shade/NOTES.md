@@ -15,6 +15,5 @@ wider than SHADE-3's allowed sideways offset at 100 km (d · tan 0.125° = 218 m
 
 - Terrain beyond some distance (e.g. the 20–30 km of a cut computed for higher sun) ignored: sun at
   1.80°.
-- No curvature and refraction (horizon 2.29°): shade at 2.00°.
 - The cell's horizon taken from far data offset sideways by more than SHADE-3 allows (it misses a
   narrower peak; not caught with this wide sector).

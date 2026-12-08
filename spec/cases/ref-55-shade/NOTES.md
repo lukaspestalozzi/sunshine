@@ -12,6 +12,5 @@ depend on them.
 
 - Cells along the area's edges or the last row or column left out or wrongly classed (SHADE-7: every
   cell).
-- Self-shadowing: a cell compared against its own ground or eye (shade at 30° on a flat plain).
 - A cell whose sample point lies outside the computed terrain (unknown on a plain with data
   everywhere).
