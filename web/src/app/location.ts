@@ -143,11 +143,12 @@ export class LocationController {
   private received(p: GeolocationPosition): void {
     if (!this.visible) return;
     // The same position delivered again (same time stamp) is not a new one.
+    // Any position, even one delivered again, shows that location is on (LOC-10).
+    this.locationOff = false;
     const stamp = `${p.timestamp}/${p.coords.latitude}/${p.coords.longitude}/${p.coords.accuracy}`;
     if (stamp === this.lastStamp) return;
     this.lastStamp = stamp;
     const now = Date.now();
-    this.locationOff = false;
     const acc = p.coords.accuracy;
     this.position = {
       lat: p.coords.latitude,
@@ -256,7 +257,9 @@ export class LocationController {
       () => {},
       (e) => {
         if (e.code === e.POSITION_UNAVAILABLE) this.switchedOff();
-        else if (e.code === e.PERMISSION_DENIED) this.refusedForGood();
+        // Access withdrawn meanwhile: refused for good only when the browser remembers the
+        // refusal (WEB-13); otherwise the button keeps its state (LOC-3, LOC-5).
+        else if (e.code === e.PERMISSION_DENIED) void this.readAccess().then((a) => a === 'denied' && this.refusedForGood());
       },
       { enableHighAccuracy: true, maximumAge: Infinity },
     );
