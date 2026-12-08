@@ -2,7 +2,7 @@
 
 The draft of the specification ended with 93 open questions. The product owner decided them on 2026-12-05: some in an interview, the rest by accepting the draft's proposals, and the user interface questions by ordering a complete overhaul of the interface (section 4). The specification (`spec/SPEC.md`) states every outcome; this record only keeps what was asked, what was decided and where the text said it. It is informative and not an input to a generation (section 9.2). "Proposal" means the draft's proposal was accepted; "Interview" means the product owner chose in the interview; "Overhaul" means section 4's redesign decided it.
 
-Rule ids are those of draft 0.3. Draft 0.4 removed redundant text and retired some ids; D.5 lists them with their successors. Draft 0.5 removed the `Sun hours` heatmap; D.7 lists the ids it retired.
+Rule ids are those of draft 0.3. Draft 0.4 removed redundant text and retired some ids; D.5 lists them with their successors. Draft 0.5 removed the `Sun hours` heatmap; D.7 lists the ids it retired. Draft 0.6 took in what the preparation of the first test generation found; D.8 lists it.
 
 ### D.1 Decided in the interview
 
@@ -233,3 +233,20 @@ These ids are retired and not reused:
 | REF-23 | Sun hours of a cell that is sun at every step |
 | REF-24 | Heatmap scale |
 | REF-66 | Sun hours of the centre cell at Interlaken |
+
+### D.8 Preparing the first test generation, draft 0.6
+
+On 2026-12-08 the product owner prepared a test generation of the website, whose purpose is to find the spec's remaining gaps. The decisions:
+
+| Question | Decided |
+| --- | --- |
+| Scope of the test generation | The website, all steps of 9.3 |
+| Base | Branched off the pull request that reduces the repository to the spec; `main` stays as it is |
+| Cases | Written as TEST-4 says, by an agent that takes no part in a generation, and checked by a second agent; reviewed by the product owner in that pull request |
+| Oracles of REF-60 to REF-62 | Recomputed on the reference data of PSUN-8, not on the pinned tiles that B.7 named |
+| A fresh-context review of the spec first | No; the test generation reports the gaps |
+| A test that asks for a tile outside its sets | Fails (B.11) |
+
+Pinning the tiles of B.11 (1057 of them, all 200, on 2026-12-08) corrected B.11's union (1055), sizes and mean tile sizes, and showed that the zoom-12 data had not changed since September: the 16 pixels of REF-42 are equal and all 14 values of B.5 hold. The slopes of REF-35 to REF-37 were left unmeasured, since a steeper class would only widen a tolerance that already holds. The recomputation confirmed REF-60 and REF-62 to the displayed minute and moved REF-61's start from 11:47 to 11:46.
+
+The oracle, the case writer and the case checker found 27 further issues; the product owner accepted every proposed fix, including full inputs for the synthetic terrain of B.6 written into the spec rather than only into the cases, and, for REF-65, a runner that may trace only the two grid azimuths of PSUN-3 for each cell. They touch B.2 (REF-15 to REF-18, REF-20, REF-21), B.4 and B.5 (REF-27, REF-42, the bracketed oracle values), B.6 (inputs; REF-43, REF-45, REF-53 and REF-56 test only where the sun reaches, as HOR-5 allows a profile to stop early elsewhere), B.7 (the view of REF-58, REF-59 and REF-64; REF-65), B.8 (zones and exactness), REF-57, DOM-3, the rounding of times (DOM-33), ELEV-3, ELEV-4, PSUN-8 (the exact sun model and sampling of the reference), SHADE-5 (its tiles, and its night rule limited to where H is 4810 m), TEST-4 (what a runner may replace; empty caches), B.11 (the box rule) and Appendix C (the headers Mapterhorn sends). No id was retired.

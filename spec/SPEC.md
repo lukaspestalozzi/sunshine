@@ -1,6 +1,6 @@
 # Sunshine — Product Specification
 
-Draft 0.5. What Sunshine does, and how AI agents build its three implementations from this text.
+Draft 0.6. What Sunshine does, and how AI agents build its three implementations from this text.
 
 ## 0 How to use this spec
 
@@ -108,7 +108,7 @@ When the case runs
 Then the result of the case is as expected
 ```
 
-Each platform's case runner reads every case of its platform in `spec/cases/` and `spec/extra-cases/`, computes the kind's result with the same code that the app uses, not with a copy, and compares each value within the tolerance that the case gives, and no other. A case of a kind that the runner does not know fails. A generation can add cases in `spec/extra-cases/`, in the same layout, named `extra-<n>-<short-name>`, with `ref = ""` and a kind of `spec/cases/README.md`; a new kind is proposed in the generation report instead. A second agent that did not write an added case checks it against this spec. After the merge, a small follow-up change moves the added cases unchanged into `spec/cases/`.
+Each platform's case runner reads every case of its platform in `spec/cases/` and `spec/extra-cases/`, computes the kind's result with the same code that the app uses, not with a copy, and compares each value within the tolerance that the case gives, and no other. A runner MAY replace the elevation source, the sun position, the horizon profile and the device's time zone with those that the case's input gives. Each case starts with empty tile caches. A case of a kind that the runner does not know fails. A generation can add cases in `spec/extra-cases/`, in the same layout, named `extra-<n>-<short-name>`, with `ref = ""` and a kind of `spec/cases/README.md`; a new kind is proposed in the generation report instead. A second agent that did not write an added case checks it against this spec. After the merge, a small follow-up change moves the added cases unchanged into `spec/cases/`.
 
 **TEST-5 Expected results are locked.** CI never updates a case or this spec. A CI job compares each pull request with its base on `main`, and fails and names the files when:
 
@@ -173,7 +173,7 @@ This section defines the terms, quantities and conventions that the other sectio
 - ground distance between two positions: the great-circle distance (haversine formula; SRCH-15; REF-80);
 - the line from a position in azimuth A: the great circle that leaves it with initial bearing A (HOR-3);
 - one degree of latitude, and of longitude at the equator: 2π · 6371 km / 360 = 111.19 km (OFF-8);
-- the drop of the terrain line of sight over ground distance d: d² · (1 − k) / (2R), with the terrain refraction coefficient k = 0.13, so (1 − k) / (2R) = 6.83 × 10⁻⁸ m⁻¹ (HOR-3). This k concerns lines of sight to terrain only; the sun's refraction is DOM-21.
+- the drop of the terrain line of sight over ground distance d: d² · (1 − k) / (2R), with the terrain refraction coefficient k = 0.13, so (1 − k) / (2R) = 0.87 / (2R) ≈ 6.83 × 10⁻⁸ m⁻¹ (HOR-3). This k concerns lines of sight to terrain only; the sun's refraction is DOM-21.
 
 **DOM-4 Default location.** The default location, the Alps overview, MUST be the map centre 46.8182° N, 8.2275° E at map zoom 10. The map shows it as MAP-5 specifies.
 
@@ -191,7 +191,7 @@ Places used in examples (informative; the device's time zone is Europe/Zurich un
 | Viganella church | 46.0519° N | 8.1939° E | Europe/Rome |
 | Bristen | 46.76943° N | 8.69181° E | Europe/Zurich |
 | Vicosoprano | 46.35074° N | 9.62165° E | Europe/Zurich |
-| Rattenberg centre | 47.43988° N | 11.89411° E | – |
+| Rattenberg centre | 47.43988° N | 11.89411° E | Europe/Vienna |
 | Rjukan | 59.8787° N | 8.5942° E | Europe/Oslo |
 | Longyearbyen | 78.2232° N | 15.6267° E | Europe/Oslo |
 | Tromsø | 69.6492° N | 18.9553° E | Europe/Oslo |
@@ -377,7 +377,7 @@ This one rule decides the crosshair (PSUN-2) and every cell (SHADE-4). Reference
 | --- | --- |
 | half up | ⌊x + 0.5⌋ at the given precision: halves go towards +∞ |
 | half away from zero | halves go away from 0 |
-| nearest minute | 30 s and more round up |
+| nearest minute | 30 s and more round up, applied to the exact instant, never to a time first rounded to the second |
 | down | ⌊x⌋ (truncation) |
 | up | ⌈x⌉ |
 
@@ -567,11 +567,11 @@ The state badge (UI-51) MUST show the crosshair's sunshine state at the selected
 
 **ELEV-2 Exact decoding.** Decoding a tile MUST reproduce the R, G and B values stored in the file exactly: no colour management, gamma correction or alpha handling may change them. A tile is undecodable when its file cannot be decoded, when its image is not 512 × 512 px, or when any of its pixels holds a height below −1000 m or above 15 383.5 m. An undecodable tile is unavailable (DOM-10). Every pixel of a decodable tile is a known height, including areas where Mapterhorn fills gaps of the national terrain models with a global surface model.
 
-**ELEV-3 Zooms and resolution.** The app uses DEM zooms 10 to 14 (DOM-8) for the uses that ELEV-4, ELEV-5, HOR-2 and HOR-4 give them; in sections 3.4 to 3.6, zoom 13 serves only as fallback for zoom 14 (ELEV-4). These zooms define the resolution of every correct result of sections 3.4 to 3.6: finer or coarser data gives a different result. At DEM zoom n and latitude φ a pixel is 2π × R × cos φ / (2^n × 512) wide, with R of DOM-3.
+**ELEV-3 Zooms and resolution.** The app uses DEM zooms 10 to 14 (DOM-8) for the uses that ELEV-4, ELEV-5, HOR-2 and HOR-4 give them; in sections 3.4 to 3.6, zoom 13 serves only as fallback for zoom 14 (ELEV-4). These zooms define the resolution of every correct result of the app in sections 3.4 to 3.6: finer or coarser data gives a different result. The reference data of PSUN-8 is the one exception: it gives the reference result that the app's sun periods are compared with, not a result of the app. At DEM zoom n and latitude φ a pixel is 2π × R × cos φ / (2^n × 512) wide, with R of DOM-3.
 
 **ELEV-4 Zooms not published.** Mapterhorn publishes zooms 0–12 wherever it has data, and zooms 13 and finer only where its source data is fine enough; it answers HTTP 404 for a tile it does not publish.
 
-- A 404 at zoom 13 or 14 means "not published at this zoom": the data of the next coarser zoom MUST be used there instead, down to zoom 12 (zoom 14 → 13 → 12), interpolated bilinearly to the finer tile's pixel centres.
+- A 404 at zoom 13 or 14 means "not published at this zoom": the data of the next coarser zoom MUST be used there instead, down to zoom 12 (zoom 14 → 13 → 12), interpolated bilinearly to the finer tile's pixel centres. A coarser pixel that this interpolation needs and that lies in a neighbouring coarser tile comes from that tile, as in ELEV-5.
 - A 404 at zoom 12 or coarser means that there is no elevation data there (e.g. open sea): the tile is unavailable, also for rays over it (HOR-6).
 - Any other failure at zoom 13 or 14 (no network, server error, undecodable file) makes that tile unavailable, without falling back to a coarser zoom.
 
@@ -654,7 +654,7 @@ Reference values: REF-21, REF-22.
 
 **PSUN-7 Unknown sun periods.** When the sunshine state is unknown at any instant of the day at which the sun's upper edge is above 0° (not night, DOM-23), the sun periods of that day MUST be unknown as a whole. Unknown instants with the upper edge at or below 0° do not make the day unknown and count as no sun. Without a profile (HOR-8), the periods are unknown. Otherwise the periods are known, even when some horizon data is missing.
 
-**PSUN-8 Accuracy of the sun periods.** Each period boundary MUST be within 5 min of the reference result. The reference result uses the same definitions (HOR-1 to HOR-7, PSUN-2, PSUN-3, PSUN-5 to PSUN-7, DOM-23) and the same sun model (SUN-1, DOM-21, DOM-22), evaluated on reference data: zoom 14 up to 3 km, zoom 13 up to 10 km, zoom 12 up to 30 km, zoom 11 up to 80 km and zoom 10 up to 150 km, every 0.1° of azimuth, at points half a pixel apart. Only the data resolution differs between the two results. The two results MUST have the same periods, except that a period shorter than 5 min in either result MAY be absent from the other, and a gap of shade shorter than 5 min in either result MAY be absent from the other (one period of one result then matches two of the other). Reference values: REF-60 to REF-63, REF-67 to REF-71, REF-81, REF-82.
+**PSUN-8 Accuracy of the sun periods.** Each period boundary MUST be within 5 min of the reference result. The reference result uses the same definitions (HOR-1 to HOR-7, PSUN-2, PSUN-3, PSUN-5 to PSUN-7, DOM-23) and the sun model of DOM-21 and DOM-22, with the sun position computed exactly by the formulas of the NOAA algorithm that SUN-1 names, in UTC without ΔT, not by any model within the tolerance of DOM-20. It is evaluated on reference data: zoom 14 from 5 m up to 3 km, zoom 13 up to 10 km, zoom 12 up to 30 km, zoom 11 up to 80 km and zoom 10 up to 150 km, each band including its start and excluding its end, except that 150 km is included. In each band the points lie half a pixel of the band's zoom apart, at the observer's latitude (ELEV-3), starting at the band's start. The profile has 3600 azimuths, k × 0.1° for k = 0 to 3599, and is taken between them as PSUN-3 says. The app's result differs from it only in the data resolution, the azimuth grid and, within the tolerance of DOM-20, the sun position. The two results MUST have the same periods, except that a period shorter than 5 min in either result MAY be absent from the other, and a gap of shade shorter than 5 min in either result MAY be absent from the other (one period of one result then matches two of the other). Reference values: REF-60 to REF-63, REF-67 to REF-71, REF-81, REF-82.
 
 **PSUN-9 Sunshine headline.** The information panel MUST show the sun periods of the crosshair on the selected day as its headline: ` Sunshine  ` followed by
 
@@ -695,7 +695,7 @@ Where a zoom is not published for a place, the next coarser published zoom is us
 
 **SHADE-4 State of a cell.** A cell's state MUST be the sunshine state (DOM-26; PSUN-2, PSUN-3) at its sample point, with the sun of SHADE-2 and the horizon of SHADE-3. The horizon is incomplete where a tile it needs is unavailable (DOM-10); its lower bound, upper bound and height bound are those of HOR-6 and HOR-7. A cell whose sample-point ground height cannot be obtained MUST be unknown. Reference values: REF-50, REF-51, REF-53 to REF-55.
 
-**SHADE-5 Night.** When the sun's upper edge at the reference point is below −3.5°, every cell whose ground height is known MUST be shade, and every other cell unknown; this is exact (REF-56). For such an instant the app MUST NOT request elevation tiles other than those covering the computed area itself. Reference value: REF-64.
+**SHADE-5 Night.** When the sun's upper edge at the reference point is below −3.5°, every cell whose sample point lies where DOM-25's height bound H is 4810 m MUST be shade if its ground height is known, and unknown if it is not; this is exact, as no eye there is higher than 4812 m (REF-56). Every other cell is decided as SHADE-4 says. For the cells that this rule decides, the app MUST NOT request elevation tiles other than those of zoom z\_v (SHADE-3) that cover the computed area grown on every side by one cell side, as far as cells may reach (SHADE-1), and by one pixel of zoom z\_v, which bilinear interpolation needs (DOM-8), or the coarser tile that replaces such a tile (ELEV-4). Reference value: REF-64.
 
 **SHADE-6 Agreement with the point's sunshine.** For at least 99.5 % of the cells at map zoom 12 or more, and for at least 99 % of the cells at map zoom 11 to 12 (12 excluded), the state MUST equal the point sunshine state (PSUN-2) at the cell's sample point, evaluated with the sun position of SHADE-2, also when elevation tiles are unavailable. At the crosshair, the overlay and the information panel are separate results; they agree except within one cell of a shadow edge, and the panel is authoritative for the crosshair point. Reference values: REF-58, REF-59, REF-65.
 
@@ -740,7 +740,7 @@ An overlay kept or borrowed meanwhile is drawn at the current map scale, so its 
 - **Order:** nearest to the selected time first; of two steps equally near, the later first (after 12:00: 12:05, 11:55, 12:10, 11:50, …). When the selected time changes within the day, the remaining steps follow the new selected time, and a selected step not computed yet is computed next. A change of the selected time within the day MUST NOT restart the day.
 - **Scrubbing:** moving the time tape to a computed step MUST show its overlay without `Computing sun and shade …` (PERF-8).
 - **CPU:** the background computation MUST use at most half of the device's processor cores, and at least one; the overlay of the selected time itself MAY use all of them.
-- **Night steps** (SHADE-5) need no terrain computation and are ready at once.
+- **Night steps** (SHADE-5) need no terrain computation where SHADE-5 decides every cell, and are then ready at once.
 - **Stop:** only the day of the selected date and the visible area is computed. A day's computation MUST stop when the overlay is switched off, another date or shade resolution is selected, or the camera rests on another area. Stopped days keep their computed steps (SHADE-13).
 - **Leaving the app** MUST NOT discard computed steps. The computation continues in the background as far as the platform allows, and on return it resumes with the steps not computed yet (AND-8, IOS-7, WEB-8).
 - **Progress:** the time tape's strip and its percentage show which steps are computed (TIME-14, TIME-17).
@@ -2338,14 +2338,14 @@ All three servers answer with `Access-Control-Allow-Origin: *` (checked 2026-12-
 
 ## Appendix B: Reference values
 
-The test oracles of the requirements; each value becomes one or more approved cases (TEST-4). Times are local clock times of the stated zone, with its UTC offset where it matters.
+The test oracles of the requirements; each value becomes one or more approved cases (TEST-4). Times are local clock times of the stated zone, with its UTC offset where it matters. Where an expected value is followed by a number in brackets, such as "1132.1 m (1132.08)", the bracketed number is the unrounded oracle value and the value before it is the expected value (REF-30, REF-57, REF-74, REF-75).
 
 Oracle classes:
 
 - **External:** a published, independent source: timeanddate.com, swisstopo's approximate LV95 formulas, swissALTI3D 2 m (swisstopo), or documented sunless seasons. Such values are marked "(verified: `oracle`)".
 - **Two implementations:** commons-suncalc 3.11 and astral 3.2 (which follows NOAA's algorithm) agree within the stated spread. They are named as oracles only, not as required libraries.
 - **Analytic:** the value follows from this specification's definitions by hand calculation, on synthetic terrain or synthetic data.
-- **Reference computation:** computed independently of the app, from Mapterhorn data at the reference resolution of PSUN-8, with NOAA's sun position, continuous refraction 1.02 / tan(h + 10.3 / (h + 5.11)) arcmin with h clamped at −1.9°, and the upper limb at +0.266°. The sun periods REF-60 to REF-62 are the exception: they are recomputed with this specification's own sun model (B.1), so that only the data resolution is tested (PSUN-8).
+- **Reference computation:** computed independently of the app, from Mapterhorn data at the reference resolution of PSUN-8, with NOAA's sun position, continuous refraction 1.02 / tan(h + 10.3 / (h + 5.11)) arcmin with h clamped at −1.9°, and the upper limb at +0.266°. The sun periods REF-60 to REF-62 are the exception: they are recomputed with this specification's own sun model (B.1), so that the app's result differs from them only as PSUN-8 says.
 
 The `DEM` column names the tile set of B.11 whose every tile a case needs; `–`, or a table without a `DEM` column, means the case needs no elevation data. Mapterhorn rebuilds its tiles from time to time, so a DEM-dependent case is reproducible only against pinned copies. The reference values were computed on tiles fetched in September 2026, apart from REF-60 to REF-62 (B.7). The pinned copies were fetched on 2026-12-08; the zoom-12 values of B.5 and the pixels of REF-42 are the same on both. All 1057 tiles of B.11 (the union of its sets, about 130 MiB) are pinned with this specification, in git, under `spec/testdata/`; no set is optional. The file `spec/testdata/ATTRIBUTION.md` names Mapterhorn and its sources and links `https://mapterhorn.com/attribution/`. A test MUST read the pinned copies and MUST NOT read the network (TEST-6).
 
@@ -2365,7 +2365,7 @@ All cases are at Interlaken, 46.6863° N, 7.8632° E, in Europe/Zurich. The elev
 
 ### B.2 Sun events and day length
 
-Events and day length as DOM-23, SUN-4 and SUN-5 define them, for an observer at sea level with no terrain. Tolerance: ±2 min. At Interlaken, 46.6863° N, 7.8632° E, Europe/Zurich, unless stated otherwise. The oracle column lists the timeanddate.com, suncalc and astral values, in that order; a dash means the source has no value for that event.
+Events and day length as DOM-23, SUN-4 and SUN-5 define them, for an observer at sea level with no terrain. Tolerance: ±2 min. At Interlaken, 46.6863° N, 7.8632° E, Europe/Zurich, unless stated otherwise. The oracle column lists the timeanddate.com, suncalc and astral values, in that order; a dash means the source has no value for that event. The expected minutes are timeanddate.com's where it gives a value. NOAA's formulas (SUN-1), rounded to the nearest minute (DOM-33), differ from the expected minutes by 1 min at REF-8 (sunrise, sunset, civil dusk), REF-11 (sunrise, sunset) and REF-14 (sunset), within the tolerance.
 
 | ID | Date | Expected | timeanddate; suncalc; astral | Oracle |
 | --- | --- | --- | --- | --- |
@@ -2376,23 +2376,23 @@ Events and day length as DOM-23, SUN-4 and SUN-5 define them, for an observer at
 | REF-12 | 2025-03-30, clocks go forward | sunrise 07:12 UTC+2, sunset 19:55 UTC+2 | sunrise: –; 07:11:45; 07:11:55. Sunset: –; 19:55:12; 19:54:46 | (verified: two implementations) |
 | REF-13 | 2025-10-26, clocks go back | sunrise 07:02 UTC+1, sunset 17:22 UTC+1 | sunrise: –; 07:01:58; 07:02:12. Sunset: –; 17:22:32; 17:22:01 | (verified: two implementations) |
 | REF-14 | Tokyo, 35.6762° N, 139.6503° E; Asia/Tokyo; 2025-06-21, UTC+9 | sunrise 04:26, sunset 19:00 | sunrise: –; 04:26:02; 04:26:06. Sunset: –; 19:00:33; 19:00:15 | (verified: two implementations) |
-| REF-15 | 2025-06-21 | day length 15 h 51 min | –; 15:51:06; 15:50:31 | (verified: timeanddate.com, two implementations) |
-| REF-16 | 2025-12-21 | day length 8 h 33 min | –; 8:33:17; 8:32:23 | (verified: timeanddate.com, two implementations) |
+| REF-15 | 2025-06-21 | day length 15 h 51 min | –; 15:51:06; 15:50:31 | (verified: two implementations) |
+| REF-16 | 2025-12-21 | day length 8 h 33 min | –; 8:33:17; 8:32:23 | (verified: two implementations) |
 
-The polar cases below are structural: only the presence, absence and order of the events are oracles, not their times, as near the polar transitions the two implementations differ by up to 4 min 6 s. Zone: Europe/Oslo.
+The polar cases below are structural: only the presence, absence and order of the events are oracles, not their times, as near the polar transitions the two implementations differ by up to 4 min 6 s. The day lengths of REF-17 and REF-18 have the tolerance of SUN-5, ±2 min. Zone: Europe/Oslo.
 
 | ID | Location, date | Expected | Oracle |
 | --- | --- | --- | --- |
 | REF-17 | Longyearbyen, 78.2232° N, 15.6267° E; 2025-06-21 | No civil dawn, sunrise, sunset or civil dusk. The sun is above the horizon all day; day length 24 h. | two implementations |
 | REF-18 | Longyearbyen; 2025-12-21 | No events. The sun is below the horizon all day; day length 0 h. | two implementations |
 | REF-19 | Tromsø, 69.6492° N, 18.9553° E; 2025-05-16 | A sunrise; no sunset; no civil dawn or dusk. | two implementations |
-| REF-20 | Tromsø; 2025-05-17 | A sunset before the sunrise on the same day: sunset about 00:04–00:08, sunrise about 01:13–01:16 (UTC+2). Suncalc gives 00:07:46 and 01:12:47; astral gives 00:03:40 and 01:16:16. | two implementations |
+| REF-20 | Tromsø; 2025-05-17 | A sunset before the sunrise on the same day: sunset between 00:03 and 00:08, sunrise between 01:12 and 01:17 (UTC+2). Suncalc gives 00:07:46 and 01:12:47; astral gives 00:03:40 and 01:16:16; NOAA's formulas give 00:07:24 and 01:12:53. | two implementations |
 
 ### B.3 Day windows and synthetic horizons
 
 | ID | Location, date, zone | Input | Expected | Tolerance | Oracle |
 | --- | --- | --- | --- | --- | --- |
-| REF-21 | Interlaken, 46.6863° N, 7.8632° E; 2025-12-21; UTC+1 | A complete, constant horizon of 10° at every azimuth. | One sun period, 09:32:52–15:20:40. A period is when the upper edge (apparent elevation + 0.266°) is above 10°. Evaluation at 10 s steps gives 09:32:55–15:20:35. | ±20 s | Scan at 1 s steps: suncalc 09:32:52–15:20:40; astral 09:32:53–15:20:36 (verified: two implementations, within 4 s) |
+| REF-21 | Interlaken, 46.6863° N, 7.8632° E; 2025-12-21; Europe/Zurich | A complete, constant horizon of 10° at every azimuth. | One sun period, 09:32:52–15:20:40. A period is when the upper edge (apparent elevation + 0.266°) is above 10°. Evaluation at 10 s steps gives 09:32:55–15:20:35. | ±20 s | Scan at 1 s steps: suncalc 09:32:52–15:20:40; astral 09:32:53–15:20:36 (verified: two implementations, within 4 s) |
 | REF-22 | Europe/Zurich; 2025-03-30, 2025-10-26, 2025-12-21 | The day window, from local midnight to the next local midnight (DOM-17). | 23 h, 25 h and 24 h. With 5-min steps that is 276, 300 and 288 steps; with 10-min steps, 138, 150 and 144 steps. | exact | analytic |
 
 ### B.4 Elevation encoding and interpolation (analytic, no DEM)
@@ -2403,7 +2403,7 @@ Decoding and interpolation as DOM-8 and ELEV-5 define them.
 | --- | --- | --- | --- |
 | REF-25 | RGB #800000; #823800; #7FFF80 | 0.0 m; 568.0 m; −0.5 m | exact |
 | REF-26 | A synthetic 2 × 2 px tile at zoom 0. Heights, row by row from the top left: 0, 10, 20, 30 m. Pixel centres are at longitude −90° and +90° and latitude ±66.51°. | At 0° N, 90° W: 10.0 m. At 0° N, 45° W: 12.5 m. At 0° N, 0° E: 15.0 m. | ±0.01 m |
-| REF-27 | Tiles needed at zoom 12, by point | 46.6863° N, 7.8632° E: only 12/2137/1445; 46.6863° N, 7.91016° E (0.02 px east of a tile border): 12/2137/1445 and 12/2138/1445; 46.55886° N, 7.91016° E: 12/2137/1447, 12/2138/1447, 12/2137/1448 and 12/2138/1448; 85.1° N or 85.1° S: no tile, so the elevation is unknown; 46.6863° N, 180.0° E: columns x 4095 and 0; 46.6863° N, 179.9999° E (0.58 px west of the antimeridian): column 4095 only. | exact |
+| REF-27 | Tiles needed at zoom 12, by point | 46.6863° N, 7.8632° E: only 12/2137/1445; 46.6863° N, 7.91016° E (0.02 px east of a tile border): 12/2137/1445 and 12/2138/1445; 46.55886° N, 7.91016° E: 12/2137/1447, 12/2138/1447, 12/2137/1448 and 12/2138/1448; 85.1° N or 85.1° S, at any longitude: no tile, so the elevation is unknown; 46.6863° N, 180.0° E: 12/4095/1445 and 12/0/1445; 46.6863° N, 179.9999° E (0.58 px west of the antimeridian): only 12/4095/1445. | exact |
 
 ### B.5 Elevation at a point
 
@@ -2435,7 +2435,7 @@ Measured accuracy of the Mapterhorn zoom-12 data against swissALTI3D, for contex
 - Swiss summits read low by 0.5–7.3 m: Mönch 4106.5 m −7.3 m; Schilthorn 2968.1 m −3.3 m; Niesen 2361.9 m −2.8 m; Wetterhorn 3689.8 m −4.2 m; Schreckhorn 4077.2 m −3.9 m.
 - swissALTI3D agrees with the published summit heights within 1 m: Jungfrau 4157.8 vs 4158 m, Eiger 3966.9 vs 3967 m, Finsteraarhorn 4273.3 vs 4274 m, Niesen 2361.9 vs 2362 m.
 
-**REF-42 Pinned pixels.** The 16 samples below are the four nearest samples of REF-28 to REF-31; with them alone a test can check decoding, sample indexing and bilinear interpolation without whole tiles. Column and row count 0–511 from the top left of the tile; a sample's centre lies at the world pixel position (512 × x + column + 0.5, 512 × y + row + 0.5), out of 512 × 2¹² px. Oracle: analytic, from the pinned values; the expected result is the bilinear interpolation of the four samples (±0.01 m).
+**REF-42 Pinned pixels.** The 16 samples below are the four nearest samples of REF-28 to REF-31; with them alone a test can check decoding, sample indexing and bilinear interpolation without whole tiles. Column and row count 0–511 from the top left of the tile; a sample's centre lies at the world pixel position (512 × x + column + 0.5, 512 × y + row + 0.5), out of 512 × 2¹² px. Oracle: analytic, from the pinned values; the expected result is the bilinear interpolation of the four samples (±0.01 m), at the fractions east and south given (±0.001).
 
 | Point | Tile x / y (zoom 12) | Column, row | RGB | Height (m) | Bilinear result (fraction east, south) |
 | --- | --- | --- | --- | --- | --- |
@@ -2446,50 +2446,57 @@ Measured accuracy of the Mapterhorn zoom-12 data against swissALTI3D, for contex
 
 ### B.6 Horizon, sunshine and overlay on synthetic terrain (analytic)
 
-Definitions as HOR-2, HOR-3 and HOR-7 give them.
+Definitions as HOR-2, HOR-3 and HOR-7 give them. The terrain is synthetic and replaces only the source of ground heights: at every DEM zoom, the ground height at a position P is the one defined here instead of the bilinear interpolation of tiles (DOM-8), and no tile is read. Everything else is computed as the rules say, including the height bound H of DOM-25 at each observer's position. The terrain is defined around an anchor: the observer, or the map centre of an overlay, at Interlaken, 46.6863° N, 7.8632° E, unless the row names another position. With d the great-circle distance and θ the initial bearing from the anchor to P (DOM-3), and n the distance of P north of the anchor, (latitude of P − latitude of the anchor) × 111 194.93 m per degree (DOM-3):
+
+- where d < 5 m, the ground is the anchor's ground, 500 m unless the row gives another height; the eye h\_eye is 1.7 m above it (HOR-2);
+- a sector, such as "5.0–5.1 km, 170°–190°", holds the positions with d from its first distance, included, to its second, excluded, and θ from its first bearing clockwise to its second, both included. Its height is absolute, a height above the anchor's eye, or an elevation angle α, which stands for the height h\_eye + d × tan α + d² × (1 − k) / (2R) at which terrain at distance d appears at α from the anchor's eye (HOR-3). In a sector of missing heights, a position has no height: it behaves as a position in an unavailable tile (DOM-10, HOR-6);
+- a band holds the positions with n from its first value, included, to its second, excluded, at every longitude;
+- the plain holds every other position, at the anchor's ground height unless the row gives another.
+
+Where several apply, missing heights come first, then the anchor's ground, then the row's first sector that holds P, then a band, then the plain. Every sector and band is at least 100 m deep, more than half a pixel of the zoom used at its distance, so the values do not depend on where the samples fall. A synthetic sun is an azimuth and an upper edge (DOM-22) given directly, instead of the sun position at an instant (SUN-1, DOM-21); in an overlay it is the sun of SHADE-2's reference point, used for every cell. An overlay is that of a 400 × 850 pt map view at map zoom 12, `Normal`, centred on the anchor; "the cell" is the one that contains the map centre. A horizon is checked at the azimuths the row names, where the sun reaches the expected angle on some day of the year (HOR-5).
 
 | ID | Input | Expected | Tolerance |
 | --- | --- | --- | --- |
-| REF-43 | The only terrain above the eye is a ridge 1000 m higher than the eye, 5 km away at azimuth 180°. | Horizon at 180°: 11.29°. A flat earth would give 11.31°. | ±0.05° |
-| REF-44 | The only terrain above the eye is a peak 4000 m higher than the eye, 100 km away at azimuth 90°. | Horizon at 90°: 1.90°, not the 2.29° of a flat earth. | ±0.05° |
-| REF-45 | Flat terrain to 150 km at the height of the eye's ground; eye 1.7 m above it. | Horizon −0.039° at every azimuth (the highest sample is about 5.0 km away). | ±0.01° |
+| REF-43 | Observer at 60.0° N, 7.8632° E. The only terrain above the eye is a ridge 1000 m higher than the eye, 5 km away at azimuth 180°: a sector at 5.0–5.1 km, 170°–190°. Azimuth 180°. | Horizon at 180°: 11.29°. A flat earth would give 11.31°. | ±0.05° |
+| REF-44 | The only terrain above the eye is a peak 4000 m higher than the eye, 100 km away at azimuth 90°: a sector at 100.0–100.1 km, 80°–100°. Azimuth 90°. | Horizon at 90°: 1.90°, not the 2.29° of a flat earth. | ±0.05° |
+| REF-45 | Flat terrain to 150 km at the height of the eye's ground (the plain only); eye 1.7 m above it. Azimuths 90° and 270°. | Horizon −0.039° at every azimuth where the sun reaches −0.04° (HOR-5), such as 90° and 270° (the highest sample is about 5.0 km away). | ±0.01° |
 | REF-46 | Ground at 100 m. | Eye at 101.7 m. | exact |
-| REF-47 | A near ridge at 30° at azimuth 180°; the tile 40 km away in that direction is unavailable. | Complete horizon, 30°. | ±0.05° |
-| REF-48 | Eye at 500 m; the horizon at 90° within 10 km is 2°; the tile 20 km away is unavailable. | Incomplete horizon: lower bound 2°, upper bound 12.09°. | ±0.05° |
-| REF-49 | As REF-48, plus terrain 30 km away at 6°. | Incomplete horizon: lower bound 6°, upper bound 12.09°. | ±0.05° |
-| REF-50 | As REF-48, with the sun's upper edge at 20°, or at 5°. | Sun, or unknown. An overlay cell in the same situation is sun, or unknown. | exact state |
-| REF-51 | Eye at 2500 m, otherwise as REF-48; sun's upper edge at 8°. | Upper bound 6.51°, so the state is sun. | ±0.05° |
+| REF-47 | A near ridge at 30° at azimuth 180°: a sector at 1.0–1.1 km, 170°–190°, at the elevation angle 30°. The tile 40 km away in that direction is unavailable: missing heights at 40.0–66.8 km, 170°–190°. Azimuth 180°. | Complete horizon, 30°. | ±0.05° |
+| REF-48 | Eye at 500 m (ground 498.3 m). The horizon at 90° within 10 km is 2°: a sector at 5–10 km, 80°–100°, at the elevation angle 2°. The tile 20 km away is unavailable: missing heights at 20–25 km, 80°–100°. Azimuth 90°. | Incomplete horizon: lower bound 2°, upper bound 12.09°. | ±0.05° |
+| REF-49 | As REF-48, plus terrain 30 km away at 6°: a sector at 30.0–30.1 km, 80°–100°, at the elevation angle 6°. | Incomplete horizon: lower bound 6°, upper bound 12.09°. | ±0.05° |
+| REF-50 | As REF-48, with the sun's upper edge at 20°, or at 5°, at azimuth 90°. The point, and the cell of the overlay. | Sun, or unknown. An overlay cell in the same situation is sun, or unknown. | exact state |
+| REF-51 | Eye at 2500 m (ground 2498.3 m), otherwise as REF-48, the 2° seen from this eye; sun's upper edge at 8°, at azimuth 90°. The horizon at 90°, and the point. | Upper bound 6.51°, so the state is sun. | ±0.05° |
 | REF-52 | Height bound at a point. | 46.7° N, 7.9° E: 4810 m. 59.9° N, 8.6° E: 4810 m. 27.9° N, 86.9° E: 8849 m. 43.35° N, 42.44° E: 8849 m. | exact |
-| REF-53 | A plain at 500 m with an east–west ridge whose crest is 1000 m above the plain; sun's upper edge 20° at azimuth 180°. | Shade on the plain up to 2741 m north of the crest; sun beyond that. | ±1 cell |
-| REF-54 | The only terrain above a cell's eye is a peak 4000 m higher, 100 km away towards the sun. | Shade with the upper edge at 1.80°, sun at 2.00° (horizon 1.90°). | exact state |
-| REF-55 | A flat plain. | Every cell is sun with the upper edge at 30°, and shade at −10°. | exact state |
-| REF-56 | The lowest possible horizon: eye at most 4812 m, ground at least 1000 m below sea level, out to 150 km. | −2.80°, at 150 km. Every horizon therefore lies above −2.9°, and an upper edge below −3.5° is shade wherever the ground is known. | ±0.01° |
-| REF-57 | Map at zoom 12 (the world is 512 × 2¹² pt wide), centre Lauterbrunnen, 46.5935° N, 7.9091° E; visible area 400 × 850 pt. | 5.24 km wide (13.1 m per pt). | ±1 % |
+| REF-53 | Map centre at 60.0° N, 7.8632° E. A plain at 500 m with an east–west ridge whose crest is 1000 m above the plain: a band at n from −100 m to 0 m, at 1500 m, whose north edge, the crest, is the map centre's parallel. Sun's upper edge 20° at azimuth 180°. The overlay. | Shade on the plain up to 2741 m north of the crest; sun beyond that. | ±1 cell |
+| REF-54 | The only terrain above a cell's eye is a peak 4000 m higher, 100 km away towards the sun: the sector of REF-44, with the sun at azimuth 90°. The cell of the overlay. | Shade with the upper edge at 1.80°, sun at 2.00° (horizon 1.90°). | exact state |
+| REF-55 | A flat plain (the plain only); the sun at azimuth 180°. Every cell of the overlay. | Every cell is sun with the upper edge at 30°, and shade at −10°. | exact state |
+| REF-56 | The lowest possible horizon: eye at most 4812 m, ground at least 1000 m below sea level, out to 150 km. Here the anchor's ground is 4810.3 m (eye 4812 m) and the plain lies at −1000 m. Azimuth 90°. | −2.80°, at 150 km. Every horizon of an eye at most 4812 m therefore lies above −2.9°. Where H is 4810 m (DOM-25), no eye is higher, so an upper edge below −3.5° is shade wherever the ground is known (SHADE-5). | ±0.01° |
+| REF-57 | Map at zoom 12 (the world is 512 × 2¹² pt wide), centre Lauterbrunnen, 46.5935° N, 7.9091° E; visible area 400 × 850 pt. | 5.25 km (5.2466) wide (13.1 m per pt). | ±1 % |
 
 ### B.7 Sunshine on real terrain
 
 | ID | Location | Date, time, zone | Input | Expected | Tolerance | Oracle | DEM |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| REF-58 | Interlaken, 46.6863° N, 7.8632° E | 2025-12-21 15:00 UTC+1 | Point state, and the overlay cell at the map centre | Shade: the sun is behind a peak. | exact state | consistent with REF-60, which has no sun from 14:51 to 15:11 | T-INT; overlay T-INT-O |
-| REF-59 | Interlaken | 2025-12-21 12:00 UTC+1 | Point state, and the overlay cell at the map centre | Sun. | exact state | consistent with REF-60 | T-INT; overlay T-INT-O |
+| REF-58 | Interlaken, 46.6863° N, 7.8632° E | 2025-12-21 15:00 UTC+1 | Point state, and the overlay cell at the map centre of a 400 × 850 pt map view at map zoom 12, `Normal`, centred on the point (the view of T-INT-O) | Shade: the sun is behind a peak. | exact state | consistent with REF-60, which has no sun from 14:51 to 15:11 | T-INT; overlay T-INT-O |
+| REF-59 | Interlaken | 2025-12-21 12:00 UTC+1 | Point state, and the overlay cell at the map centre, in the view of REF-58 | Sun. | exact state | consistent with REF-60 | T-INT; overlay T-INT-O |
 | REF-60 | Interlaken | 2025-12-21, Europe/Zurich | Sun periods of the day | Two periods: 10:09–14:51 and 15:11–15:52. | ±5 min per boundary; a period or a gap of shade shorter than 5 min in either result may be absent from the other (PSUN-8) | Reference computation (PSUN-8) with this specification's sun model (B.1), on the reference data of 2026-12-08 listed in `spec/testdata/reference-tiles.csv`; the earlier values, within 1 min of these, were confirmed on a device. | T-INT |
 | REF-61 | Lauterbrunnen, 46.5935° N, 7.9091° E | 2025-12-21, Europe/Zurich | Sun periods | One period, 11:46–13:13. | ±5 min, with the same sliver rule | as REF-60 | T-LAU |
 | REF-62 | Interlaken | 2025-06-21, Europe/Zurich | Sun periods | One period, 06:04–20:09 UTC+2. | ±5 min, with the same sliver rule | as REF-60 | T-INT |
 | REF-63 | Viganella church, 46.0519° N, 8.1939° E | 2025-12-21, Europe/Rome | Sun periods | None that day. | exact | (verified: documented sunless season 11 Nov – 2 Feb, Wikipedia and Life in Italy; reference computation 8 Nov – 2 Feb) | T-VIG |
-| REF-64 | Interlaken, overlay | 2025-12-21 02:00 UTC+1 | Overlay at any zoom | Every cell with known ground is shade. No terrain beyond the visible area's own ground tiles is used. | exact | analytic (REF-56) | the zoom-14 tiles of T-INT-O |
-| REF-65 | Lauterbrunnen, map centre, zoom 12, 400 × 850 pt | 2025-12-21 15:00 UTC+1 | `Sun & shade`, `Normal` | At least 99.5 % of the cells have the state that point sunshine gives at their sample points. | ≥ 99.5 % | internal consistency (no external oracle) | T-LAU-O |
+| REF-64 | Interlaken, overlay | 2025-12-21 02:00 UTC+1 | Overlay of the view of REF-58 at map zooms 12 and 17 | Every cell with known ground is shade. No elevation tile is read other than those that SHADE-5 allows. | exact | analytic (REF-56) | the zoom-14 tiles of T-INT-O |
+| REF-65 | Lauterbrunnen, map centre, zoom 12, 400 × 850 pt | 2025-12-21 15:00 UTC+1 | `Sun & shade`, `Normal` | At least 99.5 % of the cells have the state that point sunshine gives at their sample points. Every cell is checked; for each, a runner MAY trace only the two grid azimuths around the sun's azimuth that PSUN-3 uses. | ≥ 99.5 % | internal consistency (no external oracle) | T-LAU-O |
 
 ### B.8 Sunless seasons
 
 The reference computation's sunless season of each place in the winter of 2025/26, compared with the documented season; all five documented seasons are (verified: documented sunless seasons). The dates are very sensitive to the exact spot: moving 100 m north, south, east or west shifts the season by −18 to +26 days at Viganella and by −26 to +41 days at Bristen. Use the coordinates exactly as given (taken from OpenStreetMap).
 
-| ID | Place | Computed | Documented | Source | Test date inside the season: no sun period | DEM |
+| ID | Place | Computed | Documented | Source | Test date inside the season, zone: no sun period (exact, as REF-63) | DEM |
 | --- | --- | --- | --- | --- | --- | --- |
-| REF-67 | Viganella church, 46.0519° N, 8.1939° E | 8 Nov – 2 Feb (87 d) | 11 Nov – 2 Feb (83 d); Candlemas marks the sun's return | Wikipedia; Life in Italy | 2025-12-21 (same as REF-63) | T-VIG |
-| REF-68 | Bristen hamlet, 46.7694° N, 8.6918° E | 30 Oct – 11 Feb (105 d) | village centre: 30 Oct – 13 Feb | SRF, computed by solartopo.com | 2025-12-21 | T-BRI |
-| REF-69 | Vicosoprano village, 46.3507° N, 9.6216° E | 18 Nov – 23 Jan (67 d) | mid-November – end of January | SRF | 2025-12-21 | T-VIC |
-| REF-70 | Rattenberg centre, 47.4399° N, 11.8941° E | 28 Nov – 13 Jan (47 d); 100 m south: 31 Oct – 10 Feb | "November to February", in parts of the town | ORF | 2025-12-21 | T-RAT |
-| REF-71 | Rjukan town, 59.8787° N, 8.5942° E | 29 Sep – 13 Mar (166 d) | late September – mid-March | Wikipedia | 2025-12-21 | T-RJU |
+| REF-67 | Viganella church, 46.0519° N, 8.1939° E | 8 Nov – 2 Feb (87 d) | 11 Nov – 2 Feb (83 d); Candlemas marks the sun's return | Wikipedia; Life in Italy | 2025-12-21, Europe/Rome (same as REF-63) | T-VIG |
+| REF-68 | Bristen hamlet, 46.7694° N, 8.6918° E | 30 Oct – 11 Feb (105 d) | village centre: 30 Oct – 13 Feb | SRF, computed by solartopo.com | 2025-12-21, Europe/Zurich | T-BRI |
+| REF-69 | Vicosoprano village, 46.3507° N, 9.6216° E | 18 Nov – 23 Jan (67 d) | mid-November – end of January | SRF | 2025-12-21, Europe/Zurich | T-VIC |
+| REF-70 | Rattenberg centre, 47.4399° N, 11.8941° E | 28 Nov – 13 Jan (47 d); 100 m south: 31 Oct – 10 Feb | "November to February", in parts of the town | ORF | 2025-12-21, Europe/Vienna | T-RAT |
+| REF-71 | Rjukan town, 59.8787° N, 8.5942° E | 29 Sep – 13 Mar (166 d) | late September – mid-March | Wikipedia | 2025-12-21, Europe/Oslo | T-RJU |
 
 | ID | Place | Date, zone | Expected | Tolerance | Oracle | DEM |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -2570,6 +2577,8 @@ A set holds the tiles that a correct implementation may read for the cases that 
 - **Overlay area:** the bounds of the visible area at zoom 12 and 400 × 850 pt, extended by the same distances. No zoom 13 is listed.
 - **Elevation points (B.5):** zoom 12 only.
 
+The box of a distance D at a zoom: with D′ = D + 2 px of that zoom at the point's latitude (ELEV-3), it reaches D′ / R north and south of the point in latitude and D′ / (R × cos φ′) east and west of it in longitude, both in radians, with φ′ the latitude of its poleward edge. The set holds every tile that the box touches. An overlay area's box extends the area's bounds in the same way, with the pixel taken at the area's centre.
+
 The whole box is pinned, although an implementation that stops tracing a ray early reads only 18–53 tiles per point, so that the tests do not depend on the stopping rule. The publisher's answer is recorded for every tile of a set, including 404 (no data, e.g. sea); a test MUST answer a recorded 404 with 404. Mean tile sizes: 119, 122, 141, 141 and 146 KiB at zooms 10, 11, 12, 13 and 14. Ranges are inclusive, as x / y; the tile count is in brackets.
 
 | Set | Centre or area | Zoom 14 | Zoom 13 | Zoom 12 | Zoom 11 | Zoom 10 | Tiles |
@@ -2594,7 +2603,7 @@ Unions (the smaller ones say what a run of fewer cases needs):
 - the Bernese Oberland sets (five points and two overlays): 350 tiles, about 47 MiB;
 - all sets: 1057 tiles, about 130 MiB.
 
-Each tile that answered 200 lies in `spec/testdata/mapterhorn/<z>/<x>/<y>.webp`, unchanged as served. `spec/testdata/manifest.csv` has one row per tile of the union, with the columns `z`, `x`, `y`, `status` (200, or 404 with no file), `bytes` and `sha256` (of the file, empty for a 404) and `sets` (the sets that hold the tile, separated by spaces). A tile with no row lies outside every set; a test that asks for one MUST fail.
+Each tile that answered 200 lies in `spec/testdata/mapterhorn/<z>/<x>/<y>.webp`, unchanged as served. `spec/testdata/manifest.csv` has one row per tile of the union, with the columns `z`, `x`, `y`, `status` (200, or 404 with no file), `bytes` and `sha256` (of the file, empty for a 404) and `sets` (the sets that hold the tile, separated by spaces). A tile with no row lies outside every set. A test that asks for a tile outside the sets that its case names in `dem` MUST fail.
 
 ### Regression values (unverified)
 
@@ -2810,7 +2819,7 @@ Practices of the Weyerguet project, which was generated the same way:
 - **Deletion.** The region is marked as deleted first, so it leaves the list at once; the rest (the map engine's region, claims, eviction) runs afterwards. A download cancelled during creation can leave a map-engine region whose id was not yet recorded; storing the app's region id in the engine region's metadata lets the app find and delete such orphans, and lets a resumed download reuse it rather than duplicate it.
 - **Last use** of elevation tiles is recorded in memory and written in batches at most every 5 s, so a crash loses at most 5 s of recency. Tests of the eviction order should leave more than 5 s between uses.
 - **404 records** of elevation tiles take no space: they are neither counted nor evicted by the limit, and only `Clear browsed tiles` removes browsed ones.
-- **Headers observed:** Mapterhorn answers 200 and 404 with `cache-control: public, max-age=604800` and a `last-modified`, without an ETag; OpenTopoMap with `max-age=604800`, an `etag` and an `expires`; Photon with `max-age=3600` and no validators. All three send `access-control-allow-origin: *` (Appendix A).
+- **Headers observed:** Mapterhorn answers 200 and 404 with `cache-control: public, max-age=604800`, without an ETag, and with a `last-modified` on some answers only (on 2026-12-08: on 548 of the 1057 tiles of B.11, and on none at zoom 14); OpenTopoMap with `max-age=604800`, an `etag` and an `expires`; Photon with `max-age=3600` and no validators. All three send `access-control-allow-origin: *` (Appendix A). A tile without a validator has no conditional request in NET-7: once expired, it is downloaded again.
 - **Measured:** a zoom-11 region around Lauterbrunnen downloaded on the phone in 20 minutes, resumed after the network was cut, and worked in airplane mode, also after an overlapping region was deleted. A 360 × 780 pt screen covers 6181 map tiles (at least 20.6 min at 5 requests/s); tiles browsed before were claimed without requests, which explains the time. The region's sizes were not recorded; average tile sizes give about 180 MiB of map tiles and 50–60 MiB of elevation tiles per zoom-11 phone region.
 - **PERF-16's budgets** are design budgets: lowering the limit and clearing were seen working on the device but not timed.
 
