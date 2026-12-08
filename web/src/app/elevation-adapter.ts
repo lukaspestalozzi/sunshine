@@ -35,6 +35,7 @@ export class ElevationAdapter {
     this.worker.onmessage = (e: MessageEvent<AdapterFromWorker>) => {
       if (e.data.type === 'fetch') void this.fetch(e.data.id, e.data.key);
     };
+    this.source.limiter.onHeld = () => this.keepAlive();
     this.provider = new PortProvider(this.connect());
     this.client = new TileClient(this.provider, { maxTiles: 8 });
   }
@@ -42,7 +43,7 @@ export class ElevationAdapter {
   private heartbeat: ReturnType<typeof setTimeout> | null = null;
 
   /**
-   * While WEB-22's windows hold requests back, a timer less than 1 s ahead stays pending, so that
+   * While WEB-22's windows (or a pause of NET-11) hold requests back, a timer less than 1 s ahead stays pending, so that
    * the page's clock is seen to have work due until the window frees (it changes nothing itself;
    * the limiter starts the requests at their time).
    */
@@ -50,16 +51,13 @@ export class ElevationAdapter {
     if (this.heartbeat !== null) return;
     const tick = () => {
       this.heartbeat = null;
-      if (this.source.limiter.waiting > 0) this.heartbeat = setTimeout(tick, 900);
+      if (this.source.limiter.held) this.heartbeat = setTimeout(tick, 900);
     };
     this.heartbeat = setTimeout(tick, 900);
   }
 
   private async fetch(id: number, key: string): Promise<void> {
     this.inFlight++;
-    queueMicrotask(() => {
-      if (this.source.limiter.waiting > 0) this.keepAlive();
-    });
     let reply: AdapterToWorker;
     try {
       const r = await this.source.fetch(key);

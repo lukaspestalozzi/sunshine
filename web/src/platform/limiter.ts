@@ -64,6 +64,9 @@ export class RequestLimiter {
   private timerAt = Infinity;
   private slowedNow = false;
   private readonly longest: number;
+  /** Called each time a window or a pause holds the waiting requests back (`held` turns true). */
+  onHeld: (() => void) | null = null;
+  private holding = false;
 
   constructor(private readonly opts: LimiterOptions) {
     this.clock = opts.clock ?? systemClock;
@@ -78,6 +81,14 @@ export class RequestLimiter {
   /** Requests waiting. */
   get waiting(): number {
     return this.queue.length;
+  }
+
+  /**
+   * Whether a waiting request is held back by a window or a pause (NET-11, WEB-22), not only by
+   * the requests in progress.
+   */
+  get held(): boolean {
+    return this.holding && this.queue.length > 0;
   }
 
   /** Whether a window has held a waiting request back for more than the slow threshold. */
@@ -165,15 +176,18 @@ export class RequestLimiter {
 
   private pump(): void {
     const now = this.clock.now();
+    this.holding = false;
     while (this.queue.length && this.inFlight < this.opts.maxInFlight) {
       if (now < this.pausedUntil) {
         this.schedule(this.pausedUntil);
+        this.hold();
         break;
       }
       const free = this.windowFree(now);
       if (free > now) {
         for (const e of this.queue) if (e.heldSince === null) e.heldSince = now;
         this.schedule(free);
+        this.hold();
         break;
       }
       const e = this.queue.shift()!;
@@ -181,6 +195,11 @@ export class RequestLimiter {
       e.start();
     }
     this.updateSlowed(now);
+  }
+
+  private hold(): void {
+    this.holding = true;
+    this.onHeld?.();
   }
 
   private updateSlowed(now: number): void {
