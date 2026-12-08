@@ -17,6 +17,8 @@ import type { WorkerReply, WorkerRequest } from './protocol';
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 let terrain: OverlayTerrain | null = null;
 const cancelled = new Set<number>();
+/** The abort controller of the running job: a cancel also ends a load that waits for a server. */
+let runningCtrl: { id: number; ctrl: AbortController } | null = null;
 /** No tile answered for this long while a load waits: the job only waits for a server. */
 const QUIET_MS = 400;
 let current = -1;
@@ -72,6 +74,7 @@ scope.onmessage = (e: MessageEvent<WorkerRequest>) => {
   }
   if (m.type === 'cancel') {
     cancelled.add(m.id);
+    if (runningCtrl?.id === m.id) runningCtrl.ctrl.abort();
     return;
   }
   queue.push(m);
@@ -114,7 +117,10 @@ async function step(job: Extract<WorkerRequest, { type: 'step' }>): Promise<void
   const reads = t.beginComputation();
   try {
     const g = gridGeometry(job.view, job.cellPt, job.sun.azimuth);
+    const ctrl = new AbortController();
+    runningCtrl = { id: job.id, ctrl };
     const part = await computeGridPart(t, g, job.sun, {
+      signal: ctrl.signal,
       l0: job.l0,
       l1: job.l1,
       horizon: job.horizon,
@@ -129,6 +135,7 @@ async function step(job: Extract<WorkerRequest, { type: 'step' }>): Promise<void
       [part.codes.buffer],
     );
   } finally {
+    runningCtrl = null;
     t.endComputation();
   }
 }

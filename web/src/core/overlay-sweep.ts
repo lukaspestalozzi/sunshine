@@ -696,10 +696,30 @@ export async function computeGridPart(terrain: Terrain, g: GridGeometry, sun: Ov
   const check = () => {
     if (opts.signal?.aborted) throw new AbortError();
   };
+  // A load that waits for a slow server ends at once when the signal aborts.
+  const load = (keys: string[]): Promise<void> => {
+    const signal = opts.signal;
+    if (!signal) return terrain.load(keys);
+    return new Promise<void>((resolve, reject) => {
+      const onAbort = () => reject(new AbortError());
+      if (signal.aborted) return onAbort();
+      signal.addEventListener('abort', onAbort, { once: true });
+      terrain.load(keys).then(
+        () => {
+          signal.removeEventListener('abort', onAbort);
+          resolve();
+        },
+        (e) => {
+          signal.removeEventListener('abort', onAbort);
+          reject(e);
+        },
+      );
+    });
+  };
   const job = new GridJob(terrain, g, sun, opts);
   if (terrain.usesTiles) {
     const keys = job.groundTiles();
-    if (keys.length) await terrain.load(keys);
+    if (keys.length) await load(keys);
     check();
   }
   job.readGround();
@@ -707,7 +727,7 @@ export async function computeGridPart(terrain: Terrain, g: GridGeometry, sun: Ov
   if (!job.decided) {
     if (terrain.usesTiles) {
       const keys = job.upwindTiles();
-      if (keys.length) await terrain.load(keys);
+      if (keys.length) await load(keys);
       check();
     }
     const chunk = opts.chunk ?? 16;

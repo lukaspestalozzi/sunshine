@@ -50,7 +50,13 @@ export class OverlayLayer {
         type: 'raster',
         source: SOURCE,
         layout: { visibility: this.visible ? 'visible' : 'none' },
-        paint: { 'raster-opacity': this.opacity, 'raster-resampling': 'nearest', 'raster-fade-duration': 0 },
+        paint: {
+          'raster-opacity': this.opacity,
+          // A change of `Overlay opacity` shows in the next frame, without a transition (PERF-17).
+          'raster-opacity-transition': { duration: 0, delay: 0 },
+          'raster-resampling': 'nearest',
+          'raster-fade-duration': 0,
+        },
       },
       this.beforeId(),
     );
@@ -107,7 +113,10 @@ export class OverlayLayer {
 
   setOpacity(percent: number): void {
     this.opacity = Math.min(1, Math.max(0, percent / 100));
-    if (this.added) this.map.setPaintProperty(LAYER, 'raster-opacity', this.opacity);
+    if (this.added) {
+      this.map.setPaintProperty(LAYER, 'raster-opacity', this.opacity);
+      this.map.triggerRepaint();
+    }
   }
 
   get shown(): boolean {
