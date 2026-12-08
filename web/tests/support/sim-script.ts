@@ -28,10 +28,19 @@ export type HorizonOverride =
   | { kind: 'complete'; angle: number; sectors: { from: number; to: number; angle: number }[] }
   | { kind: 'incomplete'; lower: number; upper: number };
 
-/** Sets the state for documents created from now on (an init script registered after simInit). */
+/**
+ * Sets the state for documents created from now on (an init script registered after simInit).
+ * simInit runs before any state is set, so it installs the simulated wake lock; a state without
+ * one removes it here, before any script of the page runs.
+ */
 export function stateScript(state: SimState): string {
   return `window.__sunshineSimState = ${JSON.stringify(state)};
-window.__SUNSHINE_TEST_CONFIG__ = window.__sunshineSimState.appConfig;`;
+window.__SUNSHINE_TEST_CONFIG__ = window.__sunshineSimState.appConfig;
+if (window.__sunshineSimState.wakeLockMissing) {
+  delete Navigator.prototype.wakeLock;
+  delete window.WakeLock;
+  delete window.WakeLockSentinel;
+}`;
 }
 
 /** Installed once per context, before every state script. Self-contained: runs in the page. */
@@ -88,13 +97,8 @@ export function simInit(): void {
       return Promise.resolve(s);
     },
   };
-  if (S().wakeLockMissing) {
-    delete (Navigator.prototype as any).wakeLock;
-    delete w.WakeLock;
-    delete w.WakeLockSentinel;
-  } else {
-    Object.defineProperty(Navigator.prototype, 'wakeLock', { configurable: true, get: () => fakeWakeLock });
-  }
+  // Removed again by stateScript when the browser offers none (the state is not set yet here).
+  Object.defineProperty(Navigator.prototype, 'wakeLock', { configurable: true, get: () => fakeWakeLock });
 
   // Storage: refused for the site, or saved places that cannot be removed.
   const PLACE_KEYS = ['sunshine.places', 'sunshine.answers'];
