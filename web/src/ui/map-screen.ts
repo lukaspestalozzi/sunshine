@@ -71,11 +71,13 @@ const MAP_LINE = 'Map data: © OpenStreetMap contributors, SRTM | Map style: © 
 
 /** Fills a container with the attribution lines broken as UI-50 says for a width. */
 function fillAttribution(box: HTMLElement, width: number): void {
-  const key = `${Math.round(width * 10)}`;
+  // The measured width is part of the key: the lines are chosen again once the fonts have loaded.
+  const lineW = measure(MAP_LINE, 'small');
+  const key = `${Math.round(width * 10)}|${Math.round(lineW * 10)}`;
   if (box.dataset.width === key) return;
   box.dataset.width = key;
   const p = attributionParts();
-  const whole = measure(MAP_LINE, 'small') <= width + 0.01;
+  const whole = lineW <= width + 0.01;
   const lines: Node[][] = whole ? [[...p.map1, document.createTextNode(' '), ...p.map2]] : [p.map1, p.map2];
   lines.push(p.elev);
   box.replaceChildren(
