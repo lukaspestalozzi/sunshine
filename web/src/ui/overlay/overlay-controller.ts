@@ -386,7 +386,8 @@ export class SunShadeOverlay implements OverlayController {
         const { sunOfArea } = await import('../../core/overlay-sweep');
         const sun = sunOfArea(view.lat, view.lon, this.host.selectedTime());
         const all = Array.from({ length: this.pool.size }, (_, k) => k);
-        const r = await this.pool.computeStep(view, this.host.resolution().cell, sun, all, this.horizonOverride());
+        // As the selected time's own step: the background steps of the day make room (SHADE-12).
+        const r = await this.scheduler.withRoom(() => this.pool.computeStep(view, this.host.resolution().cell, sun, all, this.horizonOverride()));
         this.host.recordReads(r.reads);
         return r.ms;
       }

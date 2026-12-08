@@ -73,6 +73,8 @@ interface Job {
   index: number;
   ctrl: AbortController;
   worker: number;
+  /** Settles when the workers have answered: computed, or stopped after an abort. */
+  ended: Promise<void>;
 }
 
 /** Kept days' budget: about 20 `Normal` days at map zoom 12 (C.3). */
@@ -90,6 +92,8 @@ export class OverlayScheduler {
   private sel: Job | null = null;
   private readonly bg = new Map<number, Job>();
   private readonly gens = new WeakMap<Day, number>();
+  /** Computations of a selected time outside the day (the timings) running now: no background step starts. */
+  private room = 0;
 
   constructor(
     private readonly pool: OverlayPool,
@@ -268,6 +272,7 @@ export class OverlayScheduler {
       }
     }
     // The rest of the day in the background.
+    if (this.room) return;
     const slots = this.backgroundSlots;
     while (this.bg.size < slots) {
       const next = this.nextStep(day, i);
@@ -304,9 +309,9 @@ export class OverlayScheduler {
 
   private start(day: Day, i: number, workers: number[], tag: 'sel' | 'bg'): Job {
     const ctrl = new AbortController();
-    const job: Job = { day, gen: this.gen(day), index: i, ctrl, worker: workers[0] };
+    const job = { day, gen: this.gen(day), index: i, ctrl, worker: workers[0] } as Job;
     const t = day.times[i];
-    void this.computeStep(day, t, workers, tag, ctrl.signal)
+    job.ended = this.computeStep(day, t, workers, tag, ctrl.signal)
       .then((r) => this.done(job, r.data, r.fresh))
       .catch((e) => {
         if (!(e instanceof Error && e.name === 'AbortError')) console.error('Sun & shade step failed', e);
@@ -353,6 +358,28 @@ export class OverlayScheduler {
     const m = viewMerc(day.view);
     data.centreCode = stepCodeAt(data, day.view.lat, day.view.lon, (m.x0 + m.x1) / 2, (m.y0 + m.y1) / 2);
     return data;
+  }
+
+  /**
+   * Runs `work`, a selected time's step computed outside the day (PERF-7's timing), as the day runs
+   * its own selected step: the background steps make room (SHADE-12), stopped before it starts,
+   * and start again after it.
+   */
+  async withRoom<T>(work: () => Promise<T>): Promise<T> {
+    this.room++;
+    const stopping = [...this.bg.values()];
+    for (const j of stopping) j.ctrl.abort();
+    this.bg.clear();
+    try {
+      // The workers stop a step at its next pause (SHADE-11), then answer.
+      await Promise.all(stopping.map((j) => j.ended));
+      return await work();
+    } finally {
+      if (--this.room === 0) {
+        this.pump();
+        this.host.changed();
+      }
+    }
   }
 
   private finish(job: Job): void {
