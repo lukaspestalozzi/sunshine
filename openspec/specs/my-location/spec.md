@@ -200,6 +200,7 @@ A fresh position arriving MUST make the button ready from idle, waiting and read
 #### Scenario: A further fresh position keeps the button ready and moves the dot
 - **PLATFORMS** @android @ios @web
 - **GIVEN** location access is "precise"
+- **AND** the stored last view is 46.6863, 7.8632 at zoom 12
 - **AND** the app is launched
 - **AND** the device reports the position 46.6863, 7.8632 with an accuracy of 20 m
 - **WHEN** the device reports the position 46.6870, 7.8640 with an accuracy of 20 m
@@ -437,6 +438,7 @@ The app MUST read the current location access at each tap of the location button
 #### Scenario: Access allowed outside the app shows the dot without a tap
 - **PLATFORMS** @android @ios @web
 - **GIVEN** location access is "refused for good"
+- **AND** the stored last view is 46.6863, 7.8632 at zoom 12
 - **AND** the app is launched
 - **AND** the app goes to the background
 - **AND** location access is "precise"
@@ -627,7 +629,7 @@ When access is allowed, location is switched off on the device and the user taps
 - **PLATFORMS** @android @ios @web
 - **GIVEN** location access is "precise"
 - **AND** the app is launched
-- **AND** the map is centred on 46.5935, 7.9091 at zoom 12
+- **AND** the map is centred on 46.5935, 7.9091 at zoom 10
 - **AND** the device reports the position 46.6863, 7.8632 with an accuracy of 20 m
 - **AND** location is switched off on the device
 - **WHEN** the user taps "location-button"
@@ -661,6 +663,7 @@ While location access is allowed and the map screen is visible, the map MUST sho
 #### Scenario: A position without a reported accuracy has no circle
 - **PLATFORMS** @android @ios @web
 - **GIVEN** location access is "precise"
+- **AND** the stored last view is 46.6863, 7.8632 at zoom 12
 - **AND** the app is launched
 - **WHEN** the device reports the position 46.6880, 7.8800 without an accuracy
 - **THEN** "position-dot" is shown
@@ -714,6 +717,7 @@ A position MUST be fresh when it was received while the map screen was visible, 
 #### Scenario: The next fresh position turns the dot red at the new position
 - **PLATFORMS** @android @ios @web
 - **GIVEN** location access is "precise"
+- **AND** the stored last view is 46.6863, 7.8632 at zoom 12
 - **AND** the app is launched
 - **AND** the device reports the position 46.6863, 7.8632 with an accuracy of 20 m
 - **AND** the clock advances by 31.0 s
@@ -828,7 +832,7 @@ The waiting state MUST last without a time limit and without a timeout message u
 - **PLATFORMS** @android @ios @web
 - **GIVEN** location access is "precise"
 - **AND** the app is launched
-- **AND** the map is centred on 46.5935, 7.9091 at zoom 12
+- **AND** the map is centred on 46.5935, 7.9091 at zoom 10
 - **AND** the user taps "location-button"
 - **WHEN** the user taps "location-button"
 - **AND** the device reports the position 46.6863, 7.8632 with an accuracy of 20 m
@@ -905,6 +909,7 @@ The app MUST receive position updates only while the map screen is visible, at m
 - **PLATFORMS** @android @ios @web
 - **GIVEN** location access is "precise"
 - **AND** the device is offline
+- **AND** the stored last view is 46.6863, 7.8632 at zoom 12
 - **AND** the app is launched
 - **WHEN** the device reports the position 46.6863, 7.8632 with an accuracy of 8 m
 - **THEN** "position-dot" is shown

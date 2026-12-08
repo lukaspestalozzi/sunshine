@@ -113,3 +113,12 @@
   scenarios pass).
 - Conflicts between scenarios and the spec found while implementing the UI are listed in
   `docs/generation/web-ui-needs.md` ("Possible conflicts").
+
+## Orchestrator, integration (2026-12-08)
+
+- Seven my-location scenarios placed the position dot about 250 to 400 pt outside the 400 × 850 pt
+  window, because the app starts at the Alps overview (DOM-4, SET-18) or at a map centre far from
+  the position at zoom 12. They were mis-authored, not a spec conflict. Fix: five gained
+  `the stored last view is 46.6863, 7.8632 at zoom 12` before the launch; two (`Location switched
+  off keeps the map and turns the dot old`, `A tap that ends the waiting keeps the map and the
+  updates`) place the map at zoom 10 instead of 12. No expected value changed.

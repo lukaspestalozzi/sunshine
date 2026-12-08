@@ -198,6 +198,7 @@ Feature: my-location
   @android @ios @web @LOC-3
   Scenario: A further fresh position keeps the button ready and moves the dot
     Given location access is "precise"
+    And the stored last view is 46.6863, 7.8632 at zoom 12
     And the app is launched
     And the device reports the position 46.6863, 7.8632 with an accuracy of 20 m
     When the device reports the position 46.6870, 7.8640 with an accuracy of 20 m
@@ -424,6 +425,7 @@ Feature: my-location
   @android @ios @web @LOC-7
   Scenario: Access allowed outside the app shows the dot without a tap
     Given location access is "refused for good"
+    And the stored last view is 46.6863, 7.8632 at zoom 12
     And the app is launched
     And the app goes to the background
     And location access is "precise"
@@ -624,7 +626,7 @@ Feature: my-location
   Scenario: Location switched off keeps the map and turns the dot old
     Given location access is "precise"
     And the app is launched
-    And the map is centred on 46.5935, 7.9091 at zoom 12
+    And the map is centred on 46.5935, 7.9091 at zoom 10
     And the device reports the position 46.6863, 7.8632 with an accuracy of 20 m
     And location is switched off on the device
     When the user taps "location-button"
@@ -658,6 +660,7 @@ Feature: my-location
   @android @ios @web @LOC-11
   Scenario: A position without a reported accuracy has no circle
     Given location access is "precise"
+    And the stored last view is 46.6863, 7.8632 at zoom 12
     And the app is launched
     When the device reports the position 46.6880, 7.8800 without an accuracy
     Then "position-dot" is shown
@@ -707,6 +710,7 @@ Feature: my-location
   @android @ios @web @LOC-12
   Scenario: The next fresh position turns the dot red at the new position
     Given location access is "precise"
+    And the stored last view is 46.6863, 7.8632 at zoom 12
     And the app is launched
     And the device reports the position 46.6863, 7.8632 with an accuracy of 20 m
     And the clock advances by 31.0 s
@@ -825,7 +829,7 @@ Feature: my-location
   Scenario: A tap that ends the waiting keeps the map and the updates
     Given location access is "precise"
     And the app is launched
-    And the map is centred on 46.5935, 7.9091 at zoom 12
+    And the map is centred on 46.5935, 7.9091 at zoom 10
     And the user taps "location-button"
     When the user taps "location-button"
     And the device reports the position 46.6863, 7.8632 with an accuracy of 20 m
@@ -907,6 +911,7 @@ Feature: my-location
   Scenario: Positions are received without a network connection
     Given location access is "precise"
     And the device is offline
+    And the stored last view is 46.6863, 7.8632 at zoom 12
     And the app is launched
     When the device reports the position 46.6863, 7.8632 with an accuracy of 8 m
     Then "position-dot" is shown
