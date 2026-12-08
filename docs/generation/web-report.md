@@ -41,6 +41,11 @@ RESULTS_PLACEHOLDER
   request held by that limit. `the app settles` now moves the clock to the next timer while the
   app waits for nothing but a held request (`activity().held`). The timing steps do the same, and
   their duration counts only the workers' own time. Both are written in STEPS.md and SEAMS.md.
+  Held map tiles do not keep an otherwise idle app from settling; without that, the slowed
+  notice of WEB-22 would be gone before a step could see it.
+- **Images go first (PERF-8).** While the raster worker draws an image, the overlay workers wait
+  at their next yield (every 2 ms, at most 250 ms), so the background day does not slow the
+  shown step. One grid and several grids run the same drawing code.
 - **Request times on the simulated clock.** A request the page starts during a clock jump is
   timed at the jump's end.
 - **NET-6 on the web.** A browser cannot tell "no connection in 10 s" from "no headers yet", so an
