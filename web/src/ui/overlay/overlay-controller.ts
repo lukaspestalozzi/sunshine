@@ -307,6 +307,8 @@ export class SunShadeOverlay implements OverlayController {
     const ctrl = new AbortController();
     this.agreementCtrl = ctrl;
     this.host.debug.set('agreement', { state: 'checking' });
+    // The debug box shows `Agreement …` at once, not at the next change of the map screen.
+    this.host.changed();
     // A fixed seed makes the cells repeatable for the same grid (C.6); each layer in proportion to its cells.
     let seed = 0x2545f491;
     const rand = () => {
