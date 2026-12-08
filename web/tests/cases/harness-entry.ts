@@ -18,6 +18,12 @@ import { DirectProvider, TileClient, type TileProvider } from '../../src/engine/
 import { TileService, type TileAnswer } from '../../src/engine/tile-service';
 import type { TileFetch, TileSource } from '../../src/platform/mapterhorn';
 import { deviceZone } from '../../src/platform/zone';
+import { cellAt, CODE_NO_GROUND, gridGeometry, northOf, pointOf, stateOfCode } from '../../src/core/overlay-grid';
+import { computeGridPart, sunOfArea, type OverlaySun } from '../../src/core/overlay-sweep';
+import { GRID, GRID_STEP } from '../../src/core/horizon';
+import { latOfMercY, lonOfMercX } from '../../src/core/geo';
+import { defaults, resolutionOf, type ShadeResolution } from '../../src/app/settings';
+import { PortProvider } from '../../src/engine/tile-client';
 import { syntheticTerrain } from './synthetic-terrain';
 import { caseInstant } from './times';
 
@@ -133,6 +139,72 @@ async function elevationCase(input: Json, dem: string[], errors: string[]): Prom
   return result;
 }
 
+/**
+ * The `Sun & shade` overlay of one instant (README 3.10): the app's grid and sweep (core/overlay-*)
+ * on the case's terrain (synthetic, or the pinned tiles through the app's tile service) with the
+ * case's sun (synthetic, or the sun of the area's centre at the case's instant, SHADE-2). Every
+ * cell with its sample point; `point_state` from the app's point tracer (core/horizon.ts) at the
+ * two grid azimuths around the sun's azimuth (REF-65), only when the case asks for agreement;
+ * `tile_reads`: every tile the overlay's computation read, from the tile client's read records.
+ */
+async function overlayCase(c: Json, input: Json, dem: string[], errors: string[]): Promise<Result> {
+  const view = { lat: input.lat, lon: input.lon, zoom: input.zoom, width: input.width_pt, height: input.height_pt };
+  const resolution = resolutionOf({ ...defaults(), shadeResolution: input.resolution as ShadeResolution });
+  let sun: OverlaySun;
+  if (input.sun_azimuth_deg !== undefined) sun = { azimuth: input.sun_azimuth_deg, upperEdge: input.upper_edge_deg };
+  else {
+    selectedDay(input, errors);
+    sun = sunOfArea(input.lat, input.lon, caseInstant(input.time, input.date, input.zone));
+  }
+  let terrain: Terrain;
+  let pointTerrain: Terrain;
+  let reads: { key: string }[] = [];
+  let pointClient: TileClient | null = null;
+  if (input.terrain) {
+    terrain = syntheticTerrain(input.lat, input.lon, input.terrain, errors);
+    pointTerrain = terrain;
+  } else {
+    if (!dem.length) errors.push('an overlay case needs a terrain or tile sets');
+    const client = new TileClient(new PortProvider(app().elevation.connect()), { maxTiles: 1024 });
+    reads = client.beginComputation();
+    terrain = client;
+    pointClient = new TileClient(new PortProvider(app().elevation.connect()), { maxTiles: 1024 });
+    pointTerrain = pointClient;
+  }
+  const g = gridGeometry(view, resolution.cell, sun.azimuth);
+  const part = await computeGridPart(terrain, g, sun);
+  if (part.unplanned) errors.push(`${part.unplanned} samples read tiles the plan missed`);
+  const tileReads = reads.map((x) => x.key);
+  const wantPoints = c.expected && 'min_point_agreement_percent' in c.expected;
+  const i0 = Math.floor(sun.azimuth / GRID_STEP) % GRID;
+  const indices = [i0, (i0 + 1) % GRID];
+  const pt = new Float64Array(3);
+  const cells: Result[] = [];
+  for (let li = 0; li < g.nLines; li++) {
+    for (let i = 0; i < g.count[li]; i++) {
+      pointOf(g, (g.kMin + li) * g.cs, (g.j0[li] + i) * g.cs, pt);
+      const lat = latOfMercY(pt[1]);
+      const lon = lonOfMercX(pt[0]);
+      const code = part.codes[g.offset[li] + i];
+      const cell: Result = { state: stateOfCode(code), known: code !== CODE_NO_GROUND, n_m: northOf(view, lat) };
+      if (wantPoints) {
+        pointClient?.beginComputation();
+        const p = await computeProfile(pointTerrain, lat, lon, { indices });
+        cell.point_state = stateFor(p, sun.azimuth, sun.upperEdge);
+      }
+      cells.push(cell);
+    }
+  }
+  const centre = cellAt(g, 0, 0);
+  return {
+    centre_cells: centre < 0 ? [] : [stateOfCode(part.codes[centre])],
+    cells,
+    cell_side_m: g.cellM,
+    cell_side_pt: resolution.cell,
+    tile_reads: tileReads,
+  };
+}
+
 async function run(c: Json): Promise<Result> {
   const errors: string[] = [];
   const input: Json = c.input ?? {};
@@ -215,7 +287,8 @@ async function run(c: Json): Promise<Result> {
       break;
     }
     case 'overlay':
-      return { harness_errors: ['overlay not implemented yet'] };
+      r = await overlayCase(c, input, dem, errors);
+      break;
     case 'map-scale':
       r = {
         m_per_pt: metresPerPt(input.lat, input.zoom),
