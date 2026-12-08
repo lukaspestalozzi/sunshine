@@ -192,6 +192,7 @@ export async function computeProfile(
   };
 
   const exhaustive = options.exhaustive === true;
+  const skipMissing = typeof terrain.missingBetween === 'function';
   const ends = new Float64Array(4);
   const wanted = new Set<string>();
   let active = nr;
@@ -228,6 +229,13 @@ export async function computeProfile(
         const dmx = ends[2] - ends[0];
         const dmy = ends[3] - ends[1];
         const stop = e === n - 1 ? n : e;
+        if (i === a && skipMissing && terrain.missingBetween!(b.zoom, ends[0], ends[1], ends[2], ends[3])) {
+          // Every point of the segment is missing (HOR-6): the nearest gap is its first point.
+          stats.samples += stop - i;
+          if (da < g) g = da;
+          i = stop;
+          continue;
+        }
         for (; i < stop; i++) {
           const f = (b.dist[i] - da) / span;
           const h = terrain.heightAtMerc(b.zoom, ends[0] + dmx * f, ends[1] + dmy * f, wanted);

@@ -182,6 +182,10 @@ export class TileClient implements Terrain {
     return this.heights.heightAtMerc(zoom, mx, my, wanted);
   }
 
+  missingBetween(zoom: number, mx0: number, my0: number, mx1: number, my1: number): boolean {
+    return this.heights.missingBetween(zoom, mx0, my0, mx1, my1);
+  }
+
   pixel(key: string, col: number, row: number): number | null {
     const t = this.local(key);
     return t ? t[row * this.size + col] : null;

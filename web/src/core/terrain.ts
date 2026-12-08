@@ -104,6 +104,12 @@ export interface Terrain {
    * whose key is then added to `wanted`.
    */
   heightAtMerc(zoom: number, mx: number, my: number, wanted: Set<string> | null): number;
+  /**
+   * Optional: whether every height between two positions (normalized Web Mercator, at most a few
+   * pixels apart, the straight segment and the pixels its interpolation reads) is missing, because
+   * every tile it touches is unavailable. Lets a ray skip a stretch of missing data at once.
+   */
+  missingBetween?(zoom: number, mx0: number, my0: number, mx1: number, my1: number): boolean;
 }
 
 /** Tiles of heights by key, as a TileTerrain reads them; null = unavailable. */
@@ -185,6 +191,27 @@ export class TileHeights {
     const d = this.pixel(zoom, c1, r1, wanted);
     if (a === NOT_LOADED || b === NOT_LOADED || c === NOT_LOADED || d === NOT_LOADED) return NOT_LOADED;
     return (a + (b - a) * fx) * (1 - fy) + (c + (d - c) * fx) * fy;
+  }
+
+  /** See Terrain.missingBetween. */
+  missingBetween(zoom: number, mx0: number, my0: number, mx1: number, my1: number): boolean {
+    const s = this.size;
+    const n = s * 2 ** zoom;
+    const xa = Math.floor(Math.min(mx0, mx1) * n - 0.5);
+    const xb = Math.floor(Math.max(mx0, mx1) * n - 0.5) + 1;
+    const ya = clampRow(Math.floor(Math.min(my0, my1) * n - 0.5), n);
+    const yb = clampRow(Math.floor(Math.max(my0, my1) * n - 0.5) + 1, n);
+    const tx0 = Math.floor(xa / s);
+    const tx1 = Math.floor(xb / s);
+    const ty0 = Math.floor(ya / s);
+    const ty1 = Math.floor(yb / s);
+    const tiles = 2 ** zoom;
+    for (let tx = tx0; tx <= tx1; tx++) {
+      for (let ty = ty0; ty <= ty1; ty++) {
+        if (this.table.tile(zoom, wrapIndex(tx, tiles), ty) !== null) return false;
+      }
+    }
+    return true;
   }
 
   /** The height of one global pixel; NaN when its tile is unavailable, NOT_LOADED when not loaded. */

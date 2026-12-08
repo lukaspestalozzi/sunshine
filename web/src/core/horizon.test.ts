@@ -134,3 +134,32 @@ describe('tile loading of a profile', () => {
     expect(heightBound(LAT, LON)).toBe(4810);
   });
 });
+
+describe('skipping stretches of unavailable tiles', () => {
+  it('gives the same profile as reading every point', async () => {
+    const size = 64;
+    const tile = (z: number, x: number, y: number) =>
+      (x + y) % 3 === 0 && z <= 12 ? null : Float32Array.from({ length: size * size }, (_, i) => 500 + ((i * 7919 + x * 31 + y * 17 + z) % 997));
+    const make = (skip: boolean): Terrain => {
+      const th = new TileHeights({ tile }, size);
+      const t: Terrain = {
+        usesTiles: false,
+        tilesFor: () => [],
+        load: async () => {},
+        heightAt: (z, la, lo) => th.heightAt(z, la, lo),
+        heightAtMerc: (z, mx, my, w) => th.heightAtMerc(z, mx, my, w),
+      };
+      if (skip) t.missingBetween = (z, a, b, c, d) => th.missingBetween(z, a, b, c, d);
+      return t;
+    };
+    const idx = Array.from({ length: 36 }, (_, i) => i * 40);
+    const a = (await computeProfile(make(true), LAT, LON, { indices: idx }))!;
+    const b = (await computeProfile(make(false), LAT, LON, { indices: idx }))!;
+    for (const i of idx) {
+      expect(a.angle[i]).toBe(b.angle[i]);
+      expect(a.upper[i]).toBe(b.upper[i]);
+      expect(a.complete[i]).toBe(b.complete[i]);
+    }
+    expect([...a.complete].filter((c, i) => idx.includes(i) && c === 0).length).toBeGreaterThan(0);
+  });
+});
