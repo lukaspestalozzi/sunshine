@@ -1,17 +1,15 @@
 # ref-50-cell-sun
 
+**Input (B.6).** B.6's overlay view: a 400 × 850 pt map view at map zoom 12, `Normal` (2 pt cells,
+about 26 m), centred on the anchor at Interlaken, 46.6863° N, 7.8632° E; the terrain of ref-48 (B.6:
+"As REF-48"), anchored at the map centre. Synthetic sun (B.6): azimuth 90°, upper edge 20°, used for
+every cell. "The cell" is the one that contains the map centre (B.6); its sample point lies within
+about one cell of the anchor, which changes the angles involved by less than 0.01°. The case's
+`[input]` writes B.6's row field by field (README 2.5, 2.6).
+
 **Expected values.** B.6 (analytic, exact state): an overlay cell in the situation of REF-48 (lower
 bound 2°, upper bound 12.09° towards the sun at 90°) is sun with the sun's upper edge at 20.0°
 (DOM-26, SHADE-4: "its lower bound, upper bound and height bound are those of HOR-6 and HOR-7").
-
-**Readings.** The overlay of a 400 × 850 pt map at map zoom 12 centred on Interlaken, `Normal` (2 pt
-cells), with the synthetic terrain anchored at the map centre: B.6 names only "an overlay cell"; the
-checked cell is the one that contains the map centre. Its sample point lies within about one cell
-(26 m) of the anchor, which changes the angles involved by less than 0.01°. The sun is synthetic
-(README 2.6). Terrain as ref-48. "The tile … away is unavailable" is written as a `missing` ring
-sector: the points of the ray at those distances have no height (HOR-6). The near end of the missing
-range is the distance B.6 names, which is the d_gap of HOR-7; its far end does not change any
-expected value.
 
 **Catches.**
 

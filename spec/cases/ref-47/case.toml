@@ -11,7 +11,7 @@ azimuth_deg = 180.0
 
 [input.terrain]
 ground_m = 500.0
-rings = [
+sectors = [
   { from_m = 1000.0, to_m = 1100.0, elevation_deg = 30.0, azimuth_from_deg = 170.0, azimuth_to_deg = 190.0 },
 ]
 missing = [

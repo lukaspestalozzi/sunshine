@@ -14,5 +14,4 @@ zone = "Europe/Zurich"
 periods = []
 
 [tolerance]
-boundary_minutes = 5  # PSUN-8; B.8 gives no tolerance
-sliver_minutes = 5    # PSUN-8: a period shorter than 5 min may be present
+# none: exact, as REF-63 (B.8)

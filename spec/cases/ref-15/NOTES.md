@@ -4,7 +4,7 @@ Interlaken, 2025-06-21, Europe/Zurich.
 
 **Expected values.** B.2: day length 15 h 51 min = 951 min, the time within the selected day during
 which the sun is above the horizon (DOM-23, SUN-5). Tolerance ±2 min (B.2, SUN-5). Oracle values: –;
-15:51:06; 15:50:31 (suncalc, astral); the Oracle column also names timeanddate.com.
+15:51:06; 15:50:31 (suncalc, astral); oracle: two implementations (B.2).
 
 **Catches.**
 

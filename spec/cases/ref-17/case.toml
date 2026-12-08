@@ -19,4 +19,4 @@ whole_day = "above"
 day_length_minutes = 1440  # 24 h
 
 [tolerance]
-day_length_minutes = 2  # SUN-5; B.2 gives none for the polar cases
+day_length_minutes = 2  # B.2: the tolerance of SUN-5

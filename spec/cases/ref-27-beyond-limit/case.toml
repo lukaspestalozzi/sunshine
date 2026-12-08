@@ -5,12 +5,12 @@ kind = "elevation"
 dem = []
 
 [input]
-points = [[85.1, 7.8632], [-85.1, 7.8632]]
+points = [[85.1, 7.8632], [-85.1, 7.8632], [85.1, -180.0], [-85.1, 179.9999]]  # B.4: at any longitude
 zoom = 12
 
 [expected]
-tiles = [[], []]
-known = [false, false]
+tiles = [[], [], [], []]
+known = [false, false, false, false]
 
 [tolerance]
 # none: exact

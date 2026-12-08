@@ -61,9 +61,9 @@ list with one value per point, in the same order, and each tolerance applies to 
 
 - `zone` is an IANA time zone id. It is the device's time zone of DOM-15 for the whole computation:
   every time of the case, in the input and in the expected values, is a wall-clock time of this
-  zone, and the selected day (DOM-17) is built in it. The runner computes as the app does when the
-  device (on the web, the browser) is set to this zone, whatever the zone of the machine that runs
-  the tests.
+  zone, and the selected day (DOM-17) is built in it. TEST-4 lets a runner replace the device's
+  time zone with the case's: the runner computes as the app does when the device (on the web, the
+  browser) is set to this zone, whatever the zone of the machine that runs the tests.
 - `date` is the selected date (DOM-16) as `YYYY-MM-DD`.
 - A time is a string `HH:MM` or `HH:MM:SS` (24-hour clock) on the case's `date` in `zone`, optionally
   followed by a space and the UTC offset in effect, written as DOM-18 writes offsets: `UTC`,
@@ -81,59 +81,55 @@ list with one value per point, in the same order, and each tolerance applies to 
   `spec/testdata/manifest.csv` names one of these sets in its `sets` column, through the interface
   by which the app obtains a DEM tile: a row with status 200 is answered with the file
   `spec/testdata/mapterhorn/<z>/<x>/<y>.webp`, unchanged; a row with status 404 is answered with a
-  404 (DOM-10, ELEV-4). A request for any other tile fails the case, also when the tile belongs to a
-  set that the case does not name ("A set holds the tiles that a correct implementation may read for
-  the cases that name it", B.11). No request reaches the network (TEST-6). The decoding, the zoom
-  fallback and every computation on the tiles are the app's own code.
-- Each case starts with empty tile caches, in memory and in storage (OFF-1): no tile kept from an
-  earlier case or run is used. The checks on tiles (this section, and `own_area_tiles_only` of the
+  404, as B.11 requires. "A test that asks for a tile outside the sets that its case names in `dem`
+  MUST fail" (B.11), also when the tile belongs to another set. No request reaches the network
+  (TEST-6). The decoding, the zoom fallback and every computation on the tiles are the app's own
+  code.
+- "Each case starts with empty tile caches" (TEST-4): no tile kept in memory or storage (OFF-1) from
+  an earlier case or run is used. The checks on tiles (this section, and `shade5_tiles_only` of the
   kind `overlay`) count tile reads: every tile the computation reads, whether the runner serves it or
   a cache filled earlier in the same case does, not only the requests that would reach the network.
 - With `dem = []` the runner serves no pinned tile, and every DEM tile request fails the case, except
   where the input supplies the data itself (a synthetic tile or sampled pixels, kind `elevation`;
-  synthetic terrain, 2.5) or the kind records the requests (`elevation`, fields `tiles` and
-  `columns`).
+  synthetic terrain, 2.5) or the kind records the requests (`elevation`, field `tiles`).
 
 ### 2.5 Synthetic terrain
 
-A case on synthetic terrain (the analytic values of B.6) has a table `[input.terrain]` and
-`dem = []`. It defines the ground height at every position P relative to an anchor: the observer in
-the kinds `horizon` and `point-state`, the map centre in the kind `overlay`. For a position P:
+B.6 defines the synthetic terrain of its analytic values. TEST-4 lets a runner "replace the elevation
+source […] with those that the case's input gives", and B.6 says how: the terrain "replaces only the
+source of ground heights: at every DEM zoom, the ground height at a position P is the one defined
+here instead of the bilinear interpolation of tiles (DOM-8), and no tile is read. Everything else is
+computed as the rules say, including the height bound H of DOM-25 at each observer's position." A
+case on synthetic terrain has `dem = []` and a table `[input.terrain]` that writes B.6's row in
+these fields; every term is B.6's.
 
-- d is the great-circle distance from the anchor to P, and θ the initial bearing from the anchor to
-  P (DOM-3, R = 6371 km);
-- n is the northward distance (φ_P − φ_anchor) × 111 194.93 m, i.e. 2π × 6 371 000 m / 360 per degree
-  of latitude (DOM-3).
+The anchor is the case's `lat`, `lon`: the observer in the kinds `horizon` and `point-state`, the map
+centre in the kind `overlay`. d and θ are the great-circle distance and the initial bearing from the
+anchor to P (DOM-3), and n is the distance of P north of the anchor, (latitude of P − latitude of the
+anchor) × 111 194.93 m per degree.
 
-| Field | Type | Meaning |
+| Field | Type | Meaning (B.6) |
 | --- | --- | --- |
-| `ground_m` | float, m | The ground height where d < 5 m, i.e. at the anchor itself. The eye of an observer there is ground_m + 1.7 m (HOR-2); `h_eye` below means that eye. |
-| `base_m` | float, m, optional | The ground height at every other position not covered by a ring or band. Default: `ground_m`. |
-| `rings` | array of inline tables, optional | Ring sectors around the anchor: `from_m` ≤ d < `to_m`, and, if `azimuth_from_deg` and `azimuth_to_deg` are given, θ in the sector from the first clockwise to the second, both included (else every θ). Each has exactly one height: `height_m` (absolute); `above_eye_m` (h_eye + the value); or `elevation_deg` = α, the height h_eye + d · tan α + d² · (1 − k) / (2R) with k = 0.13 and R = 6371 km (DOM-3), i.e. the height at which terrain at distance d appears at the elevation angle α from the anchor's eye (HOR-3). |
-| `bands` | array of inline tables, optional | East–west strips at every longitude: `north_from_m` ≤ n < `north_to_m`, with `height_m`. |
-| `missing` | array of inline tables, optional | Ring sectors as in `rings` (`from_m`, `to_m`, optional azimuths), without a height: a position there has no height, as if its tile were unavailable (DOM-10, HOR-6, SHADE-4). |
+| `ground_m` | float, m | The anchor's ground: the height where d < 5 m. The eye h_eye is 1.7 m above it (HOR-2). B.6's default is 500 m; the cases always write it. |
+| `plain_m` | float, m, optional | The plain: the height of every position that no other entry holds. Default: `ground_m`, the anchor's ground height. |
+| `sectors` | array of inline tables, optional | Sectors, in the row's order: `from_m` ≤ d < `to_m`, and θ from `azimuth_from_deg` clockwise to `azimuth_to_deg`, both included. Each has exactly one height: `height_m` (absolute), `above_eye_m` (h_eye + the value), or `elevation_deg` = α, which stands for the height h_eye + d × tan α + d² × (1 − k) / (2R) at which terrain at distance d appears at α from the anchor's eye (HOR-3, DOM-3). |
+| `bands` | array of inline tables, optional | Bands: `north_from_m` ≤ n < `north_to_m`, at every longitude, with `height_m`. |
+| `missing` | array of inline tables, optional | Sectors of missing heights (`from_m`, `to_m`, `azimuth_from_deg`, `azimuth_to_deg`, no height): a position there has no height and "behaves as a position in an unavailable tile (DOM-10, HOR-6)". |
 
-Precedence: `missing` over everything, then the anchor's `ground_m` (d < 5 m), then `rings` (the
-first that applies), then `bands`, then `base_m`.
-
-The runner replaces only the source of ground heights: what the bilinear interpolation of DEM tiles
-(DOM-8) gives at a position, at every DEM zoom, is replaced by the function above, and a missing
-position behaves as a position whose tile is unavailable. The runner serves no real tile: if the
-app's code asks for a DEM tile in a case on synthetic terrain, the runner does not answer it and the
-case fails (2.4). Everything else is the app's own code: the eye (HOR-2), the rays and their
-sampling at most half a pixel apart (HOR-1, HOR-4, SHADE-3), the elevation angle (HOR-3), the
-maximum and the bounds (HOR-6, HOR-7), the height bound H at each observer's position (DOM-25), and
-the states (DOM-26). Every ring and band is at least 100 m deep, more than half a pixel of the
-coarsest zoom used at its distance (about 26 m at zoom 10 at 46.7° N), so the expected values do not
-depend on where the app's samples fall.
+Precedence (B.6): missing heights first, then the anchor's ground, then the first sector that holds
+P, then a band, then the plain. If the app's code asks for a DEM tile in a case on synthetic
+terrain, the runner does not answer it and the case fails (2.4): B.6 says that no tile is read.
+B.6 makes every sector and band at least 100 m deep, so the expected values do not depend on where
+the app's samples fall.
 
 ### 2.6 Synthetic sun
 
-`sun_azimuth_deg` (float, degrees) and `upper_edge_deg` (float, or a list of floats, degrees) replace
-the sun position for the state decision: the runner gives the app's state code this azimuth and
-this elevation of the sun's upper edge (DOM-22) instead of those that SUN-1, DOM-21 and DOM-22 give
-for an instant. In the kind `overlay` they are the sun position of SHADE-2's reference point, used for
-every cell. A case has either a synthetic sun or a date, time(s) and zone.
+TEST-4 lets a runner replace the sun position with the case's input. B.6: "A synthetic sun is an
+azimuth and an upper edge (DOM-22) given directly, instead of the sun position at an instant (SUN-1,
+DOM-21); in an overlay it is the sun of SHADE-2's reference point, used for every cell." A case writes
+it as `sun_azimuth_deg` (float, degrees) and `upper_edge_deg` (float, or a list of floats in the kind
+`point-state`, degrees); the runner gives them to the app's state code. A case has either a
+synthetic sun or a date, time(s) and zone.
 
 ### 2.7 Comparison
 
@@ -153,7 +149,8 @@ every cell. A case has either a synthetic sun or a date, time(s) and zone.
   points.
 - A kind's own comparison for a field overrides these rules for that field: `min_period_count`
   (`sun-periods`) and `min_point_agreement_percent` (`overlay`) pass when the computed value is at
-  least the expected one.
+  least the expected one, and the `…_between` windows of `sun-events` when the event lies within
+  them.
 - A field of `[expected]` that the kind does not define, or that the runner cannot compute, fails the
   case. Fields the kind defines but `[expected]` omits are not checked.
 
@@ -199,6 +196,10 @@ for an observer at sea level without terrain (DOM-23). Cases: REF-8 to REF-20.
   - `civil_dawn`, `sunrise`, `sunset`, `civil_dusk` (string): the first occurrence within the selected
     day (DOM-17): a time (2.3), compared within `event_minutes`; or `"present"`: the event occurs
     within the day, its time is not checked; or `"absent"`: it does not occur within the day (SUN-4);
+  - `civil_dawn_between`, `sunrise_between`, `sunset_between`, `civil_dusk_between` (array of two
+    times, 2.3): the event occurs within the day, and its first occurrence, rounded to the nearest
+    minute as the app shows it (DOM-33), lies from the first time to the second, both included. No
+    tolerance applies (REF-20's windows);
   - `day_length_minutes` (number): the day length of SUN-5, in minutes;
   - `whole_day` (string): `"above"` or `"below"` when neither sunrise nor sunset occurs and the sun is
     above or below the horizon all day (SUN-4), `"neither"` otherwise;
@@ -223,8 +224,9 @@ profile (HOR-1 to HOR-8, from the tiles of `dem`) or from a synthetic profile. C
 REF-63, REF-67 to REF-71, REF-81, REF-82.
 
 - Input: `lat`, `lon`, `date`, `zone`; and either `dem` with the position's tiles, or `horizon_deg`
-  (float): a synthetic profile, complete, with this angle at every grid azimuth of HOR-1, given to
-  the app's sun-period code in place of a computed profile (then `dem = []` and no terrain is read).
+  (float): a synthetic profile, complete, with this angle at every grid azimuth of HOR-1 (B.3,
+  REF-21), given to the app's sun-period code in place of a computed profile, as TEST-4 lets a
+  runner replace the horizon profile (then `dem = []` and no terrain is read).
 - Expected (any of):
   - `periods` (array of `[start, end]` time pairs, 2.3): the periods in chronological order; `[]` for
     none. A period that ends at the end of the day ends at the next midnight. An unknown result
@@ -276,9 +278,11 @@ it needs (ELEV-5, ELEV-6, DOM-2, DOM-6). Cases: REF-26 to REF-42.
   - `elevation_m` (float): the elevation;
   - `known` (boolean): whether the elevation is known (ELEV-6);
   - `tiles` (array of keys `"z/x/y"`, a set): the tiles the elevation needs, `[]` when it requests none;
-  - `columns` (array of integers, a set): the x of those tiles;
-  - `sample_heights_m` (array of floats): the decoded heights of `samples`, in their order (DOM-8).
-- Tolerance: `elevation_m`, or `elevation_m_below` and `elevation_m_above`; `sample_heights_m`.
+  - `sample_heights_m` (array of floats): the decoded heights of `samples`, in their order (DOM-8);
+  - `fraction_east`, `fraction_south` (float): the weights of the bilinear interpolation, the
+    fractional parts x − ⌊x⌋ and y − ⌊y⌋ of the position's global pixel coordinates of DOM-8 (REF-42).
+- Tolerance: `elevation_m`, or `elevation_m_below` and `elevation_m_above`; `sample_heights_m`;
+  `fraction_east`, `fraction_south` (dimensionless).
 
 ### 3.7 `horizon`
 
@@ -291,8 +295,8 @@ eye height (HOR-2). Cases: REF-43 to REF-49, REF-51, REF-56.
   `[expected]` except `eye_m` holds one value per azimuth, in the same order (as with `points`, 2.2).
   `azimuth_deg` is not needed when only `eye_m` is expected.
 - HOR-5 lets a profile stop early where the sun never reaches, and record there only that the sun is
-  always blocked or that terrain cannot block it. A case therefore asks only for azimuths at which the
-  sun, at the observer's latitude, reaches the expected angle on some day of the year; there the
+  always blocked or that terrain cannot block it. "A horizon is checked at the azimuths the row
+  names, where the sun reaches the expected angle on some day of the year (HOR-5)" (B.6); there the
   profile must hold the angle within the tolerance.
 - Expected (any of):
   - `angle_deg` (float): the horizon angle (HOR-1); for an incomplete azimuth, its lower bound (HOR-6);
@@ -333,7 +337,8 @@ whole day (SHADE-12). Cases: REF-50, REF-53 to REF-55, REF-58, REF-59, REF-64, R
 - Input: `lat`, `lon` (the map centre, the selected location); `zoom` (map zoom, DOM-5); `width_pt`,
   `height_pt` (the map's size, DOM-13); `resolution` (`"Fast"`, `"Normal"` or `"Detailed"`, SHADE-15);
   the terrain, synthetic (2.5, anchored at the map centre) or from `dem`; and either `date`, `time` and
-  `zone`, or a synthetic sun (2.6).
+  `zone`, or a synthetic sun (2.6). The views are those that Appendix B gives: B.6's "400 × 850 pt
+  map view at map zoom 12, `Normal`, centred on the anchor", and B.7's view of REF-58.
 - Expected (any of):
   - `centre_cell` (string): the state of the cell that contains the map centre (on a shared edge,
     of every cell that contains it);
@@ -345,13 +350,11 @@ whole day (SHADE-12). Cases: REF-50, REF-53 to REF-55, REF-58, REF-59, REF-64, R
   - `min_point_agreement_percent` (float): at least this share of all cells, in percent, have the
     state that the point sunshine state (PSUN-2, from the horizon of HOR-1 to HOR-8 at the cell's
     sample point) gives at the cell's sample point with the sun position that the cell used (SHADE-2,
-    SHADE-6). Only the grid azimuths of HOR-1 next to the sun's azimuth are needed for each sample
-    point (PSUN-3);
-  - `own_area_tiles_only` (boolean): every DEM tile that the computation reads (2.4) is of zoom z_v
-    = min(14, ⌊zoom⌋ + 2) (DOM-9), or is its ELEV-4 fallback tile where a tile of z_v answers 404,
-    and intersects the computed area (the visible area of DOM-13) grown on every side by one cell
-    side (SHADE-1: cells may reach one cell beyond the edges) plus one pixel of zoom z_v (the
-    neighbours of bilinear interpolation).
+    SHADE-6). Every cell is checked; "for each, a runner MAY trace only the two grid azimuths around
+    the sun's azimuth that PSUN-3 uses" (B.7, REF-65);
+  - `shade5_tiles_only` (boolean): every DEM tile that the computation reads (2.4) is one that
+    SHADE-5 allows: of zoom z_v (SHADE-3) and covering the computed area grown on every side by one
+    cell side and by one pixel of zoom z_v, or the coarser tile that replaces such a tile (ELEV-4).
 - Tolerance: `edge_cells` (integer): for `regions`, cells whose sample point lies within this many cell
   sides (the cell size of the resolution in pt × the metres per pt at the map centre, DOM-5) of a
   region's bound are not checked.
@@ -444,7 +447,7 @@ REF-80.
 | `ref-22-winter` | REF-22 | `day-steps` | – | Day window and its steps on an ordinary winter day |
 | `ref-25` | REF-25 | `terrarium-decode` | – | Terrarium decoding of three colours |
 | `ref-26` | REF-26 | `elevation` | – | Bilinear interpolation at pixel centres on a synthetic 2 × 2 tile |
-| `ref-27-antimeridian` | REF-27 | `elevation` | – | Tile columns needed at and near the 180° meridian |
+| `ref-27-antimeridian` | REF-27 | `elevation` | – | Tiles needed at and near the 180° meridian |
 | `ref-27-beyond-limit` | REF-27 | `elevation` | – | No tile and an unknown elevation beyond the Web-Mercator limit |
 | `ref-27-tiles` | REF-27 | `elevation` | – | Zoom-12 tiles that the elevation at a point needs |
 | `ref-28` | REF-28 | `elevation` | T-ELE | Zoom-12 elevation: Interlaken (Höhematte), flat |
@@ -493,8 +496,8 @@ REF-80.
 | `ref-61` | REF-61 | `sun-periods` | T-LAU | Lauterbrunnen has one short sun period on 21 December |
 | `ref-62` | REF-62 | `sun-periods` | T-INT | Interlaken has one long sun period on 21 June |
 | `ref-63` | REF-63 | `sun-periods` | T-VIG | Viganella has no sun period on 21 December |
-| `ref-64-z12` | REF-64 | `overlay` | T-INT-O | Overlay at night: every known cell is shade, only own-area tiles read (map zoom 12) |
-| `ref-64-z17` | REF-64 | `overlay` | T-INT-O | Overlay at night: every known cell is shade, only own-area tiles read (map zoom 17) |
+| `ref-64-z12` | REF-64 | `overlay` | T-INT-O | Overlay at night: every known cell is shade, only the tiles SHADE-5 allows read (map zoom 12) |
+| `ref-64-z17` | REF-64 | `overlay` | T-INT-O | Overlay at night: every known cell is shade, only the tiles SHADE-5 allows read (map zoom 17) |
 | `ref-65` | REF-65 | `overlay` | T-LAU-O | Overlay cells agree with point sunshine at their sample points at Lauterbrunnen |
 | `ref-67` | REF-67 | `sun-periods` | T-VIG | Viganella church has no sun period on 21 December, inside its sunless season |
 | `ref-68` | REF-68 | `sun-periods` | T-BRI | Bristen hamlet has no sun period on 21 December, inside its sunless season |

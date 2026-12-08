@@ -18,7 +18,11 @@ samples = [
 [expected]
 elevation_m = 568.00
 sample_heights_m = [568.0, 568.0, 568.0, 568.0]
+fraction_east = 0.960
+fraction_south = 0.560
 
 [tolerance]
 elevation_m = 0.01
+fraction_east = 0.001
+fraction_south = 0.001
 # sample_heights_m: exact (decoding is exact, ELEV-2)

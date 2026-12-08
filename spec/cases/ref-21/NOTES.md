@@ -5,8 +5,8 @@ A synthetic, complete horizon of 10° at every azimuth (no terrain data), Interl
 **Expected values.** B.3: one sun period, 09:32:52–15:20:40: the upper edge (apparent elevation +
 0.266°, DOM-21, DOM-22) is above 10°. Oracle: a scan at 1 s steps gives 09:32:52–15:20:40 (suncalc)
 and 09:32:53–15:20:36 (astral), within 4 s. Tolerance ±20 s (B.3). B.3 also notes that evaluation at
-10 s steps gives 09:32:55–15:20:35, within the tolerance. B.3 states the zone as UTC+1; the case
-uses Interlaken's zone Europe/Zurich (2.1), which has UTC+1 on that date.
+10 s steps gives 09:32:55–15:20:35, within the tolerance. Zone (B.3): Europe/Zurich, UTC+1 on that
+date.
 
 **Catches.**
 

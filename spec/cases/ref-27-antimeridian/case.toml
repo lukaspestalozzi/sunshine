@@ -1,5 +1,5 @@
 ref = "REF-27"
-description = "Tile columns needed at and near the 180° meridian"
+description = "Tiles needed at and near the 180° meridian"
 rules = ["DOM-6", "DOM-8", "ELEV-5"]
 kind = "elevation"
 dem = []
@@ -9,7 +9,7 @@ points = [[46.6863, 180.0], [46.6863, 179.9999]]
 zoom = 12
 
 [expected]
-columns = [[4095, 0], [4095]]
+tiles = [["12/4095/1445", "12/0/1445"], ["12/4095/1445"]]
 
 [tolerance]
-# none: the sets of columns must be equal
+# none: the sets of tiles must be equal
