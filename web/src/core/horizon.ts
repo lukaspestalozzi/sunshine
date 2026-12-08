@@ -298,3 +298,17 @@ export async function computeProfile(
 
   return { lat, lon, ground, eye, heightBound: hb, angle, upper, complete };
 }
+
+/** A complete profile with the same angle at every grid azimuth (a synthetic horizon, REF-21). */
+export function constantProfile(lat: number, lon: number, angleDeg: number, ground = 0): HorizonProfile {
+  return {
+    lat,
+    lon,
+    ground,
+    eye: ground + EYE_ABOVE_GROUND,
+    heightBound: heightBound(lat, lon),
+    angle: new Float32Array(GRID).fill(angleDeg),
+    upper: new Float32Array(GRID).fill(angleDeg),
+    complete: new Uint8Array(GRID).fill(1),
+  };
+}

@@ -125,3 +125,8 @@ export function pixelSizeM(zoom: number, lat: number): number {
 export function heightBound(lat: number, lon: number): number {
   return lat >= 35 && lat <= 72 && lon >= -25 && lon <= 35 ? 4810 : 8849;
 }
+
+/** Width on the ground of a map `widthPt` wide, at the scale of its centre (DOM-5, SHADE-1), metres. */
+export function groundWidthM(lat: number, zoom: number, widthPt: number): number {
+  return widthPt * metresPerPt(lat, zoom);
+}
