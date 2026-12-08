@@ -357,6 +357,7 @@ export class GridJob {
       heightBound(latOfMercY(m.y0), m.x1 * 360 - 180) === hb0 &&
       heightBound(latOfMercY(m.y1), m.x0 * 360 - 180) === hb0 &&
       heightBound(latOfMercY(m.y1), m.x1 * 360 - 180) === hb0;
+    this.readGrounds(0, this.ground.length);
     for (let li = this.l0; li < this.l1; li++) {
       const cnt = g.count[li];
       if (!cnt) continue;
@@ -364,7 +365,7 @@ export class GridJob {
       let open = false;
       for (let i = 0; i < cnt; i++) {
         const c = base + i;
-        let h = this.groundAt(this.cx[c], this.cy[c]);
+        let h = this.ground[c];
         if (h === NOT_LOADED) {
           this.unplanned++;
           h = NaN;
@@ -402,41 +403,57 @@ export class GridJob {
     }
   }
 
-  private gTile: Float32Array | null | undefined = undefined;
-  private gTx = -1;
-  private gTy = -1;
-
-  /** The ground at z_v: from the held tile's array when the four pixels lie in one tile, as TileHeights does. */
-  private groundAt(mx: number, my: number): number {
+  /** The cells' ground at z_v (NaN: unknown, NOT_LOADED: not planned): from the held tile's array
+   * when the four pixels lie in one tile, with the arithmetic of TileHeights, else heightAtMerc. */
+  private readGrounds(first: number, count: number): void {
     const t = this.terrain;
-    if (!hasTileArrays(t)) return t.heightAtMerc(this.zv, mx, my, null);
-    const size = t.tileSize;
-    const n = size * 2 ** this.zv;
-    const px = mx * n - 0.5;
-    const py = my * n - 0.5;
-    const x0 = Math.floor(px);
-    const y0 = Math.floor(py);
-    const tx = Math.floor(x0 / size);
-    const ty = Math.floor(y0 / size);
-    const ic = x0 - tx * size;
-    const ir = y0 - ty * size;
-    if (x0 < 0 || y0 < 0 || x0 + 1 >= n || ic >= size - 1 || ir >= size - 1) return t.heightAtMerc(this.zv, mx, my, null);
-    if (tx !== this.gTx || ty !== this.gTy) {
-      this.gTile = t.tileArray(this.zv, tx, ty);
-      this.gTx = tx;
-      this.gTy = ty;
+    const zv = this.zv;
+    const cx = this.cx;
+    const cy = this.cy;
+    const out = this.ground;
+    const arrays = hasTileArrays(t) ? t : null;
+    const size = arrays ? arrays.tileSize : 0;
+    const n = size * 2 ** zv;
+    let tile: Float32Array | null | undefined = undefined;
+    let ctx = -1;
+    let cty = -1;
+    for (let c = first; c < first + count; c++) {
+      const mx = cx[c];
+      const my = cy[c];
+      if (arrays) {
+        const px = mx * n - 0.5;
+        const py = my * n - 0.5;
+        const x0 = Math.floor(px);
+        const y0 = Math.floor(py);
+        const tx = Math.floor(x0 / size);
+        const ty = Math.floor(y0 / size);
+        const ic = x0 - tx * size;
+        const ir = y0 - ty * size;
+        if (x0 >= 0 && y0 >= 0 && x0 + 1 < n && ic < size - 1 && ir < size - 1) {
+          if (tx !== ctx || ty !== cty) {
+            tile = arrays.tileArray(zv, tx, ty);
+            ctx = tx;
+            cty = ty;
+          }
+          if (tile === null) {
+            out[c] = NaN;
+            continue;
+          }
+          if (tile !== undefined) {
+            const fx = px - x0;
+            const fy = py - y0;
+            const k = ir * size + ic;
+            const a = tile[k];
+            const b = tile[k + 1];
+            const d0 = tile[k + size];
+            const d1 = tile[k + size + 1];
+            out[c] = (a + (b - a) * fx) * (1 - fy) + (d0 + (d1 - d0) * fx) * fy;
+            continue;
+          }
+        }
+      }
+      out[c] = t.heightAtMerc(zv, mx, my, null);
     }
-    const arr = this.gTile;
-    if (arr === undefined) return t.heightAtMerc(this.zv, mx, my, null);
-    if (arr === null) return NaN;
-    const fx = px - x0;
-    const fy = py - y0;
-    const k = ir * size + ic;
-    const a = arr[k];
-    const b = arr[k + 1];
-    const c = arr[k + size];
-    const d = arr[k + size + 1];
-    return (a + (b - a) * fx) * (1 - fy) + (c + (d - c) * fx) * fy;
   }
 
   /** Whether no cell needs the sweep (every cell decided by its ground or the night rule). */
