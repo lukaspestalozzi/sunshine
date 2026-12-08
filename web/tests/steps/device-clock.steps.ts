@@ -49,6 +49,7 @@ Step('the Sun & shade day is complete', async ({ world }) => {
       return p.found && p.text === '100 %';
     },
     'the Sun & shade day is complete',
+    true,
   );
 });
 

@@ -141,6 +141,7 @@ export function installTestHooks(app: App, screen: MapScreen, search: SearchServ
         screen.overlay.computing(),
       backgroundDay: screen.overlay.backgroundDay(),
       agreementCheck: screen.overlay.agreementCheck(),
+      held: (screen.elevationAdapter?.held ?? false) || mapTileLimiter.held,
     }),
     timed,
     /** Diagnostics of the request limiters (not used by the steps). */

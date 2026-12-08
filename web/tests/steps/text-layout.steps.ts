@@ -85,6 +85,7 @@ Step('the agreement check is complete', async ({ world }) => {
     600_000,
     async () => !(await world.activity()).agreementCheck,
     'the agreement check is complete',
+    true,
   );
 });
 

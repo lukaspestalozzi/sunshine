@@ -66,7 +66,7 @@ and change nothing except `setCamera`.
 | Member | Type | Meaning |
 | --- | --- | --- |
 | `firstFrameShown()` | `() => boolean` | True once the map screen's first frame is shown (DOM-30, `the app is launched` waits for it). It MUST NOT wait for an answer of a server (map tiles, elevation tiles): while the step waits, the clock moves only to animation frames, so a delayed or missing answer would never come. |
-| `activity()` | `() => { computing: boolean; backgroundDay: boolean; agreementCheck: boolean }` | `computing`: a computation of the app is running or queued (horizon, sun periods, altitude, strip, overlay of the selected time, decoding a tile, a search being handled), other than the background part of a `Sun & shade` day (SHADE-12) and the agreement check (DEBUG-7). Requests in progress and timers do not count here, and neither does a computation that only waits for an answer of a server or for a timer: the steps see those themselves (a request the simulated server holds for 1 s or more must not keep `the app settles` waiting). `backgroundDay`: the background part of the `Sun & shade` day is running or queued. `agreementCheck`: an agreement check is running. |
+| `activity()` | `() => { computing: boolean; backgroundDay: boolean; agreementCheck: boolean }` | `computing`: a computation of the app is running or queued (horizon, sun periods, altitude, strip, overlay of the selected time, decoding a tile, a search being handled), other than the background part of a `Sun & shade` day (SHADE-12) and the agreement check (DEBUG-7). Requests in progress and timers do not count here, and neither does a computation that only waits for an answer of a server or for a timer: the steps see those themselves (a request the simulated server holds for 1 s or more must not keep `the app settles` waiting). `backgroundDay`: the background part of the `Sun & shade` day is running or queued. `agreementCheck`: an agreement check is running. `held`: a request limit (WEB-22) holds a request of the app back, so it waits for the clock. |
 | `camera()` | `() => { lat: number; lon: number; zoom: number; bearing: number; pitch: number }` | The camera's centre (DOM-11, degrees), map zoom (DOM-5), bearing and tilt (degrees), as last drawn or about to be drawn by the next frame. |
 | `setCamera(lat, lon, zoom)` | `(number, number, number) => void` | `the map is centred on …`: moves the camera at once, as an arrangement, not as a move by the user (MAP-5). It follows MAP-1's limits like any other move. |
 | `lastCameraMove()` | `() => { start: number; end: number; frames: number } \| null` | The last camera move: `start` and `end` are `Date.now()` of its first and last frame, `frames` the number of frames that showed it (1 for a move shown at once). |
@@ -220,8 +220,10 @@ For the app's information; it needs nothing beyond the standard APIs:
   the page is in progress except those the simulated servers hold for 1 s or more (or forever),
   three times in a row (25 ms of real time apart). Fails after 120 s of real time.
 - `the Sun & shade day is complete`: as above, and also `activity().backgroundDay` is false and
-  `tape-progress` reads `100 %`. 600 s.
-- `the agreement check is complete`: as above, and `activity().agreementCheck` is false. 600 s.
+  `tape-progress` reads `100 %`; while `activity().held` is true, nothing computes and no request
+  is in progress, the clock moves to the next timer however far ahead. 600 s.
+- `the agreement check is complete`: as above, and `activity().agreementCheck` is false; the
+  clock follows held requests as in the previous step. 600 s.
 - The `within … s` and `after … s` steps move the clock in steps of at most 0.1 s and, after each,
   wait in real time (without moving the clock) until `activity().computing` is false and no
   request is in progress, then read.

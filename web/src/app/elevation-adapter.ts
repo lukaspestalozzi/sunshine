@@ -35,7 +35,6 @@ export class ElevationAdapter {
     this.worker.onmessage = (e: MessageEvent<AdapterFromWorker>) => {
       if (e.data.type === 'fetch') void this.fetch(e.data.id, e.data.key);
     };
-    this.source.limiter.onHeld = () => this.keepAlive();
     this.provider = new PortProvider(this.connect());
     this.client = new TileClient(this.provider, { maxTiles: 8 });
   }
@@ -57,21 +56,9 @@ export class ElevationAdapter {
     this.failed.clear();
   }
 
-  private heartbeat: ReturnType<typeof setTimeout> | null = null;
-
-  /**
-   * While WEB-22's windows hold requests back, a timer less than 1 s ahead stays pending, so that
-   * the page's clock is seen to have work due until the window frees (it changes nothing itself;
-   * the limiter starts the requests at their time). Requests that wait only for one in progress
-   * (NET-5) or for a pause (NET-11) keep no timer: they wait for an answer, not for the clock.
-   */
-  private keepAlive(): void {
-    if (this.heartbeat !== null) return;
-    const tick = () => {
-      this.heartbeat = null;
-      if (this.source.limiter.held) this.heartbeat = setTimeout(tick, 900);
-    };
-    this.heartbeat = setTimeout(tick, 900);
+  /** Whether a window of WEB-22 holds an elevation request back now: it waits for the clock. */
+  get held(): boolean {
+    return this.source.limiter.held;
   }
 
   private async fetch(id: number, key: string): Promise<void> {

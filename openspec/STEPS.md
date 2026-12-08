@@ -166,7 +166,9 @@ last `the recorded requests are cleared`, or from the scenario's start.
   It fails after 120 s of real time.
 - `the Sun & shade day is complete` — Waits as `the app settles` does, and also until the
   background `Sun & shade` day (SHADE-12) is computed to its end and the progress (TIME-17) reads
-  `100 %`. It fails after 600 s of real time.
+  `100 %`. While the app waits only for a request that a request limit holds back (WEB-22), the
+  clock also advances to the next timer or delayed answer, however far ahead, so the held request
+  starts at its time. It fails after 600 s of real time.
 - `the window is {int} × {int} pt` — Sets the window (on the web, the viewport) to this width and
   height in pt, with no safe area insets. Before launch it is the window the app starts in; after
   launch it is a change of the window's size (UI-6).
@@ -717,8 +719,9 @@ last `the recorded requests are cleared`, or from the scenario's start.
   element's line of this number (as the previous step counts it) lies within the tolerance of
   this value.
 - `the agreement check is complete` — Waits as `the app settles` does, and also until no
-  agreement check (DEBUG-7) is running or due within 1 s on the simulated clock. It fails after
-  600 s of real time.
+  agreement check (DEBUG-7) is running or due within 1 s on the simulated clock. While the app
+  waits only for a request that a request limit holds back (WEB-22), the clock advances as in
+  `the Sun & shade day is complete`. It fails after 600 s of real time.
 
 ## Steps: test seams of the horizon
 
