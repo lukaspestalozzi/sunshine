@@ -1,0 +1,26 @@
+# Gaps and readings collected during the web generation (working notes for the report)
+
+## Scenario author 1 (STEPS.md, domain, product, data-sources, privacy)
+- Case step written in a double-backtick code span in STEPS.md.
+- UI-54 badge state: the state its text shows (unknown at night exposes `night`).
+- Horizon replacement seam (`the horizon of every location is …`) used in scenarios, read as allowed (TEST-4 grants it to case runners).
+- SRCH-6 "no entries" read as results kept after SRCH-11.
+- PRIV-3 backups: read as excluding app data from Android Auto Backup / iCloud backup (manual checks). Q to confirm.
+- Web screen reader cannot be detected (LOC-8).
+- DOM-3's 111.19 km only observable in the apps' estimate (OFF-8).
+- DOM-10 "held" has no behaviour scenario beyond NET-4's example.
+- DATA-2 descriptive; tested the link.
+- Exact halves of bilinear interpolation of equal heights assumed.
+
+## Scenario author: performance and platforms
+- PERF-10 CI ratio with pinned tiles impossible (half-screen pan needs zoom-14 tiles outside every set): flat tiles used.
+- PERF-18 counts include the altitude tiles; measured counts informative; bytes not counted.
+- SHOULDs of PERF-18 automated (Check: CI); PERF-6 recent locations and WEB-13 auto-start manual; SHALL wording added for validation.
+- PERF-4 "under 0.1 ms" checked as at most; PERF-5 offline ratio ≤ 1.0 (noisy).
+- AND-4 vs AND-7: boot-completed / wake-lock permissions conflict (apps; Q to decide).
+- WEB-11 wheel zoom step not specified: read as less than 2 levels per notch.
+- WEB-2 robots directive read as a meta element.
+- WEB-22 60-minute limits not automated.
+- AND-13 large fonts manual.
+- IOS-2 bundle id fallback.
+- "Half of the processor cores" not observable by a step: manual.
