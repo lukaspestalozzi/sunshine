@@ -159,8 +159,18 @@ export class SunShadeOverlay implements OverlayController {
     }
   }
 
+  /**
+   * The `Agreement check` switch changed (DEBUG-1, DEBUG-7): switching it off cancels a running or
+   * due check (`Agreement –`); switched on, a shown overlay is checked 3 s later.
+   */
+  agreementSwitched(on: boolean): void {
+    this.cancelAgreement();
+    if (on && this.scheduler.shown && this.drawn?.data === this.scheduler.shown.data) this.scheduleAgreement(this.scheduler.shown);
+  }
+
   notice(): string | null {
     this.sync();
+    if ((this.agreementTimer || this.agreementCtrl) && !this.host.agreementCheckOn?.()) this.cancelAgreement();
     if (!this.active) return null;
     if (this.host.map.getZoom() < MIN_ZOOM) return ZOOM_IN_NOTICE;
     return this.covered() ? null : COMPUTING_NOTICE;

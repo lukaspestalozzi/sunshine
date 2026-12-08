@@ -57,7 +57,10 @@ What the map screen must call or provide:
 4. Host member `agreementCheckOn(): boolean` — the `Agreement check` debug switch
    (`app.s.debugAgreement`). The controller calls it as an optional member
    (`host.agreementCheckOn?.()`); add it to `OverlayHost` and the host object. Without it the
-   agreement check (DEBUG-7) never runs.
+   agreement check (DEBUG-7) never runs. Also call `overlay.agreementSwitched(on)` (a method of
+   `SunShadeOverlay`; add `agreementSwitched?(on: boolean): void` to the contract) whenever that
+   switch changes, also while the Settings page is shown: switching it off must cancel a running
+   check at once (`Agreement –`), even when it is switched on again before the map screen returns.
 5. Test hook `timed(name)` (SEAMS.md 3): for these names call `screen.overlay.timed(name)` (a method
    of `SunShadeOverlay`, not of the contract; cast or add `timed?(name): Promise<number>` to the
    contract): `the Sun & shade overlay of the selected time`, `drawing a Sun & shade step from one
