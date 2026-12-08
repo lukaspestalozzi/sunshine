@@ -209,4 +209,84 @@ export class TileHeights {
   }
 }
 
+/** The global coarser-pixel range [first, last] that the resampling of finer pixels [a, b] needs (ELEV-4). */
+function coarseRange(a: number, b: number, factor: number): [number, number] {
+  return [Math.floor((a + 0.5) / factor - 0.5), Math.floor((b + 0.5) / factor - 0.5) + 1];
+}
+
+/**
+ * Keys of the tiles of zoom `zc` that resampling the finer tile z/x/y needs (ELEV-4): its coarser
+ * parent and the neighbouring coarser tiles where the bilinear interpolation at the finer pixel
+ * centres reaches into them (columns wrap, rows stay within the world).
+ */
+export function coarserTilesFor(z: number, x: number, y: number, zc: number, size = TILE_SIZE): string[] {
+  const f = 2 ** (z - zc);
+  const nc = size * 2 ** zc;
+  const [c0, c1] = coarseRange(x * size, x * size + size - 1, f);
+  const [r0, r1] = coarseRange(y * size, y * size + size - 1, f);
+  const out: string[] = [];
+  for (const row of [clampRow(r0, nc), clampRow(r1, nc)]) {
+    for (const col of [wrapIndex(c0, nc), wrapIndex(c1, nc)]) {
+      const key = tileKey(zc, Math.floor(col / size), Math.floor(row / size));
+      if (!out.includes(key)) out.push(key);
+    }
+  }
+  return out;
+}
+
+/**
+ * The finer tile z/x/y built from zoom `zc` (ELEV-4): the bilinear interpolation of the coarser
+ * pixel centres at each finer pixel centre; a finer pixel centre X lies at (X + 0.5) / 2^(z − zc) − 0.5
+ * in coarser pixels. `tile` gives the coarser tiles of coarserTilesFor by their indices.
+ */
+export function resampleFromCoarser(
+  z: number,
+  x: number,
+  y: number,
+  zc: number,
+  tile: (tx: number, ty: number) => Float32Array,
+  size = TILE_SIZE,
+): Float32Array {
+  const f = 2 ** (z - zc);
+  const nc = size * 2 ** zc;
+  const out = new Float32Array(size * size);
+  // Per finer column: the two coarser columns (tile index and column within it) and the weight.
+  const colT0 = new Int32Array(size);
+  const colI0 = new Int32Array(size);
+  const colT1 = new Int32Array(size);
+  const colI1 = new Int32Array(size);
+  const fxs = new Float64Array(size);
+  for (let i = 0; i < size; i++) {
+    const xc = (x * size + i + 0.5) / f - 0.5;
+    const c0 = Math.floor(xc);
+    fxs[i] = xc - c0;
+    const a = wrapIndex(c0, nc);
+    const b = wrapIndex(c0 + 1, nc);
+    colT0[i] = Math.floor(a / size);
+    colI0[i] = a - colT0[i] * size;
+    colT1[i] = Math.floor(b / size);
+    colI1[i] = b - colT1[i] * size;
+  }
+  for (let j = 0; j < size; j++) {
+    const yc = (y * size + j + 0.5) / f - 0.5;
+    const r0 = Math.floor(yc);
+    const fy = yc - r0;
+    const ra = clampRow(r0, nc);
+    const rb = clampRow(r0 + 1, nc);
+    const ta = Math.floor(ra / size);
+    const tb = Math.floor(rb / size);
+    const ia = (ra - ta * size) * size;
+    const ib = (rb - tb * size) * size;
+    for (let i = 0; i < size; i++) {
+      const p00 = tile(colT0[i], ta)[ia + colI0[i]];
+      const p10 = tile(colT1[i], ta)[ia + colI1[i]];
+      const p01 = tile(colT0[i], tb)[ib + colI0[i]];
+      const p11 = tile(colT1[i], tb)[ib + colI1[i]];
+      const fx = fxs[i];
+      out[j * size + i] = (p00 + (p10 - p00) * fx) * (1 - fy) + (p01 + (p11 - p01) * fx) * fy;
+    }
+  }
+  return out;
+}
+
 export { LAT_LIMIT };
