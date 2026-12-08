@@ -71,11 +71,13 @@ const MAP_LINE = 'Map data: © OpenStreetMap contributors, SRTM | Map style: © 
 
 /** Fills a container with the attribution lines broken as UI-50 says for a width. */
 function fillAttribution(box: HTMLElement, width: number): void {
-  const key = `${Math.round(width * 10)}`;
+  // The measured width is part of the key: the lines are chosen again once the fonts have loaded.
+  const lineW = measure(MAP_LINE, 'small');
+  const key = `${Math.round(width * 10)}|${Math.round(lineW * 10)}`;
   if (box.dataset.width === key) return;
   box.dataset.width = key;
   const p = attributionParts();
-  const whole = measure(MAP_LINE, 'small') <= width + 0.01;
+  const whole = lineW <= width + 0.01;
   const lines: Node[][] = whole ? [[...p.map1, document.createTextNode(' '), ...p.map2]] : [p.map1, p.map2];
   lines.push(p.elev);
   box.replaceChildren(
@@ -907,7 +909,8 @@ export class MapScreen {
       for (const p of placed) {
         if (p.id === 'status') {
           place(this.statusCard, x, p.y, statusW, p.h);
-          this.statusScroll.style.height = `${p.h}px`;
+          // The card keeps its padding of 8 pt above and below; its content scrolls within (UI-12).
+          this.statusScroll.style.height = `${p.h - 16}px`;
           this.statusScroll.style.overflowY = p.h < statusH - 0.5 ? 'auto' : 'hidden';
           visibleRect(x, p.y, statusW, p.h);
         } else if (p.id === 'notice' && noticeEl) {
