@@ -28,16 +28,21 @@ wrapping exact (recorded as a gap) · 6a fontsource files together + a coverage 
   checks), 256 steps in `openspec/STEPS.md`; rule check and strict validation pass. Gaps the
   authors met: `docs/generation/web-gaps-log.md`.
 
-## In progress (2026-12-08 ~12:20 UTC)
+- Step 3 checkers done; `add-specs` archived; features and manual checks generated.
+- Step 4 `web-calculations` done and archived: core, tile service, horizon worker, case harness;
+  B.9 smoke 180/180 (`docs/generation/web-b9-smoke.md`). Step definitions and SEAMS.md done.
+- Step 6 overlay done (implementer): 12 of 12 overlay cases pass; 23 unit tests. Its notes for
+  the map screen: `docs/generation/web-ui-needs.md`; its progress: `web-overlay-progress.md`.
+- Network simulation: a later flat-tile step now replaces an earlier status fault (STEPS.md).
 
-- Three fresh checkers review the `add-specs` deltas against the spec (they edit only the deltas;
-  one also owns STEPS.md meanings). Then: archive `add-specs`, generate `openspec/features/`,
-  `docs/manual-checks.md`.
-- Implementer: `web-calculations` (core, tile service, horizon worker, case harness, B.9 smoke).
-- Test author: web step definitions, fixtures and `web/tests/support/SEAMS.md`.
+## In progress (2026-12-08 14:25 UTC)
+
+- Steps 5 and 7 (UI implementer): map screen, time tape, location, search, settings, and the
+  overlay wiring (`setActive`, `timeChanged`, `agreementCheckOn`, `agreementSwitched`).
+- Open conflict: Mapterhorn requests on the page clock stall at WEB-22's 150 per 10 s, because
+  the scenarios advance the clock by less than 1 s; the UI implementer is fixing it at the root.
 
 ## Next
 
-- Step 5 web-map-and-time and step 7 (UI implementer, to SEAMS.md), step 6 overlay
-  (implementer), CI on a pull request only at the end, five runs, fresh review, documents,
-  report.
+- Integrate, run every @web scenario and all 95 cases; OpenSpec changes for steps 5 to 8;
+  five runs, fresh review, documents, report, pull request.
