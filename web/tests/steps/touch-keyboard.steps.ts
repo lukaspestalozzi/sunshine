@@ -14,6 +14,14 @@ Step('the user taps {string}', async ({ world }, id: string) => {
 });
 
 Step('the user taps {string} at {float} pt right of its centre', async ({ world }, id: string, dx: number) => {
+  // A tap reaches only what is in the window: like `the user taps {string}`, the page is first
+  // scrolled until the element is visible when it is not.
+  await world.shownElement(id);
+  await world
+    .requirePage()
+    .locator(`[data-testid="${id}"]`)
+    .first()
+    .evaluate((el) => el.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
   const e = await world.shownElement(id);
   const b = e.box!;
   await click(world, b.x + b.width / 2 + dx, b.y + b.height / 2);
