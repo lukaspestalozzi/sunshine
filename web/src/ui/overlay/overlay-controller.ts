@@ -11,6 +11,7 @@ import { HORIZON_TEST_PROFILE } from '../../app/test-horizon';
 import { latOfMercY, lonOfMercX } from '../../core/geo';
 import type { HorizonProfile } from '../../core/horizon';
 import { lineOfCell, pointOf, viewMerc, codeAt, stateOfCode, type OverlayView } from '../../core/overlay-grid';
+import { sunOfArea } from '../../core/overlay-sweep';
 import { dayContaining, steps as dayStepsOf } from '../../core/time';
 import { OverlayPool, type StepResult } from '../../engine/overlay/overlay-pool';
 import { OverlayScheduler, type ShownOverlay } from '../../engine/overlay/scheduler';
@@ -331,6 +332,9 @@ export class SunShadeOverlay implements OverlayController {
     const total = s.data.layers.reduce((n, l) => n + l.grid.geometry.total, 0);
     const pt = new Float64Array(3);
     const area = viewMerc(s.view);
+    // A night step's grid is shared by every night step of its day (SHADE-12) and carries the sun
+    // of the step that computed it; the check uses the sun of the overlay's own time (DEBUG-7).
+    const nightSun = s.data.night ? sunOfArea(s.view.lat, s.view.lon, s.time) : null;
     let guard = 0;
     while (cells.length < AGREEMENT_CELLS && guard++ < AGREEMENT_CELLS * 50 && total > 0) {
       let k = Math.floor(rand() * total);
@@ -343,7 +347,7 @@ export class SunShadeOverlay implements OverlayController {
       const b = layer.bounds;
       if (b && (pt[0] < b.x0 || pt[0] > b.x1 || pt[1] < b.y0 || pt[1] > b.y1)) continue;
       if (pt[0] < area.x0 || pt[0] > area.x1 || pt[1] < area.y0 || pt[1] > area.y1) continue;
-      cells.push({ lat: latOfMercY(pt[1]), lon: lonOfMercX(pt[0]), code: codeAt(layer.grid.codes, k), sun: layer.grid.sun });
+      cells.push({ lat: latOfMercY(pt[1]), lon: lonOfMercX(pt[0]), code: codeAt(layer.grid.codes, k), sun: nightSun ?? layer.grid.sun });
     }
     try {
       const r = await this.pool.agree(
