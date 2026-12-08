@@ -2347,7 +2347,7 @@ Oracle classes:
 - **Analytic:** the value follows from this specification's definitions by hand calculation, on synthetic terrain or synthetic data.
 - **Reference computation:** computed independently of the app, from Mapterhorn data at the reference resolution of PSUN-8, with NOAA's sun position, continuous refraction 1.02 / tan(h + 10.3 / (h + 5.11)) arcmin with h clamped at −1.9°, and the upper limb at +0.266°. The sun periods REF-60 to REF-62 are the exception: they are recomputed with this specification's own sun model (B.1), so that only the data resolution is tested (PSUN-8).
 
-The `DEM` column names the tile set of B.11 whose every tile a case needs; `–`, or a table without a `DEM` column, means the case needs no elevation data. Mapterhorn rebuilds its tiles from time to time; every tile carries a Last-Modified date, and the tiles used here were fetched in September 2026, so a DEM-dependent case is reproducible only against pinned copies. All 1055 tiles of B.11 (the union of its sets, about 160 MiB) are pinned with this specification, in git, under `spec/testdata/`; no set is optional. The file `spec/testdata/ATTRIBUTION.md` names Mapterhorn and its sources and links `https://mapterhorn.com/attribution/`. A test MUST read the pinned copies and MUST NOT read the network (TEST-6).
+The `DEM` column names the tile set of B.11 whose every tile a case needs; `–`, or a table without a `DEM` column, means the case needs no elevation data. Mapterhorn rebuilds its tiles from time to time, so a DEM-dependent case is reproducible only against pinned copies. The reference values were computed on tiles fetched in September 2026. The pinned copies were fetched on 2026-12-08; the zoom-12 values of B.5 and the pixels of REF-42 are the same on both. All 1057 tiles of B.11 (the union of its sets, about 130 MiB) are pinned with this specification, in git, under `spec/testdata/`; no set is optional. The file `spec/testdata/ATTRIBUTION.md` names Mapterhorn and its sources and links `https://mapterhorn.com/attribution/`. A test MUST read the pinned copies and MUST NOT read the network (TEST-6).
 
 ### B.1 Sun position
 
@@ -2415,16 +2415,16 @@ The expected value is swissALTI3D 2 m, interpolated bilinearly (verified: swisst
 | REF-29 | Kleine Scheidegg, pass | 46.5853, 7.9610 | 2061.3 m | ±1 m | 12/2138/1447 | 2061.31 m | T-ELE |
 | REF-30 | Lauterbrunnen valley, where four tiles meet | 46.55886, 7.91016 | 1132.1 m (1132.08) | ±1 m | 12/2137–2138/1447–1448 | 1132.35 m | T-ELE |
 | REF-31 | Jungfrau summit | 46.53679, 7.96258 | 4157.8 m | 4147.8 to 4158.8 m | 12/2138/1448 | 4151.53 m | T-ELE |
-| REF-32 | Eiger summit | 46.57755, 8.00522 | 3966.9 m | 3956.9 to 3967.9 m | 12/2139/1447 | about 3962.0 m (−4.9 m) | T-ELE |
-| REF-33 | Finsteraarhorn summit | 46.53729, 8.12618 | 4273.3 m | 4263.3 to 4274.3 m | 12/2140/1448 | about 4267.2 m (−6.1 m) | T-ELE |
-| REF-34 | Sample point, slope 0° | 46.69407, 7.93112 | 563.7 m | ±1 m | 12/2138/1445 | – | T-ELE |
-| REF-35 | Lauterbrunnen | 46.5935, 7.9091 | 785.7 m | ±1 m (gentle, slope not measured: see below the table) | 12/2137/1447 | – | T-ELE |
-| REF-36 | Grindelwald | 46.6242, 8.0414 | 1048.6 m | ±1 m (gentle, slope not measured: see below the table) | 12/2139/1446 | – | T-ELE |
-| REF-37 | Mürren | 46.5590, 7.8920 | 1634.4 m | ±1 m (gentle, slope not measured: see below the table) | 12/2137/1447 | – | T-ELE |
-| REF-38 | Sample point, slope 12° | 46.71508, 8.00823 | 1553.5 m | ±2 m (slope 12°) | 12/2139/1445 | – | T-ELE |
-| REF-39 | Sample point, slope 26° | 46.67394, 7.95201 | 2177.4 m | ±2 m (slope 26°) | 12/2138/1446 | – | T-ELE |
-| REF-40 | Sample point, slope 41° | 46.69889, 7.82902 | 957.0 m | ±3 m (slope 41°) | 12/2137/1445 | – | T-ELE |
-| REF-41 | Sample point, slope 72° | 46.63510, 7.80360 | 1699.5 m | ±10 m (slope 72°) | 12/2136/1446 | – | T-ELE |
+| REF-32 | Eiger summit | 46.57755, 8.00522 | 3966.9 m | 3956.9 to 3967.9 m | 12/2139/1447 | 3962.13 m (−4.8 m) | T-ELE |
+| REF-33 | Finsteraarhorn summit | 46.53729, 8.12618 | 4273.3 m | 4263.3 to 4274.3 m | 12/2140/1448 | 4267.21 m (−6.1 m) | T-ELE |
+| REF-34 | Sample point, slope 0° | 46.69407, 7.93112 | 563.7 m | ±1 m | 12/2138/1445 | 564.00 m | T-ELE |
+| REF-35 | Lauterbrunnen | 46.5935, 7.9091 | 785.7 m | ±1 m (gentle, slope not measured: see below the table) | 12/2137/1447 | 785.45 m | T-ELE |
+| REF-36 | Grindelwald | 46.6242, 8.0414 | 1048.6 m | ±1 m (gentle, slope not measured: see below the table) | 12/2139/1446 | 1048.71 m | T-ELE |
+| REF-37 | Mürren | 46.5590, 7.8920 | 1634.4 m | ±1 m (gentle, slope not measured: see below the table) | 12/2137/1447 | 1634.01 m | T-ELE |
+| REF-38 | Sample point, slope 12° | 46.71508, 8.00823 | 1553.5 m | ±2 m (slope 12°) | 12/2139/1445 | 1553.07 m | T-ELE |
+| REF-39 | Sample point, slope 26° | 46.67394, 7.95201 | 2177.4 m | ±2 m (slope 26°) | 12/2138/1446 | 2177.12 m | T-ELE |
+| REF-40 | Sample point, slope 41° | 46.69889, 7.82902 | 957.0 m | ±3 m (slope 41°) | 12/2137/1445 | 956.46 m | T-ELE |
+| REF-41 | Sample point, slope 72° | 46.63510, 7.80360 | 1699.5 m | ±10 m (slope 72°) | 12/2136/1446 | 1691.70 m | T-ELE |
 
 The slopes of Lauterbrunnen, Grindelwald and Mürren (REF-35 to REF-37) were not measured; ±1 m assumes gentle terrain. Before the cases are written, their slope is measured on swissALTI3D 2 m, and a slope of 10° or more takes its class's tolerance above.
 
@@ -2570,29 +2570,31 @@ A set holds the tiles that a correct implementation may read for the cases that 
 - **Overlay area:** the bounds of the visible area at zoom 12 and 400 × 850 pt, extended by the same distances. No zoom 13 is listed.
 - **Elevation points (B.5):** zoom 12 only.
 
-The whole box is pinned, although an implementation that stops tracing a ray early reads only 18–53 tiles per point, so that the tests do not depend on the stopping rule. Record the publisher's answer for every tile of a set, including 404 (no data, e.g. sea); a test MUST answer a recorded 404 with 404. Mean tile sizes: 167, 128, 140, 143 and 148 KiB at zooms 10, 11, 12, 13 and 14. Ranges are inclusive, as x / y; the tile count is in brackets.
+The whole box is pinned, although an implementation that stops tracing a ray early reads only 18–53 tiles per point, so that the tests do not depend on the stopping rule. The publisher's answer is recorded for every tile of a set, including 404 (no data, e.g. sea); a test MUST answer a recorded 404 with 404. Mean tile sizes: 119, 122, 141, 141 and 146 KiB at zooms 10, 11, 12, 13 and 14. Ranges are inclusive, as x / y; the tile count is in brackets.
 
 | Set | Centre or area | Zoom 14 | Zoom 13 | Zoom 12 | Zoom 11 | Zoom 10 | Tiles |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-ELE | elevation points of B.5 | – | – | 2136–2140 / 1445–1448 (20) | – | – | 20, about 2.7 MiB |
-| T-INT | Interlaken 46.6863, 7.8632 | 8548–8550 / 5782–5784 (9) | 4274–4275 / 2891–2892 (4) | 2136–2138 / 1444–1446 (9) | 1066–1070 / 721–724 (20) | 528–540 / 355–367 (169) | 211, about 33 MiB |
-| T-LAU | Lauterbrunnen 46.5935, 7.9091 | 8551–8552 / 5788–5790 (6) | 4275–4276 / 2894–2895 (4) | 2137–2138 / 1446–1448 (6) | 1067–1070 / 721–725 (20) | 528–540 / 356–367 (156) | 192, about 30 MiB |
-| T-GRI | Grindelwald 46.6242, 8.0414 | 8557–8558 / 5786–5788 (6) | 4278–4279 / 2893–2894 (4) | 2138–2140 / 1446–1447 (6) | 1067–1071 / 721–725 (25) | 529–540 / 356–367 (144) | 185, about 29 MiB |
-| T-MUE | Mürren 46.5590, 7.8920 | 8550–8552 / 5791–5792 (6) | 4275–4276 / 2895–2896 (4) | 2136–2138 / 1447–1448 (6) | 1067–1070 / 722–725 (16) | 528–540 / 356–367 (156) | 188, about 30 MiB |
-| T-KS | Kleine Scheidegg 46.5853, 7.9610 | 8553–8555 / 5789–5791 (9) | 4276–4277 / 2894–2895 (4) | 2137–2139 / 1446–1448 (9) | 1067–1071 / 721–725 (25) | 528–540 / 356–367 (156) | 203, about 32 MiB |
-| T-VIG | Viganella church 46.0519, 8.1939 | 8564–8565 / 5824–5826 (6) | 4282 / 2912–2913 (2) | 2140–2142 / 1455–1457 (9) | 1068–1072 / 726–730 (25) | 529–540 / 358–369 (144) | 186, about 29 MiB |
-| T-BRI | Bristen 46.7694, 8.6918 | 8586–8588 / 5777–5778 (6) | 4293–4294 / 2888–2889 (4) | 2145–2147 / 1443–1445 (9) | 1071–1075 / 720–724 (25) | 530–542 / 355–366 (156) | 200, about 31 MiB |
-| T-VIC | Vicosoprano 46.3507, 9.6216 | 8628–8630 / 5804–5806 (9) | 4314–4315 / 2902–2903 (4) | 2156–2158 / 1450–1452 (9) | 1076–1080 / 723–727 (25) | 533–545 / 357–368 (156) | 203, about 32 MiB |
-| T-RAT | Rattenberg 47.4399, 11.8941 | 8732–8734 / 5732–5734 (9) | 4366–4367 / 2866–2867 (4) | 2182–2184 / 1432–1434 (9) | 1089–1093 / 714–718 (25) | 540–551 / 352–363 (144) | 191, about 30 MiB |
-| T-RJU | Rjukan 59.8787, 8.5942 | 8581–8584 / 4767–4770 (16) | 4290–4292 / 2383–2385 (9) | 2144–2147 / 1191–1193 (12) | 1070–1075 / 593–598 (36) | 528–544 / 290–305 (272) | 345, about 54 MiB |
-| T-INT-O | Overlay, Interlaken: 46.6362–46.7363° N, 7.8289–7.8975° E | 8547–8552 / 5779–5787 (54) | – | 2136–2138 / 1444–1447 (12) | 1066–1070 / 720–725 (30) | 528–540 / 355–367 (169) | 265, about 41 MiB |
-| T-LAU-O | Overlay, Lauterbrunnen: 46.5433–46.6436° N, 7.8748–7.9434° E | 8549–8554 / 5785–5793 (54) | – | 2136–2139 / 1445–1449 (20) | 1066–1071 / 721–725 (30) | 528–540 / 355–367 (169) | 273, about 42 MiB |
+| T-ELE | elevation points of B.5 | – | – | 2136–2140 / 1445–1448 (20) | – | – | 20, about 2.9 MiB |
+| T-INT | Interlaken 46.6863, 7.8632 | 8548–8550 / 5782–5784 (9) | 4274–4275 / 2891–2892 (4) | 2136–2138 / 1444–1446 (9) | 1066–1070 / 721–724 (20) | 528–540 / 355–367 (169) | 211, about 27 MiB |
+| T-LAU | Lauterbrunnen 46.5935, 7.9091 | 8551–8552 / 5788–5790 (6) | 4275–4276 / 2894–2895 (4) | 2137–2138 / 1446–1448 (6) | 1067–1070 / 721–725 (20) | 528–540 / 356–367 (156) | 192, about 25 MiB |
+| T-GRI | Grindelwald 46.6242, 8.0414 | 8557–8558 / 5786–5788 (6) | 4278–4279 / 2893–2894 (4) | 2138–2140 / 1446–1447 (6) | 1067–1071 / 721–725 (25) | 529–540 / 356–367 (144) | 185, about 25 MiB |
+| T-MUE | Mürren 46.5590, 7.8920 | 8550–8552 / 5791–5792 (6) | 4275–4276 / 2895–2896 (4) | 2136–2138 / 1447–1448 (6) | 1067–1070 / 722–725 (16) | 528–540 / 356–367 (156) | 188, about 25 MiB |
+| T-KS | Kleine Scheidegg 46.5853, 7.9610 | 8553–8555 / 5789–5791 (9) | 4276–4277 / 2894–2895 (4) | 2137–2139 / 1446–1448 (9) | 1067–1071 / 721–725 (25) | 528–540 / 356–367 (156) | 203, about 27 MiB |
+| T-VIG | Viganella church 46.0519, 8.1939 | 8564–8565 / 5824–5826 (6) | 4282 / 2912–2913 (2) | 2140–2142 / 1455–1457 (9) | 1068–1072 / 726–730 (25) | 529–540 / 358–369 (144) | 186, about 26 MiB |
+| T-BRI | Bristen 46.7694, 8.6918 | 8586–8588 / 5777–5778 (6) | 4293–4294 / 2888–2889 (4) | 2145–2147 / 1443–1445 (9) | 1071–1075 / 720–724 (25) | 530–542 / 355–366 (156) | 200, about 28 MiB |
+| T-VIC | Vicosoprano 46.3507, 9.6216 | 8628–8630 / 5804–5806 (9) | 4314–4315 / 2902–2903 (4) | 2156–2158 / 1450–1452 (9) | 1076–1080 / 723–727 (25) | 533–545 / 357–368 (156) | 203, about 27 MiB |
+| T-RAT | Rattenberg 47.4399, 11.8941 | 8732–8734 / 5732–5734 (9) | 4366–4367 / 2866–2867 (4) | 2182–2184 / 1432–1434 (9) | 1089–1093 / 714–718 (25) | 540–551 / 352–363 (144) | 191, about 25 MiB |
+| T-RJU | Rjukan 59.8787, 8.5942 | 8581–8584 / 4767–4770 (16) | 4290–4292 / 2383–2385 (9) | 2144–2147 / 1191–1193 (12) | 1070–1075 / 593–598 (36) | 528–544 / 290–305 (272) | 345, about 35 MiB |
+| T-INT-O | Overlay, Interlaken: 46.6362–46.7363° N, 7.8289–7.8975° E | 8547–8552 / 5779–5787 (54) | – | 2136–2138 / 1444–1447 (12) | 1066–1070 / 720–725 (30) | 528–540 / 355–367 (169) | 265, about 34 MiB |
+| T-LAU-O | Overlay, Lauterbrunnen: 46.5433–46.6436° N, 7.8748–7.9434° E | 8549–8554 / 5785–5793 (54) | – | 2136–2139 / 1445–1449 (20) | 1066–1071 / 721–725 (30) | 528–540 / 355–367 (169) | 273, about 37 MiB |
 
 Unions (the smaller ones say what a run of fewer cases needs):
 
-- the sets of this specification's own cases (T-INT, T-LAU, T-VIG, T-INT-O, T-LAU-O): 397 tiles, about 59 MiB;
-- the Bernese Oberland sets (five points and two overlays): 350 tiles, about 53 MiB;
-- all sets: 1055 tiles, about 160 MiB.
+- the sets of this specification's own cases (T-INT, T-LAU, T-VIG, T-INT-O, T-LAU-O): 397 tiles, about 53 MiB;
+- the Bernese Oberland sets (five points and two overlays): 350 tiles, about 47 MiB;
+- all sets: 1057 tiles, about 130 MiB.
+
+Each tile that answered 200 lies in `spec/testdata/mapterhorn/<z>/<x>/<y>.webp`, unchanged as served. `spec/testdata/manifest.csv` has one row per tile of the union, with the columns `z`, `x`, `y`, `status` (200, or 404 with no file), `bytes` and `sha256` (of the file, empty for a 404) and `sets` (the sets that hold the tile, separated by spaces). A tile with no row lies outside every set; a test that asks for one MUST fail.
 
 ### Regression values (unverified)
 
@@ -2881,7 +2883,7 @@ Before the first generation:
 - [x] Decide the proposals of D.4 (`spec/DECISIONS.md`).
 - [x] Accept or reject the open suggestions in this draft.
 - [x] Export this draft to `spec/SPEC.md`, and the decision record to `spec/DECISIONS.md`.
-- [ ] Pin the 1055 tiles of B.11 under `spec/testdata/`, with `ATTRIBUTION.md`.
+- [x] Pin the 1057 tiles of B.11 under `spec/testdata/`, with `ATTRIBUTION.md`.
 - [ ] Measure the slopes of REF-35 to REF-37 (B.5), and recompute REF-60 to REF-62 on the pinned tiles (B.7).
 - [ ] Have an agent with a fresh context read the whole spec, list its gaps, and fix them.
 - [ ] Have the cases and `spec/cases/README.md` written from Appendix B (TEST-4), review them, and merge them into `main`.
