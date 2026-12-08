@@ -1,7 +1,7 @@
 # ref-42-jungfrau
 
 Jungfrau summit: the point of REF-31, 46.53679° N, 7.96258° E, with only its four nearest zoom-12
-samples supplied; every other pixel holds the sentinel −10 000 m (README 3.6), so reading a
+samples supplied; every other pixel holds the sentinel 15 383.5 m (README 3.6), so reading a
 wrong pixel fails the case.
 
 **Expected values.** B.5, REF-42 (analytic, from the pinned values): the samples' heights follow

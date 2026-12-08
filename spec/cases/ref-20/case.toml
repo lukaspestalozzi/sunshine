@@ -16,4 +16,4 @@ sunrise_between = ["01:12 UTC+2", "01:17 UTC+2"]
 order = ["sunset", "sunrise"]
 
 [tolerance]
-# none: the windows, presence and order are compared exactly
+event_minutes = 2  # SUN-4, applied to the windows (B.2)
