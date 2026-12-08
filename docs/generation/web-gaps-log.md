@@ -173,3 +173,15 @@
 - SHADE-1: MapLibre places a canvas source's corners on its tile grid; the image carries a 1 px
   border of repeated edge pixels so the window's last device pixel is covered (at most 1 pt
   beyond the computed area, within SHADE-1's one cell).
+- `user-interface: The slider entry shows its label and value, the link entry its chevron`
+  (UI-27) expects `the text of "setting-overlay-opacity" contains "Overlay opacity"`, while
+  UI-49's table names `setting-overlay-opacity` the slider itself (SET-9's scenario reads its role
+  `adjustable`); a slider has no visible text. Proposed fix (product owner): `the accessible name
+  of "setting-overlay-opacity" is "Overlay opacity"`, or a test id for the entry's label in UI-49.
+- LOC-3: access withdrawn while the button waits is not an event of the table; read as no state
+  change, and "refused for good" only when the browser's permission state reads `denied`.
+- A finger resting before the lift has no fling speed (STEPS "lift without speed").
+- Step definitions: the accessible value reads `aria-valuetext` for range roles (the DevTools
+  protocol omits it; STEPS.md: "what screen readers read"); `the browser offers no screen wake
+  lock` removes `navigator.wakeLock` before the page runs; a tap at an offset of an element
+  scrolls it into the window first, as `the user taps {string}` does.
