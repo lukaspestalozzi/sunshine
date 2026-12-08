@@ -142,3 +142,14 @@
   - `800 × 360 pt, Sun & shade, the status card without a notice …`: TIME-13 rounds 01:03 to the
     step 01:05 when `Sun & shade` is selected; the sun there is at 22.4°, not 21.3°. Fix: current
     time 01:05 and `the sun line points to 22.4° within 1.0°`.
+- `elevation: While its tile is loading the altitude reads Altitude …` contradicts NET-6: the
+  server sends nothing for 60 s, and NET-6 fails an elevation request after 20 s without data, so
+  `Altitude unknown` is right at 61 s (NET-10, ELEV-11). Proposed fix (product owner): the server
+  answers after 15 s and the clock advances by 16 s. Verified locally to pass with that change.
+- NET-10 "the same location until the location changes": read as "until the map starts a move";
+  a failed tile (map or elevation) is requested again once per move, not once per frame.
+- NET-6 "no connection within 10 s" cannot be told apart from waiting for the headers in a
+  browser; elevation requests fail after 20 s without headers (`app/elevation-adapter.ts`).
+- Step definitions: requests the page starts during a clock jump are now timed at the jump's end
+  (`tests/support/world.ts`), as STEPS.md reads request times on the simulated clock. This fixed
+  the WEB-22, NET-11 and Photon timing scenarios; no tolerance or expected value changed.
