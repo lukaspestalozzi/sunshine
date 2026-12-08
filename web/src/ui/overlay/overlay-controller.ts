@@ -39,6 +39,11 @@ export class SunShadeOverlay implements OverlayController {
   private drawToken = 0;
   private drawn: { data: unknown; view: OverlayView } | null = null;
   private rasterPending = 0;
+  /**
+   * A step already computed (kept, recalled or scrubbed to) whose image is being drawn: it covers
+   * its area for the notice (SHADE-11, SHADE-12 scrubbing, PERF-8), as drawing is not computing.
+   */
+  private recalling: unknown = null;
   private agreementTimer: ReturnType<typeof setTimeout> | null = null;
   private agreementCtrl: AbortController | null = null;
 
@@ -176,7 +181,9 @@ export class SunShadeOverlay implements OverlayController {
   /** SHADE-11: the visible area is covered by an overlay of the selected time and resolution. */
   private covered(): boolean {
     const s = this.scheduler.shown;
-    if (!s || !this.layer.shown || this.drawn?.data !== s.data) return false;
+    if (!s) return false;
+    const drawn = this.layer.shown && this.drawn?.data === s.data;
+    if (!drawn && this.recalling !== s.data) return false;
     const r = this.host.resolution();
     if (s.time !== this.host.selectedTime() || s.cell !== r.cell || s.step !== r.step) return false;
     const zoom = this.host.map.getZoom();
@@ -222,6 +229,7 @@ export class SunShadeOverlay implements OverlayController {
 
   private show(s: ShownOverlay | null, fresh: StepResult | null): void {
     const token = ++this.drawToken;
+    this.recalling = null;
     this.cancelAgreement();
     if (!s) {
       this.drawn = null;
@@ -235,6 +243,7 @@ export class SunShadeOverlay implements OverlayController {
       return;
     }
     this.rasterPending++;
+    this.recalling = fresh ? null : s.data;
     void this.pool
       .raster(s.view, rasterLayers(s.data))
       .then((img) => {
@@ -251,6 +260,7 @@ export class SunShadeOverlay implements OverlayController {
       })
       .catch((e) => console.error('Sun & shade image failed', e))
       .finally(() => {
+        if (token === this.drawToken) this.recalling = null;
         this.rasterPending--;
         this.publish();
       });
