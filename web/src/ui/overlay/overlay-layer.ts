@@ -11,7 +11,7 @@ import { viewMerc, type OverlayView } from '../../core/overlay-grid';
 
 const SOURCE = 'sun-shade';
 /** The border, in image px, around the image (see `draw`). */
-const PAD = 2;
+const PAD = 1;
 
 /** The image with a border of PAD px on each side that repeats its nearest edge pixel. */
 function padded(rgba: Uint8ClampedArray, width: number, height: number): ImageData {
