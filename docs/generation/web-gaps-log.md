@@ -47,3 +47,12 @@
 - Attribution line shown under the coordinates entry; Turkish lower-casing tested.
 - No case for typed decimal degrees.
 - SET-12 "no computation" shown by no requests.
+
+## Scenario author: overlay, offline regions, network, storage
+- Night test area 71.5° N, 25.0° E (all steps night steps).
+- Overlay colour checks assume white map tiles; unknown cells via 503 tiles.
+- Estimate texts other than the regression value are the author's computation.
+- NET-2 read as: Referer on all three servers, Origin on elevation and Photon requests.
+- NET-10 schedule measured between sends.
+- STORE-3 examples (183.4/183.5 MiB) not arrangeable; half-up proven with set sums.
+- No scenario: NET-11 web unreadable Retry-After; OFF-21 memberships kept; SHADE-13 LRU dropping; SHADE-14 reuse itself (SHOULD); SHADE-1 rotation and cell size beyond the debug line; OFF-25 transient state.

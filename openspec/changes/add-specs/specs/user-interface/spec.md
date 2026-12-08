@@ -1845,3 +1845,338 @@ Within each column the top group MUST end at least 8 pt above the bottom element
 - **WHEN** the user taps "overlay-option-sun-shade"
 - **THEN** "location-button" spans y 104 to 152 pt within 0.5 pt
 - **AND** "overlay-status-card" is not shown
+
+### Requirement: UI-18 Information panel layout: parts and height
+Within its padding the panel MUST hold, top to bottom at its inner width: the date/time row (48 pt per line); 8 pt, the state badge with the headline (max(28 pt, 25 pt × lines)); 12 pt, the time tape (56 pt); the footer row (48 pt) with the details toggle and the progress; 8 pt, the details while expanded. Expanded details SHALL add 220 pt, and 26 pt more with the whole-day text. In portrait windows of at least 360 × 800 pt with B ≤ 34 pt the panel MUST fit a two-line headline without scrolling.
+
+#### Scenario: 400 × 850 pt, case (a): the parts of the panel from top to bottom
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** "sun-panel" spans y 630 to 850 pt within 0.5 pt
+- **AND** "date-button" spans y 646 to 686 pt within 0.5 pt
+- **AND** "now-button" spans y 646 to 686 pt within 0.5 pt
+- **AND** "sun-state" spans y 698 to 726 pt within 0.5 pt
+- **AND** "time-tape" spans x 16 to 384 and y 738 to 794 pt within 0.5 pt
+- **AND** the text of "tape-progress" is "100 %"
+- **AND** the text of "details-toggle" is "Details"
+- **AND** "details-toggle" shows the icon "expand_more"
+
+#### Scenario: 400 × 1000 pt: expanded details add 220 pt below the footer row
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 400 × 1000 pt
+- **AND** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the stored setting "Details" is "expanded"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** "sun-panel" spans y 560 to 1000 pt within 0.5 pt
+- **AND** "details-toggle" shows the icon "expand_less"
+- **AND** "details-altitude" spans x 16 to 194 and y 780 to 816 pt within 0.5 pt
+- **AND** "details-day-length" spans x 206 to 384 and y 780 to 816 pt within 0.5 pt
+- **AND** "details-civil-dawn" spans y 912 to 948 pt within 0.5 pt
+- **AND** "details-time-zone" spans x 16 to 384 and y 956 to 992 pt within 0.5 pt
+- **AND** "details-whole-day" is not shown
+
+#### Scenario: 400 × 1000 pt: the whole-day text adds 26 pt
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 400 × 1000 pt
+- **AND** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the current time is "2025-06-21 12:00"
+- **AND** the stored last view is 78.2232, 15.6267 at zoom 10
+- **AND** the stored setting "Details" is "expanded"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the text of "details-whole-day" is "Sun above the horizon all day"
+- **AND** "sun-panel" spans y 534 to 1000 pt within 0.5 pt
+- **AND** "details-whole-day" spans x 16 to 384 pt within 0.5 pt
+- **AND** "details-time-zone" spans y 956 to 992 pt within 0.5 pt
+
+#### Scenario: 360 × 800 pt with B 34 pt: a two-line headline fits without scrolling
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth and 30.0° in the sectors "170-175, 195-200"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the text of "sunshine-headline" is shown on 2 lines
+- **AND** "sun-panel" cannot be scrolled
+
+### Requirement: UI-18 Information panel layout: date/time row
+The date/time row MUST hold the date chip, 8 pt, the time chip, free space of at least 8 pt, and `Now` at the right end. When they do not fit on one line, `Now` SHALL move to a second line at its right end; when the two chips still do not fit, the time chip moves to the second line too, at its left. The row grows by 48 pt per line and stays at the top of the panel while the rest scrolls. Widths from text measurement are checked within ±1 pt, other positions within ±0.5 pt, line placement exactly.
+
+#### Scenario: 360 × 800 pt on the terrain of Interlaken on 2025-12-21 at 12:00: chips, badge and headline
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the elevation tiles of the set "T-INT" are served
+- **AND** the stored last view is 46.6863, 7.8632 at zoom 12
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the text of "date-button" is "Sunday 21 Dec"
+- **AND** the text of "selected-time" is "12:00"
+- **AND** "date-button" spans x 16 to 140.1 pt within 1 pt
+- **AND** "selected-time" spans x 148.1 to 210.6 pt within 1 pt
+- **AND** "now-button" spans x 290.2 to 344 pt within 1 pt
+- **AND** "sun-state" spans x 16 to 95.5 pt within 1 pt
+- **AND** "sunshine-headline" spans x 105.5 to 344 pt within 1 pt
+- **AND** the times in "sunshine-headline" are "10:09, 14:51, 15:11, 15:52" within 5 min
+- **AND** the text of "sunshine-headline" is shown on 2 lines
+- **AND** line 1 of "sunshine-headline" has the form "Sunshine ##:##–##:##,"
+- **AND** line 2 of "sunshine-headline" has the form "##:##–##:##"
+- **AND** "sun-panel" spans y 524 to 800 pt within 0.5 pt
+
+#### Scenario: 360 × 800 pt on 2027-10-31 at the second 02:30: Now moves to a second line and the pinned row is 96 pt tall
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the current time is "2025-12-21 02:30"
+- **AND** the app is launched
+- **AND** the user taps "date-button"
+- **AND** the user picks the date "2027-10-31" in the date dialog
+- **AND** the user taps "date-dialog-ok"
+- **AND** the text of "selected-time" is "02:30 UTC+2"
+- **WHEN** the user taps "time-tape" at 70 pt right of its centre
+- **AND** the app settles
+- **THEN** the text of "date-button" is "Sunday 31 Oct 2027"
+- **AND** the text of "selected-time" is "02:30 UTC+1"
+- **AND** the text of "sunshine-headline" is shown on 1 lines
+- **AND** "sun-panel" spans y 498 to 800 pt within 0.5 pt
+- **AND** "date-button" spans x 16 to 178 pt within 1 pt
+- **AND** "date-button" spans y 514 to 554 pt within 0.5 pt
+- **AND** "selected-time" spans x 186 to 299 pt within 1 pt
+- **AND** "selected-time" spans y 514 to 554 pt within 0.5 pt
+- **AND** "now-button" spans x 290.2 to 344 pt within 1 pt
+- **AND** "now-button" spans y 562 to 602 pt within 0.5 pt
+
+#### Scenario: Inner width 246 pt: Now alone moves to the second line
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 732 × 412 pt with the insets top 0, bottom 0, left 48 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the stored setting "First-run hint" is "dismissed"
+- **AND** the app is launched
+- **AND** the app settles
+- **WHEN** the clock advances by 5.5 s
+- **THEN** the text of "sunshine-headline" is shown on 2 lines
+- **AND** "sun-panel" spans y 114 to 404 pt within 0.5 pt
+- **AND** "date-button" spans x 72 to 196.1 pt within 1 pt
+- **AND** "date-button" spans y 130 to 170 pt within 0.5 pt
+- **AND** "selected-time" spans x 204.1 to 266.6 pt within 1 pt
+- **AND** "selected-time" spans y 130 to 170 pt within 0.5 pt
+- **AND** "now-button" spans x 264.2 to 318 pt within 1 pt
+- **AND** "now-button" spans y 178 to 218 pt within 0.5 pt
+
+#### Scenario: Inner width 246 pt on 2027-10-31 at the second 02:30: the time chip moves to the second line too
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 732 × 412 pt with the insets top 0, bottom 0, left 48 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the current time is "2025-12-21 02:30"
+- **AND** the stored setting "First-run hint" is "dismissed"
+- **AND** the app is launched
+- **AND** the clock advances by 5.5 s
+- **AND** the user taps "date-button"
+- **AND** the user picks the date "2027-10-31" in the date dialog
+- **AND** the user taps "date-dialog-ok"
+- **WHEN** the user taps "time-tape" at 70 pt right of its centre
+- **AND** the app settles
+- **THEN** the text of "date-button" is "Sunday 31 Oct 2027"
+- **AND** the text of "selected-time" is "02:30 UTC+1"
+- **AND** the text of "sunshine-headline" is shown on 2 lines
+- **AND** "sun-panel" spans y 114 to 404 pt within 0.5 pt
+- **AND** "date-button" spans x 72 to 234 pt within 1 pt
+- **AND** "date-button" spans y 130 to 170 pt within 0.5 pt
+- **AND** "selected-time" spans x 72 to 185 pt within 1 pt
+- **AND** "selected-time" spans y 178 to 218 pt within 0.5 pt
+- **AND** "now-button" spans x 264.2 to 318 pt within 1 pt
+- **AND** "now-button" spans y 178 to 218 pt within 0.5 pt
+
+### Requirement: UI-18 Information panel layout: headline
+The headline MUST stand 10 pt right of the state badge in Headline Ink and wrap under its own first line, not under the badge. It SHALL break only at the space after a comma, and after `Sunshine` when `Sunshine` and the first period do not fit on one line together; it never breaks inside a period, unless a single period is wider than the line, and it is never cut off. Which line each part lands on is checked exactly; widths from text measurement within ±1 pt.
+
+#### Scenario: Sunshine all day fits on one line next to the badge in a 360 pt window
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the horizon of every location is a complete -80.0° at every azimuth
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the text of "sunshine-headline" is "Sunshine all day"
+- **AND** the text of "sunshine-headline" is shown on 1 lines
+- **AND** the text of "sunshine-headline" is set in "Atkinson Hyperlegible Next" at 19 pt with weight 600
+
+#### Scenario: The headline breaks after Sunshine when the first period does not fit beside it
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 732 × 412 pt with the insets top 0, bottom 0, left 48 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the text of "sunshine-headline" is shown on 2 lines
+- **AND** line 1 of "sunshine-headline" is "Sunshine"
+- **AND** line 2 of "sunshine-headline" has the form "##:##–##:##"
+
+#### Scenario: Four periods wrap at the spaces after the commas, never inside a period
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 400 × 850 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth and 30.0° in the sectors "160-165, 180-185, 200-205"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the text of "sunshine-headline" is shown on 3 lines
+- **AND** line 1 of "sunshine-headline" has the form "Sunshine ##:##–##:##,"
+- **AND** line 2 of "sunshine-headline" has the form "##:##–##:##, ##:##–##:##,"
+- **AND** line 3 of "sunshine-headline" has the form "##:##–##:##"
+- **AND** "sunshine-headline" spans x 105.5 to 384 pt within 1 pt
+
+### Requirement: UI-18 Information panel layout: details
+The details MUST be a grid of two equal columns, each (inner width − 12 pt) / 2 wide and 12 pt apart, rows 8 pt apart; each cell SHALL be its label in Secondary Slate over its value in Value Ink, 36 pt tall at the default text size, in the rows `Altitude`/`Day length`, `Azimuth`/`Elevation`, `Sunrise`/`Sunset`, `Civil dawn`/`Civil dusk`; then the whole-day text, if any, and `Time zone`, each spanning both columns. Positions are checked within ±0.5 pt.
+
+#### Scenario: In a 360 pt window each column is 158 pt wide
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the stored setting "Details" is "expanded"
+- **WHEN** the app is launched
+- **THEN** "details-altitude" spans x 16 to 174 pt within 0.5 pt
+- **AND** "details-day-length" spans x 186 to 344 pt within 0.5 pt
+- **AND** "details-azimuth" spans x 16 to 174 pt within 0.5 pt
+- **AND** "details-sunset" spans x 186 to 344 pt within 0.5 pt
+- **AND** "details-time-zone" spans x 16 to 344 pt within 0.5 pt
+
+#### Scenario: The cells hold their labels over their values
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the stored setting "Details" is "expanded"
+- **AND** the stored last view is 46.6863, 7.8632 at zoom 12
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** the text of "details-altitude" is "Altitude 500 m"
+- **AND** the text of "details-time-zone" is "Time zone Europe/Zurich"
+- **AND** the text of "details-azimuth" contains "Azimuth"
+- **AND** the text of "details-elevation" contains "Elevation"
+- **AND** the text of "details-sunrise" contains "Sunrise"
+- **AND** the text of "details-sunset" contains "Sunset"
+- **AND** the text of "details-civil-dawn" contains "Civil dawn"
+- **AND** the text of "details-civil-dusk" contains "Civil dusk"
+- **AND** the text of "details-day-length" contains "Day length"
+
+### Requirement: UI-19 Time tape geometry
+The time tape MUST be 56 pt tall at the default text size: the strip from 4 pt to 28 pt below its top, hour ticks from 28 pt to 34 pt, hour labels with tops at 36 pt, and the needle, 3 pt wide Ink at the tape's horizontal centre from 0 pt to 34 pt with a Sun circle 10 pt across on its top end. The scale SHALL be 70 pt per hour (±1 pt); beyond the selected day's first and last step the tape shows the panel's Paper. Positions are checked within ±0.5 pt, pixel colours within 8 per channel.
+
+#### Scenario: 360 × 800 pt, case (a): the tape, its strip and its needle
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** "time-tape" spans x 16 to 344 and y 654 to 710 pt within 0.5 pt
+- **AND** "time-tape-strip" spans y 658 to 682 pt within 0.5 pt
+- **AND** the pixel at 180, 674 pt has the colour "#14202B" within 8 per channel
+- **AND** the pixel at 180, 654 pt has the colour "#FFC400" within 8 per channel
+- **AND** the pixel at 200, 670 pt has the colour "#FFC400" within 8 per channel
+
+#### Scenario: 70 pt on the tape are one hour
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the app is launched
+- **WHEN** the user taps "time-tape" at 70 pt right of its centre
+- **THEN** the text of "selected-time" is "13:00"
+- **WHEN** the user taps "time-tape" at -140 pt right of its centre
+- **THEN** the text of "selected-time" is "11:00"
+
+#### Scenario: Before the day's first step the tape shows Paper
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth
+- **AND** the current time is "2025-12-21 00:00"
+- **AND** the app is launched
+- **WHEN** the app settles
+- **THEN** "time-tape" spans y 654 to 710 pt within 0.5 pt
+- **AND** the pixel at 80, 670 pt has the colour "#FFFFFF" within 8 per channel
+- **AND** the pixel at 280, 670 pt has the colour "#0E1B2C" within 8 per channel
+
+### Requirement: UI-20 First-run hint card
+The hint MUST be the top card, its items 8 pt apart: the text of MAP-14 in Secondary Ink; the two attribution lines of ABOUT-1 in Small Ink with their links, broken as UI-50 specifies; a row with `Got it` at its right end, a small primary button. At the default text size its height SHALL be 12 + 18 × text lines + 8 + 16 × attribution lines + 8 + 40 + 12 pt. Heights and positions are checked within ±0.5 pt, widths from text measurement within ±1 pt, line breaks exactly.
+
+#### Scenario: 360 × 800 pt: two text lines, three attribution lines, 164 pt
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **WHEN** the app is launched
+- **THEN** "first-run-hint" spans x 8 to 352 and y 144 to 308 pt within 0.5 pt
+- **AND** the text of "first-run-hint" is shown on 6 lines
+- **AND** line 1 of "first-run-hint" is "Drag the map or tap a point to place the crosshair."
+- **AND** line 2 of "first-run-hint" is "Drag the timeline to change the time."
+- **AND** line 3 of "first-run-hint" is "Map data: © OpenStreetMap contributors, SRTM |"
+- **AND** line 4 of "first-run-hint" is "Map style: © OpenTopoMap (CC-BY-SA)"
+- **AND** line 5 of "first-run-hint" is "Elevation: © Mapterhorn and its sources"
+- **AND** line 6 of "first-run-hint" is "Got it"
+- **AND** "first-run-hint-got-it" spans x 277.3 to 340 pt within 1 pt
+- **AND** "first-run-hint-got-it" spans y 256 to 296 pt within 0.5 pt
+
+#### Scenario: 732 × 412 pt with L 48: three text lines and four attribution lines
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 732 × 412 pt with the insets top 0, bottom 0, left 48 and right 0
+- **WHEN** the app is launched
+- **THEN** the text of "first-run-hint" is shown on 8 lines
+- **AND** line 4 of "first-run-hint" is "Map data: © OpenStreetMap contributors,"
+- **AND** line 5 of "first-run-hint" is "SRTM |"
+- **AND** line 8 of "first-run-hint" is "Got it"
+- **AND** "first-run-hint" can be scrolled
+
+### Requirement: UI-21 Debug box
+The debug box MUST be the last item of the top column (compact) or of the left column's top group (wide). It SHALL be as wide as its longest line, at most the column, with longer lines wrapping; its height is at most the room left: lines that do not fit are cut off at the bottom, the box does not scroll, and when not even one line fits (28 pt) it is not shown. It MUST NOT cover the crosshair, the panel, the buttons, the toggle or the status card. Positions are checked within ±0.5 pt.
+
+#### Scenario: 360 × 800 pt, Off, online, no top card: the box starts at y 144 and stops at 13 lines
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the stored setting "First-run hint" is "dismissed"
+- **AND** the stored setting "Timings" is "on"
+- **AND** the stored setting "Tiles" is "on"
+- **AND** the stored setting "Day state" is "on"
+- **AND** the stored setting "Agreement check" is "on"
+- **AND** the app is launched
+- **WHEN** the clock advances by 5.5 s
+- **THEN** "attribution" is not shown
+- **AND** "debug-box" spans y 144 to 364 pt within 0.5 pt
+- **AND** "debug-box" cannot be scrolled
+- **AND** "debug-box" does not overlap "crosshair"
+- **AND** "debug-box" does not overlap "sun-panel"
+- **AND** "debug-box" does not overlap "location-button"
+
+#### Scenario: The debug box is not shown when not even one line fits
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 640 × 360 pt with the insets top 0, bottom 0, left 48 and right 0
+- **AND** the device is offline
+- **AND** the stored setting "First-run hint" is "dismissed"
+- **AND** the stored setting "Timings" is "on"
+- **WHEN** the app is launched
+- **THEN** "offline-notice" spans y 120 to 150 pt within 0.5 pt
+- **AND** "debug-box" is not shown
+
+### Requirement: UI-22 Transient notices
+The location notices MUST be drawn above every other element of the map screen except dialogs. A notice SHALL be horizontally centred in the safe area; its bottom is 8 pt above the panel's top in the compact layout and 8 pt above the safe area's bottom edge in the wide layout, in front of the panel and the buttons, which it may cover. A notice MUST NOT block the map. Positions are checked within ±0.5 pt.
+
+#### Scenario: 360 × 800 pt, case (b): the notice's bottom is at y 516
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the horizon of every location is a complete 10.0° at every azimuth and 30.0° in the sectors "170-175, 195-200"
+- **AND** location access is "refused for good"
+- **AND** the app is launched
+- **AND** the app settles
+- **WHEN** the user taps "location-button"
+- **THEN** "location-notice" is shown
+- **AND** "sun-panel" spans y 524 to 800 pt within 0.5 pt
+- **AND** "location-notice" ends at y 516 pt within 0.5 pt
+- **AND** "location-notice" lies inside the safe area
+
+#### Scenario: 800 × 360 pt (wide): the notice's bottom is 8 pt above the safe area's bottom edge
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the window is 800 × 360 pt
+- **AND** location access is "refused for good"
+- **AND** the app is launched
+- **WHEN** the user taps "location-button"
+- **THEN** "location-notice" ends at y 352 pt within 0.5 pt
+
+#### Scenario: A notice does not block the map
+- **PLATFORMS** @android @ios @web
+- **GIVEN** the stored last view is 46.6863, 7.8632 at zoom 12
+- **AND** location access is "refused for good"
+- **AND** the app is launched
+- **AND** the user taps "location-button"
+- **AND** "location-notice" is shown
+- **WHEN** the user drags the map by 100 pt right and 0 pt down
+- **AND** the app settles
+- **THEN** the map centre is 46.6863, 7.8460 within 0.0001°
