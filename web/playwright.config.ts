@@ -14,7 +14,8 @@ const scenariosDir = defineBddConfig({
   featuresRoot: '../openspec/features',
 });
 
-const PORT = 4173;
+// SUNSHINE_PORT lets parallel runs (separate worktrees) each serve their own build.
+const PORT = process.env.SUNSHINE_PORT ? Number(process.env.SUNSHINE_PORT) : 4173;
 
 export default defineConfig({
   retries: 0,
