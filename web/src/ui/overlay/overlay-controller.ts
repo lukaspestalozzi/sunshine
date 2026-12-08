@@ -1,0 +1,405 @@
+// The `Sun & shade` overlay as the map screen drives it (OverlayController of
+// ui/overlay-contract.ts; SHADE-7 to SHADE-15, TIME-15 to TIME-17, DEBUG-4 to DEBUG-7, PERF-7 to
+// PERF-11). It feeds the map screen's events to the day scheduler (engine/overlay/scheduler.ts),
+// draws what the scheduler shows (images drawn in the raster worker, ui/overlay/overlay-layer.ts),
+// answers the notice, the strip and the progress, records the debug values and runs the agreement
+// check. Test seams (SEAMS.md): `activity` parts (computing, backgroundDay, agreementCheck), the
+// mark `overlay-drawn`, the horizon replacement and the `timed` names of the overlay.
+
+import { countReads } from '../../app/debug';
+import { HORIZON_TEST_PROFILE } from '../../app/test-horizon';
+import { latOfMercY, lonOfMercX } from '../../core/geo';
+import type { HorizonProfile } from '../../core/horizon';
+import { lineOfCell, pointOf, viewMerc, codeAt, stateOfCode, type OverlayView } from '../../core/overlay-grid';
+import { dayContaining, steps as dayStepsOf } from '../../core/time';
+import { OverlayPool, type StepResult } from '../../engine/overlay/overlay-pool';
+import { OverlayScheduler, type ShownOverlay } from '../../engine/overlay/scheduler';
+import type { RasterLayerMessage } from '../../engine/overlay/protocol';
+import { COMPUTING_NOTICE, ZOOM_IN_NOTICE, type OverlayController, type OverlayFactory, type OverlayHost, type StepState } from '../overlay-contract';
+import { OverlayLayer } from './overlay-layer';
+
+/** Optional members of the host this controller uses when the map screen provides them. */
+interface HostExtras {
+  /** The `Agreement check` debug switch (DEBUG-1, DEBUG-7). */
+  agreementCheckOn?(): boolean;
+}
+
+const MIN_ZOOM = 11;
+const MIB = 1024 * 1024;
+/** DEBUG-7: the check starts this long after an overlay is shown, and checks this many cells. */
+const AGREEMENT_DELAY_MS = 3000;
+const AGREEMENT_CELLS = 50;
+
+const STATE: StepState[] = ['sun', 'shade', 'unknown', 'unknown'];
+
+export class SunShadeOverlay implements OverlayController {
+  private readonly pool: OverlayPool;
+  private readonly scheduler: OverlayScheduler;
+  private readonly layer: OverlayLayer;
+  private active = false;
+  private drawToken = 0;
+  private drawn: { data: unknown; view: OverlayView } | null = null;
+  private rasterPending = 0;
+  private agreementTimer: ReturnType<typeof setTimeout> | null = null;
+  private agreementCtrl: AbortController | null = null;
+
+  constructor(private readonly host: OverlayHost & HostExtras) {
+    this.pool = new OverlayPool(host.elevation, host.cores());
+    this.layer = new OverlayLayer(host.map);
+    this.layer.setOpacity(host.opacity());
+    this.scheduler = new OverlayScheduler(this.pool, {
+      zone: host.zone,
+      online: () => host.online(),
+      horizon: () => this.horizonOverride(),
+      cores: () => host.cores(),
+      now: () => performance.now(),
+      recordReads: (reads) => host.recordReads(reads),
+      show: (s, fresh) => this.show(s, fresh),
+      changed: () => this.publish(),
+      dayComplete: (day, ms) => host.debug.set('day', { steps: day.times.length, night: day.nightSteps, ms }),
+    });
+    this.scheduler.time = host.selectedTime();
+    this.scheduler.res = host.resolution();
+  }
+
+  /** The tests' replacement of the horizon (SEAMS.md 4), read at every computation. */
+  private horizonOverride(): HorizonProfile | null {
+    const cfg = (globalThis as { __SUNSHINE_TEST_CONFIG__?: { horizon?: unknown } }).__SUNSHINE_TEST_CONFIG__;
+    const raw = cfg?.horizon;
+    if (!raw) return null;
+    const v = this.host.map.getCenter();
+    return HORIZON_TEST_PROFILE(raw, v.lat, v.lng);
+  }
+
+  /** The visible area at rest (DOM-13), or null below map zoom 11 (SHADE-7). */
+  private currentView(): OverlayView | null {
+    const zoom = this.host.map.getZoom();
+    if (zoom < MIN_ZOOM) return null;
+    const c = this.host.map.getCenter();
+    const { width, height } = this.host.mapSize();
+    return { lat: c.lat, lon: c.lng, zoom, width, height };
+  }
+
+  /** Keeps the scheduler's time and resolution in step with the map screen. */
+  private sync(): void {
+    const t = this.host.selectedTime();
+    const r = this.host.resolution();
+    if (r.cell !== this.scheduler.res.cell || r.step !== this.scheduler.res.step) this.scheduler.setResolution(r);
+    if (t !== this.scheduler.time) this.scheduler.setTime(t);
+  }
+
+  // ---- OverlayController ------------------------------------------------------------------------
+
+  setActive(active: boolean): void {
+    if (active === this.active) return;
+    this.active = active;
+    this.cancelAgreement();
+    if (active) {
+      this.scheduler.time = this.host.selectedTime();
+      this.scheduler.res = this.host.resolution();
+      this.scheduler.view = this.scheduler.moving ? this.scheduler.view : this.currentView();
+    }
+    this.scheduler.setActive(active);
+    this.publish();
+  }
+
+  cameraMoving(): void {
+    this.scheduler.setMoving(true);
+    this.host.changed();
+  }
+
+  cameraRested(): void {
+    this.sync();
+    const view = this.currentView();
+    if (!this.active) {
+      this.scheduler.moving = false;
+      this.scheduler.view = view;
+      return;
+    }
+    this.scheduler.setArea(view);
+    this.publish();
+  }
+
+  timeChanged(): void {
+    this.sync();
+  }
+
+  resolutionChanged(): void {
+    this.sync();
+  }
+
+  opacityChanged(): void {
+    this.layer.setOpacity(this.host.opacity());
+  }
+
+  networkReturned(): void {
+    this.scheduler.networkReturned();
+  }
+
+  visibilityChanged(visible: boolean): void {
+    if (visible) {
+      this.layer.setOpacity(this.host.opacity());
+      this.publish();
+    }
+  }
+
+  notice(): string | null {
+    this.sync();
+    if (!this.active) return null;
+    if (this.host.map.getZoom() < MIN_ZOOM) return ZOOM_IN_NOTICE;
+    return this.covered() ? null : COMPUTING_NOTICE;
+  }
+
+  /** SHADE-11: the visible area is covered by an overlay of the selected time and resolution. */
+  private covered(): boolean {
+    const s = this.scheduler.shown;
+    if (!s || !this.layer.shown || this.drawn?.data !== s.data) return false;
+    const r = this.host.resolution();
+    if (s.time !== this.host.selectedTime() || s.cell !== r.cell || s.step !== r.step) return false;
+    const zoom = this.host.map.getZoom();
+    const c = this.host.map.getCenter();
+    const { width, height } = this.host.mapSize();
+    const vis = viewMerc({ lat: c.lat, lon: c.lng, zoom, width, height });
+    const own = viewMerc(s.view);
+    const eps = 1e-12;
+    return vis.x0 >= own.x0 - eps && vis.x1 <= own.x1 + eps && vis.y0 >= own.y0 - eps && vis.y1 <= own.y1 + eps;
+  }
+
+  private source(): boolean {
+    return this.active && this.host.map.getZoom() >= MIN_ZOOM;
+  }
+
+  stripStates(stepTimes: number[]): StepState[] | null {
+    this.sync();
+    if (!this.source()) return null;
+    return this.scheduler.stripCodes(stepTimes).map((c) => (c === null || c < 0 ? 'not computed' : STATE[c]));
+  }
+
+  progress(): number | null {
+    this.sync();
+    if (!this.source()) return null;
+    return this.scheduler.progress();
+  }
+
+  computing(): boolean {
+    return this.scheduler.computing() || this.rasterPending > 0;
+  }
+
+  backgroundDay(): boolean {
+    return this.scheduler.backgroundDay();
+  }
+
+  agreementCheck(): boolean {
+    return this.agreementTimer !== null || this.agreementCtrl !== null;
+  }
+
+  // ---- drawing -----------------------------------------------------------------------------------
+
+  private show(s: ShownOverlay | null, fresh: StepResult | null): void {
+    const token = ++this.drawToken;
+    this.cancelAgreement();
+    if (!s) {
+      this.drawn = null;
+      this.layer.hide();
+      this.publish();
+      return;
+    }
+    if (this.drawn && this.drawn.data === s.data && !fresh) {
+      this.publish();
+      this.afterDrawn(s);
+      return;
+    }
+    const layers: RasterLayerMessage[] = s.data.layers.map((l) => ({
+      view: l.grid.geometry.view,
+      cellPt: l.grid.geometry.cellPt,
+      azimuth: l.grid.geometry.azimuth,
+      codes: l.grid.codes,
+      bounds: l.bounds,
+    }));
+    this.rasterPending++;
+    void this.pool
+      .raster(s.view, layers)
+      .then((img) => {
+        if (token !== this.drawToken || !this.active) return;
+        this.layer.setOpacity(this.host.opacity());
+        this.layer.draw(s.view, img.rgba, img.width, img.height);
+        this.drawn = { data: s.data, view: s.view };
+        if (fresh) {
+          this.host.debug.set('grid', { gridMs: fresh.ms, imageMs: img.ms });
+          this.host.debug.set('gridTiles', countReads(fresh.reads));
+          void this.host.elevation.stats().then((m) => this.host.debug.set('memory', m)).catch(() => {});
+        }
+        this.afterDrawn(s);
+      })
+      .catch((e) => console.error('Sun & shade image failed', e))
+      .finally(() => {
+        this.rasterPending--;
+        this.publish();
+      });
+  }
+
+  private afterDrawn(s: ShownOverlay): void {
+    if (s.source === 'own day' && s.time === this.host.selectedTime()) {
+      (globalThis as { __sunshineTestMark?: (name: string) => void }).__sunshineTestMark?.('overlay-drawn');
+    }
+    this.scheduleAgreement(s);
+  }
+
+  /** The debug values of the day (DEBUG-6) and a redraw of what the map screen shows. */
+  private publish(): void {
+    const d = this.host.debug;
+    const day = this.scheduler.day;
+    if (this.active && day) {
+      d.set('dayState', { computed: day.computed, steps: day.times.length, cell: day.cell, step: day.step });
+      d.set('area', { w: day.view.width, h: day.view.height, zoom: day.view.zoom });
+      d.set('reusedPercent', day.reusedPercent);
+    }
+    const s = this.scheduler.shown;
+    d.set('shown', this.active && s && this.layer.shown ? s.source : null);
+    const c = this.scheduler.cache;
+    d.set('cache', { days: c.count, mib: c.sizeBytes() / MIB, maxMib: c.maxBytes / MIB });
+    this.host.changed();
+  }
+
+  // ---- the agreement check (DEBUG-7) -------------------------------------------------------------
+
+  private cancelAgreement(): void {
+    if (this.agreementTimer) clearTimeout(this.agreementTimer);
+    this.agreementTimer = null;
+    if (this.agreementCtrl) {
+      this.agreementCtrl.abort();
+      this.agreementCtrl = null;
+      this.host.debug.set('agreement', null);
+    }
+  }
+
+  private scheduleAgreement(s: ShownOverlay): void {
+    if (!this.host.agreementCheckOn?.()) return;
+    if (this.agreementTimer || this.agreementCtrl) return;
+    this.agreementTimer = setTimeout(() => {
+      this.agreementTimer = null;
+      if (this.scheduler.shown !== s || !this.active || !this.host.agreementCheckOn?.()) return;
+      void this.runAgreement(s);
+    }, AGREEMENT_DELAY_MS);
+  }
+
+  /** 50 cells at random over the overlay's area, each against the point tracer with its own sun. */
+  private async runAgreement(s: ShownOverlay): Promise<void> {
+    const ctrl = new AbortController();
+    this.agreementCtrl = ctrl;
+    this.host.debug.set('agreement', { state: 'checking' });
+    // A fixed seed makes the cells repeatable for the same grid (C.6); each layer in proportion to its cells.
+    let seed = 0x2545f491;
+    const rand = () => {
+      seed ^= seed << 13;
+      seed ^= seed >>> 17;
+      seed ^= seed << 5;
+      return (seed >>> 0) / 4294967296;
+    };
+    const cells: { lat: number; lon: number; code: number; sun: { azimuth: number; upperEdge: number } }[] = [];
+    const total = s.data.layers.reduce((n, l) => n + l.grid.geometry.total, 0);
+    const pt = new Float64Array(3);
+    const area = viewMerc(s.view);
+    let guard = 0;
+    while (cells.length < AGREEMENT_CELLS && guard++ < AGREEMENT_CELLS * 50 && total > 0) {
+      let k = Math.floor(rand() * total);
+      let li = 0;
+      while (k >= s.data.layers[li].grid.geometry.total) k -= s.data.layers[li++].grid.geometry.total;
+      const layer = s.data.layers[li];
+      const g = layer.grid.geometry;
+      const { li: line, j } = lineOfCell(g, k);
+      pointOf(g, (g.kMin + line) * g.cs, j * g.cs, pt);
+      const b = layer.bounds;
+      if (b && (pt[0] < b.x0 || pt[0] > b.x1 || pt[1] < b.y0 || pt[1] > b.y1)) continue;
+      if (pt[0] < area.x0 || pt[0] > area.x1 || pt[1] < area.y0 || pt[1] > area.y1) continue;
+      cells.push({ lat: latOfMercY(pt[1]), lon: lonOfMercX(pt[0]), code: codeAt(layer.grid.codes, k), sun: layer.grid.sun });
+    }
+    try {
+      const r = await this.pool.agree(
+        cells.map((c) => ({ lat: c.lat, lon: c.lon, sun: c.sun })),
+        this.horizonOverride(),
+        this.pool.size - 1,
+        ctrl.signal,
+      );
+      this.host.recordReads(r.reads);
+      if (this.agreementCtrl !== ctrl) return;
+      let checked = 0;
+      let agree = 0;
+      r.states.forEach((st, i) => {
+        if (st === null) return; // the profile cannot be computed: skipped
+        checked++;
+        if (st === stateOfCode(cells[i].code)) agree++;
+      });
+      this.agreementCtrl = null;
+      this.host.debug.set('agreement', { state: 'done', agree, checked });
+    } catch {
+      if (this.agreementCtrl === ctrl) {
+        this.agreementCtrl = null;
+        this.host.debug.set('agreement', null);
+      }
+    }
+    this.host.changed();
+  }
+
+  // ---- timings (SEAMS.md `timed`, PERF-7, PERF-8, PERF-10, PERF-11) ------------------------------
+
+  /** Runs a named overlay computation once and resolves to its duration in ms (real time). */
+  async timed(name: string): Promise<number> {
+    const view = this.scheduler.view ?? this.currentView();
+    switch (name) {
+      case 'the Sun & shade overlay of the selected time': {
+        if (!view) throw new Error('no visible area at map zoom 11 or more');
+        const { sunOfArea } = await import('../../core/overlay-sweep');
+        const sun = sunOfArea(view.lat, view.lon, this.host.selectedTime());
+        const all = Array.from({ length: this.pool.size }, (_, k) => k);
+        const r = await this.pool.computeStep(view, this.host.resolution().cell, sun, all, this.horizonOverride());
+        this.host.recordReads(r.reads);
+        return r.ms;
+      }
+      case 'drawing a Sun & shade step from one grid':
+      case 'drawing a Sun & shade step combined from two grids': {
+        const s = this.scheduler.shown;
+        if (!s) throw new Error('no overlay shown');
+        const base = s.data.layers[0];
+        const msg = (bounds: RasterLayerMessage['bounds']): RasterLayerMessage => ({
+          view: base.grid.geometry.view,
+          cellPt: base.grid.geometry.cellPt,
+          azimuth: base.grid.geometry.azimuth,
+          codes: base.grid.codes,
+          bounds,
+        });
+        let layers: RasterLayerMessage[] = [msg(null)];
+        if (name.includes('combined')) {
+          // An earlier grid over the west half and a second grid elsewhere, as after a pan.
+          const m = viewMerc(s.view);
+          layers = [msg({ x0: m.x0, x1: (m.x0 + m.x1) / 2, y0: m.y0, y1: m.y1 }), msg(null)];
+        }
+        const r = await this.pool.raster(s.view, layers, 1);
+        return r.ms;
+      }
+      case 'finding the day to show among 50 kept days':
+        return this.timeFindDay();
+      case 'a fresh Sun & shade day of the same visible area after the pan':
+      case 'the Sun & shade day of the visible area after a pan by half a screen, reusing the complete day of the area before the pan':
+        return this.timePanDay(name.startsWith('a fresh'));
+      default:
+        throw new Error(`unknown timing ${name}`);
+    }
+  }
+
+  /** PERF-11: finding the day to show among 50 kept days, timed in a worker (real time). */
+  private timeFindDay(): Promise<number> {
+    const cal = dayContaining(this.host.selectedTime(), this.host.zone);
+    return this.pool.findDayMs(cal.start, cal.end, dayStepsOf(cal, 5));
+  }
+
+  /** PERF-10: the day after a pan by half a screen, reusing the earlier complete day, against a fresh day. */
+  private async timePanDay(fresh: boolean): Promise<number> {
+    const { panDayTiming } = await import('../../engine/overlay/pan-timing');
+    const view = this.scheduler.view ?? this.currentView();
+    if (!view) throw new Error('no visible area at map zoom 11 or more');
+    return panDayTiming(this.pool, view, this.host.resolution(), this.host.selectedTime(), this.host.zone, this.horizonOverride(), fresh);
+  }
+}
+
+export const sunShadeOverlayFactory: OverlayFactory = (host) => new SunShadeOverlay(host);

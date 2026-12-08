@@ -1,6 +1,6 @@
-// The overlay the map screen uses (SHADE-*). The overlay implementation (step 6) replaces the stub
-// here with its own factory; nothing else in the UI needs to change.
+// The overlay the map screen uses (SHADE-*): the `Sun & shade` overlay of ui/overlay/.
 
-import { StubOverlay, type OverlayFactory } from './overlay-contract';
+import type { OverlayFactory } from './overlay-contract';
+import { sunShadeOverlayFactory } from './overlay/overlay-controller';
 
-export const overlayFactory: OverlayFactory = (host) => new StubOverlay(host);
+export const overlayFactory: OverlayFactory = sunShadeOverlayFactory;

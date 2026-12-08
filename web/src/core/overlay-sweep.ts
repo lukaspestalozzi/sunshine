@@ -26,7 +26,8 @@
 //   computeGridPart(terrain, geometry, sun, opts): Promise<GridPart>   — the codes of lines [l0, l1).
 
 import { CURV, heightBound, latOfMercY, pixelSizeM, tileKey, wrapIndex } from './geo';
-import { boundTangent, EYE_ABOVE_GROUND, MAX_DISTANCE, MIN_DISTANCE } from './horizon';
+import { boundTangent, EYE_ABOVE_GROUND, MAX_DISTANCE, MIN_DISTANCE, type HorizonProfile } from './horizon';
+import { stateFor } from './sunshine';
 import { OVERLAY_NIGHT_THRESHOLD, sunPosition, upperEdge } from './sun';
 import { clampRow, NOT_LOADED, TILE_SIZE, type Terrain } from './terrain';
 import {
@@ -73,6 +74,20 @@ export function isNightSun(sun: OverlaySun): boolean {
   return sun.upperEdge < OVERLAY_NIGHT_THRESHOLD;
 }
 
+/**
+ * Optional direct access to held tiles (the app's overlay terrain has it): the sweep then reads a
+ * segment of samples that lies inside one tile from its array, with the arithmetic of TileHeights,
+ * so the heights are the same as through heightAtMerc.
+ */
+export interface TileArrays {
+  readonly tileSize: number;
+  tileArray(zoom: number, x: number, y: number): Float32Array | null | undefined;
+}
+
+function hasTileArrays(t: Terrain): t is Terrain & TileArrays {
+  return typeof (t as Partial<TileArrays>).tileArray === 'function';
+}
+
 export interface GridPartOptions {
   /** Lines (0-based within the geometry) to compute: [l0, l1); default all. */
   l0?: number;
@@ -84,6 +99,12 @@ export interface GridPartOptions {
   pause?: () => Promise<void>;
   /** Lines per chunk. */
   chunk?: number;
+  /**
+   * The tests' replacement of every horizon (SEAMS.md 4; TEST-4 allows replacing the horizon
+   * profile): each cell takes this profile's state at the sun; the ground is still read, and no
+   * terrain beyond it.
+   */
+  horizon?: HorizonProfile | null;
 }
 
 export interface GridPart {
@@ -226,6 +247,7 @@ export class GridJob {
   private hMax = NIGHT_BOUND;
   /** Cells left for the sweep (not decided by the night rule). */
   private sweepNeeded: Uint8Array;
+  private readonly horizon: HorizonProfile | null;
   private dTop = 0;
   private tanE: number;
   samples = 0;
@@ -252,6 +274,7 @@ export class GridJob {
     this.l1 = opts.l1 ?? g.nLines;
     this.zv = opts.nearZoom ?? nearZoom(g.view.zoom);
     this.night = isNightSun(sun);
+    this.horizon = opts.horizon ?? null;
     this.tanE = Math.tan((sun.upperEdge * Math.PI) / 180);
     this.first = this.l0 < g.nLines ? g.offset[this.l0] : g.total;
     const last = this.l1 < g.nLines ? g.offset[this.l1] : g.total;
@@ -363,6 +386,13 @@ export class GridJob {
         if (hbc > this.hMax) this.hMax = hbc;
       }
       this.sweepNeeded[li] = open ? 1 : 0;
+    }
+    if (this.horizon) {
+      const st = stateFor(this.horizon, this.sun.azimuth, this.sun.upperEdge);
+      const code = st === 'sun' ? CODE_SUN : st === 'shade' ? CODE_SHADE : CODE_UNKNOWN;
+      this.codes.fill(code);
+      this.sweepNeeded.fill(0);
+      return;
     }
     // The exact upwind cut (beyond the farthest cell, at most one cell beyond the edge).
     if (this.zMin < Infinity) {
@@ -494,6 +524,7 @@ export class GridJob {
   /** Pushes the samples of a region into the hull; before each sample, the cells it must not reach. */
   private sweepRegion(hull: Hull, r: Region): void {
     const t = this.terrain;
+    const arrays = hasTileArrays(t) ? t : null;
     const pt = this.pt;
     const step = this.halfPx.get(r.zoom)!;
     const n = Math.ceil((r.sHi - r.sLo) / step);
@@ -507,6 +538,59 @@ export class GridJob {
       const dmx = (pt[3] - mx0) / span;
       const dmy = (pt[4] - my0) / span;
       const stop = e === n - 1 ? n : e;
+      // The fast path: the segment's bilinear footprint lies inside one held tile.
+      let arr: Float32Array | null | undefined;
+      let nPx = 0;
+      let tx0 = 0;
+      let ty0 = 0;
+      if (arrays) {
+        const size = arrays.tileSize;
+        nPx = size * 2 ** r.zoom;
+        const xa = Math.floor(Math.min(mx0, pt[3]) * nPx - 0.5);
+        const xb = Math.floor(Math.max(mx0, pt[3]) * nPx - 0.5) + 1;
+        const ya = Math.floor(Math.min(my0, pt[4]) * nPx - 0.5);
+        const yb = Math.floor(Math.max(my0, pt[4]) * nPx - 0.5) + 1;
+        tx0 = Math.floor(xa / size);
+        ty0 = Math.floor(ya / size);
+        if (xa >= 0 && ya >= 0 && xb < nPx && yb < nPx && tx0 === Math.floor(xb / size) && ty0 === Math.floor(yb / size)) {
+          arr = arrays.tileArray(r.zoom, tx0, ty0);
+        }
+      }
+      if (arr === null) {
+        // The whole segment is missing (HOR-6).
+        for (let i = a; i < stop; i++) {
+          const s = r.sHi - i * step;
+          if (s - MIN_DISTANCE < this.nextCellS) this.queryCells(hull, s - MIN_DISTANCE);
+          this.samples++;
+          if (-s > hull.gap) hull.gap = -s;
+        }
+        continue;
+      }
+      if (arr) {
+        const size = arrays!.tileSize;
+        const ox = tx0 * size;
+        const oy = ty0 * size;
+        for (let i = a; i < stop; i++) {
+          const s = r.sHi - i * step;
+          if (s - MIN_DISTANCE < this.nextCellS) this.queryCells(hull, s - MIN_DISTANCE);
+          const f = i - a;
+          const px = (mx0 + dmx * f) * nPx - 0.5;
+          const py = (my0 + dmy * f) * nPx - 0.5;
+          const x0 = Math.floor(px);
+          const y0 = Math.floor(py);
+          const fx = px - x0;
+          const fy = py - y0;
+          const k = (y0 - oy) * size + (x0 - ox);
+          const pa = arr[k];
+          const pb = arr[k + 1];
+          const pc = arr[k + size];
+          const pd = arr[k + size + 1];
+          const h = (pa + (pb - pa) * fx) * (1 - fy) + (pc + (pd - pc) * fx) * fy;
+          this.samples++;
+          hull.push(-s, h - CURV * s * s);
+        }
+        continue;
+      }
       for (let i = a; i < stop; i++) {
         const s = r.sHi - i * step;
         if (s - MIN_DISTANCE < this.nextCellS) this.queryCells(hull, s - MIN_DISTANCE);

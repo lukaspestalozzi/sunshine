@@ -22,3 +22,36 @@ the UI does meanwhile.
 ## Possible conflicts
 
 (none yet)
+
+## From the overlay
+
+Written by the overlay implementer (step 6). The overlay is `web/src/ui/overlay/overlay-controller.ts`
+(`SunShadeOverlay`, factory `sunShadeOverlayFactory`); the switch in `web/src/ui/overlay-factory.ts`
+from the stub to it was made by the overlay implementer (one line, nothing else in the UI changed).
+What the map screen must call or provide:
+
+1. `overlay.setActive(app.overlay === 'sun-shade')` whenever the toggle's selection changes (and once at
+   start with `false`). Without it the overlay never starts: the controller cannot read the toggle.
+2. `overlay.timeChanged()` after every change of the selected time or date (also the rounding of
+   TIME-13). The controller also re-reads `host.selectedTime()` and `host.resolution()` in
+   `notice()`, `stripStates()` and `progress()`, so a missed call only delays it to the next render.
+3. `overlay.cameraRested()` after the 300 ms rest and after a change of the map's size (UI-6) —
+   already done; `cameraMoving()` at the first move — already done.
+4. Host member `agreementCheckOn(): boolean` — the `Agreement check` debug switch
+   (`app.s.debugAgreement`). The controller calls it as an optional member
+   (`host.agreementCheckOn?.()`); add it to `OverlayHost` and the host object. Without it the
+   agreement check (DEBUG-7) never runs.
+5. Test hook `timed(name)` (SEAMS.md 3): for these names call `screen.overlay.timed(name)` (a method
+   of `SunShadeOverlay`, not of the contract; cast or add `timed?(name): Promise<number>` to the
+   contract): `the Sun & shade overlay of the selected time`, `drawing a Sun & shade step from one
+   grid`, `drawing a Sun & shade step combined from two grids`, `finding the day to show among 50
+   kept days`, `a fresh Sun & shade day of the same visible area after the pan`, `the Sun & shade
+   day of the visible area after a pan by half a screen, reusing the complete day of the area before
+   the pan`. Each resolves to a real-time duration measured in a worker.
+6. The debug values the overlay records itself (via `host.debug.set`): `grid`, `day`, `gridTiles`,
+   `memory` (after each grid), `dayState`, `area`, `reusedPercent`, `shown`, `cache`, `agreement`.
+7. Drawing: a MapLibre canvas source `sun-shade` and raster layer `sun-shade`, inserted directly
+   above the `otm` layer (below any later map layer); an element `[data-testid=overlay-layer]` inside
+   `map.getCanvasContainer()` (absolute, inset 0, `pointer-events: none`, no paint) is displayed
+   exactly while an overlay is drawn. `window.__sunshineTestMark?.('overlay-drawn')` is called on
+   each drawing of the own day's step of the selected time.
