@@ -459,6 +459,7 @@ export class MapScreen {
     const c = this.map.getCenter();
     if (!this.moving) {
       this.moving = true;
+      this.elevationAdapter?.moveStarted();
       this.overlay.cameraMoving();
     }
     this.point.setLocation(c.lat, wrapLon(c.lng));
@@ -503,6 +504,7 @@ export class MapScreen {
     if (online === this.app.online) return;
     this.app.online = online;
     if (online) {
+      this.elevationAdapter?.networkReturned();
       this.point.networkReturned();
       this.overlay.networkReturned();
       this.view.reloadFailedTiles();

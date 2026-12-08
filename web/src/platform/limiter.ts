@@ -80,6 +80,13 @@ export class RequestLimiter {
     return this.queue.length;
   }
 
+  /** Whether a window (WEB-22) holds a waiting request back now, not only the requests in progress. */
+  get heldByWindow(): boolean {
+    if (!this.queue.length) return false;
+    const now = this.clock.now();
+    return this.windowFree(now) > now;
+  }
+
   /** Whether a window has held a waiting request back for more than the slow threshold. */
   get slowed(): boolean {
     return this.slowedNow;

@@ -92,6 +92,8 @@ export interface MapViewOptions {
 const DOUBLE_TAP_MS = 300;
 /** Movement that still counts as a tap, in pt. */
 const TAP_SLOP = 8;
+/** The camera is at rest once it has not moved for this long (DOM-12). */
+const CAMERA_REST_MS = 300;
 /** Animation of a tap to centre and of a double-tap zoom (UI-52). */
 export const CAMERA_ANIMATION_MS = 300;
 
@@ -194,7 +196,8 @@ export class MapView {
       const d = this.drag;
       if (!d || d.id !== e.pointerId) return;
       if (!d.active) {
-        if (Math.hypot(e.clientX - this.down!.x, e.clientY - this.down!.y) <= 3) return;
+        // The map follows the finger from its first movement; a lift within TAP_SLOP still taps.
+        if (e.clientX === d.lastX && e.clientY === d.lastY) return;
         d.active = true;
         this.opts.onUserGesture();
       }
@@ -244,9 +247,15 @@ export class MapView {
       this.tap(c.x, c.y);
     });
     el.addEventListener('wheel', () => this.opts.onUserGesture(), { passive: true, capture: true });
-    // A failed map tile is requested again when it is needed again: the map moves (NET-10).
+    // A failed map tile is requested again when it is needed again: the map moves (NET-10). Once
+    // per move, not at each of its frames, so that a move does not repeat a failing request in a
+    // loop: a move starts after the camera has rested (DOM-12, 300 ms).
+    let lastMoveAt = -Infinity;
     this.map.on('move', () => {
-      if (failedMapTiles.size) this.reloadFailedTiles();
+      const now = Date.now();
+      const newMove = now - lastMoveAt >= CAMERA_REST_MS;
+      lastMoveAt = now;
+      if (newMove && failedMapTiles.size) this.reloadFailedTiles();
     });
     this.map.on('zoomstart', (e) => {
       if ((e as { originalEvent?: unknown }).originalEvent) this.opts.onUserGesture();
