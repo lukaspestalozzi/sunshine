@@ -1,10 +1,18 @@
 name: CI
 
+# Runs on every pull request, on pushes to main and by hand (PROJ-11; workflow_dispatch serves
+# the five runs of 9.6 once this file is on the default branch). scripts/verify-local.sh runs the
+# same checks in the same order. Trust-critical (PROJ-3).
+
 on:
   push:
     branches: [ main ]
   pull_request:
   workflow_dispatch:
+    inputs:
+      runs:
+        description: 'How many times the website tests run in a row (9.6)'
+        default: '1'
 
 jobs:
   specs:
@@ -23,3 +31,108 @@ jobs:
         env:
           OPENSPEC_TELEMETRY: '0'
         run: npx --yes @fission-ai/openspec@2.3.0 validate --all --strict --no-interactive
+
+      - name: Install the checks
+        run: npm ci --prefix scripts --no-audit --no-fund
+
+      - name: Self-tests of the checks
+        run: node scripts/test-checks.mjs
+
+      - name: Rule check (TEST-2)
+        run: node scripts/check-rules.mjs
+
+      - name: Feature check (TEST-1)
+        run: node scripts/generate-features.mjs --check
+
+      - name: Manual checks list (TEST-8)
+        run: node scripts/generate-manual-checks.mjs --check
+
+  lock:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Install the checks
+        run: npm ci --prefix scripts --no-audit --no-fund
+
+      - name: Lock of the spec, the test data and the cases (TEST-5)
+        run: node scripts/check-lock.mjs "origin/${{ github.base_ref }}" "${{ github.event.pull_request.head.sha }}"
+
+      - name: Trust-critical files and scenarios to review (PROJ-3)
+        if: always()
+        run: node scripts/list-review-scope.mjs "origin/${{ github.base_ref }}" "${{ github.event.pull_request.head.sha }}"
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Install the checks
+        run: npm ci --prefix scripts --no-audit --no-fund
+
+      - name: Install the website's dependencies
+        working-directory: web
+        run: npm ci --no-audit --no-fund
+
+      - name: Install Chromium for the tests
+        working-directory: web
+        run: npx playwright install --with-deps chromium
+
+      - name: Lint
+        working-directory: web
+        run: npm run lint
+
+      - name: Unit tests
+        working-directory: web
+        run: npm run test:unit
+
+      - name: Build
+        working-directory: web
+        run: npm run build
+
+      - name: Upload the static files (9.4)
+        uses: actions/upload-artifact@v7
+        with:
+          name: sunshine-web
+          path: web/dist/
+
+      - name: Cases and scenarios (TEST-4, TEST-7)
+        working-directory: web
+        env:
+          CI: 'true'
+          RUNS: ${{ github.event.inputs.runs || '1' }}
+        run: |
+          for i in $(seq 1 "$RUNS"); do
+            echo "=== Run $i of $RUNS ==="
+            npm run test:e2e
+            node ../scripts/check-report.mjs web test-results/report.json
+          done
+
+      - name: Report check (TEST-7)
+        if: always()
+        run: node scripts/check-report.mjs web web/test-results/report.json
+
+      - name: Upload the test report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: sunshine-web-test-report
+          path: web/test-results/report.json
