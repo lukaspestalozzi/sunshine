@@ -75,12 +75,15 @@ function fillAttribution(box: HTMLElement, width: number): void {
   if (box.dataset.width === key) return;
   box.dataset.width = key;
   const p = attributionParts();
-  const lines: Node[][] = measure(MAP_LINE, 'small') <= width + 0.01 ? [[...p.map1, document.createTextNode(' '), ...p.map2]] : [p.map1, p.map2];
+  const whole = measure(MAP_LINE, 'small') <= width + 0.01;
+  const lines: Node[][] = whole ? [[...p.map1, document.createTextNode(' '), ...p.map2]] : [p.map1, p.map2];
   lines.push(p.elev);
   box.replaceChildren(
-    ...lines.map((nodes) => {
+    ...lines.map((nodes, i) => {
       const s = el('span', 'line');
       s.append(...nodes);
+      // A line that fits by measure stays whole (the links' boundaries may add a fraction of a pt).
+      if (i === 0 && whole) s.style.whiteSpace = 'nowrap';
       return s;
     }),
   );
@@ -964,7 +967,9 @@ export class MapScreen {
       if (wantTop && !hasTop) {
         // The panel takes only the room left before the top card goes (UI-17).
         const panelMin = 12 + this.panel.pinnedHeight + Math.min(48, panelContent - this.panel.pinnedHeight) + padBottom;
-        const withTop = stack(start, items.filter((i) => i.id !== 'debug'), bottomY - panelMin - 8, ['top']);
+        // The top card at its minimum; the panel gives up the rest (UI-17).
+        const minimal = items.filter((i) => i.id !== 'debug').map((i) => (i.id === 'top' ? { ...i, natural: i.min } : i));
+        const withTop = stack(start, minimal, bottomY - panelMin - 8, ['top']);
         if (withTop.some((p) => p.id === 'top')) {
           placed = withTop;
           pTop = end(placed) + 8;

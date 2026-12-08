@@ -22,15 +22,26 @@ test author) and the hooks `window.__sunshineTest` in `web/src/main.ts`.
   localStorage), dialogs (choice, date, clock), history entries, Escape.
 - Settings storage (`sunshine.settings`, labels → option texts; last view in `sunshine.lastView`).
 
+- Own one-finger pan and two-finger pinch (synchronous jumpTo; MapLibre's drag/touch handlers
+  off: they depend on frames and leave click-suppression timers that the paused clock never runs).
+- Test hooks in `web/src/ui/test-hooks.ts` (SEAMS.md 3), incl. `timed` for the CI timings.
+- Elevation requests on the page clock: temporary adapter `web/src/app/elevation-adapter.ts`.
+- Dialog history entries (back closes a dialog), Settings scroll kept across Custom resolution.
+
 ## In progress
 
-- Running the scenarios as the step definitions land (bddgen works; harness had a recursion bug
-  in tests/support/network.ts at the first run).
+- Per-capability runs with the local config `web/playwright.ui.config.ts` (untracked; own build on
+  port 4174): `npx playwright test -c playwright.ui.config.ts --project=scenarios
+  .features-gen/<cap>.feature.spec.js --trace off --reporter=line`.
 
 ## Next
 
-- Verify per capability; fix geometry details; wake lock; location flows; search flows.
+- user-interface geometry; my-location; place-search; debug-info (non-overlay); network.
 
-## Pass counts of @web scenarios per capability
+## Pass counts of @web scenarios per capability (UI-side runs)
 
-(not run yet)
+- map 62/63 (MAP-9 finger-down read; harness frame timing)
+- time-selection 66/74 (3 accessible value: conflict noted; 3 hour labels fixed after; 2 overlay)
+- settings + about + web 103/119 (overlay colours/Day lines: overlay; conflicts noted in
+  web-ui-needs.md)
+- point-sunshine + sun-position + elevation 193/196, then fixes (ELEV-8 fixed; ELEV-7 conflict)

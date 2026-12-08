@@ -112,13 +112,13 @@ export function sliderEntry(
   onInput: (index: number) => void,
   onCommit: (index: number) => void,
 ): SliderEntry {
-  const root = el('div', 'slider-entry');
+  const root = el('div', 'slider-entry', testid);
   const row = el('div', 'row');
   const l = el('span', 't-body');
   l.textContent = label;
   const v = el('span', 't-secondary c-slate', valueTestid);
   row.append(l, v);
-  const input = el('input', 'range', testid);
+  const input = el('input', 'range');
   input.type = 'range';
   input.min = '0';
   input.max = String(texts.length - 1);

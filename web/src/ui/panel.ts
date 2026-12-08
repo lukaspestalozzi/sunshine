@@ -134,6 +134,7 @@ export class InfoPanel {
 
     for (const [key, text, id] of CELLS) {
       const cell = el('div', 'cell', id);
+      cell.setAttribute('role', 'group');
       const l = el('div', 't-secondary c-slate');
       l.textContent = text;
       const v = el('div', 't-value');
@@ -141,6 +142,7 @@ export class InfoPanel {
       this.values.set(key, v);
       this.grid.append(cell);
     }
+    this.zoneCell.setAttribute('role', 'group');
     const zl = el('div', 't-secondary c-slate');
     zl.textContent = 'Time zone';
     this.zoneCell.append(zl, this.zoneValue);
@@ -164,7 +166,12 @@ export class InfoPanel {
     this.detailsToggle.setAttribute('aria-label', m.expanded ? 'Hide details' : 'Show details');
     this.details.style.display = m.expanded ? '' : 'none';
     const d = m.details;
-    for (const [key] of CELLS) this.values.get(key)!.textContent = d[key] as string;
+    for (const [key, label] of CELLS) {
+      const v = this.values.get(key)!;
+      v.textContent = d[key] as string;
+      v.parentElement!.setAttribute('aria-label', `${label} ${d[key]}`);
+    }
+    this.zoneCell.setAttribute('aria-label', `Time zone ${d.zone}`);
     this.wholeDay.textContent = d.wholeDay ?? '';
     this.wholeDay.style.display = d.wholeDay ? '' : 'none';
     this.zoneValue.textContent = d.zone;

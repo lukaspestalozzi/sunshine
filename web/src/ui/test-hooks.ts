@@ -35,7 +35,8 @@ function withoutZoom(base: TileClient, zoom: number): Terrain {
 }
 
 export function installTestHooks(app: App, screen: MapScreen, search: SearchService, ready: () => boolean): void {
-  const moves = { start: 0, end: 0, frames: 0, moving: false, any: false };
+  // The start view is the first camera move, shown at once (UI-8: no animation at launch).
+  const moves = { start: Date.now(), end: Date.now(), frames: 1, moving: false, any: true };
   screen.map.on('movestart', () => {
     moves.start = Date.now();
     moves.end = moves.start;

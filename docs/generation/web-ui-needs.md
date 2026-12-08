@@ -99,3 +99,17 @@ What the map screen must call or provide:
   Reading: NET-6 decides; the scenario's 60 s delay is longer than the time limit. Also for the
   calculations implementer: `ELEVATION_TIMEOUTS.connectMs` (10 s until headers) fails NET-6's
   example "accepts the connection and sends nothing → failed after 20 s".
+- UI-6 / MAP-14, "A rotation keeps the map screen's state": after selecting `Sun & shade` the
+  scenario expects `first-run-hint` shown. MAP-14: "While `Sun & shade` is selected, the hint MUST
+  be hidden". The app hides it.
+- UI-11, "The position dot is drawn over the overlay and the sun line": expects the dot's Here
+  colour where the sun line crosses it. UI-11's order from bottom to top is tiles, overlay,
+  position dot, sun line, crosshair, so the sun line is drawn over the dot. The app follows UI-11.
+- UI-16 / UI-17, "800 × 360 pt (wide), case (b) …": at the first launch the first-run hint (minimum
+  42 pt) does not fit in the 38 pt above the panel; UI-17's order lets the panel take only the room
+  left before the top card goes, so the hint is shown at 42 pt and the panel starts at y 114 (it
+  scrolls by 4 pt). The scenario expects the panel at y 110 (the hint not shown, as if the top card
+  were dropped first). The app follows UI-17's order.
+- UI-16, "800 × 360 pt, Sun & shade, the status card without a notice at y 64–98": selecting
+  `Sun & shade` rounds 01:03 to the step 01:05 (TIME-13); the sun line points to the sun's azimuth
+  at 01:05 (22.4°), the scenario expects 21.3°.

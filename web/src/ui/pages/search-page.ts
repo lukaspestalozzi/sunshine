@@ -74,6 +74,7 @@ export class SearchPage {
       document.createTextNode(' contributors'),
     );
     this.list.setAttribute('role', 'list');
+    this.list.setAttribute('aria-live', 'polite');
     this.inner.className = 'search-inner';
     this.inner.style.maxWidth = '600px';
     this.inner.style.margin = '0 auto';
