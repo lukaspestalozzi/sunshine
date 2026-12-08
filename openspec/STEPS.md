@@ -163,7 +163,8 @@ last `the recorded requests are cleared`, or from the scenario's start.
   coming to rest (DOM-12) or of a search (SRCH-5), again and again while new ones become due.
   While the app waits for nothing but a request that a request limit holds back (WEB-22), the
   clock also advances to the next timer or delayed answer, however far ahead, so the held
-  request starts at its time. A
+  request starts at its time. Map tiles that a limit holds back do not keep an otherwise idle app
+  from settling; while a step waits for more than that, the clock advances for them too. A
   region download (OFF-12) therefore runs on, at its pace of NET-5, until it is complete, waits
   for the network or for storage, or has only tiles waiting for a retry 1 s or more ahead (NET-10).
   It fails after 120 s of real time.

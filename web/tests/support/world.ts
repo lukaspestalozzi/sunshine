@@ -59,6 +59,7 @@ export interface Activity {
   agreementCheck: boolean;
   /** A request limit (WEB-22) holds a request back: it starts when the clock reaches its time. */
   held: boolean;
+  mapHeld: boolean;
 }
 
 export class World {
@@ -468,7 +469,7 @@ export class World {
   async activity(): Promise<Activity> {
     return this.hooks((t) => {
       const a = t.activity();
-      return { computing: !!a.computing, backgroundDay: !!a.backgroundDay, agreementCheck: !!a.agreementCheck, held: !!a.held };
+      return { computing: !!a.computing, backgroundDay: !!a.backgroundDay, agreementCheck: !!a.agreementCheck, held: !!a.held, mapHeld: !!a.mapHeld };
     });
   }
 
@@ -612,7 +613,7 @@ export class World {
       if (done) break;
       const act = await this.activity();
       const next = await this.nextDue();
-      if (act.held && !act.computing && this.busyRequests() === 0 && next !== null) {
+      if ((act.held || act.mapHeld) && !act.computing && this.busyRequests() === 0 && next !== null) {
         await this.jump(next);
         await this.tick();
       }
@@ -723,6 +724,12 @@ export class World {
       } else if (ok) {
         if (++quiet >= 3) return;
         await sleep(25);
+      } else if (act.mapHeld && !act.computing && reqs === 0 && next !== null) {
+        // Map tiles held back do not keep an idle app from settling; while a step waits for more
+        // (`extra`), the clock moves so they start.
+        quiet = 0;
+        await this.jump(next);
+        await this.tick();
       } else {
         quiet = 0;
         await sleep(20);

@@ -134,7 +134,8 @@ export function installTestHooks(app: App, screen: MapScreen, ready: () => boole
         screen.overlay.computing(),
       backgroundDay: screen.overlay.backgroundDay(),
       agreementCheck: screen.overlay.agreementCheck(),
-      held: screen.elevation.held || mapTileLimiter.held,
+      held: screen.elevation.held,
+      mapHeld: mapTileLimiter.held,
     }),
     timed,
   };
