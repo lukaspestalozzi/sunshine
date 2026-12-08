@@ -350,7 +350,6 @@ export class GridJob {
   /** Reads the cells' ground heights and decides the cells of the night rule (SHADE-5). */
   readGround(): void {
     const g = this.g;
-    const t = this.terrain;
     const hb0 = heightBound(g.view.lat, g.view.lon);
     const m = g.merc;
     const uniform =
@@ -365,7 +364,7 @@ export class GridJob {
       let open = false;
       for (let i = 0; i < cnt; i++) {
         const c = base + i;
-        let h = t.heightAtMerc(this.zv, this.cx[c], this.cy[c], null);
+        let h = this.groundAt(this.cx[c], this.cy[c]);
         if (h === NOT_LOADED) {
           this.unplanned++;
           h = NaN;
@@ -401,6 +400,43 @@ export class GridJob {
       const dCut = (-this.tanE + Math.sqrt(t2)) / (2 * CURV);
       this.dTop = Math.min(MAX_DISTANCE, dCut + g.cellM);
     }
+  }
+
+  private gTile: Float32Array | null | undefined = undefined;
+  private gTx = -1;
+  private gTy = -1;
+
+  /** The ground at z_v: from the held tile's array when the four pixels lie in one tile, as TileHeights does. */
+  private groundAt(mx: number, my: number): number {
+    const t = this.terrain;
+    if (!hasTileArrays(t)) return t.heightAtMerc(this.zv, mx, my, null);
+    const size = t.tileSize;
+    const n = size * 2 ** this.zv;
+    const px = mx * n - 0.5;
+    const py = my * n - 0.5;
+    const x0 = Math.floor(px);
+    const y0 = Math.floor(py);
+    const tx = Math.floor(x0 / size);
+    const ty = Math.floor(y0 / size);
+    const ic = x0 - tx * size;
+    const ir = y0 - ty * size;
+    if (x0 < 0 || y0 < 0 || x0 + 1 >= n || ic >= size - 1 || ir >= size - 1) return t.heightAtMerc(this.zv, mx, my, null);
+    if (tx !== this.gTx || ty !== this.gTy) {
+      this.gTile = t.tileArray(this.zv, tx, ty);
+      this.gTx = tx;
+      this.gTy = ty;
+    }
+    const arr = this.gTile;
+    if (arr === undefined) return t.heightAtMerc(this.zv, mx, my, null);
+    if (arr === null) return NaN;
+    const fx = px - x0;
+    const fy = py - y0;
+    const k = ir * size + ic;
+    const a = arr[k];
+    const b = arr[k + 1];
+    const c = arr[k + size];
+    const d = arr[k + size + 1];
+    return (a + (b - a) * fx) * (1 - fy) + (c + (d - c) * fx) * fy;
   }
 
   /** Whether no cell needs the sweep (every cell decided by its ground or the night rule). */

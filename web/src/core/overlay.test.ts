@@ -221,3 +221,47 @@ describe('the sweep on synthetic terrain (B.6)', () => {
     expect(nearZoom(17)).toBe(14);
   });
 });
+
+describe('the tile-array fast path', () => {
+  it('gives the same cells as heights through heightAtMerc', async () => {
+    const { TileHeights, tilesFor } = await import('./terrain');
+    const tiles = new Map<string, Float32Array>();
+    const table = {
+      tile: (z: number, x: number, y: number) => {
+        const k = `${z}/${x}/${y}`;
+        let t = tiles.get(k);
+        if (!t) {
+          t = new Float32Array(512 * 512);
+          const n = 512 * 2 ** z;
+          for (let r = 0; r < 512; r++)
+            for (let c = 0; c < 512; c++) {
+              const gx = ((x * 512 + c) / n) * 4e7;
+              const gy = ((y * 512 + r) / n) * 4e7;
+              t[r * 512 + c] = 1500 + 700 * Math.sin(gx / 1900) * Math.cos(gy / 2600) + 150 * Math.sin((gx + gy) / 430);
+            }
+          tiles.set(k, t);
+        }
+        return t;
+      },
+    };
+    const h = new TileHeights(table);
+    const base: Terrain = {
+      usesTiles: true,
+      tilesFor: (z, la, lo) => tilesFor(z, la, lo),
+      load: async () => {},
+      heightAt: (z, la, lo) => h.heightAt(z, la, lo),
+      heightAtMerc: (z, mx, my, w) => h.heightAtMerc(z, mx, my, w),
+    };
+    const fast = { ...base, tileSize: 512, tileArray: (z: number, x: number, y: number) => table.tile(z, x, y) };
+    const v = view(46.6, 7.9, 60, 80);
+    const seen = new Set<number>();
+    for (const sun of [{ azimuth: 215, upperEdge: 25 }, { azimuth: 120, upperEdge: 4 }, { azimuth: 200, upperEdge: 14 }]) {
+      const g = gridGeometry(v, 2, sun.azimuth);
+      const a = await computeGridPart(base, g, sun);
+      const b = await computeGridPart(fast, g, sun);
+      expect([...b.codes]).toEqual([...a.codes]);
+      for (const c of a.codes) seen.add(c);
+    }
+    expect(seen.has(CODE_SUN) && seen.has(CODE_SHADE)).toBe(true);
+  }, 60_000);
+});

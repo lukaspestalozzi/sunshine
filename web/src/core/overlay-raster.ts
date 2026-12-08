@@ -48,6 +48,16 @@ export function rasterize(view: OverlayView, layers: RasterLayer[], out?: Uint8C
   const colMx = new Float64Array(width);
   for (let i = 0; i < width; i++) colMx[i] = m.x0 + (i + 0.5) / world;
   const nl = layers.length;
+  // Per layer, the columns inside its bounds.
+  const colRange = layers.map((l): [number, number] => {
+    const b = l.bounds;
+    if (!b) return [0, width];
+    let i0 = 0;
+    while (i0 < width && colMx[i0] < b.x0) i0++;
+    let i1 = width;
+    while (i1 > i0 && colMx[i1 - 1] > b.x1) i1--;
+    return [i0, i1];
+  });
   for (let j = 0; j < height; j++) {
     const my = m.y0 + (j + 0.5) / world;
     const lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * my)));
@@ -73,10 +83,10 @@ export function rasterize(view: OverlayView, layers: RasterLayer[], out?: Uint8C
       const offset = g.offset;
       const codes = L.codes;
       const { s: sdl, c: cdl } = cols[li];
-      for (let i = 0; i < width; i++) {
+      const [i0, i1] = colRange[li];
+      for (let i = i0; i < i1; i++) {
         const idx = row + i;
         if (li > 0 && words[idx] !== 0) continue; // decided by an earlier layer (non-clear)
-        if (b && (colMx[i] < b.x0 || colMx[i] > b.x1)) continue;
         const e = cp * sdl[i];
         const n = nA - nB * cdl[i];
         const w = wA + wB * cdl[i];
@@ -99,7 +109,7 @@ export function rasterize(view: OverlayView, layers: RasterLayer[], out?: Uint8C
     }
   }
   // The marker word 1 (decided, clear) becomes clear.
-  if (nl > 1 || words.includes(1)) for (let k = 0; k < words.length; k++) if (words[k] === 1) words[k] = 0;
+  for (let k = 0; k < words.length; k++) if (words[k] === 1) words[k] = 0;
   return { rgba, width, height };
 }
 
