@@ -45,6 +45,27 @@ describe('request limiter (NET-5, WEB-22, NET-11)', () => {
     expect(slowed).toEqual([true, false]);
   });
 
+  it('is held only while a window holds requests back, not while they wait for a slot', async () => {
+    let held = 0;
+    const l = new RequestLimiter({ maxInFlight: 1, windows: [{ ms: 1_000, max: 2 }] });
+    l.onHeld = () => held++;
+    const g = gate();
+    const a = l.run(() => g.p);
+    const b = l.run(async () => {});
+    await vi.advanceTimersByTimeAsync(0);
+    expect(l.waiting).toBe(1);
+    expect(l.held).toBe(false);
+    expect(held).toBe(0);
+    const c = l.run(async () => {});
+    g.open();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(l.held).toBe(true);
+    expect(held).toBeGreaterThan(0);
+    await vi.advanceTimersByTimeAsync(1_000);
+    await Promise.all([a, b, c]);
+    expect(l.held).toBe(false);
+  });
+
   it('does not count as slowed when held back for 2 s or less', async () => {
     const slowed: boolean[] = [];
     const l = new RequestLimiter({ maxInFlight: 5, windows: [{ ms: 2_000, max: 1 }], onSlowedChange: (s) => slowed.push(s) });

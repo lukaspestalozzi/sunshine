@@ -22,6 +22,8 @@ import { OverlayLayer } from './overlay-layer';
 interface HostExtras {
   /** The `Agreement check` debug switch (DEBUG-1, DEBUG-7). */
   agreementCheckOn?(): boolean;
+  /** Elevation requests to Mapterhorn waiting or in progress on the page. */
+  elevationRequests?(): number;
 }
 
 const MIN_ZOOM = 11;
@@ -208,7 +210,9 @@ export class SunShadeOverlay implements OverlayController {
   }
 
   computing(): boolean {
-    return this.scheduler.computing() || this.rasterPending > 0;
+    // Waiting for a server is not computing (SEAMS.md 3), but only while a request is open.
+    const serverBusy = (this.host.elevationRequests?.() ?? 1) > 0;
+    return this.scheduler.computing(serverBusy) || this.rasterPending > 0;
   }
 
   backgroundDay(): boolean {
@@ -282,8 +286,9 @@ export class SunShadeOverlay implements OverlayController {
     }
     const s = this.scheduler.shown;
     d.set('shown', this.active && s && this.layer.shown ? s.source : null);
+    // DEBUG-3: `Cache –` until the first day is computed.
     const c = this.scheduler.cache;
-    d.set('cache', { days: c.count, mib: c.sizeBytes() / MIB, maxMib: c.maxBytes / MIB });
+    if (day || c.count > 0 || d.values.cache) d.set('cache', { days: c.count, mib: c.sizeBytes() / MIB, maxMib: c.maxBytes / MIB });
     this.host.changed();
   }
 

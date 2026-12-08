@@ -35,6 +35,7 @@ export class ElevationAdapter {
     this.worker.onmessage = (e: MessageEvent<AdapterFromWorker>) => {
       if (e.data.type === 'fetch') void this.fetch(e.data.id, e.data.key);
     };
+    this.source.limiter.onHeld = () => this.keepAlive();
     this.provider = new PortProvider(this.connect());
     this.client = new TileClient(this.provider, { maxTiles: 8 });
   }
@@ -68,7 +69,7 @@ export class ElevationAdapter {
     if (this.heartbeat !== null) return;
     const tick = () => {
       this.heartbeat = null;
-      if (this.source.limiter.heldByWindow) this.heartbeat = setTimeout(tick, 900);
+      if (this.source.limiter.held) this.heartbeat = setTimeout(tick, 900);
     };
     this.heartbeat = setTimeout(tick, 900);
   }
@@ -79,9 +80,6 @@ export class ElevationAdapter {
       return;
     }
     this.inFlight++;
-    queueMicrotask(() => {
-      if (this.source.limiter.heldByWindow) this.keepAlive();
-    });
     let reply: AdapterToWorker;
     try {
       const r = await this.source.fetch(key);

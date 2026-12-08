@@ -36,6 +36,8 @@ export interface OverlayHost {
   changed(): void;
   /** Whether the `Agreement check` debug switch is on (DEBUG-1, DEBUG-7). */
   agreementCheckOn?(): boolean;
+  /** Elevation requests to Mapterhorn waiting or in progress on the page (SEAMS.md 3). */
+  elevationRequests?(): number;
   /** Records elevation tiles read by an overlay computation (DEBUG-5; the tests count them). */
   recordReads(reads: { key: string; source: string }[]): void;
 }

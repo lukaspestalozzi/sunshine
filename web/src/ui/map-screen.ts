@@ -237,6 +237,7 @@ export class MapScreen {
       changed: () => app.changed(),
       recordReads: (reads) => elevationReadLog.push(...reads),
       agreementCheckOn: () => app.s.debugAgreement,
+      elevationRequests: () => this.elevationAdapter?.inFlight ?? 0,
     };
     this.overlay = (overlayFactory ?? ((h) => new StubOverlay(h)))(host);
 
