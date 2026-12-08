@@ -111,14 +111,17 @@ export function sliderEntry(
   texts: string[],
   onInput: (index: number) => void,
   onCommit: (index: number) => void,
+  idOnEntry = true,
 ): SliderEntry {
-  const root = el('div', 'slider-entry', testid);
+  // The test id names the entry (Settings: label, value and slider) or the slider alone (Custom
+  // resolution, whose value is read before its slider, UI-29).
+  const root = el('div', 'slider-entry', idOnEntry ? testid : '');
   const row = el('div', 'row');
   const l = el('span', 't-body');
   l.textContent = label;
   const v = el('span', 't-secondary c-slate', valueTestid);
   row.append(l, v);
-  const input = el('input', 'range');
+  const input = el('input', 'range', idOnEntry ? '' : testid);
   input.type = 'range';
   input.min = '0';
   input.max = String(texts.length - 1);

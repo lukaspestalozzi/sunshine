@@ -157,6 +157,8 @@ export class MapScreen {
   private panelTop = 0;
   private layoutMode: 'compact' | 'wide' = 'compact';
   private floatRects: Rect[] = [];
+  private overlayActive = false;
+  private overlayTime = 0;
 
   constructor(
     private readonly app: App,
@@ -575,6 +577,16 @@ export class MapScreen {
     const day = dayContaining(t, zone);
     const cam = this.camera();
     this.point.setLocation(cam.lat, cam.lon);
+    // The overlay follows the toggle and the selected time (SHADE-9, SHADE-11).
+    const active = app.overlay === 'sun-shade';
+    if (active !== this.overlayActive) {
+      this.overlayActive = active;
+      this.overlay.setActive(active);
+    }
+    if (t !== this.overlayTime) {
+      this.overlayTime = t;
+      if (active) this.overlay.timeChanged();
+    }
 
     // Coordinates (MAP-9, MAP-10): wraps after the comma.
     const text = coordinateText(cam.lat, cam.lon, s.coordinates);

@@ -24,6 +24,7 @@ export class CustomPage {
       CELL_VALUES.map((v) => `${v} pt`),
       (i) => (this.draft.cell = CELL_VALUES[i]),
       (i) => (this.draft.cell = CELL_VALUES[i]),
+      false,
     );
     this.step = sliderEntry(
       'Sun & shade step',
@@ -32,6 +33,7 @@ export class CustomPage {
       STEP_VALUES.map((v) => `${v} min`),
       (i) => (this.draft.step = STEP_VALUES[i]),
       (i) => (this.draft.step = STEP_VALUES[i]),
+      false,
     );
     this.step.root.style.marginTop = '16px';
     f.inner.append(this.cell.root, this.step.root);

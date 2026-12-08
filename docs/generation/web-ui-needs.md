@@ -129,3 +129,8 @@ What the map screen must call or provide:
 - NET-10 "A failed elevation tile is requested again only after a move or the network's return":
   the steps count 9 requests after 60 s; the same arrangement in a probe (route answering 503,
   Playwright clock moved 60 s) sends 1. Not explained yet.
+- UI-16 / UI-12, "360 × 800 pt, case (b), details expanded …": the pixel at (180, 420), 4 pt above
+  the panel's top (y 424), is expected as Sun #FFC400 within 8; it reads #F0B802 because the docked
+  panel's shadow (UI-12: #2914202B, 2 pt up, blur 12 pt) falls on the sun line there.
+- Chromium draws a 1.5 pt `border` as 1 CSS px; outlines of 1.5 pt (UI-38) are drawn as inset box
+  shadows instead (exact 1.5 pt).
