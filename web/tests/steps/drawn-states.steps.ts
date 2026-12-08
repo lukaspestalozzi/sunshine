@@ -115,14 +115,6 @@ Step('the accuracy circle has a radius of {float} m within {float} %', async ({ 
 });
 
 Step('the time tape labels its hour ticks {string}', async ({ world }, want: string) => {
-  const raw = await attr(world, 'time-tape', 'data-hour-labels');
-  let labels: unknown;
-  try {
-    labels = JSON.parse(raw);
-  } catch {
-    fail(`"time-tape" data-hour-labels is not JSON: ${raw}`);
-  }
-  if (!Array.isArray(labels)) fail('"time-tape" data-hour-labels is not a list');
-  const got = labels.join(', ');
+  const got = await attr(world, 'time-tape', 'data-hour-labels');
   check(got === want, `the hour ticks are labelled "${got}", not "${want}"`);
 });

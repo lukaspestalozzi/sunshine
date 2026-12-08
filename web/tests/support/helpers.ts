@@ -42,10 +42,14 @@ export async function stripSteps(world: World): Promise<StripStep[]> {
   } catch {
     fail(`"time-tape-strip" data-steps is not JSON: ${raw.slice(0, 200)}`);
   }
-  if (!Array.isArray(steps) || !steps.every((s) => Array.isArray(s) && typeof s[0] === 'number' && typeof s[1] === 'string')) {
-    fail('"time-tape-strip" data-steps is not a list of [epoch ms, state]');
-  }
-  return steps as StripStep[];
+  if (!Array.isArray(steps)) fail('"time-tape-strip" data-steps is not a list');
+  return steps.map((s: any) => {
+    const step = Array.isArray(s) ? [s[0], s[1]] : s && typeof s === 'object' ? [s.t, s.state] : [];
+    if (typeof step[0] !== 'number' || typeof step[1] !== 'string') {
+      fail(`"time-tape-strip" data-steps holds ${JSON.stringify(s)}, not [epoch ms, state] or { t, state }`);
+    }
+    return step as StripStep;
+  });
 }
 
 /** The selected date (DOM-16), read as the date of the strip's first step, the day's start. */

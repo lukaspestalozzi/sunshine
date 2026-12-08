@@ -113,12 +113,12 @@ is drawn:
 
 | Test id | Attribute | Value |
 | --- | --- | --- |
-| `time-tape-strip` | `data-steps` | JSON array of `[t, state]` for every step of the selected day in order: `t` the step's instant in epoch ms, `state` one of `sun`, `shade`, `night`, `unknown`, `not computed`. The first step is the selected day's start, which is how the steps know the selected date. |
+| `time-tape-strip` | `data-steps` | JSON array of `[t, state]` (or `{ "t": t, "state": state }`, further fields ignored) for every step of the selected day in order: `t` the step's instant in epoch ms, `state` one of `sun`, `shade`, `night`, `unknown`, `not computed`. The first step is the selected day's start, which is how the steps know the selected date. |
 | `sun-line` | `data-style`, `data-azimuth`, `data-length` | `solid`, `dashed` or `dotted`; the azimuth in degrees (decimal); the length in CSS px (decimal). |
 | `sun-state` | `data-state` | `sun`, `shade`, `night`, `unknown` or `not computed` (SUN-6). |
 | `position-dot` | `data-state` | `fresh` or `old`. |
 | `time-tape-needle` | `data-time` | The instant under the needle, epoch ms (`the time under the needle is …`). |
-| `time-tape` | `data-hour-labels` | JSON array of the texts of the hour ticks' labels over the whole selected day, in order (TIME-9), whether or not they are on the screen. |
+| `time-tape` | `data-hour-labels` | The texts of the hour ticks' labels over the whole selected day, in order, joined by `, ` (TIME-9), whether or not they are on the screen. |
 
 Other forms the steps read:
 
