@@ -48,6 +48,8 @@ export interface HorizonProfile {
   upper: Float32Array;
   /** Per grid azimuth: 1 when complete. */
   complete: Uint8Array;
+  /** Grid azimuths not traced because the sun never reaches them (HOR-5); they hold 90°. */
+  skipped?: number[];
 }
 
 export interface HorizonStats {
@@ -68,6 +70,49 @@ export interface HorizonOptions {
   now?: () => number;
   /** Trace every ray to 150 km without the early termination (for tests: the result is the same). */
   exhaustive?: boolean;
+  /**
+   * Trace every grid azimuth, also those the sun never reaches (HOR-5 lets a profile record
+   * "always blocked" there instead). Default false: such azimuths hold 90°, complete, and are
+   * listed in `skipped`.
+   */
+  allAzimuths?: boolean;
+}
+
+/** Largest declination of the sun from 1900 to 2100 (obliquity and nutation), with a margin, degrees. */
+const MAX_DECLINATION = 23.5;
+/** Margin of the skipped azimuths, degrees, beyond the grid neighbour that interpolation reads. */
+const REACH_MARGIN = 0.5;
+
+/**
+ * The grid azimuths whose horizon can never matter (HOR-5): the sun is never in the two grid
+ * intervals around them with its upper edge above the lowest horizon this eye can have (all
+ * terrain at −1000 m out to 150 km), on any day of the year. A horizon of 90° (sun always blocked)
+ * there gives the same sunshine as the full profile at every instant: wherever the sun can be
+ * there, its upper edge lies at or below every possible horizon, i.e. the state is shade anyway.
+ * Only for |latitude| ≥ 25°, away from the tropics; otherwise none.
+ */
+export function unreachedIndices(lat: number, eye: number): Set<number> {
+  const out = new Set<number>();
+  if (Math.abs(lat) < MAX_DECLINATION + 1.5) return out;
+  const delta = eye + 1000;
+  const dStar = Math.min(MAX_DISTANCE, Math.sqrt(delta / CURV));
+  const lowest = Math.atan(-delta / dStar - CURV * dStar) * R2D; // the lowest possible horizon
+  // Geometric elevation of the centre at which the upper edge reaches it (no refraction below 0°),
+  // with a margin.
+  const h = (lowest - 0.266 - 0.2) * (Math.PI / 180);
+  const phi = Math.abs(lat) * (Math.PI / 180);
+  const dec = MAX_DECLINATION * (Math.PI / 180);
+  const c = (Math.sin(dec) - Math.sin(phi) * Math.sin(h)) / (Math.cos(phi) * Math.cos(h));
+  if (c >= 1 || c <= -1) return out; // circumpolar at that elevation: every azimuth is reached
+  // From the pole-ward direction, the sun never comes closer than `edge` degrees of azimuth.
+  const edge = Math.acos(c) * R2D;
+  const limit = edge - GRID_STEP - REACH_MARGIN;
+  for (let i = 0; i < GRID; i++) {
+    const az = i * GRID_STEP;
+    const fromPole = lat > 0 ? Math.min(az, 360 - az) : Math.abs(180 - az);
+    if (fromPole < limit) out.add(i);
+  }
+  return out;
 }
 
 interface BandSamples {
@@ -157,7 +202,13 @@ export async function computeProfile(
   const complete = new Uint8Array(GRID);
 
   const bands = bandSamples(lat);
-  const indices = options.indices ?? Array.from({ length: GRID }, (_, i) => i);
+  const skipped = options.allAzimuths ? new Set<number>() : unreachedIndices(lat, eye);
+  const indices = (options.indices ?? Array.from({ length: GRID }, (_, i) => i)).filter((i) => !skipped.has(i));
+  for (const i of skipped) {
+    angle[i] = 90;
+    upper[i] = 90;
+    complete[i] = 1;
+  }
   const nr = indices.length;
 
   // Ray state.
@@ -195,6 +246,7 @@ export async function computeProfile(
   const skipMissing = typeof terrain.missingBetween === 'function';
   const ends = new Float64Array(4);
   const wanted = new Set<string>();
+  const scratch = new Set<string>();
   let active = nr;
 
   const advance = (r: number): void => {
@@ -238,8 +290,20 @@ export async function computeProfile(
         }
         for (; i < stop; i++) {
           const f = (b.dist[i] - da) / span;
-          const h = terrain.heightAtMerc(b.zoom, ends[0] + dmx * f, ends[1] + dmy * f, wanted);
+          const h = terrain.heightAtMerc(b.zoom, ends[0] + dmx * f, ends[1] + dmy * f, scratch);
           if (h === NOT_LOADED) {
+            // Before asking for a tile, the exact stop test at this very point (HOR-5): a ray that
+            // can stop here never reads the tile.
+            if (!exhaustive && boundTangent(b.dist[i], eye, hb) <= tMax) {
+              scratch.clear();
+              maxT[r] = tMax;
+              gap[r] = g;
+              done[r] = 1;
+              band[r] = bands.length;
+              return;
+            }
+            for (const k of scratch) wanted.add(k);
+            scratch.clear();
             pos[r] = i;
             maxT[r] = tMax;
             gap[r] = g;
@@ -304,7 +368,7 @@ export async function computeProfile(
     }
   });
 
-  return { lat, lon, ground, eye, heightBound: hb, angle, upper, complete };
+  return { lat, lon, ground, eye, heightBound: hb, angle, upper, complete, skipped: [...skipped].sort((a, b) => a - b) };
 }
 
 /** A complete profile with the same angle at every grid azimuth (a synthetic horizon, REF-21). */

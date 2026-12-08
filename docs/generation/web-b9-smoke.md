@@ -10,6 +10,12 @@ How it ran: in Chromium, through the case harness (`tests/cases/harness.html`, k
 pinned tiles served by `tests/support/tiles.ts`; no request left the sets. Run on 2026-12-08, branch
 `web-generation-1`, change `web-calculations`.
 
+Note: this run traced every grid azimuth. Since then, the profile skips the azimuths that the sun never
+reaches on any day of the year (HOR-5; `unreachedIndices` in `web/src/core/horizon.ts`) and records 90°
+there (sun always blocked), which leaves every sunshine result unchanged and cuts the tiles read
+(PERF-18). At these places the northern table rows (about 0°–50° and 310°–350°) then read 90°; the
+option `allAzimuths` of `computeProfile` gives the full profile that this table checks.
+
 ## Summary
 
 | Place | Set | Ground (app, zoom 14) | Ground (B.9, zoom 13) | Azimuths passed | Largest difference where the reference is ≥ 3° |

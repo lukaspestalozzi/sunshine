@@ -17,6 +17,7 @@ export interface HorizonWorkerProfile {
   angle: Float32Array;
   upper: Float32Array;
   complete: Uint8Array;
+  skipped?: number[];
 }
 
 export type HorizonWorkerReply =
@@ -67,6 +68,7 @@ async function compute(id: number, lat: number, lon: number, signal: AbortSignal
       angle: p.angle,
       upper: p.upper,
       complete: p.complete,
+      skipped: p.skipped,
     };
     const reply: HorizonWorkerReply = { type: 'result', id, profile, reads, stats, totalMs: performance.now() - t0 };
     scope.postMessage(reply, profile ? [profile.angle.buffer, profile.upper.buffer, profile.complete.buffer] : []);

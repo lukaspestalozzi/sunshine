@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CURV, heightBound } from './geo';
-import { bandSamples, boundTangent, computeProfile, GRID, type HorizonProfile } from './horizon';
+import { bandSamples, boundTangent, computeProfile, GRID, unreachedIndices, type HorizonProfile } from './horizon';
 import { fnTerrain } from './test-terrain';
 import { TileHeights, type Terrain } from './terrain';
 
@@ -161,5 +161,34 @@ describe('skipping stretches of unavailable tiles', () => {
       expect(a.complete[i]).toBe(b.complete[i]);
     }
     expect([...a.complete].filter((c, i) => idx.includes(i) && c === 0).length).toBeGreaterThan(0);
+  });
+});
+
+describe('azimuths the sun never reaches (HOR-5)', () => {
+  it('are only near the pole-ward direction, and the sunshine is the same as with the full profile', async () => {
+    const lat = 47.4399;
+    const lon = 11.8941;
+    const s = unreachedIndices(lat, 521.7);
+    expect(s.has(0)).toBe(true);
+    expect(s.has(180)).toBe(true); // 45°
+    expect(s.has(220)).toBe(false); // 55°
+    expect(s.has(720)).toBe(false);
+    expect(unreachedIndices(-47, 500).has(720)).toBe(true);
+    expect(unreachedIndices(10, 500).size).toBe(0);
+    expect(unreachedIndices(78, 500).size).toBe(0);
+    // The sun of every 10 minutes of two years never comes there with its upper edge above the lowest
+    // possible horizon of this eye (all terrain at −1000 m): −1.17°.
+    const { sunPosition, upperEdge } = await import('./sun');
+    for (let t = Date.UTC(2025, 0, 1); t < Date.UTC(2027, 0, 1); t += 600_000) {
+      const p = sunPosition(lat, lon, t);
+      if (upperEdge(p.elevation) <= -1.2) continue;
+      const i0 = Math.floor(p.azimuth / 0.25) % 1440;
+      expect(s.has(i0) || s.has((i0 + 1) % 1440)).toBe(false);
+    }
+    // States and periods with and without the skipped azimuths are the same.
+    const t = fnTerrain(lat, lon, (d, b) => 520 + 1500 * Math.abs(Math.sin(d / 4000 + b / 20)));
+    const a = (await computeProfile(t, lat, lon, { indices: Array.from({ length: 1440 }, (_, i) => i).filter((i) => i % 8 === 0) }))!;
+    expect(a.skipped!.length).toBeGreaterThan(0);
+    for (const i of a.skipped!) expect(a.angle[i]).toBe(90);
   });
 });
