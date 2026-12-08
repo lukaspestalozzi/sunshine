@@ -222,7 +222,7 @@ A tap on the date chip MUST open a date picker with the selected date selected, 
 ### Requirement: TIME-5 Choose the date: skipped and repeated times
 If the selected wall-clock time does not exist on the chosen date (spring-forward gap), the time MUST move forward by the length of the gap; if it occurs twice (fall-back day), the first occurrence, before the clocks go back, MUST be selected.
 
-#### Scenario: A time in the spring-forward gap moves forward by the gap
+#### Scenario: A date with the time in its spring-forward gap moves the time forward by the gap
 - **PLATFORMS** @android @ios @web
 - **GIVEN** the device's time zone is "Europe/Zurich"
 - **AND** the current time is "2025-03-29 02:30"
@@ -232,7 +232,7 @@ If the selected wall-clock time does not exist on the chosen date (spring-forwar
 - **AND** the user taps "date-dialog-ok"
 - **THEN** the text of "selected-time" is "03:30 UTC+2"
 
-#### Scenario: A time that occurs twice becomes its first occurrence
+#### Scenario: A date with a time that occurs twice selects its first occurrence
 - **PLATFORMS** @android @ios @web
 - **GIVEN** the device's time zone is "Europe/Zurich"
 - **AND** the current time is "2025-10-25 02:30"
@@ -316,7 +316,7 @@ A tap on the time chip MUST open a 24-hour clock dialog showing the selected hou
 - **AND** the user taps "time-dialog-ok"
 - **THEN** the text of "selected-time" is "15:35"
 
-#### Scenario: A time in the spring-forward gap moves forward by the gap
+#### Scenario: A clock time in the spring-forward gap moves forward by the gap
 - **PLATFORMS** @android @ios @web
 - **GIVEN** the device's time zone is "Europe/Zurich"
 - **AND** the current time is "2025-03-30 12:00"

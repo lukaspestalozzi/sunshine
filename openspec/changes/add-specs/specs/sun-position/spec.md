@@ -670,4 +670,7 @@ The panel's sun values and the sun line MUST follow the map centre continuously 
 
 #### Scenario: Sun position, events and day length are recomputed within 5 ms
 - **PLATFORMS** @android @ios @web
-- **THEN** the fastest of 3 runs after 2 warm-up runs of "sun position, events and day length at Interlaken on 2025-12-21" takes at most 5 ms
+- **GIVEN** the stored last view is 46.6863, 7.8632 at zoom 12
+- **AND** the app is launched
+- **AND** the app settles
+- **THEN** the fastest of 3 runs after 2 warm-up runs of "the sun position, events and day length for a new time or location" takes at most 5 ms

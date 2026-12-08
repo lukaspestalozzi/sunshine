@@ -24,3 +24,14 @@
 - AND-13 large fonts manual.
 - IOS-2 bundle id fallback.
 - "Half of the processor cores" not observable by a step: manual.
+
+## Scenario author: map, time, sun, elevation, horizon, point sunshine
+- SUN-5 example synthetic; scenarios use REF-20's Tromsø day (NOAA: sunset 00:07, sunrise 01:13, 22 h 55 min, ±2 min).
+- PSUN-9 offset example reproduced at the equator, 169.8° E, uniform test horizon 78.4°, 2025-03-30.
+- Tolerance values compared with number steps; exact azimuth texts only where rounding cannot flip.
+- TIME-15: source distinction via failing zoom-14 tiles at map zoom 11.
+- MAP-11 stored map tile read as the default white tile.
+- MAP-12 slowed notice triggered by 22 one-level pinches (assumes intermediate zoom tiles requested).
+- TIME-5 range tested at its two ends only.
+- HOR-10 reuse of 4 recent locations (SHOULD) not tested; "not recomputed on network return" checked by no request only.
+- MAP-10 ` ,  ` and PSUN-9 ` Sunshine  ` read as markup artefacts: `, ` and `Sunshine `.
