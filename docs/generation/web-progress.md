@@ -24,15 +24,20 @@ wrapping exact (recorded as a gap) · 6a fontsource files together + a coverage 
   `docs/trust-critical-files.md`; `web/` toolchain, case runner, tile serving, reporter,
   Playwright config, comparison unit tests.
 
-## In progress
+- Step 2 `add-specs` written by six fresh authors: 429 requirements, 1746 scenarios (163 manual
+  checks), 256 steps in `openspec/STEPS.md`; rule check and strict validation pass. Gaps the
+  authors met: `docs/generation/web-gaps-log.md`.
 
-- Step 2 `add-specs`: scenario author 1 writes `openspec/STEPS.md` and the domain, product,
-  data-sources and privacy specs. Then authors 2–6 in parallel for the other capabilities, then
-  a second agent checks them.
+## In progress (2026-12-08 ~12:20 UTC)
+
+- Three fresh checkers review the `add-specs` deltas against the spec (they edit only the deltas;
+  one also owns STEPS.md meanings). Then: archive `add-specs`, generate `openspec/features/`,
+  `docs/manual-checks.md`.
+- Implementer: `web-calculations` (core, tile service, horizon worker, case harness, B.9 smoke).
+- Test author: web step definitions, fixtures and `web/tests/support/SEAMS.md`.
 
 ## Next
 
-- Step 3 rest: `scripts/test-checks.mjs` (deliberately wrong calculation fails a case; scenario
-  missing from a report fails the report check; changed case fails the lock), CI jobs, verify
-  script steps.
-- Step 4 web-calculations (only after step 2 is written).
+- Step 5 web-map-and-time and step 7 (UI implementer, to SEAMS.md), step 6 overlay
+  (implementer), CI on a pull request only at the end, five runs, fresh review, documents,
+  report.
