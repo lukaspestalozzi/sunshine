@@ -39,7 +39,6 @@ export class PointModel {
   profile: HorizonProfile | null = null;
   altitude: AltitudeState = { kind: 'loading' };
   private altitudeFor: { lat: number; lon: number } | null = null;
-  private altitudeBusy = false;
   private horizonCtrl: AbortController | null = null;
   private eventsCache: { key: string; events: SunEvents } | null = null;
   private periodsCache: { key: string; periods: SunPeriods } | null = null;
@@ -138,56 +137,36 @@ export class PointModel {
       return;
     }
     const client = this.elevation.client;
+    this.altitudeFor = here;
     if (!force) {
       const held = altitudeIfHeld(client, here.lat, here.lon);
       if (held !== undefined) {
-        this.altitudeFor = here;
         this.altitude = held === null ? { kind: 'unknown' } : { kind: 'known', m: held };
         this.host.changed();
         return;
       }
     }
-    this.altitudeFor = here;
     this.altitude = { kind: 'loading' };
     this.host.changed();
-    if (this.altitudeBusy) return; // the running evaluation asks again for the latest location
-    void this.runAltitude(force);
+    // A new location does not wait for the previous one: its result is dropped (ELEV-8).
+    void this.runAltitude(here);
   }
 
-  private async runAltitude(force: boolean): Promise<void> {
+  private async runAltitude(target: { lat: number; lon: number }): Promise<void> {
     if (!this.elevation) return;
-    this.altitudeBusy = true;
+    const client = this.elevation.client;
+    // A new evaluation asks again for tiles that failed before (NET-10).
+    const record = client.beginComputation();
+    let v: number | null;
     try {
-      for (;;) {
-        const target = this.altitudeFor!;
-        const client = this.elevation.client;
-        // A new location asks again for tiles that failed before (NET-10).
-        const record = client.beginComputation();
-        let v: number | null;
-        try {
-          v = await altitude(client, target.lat, target.lon);
-        } finally {
-          client.endComputation();
-          elevationReadLog.push(...record);
-        }
-        if (this.altitudeFor === target || sameLocation(this.altitudeFor, target)) {
-          this.altitude = v === null ? { kind: 'unknown' } : { kind: 'known', m: v };
-          this.host.changed();
-          break;
-        }
-        force = false;
-        // The crosshair moved on: its tiles may be held now.
-        const held = altitudeIfHeld(client, this.altitudeFor!.lat, this.altitudeFor!.lon);
-        if (held !== undefined) {
-          this.altitude = held === null ? { kind: 'unknown' } : { kind: 'known', m: held };
-          this.host.changed();
-          break;
-        }
-      }
+      v = await altitude(client, target.lat, target.lon);
     } finally {
-      this.altitudeBusy = false;
+      client.endComputation();
+      elevationReadLog.push(...record);
     }
-    void force;
+    if (this.altitudeFor !== target) return;
+    this.altitude = v === null ? { kind: 'unknown' } : { kind: 'known', m: v };
+    this.host.changed();
   }
 
   // ------------------------------------------------------------------ horizon

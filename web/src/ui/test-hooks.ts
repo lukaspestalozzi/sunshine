@@ -144,7 +144,15 @@ export function installTestHooks(app: App, screen: MapScreen, search: SearchServ
     /** Diagnostics of the request limiters (not used by the steps). */
     limits: () => {
       const l = mapTileLimiter as unknown as { active: number; waiting: number; slowed: boolean; starts: number[] };
-      return { map: { active: l.active, waiting: l.waiting, slowed: l.slowed, starts: l.starts.length }, slowed: app.slowed, search: search.busy };
+      const ad = screen.elevationAdapter as unknown as { inFlight: number; source?: { limiter: { active: number; waiting: number } } } | null;
+      return {
+        map: { active: l.active, waiting: l.waiting, slowed: l.slowed, starts: l.starts.length },
+        slowed: app.slowed,
+        search: search.busy,
+        elevation: ad ? { inFlight: ad.inFlight, active: ad.source?.limiter.active, waiting: ad.source?.limiter.waiting, starts: (ad.source?.limiter as unknown as { starts: number[] } | undefined)?.starts.length } : null,
+        horizon: screen.point.horizonStatus,
+        altitude: screen.point.altitude.kind,
+      };
     },
   };
 }

@@ -33,7 +33,8 @@ class PageSource implements TileSource {
   }
 }
 
-const service = new TileService(new PageSource());
+// Room for two horizons and an overlay's tiles, so that nearby locations do not fetch again (NET-4, WEB-22).
+const service = new TileService(new PageSource(), { maxTiles: 128 });
 
 function serve(port: MessagePort): void {
   port.onmessage = async (e: MessageEvent<TileRequestMessage>) => {

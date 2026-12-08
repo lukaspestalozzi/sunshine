@@ -91,3 +91,11 @@ What the map screen must call or provide:
   pt right of its centre` does not scroll; with UI-27's spacing (24 pt above each heading, 8 pt
   between items, 48 pt entries, the wrapped `Reuse searches for` note) the `Day state` row lies at
   y 874–922 in the 400 × 850 window, below the window, so the click misses it.
+- NET-6 / ELEV-7, "While its tile is loading the altitude reads Altitude …": the server answers
+  after 60 s and the scenario expects `Altitude 500 m` after 61 s. NET-6 makes an elevation request
+  fail after 20 s without data (and `platform/http.ts` already after 10 s without response
+  headers, which a browser cannot tell from "no connection"); a failed tile is unavailable and is
+  not asked again for the same location (NET-10, ELEV-11), so the app shows `Altitude unknown`.
+  Reading: NET-6 decides; the scenario's 60 s delay is longer than the time limit. Also for the
+  calculations implementer: `ELEVATION_TIMEOUTS.connectMs` (10 s until headers) fails NET-6's
+  example "accepts the connection and sends nothing → failed after 20 s".
