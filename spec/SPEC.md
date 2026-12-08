@@ -2347,7 +2347,7 @@ Oracle classes:
 - **Analytic:** the value follows from this specification's definitions by hand calculation, on synthetic terrain or synthetic data.
 - **Reference computation:** computed independently of the app, from Mapterhorn data at the reference resolution of PSUN-8, with NOAA's sun position, continuous refraction 1.02 / tan(h + 10.3 / (h + 5.11)) arcmin with h clamped at −1.9°, and the upper limb at +0.266°. The sun periods REF-60 to REF-62 are the exception: they are recomputed with this specification's own sun model (B.1), so that only the data resolution is tested (PSUN-8).
 
-The `DEM` column names the tile set of B.11 whose every tile a case needs; `–`, or a table without a `DEM` column, means the case needs no elevation data. Mapterhorn rebuilds its tiles from time to time, so a DEM-dependent case is reproducible only against pinned copies. The reference values were computed on tiles fetched in September 2026. The pinned copies were fetched on 2026-12-08; the zoom-12 values of B.5 and the pixels of REF-42 are the same on both. All 1057 tiles of B.11 (the union of its sets, about 130 MiB) are pinned with this specification, in git, under `spec/testdata/`; no set is optional. The file `spec/testdata/ATTRIBUTION.md` names Mapterhorn and its sources and links `https://mapterhorn.com/attribution/`. A test MUST read the pinned copies and MUST NOT read the network (TEST-6).
+The `DEM` column names the tile set of B.11 whose every tile a case needs; `–`, or a table without a `DEM` column, means the case needs no elevation data. Mapterhorn rebuilds its tiles from time to time, so a DEM-dependent case is reproducible only against pinned copies. The reference values were computed on tiles fetched in September 2026, apart from REF-60 to REF-62 (B.7). The pinned copies were fetched on 2026-12-08; the zoom-12 values of B.5 and the pixels of REF-42 are the same on both. All 1057 tiles of B.11 (the union of its sets, about 130 MiB) are pinned with this specification, in git, under `spec/testdata/`; no set is optional. The file `spec/testdata/ATTRIBUTION.md` names Mapterhorn and its sources and links `https://mapterhorn.com/attribution/`. A test MUST read the pinned copies and MUST NOT read the network (TEST-6).
 
 ### B.1 Sun position
 
@@ -2472,8 +2472,8 @@ Definitions as HOR-2, HOR-3 and HOR-7 give them.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | REF-58 | Interlaken, 46.6863° N, 7.8632° E | 2025-12-21 15:00 UTC+1 | Point state, and the overlay cell at the map centre | Shade: the sun is behind a peak. | exact state | consistent with REF-60, which has no sun from 14:51 to 15:11 | T-INT; overlay T-INT-O |
 | REF-59 | Interlaken | 2025-12-21 12:00 UTC+1 | Point state, and the overlay cell at the map centre | Sun. | exact state | consistent with REF-60 | T-INT; overlay T-INT-O |
-| REF-60 | Interlaken | 2025-12-21, Europe/Zurich | Sun periods of the day | Two periods: 10:09–14:51 and 15:11–15:52. | ±5 min per boundary; a period or a gap of shade shorter than 5 min in either result may be absent from the other (PSUN-8) | Reference computation, confirmed on a device. Recomputed on the pinned tiles of T-INT with this specification's sun model (B.1) before the cases are written; the values and the tolerance stand. | T-INT |
-| REF-61 | Lauterbrunnen, 46.5935° N, 7.9091° E | 2025-12-21, Europe/Zurich | Sun periods | One period, 11:47–13:13. | ±5 min, with the same sliver rule | as REF-60 | T-LAU |
+| REF-60 | Interlaken | 2025-12-21, Europe/Zurich | Sun periods of the day | Two periods: 10:09–14:51 and 15:11–15:52. | ±5 min per boundary; a period or a gap of shade shorter than 5 min in either result may be absent from the other (PSUN-8) | Reference computation (PSUN-8) with this specification's sun model (B.1), on the reference data of 2026-12-08 listed in `spec/testdata/reference-tiles.csv`; the earlier values, within 1 min of these, were confirmed on a device. | T-INT |
+| REF-61 | Lauterbrunnen, 46.5935° N, 7.9091° E | 2025-12-21, Europe/Zurich | Sun periods | One period, 11:46–13:13. | ±5 min, with the same sliver rule | as REF-60 | T-LAU |
 | REF-62 | Interlaken | 2025-06-21, Europe/Zurich | Sun periods | One period, 06:04–20:09 UTC+2. | ±5 min, with the same sliver rule | as REF-60 | T-INT |
 | REF-63 | Viganella church, 46.0519° N, 8.1939° E | 2025-12-21, Europe/Rome | Sun periods | None that day. | exact | (verified: documented sunless season 11 Nov – 2 Feb, Wikipedia and Life in Italy; reference computation 8 Nov – 2 Feb) | T-VIG |
 | REF-64 | Interlaken, overlay | 2025-12-21 02:00 UTC+1 | Overlay at any zoom | Every cell with known ground is shade. No terrain beyond the visible area's own ground tiles is used. | exact | analytic (REF-56) | the zoom-14 tiles of T-INT-O |
@@ -2884,7 +2884,7 @@ Before the first generation:
 - [x] Accept or reject the open suggestions in this draft.
 - [x] Export this draft to `spec/SPEC.md`, and the decision record to `spec/DECISIONS.md`.
 - [x] Pin the 1057 tiles of B.11 under `spec/testdata/`, with `ATTRIBUTION.md`.
-- [ ] Recompute REF-60 to REF-62 on the reference data of PSUN-8 (B.7).
+- [x] Recompute REF-60 to REF-62 on the reference data of PSUN-8 (B.7).
 - [ ] Have an agent with a fresh context read the whole spec, list its gaps, and fix them.
 - [ ] Have the cases and `spec/cases/README.md` written from Appendix B (TEST-4), review them, and merge them into `main`.
 - [ ] Tag the first implementation `v1-final`, and reduce `main` to `spec/`, the licence and a short README (9.2).

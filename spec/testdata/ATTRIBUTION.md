@@ -8,3 +8,5 @@ These are the elevation tiles of Appendix B.11 of `spec/SPEC.md`: the union of i
 - `manifest.csv`: one row per tile of the union, with the columns `z`, `x`, `y`, `status` (the HTTP status of the answer: 200, or 404 for a tile that is not published, which has no file), `bytes` and `sha256` (of the file, empty for a 404), and `sets` (the sets of B.11 that hold the tile, separated by spaces).
 
 All 1057 tiles answered 200.
+
+`reference-tiles.csv` lists, in the same columns, the 597 tiles of the reference computation of REF-60 to REF-62 (PSUN-8), fetched from the same source on 2026-12-08; `points` instead of `sets` names the observers (`INT` Interlaken, `LAU` Lauterbrunnen). Only 326 of them are pinned here; the list records the data that the reference result was computed on. Tests never read these tiles.
