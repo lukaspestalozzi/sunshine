@@ -1,7 +1,7 @@
 # ref-42-tile-corner
 
 Tile corner in the Lauterbrunnen valley: the point of REF-30, 46.55886° N, 7.91016° E, with only its
-four nearest zoom-12 samples supplied; every other pixel holds the sentinel −10 000 m (README
+four nearest zoom-12 samples supplied; every other pixel holds the sentinel 15 383.5 m (README
 3.6), so reading a wrong pixel fails the case.
 
 **Expected values.** B.5, REF-42 (analytic, from the pinned values): the samples' heights follow

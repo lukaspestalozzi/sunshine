@@ -90,8 +90,7 @@ list with one value per point, in the same order, and each tolerance applies to 
   kind `overlay`) count tile reads: every tile the computation reads, whether the runner serves it or
   a cache filled earlier in the same case does, not only the requests that would reach the network.
 - With `dem = []` the runner serves no pinned tile, and every DEM tile request fails the case, except
-  where the input supplies the data itself (a synthetic tile or sampled pixels, kind `elevation`;
-  synthetic terrain, 2.5) or the kind records the requests (`elevation`, field `tiles`).
+  where the input supplies the data itself (a synthetic tile or sampled pixels, kind `elevation`) or the kind records the requests (`elevation`, field `tiles`).
 
 ### 2.5 Synthetic terrain
 
@@ -198,14 +197,15 @@ for an observer at sea level without terrain (DOM-23). Cases: REF-8 to REF-20.
     within the day, its time is not checked; or `"absent"`: it does not occur within the day (SUN-4);
   - `civil_dawn_between`, `sunrise_between`, `sunset_between`, `civil_dusk_between` (array of two
     times, 2.3): the event occurs within the day, and its first occurrence, rounded to the nearest
-    minute as the app shows it (DOM-33), lies from the first time to the second, both included. No
-    tolerance applies (REF-20's windows);
+    minute as the app shows it (DOM-33), lies from the first time to the second, both included, each
+    end widened by `event_minutes` (SUN-4's ±2 min for REF-20's windows, B.2);
   - `day_length_minutes` (number): the day length of SUN-5, in minutes;
   - `whole_day` (string): `"above"` or `"below"` when neither sunrise nor sunset occurs and the sun is
     above or below the horizon all day (SUN-4), `"neither"` otherwise;
   - `order` (array of event names): these events occur within the day, and their first occurrences
     lie in this chronological order.
-- Tolerance: `event_minutes` (applies to each event given as a time), `day_length_minutes`.
+- Tolerance: `event_minutes` (applies to each event given as a time, and widens each `…_between`
+  window at both ends), `day_length_minutes`.
 
 ### 3.3 `day-steps`
 
@@ -269,7 +269,7 @@ it needs (ELEV-5, ELEV-6, DOM-2, DOM-6). Cases: REF-26 to REF-42.
   - `samples` (array of inline tables `{ tile = "z/x/y", column, row, rgb = "#RRGGBB" }`, columns and
     rows 0–511 from the top left): pixels of pinned tiles copied into the case (REF-42). The runner
     serves the named tiles with these pixels in their colours and every other pixel at the sentinel
-    `#58F000` (−10 000 m), so that reading any other pixel with a weight of 10⁻⁶ or more moves
+    `#BC1780` (15 383.5 m, the highest height that ELEV-2 decodes), so that reading any other pixel with a weight of 10⁻⁶ or more moves
     `elevation_m` by more than its tolerance and fails the case; other tiles are not served (2.4);
   - nothing (`dem = []` and no data field): the runner records the tiles that the app's elevation
     code needs for the position, either by calling the app's function that lists them or by answering

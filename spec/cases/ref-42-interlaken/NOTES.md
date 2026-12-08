@@ -1,7 +1,7 @@
 # ref-42-interlaken
 
 Interlaken: the point of REF-28, 46.6863° N, 7.8632° E, with only its four nearest zoom-12 samples
-supplied; every other pixel holds the sentinel −10 000 m (README 3.6), so reading a wrong pixel
+supplied; every other pixel holds the sentinel 15 383.5 m (README 3.6), so reading a wrong pixel
 fails the case.
 
 **Expected values.** B.5, REF-42 (analytic, from the pinned values): the samples' heights follow
