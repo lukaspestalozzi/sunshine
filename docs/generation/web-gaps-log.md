@@ -89,3 +89,16 @@
 - DEBUG-7: unclear whether switching the check on or returning from a page starts a check; DEBUG-4/5 lines without a profile unspecified (scenarios expect `–`).
 - SHADE-14 reuse SHOULD vs DEBUG-6 example `Reused 50 %`.
 - SET-12 "no computation" proxy weak.
+
+## Test author (web step definitions)
+- Simulated servers are a local HTTPS/2 server behind the browser's HTTP cache (host-resolver rules, per-run openssl certificate); requests observed via context events.
+- Accessible actions on the web: Earlier/Later = slider with Arrow keys; Zoom in/out = focusable map with aria-keyshortcuts and +/-.
+- Screen reader on the web: a test config flag only (browsers cannot report it).
+- 12-hour clock: locale `-u-hc-h12`.
+- Frame interval budget read as no long animation frame during gestures (real time).
+- Drags at one clock instant: zero-duration release has no fling speed.
+- Position without accuracy: coords.accuracy null (no real browser does this).
+- Cancelled "or dropped unsent": only sent-and-cancelled observable.
+- Status answers keep CORS headers (else the page sees a network error).
+- Overlay pixel tolerance: ±1 % opacity plus ±1 rounding.
+- Typeface name may carry " Variable" (Fontsource family name).
