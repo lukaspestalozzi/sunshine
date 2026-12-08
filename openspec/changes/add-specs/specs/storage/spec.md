@@ -66,6 +66,7 @@ Browsed map tiles and browsed elevation tiles MUST each be limited by `Browsed t
 - **AND** the elevation tiles of the set "T-INT-O" are stored on the device
 - **AND** the elevation tiles of the set "T-LAU-O" are stored on the device
 - **AND** the stored last view is 46.6863, 7.8632 at zoom 12
+- **AND** the clock advances by 10.0 s
 - **AND** the app is launched
 - **AND** the app settles
 - **AND** the user taps "settings-button"
@@ -121,6 +122,7 @@ Browsed map tiles and browsed elevation tiles MUST each be limited by `Browsed t
 - **AND** the elevation tiles of the set "T-LAU-O" are stored on the device
 - **AND** the stored setting "Browsed tiles limit" is "128 MiB"
 - **AND** the stored last view is 46.6863, 7.8632 at zoom 12
+- **AND** the clock advances by 10.0 s
 - **AND** the app is launched
 - **AND** the app settles
 - **WHEN** the map is centred on 46.0, 10.0 at zoom 12

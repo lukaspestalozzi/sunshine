@@ -339,12 +339,14 @@ On `304 Not Modified` the stored tile MUST be used and SHALL be fresh again by t
 - **AND** the stored last view is 46.6863, 7.8632 at zoom 12
 - **AND** the app is launched
 - **AND** the app settles
+- **AND** the request "https://tile.opentopomap.org/13/4274/2891.png" carried the header "If-None-Match: \"v1\""
 - **WHEN** the user closes the app
 - **AND** the clock advances by 120.0 s
+- **AND** the recorded requests are cleared
 - **AND** the app is launched
 - **AND** the app settles
-- **THEN** the request "https://tile.opentopomap.org/13/4274/2891.png" was sent 2 times
-- **AND** every request to "tile.opentopomap.org" carried the header "If-None-Match: \"v1\""
+- **THEN** the request "https://tile.opentopomap.org/13/4274/2891.png" was sent 1 times
+- **AND** the request "https://tile.opentopomap.org/13/4274/2891.png" carried the header "If-None-Match: \"v1\""
 
 #### Scenario: A 200 to a revalidation replaces the stored tile
 - **PLATFORMS** @android @ios

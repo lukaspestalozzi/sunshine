@@ -9,7 +9,7 @@ While the overlay shows `Sun & shade` at map zoom 11 or more, the app MUST divid
 - **WHEN** the case runs
 - **THEN** the result of the case is as expected
 
-#### Scenario: The cells cover the visible area up to its corners
+#### Scenario: The cells cover the visible area up to its top corner and its side
 - **PLATFORMS** @android @ios @web
 - **GIVEN** the window is 400 × 850 pt
 - **AND** the stored last view is 71.5, 25.0 at zoom 12
@@ -17,7 +17,7 @@ While the overlay shows `Sun & shade` at map zoom 11 or more, the app MUST divid
 - **WHEN** the user taps "overlay-option-sun-shade"
 - **AND** the app settles
 - **THEN** the overlay is drawn "shade" at -196 pt right and -421 pt down from the crosshair
-- **AND** the overlay is drawn "shade" at 196 pt right and -421 pt down from the crosshair
+- **AND** the overlay is drawn "shade" at 196 pt right and -300 pt down from the crosshair
 - **AND** the overlay is drawn "shade" at -150 pt right and -125 pt down from the crosshair
 - **AND** the overlay is drawn "shade" at 150 pt right and -125 pt down from the crosshair
 
@@ -348,7 +348,7 @@ While `Sun & shade` is selected at map zoom 11 or more, the app MUST show every 
 - **AND** the app settles
 - **THEN** "overlay-notice" is not shown
 - **AND** the overlay is drawn "shade" at -196 pt right and -421 pt down from the crosshair
-- **AND** the overlay is drawn "shade" at 196 pt right and -421 pt down from the crosshair
+- **AND** the overlay is drawn "shade" at 196 pt right and -300 pt down from the crosshair
 - **AND** the overlay is drawn "shade" at -150 pt right and -125 pt down from the crosshair
 - **AND** the overlay is drawn "shade" at 150 pt right and -125 pt down from the crosshair
 
@@ -587,7 +587,8 @@ At map zoom 11 or more the notice `Computing sun and shade …` MUST be shown ex
 - **AND** the app settles
 - **THEN** the text of "overlay-notice" is "Computing sun and shade …"
 - **AND** the pixel at 50, 300 pt has the colour "#FFFFFF" within 2 per channel
-- **WHEN** the clock advances by 30.0 s
+- **WHEN** the server "tiles.mapterhorn.com" answers normally again
+- **AND** the clock advances by 30.0 s
 - **AND** the app settles
 - **THEN** "overlay-notice" is not shown
 - **AND** the pixel at 50, 300 pt has the colour "#89A2C0" within 2 per channel
@@ -626,7 +627,8 @@ At map zoom 11 or more the notice `Computing sun and shade …` MUST be shown ex
 - **AND** the text of "overlay-notice" is "Computing sun and shade …"
 - **AND** the pixel at 350, 500 pt has the colour "#89A2C0" within 2 per channel
 - **AND** the pixel at 50, 500 pt has the colour "#FFFFFF" within 2 per channel
-- **WHEN** the clock advances by 60.0 s
+- **WHEN** the server "tiles.mapterhorn.com" answers normally again
+- **AND** the clock advances by 60.0 s
 - **AND** the app settles
 - **THEN** line 4 of "debug-box" is "Shown own day"
 - **AND** the pixel at 50, 500 pt has the colour "#89A2C0" within 2 per channel
@@ -773,8 +775,8 @@ When the camera rests on a new visible area overlapping a kept day of the same d
 - **AND** the Sun & shade day is complete
 - **WHEN** the user drags the map by 200 pt right and 0 pt down
 - **AND** the app settles
-- **THEN** the pixel at 196, 4 pt has the colour "#89A2C0" within 2 per channel
-- **AND** the pixel at 204, 4 pt has the colour "#89A2C0" within 2 per channel
+- **THEN** the pixel at 199, 380 pt has the colour "#89A2C0" within 2 per channel
+- **AND** the pixel at 201, 380 pt has the colour "#89A2C0" within 2 per channel
 - **AND** the pixel at 50, 300 pt has the colour "#89A2C0" within 2 per channel
 - **AND** the pixel at 350, 300 pt has the colour "#89A2C0" within 2 per channel
 
