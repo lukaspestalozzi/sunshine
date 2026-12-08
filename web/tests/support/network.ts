@@ -18,6 +18,11 @@ export const NET3_HOSTS = [MAP_HOST, DEM_HOST, PHOTON_HOST];
 /** The clock the servers answer on: the world's simulated clock. */
 export interface SimClock {
   now(): number;
+  /**
+   * When the page started the request of this URL that reached the servers now, on the simulated
+   * clock: a request reaches the servers in real time, possibly after the clock has moved on.
+   */
+  startOf?(url: string): number | null;
   /** Resolves once the simulated clock reaches `at` (or at once when it is there). */
   until(at: number): Promise<void>;
   /** Reports a fact that fails the scenario at its end. */
@@ -254,7 +259,7 @@ export class NetworkSim {
     for (const [k, v] of Object.entries(req.headers)) if (!k.startsWith(':') && v !== undefined) headers[k] = Array.isArray(v) ? v.join(', ') : String(v);
     const preflight = req.method === 'OPTIONS' && 'access-control-request-method' in headers;
     const rec: ServerRecord = {
-      id: this.nextId++, host, method: req.method, url, headers, sentAt: this.clock.now(), dueAt: null,
+      id: this.nextId++, host, method: req.method, url, headers, sentAt: (!preflight && this.clock.startOf?.(url)) || this.clock.now(), dueAt: null,
       answeredAt: null, cancelled: false, preflight, done: false, seq: ++this.seq, endSeq: null,
     };
     this.records.push(rec);

@@ -38,6 +38,8 @@ export interface PageRequest {
   failed: string | null;
   fromApp: boolean;
   request: Request;
+  /** The simulated servers have received it (its start time gave theirs). */
+  reached?: boolean;
 }
 
 interface Anim {
@@ -137,6 +139,7 @@ export class World {
   ) {
     this.net = new NetworkSim({
       now: () => this.pageNow,
+      startOf: (url) => this.startOf(url),
       until: (at) => this.until(at),
       violation: (t) => this.violations.push(t),
     });
@@ -536,6 +539,14 @@ export class World {
     if (this.clockLog.length > 5000) this.clockLog.splice(0, 1000);
   }
 
+  /** The start, on the simulated clock, of the app's earliest request of `url` not yet received by the servers. */
+  private startOf(url: string): number | null {
+    const r = this.requests.find((q) => q.fromApp && !q.reached && q.url === url);
+    if (!r) return null;
+    r.reached = true;
+    return r.sentAt;
+  }
+
   private until(at: number): Promise<void> {
     if (this.simNow >= at) return Promise.resolve();
     return new Promise<void>((resolve) => this.waiters.push({ at, resolve }));
@@ -585,6 +596,9 @@ export class World {
       this.jumpTarget = null;
     }
     this.simNow += ms;
+    // Requests the page sent during the jump reach the servers in real time: wait for them, so
+    // that their answers are due in order with the clock (STEPS.md, `the clock advances by …`).
+    await this.requestsReached();
     if (ms > 0 && this.cdp && this.anims.size) {
       for (const [id, a] of [...this.anims]) {
         a.t = Math.min(a.t + ms, a.end);
@@ -595,7 +609,24 @@ export class World {
     const due = this.waiters.filter((w) => w.at <= this.simNow);
     this.waiters = this.waiters.filter((w) => w.at > this.simNow);
     for (const w of due) w.resolve();
-    if (due.length) await sleep(15); // let the answers reach the page
+    if (due.length) await this.answersReceived();
+  }
+
+  /**
+   * After delayed answers fall due: waits in real time until the page has received them, i.e.
+   * until no request of the app is open other than those whose answer is still held, so that an
+   * answer that fires during a jump reaches the app at that time (STEPS.md, `the clock advances
+   * by …`), however busy the machine is. Gives up after 2 s of real time.
+   */
+  private async requestsReached(): Promise<void> {
+    const deadline = Date.now() + 2000;
+    while (this.requests.some((r) => r.fromApp && !r.reached && !r.finished) && Date.now() < deadline) await sleep(5);
+  }
+
+  private async answersReceived(): Promise<void> {
+    const deadline = Date.now() + 2000;
+    do await sleep(15);
+    while (this.busyRequests(true) > 0 && Date.now() < deadline);
   }
 
   /**
