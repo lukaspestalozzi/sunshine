@@ -30,6 +30,9 @@ export interface StepResult {
   held: number;
 }
 
+/** The longest a drawing waits for the compute workers to pause (a job between two pauses), ms. */
+const MAX_PAUSE_WAIT_MS = 20;
+
 function abortError(): Error {
   return Object.assign(new Error('aborted'), { name: 'AbortError' });
 }
@@ -58,6 +61,10 @@ export class OverlayPool {
   }
 
   private reply(m: WorkerReply): void {
+    if (m.type === 'paused') {
+      this.pausedWaiters.get(m.seq)?.();
+      return;
+    }
     if (m.type === 'phase') {
       const a = this.active.get(m.id);
       if (a) a.waiting = m.waiting;
@@ -171,8 +178,10 @@ export class OverlayPool {
    * workers wait at their next chunk of lines: the image the user waits for goes first (PERF-8).
    */
   async raster(view: OverlayView, layers: RasterLayerMessage[], repeat = 1): Promise<{ rgba: Uint8ClampedArray; width: number; height: number; ms: number }> {
-    this.drawing(true);
+    const seq = this.drawing(true);
     try {
+      // The drawing starts once the compute workers have paused, so that it has the processor.
+      await this.allPaused(seq);
       const r = await this.call(this.rasterWorker, { type: 'raster', id: this.next++, view, layers, repeat }, undefined, [], 'raster');
       if (r.type !== 'raster') throw new Error('no image');
       return r;
@@ -181,8 +190,30 @@ export class OverlayPool {
     }
   }
 
-  private drawing(on: boolean): void {
-    for (const w of this.workers) w.postMessage({ type: 'drawing', on } satisfies WorkerRequest);
+  private drawSeq = 0;
+  private readonly pausedWaiters = new Map<number, () => void>();
+
+  /** Tells the compute workers that a drawing starts (`on`, returns its seq) or ends. */
+  private drawing(on: boolean): number {
+    const seq = on ? ++this.drawSeq : 0;
+    for (const w of this.workers) w.postMessage((on ? { type: 'drawing', on, seq } : { type: 'drawing', on }) satisfies WorkerRequest);
+    return seq;
+  }
+
+  /** Resolves once every compute worker has answered drawing start `seq`, or after MAX_PAUSE_WAIT_MS. */
+  private allPaused(seq: number): Promise<void> {
+    return new Promise((resolve) => {
+      let left = this.size;
+      const done = () => {
+        clearTimeout(timer);
+        this.pausedWaiters.delete(seq);
+        resolve();
+      };
+      const timer = setTimeout(done, MAX_PAUSE_WAIT_MS);
+      this.pausedWaiters.set(seq, () => {
+        if (--left === 0) done();
+      });
+    });
   }
 
   /** PERF-11's lookup, timed in the raster worker. */

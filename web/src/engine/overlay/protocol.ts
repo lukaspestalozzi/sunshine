@@ -57,9 +57,10 @@ export type WorkerRequest =
   | { type: 'cancel'; id: number }
   /**
    * An image of a step starts (true) or ends (false) being drawn in the raster worker: the compute
-   * workers wait at their next chunk of lines until no image is being drawn (PERF-8).
+   * workers wait at their next chunk of lines until no image is being drawn (PERF-8). A worker
+   * answers a start with `paused` once it computes nothing (`seq` names the start).
    */
-  | { type: 'drawing'; on: boolean };
+  | { type: 'drawing'; on: boolean; seq?: number };
 
 export type WorkerReply =
   | {
@@ -81,4 +82,6 @@ export type WorkerReply =
   | { type: 'find-day'; id: number; ms: number }
   | { type: 'error'; id: number; message: string; aborted: boolean }
   /** The job started (true) or stopped (false) waiting only for tiles of the tile service. */
-  | { type: 'phase'; id: number; waiting: boolean };
+  | { type: 'phase'; id: number; waiting: boolean }
+  /** The worker computes nothing until the image of drawing start `seq` is drawn (or it has no job). */
+  | { type: 'paused'; seq: number };

@@ -769,19 +769,31 @@ export async function computeGridPart(terrain: Terrain, g: GridGeometry, sun: Ov
       );
     });
   };
+  // Between the phases, as between chunks of lines: the caller can take messages (PERF-8, SHADE-12).
+  const between = async () => {
+    if (opts.pause) await opts.pause();
+    check();
+  };
   const job = new GridJob(terrain, g, sun, opts);
   if (terrain.usesTiles) {
     const keys = job.groundTiles();
-    if (keys.length) await load(keys);
-    check();
+    await between();
+    if (keys.length) {
+      await load(keys);
+      await between();
+    }
   }
   job.readGround();
   const night = job.decided && job.night;
   if (!job.decided) {
+    await between();
     if (terrain.usesTiles) {
       const keys = job.upwindTiles();
-      if (keys.length) await load(keys);
-      check();
+      await between();
+      if (keys.length) {
+        await load(keys);
+        await between();
+      }
     }
     const chunk = opts.chunk ?? 16;
     while (!job.sweep(chunk)) {

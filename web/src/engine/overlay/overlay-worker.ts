@@ -26,6 +26,7 @@ let waiting = false;
 function setWaiting(w: boolean): void {
   if (w === waiting) return;
   waiting = w;
+  if (w) paused();
   if (current >= 0) post({ type: 'phase', id: current, waiting: w });
 }
 const queue: WorkerRequest[] = [];
@@ -41,6 +42,14 @@ class AbortError extends Error {
 /** Images of steps being drawn in the raster worker (`drawing` messages), and the jobs waiting for them. */
 let drawing = 0;
 let waitingForDrawing: (() => void)[] = [];
+/** Drawing starts not answered yet with `paused`: the running job computes. */
+let pausePending: number[] = [];
+
+function paused(): void {
+  for (const seq of pausePending) scope.postMessage({ type: 'paused', seq } satisfies WorkerReply);
+  pausePending = [];
+}
+
 /** A computation yields to the worker's messages after computing this long (ms). */
 const YIELD_MS = 2;
 /** The longest a job waits for drawings, in case an end of one never arrives (ms). */
@@ -66,6 +75,7 @@ function pause(): Promise<void> {
         resolve();
         return;
       }
+      paused();
       const timer = setTimeout(drawingsDone, MAX_DRAWING_WAIT_MS);
       waitingForDrawing.push(() => {
         clearTimeout(timer);
@@ -92,7 +102,15 @@ scope.onmessage = (e: MessageEvent<WorkerRequest>) => {
   }
   if (m.type === 'drawing') {
     drawing = Math.max(0, drawing + (m.on ? 1 : -1));
-    if (drawing === 0) drawingsDone();
+    if (drawing === 0) {
+      paused();
+      drawingsDone();
+    } else if (m.on && m.seq !== undefined) {
+      // A job that computes answers at its next pause; one that waits for tiles or for a
+      // drawing, or none, at once.
+      pausePending.push(m.seq);
+      if (current < 0 || waiting || waitingForDrawing.length > 0) paused();
+    }
     return;
   }
   queue.push(m);
@@ -111,6 +129,8 @@ async function drain(): Promise<void> {
     current = job.id;
     waiting = false;
     try {
+      // A job does not start while an image is being drawn (PERF-8).
+      if (drawing > 0) await pause();
       if (job.type === 'step') await step(job);
       else if (job.type === 'agree') await agree(job);
       else if (job.type === 'find-day') findDay(job);
@@ -121,6 +141,7 @@ async function drain(): Promise<void> {
     }
     cancelled.delete(job.id);
     current = -1;
+    paused();
   }
   running = false;
 }
@@ -146,7 +167,8 @@ async function step(job: Extract<WorkerRequest, { type: 'step' }>): Promise<void
       // A line at a time, yielding every YIELD_MS: a cancel or a drawing waits at most that long.
       chunk: 1,
       pause: async () => {
-        if (performance.now() - lastYield < YIELD_MS) return;
+        // While an image is drawn, every pause waits for it; else one every YIELD_MS.
+        if (drawing === 0 && performance.now() - lastYield < YIELD_MS) return;
         await pause();
         lastYield = performance.now();
         if (cancelled.has(job.id)) throw new AbortError();
