@@ -1,0 +1,63 @@
+// Temporary adapter (UI implementer, see docs/generation/web-ui-needs.md): the page's elevation tile
+// service like engine/elevation.ts, but its requests to Mapterhorn run on the page's main thread
+// (limits of NET-5 and WEB-22, pauses of NET-11, time limits of NET-6 on the page clock, SEAMS.md 2),
+// and the page counts the requests in progress (the tests' `activity()`: waiting for a server is
+// not computing).
+
+import { PortProvider, TileClient } from '../engine/tile-client';
+import { MapterhornSource } from '../platform/mapterhorn';
+import type { AdapterFromWorker, AdapterToWorker } from './tile-worker-adapter';
+
+export class ElevationAdapter {
+  readonly worker: Worker;
+  readonly client: TileClient;
+  private readonly provider: PortProvider;
+  private readonly source: MapterhornSource;
+  onSlowedChange: ((slowed: boolean) => void) | null = null;
+  /** Requests to Mapterhorn waiting or in progress. */
+  inFlight = 0;
+
+  constructor() {
+    // Raw bytes on the main thread; the worker decodes them.
+    this.source = new MapterhornSource(
+      undefined,
+      undefined,
+      async (bytes) => ({ rgba: bytes as unknown as Uint8ClampedArray, width: 0, height: 0 }),
+      (slowed) => this.onSlowedChange?.(slowed),
+    );
+    this.worker = new Worker(new URL('./tile-worker-adapter.ts', import.meta.url), { type: 'module', name: 'elevation-tiles' });
+    this.worker.onmessage = (e: MessageEvent<AdapterFromWorker>) => {
+      if (e.data.type === 'fetch') void this.fetch(e.data.id, e.data.key);
+    };
+    this.provider = new PortProvider(this.connect());
+    this.client = new TileClient(this.provider, { maxTiles: 8 });
+  }
+
+  private async fetch(id: number, key: string): Promise<void> {
+    this.inFlight++;
+    let reply: AdapterToWorker;
+    try {
+      const r = await this.source.fetch(key);
+      if (r.status === 'ok') {
+        const body = r.rgba as unknown as Uint8Array;
+        reply = { type: 'fetched', id, status: 'ok', body };
+      } else if (r.status === 'not-published') reply = { type: 'fetched', id, status: 'not-published' };
+      else reply = { type: 'fetched', id, status: 'failed', reason: r.reason };
+    } catch (e) {
+      reply = { type: 'fetched', id, status: 'failed', reason: String(e) };
+    } finally {
+      this.inFlight--;
+    }
+    this.worker.postMessage(reply);
+  }
+
+  connect(): MessagePort {
+    const ch = new MessageChannel();
+    this.worker.postMessage({ type: 'port', port: ch.port2 } satisfies AdapterToWorker, [ch.port2]);
+    return ch.port1;
+  }
+
+  stats(): Promise<{ held: number; max: number }> {
+    return this.provider.stats();
+  }
+}

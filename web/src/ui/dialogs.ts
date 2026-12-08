@@ -13,13 +13,35 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', testid = ''
 export interface OpenDialog {
   /** Closes the dialog as `Cancel` does. */
   cancel(): void;
+  /** Closes it as `Cancel` does when the browser went back already. */
+  closeWithoutHistory(): void;
   readonly el: HTMLElement;
 }
 
 let current: OpenDialog | null = null;
+/** History entries of dialogs closed by the app whose `popstate` is still to come. */
+let ignorePops = 0;
 
 export function openDialog(): OpenDialog | null {
   return current;
+}
+
+/**
+ * The browser's back closes an open dialog as `Cancel` does (UI-2, WEB-9): each dialog adds a
+ * history entry. Returns true when the `popstate` was the dialog's (handled here).
+ */
+export function dialogPopState(): boolean {
+  if (ignorePops > 0) {
+    ignorePops--;
+    return true;
+  }
+  if (current) {
+    const d = current;
+    current = null;
+    d.closeWithoutHistory();
+    return true;
+  }
+  return false;
 }
 
 function frame(root: HTMLElement, testid: string, title: string | null, onCancel: () => void): { scrim: HTMLDivElement; box: HTMLDivElement; close: () => void } {
@@ -37,10 +59,20 @@ function frame(root: HTMLElement, testid: string, title: string | null, onCancel
   }
   scrim.append(box);
   const prevFocus = document.activeElement as HTMLElement | null;
-  const close = () => {
+  history.pushState({ sunshineDialog: testid }, '');
+  let closed = false;
+  const remove = () => {
+    if (closed) return false;
+    closed = true;
     scrim.remove();
     if (current?.el === box) current = null;
     prevFocus?.focus?.({ preventScroll: true });
+    return true;
+  };
+  const close = () => {
+    if (!remove()) return;
+    ignorePops++;
+    history.back();
   };
   scrim.addEventListener('click', (e) => {
     if (e.target === scrim) {
@@ -54,6 +86,9 @@ function frame(root: HTMLElement, testid: string, title: string | null, onCancel
     cancel: () => {
       close();
       onCancel();
+    },
+    closeWithoutHistory: () => {
+      if (remove()) onCancel();
     },
   };
   return { scrim, box, close };

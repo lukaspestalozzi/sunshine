@@ -97,7 +97,13 @@ export const CAMERA_ANIMATION_MS = 300;
 
 export class MapView {
   readonly map: MapLibreMap;
-  private pendingTap: { x: number; y: number; at: number; timer: ReturnType<typeof setTimeout> } | null = null;
+  private pendingTap: {
+    x: number;
+    y: number;
+    at: number;
+    timer: ReturnType<typeof setTimeout> | null;
+    before: { center: LngLat; zoom: number } | null;
+  } | null = null;
   private down: { x: number; y: number; id: number; at: number } | null = null;
   private tapCandidate: { x: number; y: number } | null = null;
   private pinch: { dist: number; zoom: number; anchor: LngLat } | null = null;
@@ -302,17 +308,29 @@ export class MapView {
     const now = Date.now();
     const p = this.pendingTap;
     if (p && now - p.at <= DOUBLE_TAP_MS && Math.hypot(px - p.x, py - p.y) < 40) {
-      clearTimeout(p.timer);
+      if (p.timer !== null) clearTimeout(p.timer);
       this.pendingTap = null;
-      this.zoomAbout(px, py, 1);
+      if (p.before) {
+        // Under reduce motion the first tap centred at once: a double tap does not centre (MAP-8),
+        // so the camera goes back and zooms about the tapped point.
+        this.map.jumpTo({ center: p.before.center, zoom: p.before.zoom });
+        this.zoomAbout(p.x, p.y, 1);
+      } else this.zoomAbout(px, py, 1);
       return;
     }
-    if (p) clearTimeout(p.timer);
+    if (p?.timer) clearTimeout(p.timer);
+    if (this.opts.reducedMotion()) {
+      // Under reduce motion the tap centres at once (UI-52); a second tap may still make a double tap.
+      const before = { center: this.map.getCenter(), zoom: this.map.getZoom() };
+      this.opts.onTap(px, py);
+      this.pendingTap = { x: px, y: py, at: now, timer: null, before };
+      return;
+    }
     const timer = setTimeout(() => {
       this.pendingTap = null;
       this.opts.onTap(px, py);
     }, DOUBLE_TAP_MS);
-    this.pendingTap = { x: px, y: py, at: now, timer };
+    this.pendingTap = { x: px, y: py, at: now, timer, before: null };
   }
 
   /** Zooms by `delta` levels about a point of the map, keeping that point in place (MAP-1). */

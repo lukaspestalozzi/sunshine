@@ -12,7 +12,8 @@ import { LocationController } from '../app/location';
 import { PointModel } from '../app/point';
 import { elevationReadLog } from '../app/debug';
 import { resolutionOf } from '../app/settings';
-import { Elevation } from '../engine/elevation';
+import type { Elevation } from '../engine/elevation';
+import { ElevationAdapter } from '../app/elevation-adapter';
 import { HorizonService } from '../engine/horizon-service';
 import { chooseLayout, stack, sunLineLength, type Insets, type Rect, type StackItem } from './geometry';
 import { icon, setIcon } from './icons';
@@ -100,6 +101,8 @@ export class MapScreen {
   readonly point: PointModel;
   readonly location: LocationController;
   readonly elevation: Elevation | null;
+  /** The elevation tile service's requests in progress (the tests' activity, SEAMS.md). */
+  elevationAdapter: ElevationAdapter | null = null;
   readonly horizons: HorizonService | null;
   overlay: OverlayController;
   // graphics
@@ -178,9 +181,11 @@ export class MapScreen {
     let elevation: Elevation | null = null;
     let horizons: HorizonService | null = null;
     try {
-      elevation = new Elevation();
+      const adapter = new ElevationAdapter();
+      adapter.onSlowedChange = (slowed) => this.setSlowed('elevation', slowed);
+      this.elevationAdapter = adapter;
+      elevation = adapter as unknown as Elevation;
       horizons = new HorizonService(elevation);
-      elevation.onSlowedChange = (slowed) => this.setSlowed('elevation', slowed);
     } catch {
       elevation = null;
     }
@@ -609,7 +614,7 @@ export class MapScreen {
       progress = this.overlay.progress() ?? 0;
     } else {
       strip = this.point.strip(steps, this.moving);
-      progress = this.point.horizonStatus === 'computing' ? 0 : 100;
+      progress = this.point.horizonStatus === 'done' ? 100 : 0;
     }
     this.tape.setStates(strip);
 

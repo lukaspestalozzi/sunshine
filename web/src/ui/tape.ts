@@ -4,7 +4,7 @@
 // arrow keys and the accessible actions `Earlier` and `Later`.
 
 import { hhmm } from '../core/format';
-import { offsetMinutes, offsetText, wallOf, type Day } from '../core/time';
+import { wallOf, type Day } from '../core/time';
 import type { StepState } from './overlay-contract';
 
 const HOUR = 3_600_000;
@@ -91,7 +91,7 @@ export class TimeTape {
     const n = Math.ceil((day.end - day.start) / stepMs);
     this.stepTimes = Array.from({ length: n }, (_, k) => day.start + k * stepMs);
     this.states = this.stepTimes.map(() => 'not computed');
-    this.el.dataset.hourLabels = this.hourLabels().join(', ');
+    this.el.dataset.hourLabels = JSON.stringify(this.hourLabels());
     this.invalidate();
   }
 
@@ -116,9 +116,6 @@ export class TimeTape {
       this.invalidate();
     }
     this.el.setAttribute('aria-valuetext', hhmm(t, this.zone));
-    this.el.setAttribute('aria-valuenow', String(Math.round((t - this.day.start) / 60_000)));
-    this.el.setAttribute('aria-valuemin', '0');
-    this.el.setAttribute('aria-valuemax', String(Math.round((this.day.end - this.day.start) / 60_000)));
   }
 
   setSize(width: number, height: number): void {
@@ -134,12 +131,9 @@ export class TimeTape {
     return out;
   }
 
+  /** The drawn states for the tests (UI-54, SEAMS.md): `[[epoch ms, state], …]`. */
   private expose(): void {
-    const list = this.stepTimes.map((t, i) => {
-      const off = offsetText(offsetMinutes(t, this.zone));
-      return { t, time: hhmm(t, this.zone), offset: off, state: this.states[i] ?? 'not computed' };
-    });
-    this.strip.dataset.steps = JSON.stringify(list);
+    this.strip.dataset.steps = JSON.stringify(this.stepTimes.map((t, i) => [t, this.states[i] ?? 'not computed']));
   }
 
   // ------------------------------------------------------------------ geometry
@@ -180,7 +174,7 @@ export class TimeTape {
       if (e.button !== 0 && e.pointerType === 'mouse') return;
       this.stopFling();
       el.setPointerCapture?.(e.pointerId);
-      this.drag = { id: e.pointerId, x0: e.clientX, view0: this.view, moved: false, samples: [{ x: e.clientX, t: Date.now() }] };
+      this.drag = { id: e.pointerId, x0: e.clientX, view0: this.view, moved: false, samples: [{ x: e.clientX, t: performance.now() }] };
       this.opts.onGesture?.();
       e.preventDefault();
     });
@@ -190,8 +184,8 @@ export class TimeTape {
       const dx = e.clientX - d.x0;
       if (!d.moved && Math.abs(dx) < 4) return;
       d.moved = true;
-      d.samples.push({ x: e.clientX, t: Date.now() });
-      if (d.samples.length > 6) d.samples.shift();
+      d.samples.push({ x: e.clientX, t: performance.now() });
+      if (d.samples.length > 8) d.samples.shift();
       this.moveTo(d.view0 - dx / PT_PER_MS);
     });
     const end = (e: PointerEvent) => {
@@ -208,11 +202,13 @@ export class TimeTape {
         this.invalidate();
         return;
       }
-      d.samples.push({ x: e.clientX, t: Date.now() });
-      const a = d.samples[0];
+      d.samples.push({ x: e.clientX, t: performance.now() });
+      // The speed of the last 60 ms; movements all at one instant, or held still, have none.
       const b = d.samples[d.samples.length - 1];
-      const dt = Math.max(1, b.t - a.t);
-      const v = ((b.x - a.x) / dt) * 1000; // pt per s
+      const recent = d.samples.filter((s) => b.t - s.t <= 60);
+      const a = recent[0];
+      const dt = b.t - a.t;
+      const v = dt > 0 ? ((b.x - a.x) / dt) * 1000 : 0; // pt per s
       if (e.type === 'pointerup' && Math.abs(v) > 50) this.startFling(v);
       else {
         this.view = this.clampView(this.selected);
@@ -277,7 +273,7 @@ export class TimeTape {
   // ------------------------------------------------------------------ drawing
 
   private invalidate(): void {
-    this.el.dataset.needleTime = String(Math.round(this.view));
+    this.needle.dataset.time = String(Math.round(this.view));
     if (this.dirty) return;
     this.dirty = true;
     queueMicrotask(() => {

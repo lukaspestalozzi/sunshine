@@ -6,16 +6,15 @@ import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
 import '@fontsource-variable/atkinson-hyperlegible-mono/wght.css';
 import './ui/styles.css';
 import { App, type Page } from './app/app';
-import { elevationReadLog } from './app/debug';
 import { chosenZoom, type Entry } from './app/places';
 import { SearchService } from './app/search';
 import { WakeLock, wakeLockAvailable } from './app/wakelock';
 import { HORIZON_TEST_PROFILE } from './app/test-horizon';
 import { dateOf, instantOfWall, wallOf } from './core/time';
-import { clockDialog, dateDialog, openDialog } from './ui/dialogs';
+import { clockDialog, dateDialog, dialogPopState, openDialog } from './ui/dialogs';
 import { MapScreen } from './ui/map-screen';
-import { mapTileLimiter } from './ui/map-view';
 import { resetMeasure } from './ui/text';
+import { installTestHooks } from './ui/test-hooks';
 import { overlayFactory } from './ui/overlay-factory';
 import { CustomPage } from './ui/pages/custom-page';
 import { SearchPage } from './ui/pages/search-page';
@@ -133,14 +132,13 @@ function openPage(page: Exclude<Page, 'map'>): void {
     const c = screen.camera();
     app.pageArea = { lat: c.lat, lon: c.lon, zoom: c.zoom, width: window.innerWidth, height: window.innerHeight };
   }
-  openDialog()?.cancel();
   stack.push(page);
   history.pushState({ sunshine: stack.length }, '');
   show(page);
 }
 
 window.addEventListener('popstate', () => {
-  openDialog()?.cancel();
+  if (dialogPopState()) return;
   if (stack.length > 1) stack.pop();
   show(stack[stack.length - 1]);
 });
@@ -222,45 +220,4 @@ screen.map.once('load', () => {
   mapLoaded = true;
 });
 
-const moves = { start: 0, end: 0, frames: 0, moving: false };
-screen.map.on('movestart', () => {
-  moves.start = Date.now();
-  moves.end = moves.start;
-  moves.frames = 0;
-  moves.moving = true;
-});
-screen.map.on('move', () => {
-  moves.frames++;
-  moves.end = Date.now();
-});
-screen.map.on('moveend', () => {
-  moves.end = Date.now();
-  moves.moving = false;
-});
-
-(window as unknown as { __sunshineTest: unknown }).__sunshineTest = {
-  firstFrameShown: () => fontsReady && mapLoaded,
-  camera: () => {
-    const c = screen.camera();
-    return { lat: c.lat, lon: c.lon, zoom: c.zoom, bearing: screen.map.getBearing(), pitch: screen.map.getPitch() };
-  },
-  setCamera: (lat: number, lon: number, zoom: number) => screen.jumpTo(lat, lon, zoom, false),
-  lastCameraMove: () => ({ start: moves.start, end: moves.end, frames: moves.frames }),
-  mapTilesDrawn: () => screen.view.tilesDrawn(),
-  elevationTileReads: () => elevationReadLog.map((r) => r.key),
-  /** Diagnostics of the request limiters (not used by the steps). */
-  limits: () => {
-    const l = mapTileLimiter as unknown as { active: number; waiting: number; slowed: boolean; starts: number[] };
-    return { map: { active: l.active, waiting: l.waiting, slowed: l.slowed, starts: l.starts.length }, slowed: app.slowed };
-  },
-  activity: () => ({
-    computing:
-      screen.point.horizonStatus === 'computing' ||
-      screen.point.altitude.kind === 'loading' ||
-      search.busy ||
-      moves.moving ||
-      screen.overlay.computing(),
-    backgroundDay: screen.overlay.backgroundDay(),
-    agreementCheck: screen.overlay.agreementCheck(),
-  }),
-};
+installTestHooks(app, screen, search, () => fontsReady && mapLoaded);
