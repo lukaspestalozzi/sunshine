@@ -60,8 +60,18 @@ Step('the accessible role of {string} is {string}', async ({ world }, id: string
 });
 
 Step('the accessible value of {string} is {string}', async ({ world }, id: string, value: string) => {
+  // What screen readers read: for a range widget its value text (aria-valuetext, which ARIA says
+  // assistive technologies render instead of aria-valuenow) when it has one, else the AX value
+  // (aria-valuenow, a text field's content). Chromium's DevTools protocol does not report
+  // aria-valuetext (its AX property `valuetext` is empty or the number), so it is read from the
+  // element, only for the range roles that support it.
   const n = await axNode(world, id);
-  const got = n?.value?.value === undefined ? '' : String(n.value.value);
+  const RANGE = ['slider', 'spinbutton', 'progressbar', 'scrollbar', 'meter'];
+  const valueText = RANGE.includes(String(n?.role?.value))
+    ? await world.requirePage().evaluate((sid) => document.querySelector(`[data-testid="${sid}"]`)?.getAttribute('aria-valuetext')?.trim() ?? '', id)
+    : '';
+  const raw = valueText !== '' ? valueText : n?.value?.value;
+  const got = raw === undefined ? '' : String(raw);
   check(!!n && !n.ignored && got === value, `the accessible value of "${id}" is ${JSON.stringify(got)}, not ${JSON.stringify(value)}`);
 });
 
