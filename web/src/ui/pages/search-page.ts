@@ -95,7 +95,7 @@ export class SearchPage {
   opened(): void {
     this.field.value = '';
     this.d.service.reset();
-    this.render();
+    this.changedText();
     this.field.focus({ preventScroll: true });
     this.content.scrollTop = 0;
   }

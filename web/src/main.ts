@@ -232,4 +232,4 @@ screen.map.once('render', () => {
   mapLoaded = true;
 });
 
-installTestHooks(app, screen, search, () => fontsReady && mapLoaded);
+installTestHooks(app, screen, search, () => fontsReady && mapLoaded && (screen.location.ready || document.visibilityState !== 'visible'));

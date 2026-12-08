@@ -40,7 +40,6 @@ export class LocationController {
   private watchId: number | null = null;
   private visible = false;
   private oldTimer: ReturnType<typeof setTimeout> | null = null;
-  private lastAccepted = -Infinity;
   /** Positions received since launch while visible. */
   freshCount = 0;
   private permission: PermissionStatus | null = null;
@@ -54,20 +53,30 @@ export class LocationController {
   /** Reads the current access without asking (LOC-7). */
   async readAccess(): Promise<Access> {
     try {
-      if (!this.permission) {
-        this.permission = await navigator.permissions.query({ name: 'geolocation' });
-        this.permission.onchange = () => {
-          this.access = this.permission!.state as Access;
-          this.syncWatch();
-          this.host.changed();
-        };
-      }
-      this.access = this.permission.state as Access;
+      const status = await navigator.permissions.query({ name: 'geolocation' });
+      if (this.permission) this.permission.onchange = null;
+      this.permission = status;
+      status.onchange = () => {
+        this.access = status.state as Access;
+        if (this.access === 'granted') for (const r of this.grantedWaiters.splice(0)) r();
+        this.syncWatch();
+        this.host.changed();
+      };
+      this.access = status.state as Access;
     } catch {
       this.access = 'unknown';
     }
     return this.access;
   }
+
+  /** Pending asks that end when the access becomes allowed (the prompt's answer, LOC-5). */
+  private grantedWaiters: (() => void)[] = [];
+  private lastStamp: string | null = null;
+
+  /** The device reported its location as switched off (WEB-13: the position unavailable). */
+  private locationOff = false;
+  /** The first reading of the access at launch is done (and the updates started when allowed). */
+  ready = false;
 
   /** The map screen became visible or hidden (LOC-15, WEB-13). */
   async setVisible(visible: boolean): Promise<void> {
@@ -77,7 +86,17 @@ export class LocationController {
       // A fresh position kept while hidden turns old 30 s after the return at the latest (LOC-12).
       if (this.position?.fresh) this.armOld(FRESH_MS);
       await this.readAccess();
-      if (!this.visible) return;
+      if (!this.visible) {
+        this.ready = true;
+        return;
+      }
+      this.syncWatch();
+      // One more round trip to the browser, so that the updates are registered before the map
+      // screen counts as shown.
+      if (this.watchId !== null) await this.readAccess().then(() => this.syncWatch());
+      this.ready = true;
+      this.host.changed();
+      return;
     } else if (this.oldTimer) {
       clearTimeout(this.oldTimer);
       this.oldTimer = null;
@@ -112,6 +131,7 @@ export class LocationController {
   }
 
   private watchError(e: GeolocationPositionError): void {
+    if (e.code === e.POSITION_UNAVAILABLE) this.locationOff = true;
     if (e.code === e.PERMISSION_DENIED) {
       this.access = 'denied';
       this.stopWatch();
@@ -122,10 +142,12 @@ export class LocationController {
 
   private received(p: GeolocationPosition): void {
     if (!this.visible) return;
+    // The same position delivered again (same time stamp) is not a new one.
+    const stamp = `${p.timestamp}/${p.coords.latitude}/${p.coords.longitude}/${p.coords.accuracy}`;
+    if (stamp === this.lastStamp) return;
+    this.lastStamp = stamp;
     const now = Date.now();
-    // At most one position per second (LOC-15).
-    if (now - this.lastAccepted < 1000 && this.position?.fresh) return;
-    this.lastAccepted = now;
+    this.locationOff = false;
     const acc = p.coords.accuracy;
     this.position = {
       lat: p.coords.latitude,
@@ -154,26 +176,25 @@ export class LocationController {
 
   /** A tap of the location button (LOC-3 to LOC-10, WEB-13). */
   async tap(): Promise<void> {
-    await this.readAccess();
+    // With access already known to be allowed the button reacts at once (PERF-2); the access is
+    // read again in any case (LOC-7).
     if (this.access === 'granted') {
       this.tapWithAccess();
+      void this.readAccess().then(() => this.syncWatch());
       return;
     }
-    if (this.access === 'denied') {
-      // Refused for good: the browser answers without a prompt (LOC-5).
-      this.refusedForGood();
-      return;
-    }
-    // Not allowed yet: ask (the browser's own prompt, LOC-4).
+    // Asking for a position reads the access and, when it is not decided, asks (LOC-4, LOC-7).
     const answer = await this.ask();
     if (answer === 'granted') {
       this.tapWithAccess();
-    } else if (answer === 'unavailable') {
-      this.switchedOff();
-    } else {
-      if ((await this.readAccess()) === 'denied') this.refusedForGood();
-      // Refused but not remembered: nothing else happens (LOC-5).
+      return;
     }
+    if (answer === 'unavailable') {
+      this.switchedOff();
+      return;
+    }
+    // Refused: for good when the browser remembers it (WEB-13, LOC-5); otherwise nothing happens.
+    if ((await this.readAccess()) === 'denied') this.refusedForGood();
   }
 
   /** Asks for access by asking for a position (LOC-4, LOC-6). */
@@ -181,6 +202,11 @@ export class LocationController {
     const geo = this.geo;
     if (!geo) return Promise.resolve('refused');
     return new Promise((resolve) => {
+      // Allowed without a position yet: the permission's change answers (no position may come).
+      this.grantedWaiters.push(() => {
+        this.access = 'granted';
+        resolve('granted');
+      });
       geo.getCurrentPosition(
         () => {
           this.access = 'granted';
@@ -213,6 +239,10 @@ export class LocationController {
 
   private tapWithAccess(): void {
     this.syncWatch();
+    if (this.locationOff) {
+      this.switchedOff();
+      return;
+    }
     const before = this.state;
     if (before === 'ready' && this.position?.fresh) {
       this.host.centreOn(this.position.lat, this.position.lon);

@@ -166,6 +166,8 @@ export class MapScreen {
     const s = app.s;
     // Start view (MAP-5).
     const start = s.startAt === 'Alps overview' || !s.lastView ? ALPS : s.lastView;
+    // MAP-5's move to the first position follows `Start at` as it was at launch.
+    const startAtLaunch = s.startAt;
     this.el.append(this.mapEl);
     this.mapEl.tabIndex = 0;
     this.mapEl.setAttribute('role', 'application');
@@ -200,7 +202,7 @@ export class MapScreen {
       notice: (t) => this.showNotice(t),
       changed: () => app.changed(),
       firstFresh: (p) => {
-        if (app.s.startAt === 'My location' && !this.userMoved && !this.startMoveDone) {
+        if (startAtLaunch === 'My location' && !this.userMoved && !this.startMoveDone) {
           this.startMoveDone = true;
           this.view.jumpTo(p.lat, p.lon);
         }

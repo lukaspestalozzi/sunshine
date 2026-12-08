@@ -113,3 +113,9 @@ What the map screen must call or provide:
 - UI-16, "800 × 360 pt, Sun & shade, the status card without a notice at y 64–98": selecting
   `Sun & shade` rounds 01:03 to the step 01:05 (TIME-13); the sun line points to the sun's azimuth
   at 01:05 (22.4°), the scenario expects 21.3°.
+- LOC-3/7/10/11/12/14/15 (6 scenarios, e.g. "A position without a reported accuracy has no
+  circle", "The next fresh position turns the dot red at the new position"): the app starts at the
+  Alps overview (46.8182° N, 8.2275° E, zoom 10, DOM-4); the reported positions near Interlaken
+  (7.86°–7.88° E) lie about 500 pt west of the crosshair, outside the 400 pt window, so
+  `"position-dot" is shown` fails although the dot is drawn at the right place. Expected: shown;
+  actual: off-screen.
