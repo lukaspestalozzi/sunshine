@@ -17,6 +17,15 @@ describe('selected day (DOM-17, REF-22)', () => {
     expect(d.start).toBe(Date.UTC(2025, 11, 20, 23, 0));
   });
 
+  it('starts at local midnight to the second where the offset has seconds (Monrovia, −0:44:30 until 1972)', () => {
+    const zone = 'Africa/Monrovia';
+    const d = dayOf(parseDate('1960-01-01'), zone);
+    expect(d.start).toBe(Date.UTC(1960, 0, 1, 0, 44, 30));
+    expect(d.end - d.start).toBe(24 * H);
+    const w = wallOf(d.start, zone);
+    expect([w.year, w.month, w.day, w.hour, w.minute, w.second]).toEqual([1960, 1, 1, 0, 0, 0]);
+  });
+
   it('has the step counts of DOM-19 for every step size', () => {
     const table: Record<number, [number, number, number]> = {
       5: [288, 276, 300], 10: [144, 138, 150], 15: [96, 92, 100], 20: [72, 69, 75], 30: [48, 46, 50],

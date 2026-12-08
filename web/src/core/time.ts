@@ -56,12 +56,20 @@ export function wallOf(instant: number, zone: string): Wall {
   return w;
 }
 
-/** The zone's UTC offset at an instant, in whole minutes (positive east of Greenwich). */
-export function offsetMinutes(instant: number, zone: string): number {
+/**
+ * The zone's UTC offset at an instant, in seconds (positive east of Greenwich): exact, also for
+ * the offsets with seconds that some zones had before 1972 (e.g. Africa/Monrovia, −0:44:30).
+ */
+export function offsetSeconds(instant: number, zone: string): number {
   const whole = Math.floor(instant / 1000) * 1000;
   const w = wallOf(whole, zone);
   const naive = Date.UTC(w.year, w.month - 1, w.day, w.hour, w.minute, w.second);
-  return Math.round((naive - whole) / MIN);
+  return Math.round((naive - whole) / 1000);
+}
+
+/** The zone's UTC offset at an instant, to the nearest minute, for texts (DOM-18). */
+export function offsetMinutes(instant: number, zone: string): number {
+  return Math.round(offsetSeconds(instant, zone) / 60);
 }
 
 /** A calendar date. */
@@ -97,17 +105,17 @@ export function dateOf(instant: number, zone: string): CalendarDate {
  */
 export function instantOfWall(d: CalendarDate, hour: number, minute: number, second = 0, zone: string): number {
   const naive = Date.UTC(d.year, d.month - 1, d.day, hour, minute, second);
-  const before = offsetMinutes(naive - DAY, zone);
-  const after = offsetMinutes(naive + DAY, zone);
+  const before = offsetSeconds(naive - DAY, zone);
+  const after = offsetSeconds(naive + DAY, zone);
   const candidates: number[] = [];
   for (const o of before === after ? [before] : [before, after]) {
-    const instant = naive - o * MIN;
-    if (offsetMinutes(instant, zone) === o) candidates.push(instant);
+    const instant = naive - o * 1000;
+    if (offsetSeconds(instant, zone) === o) candidates.push(instant);
   }
   if (candidates.length) return Math.min(...candidates);
   // A time in a gap: read with the offset before the gap, it lies after the transition, where the
   // clock shows the wall time moved forward by the length of the gap.
-  return naive - before * MIN;
+  return naive - before * 1000;
 }
 
 /** The selected day of a date (DOM-17): [00:00 of the date, 00:00 of the next date) on the real timeline. */
