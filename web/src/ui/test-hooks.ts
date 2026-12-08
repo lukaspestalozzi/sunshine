@@ -11,7 +11,6 @@ import type { App } from '../app/app';
 import { elevationReadLog } from '../app/debug';
 import { altitudeIfHeld } from '../engine/altitude';
 import { PortProvider, TileClient } from '../engine/tile-client';
-import type { SearchService } from '../app/search';
 import type { MapScreen } from './map-screen';
 import { mapTileLimiter } from './map-view';
 import type { StepState } from './overlay-contract';
@@ -28,14 +27,14 @@ function withoutZoom(base: TileClient, zoom: number): Terrain {
   return {
     usesTiles: true,
     tilesFor: (z, lat, lon) => base.tilesFor(z, lat, lon),
-    load: (keys) => base.load(keys.filter((k) => !k.startsWith(`${zoom}/`))),
+    load: (keys, signal) => base.load(keys.filter((k) => !k.startsWith(`${zoom}/`)), signal),
     heightAt: (z, lat, lon) => (z === zoom ? null : base.heightAt(z, lat, lon)),
     heightAtMerc: (z, mx, my, wanted) => (z === zoom ? NaN : base.heightAtMerc(z, mx, my, wanted)),
     missingBetween: (z, mx0, my0, mx1, my1) => z === zoom || base.missingBetween(z, mx0, my0, mx1, my1),
   };
 }
 
-export function installTestHooks(app: App, screen: MapScreen, search: SearchService, ready: () => boolean): void {
+export function installTestHooks(app: App, screen: MapScreen, ready: () => boolean): void {
   // The start view is the first camera move, shown at once (UI-8: no animation at launch).
   const moves = { start: Date.now(), end: Date.now(), frames: 1, moving: false, any: true };
   screen.map.on('movestart', () => {
@@ -55,10 +54,7 @@ export function installTestHooks(app: App, screen: MapScreen, search: SearchServ
   });
 
   let timingClient: TileClient | null = null;
-  const client = () => {
-    if (!timingClient && screen.elevation) timingClient = new TileClient(new PortProvider(screen.elevation.connect()), { maxTiles: 64 });
-    return timingClient;
-  };
+  const client = () => (timingClient ??= new TileClient(new PortProvider(screen.elevation.connect()), { maxTiles: 64 }));
 
   const timed = async (name: string): Promise<number> => {
     const c = screen.camera();
@@ -67,10 +63,8 @@ export function installTestHooks(app: App, screen: MapScreen, search: SearchServ
     const profile = screen.point.profile;
     switch (name) {
       case 'the altitude at the crosshair': {
-        const el = screen.elevation;
-        if (!el) throw new Error('no elevation tiles');
         const t0 = realNow();
-        altitudeIfHeld(el.client, c.lat, c.lon);
+        altitudeIfHeld(screen.elevation.client, c.lat, c.lon);
         return realNow() - t0;
       }
       case 'the sun position, events and day length for a new time or location': {
@@ -104,7 +98,6 @@ export function installTestHooks(app: App, screen: MapScreen, search: SearchServ
       case 'the horizon at the crosshair':
       case 'the horizon at the crosshair with the elevation tiles of zoom 10 unavailable': {
         const tc = client();
-        if (!tc) throw new Error('no elevation tiles');
         const terrain = name === 'the horizon at the crosshair' ? tc : withoutZoom(tc, 10);
         tc.beginComputation();
         const t0 = realNow();
@@ -136,26 +129,13 @@ export function installTestHooks(app: App, screen: MapScreen, search: SearchServ
     activity: () => ({
       // Waiting for a server's answer is not computing (SEAMS.md 3): the steps see the requests.
       computing:
-        ((screen.point.horizonStatus === 'computing' || screen.point.altitude.kind === 'loading') && (screen.elevationAdapter?.inFlight ?? 0) === 0) ||
+        ((screen.point.horizonStatus === 'computing' || screen.point.altitude.kind === 'loading') && screen.elevation.requests === 0) ||
         moves.moving ||
         screen.overlay.computing(),
       backgroundDay: screen.overlay.backgroundDay(),
       agreementCheck: screen.overlay.agreementCheck(),
-      held: (screen.elevationAdapter?.held ?? false) || mapTileLimiter.held,
+      held: screen.elevation.held || mapTileLimiter.held,
     }),
     timed,
-    /** Diagnostics of the request limiters (not used by the steps). */
-    limits: () => {
-      const l = mapTileLimiter as unknown as { active: number; waiting: number; slowed: boolean; starts: number[] };
-      const ad = screen.elevationAdapter as unknown as { inFlight: number; source?: { limiter: { active: number; waiting: number } } } | null;
-      return {
-        map: { active: l.active, waiting: l.waiting, slowed: l.slowed, starts: l.starts.length },
-        slowed: app.slowed,
-        search: search.busy,
-        elevation: ad ? { inFlight: ad.inFlight, active: ad.source?.limiter.active, waiting: ad.source?.limiter.waiting, starts: (ad.source?.limiter as unknown as { starts: number[] } | undefined)?.starts.length } : null,
-        horizon: screen.point.horizonStatus,
-        altitude: screen.point.altitude.kind,
-      };
-    },
   };
 }

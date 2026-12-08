@@ -39,6 +39,7 @@ export class PointModel {
   profile: HorizonProfile | null = null;
   altitude: AltitudeState = { kind: 'loading' };
   private altitudeFor: { lat: number; lon: number } | null = null;
+  private altitudeCtrl: AbortController | null = null;
   private horizonCtrl: AbortController | null = null;
   private eventsCache: { key: string; events: SunEvents } | null = null;
   private periodsCache: { key: string; periods: SunPeriods } | null = null;
@@ -49,8 +50,8 @@ export class PointModel {
 
   constructor(
     private readonly host: PointHost,
-    private readonly elevation: Elevation | null,
-    private readonly horizons: HorizonService | null,
+    private readonly elevation: Elevation,
+    private readonly horizons: HorizonService,
     private readonly debug: DebugRecords,
   ) {}
 
@@ -132,10 +133,6 @@ export class PointModel {
   updateAltitude(force: boolean): void {
     const here = { lat: this.lat, lon: this.lon };
     if (!force && sameLocation(this.altitudeFor, here)) return;
-    if (!this.elevation) {
-      this.altitude = { kind: 'unknown' };
-      return;
-    }
     const client = this.elevation.client;
     this.altitudeFor = here;
     if (!force) {
@@ -148,18 +145,25 @@ export class PointModel {
     }
     this.altitude = { kind: 'loading' };
     this.host.changed();
-    // A new location does not wait for the previous one: its result is dropped (ELEV-8).
-    void this.runAltitude(here);
+    // A new location does not wait for the previous one (ELEV-8): the previous evaluation is
+    // abandoned, after the new one has asked for its tiles, so that the tiles both need stay asked
+    // for and those only the previous one needed are dropped while they wait.
+    const previous = this.altitudeCtrl;
+    this.altitudeCtrl = new AbortController();
+    void this.runAltitude(here, this.altitudeCtrl.signal);
+    previous?.abort();
   }
 
-  private async runAltitude(target: { lat: number; lon: number }): Promise<void> {
-    if (!this.elevation) return;
+  private async runAltitude(target: { lat: number; lon: number }, signal: AbortSignal): Promise<void> {
     const client = this.elevation.client;
     // A new evaluation asks again for tiles that failed before (NET-10).
     const record = client.beginComputation();
     let v: number | null;
     try {
-      v = await altitude(client, target.lat, target.lon);
+      v = await altitude(client, target.lat, target.lon, signal);
+    } catch (e) {
+      if (signal.aborted) return; // abandoned (ELEV-8)
+      throw e;
     } finally {
       client.endComputation();
       elevationReadLog.push(...record);
@@ -201,7 +205,6 @@ export class PointModel {
       this.finish(at, { profile: replaced, reads: [], totalMs: 0, tilesMs: 0, samples: 0 });
       return;
     }
-    if (!this.horizons) return;
     const recent = this.horizons.recent(at.lat, at.lon);
     if (recent) {
       this.finish(at, recent);

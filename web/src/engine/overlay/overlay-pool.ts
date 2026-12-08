@@ -72,8 +72,8 @@ export class OverlayPool {
 
   /**
    * Whether a job of this tag is computing: sent, not answered, and not only waiting for a server.
-   * With `serverBusy` false no request to a server is open, so a job that reports waiting is not
-   * waiting for a server (its tiles are being decoded or handed over) and counts as computing.
+   * A job that waits for tiles waits for a server only while a request to it is open (`serverBusy`);
+   * otherwise its tiles are being decoded or handed over, and it counts as computing.
    */
   busy(tag: string, serverBusy = true): boolean {
     for (const a of this.active.values()) if (a.tag === tag && (!a.waiting || !serverBusy)) return true;

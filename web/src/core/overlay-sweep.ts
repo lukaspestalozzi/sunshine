@@ -757,7 +757,7 @@ export async function computeGridPart(terrain: Terrain, g: GridGeometry, sun: Ov
       const onAbort = () => reject(new AbortError());
       if (signal.aborted) return onAbort();
       signal.addEventListener('abort', onAbort, { once: true });
-      terrain.load(keys).then(
+      terrain.load(keys, signal).then(
         () => {
           signal.removeEventListener('abort', onAbort);
           resolve();

@@ -64,7 +64,7 @@ export interface HorizonStats {
 export interface HorizonOptions {
   /** Compute only these grid indices; the others are left NaN (a partial profile). */
   indices?: number[];
-  /** Checked between load rounds; a set signal aborts with an AbortError. */
+  /** Aborts with an AbortError, also a load that waits for tiles (which are then no longer needed). */
   signal?: AbortSignal;
   /** Clock for the load timing (default performance.now). */
   now?: () => number;
@@ -180,7 +180,7 @@ export async function computeProfile(
   const now = options.now ?? (() => performance.now());
   const load = async (keys: string[]) => {
     const t0 = now();
-    await terrain.load(keys);
+    await terrain.load(keys, options.signal);
     stats.loadMs += now() - t0;
     stats.loads++;
     if (options.signal?.aborted) throw new AbortError();

@@ -9,8 +9,7 @@ function source(answers: (url: string) => Response, urls: string[] = []) {
     urls.push(url);
     return answers(url);
   }) as typeof fetch;
-  const decode = async () => ({ rgba: new Uint8ClampedArray(4), width: 1, height: 1 });
-  return new MapterhornSource(undefined, f, decode);
+  return new MapterhornSource(undefined, f);
 }
 
 describe('answers of Mapterhorn (NET-9, NET-11)', () => {
@@ -61,5 +60,22 @@ describe('answers of Mapterhorn (NET-9, NET-11)', () => {
     await vi.advanceTimersByTimeAsync(1);
     expect((await second).status).toBe('failed');
     expect((await s.fetch('10/1/3')).status).toBe('ok');
+  });
+
+  it('drops a request that waits for the limits when its signal aborts, unsent (WEB-22)', async () => {
+    const urls: string[] = [];
+    const s = source(() => new Response(new Uint8Array([1]), { status: 200 }), urls);
+    // Five requests in progress (NET-5) keep the next one waiting.
+    const gates: (() => void)[] = [];
+    for (let i = 0; i < 5; i++) void s.limiter.run(() => new Promise<void>((r) => gates.push(r)));
+    const ctrl = new AbortController();
+    const waiting = s.fetch('12/1/1', ctrl.signal);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(s.limiter.waiting).toBe(1);
+    ctrl.abort();
+    expect(await waiting).toEqual({ status: 'dropped' });
+    gates.forEach((open) => open());
+    await vi.advanceTimersByTimeAsync(0);
+    expect(urls).toEqual([]);
   });
 });

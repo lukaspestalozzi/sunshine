@@ -4,7 +4,7 @@ import { computeProfile } from '../core/horizon';
 import { fastestMs, fastestMsAsync } from '../core/timing';
 import type { TileFetch, TileSource } from '../platform/mapterhorn';
 import { altitude } from './altitude';
-import { DirectProvider, TileClient } from './tile-client';
+import { DirectProvider, PortProvider, TileClient, type TileRequestMessage } from './tile-client';
 import { TileService } from './tile-service';
 
 const S = 512;
@@ -82,5 +82,32 @@ describe('the client of the tile service', () => {
     expect(mercX(lon)).toBeCloseTo((2137 * S + 100.5) / n, 12);
     expect(mercY(lat)).toBeCloseTo(my, 12);
     expect(client.heightAt(12, lat, lon)).toBeCloseTo(client.pixel('12/2137/1445', 100, 200)!, 3);
+  });
+
+  it('tells the tile service over its port that an abandoned load no longer needs its tiles (WEB-22)', async () => {
+    const ch = new MessageChannel();
+    const seen: TileRequestMessage[] = [];
+    let got!: () => void;
+    const two = new Promise<void>((r) => (got = r));
+    ch.port2.onmessage = (e: MessageEvent<TileRequestMessage>) => {
+      seen.push(e.data);
+      if (seen.length === 2) got();
+    };
+    const client = new TileClient(new PortProvider(ch.port1));
+    const waits: boolean[] = [];
+    client.onWait = (w) => waits.push(w);
+    const ctrl = new AbortController();
+    const load = client.load(['12/1/1'], ctrl.signal);
+    ctrl.abort();
+    await expect(load).rejects.toMatchObject({ name: 'AbortError' });
+    await two;
+    expect(seen).toEqual([
+      { type: 'get', id: 1, keys: ['12/1/1'] },
+      { type: 'cancel', id: 1 },
+    ]);
+    expect(waits).toEqual([true, false]);
+    expect(client.held(['12/1/1'])).toBe(false);
+    ch.port1.close();
+    ch.port2.close();
   });
 });

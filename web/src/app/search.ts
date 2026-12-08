@@ -75,8 +75,6 @@ export class SearchService {
   private centre = { lat: 0, lon: 0 };
   private timer: ReturnType<typeof setTimeout> | null = null;
   private ctrl: AbortController | null = null;
-  /** A request waits or runs (for the activity of the tests). */
-  busy = false;
 
   constructor(
     private readonly reuse: () => ReuseSearches,
@@ -162,7 +160,6 @@ export class SearchService {
     this.timer = null;
     this.ctrl?.abort();
     this.ctrl = null;
-    this.busy = false;
   }
 
   /** Handles the current text (SRCH-5), around the page's crosshair (SRCH-4, UI-4). */
@@ -225,7 +222,6 @@ export class SearchService {
   private request(norm: string, lat: number, lon: number, saved: Entry[]): void {
     const ctrl = new AbortController();
     this.ctrl = ctrl;
-    this.busy = true;
     this.set({ entries: saved, notice: NOTICE_SEARCHING, noneFound: false, coordinates: false });
     const url = requestUrl(norm, lat, lon);
     photonLimiter
@@ -233,13 +229,11 @@ export class SearchService {
       .then(
         (features) => {
           if (ctrl.signal.aborted) return;
-          this.busy = false;
           this.ctrl = null;
           this.received(norm, lat, lon, features);
         },
         (e) => {
           if (ctrl.signal.aborted || (e instanceof HttpError && e.reason === 'aborted')) return;
-          this.busy = false;
           this.ctrl = null;
           // A failed request is not retried (NET-10).
           this.set({ entries: saved, notice: NOTICE_FAILED, noneFound: saved.length === 0, coordinates: false });

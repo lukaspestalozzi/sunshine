@@ -76,5 +76,5 @@ export type WorkerReply =
   | { type: 'raster'; id: number; rgba: Uint8ClampedArray; width: number; height: number; ms: number }
   | { type: 'find-day'; id: number; ms: number }
   | { type: 'error'; id: number; message: string; aborted: boolean }
-  /** A job only waits for tiles that a server has not answered for a while (or does no more). */
+  /** The job started (true) or stopped (false) waiting only for tiles of the tile service. */
   | { type: 'phase'; id: number; waiting: boolean };

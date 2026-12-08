@@ -124,7 +124,7 @@ async function elevationCase(input: Json, dem: string[], errors: string[]): Prom
   const out: Result[] = [];
   for (const [lat, lon] of points) {
     const r: Result = { tiles: tilesFor(zoom, lat, lon, size) };
-    const h = await altitude(terrain, lat, lon, zoom);
+    const h = await altitude(terrain, lat, lon, undefined, zoom);
     r.known = h !== null;
     if (mode === 'data') r.elevation_m = h;
     const f = bilinearFractions(zoom, lat, lon, size);

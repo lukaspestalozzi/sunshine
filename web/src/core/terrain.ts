@@ -94,8 +94,11 @@ export interface Terrain {
   readonly usesTiles: boolean;
   /** Keys "z/x/y" of the tiles the bilinear interpolation at a position needs. */
   tilesFor(zoom: number, lat: number, lon: number): string[];
-  /** Makes the tiles readable, or unavailable (DOM-10). */
-  load(keys: string[]): Promise<void>;
+  /**
+   * Makes the tiles readable, or unavailable (DOM-10). A signal that aborts ends the load at once
+   * (an AbortError) and says the tiles are no longer needed (ELEV-8).
+   */
+  load(keys: string[], signal?: AbortSignal): Promise<void>;
   /** Height at a position at a DEM zoom; null when a needed tile is unavailable (HOR-6, ELEV-6) or the position lies beyond DOM-2's limit. */
   heightAt(zoom: number, lat: number, lon: number): number | null;
   /**

@@ -1,9 +1,7 @@
 // The contract between the map screen and the `Sun & shade` overlay (SHADE-*; step 6). The map
 // screen builds the toggle, the status card (notice and legend), the strip and the progress; the
-// overlay implementation computes and draws the overlay and tells the map screen what to show.
-// `StubOverlay` is the placeholder until the overlay implementation replaces it: it computes
-// nothing, so at map zoom 11 or more it keeps `Computing sun and shade …` and every step not
-// computed yet.
+// overlay implementation (ui/overlay/) computes and draws the overlay and tells the map screen
+// what to show.
 
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import type { StripState } from '../core/sunshine';
@@ -35,9 +33,9 @@ export interface OverlayHost {
   /** Called by the overlay whenever what it shows changed: the notice, the strip, the progress. */
   changed(): void;
   /** Whether the `Agreement check` debug switch is on (DEBUG-1, DEBUG-7). */
-  agreementCheckOn?(): boolean;
+  agreementCheckOn(): boolean;
   /** Elevation requests to Mapterhorn waiting or in progress on the page (SEAMS.md 3). */
-  elevationRequests?(): number;
+  elevationRequests(): number;
   /** Records elevation tiles read by an overlay computation (DEBUG-5; the tests count them). */
   recordReads(reads: { key: string; source: string }[]): void;
 }
@@ -84,50 +82,6 @@ export interface OverlayController {
 
 export const ZOOM_IN_NOTICE = 'Zoom in to see sun and shade';
 export const COMPUTING_NOTICE = 'Computing sun and shade …';
-
-/** Placeholder overlay: computes nothing (see the file comment). */
-export class StubOverlay implements OverlayController {
-  private active = false;
-
-  constructor(private readonly host: OverlayHost) {}
-
-  private source(): boolean {
-    return this.active && this.host.map.getZoom() >= 11;
-  }
-
-  setActive(active: boolean): void {
-    this.active = active;
-    this.host.changed();
-  }
-  cameraMoving(): void {}
-  cameraRested(): void {
-    this.host.changed();
-  }
-  timeChanged(): void {}
-  resolutionChanged(): void {}
-  opacityChanged(): void {}
-  networkReturned(): void {}
-  visibilityChanged(): void {}
-  notice(): string | null {
-    if (!this.active) return null;
-    return this.host.map.getZoom() < 11 ? ZOOM_IN_NOTICE : COMPUTING_NOTICE;
-  }
-  stripStates(stepTimes: number[]): StepState[] | null {
-    return this.source() ? stepTimes.map(() => 'not computed') : null;
-  }
-  progress(): number | null {
-    return this.source() ? 0 : null;
-  }
-  computing(): boolean {
-    return false;
-  }
-  backgroundDay(): boolean {
-    return false;
-  }
-  agreementCheck(): boolean {
-    return false;
-  }
-}
 
 /** Factory the overlay implementation provides; the map screen calls it once. */
 export type OverlayFactory = (host: OverlayHost) => OverlayController;

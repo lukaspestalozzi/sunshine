@@ -32,6 +32,13 @@ export interface FetchOptions {
 /** Elevation tiles (NET-6): no connection within 10 s, or no data for 20 s. */
 export const ELEVATION_TIMEOUTS = { connectMs: 10_000, idleMs: 20_000 };
 
+/**
+ * The elevation tiles' limits as a page keeps them. NET-6's example: a server that accepts the
+ * connection and sends nothing fails after 20 s. `fetch` gives a page nothing between the connection
+ * and the response headers, so the wait for the headers counts as "no data" too: 20 s.
+ */
+export const PAGE_ELEVATION_TIMEOUTS = { connectMs: ELEVATION_TIMEOUTS.idleMs, idleMs: ELEVATION_TIMEOUTS.idleMs };
+
 export async function fetchWithTimeouts(url: string, opts: FetchOptions): Promise<HttpAnswer> {
   const f = opts.fetchImpl ?? globalThis.fetch.bind(globalThis);
   const setT = opts.setTimer ?? ((fn, ms) => globalThis.setTimeout(fn, ms));

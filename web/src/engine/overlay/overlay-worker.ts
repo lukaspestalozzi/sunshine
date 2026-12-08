@@ -1,46 +1,32 @@
 // An overlay worker (WEB-8): computes parts of `Sun & shade` grids (core/overlay-sweep.ts) with
-// tiles from the elevation tile service, held in its own OverlayTerrain; the agreement check's
-// point states (DEBUG-7, core/horizon.ts); and the images of steps (core/overlay-raster.ts). Jobs
-// run one at a time in arrival order; a running job yields between chunks of lines so that a
-// `cancel` can stop it (SHADE-11, SHADE-12).
+// tiles from the elevation tile service, held in its own TileClient; the agreement check's point
+// states (DEBUG-7, core/horizon.ts); and the images of steps (core/overlay-raster.ts). Jobs run one
+// at a time in arrival order; a running job yields between chunks of lines so that a `cancel` can
+// stop it (SHADE-11, SHADE-12), also while it waits for tiles, which are then no longer needed. A
+// job tells the page whenever it starts and stops waiting only for tiles (`phase`).
 
 import { computeProfile, GRID, GRID_STEP } from '../../core/horizon';
 import { gridGeometry } from '../../core/overlay-grid';
 import { rasterize, type RasterLayer } from '../../core/overlay-raster';
 import { computeGridPart } from '../../core/overlay-sweep';
 import { stateFor, type SunshineState } from '../../core/sunshine';
-import { PortProvider } from '../tile-client';
-import { OverlayTerrain } from './overlay-terrain';
+import { PortProvider, TileClient } from '../tile-client';
 import { Day, DayCache } from './days';
 import type { WorkerReply, WorkerRequest } from './protocol';
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
-let terrain: OverlayTerrain | null = null;
+let terrain: TileClient | null = null;
 const cancelled = new Set<number>();
-/** The abort controller of the running job: a cancel also ends a load that waits for a server. */
+/** The abort controller of the running job: a cancel also ends a load that waits for tiles. */
 let runningCtrl: { id: number; ctrl: AbortController } | null = null;
-/** No tile answered for this long while a load waits: the job only waits for a server. */
-const QUIET_MS = 400;
 let current = -1;
 let waiting = false;
-let quietTimer: ReturnType<typeof setTimeout> | null = null;
 
+/** The running job waits only for tiles of the tile service (true) or computes (false). */
 function setWaiting(w: boolean): void {
   if (w === waiting) return;
   waiting = w;
   if (current >= 0) post({ type: 'phase', id: current, waiting: w });
-}
-
-/** Follows the terrain's loads: waiting once no tile has been answered for QUIET_MS. */
-function onLoad(event: 'start' | 'tile' | 'end'): void {
-  if (quietTimer) clearTimeout(quietTimer);
-  quietTimer = null;
-  if (event === 'end') {
-    setWaiting(false);
-    return;
-  }
-  setWaiting(false);
-  quietTimer = setTimeout(() => setWaiting(true), QUIET_MS);
 }
 const queue: WorkerRequest[] = [];
 let running = false;
@@ -68,8 +54,8 @@ scope.onmessage = (e: MessageEvent<WorkerRequest>) => {
   const m = e.data;
   if (m.type === 'init') {
     // An area at map zoom 12 reads 45–70 tiles; keep them between the steps of a day.
-    terrain = new OverlayTerrain(new PortProvider(m.port), { maxTiles: 96 });
-    terrain.onLoad = onLoad;
+    terrain = new TileClient(new PortProvider(m.port), { maxTiles: 96 });
+    terrain.onWait = setWaiting;
     return;
   }
   if (m.type === 'cancel') {
@@ -131,7 +117,7 @@ async function step(job: Extract<WorkerRequest, { type: 'step' }>): Promise<void
     });
     const ms = performance.now() - t0;
     post(
-      { type: 'step', id: job.id, l0: part.l0, l1: part.l1, codes: part.codes, night: part.night, reads, ms, samples: part.samples, held: t.held() },
+      { type: 'step', id: job.id, l0: part.l0, l1: part.l1, codes: part.codes, night: part.night, reads, ms, samples: part.samples, held: t.heldCount() },
       [part.codes.buffer],
     );
   } finally {
@@ -144,6 +130,8 @@ async function agree(job: Extract<WorkerRequest, { type: 'agree' }>): Promise<vo
   const t = terrain!;
   const reads = t.beginComputation();
   const states: (SunshineState | null)[] = [];
+  const ctrl = new AbortController();
+  runningCtrl = { id: job.id, ctrl };
   try {
     for (const p of job.points) {
       if (cancelled.has(job.id)) throw new AbortError();
@@ -152,12 +140,13 @@ async function agree(job: Extract<WorkerRequest, { type: 'agree' }>): Promise<vo
         continue;
       }
       const i0 = Math.floor(p.sun.azimuth / GRID_STEP) % GRID;
-      const profile = await computeProfile(t, p.lat, p.lon, { indices: [i0, (i0 + 1) % GRID] });
+      const profile = await computeProfile(t, p.lat, p.lon, { indices: [i0, (i0 + 1) % GRID], signal: ctrl.signal });
       states.push(profile ? stateFor(profile, p.sun.azimuth, p.sun.upperEdge) : null);
       await pause();
     }
     post({ type: 'agree', id: job.id, states, reads });
   } finally {
+    runningCtrl = null;
     t.endComputation();
   }
 }

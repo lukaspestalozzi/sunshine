@@ -1,6 +1,7 @@
-// A user of the elevation tile service that computes with heights (main thread for the altitude,
-// the horizon worker for horizons). It implements the core's Terrain interface over its own small
-// cache of heights, which it asks the tile service for.
+// A user of the elevation tile service that computes with heights: the main thread for the
+// altitude, the horizon worker for horizons, each overlay worker for its grids and points. It
+// implements the core's Terrain interface over its own small cache of heights, which it asks the
+// tile service for, and gives the overlay sweep direct access to the held tiles (TileArrays).
 //
 // API:
 //   new TileClient(provider, { maxTiles, size })   — provider: DirectProvider(service) or PortProvider(port).
@@ -10,27 +11,51 @@
 //                                                     with its source (DEBUG-5; own cache = `kept`).
 //   client.endComputation()                         — lets the cache shrink back to its size.
 //   client.held(keys): boolean                      — whether every tile is held (ELEV-7's same-frame altitude).
+//   client.heldCount(): number                      — tiles held now (DEBUG-5 `Memory`).
 //   client.pixel(key, col, row): number | null      — one decoded height.
-//   Terrain: tilesFor, load, heightAt, heightAtMerc.
+//   client.onWait(waiting)                          — set to follow whether a load waits for the tile service.
+//   Terrain: tilesFor, load(keys, signal?), heightAt, heightAtMerc, missingBetween; TileArrays: tileArray.
+// A load whose signal aborts rejects with an AbortError at once and tells the tile service that its
+// tiles are no longer needed (WEB-22, ELEV-8).
 
 import { parseTileKey } from '../core/geo';
+import type { TileArrays } from '../core/overlay-sweep';
 import { TILE_SIZE, TileHeights, tilesFor, type Terrain } from '../core/terrain';
 import type { TileAnswer, TileRead, TileService } from './tile-service';
 
 export interface TileProvider {
-  request(keys: string[]): Promise<TileAnswer[]>;
+  /** The answers for the keys; rejects with an AbortError when the signal aborts first. */
+  request(keys: string[], signal?: AbortSignal): Promise<TileAnswer[]>;
+}
+
+function abortError(): Error {
+  return Object.assign(new Error('aborted'), { name: 'AbortError' });
 }
 
 /** A provider over a service in the same thread. */
 export class DirectProvider implements TileProvider {
   constructor(private readonly service: TileService) {}
-  request(keys: string[]): Promise<TileAnswer[]> {
-    return Promise.all(keys.map((k) => this.service.get(k)));
+  request(keys: string[], signal?: AbortSignal): Promise<TileAnswer[]> {
+    const answers = Promise.all(keys.map((k) => this.service.get(k, signal)));
+    if (!signal) return answers;
+    return new Promise((resolve, reject) => {
+      const onAbort = () => reject(abortError());
+      if (signal.aborted) return onAbort();
+      signal.addEventListener('abort', onAbort, { once: true });
+      answers.then((a) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(a);
+      }, reject);
+    });
   }
 }
 
 /** Messages between a PortProvider and the tile worker. */
-export type TileRequestMessage = { type: 'get'; id: number; keys: string[] } | { type: 'stats'; id: number };
+export type TileRequestMessage =
+  | { type: 'get'; id: number; keys: string[] }
+  /** The tiles of request `id` are no longer needed (WEB-22). */
+  | { type: 'cancel'; id: number }
+  | { type: 'stats'; id: number };
 export type TileReplyMessage =
   | { type: 'tiles'; id: number; answers: TileAnswer[] }
   | { type: 'stats'; id: number; held: number; max: number };
@@ -51,15 +76,29 @@ export class PortProvider implements TileProvider {
     port.start?.();
   }
 
-  private send(msg: TileRequestMessage): Promise<TileReplyMessage> {
-    return new Promise((resolve) => {
-      this.pending.set(msg.id, resolve);
+  private send(msg: Exclude<TileRequestMessage, { type: 'cancel' }>, signal?: AbortSignal): Promise<TileReplyMessage> {
+    return new Promise((resolve, reject) => {
+      if (signal?.aborted) {
+        reject(abortError());
+        return;
+      }
+      const id = msg.id;
+      const onAbort = () => {
+        if (!this.pending.delete(id)) return;
+        this.port.postMessage({ type: 'cancel', id } satisfies TileRequestMessage);
+        reject(abortError());
+      };
+      this.pending.set(id, (m) => {
+        signal?.removeEventListener('abort', onAbort);
+        resolve(m);
+      });
+      signal?.addEventListener('abort', onAbort, { once: true });
       this.port.postMessage(msg);
     });
   }
 
-  async request(keys: string[]): Promise<TileAnswer[]> {
-    const r = await this.send({ type: 'get', id: this.next++, keys });
+  async request(keys: string[], signal?: AbortSignal): Promise<TileAnswer[]> {
+    const r = await this.send({ type: 'get', id: this.next++, keys }, signal);
     return r.type === 'tiles' ? r.answers : [];
   }
 
@@ -76,15 +115,18 @@ export interface TileClientOptions {
   size?: number;
 }
 
-export class TileClient implements Terrain {
+export class TileClient implements Terrain, TileArrays {
   readonly usesTiles = true;
   private readonly tiles = new Map<number, Map<number, Float32Array | null>>();
   private readonly order = new Map<string, true>(); // least recently used first
   private readonly heights: TileHeights;
   private record: TileRead[] = [];
   private pinned = false;
+  private waits = 0;
   readonly maxTiles: number;
   readonly size: number;
+  /** Called with true when a load starts waiting for the tile service, with false when none waits. */
+  onWait: ((waiting: boolean) => void) | null = null;
 
   constructor(
     private readonly provider: TileProvider,
@@ -92,10 +134,15 @@ export class TileClient implements Terrain {
   ) {
     this.maxTiles = opts.maxTiles ?? 16;
     this.size = opts.size ?? TILE_SIZE;
-    this.heights = new TileHeights(
-      { tile: (z, x, y) => this.tiles.get(z)?.get(x * 2 ** z + y) },
-      this.size,
-    );
+    this.heights = new TileHeights({ tile: (z, x, y) => this.tileArray(z, x, y) }, this.size);
+  }
+
+  get tileSize(): number {
+    return this.size;
+  }
+
+  tileArray(z: number, x: number, y: number): Float32Array | null | undefined {
+    return this.tiles.get(z)?.get(x * 2 ** z + y);
   }
 
   beginComputation(): TileRead[] {
@@ -132,7 +179,7 @@ export class TileClient implements Terrain {
 
   private local(key: string): Float32Array | null | undefined {
     const { z, x, y } = parseTileKey(key);
-    return this.tiles.get(z)?.get(x * 2 ** z + y);
+    return this.tileArray(z, x, y);
   }
 
   private store(key: string, h: Float32Array | null): void {
@@ -148,11 +195,15 @@ export class TileClient implements Terrain {
     return keys.every((k) => this.local(k) instanceof Float32Array);
   }
 
+  heldCount(): number {
+    return this.order.size;
+  }
+
   tilesFor(zoom: number, lat: number, lon: number): string[] {
     return tilesFor(zoom, lat, lon, this.size);
   }
 
-  async load(keys: string[]): Promise<void> {
+  async load(keys: string[], signal?: AbortSignal): Promise<void> {
     const missing: string[] = [];
     for (const k of new Set(keys)) {
       const t = this.local(k);
@@ -164,7 +215,13 @@ export class TileClient implements Terrain {
       }
     }
     if (missing.length) {
-      const answers = await this.provider.request(missing);
+      if (this.waits++ === 0) this.onWait?.(true);
+      let answers: TileAnswer[];
+      try {
+        answers = await this.provider.request(missing, signal);
+      } finally {
+        if (--this.waits === 0) this.onWait?.(false);
+      }
       for (const a of answers) {
         this.store(a.key, a.heights);
         this.record.push(...a.reads);

@@ -12,14 +12,13 @@ import { LocationController } from '../app/location';
 import { PointModel } from '../app/point';
 import { elevationReadLog } from '../app/debug';
 import { resolutionOf } from '../app/settings';
-import type { Elevation } from '../engine/elevation';
-import { ElevationAdapter } from '../app/elevation-adapter';
+import { Elevation } from '../engine/elevation';
 import { HorizonService } from '../engine/horizon-service';
 import { chooseLayout, stack, sunLineLength, type Insets, type Rect, type StackItem } from './geometry';
 import { icon, setIcon } from './icons';
 import { InfoPanel, touchExtension, type BadgeState, type PanelModel } from './panel';
 import { MapView, mapTileLimiter, onMapSlowedChange } from './map-view';
-import { StubOverlay, type OverlayController, type OverlayFactory, type OverlayHost, type StepState } from './overlay-contract';
+import { type OverlayController, type OverlayFactory, type OverlayHost, type StepState } from './overlay-contract';
 import { TimeTape } from './tape';
 import { fontOf, measure } from './text';
 
@@ -105,10 +104,8 @@ export class MapScreen {
   readonly map: MapLibreMap;
   readonly point: PointModel;
   readonly location: LocationController;
-  readonly elevation: Elevation | null;
-  /** The elevation tile service's requests in progress (the tests' activity, SEAMS.md). */
-  elevationAdapter: ElevationAdapter | null = null;
-  readonly horizons: HorizonService | null;
+  readonly elevation: Elevation;
+  readonly horizons: HorizonService;
   overlay: OverlayController;
   // graphics
   private readonly accuracy = el('div', 'position-accuracy', 'position-accuracy');
@@ -165,7 +162,7 @@ export class MapScreen {
   constructor(
     private readonly app: App,
     private readonly actions: ScreenActions,
-    overlayFactory: OverlayFactory | null = null,
+    overlayFactory: OverlayFactory,
   ) {
     const s = app.s;
     // Start view (MAP-5).
@@ -187,17 +184,9 @@ export class MapScreen {
     this.map = this.view.map;
     this.addZoomActions();
 
-    let elevation: Elevation | null = null;
-    let horizons: HorizonService | null = null;
-    try {
-      const adapter = new ElevationAdapter();
-      adapter.onSlowedChange = (slowed) => this.setSlowed('elevation', slowed);
-      this.elevationAdapter = adapter;
-      elevation = adapter as unknown as Elevation;
-      horizons = new HorizonService(elevation);
-    } catch {
-      elevation = null;
-    }
+    const elevation = new Elevation();
+    elevation.onSlowedChange = (slowed) => this.setSlowed('elevation', slowed);
+    const horizons = new HorizonService(elevation);
     this.elevation = elevation;
     this.horizons = horizons;
     this.point = new PointModel({ changed: () => app.changed(), online: () => app.online }, elevation, horizons, app.debug);
@@ -226,7 +215,7 @@ export class MapScreen {
     const host: OverlayHost = {
       map: this.map,
       zone: app.zone,
-      elevation: elevation as Elevation,
+      elevation,
       debug: app.debug,
       selectedTime: () => app.selectedTime,
       resolution: () => resolutionOf(app.s),
@@ -237,9 +226,9 @@ export class MapScreen {
       changed: () => app.changed(),
       recordReads: (reads) => elevationReadLog.push(...reads),
       agreementCheckOn: () => app.s.debugAgreement,
-      elevationRequests: () => this.elevationAdapter?.inFlight ?? 0,
+      elevationRequests: () => elevation.requests,
     };
-    this.overlay = (overlayFactory ?? ((h) => new StubOverlay(h)))(host);
+    this.overlay = overlayFactory(host);
 
     this.buildGraphics();
     this.svg = this.el.querySelector('svg.graphics') as SVGSVGElement;
@@ -460,7 +449,7 @@ export class MapScreen {
     const c = this.map.getCenter();
     if (!this.moving) {
       this.moving = true;
-      this.elevationAdapter?.moveStarted();
+      this.elevation.moveStarted();
       this.overlay.cameraMoving();
     }
     this.point.setLocation(c.lat, wrapLon(c.lng));
@@ -505,7 +494,7 @@ export class MapScreen {
     if (online === this.app.online) return;
     this.app.online = online;
     if (online) {
-      this.elevationAdapter?.networkReturned();
+      this.elevation.networkReturned();
       this.point.networkReturned();
       this.overlay.networkReturned();
       this.view.reloadFailedTiles();
@@ -514,7 +503,6 @@ export class MapScreen {
   }
 
   private slowSources = new Set<string>();
-  private slowTimer: ReturnType<typeof setTimeout> | null = null;
   private setSlowed(source: string, slowed: boolean): void {
     if (slowed) this.slowSources.add(source);
     else this.slowSources.delete(source);
@@ -523,7 +511,6 @@ export class MapScreen {
       this.app.slowed = any;
       this.app.changed();
     }
-    void this.slowTimer;
   }
 
   /** The map screen is shown (true) or replaced by a page or hidden (false). */

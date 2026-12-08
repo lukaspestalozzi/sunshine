@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { parseTileKey } from '../core/geo';
+import { AbortedError, RequestLimiter } from '../platform/limiter';
 import type { TileFetch, TileSource } from '../platform/mapterhorn';
+import { DirectProvider, TileClient } from './tile-client';
 import { TileService } from './tile-service';
 
 const S = 8; // small tiles for tests; the rules do not depend on the size
@@ -118,5 +120,107 @@ describe('elevation tile service', () => {
     await s.get('12/1/1');
     await s.get('12/1/2');
     expect(calls).toEqual(['12/1/1', '12/1/2', '12/1/3', '12/1/2']);
+  });
+});
+
+/**
+ * Tiles behind a request limiter that sends one request at a time (WEB-22's queue): `sent` lists
+ * the requests sent, `answer(key)` answers one; a waiting request whose signal aborts is dropped.
+ */
+function queuedSource() {
+  const limiter = new RequestLimiter({ maxInFlight: 1, windows: [] });
+  const sent: string[] = [];
+  const open = new Map<string, () => void>();
+  const ramp = rampSource(() => true, []);
+  const source: TileSource = {
+    async fetch(key: string, signal?: AbortSignal): Promise<TileFetch> {
+      try {
+        await limiter.run(() => {
+          sent.push(key);
+          return new Promise<void>((resolve) => open.set(key, resolve));
+        }, signal);
+      } catch (e) {
+        if (e instanceof AbortedError) return { status: 'dropped' };
+        throw e;
+      }
+      return ramp.fetch(key);
+    },
+  };
+  const answer = async (key: string) => {
+    open.get(key)!();
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+  };
+  return { source, sent, answer };
+}
+
+const settle = async () => {
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+};
+
+describe('requests no longer needed (WEB-22, ELEV-8)', () => {
+  it("drops the waiting requests of an abandoned load, so that a new location does not wait behind them", async () => {
+    const q = queuedSource();
+    const service = new TileService(q.source, { size: S });
+    const old = new TileClient(new DirectProvider(service), { size: S });
+    const now = new TileClient(new DirectProvider(service), { size: S });
+    const ctrl = new AbortController();
+    const abandoned = old.load(['12/1/1', '12/1/2', '12/1/3'], ctrl.signal);
+    await settle();
+    expect(q.sent).toEqual(['12/1/1']);
+    const wanted = now.load(['12/9/9']);
+    ctrl.abort();
+    await expect(abandoned).rejects.toMatchObject({ name: 'AbortError' });
+    await q.answer('12/1/1'); // the request in progress completes; the next one is the new location's
+    expect(q.sent).toEqual(['12/1/1', '12/9/9']);
+    await q.answer('12/9/9');
+    await wanted;
+    expect(now.held(['12/9/9'])).toBe(true);
+    expect(q.sent).toEqual(['12/1/1', '12/9/9']);
+    // The tile in progress when the load was abandoned was kept (NET-4); the dropped ones are asked again.
+    const later = await Promise.all([service.get('12/1/1'), (async () => {
+      const p = service.get('12/1/2');
+      await settle();
+      await q.answer('12/1/2');
+      return p;
+    })()]);
+    expect(later[0].reads).toEqual([{ key: '12/1/1', source: 'memory' }]);
+    expect(later[1].heights).not.toBeNull();
+    expect(q.sent).toEqual(['12/1/1', '12/9/9', '12/1/2']);
+  });
+
+  it('keeps a waiting request while another user still needs it', async () => {
+    const q = queuedSource();
+    const service = new TileService(q.source, { size: S });
+    await settle();
+    const first = service.get('12/2/2'); // in progress
+    const c1 = new AbortController();
+    const c2 = new AbortController();
+    const a = service.get('12/3/3', c1.signal);
+    const b = service.get('12/3/3', c2.signal);
+    await settle();
+    c1.abort();
+    await q.answer('12/2/2');
+    await first;
+    expect(q.sent).toEqual(['12/2/2', '12/3/3']);
+    await q.answer('12/3/3');
+    expect((await b).heights).not.toBeNull();
+    expect((await a).heights).not.toBeNull();
+  });
+
+  it('asks again for a tile dropped before a new user joined it', async () => {
+    const q = queuedSource();
+    const service = new TileService(q.source, { size: S });
+    const first = service.get('12/2/2'); // in progress
+    const c = new AbortController();
+    void service.get('12/3/3', c.signal);
+    await settle();
+    c.abort();
+    const again = service.get('12/3/3');
+    await q.answer('12/2/2');
+    await first;
+    await settle();
+    expect(q.sent).toEqual(['12/2/2', '12/3/3']);
+    await q.answer('12/3/3');
+    expect((await again).heights).not.toBeNull();
   });
 });
