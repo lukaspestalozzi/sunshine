@@ -1,32 +1,71 @@
 schema: spec-driven
 
-# Project context (optional)
-# Add only constraints that should guide OpenSpec artifacts and workflows.
-# Include constraints an agent cannot infer by reading the code.
-# Keep general project documentation and discoverable codebase facts out.
-# Example:
-#   context: |
-#     Designs and tasks must cover Windows, macOS, and Linux
-#     Write all artifacts in Spanish
+context: |
+  Product: Sunshine shows where and when the sun actually shines, with mountains and valleys
+  taken into account, for hikers planning trips in the Alps. It traces the real terrain horizon
+  from elevation data and tells the user when the sun clears it. Three implementations share one
+  specification: a static website (web/), an Android app (android/) and an iOS app (ios/).
 
-# Per-artifact rules (optional)
-# Add custom rules for specific artifacts.
-# Example:
-#   rules:
-#     proposal:
-#       - Keep proposals under 500 words
-#       - Always state what is out of scope
-#     tasks:
-#       - Break tasks into chunks of max 2 hours
+  Hard constraints
+  1. spec/SPEC.md is the single source of truth (PROJ-1). Agents never change it, the pinned test
+     data in spec/testdata/ or an approved case in spec/cases/ (PROJ-6). Gaps are recorded in the
+     generation report or the change's pull request, with the reading taken.
+  2. Every rule of sections 1-8 and Appendix A of spec/SPEC.md has at least one requirement in
+     openspec/specs/ whose name starts with the rule's id, e.g.
+     "### Requirement: HOR-6 Incomplete horizon: lower bound" (TEST-2). Each requirement has at
+     least one scenario, tagged with its platforms (@android, @ios, @web) as openspec/STEPS.md
+     defines, and uses only the steps of openspec/STEPS.md (TEST-1).
+  3. The scenarios (TEST-1) and the cases (TEST-4) decide whether an implementation is correct
+     (PROJ-2). Where they disagree with spec/SPEC.md, the spec applies and the conflict is reported.
+  4. Tests are hermetic: no request to a live server; network, clock, location and terrain are
+     simulated; terrain comes from spec/testdata/ (TEST-6). Every scenario and case of a platform
+     runs, and a test never loosens a tolerance, changes an expected value or skips a step
+     (TEST-7).
+  5. One platform per generation; a generation does not read the code of another platform
+     (PROJ-7). Nothing of the first implementation of Sunshine (tag v1-final) is read.
+  6. Only the product owner merges into main (PROJ-5). A pull request is opened only after
+     ./scripts/verify-local.sh passes for the platforms it touches (PROJ-11).
 
-# Per-operation guidance (optional)
-# Add advisory guidance for how apply and archive work should be conducted.
-# This is separate from artifact rules above.
-# Example:
-#   operations:
-#     apply:
-#       guidance:
-#         - Keep test summaries concise
-#     archive:
-#       guidance:
-#         - Summarize the archive outcome before finishing
+  Tech stack (decided)
+  - Specs: OpenSpec 2.3.0, pinned exactly in CI, the verify script and the session hook.
+  - Website (web/): TypeScript, Vite, MapLibre GL JS; horizons and overlays in Web Workers;
+    Vitest for unit tests; Playwright with playwright-bdd for the scenarios; the case runner runs
+    the app's own modules in Chromium. Chosen by the website's generation (PROJ-4).
+  - Not decided: the stacks of the Android and iOS apps (decided by their generations).
+
+  Quality bar
+  - CI (.github/workflows/ci.yml) and ./scripts/verify-local.sh run the same checks in the same
+    order.
+  - The linter runs at zero issues; no suppressed warning without a written justification.
+  - Numeric behaviour is tested against the reference values of Appendix B with the tolerances
+    given there (the cases of spec/cases/).
+  - Conventional commits, `type(scope): description`; files are staged individually.
+  - English for code, comments, specs, documents and the interface (PROJ-10).
+
+  Glossary
+  - The terms of section 2 of spec/SPEC.md (DOM-1 to DOM-35) are used in exactly that meaning,
+    e.g. "map zoom", "DEM zoom", "upper edge", "night", "unknown", "not computed yet".
+
+rules:
+  proposal:
+    - Name the step of spec/SPEC.md 9.3 or the spec revision (commit of spec/SPEC.md) this change implements.
+    - Include a "Non-goals" section.
+  specs:
+    - Each requirement name starts with the id of a rule of spec/SPEC.md and its title.
+    - Each scenario carries its platform tags and uses only steps defined in openspec/STEPS.md.
+    - Numeric behaviour is specified with the concrete values and tolerances of spec/SPEC.md.
+    - Specify the behaviour when required data is missing or unavailable; never rely on an implicit default.
+  design:
+    - Record every decision with the alternatives considered; in an unattended generation the agent decides as PROJ-6 says and lists the decision in the generation report.
+    - State the performance budget of section 5 of spec/SPEC.md for any computation triggered by user interaction.
+  tasks:
+    - Every task ends with its verification step, the exact command or check plus the expected result.
+    - Tasks cite the requirement ids they deliver.
+
+operations:
+  apply:
+    guidance:
+      - Run ./scripts/verify-local.sh before pushing; report failures with the raw error, do not silently retry.
+  archive:
+    guidance:
+      - Run the verify workflow before archiving, and update the change's status in docs/roadmap.md.
