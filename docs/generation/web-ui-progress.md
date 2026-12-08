@@ -38,10 +38,22 @@ test author) and the hooks `window.__sunshineTest` in `web/src/main.ts`.
 
 - user-interface geometry; my-location; place-search; debug-info (non-overlay); network.
 
-## Pass counts of @web scenarios per capability (UI-side runs)
+## Pass counts of @web scenarios per capability (UI-side runs, latest of each)
 
-- map 62/63 (MAP-9 finger-down read; harness frame timing)
-- time-selection 66/74 (3 accessible value: conflict noted; 3 hour labels fixed after; 2 overlay)
-- settings + about + web 103/119 (overlay colours/Day lines: overlay; conflicts noted in
-  web-ui-needs.md)
-- point-sunshine + sun-position + elevation 193/196, then fixes (ELEV-8 fixed; ELEV-7 conflict)
+- map 62/63 (MAP-9 finger-down read: unexplained 22 pt; probe exact)
+- time-selection 69/74 → after fixes all but the 3 accessible-value conflicts expected
+- sun-position + elevation + point-sunshine 193/196 → ELEV-8 fixed; ELEV-7 NET-6 conflict; SUN-9 fixed
+- user-interface 270/307 → 409/444 with map + time; remaining: overlay wiring (fixed since),
+  conflicts listed in web-ui-needs.md
+- my-location 58/68 (6 dot-off-screen conflicts; 2 pulse cases unexplained)
+- place-search 109/112 (WEB-22 timing measured by the harness)
+- settings + about + web 103/119 → fixes for scroll, keys, stored defaults, storage refusal
+- network + performance + debug-info (UI parts) mostly pass; NET-11 / NET-10 notes for others
+- terrain-horizon + domain 244/246 → HOR-10 fixed (WEB-22 keep-alive)
+
+## Next
+
+- Re-run every UI capability after the overlay wiring and the WEB-22 keep-alive (full run takes
+  > 1 h with the overlay's 600 s day scenarios; run per capability).
+- MAP-9 finger-down drag offset; location pulse after background/foreground.
+- Replace the elevation adapter when engine/ offers page-clock requests and an in-flight count.

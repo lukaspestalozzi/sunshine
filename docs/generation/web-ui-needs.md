@@ -147,3 +147,12 @@ What the map screen must call or provide:
   panel's shadow (UI-12: #2914202B, 2 pt up, blur 12 pt) falls on the sun line there.
 - Chromium draws a 1.5 pt `border` as 1 CSS px; outlines of 1.5 pt (UI-38) are drawn as inset box
   shadows instead (exact 1.5 pt).
+- SHADE-8 / SHADE-11, "The overlay moves with the map during a drag" and "During a pan the previous
+  overlay moves with the map and new parts stay untinted": right after a 100 pt drag (finger still
+  down, no settle) the pixel at (50, 300) in the newly uncovered strip is expected white (a map
+  tile); the map tiles of the newly visible area have not been requested and drawn yet, so it is
+  Fog, as MAP-11 / UI-34 / UI-40 want for tiles not yet loaded ("Fog where a tile is not yet
+  loaded"). Loading tiles beyond the view in advance would contradict NET-4.
+- SHADE-1 / SHADE-7, the point 196 pt right and 300 pt up of the crosshair (x 396, y 125 at
+  400 × 850): no floating element of the map screen lies there (the column ends at x 392, the
+  status card at x ≈ 192); the white pixel there is not a card. For the overlay implementer.
