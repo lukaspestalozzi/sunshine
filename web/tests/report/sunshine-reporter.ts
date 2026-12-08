@@ -17,6 +17,9 @@ interface Entry {
 }
 
 export default class SunshineReporter implements Reporter {
+  // Keyed by Playwright's test id, not by the reported id: a retry of a test replaces its result,
+  // while two tests with the same reported id stay two entries, so that the report check finds the
+  // duplicate.
   private entries = new Map<string, Entry>();
   private out: string;
 
@@ -44,7 +47,7 @@ export default class SunshineReporter implements Reporter {
     else if (result.status === 'passed') status = 'passed';
     else status = 'failed';
     const message = result.errors.map((e) => e.message ?? '').join('\n').slice(0, 4000) || undefined;
-    this.entries.set(`${ident.kind}\t${ident.id}`, { ...ident, status, message });
+    this.entries.set(test.id, { ...ident, status, message });
   }
 
   onEnd(_result: FullResult): void {
