@@ -153,7 +153,8 @@ last `the recorded requests are cleared`, or from the scenario's start.
   the device's time zone (e.g. `2025-12-21 12:34:59`, `2025-10-26 02:30 UTC+2`).
 - `the clock advances by {float} s` — Moves the simulated clock forward by this duration; the
   app's timers and the simulated servers' delayed answers that fall due meanwhile fire in their
-  order. It does not wait for computations to finish.
+  order, including answers to requests that the app sends during the jump and that fall due
+  before its end. It does not wait for computations to finish.
 - `the app settles` — Waits in real time until the app is idle: no computation running or queued
   other than the background part of a `Sun & shade` day (SHADE-12) and the agreement check
   (DEBUG-7); no request in progress other than those whose simulated answer is due 1 s or more
@@ -246,7 +247,8 @@ last `the recorded requests are cleared`, or from the scenario's start.
   `ETag: "v1"`, `Last-Modified: Mon, 01 Dec 2025 00:00:00 GMT`, `Expires: …`).
 - `the server {string} answers every conditional request with status {int}` — Every request to
   this host that carries `If-None-Match` or `If-Modified-Since` is answered with this status (304:
-  without a body).
+  without a body, with only the headers that `… adds the header …` steps add, so no default
+  `Cache-Control`).
 - `the server {string} fails every request with a network error` — Every request to this host
   fails at once with a network error.
 - `the server {string} accepts every connection and sends nothing` — Every request to this host is

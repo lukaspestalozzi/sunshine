@@ -82,3 +82,10 @@
 - AND-4 vs AND-7 permissions (apps).
 - PERF-18 horizon ≤ 53 tiles enforced though SHOULD; PERF-5 ratio ≤ 1.0 may flake.
 - UI-35 overlay origin example untestable; thin text-measurement margins (four-period headline, 536 pt card); UI-19 needle circle drawing order unspecified.
+
+## Checker 2 (overlay, data, search, settings)
+- 15 defects fixed (STORE-2 eviction timing, NET-7 304 check, SHADE pixel points under shadows, SHADE-11 delayed tiles, SHADE-14 seam points, OFF-10 edge tile, OFF-16, OFF-25 race, SRCH-5 timing margins, SRCH-24 tolerance → ±0.0001° per SRCH-27, ABOUT-4 third-party licences).
+- Orchestrator clarified in STEPS.md: clock jumps answer requests sent during the jump; a 304 carries only added headers.
+- DEBUG-7: unclear whether switching the check on or returning from a page starts a check; DEBUG-4/5 lines without a profile unspecified (scenarios expect `–`).
+- SHADE-14 reuse SHOULD vs DEBUG-6 example `Reused 50 %`.
+- SET-12 "no computation" proxy weak.
