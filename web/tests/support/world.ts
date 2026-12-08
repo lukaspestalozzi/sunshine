@@ -441,9 +441,9 @@ export class World {
   // ===========================================================================================
   // The app's test hooks (SEAMS.md)
 
-  async hooks<T>(fn: (t: any) => T | Promise<T>): Promise<T> {
+  async hooks<T>(fn: (t: any, arg: any) => T | Promise<T>, arg: unknown = null): Promise<T> {
     const page = this.requirePage();
-    const src = `(async () => { const t = window.__sunshineTest; if (!t) throw new Error('the app has no test hooks (window.__sunshineTest, SEAMS.md)'); return (${fn.toString()})(t); })()`;
+    const src = `(async () => { const t = window.__sunshineTest; if (!t) throw new Error('the app has no test hooks (window.__sunshineTest, SEAMS.md)'); return (${fn.toString()})(t, ${JSON.stringify(arg)}); })()`;
     return page.evaluate(src) as Promise<T>;
   }
 
