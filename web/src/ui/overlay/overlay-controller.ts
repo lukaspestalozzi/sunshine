@@ -14,7 +14,8 @@ import { lineOfCell, pointOf, viewMerc, codeAt, stateOfCode, type OverlayView } 
 import { sunOfArea } from '../../core/overlay-sweep';
 import { dayContaining, steps as dayStepsOf } from '../../core/time';
 import { OverlayPool, type StepResult } from '../../engine/overlay/overlay-pool';
-import type { Day } from '../../engine/overlay/days';
+import { Day, type StepData } from '../../engine/overlay/days';
+import { planReuse } from '../../engine/overlay/reuse';
 import { OverlayScheduler, type ShownOverlay } from '../../engine/overlay/scheduler';
 import type { RasterLayerMessage } from '../../engine/overlay/protocol';
 import { COMPUTING_NOTICE, ZOOM_IN_NOTICE, type OverlayController, type OverlayFactory, type OverlayHost, type StepState } from '../overlay-contract';
@@ -233,16 +234,9 @@ export class SunShadeOverlay implements OverlayController {
       this.afterDrawn(s);
       return;
     }
-    const layers: RasterLayerMessage[] = s.data.layers.map((l) => ({
-      view: l.grid.geometry.view,
-      cellPt: l.grid.geometry.cellPt,
-      azimuth: l.grid.geometry.azimuth,
-      codes: l.grid.codes,
-      bounds: l.bounds,
-    }));
     this.rasterPending++;
     void this.pool
-      .raster(s.view, layers)
+      .raster(s.view, rasterLayers(s.data))
       .then((img) => {
         if (token !== this.drawToken || !this.active) return;
         this.layer.setOpacity(this.host.opacity());
@@ -384,26 +378,15 @@ export class SunShadeOverlay implements OverlayController {
         this.host.recordReads(r.reads);
         return r.ms;
       }
-      case 'drawing a Sun & shade step from one grid':
-      case 'drawing a Sun & shade step combined from two grids': {
+      case 'drawing a Sun & shade step from one grid': {
         const s = this.scheduler.shown;
         if (!s) throw new Error('no overlay shown');
-        const base = s.data.layers[0];
-        const msg = (bounds: RasterLayerMessage['bounds']): RasterLayerMessage => ({
-          view: base.grid.geometry.view,
-          cellPt: base.grid.geometry.cellPt,
-          azimuth: base.grid.geometry.azimuth,
-          codes: base.grid.codes,
-          bounds,
-        });
-        let layers: RasterLayerMessage[] = [msg(null)];
-        if (name.includes('combined')) {
-          // An earlier grid over the west half and a second grid elsewhere, as after a pan.
-          const m = viewMerc(s.view);
-          layers = [msg({ x0: m.x0, x1: (m.x0 + m.x1) / 2, y0: m.y0, y1: m.y1 }), msg(null)];
-        }
-        const r = await this.pool.raster(s.view, layers, 1);
-        return r.ms;
+        if (s.data.layers.length !== 1) throw new Error('the shown step is not of one grid');
+        return (await this.pool.raster(s.view, rasterLayers(s.data))).ms;
+      }
+      case 'drawing a Sun & shade step combined from two grids': {
+        const c = await this.combinedStep();
+        return (await this.pool.raster(c.view, rasterLayers(c.data))).ms;
       }
       case 'finding the day to show among 50 kept days':
         return this.timeFindDay();
@@ -413,6 +396,38 @@ export class SunShadeOverlay implements OverlayController {
       default:
         throw new Error(`unknown timing ${name}`);
     }
+  }
+
+  /** PERF-8's combined step, kept for the next runs while the same step is shown. */
+  private combined: { source: StepData; view: OverlayView; data: StepData } | null = null;
+
+  /**
+   * PERF-8: the shown step's area and time as a day combines it after a camera move (SHADE-14),
+   * through the day scheduler's own step: an earlier day of the area's west half reused inside
+   * its area, and the grid computed for the east half it does not cover. Both grids lie within
+   * the shown area, so they read only its tiles.
+   */
+  private async combinedStep(): Promise<{ view: OverlayView; data: StepData }> {
+    const s = this.scheduler.shown;
+    if (!s) throw new Error('no overlay shown');
+    if (this.combined?.source === s.data) return this.combined;
+    const m = viewMerc(s.view);
+    const west: OverlayView = { ...s.view, lon: lonOfMercX((3 * m.x0 + m.x1) / 4), width: s.view.width / 2 };
+    const cal = dayContaining(s.time, this.host.zone);
+    const times = dayStepsOf(cal, s.step);
+    const all = Array.from({ length: this.pool.size }, (_, k) => k);
+    const step = (day: Day) => this.scheduler.computeStep(day, s.time, all, 'step', new AbortController().signal);
+    const earlier = new Day(west, cal, s.cell, s.step, times);
+    const i = earlier.indexOf(s.time);
+    if (i < 0) throw new Error('the shown step is not a step of its day');
+    earlier.store(i, (await step(earlier)).data);
+    const day = new Day(s.view, cal, s.cell, s.step, times);
+    day.reuse = planReuse(earlier, day);
+    if (!day.reuse?.stepOf(s.time)) throw new Error('the shown step cannot be combined (SHADE-14)');
+    const data = (await step(day)).data;
+    if (data.layers.length !== 2) throw new Error('the step was not combined from two grids');
+    this.combined = { source: s.data, view: s.view, data };
+    return this.combined;
   }
 
   /** PERF-11: finding the day to show among 50 kept days, timed in a worker (real time). */
@@ -462,6 +477,11 @@ export class SunShadeOverlay implements OverlayController {
       scheduler.setArea(view);
     });
   }
+}
+
+/** The raster worker's layers of a step: each grid with its kept geometry and its bounds. */
+function rasterLayers(data: StepData): RasterLayerMessage[] {
+  return data.layers.map((l) => ({ geometry: l.grid.geometry, codes: l.grid.codes, bounds: l.bounds }));
 }
 
 export const sunShadeOverlayFactory: OverlayFactory = (host) => new SunShadeOverlay(host);

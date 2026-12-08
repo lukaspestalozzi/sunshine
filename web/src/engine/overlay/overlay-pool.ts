@@ -7,7 +7,8 @@
 //   pool.computeStep(view, cellPt, sun, workers, horizon, signal): Promise<StepResult>
 //                                                       — one instant's grid, its lines split over the given workers.
 //   pool.agree(points, horizon, worker, signal)          — point states for the agreement check (DEBUG-7).
-//   pool.raster(view, layers, repeat?)                    — the RGBA image of a step and the drawing's duration.
+//   pool.raster(view, layers, repeat?)                    — the RGBA image of a step and the drawing's duration;
+//                                                       the compute workers wait while it is drawn.
 // A computation rejects with an AbortError when its signal aborts; the workers stop at their next
 // chunk of lines.
 
@@ -165,11 +166,23 @@ export class OverlayPool {
     return r.type === 'agree' ? { states: r.states, reads: r.reads } : { states: [], reads: [] };
   }
 
-  /** The image of a step (core/overlay-raster.ts), drawn in the raster worker. */
+  /**
+   * The image of a step (core/overlay-raster.ts), drawn in the raster worker. Meanwhile the compute
+   * workers wait at their next chunk of lines: the image the user waits for goes first (PERF-8).
+   */
   async raster(view: OverlayView, layers: RasterLayerMessage[], repeat = 1): Promise<{ rgba: Uint8ClampedArray; width: number; height: number; ms: number }> {
-    const r = await this.call(this.rasterWorker, { type: 'raster', id: this.next++, view, layers, repeat }, undefined, [], 'raster');
-    if (r.type !== 'raster') throw new Error('no image');
-    return r;
+    this.drawing(true);
+    try {
+      const r = await this.call(this.rasterWorker, { type: 'raster', id: this.next++, view, layers, repeat }, undefined, [], 'raster');
+      if (r.type !== 'raster') throw new Error('no image');
+      return r;
+    } finally {
+      this.drawing(false);
+    }
+  }
+
+  private drawing(on: boolean): void {
+    for (const w of this.workers) w.postMessage({ type: 'drawing', on } satisfies WorkerRequest);
   }
 
   /** PERF-11's lookup, timed in the raster worker. */

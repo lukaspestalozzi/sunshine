@@ -315,8 +315,11 @@ export class OverlayScheduler {
     return job;
   }
 
-  /** One step: whole, or the parts of the area that a reused earlier day does not cover (SHADE-14). */
-  private async computeStep(day: Day, t: number, workers: number[], tag: string, signal: AbortSignal): Promise<{ data: StepData; fresh: StepResult }> {
+  /**
+   * One step: whole, or the parts of the area that a reused earlier day does not cover (SHADE-14).
+   * Public for the overlay's timings (PERF-8), which combine a step as a day after a pan does.
+   */
+  async computeStep(day: Day, t: number, workers: number[], tag: string, signal: AbortSignal): Promise<{ data: StepData; fresh: StepResult }> {
     const horizon = this.host.horizon();
     const reuse = day.reuse;
     const sun = sunOfArea(day.view.lat, day.view.lon, t);

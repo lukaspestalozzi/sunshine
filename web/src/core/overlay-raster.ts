@@ -4,7 +4,10 @@
 // UI-35, Hatch #66717D where (⌊x⌋ + ⌊y⌋) mod 8 < 2 with x, y in pt from the image's top-left
 // (north-west) corner, clear between the stripes; sun is clear. A step combined from several grids
 // (SHADE-14) takes, at each pixel, the first layer whose bounds hold the pixel's centre and whose
-// grid has a cell there. The frame is projected once per row and once per column. Pure.
+// grid has a cell there. The frame is projected once per row and once per column. One grid and
+// several take the same operations (a layer without bounds has unbounded ones, and a clear pixel
+// is always marked decided), so that a step combined after a pan, drawn after steps of one grid,
+// does not make the engine recompile the drawing (PERF-8). Pure.
 
 import { CODE_SHADE, CODE_SUN, gridGeometry, viewMerc, type GridGeometry, type OverlayView } from './overlay-grid';
 
@@ -20,6 +23,9 @@ export interface RasterLayer {
 /** Shade #3A6496 and Hatch #66717D, opaque, as little-endian RGBA words. */
 const SHADE_WORD = 0xff96643a;
 const HATCH_WORD = 0xff7d7166;
+/** A pixel decided clear; cleared at the end. */
+const DECIDED = 1;
+const UNBOUNDED = { x0: -Infinity, x1: Infinity, y0: -Infinity, y1: Infinity };
 
 export function imageSize(view: OverlayView): { width: number; height: number } {
   return { width: Math.max(1, Math.round(view.width)), height: Math.max(1, Math.round(view.height)) };
@@ -48,10 +54,9 @@ export function rasterize(view: OverlayView, layers: RasterLayer[], out?: Uint8C
   const colMx = new Float64Array(width);
   for (let i = 0; i < width; i++) colMx[i] = m.x0 + (i + 0.5) / world;
   const nl = layers.length;
+  const bounds = layers.map((l) => l.bounds ?? UNBOUNDED);
   // Per layer, the columns inside its bounds.
-  const colRange = layers.map((l): [number, number] => {
-    const b = l.bounds;
-    if (!b) return [0, width];
+  const colRange = bounds.map((b): [number, number] => {
     let i0 = 0;
     while (i0 < width && colMx[i0] < b.x0) i0++;
     let i1 = width;
@@ -66,8 +71,8 @@ export function rasterize(view: OverlayView, layers: RasterLayer[], out?: Uint8C
     const row = j * width;
     for (let li = 0; li < nl; li++) {
       const L = layers[li];
-      const b = L.bounds;
-      if (b && (my < b.y0 || my > b.y1)) continue;
+      const b = bounds[li];
+      if (my < b.y0 || my > b.y1) continue;
       const g = L.geometry;
       const nA = g.cosLat0 * sp;
       const nB = g.sinLat0 * cp;
@@ -86,7 +91,7 @@ export function rasterize(view: OverlayView, layers: RasterLayer[], out?: Uint8C
       const [i0, i1] = colRange[li];
       for (let i = i0; i < i1; i++) {
         const idx = row + i;
-        if (li > 0 && words[idx] !== 0) continue; // decided by an earlier layer (non-clear)
+        if (words[idx] !== 0) continue; // decided by an earlier layer
         const e = cp * sdl[i];
         const n = nA - nB * cdl[i];
         const w = wA + wB * cdl[i];
@@ -98,18 +103,15 @@ export function rasterize(view: OverlayView, layers: RasterLayer[], out?: Uint8C
         if (jj < 0 || jj >= count[line]) continue;
         const c = offset[line] + jj;
         const code = (codes[c >> 2] >> ((c & 3) << 1)) & 3;
-        if (code === CODE_SUN) {
-          // Clear, but decided: later layers must not draw here.
-          if (li < nl - 1) words[idx] = 1;
-          continue;
-        }
-        if (code === CODE_SHADE) words[idx] = SHADE_WORD;
-        else words[idx] = ((i + j) & 7) < 2 ? HATCH_WORD : 1;
+        // Sun is clear, but decided: later layers must not draw here.
+        if (code === CODE_SUN) words[idx] = DECIDED;
+        else if (code === CODE_SHADE) words[idx] = SHADE_WORD;
+        else words[idx] = ((i + j) & 7) < 2 ? HATCH_WORD : DECIDED;
       }
     }
   }
-  // The marker word 1 (decided, clear) becomes clear.
-  for (let k = 0; k < words.length; k++) if (words[k] === 1) words[k] = 0;
+  // Decided clear becomes clear.
+  for (let k = 0; k < words.length; k++) if (words[k] === DECIDED) words[k] = 0;
   return { rgba, width, height };
 }
 

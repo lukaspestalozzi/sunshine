@@ -1,7 +1,7 @@
 // Messages between the main thread and the overlay workers (WEB-8).
 
 import type { HorizonProfile } from '../../core/horizon';
-import type { OverlayView } from '../../core/overlay-grid';
+import type { GridGeometry, OverlayView } from '../../core/overlay-grid';
 import type { OverlaySun } from '../../core/overlay-sweep';
 import type { SunshineState } from '../../core/sunshine';
 import type { TileRead } from '../tile-service';
@@ -40,9 +40,8 @@ export interface RasterRequest {
 }
 
 export interface RasterLayerMessage {
-  view: OverlayView;
-  cellPt: number;
-  azimuth: number;
+  /** The grid's geometry as computed with its codes: kept, not computed again for each image. */
+  geometry: GridGeometry;
   codes: Uint8Array;
   /** The part of the image this layer decides, normalized Web Mercator; null: everywhere. */
   bounds: { x0: number; x1: number; y0: number; y1: number } | null;
@@ -55,7 +54,12 @@ export type WorkerRequest =
   | RasterRequest
   /** PERF-11: finding the day to show among 50 kept days, timed in the worker (real time). */
   | { type: 'find-day'; id: number; dayStart: number; dayEnd: number; times: number[] }
-  | { type: 'cancel'; id: number };
+  | { type: 'cancel'; id: number }
+  /**
+   * An image of a step starts (true) or ends (false) being drawn in the raster worker: the compute
+   * workers wait at their next chunk of lines until no image is being drawn (PERF-8).
+   */
+  | { type: 'drawing'; on: boolean };
 
 export type WorkerReply =
   | {

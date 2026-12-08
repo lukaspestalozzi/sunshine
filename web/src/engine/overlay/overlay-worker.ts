@@ -7,7 +7,7 @@
 
 import { computeProfile, GRID, GRID_STEP } from '../../core/horizon';
 import { gridGeometry } from '../../core/overlay-grid';
-import { rasterize, type RasterLayer } from '../../core/overlay-raster';
+import { rasterize } from '../../core/overlay-raster';
 import { computeGridPart } from '../../core/overlay-sweep';
 import { stateFor, type SunshineState } from '../../core/sunshine';
 import { PortProvider, TileClient } from '../tile-client';
@@ -38,13 +38,39 @@ class AbortError extends Error {
   }
 }
 
-/** Yields to the event loop (messages first), without a timer. */
+/** Images of steps being drawn in the raster worker (`drawing` messages), and the jobs waiting for them. */
+let drawing = 0;
+let waitingForDrawing: (() => void)[] = [];
+/** A computation yields to the worker's messages after computing this long (ms). */
+const YIELD_MS = 2;
+/** The longest a job waits for drawings, in case an end of one never arrives (ms). */
+const MAX_DRAWING_WAIT_MS = 250;
+
+function drawingsDone(): void {
+  const w = waitingForDrawing;
+  waitingForDrawing = [];
+  for (const f of w) f();
+}
+
+/**
+ * Yields to the event loop (messages first), without a timer; while an image of a step is being
+ * drawn, waits until it is drawn, so that the drawing has the processor (PERF-8). A cancel of the
+ * running job ends the wait.
+ */
 function pause(): Promise<void> {
   return new Promise((resolve) => {
     const ch = new MessageChannel();
     ch.port1.onmessage = () => {
       ch.port1.close();
-      resolve();
+      if (drawing === 0 || cancelled.has(current)) {
+        resolve();
+        return;
+      }
+      const timer = setTimeout(drawingsDone, MAX_DRAWING_WAIT_MS);
+      waitingForDrawing.push(() => {
+        clearTimeout(timer);
+        resolve();
+      });
     };
     ch.port2.postMessage(0);
   });
@@ -61,6 +87,12 @@ scope.onmessage = (e: MessageEvent<WorkerRequest>) => {
   if (m.type === 'cancel') {
     cancelled.add(m.id);
     if (runningCtrl?.id === m.id) runningCtrl.ctrl.abort();
+    if (m.id === current) drawingsDone();
+    return;
+  }
+  if (m.type === 'drawing') {
+    drawing = Math.max(0, drawing + (m.on ? 1 : -1));
+    if (drawing === 0) drawingsDone();
     return;
   }
   queue.push(m);
@@ -71,7 +103,7 @@ async function drain(): Promise<void> {
   running = true;
   while (queue.length) {
     const job = queue.shift()!;
-    if (job.type === 'init' || job.type === 'cancel') continue;
+    if (job.type === 'init' || job.type === 'cancel' || job.type === 'drawing') continue;
     if (cancelled.delete(job.id)) {
       post({ type: 'error', id: job.id, message: 'aborted', aborted: true });
       continue;
@@ -101,6 +133,7 @@ async function step(job: Extract<WorkerRequest, { type: 'step' }>): Promise<void
   const t = terrain!;
   const t0 = performance.now();
   const reads = t.beginComputation();
+  let lastYield = t0;
   try {
     const g = gridGeometry(job.view, job.cellPt, job.sun.azimuth);
     const ctrl = new AbortController();
@@ -110,8 +143,12 @@ async function step(job: Extract<WorkerRequest, { type: 'step' }>): Promise<void
       l0: job.l0,
       l1: job.l1,
       horizon: job.horizon,
+      // A line at a time, yielding every YIELD_MS: a cancel or a drawing waits at most that long.
+      chunk: 1,
       pause: async () => {
+        if (performance.now() - lastYield < YIELD_MS) return;
         await pause();
+        lastYield = performance.now();
         if (cancelled.has(job.id)) throw new AbortError();
       },
     });
@@ -156,12 +193,7 @@ function raster(job: Extract<WorkerRequest, { type: 'raster' }>): void {
   let out: ReturnType<typeof rasterize> | null = null;
   for (let i = 0; i < (job.repeat ?? 1); i++) {
     const t0 = performance.now();
-    const layers: RasterLayer[] = job.layers.map((l) => ({
-      geometry: gridGeometry(l.view, l.cellPt, l.azimuth),
-      codes: l.codes,
-      bounds: l.bounds,
-    }));
-    out = rasterize(job.view, layers);
+    out = rasterize(job.view, job.layers);
     best = Math.min(best, performance.now() - t0);
   }
   post({ type: 'raster', id: job.id, rgba: out!.rgba, width: out!.width, height: out!.height, ms: best }, [out!.rgba.buffer]);
