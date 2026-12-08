@@ -597,6 +597,29 @@ export class World {
     if (due.length) await sleep(15); // let the answers reach the page
   }
 
+  /**
+   * The timing steps (STEPS.md, "test seams and timings"): waits for `work`, and while it waits
+   * only for a request that a request limit holds back (WEB-22), moves the clock to the next thing
+   * due, as `the app settles` does, so the held request starts.
+   */
+  async whileHeld<T>(work: Promise<T>): Promise<T> {
+    let done = false;
+    const p = work.finally(() => {
+      done = true;
+    });
+    while (!done) {
+      await Promise.race([p.catch(() => undefined), sleep(50)]);
+      if (done) break;
+      const act = await this.activity();
+      const next = await this.nextDue();
+      if (act.held && !act.computing && this.busyRequests() === 0 && next !== null) {
+        await this.jump(next);
+        await this.tick();
+      }
+    }
+    return p;
+  }
+
   /** The earliest thing due on the simulated clock, in ms from now. */
   private async nextDue(): Promise<number | null> {
     const cands = [(await this.nextTimer())?.in ?? null, this.nextAnswer(), this.nextAnimationEnd()].filter(

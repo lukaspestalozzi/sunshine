@@ -195,3 +195,12 @@
   (the attribution card's 5 s pass) and `debug-info: No check before 3 s` (DEBUG-7's 3 s pass).
   Proposed fix (product owner): arrange flat zoom-10 to zoom-12 terrain the horizon reads from
   memory, or a view that needs fewer than 150 tiles, in these two scenarios.
+
+## Timing steps follow a held request (PERF-10)
+
+PERF-10 times a day over an area that is not in memory, but STEPS.md said the timing steps run "on
+data already in memory". With the WEB-22 window (150 requests per 10 s) holding a request and the
+page clock frozen, the timing waited forever. The timing steps now advance the clock while the
+computation waits for nothing but a held request, as `the app settles` does. The duration is the
+workers' own time per step (`Day.workMs`), so the wait is not counted. STEPS.md says so in the
+timing step's text. For Q's review: it widens what the step does, but no expected value changed.

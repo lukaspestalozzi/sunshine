@@ -679,6 +679,9 @@ last `the recorded requests are cleared`, or from the scenario's start.
   the fastest of the last 3. The name is one of those the scenarios use (e.g. `the altitude at the
   crosshair`); each platform binds every such name to the app's own code for that computation,
   with the inputs of the app's current state (the crosshair, the selected time, the tiles held).
+  Where the computation must still load data and waits for nothing but a request that a request
+  limit holds back (WEB-22), the clock advances to the next timer, as in `the app settles`; the
+  duration counts only the app's own work, not that wait.
 - `{string} takes at most {float} times as long as {string}` — CI ratio (PERF-1): the fastest of 3
   runs after 2 warm-up runs of the first named computation, divided by that of the second, on the
   same machine in the same run.

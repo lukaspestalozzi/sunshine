@@ -32,7 +32,7 @@ Step(
 async function fastest(world: World, name: string): Promise<number> {
   const runs: number[] = [];
   for (let i = 0; i < 5; i++) {
-    const ms = await world.hooks((t, n) => t.timed(n), name);
+    const ms = await world.whileHeld(world.hooks((t, n) => t.timed(n), name));
     if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) {
       fail(`__sunshineTest.timed(${JSON.stringify(name)}) gave no duration (SEAMS.md)`);
     }
