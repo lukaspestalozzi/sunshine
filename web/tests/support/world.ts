@@ -133,7 +133,7 @@ export class World {
     readonly testInfo: TestInfo,
   ) {
     this.net = new NetworkSim({
-      now: () => this.simNow,
+      now: () => this.pageNow,
       until: (at) => this.until(at),
       violation: (t) => this.violations.push(t),
     });
@@ -510,13 +510,23 @@ export class World {
    * the clock moves only in jumps, and work the page starts during a jump belongs to its end.
    */
   private simAt(real: number): number {
-    if (!(real > 0)) return this.simNow;
+    // A request's start time is not known yet when the browser reports it: it was started now.
+    if (!(real > 0)) return this.pageNow;
     for (let i = this.clockLog.length - 1; i >= 0; i--) {
       if (this.clockLog[i].real <= real) return this.clockLog[i].sim;
     }
     return this.clockLog.length ? this.clockLog[0].sim : this.simNow;
   }
   private clockLog: { real: number; sim: number }[] = [];
+  /** The end of the jump in progress, while the page's clock moves to it. */
+  private jumpTarget: number | null = null;
+  /**
+   * The time on the page's clock now: during a jump, its end (the page's timers of a jump are due
+   * at its end, and work the page starts during a jump belongs to its end); else the clock's time.
+   */
+  private get pageNow(): number {
+    return this.jumpTarget === null ? this.simNow : Math.max(this.simNow, this.jumpTarget);
+  }
   /** Notes a change of the simulated clock at this moment of real time. */
   noteClock(): void {
     this.clockLog.push({ real: Date.now(), sim: this.simNow });
@@ -562,9 +572,14 @@ export class World {
   private async jump(ms: number): Promise<void> {
     ms = Math.max(0, Math.round(ms));
     this.clockLog.push({ real: Date.now(), sim: this.simNow + ms });
-    if (this.context) {
-      if (ms > 0) await this.context.clock.runFor(ms);
-      else if (this.page && !this.page.isClosed()) await this.context.clock.runFor(0);
+    this.jumpTarget = this.simNow + ms;
+    try {
+      if (this.context) {
+        if (ms > 0) await this.context.clock.runFor(ms);
+        else if (this.page && !this.page.isClosed()) await this.context.clock.runFor(0);
+      }
+    } finally {
+      this.jumpTarget = null;
     }
     this.simNow += ms;
     if (ms > 0 && this.cdp && this.anims.size) {
