@@ -119,3 +119,13 @@ What the map screen must call or provide:
   (7.86°–7.88° E) lie about 500 pt west of the crosshair, outside the 400 pt window, so
   `"position-dot" is shown` fails although the dot is drawn at the right place. Expected: shown;
   actual: off-screen.
+- NET-11 (3 scenarios "A 429 without Retry-After pauses the server for 5 s", "A 503 with
+  Retry-After … pauses the server"): an elevation request is seen at 3.6 s during the pause. The
+  requests go through `MapterhornSource` (platform/mapterhorn.ts) on the page clock (adapter), whose
+  limiter pauses on 429/503 with Retry-After; a probe with Playwright's clock and route sent no
+  request during the pause. Possibly the simulated server's error answers lack
+  `Access-Control-Allow-Origin`, so `fetch` fails as a network error and the status is never seen.
+  For the test author / calculations implementer.
+- NET-10 "A failed elevation tile is requested again only after a move or the network's return":
+  the steps count 9 requests after 60 s; the same arrangement in a probe (route answering 503,
+  Playwright clock moved 60 s) sends 1. Not explained yet.

@@ -237,6 +237,10 @@ export class MapView {
       this.tap(c.x, c.y);
     });
     el.addEventListener('wheel', () => this.opts.onUserGesture(), { passive: true, capture: true });
+    // A failed map tile is requested again when it is needed again: the map moves (NET-10).
+    this.map.on('move', () => {
+      if (failedMapTiles.size) this.reloadFailedTiles();
+    });
     this.map.on('zoomstart', (e) => {
       if ((e as { originalEvent?: unknown }).originalEvent) this.opts.onUserGesture();
     });

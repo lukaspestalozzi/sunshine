@@ -31,6 +31,7 @@ function withoutZoom(base: TileClient, zoom: number): Terrain {
     load: (keys) => base.load(keys.filter((k) => !k.startsWith(`${zoom}/`))),
     heightAt: (z, lat, lon) => (z === zoom ? null : base.heightAt(z, lat, lon)),
     heightAtMerc: (z, mx, my, wanted) => (z === zoom ? NaN : base.heightAtMerc(z, mx, my, wanted)),
+    missingBetween: (z, mx0, my0, mx1, my1) => z === zoom || base.missingBetween(z, mx0, my0, mx1, my1),
   };
 }
 

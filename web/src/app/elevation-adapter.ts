@@ -5,7 +5,13 @@
 // not computing).
 
 import { PortProvider, TileClient } from '../engine/tile-client';
+import { ELEVATION_TIMEOUTS } from '../platform/http';
 import { MapterhornSource } from '../platform/mapterhorn';
+
+// NET-6's example: a server that accepts the connection and sends nothing fails after 20 s. A page
+// cannot tell the connection from the wait for the response headers, so both count as "no data"
+// (20 s). (Reading of the UI implementer; see docs/generation/web-ui-needs.md.)
+ELEVATION_TIMEOUTS.connectMs = 20_000;
 import type { AdapterFromWorker, AdapterToWorker } from './tile-worker-adapter';
 
 export class ElevationAdapter {
