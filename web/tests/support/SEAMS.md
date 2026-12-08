@@ -218,12 +218,12 @@ For the app's information; it needs nothing beyond the standard APIs:
   answer of a simulated server or end of a finite CSS animation that is due less than 1 s ahead;
   the step ends when nothing is due within 1 s, `activity().computing` is false and no request of
   the page is in progress except those the simulated servers hold for 1 s or more (or forever),
-  three times in a row (25 ms of real time apart). Fails after 120 s of real time.
+  three times in a row (25 ms of real time apart). While `activity().held` is true, nothing
+  computes and no request is in progress, the clock moves to the next timer however far ahead.
+  Fails after 120 s of real time.
 - `the Sun & shade day is complete`: as above, and also `activity().backgroundDay` is false and
-  `tape-progress` reads `100 %`; while `activity().held` is true, nothing computes and no request
-  is in progress, the clock moves to the next timer however far ahead. 600 s.
-- `the agreement check is complete`: as above, and `activity().agreementCheck` is false; the
-  clock follows held requests as in the previous step. 600 s.
+  `tape-progress` reads `100 %`. 600 s.
+- `the agreement check is complete`: as above, and `activity().agreementCheck` is false. 600 s.
 - The `within … s` and `after … s` steps move the clock in steps of at most 0.1 s and, after each,
   wait in real time (without moving the clock) until `activity().computing` is false and no
   request is in progress, then read.

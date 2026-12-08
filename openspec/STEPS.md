@@ -160,15 +160,16 @@ last `the recorded requests are cleared`, or from the scenario's start.
   (DEBUG-7); no request in progress other than those whose simulated answer is due 1 s or more
   later; no animation running other than the waiting pulse (UI-37). While it waits, the clock
   advances to every timer and delayed answer due less than 1 s ahead, e.g. the 300 ms of a camera
-  coming to rest (DOM-12) or of a search (SRCH-5), again and again while new ones become due. A
+  coming to rest (DOM-12) or of a search (SRCH-5), again and again while new ones become due.
+  While the app waits for nothing but a request that a request limit holds back (WEB-22), the
+  clock also advances to the next timer or delayed answer, however far ahead, so the held
+  request starts at its time. A
   region download (OFF-12) therefore runs on, at its pace of NET-5, until it is complete, waits
   for the network or for storage, or has only tiles waiting for a retry 1 s or more ahead (NET-10).
   It fails after 120 s of real time.
 - `the Sun & shade day is complete` — Waits as `the app settles` does, and also until the
   background `Sun & shade` day (SHADE-12) is computed to its end and the progress (TIME-17) reads
-  `100 %`. While the app waits only for a request that a request limit holds back (WEB-22), the
-  clock also advances to the next timer or delayed answer, however far ahead, so the held request
-  starts at its time. It fails after 600 s of real time.
+  `100 %`. It fails after 600 s of real time.
 - `the window is {int} × {int} pt` — Sets the window (on the web, the viewport) to this width and
   height in pt, with no safe area insets. Before launch it is the window the app starts in; after
   launch it is a change of the window's size (UI-6).
@@ -719,9 +720,8 @@ last `the recorded requests are cleared`, or from the scenario's start.
   element's line of this number (as the previous step counts it) lies within the tolerance of
   this value.
 - `the agreement check is complete` — Waits as `the app settles` does, and also until no
-  agreement check (DEBUG-7) is running or due within 1 s on the simulated clock. While the app
-  waits only for a request that a request limit holds back (WEB-22), the clock advances as in
-  `the Sun & shade day is complete`. It fails after 600 s of real time.
+  agreement check (DEBUG-7) is running or due within 1 s on the simulated clock. It fails after
+  600 s of real time.
 
 ## Steps: test seams of the horizon
 

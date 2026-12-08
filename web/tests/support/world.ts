@@ -667,15 +667,13 @@ export class World {
   /**
    * `the app settles` and the steps that wait as it does: waits in real time until the app is
    * idle, advancing the clock to every timer, delayed answer or animation end due less than 1 s
-   * ahead, again while new ones come due; `extra` adds a condition. With `followHeld`, while the
-   * app waits only for a request held by a limit (WEB-22), the clock also moves to the next timer
-   * however far ahead. Fails after `limit` ms.
+   * ahead, again while new ones come due; `extra` adds a condition. While the app waits only for a
+   * request held by a limit (WEB-22), the clock also moves to the next timer however far ahead. Fails after `limit` ms.
    */
   async settle(
     limit = SETTLE_LIMIT_MS,
     extra?: () => Promise<boolean>,
     what = 'the app settles',
-    followHeld = false,
   ): Promise<void> {
     this.requirePage();
     const deadline = Date.now() + limit;
@@ -696,9 +694,9 @@ export class World {
       if (ok) {
         if (++quiet >= 3) return;
         await sleep(25);
-      } else if (followHeld && act.held && !act.computing && reqs === 0 && next !== null) {
-        // `the Sun & shade day is complete`, `the agreement check is complete`: the app waits only
-        // for a request limit (WEB-22) to free a held request, so the clock moves to that time.
+      } else if (act.held && !act.computing && reqs === 0 && next !== null) {
+        // The app waits only for a request limit (WEB-22) to free a held request: the clock moves
+        // to that time (STEPS.md, `the app settles`).
         quiet = 0;
         await this.jump(next);
         await this.tick();
