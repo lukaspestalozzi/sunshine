@@ -54,11 +54,20 @@ wrapping exact (recorded as a gap) · 6a fontsource files together + a coverage 
 - Second full run (17:45 UTC, 51ab6b3 minus the review fixes): 95/95 cases, 1448/1468 tests pass;
   report check passes; 12 failures are recorded scenario conflicts, 8 are being fixed.
 
-## In progress (2026-12-08 17:50 UTC)
+- Review fixer merged: one elevation pipeline (app, workers and case runner), unneeded queued
+  requests dropped, dead code and test-only logic removed; 194 unit tests pass.
+- PERF-10 timing: timing steps advance the clock while a limit holds a request (STEPS.md).
+- Steps 5 and 7 archived; step 8 `review-and-documents` opened; roadmap updated.
+- Third full run (19:00 UTC): 95/95 cases, 1449/1468 tests pass; report check passes. 13 failures
+  are recorded conflicts; 4 were load flakes (pass alone); WEB-22's map-tile scenario fixed
+  (held map tiles no longer move the clock of an idle app); PERF-8 fails reproducibly.
 
-- Review findings 1-4 (one elevation pipeline, dropping unneeded requests, dead code, test-only
-  logic) and the 8 remaining failures, in one fixer.
+## In progress (2026-12-08 19:20 UTC)
+
+- PERF-8: combined drawing 1.8–3.5 times one grid (limit 1.5); an agent investigates.
+- Generation report drafted (`docs/generation/web-report.md`).
 
 ## Next
 
-- Merge, full run, five runs, archive steps 5, 7 and 8, update docs, report, pull request.
+- PERF-8 fix, five consecutive full runs, verify-local against the base branch, report, pull
+  request.
