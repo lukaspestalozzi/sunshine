@@ -122,3 +122,23 @@
   `the stored last view is 46.6863, 7.8632 at zoom 12` before the launch; two (`Location switched
   off keeps the map and turns the dot old`, `A tap that ends the waiting keeps the map and the
   updates`) place the map at zoom 10 instead of 12. No expected value changed.
+- Five user-interface scenarios contradict SPEC.md, found by the layout fixer and checked by the
+  orchestrator against the rule texts. They stay failing (PROJ-2); changing their expected values
+  is the product owner's decision (TEST-7, PROJ-6). Proposed fixes:
+  - `A rotation keeps the map screen's state`: expects `"first-run-hint" is shown` while
+    `Sun & shade` is selected; MAP-14 hides the hint then. Fix: `"first-run-hint" is not shown`,
+    then tap `overlay-option-off`, then `"first-run-hint" is shown`.
+  - `The position dot is drawn over the overlay and the sun line`: the checked pixel
+    (221.21, 403.79) is the dot's centre and also 30 pt along the sun line; UI-11 draws the sun
+    line above the dot. Fix: rename to `… and under the sun line`, expect `#FFC400` there and
+    `#D42A20` at 224.75, 407.33 pt (off the line, inside the dot).
+  - `360 × 800 pt, case (b), details expanded, panel top y 424 …`: the pixel at 180, 420 lies in
+    the docked panel's shadow of UI-12 (Ink 16 %, 2 pt up, blur 12 pt), about #F1BA03; no pixel of
+    the line between the crosshair and the panel is free of it. Fix: expect `#F1BA03` within 8.
+  - `800 × 360 pt (wide), case (b): 108 pt southward …`: without a dismissed hint the first-run
+    hint is the top card with its minimum of 42 pt (UI-14, UI-17), so the panel starts at 114, not
+    110 (UI-17's example assumes the attribution card). Fix: add
+    `the stored setting "First-run hint" is "dismissed"` before the launch.
+  - `800 × 360 pt, Sun & shade, the status card without a notice …`: TIME-13 rounds 01:03 to the
+    step 01:05 when `Sun & shade` is selected; the sun there is at 22.4°, not 21.3°. Fix: current
+    time 01:05 and `the sun line points to 22.4° within 1.0°`.
