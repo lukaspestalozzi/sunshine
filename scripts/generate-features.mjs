@@ -5,6 +5,7 @@
 //
 //   node scripts/generate-features.mjs          # write the feature files
 //   node scripts/generate-features.mjs --check  # fail when the committed files are out of date
+//   --specs <dir> --out <dir>                      # other specs (e.g. a change's deltas) and output
 //
 // Trust-critical (PROJ-3).
 
@@ -12,8 +13,10 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, existsSync
 import { join } from 'node:path';
 import { ROOT, readCapabilities } from './lib/specs.mjs';
 
-const OUT = join(ROOT, 'openspec/features');
-const check = process.argv.includes('--check');
+const argv = process.argv.slice(2);
+const opt = (name, dflt) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : dflt);
+const OUT = opt('--out', join(ROOT, 'openspec/features'));
+const check = argv.includes('--check');
 
 function featureText(cap) {
   const lines = [
@@ -37,7 +40,7 @@ function featureText(cap) {
   return any ? lines.join('\n') + '\n' : null;
 }
 
-const caps = readCapabilities();
+const caps = readCapabilities(opt('--specs', undefined));
 const wanted = new Map();
 for (const cap of caps) {
   const text = featureText(cap);
