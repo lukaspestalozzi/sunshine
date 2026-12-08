@@ -39,6 +39,8 @@ export class App {
   online: boolean;
   /** Whether a request limit has held a needed request back for more than 2 s (WEB-22). */
   slowed = false;
+  /** A screen reader is on (the tests' configuration; browsers do not report screen readers). */
+  screenReader = false;
   private listeners = new Set<() => void>();
   private scheduled = false;
   private attributionTimer: ReturnType<typeof setTimeout> | null = null;

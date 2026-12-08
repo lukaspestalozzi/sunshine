@@ -14,6 +14,7 @@ import { HORIZON_TEST_PROFILE } from './app/test-horizon';
 import { dateOf, instantOfWall, wallOf } from './core/time';
 import { clockDialog, dateDialog, openDialog } from './ui/dialogs';
 import { MapScreen } from './ui/map-screen';
+import { mapTileLimiter } from './ui/map-view';
 import { resetMeasure } from './ui/text';
 import { overlayFactory } from './ui/overlay-factory';
 import { CustomPage } from './ui/pages/custom-page';
@@ -31,6 +32,7 @@ const config = (): TestConfig => ((window as unknown as { __SUNSHINE_TEST_CONFIG
 
 const root = document.getElementById('app')!;
 const app = new App();
+app.screenReader = !!config().screenReader;
 const wake = new WakeLock();
 
 const screen = new MapScreen(
@@ -57,10 +59,13 @@ const screen = new MapScreen(
   overlayFactory,
 );
 root.append(screen.el);
+screen.map.resize();
 
 // The test seam of the horizon (STEPS.md "Steps: test seams"): a replaced horizon computation.
-const hz = config().horizon;
-if (hz) screen.point.horizonOverride = (lat, lon) => HORIZON_TEST_PROFILE(hz, lat, lon);
+screen.point.horizonOverride = (lat, lon) => {
+  const hz = config().horizon;
+  return hz ? HORIZON_TEST_PROFILE(hz, lat, lon) : undefined;
+};
 
 const search = new SearchService(
   () => app.s.reuseSearches,
@@ -242,7 +247,12 @@ screen.map.on('moveend', () => {
   setCamera: (lat: number, lon: number, zoom: number) => screen.jumpTo(lat, lon, zoom, false),
   lastCameraMove: () => ({ start: moves.start, end: moves.end, frames: moves.frames }),
   mapTilesDrawn: () => screen.view.tilesDrawn(),
-  elevationTileReads: () => elevationReadLog.slice(),
+  elevationTileReads: () => elevationReadLog.map((r) => r.key),
+  /** Diagnostics of the request limiters (not used by the steps). */
+  limits: () => {
+    const l = mapTileLimiter as unknown as { active: number; waiting: number; slowed: boolean; starts: number[] };
+    return { map: { active: l.active, waiting: l.waiting, slowed: l.slowed, starts: l.starts.length }, slowed: app.slowed };
+  },
   activity: () => ({
     computing:
       screen.point.horizonStatus === 'computing' ||

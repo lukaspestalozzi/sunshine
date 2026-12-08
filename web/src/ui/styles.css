@@ -132,13 +132,18 @@ a {
   inset: 0;
   overflow: hidden;
 }
-.map {
+.map,
+.map.maplibregl-map {
   position: absolute;
   inset: 0;
   background: var(--fog);
 }
 .map .maplibregl-canvas {
   outline: none;
+}
+.map,
+.map * {
+  touch-action: none;
 }
 .graphics {
   position: absolute;

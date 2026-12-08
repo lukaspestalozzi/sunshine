@@ -9,7 +9,7 @@
 // clicks, the keyboard and the screen reader's zoom actions are handled here (MAP-1, MAP-8,
 // WEB-11, UI-46, UI-52).
 
-import { addProtocol, Map as MapLibreMap, setMaxParallelImageRequests, setWorkerUrl } from 'maplibre-gl';
+import { addProtocol, type LngLat, Map as MapLibreMap, setMaxParallelImageRequests, setWorkerUrl } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 // MapLibre's worker, served from the site's own origin (WEB-6) as an asset of the build.
 import mapWorkerUrl from '../../node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs?url';
@@ -99,7 +99,10 @@ export class MapView {
   readonly map: MapLibreMap;
   private pendingTap: { x: number; y: number; at: number; timer: ReturnType<typeof setTimeout> } | null = null;
   private down: { x: number; y: number; id: number; at: number } | null = null;
-  private pointers = 0;
+  private tapCandidate: { x: number; y: number } | null = null;
+  private pinch: { dist: number; zoom: number; anchor: LngLat } | null = null;
+  private pinchMoved = false;
+  private drag: { id: number; lastX: number; lastY: number; active: boolean; samples: { x: number; y: number; t: number }[] } | null = null;
 
   constructor(private readonly opts: MapViewOptions) {
     addTileProtocol();
@@ -129,6 +132,8 @@ export class MapView {
       pitch: 0,
       maxPitch: 0,
       dragRotate: false,
+      dragPan: false,
+      touchZoomRotate: false,
       pitchWithRotate: false,
       touchPitch: false,
       keyboard: false,
@@ -138,66 +143,155 @@ export class MapView {
       maplibreLogo: false,
       fadeDuration: 0,
       renderWorldCopies: true,
+      // The map screen resizes the map itself, at once, on every window change (UI-6); MapLibre's own
+      // observer would leave a throttling timer pending.
+      trackResize: false,
       canvasContextAttributes: { preserveDrawingBuffer: true, antialias: false },
     });
-    this.map.touchZoomRotate.disableRotation();
-    this.patchInertia();
+    (this.map as unknown as { _resizeObserver?: ResizeObserver })._resizeObserver?.disconnect();
     this.map.getCanvas().setAttribute('tabindex', '-1');
     this.map.getCanvas().removeAttribute('aria-label');
     this.map.getCanvas().setAttribute('aria-hidden', 'true');
     this.listen();
   }
 
-  /**
-   * A gesture whose last movements all came at one instant has no speed (STEPS.md: a drag that
-   * lifts without speed): no inertia then. MapLibre would take the zero interval as top speed.
-   */
-  private patchInertia(): void {
-    const inertia = (this.map as unknown as { handlers?: { _inertia?: InertiaLike } }).handlers?._inertia;
-    if (!inertia || typeof inertia._onMoveEnd !== 'function') return;
-    const orig = inertia._onMoveEnd.bind(inertia);
-    inertia._onMoveEnd = (opts: unknown) => {
-      const buf = inertia._inertiaBuffer ?? [];
-      const last = buf[buf.length - 1];
-      if (last && performance.now() - last.time > 50) {
-        // Held still before the lift: no speed.
-        inertia.clear();
-        return undefined;
-      }
-      const recent = buf.filter((e) => last && last.time - e.time <= 60);
-      if (recent.length >= 2 && recent[recent.length - 1].time - recent[0].time <= 0) {
-        inertia.clear();
-        return undefined;
-      }
-      return orig(opts);
-    };
-  }
-
   private listen(): void {
     const el = this.opts.container;
+    const ids = new Map<number, { x: number; y: number }>();
     el.addEventListener('pointerdown', (e) => {
-      this.pointers++;
-      if (this.pointers === 1) this.down = { x: e.clientX, y: e.clientY, id: e.pointerId, at: Date.now() };
-      else this.down = null;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      ids.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      el.setPointerCapture?.(e.pointerId);
+      if (ids.size === 2) {
+        this.pinchMoved = false;
+        this.startPinch(ids);
+      }
+      else this.pinch = null;
+      if (ids.size === 1) {
+        this.map.stop();
+        this.down = { x: e.clientX, y: e.clientY, id: e.pointerId, at: Date.now() };
+        this.drag = { id: e.pointerId, lastX: e.clientX, lastY: e.clientY, active: false, samples: [{ x: e.clientX, y: e.clientY, t: performance.now() }] };
+      } else {
+        // A second finger: the pinch is MapLibre's; this drag and tap end.
+        this.down = null;
+        this.drag = null;
+      }
+    });
+    // `pointerrawupdate` comes at once for every movement; `pointermove` may wait for the next frame.
+    const moveEvent = 'onpointerrawupdate' in window ? 'pointerrawupdate' : 'pointermove';
+    el.addEventListener(moveEvent as 'pointermove', (e: PointerEvent) => {
+      if (ids.has(e.pointerId)) ids.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.pinch && ids.size === 2) {
+        this.movePinch(ids);
+        return;
+      }
+      const d = this.drag;
+      if (!d || d.id !== e.pointerId) return;
+      if (!d.active) {
+        if (Math.hypot(e.clientX - this.down!.x, e.clientY - this.down!.y) <= 3) return;
+        d.active = true;
+        this.opts.onUserGesture();
+      }
+      this.panPixels(e.clientX - d.lastX, e.clientY - d.lastY);
+      d.lastX = e.clientX;
+      d.lastY = e.clientY;
+      d.samples.push({ x: e.clientX, y: e.clientY, t: performance.now() });
+      if (d.samples.length > 8) d.samples.shift();
     });
     const up = (e: PointerEvent) => {
-      this.pointers = Math.max(0, this.pointers - 1);
-      const d = this.down;
-      if (!d || d.id !== e.pointerId) return;
+      ids.delete(e.pointerId);
+      if (ids.size < 2) this.pinch = null;
+      const d = this.drag;
+      if (d && d.id === e.pointerId) {
+        this.drag = null;
+        if (d.active) {
+          if (e.clientX !== d.lastX || e.clientY !== d.lastY) this.panPixels(e.clientX - d.lastX, e.clientY - d.lastY);
+          d.samples.push({ x: e.clientX, y: e.clientY, t: performance.now() });
+          this.fling(d.samples);
+        }
+      }
+      const dn = this.down;
+      if (!dn || dn.id !== e.pointerId) return;
       this.down = null;
-      if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > TAP_SLOP) return;
-      this.tap(e.clientX, e.clientY);
+      if (Math.hypot(e.clientX - dn.x, e.clientY - dn.y) > TAP_SLOP) return;
+      // The tap acts on the click that follows, after MapLibre has handled the end of the touch.
+      this.tapCandidate = { x: e.clientX, y: e.clientY };
     };
     el.addEventListener('pointerup', up);
-    el.addEventListener('pointercancel', () => {
-      this.pointers = Math.max(0, this.pointers - 1);
+    el.addEventListener('pointercancel', (e) => {
+      ids.delete(e.pointerId);
+      this.pinch = null;
       this.down = null;
+      this.drag = null;
+    });
+    el.addEventListener('click', (e) => {
+      const c = this.tapCandidate;
+      this.tapCandidate = null;
+      if (!c || Math.hypot(e.clientX - c.x, e.clientY - c.y) > TAP_SLOP) return;
+      this.tap(c.x, c.y);
     });
     el.addEventListener('wheel', () => this.opts.onUserGesture(), { passive: true, capture: true });
-    this.map.on('dragstart', () => this.opts.onUserGesture());
     this.map.on('zoomstart', (e) => {
       if ((e as { originalEvent?: unknown }).originalEvent) this.opts.onUserGesture();
     });
+  }
+
+  /** Two fingers: the zoom follows the change of their distance, about their midpoint (MAP-1). */
+  private startPinch(ids: Map<number, { x: number; y: number }>): void {
+    const [a, b] = [...ids.values()];
+    const rect = this.opts.container.getBoundingClientRect();
+    const mid = [(a.x + b.x) / 2 - rect.left, (a.y + b.y) / 2 - rect.top] as [number, number];
+    this.pinch = { dist: Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)), zoom: this.map.getZoom(), anchor: this.map.unproject(mid) };
+    this.map.stop();
+  }
+
+  private movePinch(ids: Map<number, { x: number; y: number }>): void {
+    const p = this.pinch!;
+    const [a, b] = [...ids.values()];
+    const rect = this.opts.container.getBoundingClientRect();
+    const mid = [(a.x + b.x) / 2 - rect.left, (a.y + b.y) / 2 - rect.top] as [number, number];
+    const zoom = clampZoom(p.zoom + Math.log2(Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)) / p.dist));
+    if (!this.pinchMoved) {
+      this.pinchMoved = true;
+      this.opts.onUserGesture();
+    }
+    this.map.jumpTo({ zoom });
+    const at = this.map.project(p.anchor);
+    if (Math.abs(at.x - mid[0]) > 1e-6 || Math.abs(at.y - mid[1]) > 1e-6) this.panPixels(mid[0] - at.x, mid[1] - at.y);
+  }
+
+  /** Moves the map content by a screen offset at once: the map follows the finger exactly (MAP-1). */
+  private panPixels(dx: number, dy: number): void {
+    if (!dx && !dy) return;
+    const c = this.map.getCanvas();
+    const cx = c.clientWidth / 2;
+    const cy = c.clientHeight / 2;
+    this.map.jumpTo({ center: this.map.unproject([cx - dx, cy - dy]) });
+  }
+
+  /**
+   * The speed of the last 60 ms before the lift continues as a decelerating move, as a platform's
+   * map does; a lift without speed (the last movements at one instant, or held still) ends at once.
+   */
+  private fling(samples: { x: number; y: number; t: number }[]): void {
+    const last = samples[samples.length - 1];
+    const recent = samples.filter((s) => last.t - s.t <= 60);
+    const first = recent[0];
+    const dt = (last.t - first.t) / 1000;
+    if (recent.length < 2 || dt <= 0) return;
+    const vx = (last.x - first.x) / dt;
+    const vy = (last.y - first.y) / dt;
+    let speed = Math.hypot(vx, vy);
+    if (speed < 50) return;
+    speed = Math.min(speed, 1400);
+    const linearity = 0.3;
+    const duration = speed / (2500 * linearity);
+    const dist = (speed * duration) / 2;
+    const ux = vx / Math.hypot(vx, vy);
+    const uy = vy / Math.hypot(vx, vy);
+    const c = this.map.getCanvas();
+    const target = this.map.unproject([c.clientWidth / 2 - ux * dist, c.clientHeight / 2 - uy * dist]);
+    this.map.easeTo({ center: target, duration: duration * 1000, easing: (t) => 1 - (1 - t) * (1 - t) });
   }
 
   private tap(x: number, y: number): void {
@@ -297,12 +391,6 @@ interface TileManagerLike {
   getRenderableIds(): (string | number)[];
   getTileByID(id: string | number): { state: string; tileID: { canonical: { z: number; x: number; y: number } } } | undefined;
   _reloadTile(id: string | number, state: string): Promise<void> | void;
-}
-
-interface InertiaLike {
-  _inertiaBuffer?: { time: number }[];
-  _onMoveEnd(opts: unknown): unknown;
-  clear(): void;
 }
 
 export function clampZoom(z: number): number {

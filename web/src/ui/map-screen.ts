@@ -236,7 +236,10 @@ export class MapScreen {
     this.point.setLocation(this.map.getCenter().lat, this.map.getCenter().lng);
     this.scheduleRest();
     onMapSlowedChange((s2) => this.setSlowed('map', s2));
-    window.addEventListener('resize', () => this.relayout());
+    window.addEventListener('resize', () => {
+      this.map.resize();
+      this.relayout();
+    });
     app.onChange(() => this.render());
     app.settings.onChange((s2, old) => {
       if (s2.shadeResolution !== old.shadeResolution || s2.customCell !== old.customCell || s2.customStep !== old.customStep) {
@@ -528,7 +531,8 @@ export class MapScreen {
     this.notice.style.display = '';
     this.notice.dataset.shownAt = String(Date.now());
     if (this.noticeTimer) clearTimeout(this.noticeTimer);
-    this.noticeTimer = setTimeout(() => this.hideNotice(), 10_000);
+    // With a screen reader on, the notice stays until it is dismissed or replaced (LOC-8).
+    if (!this.app.screenReader) this.noticeTimer = setTimeout(() => this.hideNotice(), 10_000);
     this.layout();
   }
 
@@ -684,6 +688,7 @@ export class MapScreen {
       this.debugBox.replaceChildren(
         ...lines.map((l) => {
           const d = el('span', 'line');
+          d.dataset.debugLine = '';
           d.textContent = l;
           return d;
         }),
@@ -859,6 +864,7 @@ export class MapScreen {
     this.debugBox.style.display = debugOn ? '' : 'none';
     let debugLines: number[] = [];
     if (debugOn) {
+      for (const c of Array.from(this.debugBox.children)) (c as HTMLElement).style.display = '';
       this.debugBox.style.maxWidth = `${colW}px`;
       this.debugBox.style.width = 'auto';
       this.debugBox.style.height = 'auto';
@@ -891,6 +897,7 @@ export class MapScreen {
           scroll.style.overflowY = p.h < topH - 0.5 ? 'auto' : 'hidden';
           visibleRect(colX, p.y, colW, p.h);
         } else if (p.id === 'debug') {
+          Array.from(this.debugBox.children).forEach((c, i) => ((c as HTMLElement).style.display = i < (p.lines ?? 0) ? '' : 'none'));
           this.debugBox.style.top = `${p.y}px`;
           this.debugBox.style.height = `${p.h}px`;
           this.debugBox.style.left = `${colX}px`;

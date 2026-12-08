@@ -23,7 +23,7 @@ export function sameLocation(a: { lat: number; lon: number } | null, b: { lat: n
 }
 
 /** A replacement of the horizon computation (STEPS.md test seams of the horizon). */
-export type HorizonOverride = (lat: number, lon: number) => HorizonProfile | null;
+export type HorizonOverride = (lat: number, lon: number) => HorizonProfile | null | undefined;
 
 export interface PointHost {
   changed(): void;
@@ -217,9 +217,9 @@ export class PointModel {
     this.stripCache = null;
     this.keptStrip = null;
     this.host.changed();
-    if (this.horizonOverride) {
-      const p = this.horizonOverride(at.lat, at.lon);
-      this.finish(at, { profile: p, reads: [], totalMs: 0, tilesMs: 0, samples: 0 });
+    const replaced = this.horizonOverride?.(at.lat, at.lon);
+    if (replaced !== undefined) {
+      this.finish(at, { profile: replaced, reads: [], totalMs: 0, tilesMs: 0, samples: 0 });
       return;
     }
     if (!this.horizons) return;
