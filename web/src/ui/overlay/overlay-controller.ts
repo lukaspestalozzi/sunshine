@@ -25,6 +25,8 @@ interface HostExtras {
 }
 
 const MIN_ZOOM = 11;
+/** DOM-12: the camera is at rest once it has not moved for this long. */
+const REST_MS = 300;
 const MIB = 1024 * 1024;
 /** DEBUG-7: the check starts this long after an overlay is shown, and checks this many cells. */
 const AGREEMENT_DELAY_MS = 3000;
@@ -60,6 +62,20 @@ export class SunShadeOverlay implements OverlayController {
     });
     this.scheduler.time = host.selectedTime();
     this.scheduler.res = host.resolution();
+    // A new map size is a new visible area (UI-6, SHADE-11): it rests 300 ms after the last resize
+    // (DOM-12), also when the map screen reports no camera move for it.
+    host.map.on('resize', () => this.resized());
+  }
+
+  private resizeTimer: ReturnType<typeof setTimeout> | null = null;
+
+  private resized(): void {
+    if (this.resizeTimer) clearTimeout(this.resizeTimer);
+    this.cameraMoving();
+    this.resizeTimer = setTimeout(() => {
+      this.resizeTimer = null;
+      this.cameraRested();
+    }, REST_MS);
   }
 
   /** The tests' replacement of the horizon (SEAMS.md 4), read at every computation. */
