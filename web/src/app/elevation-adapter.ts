@@ -39,26 +39,48 @@ export class ElevationAdapter {
     this.client = new TileClient(this.provider, { maxTiles: 8 });
   }
 
+  /**
+   * Tiles whose last request failed (NET-9). They are not requested again until the map moves or
+   * the network returns (NET-10, ELEV-11): every computation until then takes them as unavailable,
+   * so the frames of one move, and the altitude and the horizon of one location, ask at most once.
+   */
+  private readonly failed = new Set<string>();
+
+  /** The map starts a move to another location (NET-10): failed tiles may be requested again. */
+  moveStarted(): void {
+    this.failed.clear();
+  }
+
+  /** The network returned (NET-10, ELEV-11): failed tiles may be requested again. */
+  networkReturned(): void {
+    this.failed.clear();
+  }
+
   private heartbeat: ReturnType<typeof setTimeout> | null = null;
 
   /**
    * While WEB-22's windows hold requests back, a timer less than 1 s ahead stays pending, so that
    * the page's clock is seen to have work due until the window frees (it changes nothing itself;
-   * the limiter starts the requests at their time).
+   * the limiter starts the requests at their time). Requests that wait only for one in progress
+   * (NET-5) or for a pause (NET-11) keep no timer: they wait for an answer, not for the clock.
    */
   private keepAlive(): void {
     if (this.heartbeat !== null) return;
     const tick = () => {
       this.heartbeat = null;
-      if (this.source.limiter.waiting > 0) this.heartbeat = setTimeout(tick, 900);
+      if (this.source.limiter.heldByWindow) this.heartbeat = setTimeout(tick, 900);
     };
     this.heartbeat = setTimeout(tick, 900);
   }
 
   private async fetch(id: number, key: string): Promise<void> {
+    if (this.failed.has(key)) {
+      this.worker.postMessage({ type: 'fetched', id, status: 'failed', reason: 'failed before (NET-10)' } satisfies AdapterToWorker);
+      return;
+    }
     this.inFlight++;
     queueMicrotask(() => {
-      if (this.source.limiter.waiting > 0) this.keepAlive();
+      if (this.source.limiter.heldByWindow) this.keepAlive();
     });
     let reply: AdapterToWorker;
     try {
@@ -67,8 +89,12 @@ export class ElevationAdapter {
         const body = r.rgba as unknown as Uint8Array;
         reply = { type: 'fetched', id, status: 'ok', body };
       } else if (r.status === 'not-published') reply = { type: 'fetched', id, status: 'not-published' };
-      else reply = { type: 'fetched', id, status: 'failed', reason: r.reason };
+      else {
+        this.failed.add(key);
+        reply = { type: 'fetched', id, status: 'failed', reason: r.reason };
+      }
     } catch (e) {
+      this.failed.add(key);
       reply = { type: 'fetched', id, status: 'failed', reason: String(e) };
     } finally {
       this.inFlight--;
