@@ -7,13 +7,13 @@ dem = []
 [input]
 lat = 46.6863
 lon = 7.8632
-every_azimuth = true
+azimuth_deg = [90.0, 270.0]  # where the sun reaches -0.039° (HOR-5); README 3.7
 
 [input.terrain]
 ground_m = 500.0
 
 [expected]
-angle_deg = -0.039
+angle_deg = [-0.039, -0.039]
 
 [tolerance]
 angle_deg = 0.01

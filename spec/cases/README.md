@@ -85,6 +85,10 @@ list with one value per point, in the same order, and each tolerance applies to 
   set that the case does not name ("A set holds the tiles that a correct implementation may read for
   the cases that name it", B.11). No request reaches the network (TEST-6). The decoding, the zoom
   fallback and every computation on the tiles are the app's own code.
+- Each case starts with empty tile caches, in memory and in storage (OFF-1): no tile kept from an
+  earlier case or run is used. The checks on tiles (this section, and `own_area_tiles_only` of the
+  kind `overlay`) count tile reads: every tile the computation reads, whether the runner serves it or
+  a cache filled earlier in the same case does, not only the requests that would reach the network.
 - With `dem = []` the runner serves no pinned tile, and every DEM tile request fails the case, except
   where the input supplies the data itself (a synthetic tile or sampled pixels, kind `elevation`;
   synthetic terrain, 2.5) or the kind records the requests (`elevation`, fields `tiles` and
@@ -114,12 +118,14 @@ first that applies), then `bands`, then `base_m`.
 
 The runner replaces only the source of ground heights: what the bilinear interpolation of DEM tiles
 (DOM-8) gives at a position, at every DEM zoom, is replaced by the function above, and a missing
-position behaves as a position whose tile is unavailable. Everything else is the app's own code: the
-eye (HOR-2), the rays and their sampling at most half a pixel apart (HOR-1, HOR-4, SHADE-3), the
-elevation angle (HOR-3), the maximum and the bounds (HOR-6, HOR-7), the height bound H at each
-observer's position (DOM-25), and the states (DOM-26). Every ring and band is at least 100 m deep,
-more than half a pixel of the coarsest zoom used at its distance (about 26 m at zoom 10 at 46.7° N),
-so the expected values do not depend on where the app's samples fall.
+position behaves as a position whose tile is unavailable. The runner serves no real tile: if the
+app's code asks for a DEM tile in a case on synthetic terrain, the runner does not answer it and the
+case fails (2.4). Everything else is the app's own code: the eye (HOR-2), the rays and their
+sampling at most half a pixel apart (HOR-1, HOR-4, SHADE-3), the elevation angle (HOR-3), the
+maximum and the bounds (HOR-6, HOR-7), the height bound H at each observer's position (DOM-25), and
+the states (DOM-26). Every ring and band is at least 100 m deep, more than half a pixel of the
+coarsest zoom used at its distance (about 26 m at zoom 10 at 46.7° N), so the expected values do not
+depend on where the app's samples fall.
 
 ### 2.6 Synthetic sun
 
@@ -145,13 +151,16 @@ every cell. A case has either a synthetic sun or a date, time(s) and zone.
   tolerance, unless the kind calls the field a set (order then does not matter, and duplicates do not
   occur). With `points` (2.2), a set-valued field holds one set per point, in the order of the
   points.
+- A kind's own comparison for a field overrides these rules for that field: `min_period_count`
+  (`sun-periods`) and `min_point_agreement_percent` (`overlay`) pass when the computed value is at
+  least the expected one.
 - A field of `[expected]` that the kind does not define, or that the runner cannot compute, fails the
   case. Fields the kind defines but `[expected]` omits are not checked.
 
 ### 2.8 Result
 
 A case passes when every field of `[expected]` passes. It fails when any field fails, when its kind or
-a field of its input is unknown, when it is malformed (2.3), when it requests a tile outside its `dem`
+a field of its input is unknown, when it is malformed (2.3), when it reads a tile outside its `dem`
 (2.4), or when it reaches the network. A failing case is reported with the computed and the expected
 value of every field that failed; a case is never skipped (TEST-7).
 
@@ -257,7 +266,9 @@ it needs (ELEV-5, ELEV-6, DOM-2, DOM-6). Cases: REF-26 to REF-42.
     uses S = 2);
   - `samples` (array of inline tables `{ tile = "z/x/y", column, row, rgb = "#RRGGBB" }`, columns and
     rows 0–511 from the top left): pixels of pinned tiles copied into the case (REF-42). The runner
-    serves tiles that hold only these pixels; reading any other pixel fails the case;
+    serves the named tiles with these pixels in their colours and every other pixel at the sentinel
+    `#58F000` (−10 000 m), so that reading any other pixel with a weight of 10⁻⁶ or more moves
+    `elevation_m` by more than its tolerance and fails the case; other tiles are not served (2.4);
   - nothing (`dem = []` and no data field): the runner records the tiles that the app's elevation
     code needs for the position, either by calling the app's function that lists them or by answering
     every tile request with a synthetic tile of 0 m everywhere; no pinned tile is read.
@@ -271,13 +282,18 @@ it needs (ELEV-5, ELEV-6, DOM-2, DOM-6). Cases: REF-26 to REF-42.
 
 ### 3.7 `horizon`
 
-Computes the horizon of a position (DOM-24, DOM-25, HOR-1 to HOR-7) at one azimuth or at every grid
-azimuth, and the eye height (HOR-2). Cases: REF-43 to REF-49, REF-51, REF-56.
+Computes the horizon of a position (DOM-24, DOM-25, HOR-1 to HOR-7) at one or more azimuths, and the
+eye height (HOR-2). Cases: REF-43 to REF-49, REF-51, REF-56.
 
 - Input: `lat`, `lon` (the observer, which also decides H of DOM-25); the terrain, synthetic
-  (`[input.terrain]`, 2.5) or from `dem`; and `azimuth_deg` (float: the horizon at this azimuth, taken
-  between grid azimuths as PSUN-3 says) or `every_azimuth = true` (every grid azimuth of HOR-1; each
-  expected value must hold at each of them). Neither is needed when only `eye_m` is expected.
+  (`[input.terrain]`, 2.5) or from `dem`; and `azimuth_deg`: a float, the horizon at this azimuth,
+  taken between grid azimuths as PSUN-3 says; or an array of floats, and then every field of
+  `[expected]` except `eye_m` holds one value per azimuth, in the same order (as with `points`, 2.2).
+  `azimuth_deg` is not needed when only `eye_m` is expected.
+- HOR-5 lets a profile stop early where the sun never reaches, and record there only that the sun is
+  always blocked or that terrain cannot block it. A case therefore asks only for azimuths at which the
+  sun, at the observer's latitude, reaches the expected angle on some day of the year; there the
+  profile must hold the angle within the tolerance.
 - Expected (any of):
   - `angle_deg` (float): the horizon angle (HOR-1); for an incomplete azimuth, its lower bound (HOR-6);
   - `complete` (boolean): whether the azimuth is complete (DOM-25, HOR-7);
@@ -331,10 +347,11 @@ whole day (SHADE-12). Cases: REF-50, REF-53 to REF-55, REF-58, REF-59, REF-64, R
     sample point) gives at the cell's sample point with the sun position that the cell used (SHADE-2,
     SHADE-6). Only the grid azimuths of HOR-1 next to the sun's azimuth are needed for each sample
     point (PSUN-3);
-  - `own_area_tiles_only` (boolean): every DEM tile that the computation requests is of zoom
-    z_v = min(14, ⌊zoom⌋ + 2) (DOM-9) and intersects the computed area (the visible area of DOM-13)
-    grown on every side by one cell side (SHADE-1: cells may reach one cell beyond the edges) plus one
-    pixel of zoom z_v (the neighbours of bilinear interpolation).
+  - `own_area_tiles_only` (boolean): every DEM tile that the computation reads (2.4) is of zoom z_v
+    = min(14, ⌊zoom⌋ + 2) (DOM-9), or is its ELEV-4 fallback tile where a tile of z_v answers 404,
+    and intersects the computed area (the visible area of DOM-13) grown on every side by one cell
+    side (SHADE-1: cells may reach one cell beyond the edges) plus one pixel of zoom z_v (the
+    neighbours of bilinear interpolation).
 - Tolerance: `edge_cells` (integer): for `regions`, cells whose sample point lies within this many cell
   sides (the cell size of the resolution in pt × the metres per pt at the map centre, DOM-5) of a
   region's bound are not checked.

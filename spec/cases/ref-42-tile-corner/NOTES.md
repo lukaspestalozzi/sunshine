@@ -1,8 +1,8 @@
 # ref-42-tile-corner
 
 Tile corner in the Lauterbrunnen valley: the point of REF-30, 46.55886° N, 7.91016° E, with only its
-four nearest zoom-12 samples supplied; every other pixel is absent, so reading a wrong pixel fails
-the case.
+four nearest zoom-12 samples supplied; every other pixel holds the sentinel −10 000 m (README 3.6),
+so reading a wrong pixel fails the case.
 
 **Expected values.** B.5, REF-42 (analytic, from the pinned values): the samples' heights follow
 from their colours by DOM-8 (1124.0, 1134.0, 1130.5, 1140.0 m, exact, ELEV-2), and the expected
@@ -13,7 +13,9 @@ value depends on them.
 **Catches.**
 
 - Samples across tile borders taken from the wrong tile, or clamped to the edge of the point's own
-  tile: absent pixels or a wrong value.
-- Column 512 of tile 2137 instead of column 0 of tile 2138: absent.
-- Pixel corners instead of centres: only tile 2138/1448 would be read, at its pixels 0–1.
+  tile: pixels that hold the sentinel, or a wrong value.
+- Column 512 of tile 2137 instead of column 0 of tile 2138: a pixel that does not exist, or, clamped
+  to column 511, a wrong value.
+- Pixel corners instead of centres: only tile 2138/1448 would be read, at columns and rows 0–1, of
+  which all but (0, 0) hold the sentinel.
 - Weights swapped between east and south: 1132.29 m.

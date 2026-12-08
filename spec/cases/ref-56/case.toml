@@ -7,7 +7,7 @@ dem = []
 [input]
 lat = 46.6863
 lon = 7.8632
-every_azimuth = true
+azimuth_deg = 90.0  # where the sun reaches -2.80° (HOR-5); README 3.7
 
 [input.terrain]
 ground_m = 4810.3  # eye at 4812 m
