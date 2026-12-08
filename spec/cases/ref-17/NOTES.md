@@ -7,10 +7,8 @@ all day; day length 24 h (= 1440 min, the actual length of this 24 h day, SUN-5)
 are structural: only the presence, absence and order of the events are oracles, not their times (the
 two implementations differ by up to 4 min 6 s there). Oracle: two implementations.
 
-**Tolerance.** B.2's polar table gives none. The day length takes SUN-5's own tolerance, ±2 min,
-which SUN-5 states for REF-15 to REF-18. SUN-5 also says the day length "MUST equal the day's actual
-length" here, which reads as exact; this is reported as a gap. Events and the whole-day class are
-compared exactly.
+**Tolerance.** B.2: "The day lengths of REF-17 and REF-18 have the tolerance of SUN-5, ±2 min."
+Events and the whole-day class are compared exactly.
 
 **Catches.**
 

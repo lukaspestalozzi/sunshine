@@ -5,13 +5,13 @@ kind = "horizon"
 dem = []
 
 [input]
-lat = 60.0  # where the sun at azimuth 180° reaches 11.29° (HOR-5); README 3.7
+lat = 60.0  # B.6: observer at 60.0° N, where the sun at azimuth 180° reaches 11.29°
 lon = 7.8632
 azimuth_deg = 180.0
 
 [input.terrain]
 ground_m = 500.0
-rings = [
+sectors = [
   { from_m = 5000.0, to_m = 5100.0, above_eye_m = 1000.0, azimuth_from_deg = 170.0, azimuth_to_deg = 190.0 },
 ]
 

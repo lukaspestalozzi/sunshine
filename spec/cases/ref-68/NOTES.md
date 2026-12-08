@@ -6,14 +6,13 @@ of T-BRI.
 **Expected values.** B.8: the test date 2025-12-21 lies inside the sunless season, so there is no
 sun period. Computed season (reference computation): 30 Oct – 11 Feb (105 d); documented: village
 centre: 30 Oct – 13 Feb (SRF, computed by solartopo.com); B.8 marks every documented season
-verified. The coordinates are B.8's, exactly (B.8: the season shifts by weeks over 100 m). B.8 gives
-no zone; the case uses Europe/Zurich, the zone of 2.1's table for Bristen. 2.1 lists Bristen at
-46.76943° N, 8.69181° E; B.8's 46.7694, 8.6918 is used (reported).
+verified. The coordinates are B.8's, exactly (B.8: the season shifts by weeks over 100 m). Zone
+(B.8): Europe/Zurich. 2.1 lists Bristen at 46.76943° N, 8.69181° E; the case uses B.8's 46.7694,
+8.6918, as B.8 says.
 
-**Tolerance.** B.8 gives none, so the case takes the rule's own: PSUN-8, which B.8's values cite,
-lets a period shorter than 5 min in either result be absent from the other. A computed period
-shorter than 5 min therefore passes; ref-63 (REF-63, the same check at Viganella) is exact instead.
-Reported as a gap. The periods must be known (PSUN-7).
+**Tolerance.** B.8: "no sun period (exact, as REF-63)". A computed period of any length (PSUN-6
+already omits periods under 1 min) fails; no sliver allowance applies. The periods must be known
+(PSUN-7).
 
 **Catches.**
 

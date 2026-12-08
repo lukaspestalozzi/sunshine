@@ -1,5 +1,5 @@
 ref = "REF-64"
-description = "Overlay at night: every known cell is shade, only own-area tiles read (map zoom 17)"
+description = "Overlay at night: every known cell is shade, only the tiles SHADE-5 allows read (map zoom 17)"
 rules = ["DOM-23", "SHADE-5"]
 kind = "overlay"
 dem = ["T-INT-O"]
@@ -17,7 +17,7 @@ zone = "Europe/Zurich"
 
 [expected]
 known_cells = "shade"
-own_area_tiles_only = true
+shade5_tiles_only = true
 
 [tolerance]
 # none: every expected value is compared exactly

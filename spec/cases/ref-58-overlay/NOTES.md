@@ -6,9 +6,9 @@ The `Sun & shade` overlay at Interlaken, 2025-12-21 15:00 UTC+1, on the pinned t
 REF-60 (as ref-58-point). SHADE-6 lets the overlay differ from the panel within one cell of a shadow
 edge; at 15:00 UTC+1 the centre is far from one (see ref-58-point), so the cell must agree.
 
-**Readings.** B.7 gives no map zoom, map size or shade resolution. T-INT-O is defined (B.11) as the
-visible area at map zoom 12 and 400 × 850 pt around Interlaken (46.6362–46.7363° N, 7.8289–7.8975°
-E, checked), so the case uses that view, with `Normal`, the default resolution (SHADE-15).
+**View (B.7).** "the overlay cell at the map centre of a 400 × 850 pt map view at map zoom 12,
+`Normal`, centred on the point (the view of T-INT-O)". T-INT-O is that view's area, 46.6362–46.7363°
+N, 7.8289–7.8975° E (B.11).
 
 **Catches.**
 

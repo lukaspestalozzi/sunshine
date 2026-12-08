@@ -11,7 +11,7 @@ azimuth_deg = 90.0
 
 [input.terrain]
 ground_m = 500.0
-rings = [
+sectors = [
   { from_m = 100000.0, to_m = 100100.0, above_eye_m = 4000.0, azimuth_from_deg = 80.0, azimuth_to_deg = 100.0 },
 ]
 

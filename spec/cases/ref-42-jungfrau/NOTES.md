@@ -1,14 +1,14 @@
 # ref-42-jungfrau
 
 Jungfrau summit: the point of REF-31, 46.53679° N, 7.96258° E, with only its four nearest zoom-12
-samples supplied; every other pixel holds the sentinel −10 000 m (README 3.6), so reading a wrong
-pixel fails the case.
+samples supplied; every other pixel holds the sentinel −10 000 m (README 3.6), so reading a
+wrong pixel fails the case.
 
 **Expected values.** B.5, REF-42 (analytic, from the pinned values): the samples' heights follow
 from their colours by DOM-8 (4142.0, 4150.5, 4150.0, 4154.5 m, exact, ELEV-2), and the expected
-result is their bilinear interpolation, 4151.53 m (±0.01 m). B.5 lists the fractions east and south
-as (0.890, 0.442); they are not checked separately (no tolerance is given), as the interpolated
-value depends on them.
+result is their bilinear interpolation, 4151.53 m (±0.01 m). B.5 gives the fractions east and south,
+(0.890, 0.442), ±0.001; they are the weights of the interpolation (DOM-8: the fractional parts of x
+and y) and are checked as `fraction_east` and `fraction_south`.
 
 **Catches.**
 

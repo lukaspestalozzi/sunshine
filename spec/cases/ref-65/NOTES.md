@@ -8,10 +8,9 @@ their sample points (SHADE-6: map zoom 12 or more). Oracle: internal consistency
 oracle. The point sunshine of each cell is PSUN-2 at its sample point (with its own horizon of HOR-1
 to HOR-8), evaluated with the sun position the cell used (SHADE-2).
 
-**Readings.** B.7 says "the cells": all cells of the overlay are compared, not a sample. A runner
-only needs the two grid azimuths of HOR-1 around the sun's azimuth for each sample point (PSUN-3),
-but the case has about 85 000 cells, which is costly (Appendix C.3: about 1.7 s per full point
-horizon on a phone). Reported as a gap.
+**Cells (B.7).** "Every cell is checked; for each, a runner MAY trace only the two grid azimuths
+around the sun's azimuth that PSUN-3 uses." The view has about 85 000 cells; two rays per cell
+replace a full point horizon each (Appendix C.3: about 1.7 s per full point horizon on a phone).
 
 **Catches.**
 

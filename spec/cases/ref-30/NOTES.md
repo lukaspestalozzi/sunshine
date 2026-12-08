@@ -9,8 +9,8 @@ Lauterbrunnen valley, where four tiles meet: 46.55886° N, 7.91016° E, zoom-12 
 so the case measures tiling and resampling, not independent accuracy. Tolerance: ±1 m (B.5). The
 pinned zoom-12 value that B.5 records is 1132.35 m, inside the tolerance.
 
-B.5 writes the expected value as "1132.1 m (1132.08)". The case uses 1132.1, the value at the
-precision of the other rows; with ±1 m the choice moves the accepted range by 0.02 m (reported).
+B.5 writes the expected value as "1132.1 m (1132.08)": by Appendix B's introduction the bracketed
+number is the unrounded oracle value and 1132.1 the expected value.
 
 **Catches.**
 

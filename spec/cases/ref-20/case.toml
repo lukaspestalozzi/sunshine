@@ -11,9 +11,9 @@ date = "2025-05-17"
 zone = "Europe/Oslo"
 
 [expected]
-sunset = "present"
-sunrise = "present"
+sunset_between = ["00:03 UTC+2", "00:08 UTC+2"]
+sunrise_between = ["01:12 UTC+2", "01:17 UTC+2"]
 order = ["sunset", "sunrise"]
 
 [tolerance]
-# none: presence and order are compared exactly
+# none: the windows, presence and order are compared exactly

@@ -3,8 +3,8 @@
 **Expected values.** B.4 (analytic, exact): at 85.1° N or 85.1° S, beyond the Web-Mercator limit of
 85.0511287798° (DOM-2), no tile is requested and the elevation is unknown (ELEV-6).
 
-B.4 gives no longitude for these points; any longitude gives the same result. The case uses
-Interlaken's 7.8632° E (reading reported as a gap).
+B.4: "85.1° N or 85.1° S, at any longitude". The case checks four points: both latitudes at
+Interlaken's 7.8632° E, 85.1° N at 180° W and 85.1° S at 179.9999° E.
 
 **Catches.**
 

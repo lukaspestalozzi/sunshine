@@ -7,7 +7,7 @@ dem = []
 [input]
 lat = 46.6863
 lon = 7.8632
-azimuth_deg = [90.0, 270.0]  # where the sun reaches -0.039° (HOR-5); README 3.7
+azimuth_deg = [90.0, 270.0]  # B.6: azimuths 90° and 270°, where the sun reaches -0.04°
 
 [input.terrain]
 ground_m = 500.0

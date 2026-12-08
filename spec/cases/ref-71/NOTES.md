@@ -6,13 +6,11 @@ T-RJU.
 **Expected values.** B.8: the test date 2025-12-21 lies inside the sunless season, so there is no
 sun period. Computed season (reference computation): 29 Sep – 13 Mar (166 d); documented: late
 September – mid-March (Wikipedia); B.8 marks every documented season verified. The coordinates are
-B.8's, exactly (B.8: the season shifts by weeks over 100 m). B.8 gives no zone; the case uses
-Europe/Oslo (2.1).
+B.8's, exactly (B.8: the season shifts by weeks over 100 m). Zone (B.8): Europe/Oslo.
 
-**Tolerance.** B.8 gives none, so the case takes the rule's own: PSUN-8, which B.8's values cite,
-lets a period shorter than 5 min in either result be absent from the other. A computed period
-shorter than 5 min therefore passes; ref-63 (REF-63, the same check at Viganella) is exact instead.
-Reported as a gap. The periods must be known (PSUN-7).
+**Tolerance.** B.8: "no sun period (exact, as REF-63)". A computed period of any length (PSUN-6
+already omits periods under 1 min) fails; no sliver allowance applies. The periods must be known
+(PSUN-7).
 
 **Catches.**
 

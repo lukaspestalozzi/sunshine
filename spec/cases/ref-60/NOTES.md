@@ -5,11 +5,11 @@ example case, written as TEST-4 shows it (without `platforms`, which defaults to
 
 **Expected values.** B.7: two periods, 10:09–14:51 and 15:11–15:52. Oracle (B.7): reference
 computation (PSUN-8) with this specification's sun model (B.1), on the reference data of 2026-12-08
-listed in `spec/testdata/reference-tiles.csv`. The reference data are PSUN-8's finer resolution, not
-the app's; the case runs on the app-resolution tiles of B.11, so it tests that the app's data
-resolution stays within PSUN-8's tolerance. B.7 adds that the earlier values, within 1 min of these,
-were confirmed on a device. 9.6 also requires the app itself to show these two periods in its
-headline.
+listed in `spec/testdata/reference-tiles.csv`. The case runs on the app-resolution tiles of B.11; by
+PSUN-8 the app's result differs from the reference only in the data resolution, the azimuth grid
+and, within the tolerance of DOM-20, the sun position, so the case tests that these differences stay
+within PSUN-8's tolerance. B.7 adds that the earlier values, within 1 min of these, were confirmed
+on a device. 9.6 also requires the app itself to show these two periods in its headline.
 
 Tolerance (B.7, PSUN-8): each boundary within ±5 min; a period or a gap of shade shorter than 5 min
 in either result may be absent from the other (README, kind `sun-periods`). The gap 14:51–15:11 (20

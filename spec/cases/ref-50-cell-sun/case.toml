@@ -16,7 +16,7 @@ upper_edge_deg = 20.0
 
 [input.terrain]
 ground_m = 498.3  # eye at 500 m
-rings = [
+sectors = [
   { from_m = 5000.0, to_m = 10000.0, elevation_deg = 2.0, azimuth_from_deg = 80.0, azimuth_to_deg = 100.0 },
 ]
 missing = [
