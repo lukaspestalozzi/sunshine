@@ -27,13 +27,13 @@ A device whose visible map area is within ±15 % of 340 000 pt² (289 000 to 391
 #### Scenario: Manual check: a 411 × 891 pt phone scales the Normal overlay budget to 538.5 ms
 - **PLATFORMS** @android
 - **GIVEN** an Android phone whose map area in portrait is 411 × 891 pt (366 201 pt², ratio 1.077), with Sunshine at Lauterbrunnen (search `46.5935, 7.9091`), map zoom 12.0, `Shade resolution` `Normal` and the debug switch `Timings` on
-- **WHEN** the person selects `Sun & shade`, waits for the overlay, taps the map 20 pt right of the crosshair so that a new overlay is computed with its tiles held, and repeats the tap twice more
+- **WHEN** the person selects `Sun & shade`, waits for the overlay, selects the next day in the date dialog so that the overlay of the same time on a new date is computed for the whole visible area with its tiles held (a moved map would reuse the cells of the earlier area, SHADE-14), and repeats this twice more
 - **THEN** the phone counts as having the reference screen, and the median of the three `Grid` values of the line `Grid <t>, image <t>` is at most 538.5 ms
 
 #### Scenario: Manual check: a 402 × 874 pt iPhone scales the Normal overlay budget to 516.7 ms
 - **PLATFORMS** @ios
 - **GIVEN** an iPhone whose map area in portrait is 402 × 874 pt (351 348 pt², ratio 1.0334), with Sunshine at Lauterbrunnen (search `46.5935, 7.9091`), map zoom 12.0, `Shade resolution` `Normal` and the debug switch `Timings` on
-- **WHEN** the person selects `Sun & shade`, waits for the overlay, taps the map 20 pt right of the crosshair so that a new overlay is computed with its tiles held, and repeats the tap twice more
+- **WHEN** the person selects `Sun & shade`, waits for the overlay, selects the next day in the date dialog so that the overlay of the same time on a new date is computed for the whole visible area with its tiles held (a moved map would reuse the cells of the earlier area, SHADE-14), and repeats this twice more
 - **THEN** the iPhone counts as having the reference screen, and the median of the three `Grid` values of the line `Grid <t>, image <t>` is at most 516.7 ms
 
 ### Requirement: PERF-1 Reference setup: CI checks
@@ -349,25 +349,25 @@ With the visible area's tiles held, the `Sun & shade` overlay of one time MUST b
 #### Scenario: Manual check: overlay of one time with tiles held on Android
 - **PLATFORMS** @android
 - **GIVEN** the Android reference phone with Sunshine at Lauterbrunnen (search `46.5935, 7.9091`), map zoom 12.0, `Sun & shade` selected, its first overlay shown, and the debug switch `Timings` on
-- **WHEN** for each of `Fast`, `Normal` and `Detailed` the person taps the map 20 pt right of the crosshair three times, waiting each time for the overlay, and then repeats this at map zoom 11.0
+- **WHEN** for each of `Fast`, `Normal` and `Detailed` the person selects the next day in the date dialog three times, so that each time the overlay of the same time on a new date is computed for the whole visible area with its tiles held, waiting each time for the overlay, and then repeats this at map zoom 11.0
 - **THEN** the median `Grid` duration is at most 250 ms for `Fast`, 500 ms for `Normal` and 1 s for `Detailed`, at zoom 12 and at zoom 11
 
 #### Scenario: Manual check: overlay of one time with tiles held on iOS
 - **PLATFORMS** @ios
 - **GIVEN** the iOS reference iPhone with Sunshine at Lauterbrunnen (search `46.5935, 7.9091`), map zoom 12.0, `Sun & shade` selected, its first overlay shown, and the debug switch `Timings` on
-- **WHEN** for each of `Fast`, `Normal` and `Detailed` the person taps the map 20 pt right of the crosshair three times, waiting each time for the overlay, and then repeats this at map zoom 11.0
+- **WHEN** for each of `Fast`, `Normal` and `Detailed` the person selects the next day in the date dialog three times, so that each time the overlay of the same time on a new date is computed for the whole visible area with its tiles held, waiting each time for the overlay, and then repeats this at map zoom 11.0
 - **THEN** the median `Grid` duration is at most 250 ms for `Fast`, 500 ms for `Normal` and 1 s for `Detailed`, at zoom 12 and at zoom 11
 
 #### Scenario: Manual check: overlay of one time with tiles held on the web laptop
 - **PLATFORMS** @web
 - **GIVEN** the web reference laptop with the website at Lauterbrunnen (search `46.5935, 7.9091`), map zoom 12.0, a 400 × 850 px viewport, `Sun & shade` selected, its first overlay shown, and the debug switch `Timings` on, first in a current Chromium-based browser, then in Safari
-- **WHEN** for each of `Fast`, `Normal` and `Detailed` the person clicks the map 20 px right of the crosshair three times, waiting each time for the overlay, and then repeats this at map zoom 11.0
+- **WHEN** for each of `Fast`, `Normal` and `Detailed` the person selects the next day in the date dialog three times, so that each time the overlay of the same time on a new date is computed for the whole visible area with its tiles held, waiting each time for the overlay, and then repeats this at map zoom 11.0
 - **THEN** in both browsers the median `Grid` duration is at most 250 ms for `Fast`, 500 ms for `Normal` and 1 s for `Detailed`, at zoom 12 and at zoom 11
 
 #### Scenario: Manual check: overlay of one time with tiles held in the phone's browser at twice the budget
 - **PLATFORMS** @web
 - **GIVEN** the Android reference phone with the website open in its Chromium-based browser at Lauterbrunnen (search `46.5935, 7.9091`), map zoom 12.0, `Sun & shade` selected, its first overlay shown, and the debug switch `Timings` on
-- **WHEN** for each of `Fast`, `Normal` and `Detailed` the person taps the map 20 pt right of the crosshair three times, waiting each time for the overlay, and then repeats this at map zoom 11.0
+- **WHEN** for each of `Fast`, `Normal` and `Detailed` the person selects the next day in the date dialog three times, so that each time the overlay of the same time on a new date is computed for the whole visible area with its tiles held, waiting each time for the overlay, and then repeats this at map zoom 11.0
 - **THEN** the median `Grid` duration is at most 500 ms for `Fast`, 1 s for `Normal` and 2 s for `Detailed`, at zoom 12 and at zoom 11
 
 ### Requirement: PERF-7 Sun and shade of the selected time: tiles stored
@@ -409,19 +409,19 @@ A night position (SHADE-5) MUST take at most 20 ms. Check: device, and on CI wit
 #### Scenario: Manual check: the overlay of a night time within 20 ms on Android
 - **PLATFORMS** @android
 - **GIVEN** the Android reference phone with Sunshine at Interlaken (search `46.6863, 7.8632`), map zoom 12.0, 2025-12-21 at 02:00, `Sun & shade` selected and the debug switch `Timings` on
-- **WHEN** the person taps the map 20 pt right of the crosshair three times, waiting each time for the overlay
+- **WHEN** the person selects the next day in the date dialog three times, waiting each time for the overlay of 02:00 on the new date
 - **THEN** the median `Grid` duration is at most 20 ms
 
 #### Scenario: Manual check: the overlay of a night time within 20 ms on iOS
 - **PLATFORMS** @ios
 - **GIVEN** the iOS reference iPhone with Sunshine at Interlaken (search `46.6863, 7.8632`), map zoom 12.0, 2025-12-21 at 02:00, `Sun & shade` selected and the debug switch `Timings` on
-- **WHEN** the person taps the map 20 pt right of the crosshair three times, waiting each time for the overlay
+- **WHEN** the person selects the next day in the date dialog three times, waiting each time for the overlay of 02:00 on the new date
 - **THEN** the median `Grid` duration is at most 20 ms
 
 #### Scenario: Manual check: the overlay of a night time on the web reference devices
 - **PLATFORMS** @web
 - **GIVEN** the website at Interlaken (search `46.6863, 7.8632`), map zoom 12.0, 2025-12-21 at 02:00, `Sun & shade` selected and the debug switch `Timings` on, on the web reference laptop in a current Chromium-based browser and in Safari, and in the Android reference phone's browser
-- **WHEN** in each browser the person clicks or taps the map 20 pt right of the crosshair three times, waiting each time for the overlay
+- **WHEN** in each browser the person selects the next day in the date dialog three times, waiting each time for the overlay of 02:00 on the new date
 - **THEN** the median `Grid` duration is at most 20 ms in both browsers of the laptop and at most 40 ms in the phone's browser
 
 ### Requirement: PERF-8 Showing a computed time: within 100 ms

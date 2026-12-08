@@ -74,7 +74,10 @@ scenario arranges. Unless a scenario arranges otherwise, every scenario starts w
   Terrarium colour #81F400), with the header `Cache-Control: max-age=604800`;
 - Photon (`photon.komoot.io`) answering every request with status 200, a GeoJSON
   FeatureCollection without features and the header `Cache-Control: max-age=3600`;
-- 8 processor cores, and storage that is neither low nor full.
+- 8 processor cores, and storage that is neither low nor full;
+- a permission dialog (location, notifications) for which no answer is arranged with `the location
+  dialog will be answered with …` or `the notification dialog will be answered with …` is answered
+  `refused` (refused; the platform would show it again), so that no dialog stays open.
 
 A step that arranges something replaces the default for what it names. Among the steps that
 arrange the answers of the elevation tile server, a step about one tile wins over a step about
@@ -84,12 +87,24 @@ the elevation tile server answers only the tiles of the named sets, as `spec/tes
 them (status 200 with the pinned file unchanged, or 404), and a request for any other elevation
 tile fails the scenario (B.11).
 
+The simulated servers answer behind the platform's own HTTP stack, so that its caches behave as
+with real servers: on the web, behind the browser's HTTP cache (STORE-6, WEB-20), e.g. as local
+servers that the browser reaches for the three host names; Playwright's route interception, which
+disables the browser's HTTP cache, does not meet this where a scenario depends on that cache. The
+website's own files are always served, also while a scenario has the device offline or the
+servers fail (on a real device they would come from the browser's cache); only the requests to the
+servers of NET-3 are affected by these arrangements.
+
 ### The clock
 
 The simulated clock is the time the app reads as the current time and the base of its timers and
 of the simulated servers' delays. It moves only through the steps that say so (`the clock advances
 by …`, `the app settles`, `the Sun & shade day is complete` and the steps that wait `within` a
-time or `after` a time). The app's own work runs in real time and does not move the clock. Times
+time or `after` a time). A timer or delayed answer due at or before the time the clock moves to
+fires. The app's animations (UI-52, UI-37) also run on the simulated clock (on the web, e.g. by
+`page.clock` for script-driven animations and the Chrome DevTools Protocol's `Animation` domain for
+CSS animations; computations in web workers take the current time from the page, not from their
+own clock). The app's own work runs in real time and does not move the clock. Times
 of requests (`… s after …`, `from … s to … s`) are read on the simulated clock and counted from the
 last `the recorded requests are cleared`, or from the scenario's start.
 
@@ -106,7 +121,8 @@ last `the recorded requests are cleared`, or from the scenario's start.
   `YYYY-MM-DD`; a date and a time together are `YYYY-MM-DD HH:mm`, again with an optional offset.
 - Elevation tiles are named by their key `z/x/y` (DOM-6), e.g. `"12/2137/1445"`.
 - Colours are `#RRGGBB` (DOM-31).
-- The visible text of an element is its texts in reading order, each run of white space, line
+- The visible text of an element is its texts in reading order, without its icons (UI-37), also
+  where an icon is drawn from a font's ligature such as `expand_more`, each run of white space, line
   breaks included, collapsed to one space, without leading or trailing spaces; it is compared code
   point by code point (DOM-34). For example the altitude cell `details-altitude` reads
   `Altitude 568 m`.
@@ -143,7 +159,10 @@ last `the recorded requests are cleared`, or from the scenario's start.
   (DEBUG-7); no request in progress other than those whose simulated answer is due 1 s or more
   later; no animation running other than the waiting pulse (UI-37). While it waits, the clock
   advances to every timer and delayed answer due less than 1 s ahead, e.g. the 300 ms of a camera
-  coming to rest (DOM-12) or of a search (SRCH-5). It fails after 120 s of real time.
+  coming to rest (DOM-12) or of a search (SRCH-5), again and again while new ones become due. A
+  region download (OFF-12) therefore runs on, at its pace of NET-5, until it is complete, waits
+  for the network or for storage, or has only tiles waiting for a retry 1 s or more ahead (NET-10).
+  It fails after 120 s of real time.
 - `the Sun & shade day is complete` — Waits as `the app settles` does, and also until the
   background `Sun & shade` day (SHADE-12) is computed to its end and the progress (TIME-17) reads
   `100 %`. It fails after 600 s of real time.
@@ -181,6 +200,7 @@ last `the recorded requests are cleared`, or from the scenario's start.
   offline, the network returns now.
 - `the device is offline` — The device has no network connection: every request fails at once
   with a network error, and the platform (on the web, the browser) reports the device as offline.
+  Web: the website's own files still load (as from the browser's cache).
 - `the device is connected to a network without internet access` — Apps: the platform reports a
   connected network without validated internet access. Web: the browser reports online. Every
   request fails at once with a network error.
@@ -233,8 +253,15 @@ last `the recorded requests are cleared`, or from the scenario's start.
   connected and then gets no data at all, until the app gives up (NET-6).
 - `the server {string} answers every request after {float} s` — Every request to this host is
   answered as arranged, but only this long after it was sent, on the simulated clock.
-- `the server {string} answers normally again` — Removes the statuses, errors and delays arranged
-  for this host; the tile and Photon answers arranged stay.
+- `the server {string} answers normally again` — Removes every status, network error, delay and
+  hang arranged for this host, whether for the host, for a zoom or for one tile (`… answers every
+  request with status …`, `… fails every request with a network error`, `… accepts every connection
+  and sends nothing`, `… answers every request after …`, `every elevation tile of zoom … is
+  answered with status …`, `the elevation tile … is answered with status …`, `the elevation tile …
+  fails with a network error`, `the elevation tile … is answered after …`), and the headers added
+  with `… adds the header …`. The answers' contents arranged stay: flat tiles and their sizes, an
+  undecodable file, the named tile sets (with their recorded 404s) and Photon's results; the server
+  then answers as these, or as the default world, say.
 - `Photon's answer for {string} holds the result {string}` — Photon's answer for this normalized
   text (the decoded `q` of SRCH-8) holds this result, after the results arranged before it. The
   result is written as `key=value` pairs separated by `; `, with the keys `name`, `street`,
@@ -400,7 +427,8 @@ last `the recorded requests are cleared`, or from the scenario's start.
   without a reported accuracy.
 - `the device's last known position is {float}, {float} with an accuracy of {float} m` — The
   platform holds this last known position from before the scenario, received 10 minutes before
-  the current time.
+  the current time. Web: browsers give a page no last known position (WEB-13); the browser answers
+  no request with it, so the step arranges nothing the page can read.
 - `the app receives position updates` — The app is listening for position updates now (LOC-15).
 - `the app receives no position updates` — The app is not listening for position updates now.
 - `the app's page in the system settings was opened` — Apps: the app opened its own page of the
@@ -548,7 +576,9 @@ last `the recorded requests are cleared`, or from the scenario's start.
   element (content description, accessibility label, accessible name).
 - `the accessible role of {string} is {string}` — The element's role for screen readers: `button`,
   `link`, `switch`, `radio group`, `radio button`, `adjustable`, `text field`, `heading` or
-  `image`.
+  `image`. On the web these are the ARIA roles `button`, `link`, `switch`, `radiogroup`, `radio`,
+  `slider`, `textbox`, `heading` and `img`; in the apps the platform's equivalent accessibility
+  role or trait (e.g. iOS's adjustable trait, Android's range semantics for `adjustable`).
 - `the accessible value of {string} is {string}` — The value or state text screen readers read
   for the element.
 - `{string} offers the accessible action {string}` — The element offers this named accessibility
@@ -557,8 +587,10 @@ last `the recorded requests are cleared`, or from the scenario's start.
 - `{string} is announced politely` — When the element appears or its text changes, it is announced
   to screen readers after the current speech and without moving the focus (a polite live region,
   an announcement).
-- `the screen reader reads the children of {string} in the order {string}` — The element's
-  children are read in the order of these comma-separated test ids.
+- `the screen reader reads the children of {string} in the order {string}` — The elements with
+  these comma-separated test ids all lie inside the element and are read by a screen reader in
+  this order; elements without one of the listed ids (e.g. a value inside an entry) may be read
+  between them.
 
 ## Steps: requests
 
@@ -639,7 +671,9 @@ last `the recorded requests are cleared`, or from the scenario's start.
   As the previous step, with an incomplete profile with these bounds at every grid azimuth.
 - `the fastest of 3 runs after 2 warm-up runs of {string} takes at most {float} ms` — CI timing
   (PERF-1): runs the named computation of section 5 on data already in memory 5 times and checks
-  the fastest of the last 3.
+  the fastest of the last 3. The name is one of those the scenarios use (e.g. `the altitude at the
+  crosshair`); each platform binds every such name to the app's own code for that computation,
+  with the inputs of the app's current state (the crosshair, the selected time, the tiles held).
 - `{string} takes at most {float} times as long as {string}` — CI ratio (PERF-1): the fastest of 3
   runs after 2 warm-up runs of the first named computation, divided by that of the second, on the
   same machine in the same run.

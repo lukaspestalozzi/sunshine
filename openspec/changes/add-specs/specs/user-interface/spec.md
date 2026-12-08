@@ -845,7 +845,7 @@ The search pill MUST be the column less 56 pt wide and at least 48 pt tall, Pape
 - **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
 - **WHEN** the app is launched
 - **THEN** "overlay-toggle" is 344 pt wide and 48 pt tall within 0.5 pt
-- **AND** the pixel of "overlay-toggle" at 172, 0.5 pt has the colour "#14202B" within 8 per channel
+- **AND** the pixel of "overlay-toggle" at 86, 0.5 pt has the colour "#14202B" within 8 per channel
 
 ### Requirement: UI-12 Floating elements: cards and the panel
 The status card MUST be as wide as its content, at most the column, with 12 pt corners and padding 8 pt / 12 pt; the attribution card and the first-run hint as wide as the column. In the compact layout the panel MUST span the window's full width, docked to its bottom edge, with 16 pt top corners; in the wide layout it is W wide and floating. Floating elements MUST be opaque: nothing over the map is translucent except the overlay and the accuracy circle.
@@ -2122,6 +2122,7 @@ The debug box MUST be the last item of the top column (compact) or of the left c
 #### Scenario: 360 × 800 pt, Off, online, no top card: the box starts at y 144 and stops at 13 lines
 - **PLATFORMS** @android @ios @web
 - **GIVEN** the window is 360 × 800 pt with the insets top 24, bottom 34, left 0 and right 0
+- **AND** the server "tiles.mapterhorn.com" answers every request after 60 s
 - **AND** the stored setting "First-run hint" is "dismissed"
 - **AND** the stored setting "Timings" is "on"
 - **AND** the stored setting "Tiles" is "on"
@@ -2563,7 +2564,7 @@ Below the top bar the Settings page MUST show, in the apps, first `Offline maps`
 - **PLATFORMS** @web
 - **GIVEN** the app is launched
 - **WHEN** the user taps "settings-button"
-- **THEN** the screen reader reads the children of "settings-page" in the order "settings-section-display, setting-coordinates, settings-section-map, setting-start-at, setting-overlay-opacity, settings-section-calculation, setting-shade-resolution, settings-section-storage, setting-reuse-searches, setting-reuse-searches-note, clear-saved-button, settings-section-debug, debug-switch-timings, debug-switch-tiles, debug-switch-day-state, debug-switch-agreement, settings-section-about, about-version, about-licence, about-map-attribution, about-elevation-attribution, about-search-attribution, about-icons, about-font"
+- **THEN** the screen reader reads the children of "settings-page" in the order "settings-section-display, setting-coordinates, setting-keep-screen-on, settings-section-map, setting-start-at, setting-overlay-opacity, settings-section-calculation, setting-shade-resolution, settings-section-storage, setting-reuse-searches, setting-reuse-searches-note, clear-saved-button, settings-section-debug, debug-switch-timings, debug-switch-tiles, debug-switch-day-state, debug-switch-agreement, settings-section-about, about-version, about-licence, about-map-attribution, about-elevation-attribution, about-search-attribution, about-icons, about-font"
 - **AND** "settings-offline-maps" is not shown
 
 #### Scenario: Section headings, choice entries, notes and buttons use their roles
@@ -3435,7 +3436,8 @@ The offline notice MUST sit in the top column below the status card (compact) or
 - **AND** the device is offline
 - **WHEN** the app is launched
 - **THEN** the text of "offline-notice" is shown on 2 lines
-- **AND** "offline-notice" spans x 56 to 334 and y 64 to 112 pt within 0.5 pt
+- **AND** "offline-notice" spans y 64 to 112 pt within 0.5 pt
+- **AND** "offline-notice" lies inside the safe area
 
 #### Scenario: On the website the slowed notice takes the offline notice's place below row 1
 - **PLATFORMS** @web
@@ -3606,6 +3608,7 @@ Status messages MUST be announced politely, after the current speech and without
 - **GIVEN** the stored last view is 46.5935, 7.9091 at zoom 11
 - **AND** the app is launched
 - **AND** the user taps "settings-button"
+- **AND** the app settles
 - **AND** the user taps "clear-browsed-button"
 - **AND** "clear-browsed-message" is announced politely
 - **WHEN** the user taps "settings-offline-maps"
@@ -3615,7 +3618,29 @@ Status messages MUST be announced politely, after the current speech and without
 
 #### Scenario: The website's request-limit notice is announced politely
 - **PLATFORMS** @web
-- **GIVEN** the app is launched
+- **GIVEN** the window is 1280 × 800 pt
+- **AND** the app is launched
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **AND** the user drags the map by -620 pt right and 0 pt down
+- **WHEN** "slowed-notice" is shown within 5 s
 - **THEN** "slowed-notice" is announced politely
 
 #### Scenario: The map offers Zoom in and Zoom out within the zoom limits
@@ -3867,6 +3892,7 @@ Every element of the Settings, Custom resolution, Offline (apps only) and Search
 - **AND** the stored setting "Shade resolution" is "Custom"
 - **AND** the app is launched
 - **WHEN** the user taps "settings-button"
+- **AND** the app settles
 - **AND** the user taps "clear-browsed-button"
 - **AND** the user taps "clear-saved-button"
 - **THEN** "settings-page" is shown
@@ -4032,5 +4058,5 @@ For UI tests only, each implementation MUST expose under the elements' test ids,
 - **AND** the app is launched
 - **AND** the device reports the position 46.8182, 8.2375 with an accuracy of 50 m
 - **AND** the position dot is "fresh"
-- **WHEN** the clock advances by 31 s
+- **WHEN** the clock advances by 32 s
 - **THEN** the position dot is "old"

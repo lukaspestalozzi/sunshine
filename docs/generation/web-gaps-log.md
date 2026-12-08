@@ -75,3 +75,10 @@
 - WEB-22: the slowed notice needs a final view that still needs new tiles.
 - HOR-12/PERF-5 ratio ≤ 1.0 may be noisy on CI.
 - PSUN-11 headline bounds read as the full column.
+
+## Checker 3 (UI, performance, platforms, STEPS.md)
+- Fixed: PERF/WEB-21 overlay timing manual checks (date change instead of a 20 pt pan), WEB-22 search timing window for a 250–350 ms debounce, UI-12/21/27/44/46/49/54 arrangements.
+- STEPS.md meanings clarified: `answers normally again`, unanswered permission dialogs (refused), simulated servers behind the browser's HTTP cache, offline keeps the site's own files, clock and animations, settle semantics.
+- AND-4 vs AND-7 permissions (apps).
+- PERF-18 horizon ≤ 53 tiles enforced though SHOULD; PERF-5 ratio ≤ 1.0 may flake.
+- UI-35 overlay origin example untestable; thin text-measurement margins (four-period headline, 536 pt card); UI-19 needle circle drawing order unspecified.

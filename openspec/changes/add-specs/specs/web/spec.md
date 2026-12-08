@@ -513,7 +513,7 @@ The budgets of section 5 SHALL apply to the website on its reference devices (PE
 #### Scenario: Manual check: the Normal overlay at zoom 12 on the laptop and in the phone's browser
 - **PLATFORMS** @web
 - **GIVEN** the website at Lauterbrunnen (search `46.5935, 7.9091`), map zoom 12.0, `Normal`, `Sun & shade` selected with its tiles held and the debug switch `Timings` on, on the web reference laptop in a current Chromium-based browser and in Safari, and in the Android reference phone's browser
-- **WHEN** in each browser the person clicks or taps the map 20 pt right of the crosshair three times, waiting each time for the overlay
+- **WHEN** in each browser the person selects the next day in the date dialog three times, so that each time the overlay of the same time on a new date is computed for the whole visible area with its tiles held, waiting each time for the overlay
 - **THEN** the median `Grid` duration is at most 500 ms on the laptop, in both browsers, and at most 1 s in the Android reference phone's browser
 
 #### Scenario: Manual check: the responsiveness budgets on the phone's browser and a ratio unchanged
@@ -605,16 +605,16 @@ A request over a limit MUST wait until the window allows it; it is not dropped a
 - **AND** the user taps "coordinates-label"
 - **AND** the recorded requests are cleared
 - **WHEN** the user types "eig"
-- **AND** the clock advances by 0.3 s
+- **AND** the clock advances by 0.35 s
 - **THEN** the request "https://photon.komoot.io/api/?q=eig&lat=46.7&lon=7.9&limit=10" was sent
-- **WHEN** the clock advances by 0.3 s
+- **WHEN** the clock advances by 0.25 s
 - **AND** the user types "e"
-- **AND** the clock advances by 0.3 s
+- **AND** the clock advances by 0.35 s
 - **THEN** the text of "search-notice" is "Searching…"
 - **AND** the request "https://photon.komoot.io/api/?q=eige&lat=46.7&lon=7.9&limit=10" was not sent
-- **WHEN** the clock advances by 0.5 s
+- **WHEN** the clock advances by 0.45 s
 - **THEN** the request "https://photon.komoot.io/api/?q=eige&lat=46.7&lon=7.9&limit=10" was sent 1.0 s after the request "https://photon.komoot.io/api/?q=eig&lat=46.7&lon=7.9&limit=10" within 0.05 s
-- **AND** no request was sent to "photon.komoot.io" from 0.35 s to 1.25 s
+- **AND** no request was sent to "photon.komoot.io" from 0.4 s to 1.2 s
 
 #### Scenario: A waiting search request whose text changed is dropped unsent
 - **PLATFORMS** @web
