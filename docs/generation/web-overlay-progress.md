@@ -24,14 +24,41 @@ Kept current by the overlay implementer so that a successor can resume.
   (`web/src/ui/overlay-factory.ts`).
 - Needs of the map screen written to `docs/generation/web-ui-needs.md` ("From the overlay").
 
-## In progress
+## Scenario results (local copy with the setActive wiring, see below)
 
-- Scenarios of sun-shade-overlay.feature, then debug-info, time-selection, performance,
-  user-interface (overlay parts).
+- sun-shade-overlay.feature: 64 of 74 passed on the first full run; after fixes (marker element,
+  opacity without transition, abortable tile waits) 3 more pass. Remaining failures, none in the
+  overlay's code:
+  - `The cells cover the visible area up to its top corner and its side`, `At map zoom 11 the whole
+    visible area is drawn …`: the point 196 pt right / 300 pt up is under the expanded attribution
+    card (still expanded on the simulated clock) — map screen layout.
+  - `The overlay moves with the map during a drag`, `During a pan the previous overlay moves …`:
+    the newly visible area shows Fog (#E1E6EB), no map tile there yet — map tiles during a drag.
+  - `After a drag of the time tape …`, `Moving the tape to a computed step …`: the tape selects
+    another time than the scenario expects (23:55 for 17:30, 15:45 for 13:00) — time tape.
+  - `Online, results with unknown cells are not reused`: the step `every elevation tile of zoom 14
+    is served as a flat tile` keeps the earlier `answered with status 503` (web/tests/support/
+    network.ts gives faults precedence over contents), while STEPS.md says the tiles are then
+    answered with status 200 — step definitions.
+- Days on flat default terrain in the Alps (e.g. debug-info `The Timings lines after a computed
+  day`) stall under the paused page clock: the elevation requests stop at exactly 150 (WEB-22's
+  10 s window in the tile worker's limiter) and never resume, although timers in workers run in
+  real time in a plain test; with a running clock the same day completes in 14–21 s with 162–189
+  requests. Interplay of the test clock with platform/limiter.ts / the tile worker; not overlay code.
 
-## Next
+## Measured (this machine: 4 cores, Chromium headless, pinned tiles held, `timed`)
 
-- Measure PERF-7 timings in the browser; agreement-check scenarios; PERF-10 ratio.
+| What | Values (5 runs) | Budget |
+| --- | --- | --- |
+| Lauterbrunnen 21 Dec 15:00, `Normal`, zoom 12 | 61–80 ms | 500 ms (PERF-7) |
+| Lauterbrunnen 21 Dec 12:00, `Normal` | 43–75 ms | 500 ms |
+| Lauterbrunnen 21 Dec 16:15, `Normal` | 66–103 ms | 500 ms |
+| Lauterbrunnen 15:00, `Fast` | 41–50 ms | 250 ms |
+| Lauterbrunnen 15:00, `Detailed` | 116–174 ms | 1 s |
+| Interlaken 02:00 (night step) | 8–17 ms | 20 ms (CI) |
+| Drawing one grid / combined from two | 11.5–15 / 12.7–17.9 ms (ratio 0.8–1.4) | ratio 1.5 (PERF-8) |
+| A whole day, Interlaken, flat terrain, 2 background workers of 4 | 14–21 s (175 night steps) | 110 s (PERF-9) |
+| Sweep, single thread, Node, synthetic Alpine tiles | 170–240 ms, ~60 ns per sample, 1.9–2.7 M samples | – |
 
 ## How to run locally while the map screen is being changed
 
