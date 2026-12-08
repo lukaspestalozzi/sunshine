@@ -191,35 +191,37 @@ export function readElement(id: string): ElementInfo {
 }
 
 /**
- * The touch box of the element (UI-45): the bounding box of the points around the element at
- * which a tap reaches it or its descendants, sampled every quarter pt. Null when no point does.
+ * The touch box of the element (UI-45): the union of the boxes of the element and of its
+ * descendants that take pointer events (an extended touch target is a real element, SEAMS.md),
+ * when a tap at its centre reaches the element. Null when nothing of it can be tapped.
  */
 export function touchBox(arg: { id: string; margin: number }): Box | null {
   const el = document.querySelector(`[data-testid="${CSS.escape(arg.id)}"]`);
   if (!el) return null;
-  const r = el.getBoundingClientRect();
-  const step = 0.25;
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
   let maxY = -Infinity;
-  const x0 = Math.max(0, r.left - arg.margin);
-  const x1 = Math.min(window.innerWidth, r.right + arg.margin);
-  const y0 = Math.max(0, r.top - arg.margin);
-  const y1 = Math.min(window.innerHeight, r.bottom + arg.margin);
-  for (let y = y0 + step / 2; y < y1; y += step) {
-    for (let x = x0 + step / 2; x < x1; x += step) {
-      const hit = document.elementFromPoint(x, y);
-      if (hit && (hit === el || el.contains(hit))) {
-        if (x < minX) minX = x;
-        if (x > maxX) maxX = x;
-        if (y < minY) minY = y;
-        if (y > maxY) maxY = y;
-      }
+  for (const e of [el, ...Array.from(el.querySelectorAll('*'))]) {
+    const cs = getComputedStyle(e);
+    if (cs.pointerEvents === 'none' || cs.display === 'none' || cs.visibility === 'hidden') continue;
+    for (const r of Array.from(e.getClientRects())) {
+      if (r.width <= 0 || r.height <= 0) continue;
+      minX = Math.min(minX, r.left);
+      minY = Math.min(minY, r.top);
+      maxX = Math.max(maxX, r.right);
+      maxY = Math.max(maxY, r.bottom);
     }
   }
   if (minX === Infinity) return null;
-  return { x: minX - step / 2, y: minY - step / 2, width: maxX - minX + step, height: maxY - minY + step };
+  const cx = (minX + maxX) / 2;
+  const cy = (minY + maxY) / 2;
+  const hit = document.elementFromPoint(cx, cy);
+  if (!hit || !(hit === el || el.contains(hit))) {
+    void arg.margin;
+    return null;
+  }
+  return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
 }
 
 /** The element itself, or else its first descendant, that scrolls vertically (overflow-y auto or scroll). */

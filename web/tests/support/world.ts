@@ -123,7 +123,6 @@ export class World {
   private anims = new Map<string, Anim>();
   private appNavigations = 0;
   private appUrl: string | null = null;
-  private zoneAtContext = 'Europe/Zurich';
 
   constructor(
     readonly browser: Browser,
@@ -155,7 +154,6 @@ export class World {
       deviceScaleFactor: this.dpr,
       hasTouch: true,
       isMobile: false,
-      timezoneId: this.timezone,
       locale,
       colorScheme: (this.dark ? 'dark' : 'light') as 'dark' | 'light',
       reducedMotion: (this.reducedMotion ? 'reduce' : 'no-preference') as 'reduce' | 'no-preference',
@@ -167,7 +165,6 @@ export class World {
     if (this.context) return this.context;
     const ctx = await this.browser.newContext(this.contextOptions());
     this.context = ctx;
-    this.zoneAtContext = this.timezone;
     this.anims.clear();
     if (this.requestBase === null) this.requestBase = this.simNow;
     await ctx.exposeBinding('__sunshineSimCall', (source, op: string, arg: any) => this.simCall(source.page, op, arg));
@@ -349,7 +346,9 @@ export class World {
         fontSizes: { standard: Math.round((16 * this.textPercent) / 100), fixed: Math.round((13 * this.textPercent) / 100) },
       });
     }
-    if (this.timezone !== this.zoneAtContext) await this.overrideZone(this.timezone);
+    // The time zone is set through this page's own DevTools session, so that it can change while
+    // the app runs (`the device's time zone changes to …`); it applies to the page's workers too.
+    await this.overrideZone(this.timezone);
   }
 
   async applyInsets(): Promise<void> {
@@ -608,9 +607,11 @@ export class World {
   }
 
   /** Requests in progress that the settle waits for: started, not ended, and not held for later. */
-  private busyRequests(): number {
+  private busyRequests(anyDelay = false): number {
     const open = this.requests.filter((r) => r.fromApp && !r.finished).length;
-    const heldLong = this.net.held().filter((r) => r.dueAt !== null && r.dueAt - this.simNow >= 1000).length;
+    const heldLong = this.net
+      .held()
+      .filter((r) => r.dueAt !== null && (anyDelay || r.dueAt - this.simNow >= 1000)).length;
     return Math.max(0, open - heldLong);
   }
 
@@ -653,7 +654,8 @@ export class World {
     let quiet = 0;
     while (Date.now() < deadline) {
       const act = await this.activity();
-      if (!act.computing && this.busyRequests() === 0) {
+      // Answers held for later wait for the clock, which does not move here.
+      if (!act.computing && this.busyRequests(true) === 0) {
         if (++quiet >= 2) return;
       } else quiet = 0;
       await sleep(15);

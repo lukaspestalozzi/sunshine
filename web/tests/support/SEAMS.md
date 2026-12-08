@@ -66,7 +66,7 @@ and change nothing except `setCamera`.
 | Member | Type | Meaning |
 | --- | --- | --- |
 | `firstFrameShown()` | `() => boolean` | True once the map screen's first frame is shown (DOM-30, `the app is launched` waits for it). |
-| `activity()` | `() => { computing: boolean; backgroundDay: boolean; agreementCheck: boolean }` | `computing`: a computation of the app is running or queued (horizon, sun periods, altitude, strip, overlay of the selected time, decoding a tile, a search being handled), other than the background part of a `Sun & shade` day (SHADE-12) and the agreement check (DEBUG-7). Requests in progress and timers do not count here: the steps see those themselves. `backgroundDay`: the background part of the `Sun & shade` day is running or queued. `agreementCheck`: an agreement check is running. |
+| `activity()` | `() => { computing: boolean; backgroundDay: boolean; agreementCheck: boolean }` | `computing`: a computation of the app is running or queued (horizon, sun periods, altitude, strip, overlay of the selected time, decoding a tile, a search being handled), other than the background part of a `Sun & shade` day (SHADE-12) and the agreement check (DEBUG-7). Requests in progress and timers do not count here, and neither does a computation that only waits for an answer of a server or for a timer: the steps see those themselves (a request the simulated server holds for 1 s or more must not keep `the app settles` waiting). `backgroundDay`: the background part of the `Sun & shade` day is running or queued. `agreementCheck`: an agreement check is running. |
 | `camera()` | `() => { lat: number; lon: number; zoom: number; bearing: number; pitch: number }` | The camera's centre (DOM-11, degrees), map zoom (DOM-5), bearing and tilt (degrees), as last drawn or about to be drawn by the next frame. |
 | `setCamera(lat, lon, zoom)` | `(number, number, number) => void` | `the map is centred on …`: moves the camera at once, as an arrangement, not as a move by the user (MAP-5). It follows MAP-1's limits like any other move. |
 | `lastCameraMove()` | `() => { start: number; end: number; frames: number } \| null` | The last camera move: `start` and `end` are `Date.now()` of its first and last frame, `frames` the number of frames that showed it (1 for a move shown at once). |
@@ -163,10 +163,11 @@ Other forms the steps read:
   `"Atkinson Hyperlegible Next"`, or that name followed by ` Variable`), `font-size` and
   `font-weight` of the element holding the first visible text, and checks with
   `document.fonts.check` that the face is loaded.
-- **Touch boxes.** The area where a tap reaches the element is found by hit testing
-  (`elementFromPoint`) around it; an extended touch target is part of the element (padding, a
-  pseudo-element or a child), and decorations over it MUST NOT take the hits
-  (`pointer-events: none`).
+- **Touch boxes.** The touch box is the union of the boxes of the element and of its descendants
+  that take pointer events, provided a tap at its centre reaches the element (`elementFromPoint`).
+  An extended touch target (UI-45) MUST therefore be the element itself (its size or padding) or a
+  real child element, not a pseudo-element; parts that do not react to taps, and decorations over
+  it, have `pointer-events: none`. A tap step taps the centre of this box.
 - **Scrolling.** The element with the test id scrolls (`overflow-y: auto|scroll`), or its first
   descendant that does.
 

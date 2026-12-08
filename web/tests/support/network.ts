@@ -133,7 +133,7 @@ export class NetworkSim {
   private seq = 0;
 
   private ended(rec: ServerRecord): void {
-    if (rec.answeredAt === null) this.ended(rec);
+    if (rec.answeredAt === null) rec.answeredAt = this.clock.now();
     if (rec.endSeq === null) rec.endSeq = ++this.seq;
   }
 
