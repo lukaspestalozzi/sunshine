@@ -184,13 +184,17 @@ export class SettingsStore {
     const doc = this.readDoc();
     this.value = parseSettings(doc);
     this.value.lastView = this.readLastView();
-    // The stored form holds every setting (SET-17): write the defaults when nothing is stored yet.
-    if (doc === null) {
-      try {
-        if (this.storage && this.storage.getItem(STORAGE_KEY) === null) this.storage.setItem(STORAGE_KEY, JSON.stringify(serialize(this.value)));
-      } catch {
-        // Refused storage: the defaults apply without saving (WEB-10).
+    // The stored form holds every setting (SET-17): write the defaults when nothing is stored yet,
+    // and add the default of every setting the stored document lacks. Values that are stored stay
+    // as they are (an unreadable one keeps falling back to its default, SET-19).
+    try {
+      if (this.storage && (doc !== null || this.storage.getItem(STORAGE_KEY) === null)) {
+        const full = serialize(this.value);
+        if (doc === null) this.storage.setItem(STORAGE_KEY, JSON.stringify(full));
+        else if (Object.keys(full).some((k) => !(k in doc))) this.storage.setItem(STORAGE_KEY, JSON.stringify({ ...full, ...doc }));
       }
+    } catch {
+      // Refused storage: the defaults apply without saving (WEB-10).
     }
   }
 
