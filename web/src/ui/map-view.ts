@@ -198,6 +198,9 @@ export class MapView {
         d.active = true;
         this.opts.onUserGesture();
       }
+      // A movement repeated later (`pointermove` after its `pointerrawupdate`) is no new sample:
+      // its later time would give a resting finger a speed.
+      if (e.clientX === d.lastX && e.clientY === d.lastY) return;
       this.panPixels(e.clientX - d.lastX, e.clientY - d.lastY);
       d.lastX = e.clientX;
       d.lastY = e.clientY;
