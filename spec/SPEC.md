@@ -2426,7 +2426,7 @@ The expected value is swissALTI3D 2 m, interpolated bilinearly (verified: swisst
 | REF-40 | Sample point, slope 41° | 46.69889, 7.82902 | 957.0 m | ±3 m (slope 41°) | 12/2137/1445 | 956.46 m | T-ELE |
 | REF-41 | Sample point, slope 72° | 46.63510, 7.80360 | 1699.5 m | ±10 m (slope 72°) | 12/2136/1446 | 1691.70 m | T-ELE |
 
-The slopes of Lauterbrunnen, Grindelwald and Mürren (REF-35 to REF-37) were not measured; ±1 m assumes gentle terrain. Before the cases are written, their slope is measured on swissALTI3D 2 m, and a slope of 10° or more takes its class's tolerance above.
+The slopes of Lauterbrunnen, Grindelwald and Mürren (REF-35 to REF-37) were not measured; ±1 m assumes gentle terrain. Their pinned zoom-12 values lie within 0.4 m of the expected values, so a steeper slope class, which would only widen the tolerance, would change no result.
 
 Measured accuracy of the Mapterhorn zoom-12 data against swissALTI3D, for context (not an oracle):
 
@@ -2884,7 +2884,7 @@ Before the first generation:
 - [x] Accept or reject the open suggestions in this draft.
 - [x] Export this draft to `spec/SPEC.md`, and the decision record to `spec/DECISIONS.md`.
 - [x] Pin the 1057 tiles of B.11 under `spec/testdata/`, with `ATTRIBUTION.md`.
-- [ ] Measure the slopes of REF-35 to REF-37 (B.5), and recompute REF-60 to REF-62 on the pinned tiles (B.7).
+- [ ] Recompute REF-60 to REF-62 on the reference data of PSUN-8 (B.7).
 - [ ] Have an agent with a fresh context read the whole spec, list its gaps, and fix them.
 - [ ] Have the cases and `spec/cases/README.md` written from Appendix B (TEST-4), review them, and merge them into `main`.
 - [ ] Tag the first implementation `v1-final`, and reduce `main` to `spec/`, the licence and a short README (9.2).
