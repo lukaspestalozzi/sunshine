@@ -71,3 +71,8 @@ What the map screen must call or provide:
    `map.getCanvasContainer()` (absolute, inset 0, `pointer-events: none`, no paint) is displayed
    exactly while an overlay is drawn. `window.__sunshineTestMark?.('overlay-drawn')` is called on
    each drawing of the own day's step of the selected time.
+8. Possible conflict seen in the scenarios: `The cells cover the visible area up to its top corner and
+   its side` and `At map zoom 11 the whole visible area is drawn …` check the overlay at 196 pt right
+   and 300 pt up from the crosshair; there the expanded attribution card (shown at launch, still
+   expanded on the simulated clock) covers the map, so the pixel reads white although the overlay is
+   drawn there. Either the card's place or its collapse is for the map screen to check.
