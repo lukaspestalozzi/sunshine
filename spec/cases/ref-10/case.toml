@@ -1,0 +1,18 @@
+ref = "REF-10"
+description = "Sunrise and sunset at Interlaken at the March equinox"
+rules = ["DOM-17", "DOM-23", "SUN-4"]
+kind = "sun-events"
+dem = []
+
+[input]
+lat = 46.6863
+lon = 7.8632
+date = "2025-03-20"
+zone = "Europe/Zurich"
+
+[expected]
+sunrise = "06:31 UTC+1"
+sunset = "18:41 UTC+1"
+
+[tolerance]
+event_minutes = 2

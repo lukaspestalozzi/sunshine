@@ -1,0 +1,14 @@
+ref = "REF-25"
+description = "Terrarium decoding of three colours"
+rules = ["DOM-8", "ELEV-1", "ELEV-2"]
+kind = "terrarium-decode"
+dem = []
+
+[input]
+rgb = ["#800000", "#823800", "#7FFF80"]
+
+[expected]
+heights_m = [0.0, 568.0, -0.5]
+
+[tolerance]
+# none: exact (B.4)

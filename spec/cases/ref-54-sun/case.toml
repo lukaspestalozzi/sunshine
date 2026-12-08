@@ -1,0 +1,27 @@
+ref = "REF-54"
+description = "Overlay cell under a peak 100 km towards the sun, upper edge 2.00°: sun"
+rules = ["SHADE-3", "SHADE-4"]
+kind = "overlay"
+dem = []
+
+[input]
+lat = 46.6863
+lon = 7.8632
+zoom = 12.0
+width_pt = 400
+height_pt = 850
+resolution = "Normal"
+sun_azimuth_deg = 90.0
+upper_edge_deg = 2.00
+
+[input.terrain]
+ground_m = 500.0
+rings = [
+  { from_m = 100000.0, to_m = 100100.0, above_eye_m = 4000.0, azimuth_from_deg = 80.0, azimuth_to_deg = 100.0 },
+]
+
+[expected]
+centre_cell = "sun"
+
+[tolerance]
+# none: every expected value is compared exactly

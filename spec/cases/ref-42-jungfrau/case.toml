@@ -1,0 +1,24 @@
+ref = "REF-42"
+description = "Decoding, sample indexing and bilinear interpolation from four pinned pixels: Jungfrau summit"
+rules = ["DOM-8", "ELEV-2", "ELEV-5"]
+kind = "elevation"
+dem = []
+
+[input]
+lat = 46.53679
+lon = 7.96258
+zoom = 12
+samples = [
+  { tile = "12/2138/1448", column = 304, row = 186, rgb = "#902E00" },
+  { tile = "12/2138/1448", column = 305, row = 186, rgb = "#903680" },
+  { tile = "12/2138/1448", column = 304, row = 187, rgb = "#903600" },
+  { tile = "12/2138/1448", column = 305, row = 187, rgb = "#903A80" },
+]
+
+[expected]
+elevation_m = 4151.53
+sample_heights_m = [4142.0, 4150.5, 4150.0, 4154.5]
+
+[tolerance]
+elevation_m = 0.01
+# sample_heights_m: exact (decoding is exact, ELEV-2)

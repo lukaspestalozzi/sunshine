@@ -1,0 +1,17 @@
+ref = "REF-26"
+description = "Bilinear interpolation at pixel centres on a synthetic 2 × 2 tile"
+rules = ["DOM-8", "ELEV-5"]
+kind = "elevation"
+dem = []
+
+[input]
+points = [[0.0, -90.0], [0.0, -45.0], [0.0, 0.0]]
+zoom = 0
+tile_size_px = 2
+tile_heights_m = [[0.0, 10.0], [20.0, 30.0]]  # rows from the top, each row from the left
+
+[expected]
+elevation_m = [10.0, 12.5, 15.0]
+
+[tolerance]
+elevation_m = 0.01

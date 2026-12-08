@@ -1,0 +1,27 @@
+ref = "REF-47"
+description = "A near ridge at 30° makes the horizon complete despite unavailable data at 40 km"
+rules = ["DOM-25", "HOR-6", "HOR-7"]
+kind = "horizon"
+dem = []
+
+[input]
+lat = 46.6863
+lon = 7.8632
+azimuth_deg = 180.0
+
+[input.terrain]
+ground_m = 500.0
+rings = [
+  { from_m = 1000.0, to_m = 1100.0, elevation_deg = 30.0, azimuth_from_deg = 170.0, azimuth_to_deg = 190.0 },
+]
+missing = [
+  { from_m = 40000.0, to_m = 66800.0, azimuth_from_deg = 170.0, azimuth_to_deg = 190.0 },
+]
+
+[expected]
+complete = true
+angle_deg = 30.0
+
+[tolerance]
+angle_deg = 0.05
+# complete: exact

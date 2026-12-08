@@ -1,0 +1,16 @@
+ref = "REF-34"
+description = "Zoom-12 elevation: Sample point, slope 0°"
+rules = ["DOM-8", "ELEV-5"]
+kind = "elevation"
+dem = ["T-ELE"]
+
+[input]
+lat = 46.69407
+lon = 7.93112
+zoom = 12
+
+[expected]
+elevation_m = 563.7
+
+[tolerance]
+elevation_m = 1.0

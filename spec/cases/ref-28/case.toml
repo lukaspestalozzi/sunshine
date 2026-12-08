@@ -1,0 +1,16 @@
+ref = "REF-28"
+description = "Zoom-12 elevation: Interlaken (Höhematte), flat"
+rules = ["DOM-8", "ELEV-5"]
+kind = "elevation"
+dem = ["T-ELE"]
+
+[input]
+lat = 46.6863
+lon = 7.8632
+zoom = 12
+
+[expected]
+elevation_m = 568.0
+
+[tolerance]
+elevation_m = 1.0

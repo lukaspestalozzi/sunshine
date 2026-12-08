@@ -1,0 +1,16 @@
+ref = "REF-73"
+description = "LV95 text with apostrophes as thousands separators"
+rules = ["DOM-32", "MAP-10"]
+kind = "coordinate-text"
+dem = []
+
+[input]
+lat = 46.6863
+lon = 7.8632
+format = "Swiss grid LV95"
+
+[expected]
+text = "2'632'479, 1'170'652"
+
+[tolerance]
+# none: every expected value is compared exactly

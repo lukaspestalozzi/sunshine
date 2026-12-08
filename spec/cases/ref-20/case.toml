@@ -1,0 +1,19 @@
+ref = "REF-20"
+description = "Tromsø on 17 May: a sunset before the sunrise of the same day"
+rules = ["SUN-4"]
+kind = "sun-events"
+dem = []
+
+[input]
+lat = 69.6492
+lon = 18.9553
+date = "2025-05-17"
+zone = "Europe/Oslo"
+
+[expected]
+sunset = "present"
+sunrise = "present"
+order = ["sunset", "sunrise"]
+
+[tolerance]
+# none: presence and order are compared exactly

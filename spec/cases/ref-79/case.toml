@@ -1,0 +1,18 @@
+ref = "REF-79"
+description = "LV95 typed as search text, with separators and in either order"
+rules = ["SRCH-22", "SRCH-24"]
+kind = "coordinate-search"
+dem = []
+
+[input]
+texts = [
+  "2'700'000, 1'100'000",
+  "1170652 2632479",
+  "2’632’479 1’170’652",
+]
+
+[expected]
+positions = [[46.04413, 8.73050], [46.6863, 7.8632], [46.6863, 7.8632]]
+
+[tolerance]
+positions = 0.00002

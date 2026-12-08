@@ -1,0 +1,26 @@
+ref = "REF-50"
+description = "Point sunshine with an incomplete horizon: sun above the upper bound, unknown between the bounds"
+rules = ["DOM-26", "PSUN-2"]
+kind = "point-state"
+dem = []
+
+[input]
+lat = 46.6863
+lon = 7.8632
+sun_azimuth_deg = 90.0
+upper_edge_deg = [20.0, 5.0]
+
+[input.terrain]
+ground_m = 498.3  # eye at 500 m
+rings = [
+  { from_m = 5000.0, to_m = 10000.0, elevation_deg = 2.0, azimuth_from_deg = 80.0, azimuth_to_deg = 100.0 },
+]
+missing = [
+  { from_m = 20000.0, to_m = 25000.0, azimuth_from_deg = 80.0, azimuth_to_deg = 100.0 },
+]
+
+[expected]
+states = ["sun", "unknown"]
+
+[tolerance]
+# none: every expected value is compared exactly

@@ -1,0 +1,17 @@
+ref = "REF-75"
+description = "LV95 to WGS84 at Interlaken"
+rules = ["SRCH-24"]
+kind = "lv95-to-wgs84"
+dem = []
+
+[input]
+e_m = 2632479.0
+n_m = 1170652.0
+
+[expected]
+lat = 46.6863
+lon = 7.8632
+
+[tolerance]
+lat = 0.00002
+lon = 0.00002

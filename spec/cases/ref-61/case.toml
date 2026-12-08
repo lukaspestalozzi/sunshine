@@ -1,0 +1,18 @@
+ref = "REF-61"
+description = "Lauterbrunnen has one short sun period on 21 December"
+rules = ["DOM-22", "PSUN-6", "PSUN-8"]
+kind = "sun-periods"
+dem = ["T-LAU"]
+
+[input]
+lat = 46.5935
+lon = 7.9091
+date = "2025-12-21"
+zone = "Europe/Zurich"
+
+[expected]
+periods = [["11:46", "13:13"]]
+
+[tolerance]
+boundary_minutes = 5
+sliver_minutes = 5

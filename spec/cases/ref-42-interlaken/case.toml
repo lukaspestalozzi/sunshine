@@ -1,0 +1,24 @@
+ref = "REF-42"
+description = "Decoding, sample indexing and bilinear interpolation from four pinned pixels: Interlaken"
+rules = ["DOM-8", "ELEV-2", "ELEV-5"]
+kind = "elevation"
+dem = []
+
+[input]
+lat = 46.6863
+lon = 7.8632
+zoom = 12
+samples = [
+  { tile = "12/2137/1445", column = 237, row = 454, rgb = "#823800" },
+  { tile = "12/2137/1445", column = 238, row = 454, rgb = "#823800" },
+  { tile = "12/2137/1445", column = 237, row = 455, rgb = "#823800" },
+  { tile = "12/2137/1445", column = 238, row = 455, rgb = "#823800" },
+]
+
+[expected]
+elevation_m = 568.00
+sample_heights_m = [568.0, 568.0, 568.0, 568.0]
+
+[tolerance]
+elevation_m = 0.01
+# sample_heights_m: exact (decoding is exact, ELEV-2)

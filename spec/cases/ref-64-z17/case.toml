@@ -1,0 +1,23 @@
+ref = "REF-64"
+description = "Overlay at night: every known cell is shade, only own-area tiles read (map zoom 17)"
+rules = ["DOM-23", "SHADE-5"]
+kind = "overlay"
+dem = ["T-INT-O"]
+
+[input]
+lat = 46.6863
+lon = 7.8632
+zoom = 17.0
+width_pt = 400
+height_pt = 850
+resolution = "Normal"
+date = "2025-12-21"
+time = "02:00 UTC+1"
+zone = "Europe/Zurich"
+
+[expected]
+known_cells = "shade"
+own_area_tiles_only = true
+
+[tolerance]
+# none: every expected value is compared exactly

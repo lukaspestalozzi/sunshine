@@ -1,0 +1,22 @@
+ref = "REF-65"
+description = "Overlay cells agree with point sunshine at their sample points at Lauterbrunnen"
+rules = ["SHADE-6"]
+kind = "overlay"
+dem = ["T-LAU-O"]
+
+[input]
+lat = 46.5935
+lon = 7.9091
+zoom = 12.0
+width_pt = 400
+height_pt = 850
+resolution = "Normal"
+date = "2025-12-21"
+time = "15:00 UTC+1"
+zone = "Europe/Zurich"
+
+[expected]
+min_point_agreement_percent = 99.5
+
+[tolerance]
+# none: the share must be at least the expected value

@@ -1,0 +1,16 @@
+ref = "REF-36"
+description = "Zoom-12 elevation: Grindelwald"
+rules = ["DOM-8", "ELEV-5"]
+kind = "elevation"
+dem = ["T-ELE"]
+
+[input]
+lat = 46.6242
+lon = 8.0414
+zoom = 12
+
+[expected]
+elevation_m = 1048.6
+
+[tolerance]
+elevation_m = 1.0

@@ -1,0 +1,24 @@
+ref = "REF-42"
+description = "Decoding, sample indexing and bilinear interpolation from four pinned pixels: Kleine Scheidegg"
+rules = ["DOM-8", "ELEV-2", "ELEV-5"]
+kind = "elevation"
+dem = []
+
+[input]
+lat = 46.5853
+lon = 7.9610
+zoom = 12
+samples = [
+  { tile = "12/2138/1447", column = 295, row = 287, rgb = "#880D80" },
+  { tile = "12/2138/1447", column = 296, row = 287, rgb = "#880D00" },
+  { tile = "12/2138/1447", column = 295, row = 288, rgb = "#880D80" },
+  { tile = "12/2138/1447", column = 296, row = 288, rgb = "#880D80" },
+]
+
+[expected]
+elevation_m = 2061.31
+sample_heights_m = [2061.5, 2061.0, 2061.5, 2061.5]
+
+[tolerance]
+elevation_m = 0.01
+# sample_heights_m: exact (decoding is exact, ELEV-2)

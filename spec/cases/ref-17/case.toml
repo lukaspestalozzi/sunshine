@@ -1,0 +1,22 @@
+ref = "REF-17"
+description = "Midnight sun at Longyearbyen: no events, above the horizon all day"
+rules = ["SUN-4", "SUN-5"]
+kind = "sun-events"
+dem = []
+
+[input]
+lat = 78.2232
+lon = 15.6267
+date = "2025-06-21"
+zone = "Europe/Oslo"
+
+[expected]
+civil_dawn = "absent"
+sunrise = "absent"
+sunset = "absent"
+civil_dusk = "absent"
+whole_day = "above"
+day_length_minutes = 1440  # 24 h
+
+[tolerance]
+day_length_minutes = 2  # SUN-5; B.2 gives none for the polar cases

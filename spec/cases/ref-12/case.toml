@@ -1,0 +1,18 @@
+ref = "REF-12"
+description = "Sunrise and sunset on the day the clocks go forward"
+rules = ["DOM-17", "DOM-23", "SUN-4"]
+kind = "sun-events"
+dem = []
+
+[input]
+lat = 46.6863
+lon = 7.8632
+date = "2025-03-30"
+zone = "Europe/Zurich"
+
+[expected]
+sunrise = "07:12 UTC+2"
+sunset = "19:55 UTC+2"
+
+[tolerance]
+event_minutes = 2

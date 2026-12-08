@@ -1,0 +1,17 @@
+ref = "REF-22"
+description = "Day window and its steps on the day the clocks go back"
+rules = ["DOM-17", "DOM-19", "TIME-8"]
+kind = "day-steps"
+dem = []
+
+[input]
+date = "2025-10-26"
+zone = "Europe/Zurich"
+step_minutes = [5, 10]
+
+[expected]
+day_length_hours = 25
+step_counts = [300, 150]
+
+[tolerance]
+# none: every expected value is compared exactly

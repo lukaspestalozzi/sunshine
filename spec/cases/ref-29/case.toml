@@ -1,0 +1,16 @@
+ref = "REF-29"
+description = "Zoom-12 elevation: Kleine Scheidegg, pass"
+rules = ["DOM-8", "ELEV-5"]
+kind = "elevation"
+dem = ["T-ELE"]
+
+[input]
+lat = 46.5853
+lon = 7.9610
+zoom = 12
+
+[expected]
+elevation_m = 2061.3
+
+[tolerance]
+elevation_m = 1.0

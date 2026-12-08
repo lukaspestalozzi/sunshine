@@ -1,0 +1,18 @@
+ref = "REF-14"
+description = "Sunrise and sunset in Tokyo, in the device zone Asia/Tokyo"
+rules = ["DOM-15", "DOM-17", "DOM-23", "SUN-4"]
+kind = "sun-events"
+dem = []
+
+[input]
+lat = 35.6762
+lon = 139.6503
+date = "2025-06-21"
+zone = "Asia/Tokyo"
+
+[expected]
+sunrise = "04:26 UTC+9"
+sunset = "19:00 UTC+9"
+
+[tolerance]
+event_minutes = 2

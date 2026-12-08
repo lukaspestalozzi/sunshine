@@ -1,0 +1,25 @@
+ref = "REF-51"
+description = "Upper bound of an incomplete horizon seen from an eye at 2500 m"
+rules = ["DOM-25", "HOR-7"]
+kind = "horizon"
+dem = []
+
+[input]
+lat = 46.6863
+lon = 7.8632
+azimuth_deg = 90.0
+
+[input.terrain]
+ground_m = 2498.3  # eye at 2500 m
+rings = [
+  { from_m = 5000.0, to_m = 10000.0, elevation_deg = 2.0, azimuth_from_deg = 80.0, azimuth_to_deg = 100.0 },
+]
+missing = [
+  { from_m = 20000.0, to_m = 25000.0, azimuth_from_deg = 80.0, azimuth_to_deg = 100.0 },
+]
+
+[expected]
+upper_deg = 6.51
+
+[tolerance]
+upper_deg = 0.05

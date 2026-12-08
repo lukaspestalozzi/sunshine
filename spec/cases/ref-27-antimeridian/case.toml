@@ -1,0 +1,15 @@
+ref = "REF-27"
+description = "Tile columns needed at and near the 180° meridian"
+rules = ["DOM-6", "DOM-8", "ELEV-5"]
+kind = "elevation"
+dem = []
+
+[input]
+points = [[46.6863, 180.0], [46.6863, 179.9999]]
+zoom = 12
+
+[expected]
+columns = [[4095, 0], [4095]]
+
+[tolerance]
+# none: the sets of columns must be equal

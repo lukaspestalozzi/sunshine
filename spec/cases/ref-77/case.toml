@@ -1,0 +1,16 @@
+ref = "REF-77"
+description = "Degrees, minutes and seconds text of Interlaken"
+rules = ["DOM-32", "MAP-10"]
+kind = "coordinate-text"
+dem = []
+
+[input]
+lat = 46.6863
+lon = 7.8632
+format = "Degrees, minutes, seconds"
+
+[expected]
+text = "46°41′10.7″ N, 7°51′47.5″ E"
+
+[tolerance]
+# none: every expected value is compared exactly

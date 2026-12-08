@@ -1,0 +1,20 @@
+ref = "REF-2"
+description = "Sun position at Interlaken on a summer afternoon in summer time"
+rules = ["DOM-20", "DOM-21", "SUN-1"]
+kind = "sun-position"
+dem = []
+
+[input]
+lat = 46.6863
+lon = 7.8632
+date = "2025-06-21"
+time = "15:00 UTC+2"
+zone = "Europe/Zurich"
+
+[expected]
+azimuth_deg = 225.4
+elevation_deg = 60.6
+
+[tolerance]
+azimuth_deg = 0.2
+elevation_deg = 0.1

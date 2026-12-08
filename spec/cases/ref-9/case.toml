@@ -1,0 +1,20 @@
+ref = "REF-9"
+description = "Civil dawn, sunrise, sunset and civil dusk at Interlaken on 21 December"
+rules = ["DOM-17", "DOM-23", "SUN-4"]
+kind = "sun-events"
+dem = []
+
+[input]
+lat = 46.6863
+lon = 7.8632
+date = "2025-12-21"
+zone = "Europe/Zurich"
+
+[expected]
+civil_dawn = "07:35 UTC+1"
+sunrise = "08:10 UTC+1"
+sunset = "16:43 UTC+1"
+civil_dusk = "17:19 UTC+1"
+
+[tolerance]
+event_minutes = 2

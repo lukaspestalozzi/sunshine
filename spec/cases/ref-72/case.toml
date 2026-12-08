@@ -1,0 +1,17 @@
+ref = "REF-72"
+description = "WGS84 to LV95: swisstopo's worked example"
+rules = ["DOM-1", "MAP-10"]
+kind = "wgs84-to-lv95"
+dem = []
+
+[input]
+lat_dms = [46, 2, 38.87]  # 46°02′38.87″ N
+lon_dms = [8, 43, 49.79]  # 8°43′49.79″ E
+
+[expected]
+e_m = 2699999.76
+n_m = 1099999.97
+
+[tolerance]
+e_m = 0.01
+n_m = 0.01

@@ -1,0 +1,18 @@
+ref = "REF-60"
+description = "Interlaken has two sun periods on 21 December"
+rules = ["DOM-22", "PSUN-8"]
+kind = "sun-periods"
+dem = ["T-INT"]
+
+[input]
+lat = 46.6863
+lon = 7.8632
+date = "2025-12-21"
+zone = "Europe/Zurich"
+
+[expected]
+periods = [["10:09", "14:51"], ["15:11", "15:52"]]
+
+[tolerance]
+boundary_minutes = 5
+sliver_minutes = 5

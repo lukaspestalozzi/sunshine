@@ -1,0 +1,18 @@
+ref = "REF-21"
+description = "One sun period above a constant 10° horizon at Interlaken on 21 December"
+rules = ["DOM-21", "DOM-22", "PSUN-2", "PSUN-6"]
+kind = "sun-periods"
+dem = []
+
+[input]
+lat = 46.6863
+lon = 7.8632
+date = "2025-12-21"
+zone = "Europe/Zurich"
+horizon_deg = 10.0
+
+[expected]
+periods = [["09:32:52 UTC+1", "15:20:40 UTC+1"]]
+
+[tolerance]
+boundary_seconds = 20

@@ -1,0 +1,18 @@
+ref = "REF-58"
+description = "Point state at Interlaken on 21 December at 15:00: shade behind a peak"
+rules = ["DOM-22", "DOM-26", "PSUN-2"]
+kind = "point-state"
+dem = ["T-INT"]
+
+[input]
+lat = 46.6863
+lon = 7.8632
+date = "2025-12-21"
+times = ["15:00 UTC+1"]
+zone = "Europe/Zurich"
+
+[expected]
+states = ["shade"]
+
+[tolerance]
+# none: every expected value is compared exactly
