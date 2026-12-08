@@ -306,7 +306,12 @@ export class NetworkSim {
       key = `${dem[1]}/${dem[2]}/${dem[3]}`;
       zoom = +dem[1];
     }
-    const fault = dem ? this.pick(this.faults, key, zoom) : null;
+    let fault = dem ? this.pick(this.faults, key, zoom) : null;
+    // A later content step for this tile (`… is served as a flat tile …`, `… as an undecodable
+    // file`) says the tile is answered with status 200, so it replaces an earlier status or
+    // network error arranged for it; a delay stays ("answered as otherwise arranged").
+    const content = dem ? this.pick(this.content, key, zoom) : null;
+    if (fault && fault.what.kind !== 'delay' && content && content.order > fault.order) fault = null;
     const tileFault = fault?.what;
     if (tileFault?.kind === 'neterr') {
       resetStream();
