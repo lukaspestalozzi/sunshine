@@ -113,14 +113,22 @@ export class SearchService {
     }
   }
 
+  /** The browser refused to store: no saved answer is reused (WEB-10). */
+  private refused = false;
+
   private save(): void {
     try {
       const obj: Record<string, StoredPlace> = {};
       for (const [k, v] of this.places) obj[k] = v.stored;
       this.storage?.setItem(PLACES_KEY, JSON.stringify(obj));
       this.storage?.setItem(ANSWERS_KEY, JSON.stringify(this.answers));
-    } catch {
-      // The browser refuses storage: the search works without saving (WEB-10).
+    } catch (e) {
+      // The browser refuses storage: the search works without saved places and answers (WEB-10).
+      if (e instanceof DOMException && e.name === 'QuotaExceededError') {
+        this.refused = true;
+        this.places.clear();
+        this.answers = [];
+      }
     }
   }
 
@@ -205,7 +213,7 @@ export class SearchService {
     const now = Date.now();
     const maxAge = REUSE_MS[this.reuse()];
     const a = this.answers.find((x) => x.text === norm && x.lat === rl && x.lon === ro);
-    if (a && now - a.received < maxAge) {
+    if (a && !this.refused && now - a.received < maxAge) {
       const places = a.keys.map((k) => this.places.get(k)?.place).filter((p): p is Place => !!p);
       const entries = answerEntries(places, lat, lon);
       this.set({ entries, notice: null, noneFound: entries.length === 0, coordinates: false });

@@ -403,8 +403,9 @@ export class MapScreen {
     zin.addEventListener('click', () => this.view.zoomCentre(1));
     zout.addEventListener('click', () => this.view.zoomCentre(-1));
     this.mapEl.append(zin, zout);
+    this.mapEl.setAttribute('aria-keyshortcuts', '+ - = ArrowLeft ArrowRight ArrowUp ArrowDown');
     this.mapEl.addEventListener('keydown', (e) => {
-      if (e.target !== this.mapEl) return;
+      if (e.target instanceof HTMLButtonElement) return;
       let handled = true;
       switch (e.key) {
         case 'ArrowLeft':

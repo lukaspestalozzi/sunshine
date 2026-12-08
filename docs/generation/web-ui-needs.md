@@ -76,3 +76,18 @@ What the map screen must call or provide:
    and 300 pt up from the crosshair; there the expanded attribution card (shown at launch, still
    expanded on the simulated clock) covers the map, so the pixel reads white although the overlay is
    drawn there. Either the card's place or its collapse is for the map screen to check.
+
+- WEB-22, "A search request held by the 1-second limit is sent 1 s after the previous one" and "A
+  waiting search request whose text changed is dropped unsent": the steps measure 0.697 s / 0.747 s
+  between the two Photon requests. On the page clock the app starts them exactly 1.000 s apart
+  (checked with Playwright's clock and route: `eig` at 0.332 s, `eige` at 1.332 s). Reading: the
+  first request reaches the simulated server late (connection set-up in real time while the clock
+  moves), so its recorded send time is late. For the test author.
+- SET-7, "On the website without a wake lock the entry is not shown": the sim script defines the
+  fake `navigator.wakeLock` when `simInit` runs, before the state script that sets
+  `wakeLockMissing` (both `addInitScript`, simInit first), so the page sees a wake lock. The app
+  hides the entry when `'wakeLock' in navigator` is false. For the test author.
+- SET-4, "A tap on the row toggles a debug switch": `the user taps "debug-switch-day-state" at -150
+  pt right of its centre` does not scroll; with UI-27's spacing (24 pt above each heading, 8 pt
+  between items, 48 pt entries, the wrapped `Reuse searches for` note) the `Day state` row lies at
+  y 874–922 in the 400 × 850 window, below the window, so the click misses it.

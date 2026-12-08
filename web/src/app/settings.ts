@@ -181,8 +181,17 @@ export class SettingsStore {
   private listeners = new Set<(s: Settings, old: Settings) => void>();
 
   constructor(private readonly storage: Storage | null = safeLocalStorage()) {
-    this.value = parseSettings(this.readDoc());
+    const doc = this.readDoc();
+    this.value = parseSettings(doc);
     this.value.lastView = this.readLastView();
+    // The stored form holds every setting (SET-17): write the defaults when nothing is stored yet.
+    if (doc === null) {
+      try {
+        if (this.storage && this.storage.getItem(STORAGE_KEY) === null) this.storage.setItem(STORAGE_KEY, JSON.stringify(serialize(this.value)));
+      } catch {
+        // Refused storage: the defaults apply without saving (WEB-10).
+      }
+    }
   }
 
   private readLastView(): LastView | null {

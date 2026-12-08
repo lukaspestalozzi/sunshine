@@ -106,8 +106,15 @@ const pages: Record<Exclude<Page, 'map'>, HTMLElement> = {
 
 const stack: Page[] = ['map'];
 
+const scrollKept = new Map<string, number>();
+
 function show(page: Page): void {
   const prev = app.page;
+  // A page keeps its scroll position while a sub-page is shown (SET-2).
+  if (prev !== 'map') {
+    const content = pages[prev].querySelector('.page-content') as HTMLElement | null;
+    if (content) scrollKept.set(prev, content.scrollTop);
+  }
   if (prev === 'custom-resolution' && page !== 'custom-resolution') customPage.leave();
   if (prev === 'search' && page !== 'search') search.reset();
   app.page = page;
@@ -116,7 +123,11 @@ function show(page: Page): void {
       if (!el.isConnected) root.append(el);
     } else el.remove();
   }
-  if (page === 'settings') settingsPage.shown(prev === 'map');
+  if (page === 'settings') {
+    settingsPage.shown(prev === 'map');
+    const content = settingsPage.el.querySelector('.page-content') as HTMLElement | null;
+    if (content && prev !== 'map') content.scrollTop = scrollKept.get('settings') ?? 0;
+  }
   if (page === 'custom-resolution') customPage.shown();
   if (page === 'search') searchPage.opened();
   screen.setVisible(page === 'map');

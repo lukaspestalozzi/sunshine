@@ -155,7 +155,7 @@ export class MapView {
       canvasContextAttributes: { preserveDrawingBuffer: true, antialias: false },
     });
     (this.map as unknown as { _resizeObserver?: ResizeObserver })._resizeObserver?.disconnect();
-    this.map.getCanvas().setAttribute('tabindex', '-1');
+    this.map.getCanvas().removeAttribute('tabindex');
     this.map.getCanvas().removeAttribute('aria-label');
     this.map.getCanvas().setAttribute('aria-hidden', 'true');
     this.listen();
