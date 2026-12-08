@@ -91,7 +91,7 @@ export class TimeTape {
     const n = Math.ceil((day.end - day.start) / stepMs);
     this.stepTimes = Array.from({ length: n }, (_, k) => day.start + k * stepMs);
     this.states = this.stepTimes.map(() => 'not computed');
-    this.el.dataset.hourLabels = JSON.stringify(this.hourLabels());
+    this.el.dataset.hourLabels = this.hourLabels().join(', ');
     this.invalidate();
   }
 
@@ -173,6 +173,7 @@ export class TimeTape {
     el.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 && e.pointerType === 'mouse') return;
       this.stopFling();
+      el.focus({ preventScroll: true });
       el.setPointerCapture?.(e.pointerId);
       this.drag = { id: e.pointerId, x0: e.clientX, view0: this.view, moved: false, samples: [{ x: e.clientX, t: performance.now() }] };
       this.opts.onGesture?.();

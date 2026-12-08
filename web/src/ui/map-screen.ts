@@ -17,7 +17,7 @@ import { ElevationAdapter } from '../app/elevation-adapter';
 import { HorizonService } from '../engine/horizon-service';
 import { chooseLayout, stack, sunLineLength, type Insets, type Rect, type StackItem } from './geometry';
 import { icon, setIcon } from './icons';
-import { InfoPanel, type BadgeState, type PanelModel } from './panel';
+import { InfoPanel, touchExtension, type BadgeState, type PanelModel } from './panel';
 import { MapView, mapTileLimiter, onMapSlowedChange } from './map-view';
 import { StubOverlay, type OverlayController, type OverlayFactory, type OverlayHost, type StepState } from './overlay-contract';
 import { TimeTape } from './tape';
@@ -351,6 +351,7 @@ export class MapScreen {
     this.attribution.append(this.attributionScroll);
     this.hintText.textContent = HINT_TEXT;
     this.gotIt.textContent = 'Got it';
+    this.gotIt.append(touchExtension());
     this.gotIt.addEventListener('click', () => this.app.dismissHint());
     const hintRow = el('div', 'hint-row');
     hintRow.append(this.gotIt);
@@ -360,9 +361,7 @@ export class MapScreen {
     this.locationButton.append(this.locationIcon);
     this.locationButton.setAttribute('aria-label', 'My location');
     this.locationButton.addEventListener('click', () => void this.location.tap());
-    const circle = el('span', 'circle');
-    circle.append(icon('info', 20));
-    this.attributionButton.append(circle);
+    this.attributionButton.append(icon('info', 20), touchExtension());
     this.attributionButton.setAttribute('aria-label', 'Map attribution');
     this.attributionButton.addEventListener('click', () => this.app.expandAttribution());
     // Transient notice (UI-22).
@@ -946,7 +945,7 @@ export class MapScreen {
       place(this.locationButton, w - ins.R - 8 - 48, panelTop - 8 - 48, 48, 48);
       visibleRect(w - ins.R - 56, panelTop - 56, 48, 48);
       const attrShown = !hintShown && !app.attributionExpanded;
-      place(this.attributionButton, ins.L + 8, panelTop - 56, 48, 48, attrShown);
+      place(this.attributionButton, ins.L + 16, panelTop - 48, 32, 32, attrShown);
       if (attrShown) visibleRect(ins.L + 16, panelTop - 48, 32, 32);
     } else {
       // Wide: left column top group and the panel at the bottom (UI-17).
@@ -983,7 +982,7 @@ export class MapScreen {
       place(this.locationButton, w - ins.R - 8 - 48, lbY, 48, 48);
       visibleRect(w - ins.R - 56, lbY, 48, 48);
       const attrShown = !hintShown && !app.attributionExpanded;
-      place(this.attributionButton, w - ins.R - 8 - 48 - 8 - 48, lbY, 48, 48, attrShown);
+      place(this.attributionButton, w - ins.R - 8 - 48 - 8 - 48 + 8, lbY + 8, 32, 32, attrShown);
       if (attrShown) visibleRect(w - ins.R - 112 + 8, lbY + 8, 32, 32);
       if (sunShade) {
         const rPlaced = stack(tglY + tglH + 8, [{ id: 'status', natural: statusH, min: Math.min(34, statusH) }], lbY - 8);

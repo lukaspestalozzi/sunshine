@@ -29,7 +29,7 @@ export class OverlayLayer {
     this.marker.dataset.testid = 'overlay-layer';
     this.marker.setAttribute('aria-hidden', 'true');
     Object.assign(this.marker.style, { position: 'absolute', inset: '0', pointerEvents: 'none', display: 'none' });
-    map.getCanvasContainer().append(this.marker);
+    map.getContainer().append(this.marker);
   }
 
   /** The first style layer above the map tiles, so that the overlay goes right above them. */

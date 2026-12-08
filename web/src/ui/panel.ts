@@ -116,6 +116,7 @@ export class InfoPanel {
     this.dateChip.addEventListener('click', () => actions.date());
     this.timeChip.addEventListener('click', () => actions.time());
     this.nowButton.addEventListener('click', () => actions.now());
+    for (const b of [this.dateChip, this.timeChip, this.nowButton]) b.append(touchExtension());
     this.row.append(this.dateChip, this.timeChip, this.nowButton);
     this.pinned.append(this.row);
 
@@ -293,4 +294,12 @@ export class InfoPanel {
   get scrollElement(): HTMLElement {
     return this.scroller;
   }
+}
+
+/** A real child that extends a 40 pt control to a 48 pt touch box (UI-45, SEAMS.md). */
+export function touchExtension(): HTMLSpanElement {
+  const t = document.createElement('span');
+  t.className = 'touch-ext';
+  t.setAttribute('aria-hidden', 'true');
+  return t;
 }

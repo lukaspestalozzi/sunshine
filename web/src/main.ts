@@ -216,7 +216,8 @@ void document.fonts.ready.then(async () => {
   resetMeasure();
   screen.relayout();
 });
-screen.map.once('load', () => {
+// The first frame drawn, whatever tiles have arrived (no server answer is waited for).
+screen.map.once('render', () => {
   mapLoaded = true;
 });
 

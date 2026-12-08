@@ -226,14 +226,6 @@ a {
 
 .attribution-button {
   position: absolute;
-  width: 48px;
-  height: 48px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: none;
-}
-.attribution-button .circle {
   width: 32px;
   height: 32px;
   border-radius: 50%;
@@ -242,6 +234,10 @@ a {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+.attribution-button > .touch-ext {
+  position: absolute;
+  inset: -8px;
 }
 
 .toggle {
@@ -462,8 +458,7 @@ a {
   background: var(--mist);
 }
 /* Touch boxes of 48 pt around controls drawn 40 pt tall (UI-45). */
-.touch48::before {
-  content: '';
+.touch48 > .touch-ext {
   position: absolute;
   left: 0;
   right: 0;

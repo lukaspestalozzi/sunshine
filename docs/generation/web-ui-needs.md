@@ -19,9 +19,25 @@ the UI does meanwhile.
   `keyboard_arrow_down` / `keyboard_arrow_up` (the same glyphs in Material Symbols); the icons
   carry `data-icon="expand_more"` / `"expand_less"`.
 
+- Calculations implementer: the tile worker (engine/tile-worker.ts, platform/mapterhorn.ts) runs the
+  request limits, the NET-11 pauses and the NET-6 time limits on the worker's own clock and timers,
+  which SEAMS.md 2 forbids (the page clock is the simulated one), and the page cannot tell waiting
+  for a server from computing (SEAMS.md `activity()`). Temporary adapter in the UI's folder:
+  `web/src/app/elevation-adapter.ts` + `web/src/app/tile-worker-adapter.ts` make the requests on the
+  main thread (MapterhornSource with the page clock, raw bytes) and decode in the worker, and count
+  the requests in progress. Needed in engine/: the same, or `Elevation.inFlight` and page-clock
+  timing in the worker; then map-screen.ts can use `engine/elevation.ts` again.
+
 ## Possible conflicts
 
-(none yet)
+- TIME-12 / UI-46, scenarios "The selected time is the time under the needle", "The tape's name,
+  value and actions", "Earlier and Later move by one step": `the accessible value of "time-tape"
+  is "12:00"`. The tape is a `role="slider"` with `aria-valuetext="12:00"` (SEAMS.md: "The tape's
+  value is its aria-valuetext"), but Chromium's accessibility tree (CDP
+  `Accessibility.getPartialAXTree`) reports a slider's `value` as the number `aria-valuenow`
+  (50 when absent), never the value text; checked with a bare page (role slider and
+  input type=range alike). Expected "12:00", actual a number. The step would need to read the
+  `valuetext` property (or `aria-valuetext`).
 
 ## From the overlay
 
