@@ -95,7 +95,7 @@ export class PointModel {
     if (this.periodsCache?.key !== key) {
       const t0 = performance.now();
       const periods = sunPeriods(this.profile, this.lat, this.lon, day);
-      this.debug.set('sunPeriodsMs', performance.now() - t0);
+      if (this.profile) this.debug.set('sunPeriodsMs', performance.now() - t0);
       this.periodsCache = { key, periods };
     }
     return this.periodsCache.periods;
@@ -212,7 +212,8 @@ export class PointModel {
     this.horizons.compute(at.lat, at.lon, ctrl.signal).then(
       (r) => {
         if (ctrl.signal.aborted) return;
-        this.debug.set('horizon', { totalMs: r.totalMs, tilesMs: r.tilesMs });
+        // Without a ground height there is no profile (HOR-8) and no horizon to time (DEBUG-4).
+        if (r.profile) this.debug.set('horizon', { totalMs: r.totalMs, tilesMs: r.tilesMs });
         this.debug.set('horizonTiles', countReads(r.reads));
         elevationReadLog.push(...r.reads);
         this.finish(at, r);
