@@ -102,3 +102,14 @@
 - Status answers keep CORS headers (else the page sees a network error).
 - Overlay pixel tolerance: ±1 % opacity plus ±1 rounding.
 - Typeface name may carry " Variable" (Fontsource family name).
+
+## UI implementer
+- `the app settles` / `the Sun & shade day is complete` (STEPS.md) move the clock only to timers due
+  less than 1 s ahead; WEB-22 holds Mapterhorn requests beyond 150 per 10 s for up to 10 s, so a
+  computation needing more tiles (flat default terrain: horizon ~115 tiles, a day 50–100 more)
+  stalled. Resolved in the app without changing a step: while WEB-22 holds elevation requests, the
+  page keeps a no-op timer 0.9 s ahead (`web/src/app/elevation-adapter.ts`), so the waiting steps
+  walk the clock to the moment the window frees; the limits themselves are unchanged (WEB-22's own
+  scenarios pass).
+- Conflicts between scenarios and the spec found while implementing the UI are listed in
+  `docs/generation/web-ui-needs.md` ("Possible conflicts").
