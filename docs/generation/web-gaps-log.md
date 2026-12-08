@@ -153,3 +153,23 @@
 - Step definitions: requests the page starts during a clock jump are now timed at the jump's end
   (`tests/support/world.ts`), as STEPS.md reads request times on the simulated clock. This fixed
   the WEB-22, NET-11 and Photon timing scenarios; no tolerance or expected value changed.
+- Overlay fixer: `The overlay moves with the map during a drag` and `During a pan the previous
+  overlay moves with the map and new parts stay untinted` read a pixel in a map tile that was off
+  screen before the drag; one frame after the input it is not drawn yet, and Fog there is what
+  UI-40 and MAP-11 require (NET-4 forbids prefetching). Proposed fix (product owner): read the
+  pixel where the map tile was on screen before the drag (for 71.5, 25.0 at zoom 12, x 72 to
+  98 pt, e.g. 85, 300 pt).
+- `time-selection: While the horizon is computed every step that is not night is not computed
+  yet`: the 60 s answer delay exceeds NET-6's 20 s, so the tiles become unavailable and NET-10
+  forbids asking again; `unknown` is right. Proposed fix: delay 15 s, clock by 16 s.
+- WEB-22 against the steps' clock: at Interlaken, zoom 12, the horizon (113 tiles) and the overlay
+  (about 40) need more than 150 Mapterhorn requests per 10 s, so the day can only complete when
+  the clock moves to the window's end. STEPS.md had no rule for it; the app kept a timer pending
+  to make `the app settles` move the clock, which also moved it where scenarios expect it to stand.
+- `debug-info: Every group in its order` and `A newer overlay cancels a running check`: on the
+  web the agreement check finishes during `the Sun & shade day is complete` (it needs the window's
+  end too), so `Agreement –` / a still running check cannot hold afterwards. Proposed fix: store
+  `Agreement check` off and switch it on after the day is complete.
+- SHADE-1: MapLibre places a canvas source's corners on its tile grid; the image carries a 1 px
+  border of repeated edge pixels so the window's last device pixel is covered (at most 1 pt
+  beyond the computed area, within SHADE-1's one cell).
