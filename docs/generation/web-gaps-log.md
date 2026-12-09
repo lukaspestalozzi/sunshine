@@ -227,3 +227,13 @@ timing step's text. For Q's review: it widens what the step does, but no expecte
   the page's `resize` event (step support).
 - DEBUG-7 `No check before 3 s` (1 run): the recorded possible conflict above (the steps' clock
   moves past 3 s while held requests start).
+
+## The browser of the local runs
+
+The container's `/opt/pw-browsers/chromium_headless_shell-1243` holds Chromium 158, although
+revision 1243 of Playwright 1.63 is Chromium 153, which CI installs. All local runs until
+2026-12-09 06:00 UTC used 158. On 153, Chromium rounds each glyph's advance to a whole px under
+`text-rendering: auto`, so 8 layout scenarios failed on CI only. The app now sets
+`text-rendering: geometricPrecision` (and the same on its measuring canvases), which gives the
+font's unrounded advances, the ones SPEC.md's sizes use, in both builds. The five runs were
+repeated on 153. `docs/user-manual.md` says how to install the pinned build in a cloud session.

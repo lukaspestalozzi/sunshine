@@ -12,8 +12,13 @@ runs in the browser (WEB-2).
 ### What you need
 
 - Node 22 and npm.
-- Chromium for the tests: `npx playwright install chromium` in `web/`. Cloud sessions of Claude
-  Code have it already; do not install it again there.
+- Chromium for the tests: `npx playwright install chromium` in `web/`, which installs the build
+  that the pinned Playwright ships (now Chromium 153). The layout tests depend on that build: other
+  builds round text widths differently. Cloud sessions of Claude Code come with a newer Chromium in
+  `/opt/pw-browsers` under the same revision name. There, install the pinned build into another
+  folder and use it:
+  `PLAYWRIGHT_BROWSERS_PATH=$HOME/pw-pinned PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD= npx playwright install chromium`,
+  then run the tests with the same `PLAYWRIGHT_BROWSERS_PATH`.
 - For `scripts/verify-local.sh`: the OpenSpec CLI in the version that `.github/workflows/ci.yml`
   pins (now 2.3.0): `npm install -g @fission-ai/openspec@2.3.0`.
 
