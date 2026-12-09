@@ -102,10 +102,10 @@ Rule ids are those of draft 0.3. Draft 0.4 removed redundant text and retired so
 | OQ-46 Pages on wide windows | Content at most 600 pt wide, centred, on windows wider than 632 pt. | UI-26, IOS-1, WEB-19 |
 | OQ-47 Touch targets | 48 pt everywhere, except links inside text (24 pt). | UI-45, SET-2 |
 | OQ-48 Transient state across rotation | Proposal accepted. | UI-6, SET-12, SET-14 |
-| OQ-49 System bar icons | Always dark. | AND-13 |
+| OQ-49 System bar icons | Always dark. | UI-32 |
 | OQ-50 Large text sizes | Proposal accepted, adapted to the new layout. | UI-47 |
 | OQ-51 Language of platform dialogs | Proposal accepted. | UI-48, AND-14 |
-| OQ-52 How tests read drawn states | Proposal accepted, with the state badge's state added. | UI-49 |
+| OQ-52 How tests read drawn states | Proposal accepted, with the state badge's state added. | UI-54 |
 | OQ-53 Hatching formula | SHADE-8's form, one pixel per pt. | SHADE-8, UI-35 |
 | OQ-74 Location purpose text (iOS) | `Sunshine shows where you are on the map and can move the map there.` | IOS-4 |
 | OQ-78 Icons | Material Symbols Rounded on every platform. | UI-37, IOS-14, ABOUT-3 |
