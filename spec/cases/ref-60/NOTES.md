@@ -1,7 +1,7 @@
 # ref-60
 
-Interlaken, 2025-12-21, Europe/Zurich (UTC+1), on the pinned tiles of T-INT. This is TEST-4's
-example case, written as TEST-4 shows it (without `platforms`, which defaults to all three).
+Interlaken, 2025-12-21, Europe/Zurich (UTC+1), on the pinned tiles of T-INT. This is an
+example of the format that `README.md` defines (without `platforms`, which defaults to all three).
 
 **Expected values.** B.7: two periods, 10:09–14:51 and 15:11–15:52. Oracle (B.7): reference
 computation (PSUN-8) with this specification's sun model (B.1), on the reference data of 2026-12-08
