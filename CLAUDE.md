@@ -4,7 +4,7 @@ Sunshine shows where and when the sun actually shines in the Alps, with the terr
 into account. One specification, `spec/SPEC.md`, generates three implementations: a static
 website, an Android app and an iOS app. `README.md` is the human-facing overview.
 
-**Status:** the website is being generated (spec/SPEC.md section 9). Progress:
+**Status:** the website is generated (spec/SPEC.md section 9); its pull request waits for the product owner. Progress:
 `docs/generation/web-progress.md`.
 
 ## Read first

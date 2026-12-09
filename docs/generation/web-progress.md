@@ -62,12 +62,19 @@ wrapping exact (recorded as a gap) · 6a fontsource files together + a coverage 
   are recorded conflicts; 4 were load flakes (pass alone); WEB-22's map-tile scenario fixed
   (held map tiles no longer move the clock of an idle app); PERF-8 fails reproducibly.
 
-## In progress (2026-12-08 19:20 UTC)
+- PERF-8 fixed (images go first; one drawing path for one and several grids).
+- Five runs with 4 pages at once, then two series with 2 pages (as on CI). Intermittent failures
+  fixed: DEBUG-7 redraw, PERF-11 notice, SET-9 held slider, PERF-7 room for the timed step,
+  request dating, the back and resize steps. Final series on 25f7ad4: 1453 to 1455 of 1468 pass
+  in each run, 95/95 cases, every failure explained (`docs/generation/web-report.md`).
+- `scripts/verify-local.sh` against `origin/ccr-7ff5a91f-t1kgom`: 7 of 8 steps pass; the e2e
+  step fails only on the 13 recorded conflicts.
+- Step 8 `review-and-documents` archived; roadmap complete. Generation report written.
 
-- PERF-8: combined drawing 1.8–3.5 times one grid (limit 1.5); an agent investigates.
-- Generation report drafted (`docs/generation/web-report.md`).
+## In progress (2026-12-09 05:40 UTC)
+
+- Mutation testing of `web/src/core/` (Stryker, 3353 mutants) in a scratch copy.
 
 ## Next
 
-- PERF-8 fix, five consecutive full runs, verify-local against the base branch, report, pull
-  request.
+- Add the surviving mutants to the report. Watch CI on the pull request.

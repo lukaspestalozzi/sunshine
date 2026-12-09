@@ -7,24 +7,24 @@ Branch `web-generation-1`, pull request against `ccr-7ff5a91f-t1kgom`.
 
 | Point of 9.6 | State |
 |--------------|-------|
-| All scenarios and cases pass, apart from those that disagree with the spec | 95 of 95 cases pass. 1455 of 1468 tests pass; the 13 that fail are listed under "Scenarios that disagree with the spec" |
+| All scenarios and cases pass, apart from those that disagree with the spec | 95 of 95 cases pass. 1455 of 1468 tests pass. The 13 that fail are listed under "Scenarios that disagree with the spec" |
 | Strict validation, rule check, feature check, report check, lock | pass (`scripts/verify-local.sh` against `origin/ccr-7ff5a91f-t1kgom`, 2026-12-09) |
-| Five runs in a row, each failure explained | five full runs on 25f7ad4 with 2 test pages at once, as on CI: 1453 to 1455 of 1468 pass in each; the report check passes each time. Every failure is explained below; the ones that were bugs are fixed |
+| Five runs in a row, each failure explained | five full runs on 25f7ad4 with 2 test pages at once, as on CI: 1453 to 1455 of 1468 pass in each. The report check passes each time. Every failure is explained below. The ones that were bugs are fixed |
 | The app shows REF-60's two sun periods at Interlaken on T-INT | yes: `Sunshine 10:09–14:51, 15:11–15:52` |
-| Fresh-context review | done; findings and their state below |
-| The build of 9.4 as a CI artifact | CI's `web` job uploads `web/dist`; see the pull request's checks |
+| Fresh-context review | done. Findings and their state below |
+| The build of 9.4 as a CI artifact | CI's `web` job uploads `web/dist`. See the pull request's checks |
 | The documents of PROJ-12 match the implementation | `docs/user-manual.md`, `docs/implementation-overview.md`, `docs/trust-critical-files.md`, `docs/manual-checks.md` (generated, checked) |
 | Pull request open, CI green apart from the tests that disagree with the spec | the e2e step fails only on the 13 conflicts |
 | The generation report | this file |
 
 Failures that came and went during the runs, with their causes:
 
-- Fixed in the app: the agreement check's running state did not redraw the screen (DEBUG-7); a
-  kept day showed `Computing sun and shade …` while its image was drawn (PERF-11); the Settings
-  page reset a held slider when the app changed (SET-9); the background day slowed the timed
+- Fixed in the app: the agreement check's running state did not redraw the screen (DEBUG-7). A
+  kept day showed `Computing sun and shade …` while its image was drawn (PERF-11). The Settings
+  page reset a held slider when the app changed (SET-9). The background day slowed the timed
   night step (PERF-7).
 - Fixed in the step support: a request was dated when it reached the simulated server instead of
-  when the page sent it; `the user goes back` did not wait for the page's history step; a resize
+  when the page sent it. `the user goes back` did not wait for the page's history step. A resize
   did not wait for the page's `resize` event.
 - Not fixed: the timing budgets under load and `No check before 3 s` (both below).
 
@@ -32,9 +32,9 @@ Failures that came and went during the runs, with their causes:
 
 | # | Question | Answer (Q) |
 |---|----------|------------|
-| 1 | Budget | a: up to 48 h from 2026-12-08 10:40 UTC; stop when 15 % of the weekly usage is left |
+| 1 | Budget | a: up to 48 h from 2026-12-08 10:40 UTC. Stop when 15 % of the weekly usage is left |
 | 2 | OpenSpec version | a: 2.3.0, the latest stable, pinned in CI and in the session hook |
-| 3 | CI triggers and the lock | a: every pull request (no branch filter), pushes to `main`, by hand; the lock of TEST-5 compares a pull request with its base |
+| 3 | CI triggers and the lock | a: every pull request (no branch filter), pushes to `main`, by hand. The lock of TEST-5 compares a pull request with its base |
 | 4 | The five runs of 9.6 | a: run locally |
 | 5 | Layout tolerances | a: rule geometry ±0.5 pt, text widths ±1 pt, wrapping exact (recorded as a gap) |
 | 6 | Fonts | a: the Fontsource files are shipped together, with a coverage check |
@@ -53,29 +53,29 @@ Failures that came and went during the runs, with their causes:
 
 ## Decisions taken during the generation
 
-- **One elevation pipeline.** The app, the horizon worker, the overlay workers and the case
+- One elevation pipeline. The app, the horizon worker, the overlay workers and the case
   runner all read heights through the same tile service (`engine/elevation.ts`,
   `engine/tile-worker.ts`). A request that no user needs any more is dropped while it waits in
   the WEB-22 window. A request already sent always completes and its tile is kept (NET-4).
-- **The steps' clock and WEB-22.** At Interlaken at zoom 12 the horizon (about 113 tiles) and the
+- The steps' clock and WEB-22. At Interlaken at zoom 12 the horizon (about 113 tiles) and the
   overlay (about 40) need more than 150 Mapterhorn requests in 10 s. STEPS.md had no rule for a
   request held by that limit. `the app settles` now moves the clock to the next timer while the
   app waits for nothing but a held request (`activity().held`). The timing steps do the same, and
   their duration counts only the workers' own time. Both are written in STEPS.md and SEAMS.md.
-  Held map tiles do not keep an otherwise idle app from settling; without that, the slowed
+  Held map tiles do not keep an otherwise idle app from settling. Without that, the slowed
   notice of WEB-22 would be gone before a step could see it.
-- **Images go first (PERF-8).** While the raster worker draws an image, the overlay workers wait
+- Images go first (PERF-8). While the raster worker draws an image, the overlay workers wait
   at their next yield (every 2 ms, at most 250 ms), so the background day does not slow the
   shown step. One grid and several grids run the same drawing code.
-- **Request times on the simulated clock.** A request the page starts during a clock jump is
+- Request times on the simulated clock. A request the page starts during a clock jump is
   timed at the jump's end.
-- **NET-6 on the web.** A browser cannot tell "no connection in 10 s" from "no headers yet", so an
+- NET-6 on the web. A browser cannot tell "no connection in 10 s" from "no headers yet", so an
   elevation request fails after 20 s without data (`PAGE_ELEVATION_TIMEOUTS`).
-- **NET-10.** "The same location until the location changes" is read as "until the map starts a
+- NET-10. "The same location until the location changes" is read as "until the map starts a
   move": a failed tile is asked for again once per move.
-- **SHADE-1.** MapLibre places a canvas source on its tile grid, so the overlay image has a 1 px
+- SHADE-1. MapLibre places a canvas source on its tile grid, so the overlay image has a 1 px
   border of repeated edge pixels (at most 1 pt beyond the computed area).
-- **Screen reader (LOC-8).** A browser cannot report one; it is a test setting only.
+- Screen reader (LOC-8). A browser cannot report one. It is a test setting only.
 
 ## Gaps, readings and conflicts (PROJ-6, PROJ-2)
 
@@ -86,39 +86,39 @@ the product owner must decide:
 
 | Scenario | Why it disagrees | Proposed fix |
 |----------|------------------|--------------|
-| user-interface: `A rotation keeps the map screen's state` | expects the first-run hint while `Sun & shade` is on; MAP-14 hides it then | expect it hidden, switch the overlay off, then expect it shown |
-| user-interface: `The position dot is drawn over the overlay and the sun line` | the pixel lies on the sun line, which UI-11 draws above the dot | `… and under the sun line`; `#FFC400` there, `#D42A20` at 224.75, 407.33 |
+| user-interface: `A rotation keeps the map screen's state` | expects the first-run hint while `Sun & shade` is on. MAP-14 hides it then | expect it hidden, switch the overlay off, then expect it shown |
+| user-interface: `The position dot is drawn over the overlay and the sun line` | the pixel lies on the sun line, which UI-11 draws above the dot | `… and under the sun line`. `#FFC400` there, `#D42A20` at 224.75, 407.33 |
 | user-interface: `360 × 800 pt, case (b), details expanded …` | the pixel lies in the panel's UI-12 shadow (about `#F1BA03`) | expect `#F1BA03` within 8 |
 | user-interface: `800 × 360 pt (wide), case (b) …` | the first-run hint is the top card (UI-14, UI-17), so the panel starts at 114, not 110 | store the hint as dismissed before the launch |
-| user-interface: `800 × 360 pt, Sun & shade, the status card …` | TIME-13 rounds 01:03 to 01:05; the sun is at 22.4°, not 21.3° | time 01:05, sun line 22.4° within 1.0° |
-| user-interface: `The slider entry shows its label and value …` (UI-27) | UI-49 names the slider itself `setting-overlay-opacity`; a slider has no text | check its accessible name, or give the entry's label a test id |
-| elevation: `While its tile is loading the altitude reads …` | the server is silent 60 s; NET-6 fails the request after 20 s | answer after 15 s, clock by 16 s (passes locally) |
+| user-interface: `800 × 360 pt, Sun & shade, the status card …` | TIME-13 rounds 01:03 to 01:05. The sun is at 22.4°, not 21.3° | time 01:05, sun line 22.4° within 1.0° |
+| user-interface: `The slider entry shows its label and value …` (UI-27) | UI-49 names the slider itself `setting-overlay-opacity`. A slider has no text | check its accessible name, or give the entry's label a test id |
+| elevation: `While its tile is loading the altitude reads …` | the server is silent 60 s. NET-6 fails the request after 20 s | answer after 15 s, clock by 16 s (passes locally) |
 | time-selection: `While the horizon is computed every step that is not night …` (TIME-15) | the same 60 s against NET-6 | the same fix |
-| sun-shade-overlay: `The overlay moves with the map during a drag`, `During a pan the previous overlay …` | the pixel is in a map tile that was off screen; Fog there is what UI-40 and MAP-11 require | read pixel 85, 300 pt |
+| sun-shade-overlay: `The overlay moves with the map during a drag`, `During a pan the previous overlay …` | the pixel is in a map tile that was off screen. Fog there is what UI-40 and MAP-11 require | read pixel 85, 300 pt |
 | debug-info: `Every group in its order`, `A newer overlay cancels a running check` | the agreement check finishes within `the Sun & shade day is complete` on the web | store the check off, switch it on after the day |
 
 Also failing with a spec reading behind it:
 
 | Scenario | Why it fails | Proposed fix |
 |----------|--------------|--------------|
-| user-interface: `A card over the overlay is opaque` | at Interlaken the horizon and the overlay need more than 150 Mapterhorn requests per 10 s (WEB-22); while the app settles the clock moves to the window's end, past the attribution card's 5 s | arrange terrain the horizon reads from memory, or a view that needs fewer than 150 tiles |
+| user-interface: `A card over the overlay is opaque` | at Interlaken the horizon and the overlay need more than 150 Mapterhorn requests per 10 s (WEB-22). While the app settles the clock moves to the window's end, past the attribution card's 5 s | arrange terrain the horizon reads from memory, or a view that needs fewer than 150 tiles |
 | debug-info: `No check before 3 s` (fails in some runs) | the same: the clock can pass DEBUG-7's 3 s while held requests start | the same |
 
 ### Timing budgets that fail under load
 
 PERF-5 (ratio at most 1.0), PERF-7 (night step at most 20 ms) and PERF-8 (ratio at most 1.5) are
 budgets "on CI". On this 4-core container with 2 test pages at once (Playwright's default, as on
-CI) PERF-5 failed in 2 of 10 runs (1.12, 1.17; alone about 0.85) and PERF-8 in 1 of 10 (1.67;
-alone about 1.0); PERF-7 passed. With 4 pages at once all three fail more often, by up to 25 %.
+CI) PERF-5 failed in 2 of 10 runs (1.12 and 1.17, alone about 0.85) and PERF-8 in 1 of 10 (1.67,
+alone about 1.0). PERF-7 passed. With 4 pages at once all three fail more often, by up to 25 %.
 PERF-5's ratio has no margin for noise.
 
 ### Scenario edits made without changing an expected value (for review)
 
 - Seven my-location scenarios put the position dot outside the window. Five gained
-  `the stored last view is 46.6863, 7.8632 at zoom 12`; two place the map at zoom 10.
+  `the stored last view is 46.6863, 7.8632 at zoom 12`. Two place the map at zoom 10.
 - STEPS.md: `the app settles` and the timing steps follow requests held by WEB-22 (above).
-- Step definitions: the accessible value reads `aria-valuetext`; `the browser offers no screen
-  wake lock` removes `navigator.wakeLock`; a tap at an offset scrolls the element into view.
+- Step definitions: the accessible value reads `aria-valuetext`. `the browser offers no screen
+  wake lock` removes `navigator.wakeLock`. A tap at an offset scrolls the element into view.
 
 ### Other open readings
 
@@ -148,7 +148,7 @@ On this container (4 workers), not on CI hardware.
 
 | Budget | Limit | Measured |
 |--------|-------|----------|
-| PERF-3 sunshine at a point | — | 0.33 ms; sun periods 3.2 ms |
+| PERF-3 sunshine at a point | not given | 0.33 ms. Sun periods 3.2 ms |
 | Overlay, `Normal` | 500 ms | 43–103 ms |
 | Overlay, `Fast` | 250 ms | 41–50 ms |
 | Overlay, `Detailed` | 1 s | 116–174 ms |
@@ -156,12 +156,17 @@ On this container (4 workers), not on CI hardware.
 | PERF-8 combined ratio | 1.5 | 0.8–1.4 |
 | PERF-9 a day | 110 s | 14–21 s |
 | PERF-10 day after a half-screen pan | 70 % of a fresh day | about 60 % (11–12 s against 18–21 s) |
-| PERF-11 | — | under 0.1 ms |
+| PERF-11 | not given | under 0.1 ms |
 | PERF-18 horizon tiles, Rattenberg | at most 53 | 50 |
 
 ## Mutation testing
 
-Not run. SKIP_MUTATION_PLACEHOLDER
+Answer 7a allows it: less than half of the 48 h budget was used. Stryker 10.1 mutates the 13
+files of `web/src/core/` (3353 mutants) against their Vitest unit tests, in a copy of the tree
+(the tool is not added to `web/package.json`). The three timing tests marked `(CI)` are left out
+and the test timeout is 60 s, because instrumentation slows them. The cases and scenarios, which
+test the core far more, cannot run per mutant. The run was still going when the pull request was
+opened. Its surviving mutants follow in a later commit of this file.
 
 ## Fresh-context review (9.6)
 
@@ -172,7 +177,7 @@ A reviewer with only the spec, STEPS.md and the code found:
 | 1 | Queued requests no user needs are not dropped (WEB-22, ELEV-8) | fixed |
 | 2 | The case runner used the engine pipeline, not the adapter the app ships (TEST-4) | fixed: one pipeline |
 | 3 | Dead code and temporary adapters | fixed |
-| 4 | PERF-10 timing copied the day loop; the overlay worker used a 400 ms quiet timer | fixed |
+| 4 | PERF-10 timing copied the day loop. The overlay worker used a 400 ms quiet timer | fixed |
 | 5 | HOR-5: azimuths skipped at the edge of the reached area | fixed |
 | 6 | NET-6: 20 s instead of 10 s | recorded (reading above) |
 | 7 | NET-10: asks again after any move | recorded (reading above) |
