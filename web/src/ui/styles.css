@@ -23,8 +23,13 @@
   --mono: 'Atkinson Hyperlegible Mono Variable', 'Atkinson Hyperlegible Mono', monospace;
 }
 
+/* Glyph advances are the font's own, unrounded (UI-36): with text-rendering auto, Chromium before
+   about 158 rounds each glyph's advance to a whole px on Linux (hinted metrics), which widens the
+   Label `Now` from 29.8 to 31 pt and moves the layouts of UI-18, UI-44 and UI-50. Set on every
+   element because the user agent's style sheet resets it to auto on form controls. */
 * {
   box-sizing: border-box;
+  text-rendering: geometricPrecision;
 }
 
 html,

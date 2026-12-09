@@ -344,6 +344,7 @@ export class TimeTape {
     g.fillStyle = '#4A5866';
     const fs = smallFont();
     g.font = `600 ${fs.size}px 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', sans-serif`;
+    g.textRendering = 'geometricPrecision';
     g.textAlign = 'center';
     g.textBaseline = 'top';
     for (let t = this.day.start; t < this.day.end; t += HOUR) {

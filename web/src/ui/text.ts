@@ -26,7 +26,11 @@ export function resetMeasure(): void {
   ctx = null;
 }
 function context(): CanvasRenderingContext2D {
-  if (!ctx) ctx = document.createElement('canvas').getContext('2d')!;
+  if (!ctx) {
+    ctx = document.createElement('canvas').getContext('2d')!;
+    // The font's unrounded advances, as the page's text-rendering (styles.css) lays text out.
+    ctx.textRendering = 'geometricPrecision';
+  }
   return ctx;
 }
 
