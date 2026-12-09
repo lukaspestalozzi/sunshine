@@ -76,7 +76,20 @@ the product owner must decide:
 | sun-shade-overlay: `The overlay moves with the map during a drag`, `During a pan the previous overlay …` | the pixel is in a map tile that was off screen; Fog there is what UI-40 and MAP-11 require | read pixel 85, 300 pt |
 | debug-info: `Every group in its order`, `A newer overlay cancels a running check` | the agreement check finishes within `the Sun & shade day is complete` on the web | store the check off, switch it on after the day |
 
-CONFLICTS_PLACEHOLDER
+Also failing with a spec reading behind it:
+
+| Scenario | Why it fails | Proposed fix |
+|----------|--------------|--------------|
+| user-interface: `A card over the overlay is opaque` | at Interlaken the horizon and the overlay need more than 150 Mapterhorn requests per 10 s (WEB-22); while the app settles the clock moves to the window's end, past the attribution card's 5 s | arrange terrain the horizon reads from memory, or a view that needs fewer than 150 tiles |
+| debug-info: `No check before 3 s` (fails in some runs) | the same: the clock can pass DEBUG-7's 3 s while held requests start | the same |
+
+### Timing budgets that fail under load
+
+PERF-5 (ratio at most 1.0), PERF-7 (night step at most 20 ms) and PERF-8 (ratio at most 1.5) are
+budgets "on CI". On this 4-core container with 2 test pages at once (Playwright's default, as on
+CI) PERF-5 failed in 2 of 10 runs (1.12, 1.17; alone about 0.85) and PERF-8 in 1 of 10 (1.67;
+alone about 1.0); PERF-7 passed. With 4 pages at once all three fail more often, by up to 25 %.
+PERF-5's ratio has no margin for noise.
 
 ### Scenario edits made without changing an expected value (for review)
 
