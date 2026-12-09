@@ -16,7 +16,10 @@ it without supervision: a static website first, then an Android app and an iOS a
 |------|------|
 | `spec/SPEC.md` | The specification, the single source of truth. Section 9 describes how a generation runs. |
 | `spec/DECISIONS.md` | The decisions behind the specification. For reference only; a generation does not read it. |
-| `spec/testdata/` | The elevation tiles that the tests read (Appendix B.11), with their `ATTRIBUTION.md`. |
+| `spec/CHECKLIST.md` | The product owner's steps before, during and after a generation. Not read by a generation. |
+| `spec/cases/` | The approved test cases of the calculations, with their expected values (TEST-4). |
+| `spec/testdata/` | The elevation tiles that the tests read (Appendix B.11), with their `ATTRIBUTION.md`, and the tables of B.9 and B.11. |
+| `.claude/settings.json` | The permissions that the product owner grants the agents of a generation (9.10). |
 
 The first Android app, built change by change before the specification existed, stays in git's
 history under the tag `v1-final`.
