@@ -31,7 +31,7 @@ Rule ids are those of draft 0.3. Draft 0.4 removed redundant text and retired so
 | OQ-5 Latitude limit | ±85.0511287798° everywhere. | DOM-2, OFF-9, OFF-10 |
 | OQ-6 Start view after recreation | The camera is restored; `Start at` is not followed. | UI-7, AND-10 |
 | OQ-8 `Earlier` and `Later` | The previous and the next step, within the day. | TIME-12 |
-| OQ-9 Selectable dates | Exactly 1900-01-01 to 2100-12-31. | TIME-5 |
+| OQ-9 Selectable dates | Exactly 1900-01-01 to 2100-12-31. Changed by D.10: at least 2000-01-01 to 2100-12-31, and more may be offered. | TIME-5 |
 | OQ-10 Repeated wall-clock time | The first occurrence, in the date change and in the clock dialog. Changed in part by D.10: confirming the clock dialog unchanged keeps the selected instant. | TIME-5, TIME-7 |
 | OQ-11 Time after the last step | Shown at the last step's position. | TIME-11 |
 | OQ-12 Refraction at or below 0° | The decided model stays on every platform. | DOM-21, SUN-2 |
@@ -52,8 +52,8 @@ Rule ids are those of draft 0.3. Draft 0.4 removed redundant text and retired so
 | OQ-34 Return from the background | Old at the latest 30 s after the return. | LOC-12 |
 | OQ-35 Photon's time limit | 10 s and `Searching…`; the device check records how often requests reach it. | SRCH-10, SRCH-31 |
 | OQ-36 Smart punctuation in DMS | `’` and `‘` accepted for minutes, `”` and `“` for seconds, on every platform. | SRCH-22, DOM-34, IOS-13 |
-| OQ-37 Letters that are not accented forms | The rule as stated; `grosser` does not match `Großer Mythen`. | SRCH-18 |
-| OQ-38 Search areas across 180° | Zoom 5. | SRCH-28 |
+| OQ-37 Letters that are not accented forms | The rule as stated; `grosser` does not match `Großer Mythen`. Changed by D.10: `ß`, `æ` and `ø` fold to `ss`, `ae` and `o`, so `grosser` matches. | SRCH-18 |
+| OQ-38 Search areas across 180° | Zoom 5. Changed by D.10: the example across 180° is dropped; the rule's floor of zoom 5 stays. | SRCH-28 |
 | OQ-55 Other hosts | No requests to any other server than the three data servers and the website's own origin, apart from links the user opens. | NET-3, WEB-6 |
 | OQ-56 Reference screen | 400 × 850 pt; a device within ±15 % of its area counts, with the visible-area budgets scaled by the area ratio. | PERF-1 |
 | OQ-61 Responsiveness | Frame rate as the goal; no frame interval longer than 100 ms while panning or dragging the tape during a computation, as the pass/fail rule. | PERF-2, TIME-18, SHADE-16 |
@@ -274,19 +274,22 @@ On 2026-12-09, after web generation 1, two reviews looked back at the specificat
 | Question | Decided |
 | --- | --- |
 | How much the specification prescribes | Two new principles: outcomes, not means (PROJ-13), and details left to the agent are its decisions, not gaps (PROJ-14). Section 0.1's test for what belongs in Appendix C applies to every section. |
-| Layout of the screens | Section 4 states properties: the elements, their order and conditions, what gives way first, margins from the safe area and from each other, the crosshair kept clear, no text cut off (UI-10, UI-23). Draft 0.7's coordinates, breakpoints and arithmetic stay in C.7 as one reference layout that meets them. |
-| Visual details | The agent's design within bounds. Pinned: the palette, the colours that carry meaning, contrast minimums, touch targets of at least 48 pt, and inline links of at least 24 pt (OQ-47). |
+| Layout of the screens | Section 4 states properties: the elements, their order and conditions, what gives way first, margins from the safe area and from each other, the crosshair kept clear, no text cut off (UI-10, UI-23). Draft 0.7's coordinates, breakpoints and arithmetic stay in C.7 as a reference layout; C.7 notes where it falls short of them. |
+| Visual details | The agent's design within bounds. Pinned: the palette, the colours that carry meaning, contrast minimums, touch targets of at least 48 pt, and inline links of at least 24 pt (OQ-47). Drawn output in examples holds within ±0.5 pt and ±8 per channel unless a tolerance is stated (DOM-35). |
 | Controls, pickers, dialogs and notices | They follow the platform's conventions. The specification fixes their texts, options and order, what confirming and dismissing do, and the accessibility minimums. |
 | Internals of sections 2 and 3 | Each becomes the outcome it serves; draft 0.7's means are kept in Appendix C. |
 | Ties | An exact tie on a continuous value may go either way unless a rule names the direction (DOM-33). No example depends on an unnamed tie. |
 | Performance budgets | Only budgets a user notices bind. Internal and never-measured budgets are targets in C.4, which reverses OQ-63. PERF-8's ratio is dropped. A timing test in CI gives the same verdict in every run. |
 | Section 9 | Binds only its invariants: phase 1, scenarios before code, the harness's self-tests, the done criteria, the product owner's control points and the safety rules of an unattended run. The step table and the advice on how to work moved to C.8. |
-| Facts said twice | Each fact is said once. Rules that only pointed elsewhere are retired. The product owner's checklist moved to `spec/CHECKLIST.md`, the tables of B.9 and B.11 to `spec/testdata/SETS.md`, and where each oracle comes from into its case's `NOTES.md`. |
+| Facts said twice | Each fact is said once. Rules that only pointed elsewhere are retired. The product owner's checklist moved to `spec/CHECKLIST.md`, the tables of B.9 and B.11 to `spec/testdata/SETS.md`, and where each oracle comes from into its case's `NOTES.md`. Appendix B's regression values and the sources not usable as oracles moved to Appendix C (C.2, C.4, C.5). |
 | OQ-10 | Changed in part: confirming the clock dialog unchanged keeps the selected instant. A changed time that occurs twice still becomes its first occurrence (TIME-7). |
-| How the second round runs (open in D.9) | A spec probe: phase 1, the scenarios and their checkers, the core of the harness, the calculations with the cases, and step definitions against a stub, then stop and report (9.1, 9.3). Probes repeat until none finds a gap that changes what a user sees. Then a full first generation runs, and after an accepted generation only rebuilds (9.8). |
+| How the second round runs (open in D.9) | A spec probe: phase 1, the scenarios and their checkers, the harness and its self-tests, the calculations with the cases, and step definitions against a stub, then stop and report (9.1, 9.3). Probes repeat until none finds a gap that changes what a user sees. Then a full first generation runs, and after an accepted generation only rebuilds (9.8). |
 | Done criteria | A test must be shown stable in CI's configuration, no longer five times in a row; timing tests run in their own serial job. An intermittent failure gets at most two attempts at a fix and is then reported (9.6). Mutation testing runs late and in the background. |
 | How agents work | Each agent reads section 0, the rules of its task and STEPS.md, runs its own scenarios and works in its own worktree and branch; the orchestrator merges. Phase 1 checks that the run can finish unattended (9.9, 9.10). |
 | The base branch during a generation | Stays unchanged (9.2): in web generation 1 a change to it stopped the pull request's CI. |
+| Further process rules (decided after the first check of draft 0.8) | CI runs at least on every pull request and on `main`; further triggers are the agent's, within the CI minutes of the run's budget (PROJ-11). The scenarios that run are exactly those in `openspec/specs/`, whatever makes them runnable (TEST-1). The case format is said once, in `spec/cases/README.md` (TEST-4). The agent chooses its own folders and files: where the checks and the progress record live, and the documents beyond the three that rules name (0.5, PROJ-12, 9.9). OpenSpec tasks no longer cite requirement ids (PROJ-9). The list of manual checks is checked against the specs (TEST-8). The agent names in phase 1 the permissions and tools its run needs (9.9, 9.10). The report has a core; the rest is the agent's (9.5). |
+| Edge cases reconsidered | The date dialog offers at least the dates from 2000 to 2100 (OQ-9, TIME-5). The 180° meridian lies outside the product's area: SRCH-28 drops its example across it (OQ-38), and OFF-7 keeps its refusal but leaves the crossing test to the agent. `ß`, `æ` and `ø` are folded in name matching (OQ-37, SRCH-18). |
+| Kept on purpose | UI-28's `Cancel` button; OFF-25 unchanged (OQ-42). |
 
 These ids are retired and not reused:
 

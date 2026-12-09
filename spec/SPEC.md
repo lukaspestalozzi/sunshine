@@ -10,7 +10,7 @@ From this spec, kept as `spec/SPEC.md`, AI agents generate an Android app, an iO
 
 | Part | Status |
 | --- | --- |
-| Sections 0–9, with the examples inside their requirements; Appendices A and B, with the tables in `spec/testdata/` that Appendix B refers to | Hard requirements |
+| Sections 0–9, with the examples inside their requirements; Appendices A and B, apart from the informative B.9, with the tables in `spec/testdata/` that Appendix B refers to | Hard requirements |
 | The approved cases in `spec/cases/` (TEST-4) | Tests that decide (PROJ-2) |
 | Appendix C: implementation notes (approaches that worked, their measured costs, rejected approaches, pitfalls) and a recommended way of working (C.8) | Informative, never a requirement |
 | `spec/DECISIONS.md`: the decision record | Informative |
@@ -23,7 +23,7 @@ An item belongs in Appendix C if replacing it leaves the app's outside behaviour
 - **Requirement ids.** A requirement starts with a bold id and title, such as **HOR-6 Incomplete horizon: lower bound.**, and is cited by its id, such as (HOR-6). Ids are stable; a removed requirement's id is retired and never reused.
 - **Keywords.** MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 - **Platform scope.** "(apps only)" marks a requirement that applies to Android and iOS but not to the website. A sentence starting "Web:" states what the website does instead.
-- **Texts.** Text shown to the user is written in backticks and is shown exactly as written, punctuation included (DOM-34).
+- **Texts.** Text shown to the user is written in backticks and is shown exactly as written, punctuation included (DOM-34); a native dialog of the platform may show it in the platform's letter case (UI-36).
 - **Test ids.** UI-49 lists every test id.
 - **Units, formats and tolerances.** As DOM-31 to DOM-35 define.
 
@@ -33,11 +33,11 @@ An item belongs in Appendix C if replacing it leaves the app's outside behaviour
 
 **PROJ-2 Tests decide.** The scenarios (TEST-1) and the cases (TEST-4) decide whether an implementation is correct. The product owner approves the cases before a generation by merging them into `main`, and approves scenarios, and cases that a generation adds, by merging the pull request that adds them. Where an OpenSpec requirement, a scenario or a case disagrees with this spec, the spec applies and the code follows it. An approved test then fails, the generation report names the conflict, quoting the rule and giving the computed and the expected values, and the generation ends with that check red.
 
-**PROJ-3 Review scope.** The product owner reviews this spec, the scenarios, the cases and the trust-critical files, and does not deeply review other code. The trust-critical files are the CI configuration; the local check script and every check script; the feature generator; the rule check, the lock and the report check (TEST-2, TEST-5, TEST-7); `openspec/STEPS.md` and each platform's step definitions; each platform's case runner with its comparison of values and tolerances; the code that writes the test report; the permissions of agents (`.claude/settings.json` and the session hook); and the build files that pin tools and dependencies. `docs/trust-critical-files.md` names their paths (PROJ-12).
+**PROJ-3 Review scope.** The product owner reviews this spec, the scenarios, the cases and the trust-critical files, and does not deeply review other code. The trust-critical files are the CI configuration; the local check script and every check script; whatever produces the runnable copies of the scenarios (TEST-1); the scenario check, the rule check, the lock and the report check (TEST-1, TEST-2, TEST-5, TEST-7); `openspec/STEPS.md` and each platform's step definitions; each platform's case runner with its comparison of values and tolerances; the code that writes the test report; the permissions of agents (`.claude/settings.json` and the session hook); and the build files that pin tools and dependencies. `docs/trust-critical-files.md` names their paths (PROJ-12).
 
 **PROJ-4 Ownership.** Agents own the code and its internal design and maintain it long term. They choose each implementation's languages, frameworks, libraries and architecture freely, as long as it meets every hard requirement; the data sources of Appendix A are fixed product decisions, not technology choices. The product owner can overrule any design choice.
 
-**PROJ-5 Merge.** Only the product owner merges into `main`. Agents push branches, never `main`, open pull requests, and never merge.
+**PROJ-5 Merge.** Only the product owner merges into `main`. Agents push branches, never `main`, open pull requests, and never merge a pull request.
 
 **PROJ-6 Gaps.** Agents never change this spec, `spec/testdata/` or an approved case. Where the spec lacks something, is unclear or contradicts itself, the agent takes the reading that best fits the intent of the rest of the spec and goes on; a detail that the spec leaves to the agent (PROJ-14) is no gap. It records the gap, the reading and every test that pins the reading in the generation report, or in the pull request of a later change, with each text that the interface shows and this spec does not give. The product owner decides and changes the spec.
 
@@ -45,20 +45,19 @@ An item belongs in Appendix C if replacing it leaves the app's outside behaviour
 
 **PROJ-8 Rebuild.** This spec, the pinned test data and the approved cases are the full spec of the three implementations: an agent can rebuild any of them from these alone, with the approved scenarios as further input. A rebuild, of one platform or all three, happens only when the product owner asks, at any time (9.8).
 
-**PROJ-9 Later revisions.** After a generation, a revision of this spec reaches each implementation through one OpenSpec change per platform, made without supervision: the product owner's merge of the revision is the approval. The change's proposal names the commit of `spec/SPEC.md` that it implements. Its first step, before any code, updates the requirements and scenarios of the new and changed rules as TEST-3 says; a rebuild after such a revision starts with the same step. Its tasks cite the requirement ids they deliver.
+**PROJ-9 Later revisions.** After a generation, a revision of this spec reaches each implementation through one OpenSpec change per platform, made without supervision: the product owner's merge of the revision is the approval. The change's proposal names the commit of `spec/SPEC.md` that it implements. Its first step, before any code, updates the requirements and scenarios of the new and changed rules as TEST-3 says; a rebuild after such a revision starts with the same step.
 
 **PROJ-10 Language.** This spec, the scenarios, documents, code and comments are in English, and so is the interface (UI-48).
 
-**PROJ-11 Pull request after a local check.** CI runs only on pull requests, as jobs started by hand (9.6) and on `main`. One script runs locally every check that CI runs. An agent opens a pull request, or pushes to a branch that has one, only when that script passes for the platforms the change touches. A branch without a pull request can be pushed at any time, and should be pushed often. In a generation, the agent opens the pull request only at the end; a spec probe opens none (9.3).
+**PROJ-11 Pull request after a local check.** CI runs at least on every pull request and on `main`; further triggers, such as jobs started by hand (9.6), are the agent's, within the CI minutes that the budget of the run allows (9.9). One script runs locally every check that CI runs. An agent opens a pull request, or pushes to a branch that has one, only when that script passes for the platforms the change touches. A branch without a pull request can be pushed at any time, and should be pushed often. In a generation, the agent opens the pull request only at the end; a spec probe opens none (9.3).
 
-**PROJ-12 Documents for the product owner.** Each generation writes or updates, in `docs/`:
+**PROJ-12 Documents for the product owner.** Each generation writes or updates, in `docs/`, documents that tell the product owner how to build, install, run and test each implementation, read the test report and run the manual checks. Three of them have fixed names:
 
-- `user-manual.md`: how to build, install and run each implementation, run its tests, read the test report and run the manual checks;
-- `implementation-overview.md`: the parts of each implementation, how data flows through them, where each part is in the repository, and the delegated details that a user could notice (PROJ-14);
+- `implementation-overview.md`: the parts of each implementation, how data flows through them, where each part is in the repository, and the delegated details that a user could notice (PROJ-14), with a heading for each platform;
 - `trust-critical-files.md`: the paths of the trust-critical files (PROJ-3);
 - `manual-checks.md`: the manual checks (TEST-8).
 
-Each platform has a heading of its own in the first two. A change that alters the behaviour or the structure of an implementation updates them in the same pull request.
+The agent chooses the other files and their layout, and links them all from one index. A change that alters the behaviour or the structure of an implementation updates them in the same pull request.
 
 **PROJ-13 Outcomes, not means.** Where a requirement states a result, a bound, a budget or a property, how the implementation reaches it is the agent's choice (PROJ-4): algorithms, data structures, caches and their eviction, scheduling and threads, tuning constants, layout arithmetic and styling. A SHOULD that names a means is advice; the result it serves is the requirement. Appendix C describes means that worked.
 
@@ -66,46 +65,13 @@ Each platform has a heading of its own in the first two. A change that alters th
 
 ### 0.4 Tests
 
-**TEST-1 Scenarios.** Behaviour is tested by scenarios in Gherkin (Given, When, Then), in English, in the OpenSpec specs under `openspec/specs/`. They use one fixed vocabulary of steps, `openspec/STEPS.md`, which all three platforms implement. A small generator turns the scenarios into feature files, which are committed; a check fails when they are out of date.
+**TEST-1 Scenarios.** Behaviour is tested by scenarios in Gherkin (Given, When, Then), in English, in the OpenSpec specs under `openspec/specs/`. They use one fixed vocabulary of steps, `openspec/STEPS.md`, which all three platforms implement. The scenarios that run are exactly those in `openspec/specs/`: the scenario check fails when a runnable copy of a scenario is missing, extra or different. Whatever produces the runnable copies is trust-critical (PROJ-3).
 
-**TEST-2 Every rule has a requirement.** Each rule of sections 1–8 and of Appendix A has at least one requirement in `openspec/specs/` whose name starts with the rule's id, such as `### Requirement: HOR-6 Incomplete horizon: lower bound`; a long rule becomes several. The specs pass OpenSpec's strict validation. Each requirement has at least one scenario (a behaviour scenario, a case scenario of TEST-4 or a manual check of TEST-8), and each example of a rule is the basis of at least one scenario, which tests a detail that the rule leaves to the agent only through the rule's bounds and properties (PROJ-14). A check fails when a rule has no requirement, or when a requirement's name starts with an id that this spec does not have. The rules of sections 0 and 9 are checked by the checks they define and by the product owner's review, not by requirements.
+**TEST-2 Every rule has a requirement.** Each rule of sections 1–8 and of Appendix A has at least one requirement in `openspec/specs/` whose name starts with the rule's id, such as `### Requirement: HOR-6 Incomplete horizon: lower bound`; a long rule becomes several. The specs pass OpenSpec's strict validation. Each requirement has at least one scenario (a behaviour scenario, a case scenario of TEST-4 or a manual check of TEST-8), and each example of a rule is the basis of at least one scenario. A scenario tests a detail that the rule leaves to the agent only through the rule's bounds and properties (PROJ-14). A check fails when a rule has no requirement, or when a requirement's name starts with an id that this spec does not have. The rules of sections 0 and 9 are checked by the checks they define and by the product owner's review, not by requirements.
 
 **TEST-3 Who writes the scenarios.** The requirements and scenarios are written from this spec alone, by an agent that has not seen any implementation, before any code is written; the first generation writes them for all three platforms. Each scenario states the platforms it runs on, following its requirement's platform scope: `@android`, `@ios`, `@web`, in the form that `openspec/STEPS.md` defines; the rule check fails a scenario without platforms. Later generations take the approved scenarios as input and do not change them, except that the scenarios of rules changed since their approval are updated first (PROJ-9) and approved again (PROJ-2). A generation can add scenarios of its own.
 
-**TEST-4 Cases.** Calculations are tested by cases, not by behaviour scenarios. A case is a folder in `spec/cases/`. Before the first generation, an agent that takes no part in a generation writes, from Appendix B and the rules alone, `spec/cases/README.md` and one or more cases for each reference value of Appendix B except the informative B.9; a second agent checks them. B.9 runs as a smoke test whose results the generation report lists (9.5). A case holds:
-
-```
-spec/cases/<name>/
-  case.toml    ref, description, rules, kind, dem, platforms, input, expected, tolerance
-  NOTES.md     how the expected values follow from the input and the oracle,
-               where the oracle comes from, and which wrong implementations
-               the case catches
-```
-
-```toml
-# case.toml
-ref = "REF-60"
-description = "Interlaken has two sun periods on 21 December"
-rules = ["DOM-22", "PSUN-8"]
-kind = "sun-periods"
-dem = ["T-INT"]
-platforms = ["android", "ios", "web"]
-
-[input]
-lat = 46.6863
-lon = 7.8632
-date = "2025-12-21"
-zone = "Europe/Zurich"
-
-[expected]
-periods = [["10:09", "14:51"], ["15:11", "15:52"]]
-
-[tolerance]
-boundary_minutes = 5
-sliver_minutes = 5
-```
-
-A case of Appendix B is named after its reference value in lower case, such as `ref-60`, with a suffix where one value gives several cases, such as `ref-58-point` and `ref-58-overlay`. `dem` lists the tile sets of B.11 that the case reads, and is empty when it reads none. `platforms` is optional and defaults to all three. `spec/cases/README.md` defines the kinds, with the fields of their input, expected values and tolerances. A requirement about a calculation names the cases that prove it, with one case scenario for each:
+**TEST-4 Cases.** Calculations are tested by cases, not by behaviour scenarios. A case is a folder of `spec/cases/` in the format that `spec/cases/README.md` defines, with the kinds and the fields of their input, expected values and tolerances. A case's `NOTES.md` says where its oracle comes from. Before the first generation, an agent that takes no part in a generation writes, from Appendix B and the rules alone, `spec/cases/README.md` and one or more cases for each reference value of Appendix B except the informative B.9; a second agent checks them. B.9 runs as a smoke test whose results the generation report lists (9.5). A requirement about a calculation names the cases that prove it, with one case scenario for each:
 
 ```gherkin
 Given the case `ref-60`
@@ -113,7 +79,7 @@ When the case runs
 Then the result of the case is as expected
 ```
 
-Each platform's case runner reads every case of its platform in `spec/cases/` and `spec/extra-cases/`, computes the kind's result with the same code that the app uses, not with a copy, and compares each value within the tolerance that the case gives, and no other. A runner MAY replace the elevation source, the sun position, the horizon profile and the device's time zone with those that the case's input gives. Each case starts with empty tile caches. A case of a kind that the runner does not know fails. A generation can add cases in `spec/extra-cases/`, in the same layout, named `extra-<n>-<short-name>`, with `ref = ""` and a kind of `spec/cases/README.md`; a new kind is proposed in the generation report instead. A second agent that did not write an added case checks it against this spec. After the merge, a small follow-up change moves the added cases unchanged into `spec/cases/`.
+Each platform's case runner reads every case of its platform in `spec/cases/` and `spec/extra-cases/`, computes the kind's result with the same code that the app uses, not with a copy, and compares each value within the tolerance that the case gives, and no other. A runner MAY replace the elevation source, the sun position, the horizon profile and the device's time zone with those that the case's input gives. Each case starts with empty tile caches. A case of a kind that the runner does not know fails. A generation can add cases in `spec/extra-cases/`, in the format that `spec/cases/README.md` defines, with one of its kinds and a name that cannot clash with an approved case; a new kind is proposed in the generation report instead. A second agent that did not write an added case checks it against this spec. After the merge, a small follow-up change moves the added cases unchanged into `spec/cases/`.
 
 **TEST-5 Expected results are locked.** CI never updates a case or this spec. A CI job compares each pull request with its base branch (`main`, or the branch that the product owner names for a generation), and fails and names the files when:
 
@@ -124,9 +90,9 @@ A new case in `spec/extra-cases/` does not fail the job. A case that moves uncha
 
 **TEST-6 Hermetic tests.** Tests make no request to a live server. Network, clock, the device's location and time zone, and terrain data are simulated as the scenario states, and so is the horizon profile of every location where a scenario states it. `openspec/STEPS.md` defines how each step that waits moves the simulated clock, also while a request limit (WEB-22) or a server's pause (NET-11) holds a request back, and when a request sent during a jump of the clock counts as sent. Tests on real terrain read the pinned tiles in `spec/testdata/` and never the network.
 
-**TEST-7 Every test runs.** On each platform, every scenario and every case of that platform runs as an automated test, apart from the manual checks. Steps, values and tolerances are used exactly as written; a test MUST NOT loosen a tolerance, change an expected value or skip a step. Each run writes a report that lists every scenario and case of its platform with its result. A report check compares each report with the platform's scenarios in the feature files and its cases in `spec/cases/` and `spec/extra-cases/`, and fails on any entry that is missing, extra, skipped, pending or marked as expected to fail. Every test program of an implementation is run by a check that CI runs; a test that no check runs does not count.
+**TEST-7 Every test runs.** On each platform, every scenario and every case of that platform runs as an automated test, apart from the manual checks. Steps, values and tolerances are used exactly as written; a test MUST NOT loosen a tolerance, change an expected value or skip a step. Each run writes a report that lists every scenario and case of its platform with its result. A report check compares each report with the platform's scenarios in `openspec/specs/` and its cases in `spec/cases/` and `spec/extra-cases/`, and fails on any entry that is missing, extra, skipped, pending or marked as expected to fail. Every test program of an implementation is run by a check that CI runs; a test that no check runs does not count.
 
-**TEST-8 Manual checks.** A scenario whose name starts with `Manual check:` is a manual check: it states its steps and its expected result, for the product owner to run on a device. The device budgets of PERF-1 are manual checks. `docs/manual-checks.md` lists every manual check with the requirement it covers, generated from the specs.
+**TEST-8 Manual checks.** A scenario whose name starts with `Manual check:` is a manual check: it states its steps and its expected result, for the product owner to run on a device. The device budgets of PERF-1 are manual checks. `docs/manual-checks.md` lists every manual check with the requirement it covers; a check fails when the list does not match the specs.
 
 ### 0.5 Where things live
 
@@ -138,10 +104,11 @@ One repository holds all three implementations:
 | `spec/testdata/` | The pinned elevation tiles of Appendix B with their `ATTRIBUTION.md`, and the tables that Appendix B refers to | The product owner |
 | `spec/cases/` | The approved cases and their `README.md` (TEST-4) | The product owner, by merge |
 | `spec/extra-cases/` | Cases that a generation adds, until they move to `spec/cases/` | A generation adds; nobody changes |
-| `openspec/` | The specs with requirements and scenarios, `STEPS.md`, the generated feature files, and the changes | Agents (approval: PROJ-2) |
+| `openspec/` | The specs with requirements and scenarios, `STEPS.md` and the changes | Agents (approval: PROJ-2) |
 | `android/`, `ios/`, `web/` | One implementation each, with its build, tests, case runner and test report | Agents |
-| `scripts/` | The checks, run locally and in CI | Agents |
-| `docs/` | The documents of PROJ-12, the generation reports and the progress files | Agents |
+| `docs/` | The documents of PROJ-12 and the generation reports | Agents |
+
+The agent chooses where the checks, run locally and in CI, and the progress record of a run (9.9) live; `docs/trust-critical-files.md` names the checks (PROJ-3).
 
 CI builds and tests each implementation it can build and runs the checks of section 0 on every pull request. The iOS app needs a macOS build machine; where CI has none, the iOS build and tests run on the product owner's Mac.
 
@@ -252,7 +219,7 @@ A ground height that cannot be determined is unknown (ELEV-6).
 
 **DOM-11 Selected location.** The selected location MUST be the geographic centre of the map view: the camera's centre, at the centre of the whole map including the parts behind system bars and cutouts, not of the safe area (UI-10). The crosshair marks it. Every value "at the crosshair" or "of the selected location" refers to it, including the search's bias, distances and order. It changes only when the camera moves: drag, pinch, double tap (MAP-1), tap to centre (MAP-8), centring on the position (LOC-13), the start view (MAP-5) and a chosen search result (SRCH-27).
 
-**DOM-12 Camera at rest.** The camera MUST count as at rest once no gesture, fling or animation moves it any more, at the latest 300 ms after its last move (e.g. at the map component's idle signal). The coordinates, the sun's position and events, the sun line and the altitude follow every camera move without waiting for the camera to rest; each displayed frame shows their latest computed values (MAP-9, SUN-10, ELEV-7). The horizon and the sun periods (HOR-10), the strip's source (TIME-16) and the overlay (SHADE-11) are computed only for a camera at rest: while the camera moves, none of them starts and no elevation tile is requested for them.
+**DOM-12 Camera at rest.** The camera MUST count as at rest once no gesture, fling or animation moves it any more, at the latest 300 ms after its last move (e.g. at the map component's signal that the camera has stopped; a signal that also waits for tiles to load can come later than 300 ms). The coordinates, the sun's position and events, the sun line and the altitude follow every camera move without waiting for the camera to rest; each displayed frame shows their latest computed values (MAP-9, SUN-10, ELEV-7). The horizon and the sun periods (HOR-10), the strip's source (TIME-16) and the overlay (SHADE-11) are computed only for a camera at rest: while the camera moves, none of them starts and no elevation tile is requested for them.
 
 **DOM-13 Visible area.** The visible area MUST be the whole map view at the current centre, map zoom and size W × H pt, including the parts under the panel, the buttons, the labels and the cards (SHADE-1, OFF-6). As a geographic rectangle, its south and north edges are the smallest and the largest latitude of the view's four corners, its west and east edges the smallest and the largest longitude. The computed area is the visible area a `Sun & shade` day was computed for; its centre is the reference point whose sun position decides that day's cells (SHADE-2). Two visible areas are the same only when their centre, map zoom and size are identical (SHADE-13).
 
@@ -266,7 +233,7 @@ Example:
 
 **DOM-15 Time zone.** Every time the app shows and every time the user enters MUST be a wall-clock time of the device's time zone as it is when the app starts, i.e. when the map screen is first created; a later change of the device's zone takes effect at the next launch. Times MUST NOT be converted to the zone of the selected location. On the web, the device's zone is the browser's. The zone's IANA identifier, e.g. `Europe/Zurich`, MUST be shown in the panel's details (SUN-7).
 
-**DOM-16 Selected time and date.** The selected time MUST be one instant, shown as a wall-clock date and time to the minute in the device's zone; the selected date is its wall-clock date. At launch it is the current time truncated to the minute; it is kept while the app runs and never across launches (TIME-4). A wall-clock time that the zone skips (spring-forward gap) moves forward by the length of the gap; one that occurs twice (fall-back day) means its first occurrence, before the clocks go back (TIME-5, TIME-7).
+**DOM-16 Selected time and date.** The selected time MUST be one instant, shown as a wall-clock date and time to the minute in the device's zone; the selected date is its wall-clock date. At launch it is the current time truncated to the minute; it is kept while the app runs and never across launches (TIME-4). A wall-clock time that the zone skips (spring-forward gap) moves forward by the length of the gap; one that occurs twice (fall-back day) means its first occurrence, before the clocks go back (TIME-5, TIME-7). Confirming the clock dialog unchanged with `OK` sets no wall-clock time: it keeps the selected instant, also a second occurrence (TIME-7).
 
 **DOM-17 Selected day.** The selected day MUST be the interval from 00:00 of the selected date in the device's zone up to, but not including, 00:00 of the next date, on the real timeline: 24 h long, 23 h or 25 h on a daylight-saving transition day, other lengths where a zone's transitions differ (REF-22). Every per-day result uses exactly this window: the sun events and the day length (SUN-4, SUN-5), the sun periods (PSUN-6) and the steps (DOM-19).
 
@@ -315,10 +282,10 @@ Example:
 **DOM-25 Complete and incomplete horizons.** Where terrain data along a direction is unavailable, the horizon MUST carry bounds instead of a default (HOR-6, HOR-7, SHADE-4):
 
 - lower bound: the largest α of the available terrain, including terrain beyond the gap;
-- upper bound: the largest angle at which terrain rising to the height bound H could appear at the distance of the nearest gap or beyond, with H = 4810 m for latitudes 35° N to 72° N and longitudes 25° W to 35° E, bounds included, and H = 8849 m elsewhere;
+- upper bound: the largest angle at which terrain rising to the height bound H could appear at the distance of the nearest gap or beyond, with H = 4810 m where the observer lies at latitudes 35° N to 72° N and longitudes 25° W to 35° E, bounds included, and H = 8849 m elsewhere;
 - complete: no gap, or an upper bound at or below the lower bound; then angle, lower and upper bound are equal.
 
-Between two neighbouring grid azimuths of a profile (HOR-1; the last and 0° are neighbours), the angle and the lower bound are interpolated linearly, the horizon is complete only if both neighbours are, and the upper bound is the larger of the two; at a grid azimuth only its own values count. Reference values: REF-47 to REF-52.
+Between two neighbouring grid azimuths of a profile (HOR-1; the last and 0° are neighbours), the angle and the lower bound are interpolated linearly, the horizon is complete only if both neighbours are, and the upper bound is the larger of the two neighbours' upper bounds; at a grid azimuth only its own values count. Reference values: REF-47 to REF-52.
 
 **DOM-26 Sunshine state.** At an instant, a place's sunshine state MUST be
 
@@ -447,11 +414,11 @@ Example:
 
 **TIME-4 Initial selected time.** When the app starts, the selected time MUST be the current time, truncated to the minute. It MUST NOT follow the clock afterwards. While the app runs it MUST be kept as UI-3, UI-6 and UI-7 specify; it MUST NOT be kept across launches (UI-8).
 
-**TIME-5 Choose the date.** The date dialog (TIME-3) MUST be a date picker that follows the platform's conventions, opened with the selected date selected and offering exactly the dates from 1 January 1900 to 31 December 2100. Confirming a date MUST select exactly that date, whatever the device's time zone, and keep the selected wall-clock time of day, resolved as DOM-16 says where that date skips or repeats it. Every other way of closing the dialog MUST leave the selected time unchanged.
+**TIME-5 Choose the date.** The date dialog (TIME-3) MUST be a date picker that follows the platform's conventions, opened with the selected date selected and offering at least the dates from 1 January 2000 to 31 December 2100; it MAY offer more. Confirming a date with `OK` MUST select exactly that date, whatever the device's time zone, and keep the selected wall-clock time of day, resolved as DOM-16 says where that date skips or repeats it. `Cancel` and every other way of closing the dialog MUST leave the selected time unchanged.
 
 **TIME-6 Return to now.** `Now` MUST set the selected time to the current time, truncated to the minute, also when another date was selected; while `Sun & shade` is shown it is then rounded (TIME-13).
 
-**TIME-7 Exact time.** The clock dialog (TIME-3) MUST be a 24-hour time picker that follows the platform's conventions, opened with the selected hour and minute. Confirming a changed time MUST set the selected time to that wall-clock time on the selected date, resolved as DOM-16 says, and rounded while `Sun & shade` is shown (TIME-13). Confirming the time unchanged MUST keep the selected instant, also when it is the second occurrence of a repeated time. Every other way of closing the dialog MUST leave the selected time unchanged.
+**TIME-7 Exact time.** The clock dialog (TIME-3) MUST be a 24-hour time picker that follows the platform's conventions, opened with the selected hour and minute. Confirming a changed time with `OK` MUST set the selected time to that wall-clock time on the selected date, resolved as DOM-16 says, and rounded while `Sun & shade` is shown (TIME-13). Confirming the time unchanged with `OK` MUST keep the selected instant, also when it is the second occurrence of a repeated time. `Cancel` and every other way of closing the dialog MUST leave the selected time unchanged.
 
 **TIME-8 Time tape steps.** The time of day MUST be chosen on a time tape: a horizontal scale of the selected day that moves under a fixed needle at its horizontal centre; the selected time is the time under the needle. The tape MUST cover the selected day (DOM-17) in the day's steps (DOM-19, REF-22) of size s: while `Sun & shade` is selected, at any zoom, the `Sun & shade` step of the shade resolution (SHADE-15); while `Off` is selected, 5 min.
 
@@ -631,7 +598,7 @@ It MUST NOT be computed again when only the map zoom, the date or the time chang
 
 **PSUN-6 Sun periods of the selected day.** For the crosshair and the selected date, the app MUST determine every sun period: every maximal interval within the selected day (DOM-17) in which the sunshine state (PSUN-2) is sun.
 
-- Each period boundary MUST lie within 10 s of the instant at which the state changes, and no period of 1 min or more may be missed.
+- Each period boundary MUST lie within 10 s of the instant at which the state changes, and every period of 1 min or more MUST be found.
 - A period shorter than 1 min MUST be omitted.
 - A day may have several periods, one, or none; they are listed in chronological order.
 
@@ -707,7 +674,7 @@ The card does not name `Sun & shade` and MUST NOT show a progress bar; the progr
 
 A newer trigger MUST replace a computation still running. While the time tape is dragged, intermediate positions MAY be skipped; the overlay drawn when the drag ends MUST be the one of the final position.
 
-Until the visible area's own overlay of the selected time is shown, the map MAY show any computed overlay, preferably of the selected time, each on its own terrain, moved and scaled with the map; parts that no overlay covers stay untinted. A shown overlay MUST NOT be removed before its replacement is ready, except when `Off` is selected or the map zoom falls below 11 (SHADE-7). At map zoom 11 or more, the notice `Computing sun and shade …` MUST be shown exactly while some part of the visible area is not covered by an overlay of the selected time and the current shade resolution, the visible area's own or a kept day's (SHADE-13), on its own terrain.
+Until the visible area's own overlay of the selected time is shown, the map MAY show any computed overlay, preferably of the selected time, each on its own terrain, moved and scaled with the map; parts that no overlay covers stay untinted. A shown overlay MUST NOT be removed before its replacement is ready, except when `Off` is selected or the map zoom falls below 11 (SHADE-7). At map zoom 11 or more, the notice `Computing sun and shade …` MUST be shown exactly while some part of the visible area is not covered by a shown overlay of the selected time and the current shade resolution, the visible area's own or a kept day's (SHADE-13), on its own terrain.
 
 **SHADE-12 The whole day in the background.** The overlay has a day, the `Sun & shade` day: its cells of the visible area at every step of the selected day (DOM-19), with the `Sun & shade` cell size and step of the shade resolution (SHADE-15). Its steps are the time tape's steps (TIME-8, TIME-13). Once the overlay of the selected time is shown, the app MUST compute the rest of the `Sun & shade` day in the background, without blocking the user interface (UI-39).
 
@@ -752,10 +719,10 @@ Web: none of this section applies (WEB-3, STORE-6).
 
 **OFF-6 The area to download (apps only).** The area of a download MUST be the page's area (UI-4) as the latitude/longitude rectangle of DOM-13. It is taken again each time the Offline page is opened and does not change while the page is shown.
 
-**OFF-7 Areas that cannot be downloaded (apps only).** With W the width in pt, z the map zoom and λc the centre's longitude of the page's area (UI-4), the page MUST decide, in this order:
+**OFF-7 Areas that cannot be downloaded (apps only).** With z the map zoom of the page's area (UI-4), the page MUST decide, in this order:
 
 - z below 11: `Download visible area` MUST be disabled and the line below it MUST read `Zoom in to map zoom 11 or more to download an area`.
-- Else, when the area crosses the 180° meridian, that is when λc − h < −180° or λc + h > 180° with h = (W / 2) / (512 · 2^z) · 360°: the button MUST be disabled and the line MUST read `Areas across the 180° meridian cannot be downloaded`.
+- Else, when the area crosses the 180° meridian: the button MUST be disabled and the line MUST read `Areas across the 180° meridian cannot be downloaded`.
 - Otherwise the button MUST be enabled and the line MUST show the estimate (OFF-8).
 
 **OFF-8 Download estimate (apps only).** For an area that can be downloaded, the line below the button MUST read `<w> × <h> km, <m> map tiles and <d> elevation tiles, about <t> min`, where:
@@ -768,13 +735,13 @@ Appendix C.4 gives the first implementation's values for a 400 × 850 pt view at
 
 **OFF-9 Region contents: map tiles (apps only).** A region MUST contain every OpenTopoMap tile at tile zooms 6 to 17 that intersects the area's rectangle: at tile zoom n, the columns and rows (DOM-6) from the tile of the north-west corner to the tile of the south-east corner, inclusive, with latitudes clamped to the limit of DOM-2 and columns and rows to 0 … 2^n − 1. The tiles actually downloaded MAY differ in number from this set by ±2 %, for tiles touching the area's edges. Appendix C.4 gives the first implementation's counts for a fixed area.
 
-**OFF-10 Region contents: elevation tiles (apps only).** A region MUST contain every Mapterhorn tile that intersects the area's rectangle extended north and south by the margin of its zoom, and east and west by at least that margin at every latitude of the extended rectangle (on the sphere of DOM-3; clamped to the limit of DOM-2 and to ±180°). The margin is 1.5 km at zooms 14 and 13, 6 km at 12, 25 km at 11 and 150 km at 10. Tiles are counted as in OFF-9, with the same ±2 % allowance.
+**OFF-10 Region contents: elevation tiles (apps only).** A region MUST contain every Mapterhorn tile that intersects the area's rectangle extended north and south by the margin of its zoom, and east and west by the smallest extension that keeps at least that margin, measured along the parallel, at every latitude of the extended rectangle (on the sphere of DOM-3; clamped to the limit of DOM-2 and to ±180°). The margin is 1.5 km at zooms 14 and 13, 6 km at 12, 25 km at 11 and 150 km at 10. Tiles are counted as in OFF-9, with the same ±2 % allowance.
 
 **OFF-11 Complete region (apps only).** A region is complete when every one of its tiles, map and elevation, is stored or known not to be published (HTTP 404, NET-9). A region MUST NOT be shown or used as complete while any of its tiles could not be obtained for another reason.
 
 **OFF-12 Starting a download (apps only).** Tapping the enabled `Download visible area` MUST add a region for the area to the top of the region list and start its download. The button MUST then be disabled, with the line `Added to the list below.`, until the Offline page is opened again; after that the same area can be added again as a new region. Only one region MUST download at a time; a region added while another one downloads MUST wait, and regions download in the order they were added. A tile already stored MUST become part of the region without a request, whatever its age; it is revalidated when it is used online (OFF-21). Apart from OFF-7, the size of an area MUST NOT be limited, and a download MUST start without checking the free storage; low storage pauses it (OFF-16).
 
-**OFF-14 Background download (apps only).** A region download MUST continue while the app is in the background or the screen is off (iOS: as far as the platform allows, IOS-5), and MUST use any network connection, mobile data included, without asking. While any region downloads, an ongoing, silent progress notification of the platform MUST show the title `Downloading offline map` and the progress `<p> %` of the region being downloaded (OFF-15). Where the platform requires a permission for this notification, the app MUST ask for it when the user starts a download while it is not granted; after a refusal the download MUST still run, without a notification. Exception: the iOS app shows no notification during a download and asks for no permission for it (IOS-5).
+**OFF-14 Background download (apps only).** A region download MUST continue while the app is in the background or the screen is off (iOS: as far as the platform allows, IOS-5), and MUST use any network connection, mobile data included, without asking. While any region downloads, and only then, an ongoing, silent progress notification of the platform MUST show the title `Downloading offline map` and the progress `<p> %` of the region being downloaded (OFF-15). Where the platform requires a permission for this notification, the app MUST ask for it when the user starts a download while it is not granted; after a refusal the download MUST still run, without a notification. Exception: the iOS app shows no notification during a download and asks for no permission for it (IOS-5).
 
 **OFF-15 Progress (apps only).** A region's progress is the number of its tiles that are stored or known missing, divided by the number of its tiles, map and elevation together, in percent, rounded down; 0 % before the number of tiles is known. It MUST show 100 % only when the region is complete. The region list and the notification show the same progress.
 
@@ -810,7 +777,7 @@ Appendix C.4 gives the first implementation's values for a 400 × 850 pt view at
 
 ### 3.9 My location
 
-**LOC-1 Location button.** The map screen MUST show a location button, online and offline, also when no map tile of the visible area is available. It is placed, styled and kept uncovered as UI-12, UI-14, UI-17, UI-23 and UI-24 specify.
+**LOC-1 Location button.** The map screen MUST show a location button, online and offline, also when no map tile of the visible area is available. It is placed, styled and kept uncovered as UI-12, UI-14, UI-17 and UI-23 specify.
 
 **LOC-2 Button states.** The button MUST show which of three states it is in, with the icons of UI-37:
 
@@ -845,7 +812,7 @@ While access is refused for good, every tap MUST show that notice again (the pla
 
 **LOC-7 Access changed outside the app.** The app MUST read the current location access at each tap of the location button and each time it returns to the foreground. When the user allowed access in the system settings meanwhile, the position dot MUST appear once a position arrives, without a further tap, and the note of SET-8 MUST disappear.
 
-**LOC-8 Notices.** The notices of this section MUST be transient, non-blocking messages that follow the platform's conventions, shown as UI-22 specifies, each with one text and the action `Settings`. A notice MUST stay at least 8 s unless the user uses its action or dismisses it; while a screen reader is on, where the platform can tell, it MUST stay until the user does so or another notice replaces it (WCAG 2.2.1). A new notice MUST replace the one shown instead of waiting behind it. Web: the notices have no action (WEB-13) and are announced as status messages (UI-46).
+**LOC-8 Notices.** The notices of this section MUST be transient, non-blocking messages that follow the platform's conventions, shown as UI-22 specifies, each with one text and the action `Settings`. A notice MUST stay at least 8 s unless the user uses its action or dismisses it, or another notice replaces it; while a screen reader is on, where the platform can tell, it MUST stay until one of these happens (WCAG 2.2.1). A new notice MUST replace the one shown instead of waiting behind it. Web: the notices have no action (WEB-13) and are announced as status messages (UI-46).
 
 **LOC-9 Approximate location.** When only approximate access is allowed, the dot and its accuracy circle MUST be drawn as for any position, with the accuracy the device reports. Each tap of the location button with location on MUST then also show the notice `Approximate location only. Allow precise location for your exact position.`, after the centring when the button is ready; its `Settings` opens the app's page in the system settings.
 
@@ -859,7 +826,7 @@ While access is refused for good, every tap MUST show that notice again (the pla
 
 **LOC-14 Wait for a position.** The waiting state (LOC-3) MUST last without a time limit and without a timeout message until a fresh position arrives; the button then shows ready, and the map MUST NOT move (a second tap centres it). A tap that ends the waiting MUST NOT move the map; position updates continue and the dot is still drawn. Location access found withdrawn also ends it (LOC-3). The waiting state MUST survive rotations and page visits (UI-3, UI-6).
 
-**LOC-15 Updates only while visible.** The app MUST receive position updates only while the map screen is visible, at most one per second, at an accuracy fit for a hiker's position, satellite positioning included. It MUST stop them when the app goes to the background, when the screen turns off and when a page (Settings, Offline, Search) replaces the map, and MUST resume them when the map screen is visible again. Positions MUST also be received without any network connection (satellite positioning alone).
+**LOC-15 Updates only while visible.** The app MUST receive position updates only while the map screen is visible, at most one per second, requested at the platform's highest accuracy (satellite positioning, plus network-based positions when available). It MUST stop them when the app goes to the background, when the screen turns off and when a page (Settings, Offline, Search) replaces the map, and MUST resume them when the map screen is visible again. Positions MUST also be received without any network connection (satellite positioning alone).
 
 Platform differences: AND-4, AND-5, IOS-4, WEB-2 and WEB-13.
 
@@ -947,7 +914,7 @@ Example: crosshair at 46.6863° N, 7.8632° E; Photon answers `eig` with these 1
 
 → #5 and #7 are left out; the list reads, from top to bottom: `Eigerstrasse` / `street · Unterseen, Bern/Berne, CH` / `1.5 km`; `Eiget` / `locality · Sigriswil, Bern/Berne, CH` / `11 km`; `Eigen` / `locality · Spiez, Bern/Berne, CH` / `13 km`; `Eigergletscher` / `station · Grindelwald, Bern/Berne, CH` / `15 km`; `Eiger Mushroom` / `cliff · Lauterbrunnen, Bern/Berne, CH` / `16 km`; `Eiger Nordwand` / `locality · Grindelwald, Bern/Berne, CH` / `16 km`; `Eigergletscher` / `glacier · Lauterbrunnen, Bern/Berne, CH` / `16 km`; `Eiger` / `peak · Grindelwald, Bern/Berne, CH` / `16 km`.
 
-**SRCH-18 Name matching.** A saved place MUST match the text when every word of the text begins a word of the place's title. Both are compared in lower case without diacritical marks (each letter is decomposed and its marks such as diaeresis, acute, grave, circumflex and tilde are removed; letters such as `ß`, `ø` and `æ` stay as they are). Words are runs of letters and digits; any other character separates words. The words of the text may come in any order. A text without any word matches nothing.
+**SRCH-18 Name matching.** A saved place MUST match the text when every word of the text begins a word of the place's title. Both are compared in lower case without diacritical marks (each letter is decomposed and its marks such as diaeresis, acute, grave, circumflex and tilde are removed; after lower-casing, `ß` becomes `ss`, `æ` becomes `ae` and `ø` becomes `o`, which folds `Æ` and `Ø` too). Words are runs of letters and digits; any other character separates words. The words of the text may come in any order. A text without any word matches nothing.
 
 **SRCH-19 Saved matches while typing.** The saved matches of a text that is not coordinates MUST be the saved places (SRCH-20) of any age whose title matches it (SRCH-18): sorted by distance from the crosshair, nearest first, then merged (SRCH-16), at most 10. They are listed at once after every change of the text (SRCH-5).
 
@@ -991,10 +958,9 @@ Example: `1170652 2632479` → `2'632'479, 1'170'652` (not `2'632'479, 1'170'651
 
 The area fits at zoom z when, in Web Mercator with a world 512 · 2^z pt wide, the area's edge farthest from the entry's position in each direction lies within the map's half width and half height: z\_fit = min(log₂(W / 2 / (512 · dx)), log₂(H / 2 / (512 · dy))). Here W × H is the map's size in pt when the search page was opened (UI-4), dx is the larger distance in normalized Mercator x (world width 1) from the entry's position to the area's west and east edges, and dy likewise to its north and south edges.
 
-Examples:
+Example:
 
 - Map 400 × 800 pt at zoom 12; the user chooses an entry at 46.0° N, 8.0° E whose area is 45.5° to 46.5° N and 7.5° to 8.5° E → centre 46.0° N, 8.0° E (±0.0001°), zoom 8.14 (±0.01).
-- Map 400 × 800 pt at zoom 12; an entry at 17.0° S, 179.5° E whose area, 17.5° to 16.5° S, crosses the 180° meridian, so that its west edge 179.0° E lies east of its east edge 179.0° W → dx is 0.9958 (the distance to the east edge spans almost the whole world), and the zoom is 5 (±0.01).
 
 **SRCH-29 Clear saved places.** The button `Clear saved places` on the Settings page (its place in SET-2) MUST remove every saved place and every saved answer, without asking for confirmation, and the Settings page MUST then show `Saved places cleared` below the button. When the removal fails, the page MUST show `Saved places could not be cleared. Try again.` in the same place instead, and the button stays enabled. Map and elevation tiles, regions and settings MUST be kept. The line MUST stay until the user leaves the Settings page.
 
@@ -1054,7 +1020,7 @@ The Settings page's entries, in order, with the settings' allowed values and def
 
 Until the user changes them, the values MUST be the defaults, those of `Normal`. They MUST be kept when another preset is selected and apply again when `Custom` is selected again.
 
-**SET-12 Custom values apply when the page is left.** Changes on the `Custom resolution` page MUST be stored and take effect when the user leaves the page (UI-2); adjusting a slider MUST NOT start a computation. When the values are unchanged on leaving, nothing is recomputed. Values being edited across a rotation or a recreation by the platform: UI-6, UI-7.
+**SET-12 Custom values apply when the page is left.** Changes on the `Custom resolution` page MUST be stored and take effect when the user leaves the page (UI-2); adjusting a slider MUST NOT start a computation. When the values are unchanged on leaving, nothing is recomputed. Across a rotation or a recreation by the platform, values being edited behave as UI-6 and UI-7 say.
 
 #### Storage
 
@@ -1129,7 +1095,7 @@ Example: 49 of 50 cells agree → `Agreement 49 of 50 cells (98 %)`.
 
 ## 4 User interface
 
-This section fixes what the user sees and can do on every platform: the screens, their elements and each element's content, order, conditions and place relative to the others, what gives way when room is short, every text, the palette and the colours that carry meaning, and the accessibility minimums. The layout is stated as properties (UI-10, UI-23), not as coordinates. Sizes and spacing beyond the stated minimums, corner radii, strokes, shadows, paddings, type sizes above the floor of UI-36, the drawing of each element and the durations of motion are the agent's design within the bounds stated (PROJ-13, PROJ-14); controls, pickers and dialogs follow the platform's conventions (UI-38). Appendix C.7 shows a reference layout that meets this section.
+This section fixes what the user sees and can do on every platform: the screens, their elements and each element's content, order, conditions and place relative to the others, what gives way when room is short, every text, the palette and the colours that carry meaning, and the accessibility minimums. The layout is stated as properties (UI-10, UI-23), not as coordinates. Sizes and spacing beyond the stated minimums, corner radii, strokes, shadows, paddings, type sizes above the floor of UI-36, the drawing of each element and the durations of motion are the agent's design within the bounds stated (PROJ-13, PROJ-14); controls, pickers and dialogs follow the platform's conventions (UI-38). Appendix C.7 shows a reference layout, from draft 0.7, and where it falls short of this section.
 
 Conventions: sizes are in pt at the default text size (UI-47): Android font scale 100 %, iOS Dynamic Type size Large, web 16 px text at 100 % zoom. A window is w × h pt; T, B, L and R are its safe area's top, bottom, left and right insets (UI-10). Colours are the tokens of UI-33 and UI-34, written as #RRGGBB, or #AARRGGBB where an opacity is part of the colour.
 
@@ -1168,7 +1134,7 @@ Each page fills the whole window and replaces the map screen while it is shown; 
 
 ### 4.2 Map screen layout
 
-**UI-10 Edge to edge and safe area.** The map MUST fill the whole window, including the areas behind the status bar, the navigation bar or home indicator, and display cutouts. Every floating element (UI-12) MUST lie inside the safe area (the window minus the system bars, cutouts and an on-screen keyboard), at least 8 pt from its edges. One exception: in the compact layout the information panel's background reaches the window's bottom and side edges, behind the system bars, while its content stays inside the safe area. The crosshair MUST sit at the centre of the whole map, which is the camera's centre, not at the centre of the safe area.
+**UI-10 Edge to edge and safe area.** The map MUST fill the whole window, including the areas behind the status bar, the navigation bar or home indicator, and display cutouts. Every floating element (UI-12) MUST lie inside the safe area (the window minus the system bars, cutouts and an on-screen keyboard), its visible bounds at least 8 pt from the safe area's edges and its touch box inside it. One exception: in the compact layout the information panel's background reaches the window's bottom and side edges, behind the system bars, while its content stays inside the safe area. The crosshair MUST sit at the centre of the whole map, which is the camera's centre, not at the centre of the safe area.
 
 **UI-11 Stacking order.** From bottom to top, the map screen MUST draw: the map tiles; the sun-and-shade overlay; the position dot with its accuracy circle; the sun line; the crosshair; the floating elements (UI-12); transient notices (UI-22); dialogs. Floating elements block touches only within their own touch boxes (UI-45); drags and taps outside them reach the map. A drag inside the information panel scrolls its content or operates the time tape, and does not move the map.
 
@@ -1250,12 +1216,12 @@ With the details collapsed, at the default text size, in portrait windows of at 
 
 **UI-23 Layout properties.** At the default text size, in every window at least 360 pt wide, the map screen MUST have these properties:
 
-- Floating elements (UI-12) are at least 8 pt apart and do not overlap; only transient notices (UI-22) and dialogs cover other elements. The items of a column share its edges: each item of a top group starts at the column's left edge, those as wide as the column (UI-12) also end at its right edge, and the location button ends at its column's right edge.
+- Floating elements (UI-12) are at least 8 pt apart and do not overlap, measured between their visible bounds (for the attribution button, its circle; shadows aside, UI-12), and their touch boxes do not overlap; only transient notices (UI-22) and dialogs cover other elements. The items of a column share its edges: each item of the top column (compact layout) or of a column's top group (wide layout) starts at the column's left edge; row 1, with the Settings button at its right end, and the items as wide as the column (UI-12) end at its right edge; and the location button ends at its column's right edge.
 - No floating element covers the crosshair's box (UI-15) or comes within 8 pt of it. Within the box and this margin, nothing but the crosshair, the sun line, and the position dot with its accuracy circle is drawn over the overlay, transient notices and dialogs aside, so that tests can read the overlay's pixels there.
 - The sun line is covered only where it is 40 pt long and passes under an element (UI-16), and by transient notices and dialogs.
 - No text is truncated or cut off, except the debug box's lower lines (UI-21); what does not fit scrolls or gives way as UI-14, UI-17 and UI-18 specify.
 
-In a window too low for row 1, row 2 and the offline notice to end 8 pt above the crosshair's box, these three keep their size and place, and only they may come nearer to the box. In a portrait window of 360 × 800 pt with T = 24 pt and B = 34 pt, the top column shows whole every combination of its items that can be shown together, the debug box aside, and the panel fits as UI-18 requires.
+In a window too low for row 1, row 2 and the offline notice to end 8 pt above the crosshair's box, these three keep their size and place, and only they may come nearer to the box, and cover it where the window is lower still; tests read the overlay's pixels in the box only where these three end 8 pt above it. In a portrait window of 360 × 800 pt with T = 24 pt and B = 34 pt, the top column shows whole every combination of its items that can be shown together, the debug box aside, and the panel fits as UI-18 requires.
 
 **UI-24 Narrow windows.** At the default text size, in a compact window 360 pt wide without side insets, the coordinates of 46.6863° N, 7.8632° E MUST fit on one line in each of the three formats (MAP-10), and `Off` and `Sun & shade` MUST each fit on one line of the overlay toggle. In every wide layout, `Off` and `Sun & shade` MUST each fit on one line too. At larger text sizes see UI-47.
 
@@ -1297,11 +1263,11 @@ The top bar MUST stay fixed while the content below it scrolls vertically. The c
 | Switch entry | SET-4 | the label at the left and a switch (UI-38) at the right end |
 | Slider entry | `Overlay opacity` | a row with the label at the left and the value in secondary text at the right end, with a full-width slider (UI-38) below it |
 | Link entry | `Custom resolution`; `Offline maps` (apps only) | the label, with a forward chevron at the right end (UI-37). `Offline maps` shows an offline-download icon at its left, then the label `Offline maps` over `Download areas to use without a connection` in secondary text |
-| Notes and results | SET-8, SET-13, SET-15, OFF-24, SRCH-29 | secondary text, directly below the entry or button they belong to |
-| Buttons | `Clear browsed tiles` (apps only), `Clear saved places` | secondary buttons (UI-38), left-aligned |
+| Notes and results | SET-8, SET-13, SET-15, OFF-24, OFF-25, SRCH-29 | secondary text, directly below the entry or button they belong to |
+| Buttons | `Clear browsed tiles` (apps only), `Clear saved places` | other buttons (UI-38), left-aligned |
 | About lines | ABOUT-2 | one row each; a line that opens a link is underlined |
 
-**UI-28 Choice dialog.** The choice dialog of a choice entry (SET-3) MUST be titled with the entry's label and list one row per option, each with a radio button (UI-38) and the option's text. Its dismiss button reads `Cancel` and changes nothing (SET-3); otherwise the dialog follows the platform's dialogs (UI-38).
+**UI-28 Choice dialog.** The choice dialog of a choice entry (SET-3) MUST be titled with the entry's label and list one row per option, each with the option's text and the platform's mark of a single choice (a radio button on Android and the web, a checkmark on iOS), the selected option marked (SET-3). Its dismiss button reads `Cancel` and changes nothing (SET-3); otherwise the dialog follows the platform's dialogs (UI-38).
 
 **UI-29 Custom resolution page.** Below the top bar, the page MUST show two slider entries, in this order:
 
@@ -1382,7 +1348,7 @@ Examples:
 
 **UI-35 Unknown hatching.** Wherever the app shows "unknown" graphically, it MUST use one hatching pattern: diagonal stripes in Hatch rising to the right, narrower than the gaps between them, in the colours of UI-34. The pattern is continuous across neighbouring cells on the overlay, where it is fixed to the terrain like the overlay (SHADE-8), and across neighbouring steps on the tape's strip, where it moves with the strip. Unknown MUST be clearly distinguishable from shade at every map zoom: every unknown area of at least 16 × 16 pt shows both stripes and gaps.
 
-**UI-36 Typography.** Every text on the app's own surfaces MUST use the typeface Atkinson Hyperlegible Next (Braille Institute, SIL Open Font License 1.1), and the debug box Atkinson Hyperlegible Mono, both shipped with each implementation (Web: served from the site's own origin, WEB-6), on every platform. They are credited in the About section (ABOUT-2). Native controls and dialogs of the platform keep the platform's font (UI-38).
+**UI-36 Typography.** Every text on the app's own surfaces MUST use the typeface Atkinson Hyperlegible Next (Braille Institute, SIL Open Font License 1.1), and the debug box Atkinson Hyperlegible Mono, both shipped with each implementation (Web: served from the site's own origin, WEB-6), on every platform. They are credited in the About section (ABOUT-2). Native controls and dialogs of the platform keep the platform's font, its sizes and its letter case (UI-38); the rules below apply to the app's own surfaces.
 
 - Texts use a few sizes in a clear hierarchy: page titles, the headline, headings, body text and secondary text (values under labels, notes, second lines, statuses), each role the same size throughout an implementation. At the default text size no text is smaller than 12 pt, and body text (entry labels, option texts, About lines, region names, storage lines, result titles, the search field, dialog texts) is at least 16 pt. No label is written in capitals only.
 - The bundled font files MUST include every character the texts of this specification use, among them − U+2212, … U+2026, · U+00B7, © U+00A9, ° U+00B0, ’ U+2019, – U+2013 and × U+00D7. Font subsets that omit some of them MUST NOT be used.
@@ -1450,7 +1416,7 @@ Every other change happens at once: cards, notices, the status card and the attr
 | Search field's clear button | `Clear` |
 | Region delete button | `Delete region` (OFF-17) |
 
-The toggle MUST be announced as one group from which a single option is chosen; each segment is read by its label, and the selected segment is marked as selected. Switches and radio buttons MUST announce their state. The date chip, the time chip and the details toggle MUST be announced as buttons. Screen readers MUST read the details (UI-18) row by row, left before right, each cell as its label, a space and its value, e.g. `Altitude 568 m`. The crosshair, the sun line, the overlay and the map's graphics are not announced.
+The toggle MUST be announced as one group from which a single option is chosen; each segment is read by its label, and the selected segment is marked as selected. Switches and the options of a choice dialog MUST announce their state. The date chip, the time chip and the details toggle MUST be announced as buttons. Screen readers MUST read the details (UI-18) row by row, left before right, each cell as its label, a space and its value, e.g. `Altitude 568 m`. The crosshair, the sun line, the overlay and the map's graphics are not announced.
 
 Status messages MUST be announced by screen readers when they appear or change, politely (after the current speech) and without moving the focus: the offline notice and the website's request-limit notice (MAP-12), the status card's notice (SHADE-10), the location notices (LOC-8), `Added to the list below.` (OFF-12), the Search page's notices and changes of its results count (SRCH-3), and the results of `Clear browsed tiles` and `Clear saved places` (OFF-24, SRCH-29). The strip's progress (TIME-17) and the state badge are not announced on change; they are read when the user reaches them.
 
@@ -1498,7 +1464,7 @@ Map screen:
 | Time tape, its strip and needle, progress | `time-tape`, `time-tape-strip`, `time-tape-needle`, `tape-progress` |
 | Details toggle, details | `details-toggle`, `details` |
 | Detail cells | `details-altitude`, `details-day-length`, `details-azimuth`, `details-elevation`, `details-sunrise`, `details-sunset`, `details-civil-dawn`, `details-civil-dusk`, `details-whole-day`, `details-time-zone` |
-| Location notice, its action | `location-notice`, `location-notice-action` |
+| Location notice, its action (apps) | `location-notice`, `location-notice-action` |
 | Date dialog | `date-dialog`, `date-dialog-ok`, `date-dialog-cancel` |
 | Clock dialog | `time-dialog`, `time-dialog-ok`, `time-dialog-cancel` |
 
@@ -1602,7 +1568,7 @@ Browsing requests MUST NOT wait for region requests. Web: on top of these limits
 
 Check: CI, with a fake server. Example: an elevation tile server accepts the connection and sends nothing → the request has failed, and the tile is unavailable, after 20 s (±1 s).
 
-**NET-7 Caching and revalidation of tiles.** The apps MUST keep tiles (OFF-1) and decide the freshness of a stored tile, browsed or of a region, and of a stored 404, by the caching headers of the server's last response for it, as a private HTTP cache does (RFC 9111), but with 7 days where that response states no freshness (no heuristic freshness). While a tile is fresh, it MUST be used without a request. An expired tile needed while the network is connected MUST be revalidated with a conditional request when it has a validator (an ETag or a `Last-Modified`), and requested again when it has none. On `304 Not Modified` the stored tile is used and is fresh again; on `200` the new tile replaces the stored one (OFF-21 keeps its region memberships). A tile with a stored validator MUST NOT be downloaded again unconditionally while browsing. Region downloads do not revalidate stored tiles (OFF-12). Web: STORE-6.
+**NET-7 Caching and revalidation of tiles.** The apps MUST keep tiles (OFF-1) and decide the freshness of a stored tile, browsed or of a region, and of a stored 404, by the caching headers of the server's last response for it: fresh for `Cache-Control: max-age`, else until `Expires`, else for 7 days. While a tile is fresh, it MUST be used without a request. An expired tile needed while the network is connected MUST be revalidated with a conditional request: `If-None-Match` with the stored ETag when there is one (then without `If-Modified-Since`), else `If-Modified-Since` with the stored `Last-Modified`; a tile with neither is requested again. On `304 Not Modified` the stored tile is used and is fresh again by the new response's headers (a 304 without validators keeps the stored ones); on `200` the new tile replaces the stored one (OFF-21 keeps its region memberships). A tile with a stored validator MUST NOT be downloaded again unconditionally while browsing. Region downloads do not revalidate stored tiles (OFF-12). Web: STORE-6.
 
 **NET-8 Photon answers.** Photon sends no validators: no conditional request MUST be sent to it. A saved answer for the same normalized text and the same crosshair rounded half up to 0.1° (SRCH-8) that arrived less than `Reuse searches for` ago (SET-5) MUST be used without a request, also beyond Photon's own `max-age` of 1 hour. While the device is online, an older saved answer MUST be replaced by a new request.
 
@@ -1869,7 +1835,7 @@ A request counts when the page starts it, whether the server or the browser's ca
 Examples:
 
 - Between 0 s and 2 s the page starts 150 requests to `tile.opentopomap.org`. At 3 s the user pans and 20 new map tiles are needed → none of them is sent before 10 s; from 5 s until the last of them is sent, the map screen shows the slowed notice (MAP-12).
-- The request for `eig` was sent at 0.0 s; the user types `e` at 0.3 s, and with a pause of 300 ms (SRCH-5) the request for `eige` is due at 0.6 s → it is sent 1 s after the request for `eig`, not before, and `Searching…` is shown from 0.6 s on.
+- The request for `eig` was sent at 0.0 s; the user types `e` at 0.1 s, and the request for `eige` becomes due when SRCH-5's pause has passed, between 0.35 s and 1.1 s → it is sent when it is due or at 1.0 s, whichever is later, never less than 1 s after the request for `eig`, and `Searching…` is shown from the moment it is due.
 
 ## 9 From this spec to the running apps
 
@@ -1885,24 +1851,24 @@ Until the product owner has accepted a generation of the website by merging it (
 - **The first generation, and every spec probe:** `main` holds only `spec/`, the licence, a short README and `.claude/settings.json` with the permissions that the product owner grants (9.10). Nothing of the first implementation of Sunshine goes in (no code, no specs, no instructions for agents); it stays in git's history under the tag `v1-final`, and no agent reads it.
 - **A later generation** (Android, iOS or a rebuild): also the approved specs and scenarios, `openspec/STEPS.md`, the checks and CI, as `main` holds them, but not the code of the other platforms (PROJ-7).
 
-The base branch of a generation (TEST-5) stays unchanged while the generation runs: a change there can conflict with the generation's branch and stop the pull request's CI.
+The base branch of a generation (TEST-5) stays unchanged from the go (9.9) until the generation's pull request is merged or closed, or a probe has reported: a change there can conflict with the generation's branch and stop the pull request's CI. Changes before the go, such as permissions that the product owner grants in phase 1, are made first; the agent makes its generation branch after the go, from the base as it then stands.
 
 ### 9.3 How a generation runs
 
 Every generation keeps these invariants. The order and split of the work, the OpenSpec changes and their names, and the way of working are the agent's; C.8 recommends one way.
 
 1. **Phase 1** (9.9): the agent makes sure that the run can finish unattended, and waits for the product owner's go. After the go, nothing waits for approval: the approved spec approves the whole generation.
-2. **Scenarios before code.** The requirements and scenarios of every rule, for all three platforms, and `openspec/STEPS.md` are written as TEST-3 says before any code of the app, and pass strict validation and the rule check of TEST-2. A later generation takes them from `main`.
-3. **A harness that proves itself before feature code.** A deliberately wrong calculation fails a case; a scenario missing from a report fails the report check; a changed value in `spec/cases/` fails the lock (TEST-5). A later generation adds its platform's part: its step definitions, its case runner, its CI job and its part of the local check script.
-4. **The implementation**, recorded as OpenSpec changes (PROJ-9), with the offline regions of 3.8 for an app.
+2. **Scenarios before code.** The requirements and scenarios of every rule, for all three platforms, and `openspec/STEPS.md` are written as TEST-3 says before any code of the app, and pass strict validation and the rule check of TEST-2. Once code of the app is written, the run changes none of them; it can add scenarios of its own (TEST-3). A later generation takes them from `main`.
+3. **A harness that proves itself before feature code.** A deliberately wrong calculation fails a case; a scenario missing from a report fails the report check; a changed value in `spec/cases/` fails the lock (TEST-5). CI lists, for each pull request, the trust-critical files (PROJ-3) and the scenarios that it changes. A later generation adds its platform's part: its step definitions, its case runner, its CI job and its part of the local check script.
+4. **The implementation**, recorded as OpenSpec changes, with the offline regions of 3.8 for an app.
 5. **Done** when 9.6 holds.
 
-A **spec probe** (9.1) does points 1 to 3 for the website, with the scenarios checked by agents that did not write them. It then implements the calculations of 2, 3.2–3.6 and 3.10 and runs their cases (TEST-4), and writes the website's definitions of the steps of `openspec/STEPS.md` against a stub of the app. Then it stops: it builds no other part of the app, does not show stability (9.6), opens no pull request and is not merged. It pushes its branch and ends with its report (9.5).
+A **spec probe** (9.1) does points 1 to 3, the scenarios for all three platforms and the harness for the website, with the scenarios checked by agents that did not write them. It then implements the calculations of 2, 3.2–3.6 and 3.10 and runs their cases (TEST-4), and writes the website's definitions of the steps of `openspec/STEPS.md` against a stub of the app: the test ids of UI-49 without behaviour, against which each step definition is built and run once; the scenarios need not pass against it. Then it stops: it builds no other part of the app, does not show stability (9.6), opens no pull request and is not merged. It pushes its branch and ends with its report (9.5).
 
 ### 9.4 What comes out
 
 - The implementation in its folder (0.5).
-- After the first generation also: the specs with the scenarios, `openspec/STEPS.md`, the generated feature files, the checks and CI.
+- After the first generation also: the specs with the scenarios, `openspec/STEPS.md`, the checks and CI.
 - A build that the product owner can install or open, as a CI artifact: an APK (Android), a build for the simulator and an unsigned build for a device (iOS), the static files (web).
 - The documents of PROJ-12, updated for the platform.
 - The generation report (9.5).
@@ -1910,26 +1876,25 @@ A **spec probe** (9.1) does points 1 to 3 for the website, with the scenarios ch
 
 ### 9.5 The generation report
 
-The agent writes one report at the end, as `docs/generation/<platform>-report.md` and as its last message. It holds:
+The agent writes one report at the end, as `docs/generation/<platform>-report.md` and as its last message. Its core:
 
+- the state of the run against each point of 9.6;
 - the questions of phase 1 with the product owner's answers;
-- the technology chosen, and the decisions that the agent made and why;
-- the gaps, readings and texts of PROJ-6, each marked whether it changes what a user sees (9.1), and the conflicts of PROJ-2;
+- the gaps, readings and texts of PROJ-6 and the conflicts of PROJ-2, each marked with whether it changes what a user sees (9.1);
 - each check that the agent could not run and each build of 9.4 that CI could not make, with the reason, and each test that it thinks wrong;
-- how the stability of 9.6 was shown, and each failure that came and went and was reported instead of fixed;
+- how the stability of 9.6 was shown, how the timing tests give the same verdict in every run (PERF-1), and each failure that came and went and was reported instead of fixed;
+- the mutants that the tests did not catch, where mutation testing ran: it runs late and in the background, and no point of 9.6 waits for it; if it has not finished when the rest of 9.6 holds, the report gives the mutants found so far and says that it did not finish;
 - the results of the B.9 smoke test;
-- the budgets of section 5 that it measured, with their values;
-- the mutants that the tests did not catch, where mutation testing ran: it runs late and in the background, no point of 9.6 waits for it, and the report is updated when it finishes;
-- what the product owner must still do;
-- suggestions to improve the spec and the first prompt for the next generation.
+- for a spec probe, each step of `openspec/STEPS.md` that could not be defined against the stub, with the reason;
+- what the product owner must still do.
 
-A spec probe's report holds the items above that apply to it, starting with the gaps that change what a user sees. It adds the defects that the checkers found in the scenarios, the result of each case, and each step of `openspec/STEPS.md` that could not be defined against the stub, with the reason.
+Beyond the core and what other rules ask the report to name, its content and its format are the agent's: whatever else helps the product owner decide, such as the technology chosen, the decisions that the agent made and why, the budgets of section 5 that it measured, suggestions to improve the spec and the first prompt, and for a probe the defects that the checkers found in the scenarios and the result of each case. A spec probe's report holds the items of the core that apply to it, starting with the gaps that change what a user sees.
 
 ### 9.6 A generation is done when
 
 - all scenarios and all cases of the platform pass, apart from those that disagree with the spec (PROJ-2);
-- strict validation, the rule check, the feature check, the report check of TEST-7 and the lock of TEST-5 pass;
-- the platform's automated scenarios and cases, with the timing tests in their own serial job (PERF-1), are shown stable in CI's configuration: in CI (a job started by hand, PROJ-11), or locally with the same pinned tools, browser build and parallelism as CI. Each failure is explained, and fixed unless it is a conflict with the spec (PROJ-2). A failure that comes and goes gets at most 2 attempts at a fix; then it is reported (9.5), not chased, and counts against no point of this list;
+- strict validation, the scenario check of TEST-1, the rule check, the report check of TEST-7 and the lock of TEST-5 pass;
+- the platform's automated scenarios and cases, with the timing tests in their own serial job (PERF-1), are shown stable in CI's configuration: in CI (a job started by hand, PROJ-11), or locally with the same pinned tools, browser build and parallelism as CI. Each failure is explained, and fixed unless it is a conflict with the spec (PROJ-2). A failure that comes and goes gets at most 2 attempts at a fix; then it is reported (9.5), not chased, and counts against no point of this list, also where it is a timing test that PERF-1 requires to give the same verdict in every run;
 - the app itself, not only the case runner, shows at Interlaken on 21 December 2025, on the pinned tiles of T-INT, the two sun periods of REF-60 in its headline;
 - an agent with a fresh context has reviewed the result against the spec, and each finding is fixed or listed in the generation report;
 - the build of 9.4 exists as a CI artifact;
@@ -1960,32 +1925,37 @@ spec/SPEC.md, in two phases. This run is <run> (9.1).
 Phase 1, with the product owner (Q): ready to run unattended
 - Read section 0, section 9 and what else you need to plan; you need not
   read the whole spec.
+- Name the tools and the permissions that your run needs (9.10).
 - Check, by trying them: your access to the repository (clone, and push
   to a branch); the permissions of your session (9.10), which you cannot
-  grant yourself; the spec-driven-setup skill if main has no OpenSpec
-  scaffold yet; each tool that 9.10 names, in the build that CI uses (for
-  the website, the browser build that the pinned test tool installs); and
-  the base of your worktrees: the repository's default branch holds only
-  what 9.2 says, and a worktree made as below starts at the current
-  commit of your branch. For a missing tool, give Q the command that
+  grant yourself; the folder of your session, which holds no file of the
+  first implementation (9.10); the spec-driven-setup skill if main has no
+  OpenSpec scaffold yet; each tool that you named, in the build that CI
+  uses or will use (for the website, the browser build that the pinned
+  test tool installs); and the base of your worktrees: the repository's
+  default branch holds only what 9.2 says, and a worktree made as below
+  starts at the current commit of your branch. For a missing permission,
+  ask Q to grant it; for a missing tool, give Q the command that
   installs it.
 - If you find instructions or memories, also at user level, that describe
   the first implementation of Sunshine (tag v1-final), tell Q, and do not
   use what they say.
-- Ask Q for the budget of the run: how long it may take and how much
-  usage it may spend. If it runs out, do as 9.6 says.
-- Decide engineering choices yourself (PROJ-4) and report them (9.5). Ask
-  Q only what the spec leaves to Q, such as the budget, the base branch
-  (TEST-5) or the iOS bundle identifier (IOS-2), and what blocks the run.
-- Put this to Q in one message: what you checked, and each question with
-  the answer that you recommend. If nothing is open, say so. Then wait
-  for Q's answers and the go.
+- Ask Q for the budget of the run: how long it may take, and how much
+  usage and how many CI minutes it may spend (PROJ-11). If it runs out,
+  do as 9.6 says (a spec probe opens no pull request).
+- Decide engineering choices yourself (PROJ-4). Ask Q only what the spec
+  leaves to Q, such as the budget, the base branch (TEST-5) or the iOS
+  bundle identifier (IOS-2), and what blocks the run.
+- Put this to Q in one message: the tools and permissions that you
+  named, what you checked, and each question with the answer that you
+  recommend. If nothing is open, say so. Then wait for Q's answers, the
+  permissions and the go.
 
 Phase 2, without Q: the run
 After the go, you work alone until the run is finished. Do not stop to
-ask, and do not wait for approval. Keep a wake-up for each run in the
-background, such as a task notification or a monitor, instead of ending
-your turn.
+ask, and do not wait for approval. Keep a wake-up for each test run or
+other job in the background, such as a task notification or a monitor,
+instead of ending your turn.
 
 Your sources
 - The spec is your only source for what to build; 0.1 says what binds
@@ -2011,7 +1981,7 @@ How the result is trusted
 
 How you and your agents work
 - You orchestrate. Plan from section 9, an index of the rule ids and
-  titles, and your progress file; read rule text only where a decision
+  titles, and your progress record; read rule text only where a decision
   needs it. Give each agent one task. Each agent reads section 0, the
   rules of its task and openspec/STEPS.md, not the whole spec; it runs
   the scenarios and cases of its task, and ends when it delivers. Full
@@ -2024,9 +1994,10 @@ How you and your agents work
 - When a session hook asks for a commit or a push, an agent commits only
   its own work, and only once that work's tests pass; never the files of
   another agent.
-- Keep docs/generation/<platform>-progress.md current: what is done, in
-  progress and next. It holds the state when you lose your context, or
-  when you stop your agents at a usage limit and resume them later.
+- Keep a progress record in the repository, from which a new context
+  can resume: what is done, in progress and next. It holds the state
+  when you lose your context, or when you stop your agents at a usage
+  limit and resume them later.
 - Tests are hermetic (TEST-6).
 - Push your branch often. Open the pull request at the end, when every
   other point of 9.6 holds (PROJ-11), as ready, not as a draft. Never
@@ -2044,8 +2015,8 @@ If this run is a spec probe
   and open no pull request. Push your branch and write the probe's report
   (9.5), starting with the gaps that change what a user sees.
 
-At the end, write or update the documents of PROJ-12, and write the
-generation report (9.5).
+At the end of a full generation, write or update the documents of
+PROJ-12. At the end of every run, write its report (9.5).
 ```
 
 ### 9.10 Facts for the setup session
@@ -2055,8 +2026,8 @@ generation report (9.5).
 | Repository | `lukaspestalozzi/sunshine` on GitHub; its `main` before the first generation: 9.2 |
 | Hosting and CI | GitHub, with GitHub Actions (PROJ-11). `main` is protected, so that only the product owner merges (PROJ-5) |
 | AI tools | Claude Code, in a cloud session or on the product owner's machine |
-| Tools on the machine | Node, OpenSpec and a way to open pull requests (such as `gh`) on every platform, in the builds that CI uses. Web: the browser build that the pinned test tool installs; a preinstalled browser of another version may lay text out differently. Android: a JDK, the Android SDK and an emulator image. iOS: a Mac with Xcode and a simulator |
-| Permissions of the session | `git add`, `git mv`, `git rm`, `git commit`, `git switch`, `git fetch`, `git merge`, `git worktree add`, `git clone`, a push of a branch, opening a pull request, and the build and test tools. The product owner grants them before phase 1, in the repository's `.claude/settings.json` (9.2), or leaves them to the session's permission mode; an agent cannot grant its own. They are no security boundary; the protection of `main` is |
+| Tools on the machine | OpenSpec (TEST-1) and a way to open pull requests (such as `gh`). The other tools follow the agent's choices (PROJ-4); the agent names them in phase 1 and checks them there (9.9). Local runs use the same pinned tool and browser builds as CI: for the website, the browser build that the pinned test tool installs, as a preinstalled browser of another version may lay text out differently |
+| Permissions of the session | Those that the run needs, which the agent lists in phase 1 (9.9): at least commits, pushes of branches other than `main`, pull requests, and the build and test tools. The product owner grants them before the go, through the session's permission mode or in the repository's `.claude/settings.json` (9.2); an agent cannot grant its own. They are no security boundary; the protection of `main` is |
 | Folder of the session | Holds no file of the first implementation that the tool loads by itself, such as its `CLAUDE.md` or `.claude/`, and the repository's default branch, from which tools start worktrees, holds only what 9.2 says. The files for agents that `main` holds belong to this project, and the agent uses them |
 | Network | The package registries of the chosen tools; tests need none (TEST-6) |
 | Website host | Chosen by the product owner after the first generation (WEB-2) |
@@ -2239,7 +2210,7 @@ The reference computation's sunless season of each place in the winter of 2025/2
 
 ### B.9 Plausibility horizons (informative)
 
-`spec/testdata/SETS.md` gives reference-computation horizons, every 10° of azimuth, for observers at the centres of the point sets T-INT, T-LAU, T-GRI, T-MUE and T-KS of B.11, computed from Mapterhorn zoom 13 with rays to 40 km. A smoke test, not a gate and not an exact oracle: it becomes no case (TEST-4), and the generation report lists its results (9.5). The app's horizon at the table's azimuth passes when:
+`spec/testdata/SETS.md` gives reference-computation horizons, every 10° of azimuth, for observers at the centres of the point sets T-INT, T-LAU, T-GRI, T-MUE and T-KS of B.11, computed from Mapterhorn zoom 13 with rays to 40 km. A smoke test, not a gate and not an exact oracle: it becomes no case (TEST-4), and the generation report lists its results (9.5). The app's horizon at each azimuth of that table passes when:
 
 - the reference value is 3° or more: the app's value is within ±1.0° of it;
 - the reference value is below 3°: the app's value is at most 1.0° under it (any higher value passes, as terrain beyond 40 km can raise low values).
@@ -2327,6 +2298,7 @@ Practices of the Weyerguet project, which was generated the same way:
 - Each camera move did only constant work on the UI thread (a state update and string formatting), well under 1 ms.
 - Coordinates: a device locale with decimal commas broke naive formatting. DMS computed in whole tenths of an arcsecond in integer arithmetic carries 59.96″ exactly. Mixing the WGS84 equatorial radius into DOM-3's computations changes widths by about 0.1 %.
 - LV95: swisstopo's approximate formulas meet the reference to better than 1 m. A round trip of whole metres moves a point by up to about 0.6 m (Interlaken's northing by −0.57 m, hence SRCH-25), so tests compare within 1 m (or 0.00002°), never exactly. After choosing a typed LV95 entry, the map's own LV95 label may differ from it by 1 m.
+- Camera at rest (DOM-12): draft 0.7 counted the camera at rest after 300 ms without movement; the map component's event that the camera has stopped after gestures, flings and animations serves as well, where it does not also wait for tiles to load.
 
 **Time selection**
 
@@ -2342,7 +2314,6 @@ Practices of the Weyerguet project, which was generated the same way:
 - Refraction gap (PSUN-5): at Interlaken on 2025-12-21 the apparent elevation equals the geometric one up to 08:14 and then jumps by 0.467° by 08:17. Above 0° it matches Sæmundsson (0.467° against 0.466° at +0.12°); the refraction missing at 0°, −0.5° and −1° is 0.483°, 0.561° and 0.647°. Real refraction varies by about ±0.2° (±1.5 min) with the weather. Some sun libraries apply refraction below 0° (−0.267° instead of −0.725° at REF-4), and others return an already refracted altitude: do not add a second correction.
 - The sun line is drawn in screen space: end = centre + L · (sin az, −cos az), y downwards; e.g. azimuth 46.9° and L = 100 → (73.02, −68.33).
 - No real place has polar day or night on a clock-change day (checked for Svalbard, Tromsø, McMurdo, Troll and Qaanaaq in 2025–2026), so SUN-5's 23 h and 25 h cases are covered by the rule only.
-- Camera at rest (DOM-12): draft 0.7 counted the camera at rest after 300 ms without movement; the map component's idle event after gestures, flings and animations serves as well.
 
 ### C.2 Notes on 3.4–3.6: elevation, horizon, sunshine at a point
 
@@ -2426,6 +2397,9 @@ Practices of the Weyerguet project, which was generated the same way:
 - Options measured for pans (zoom 12, 400 × 850 pt): fixed geographic tiles cost 3.4–7× the CPU per fresh view and 1.5–2.2× per pan; a margin of half a screen per side about 4×; a margin of a quarter screen per side 1.8–2.4× per fresh view. Rejected in favour of showing the previous day's overlay while computing (no extra cost) and computing only the uncovered part.
 - A seam between reused and new parts can show where a shadow edge crosses it (up to 2 min of sun position difference); on the phone it was continuous to within a cell.
 - Cost of a resolution: a sweep costs ∝ 1 / cell size (lines one cell apart, samples along a line at the elevation data's resolution); a day ∝ (1 / cell size) × steps. `Detailed` costs about 2× `Normal` per day.
+- While the visible area's own overlay computes (SHADE-11), draft 0.7 required showing: after a camera move, the previous overlay on its own terrain with newly visible parts untinted; after a change of time or date that the visible area's day lacks, that time's overlay of the most recently used kept day of the same date and resolution that overlaps the view and has that time, else the previous overlay; after a change of resolution or a reconnect, the previous overlay; with no previous overlay, none.
+- Background day and kept days (SHADE-12, SHADE-13) as in draft 0.7: steps nearest to the selected time first, of two equally near the later first; at most half of the processor cores, and at least one, for the background day, all of them for the selected time's overlay; kept days dropped least recently used first, never the shown day.
+- Reuse (SHADE-14) as in draft 0.7: at each step of a kept day of the same map zoom, compute only the parts of the new area it does not cover; results from one map zoom higher reused the same way.
 
 **Measurements**
 
@@ -2463,9 +2437,6 @@ Practices of the Weyerguet project, which was generated the same way:
 - Days were computed again after leaving the app when the computation was tied to the screen's lifetime; switching dates or the overlay off discarded days before they were kept.
 - The day's progress stopped one step short (`Day 287/288`) when the last step finished just before progress reporting stopped: record the state again when the day completes.
 - Legend swatches drawn with the overlay's translucency were barely visible on the card; opaque swatches fixed it.
-- While the visible area's own overlay computes (SHADE-11), draft 0.7 showed: after a camera move, the previous overlay on its own terrain with newly visible parts untinted; after a change of time or date that the visible area's day lacks, that time's overlay of the most recently used kept day of the same date and resolution that overlaps the view, else the previous overlay; after a change of resolution or a reconnect, the previous overlay; with no previous overlay, none.
-- Background day (SHADE-12) as in draft 0.7: steps nearest to the selected time first, of two equally near the later first; at most half of the processor cores, and at least one, for the background day, all of them for the selected time's overlay; kept days dropped least recently used first, never the shown day.
-- Reuse (SHADE-14) as in draft 0.7: at each step of a kept day of the same map zoom, compute only the parts of the new area it does not cover; results from one map zoom higher reused the same way.
 
 ### C.4 Notes on 3.8 and 5: offline regions, network, storage, performance
 
@@ -2488,17 +2459,17 @@ Practices of the Weyerguet project, which was generated the same way:
 - **Headers observed:** Mapterhorn answers 200 and 404 with `cache-control: public, max-age=604800`, without an ETag, and with a `last-modified` on some answers only (on 2026-12-08: on 548 of the 1057 tiles of B.11, and on none at zoom 14); OpenTopoMap with `max-age=604800`, an `etag` and an `expires`; Photon with `max-age=3600` and no validators. OpenTopoMap's preflight answer allows only the request headers `Origin`, `Authorization` and `Accept` (hence NET-2's ban on custom headers). A tile without a validator has no conditional request in NET-7: once expired, it is downloaded again.
 - **Measured:** a zoom-11 region around Lauterbrunnen downloaded on the phone in 20 minutes, resumed after the network was cut, and worked in airplane mode, also after an overlapping region was deleted. A 360 × 780 pt screen covers 6181 map tiles (at least 20.6 min at 5 requests/s); tiles browsed before were claimed without requests, which explains the time. The region's sizes were not recorded; average tile sizes give about 180 MiB of map tiles and 50–60 MiB of elevation tiles per zoom-11 phone region.
 - **Values the first implementation computed** (unverified, not oracles). A region of fixed bounds, 46.55–46.65° N, 7.85–7.95° E: 1998 map tiles at tile zoom 17 and 2752 over tile zooms 6–17 (OFF-9's ±2 % applies); elevation tiles per zoom: 63 at zoom 14, 20 at zoom 13, 20 at zoom 12, 30 at zoom 11, 169 at zoom 10. A margin of 150 km at 46.6° N moves the southern and northern edges by 1.3490° (±0.0001°) (111.19 km per degree). The region of the visible area at zoom 11 of a 400 × 850 pt map view centred on Lauterbrunnen, 46.5935° N, 7.9091° E: bounds 46.4931–46.6937° N, 7.8404–7.9778° E (recomputed independently and matching); 7406 map tiles and 413 elevation tiles; 10.5 × 22.3 km; 7406 map requests at 5 per second take 24.7 min, rounded up to 25. Its estimate line (OFF-8) reads `10.5 × 22.3 km, 7406 map tiles and 413 elevation tiles, about 25 min`.
+- **Download estimate and margins** (OFF-8, OFF-10), as in draft 0.7: one degree is 2π · 6371 km / 360 = 111.19 km; `<w>` = (east − west) · 111.19 km · cos((south + north) / 2), `<h>` = (north − south) · 111.19 km, rounded half up; a margin m extends the latitudes by m / 111.19 km degrees, then the longitudes by m / (111.19 km · cos φ), φ being the extended rectangle's latitude farthest from the equator.
 
-**Targets for internal steps (5.3).** Steps that meet these targets leave room for the budgets of 5.3. They bind nothing (PROJ-13); an agent may use them as CI guards (PERF-1). Where a target was measured, its line says so.
+**Targets for internal steps (5.3).** Steps that meet these targets leave room for the budgets of 5.3. They bind nothing (PROJ-13); an agent may use those that fit PERF-1's CI checks as CI guards. Where a target was measured, its line says so.
 
 - Camera move and altitude (PERF-2, PERF-4): the work for a camera move on the interactive path constant in the size of the area and under 1 ms (C.1); reading one stored elevation tile at most 5 ms (apps), decoding one at most 50 ms.
 - Sun and strip (PERF-6, PERF-8): the sunshine state at a newly selected time within 1 ms; the colours of a day's 288 strip steps from a computed horizon within 20 ms, an update of the strip's steps within 5 ms (both measured on a desktop JVM, C.1).
 - Kept days (PERF-11): with 50 computed days kept, finding the day to show within 1 ms.
 - Search (PERF-14): parsing or formatting coordinates within 1 ms; the camera for a chosen result within 1 ms (met on a desktop JVM, C.5).
-- Offline page and storage (OFF-19, OFF-22, OFF-24, STORE-2): the page's first frame within 100 ms; its list of 20 regions with their sizes, and its storage lines, within 200 ms; the space freed by a deleted region's elevation tiles shown within 5 s (map tiles: OFF-22's 10 s); removing least-recently-used browsed tiles at most 1 s per 100 tiles, off the interactive path; lowering `Browsed tiles limit` or `Clear browsed tiles` finished within 10 s, with `Clear browsed tiles` showing its result line by then. Lowering the limit and clearing were seen working on the device but not timed.
+- Offline page and storage (OFF-19, OFF-22, OFF-24, STORE-2): the page's first frame within 100 ms; its list of 20 regions with their sizes, and its storage lines, within 200 ms; the space freed by a deleted region's elevation tiles shown within 5 s (OFF-22 binds 10 s for both kinds); removing least-recently-used browsed tiles at most 1 s per 100 tiles, off the interactive path; lowering `Browsed tiles limit` or `Clear browsed tiles` finished within 10 s, with `Clear browsed tiles` showing its result line by then. Lowering the limit and clearing were seen working on the device but not timed.
 - Settings (SET-17, SET-9, MAP-10, UI-9): reading the settings at start within 50 ms (never measured); a change of `Overlay opacity` shown within 100 ms; a change of `Coordinates` shown in the next frame; the About section open within 100 ms.
 - Debug (DEBUG-3): recording the debug values slows no computation by more than 1 % (never verified: timings with and without the box were not compared); a new value shown in the box within 1 s.
-- Download estimate and margins (OFF-8, OFF-10) as in draft 0.7: one degree is 2π · 6371 km / 360 = 111.19 km; `<w>` = (east − west) · 111.19 km · cos((south + north) / 2), `<h>` = (north − south) · 111.19 km, rounded half up; a margin m extends the latitudes by m / 111.19 km degrees, then the longitudes by m / (111.19 km · cos φ), φ being the extended rectangle's latitude farthest from the equator.
 
 ### C.5 Notes on 3.9–3.10: location and search
 
@@ -2528,7 +2499,7 @@ Practices of the Weyerguet project, which was generated the same way:
 - Rejected geocoders: Nominatim (forbids search while typing, 1 request/s for the whole app, and asks that an app can be switched off without an update) and swisstopo's search service (fast, 0.3–0.7 s, but Switzerland only and weaker matching). Also rejected: Overpass (its policy discourages apps using public instances as a backend), paid geocoders (an API key in the app) and a bundled gazetteer (GeoNames worldwide: 7.4 M rows, 92 MB compressed, 300–551 MB as an index; mountains only 1.09 M rows, 15 MB, 47–85 MB). Searching place names of downloaded regions offline is a possible later feature.
 - Saved places reveal past searches on the device, hence `Clear saved places`. OpenStreetMap data stored on the device is a cache for the user's own use.
 - Device verification of the search is still open: the layout at 360 pt in all three coordinate formats, the timings against the budgets on a phone, and how often requests reach the 10 s limit. The budgets were met on a desktop JVM only.
-- Search pause (SRCH-5): 300 ms worked. Saved data (SRCH-20) as shipped: a place's key, title, type label, place, region, country code, position, extent and time received; an answer's normalized text, rounded crosshair, arrival time and its places' keys in Photon's order.
+- Search pause (SRCH-5): 300 ms worked. Saved data (SRCH-20) as draft 0.7 required: a place's key, title, type label, place, region, country code, position, extent and time received; an answer's normalized text, rounded crosshair, arrival time and its places' keys in Photon's order.
 
 ### C.6 Notes on 3.11: settings, About, debug
 
@@ -2543,7 +2514,7 @@ Practices of the Weyerguet project, which was generated the same way:
 - The OpenStreetMap Foundation's attribution guidelines accept attribution reachable from an "(i)" button or an About option, and their collapse options (dismiss, first map interaction, after 5 s) suggest an initial display; ABOUT-1 follows them.
 - Icons were copied as individual vector drawings rather than through a large icon library.
 - `Keep screen on` (SET-7): on Android a window flag set by the map screen and cleared when it is left; on iOS the platform's idle timer, disabled while the map screen is shown and restored on every page and in the background.
-- Debug lines of draft 0.7: `Grid tiles <n>: <k> kept, <c> memory, <d> disk, <w> network, <u> unavailable`, `Horizon tiles <n>: …`, `Memory <n> of <max> tiles`, `Shown own day|earlier day|previous overlay`, `Cache <n> days, <m> of <max> MiB`; durations `<n> ms` below 10 s (rounded down) and `<s> s` with one decimal from 10 s; the agreement check started 3 s after the later of the overlay being shown and the check being switched on, on 50 random cells.
+- Debug lines of draft 0.7: `Grid tiles <n>: <k> kept, <c> memory, <d> disk, <w> network, <u> unavailable`, `Horizon tiles <n>: …`, `Memory <n> of <max> tiles`, `Shown own day|earlier day|previous overlay`, `Cache <n> days, <m> of <max> MiB`; durations `<n> ms` below 10 s (rounded down) and `<s> s` with one decimal, rounded half up, from 10 s; the agreement check started 3 s after the later of the overlay being shown and the check being switched on, on 50 random cells.
 
 ### C.7 Notes on 4: user interface
 
@@ -2558,9 +2529,9 @@ Practices of the Weyerguet project, which was generated the same way:
 - Opening a page and returning (UI-9) was budgeted, not measured on a device.
 - Text widths on the web: Chromium 153 rounded each glyph's advance to a whole px under `text-rendering: auto`, so layout scenarios failed only on CI; `text-rendering: geometricPrecision`, also on the canvases that measure text, gave the font's unrounded advances (web generation 1).
 
-#### A reference layout that meets section 4, from draft 0.7
+#### A reference layout from draft 0.7
 
-Informative (PROJ-13, PROJ-14): the layout and look that draft 0.7 required, kept as one design that meets section 4. An implementation may follow it or not; section 4's properties decide either way. Sizes are pt at the default text size; text widths were measured with HarfBuzz on the Fontsource variable fonts, from the font's unrounded advances. A window is w × h with insets T, B, L, R; x from the left, y from the top.
+Informative (PROJ-13, PROJ-14): the layout and look that draft 0.7 required, kept as one design that meets section 4 except in one point: its attribution lines are 16 pt apart, and UI-45's 24 × 24 pt link targets need 24 pt between lines that hold links (see Cards and badge); the heights below are draft 0.7's. An implementation may follow it or not; section 4's properties decide either way. Sizes are pt at the default text size; text widths were measured with HarfBuzz on the Fontsource variable fonts, from the font's unrounded advances. A window is w × h with insets T, B, L, R; x from the left, y from the top.
 
 **Spacing and type.** Elements 8 pt apart and 8 pt from the safe area's edges unless stated. Type roles (line height 1.3 × size, rounded to whole pt, at every text size; the font's default figures):
 
@@ -2588,7 +2559,7 @@ Atkinson Hyperlegible Next and Mono as distributed by Google Fonts lack ′ U+20
 | Attribution button | circle 32 pt across in a 48 pt touch box | Paper | circle | none | floating | – | `info` 20 pt |
 | Overlay toggle | the column × 48 pt | Paper, selected Sun | 10 pt | 1.5 pt Ink | floating | – | segments (toggle width − 4 pt) / 2, 1 pt Rule separator, labels ≥ 4 pt from segment edges |
 | Status card | content, at most the column | Paper | 12 pt | none | floating | 8 / 12 pt | notice in Value; legend: 16 × 16 pt swatches with 4 pt corners, 6 pt before their labels, 16 pt between the pairs; lines 4 pt apart; 34 pt tall, 56 pt with a one-line notice |
-| Attribution card | the column | Paper | 12 pt | none | floating | 8 / 12 pt | Small, 16 pt per line |
+| Attribution card | the column | Paper | 12 pt | none | floating | 8 / 12 pt | Small, 16 pt lines (24 pt apart where they hold links, UI-45) |
 | First-run hint | the column | Paper | 12 pt | none | floating | 12 / 12 pt | items 8 pt apart |
 | Debug box | UI-21 | Paper | 10 pt | none | floating | 6 / 8 pt | Mono |
 | Panel, compact | full width, docked | Paper | 16 pt, top only | none | docked | 12 pt, 8 pt + B / 16 pt + L, 16 pt + R | UI-18 |
@@ -2674,7 +2645,7 @@ Floating shadow #3314202B, offset 0, 2 pt down, blur radius 8 pt; docked shadow 
 
 **Cards and badge.** First-run hint: text (Secondary), attribution lines (Small), `Got it` row; height 12 + 18 × text lines + 8 + 16 × attribution lines + 8 + 40 + 12 pt. At 360 × 800 (inner 320 pt): text on two lines (`Drag the map or tap a point to place the crosshair.`, `Drag the timeline to change the time.`), attribution on three, 164 pt, y 144–308, `Got it` x 277.3–340, y 256–296. At 732 × 412, L 48 (inner 254 pt): three and four lines, 198 pt; above a one-line-headline panel (268 pt, y 136–404) it takes y 64–128 and scrolls. Attribution card: at 360 × 800 three lines, `Map data: © OpenStreetMap contributors, SRTM |` (273.8 pt), `Map style: © OpenTopoMap (CC-BY-SA)`, `Elevation: © Mapterhorn and its sources`, 64 pt (y 144–208); at 732 × 412, L 48 four lines (`Map data: © OpenStreetMap contributors,`, `SRTM |`, …), 80 pt; compact windows at least 536 pt wide (inner 496 pt) fit the first line (495.3 pt), 48 pt. Draft 0.7 gave the links in these lines no touch minimum; for UI-45's 24 × 24 pt, lines that hold links need 24 pt from one to the next (16 pt lines, 8 pt between them), which makes the three-line card 80 pt and the hint at 360 × 800 180 pt (y 182–362 below the offline notice, still above y 376). State badge: fully rounded pill 28 pt tall, Badge role, `Unknown` plus 10 pt each side (79.5 pt); `Unknown` with a 1 pt Ink outline.
 
-**Narrow windows.** 360 pt compact: row 1 x 8–352 (pill x 8–296, 288 pt, 232 pt for the coordinates; Settings x 304–352); toggle x 8–352, segments 170 pt (344 pt less two 1.5 pt outlines and a 1 pt separator, halved). Coordinates of 46.6863° N, 7.8632° E: `46.6863° N, 7.8632° E` 154.7 pt, degrees, minutes, seconds about 181 pt, `Swiss grid LV95` 138.0 pt. `Sun & shade` wraps only in segments narrower than 196.4 pt; segments are 138 pt at 640 × 360 (Wr 280) and 128 pt at 600 × 960 (Wr 260).
+**Narrow windows.** 360 pt compact: row 1 x 8–352 (pill x 8–296, 288 pt, 232 pt for the coordinates; Settings x 304–352); toggle x 8–352, segments 170 pt (344 pt less two 1.5 pt outlines and a 1 pt separator, halved). Coordinates of 46.6863° N, 7.8632° E: `46.6863° N, 7.8632° E` 154.7 pt, degrees, minutes, seconds about 181 pt, `Swiss grid LV95` 138.0 pt. `Sun & shade` wraps only in a toggle narrower than 196.4 pt, so never in the wide layout (Wr ≥ 240 pt); segments are 138 pt at 640 × 360 (Wr 280) and 128 pt at 600 × 960 (Wr 260), and both labels stay on one line.
 
 **Pages.** Top bar 64 pt, 4 pt padding left and right, a 1 pt Rule line under it; `arrow_back` 48 pt target, title 4 pt after it in Title. Content padding 16 pt, width min(600, w − L − R − 32) pt, centred above 632 pt (360 × 800: x 16–344; 1280 × 800: x 340–940). Settings: section names in Heading with 24 pt above and 8 pt below, other items 8 pt apart; choice entries label Body over value Secondary Slate; link entries with `chevron_right`, `Offline maps` with `download_for_offline`. Choice dialog rows: radio button, 16 pt, option in Body. Custom resolution: the two slider entries 16 pt apart. Offline page: items 16 pt apart; `delete` icon; delete confirmation with text buttons `Cancel` (Ink) and `Delete` (Here) at its bottom right. Search page: top bar 64 pt, back arrow 4 pt from the left, the field to 8 pt from the right edge with 8 pt above and below, clear button `close`; notices and `No places found` 16 / 8 pt padding in Secondary Slate; entries at least 56 pt tall, title Body 600 over Secondary Slate, distance Value Slate at least 8 pt from the texts; attribution line Small Slate.
 
@@ -2709,7 +2680,7 @@ One way to meet section 9, from web generation 1 (23 h, 23 subagents). Section 9
 | 0 | Phase 1 (9.9) | What the agent checked, and its questions for the product owner, in one message | The product owner has answered and given the go |
 | 1 | Setup with `spec-driven-setup` | The OpenSpec scaffold, CI, the local check script, the roadmap and the instructions for agents | The setup's own check passes |
 | 2 | `add-specs` | The requirements and scenarios of every rule, for all three platforms (TEST-3); `openspec/STEPS.md` | Strict validation and the rule check of TEST-2 pass |
-| 3 | `add-test-harness` | The feature generator, the rule check, the lock of TEST-5, the report check of TEST-7, the CI list of trust-critical files and changed scenarios that a pull request touches, the website's case runner | The three self-tests of 9.3 pass |
+| 3 | `add-test-harness` | A generator of the scenarios' runnable copies and the scenario check (TEST-1), the rule check, the lock of TEST-5, the report check of TEST-7, the CI list of trust-critical files and changed scenarios that a pull request touches, the website's case runner | The three self-tests of 9.3 pass |
 | 4 | `web-calculations` | Sun, time, elevation, horizon, sunshine at a point, coordinates and LV95 (2, 3.2–3.6, 3.10) | Every case of these kinds passes |
 | 5 | `web-map-and-time` | The map, the crosshair, time selection, the sun panel and the sun line (3.1–3.6, 4) | Their scenarios pass |
 | 6 | `web-overlay` | `Sun & shade` (3.7) | Its cases and scenarios pass, and so do the CI timing tests of PERF-1 |
