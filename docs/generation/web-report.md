@@ -5,11 +5,11 @@ Branch `web-generation-1`, pull request against `ccr-7ff5a91f-t1kgom`.
 
 ## Not done
 
-- PERF-8's ratio (a step combined from two grids drawn in at most 1.5 times the time of one grid)
-  fails on CI: 1.86 and 1.67 in its first two runs. On this container with the pinned browser it
-  failed 1 of 6 times alone (1.53). Alone and without load the two drawings take about the same
-  time. A robust margin needs a different way to draw a combined step. So CI is not green apart
-  from the conflicts, as 9.6 asks.
+- CI is not reliably green apart from the conflicts, as 9.6 asks. PERF-8's ratio (a step combined
+  from two grids drawn in at most 1.5 times the time of one grid) failed in 2 of 5 CI runs (1.86
+  in the first). Alone and without load the two drawings take about the same time. A robust
+  margin needs a different way to draw a combined step. Three other timing budgets fail now and
+  then under load (see "Timing budgets that fail under load").
 
 ## State against 9.6
 
@@ -17,12 +17,12 @@ Branch `web-generation-1`, pull request against `ccr-7ff5a91f-t1kgom`.
 |--------------|-------|
 | All scenarios and cases pass, apart from those that disagree with the spec | 95 of 95 cases pass. 1455 of 1468 tests pass. The 13 that fail are listed under "Scenarios that disagree with the spec" |
 | Strict validation, rule check, feature check, report check, lock | pass (`scripts/verify-local.sh` against `origin/ccr-7ff5a91f-t1kgom`, 2026-12-09) |
-| Five runs in a row, each failure explained | five full runs on 25f7ad4 with 2 test pages at once, as on CI: 1453 to 1455 of 1468 pass in each. The report check passes each time. Every failure is explained below. The ones that were bugs are fixed |
+| Five runs in a row, each failure explained | five full runs on d07bf59 with Chromium 153 (the build Playwright 1.63 pins) and 2 test pages at once, as on CI: 1453 to 1455 of 1468 pass in each, 95 of 95 cases each time, and the report check passes each time. Every failure is explained below. The ones that were bugs are fixed |
 | The app shows REF-60's two sun periods at Interlaken on T-INT | yes: `Sunshine 10:09–14:51, 15:11–15:52` |
 | Fresh-context review | done. Findings and their state below |
 | The build of 9.4 as a CI artifact | CI's `web` job uploads `web/dist`. See the pull request's checks |
 | The documents of PROJ-12 match the implementation | `docs/user-manual.md`, `docs/implementation-overview.md`, `docs/trust-critical-files.md`, `docs/manual-checks.md` (generated, checked) |
-| Pull request open, CI green apart from the tests that disagree with the spec | open (#38). Not met: the e2e step fails on the 13 conflicts and on PERF-8 (see "Not done") |
+| Pull request open, CI green apart from the tests that disagree with the spec | open (#38). Of five CI runs, three failed only on the conflicts (13, plus `No check before 3 s`). Two failed also on PERF-8 (see "Not done") |
 | The generation report | this file |
 
 Failures that came and went during the runs, with their causes:
@@ -114,11 +114,18 @@ Also failing with a spec reading behind it:
 
 ### Timing budgets that fail under load
 
-PERF-5 (ratio at most 1.0), PERF-7 (night step at most 20 ms) and PERF-8 (ratio at most 1.5) are
-budgets "on CI". On this 4-core container with 2 test pages at once (Playwright's default, as on
-CI) PERF-5 failed in 2 of 10 runs (1.12 and 1.17, alone about 0.85) and PERF-8 in 1 of 10 (1.67,
-alone about 1.0). PERF-7 passed. With 4 pages at once all three fail more often, by up to 25 %.
-PERF-5's ratio has no margin for noise.
+These budgets are checked "on CI". They pass when run alone and fail now and then when other
+test pages share the processor:
+
+| Budget | Limit | Failed | Values when failing | Alone |
+|--------|-------|--------|---------------------|-------|
+| PERF-5 / HOR-12, horizon with zoom-10 tiles unavailable | ratio at most 1.0 | 3 of 14 local runs | 1.12, 1.17, 1.22 | about 0.85 |
+| PERF-7, night step | 20 ms | 0 of 14 local runs with 2 pages | 20.1 to 25.4 ms with 4 pages | 2 to 12 ms |
+| PERF-8, combined drawing | ratio at most 1.5 | 2 of 14 local runs, 2 of 5 CI runs | 1.52, 1.67, 1.86 | about 1.0 |
+| PERF-10, day after a half-screen pan | ratio at most 0.70 | 1 of 14 local runs | 0.704 | about 0.6 |
+
+The 14 local runs are series B (4 runs on 10b1aa5), C (5 on 25f7ad4), both on Chromium 158, and D (5 on d07bf59, Chromium 153), all
+with 2 test pages at once. PERF-5's ratio has no margin for noise.
 
 ### Scenario edits made without changing an expected value (for review)
 
