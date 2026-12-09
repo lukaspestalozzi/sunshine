@@ -10,9 +10,8 @@ This README defines the case kinds: what a runner computes for each, the fields 
 
 Every reference value of Appendix B has at least one case, except:
 
-- B.9 (plausibility horizons): informative, a smoke test whose results the generation report lists
-  (TEST-4, 9.5);
-- "Regression values (unverified)" and "Not usable as oracles": not oracles (TEST-4).
+- B.9 (plausibility horizons, table in `spec/testdata/SETS.md`): informative, a smoke test whose
+  results the generation report lists (TEST-4, 9.5).
 
 Appendix B has no REF-23, REF-24 or REF-66.
 
@@ -219,7 +218,7 @@ Computes the selected day (DOM-17) and its steps (DOM-19) for a date and zone. C
 ### 3.4 `sun-periods`
 
 Computes the sun periods of the selected day at a position (PSUN-6, PSUN-7): every maximal interval
-within the day in which the sunshine state of PSUN-2 and PSUN-3 is sun, from the position's horizon
+within the day in which the sunshine state of PSUN-2 and DOM-25 is sun, from the position's horizon
 profile (HOR-1 to HOR-8, from the tiles of `dem`) or from a synthetic profile. Cases: REF-21, REF-60 to
 REF-63, REF-67 to REF-71, REF-81, REF-82.
 
@@ -291,7 +290,7 @@ eye height (HOR-2). Cases: REF-43 to REF-49, REF-51, REF-56.
 
 - Input: `lat`, `lon` (the observer, which also decides H of DOM-25); the terrain, synthetic
   (`[input.terrain]`, 2.5) or from `dem`; and `azimuth_deg`: a float, the horizon at this azimuth,
-  taken between grid azimuths as PSUN-3 says; or an array of floats, and then every field of
+  taken between grid azimuths as DOM-25 says; or an array of floats, and then every field of
   `[expected]` except `eye_m` holds one value per azimuth, in the same order (as with `points`, 2.2).
   `azimuth_deg` is not needed when only `eye_m` is expected.
 - HOR-5 lets a profile stop early where the sun never reaches, and record there only that the sun is
@@ -315,7 +314,7 @@ Computes the height bound H of DOM-25 and HOR-7 at a position. Cases: REF-52.
 
 ### 3.9 `point-state`
 
-Computes the sunshine state at the crosshair at an instant (PSUN-2, PSUN-3, DOM-26): the sun's upper
+Computes the sunshine state at the crosshair at an instant (PSUN-2, DOM-25, DOM-26): the sun's upper
 edge (DOM-22) against the horizon of the position at the sun's azimuth. Cases: REF-50, REF-51, REF-58,
 REF-59, REF-83.
 
@@ -351,7 +350,7 @@ whole day (SHADE-12). Cases: REF-50, REF-53 to REF-55, REF-58, REF-59, REF-64, R
     state that the point sunshine state (PSUN-2, from the horizon of HOR-1 to HOR-8 at the cell's
     sample point) gives at the cell's sample point with the sun position that the cell used (SHADE-2,
     SHADE-6). Every cell is checked; "for each, a runner MAY trace only the two grid azimuths around
-    the sun's azimuth that PSUN-3 uses" (B.7, REF-65);
+    the sun's azimuth that DOM-25 uses" (B.7, REF-65);
   - `shade5_tiles_only` (boolean): every DEM tile that the computation reads (2.4) is one that
     SHADE-5 allows: of zoom z_v (SHADE-3) and covering the computed area grown on every side by one
     cell side and by one pixel of zoom z_v, or the coarser tile that replaces such a tile (ELEV-4).

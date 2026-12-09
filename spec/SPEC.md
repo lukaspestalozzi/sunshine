@@ -1,6 +1,6 @@
 # Sunshine — Product Specification
 
-Draft 0.7. What Sunshine does, and how AI agents build its three implementations from this text.
+Draft 0.8. What Sunshine does, and how AI agents build its three implementations from this text.
 
 ## 0 How to use this spec
 
@@ -10,13 +10,13 @@ From this spec, kept as `spec/SPEC.md`, AI agents generate an Android app, an iO
 
 | Part | Status |
 | --- | --- |
-| Sections 0–9, with the examples inside their requirements; Appendices A and B | Hard requirements |
+| Sections 0–9, with the examples inside their requirements; Appendices A and B, with the tables in `spec/testdata/` that Appendix B refers to | Hard requirements |
 | The approved cases in `spec/cases/` (TEST-4) | Tests that decide (PROJ-2) |
-| Appendix C: implementation notes (approaches that worked, their measured costs, rejected approaches, pitfalls) | Informative, never a requirement |
+| Appendix C: implementation notes (approaches that worked, their measured costs, rejected approaches, pitfalls) and a recommended way of working (C.8) | Informative, never a requirement |
 | `spec/DECISIONS.md`: the decision record | Informative |
-| Finishing this spec: open points and the product owner's actions before the first generation | Temporary, not part of the final spec |
+| `spec/CHECKLIST.md`: open points and the product owner's actions | Not part of the spec (9.2) |
 
-An item belongs in Appendix C if replacing it leaves the app's outside behaviour the same. Where a platform section (6–8) differs from the common sections, it applies on its platform. Where a requirement's text and one of its examples disagree, the example applies, and the disagreement is reported as a gap (PROJ-6). Where section 9 seems to differ from sections 0–8, sections 0–8 decide.
+An item belongs in Appendix C if replacing it leaves the app's outside behaviour the same. This test applies to every section, 0, 4, 5 and 9 included; for the process of sections 0 and 9, replacing the item must also leave the product owner's control points, the tests that decide and the safety of the unattended run the same. Where a platform section (6–8) differs from the common sections, it applies on its platform. Where a requirement's text and one of its examples disagree, the example applies, and the disagreement is reported as a gap (PROJ-6). Where section 9 seems to differ from sections 0–8, sections 0–8 decide.
 
 ### 0.2 Conventions
 
@@ -39,7 +39,7 @@ An item belongs in Appendix C if replacing it leaves the app's outside behaviour
 
 **PROJ-5 Merge.** Only the product owner merges into `main`. Agents push branches, never `main`, open pull requests, and never merge.
 
-**PROJ-6 Gaps.** Agents never change this spec, `spec/testdata/` or an approved case. Where the spec lacks something, is unclear or contradicts itself, the agent takes the reading that best fits the intent of the rest of the spec and goes on. It records the gap, the reading and every test that pins the reading in the generation report, or in the pull request of a later change, with each text that the interface shows and this spec does not give. The product owner decides and changes the spec.
+**PROJ-6 Gaps.** Agents never change this spec, `spec/testdata/` or an approved case. Where the spec lacks something, is unclear or contradicts itself, the agent takes the reading that best fits the intent of the rest of the spec and goes on; a detail that the spec leaves to the agent (PROJ-14) is no gap. It records the gap, the reading and every test that pins the reading in the generation report, or in the pull request of a later change, with each text that the interface shows and this spec does not give. The product owner decides and changes the spec.
 
 **PROJ-7 One platform per generation.** Each implementation is generated on its own, in one run (section 9), which does not read the code of another platform. The platforms share this spec, the cases, the scenarios with their step vocabulary, and the checks.
 
@@ -49,32 +49,37 @@ An item belongs in Appendix C if replacing it leaves the app's outside behaviour
 
 **PROJ-10 Language.** This spec, the scenarios, documents, code and comments are in English, and so is the interface (UI-48).
 
-**PROJ-11 Pull request after a local check.** CI runs only on pull requests, as jobs started by hand (9.6) and on `main`. One script runs locally every check that CI runs. An agent opens a pull request, or pushes to a branch that has one, only when that script passes for the platforms the change touches. A branch without a pull request can be pushed at any time, and should be pushed often. In a generation, the agent opens the pull request only at the end.
+**PROJ-11 Pull request after a local check.** CI runs only on pull requests, as jobs started by hand (9.6) and on `main`. One script runs locally every check that CI runs. An agent opens a pull request, or pushes to a branch that has one, only when that script passes for the platforms the change touches. A branch without a pull request can be pushed at any time, and should be pushed often. In a generation, the agent opens the pull request only at the end; a spec probe opens none (9.3).
 
 **PROJ-12 Documents for the product owner.** Each generation writes or updates, in `docs/`:
 
 - `user-manual.md`: how to build, install and run each implementation, run its tests, read the test report and run the manual checks;
-- `implementation-overview.md`: the parts of each implementation, how data flows through them, and where each part is in the repository;
+- `implementation-overview.md`: the parts of each implementation, how data flows through them, where each part is in the repository, and the delegated details that a user could notice (PROJ-14);
 - `trust-critical-files.md`: the paths of the trust-critical files (PROJ-3);
 - `manual-checks.md`: the manual checks (TEST-8).
 
 Each platform has a heading of its own in the first two. A change that alters the behaviour or the structure of an implementation updates them in the same pull request.
 
+**PROJ-13 Outcomes, not means.** Where a requirement states a result, a bound, a budget or a property, how the implementation reaches it is the agent's choice (PROJ-4): algorithms, data structures, caches and their eviction, scheduling and threads, tuning constants, layout arithmetic and styling. A SHOULD that names a means is advice; the result it serves is the requirement. Appendix C describes means that worked.
+
+**PROJ-14 Delegated details.** A detail that this spec leaves to the agent, within the bounds a requirement states, is the agent's decision: it is kept consistent within the implementation and, where a user could notice it, described in `docs/implementation-overview.md`. It is not a gap (PROJ-6) and no reason to generate again (9.1). Scenarios and cases test it only through the requirement's bounds and properties, never through a value the agent chose.
+
 ### 0.4 Tests
 
 **TEST-1 Scenarios.** Behaviour is tested by scenarios in Gherkin (Given, When, Then), in English, in the OpenSpec specs under `openspec/specs/`. They use one fixed vocabulary of steps, `openspec/STEPS.md`, which all three platforms implement. A small generator turns the scenarios into feature files, which are committed; a check fails when they are out of date.
 
-**TEST-2 Every rule has a requirement.** Each rule of sections 1–8 and of Appendix A has at least one requirement in `openspec/specs/` whose name starts with the rule's id, such as `### Requirement: HOR-6 Incomplete horizon: lower bound`; a long rule becomes several. The specs pass OpenSpec's strict validation. Each requirement has at least one scenario (a behaviour scenario, a case scenario of TEST-4 or a manual check of TEST-8), and each example of a rule is the basis of at least one scenario. A check fails when a rule has no requirement, or when a requirement's name starts with an id that this spec does not have. The rules of sections 0 and 9 are checked by the checks they define and by the product owner's review, not by requirements.
+**TEST-2 Every rule has a requirement.** Each rule of sections 1–8 and of Appendix A has at least one requirement in `openspec/specs/` whose name starts with the rule's id, such as `### Requirement: HOR-6 Incomplete horizon: lower bound`; a long rule becomes several. The specs pass OpenSpec's strict validation. Each requirement has at least one scenario (a behaviour scenario, a case scenario of TEST-4 or a manual check of TEST-8), and each example of a rule is the basis of at least one scenario, which tests a detail that the rule leaves to the agent only through the rule's bounds and properties (PROJ-14). A check fails when a rule has no requirement, or when a requirement's name starts with an id that this spec does not have. The rules of sections 0 and 9 are checked by the checks they define and by the product owner's review, not by requirements.
 
 **TEST-3 Who writes the scenarios.** The requirements and scenarios are written from this spec alone, by an agent that has not seen any implementation, before any code is written; the first generation writes them for all three platforms. Each scenario states the platforms it runs on, following its requirement's platform scope: `@android`, `@ios`, `@web`, in the form that `openspec/STEPS.md` defines; the rule check fails a scenario without platforms. Later generations take the approved scenarios as input and do not change them, except that the scenarios of rules changed since their approval are updated first (PROJ-9) and approved again (PROJ-2). A generation can add scenarios of its own.
 
-**TEST-4 Cases.** Calculations are tested by cases, not by behaviour scenarios. A case is a folder in `spec/cases/`. Before the first generation, an agent that takes no part in a generation writes, from Appendix B and the rules alone, `spec/cases/README.md` and one or more cases for each reference value of Appendix B except the informative ones (B.9 and the regression values); a second agent checks them. B.9 runs as a smoke test whose results the generation report lists (9.5). A case holds:
+**TEST-4 Cases.** Calculations are tested by cases, not by behaviour scenarios. A case is a folder in `spec/cases/`. Before the first generation, an agent that takes no part in a generation writes, from Appendix B and the rules alone, `spec/cases/README.md` and one or more cases for each reference value of Appendix B except the informative B.9; a second agent checks them. B.9 runs as a smoke test whose results the generation report lists (9.5). A case holds:
 
 ```
 spec/cases/<name>/
   case.toml    ref, description, rules, kind, dem, platforms, input, expected, tolerance
   NOTES.md     how the expected values follow from the input and the oracle,
-               and which wrong implementations the case catches
+               where the oracle comes from, and which wrong implementations
+               the case catches
 ```
 
 ```toml
@@ -129,8 +134,8 @@ One repository holds all three implementations:
 
 | Path | Holds | Who changes it |
 | --- | --- | --- |
-| `spec/SPEC.md`, `spec/DECISIONS.md` | This spec; the decision record | The product owner |
-| `spec/testdata/` | The pinned elevation tiles of Appendix B and their `ATTRIBUTION.md` | The product owner |
+| `spec/SPEC.md`, `spec/DECISIONS.md`, `spec/CHECKLIST.md` | This spec; the decision record; the product owner's checklist | The product owner |
+| `spec/testdata/` | The pinned elevation tiles of Appendix B with their `ATTRIBUTION.md`, and the tables that Appendix B refers to | The product owner |
 | `spec/cases/` | The approved cases and their `README.md` (TEST-4) | The product owner, by merge |
 | `spec/extra-cases/` | Cases that a generation adds, until they move to `spec/cases/` | A generation adds; nobody changes |
 | `openspec/` | The specs with requirements and scenarios, `STEPS.md`, the generated feature files, and the changes | Agents (approval: PROJ-2) |
@@ -172,7 +177,6 @@ This section defines the terms, quantities and conventions that the other sectio
 
 - ground distance between two positions: the great-circle distance (haversine formula; SRCH-15; REF-80);
 - the line from a position in azimuth A: the great circle that leaves it with initial bearing A (HOR-3);
-- one degree of latitude, and of longitude at the equator: 2π · 6371 km / 360 = 111.19 km (OFF-8);
 - the drop of the terrain line of sight over ground distance d: d² · (1 − k) / (2R), with the terrain refraction coefficient k = 0.13, so (1 − k) / (2R) = 0.87 / (2R) ≈ 6.83 × 10⁻⁸ m⁻¹ (HOR-3). This k concerns lines of sight to terrain only; the sun's refraction is DOM-21.
 
 **DOM-4 Default location.** The default location, the Alps overview, MUST be the map centre 46.8182° N, 8.2275° E at map zoom 10. The map shows it as MAP-5 specifies.
@@ -248,7 +252,7 @@ A ground height that cannot be determined is unknown (ELEV-6).
 
 **DOM-11 Selected location.** The selected location MUST be the geographic centre of the map view: the camera's centre, at the centre of the whole map including the parts behind system bars and cutouts, not of the safe area (UI-10). The crosshair marks it. Every value "at the crosshair" or "of the selected location" refers to it, including the search's bias, distances and order. It changes only when the camera moves: drag, pinch, double tap (MAP-1), tap to centre (MAP-8), centring on the position (LOC-13), the start view (MAP-5) and a chosen search result (SRCH-27).
 
-**DOM-12 Camera at rest.** The camera MUST count as at rest once it has not moved for 300 ms. The coordinates, the sun's position and events, the sun line and the altitude follow every camera move without waiting for the camera to rest; each displayed frame shows their latest computed values (MAP-9, SUN-10, ELEV-7). The horizon and the sun periods (HOR-10), the strip's source (TIME-16) and the overlay (SHADE-11) are computed only for a camera at rest: while the camera moves, none of them starts and no elevation tile is requested for them.
+**DOM-12 Camera at rest.** The camera MUST count as at rest once no gesture, fling or animation moves it any more, at the latest 300 ms after its last move (e.g. at the map component's idle signal). The coordinates, the sun's position and events, the sun line and the altitude follow every camera move without waiting for the camera to rest; each displayed frame shows their latest computed values (MAP-9, SUN-10, ELEV-7). The horizon and the sun periods (HOR-10), the strip's source (TIME-16) and the overlay (SHADE-11) are computed only for a camera at rest: while the camera moves, none of them starts and no elevation tile is requested for them.
 
 **DOM-13 Visible area.** The visible area MUST be the whole map view at the current centre, map zoom and size W × H pt, including the parts under the panel, the buttons, the labels and the cards (SHADE-1, OFF-6). As a geographic rectangle, its south and north edges are the smallest and the largest latitude of the view's four corners, its west and east edges the smallest and the largest longitude. The computed area is the visible area a `Sun & shade` day was computed for; its centre is the reference point whose sun position decides that day's cells (SHADE-2). Two visible areas are the same only when their centre, map zoom and size are identical (SHADE-13).
 
@@ -268,15 +272,7 @@ Example:
 
 **DOM-18 UTC offsets in texts.** An offset MUST be written `UTC` when it is zero, else `UTC+H`, `UTC-H`, `UTC+H:MM` or `UTC-H:MM`, hours without a leading zero and minutes as two digits. An offset with seconds, as some zones had before 1972, is rounded to whole minutes, half away from zero (DOM-33): −0:44:30 → `UTC-0:45`. An offset is shown only where TIME-2, SUN-8 and PSUN-9 specify.
 
-**DOM-19 Steps of a day.** A step size s MUST be one of 5, 10, 15, 20 or 30 min. Step k of the selected day is the instant k · s after the day's start on the real timeline, for every whole k ≥ 0 with k · s below the day's length; as every allowed s divides 23, 24 and 25 h, the last step is one step before the next midnight (REF-22). A day therefore has these numbers of steps:
-
-| Step | 24 h day | 23 h day | 25 h day |
-| --- | --- | --- | --- |
-| 5 min | 288 | 276 | 300 |
-| 10 min | 144 | 138 | 150 |
-| 15 min | 96 | 92 | 100 |
-| 20 min | 72 | 69 | 75 |
-| 30 min | 48 | 46 | 50 |
+**DOM-19 Steps of a day.** A step size s MUST be one of 5, 10, 15, 20 or 30 min. Step k of the selected day is the instant k · s after the day's start on the real timeline, for every whole k ≥ 0 with k · s below the day's length; as every allowed s divides 23, 24 and 25 h, the last step is one step before the next midnight (REF-22).
 
 Two step sizes exist side by side: the time tape's (TIME-8) and the `Sun & shade` step of the shade resolution (SHADE-15). A time is rounded to a step by real time elapsed since the day's start: to the nearest step, a time exactly halfway to the later step, a time after the last step to the last step (TIME-13).
 
@@ -322,7 +318,7 @@ Example:
 - upper bound: the largest angle at which terrain rising to the height bound H could appear at the distance of the nearest gap or beyond, with H = 4810 m for latitudes 35° N to 72° N and longitudes 25° W to 35° E, bounds included, and H = 8849 m elsewhere;
 - complete: no gap, or an upper bound at or below the lower bound; then angle, lower and upper bound are equal.
 
-Between two grid azimuths of a profile, the angle and the lower bound are interpolated linearly, the horizon is complete only if both neighbours are, and the upper bound is the larger of the two (PSUN-3). Reference values: REF-47 to REF-52.
+Between two neighbouring grid azimuths of a profile (HOR-1; the last and 0° are neighbours), the angle and the lower bound are interpolated linearly, the horizon is complete only if both neighbours are, and the upper bound is the larger of the two; at a grid azimuth only its own values count. Reference values: REF-47 to REF-52.
 
 **DOM-26 Sunshine state.** At an instant, a place's sunshine state MUST be
 
@@ -330,9 +326,7 @@ Between two grid azimuths of a profile, the angle and the lower bound are interp
 - shade: the upper edge is at or below the horizon angle, or at or below the lower bound where the horizon is incomplete;
 - unknown: the horizon is incomplete and the upper edge is above its lower bound and at or below its upper bound; and at every instant when the place's ground height is unknown.
 
-This one rule decides the crosshair (PSUN-2) and every cell (SHADE-4). Reference values: REF-50, REF-51.
-
-**DOM-27 Where states are decided and shown.** The sunshine at the crosshair at an instant is decided by PSUN-2, its sun periods by PSUN-6 and PSUN-7, the state of a `Sun & shade` cell by SHADE-4 and SHADE-5 and a step of the strip by TIME-14; TIME-15 says which of them the strip shows. "Not computed yet" and `…` are display states: the value is not known yet, which differs from unknown. Night is the only state known without terrain.
+This one rule decides the crosshair (PSUN-2) and every cell (SHADE-4). "Not computed yet" and `…` are display states: the value is not known yet, which differs from unknown. Night (DOM-23) is the only state known without terrain. Reference values: REF-50, REF-51.
 
 ### 2.7 Cells
 
@@ -363,7 +357,7 @@ This one rule decides the crosshair (PSUN-2) and every cell (SHADE-4). Reference
 | data sizes | MiB = 1 048 576 bytes (STORE-3); tile sizes as KiB or MB where stated |
 | colours | #RRGGBB opaque; #AARRGGBB with the alpha first |
 
-**DOM-32 Locale-independent formats.** Every number, date and time the app shows MUST look the same whatever the device's language and region (UI-48):
+**DOM-32 Locale-independent formats.** Every number, date and time the app shows MUST look the same whatever the device's language and region, except inside the platform's own pickers and dialogs (UI-48):
 
 - ASCII digits and a dot as decimal separator;
 - no thousands separator, except the apostrophe `'` (U+0027) between groups of LV95 metres;
@@ -381,6 +375,8 @@ This one rule decides the crosshair (PSUN-2) and every cell (SHADE-4). Reference
 | down | ⌊x⌋ (truncation) |
 | up | ⌈x⌉ |
 
+Where a rule rounds or selects to the nearest value without naming a direction for halves, an exact tie of a continuous value MAY go either way; no example or test depends on such a tie.
+
 **DOM-34 Special characters.** Texts MUST use exactly these characters where the sections show them:
 
 | Character | Code point | Used in |
@@ -393,7 +389,7 @@ This one rule decides the crosshair (PSUN-2) and every cell (SHADE-4). Reference
 | `…` | U+2026 | a value or result being computed or requested |
 | `×` | U+00D7 | the download estimate, debug areas |
 
-**DOM-35 Examples, tolerances and budgets.** A number followed by (±x), in a rule or an example, MUST be met within x; in an example, a number or a text without a tolerance MUST match exactly. In the layout examples of section 4, a position or a size without a tolerance MUST be met within ±0.5 pt and the width of a text within ±1 pt; their line breaks MUST match exactly. "(verified: `oracle`)" marks a value checked against an independent source (Appendix B). Performance budgets are met on the reference setup of PERF-1. "A mid-range phone" and "the reference phone" in a feature section mean the platform's reference device of PERF-1.
+**DOM-35 Examples, tolerances and budgets.** A number followed by (±x), in a rule or an example, MUST be met within x. In an example, a number or a text without a tolerance MUST match exactly, with two exceptions: a value that depends on a detail left to the agent is met within that detail's bounds (PROJ-14); and in drawn output, unless a tolerance is stated, a position or a size MUST be met within ±0.5 pt and the colour of an anti-aliased, blurred or translucent pixel within ±8 per channel. Tests of drawn output check properties (order, inside or outside, no overlap) where they can. "(verified: `oracle`)" marks a value checked against an independent source (Appendix B). Performance budgets are met on the reference setup of PERF-1. "A mid-range phone" and "the reference phone" in a feature section mean the platform's reference device of PERF-1.
 
 ## 3 Features
 
@@ -413,11 +409,11 @@ Example:
 - `Alps overview`: the Alps overview (DOM-4).
 - `My location`: first the last view, as for `Last view`. Then the map MUST move once, keeping the zoom, so that its centre is the first fresh position (LOC-12) received after launch, unless the user has moved the map before that position arrives: any map gesture, a tap to centre or a chosen search result. Without location access, with location switched off on the device, or while no fresh position arrives, the map MUST stay at the last view, without a notice and without a permission dialog. The move happens at most once per launch, and not after a screen rotation.
 
-**MAP-6 View kept while the app runs.** The last view (DOM-14) MUST be stored at the latest when the app goes to the background and when the map is left for a page, once per such event and not on every camera move, and kept across restarts and updates (STORE-1). While the app runs, the map MUST keep its centre and zoom as UI-3, UI-6 and UI-7 specify; a chosen search result sets the view (SRCH-27).
+**MAP-6 View kept while the app runs.** The last view (DOM-14) MUST be stored at the latest when the app goes to the background and when the map is left for a page, and kept across restarts and updates (STORE-1). While the app runs, the map MUST keep its centre and zoom as UI-3, UI-6 and UI-7 specify; a chosen search result sets the view (SRCH-27).
 
 **MAP-8 Tap to centre.** A single tap on the map MUST move the camera so that the tapped point becomes the map centre, with the zoom unchanged, animated as UI-52 specifies. It counts as a move by the user for `My location` (MAP-5). A double tap MUST NOT centre; it zooms (MAP-1).
 
-**MAP-9 Search pill with the coordinates.** The search pill MUST show the selected location's coordinates after the search icon (SRCH-1), in the format chosen with `Coordinates` (MAP-10), and MUST update them continuously, at every displayed frame, while the map moves. A tap on it opens the search page (SRCH-1). Its place, size, width and wrapping are in UI-14 and UI-17, its look in UI-12 and UI-36.
+**MAP-9 Search pill with the coordinates.** The search pill MUST show the selected location's coordinates after the search icon (SRCH-1), in the format chosen with `Coordinates` (MAP-10), and MUST update them continuously, at every displayed frame, while the map moves. A tap on it opens the search page (SRCH-1). Its place, wrapping and look are in UI-12, UI-14 and UI-17.
 
 **MAP-10 Coordinate formats.** The coordinates MUST be written as follows, with the locale-independent rules of DOM-32:
 
@@ -451,11 +447,11 @@ Example:
 
 **TIME-4 Initial selected time.** When the app starts, the selected time MUST be the current time, truncated to the minute. It MUST NOT follow the clock afterwards. While the app runs it MUST be kept as UI-3, UI-6 and UI-7 specify; it MUST NOT be kept across launches (UI-8).
 
-**TIME-5 Choose the date.** A tap on the date chip MUST open a date picker with the selected date selected. It MUST offer exactly the dates from 1 January 1900 to 31 December 2100. Confirming a date with `OK` (enabled only while a date is selected) MUST select exactly the date the user picked, whatever the device's time zone, and keep the selected wall-clock time of day; `Cancel`, back or a tap outside MUST leave the selected time unchanged. If the wall-clock time does not exist on the chosen date (spring-forward gap), the time MUST move forward by the length of the gap; if it occurs twice (fall-back day), the first occurrence, before the clocks go back, MUST be selected.
+**TIME-5 Choose the date.** The date dialog (TIME-3) MUST be a date picker that follows the platform's conventions, opened with the selected date selected and offering exactly the dates from 1 January 1900 to 31 December 2100. Confirming a date MUST select exactly that date, whatever the device's time zone, and keep the selected wall-clock time of day, resolved as DOM-16 says where that date skips or repeats it. Every other way of closing the dialog MUST leave the selected time unchanged.
 
 **TIME-6 Return to now.** `Now` MUST set the selected time to the current time, truncated to the minute, also when another date was selected; while `Sun & shade` is shown it is then rounded (TIME-13).
 
-**TIME-7 Exact time.** A tap on the time chip MUST open a 24-hour clock dialog showing the selected hour and minute. Confirming with `OK` MUST set the selected time to that wall-clock time on the selected date, rounded while `Sun & shade` is shown (TIME-13). A time in a spring-forward gap or a time that occurs twice is resolved as in TIME-5; a repeated time becomes its first occurrence also when its second occurrence was selected and the dialog is confirmed unchanged. `Cancel`, back or a tap outside MUST leave the selected time unchanged.
+**TIME-7 Exact time.** The clock dialog (TIME-3) MUST be a 24-hour time picker that follows the platform's conventions, opened with the selected hour and minute. Confirming a changed time MUST set the selected time to that wall-clock time on the selected date, resolved as DOM-16 says, and rounded while `Sun & shade` is shown (TIME-13). Confirming the time unchanged MUST keep the selected instant, also when it is the second occurrence of a repeated time. Every other way of closing the dialog MUST leave the selected time unchanged.
 
 **TIME-8 Time tape steps.** The time of day MUST be chosen on a time tape: a horizontal scale of the selected day that moves under a fixed needle at its horizontal centre; the selected time is the time under the needle. The tape MUST cover the selected day (DOM-17) in the day's steps (DOM-19, REF-22) of size s: while `Sun & shade` is selected, at any zoom, the `Sun & shade` step of the shade resolution (SHADE-15); while `Off` is selected, 5 min.
 
@@ -477,7 +473,7 @@ During drags and flings the overlay SHOULD follow each step passed (budgets: PER
 
 **TIME-11 Exact times on the tape.** A selected time between two steps (from `Now`, a date change or the clock dialog) MUST be shown at its exact position on the tape; the next drag moves it onto the steps. A selected time after the day's last step MUST be shown at the last step's position.
 
-**TIME-12 Time tape accessibility.** The tape MUST have the accessible name `Timeline`, state the selected time as `HH:mm`, and offer the actions `Earlier` and `Later`. `Earlier` MUST select the latest step before the selected time, and `Later` the earliest step after it. Both stay within the day: `Earlier` at the day's first step selects the first step, and `Later` at or after the day's last step selects the last step.
+**TIME-12 Time tape accessibility.** The tape MUST be one adjustable control in the platform's accessibility model, named `Timeline`, whose value is the selected time as `HH:mm` and whose two adjustments are `Earlier` and `Later`, offered the platform's way (UI-46). `Earlier` MUST select the latest step before the selected time, and `Later` the earliest step after it. Both stay within the day: `Earlier` at the day's first step selects the first step, and `Later` at or after the day's last step selects the last step.
 
 **TIME-13 Selected time on a step while `Sun & shade` is shown.** While the overlay toggle is set to `Sun & shade` (at any zoom), the selected time MUST always be one of the tape's steps. It MUST be rounded to a step of its day as DOM-19 specifies whenever `Sun & shade` becomes selected, the shade resolution's `Sun & shade` step changes while it is selected, or the time is set by `Now`, a date change or the clock dialog while it is selected. Leaving `Sun & shade` MUST keep the rounded time.
 
@@ -494,7 +490,7 @@ Example:
 | `Sun & shade`, zoom 11 or more | the `Sun & shade` day of the visible area (SHADE-12): at each step, the state of the cell under the crosshair; a step the day has not computed yet is not computed yet |
 | otherwise (`Off`, or zoom below 11) | the sunshine state at an instant (PSUN-2) at the crosshair, from its horizon (REF-58 to REF-60): every step is not computed yet while the horizon is being computed, and every step that is not night is unknown when the ground height at the crosshair is unknown |
 
-**TIME-16 Strip updates.** While the camera moves, the strip MUST keep its states. Once the camera has rested (DOM-12), they MUST be those of the new crosshair and its day; until the new source has a state for a step, the step is not computed yet. A change of the selected date or of the tape's step MUST update the strip at once. Each step MUST take its colour within 100 ms of its state becoming known.
+**TIME-16 Strip updates.** While the camera moves, the strip MUST keep its states. Once the camera has rested (DOM-12), they MUST be those of the new crosshair and its day; until the new source has a state for a step, the step is not computed yet. A change of the selected date or of the tape's step MUST update the strip at once; each step takes its colour within PERF-8's budget.
 
 **TIME-17 Strip progress.** The panel MUST always show the strip's progress as `<p> %` (UI-18). While the strip comes from a day (TIME-15), p is the share of that day's steps computed, rounded down, so that `100 %` means the whole day. Otherwise it is `0 %` while the crosshair's horizon is being computed and `100 %` once it is, also when the ground height is unknown.
 
@@ -517,7 +513,7 @@ Example:
 
 - Tromsø, 69.6492° N, 18.9553° E, Europe/Oslo, 2025-07-27, a 24-hour day: a sunset at 00:09:34, a sunrise at 01:32:47 and a second sunset at 23:56:16 UTC+2 (NOAA's formulas, SUN-1) → day length 22 h 33 min (±2 min) (9 min 34 s + 22 h 23 min 29 s); the details show sunrise `01:33` and sunset `00:10` (each ±2 min, SUN-4).
 
-**SUN-6 Information panel.** The map screen MUST always show the information panel for the selected location and time, with the parts of UI-18, placed as UI-14 and UI-17 specify: the date/time row (TIME-3), the state badge and the headline (PSUN-9), the time tape (TIME-8 to TIME-12), the footer row with the details toggle (SUN-7) and the progress (TIME-17), and the details (SUN-7).
+**SUN-6 Information panel.** The map screen MUST always show the information panel for the selected location and time, with the parts of UI-18, placed as UI-14 and UI-17 specify.
 
 The state badge (UI-51) MUST show the crosshair's sunshine state at the selected time (PSUN-2) with exactly one of these texts:
 
@@ -587,13 +583,13 @@ The state badge (UI-51) MUST show the crosshair's sunshine state at the selected
 
 The value MUST follow the crosshair while the map moves, without waiting for the camera to rest. When the tiles it needs are held (DOM-10), it MUST update in the same frame as the crosshair, without `Altitude …`.
 
-**ELEV-8 Fetching on demand.** DEM tiles MUST be requested only as NET-4 specifies, with no prefetching around the crosshair, and within the limits of NET-5. When the crosshair moves on before its altitude is known, the work for the previous location MUST be abandoned and its requests SHOULD be cancelled: a slow tile never delays the new location's altitude, and its result is never shown.
+**ELEV-8 Fetching on demand.** DEM tiles MUST be requested only as NET-4 specifies, with no prefetching around the crosshair, and within the limits of NET-5. When the crosshair moves on before its altitude is known, the previous location's tiles MUST NOT delay the new location's altitude, and the previous location's altitude MUST NOT be shown.
 
 **ELEV-11 Determined again.** The altitude MUST be determined again when the crosshair moves to another location (not on a zoom alone) and when the network returns (DOM-29). An unknown altitude MUST become known within 5 s of the network returning, without the user moving the map, when its tiles can now be fetched. A failed tile MUST NOT be retried in a loop: a location's altitude is evaluated once, and again only after the crosshair moves or the network returns; a tile that failed is requested again only as NET-10 allows.
 
 ### 3.5 Terrain horizon
 
-**HOR-1 Horizon profile.** For a location, the horizon profile MUST give, for every azimuth on a 0.25° grid (0°, 0.25°, …, 359.75°; 1440 azimuths), the horizon angle: the largest elevation angle (HOR-3) of the terrain (HOR-4) seen from the observer's eye (HOR-2). Between grid azimuths, the angle is the linear interpolation of the two neighbouring grid values, wrapping from 359.75° to 0°; at a grid azimuth it is that azimuth's value.
+**HOR-1 Horizon profile.** For a location, the horizon profile MUST give, for every azimuth on a 0.25° grid (0°, 0.25°, …, 359.75°; 1440 azimuths), the horizon angle: the largest elevation angle (HOR-3) of the terrain (HOR-4) seen from the observer's eye (HOR-2). Between grid azimuths it is taken as DOM-25 says.
 
 **HOR-2 Observer's eye.** The eye MUST be 1.7 m above the ground elevation at the location, interpolated bilinearly at zoom 14 as in ELEV-5, with the fallback of ELEV-4 (REF-46).
 
@@ -609,9 +605,8 @@ The value MUST follow the crosshair while the map moves, without waiting for the
 
 upper = atan(max over d\_gap ≤ d ≤ 150 km of (H − h\_eye − d² × (1 − k) / (2R)) / d)
 
-with h\_eye, R and k as in HOR-3.
+with h\_eye, R and k as in HOR-3, and H the height bound of DOM-25.
 
-- H = 4810 m for locations with latitude 35° N to 72° N and longitude 25° W to 35° E, boundaries included; H = 8849 m everywhere else.
 - When the upper bound is at or below the lower bound, the azimuth is complete, and its angle is exact.
 - A complete azimuth's upper bound equals its angle. The upper bound is never below the lower bound.
 
@@ -621,32 +616,22 @@ Reference values: REF-47 to REF-52.
 
 **HOR-9 Horizon limits.** The horizon MUST be derived from the elevation data alone, a height field of the bare ground (PROD-6): overhangs, holes and arches in rock, trees and buildings are not part of it.
 
-**HOR-10 When the horizon is computed.** The horizon of the crosshair MUST be computed once the camera is at rest at a location (DOM-12). It MUST be computed again when:
+**HOR-10 When the horizon is computed.** The horizon of the crosshair MUST be computed once the camera is at rest at a location (DOM-12; budget: PERF-5). It MUST be computed again when:
 
-- the crosshair rests at another location, other than one of the 4 most recently computed locations, whose profiles SHOULD be reused (PERF-6);
+- the crosshair rests at another location, unless a complete profile of that location is still kept (which profiles are kept is the agent's);
 - the network returns (DOM-29), and the current profile is incomplete at some azimuth or the ground height was unknown.
 
 It MUST NOT be computed again when only the map zoom, the date or the time changes, when the network is lost, or when the network returns and the current profile is complete. When only the date or time changes, the existing profile MUST be used: no terrain data is read again (no DEM request and no stored tile read), and the sunshine for the new date or time is derived from the profile.
 
-**HOR-12 Performance.** Computing a horizon MUST meet the budgets of PERF-5, on the website too, where the browser's cache counts as stored (DOM-10).
-
 ### 3.6 Sunshine at a point
 
-**PSUN-2 Sunshine state at an instant.** For the crosshair and an instant, the sunshine state MUST be sun, shade or unknown as DOM-26 defines, by the sun's upper edge (DOM-22) against the horizon at the sun's azimuth, taken as PSUN-3 specifies. Reference values: REF-50, REF-51, REF-58, REF-59, REF-83.
-
-**PSUN-3 Horizon between grid azimuths.** At an azimuth between two grid azimuths of the profile:
-
-- the angle, or the lower bound, is the linear interpolation of the two neighbours (HOR-1);
-- the horizon is complete only if both neighbours are complete;
-- the upper bound is the larger of the two neighbours' upper bounds.
-
-At a grid azimuth, only that azimuth's values count.
+**PSUN-2 Sunshine state at an instant.** For the crosshair and an instant, the sunshine state MUST be sun, shade or unknown as DOM-26 defines, by the sun's upper edge (DOM-22) against the horizon at the sun's azimuth, taken between grid azimuths as DOM-25 says. Reference values: REF-50, REF-51, REF-58, REF-59, REF-83.
 
 **PSUN-5 Known limitation near 0°.** As the apparent elevation has no refraction at or below 0° geometric elevation (DOM-21), sun begins 3–5 min too late and ends 3–5 min too early where the terrain horizon lies at or below 0°, e.g. on summits. This is accepted: every feature MUST use the sun model of DOM-21 and DOM-22 unchanged, so that the features agree.
 
 **PSUN-6 Sun periods of the selected day.** For the crosshair and the selected date, the app MUST determine every sun period: every maximal interval within the selected day (DOM-17) in which the sunshine state (PSUN-2) is sun.
 
-- The state MUST be evaluated at least every 10 s across the day, and each period boundary MUST lie within 10 s of the instant at which the state changes.
+- Each period boundary MUST lie within 10 s of the instant at which the state changes, and no period of 1 min or more may be missed.
 - A period shorter than 1 min MUST be omitted.
 - A day may have several periods, one, or none; they are listed in chronological order.
 
@@ -654,9 +639,9 @@ Reference values: REF-21, REF-22.
 
 **PSUN-7 Unknown sun periods.** When the sunshine state is unknown at any instant of the day at which the sun's upper edge is above 0° (not night, DOM-23), the sun periods of that day MUST be unknown as a whole. Unknown instants with the upper edge at or below 0° do not make the day unknown and count as no sun. Without a profile (HOR-8), the periods are unknown. Otherwise the periods are known, even when some horizon data is missing.
 
-**PSUN-8 Accuracy of the sun periods.** Each period boundary MUST be within 5 min of the reference result. The reference result uses the same definitions (HOR-1 to HOR-7, PSUN-2, PSUN-3, PSUN-5 to PSUN-7, DOM-23) and the sun model of DOM-21 and DOM-22, with the sun position computed exactly by the formulas of the NOAA algorithm that SUN-1 names, in UTC without ΔT, not by any model within the tolerance of DOM-20. It is evaluated on reference data: zoom 14 from 5 m up to 3 km, zoom 13 up to 10 km, zoom 12 up to 30 km, zoom 11 up to 80 km and zoom 10 up to 150 km, each band including its start and excluding its end; the last band ends with a point at 150 km. In each band the points lie half a pixel of the band's zoom apart, at the observer's latitude (ELEV-3), starting at the band's start. The profile has 3600 azimuths, k × 0.1° for k = 0 to 3599, and is taken between them as PSUN-3 says. The app's result differs from it only in the data resolution, the azimuth grid and, within the tolerance of DOM-20, the sun position. The two results MUST have the same periods, except that a period shorter than 5 min in either result MAY be absent from the other, and a gap of shade shorter than 5 min in either result MAY be absent from the other (one period of one result then matches two of the other). Reference values: REF-60 to REF-63, REF-67 to REF-71, REF-81, REF-82.
+**PSUN-8 Accuracy of the sun periods.** Each period boundary MUST be within 5 min of the reference result. The reference result uses the same definitions (HOR-1 to HOR-7, PSUN-2, PSUN-5 to PSUN-7, DOM-23, DOM-25) and the sun model of DOM-21 and DOM-22, with the sun position computed exactly by the formulas of the NOAA algorithm that SUN-1 names, in UTC without ΔT, not by any model within the tolerance of DOM-20. It is evaluated on reference data: zoom 14 from 5 m up to 3 km, zoom 13 up to 10 km, zoom 12 up to 30 km, zoom 11 up to 80 km and zoom 10 up to 150 km, each band including its start and excluding its end; the last band ends with a point at 150 km. In each band the points lie half a pixel of the band's zoom apart, at the observer's latitude (ELEV-3), starting at the band's start. The profile has 3600 azimuths, k × 0.1° for k = 0 to 3599, and is taken between them as DOM-25 says. The app's result differs from it only in the data resolution, the azimuth grid and, within the tolerance of DOM-20, the sun position. The two results MUST have the same periods, except that a period shorter than 5 min in either result MAY be absent from the other, and a gap of shade shorter than 5 min in either result MAY be absent from the other (one period of one result then matches two of the other). Reference values: REF-60 to REF-63, REF-67 to REF-71, REF-81, REF-82.
 
-**PSUN-9 Sunshine headline.** The information panel MUST show the sun periods of the crosshair on the selected day as its headline: `Sunshine` and a space, followed by
+**PSUN-9 Sunshine headline.** The information panel MUST show the sun periods of the crosshair on the selected day as its headline (UI-18): `Sunshine` and a space, followed by
 
 - all periods in chronological order, each as `<start>–<end>`, separated by a comma and a space (`, `), e.g. `Sunshine 10:09–14:51, 15:11–15:52`;
 - `all day` when one period covers the whole selected day, from its start to its end (also on a day whose UTC offset changes);
@@ -672,15 +657,13 @@ Example:
 
 **PSUN-10 Headline updates.** The headline MUST update when the crosshair rests at a new location, when the selected date changes, and when the network returns after an unknown or incomplete result (HOR-10). As soon as the crosshair moves, the headline MUST show `Sunshine …` until the horizon of the new location is computed; the periods of a previous location MUST NOT be shown for the new one. A change of the date or time alone MUST NOT show `Sunshine …` (HOR-10).
 
-**PSUN-11 Headline layout.** The headline MUST be placed, sized and wrapped as UI-18 specifies.
-
 ### 3.7 Sun & shade overlay
 
 The overlay shows on the map, for the whole visible area, where the sun shines and where terrain casts shade at the selected time.
 
 **SHADE-1 Cells.** While the overlay shows `Sun & shade` and the map zoom is 11 or more, the app MUST divide the visible map area (DOM-13) into cells and give every cell one state: sun, shade or unknown (SHADE-4). Each cell MUST be a square whose side is at most the `Sun & shade` cell size c of the shade resolution (SHADE-15), measured at the map scale (DOM-5; REF-57) of the area's centre. Cells MAY be rotated against north. The cells MUST cover every point of the visible area; they MAY reach at most one cell beyond its edges. Each cell has one sample point inside it; the cell's state is decided at that point (SHADE-2 to SHADE-5) and applies to the whole cell.
 
-**SHADE-2 Sun position used for a cell.** A cell's state MUST be decided with the sun's azimuth and upper edge (DOM-21, DOM-22) at the selected instant at one reference point: the centre of the area the cell was computed for (DOM-13), normally the visible area whose overlay is shown, i.e. the map centre when its computation started. Where an earlier area's results are reused (SHADE-14), a reused cell uses the centre of that earlier area, and a newly computed cell the centre of the newly computed part of the visible area that contains it. All cells computed for one area use the same reference point. At map zoom 11 or more, the sun position used for any cell equals the sun position at the map centre at an instant at most 2 min away from the selected instant.
+**SHADE-2 Sun position used for a cell.** A cell's state MUST be decided with the sun's azimuth and upper edge (DOM-21, DOM-22) at the selected instant at one reference point: the centre of the area the cell was computed for (DOM-13), normally the visible area whose overlay is shown, i.e. the map centre when its computation started. Where results of earlier areas are reused (SHADE-14), each cell uses the centre of the area it was computed for. All cells computed for one area use the same reference point. At map zoom 11 or more, the sun position used for any cell equals the sun position at the map centre at an instant at most 2 min away from the selected instant.
 
 **SHADE-3 Terrain horizon of a sample point.** The horizon that decides a cell is the horizon angle (DOM-24) of its sample point in the one direction of the sun's azimuth used (SHADE-2), defined as for the selected location: the eye (HOR-2), the elevation angle with curvature and refraction (HOR-3), and the terrain up to 150 km away, sampled at most half a pixel of the elevation data used there apart (HOR-4); missing data as in SHADE-4. Only the data resolution differs. It depends on the distance from the computed area, measured towards the sun from where that direction leaves the area:
 
@@ -693,7 +676,7 @@ The overlay shows on the map, for the whole visible area, where the sun shines a
 
 Where a zoom is not published for a place, the next coarser published zoom is used there (ELEV-4). The ground height at the sample point comes from zoom z\_v. Terrain more than 6 km beyond the edge MAY be taken from a line offset sideways by at most d · tan(0.125°), where d is its distance from the sample point.
 
-**SHADE-4 State of a cell.** A cell's state MUST be the sunshine state (DOM-26; PSUN-2, PSUN-3) at its sample point, with the sun of SHADE-2 and the horizon of SHADE-3. The horizon is incomplete where a tile it needs is unavailable (DOM-10); its lower bound, upper bound and height bound are those of HOR-6 and HOR-7. A cell whose sample-point ground height cannot be obtained MUST be unknown. Reference values: REF-50, REF-51, REF-53 to REF-55.
+**SHADE-4 State of a cell.** A cell's state MUST be the sunshine state (DOM-26; PSUN-2) at its sample point, with the sun of SHADE-2 and the horizon of SHADE-3. The horizon is incomplete where a tile it needs is unavailable (DOM-10); its lower bound, upper bound and height bound are those of HOR-6 and HOR-7. A cell whose sample-point ground height cannot be obtained MUST be unknown. Reference values: REF-50, REF-51, REF-53 to REF-55.
 
 **SHADE-5 Night.** When the sun's upper edge at the reference point is below −3.5°, every cell whose sample point lies where DOM-25's height bound H is 4810 m MUST be shade if its ground height is known, and unknown if it is not; this is exact, as no eye there is higher than 4812 m (REF-56). Every other cell is decided as SHADE-4 says. For the cells that this rule decides, the app MUST NOT request elevation tiles other than those of zoom z\_v (SHADE-3) that cover the computed area grown on every side by one cell side, as far as cells may reach (SHADE-1), and by one pixel of zoom z\_v, which bilinear interpolation needs (DOM-8), or the coarser tiles that ELEV-4 reads in its place. Reference value: REF-64.
 
@@ -701,7 +684,7 @@ Where a zoom is not published for a place, the next coarser published zoom is us
 
 **SHADE-7 Coverage and zoom range.** While `Sun & shade` is selected and the map zoom is 11 or more, the app MUST show every cell of the visible map area once it is computed. It MUST NOT limit the number of cells or leave any part of the visible area out because of the amount of work. Below map zoom 11, while `Sun & shade` is selected, the app MUST NOT draw an overlay, the status card MUST show the notice `Zoom in to see sun and shade`, and no overlay computation and no elevation tile request for one takes place.
 
-**SHADE-8 Appearance.** The overlay MUST be drawn on the map at its place in the stacking order (UI-11), fixed to the terrain (it moves and scales with the map), at a resolution of at least one pixel per pt. In `Sun & shade`, shade cells are tinted, sun cells are not tinted, and unknown cells carry the unknown hatching (UI-35), clear between its stripes, in the colours of UI-34. The tint and the hatching MUST be drawn at the chosen `Overlay opacity` (SET-9; ±1 %), the legend opaque (UI-34). Cell edges and stripes MUST stay crisp: no smoothing between cells, no fade when one overlay replaces another. A change of `Overlay opacity` MUST NOT start any computation (PERF-17).
+**SHADE-8 Appearance.** The overlay MUST be drawn on the map at its place in the stacking order (UI-11), fixed to the terrain (it moves and scales with the map), at a resolution of at least one pixel per pt. In `Sun & shade`, shade cells are tinted, sun cells are not tinted, and unknown cells carry the unknown hatching, in the colours of UI-34 and UI-35. The tint and the hatching MUST be drawn at the chosen `Overlay opacity` (SET-9; ±1 %), the legend opaque (UI-34). Cell edges and stripes MUST stay crisp: no smoothing between cells, no fade when one overlay replaces another. A change of `Overlay opacity` MUST NOT start any computation.
 
 **SHADE-9 Overlay toggle.** A two-way toggle MUST select what the overlay shows, from left to right: `Off`, then `Sun & shade` (the overlay of the selected time, 3.7). Its place, look, labels and accessibility are those of UI-14, UI-17, UI-24, UI-38 and UI-46.
 
@@ -724,32 +707,23 @@ The card does not name `Sun & shade` and MUST NOT show a progress bar; the progr
 
 A newer trigger MUST replace a computation still running. While the time tape is dragged, intermediate positions MAY be skipped; the overlay drawn when the drag ends MUST be the one of the final position.
 
-At map zoom 11 or more, the notice `Computing sun and shade …` MUST be shown exactly while some part of the visible area is not covered by an overlay of the selected time and the current shade resolution: the visible area's own, a kept one or a borrowed one, each on its own terrain. Until the visible area's own overlay of the selected time is shown, the map MUST show:
+Until the visible area's own overlay of the selected time is shown, the map MAY show any computed overlay, preferably of the selected time, each on its own terrain, moved and scaled with the map; parts that no overlay covers stay untinted. A shown overlay MUST NOT be removed before its replacement is ready, except when `Off` is selected or the map zoom falls below 11 (SHADE-7). At map zoom 11 or more, the notice `Computing sun and shade …` MUST be shown exactly while some part of the visible area is not covered by an overlay of the selected time and the current shade resolution, the visible area's own or a kept day's (SHADE-13), on its own terrain.
 
-| After | Shown meanwhile |
-| --- | --- |
-| a camera move | the previous overlay on its own terrain, moved and scaled with the map; newly visible parts untinted |
-| a change of the selected time or date, when the visible area's day lacks that time (else SHADE-12, SHADE-13) | the overlay of that time of the most recently used kept day (SHADE-13) of the same date and shade resolution whose area overlaps the visible area and that has that time, on its own terrain (PERF-8), parts outside its area untinted; without such a day, the previous overlay |
-| a change of the shade resolution, or a reconnect | the previous overlay |
-| no previous overlay (first switch-on, after the map was below zoom 11) | no overlay |
+**SHADE-12 The whole day in the background.** The overlay has a day, the `Sun & shade` day: its cells of the visible area at every step of the selected day (DOM-19), with the `Sun & shade` cell size and step of the shade resolution (SHADE-15). Its steps are the time tape's steps (TIME-8, TIME-13). Once the overlay of the selected time is shown, the app MUST compute the rest of the `Sun & shade` day in the background, without blocking the user interface (UI-39).
 
-An overlay kept or borrowed meanwhile is drawn at the current map scale, so its cells can look larger or smaller than the cell size.
-
-**SHADE-12 The whole day in the background.** The overlay has a day, the `Sun & shade` day: its cells of the visible area at every step of the selected day (DOM-19), with the `Sun & shade` cell size and step of the shade resolution (SHADE-15). Its steps are the time tape's steps (TIME-8, TIME-13). Once the overlay of the selected time is shown, the app MUST compute the rest of the `Sun & shade` day in the background, without blocking the user interface (UI-39, PERF-2).
-
-- **Order:** nearest to the selected time first; of two steps equally near, the later first (after 12:00: 12:05, 11:55, 12:10, 11:50, …). When the selected time changes within the day, the remaining steps follow the new selected time, and a selected step not computed yet is computed next. A change of the selected time within the day MUST NOT restart the day.
+- **Order:** steps nearer the selected time SHOULD be ready first, also after the selected time changes within the day; such a change MUST NOT restart the day.
 - **Scrubbing:** moving the time tape to a computed step MUST show its overlay without `Computing sun and shade …` (PERF-8).
-- **CPU:** the background computation MUST use at most half of the device's processor cores, and at least one; the overlay of the selected time itself MAY use all of them.
+- **Priority:** the background computation MUST NOT make the map, the time tape or the overlay of the selected time miss PERF-2, PERF-7 or PERF-8, and SHOULD run at the platform's background priority.
 - **Night steps** (SHADE-5) need no terrain computation where SHADE-5 decides every cell, and are then ready at once.
 - **Stop:** only the day of the selected date and the visible area is computed. A day's computation MUST stop when the overlay is switched off, another date or shade resolution is selected, or the camera rests on another area. Stopped days keep their computed steps (SHADE-13).
 - **Leaving the app** MUST NOT discard computed steps. The computation continues in the background as far as the platform allows, and on return it resumes with the steps not computed yet (AND-8, IOS-7, WEB-8).
 - **Progress:** the time tape's strip and its percentage show which steps are computed (TIME-14, TIME-17).
 
-**SHADE-13 Computed days kept.** The app MUST keep computed days, also partly computed ones, while it runs, each for its visible area, date and resolution (cell size and step). A visible area is the same only as DOM-13 defines; after a camera move SHADE-14 applies. When a kept day is selected again, its computed steps MUST be shown without being computed again (PERF-11), and only its missing steps are computed, the selected time first. When the app drops days to stay within its memory budget, beyond the minimum that PERF-11 requires, it MUST drop the least recently used first and never the day being shown. A kept day with unknown cells MUST be computed anew when it is selected while the network is available, and after a reconnect while it is shown; a tile that failed for it is requested again only as NET-10 allows. Kept days need not survive an app restart.
+**SHADE-13 Computed days kept.** The app MUST keep computed days, also partly computed ones, while it runs, each for its visible area, date and resolution (cell size and step). A visible area is the same only as DOM-13 defines; after a camera move SHADE-14 applies. When a kept day is selected again, its computed steps MUST be shown without being computed again (PERF-11), and only its missing steps are computed, the selected time first. Beyond PERF-11's minimum, which days are kept is the agent's, but the day being shown MUST NOT be dropped. A kept day with unknown cells MUST be computed anew when it is selected while the network is available, and after a reconnect while it is shown; a tile that failed for it is requested again only as NET-10 allows. Kept days need not survive an app restart.
 
-**SHADE-14 Reusing results after a camera move.** When the camera rests on a new visible area that overlaps the area of a kept day of the same date, resolution and map zoom, the app MUST compute, at each step that kept day has, only the parts of the new area it does not cover, and show the kept day's cells in the rest. Reused cells MUST meet every requirement of 3.7 for the new area, with two allowances: their sun position is that of their own computed area (SHADE-2), and their data resolution is that of the map zoom they were computed for. Where a kept day covers less than a quarter of the new area, the app MAY compute every step whole instead, and where a step of it was already combined from two earlier days, that step (C.3). Results computed at a lower map zoom (before the user zoomed in) MUST NOT be reused; results from up to one level higher (the user zoomed out) SHOULD be reused in the same way. While the network is available, results with unknown cells MUST NOT be reused. Every step of the new day MUST cover the whole new visible area, without gaps or doubled tint where reused and new parts meet; a shadow edge crossing that seam stays continuous to within one cell. Budget: PERF-10. The debug box shows the share of the area taken from an earlier day (DEBUG-6, `Reused`).
+**SHADE-14 Reusing results after a camera move.** To meet PERF-10, when the camera rests on a new visible area, the app MAY show cells of kept days (SHADE-13) of the same date and resolution in the new area instead of computing them again. Reused cells MUST meet every requirement of 3.7 for the new area, with two allowances: their sun position is that of their own computed area (SHADE-2), and their data resolution is that of the map zoom they were computed for. Results computed at a lower map zoom (before the user zoomed in) MUST NOT be reused, nor, while the network is available, results with unknown cells. Every step of the new day MUST cover the whole new visible area, without gaps or doubled tint where reused and new parts meet; a shadow edge crossing that seam stays continuous to within one cell. The debug box shows the share of the area taken from an earlier day (DEBUG-6, `Reused`).
 
-**SHADE-15 Shade resolution.** The overlay MUST use the cell size and step of the `Shade resolution` selected at the time (SET-10):
+**SHADE-15 Shade resolution.** The overlay MUST use the cell size and step of the `Shade resolution` selected at the time (SET-5):
 
 | `Shade resolution` | `Sun & shade` cell | `Sun & shade` step |
 | --- | --- | --- |
@@ -786,21 +760,21 @@ Web: none of this section applies (WEB-3, STORE-6).
 
 **OFF-8 Download estimate (apps only).** For an area that can be downloaded, the line below the button MUST read `<w> × <h> km, <m> map tiles and <d> elevation tiles, about <t> min`, where:
 
-- `<w>` is (east − west) · 111.19 km · cos((south + north) / 2), and `<h>` is (north − south) · 111.19 km, each in km with one decimal, rounded half up (DOM-3);
+- `<w>` is the area's width at its middle latitude and `<h>` its height, on the sphere of DOM-3, each in km with one decimal, within ±1 %;
 - `<m>` and `<d>` are the numbers of map tiles (OFF-9) and elevation tiles (OFF-10) of the region, stored or not;
 - `<t>` is the larger of `<m>` and `<d>` divided by 5 requests per second (NET-5), in minutes, rounded up.
 
-The values of a 400 × 850 pt view at zoom 11 around Lauterbrunnen are among Appendix B's regression values.
+Appendix C.4 gives the first implementation's values for a 400 × 850 pt view at zoom 11 around Lauterbrunnen.
 
-**OFF-9 Region contents: map tiles (apps only).** A region MUST contain every OpenTopoMap tile at tile zooms 6 to 17 that intersects the area's rectangle: at tile zoom n, the columns and rows (DOM-6) from the tile of the north-west corner to the tile of the south-east corner, inclusive, with latitudes clamped to the limit of DOM-2 and columns and rows to 0 … 2^n − 1. The tiles actually downloaded MAY differ in number from this set by ±2 %, for tiles touching the area's edges. Counts for a fixed area are among Appendix B's regression values.
+**OFF-9 Region contents: map tiles (apps only).** A region MUST contain every OpenTopoMap tile at tile zooms 6 to 17 that intersects the area's rectangle: at tile zoom n, the columns and rows (DOM-6) from the tile of the north-west corner to the tile of the south-east corner, inclusive, with latitudes clamped to the limit of DOM-2 and columns and rows to 0 … 2^n − 1. The tiles actually downloaded MAY differ in number from this set by ±2 %, for tiles touching the area's edges. Appendix C.4 gives the first implementation's counts for a fixed area.
 
-**OFF-10 Region contents: elevation tiles (apps only).** A region MUST contain every Mapterhorn tile that intersects the area's rectangle extended on every side by the margin of its zoom: 1.5 km at zooms 14 and 13, 6 km at 12, 25 km at 11 and 150 km at 10. A margin of m extends the latitudes by m / 111.19 km degrees, clamped to the limit of DOM-2, then the longitudes by m / (111.19 km · cos φ) degrees, clamped to ±180°, where φ is the extended rectangle's latitude farthest from the equator. Tiles are counted as in OFF-9, with the same ±2 % allowance.
+**OFF-10 Region contents: elevation tiles (apps only).** A region MUST contain every Mapterhorn tile that intersects the area's rectangle extended north and south by the margin of its zoom, and east and west by at least that margin at every latitude of the extended rectangle (on the sphere of DOM-3; clamped to the limit of DOM-2 and to ±180°). The margin is 1.5 km at zooms 14 and 13, 6 km at 12, 25 km at 11 and 150 km at 10. Tiles are counted as in OFF-9, with the same ±2 % allowance.
 
 **OFF-11 Complete region (apps only).** A region is complete when every one of its tiles, map and elevation, is stored or known not to be published (HTTP 404, NET-9). A region MUST NOT be shown or used as complete while any of its tiles could not be obtained for another reason.
 
 **OFF-12 Starting a download (apps only).** Tapping the enabled `Download visible area` MUST add a region for the area to the top of the region list and start its download. The button MUST then be disabled, with the line `Added to the list below.`, until the Offline page is opened again; after that the same area can be added again as a new region. Only one region MUST download at a time; a region added while another one downloads MUST wait, and regions download in the order they were added. A tile already stored MUST become part of the region without a request, whatever its age; it is revalidated when it is used online (OFF-21). Apart from OFF-7, the size of an area MUST NOT be limited, and a download MUST start without checking the free storage; low storage pauses it (OFF-16).
 
-**OFF-14 Background download (apps only).** A region download MUST continue while the app is in the background or the screen is off (iOS: as far as the platform allows, IOS-5), and MUST use any network connection, mobile data included, without asking. While it runs, a notification MUST show the title `Downloading offline map`, the progress `<p> %` of the region being downloaded (OFF-15) and a progress bar; it MUST make no sound when the progress changes, and MUST disappear when no region is left to download. Where the platform requires a permission for this notification, the app MUST ask for it when the user starts a download while it is not granted; after a refusal the download MUST still run, without a notification. Exception: the iOS app shows no notification during a download and asks for no permission for it (IOS-5).
+**OFF-14 Background download (apps only).** A region download MUST continue while the app is in the background or the screen is off (iOS: as far as the platform allows, IOS-5), and MUST use any network connection, mobile data included, without asking. While any region downloads, an ongoing, silent progress notification of the platform MUST show the title `Downloading offline map` and the progress `<p> %` of the region being downloaded (OFF-15). Where the platform requires a permission for this notification, the app MUST ask for it when the user starts a download while it is not granted; after a refusal the download MUST still run, without a notification. Exception: the iOS app shows no notification during a download and asks for no permission for it (IOS-5).
 
 **OFF-15 Progress (apps only).** A region's progress is the number of its tiles that are stored or known missing, divided by the number of its tiles, map and elevation together, in percent, rounded down; 0 % before the number of tiles is known. It MUST show 100 % only when the region is complete. The region list and the notification show the same progress.
 
@@ -818,7 +792,7 @@ The values of a 400 × 850 pt view at zoom 11 around Lauterbrunnen are among App
 - `Incomplete (<p> %) · waiting for network` for the next region to download (the oldest one not complete) while the device is offline (DOM-29), also before its download has started.
 - `Incomplete (<p> %) · waiting for storage` for the next region to download while its download is paused, or cannot start, because the device's storage is low, also before its download has started.
 
-**OFF-19 Delete a region (apps only).** Tapping a region's delete button MUST open a confirmation dialog reading `Delete the offline region <name>?`, with `<name>` as in the entry, and the buttons `Delete` and `Cancel`. `Cancel`, a tap outside the dialog and the platform's back navigation MUST close it and leave the region unchanged. `Delete` MUST remove the region from the list at once (in the next frame) and stop its download if it runs; no further request MUST be made for it, and the next waiting region then starts. A deletion interrupted by the end of the app's process MUST be completed at the next start; the region does not come back.
+**OFF-19 Delete a region (apps only).** Tapping a region's delete button MUST open a confirmation dialog reading `Delete the offline region <name>?`, with `<name>` as in the entry, and the buttons `Delete` and `Cancel`. Every way of closing it other than `Delete` MUST leave the region unchanged. `Delete` MUST remove the region from the list at once (in the next frame) and stop its download if it runs; no further request MUST be made for it, and the next waiting region then starts. A deletion interrupted by the end of the app's process MUST be completed at the next start; the region does not come back.
 
 **OFF-20 Shared tiles survive (apps only).** Deleting a region MUST NOT remove any tile that another region uses; such tiles stay in that region. The deleted region's other tiles MUST become browsed tiles with their last use unchanged, which the browsed limit then trims, least recently used first (STORE-2).
 
@@ -830,7 +804,7 @@ The values of a 400 × 850 pt view at zoom 11 around Lauterbrunnen are among App
 
 **OFF-23 Offline use of a region (apps only).** Without network, inside the area of a complete region, the app MUST work as online: the map MUST show no blank tile at map zooms 5 to 17; the altitude MUST be known wherever it is known online; horizon profiles MUST be complete wherever they are complete online; the overlay MUST show the same state for every cell as online, at map zoom 11 or more.
 
-**OFF-24 Clear browsed tiles (apps only).** The button `Clear browsed tiles` in the Settings page's Storage section MUST remove, without asking for confirmation, every browsed map and elevation tile, including the records of unpublished browsed elevation tiles. Region tiles MUST be kept. The line below the button MUST then read `Browsed tiles cleared`, or, when some browsed tiles could not be removed, `Browsed tiles could not be cleared`; the other browsed tiles are removed all the same and stay removed.
+**OFF-24 Clear browsed tiles (apps only).** The button `Clear browsed tiles` in the Settings page's Storage section MUST remove, without asking for confirmation, every browsed map and elevation tile, including the records of unpublished browsed elevation tiles. Region tiles MUST be kept. The line below the button MUST then read `Browsed tiles cleared`, or, when some browsed tiles could not be removed, `Browsed tiles could not be cleared`; the other browsed tiles are removed all the same and stay removed. The line MUST stay until the user leaves the Settings page.
 
 **OFF-25 No clearing while regions download (apps only).** While any region is not complete (downloading, waiting or incomplete), `Clear browsed tiles` MUST be disabled and the line below it MUST read `Not available while a region is downloading`; the button is enabled once every region is complete, also while the page is shown. When the Settings page opens, until the regions' state is known, the button MUST be disabled without that line.
 
@@ -871,7 +845,7 @@ While access is refused for good, every tap MUST show that notice again (the pla
 
 **LOC-7 Access changed outside the app.** The app MUST read the current location access at each tap of the location button and each time it returns to the foreground. When the user allowed access in the system settings meanwhile, the position dot MUST appear once a position arrives, without a further tap, and the note of SET-8 MUST disappear.
 
-**LOC-8 Notices.** The notices of this section MUST be shown as UI-22 specifies. Each has one text and the button `Settings`. A notice MUST disappear when its button is tapped, when it is swiped away sideways, or 10 s (±1 s) after it appeared; while the platform's screen reader is on, it stays until its button is tapped, it is swiped away or another notice replaces it (WCAG 2.2.1). A new notice MUST replace the one shown instead of waiting behind it. Web: a browser does not report a screen reader, so the website keeps the 10 s limit; its notices have no button (WEB-13) and are announced as status messages (UI-46).
+**LOC-8 Notices.** The notices of this section MUST be transient, non-blocking messages that follow the platform's conventions, shown as UI-22 specifies, each with one text and the action `Settings`. A notice MUST stay at least 8 s unless the user uses its action or dismisses it; while a screen reader is on, where the platform can tell, it MUST stay until the user does so or another notice replaces it (WCAG 2.2.1). A new notice MUST replace the one shown instead of waiting behind it. Web: the notices have no action (WEB-13) and are announced as status messages (UI-46).
 
 **LOC-9 Approximate location.** When only approximate access is allowed, the dot and its accuracy circle MUST be drawn as for any position, with the accuracy the device reports. Each tap of the location button with location on MUST then also show the notice `Approximate location only. Allow precise location for your exact position.`, after the centring when the button is ready; its `Settings` opens the app's page in the system settings.
 
@@ -879,19 +853,19 @@ While access is refused for good, every tap MUST show that notice again (the pla
 
 **LOC-11 Position dot.** While location access is allowed and the map screen is visible, the map MUST show the device's latest position as a dot at that position (±0.0001°), with a translucent circle around it whose radius is the position's reported horizontal accuracy (±10 %). A position whose accuracy is not reported MUST be drawn without a circle (apps only: browsers always report an accuracy). Before any position is known, no dot MUST be drawn. A fresh position MUST be drawn in red, an old one in grey (LOC-12), in the colours of UI-34 and the stacking order of UI-11. The dot MUST NOT show a direction (no heading arrow, no compass).
 
-**LOC-12 Fresh and old positions.** A position is **fresh** when it was received while the map screen was visible, at most 30 s (±1 s) ago. Any other position is **old**: the device's last known position from before the map screen was shown (app launch, or return from a page), or a position received more than 30 s ago. The next fresh position MUST turn the dot back to red, at the new position. Time in the background MUST NOT make a position old: a position that was fresh when the app went to the background is still fresh when the map screen returns, and turns old at the latest 30 s (±1 s) after the return unless a new position arrives first.
+**LOC-12 Fresh and old positions.** A position is **fresh** when it was received while the map screen was visible, at most F ago, F being a time from 20 s to 60 s that the agent chooses (PROJ-14). Any other position is **old**: the device's last known position from before the map screen was shown (app launch, or return from a page), or a position received more than F ago. The next fresh position MUST turn the dot back to red, at the new position. Time in the background MUST NOT make a position old: a position that was fresh when the app went to the background is still fresh when the map screen returns, and turns old at the latest F after the return unless a new position arrives first.
 
 **LOC-13 Centre on the position.** A tap of the location button in the ready state MUST move the map so that its centre is the latest fresh position (±0.0001°), keeping the zoom level (±0.01). The move happens at once (UI-52). Apart from such a tap, the map MUST move to the position only once after launch when `Start at` is `My location` (MAP-5); a new position MUST never move the map by itself.
 
 **LOC-14 Wait for a position.** The waiting state (LOC-3) MUST last without a time limit and without a timeout message until a fresh position arrives; the button then shows ready, and the map MUST NOT move (a second tap centres it). A tap that ends the waiting MUST NOT move the map; position updates continue and the dot is still drawn. Location access found withdrawn also ends it (LOC-3). The waiting state MUST survive rotations and page visits (UI-3, UI-6).
 
-**LOC-15 Updates only while visible.** The app MUST receive position updates only while the map screen is visible, at most one per second, requested at the platform's highest accuracy (satellite positioning, plus network-based positions when available). It MUST stop them when the app goes to the background, when the screen turns off and when a page (Settings, Offline, Search) replaces the map, and MUST resume them when the map screen is visible again. Positions MUST also be received without any network connection (satellite positioning alone).
+**LOC-15 Updates only while visible.** The app MUST receive position updates only while the map screen is visible, at most one per second, at an accuracy fit for a hiker's position, satellite positioning included. It MUST stop them when the app goes to the background, when the screen turns off and when a page (Settings, Offline, Search) replaces the map, and MUST resume them when the map screen is visible again. Positions MUST also be received without any network connection (satellite positioning alone).
 
 Platform differences: AND-4, AND-5, IOS-4, WEB-2 and WEB-13.
 
 ### 3.10 Place search
 
-**SRCH-1 Search entry.** The search pill (MAP-9) MUST show a search icon to the left of the coordinates (size and place in UI-14 and UI-17, symbol in UI-37). Icon and coordinates together MUST be one touch target; a tap anywhere on it MUST open the search page, online and offline.
+**SRCH-1 Search entry.** The search pill (MAP-9) MUST show a search icon to the left of the coordinates (place in UI-12, UI-14 and UI-17, symbol in UI-37). Icon and coordinates together MUST be one touch target; a tap anywhere on it MUST open the search page, online and offline.
 
 **SRCH-3 Search page.** The search page MUST fill the window as UI-26 specifies, with the elements and layout of UI-31. The search field's placeholder MUST be `Search places or coordinates`; its clear button, shown while the field is not empty, empties it. While the list shows at least one entry, it MUST end with the attribution line `Search: Photon by komoot, © OpenStreetMap contributors`, in which `Photon` links to https://photon.komoot.io/ and `OpenStreetMap` to https://www.openstreetmap.org/copyright. The About section credits Photon as ABOUT-2 specifies.
 
@@ -902,7 +876,7 @@ Platform differences: AND-4, AND-5, IOS-4, WEB-2 and WEB-13.
 1. Field empty or only spaces: no entries.
 2. Text recognised as coordinates (SRCH-22): the coordinates entry only (SRCH-25), no request.
 3. Otherwise, at once: the saved matches (SRCH-19).
-4. Then, only while online and when the normalized text (SRCH-8) has at least 3 characters (spaces between words count): 300 ms (±50 ms) after the change, unless a further change comes first, the entries of a reusable saved answer (SRCH-21), or else a request to Photon, whose answer's entries replace the saved matches (SRCH-17).
+4. Then, only while online and when the normalized text (SRCH-8) has at least 3 characters (spaces between words count): once the text has not changed for a pause from 250 ms to 1 s that the agent chooses (PROJ-14), the entries of a reusable saved answer (SRCH-21), or else a request to Photon, whose answer's entries replace the saved matches (SRCH-17).
 
 Each change MUST cancel the handling of the previous one, including a request in progress, whose answer MUST NOT be shown; so at most one request is in progress (NET-5). A failed request MUST NOT be retried (NET-10).
 
@@ -913,7 +887,7 @@ Each change MUST cancel the handling of the previous one, including a request in
 | Field empty or only spaces | none | `Offline · showing saved places` when offline, else none | no |
 | Coordinates | the coordinates entry | `Offline · showing saved places` when offline, else none | no |
 | Name text, right after the change | saved matches | `Offline · showing saved places` when offline, else none | only when offline and there is no saved match |
-| Online, 3 characters or more, 300 ms after the change, reusable saved answer | the saved answer's entries | none | when the answer has no entries (no result left after SRCH-11) |
+| Online, 3 characters or more, after the pause of SRCH-5, reusable saved answer | the saved answer's entries | none | when the answer has no entries (no result left after SRCH-11) |
 | Online, request in progress | saved matches | `Searching…` | no |
 | Request answered | the answer's entries | none | when the answer has no entries (no result left after SRCH-11) |
 | Request failed (NET-6, NET-9) | saved matches | `Search unavailable · showing saved places` | when there is no saved match |
@@ -927,7 +901,7 @@ Examples:
 
 - ` Eiger  ` with the crosshair at 46.6863° N, 7.8632° E → `https://photon.komoot.io/api/?q=eiger&lat=46.7&lon=7.9&limit=10`.
 - `Blüemlisalp  Hütte` → the decoded `q` is `blüemlisalp hütte`; the URL holds `q=bl%C3%BCemlisalp%20h%C3%BCtte`.
-- Crosshair at 32.65° S, 70.65° W → `lat=-32.6&lon=-70.6`.
+- Crosshair at 32.68° S, 70.62° W → `lat=-32.7&lon=-70.6`.
 
 **SRCH-11 Results of an answer.** The app MUST read Photon's results in their order. From each it uses: `name`, `street`, `housenumber`, `osm_type` with `osm_id` (together the place's key, e.g. `N31664302`), `osm_key`, `osm_value`, `type`, `city`, `county`, `state`, `countrycode`, the position (longitude, latitude) and, when present, `extent` (west, north, east, south). Empty or blank values count as missing. A result MUST be left out when it has neither a name nor a street, or when its latitude is beyond the Web-Mercator limit (DOM-2). Every kind of place is listed (peaks, huts, lakes, settlements, stations, streets, addresses and any other).
 
@@ -952,7 +926,7 @@ Example: the Eiger (`natural=peak`, city Grindelwald, state Bern/Berne, country 
 
 Examples: 4 m → `0 m`; 168.7 m → `170 m`; 996 m → `1.0 km`; 1497 m (REF-80) → `1.5 km`; 9960 m → `10 km`; 16 249 m (REF-80) → `16 km`.
 
-**SRCH-16 Merged duplicates.** Going through the entries in the order SRCH-17 or SRCH-19 gives, an entry MUST be left out when an entry already kept has the same name, ignoring case and accents as SRCH-18 compares, and lies at most 250 m from it (great-circle distance, DOM-3). The kept entry keeps its own label, position and distance.
+**SRCH-16 Merged duplicates.** Going through the entries in the order SRCH-17 or SRCH-19 gives, an entry MUST be left out when an entry already kept has the same name, ignoring case and accents as SRCH-18 compares, and lies within a radius from 200 m to 500 m of it that the agent chooses (PROJ-14; great-circle distance, DOM-3). The kept entry keeps its own label, position and distance.
 
 **SRCH-17 Entries of an answer.** When the answer for the current text arrives, or its saved answer is reused, the list MUST show that answer's entries instead of the saved matches: merged going through them in Photon's order (so that the duplicate kept is Photon's first), at most 10, then sorted by distance from the crosshair (the distance itself, not its rounded text), nearest first; entries at equal distance keep Photon's order.
 
@@ -977,7 +951,7 @@ Example: crosshair at 46.6863° N, 7.8632° E; Photon answers `eig` with these 1
 
 **SRCH-19 Saved matches while typing.** The saved matches of a text that is not coordinates MUST be the saved places (SRCH-20) of any age whose title matches it (SRCH-18): sorted by distance from the crosshair, nearest first, then merged (SRCH-16), at most 10. They are listed at once after every change of the text (SRCH-5).
 
-**SRCH-20 Saved places and saved answers.** Every result Photon returns MUST be saved on the device as a saved place, with its key, title, type label, place, region, country code, position, area (extent) and the time it was received. A place Photon returns again MUST replace its saved copy, so that each OpenStreetMap object is saved once. Every answer MUST be saved too, empty answers included and whether or not it is shown, with its normalized text, its rounded crosshair (SRCH-8), the time it arrived and its places' keys in Photon's order. Saved places and saved answers are stored (STORE-1) until the user clears them (SRCH-29). Typed coordinates MUST NOT be saved.
+**SRCH-20 Saved places and saved answers.** Every result Photon returns MUST be saved on the device as a saved place, and every answer as a saved answer, empty answers included and whether or not it is shown, with what SRCH-17, SRCH-19, SRCH-21 and SRCH-28 need to show them later, also offline, and nothing more. A place Photon returns again MUST replace its saved copy, so that each OpenStreetMap object is saved once. Saved places and saved answers are stored (STORE-1) until the user clears them (SRCH-29). Typed coordinates MUST NOT be saved.
 
 **SRCH-21 Reuse of saved answers.** While online, a saved answer MUST be reused when its normalized text and its rounded crosshair equal those of the current search and it arrived less than the `Reuse searches for` period ago (SET-15, NET-8): its entries are shown as for an answer (SRCH-17), at the time step 4 of SRCH-5 gives, without a request. A saved answer of that age or older MUST NOT be shown; a new request is sent instead, and its answer replaces the saved one. Offline, no saved answer is used.
 
@@ -1022,7 +996,7 @@ Examples:
 - Map 400 × 800 pt at zoom 12; the user chooses an entry at 46.0° N, 8.0° E whose area is 45.5° to 46.5° N and 7.5° to 8.5° E → centre 46.0° N, 8.0° E (±0.0001°), zoom 8.14 (±0.01).
 - Map 400 × 800 pt at zoom 12; an entry at 17.0° S, 179.5° E whose area, 17.5° to 16.5° S, crosses the 180° meridian, so that its west edge 179.0° E lies east of its east edge 179.0° W → dx is 0.9958 (the distance to the east edge spans almost the whole world), and the zoom is 5 (±0.01).
 
-**SRCH-29 Clear saved places.** The button `Clear saved places` on the Settings page (its place in SET-2) MUST remove every saved place and every saved answer, without asking for confirmation, and the Settings page MUST then show `Saved places cleared` below the button. When the removal fails, the page MUST show `Saved places could not be cleared. Try again.` in the same place instead, and the button stays enabled. Map and elevation tiles, regions and settings MUST be kept. The line stays as SET-16 specifies.
+**SRCH-29 Clear saved places.** The button `Clear saved places` on the Settings page (its place in SET-2) MUST remove every saved place and every saved answer, without asking for confirmation, and the Settings page MUST then show `Saved places cleared` below the button. When the removal fails, the page MUST show `Saved places could not be cleared. Try again.` in the same place instead, and the button stays enabled. Map and elevation tiles, regions and settings MUST be kept. The line MUST stay until the user leaves the Settings page.
 
 Platform differences: AND-9, IOS-8, NET-2, WEB-9, WEB-10, WEB-14 and WEB-22.
 
@@ -1032,13 +1006,13 @@ Platform differences: AND-9, IOS-8, NET-2, WEB-9, WEB-10, WEB-14 and WEB-22.
 
 **SET-1 Settings button.** The map screen MUST show a Settings button with the `settings` gear icon and the accessible label `Settings`, placed as UI-14 and UI-17 specify. Tapping it MUST open the Settings page. Leaving the Settings page MUST return to the map as UI-2 and UI-3 specify.
 
-**SET-2 Settings page.** The Settings page (UI-26, UI-27) MUST show, in the apps, first the entry `Offline maps` (OFF-4), then the sections `Display`, `Map`, `Calculation`, `Storage`, `Debug` and `About`, in this order, each with the entries of the table under SET-5, in their order. Every entry MUST show its current value. The page MUST keep its scroll position across a screen rotation and when it is shown again after the `Custom resolution` page or the Offline page.
+**SET-2 Settings page.** The Settings page (UI-26, UI-27) MUST show, in the apps, first the entry `Offline maps` (OFF-4), then the sections `Display`, `Map`, `Calculation`, `Storage`, `Debug` and `About`, in this order, each with the entries of the table under SET-5, in their order. Every entry MUST show its current value. The page MUST keep its scroll position when it is shown again after the `Custom resolution` page or the Offline page (across a rotation: UI-6).
 
-**SET-3 Choice entries.** `Coordinates`, `Start at`, `Shade resolution`, `Browsed tiles limit` and `Reuse searches for` are choice entries (UI-27) that show the selected option's text. Tapping one MUST open the choice dialog (UI-28) listing every option in the order of the table under SET-5, with the selected one marked. Tapping a row MUST select that option, apply it at once and close the dialog; the dialog has no OK button. Its `Cancel` button, a tap outside the dialog and the platform's back navigation MUST close it without a change.
+**SET-3 Choice entries.** `Coordinates`, `Start at`, `Shade resolution`, `Browsed tiles limit` and `Reuse searches for` are choice entries (UI-27) that show the selected option's text. Tapping one MUST open its choice dialog (UI-28), a single choice that follows the platform's conventions, listing every option in the order of the table under SET-5, with the selected one marked. Choosing an option MUST select it and apply it at once, with no further confirmation; every other way of leaving the choice MUST change nothing.
 
-**SET-4 Switch entries.** `Keep screen on` and the four debug switches are switch entries (UI-27); a tap anywhere on the row toggles the switch.
+**SET-4 Switch entries.** `Keep screen on` and the four debug switches are switch entries (UI-27).
 
-**SET-5 Changes take effect at once.** A change of any setting MUST take effect as soon as it is made (for the opacity slider: when the user lets go of it; for `Custom resolution`: when its page is left, SET-12), without restarting the app and without leaving the Settings page.
+**SET-5 Changes take effect at once.** A change of any setting MUST take effect as soon as it is made (`Overlay opacity` at the latest when the user lets go of the slider, SET-9; `Custom resolution` when its page is left, SET-12), without restarting the app and without leaving the Settings page.
 
 The Settings page's entries, in order, with the settings' allowed values and defaults:
 
@@ -1048,12 +1022,12 @@ The Settings page's entries, in order, with the settings' allowed values and def
 | `Display` | `Keep screen on` | off, on | off | SET-7 |
 | `Map` | `Start at`, with its note when shown | `Last view`, `My location`, `Alps overview` | `Last view` | SET-8 |
 | `Map` | `Overlay opacity` | 20 % to 90 % in steps of 10 % | 60 % | SET-9 |
-| `Calculation` | `Shade resolution` | `Fast`, `Normal`, `Detailed`, `Custom` | `Normal` | SET-10 |
+| `Calculation` | `Shade resolution` | `Fast`, `Normal`, `Detailed`, `Custom` | `Normal` | SHADE-15 |
 | `Calculation` | `Custom resolution`, only while `Custom` is selected | two values (SET-11) | the values of `Normal` | SET-11 |
 | `Storage` | `Browsed tiles limit` and its note (apps only) | `128 MiB`, `256 MiB`, `512 MiB`, `1024 MiB`, `2048 MiB` | `512 MiB` | SET-13 |
-| `Storage` | the button `Clear browsed tiles` and its status line (apps only) | – | – | SET-14 |
+| `Storage` | the button `Clear browsed tiles` and its status line (apps only) | – | – | OFF-24, OFF-25 |
 | `Storage` | `Reuse searches for` and its note | `1 hour`, `1 day`, `7 days`, `30 days`, `365 days` | `30 days` | SET-15 |
-| `Storage` | the button `Clear saved places` and its status line | – | – | SET-16 |
+| `Storage` | the button `Clear saved places` and its status line | – | – | SRCH-29 |
 | `Debug` | the switches `Timings`, `Tiles`, `Day state`, `Agreement check` | off, on (each) | off | DEBUG-1 |
 | `About` | the version, the licence, the attributions and the credits | – | – | ABOUT-2 |
 
@@ -1067,11 +1041,9 @@ The Settings page's entries, in order, with the settings' allowed values and def
 
 **SET-8 Start at.** `Start at` MUST set the view the map shows at launch (MAP-5). Selecting `My location` while location access is not allowed MUST ask for access as LOC-6 specifies. While `My location` is selected and access is not allowed, the page MUST show below `Start at` the note `Location access is off: the map opens at the last view.`; access MUST be checked again whenever the Settings page returns to the foreground (LOC-7).
 
-**SET-9 Overlay opacity.** `Overlay opacity` is a slider entry (UI-27) with one position per allowed value, its value shown as `<n> %`. While the user drags, the value text MUST follow the slider; the new opacity MUST be stored and applied when the user lets go. Its effect is specified in SHADE-8, UI-34 and PERF-17.
+**SET-9 Overlay opacity.** `Overlay opacity` is a slider entry (UI-27) with one position per allowed value, its value shown as `<n> %`. While the user drags, the value text MUST follow the slider; the new opacity MUST be stored and shown on the map at the latest when the user lets go. Its effect is specified in SHADE-8 and UI-34.
 
 #### Calculation
-
-**SET-10 Shade resolution.** `Shade resolution` MUST set the cell size and step of the overlay: the presets' values and what a change does are specified in SHADE-15 (DOM-28); `Custom` takes the values of `Custom resolution` (SET-11).
 
 **SET-11 Custom resolution page.** While `Custom` is selected, the link entry `Custom resolution` MUST be shown directly below `Shade resolution`, and tapping it MUST open the `Custom resolution` page (UI-26, UI-29); while another preset is selected, the entry MUST NOT be shown. The page MUST show these two values:
 
@@ -1082,21 +1054,17 @@ The Settings page's entries, in order, with the settings' allowed values and def
 
 Until the user changes them, the values MUST be the defaults, those of `Normal`. They MUST be kept when another preset is selected and apply again when `Custom` is selected again.
 
-**SET-12 Custom values apply when the page is left.** Changes on the `Custom resolution` page MUST be stored and take effect when the user leaves the page (UI-2); adjusting a slider MUST NOT start a computation. When the values are unchanged on leaving, nothing is recomputed. A screen rotation MUST keep the values being edited without applying them (UI-6). Values not yet applied MAY be lost when the platform ends the app while the page is open; the stored values then stay as they were (UI-7).
+**SET-12 Custom values apply when the page is left.** Changes on the `Custom resolution` page MUST be stored and take effect when the user leaves the page (UI-2); adjusting a slider MUST NOT start a computation. When the values are unchanged on leaving, nothing is recomputed. Values being edited across a rotation or a recreation by the platform: UI-6, UI-7.
 
 #### Storage
 
 **SET-13 Browsed tiles limit (apps only).** `Browsed tiles limit` MUST limit the browsed tiles (OFF-1) as STORE-2 specifies. Below the entry the page MUST show the note `Lowering the limit removes the least recently used browsed tiles now.`
 
-**SET-14 Clear browsed tiles (apps only).** The button `Clear browsed tiles` and its status line MUST act as OFF-24 and OFF-25 specify. The status line MUST stay until the user leaves the Settings page.
-
 **SET-15 Reuse searches for.** `Reuse searches for` MUST set how long a saved search answer is reused (NET-8, SRCH-21). Below the entry the page MUST show the note `A search repeated within this time is answered without a request.`
-
-**SET-16 Clear saved places.** The button `Clear saved places` and its status line MUST act as SRCH-29 specifies. The status line MUST stay until the user leaves the Settings page.
 
 #### Stored settings
 
-**SET-17 Settings kept.** Every setting, the two `Custom resolution` values and the four debug switches, also when changed in quick succession, MUST be kept (STORE-1), together with the last view (MAP-6), whether the panel's details are expanded and whether the first-run hint has been dismissed. They MUST be read before the map is first shown, so that the first map already follows them (PERF-17). Web: the website MUST keep them in the browser's storage for the site, across reloads and later visits in the same browser; clearing the site's data restores every default. When the browser refuses that storage, the website MUST keep working without saving: a change takes effect as usual, and every default applies at the next page load (WEB-10).
+**SET-17 Settings kept.** Every setting, the two `Custom resolution` values and the four debug switches, also when changed in quick succession, MUST be kept (STORE-1), together with the last view (MAP-6), whether the panel's details are expanded and whether the first-run hint has been dismissed. They MUST be read before the map is first shown, so that the first map already follows them. Web: the website MUST keep them in the browser's storage for the site, across reloads and later visits in the same browser; clearing the site's data restores every default. When the browser refuses that storage, the website MUST keep working without saving: a change takes effect as usual, and every default applies at the next page load (WEB-10).
 
 **SET-18 Defaults.** When no value is stored for a setting, its default (table under SET-5) MUST apply; the details are then collapsed, the hint is not dismissed, and there is no last view (DOM-4).
 
@@ -1120,7 +1088,7 @@ Example: the map is shown at any zoom → either the card or the attribution but
 | Version | `Sunshine <version name>` (AND-2, IOS-2, WEB-2) | – |
 | Licence | `Licence: Apache-2.0` (ABOUT-4) | `https://www.apache.org/licenses/LICENSE-2.0` |
 | Map attribution | the map data line of ABOUT-1 | `https://www.openstreetmap.org/copyright` |
-| Elevation attribution | the elevation line of ABOUT-1 | `https://mapterhorn.com/attribution/` (DATA-2) |
+| Elevation attribution | the elevation line of ABOUT-1 | `https://mapterhorn.com/attribution/` (Appendix A) |
 | Search attribution | `Search: Photon by komoot, © OpenStreetMap contributors` | `https://photon.komoot.io/` |
 | Icon credit | `Icons: Material Symbols (Apache License 2.0)` | – |
 | Font credit | `Font: Atkinson Hyperlegible Next and Mono (SIL Open Font License 1.1)` | – |
@@ -1133,9 +1101,7 @@ Example: the map is shown at any zoom → either the card or the attribution but
 
 **DEBUG-2 Debug box.** While at least one debug switch is on, the map screen MUST show the debug box (UI-21); while every switch is off, it MUST NOT be shown. It MUST show the lines of the groups switched on, in the order `Timings`, `Tiles`, `Day state`, `Agreement check`, and within each group in the order of DEBUG-4 to DEBUG-7, one value per line.
 
-**DEBUG-3 Values and formats.** Each line MUST show the value of the most recent computation of its kind since launch, and `–` before the first. Values MUST be recorded whether or not the box is shown, so that switching a group on shows the latest values at once; they are not kept across restarts. A duration below 10 s reads `<n> ms` in whole milliseconds, rounded down; from 10 s, `<s> s` in seconds with one decimal, rounded half up.
-
-Example: every switch on, before any computation → the box reads, line by line: `Horizon –`, `Sun periods –`, `Grid –`, `Day –`, `Grid tiles –`, `Horizon tiles –`, `Memory –`, `Day –`, `Area –`, `Reused –`, `Shown –`, `Cache –`, `Agreement –`.
+**DEBUG-3 Values and formats.** Each line MUST show the value of the most recent computation of its kind since launch, and `–` before the first. Values MUST be recorded whether or not the box is shown, so that switching a group on shows the latest values at once; they are not kept across restarts. Durations are shown in ms or s, readable at a glance.
 
 **DEBUG-4 Timings group.** `Timings` MUST show these four lines:
 
@@ -1144,37 +1110,28 @@ Example: every switch on, before any computation → the box reads, line by line
 - `Grid <t>, image <t>`: the last `Sun & shade` overlay computed for the selected time: the sun/shade grid and drawing its image;
 - `Day <n> steps (<m> night) <t>`: the last `Sun & shade` day computed to its end: its number of steps, how many of them are overlay night steps (SHADE-5), and its duration.
 
-**DEBUG-5 Tiles group.** `Tiles` MUST show these three lines about elevation tiles:
+**DEBUG-5 Tiles group.** `Tiles` MUST show these lines about elevation tiles, as far as the implementation can tell:
 
-- `Grid tiles <n>: <k> kept, <c> memory, <d> disk, <w> network, <u> unavailable`: the elevation tiles of the last `Sun & shade` grid (all parts of one step together), by where each came from; `<n>` is their sum;
-- `Horizon tiles <n>: <c> memory, <d> disk, <w> network, <u> unavailable`: the same for the last horizon profile of the selected location;
-- `Memory <n> of <max> tiles`: the elevation tiles the app holds in memory now, and the most it holds.
+- `Grid tiles`, then the number of elevation tiles of the last `Sun & shade` grid (all parts of one step together) and how many of them came from the network, from storage on the device (apps only) and from memory, and how many were unavailable (missing, offline or failed);
+- `Horizon tiles`, then the same for the last horizon profile of the selected location;
+- `Memory`, then the memory that the elevation tiles kept in memory take now, if the implementation keeps tiles in memory between uses.
 
-The sources are: `kept`, still held from the previous grid of an overlapping area; `memory`, from the app's tiles in memory; `disk`, from the tiles stored on the device; `network`, fetched from Mapterhorn; `unavailable`, could not be had (missing, offline or failed). The counts are diagnostics: under concurrent loads a tile MAY be counted as `memory` instead of `disk` or `network`.
-
-**DEBUG-6 Day state group.** `Day state` MUST show these five lines about the `Sun & shade` day:
+**DEBUG-6 Day state group.** `Day state` MUST show these lines about the `Sun & shade` day:
 
 - `Day <c>/<n> steps, <cell> pt / <step> min`: its computed steps of all its steps, its cell size and its step;
 - `Area <w>×<h> pt, zoom <z>`: its area's width and height in whole pt, and its map zoom with one decimal, each rounded half up;
-- `Reused <p> %`: the share of its area covered by a reused earlier day of the same date and resolution (SHADE-14), in whole percent, rounded half up; `Reused 0 %` when no earlier day is reused;
-- `Shown <source>`: where the shown `Sun & shade` overlay comes from: `own day` (the day of the visible area), `earlier day` (an earlier computed day overlapping the screen, shown while the own day lacks the selected time) or `previous overlay` (the overlay shown before, kept while the new one is computed); `Shown –` while no `Sun & shade` overlay is shown;
-- `Cache <n> days, <m> of <max> MiB`: the computed days the app holds for reuse, their size and the most it holds, in whole MiB rounded half up.
+- `Reused <p> %`: the share of its area covered by cells reused from earlier days (SHADE-14), in whole percent, rounded half up; `Reused 0 %` when nothing is reused;
+- `Cache`, then the number of computed days kept (SHADE-13) and, as far as the implementation can tell, the memory they take.
 
-Example: after a half-screen pan whose earlier day covers half of the new area → `Reused 50 %` (±2 %).
-
-**DEBUG-7 Agreement check.** While `Agreement check` is on, 3 s after a `Sun & shade` overlay is shown and as long as it stays shown, the app MUST check 50 of its cells, chosen at random over its area, against the point tracer: the sunshine at an instant (sun, shade or unknown) at the cell's sample point, at the overlay's time, with the sun position of the centre of the area that cell was computed for, is compared with the cell's state. A check starts 3 s after the later of the overlay being shown and the check being switched on, while both hold; returning to the map screen from a page does not start a new check of the same overlay. A cell whose horizon profile cannot be computed is skipped. The line MUST read `Agreement …` while checking, then `Agreement <a> of <n> cells (<p> %)`, where `<n>` ≤ 50 is the number of cells checked, `<a>` how many agree, and `<p>` = a × 100 / n rounded down (`0 %` when n = 0). A newer overlay, switching the overlay off or switching the check off MUST cancel a running check, leaving `Agreement –`, never `Agreement …`. Otherwise the line keeps the last result until the next check starts. The check MUST run in the background. Its horizon profiles MUST NOT change the `Horizon` lines nor the selected location's values.
+**DEBUG-7 Agreement check.** While `Agreement check` is on, the app MUST check every shown `Sun & shade` overlay one time, after it has stopped changing: at least 50 of its cells, chosen at random over its area, against the point tracer. For each cell, the sunshine at an instant (sun, shade or unknown) at its sample point, at the overlay's time, with the sun position of the centre of the area that cell was computed for, is compared with the cell's state; a cell whose horizon profile cannot be computed is skipped. The line MUST read `Agreement …` while checking, then, until the next check starts, `Agreement <a> of <n> cells (<p> %)`, where `<n>` is the number of cells compared, `<a>` how many agree, and `<p>` = a × 100 / n rounded down (`0 %` when n = 0). A check MUST be abandoned, and never reported, when its overlay is no longer shown or the check is switched off; the line then reads `Agreement –`. The check MUST run in the background. Its horizon profiles MUST NOT change the `Horizon` lines nor the selected location's values.
 
 Example: 49 of 50 cells agree → `Agreement 49 of 50 cells (98 %)`.
 
 ## 4 User interface
 
-Conventions: sizes are in pt at the default text size (UI-47): Android font scale 100 %, iOS Dynamic Type size Large, web 16 px text at 100 % zoom. A window is w × h pt; T, B, L and R are its safe area's top, bottom, left and right insets (UI-10). Positions are x from the window's left edge and y from its top edge, in pt. Colours are the tokens of UI-33 and UI-34, written as #RRGGBB, or #AARRGGBB where an opacity is part of the colour. The examples use three cases of the information panel with its details collapsed:
+This section fixes what the user sees and can do on every platform: the screens, their elements and each element's content, order, conditions and place relative to the others, what gives way when room is short, every text, the palette and the colours that carry meaning, and the accessibility minimums. The layout is stated as properties (UI-10, UI-23), not as coordinates. Sizes and spacing beyond the stated minimums, corner radii, strokes, shadows, paddings, type sizes above the floor of UI-36, the drawing of each element and the durations of motion are the agent's design within the bounds stated (PROJ-13, PROJ-14); controls, pickers and dialogs follow the platform's conventions (UI-38). Appendix C.7 shows a reference layout that meets this section.
 
-| Case | Date/time row | Headline |
-| --- | --- | --- |
-| (a) | one line | one line |
-| (b) | one line | two lines |
-| (c) | two lines | two lines |
+Conventions: sizes are in pt at the default text size (UI-47): Android font scale 100 %, iOS Dynamic Type size Large, web 16 px text at 100 % zoom. A window is w × h pt; T, B, L and R are its safe area's top, bottom, left and right insets (UI-10). Colours are the tokens of UI-33 and UI-34, written as #RRGGBB, or #AARRGGBB where an opacity is part of the colour.
 
 ### 4.1 Screens and navigation
 
@@ -1201,157 +1158,76 @@ Each page fills the whole window and replaces the map screen while it is shown; 
 
 **UI-4 The area a page works on.** The Offline page MUST work on the map area visible when the Settings page was opened, and the Search page on the map area visible when the search pill was tapped: its centre (the crosshair), its zoom and the map's width and height in pt. The page MUST NOT follow later changes of the map; a rotation while the Search, Settings or Offline page is open does not change the area. The Offline page's estimate and download (OFF-6, OFF-8) and the Search page's ranking, distances and fitted zoom use this area.
 
-**UI-6 Rotation and window size changes.** A rotation of the device or a change of the window's size MUST NOT change the screen shown, the camera's centre and zoom, the selected time, the overlay selection, the location button's state, the states of the details, the hint and the attribution card, the area of an open Offline or Search page, the search field's text and the results shown for it, values on the Custom resolution page not yet stored, an open dialog (date, clock, Settings choice, region delete confirmation) with what is selected in it, a status line shown on a page (SET-14, SET-16, OFF-12), or the scroll position of the page shown. The layout MUST follow the window's size at once, choosing the compact or the wide layout again (UI-13), and the overlay MUST follow the visible area as after any other camera change (SHADE-11).
+**UI-6 Rotation and window size changes.** A rotation of the device or a change of the window's size MUST NOT change the screen shown, the camera's centre and zoom, the selected time, the overlay selection, the location button's state, the states of the details, the hint and the attribution card, the area of an open Offline or Search page, the search field's text and the results shown for it, values on the Custom resolution page not yet stored, an open dialog (date, clock, Settings choice, region delete confirmation) with what is selected in it, a status line shown on a page (OFF-12, OFF-24, SRCH-29), or the scroll position of the page shown. The layout MUST follow the window's size at once, choosing the compact or the wide layout again (UI-13), and the overlay MUST follow the visible area as after any other camera change (SHADE-11).
 
 **UI-7 Recreation after the platform ended the app (apps only).** When the platform ends the app in the background and recreates it at the user's return, the app MUST show the screen that was shown, with the camera, the selected time and the overlay selection as they were, an open Offline or Search page with the area it was opened with (UI-4), and an open choice dialog of the Settings page. After recreation the search field MUST be empty, focused and shown with the keyboard; the Custom resolution page MUST show the stored values, and values not yet stored are lost; the location button MUST be idle; overlays MAY be computed again. This is not a launch: the camera does not follow `Start at`, the selected time is not reset to the current time, and the attribution card is not shown again.
 
 **UI-8 Launch.** Every launch by the user MUST start on the map screen and MUST NOT open a page, also after the user closed the app or the platform ended it without restoring it. At launch the camera follows `Start at` (MAP-5), the selected time is the current time (TIME-4), the overlay toggle shows `Off` (SHADE-9), the details' and the hint's states are as stored (SUN-7, MAP-14, SET-17), the attribution card is shown expanded (UI-50) or, while it is not dismissed, the first-run hint, which holds the attribution lines (MAP-14), and no animation runs (UI-52).
 
-**UI-9 Page transitions.** Opening a page and returning to the map screen SHOULD each be complete within 100 ms of the tap, measured on a mid-range phone with the map at zoom 12. Page transitions use the platform's default style, shortened where needed to end within this budget, and are instant under the platform's reduce-motion setting (UI-52). On return the map SHOULD already be at its previous camera. A return MUST NOT wait for any computation: the first map frame shows the previous camera and the tiles already loaded, and computations continue behind it.
+**UI-9 Page transitions.** Opening a page and returning to the map screen SHOULD each be complete within 100 ms of the tap, measured on a mid-range phone with the map at zoom 12. Page transitions use the platform's default style, shortened where needed to end within this budget (UI-52). On return the map SHOULD already be at its previous camera. A return MUST NOT wait for any computation: the first map frame shows the previous camera and the tiles already loaded, and computations continue behind it.
 
 ### 4.2 Map screen layout
 
-**UI-10 Edge to edge and safe area.** The map MUST fill the whole window, including the areas behind the status bar, the navigation bar or home indicator, and display cutouts. Every other element of the map screen MUST lie inside the safe area (the window minus the system bars, cutouts and an on-screen keyboard), at least 8 pt from its edges; elements are 8 pt apart unless stated otherwise. One exception: in the compact layout the information panel's background reaches the window's bottom and side edges, behind the system bars, while its padding keeps its content inside the safe area (UI-12). The crosshair MUST sit at the centre of the whole map, which is the camera's centre, not at the centre of the safe area.
+**UI-10 Edge to edge and safe area.** The map MUST fill the whole window, including the areas behind the status bar, the navigation bar or home indicator, and display cutouts. Every floating element (UI-12) MUST lie inside the safe area (the window minus the system bars, cutouts and an on-screen keyboard), at least 8 pt from its edges. One exception: in the compact layout the information panel's background reaches the window's bottom and side edges, behind the system bars, while its content stays inside the safe area. The crosshair MUST sit at the centre of the whole map, which is the camera's centre, not at the centre of the safe area.
 
 **UI-11 Stacking order.** From bottom to top, the map screen MUST draw: the map tiles; the sun-and-shade overlay; the position dot with its accuracy circle; the sun line; the crosshair; the floating elements (UI-12); transient notices (UI-22); dialogs. Floating elements block touches only within their own touch boxes (UI-45); drags and taps outside them reach the map. A drag inside the information panel scrolls its content or operates the time tape, and does not move the map.
 
-**UI-12 Floating elements.** The floating elements of the map screen MUST look as this table specifies, and MUST be opaque: nothing over the map is translucent except the overlay and the accuracy circle (UI-34). "The column" is C in the compact layout (UI-14), and in the wide layout W in the left column and Wr in the right column (UI-17). Padding is given as above and below / left and right. Places are in UI-14 and UI-17, type roles in UI-36; the offline and slowed notices are in UI-44.
+**UI-12 Floating elements.** The floating elements of the map screen are these. They MUST be opaque, on Paper surfaces unless stated: nothing over the map is translucent except the overlay and the accuracy circle (UI-34). Each stands out from the map by a shadow or an outline of the agent's design; a shadow is not part of an element's size or touch box. "The column" is the top column in the compact layout (UI-14), and the element's column in the wide layout (UI-17). Places are in UI-14 and UI-17; the offline and slowed notices are in UI-44.
 
-| Element | Size | Fill | Corners | Outline | Shadow | Padding | Content |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Search pill | the column less 56 pt, at least 48 pt tall | Paper | fully rounded | 1 pt Rule | floating | at least 4 pt / 14 pt | the search icon (20 × 20 pt), an 8 pt gap, the coordinates (MAP-9, MAP-10) in Label Ink; vertically centred |
-| Settings button, location button | 48 × 48 pt | Paper | 10 pt | none | floating | – | a 24 pt icon in Ink (UI-37) |
-| Attribution button | a circle 32 pt across, centred in a 48 × 48 pt touch box | Paper | circle | none | floating | – | `info`, 20 pt, Ink |
-| Overlay toggle | the column × 48 pt | Paper, the selected segment Sun | 10 pt | 1.5 pt Ink | floating | – | two segments (UI-38) |
-| Status card | as wide as its content, at most the column | Paper | 12 pt | none | floating | 8 pt / 12 pt | the notice, if any, in Value Ink, wrapping; then the legend (UI-14); lines 4 pt apart |
-| Attribution card | the column | Paper | 12 pt | none | floating | 8 pt / 12 pt | UI-50 |
-| First-run hint | the column | Paper | 12 pt | none | floating | 12 pt / 12 pt | UI-20 |
-| Debug box | UI-21 | Paper | 10 pt | none | floating | 6 pt / 8 pt | one line per value in Mono Ink |
-| Information panel, compact layout | the window's full width, docked to its bottom edge | Paper | 16 pt, top corners only | none | docked | 12 pt above, 8 pt + B below / 16 pt + L left, 16 pt + R right | UI-18 |
-| Information panel, wide layout | W | Paper | 16 pt, all corners | none | floating | 12 pt above, 8 pt below / 16 pt | UI-18 |
-| Transient notices | at least 48 pt tall; as wide as its content, at most min(safe area width − 16 pt, 600 pt) | Ink | 10 pt | none | floating | – / 12 pt | the text in Secondary at weight 600, Paper, wrapping; the action a text button in Label Sun (10.34:1 on Ink), 48 pt to touch |
+| Element | Size | Content |
+| --- | --- | --- |
+| Search pill | the rest of row 1 beside the Settings button; at least 48 pt tall | the search icon, then the coordinates (MAP-9, MAP-10), vertically centred |
+| Settings button, location button | 48 × 48 pt | an icon in Ink (UI-37) |
+| Attribution button | a circle centred in a 48 × 48 pt touch box | `info` in Ink (UI-37) |
+| Overlay toggle | the column's width, at least 48 pt tall | two segments (UI-38) |
+| Status card | as wide as its content, at most the column | the notice, if any, wrapping; then the legend (SHADE-10) |
+| Attribution card, first-run hint | the column's width | UI-50, UI-20 |
+| Debug box | UI-21 | one line per value, in the debug typeface (UI-36) |
+| Information panel | compact layout: the window's full width, docked to its bottom edge; wide layout: the left column's width, a floating card | UI-18 |
+| Transient notices | as wide as their content, at most the safe area's width less its margins | on an Ink surface, the text in Paper, wrapping, and the action a text button in Sun (UI-22) |
 
-- **Floating shadow:** #3314202B (Ink at 20 % opacity), offset 0 pt horizontally and 2 pt down, blur radius 8 pt.
-- **Docked shadow:** #2914202B (Ink at 16 % opacity), offset 0 pt horizontally and 2 pt up, blur radius 12 pt.
+**UI-13 Layouts.** The map screen MUST use the **compact layout** (UI-14) when the window is in portrait (w ≤ h) and w < 600 pt, and in every window in which the room for a column beside the crosshair, w/2 − L − 40 pt on the left or w/2 − R − 40 pt on the right, is less than 240 pt. It MUST use the **wide layout** (UI-17) in every other window. The layout MUST be chosen again at every change of the window's size (UI-6).
 
-A shadow is drawn outside its element and is not part of the element's size or touch box. A blur radius is that of CSS `box-shadow`: a Gaussian blur whose standard deviation is half the radius, on every platform. Pages and dialogs have no shadows except the platform's own dialog shadow.
+Examples: 360 × 800, 412 × 915 and 599 × 960 → compact. 600 × 960, 732 × 412 with L = 48 pt, 800 × 360, 640 × 360 and 1280 × 800 → wide. 640 × 360 with L = 48 pt → compact (room on the left 232 pt).
 
-**UI-13 Layouts.** The map screen MUST use the **compact layout** (UI-14) when the window is in portrait (w ≤ h) and w < 600 pt, and in every window in which W < 240 pt or Wr < 240 pt (W and Wr as UI-17 defines them); it MUST use the **wide layout** (UI-17) in every other window. The layout MUST be chosen again at every change of the window's size (UI-6).
+**UI-14 Compact layout.** In the compact layout the map screen MUST place its elements as follows.
 
-| Window (w × h) | T / B / L / R | W | Wr | Layout |
-| --- | --- | --- | --- | --- |
-| 360 × 800 | 24 / 34 / 0 / 0 | – | – | compact |
-| 400 × 850 | 24 / 34 / 0 / 0 | – | – | compact |
-| 412 × 915 | 24 / 34 / 0 / 0 | – | – | compact |
-| 599 × 960 | 24 / 0 / 0 / 0 | – | – | compact |
-| 600 × 960 | 24 / 0 / 0 / 0 | 260 | 260 | wide (w ≥ 600) |
-| 820 × 1180 | 24 / 20 / 0 / 0 | 360 | 360 | wide (w ≥ 600) |
-| 800 × 360 | 0 / 0 / 0 / 0 | 360 | 360 | wide |
-| 732 × 412 | 0 / 0 / 48 / 0 | 278 | 326 | wide |
-| 1280 × 800 | 0 / 0 / 0 / 0 | 360 | 360 | wide |
-| 640 × 360 | 0 / 0 / 0 / 0 | 280 | 280 | wide |
-| 640 × 360 | 0 / 0 / 48 / 0 | 232 | 280 | compact (W < 240) |
-
-**UI-14 Compact layout.** In the compact layout the map screen MUST place its elements as follows. The crosshair's box spans x w/2 − 16 to w/2 + 16 and y h/2 − 16 to h/2 + 16.
-
-- **Top column:** x L + 8 to w − R − 8, so its width is C = w − L − R − 16, starting at y T + 8. Its items are left-aligned and 8 pt apart, from top to bottom, each only while its condition holds:
-  1. **Row 1**, 48 pt tall: the search pill from the column's left edge, 8 pt, and the Settings button at the row's right end. The pill is C − 56 pt wide, so the coordinates get C − 112 pt. Coordinates that do not fit on one line wrap after the comma onto a second line, and the pill grows when it needs more than 48 pt; they are never truncated.
+- **Top column**, at the top of the safe area and across its width. Its items are left-aligned, from top to bottom, each only while its condition holds:
+  1. **Row 1:** the search pill, then the Settings button at the row's right end. Coordinates that do not fit on one line wrap after the comma onto a second line, and the pill grows; they are never truncated.
   2. **Row 2:** the overlay toggle (UI-38).
-  3. **Status card**, while `Sun & shade` is selected (SHADE-10). Its legend is one row: the swatch and label `Shade`, 16 pt, then the swatch and label `Unknown`. A swatch is 16 × 16 pt with 4 pt corners, drawn opaque (`Shade`: Shade; `Unknown`: the hatching of UI-35 in Hatch on Fog, measured from the swatch's top-left corner), 6 pt before its label in Value Ink. Its height is 34 pt, or 56 pt with a one-line notice.
+  3. **Status card**, while `Sun & shade` is selected (SHADE-10), its legend on one row.
   4. **Offline notice** while the device is offline, or on the website the slowed notice (UI-44).
   5. **Top card:** the first-run hint (UI-20) while it is shown, or else the attribution card while it is expanded (UI-50).
   6. **Debug box** while at least one debug switch is on (UI-21).
-- **Room above the crosshair:** the top column's lowest item MUST end at least 8 pt above the crosshair's box (y ≤ h/2 − 24). When its items do not fit, they give way in this order, step by step, until they fit: (1) the debug box loses its lowest lines, and is not shown when not even one line fits (UI-21); (2) the top card takes only the room left and scrolls its content, down to its padding plus one line of content (attribution card 32 pt, first-run hint 42 pt); (3) the status card does the same, down to 34 pt; (4) the top card is not shown; (5) the status card is not shown. Row 1, row 2 and the offline notice always keep their size. A top card that is not shown for lack of room keeps its state: the hint stays undismissed, and the attribution card collapses by the rule of UI-50.
-- **Information panel:** docked to the window's bottom edge across its full width (UI-12), with an inner width of w − L − R − 32 pt and its content as UI-18 specifies. Its height is its content's height plus its padding, but its top MUST stay at least 8 pt below the crosshair's box (y ≥ h/2 + 24) and at least 64 pt below the top column's lowest item, which leaves room for the buttons. Where the content is taller, the panel takes the room left and its content scrolls below the pinned date/time row (UI-18).
-- **Buttons above the panel:** the location button MUST sit with its right edge at x w − R − 8 and its bottom 8 pt above the panel's top; the attribution button, while shown (UI-50), with its touch box at x L + 8 to L + 56 and the touch box's bottom 8 pt above the panel's top. Both move with the panel's top.
+- **Room above the crosshair:** the top column MUST end above the crosshair as UI-23 requires. When its items do not fit, they give way in this order, step by step, until they fit: (1) the debug box loses its lowest lines, and is not shown when not even one line fits (UI-21); (2) the top card takes only the room left and scrolls its content, down to one line of its content; (3) the status card does the same; (4) the top card is not shown; (5) the status card is not shown. Row 1, row 2 and the offline notice always keep their size. A top card that is not shown for lack of room keeps its state: the hint stays undismissed, and the attribution card collapses by the rule of UI-50.
+- **Information panel:** docked to the window's bottom edge across its full width (UI-12), its content as UI-18 specifies. It is as tall as its content, but its top MUST stay clear of the crosshair as UI-23 requires, and low enough to leave room for the buttons between the top column and the panel. Where the content is taller, the panel takes the room left and its content scrolls below the pinned date/time row (UI-18).
+- **Buttons above the panel:** the location button at the column's right edge and, while shown (UI-50), the attribution button at its left edge, both just above the panel's top; they move with it.
 
-Geometry at the default text size, details collapsed (panel heights from UI-18); with T = 24 pt, row 1 spans y 32–80 and the toggle y 88–136:
+**UI-15 Crosshair.** The crosshair MUST be drawn at the centre of the map within a 32 × 32 pt box, the crosshair's box: a horizontal and a vertical line through the centre, Ink with a Paper edge, so that it stays visible on every map and overlay. It is not a touch target: taps on it reach the map.
 
-| Window, T / B | Crosshair box | Row 1: pill (its width, the coordinates' width); Settings | Toggle segments | Top column ends by | Panel top no higher than | Panel top (a) / (b) / (c) |
-| --- | --- | --- | --- | --- | --- | --- |
-| 360 × 800, 24 / 34 | x 164–196, y 384–416 | x 8–296 (288 pt, 232 pt); x 304–352 | 170 pt | y 376 | y 424 | y 546 / 524 / 476 |
-| 400 × 850, 24 / 34 | x 184–216, y 409–441 | x 8–336 (328 pt, 272 pt); x 344–392 | 190 pt | y 401 | y 449 | y 596 / 574 / 526 |
-| 412 × 915, 24 / 34 | x 190–222, y 441.5–473.5 | x 8–348 (340 pt, 284 pt); x 356–404 | 196 pt | y 433.5 | y 481.5 | y 661 / 639 / 591 |
+**UI-16 Sun line.** The sun line MUST start at the centre of the crosshair and point towards the sun's azimuth, with north up. Its nominal length is between 25 % and 35 % of the map's shorter side. Where a floating element lies in its way within that length, the line MUST end before the element's visible bounds (for the attribution button, its circle), but MUST NOT be shorter than 40 pt: where the element is nearer, the line is 40 pt long and passes under it. It is drawn in Sun with an Ink edge. Its three styles (SUN-9), solid, dashed and dotted, MUST be clearly distinguishable from each other on the map and on the overlay; a pattern starts at the crosshair's centre.
 
-Examples (T = 24 pt, B = 34 pt unless stated; sun line lengths in UI-16):
+**UI-17 Wide layout.** In the wide layout the map screen MUST place its elements in two columns, one left and one right of the crosshair, each at least 240 pt and at most 360 pt wide, clear of the crosshair as UI-23 requires:
 
-- 360 × 800, case (b): the panel is 276 pt tall (242 pt of content and padding plus B) and starts at y 524, without scrolling; the location button spans x 304–352, y 468–516; the attribution button's touch box x 8–56, y 468–516, its circle x 16–48, y 476–508. With B = 24 pt the panel starts at y 534.
-- 360 × 800, case (c) (`Sunday 31 Oct 2027` and `02:30 UTC+1`, UI-18): the panel is 324 pt tall and starts at y 476.
-- 360 × 800, case (b), details expanded: the content needs 462 pt plus B; the panel starts at its highest allowed place, y 424, and is 376 pt tall; the date/time row stays at its top and the rest scrolls beneath it.
-- 400 × 850, case (b): the panel starts at y 574, 149 pt below the crosshair's centre (y 425); the location button spans x 344–392, y 518–566. With a three-line headline the panel starts at y 549.
-- 412 × 915, case (b): the panel starts at y 639, 181.5 pt below the centre (y 457.5); the location button spans x 356–404, y 583–631.
-- Top column items below the toggle in these windows: the status card spans y 144–178, or y 144–200 with a one-line notice, and the offline notice below it y 186–216 or y 208–238, at 400 × 850 187 pt or more above the centre. At launch (`Off`) the offline notice alone spans y 144–174 (UI-44); the attribution card (64 pt) spans y 144–208, or y 182–246 below the offline notice, at 400 × 850 179 pt or more above the centre; the first-run hint (164 pt) y 144–308, or y 182–346 below the offline notice. An attribution card reopened with its button below the status card with a notice and the offline notice spans y 246–310.
-- 360 × 800, the worst case of the top column: the status card with a notice (y 144–200), the offline notice (y 208–238) and the reopened attribution card (y 246–310) end at y 310, 74 pt above the crosshair's box; the debug box gets y 318–376, 58 pt, room for its padding and two lines (6 + 2 × 16 + 6 = 44 pt), so it shows at most two lines and ends by y 362. Nothing reaches y 376.
-- 640 × 360 with L = 48 pt (compact, UI-13): the column spans x 56–632; row 1 y 8–56 (pill x 56–576, Settings button x 584–632); the toggle y 64–112 with 286 pt segments. The room above the crosshair ends at y 156. With the offline notice (y 120–150), neither the status card nor a top card fits, so they are not shown; the panel's top is at y 214, 64 pt below the notice. Without it, the status card fits at y 120–154, or, with its one-line notice, takes the 36 pt left (y 120–156) and scrolls its content; at launch (`Off`) the attribution card does the same (y 120–156), and the first-run hint, whose minimum is 42 pt, is not shown. The panel's top is then at y 218 below a 34 pt status card, y 220 below a card ending at y 156, and y 204 with nothing below the toggle. The panel's content scrolls beneath the pinned date/time row; the location button's bottom is 8 pt above the panel's top (y 158–206, 162–210, 164–212 or 148–196).
+- **Left column, top group:** row 1 as in UI-14; the offline notice or, on the website, the slowed notice (UI-44); the top card (the first-run hint or the attribution card); the debug box.
+- **Left column, bottom:** the information panel as a floating card (UI-12) at the bottom of the safe area, as tall as its content (UI-18).
+- **Right column, top:** the overlay toggle; below it the status card as in UI-14, left-aligned in the column.
+- **Right column, bottom:** the location button at the bottom right of the safe area; the attribution button left of it.
+- **When the groups meet:** within each column the top group ends above the bottom elements, with the spacing of UI-23. In the left column, when they would meet, step by step: the debug box loses its lowest lines and is not shown when not one line fits (UI-21); the top card takes only the room left and scrolls its content, down to one line of its content; the panel takes only the room left and its content scrolls below the pinned date/time row (UI-18); the top card is not shown. In the right column the status card takes only the room left and scrolls its content, down to one line of its content, and is otherwise not shown.
 
-**UI-15 Crosshair.** The crosshair MUST be drawn at the centre of the map in a 32 × 32 pt box: a horizontal and a vertical line through the centre, each reaching 16 pt from the centre on both sides, each Ink 2 pt wide drawn on a Paper line 5 pt wide, both with round ends. It is not a touch target: taps on it reach the map.
+**UI-18 Information panel layout.** The information panel MUST hold these parts, from top to bottom, across its inner width:
 
-**UI-16 Sun line.** The sun line MUST start at the centre of the crosshair and point towards the sun's azimuth, with north up. Its nominal length is 30 % of the map's shorter side. Measured along the line from the crosshair's centre, it MUST end 8 pt before the first floating element it would reach within its nominal length plus 8 pt, taking the element's visible bounds (UI-12; for the attribution button its 32 pt circle), but it MUST NOT be shorter than 40 pt: where the element begins less than 48 pt from the centre, the line is 40 pt long and passes under it. It is a Sun line 3 pt wide drawn on an Ink line 6 pt wide (an Ink edge of 1.5 pt on each side), with flat ends; its pattern starts at the crosshair's centre. Its style follows SUN-9:
-
-| Style | Pattern (both lines) |
+| Part | Content |
 | --- | --- |
-| solid | solid |
-| dashed | dashes 8 pt drawn, 6 pt gap |
-| dotted | dots 2 pt drawn, 6 pt gap |
+| Date/time row | the date chip, the time chip, and `Now` at the right end (TIME-3) |
+| State and headline | the state badge (UI-51) at the left, the headline (PSUN-9) beside it |
+| Time tape | across the full inner width (UI-19) |
+| Footer row | at its left the details toggle: `Details` with an icon that shows whether the details are expanded (UI-37), one touch target; at its right end the progress `<p> %` (TIME-17), always shown, taking no width from the tape |
+| Details | only while expanded (SUN-7) |
 
-Lengths at the default text size, in the layouts of UI-14 and UI-17:
-
-| Map and situation | Length |
-| --- | --- |
-| Shorter side 400 pt; the nearest floating element in the line's direction begins 60 pt from the centre; or 30 pt | 52 pt; or 40 pt, passing under the element |
-| 411 × 891 pt, nothing in the line's way | 123.3 pt (±1 pt) |
-| 360 × 800, azimuth 90° | from (180, 400) to (288, 400), 108 pt |
-| 360 × 800, case (b) (panel top y 524) | 108 pt in every direction |
-| 360 × 800, case (c), panel top y 476 | 68 pt at azimuth 180° (it ends at y 468); shortened between azimuths of about 131° and 229°; 108 pt in every other direction |
-| 360 × 800, case (b), details expanded, panel top y 424 | 40 pt southward, its last 16 pt under the panel |
-| 400 × 850, case (b), with no top card or with the attribution card at launch | 120 pt in every direction |
-| 400 × 850, case (b) with a three-line headline (panel top y 549) | 116 pt southward |
-| 400 × 850, first-run hint at y 144–308; or at y 182–346 below the offline notice | 109 pt within about 24° of north; or 71 pt |
-| 400 × 850, an attribution card reopened at y 246–310 | 107 pt within about 26° of north |
-| 412 × 915, case (b) | 123.6 pt in every direction |
-| 800 × 360 (wide), case (b) | 108 pt from azimuth 0° to 180° at `Off`; 56 pt at 210° (the panel is 64 pt away along the line); 40 pt at 225°, 270° and 315°, passing under the left column, whose right edge is 32 pt left of the centre |
-| 800 × 360, `Sun & shade`, the status card without a notice at y 64–98, its left edge at x 432 | shortened between azimuths of about 16° and 45°, to 80 pt at about 21°, towards the card's lower left corner |
-| 800 × 360, the status card with a one-line notice at y 64–120, its left edge at x 432 | 76.9 pt at azimuth 45° |
-| 732 × 412 with L = 48 pt (wide) | nominal 123.6 pt |
-| 1280 × 800 (wide) | 240 pt in every direction |
-| 820 × 1180 (wide) | 246 pt in every direction |
-
-**UI-17 Wide layout.** In the wide layout the map screen MUST place its elements in two columns:
-
-- **Widths:** the left column is W = min(360 pt, w/2 − L − 40 pt) wide and spans x L + 8 to L + 8 + W; the right column is Wr = min(360 pt, w/2 − R − 40 pt) wide and spans x w − R − 8 − Wr to w − R − 8. Where the cap of 360 pt does not apply, each column ends exactly 16 pt from the crosshair's box (the left column at x w/2 − 32, the right column at x w/2 + 32).
-- **Left column, top group**, from y T + 8, items 8 pt apart: row 1 as in UI-14 (the search pill, W − 56 pt wide, 8 pt, the Settings button); the offline notice or, on the website, the slowed notice (UI-44); the top card (the first-run hint or the attribution card); the debug box.
-- **Left column, bottom:** the information panel as a floating card (UI-12), W wide, its bottom 8 pt above the safe area's bottom edge (y h − B − 8), with an inner width of W − 32 pt and its content as UI-18 specifies; its height is its content's height plus its padding.
-- **Right column, top**, from y T + 8: the overlay toggle; 8 pt below it, the status card as UI-14 describes it, left-aligned in the column.
-- **Right column, bottom:** the location button with its bottom-right corner at (w − R − 8, h − B − 8); the attribution button's touch box 8 pt left of it, its circle centred in the touch box.
-- **When the groups meet:** within each column the top group ends at least 8 pt above the bottom elements. In the left column, when they would meet, step by step: the debug box loses its lowest lines and is not shown when not one line fits (UI-21); the top card takes only the room left and scrolls its content, down to its minimum of UI-14; the panel takes only the room left and its content scrolls below the pinned date/time row (UI-18); the top card is not shown. In the right column the status card takes only the room left and scrolls its content, down to 34 pt, and is otherwise not shown.
-
-| Window, insets | Left column | Right column | Gap to the crosshair's box | Row 1: pill; Settings | Toggle segments | Panel (b): y | Location button | Attribution touch box |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 800 × 360, none | x 8–368 (W 360) | x 432–792 (Wr 360) | 16 pt each side (box x 384–416) | y 8–56: x 8–312 (304 pt); x 320–368 | 178 pt | 110–352 | x 744–792, y 304–352 | x 688–736 |
-| 732 × 412, L 48 | x 56–334 (W 278) | x 398–724 (Wr 326) | 16 pt each side (box x 350–382) | y 8–56: x 56–278 (222 pt); x 286–334 | 161 pt | see below | x 676–724, y 356–404 | x 620–668 |
-| 1280 × 800, none | x 8–368 (W 360) | x 912–1272 (Wr 360) | 256 pt each side (box x 624–656) | y 8–56: x 8–312 (304 pt); x 320–368 | 178 pt | 550–792 | x 1224–1272, y 744–792 | x 1168–1216 |
-| 820 × 1180, T 24, B 20 | x 8–368 (W 360) | x 452–812 (Wr 360) | 26 pt each side (box x 394–426) | y 32–80: x 8–312 (304 pt); x 320–368 | 178 pt | 910–1152 | x 764–812, y 1104–1152 | x 708–756 |
-
-Examples (sun line lengths in UI-16):
-
-- 800 × 360: the panel's inner width is 328 pt; cases (a) and (b) span y 132–352 and 110–352. At a launch after the first-run hint was dismissed (`Off`, online, case (b)) the attribution card has y 64–102 left, 38 of its 64 pt, and scrolls its content. With the offline notice (y 64–94) the card keeps its minimum of 32 pt (y 102–134) and the panel takes y 142–352, 210 pt, scrolling its content by 32 pt. At a launch with the first-run hint (MAP-14; `Off`, online, case (b)) the hint keeps its minimum of 42 pt (y 64–106) and the panel takes y 114–352, 238 pt, scrolling its content by 4 pt; with the offline notice the hint spans y 102–144 and the panel y 152–352, 200 pt, scrolling its content by 42 pt.
-- 732 × 412 with L = 48 pt: the coordinates get 166 pt, so `Decimal` and `Swiss grid LV95` fit on one line and degrees, minutes, seconds wrap after the comma within the 48 pt pill (widths in UI-24). The offline notice is 48 pt tall (UI-44). The panel's inner width is 246 pt: the date/time row needs two lines (UI-18) and the headline `Sunshine 10:09–14:51, 15:11–15:52` three lines (`Sunshine`, `10:09–14:51,`, `15:11–15:52`), so the panel is 315 pt tall and spans y 89–404. At a launch after the first-run hint was dismissed the attribution card (four lines, 80 pt) gets only y 64–81, so it keeps its minimum of 32 pt (y 64–96) and the panel takes y 104–404, scrolling its content by 15 pt. At a launch with the first-run hint (MAP-14) the hint (198 pt, UI-20) keeps its minimum of 42 pt (y 64–106) and the panel takes y 114–404, scrolling its content by 25 pt.
-- 1280 × 800: the first-run hint (164 pt) spans y 64–228 above the panel (y 550–792).
-- 820 × 1180: row 1 and the toggle span y 32–80.
-
-**UI-18 Information panel layout.** Within its padding (UI-12), the information panel MUST hold these parts, from top to bottom, at its inner width:
-
-| Part | Gap above | Height | Content |
-| --- | --- | --- | --- |
-| Date/time row | – | 48 pt per line | the date chip, 8 pt, the time chip, free space of at least 8 pt, and `Now` at the right end, each vertically centred in its line (UI-38) |
-| State and headline | 8 pt | max(28 pt, 25 pt × the headline's lines) | the state badge (UI-51) at the inner left edge; 10 pt right of it the headline (PSUN-9) in Headline Ink, top-aligned with the badge so that their baselines match |
-| Time tape | 12 pt | 56 pt | across the full inner width (UI-19) |
-| Footer row | 0 | 48 pt | at its left the details toggle, without fill: `Details` in Label Ink followed 4 pt later by the icon `expand_more` while collapsed or `expand_less` while expanded (UI-37), one touch target at least 48 × 48 pt; at its right end the progress `<p> %` (TIME-17) in Value Slate, always shown, vertically centred, taking no width from the tape |
-| Details | 8 pt | see below | only while expanded (SUN-7) |
-
-- **Date/time row:** when the two chips and `Now` do not fit on one line, `Now` moves to a second line at its right end; when the two chips still do not fit, the time chip moves to the second line too, at its left. The row grows by 48 pt per line. It MUST stay at the top of the panel while the rest of the content scrolls (UI-14, UI-17); while content is scrolled under it, a 1 pt Rule line along its lower edge separates them.
+- **Date/time row:** when the two chips and `Now` do not fit on one line, `Now` moves to a second line at its right end; when the two chips still do not fit, the time chip moves to the second line too, at its left. The row MUST stay at the top of the panel while the rest of the content scrolls (UI-14, UI-17), visibly separated from content scrolled under it.
 - **Headline:** it wraps under its own first line, not under the badge. It breaks only at the space after a comma, and after `Sunshine` when `Sunshine` and the first period do not fit on one line together; it never breaks inside a period such as `10:09–14:51`, unless a single period is wider than the line, which then breaks at its own spaces or, failing that, anywhere. It is never cut off.
-- **Details:** a grid of two equal columns, each (inner width − 12 pt) / 2 wide (158 pt in a 360 pt window) and 12 pt apart, with rows 8 pt apart. Each cell is its label in Secondary Slate over its value in Value Ink, 36 pt tall at the default text size:
+- **Details:** a grid of two columns of equal width; each cell is its label over its value:
 
 | Left cell | Right cell |
 | --- | --- |
@@ -1360,109 +1236,50 @@ Examples (sun line lengths in UI-16):
 | `Sunrise` | `Sunset` |
 | `Civil dawn` | `Civil dusk` |
 
-Then, when there is one, the whole-day text (SUN-8) in Value Ink; last, `Time zone` over its identifier; each spanning both columns.
-
-Panel height at the default text size, with r date/time lines and n headline lines: 12 + 48 r + 8 + max(28, 25 n) + 12 + 56 + 48 + 8 pt, plus B when docked (compact layout). Expanded details add 8 + 4 × 36 + 3 × 8 + 8 + 36 = 220 pt, and 26 pt more with the whole-day text.
-
-| Case | r | n | Height without B |
-| --- | --- | --- | --- |
-| (a) | 1 | 1 | 220 pt |
-| (b) | 1 | 2 | 242 pt |
-| (c) | 2 | 2 | 290 pt |
-| wide, 732 × 412 | 2 | 3 | 315 pt |
+Then, when there is one, the whole-day text (SUN-8); last, `Time zone` over its identifier; each spanning both columns.
 
 With the details collapsed, at the default text size, in portrait windows of at least 360 × 800 pt with a bottom inset of at most 34 pt, the panel MUST fit without scrolling with a headline of up to two lines.
 
-Examples:
+**UI-19 Time tape look.** In the time tape (TIME-8, TIME-9), the strip MUST be coloured per step (UI-34, UI-35), with the hour ticks and their labels below it; the needle is a fixed Ink line at the tape's horizontal centre with a Sun marker at its top, drawn over the strip and the ticks and not crossing the hour labels. The strip, ticks and labels move under the needle and are clipped at the tape's ends. The scale is 70 pt per hour (±1 pt). Beyond the selected day's first and last step the tape shows the panel's surface. The tape's behaviour is in TIME-8 to TIME-17.
 
-- 360 × 800, Interlaken, 2025-12-21 12:00 with the periods 10:09–14:51 and 15:11–15:52, `Off`: the date chip `Sunday 21 Dec` spans x 16–140.1 (124.1 pt), the time chip `12:00` x 148.1–210.6, `Now` x 290.2–344; the badge x 16–95.5 and the headline x 105.5–344 (238.5 pt). `Sunshine 10:09–14:51, 15:11–15:52` is 295.3 pt wide, so it wraps after the comma: `Sunshine 10:09–14:51,` over `15:11–15:52`. The panel is 242 pt plus B = 34 pt, 276 pt tall.
-- 360 × 800, 2027-10-31, the second 02:30: `Sunday 31 Oct 2027` (162 pt) + 8 + `02:30 UTC+1` (113 pt) + 8 + `Now` (53.8 pt) = 344.8 pt > 328 pt → `Now` moves to a second line at its right end; the pinned row is 96 pt tall.
-- Inner width 246 pt: `Sunday 21 Dec` (124.1 pt) + 8 + `12:00` (62.5 pt) + 8 + `Now` (53.8 pt) = 256.4 pt → `Now` on a second line; `Sunday 31 Oct 2027` (162 pt) + 8 + `02:30 UTC+1` (113 pt) = 283 pt → the time chip also moves to the second line, with `Now` at its right end.
-- In a 360 pt window (inner width 328 pt) the headline `Sunshine all day` (143.4 pt) fits on one line next to the badge.
+**UI-20 First-run hint card.** The hint MUST be the top card (UI-14, UI-17), as UI-12 specifies. It holds, from top to bottom: the text of MAP-14; the two attribution lines of ABOUT-1 with their links, broken as UI-50 specifies; and a row with the button `Got it` at its right end, a primary button (UI-38).
 
-**UI-19 Time tape geometry.** The time tape MUST be 56 pt tall at the default text size (40 pt plus the line height of Small; UI-47). From its top edge downwards:
+**UI-21 Debug box.** The debug box (DEBUG-2) MUST be the last item of the top column (compact layout) or of the left column's top group (wide layout), as UI-12 specifies. It is as wide as its longest line, at most the column; longer lines wrap. Its height is at most the room UI-14 or UI-17 leaves: lines that do not fit are cut off at the bottom, the box does not scroll, and when not even one line fits the box is not shown. Its lines are specified in DEBUG-3 to DEBUG-7.
 
-| Part | Extent below the tape's top | Look |
-| --- | --- | --- |
-| Strip | 4 pt to 28 pt | coloured per step (UI-34); a 1 pt Paper line where two runs of different states meet; a 1 pt Outline border |
-| Hour ticks | 28 pt to 34 pt | 1.5 pt wide, Slate |
-| Hour labels (TIME-9) | tops at 36 pt | Small Slate, each centred on its tick |
-| Needle | 0 pt to 34 pt | 3 pt wide, Ink, at the tape's horizontal centre, drawn above the strip and the ticks and not crossing the hour labels; a Sun circle 10 pt across with a 1.5 pt Ink edge centred on its top end and drawn above the needle |
+**UI-22 Transient notices.** The location notices (LOC-8) answer the user's action and MUST be drawn above every other element of the map screen except dialogs, as UI-12 specifies. A notice is horizontally centred in the safe area, above the information panel in the compact layout and at the bottom of the safe area in the wide layout, in front of the panel and the buttons, which it may cover while shown. A notice does not block the map.
 
-The tape's visible ends have 6 pt corners, and the moving content is clipped to them. The scale is 70 pt per hour (±1 pt), so a tape 328 pt wide (360 pt window) shows 4 h 41 min of the day, 2 h 20 min on each side of the needle. The strip, ticks and labels move under the fixed needle. Beyond the selected day's first and last step the tape shows the panel's Paper. The tape's behaviour is in TIME-8 to TIME-17.
+**UI-23 Layout properties.** At the default text size, in every window at least 360 pt wide, the map screen MUST have these properties:
 
-**UI-20 First-run hint card.** The hint MUST be the top card (UI-14, UI-17), as UI-12 specifies. Its items are 8 pt apart, from top to bottom:
-
-- the text of MAP-14 in Secondary Ink;
-- the two attribution lines of ABOUT-1 in Small Ink with their links, broken as UI-50 specifies;
-- a row with the button `Got it` at its right end, a small primary button (UI-38).
-
-At the default text size its height is 12 + 18 × (text lines) + 8 + 16 × (attribution lines) + 8 + 40 + 12 pt.
-
-Examples:
-
-- 360 × 800 (inner width 320 pt): the text takes two lines, `Drag the map or tap a point to place the crosshair.` and `Drag the timeline to change the time.`; the attribution three lines; the hint is 164 pt tall and spans y 144–308 below the toggle; `Got it` spans x 277.3–340, y 256–296.
-- 732 × 412 with L = 48 pt (inner width 254 pt): the text takes three lines and the attribution four; the hint is 198 pt tall. Above the 315 pt panel of UI-17's example it keeps only its minimum of 42 pt; above a panel with a one-line headline (268 pt, y 136–404) it takes y 64–128 and scrolls its content (UI-17).
-
-**UI-21 Debug box.** The debug box (DEBUG-2) MUST be the last item of the top column (compact layout) or of the left column's top group (wide layout), as UI-12 specifies. It is as wide as its longest line, at most the column; longer lines wrap. Its height is at most the room UI-14 or UI-17 leaves: lines that do not fit are cut off at the bottom, the box does not scroll, and when not even one line fits (6 + 16 + 6 = 28 pt) the box is not shown. It MUST NOT cover the crosshair, the information panel, the buttons, the toggle or the status card. Its lines are specified in DEBUG-3 to DEBUG-7.
-
-Example: 360 × 800, `Off`, online, no top card → the box starts at y 144 and may reach y 376: 232 pt, room for 13 lines of 16 pt; a line holds at most 43 characters (328 pt at 7.58 pt per character) before it wraps.
-
-**UI-22 Transient notices.** The location notices (LOC-8) answer the user's action and MUST be drawn above every other element of the map screen except dialogs, as UI-12 specifies. A notice is horizontally centred in the safe area; its bottom is 8 pt above the information panel's top in the compact layout and 8 pt above the safe area's bottom edge in the wide layout, in front of the panel and the buttons, which it may cover while shown. A notice does not block the map.
-
-Example: 360 × 800, panel case (b) with its top at y 524 → a notice's bottom is at y 516; it may cover the location button while shown.
-
-**UI-23 Elements that stay uncovered.** At the default text size, in every window at least 360 pt wide and at least 2 × T + 348 pt tall, these rules MUST hold:
-
-- The Settings button, the location button, the attribution button while shown, and the overlay toggle are fully inside the safe area. They do not overlap each other or any other element.
-- The search pill ends 8 pt left of the Settings button and overlaps no other element.
-- No floating element covers the crosshair's box: in the compact layout the top column ends at least 8 pt above it and the panel starts at least 8 pt below it (UI-14); in the wide layout the columns end at least 16 pt from its sides (UI-17).
+- Floating elements (UI-12) are at least 8 pt apart and do not overlap; only transient notices (UI-22) and dialogs cover other elements. The items of a column share its edges: each item of a top group starts at the column's left edge, those as wide as the column (UI-12) also end at its right edge, and the location button ends at its column's right edge.
+- No floating element covers the crosshair's box (UI-15) or comes within 8 pt of it. Within the box and this margin, nothing but the crosshair, the sun line, and the position dot with its accuracy circle is drawn over the overlay, transient notices and dialogs aside, so that tests can read the overlay's pixels there.
 - The sun line is covered only where it is 40 pt long and passes under an element (UI-16), and by transient notices and dialogs.
-- The status card covers neither the crosshair, the information panel nor the Settings button; the top card neither the crosshair, the overlay toggle nor the information panel.
-- Only transient notices (UI-22) and dialogs may cover the information panel.
+- No text is truncated or cut off, except the debug box's lower lines (UI-21); what does not fit scrolls or gives way as UI-14, UI-17 and UI-18 specify.
 
-In lower windows, row 1, row 2 and the offline notice keep their size and place even where they cannot keep 8 pt from the crosshair.
+In a window too low for row 1, row 2 and the offline notice to end 8 pt above the crosshair's box, these three keep their size and place, and only they may come nearer to the box. In a portrait window of 360 × 800 pt with T = 24 pt and B = 34 pt, the top column shows whole every combination of its items that can be shown together, the debug box aside, and the panel fits as UI-18 requires.
 
-**UI-24 Narrow windows.** In a compact window 360 pt wide without side insets, at the default text size:
-
-- row 1 MUST span x 8–352: the search pill x 8–296 (288 pt, 232 pt for the coordinates) and the Settings button x 304–352;
-- the overlay toggle MUST span x 8–352, with two segments of 170 pt each (344 pt less two 1.5 pt outlines and one 1 pt separator, divided by 2), and show `Off` and `Sun & shade` each on one line, untruncated;
-- the coordinates MUST fit on one line in each of the three formats; for 46.6863° N, 7.8632° E: `Decimal` `46.6863° N, 7.8632° E` 154.7 pt, degrees, minutes, seconds about 181 pt, `Swiss grid LV95` 138.0 pt.
-
-At the default text size, `Sun & shade` wraps onto two lines (`Sun &`, `shade`) only in a toggle narrower than 196.4 pt, so never in the wide layout (Wr ≥ 240 pt, UI-13); the toggle then stays 48 pt tall. At larger text sizes see UI-47.
-
-Examples:
-
-- 640 × 360 without insets (wide, Wr = 280 pt) → segments of 138 pt; `Off` and `Sun & shade` stay on one line.
-- 600 × 960 with T = 24 pt (W = Wr = 260 pt) → segments of 128 pt; `Sun & shade` stays on one line.
+**UI-24 Narrow windows.** At the default text size, in a compact window 360 pt wide without side insets, the coordinates of 46.6863° N, 7.8632° E MUST fit on one line in each of the three formats (MAP-10), and `Off` and `Sun & shade` MUST each fit on one line of the overlay toggle. In every wide layout, `Off` and `Sun & shade` MUST each fit on one line too. At larger text sizes see UI-47.
 
 **UI-25 Nothing else on the map.** The map screen MUST NOT show zoom buttons, a compass, a scale bar or a map provider's logo. Its only attribution is the attribution card and its button (UI-50) or the first-run hint holding the same lines (UI-20).
 
 **UI-50 Map attribution.** The attribution card and the attribution button of ABOUT-1 MUST look as UI-12 specifies and behave as follows:
 
-- **Card:** the top card (UI-14, UI-17). It holds the two lines of ABOUT-1 in Small Ink, 16 pt per text line, its links underlined Ink. A line that does not fit breaks right after the `|` of its separator; a part that still does not fit wraps between words. Links inside these lines have no minimum touch size (UI-45).
+- **Card:** the top card (UI-14, UI-17). It holds the two lines of ABOUT-1, its links underlined. A line that does not fit SHOULD break right after the `|` of its separator; a part that still does not fit wraps between words.
 - **When it is shown:** as ABOUT-1 specifies (Web: at every page load), unless the first-run hint is shown, which holds the same lines (UI-20, MAP-14). Taps on the card and its links do not collapse it. Time spent on pages counts towards the 5 s (UI-3). After `Got it` the attribution is collapsed.
-- **Button:** shown only while the card is collapsed and no first-run hint is shown; its place is in UI-14 and UI-17. A tap shows the card again, expanded, with the same rule for collapsing, the 5 s counted from the tap.
+- **Button:** shown only while the card is collapsed and no first-run hint is shown; its place is in UI-14 and UI-17. After a tap on it (ABOUT-1), the 5 s count from the tap.
 
-Examples:
-
-- 360 × 800 (inner width 320 pt) → three lines, `Map data: © OpenStreetMap contributors, SRTM |` (273.8 pt), `Map style: © OpenTopoMap (CC-BY-SA)` and `Elevation: © Mapterhorn and its sources`; the card is 64 pt tall and spans y 144–208 at a launch after the first-run hint was dismissed.
-- 732 × 412 with L = 48 pt (inner width 254 pt) → `Map data: © OpenStreetMap contributors,`, `SRTM |`, `Map style: © OpenTopoMap (CC-BY-SA)`, `Elevation: © Mapterhorn and its sources`; the card is 80 pt tall.
-- A compact window at least 536 pt wide (inner width at least 496 pt) → the first line, 495.3 pt wide, fits whole, and the card is 48 pt tall.
-
-**UI-51 State badge.** The state badge (SUN-6) MUST be a fully rounded pill 28 pt tall, its text in Badge, centred, and as wide as the badge would be for `Unknown` at the same text size (`Unknown` plus 10 pt padding on each side, 79.5 pt at the default text size). Its colours:
+**UI-51 State badge.** The state badge (SUN-6) MUST keep one width whatever its text, that of `Unknown` at the current text size, so that the headline does not move when the state changes; its text is centred. Its colours:
 
 | Text | Background | Text colour | Outline |
 | --- | --- | --- | --- |
 | `Sun` | Sun | Ink | none |
 | `Shade` | Shade | Paper | none |
 | `Night` | Night | Paper | none |
-| `Unknown` | Fog | Ink | 1 pt Ink |
+| `Unknown` | Fog | Ink | Ink |
 | `…` | Fog | Ink | none |
 
 ### 4.3 Pages
 
-**UI-26 Page frame.** Each page MUST fill the whole window with Paper, including behind the system bars, and lay out its content inside the safe area. Its top bar is 64 pt tall with 4 pt padding left and right, followed by a 1 pt Rule line across the window, and holds:
+**UI-26 Page frame.** Each page MUST fill the whole window with Paper, including behind the system bars, and lay out its content inside the safe area. Its top bar, in the platform's style (UI-38), holds at its start the back arrow, an icon without text, a 48 × 48 pt touch target with the description `Back` (UI-46), followed by the title:
 
 | Page | Back arrow | Title |
 | --- | --- | --- |
@@ -1470,55 +1287,53 @@ Examples:
 | Custom resolution | `custom-resolution-back` | `Custom resolution` |
 | Offline (apps only) | `offline-back` | `Offline maps` |
 
-The back arrow is `arrow_back` in Ink, a 48 × 48 pt touch target with the description `Back` (UI-46); the title follows 4 pt after it, in Title Ink. The top bar MUST stay fixed while the content below it scrolls vertically. The content has 16 pt padding on all sides, so its width is min(600 pt, window width − L − R − 32 pt); on windows wider than 632 pt it is centred, while the top bar spans the window. The Search page's top bar is different (UI-31).
+The top bar MUST stay fixed while the content below it scrolls vertically. The content is at most 600 pt wide, centred on wider windows, while the top bar spans the window. The Search page's top bar is different (UI-31).
 
-Examples: 360 × 800 → the content spans x 16–344. 1280 × 800 → the content spans x 340–940; the back arrow stays at the window's left end.
+**UI-27 Settings page structure.** Below the top bar, the Settings page MUST show, in the apps, first the entry `Offline maps` without a section heading, then the sections `Display`, `Map`, `Calculation`, `Storage`, `Debug` and `About`, in this order, each starting with its name as a heading. The entries and their order are in SET-2, their test ids in UI-49. Entries and About lines span the content's width. Each entry has one of these forms:
 
-**UI-27 Settings page structure.** Below the top bar, the Settings page MUST show, in the apps, first the entry `Offline maps` without a section heading, then the sections `Display`, `Map`, `Calculation`, `Storage`, `Debug` and `About`, in this order. Each section starts with its name in Heading Ink, with 24 pt above it and 8 pt below it; the page's other items are 8 pt apart. The entries and their order are in SET-2, their test ids in UI-49. Each entry has one of these forms:
+| Form | Used by | Content |
+| --- | --- | --- |
+| Choice entry | SET-3 | the label over the current value in secondary text; a tap opens the choice dialog (UI-28) |
+| Switch entry | SET-4 | the label at the left and a switch (UI-38) at the right end |
+| Slider entry | `Overlay opacity` | a row with the label at the left and the value in secondary text at the right end, with a full-width slider (UI-38) below it |
+| Link entry | `Custom resolution`; `Offline maps` (apps only) | the label, with a forward chevron at the right end (UI-37). `Offline maps` shows an offline-download icon at its left, then the label `Offline maps` over `Download areas to use without a connection` in secondary text |
+| Notes and results | SET-8, SET-13, SET-15, OFF-24, SRCH-29 | secondary text, directly below the entry or button they belong to |
+| Buttons | `Clear browsed tiles` (apps only), `Clear saved places` | secondary buttons (UI-38), left-aligned |
+| About lines | ABOUT-2 | one row each; a line that opens a link is underlined |
 
-| Form | Used by | Size | Content |
-| --- | --- | --- | --- |
-| Choice entry | SET-3 | full width, at least 48 pt tall | the label in Body Ink over the current value in Secondary Slate; a tap opens the choice dialog (UI-28) |
-| Switch entry | SET-4 | a full-width row at least 48 pt tall | the label in Body Ink at the left and a switch (UI-38) at the right end |
-| Slider entry | `Overlay opacity` | full width | a row with the label in Body Ink at the left and the value in Secondary Slate at the right end, with a full-width slider (UI-38) below it |
-| Link entry | `Custom resolution`; `Offline maps` (apps only) | full width, at least 48 pt tall | Ink, with `chevron_right` at its right end. `Custom resolution` shows its label in Body; `Offline maps` shows the `download_for_offline` icon at its left, then the label `Offline maps` in Body over `Download areas to use without a connection` in Secondary Slate |
-| Notes and results | SET-8, SET-13 to SET-16 | – | Secondary Slate, directly below the entry or button they belong to |
-| Buttons | `Clear browsed tiles` (apps only), `Clear saved places` | outlined buttons (UI-38) | left-aligned |
-| About lines | ABOUT-2 | each a row at least 48 pt tall | Body Ink; a line that opens a link is underlined |
+**UI-28 Choice dialog.** The choice dialog of a choice entry (SET-3) MUST be titled with the entry's label and list one row per option, each with a radio button (UI-38) and the option's text. Its dismiss button reads `Cancel` and changes nothing (SET-3); otherwise the dialog follows the platform's dialogs (UI-38).
 
-**UI-28 Choice dialog.** The choice dialog of a choice entry (SET-3) MUST be titled with the entry's label and list one row per option. Each row is at least 48 pt tall, with a radio button (UI-38), a 16 pt gap and the option's text in Body Ink. The dialog has a `Cancel` text button and looks as UI-38 specifies for dialogs.
-
-**UI-29 Custom resolution page.** Below the top bar, the page MUST show two slider entries 16 pt apart, in this order:
+**UI-29 Custom resolution page.** Below the top bar, the page MUST show two slider entries, in this order:
 
 | Label | Slider | Value |
 | --- | --- | --- |
 | `Sun & shade cell` | `custom-sun-shade-cell` | `custom-sun-shade-cell-value` |
 | `Sun & shade step` | `custom-sun-shade-step` | `custom-sun-shade-step-value` |
 
-Each entry has a row with its label in Body Ink at the left and its value in Secondary Slate at the right end, and below it a full-width slider (UI-38) with one stop per allowed value. The ranges and storing rules are in SET-11 and SET-12.
+Each entry has a row with its label at the left and its value in secondary text at the right end, and below it a full-width slider (UI-38) with one stop per allowed value. The ranges and storing rules are in SET-11 and SET-12.
 
-**UI-30 Offline page (apps only).** Below the top bar, the Offline page MUST show these items 16 pt apart, from top to bottom (contents in OFF-5):
+**UI-30 Offline page (apps only).** Below the top bar, the Offline page MUST show these items, from top to bottom (contents in OFF-5):
 
 | Item | Look |
 | --- | --- |
-| `Download visible area` | primary button (UI-38), left-aligned, of natural width |
-| The line below the button | Secondary Slate |
-| `Regions` | Heading Ink |
-| The empty list's line, or the region entries, newest first (OFF-17) | the line Body Ink; each entry a full-width row: at its left the name in Body Ink over the status in Secondary Slate; at its right end, vertically centred, the delete button, the `delete` icon in Ink in a 48 × 48 pt touch target |
-| The storage lines (OFF-22) | Body Ink |
-| The limit sentence (OFF-22) | Secondary Slate |
+| `Download visible area` | a primary button (UI-38), left-aligned, of natural width |
+| The line below the button | secondary text |
+| `Regions` | a heading |
+| The empty list's line, or the region entries, newest first (OFF-17) | each entry a full-width row: at its left the name over the status in secondary text; at its right end the delete button, a delete icon (UI-37) in a 48 × 48 pt touch target |
+| The storage lines (OFF-22) | body text |
+| The limit sentence (OFF-22) | secondary text |
 
-The delete confirmation (OFF-19) has no title. Its text is in Body Ink, and it has the text buttons `Cancel` in Ink and `Delete` in Here, in this order, at its bottom right.
+The delete confirmation (OFF-19) has no title and follows the platform's dialogs (UI-38). Its buttons are `Cancel` and `Delete`, in this order, `Delete` shown as the destructive action in Here.
 
-**UI-31 Search page.** The Search page's top bar MUST be 64 pt tall, followed by a 1 pt Rule line, and hold the back arrow as UI-26 specifies, 4 pt from the left edge, and the search field (UI-38), which takes the rest of the width up to 8 pt from the right edge, with 8 pt above and below it; while the field is not empty, its clear button (`close`, 48 × 48 pt) at its right end. The keyboard (SRCH-4) is outside the safe area, so nothing on the page hides behind it. Below the top bar the page shows, in this order, within the page's content width (UI-26):
+**UI-31 Search page.** The Search page's top bar, in the platform's style, MUST hold the back arrow as UI-26 specifies and the search field (UI-38), which takes the rest of its width; while the field is not empty, the field shows its clear button (48 × 48 pt) at its right end. The keyboard (SRCH-4) is outside the safe area, so nothing on the page hides behind it. Below the top bar the page shows, in this order, within the page's content width (UI-26):
 
-| Item | Size and padding | Text |
-| --- | --- | --- |
-| The notice (SRCH-6), while there is one | 16 pt left and right, 8 pt above and below | Secondary Slate |
-| `No places found` (SRCH-6) | 16 pt left and right, 8 pt above and below | Secondary Slate |
-| The result list, scrolling vertically | – | – |
-| Each entry, a full-width row | at least 56 pt tall; 16 pt left and right, 8 pt above and below | at the left the title in Body at weight 600, Ink, over the second line in Secondary Slate; at the right end, vertically centred and at least 8 pt from the texts, the distance in Value Slate |
-| The attribution line (SRCH-3), at the list's end while it shows an entry | 16 pt left and right, 8 pt above and below | Small Slate, its links underlined |
+| Item | Content |
+| --- | --- |
+| The notice (SRCH-6), while there is one | secondary text |
+| `No places found` (SRCH-6) | secondary text |
+| The result list, scrolling vertically | – |
+| Each entry, a full-width row | at the left the title over the second line in secondary text; at the right end, clear of the texts, the distance in secondary text |
+| The attribution line (SRCH-3), at the list's end while it shows an entry | secondary text, its links underlined |
 
 The texts and the rules for results are in SRCH-3 to SRCH-6 and SRCH-11 to SRCH-17.
 
@@ -1526,17 +1341,17 @@ The texts and the rules for results are in SRCH-3 to SRCH-6 and SRCH-11 to SRCH-
 
 **UI-32 Light appearance only.** The app MUST always use the light appearance of this section, whatever the device's dark mode setting: no dark theme, and no colour taken from the wallpaper or another system palette. Where the platform draws status bar or navigation bar icons over the app, they MUST always be dark, also while the device's dark mode is on.
 
-**UI-33 Interface colours.** The app's surfaces, texts, icons and controls MUST use only these colours. Contrast ratios are WCAG 2 ratios of relative luminance (UI-53).
+**UI-33 Interface colours.** The app's surfaces, texts, icons and controls MUST use only these colours, the tokens from Sun to Stale only as their rows say, so that each keeps its meaning. Contrast ratios are WCAG 2 ratios of relative luminance (UI-53).
 
 | Token | Colour | Used for | Contrast |
 | --- | --- | --- | --- |
 | Paper | #FFFFFF | Every surface: floating elements, the information panel, pages, dialogs | – |
-| Ink | #14202B | Text, icons, outlines of active controls, the needle, the crosshair, the offline and transient notices' fill | 16.52:1 on Paper; 10.34:1 on Sun |
-| Slate | #4A5866 | Secondary text: values under labels, notes, second lines, hour labels and ticks, the progress | 7.29:1 on Paper; 6.43:1 on Mist |
-| Outline | #5B6875 | Outlines of inactive controls (switch off, unselected radio) | 5.70:1 on Paper |
-| Rule | #C5CDD5 | Decorative dividers only, never the only cue: the pill's outline, the toggle's separator, lines under top bars | 1.61:1 on Paper |
-| Mist | #EEF1F4 | Tonal fills: search field, `Now`, disabled buttons, pressed states | Ink on Mist 14.57:1 |
-| Sun | #FFC400 | The selected segment, primary buttons, the switch thumb on, the sun line, the tape's sun, the needle's circle, the `Sun` badge, the transient notices' action text | 1.6:1 on Paper, so always with Ink text or an Ink edge |
+| Ink | #14202B | Text and icons, outlines of active controls, the needle, the crosshair, the surface of the offline and transient notices | 16.52:1 on Paper; 10.34:1 on Sun |
+| Slate | #4A5866 | Secondary text and marks, such as values under labels, notes, second lines, the tape's hour labels and ticks, the progress | 7.29:1 on Paper; 6.43:1 on Mist |
+| Outline | #5B6875 | Outlines of inactive controls | 5.70:1 on Paper |
+| Rule | #C5CDD5 | Decorative dividers only, never the only cue | 1.61:1 on Paper |
+| Mist | #EEF1F4 | Tonal fills, such as the search field, disabled buttons and pressed states | Ink on Mist 14.57:1 |
+| Sun | #FFC400 | What is selected and the primary action; the sun line, the tape's sun, the needle's marker, the `Sun` badge, the transient notices' action text | 1.6:1 on Paper, so always with Ink text or an Ink edge |
 | Shade | #3A6496 | The overlay's shade, the `Shade` swatch, the tape's terrain shade, the `Shade` badge | Paper on Shade 6.10:1; Shade against Night 2.84:1 |
 | Night | #0E1B2C | The tape's night, the `Night` badge | Paper on Night 17.33:1 |
 | Fog | #E1E6EB | The map where no tile is shown; the tape's not computed yet; the ground of the unknown hatching on the tape and swatch; the `Unknown` and `…` badges | Shade on Fog 4.86:1; Ink on Fog 13.15:1; Fog on Paper 1.26:1 |
@@ -1544,7 +1359,7 @@ The texts and the rules for results are in SRCH-3 to SRCH-6 and SRCH-11 to SRCH-
 | Here | #D42A20 | The fresh position dot; the destructive action `Delete` | 5.06:1 on Paper |
 | Stale | #8A949E | The old position dot | 3.08:1 on Paper |
 
-**UI-34 Map and data colours.** The map screen's graphics MUST use these colours and sizes (the crosshair's and the sun line's in UI-15 and UI-16):
+**UI-34 Map and data colours.** The map screen's graphics MUST use these colours (the crosshair's and the sun line's in UI-15 and UI-16):
 
 | Element | Colour |
 | --- | --- |
@@ -1555,8 +1370,8 @@ The texts and the rules for results are in SRCH-3 to SRCH-6 and SRCH-11 to SRCH-
 | Tape strip: sun / terrain shade / night | Sun / Shade / Night |
 | Tape strip: unknown | Hatch stripes on Fog |
 | Tape strip: not computed yet | Fog |
-| Position dot, fresh position | a Here disc 14 pt across, surrounded by a 3 pt Paper ring (20 pt across in all) |
-| Accuracy circle, fresh position | filled with Here at 12 % opacity (#1FD42A20), with a 1 pt outline of Here at 40 % opacity (#66D42A20) |
+| Position dot, fresh position | a Here disc in a Paper ring |
+| Accuracy circle, fresh position | filled with Here at 12 % opacity (#1FD42A20), with an outline of Here at 40 % opacity (#66D42A20) |
 | Position dot and accuracy circle, old position (LOC-12) | as for a fresh position, in Stale (#1F8A949E fill, #668A949E outline) |
 
 Examples:
@@ -1565,80 +1380,40 @@ Examples:
 - `Overlay opacity` 60 %, an unknown stripe over a white map pixel → #A3AAB1 (±2 per channel); between the stripes the pixel stays white.
 - `Overlay opacity` 30 %, a shade cell over a white map pixel → #C4D1E0 (±2 per channel).
 
-**UI-35 Unknown hatching.** Wherever the app shows "unknown" graphically, it MUST use one hatching pattern: diagonal stripes in Hatch rising to the right, from lower left to upper right. Measured along a horizontal line, each stripe is 2 pt wide and stripes repeat every 8 pt, so they rise at 45°. On the overlay, the point at (x, y) pt from the top-left (north-west) corner of the visible area it was computed for (DOM-13), x towards the east and y towards the south, is on a stripe when (⌊x⌋ + ⌊y⌋) mod 8 < 2, drawn at one pixel per pt (SHADE-8). On the tape's strip the same formula is measured from the top-left corner of the day's first step, so the stripes continue from one step to the next and move with the strip. A swatch measures it from its own top-left corner.
+**UI-35 Unknown hatching.** Wherever the app shows "unknown" graphically, it MUST use one hatching pattern: diagonal stripes in Hatch rising to the right, narrower than the gaps between them, in the colours of UI-34. The pattern is continuous across neighbouring cells on the overlay, where it is fixed to the terrain like the overlay (SHADE-8), and across neighbouring steps on the tape's strip, where it moves with the strip. Unknown MUST be clearly distinguishable from shade at every map zoom: every unknown area of at least 16 × 16 pt shows both stripes and gaps.
 
-Example: on the overlay, and in a swatch, where they lie outside its 4 pt corners, the points (4.5, 4.5), (5.5, 4.5) and (3.5, 5.5) are on a stripe; (6.5, 4.5) and (7.5, 7.5) are not.
+**UI-36 Typography.** Every text on the app's own surfaces MUST use the typeface Atkinson Hyperlegible Next (Braille Institute, SIL Open Font License 1.1), and the debug box Atkinson Hyperlegible Mono, both shipped with each implementation (Web: served from the site's own origin, WEB-6), on every platform. They are credited in the About section (ABOUT-2). Native controls and dialogs of the platform keep the platform's font (UI-38).
 
-**UI-36 Typography.** Every text MUST use the typeface Atkinson Hyperlegible Next (Braille Institute, SIL Open Font License 1.1, variable, weights 200–800), and the debug box Atkinson Hyperlegible Mono, both shipped with each implementation (Web: served from the site's own origin, WEB-6), on every platform; no system font is used. They are credited in the About section (ABOUT-2). Texts use these roles at the default text size:
-
-| Role | Size | Weight | Line height | Used for |
-| --- | --- | --- | --- | --- |
-| Title | 23 pt | 700 | 30 pt | Page titles |
-| Headline | 19 pt | 600 | 25 pt | `Sunshine …` |
-| Heading | 16 pt | 700 | 21 pt | Settings section names, `Regions`, dialog titles |
-| Body | 16 pt | 400 | 21 pt | Entry labels, option texts, About lines, region names, storage lines, result titles (at weight 600), the search field, the empty region list's line, dialog texts |
-| Label | 15 pt | 600 | 20 pt | Coordinates, date and time chips, `Now`, toggle labels (700 when selected), `Details`, buttons, `Got it`, notices' actions |
-| Secondary | 14 pt | 400 | 18 pt | Values under labels, slider values, region status, the Offline estimate, search notices, result second lines, notes and results on pages, the hint's text, the details' labels; transient notices at weight 600 |
-| Value | 14 pt | 600 | 18 pt | The details' values, the offline and slowed notices, the status card's notices, legend labels, the progress, result distances |
-| Badge | 14 pt | 700 | 18 pt | The state badge |
-| Small | 12 pt | 600 | 16 pt | Tape hour labels, attribution lines |
-| Mono | 12 pt | 500 | 16 pt | The debug box (Atkinson Hyperlegible Mono) |
-
-- A line height is 1.3 times the font size, rounded to whole pt, at every text size.
-- No text is smaller than 12 pt at the default text size. No label is written in capitals only. Figures are the font's default figures.
+- Texts use a few sizes in a clear hierarchy: page titles, the headline, headings, body text and secondary text (values under labels, notes, second lines, statuses), each role the same size throughout an implementation. At the default text size no text is smaller than 12 pt, and body text (entry labels, option texts, About lines, region names, storage lines, result titles, the search field, dialog texts) is at least 16 pt. No label is written in capitals only.
 - The bundled font files MUST include every character the texts of this specification use, among them − U+2212, … U+2026, · U+00B7, © U+00A9, ° U+00B0, ’ U+2019, – U+2013 and × U+00D7. Font subsets that omit some of them MUST NOT be used.
-- Where the typeface lacks a character, the platform's fallback font draws it at the same size, and the text itself is never altered. Atkinson Hyperlegible Next and Mono as distributed by Google Fonts lack ′ U+2032 and ″ U+2033 of degrees, minutes, seconds coordinates (MAP-10) (checked 2026-12-05 on their font files), so these two come from the fallback font, e.g. in `46°41′10.7″ N, 7°51′47.5″ E`.
-- The widths and line breaks of texts in this specification are those of the font's unrounded advance widths with its default kerning, as a text shaper applies them; an implementation lays its texts out with them, not with advances rounded to whole pixels (on the web: C.7).
+- Where the typeface lacks a character, the platform's fallback font draws it at the same size, and the text itself is never altered.
 
-**UI-37 Icons.** Every icon of the app MUST be Material Symbols Rounded, weight 500, fill 0, grade 0, 24 × 24 pt unless stated, shipped with each implementation (Web: WEB-6), on every platform, never the platform's own symbols. They are credited in the About section (ABOUT-2). They are Ink; on a Sun fill Ink, and on a Shade, Night or Ink fill Paper.
+**UI-37 Icons.** Every icon on the app's own surfaces MUST be a Material Symbols Rounded symbol, shipped with each implementation (Web: WEB-6), in one weight and style throughout, each symbol chosen to match its function; native controls and dialogs of the platform keep their own symbols (UI-38). The icons are credited in the About section (ABOUT-2). They are Ink; on a Sun fill Ink, and on a Shade, Night or Ink fill Paper. These symbols are fixed:
 
 | Element | Symbol |
 | --- | --- |
 | Settings button | `settings` |
 | Location button, idle or waiting | `location_searching` |
 | Location button, ready | `my_location` |
-| Search pill | `search`, 20 × 20 pt |
-| Attribution button | `info`, 20 × 20 pt |
-| Back arrows | `arrow_back` |
-| Search field: clear | `close` |
-| Offline page: delete a region | `delete` |
-| Details toggle | `expand_more` while collapsed, `expand_less` while expanded |
-| Link entries | `chevron_right` |
-| `Offline maps` entry | `download_for_offline` |
+| Attribution button | `info` |
 
-The overlay toggle has text labels and no icons. While waiting, the location button's icon pulses: its opacity goes from 100 % to 30 % and back, 500 ms each way, continuously (LOC-2, UI-52).
+The overlay toggle has text labels and no icons. While waiting, the location button's icon pulses (LOC-2, UI-52).
 
-**UI-38 Controls.** The app's controls MUST look as follows (the map buttons and the overlay toggle's frame in UI-12).
+**UI-38 Controls and platform conventions.** Controls, pickers, dialogs, top bars, transient notices, pressed and focus feedback and accessibility actions MUST follow the platform's conventions: Material Design on Android, Apple's Human Interface Guidelines on iOS, native HTML elements on the web (AND-14, IOS-13, WEB-11). This spec fixes their texts, options and order, what confirming and dismissing do, and the minimums of 4.6. Native controls and dialogs of the platform keep the platform's fonts and symbols, and use the palette's colours wherever the platform lets the app set them; elsewhere they keep the platform's colours. These controls MUST look as follows:
 
 | Control | Look |
 | --- | --- |
-| Overlay toggle | one row of two equal segments, 48 pt tall at the default text size, separated by a 1 pt Rule line; each segment is (toggle width − 4 pt) / 2 wide. Selected segment: Sun fill, label in Label at weight 700, Ink. Unselected: Paper, label in Label, Ink. Labels are centred, at least 4 pt from the segment's edges, and wrap between words when they do not fit on one line; the toggle grows when wrapped labels with 4 pt above and below need more than 48 pt. No check mark or other addition alters a segment's width; labels are never truncated; the toggle does not scroll or extend beyond its column |
-| Date chip, time chip | Paper, 1.5 pt Ink outline, 10 pt corners, Label Ink, 40 pt tall, padding 12 pt left and right, 48 pt tall to touch |
-| `Now` | Mist fill, no outline, 10 pt corners, Label Ink, 40 pt tall, padding 12 pt left and right, 48 pt tall to touch |
-| Primary buttons (`Download visible area`, `Got it`) | Sun fill, Label Ink, 1.5 pt Ink outline, 10 pt corners; `Download visible area` 52 pt tall with padding 16 pt left and right; `Got it` 40 pt tall, 48 pt to touch, padding 12 pt |
-| Outlined buttons (`Clear browsed tiles`, `Clear saved places`) | Paper, 1.5 pt Ink outline, Label Ink, 10 pt corners, 48 pt tall, padding 16 pt left and right, natural width |
-| Text buttons of dialogs and notices (`Cancel`, `OK`, `Delete`, `Settings`) | no fill, Label; Ink in dialogs, `Delete` in Here, Sun on a transient notice; at least 48 × 48 pt to touch |
-| Disabled buttons | Mist fill, no outline, Slate text |
-| Switch | on: Ink track with a Sun thumb; off: Paper track with a 2 pt Outline edge and an Outline thumb |
-| Slider | active track Ink, 4 pt; inactive track Outline, 2 pt; thumb an Ink circle 20 pt across; 48 pt tall to touch |
-| Radio button | selected: Ink ring with an Ink dot; unselected: Outline ring |
-| Search field | single line, Mist fill, 10 pt corners, no outline, 48 pt tall, text Body Ink, placeholder (SRCH-3) Body Slate |
-| Dialogs | Paper surface, title in Heading Ink, text in Body Ink, text buttons as above |
+| Overlay toggle | one row of two segments of equal width, as wide as its column; the selected segment Sun with its label in Ink, the other Paper with its label in Ink. Labels are centred and wrap between words when they do not fit on one line, the toggle growing; they are never truncated. No check mark or other addition alters a segment's width. The toggle does not scroll or extend beyond its column |
+| Primary buttons (`Download visible area`, `Got it`) | Sun with Ink text |
+| Other buttons (`Now`, `Clear browsed tiles`, `Clear saved places`) | visibly buttons, less prominent than primary buttons |
+| Text buttons of dialogs and notices (`Cancel`, `OK`, `Delete`, `Settings`) | Ink in dialogs, `Delete` in Here, Sun on a transient notice |
+| Disabled buttons | visibly dimmed, their text at UI-53's contrast |
+| Switches, radio buttons, sliders | on or selected in Ink or Sun |
 
-- **Pressed:** while pressed, a control shows Mist at 50 % opacity (#80EEF1F4) over its fill. The platform's own pressed feedback MAY be added.
-- **Focus:** the element that has the keyboard focus shows a 2 pt Ink ring 2 pt outside its edge, following its corners, with a 2 pt Paper ring directly outside the Ink ring (WEB-11).
+- **Pressed:** a control shows the platform's pressed feedback while pressed.
+- **Focus:** the element that has the keyboard focus shows a ring around it, at least 2 pt thick, whose pixels contrast at least 3:1 with the same pixels unfocused (WCAG 2.4.13; WEB-11).
 
-Switches, sliders, radio buttons, buttons, the text field, the date dialog, the clock dialog and the confirmation dialogs MAY be the platform's native controls. Whatever controls are used, they MUST show the texts, states and minimum sizes of this section, and its colours wherever the platform lets the app set them.
-
-**UI-52 Motion and reduced motion.** The app MUST move things on the screen only in answer to an action of the user, as listed here:
-
-| Motion | Duration | Under the platform's reduce-motion setting |
-| --- | --- | --- |
-| Details expanding and collapsing (SUN-7) | 200 ms | at once |
-| Tap to centre (MAP-8) | 300 ms (±50 ms) | at once |
-| Double-tap zoom, one level about the tapped point (MAP-1) | 300 ms (±50 ms) | at once |
-| Page transitions (UI-9) | the platform's default, within 100 ms | at once |
-| The location button's waiting pulse (UI-37) | 1 s per cycle | no pulse; steady 60 % opacity |
+**UI-52 Motion and reduced motion.** The app MUST move things on the screen only in answer to an action of the user, and only these: the details expanding and collapsing (SUN-7); the camera's move of a tap to centre (MAP-8); a double-tap zoom, one level about the tapped point (MAP-1), and on the website a wheel zoom (WEB-11); page transitions (UI-9); the location button's waiting pulse (UI-37). Each of these motions except the pulse MUST end within 300 ms of its start. Under the platform's reduce-motion setting each happens at once, and the waiting location button shows its icon steady and dimmed instead of pulsing.
 
 Every other change happens at once: cards, notices, the status card and the attribution button appear and disappear without animation, and a chosen search result (SRCH-27) and a tap of the location button (LOC-13) show the map at its new place at once. No animation runs at launch. The map's and the tape's drags and flings follow the user's finger and are not animations in this sense; they behave the same under the reduce-motion setting.
 
@@ -1646,7 +1421,7 @@ Every other change happens at once: cards, notices, the status card and the attr
 
 **UI-39 Never blocked.** Loading data or computing MUST NOT block input on any screen: while tiles load, horizons or overlays compute, or a search request runs, the map stays draggable and zoomable, and the toggle, panel, tape and buttons stay usable. The app MUST NOT show a modal loading screen, a spinner over the content, or a dialog that waits for a computation.
 
-**UI-40 Loading shown in place.** A value that is being loaded or computed MUST be visibly marked as incomplete, in place, as its feature specifies: the loading text `…` of the headline and `Altitude` (PSUN-9, ELEV-7); the badge `…`, or `Night` (SUN-6); the strip's steps without a state in Fog (TIME-14) and its progress (TIME-17); the status card's computing notice (SHADE-10); the previous overlay kept and uncovered parts left untinted (SHADE-11), and Fog where a tile is not yet loaded (UI-34); the dotted or dashed sun line (SUN-9); the searching notice (SRCH-6); the regions' downloading or waiting statuses (OFF-18); `Clear browsed tiles` disabled, without a line below it, until the regions' state is known (OFF-25). A value of another location or time MUST NOT be shown in place of a value that is loading. Partial results are never presented as complete.
+**UI-40 Loading shown in place.** A value that is being loaded or computed MUST be visibly marked as incomplete, in place, as its feature specifies: the loading text `…` of the headline and `Altitude` (PSUN-9, ELEV-7); the badge `…`, or `Night` (SUN-6); the strip's steps without a state in Fog (TIME-14) and its progress (TIME-17); the status card's computing notice (SHADE-10); an earlier overlay shown while the new one is computed, and parts that no overlay covers left untinted (SHADE-11), and Fog where a tile is not yet loaded (UI-34); the dotted or dashed sun line (SUN-9); the searching notice (SRCH-6); the regions' downloading or waiting statuses (OFF-18); `Clear browsed tiles` disabled, without a line below it, until the regions' state is known (OFF-25). A value of another location or time MUST NOT be shown in place of a value that is loading. Partial results are never presented as complete.
 
 **UI-41 Unknown shown as unknown.** Where data is missing, the network is off or a server fails, a value MUST NOT be replaced by a default such as flat ground, 0 m or "sun". It MUST be shown as unknown, or bounded where its feature gives a bound (DOM-25): the text `unknown` (headline, `Altitude`: PSUN-9, ELEV-7), the state badge `Unknown` (SUN-6), the hatching of UI-35 (overlay, tape strip) or a dotted sun line (SUN-9).
 
@@ -1654,16 +1429,11 @@ Every other change happens at once: cards, notices, the status card and the attr
 
 **UI-43 Errors.** Errors MUST be shown as inline texts next to what they concern, never in an error dialog: the Search page's notice when a search fails (SRCH-6); the Settings page's result line when browsed tiles (OFF-24) or saved places (SRCH-29) could not be cleared; a region's incomplete status, waiting for network or for storage (OFF-18); the location notices (LOC-8, UI-22).
 
-**UI-44 Offline notices.** The offline notice (MAP-12) MUST sit in the top column below the status card (compact layout, UI-14) or in the left column below row 1 (wide layout, UI-17). It is as wide as its text, at most the column (compact: C; wide: W), and its text wraps; Ink fill, 10 pt corners, the floating shadow (UI-12), padding 6 pt above and below and 12 pt left and right, text in Value Paper. It is not styled as an error. Web: the slowed notice (MAP-12, WEB-22) takes the same place and look.
-
-Examples:
-
-- 360 × 800, `Off` → the offline notice is 294.1 × 30 pt and spans x 8–302.1, y 144–174.
-- 732 × 412 with L = 48 pt (W = 278 pt) → the text (270.1 pt) wraps onto two lines; the notice is 48 pt tall.
+**UI-44 Offline notices.** The offline notice (MAP-12) MUST sit in the top column below the status card (compact layout, UI-14) or in the left column below row 1 (wide layout, UI-17). It is as wide as its text, at most the column, and its text wraps; Paper text on an Ink surface (UI-12). It is not styled as an error. Web: the slowed notice (MAP-12, WEB-22) takes the same place and look.
 
 ### 4.6 Accessibility and language
 
-**UI-45 Touch targets.** Every element that reacts to a tap MUST be at least 48 × 48 pt to touch, and at least 48 pt tall when it spans the full width: among them buttons, toggle segments, the search pill, the date and time chips, `Now`, the details toggle, the time tape, the attribution button, `Got it`, the notices' actions, page entries, dialog rows, About lines, search results and the clear and delete buttons. The touch target may extend beyond the element's visible bounds. Links inside a line of text (the attribution lines of the attribution card and the first-run hint, and the Search page's attribution line) are exempt and have no minimum touch size.
+**UI-45 Touch targets.** Every element that reacts to a tap MUST be at least 48 × 48 pt to touch, and at least 48 pt tall when it spans the full width: among them buttons, toggle segments, the search pill, the date and time chips, `Now`, the details toggle, the time tape, the attribution button, `Got it`, the notices' actions, page entries, dialog rows, About lines, search results and the clear and delete buttons. The touch target may extend beyond the element's visible bounds. Links inside a line of text (the attribution lines of the attribution card and the first-run hint, and the Search page's attribution line) MUST be at least 24 × 24 pt to touch, and their touch targets do not overlap each other.
 
 **UI-46 Descriptions for screen readers.** Elements without visible text MUST carry these exact descriptions. Elements with visible text MUST be read by that text.
 
@@ -1674,7 +1444,7 @@ Examples:
 | Attribution button | `Map attribution` (ABOUT-1) |
 | Search icon of the search pill, read together with the coordinates | `Search places` |
 | Details toggle | `Show details` or `Hide details` (SUN-7) |
-| Time tape | `Timeline`, with its state and the actions `Earlier` and `Later` (TIME-12) |
+| Time tape | `Timeline`, an adjustable control whose value is the selected time and whose adjustments are `Earlier` and `Later` (TIME-12) |
 | Sliders (SET-9, UI-29) | the label of their entry, such as `Overlay opacity`, with the value that their entry shows, such as `60 %` |
 | Back arrows (UI-26, UI-31) | `Back` |
 | Search field's clear button | `Clear` |
@@ -1682,26 +1452,26 @@ Examples:
 
 The toggle MUST be announced as one group from which a single option is chosen; each segment is read by its label, and the selected segment is marked as selected. Switches and radio buttons MUST announce their state. The date chip, the time chip and the details toggle MUST be announced as buttons. Screen readers MUST read the details (UI-18) row by row, left before right, each cell as its label, a space and its value, e.g. `Altitude 568 m`. The crosshair, the sun line, the overlay and the map's graphics are not announced.
 
-Status messages MUST be announced by screen readers when they appear or change, politely (after the current speech) and without moving the focus: the offline notice and the website's request-limit notice (MAP-12), the status card's notice (SHADE-10), the location notices (LOC-8), `Added to the list below.` (OFF-12), the Search page's notices and changes of its results count (SRCH-3), and the results of `Clear browsed tiles` and `Clear saved places` (SET-14, SRCH-29). The strip's progress (TIME-17) and the state badge are not announced on change; they are read when the user reaches them.
+Status messages MUST be announced by screen readers when they appear or change, politely (after the current speech) and without moving the focus: the offline notice and the website's request-limit notice (MAP-12), the status card's notice (SHADE-10), the location notices (LOC-8), `Added to the list below.` (OFF-12), the Search page's notices and changes of its results count (SRCH-3), and the results of `Clear browsed tiles` and `Clear saved places` (OFF-24, SRCH-29). The strip's progress (TIME-17) and the state badge are not announced on change; they are read when the user reaches them.
 
 The map MUST offer screen readers the actions `Zoom in` and `Zoom out` (one zoom level about the map's centre, within MAP-1's limits), so that zooming needs no multi-finger gesture (WCAG 2.5.1). Web: the time tape is a slider whose value text is its state, the selected time (TIME-12), and whose `Earlier` and `Later` are the Left and Right arrow keys; the focusable map offers `Zoom in` and `Zoom out` as its `+` and `-` keys, named in its `aria-keyshortcuts` (WEB-11).
 
-**UI-47 Text size.** Texts MUST follow the platform's text size setting. Elements that hold text grow to fit it: the pill and the headline wrap (the coordinates after the comma), the toggle's labels wrap between words and the toggle grows, the chips and rows grow, the date/time row takes further lines (UI-18), and the details, entries and results wrap. Line heights follow UI-36's rule, and the tape is 40 pt plus the line height of Small. No text is cut off, except the debug box's lower lines (UI-21); content that does not fit scrolls (UI-14, UI-17). Web: no text is cut off or overlaps when the user's style sheet sets line height to 1.5 times the font size, spacing after paragraphs to 2 times, letter spacing to 0.12 times and word spacing to 0.16 times the font size (WCAG 1.4.12). Sizes in pt of non-text elements do not change with the text size: the buttons' 48 pt, the attribution button's circle, the crosshair, the sun line, the tape's strip and its 70 pt per hour. The fit statements of UI-18, UI-23 and UI-24 are required at the default text size.
+**UI-47 Text size.** Texts MUST follow the platform's text size setting. Elements that hold text grow to fit it: the pill and the headline wrap (the coordinates after the comma), the toggle's labels wrap between words and the toggle grows, the chips and rows grow, the date/time row takes further lines (UI-18), and the details, entries and results wrap. No text is cut off, except the debug box's lower lines (UI-21); content that does not fit scrolls (UI-14, UI-17). Web: no text is cut off or overlaps when the user's style sheet sets line height to 1.5 times the font size, spacing after paragraphs to 2 times, letter spacing to 0.12 times and word spacing to 0.16 times the font size (WCAG 1.4.12). Sizes in pt of non-text elements do not change with the text size: the buttons' 48 pt, the attribution button's circle, the crosshair, the sun line, the tape's strip and its 70 pt per hour. The fit statements of UI-18, UI-23 and UI-24 are required at the default text size.
 
 **UI-48 Language and direction.** Every text the app shows MUST be English and the same on every device, whatever the device's language. Numbers, dates, times and sizes are formatted independently of the device's locale, as section 2.9 and the feature sections specify. The layout MUST NOT be mirrored for right-to-left languages. Dialogs supplied by the platform, such as permission dialogs and native date or clock dialogs, MAY use the device's language for their own texts (e.g. `Abbrechen`); UI tests run on a device set to English.
 
-**UI-53 Contrast.** Text in the roles Body, Secondary, Label and Value, and Small text, MUST have a contrast ratio of at least 7:1 against its background (WCAG 2 relative luminance), as the pairs of UI-33 give. These texts are the only exceptions:
+**UI-53 Contrast.** Every text MUST have a contrast ratio of at least 7:1 against its background (WCAG 2 relative luminance), as the pairs of UI-33 give. These texts are the only exceptions, besides texts that the platform draws in its own controls and dialogs in colours the app cannot set (UI-38):
 
 | Text | Pair | Ratio |
 | --- | --- | --- |
-| `Delete` in the delete confirmation (Label) | Here on Paper | 5.06:1 |
-| The search field's placeholder (Body) | Slate on Mist | 6.43:1 |
+| `Delete` in the delete confirmation | Here on Paper | 5.06:1 |
+| The search field's placeholder | Slate on Mist | 6.43:1 |
 | Disabled buttons' labels | Slate on Mist | 6.43:1 |
-| The state badge (Badge role, not body text) | Paper on Shade; Paper on Night; Ink on Sun; Ink on Fog | 6.10:1; 17.33:1; 10.34:1; 13.15:1 |
+| The state badge (not body text) | Paper on Shade; Paper on Night; Ink on Sun; Ink on Fog | 6.10:1; 17.33:1; 10.34:1; 13.15:1 |
 
 ### 4.7 Test ids
 
-**UI-49 Test ids.** Every element a test may touch or read MUST carry a test id in kebab case that UI tests can address on every platform: a test tag, accessibility identifier or `data-testid`. Ids are unique per screen. A repeated element carries its id with its 1-based position in display order, e.g. `search-result-1`; its parts append their name, e.g. `search-result-1-distance`. Ids MUST NOT change with the language, the state or the content. Links inside the attribution lines have no ids; tests find them by their text. The ids are:
+**UI-49 Test ids.** Every element a test may touch or read MUST carry a test id in kebab case that UI tests can address on every platform: a test tag, accessibility identifier or `data-testid`. Ids are unique per screen. A repeated element carries its id with its 1-based position in display order, e.g. `search-result-1`; its parts append their name, e.g. `search-result-1-distance`. Ids MUST NOT change with the language, the state or the content. Links inside the attribution lines have no ids; tests find them by their text. An implementation MAY add ids by the same rules; these ids MUST exist:
 
 Map screen:
 
@@ -1828,19 +1598,11 @@ Example: the user pans so that the selected location stays within elevation tile
 
 Browsing requests MUST NOT wait for region requests. Web: on top of these limits, the website MUST limit the requests it starts to each server as WEB-22 specifies. The apps have no rate limits beyond this table.
 
-**NET-6 Timeouts.** A request MUST count as failed (NET-9) when it exceeds its time limit:
-
-| Request | Limit |
-| --- | --- |
-| Map tile | no connection within 10 s, or no data for 10 s |
-| Elevation tile | no connection within 10 s, or no data for 20 s |
-| Photon | no complete answer within 10 s |
-
-Web: a page cannot observe the connection; a map or elevation tile request fails when no data, headers included, has arrived for the data limit of its row (map tile 10 s, elevation tile 20 s).
+**NET-6 Timeouts.** A map tile request MUST count as failed (NET-9) once no data, headers included, has arrived for 10 s, and an elevation tile request once none has arrived for 20 s; in the apps, either also fails when no connection is made within 10 s. A Photon request fails when its answer is not complete within 10 s.
 
 Check: CI, with a fake server. Example: an elevation tile server accepts the connection and sends nothing → the request has failed, and the tile is unavailable, after 20 s (±1 s).
 
-**NET-7 Caching and revalidation of tiles.** The apps MUST keep tiles (OFF-1) and decide the freshness of a stored tile, browsed or of a region, and of a stored 404, by the caching headers of the server's last response for it: fresh for `Cache-Control: max-age`, else until `Expires`, else for 7 days. While a tile is fresh, it MUST be used without a request. An expired tile needed while the network is connected MUST be revalidated with a conditional request: `If-None-Match` with the stored ETag when there is one (then without `If-Modified-Since`), else `If-Modified-Since` with the stored `Last-Modified`. On `304 Not Modified` the stored tile is used and is fresh again by the new response's headers (a 304 without validators keeps the stored ones); on `200` the new tile replaces the stored one (OFF-21 keeps its region memberships). A tile with a stored validator MUST NOT be downloaded again unconditionally while browsing. Region downloads do not revalidate stored tiles (OFF-12). Web: STORE-6.
+**NET-7 Caching and revalidation of tiles.** The apps MUST keep tiles (OFF-1) and decide the freshness of a stored tile, browsed or of a region, and of a stored 404, by the caching headers of the server's last response for it, as a private HTTP cache does (RFC 9111), but with 7 days where that response states no freshness (no heuristic freshness). While a tile is fresh, it MUST be used without a request. An expired tile needed while the network is connected MUST be revalidated with a conditional request when it has a validator (an ETag or a `Last-Modified`), and requested again when it has none. On `304 Not Modified` the stored tile is used and is fresh again; on `200` the new tile replaces the stored one (OFF-21 keeps its region memberships). A tile with a stored validator MUST NOT be downloaded again unconditionally while browsing. Region downloads do not revalidate stored tiles (OFF-12). Web: STORE-6.
 
 **NET-8 Photon answers.** Photon sends no validators: no conditional request MUST be sent to it. A saved answer for the same normalized text and the same crosshair rounded half up to 0.1° (SRCH-8) that arrived less than `Reuse searches for` ago (SET-5) MUST be used without a request, also beyond Photon's own `max-age` of 1 hour. While the device is online, an older saved answer MUST be replaced by a new request.
 
@@ -1875,7 +1637,7 @@ Check: CI, with a fake server. Example: an elevation tile server accepts the con
 | Region tiles, map and elevation | none | when no region uses them any more, they become browsed tiles (OFF-20) |
 | Saved places and saved answers of the search | none | all by `Clear saved places` (SRCH-29); saved answers are reused for `Reuse searches for` (NET-8) |
 
-When a newly stored browsed tile takes a total over its limit, the least recently used browsed tiles of that kind MUST be removed until the total is within the limit. A tile is used when the map shows it or a computation reads it. Tiles of a region (OFF-9, OFF-10) MUST NOT count towards a limit and MUST NOT be removed while a region uses them. A removed tile is fetched again when it is needed and the network is available. Where regions overlap, the browsed map tiles MAY exceed the limit by at most the size of the map tiles those regions share. When the user lowers `Browsed tiles limit`, the least recently used browsed tiles of each kind MUST be removed at once (within the time of PERF-16) until each total is within the new limit; region tiles stay. Raising the limit MUST NOT remove any tile.
+When a newly stored browsed tile takes a total over its limit, the least recently used browsed tiles of that kind MUST be removed until the total is within the limit. A tile is used when the map shows it or a computation reads it. Tiles of a region (OFF-9, OFF-10) MUST NOT count towards a limit and MUST NOT be removed while a region uses them. A removed tile is fetched again when it is needed and the network is available. Where regions overlap, the browsed map tiles MAY exceed the limit by at most the size of the map tiles those regions share. When the user lowers `Browsed tiles limit`, the least recently used browsed tiles of each kind MUST be removed at once until each total is within the new limit (OFF-22); region tiles stay. Raising the limit MUST NOT remove any tile.
 
 **STORE-3 Units.** Sizes MUST be shown in whole MiB (DOM-31), rounded half up (DOM-33), formatted as DOM-32 specifies.
 
@@ -1891,7 +1653,7 @@ Example: 183.4 MiB → `183 MiB`; 183.5 MiB → `184 MiB`.
 
 ### 5.3 Performance
 
-Each budget names what is timed, its setup and its check. Measured values are in Appendix C; a measured value that misses its budget does not change the budget.
+Each budget names what is timed, its setup and its check. Measured values are in Appendix C; a measured value that misses its budget does not change the budget. Appendix C.4 lists targets for internal steps that served these budgets; they bind nothing (PROJ-13).
 
 **PERF-1 Reference setup.** Every budget in this section MUST be met on the reference setup below, unless the requirement names another setup.
 
@@ -1910,28 +1672,21 @@ Reference screen: a device whose visible map area is within ±15 % of 340 000 pt
 
 Checks:
 
-- **CI:** an automated test on the CI machine, which MUST run alone, with no other test running, and take the fastest of at least 5 runs after 2 warm-up runs. It checks only absolute budgets of 20 ms and less of pure computations on data already in memory, and ratios measured on the same machine in the same run.
+- **CI:** an automated test on the CI machine. It checks only absolute budgets of 20 ms and less of pure computations on data already in memory, and ratios measured on the same machine in the same run. The timing tests run one after another in a CI job of their own, and each MUST give the same verdict in every run; the repetitions, warm-up and further isolation that achieve this are the agent's, and the report names them (9.5).
 - **Device:** a manual check (TEST-8) on the reference device, read from the debug box's timings (DEBUG-4) or from timing records of the same quantities, taking the median of 3 runs. Every device budget is checked at least once on each platform.
 - Budgets of data volume are checked by counting requests, tiles read and bytes (PERF-18), not by timing.
 
 Example: a phone whose visible map area is 411 × 891 pt (366 201 pt², ratio 1.077) counts as having the reference screen; there the `Normal` budget of PERF-7 is ≤ 538.5 ms.
 
-**PERF-2 Responsive map.** While any computation of this section runs:
-
-- The map SHOULD follow pans, zooms and time-tape drags at the display's frame rate, and the time tape SHOULD scroll, fling and snap without dropped frames. While the user pans the map or drags or flings the time tape, the interval between two successive frames MUST NOT exceed 100 ms.
-- Work done on the interactive path for a camera move MUST be constant in the size of the area and take under 1 ms. Storage and network access MUST NOT block the interactive path.
-
-At any time, tapping the location button MUST change its state, start its waiting pulse and, when it centres the map (LOC-13), start the map move, within one frame (16 ms); under the platform's reduce-motion setting there is no pulse and the button shows the waiting state at once (UI-52). Receiving and drawing positions MUST NOT delay map gestures.
-
-Animation durations are in UI-52. Check: device.
+**PERF-2 Responsive map.** While any computation of this section runs, the map SHOULD follow pans, zooms and time-tape drags at the display's frame rate, and the time tape SHOULD scroll, fling and snap without dropped frames. While the user pans the map or drags or flings the time tape, the interval between two successive frames MUST NOT exceed 100 ms. Storage and network access MUST NOT block the interactive path, and receiving and drawing positions MUST NOT delay map gestures. At any time, a tap on the location button MUST show the button's new state and, when it centres the map (LOC-13), start the map move, within one frame (16 ms). Check: device.
 
 **PERF-3 Sun position and events.** Recomputing the sun's position, the day's events and day length for a new time or location MUST take at most 5 ms. Check: CI and device (the same budget).
 
-**PERF-4 Altitude at a location.** When the tiles of a location are held, its altitude MUST be ready in under 0.1 ms. Reading one stored tile MUST take at most 5 ms (apps only), and decoding one tile at most 50 ms. Check: CI (held) and device (stored, decoding).
+**PERF-4 Altitude at a location.** When the tiles of a location are held, its altitude MUST be ready in under 0.1 ms. Check: CI.
 
 Example: the four-tile corner 46.55886° N, 7.91016° E (REF-30), with its 4 tiles held → altitude in < 0.1 ms.
 
-**PERF-5 Horizon of a location.** Measured from the moment the camera has rested for 300 ms (HOR-10), at the reference places:
+**PERF-5 Horizon of a location.** Measured from the moment the camera is at rest (DOM-12), at the reference places:
 
 | Tile state | Budget |
 | --- | --- |
@@ -1939,70 +1694,31 @@ Example: the four-tile corner 46.55886° N, 7.91016° E (REF-30), with its 4 til
 | tiles stored | ≤ 2 s, for up to 53 tiles |
 | cold | time not budgeted; data volume as PERF-18 |
 
-A horizon computed with some tiles unavailable (offline) MUST NOT take longer than the same horizon computed with all tiles. Check: device for the time budgets; CI for the offline-versus-online ratio, at most 1.1, which allows for measurement noise.
+A horizon computed with some tiles unavailable (offline) MUST NOT wait for them: it takes no longer than the same horizon computed with all tiles, within measurement noise. Check: device for the time budgets; CI for the offline-versus-online ratio, at most 1.1, the allowance for that noise.
 
-**PERF-6 Sun periods and state.**
+**PERF-6 Sun periods.** From a computed horizon, the sun periods of a day MUST be ready within 50 ms, also for a new date at the same location (HOR-10). Check: device.
 
-- From a computed horizon, the sun periods of a day MUST be ready within 50 ms.
-- The sunshine state at a newly selected time MUST be ready within 1 ms.
-- A date change at the same location MUST NOT read elevation data again.
-- Returning to one of the 4 most recently computed locations SHOULD show its periods without computing the horizon again.
+**PERF-7 Sun and shade of the selected time.** With the visible area's tiles held, the `Sun & shade` overlay of one time MUST be computed on the reference device within `Fast` ≤ 250 ms, `Normal` ≤ 500 ms and `Detailed` ≤ 1 s, at zoom 12 and at zoom 11 alike. With the tiles stored (about 70 tiles) it MUST be ready within 3 s; cold, its data volume is as PERF-18. A night position (SHADE-5) MUST take at most 20 ms. Check: device; the night position also on CI, with the same budget.
 
-Check: CI (the state ≤ 1 ms; no data read on a date change) and device (the periods).
-
-**PERF-7 Sun and shade of the selected time.** With the visible area's tiles held, the `Sun & shade` overlay of one time MUST be computed on the reference device, using all cores, within `Fast` ≤ 250 ms, `Normal` ≤ 500 ms and `Detailed` ≤ 1 s, at zoom 12 and at zoom 11 alike. With the tiles stored (about 70 tiles) it MUST be ready within 3 s; cold, its data volume is as PERF-18. A night position (SHADE-5) MUST take at most 20 ms. Check: device; the night position also on CI, with the same budget.
-
-**PERF-8 Showing a computed time.** When the overlay of the selected time is already computed, the time from the change of time, date, overlay switch or app return to the overlay drawn on the map MUST be at most 100 ms. This includes a step combined from an earlier day's cells and new cells after a pan, and an earlier day's step shown on its own area while the visible area is computed again. Drawing a step combined from two grids MUST take at most 1.5 times as long as drawing a step from one grid, on the same machine. Each time-tape step MUST take its colour within 100 ms of its state becoming known. Check: device for the 100 ms budgets; CI for the 1.5 ratio.
+**PERF-8 Showing a computed time.** When the overlay of the selected time is already computed, the time from the change of time, date, overlay switch or app return to the overlay drawn on the map MUST be at most 100 ms. This includes a step combined from an earlier day's cells and new cells after a pan (SHADE-14), and an earlier day's step that the app shows on its own area while the visible area is computed again (SHADE-11). Each time-tape step MUST take its colour within 100 ms of its state becoming known. Check: device.
 
 **PERF-9 Whole day of sun and shade.** At the reference setup, with the elevation tiles stored, a fresh `Sun & shade` day, computed in the background as SHADE-12 specifies, SHOULD be complete within 110 s. Check: device.
 
-**PERF-10 Day after a pan.** After a pan by half a screen at zoom 12, with the earlier day complete (SHADE-14), computing the new area's day MUST take at most 70 % of the time of a fresh day of the same area and date, on the same device. Check: device; on CI as a ratio on simulated flat terrain (TEST-6), timing only the app's own work, not the waits for tiles.
+**PERF-10 Day after a pan.** After a pan by half a screen at zoom 12, with the earlier area's day complete and kept (SHADE-13), computing the new area's day MUST take at most 70 % of the time of a fresh day of the same area and date, on the same device. Check: device; on CI as a ratio on simulated flat terrain (TEST-6), timing only the app's own work, not the waits for tiles.
 
-**PERF-11 Recall of computed days.** A computed day MUST be shown within 100 ms, without being computed again, when its date is selected again, the overlay is switched off and on, the user returns to the app, or the shade resolution returns to a preset whose day is computed. At least the 4 most recently used days MUST be recallable, on every platform; more MAY be kept (SHADE-13). With 50 computed days kept, finding the day to show MUST take at most 1 ms. Check: device for the 100 ms; CI for the 1 ms with 50 days.
+**PERF-11 Recall of computed days.** A computed day MUST be shown within 100 ms, without being computed again, when its date is selected again, the overlay is switched off and on, the user returns to the app, or the shade resolution returns to a preset whose day is computed. At least the 4 most recently used days MUST be recallable, on every platform; more MAY be kept (SHADE-13). Check: device.
 
-**PERF-13 Time-tape strip.** From a computed horizon, the colours of a day's 288 strip steps MUST be ready within 20 ms. An update of the strip's steps MUST take at most 5 ms. Check: CI.
-
-**PERF-14 Place search, local work.** Off the interactive path, on the reference device:
-
-- the saved matches for a changed text, with 20,000 saved places, MUST be listed within 50 ms;
-- an answer of 10 results MUST be parsed, saved and listed within 50 ms of its arrival;
-- parsing or formatting coordinates MUST take at most 1 ms;
-- choosing a result MUST compute the camera within 1 ms, and the map's first frame MUST show the chosen place.
-
-Network time is not budgeted. Check: device, which also records how often a Photon request reaches its 10 s limit (NET-6); CI only records these timings, because CI machines vary.
-
-**PERF-16 Offline page and storage (apps only).**
-
-- The Offline page MUST show its first frame within 100 ms.
-- Its list of regions with their sizes, and its storage lines, MUST be complete within 200 ms with 20 regions.
-- A deleted region's entry MUST leave the list in the next frame. The space freed by its elevation tiles MUST show within 5 s, and the space freed by its map tiles within 10 s (±1 MiB).
-- Removing least-recently-used browsed tiles MUST take at most 1 s per 100 tiles, off the interactive path.
-- Lowering `Browsed tiles limit` or `Clear browsed tiles` MUST finish within 10 s; `Clear browsed tiles` shows its result line by then.
-
-Check: device.
-
-**PERF-17 Settings.**
-
-- Reading the settings at start MUST take at most 50 ms. The first frame MUST already follow them, with no flash of the default view.
-- A change of `Overlay opacity` MUST show within 100 ms, without computing anything again.
-- A change of `Coordinates` MUST show in the next frame.
-- The About section MUST open within 100 ms.
-
-Check: device.
+**PERF-14 Place search, local work.** On the reference device, the saved matches for a changed text, with 20,000 saved places, MUST be listed within 50 ms, and an answer of 10 results MUST be parsed, saved and listed within 50 ms of its arrival. Network time is not budgeted. Check: device, which also records how often a Photon request reaches its 10 s limit (NET-6).
 
 **PERF-18 Data volume.** In the Alps at the reference setup, cold:
 
 - a location's horizon SHOULD need at most 53 elevation tiles (about 7 MB), counting every tile it reads, those it shares with the altitude included;
-- a new screen's overlay SHOULD need at most 70 elevation tiles (about 10 MB); it needs 45–70 tiles, 7–10 MB;
+- a new screen's overlay SHOULD need at most 70 elevation tiles (about 10 MB);
 - an altitude MUST need at most 4 tiles of zoom 12 (about 140 KiB each).
 
-Check: CI, by counting the tiles read from the pinned tiles of the point and overlay sets of B.11; a count above its limit fails the check, also where the limit is a SHOULD.
-
-Example (approximate: a count depends on where the horizon stops, HOR-5): the horizon needs 44 tiles (6.1 MB) at Interlaken, 18 (2.8 MB) at Lauterbrunnen, 27 (4.1 MB) at Grindelwald, 21 (3.3 MB) at Mürren, 44 (6.9 MB) at Kleine Scheidegg, 24 (3.6 MB) at Viganella, 19 (3.1 MB) at Bristen, 30 (4.9 MB) at Vicosoprano, 53 (7.1 MB) at Rattenberg and 42 (4.5 MB) at Rjukan.
+Check: CI, by counting the tiles read from the pinned tiles of the point and overlay sets of B.11; a count above its limit fails the check, also where the limit is a SHOULD. The first implementation's counts are in C.2 and C.3.
 
 **PERF-19 Memory.** At the reference setup, the reference device MUST NOT stop the app for lack of memory while it computes a horizon, an overlay of one time or a whole day. It MUST keep the recall of PERF-11. Check: device.
-
-**PERF-20 Debug instrumentation.** Recording the debug box's values MUST NOT slow any computation by more than 1 %. The box MUST show a new value within 1 s. The agreement check runs in the background and has no budget. Check: device, comparing the timings with the box switched on and off.
 
 ### 5.4 Privacy
 
@@ -2038,7 +1754,7 @@ It MUST NOT ask for any other permission, such as storage access. It asks for lo
 - Where the platform refuses to start the foreground job from the background (Android 12 and later, e.g. when the network returns while the app is not shown), or ends or refuses it because of Android 15's limit of 6 hours of data-sync foreground jobs per day, the download MUST continue as ordinary background work, without the notification.
 - On Android 13 and later the notification permission is asked as OFF-14 specifies.
 
-**AND-8 Background computation.** The background day of the overlay MUST keep computing while the app's process runs in the background (SHADE-12). "Half of the processor cores" is half the number of processors the runtime reports.
+**AND-8 Background computation.** The background day of the overlay MUST keep computing while the app's process runs in the background (SHADE-12).
 
 **AND-9 Back navigation.** The platform back (UI-2) is the system back gesture or button.
 
@@ -2048,7 +1764,7 @@ It MUST NOT ask for any other permission, such as storage access. It asks for lo
 
 **AND-13 Screen and text.** The platform's text size setting (UI-47) is the system's font size (default: font scale 100 %).
 
-**AND-14 Platform dialogs.** The date dialog MAY be the platform's calendar date picker dialog and the clock dialog the platform's time picker dialog, in 24-hour mode whatever the device's 12/24-hour setting (TIME-7). Their test ids (UI-49) MUST be addressable.
+**AND-14 Platform conventions.** The platform conventions of UI-38 are those of Material Design. The date dialog MAY be the platform's calendar date picker dialog and the clock dialog the platform's time picker dialog, in 24-hour mode whatever the device's 12/24-hour setting (TIME-7); as native dialogs they keep the platform's fonts and symbols (UI-38). Their test ids (UI-49) MUST be addressable.
 
 ## 7 iOS
 
@@ -2069,7 +1785,7 @@ It MUST NOT ask for any other permission, such as storage access. It asks for lo
 
 **IOS-6 Low storage.** The storage MUST count as low (OFF-16) when a tile cannot be written for lack of space, or while the free space is below 500 MiB.
 
-**IOS-7 Background computation.** The background day of the overlay (SHADE-12) MUST compute while the platform lets the app run in the background; after a suspension it MUST resume at the return without computing the computed steps again. "Half of the processor cores" counts all cores, performance and efficiency cores alike.
+**IOS-7 Background computation.** The background day of the overlay (SHADE-12) MUST compute while the platform lets the app run in the background; after a suspension it MUST resume at the return without computing the computed steps again.
 
 **IOS-8 Back navigation.** On every page (Settings, Custom resolution, Offline, Search) the platform back (UI-2) MUST be the page's back arrow and the swipe from the left edge; the map screen has no back. Dialogs and sheets close with `Cancel` and, where the platform allows, a tap outside.
 
@@ -2079,7 +1795,7 @@ It MUST NOT ask for any other permission, such as storage access. It asks for lo
 
 **IOS-12 Screen and text.** The safe area (UI-10) MUST follow the platform's safe-area layout. The platform's text size setting (UI-47) is Dynamic Type (default: Large).
 
-**IOS-13 Controls and text entry.** The date dialog MAY be the platform's calendar date picker, and the clock dialog a time picker in a sheet with `OK` and `Cancel`; the clock MUST be 24-hour, whatever the device's 12/24-hour setting (TIME-7). The time tape MUST be an adjustable element for VoiceOver: swiping up acts as `Later`, swiping down as `Earlier`, and both are also offered as named actions (TIME-12).
+**IOS-13 Controls and text entry.** The platform conventions of UI-38 are those of Apple's Human Interface Guidelines. The date dialog MAY be the platform's calendar date picker, and the clock dialog a time picker in a sheet with `OK` and `Cancel`, keeping the platform's fonts and symbols (UI-38); the clock MUST be 24-hour, whatever the device's 12/24-hour setting (TIME-7). The time tape MUST be an adjustable element for VoiceOver: swiping up acts as `Later`, swiping down as `Earlier`, and both are also offered as named actions (TIME-12).
 
 ## 8 Web
 
@@ -2093,7 +1809,7 @@ It MUST NOT ask for any other permission, such as storage access. It asks for lo
 
 **WEB-7 Elevation tiles in the browser.** The website MUST read Mapterhorn's tiles across origins (the server allows any origin, Appendix A) and decode them as ELEV-2 specifies: no colour-space conversion, no premultiplied alpha, no resampling.
 
-**WEB-8 Work off the page's main thread.** Horizons, overlays and the agreement check MUST run off the page's main thread. "Half of the processor cores" (SHADE-12) is half the number of logical processors the browser reports. "Leaving the app" (SHADE-12) is the page becoming hidden; browsers may slow a hidden page, and computing resumes when the page is visible again.
+**WEB-8 Background work in the browser.** Horizons, overlays and the agreement check SHOULD run off the page's main thread, so that PERF-2 holds. "Leaving the app" (SHADE-12) is the page becoming hidden; browsers may slow a hidden page, and computing resumes when the page is visible again.
 
 **WEB-9 Launches, reloads and history.** Every page load MUST be a launch (UI-8). Pages have no addresses of their own: a reload, or a new tab opened while a page is shown, starts at the map screen. "Going to the background" (MAP-6) is the page becoming hidden or being closed. Opening the Settings, Custom resolution or Search page MUST add an entry to the browser's history, so that the browser's back button acts as the platform back (UI-2).
 
@@ -2101,7 +1817,7 @@ Example: the Settings page is open and the user reloads the page → the map scr
 
 **WEB-10 Browser storage.** Saved places and saved answers (SRCH-20) MUST be kept in the browser's persistent storage for the site, like the settings (SET-17). Clearing the site's data in the browser is a fresh install: every default applies and no place is saved. When the browser refuses storage (private browsing, a full quota), the search MUST work without saved places and without reusing saved answers, and `Clear saved places` still shows `Saved places cleared` (SRCH-29).
 
-**WEB-11 Pointer and keyboard.** With a mouse, dragging MUST pan the map, the wheel (forward: in) and a double click zoom it, and a single click centres it like a tap (MAP-1, MAP-8); one wheel notch zooms by at most one level about the point under the pointer, as a double click does, and a trackpad pinch follows the gesture; the tape is dragged and flung with touch and mouse alike (TIME-10). With a keyboard:
+**WEB-11 Pointer and keyboard.** The platform conventions of UI-38 are those of native HTML elements: buttons, links, fields and dialogs are the matching HTML elements, so that the browser's keyboard and accessibility behaviour applies to them. With a mouse, dragging MUST pan the map, the wheel (forward: in) and a double click zoom it about the point under the pointer, and a single click centres it like a tap (MAP-1, MAP-8); one wheel notch zooms by at most one level, and a trackpad pinch follows the gesture; the tape is dragged and flung with touch and mouse alike (TIME-10). With a keyboard:
 
 - every control MUST be reachable with the Tab key, including the links of the attribution card and of the About section;
 - the tape is focusable, and on the focused tape the Left and Right arrow keys MUST act as `Earlier` and `Later` (TIME-12);
@@ -2125,7 +1841,7 @@ Example: the Settings page is open and the user reloads the page → the map scr
 
 **WEB-19 Screen and windows.** The platform's text size setting (UI-47) is the browser's font size and zoom (default: 16 px at 100 %). On devices with a notch the safe area (UI-10) follows the viewport's safe-area insets.
 
-**WEB-20 Debug box.** In the `Tiles` lines (DEBUG-5), tiles that the browser's cache answered without the page being able to tell MUST count as `network`; a source that does not exist on the web counts 0, and the line formats stay unchanged.
+**WEB-20 Debug box.** In the `Tiles` lines (DEBUG-5), a tile that the browser's cache answered without the page being able to tell MUST count as one from the network.
 
 **WEB-21 Budgets.** The budgets of section 5 apply to the website on its reference devices (PERF-1):
 
@@ -2153,39 +1869,35 @@ A request counts when the page starts it, whether the server or the browser's ca
 Examples:
 
 - Between 0 s and 2 s the page starts 150 requests to `tile.opentopomap.org`. At 3 s the user pans and 20 new map tiles are needed → none of them is sent before 10 s; from 5 s until the last of them is sent, the map screen shows the slowed notice (MAP-12).
-- The request for `eig` was sent at 0.0 s; the user types `e` at 0.3 s, so the request for `eige` is due at 0.6 s → it is sent 1 s after the request for `eig`, not before, and `Searching…` is shown from 0.6 s on.
+- The request for `eig` was sent at 0.0 s; the user types `e` at 0.3 s, and with a pause of 300 ms (SRCH-5) the request for `eige` is due at 0.6 s → it is sent 1 s after the request for `eig`, not before, and `Searching…` is shown from 0.6 s on.
 
 ## 9 From this spec to the running apps
 
 ### 9.1 The idea
 
-The website is generated first; its generation also tests this spec. Each gap it reports is fixed in the spec, and the website is generated again from the start (9.8), until a generation reports no gap that changes what a user sees. Android follows, then iOS.
+The website is generated first, and its runs also test this spec. They begin with spec probes: a probe is the first part of the website's first generation, after which it stops and reports (9.3). The product owner puts each gap that a probe reports into the spec, and probes repeat until one reports no gap that changes what a user sees; a detail that the spec leaves to the agent (PROJ-14) is no such gap. Then the website's full first generation runs. Android follows, then iOS.
+
+Until the product owner has accepted a generation of the website by merging it (9.7), each probe and each full generation starts from the spec alone, as a first generation (9.2). Once a platform's generation has been accepted, that platform is generated again only as a rebuild (9.8).
 
 ### 9.2 What goes in
 
-- **Every generation:** this spec, the pinned test data and the approved cases, on the repository's `main`. `spec/DECISIONS.md` is not an input.
-- **The first generation:** `main` holds only `spec/`, the licence, a short README and `.claude/settings.json` with the permissions that the product owner grants (9.10). Nothing of the first implementation of Sunshine goes in (no code, no specs, no instructions for agents); it stays in git's history under the tag `v1-final`, and no agent reads it.
+- **Every generation:** this spec, the pinned test data and the approved cases, on the repository's `main`. `spec/DECISIONS.md` and `spec/CHECKLIST.md` are not inputs.
+- **The first generation, and every spec probe:** `main` holds only `spec/`, the licence, a short README and `.claude/settings.json` with the permissions that the product owner grants (9.10). Nothing of the first implementation of Sunshine goes in (no code, no specs, no instructions for agents); it stays in git's history under the tag `v1-final`, and no agent reads it.
 - **A later generation** (Android, iOS or a rebuild): also the approved specs and scenarios, `openspec/STEPS.md`, the checks and CI, as `main` holds them, but not the code of the other platforms (PROJ-7).
+
+The base branch of a generation (TEST-5) stays unchanged while the generation runs: a change there can conflict with the generation's branch and stop the pull request's CI.
 
 ### 9.3 How a generation runs
 
-Each step below is one OpenSpec change, proposed, applied, verified and archived. No change waits for approval: the approved spec approves the whole generation. Step 2 writes every requirement and scenario; the changes of the later steps change none, set `skip_specs: true` in their `.openspec.yaml` and are archived without spec updates.
+Every generation keeps these invariants. The order and split of the work, the OpenSpec changes and their names, and the way of working are the agent's; C.8 recommends one way.
 
-The table gives the recommended order of the first generation, calculations first, as the cases check them without a map, a screen or a device. The agent can change the order and the split.
+1. **Phase 1** (9.9): the agent makes sure that the run can finish unattended, and waits for the product owner's go. After the go, nothing waits for approval: the approved spec approves the whole generation.
+2. **Scenarios before code.** The requirements and scenarios of every rule, for all three platforms, and `openspec/STEPS.md` are written as TEST-3 says before any code of the app, and pass strict validation and the rule check of TEST-2. A later generation takes them from `main`.
+3. **A harness that proves itself before feature code.** A deliberately wrong calculation fails a case; a scenario missing from a report fails the report check; a changed value in `spec/cases/` fails the lock (TEST-5). A later generation adds its platform's part: its step definitions, its case runner, its CI job and its part of the local check script.
+4. **The implementation**, recorded as OpenSpec changes (PROJ-9), with the offline regions of 3.8 for an app.
+5. **Done** when 9.6 holds.
 
-| # | Step | Delivers | Done when |
-| --- | --- | --- | --- |
-| 0 | Check with the product owner | The agent's questions on the spec, its access, its tools and its budget, in one message | The product owner has answered and given the go |
-| 1 | Setup with `spec-driven-setup` | The OpenSpec scaffold, CI, the local check script, the roadmap and the instructions for agents | The setup's own check passes |
-| 2 | `add-specs` | The requirements and scenarios of every rule, for all three platforms (TEST-3); `openspec/STEPS.md` | Strict validation and the rule check of TEST-2 pass |
-| 3 | `add-test-harness` | The feature generator, the rule check, the lock of TEST-5, the report check of TEST-7, the CI list of trust-critical files and changed scenarios that a pull request touches, the website's case runner | A deliberately wrong calculation fails a case; a scenario missing from a report fails the report check; a changed value in `spec/cases/` fails the lock |
-| 4 | `web-calculations` | Sun, time, elevation, horizon, sunshine at a point, coordinates and LV95 (2, 3.2–3.6, 3.10) | Every case of these kinds passes |
-| 5 | `web-map-and-time` | The map, the crosshair, time selection, the sun panel and the sun line (3.1–3.6, 4) | Their scenarios pass |
-| 6 | `web-overlay` | `Sun & shade` (3.7) | Its cases and scenarios pass, and so do the CI timing tests of PERF-1 |
-| 7 | `web-location-search-settings` | My location, place search, settings, About and debug info (3.9–3.11) | Their scenarios pass |
-| 8 | Review and documents | A review by an agent with a fresh context, the fixes, the documents of PROJ-12 | Every point of 9.6 holds, apart from the open pull request |
-
-A later generation skips steps 1 to 3, which `main` already holds, and does steps 4 to 8 for its platform, with the offline regions of 3.8 for an app. It adds its platform's part of the harness: its step definitions, its case runner, its CI job and its part of the local check script.
+A **spec probe** (9.1) does points 1 to 3 for the website, with the scenarios checked by agents that did not write them. It then implements the calculations of 2, 3.2–3.6 and 3.10 and runs their cases (TEST-4), and writes the website's definitions of the steps of `openspec/STEPS.md` against a stub of the app. Then it stops: it builds no other part of the app, does not show stability (9.6), opens no pull request and is not merged. It pushes its branch and ends with its report (9.5).
 
 ### 9.4 What comes out
 
@@ -2200,21 +1912,24 @@ A later generation skips steps 1 to 3, which `main` already holds, and does step
 
 The agent writes one report at the end, as `docs/generation/<platform>-report.md` and as its last message. It holds:
 
-- the questions of the check with the product owner's answers;
+- the questions of phase 1 with the product owner's answers;
 - the technology chosen, and the decisions that the agent made and why;
-- the gaps, readings and texts of PROJ-6, and the conflicts of PROJ-2;
+- the gaps, readings and texts of PROJ-6, each marked whether it changes what a user sees (9.1), and the conflicts of PROJ-2;
 - each check that the agent could not run and each build of 9.4 that CI could not make, with the reason, and each test that it thinks wrong;
+- how the stability of 9.6 was shown, and each failure that came and went and was reported instead of fixed;
 - the results of the B.9 smoke test;
 - the budgets of section 5 that it measured, with their values;
-- the mutants that the tests did not catch, where mutation testing ran;
+- the mutants that the tests did not catch, where mutation testing ran: it runs late and in the background, no point of 9.6 waits for it, and the report is updated when it finishes;
 - what the product owner must still do;
 - suggestions to improve the spec and the first prompt for the next generation.
+
+A spec probe's report holds the items above that apply to it, starting with the gaps that change what a user sees. It adds the defects that the checkers found in the scenarios, the result of each case, and each step of `openspec/STEPS.md` that could not be defined against the stub, with the reason.
 
 ### 9.6 A generation is done when
 
 - all scenarios and all cases of the platform pass, apart from those that disagree with the spec (PROJ-2);
 - strict validation, the rule check, the feature check, the report check of TEST-7 and the lock of TEST-5 pass;
-- every automated scenario and every case of the platform has run five times in a row, locally or in one CI job started by hand; each failure among these runs is explained, and fixed unless it is a conflict with the spec (PROJ-2);
+- the platform's automated scenarios and cases, with the timing tests in their own serial job (PERF-1), are shown stable in CI's configuration: in CI (a job started by hand, PROJ-11), or locally with the same pinned tools, browser build and parallelism as CI. Each failure is explained, and fixed unless it is a conflict with the spec (PROJ-2). A failure that comes and goes gets at most 2 attempts at a fix; then it is reported (9.5), not chased, and counts against no point of this list;
 - the app itself, not only the case runner, shows at Interlaken on 21 December 2025, on the pinned tiles of T-INT, the two sun periods of REF-60 in its headline;
 - an agent with a fresh context has reviewed the result against the spec, and each finding is fixed or listed in the generation report;
 - the build of 9.4 exists as a CI artifact;
@@ -2236,41 +1951,48 @@ A rebuild (PROJ-8) runs as a later generation of its platform (9.2). Where the s
 
 ### 9.9 The first prompt
 
-The agent that starts a generation gets this spec, the prompt below with `<platform>` replaced by `web`, `android` or `ios`, and access to the repository.
+The agent that starts a run gets this spec, access to the repository and the prompt below, with `<platform>` replaced by `web`, `android` or `ios`, and `<run>` by `a full generation` or `a spec probe`.
 
 ```
 You build the <platform> implementation of Sunshine from the attached spec,
-spec/SPEC.md, in two phases.
+spec/SPEC.md, in two phases. This run is <run> (9.1).
 
-Phase 1, with the product owner (Q): the check
-- Read the whole spec before you build anything.
-- Check your access to the repository (clone, and push to a branch), the
-  spec-driven-setup skill if main has no OpenSpec scaffold yet, and the
-  permission to work without questions.
-- Run each tool that 9.10 names once. For a missing tool, give Q the
-  command that installs it.
-- Check that the permissions and the folder of your session are as 9.10
-  says. If you find instructions or memories, also at user level, that
-  describe the first implementation of Sunshine (tag v1-final), tell Q,
-  and do not use what they say.
-- Ask Q for the budget of the generation: how long it may take and how
-  much usage it may spend. If it runs out, do as 9.6 says.
-- Note everything in the spec that is missing, unclear or contradictory and
-  that would change what you build.
-- Put all of this to Q in one message, each question with the answer that
-  you recommend. If nothing is open, say so. Then wait for Q's answers and
-  the go.
+Phase 1, with the product owner (Q): ready to run unattended
+- Read section 0, section 9 and what else you need to plan; you need not
+  read the whole spec.
+- Check, by trying them: your access to the repository (clone, and push
+  to a branch); the permissions of your session (9.10), which you cannot
+  grant yourself; the spec-driven-setup skill if main has no OpenSpec
+  scaffold yet; each tool that 9.10 names, in the build that CI uses (for
+  the website, the browser build that the pinned test tool installs); and
+  the base of your worktrees: the repository's default branch holds only
+  what 9.2 says, and a worktree made as below starts at the current
+  commit of your branch. For a missing tool, give Q the command that
+  installs it.
+- If you find instructions or memories, also at user level, that describe
+  the first implementation of Sunshine (tag v1-final), tell Q, and do not
+  use what they say.
+- Ask Q for the budget of the run: how long it may take and how much
+  usage it may spend. If it runs out, do as 9.6 says.
+- Decide engineering choices yourself (PROJ-4) and report them (9.5). Ask
+  Q only what the spec leaves to Q, such as the budget, the base branch
+  (TEST-5) or the iOS bundle identifier (IOS-2), and what blocks the run.
+- Put this to Q in one message: what you checked, and each question with
+  the answer that you recommend. If nothing is open, say so. Then wait
+  for Q's answers and the go.
 
-Phase 2, without Q: the generation
-After the go, you work alone until the implementation is finished. Do not
-stop to ask, and do not wait for approval.
+Phase 2, without Q: the run
+After the go, you work alone until the run is finished. Do not stop to
+ask, and do not wait for approval. Keep a wake-up for each run in the
+background, such as a task notification or a monitor, instead of ending
+your turn.
 
 Your sources
 - The spec is your only source for what to build; 0.1 says what binds
   you. Do not look for the first implementation of Sunshine, in the
   history of the repository or anywhere else, and do not read the code of
   another platform (PROJ-7).
-- Handle each further gap as PROJ-6 says.
+- Handle each gap as PROJ-6 says.
 
 How the result is trusted
 - Nobody reads your code apart from the trust-critical files (PROJ-3), so
@@ -2287,32 +2009,43 @@ How the result is trusted
   run, and let a check run every test (TEST-7). Keep an approved case or
   scenario that looks wrong; where it and the spec disagree, follow PROJ-2.
 
-How to work
-- Plan before you build: how to split the work, in which order (9.3), and
-  how to check each part.
-- You can work as a team of subagents with different roles, for example an
-  architect, implementers, a test author, a tester and a reviewer with a
-  fresh context. No two agents write the same file at the same time.
-- Every agent works on your branch or on a branch made from its current
-  commit. Create each worktree from that commit (git worktree add -b
-  <name> <path> <your branch>), never from main or the repository's
-  default branch, and have each agent check git log -1 before it reads
-  any file.
+How you and your agents work
+- You orchestrate. Plan from section 9, an index of the rule ids and
+  titles, and your progress file; read rule text only where a decision
+  needs it. Give each agent one task. Each agent reads section 0, the
+  rules of its task and openspec/STEPS.md, not the whole spec; it runs
+  the scenarios and cases of its task, and ends when it delivers. Full
+  suites run in the background or on CI.
+- Each agent that writes files works in its own worktree, on its own
+  branch made from the current commit of your generation branch (git
+  worktree add -b <name> <path> <your branch>), never from main or the
+  repository's default branch, and checks git log -1 before it reads any
+  file. You merge its branch into yours once its tests pass.
+- When a session hook asks for a commit or a push, an agent commits only
+  its own work, and only once that work's tests pass; never the files of
+  another agent.
 - Keep docs/generation/<platform>-progress.md current: what is done, in
   progress and next. It holds the state when you lose your context, or
   when you stop your agents at a usage limit and resume them later.
 - Tests are hermetic (TEST-6).
-- Before you open the pull request, do the five runs and the fresh-context
-  review of 9.6, and leave time to fix what they find.
-- Push your branch often. Open the pull request only at the end (PROJ-11),
-  as ready, not as a draft. Never merge, and never push to main.
+- Push your branch often. Open the pull request at the end, when every
+  other point of 9.6 holds (PROJ-11), as ready, not as a draft. Never
+  merge a pull request, and never push to main.
 - Where this prompt and the spec-driven-setup skill differ, this prompt
   wins, for example on when and how you open the pull request.
 - Commit messages and pull requests carry no attribution line and no link
   to a session.
-- Write or update the documents of PROJ-12.
+- Appendix C.8 recommends an order and a way of working; it does not
+  bind you.
 
-At the end, write the generation report (9.5).
+If this run is a spec probe
+- Do only what 9.3 lists for a probe, and stop after the step definitions
+  against a stub: build no other part of the app, do not show stability,
+  and open no pull request. Push your branch and write the probe's report
+  (9.5), starting with the gaps that change what a user sees.
+
+At the end, write or update the documents of PROJ-12, and write the
+generation report (9.5).
 ```
 
 ### 9.10 Facts for the setup session
@@ -2322,7 +2055,7 @@ At the end, write the generation report (9.5).
 | Repository | `lukaspestalozzi/sunshine` on GitHub; its `main` before the first generation: 9.2 |
 | Hosting and CI | GitHub, with GitHub Actions (PROJ-11). `main` is protected, so that only the product owner merges (PROJ-5) |
 | AI tools | Claude Code, in a cloud session or on the product owner's machine |
-| Tools on the machine | Node, OpenSpec and a way to open pull requests (such as `gh`) on every platform. Web: the browser build that the pinned test tool installs; a preinstalled browser of another version may lay text out differently. Android: a JDK, the Android SDK and an emulator image. iOS: a Mac with Xcode and a simulator |
+| Tools on the machine | Node, OpenSpec and a way to open pull requests (such as `gh`) on every platform, in the builds that CI uses. Web: the browser build that the pinned test tool installs; a preinstalled browser of another version may lay text out differently. Android: a JDK, the Android SDK and an emulator image. iOS: a Mac with Xcode and a simulator |
 | Permissions of the session | `git add`, `git mv`, `git rm`, `git commit`, `git switch`, `git fetch`, `git merge`, `git worktree add`, `git clone`, a push of a branch, opening a pull request, and the build and test tools. The product owner grants them before phase 1, in the repository's `.claude/settings.json` (9.2), or leaves them to the session's permission mode; an agent cannot grant its own. They are no security boundary; the protection of `main` is |
 | Folder of the session | Holds no file of the first implementation that the tool loads by itself, such as its `CLAUDE.md` or `.claude/`, and the repository's default branch, from which tools start worktrees, holds only what 9.2 says. The files for agents that `main` holds belong to this project, and the agent uses them |
 | Network | The package registries of the chosen tools; tests need none (TEST-6) |
@@ -2339,13 +2072,11 @@ The map, the elevation data and the place search each come from one fixed source
 | Photon by komoot (public instance) | Place search | `https://photon.komoot.io/api/` | GeoJSON (3.10) | `Search: Photon by komoot, © OpenStreetMap contributors` |
 | Material Symbols | Icons | – | – | `Icons: Material Symbols (Apache License 2.0)` |
 
+In the Alps, Mapterhorn's data comes from the national terrain models (swisstopo, BEV, Bavaria, IGN, ARSO, Italian regions and provinces), with Copernicus GLO-30 elsewhere. The full list is published at https://download.mapterhorn.com/attribution.json; Mapterhorn's attribution page, which the About section links, covers it.
+
+All three servers answer with `Access-Control-Allow-Origin: *` (checked 2026-12-05), so the website can call them directly from the browser.
+
 **DATA-1 Attribution.** Every attribution text above MUST be shown in the About section (3.11) with its link. The map credits its data as UI-50 specifies.
-
-**DATA-2 Elevation sources.** In the Alps, Mapterhorn's data comes from the national terrain models (swisstopo, BEV, Bavaria, IGN, ARSO, Italian regions and provinces), with Copernicus GLO-30 elsewhere. The full list is published at https://download.mapterhorn.com/attribution.json; the About section links to Mapterhorn's attribution page, which covers it.
-
-**DATA-3 Use of the servers.** All requests to these servers follow section 5. An implementation fetches only what a feature needs.
-
-All three servers answer with `Access-Control-Allow-Origin: *` (checked 2026-12-05), so the website can call them directly from the browser. OpenTopoMap's preflight answer allows only the request headers `Origin`, `Authorization` and `Accept`.
 
 ## Appendix B: Reference values
 
@@ -2356,9 +2087,9 @@ Oracle classes:
 - **External:** a published, independent source: timeanddate.com, swisstopo's approximate LV95 formulas, swissALTI3D 2 m (swisstopo), or documented sunless seasons. Such values are marked "(verified: `oracle`)".
 - **Two implementations:** commons-suncalc 3.11 and astral 3.2 (which follows NOAA's algorithm) agree within the stated spread. They are named as oracles only, not as required libraries.
 - **Analytic:** the value follows from this specification's definitions by hand calculation, on synthetic terrain or synthetic data.
-- **Reference computation:** computed independently of the app, from Mapterhorn data at the reference resolution of PSUN-8, with NOAA's sun position, continuous refraction 1.02 / tan(h + 10.3 / (h + 5.11)) arcmin with h clamped at −1.9°, and the upper limb at +0.266°. The sun periods REF-60 to REF-62 are the exception: they are recomputed with this specification's own sun model (B.1), so that the app's result differs from them only as PSUN-8 says.
+- **Reference computation:** computed independently of the app, from Mapterhorn data at the reference resolution of PSUN-8. The sun periods REF-60 to REF-62 are PSUN-8's reference result, with this specification's own sun model (B.1), so that the app's result differs from them only as PSUN-8 says. The sunless seasons it computed for B.7 and B.8 used another refraction model, which their cases' notes record.
 
-The `DEM` column names the tile set of B.11 whose every tile a case needs; `–`, or a table without a `DEM` column, means the case needs no elevation data. Mapterhorn rebuilds its tiles from time to time, so a DEM-dependent case is reproducible only against pinned copies. The reference values were computed on tiles fetched in September 2026, apart from REF-60 to REF-62 (B.7). The pinned copies were fetched on 2026-12-08; the zoom-12 values of B.5 and the pixels of REF-42 are the same on both. All 1057 tiles of B.11 (the union of its sets, about 130 MiB) are pinned with this specification, in git, under `spec/testdata/`; no set is optional. The file `spec/testdata/ATTRIBUTION.md` names Mapterhorn and its sources and links `https://mapterhorn.com/attribution/`. A test MUST read the pinned copies and MUST NOT read the network (TEST-6).
+The `DEM` column names the tile set of B.11 whose every tile a case needs; `–`, or a table without a `DEM` column, means the case needs no elevation data. Mapterhorn rebuilds its tiles from time to time, so a DEM-dependent case is reproducible only against pinned copies. All 1057 tiles of B.11 (the union of its sets, about 130 MiB) are pinned with this specification, in git, under `spec/testdata/`; no set is optional. The file `spec/testdata/ATTRIBUTION.md` names Mapterhorn and its sources and links `https://mapterhorn.com/attribution/`; `spec/testdata/SETS.md` records when the tiles were fetched. A test MUST read the pinned copies and MUST NOT read the network (TEST-6).
 
 ### B.1 Sun position
 
@@ -2369,14 +2100,14 @@ All cases are at Interlaken, 46.6863° N, 7.8632° E, in Europe/Zurich. The elev
 | REF-1 | 2025-12-21 12:00 UTC+1 | azimuth 173.5°, elevation 19.7° | 173.488° / 19.664°; 173.493° / 19.660° |
 | REF-2 | 2025-06-21 15:00 UTC+2 | azimuth 225.4°, elevation 60.6° | 225.407° / 60.627°; 225.424° / 60.624° |
 | REF-3 | 2025-12-21 08:20 UTC+1 | azimuth 126.1°, elevation 0.9° (geometric 0.53°) | 126.135° / 0.948°; 126.140° / 0.948° |
-| REF-4 | 2025-12-21 08:11 UTC+1 | elevation −0.7°, equal to the geometric elevation | geometric −0.725°; −0.724°. Astral with refraction below 0° gives −0.267°. This specification does not use that model. |
+| REF-4 | 2025-12-21 08:11 UTC+1 | elevation −0.7°, equal to the geometric elevation | geometric −0.725°; −0.724° |
 | REF-5 | 2025-12-21 02:00 UTC+1 | azimuth 46.9°, elevation −60.1° | 46.941° / −60.131°; 46.951° / −60.127° |
 | REF-6 | 2025-12-21 08:11 UTC+1 | the sun is above the horizon: geometric −0.725° ≥ −0.833°, although the shown elevation is negative | geometric −0.725°; −0.724° |
 | REF-7 | 2025-12-21 08:05 UTC+1 | the sun is below the horizon | geometric −1.578°; −1.577° |
 
 ### B.2 Sun events and day length
 
-Events and day length as DOM-23, SUN-4 and SUN-5 define them, for an observer at sea level with no terrain. Tolerance: ±2 min. At Interlaken, 46.6863° N, 7.8632° E, Europe/Zurich, unless stated otherwise. The oracle column lists the timeanddate.com, suncalc and astral values, in that order; a dash means the source has no value for that event. The expected minutes are timeanddate.com's where it gives a value. NOAA's formulas (SUN-1), rounded to the nearest minute (DOM-33), differ from the expected minutes by 1 min at REF-8 (sunrise, sunset, civil dusk), REF-11 (sunrise, sunset) and REF-14 (sunset), within the tolerance.
+Events and day length as DOM-23, SUN-4 and SUN-5 define them, for an observer at sea level with no terrain. Tolerance: ±2 min. At Interlaken, 46.6863° N, 7.8632° E, Europe/Zurich, unless stated otherwise. The oracle column lists the timeanddate.com, suncalc and astral values, in that order; a dash means the source has no value for that event. The expected minutes are timeanddate.com's where it gives a value.
 
 | ID | Date | Expected | timeanddate; suncalc; astral | Oracle |
 | --- | --- | --- | --- | --- |
@@ -2390,20 +2121,20 @@ Events and day length as DOM-23, SUN-4 and SUN-5 define them, for an observer at
 | REF-15 | 2025-06-21 | day length 15 h 51 min | –; 15:51:06; 15:50:31 | (verified: two implementations) |
 | REF-16 | 2025-12-21 | day length 8 h 33 min | –; 8:33:17; 8:32:23 | (verified: two implementations) |
 
-The polar cases below are structural: only the presence, absence and order of the events are oracles, not their times, as near the polar transitions the two implementations differ by up to 4 min 6 s. The windows of REF-20 are the exception; like every time of SUN-4, they take its ±2 min. The day lengths of REF-17 and REF-18 have the tolerance of SUN-5, ±2 min. Zone: Europe/Oslo.
+The polar cases below are structural: only the presence, absence and order of the events are oracles, not their times. The windows of REF-20 are the exception; like every time of SUN-4, they take its ±2 min. The day lengths of REF-17 and REF-18 have the tolerance of SUN-5, ±2 min. Zone: Europe/Oslo.
 
 | ID | Location, date | Expected | Oracle |
 | --- | --- | --- | --- |
 | REF-17 | Longyearbyen, 78.2232° N, 15.6267° E; 2025-06-21 | No civil dawn, sunrise, sunset or civil dusk. The sun is above the horizon all day; day length 24 h. | two implementations |
 | REF-18 | Longyearbyen; 2025-12-21 | No events. The sun is below the horizon all day; day length 0 h. | two implementations |
 | REF-19 | Tromsø, 69.6492° N, 18.9553° E; 2025-05-16 | A sunrise; no sunset; no civil dawn or dusk. | two implementations |
-| REF-20 | Tromsø; 2025-05-17 | A sunset before the sunrise on the same day: sunset between 00:03 and 00:08, sunrise between 01:12 and 01:17 (UTC+2). Suncalc gives 00:07:46 and 01:12:47; astral gives 00:03:40 and 01:16:16; NOAA's formulas give 00:07:24 and 01:12:53. | two implementations |
+| REF-20 | Tromsø; 2025-05-17 | A sunset before the sunrise on the same day: sunset between 00:03 and 00:08, sunrise between 01:12 and 01:17 (UTC+2). Suncalc gives 00:07:46 and 01:12:47; astral gives 00:03:40 and 01:16:16. | two implementations |
 
 ### B.3 Day windows and synthetic horizons
 
 | ID | Location, date, zone | Input | Expected | Tolerance | Oracle |
 | --- | --- | --- | --- | --- | --- |
-| REF-21 | Interlaken, 46.6863° N, 7.8632° E; 2025-12-21; Europe/Zurich | A complete, constant horizon of 10° at every azimuth. | One sun period, 09:32:52–15:20:40. A period is when the upper edge (apparent elevation + 0.266°) is above 10°. Evaluation at 10 s steps gives 09:32:55–15:20:35. | ±20 s | Scan at 1 s steps: suncalc 09:32:52–15:20:40; astral 09:32:53–15:20:36 (verified: two implementations, within 4 s) |
+| REF-21 | Interlaken, 46.6863° N, 7.8632° E; 2025-12-21; Europe/Zurich | A complete, constant horizon of 10° at every azimuth. | One sun period, 09:32:52–15:20:40. A period is when the upper edge (apparent elevation + 0.266°) is above 10°. | ±20 s | Scan at 1 s steps: suncalc 09:32:52–15:20:40; astral 09:32:53–15:20:36 (verified: two implementations, within 4 s) |
 | REF-22 | Europe/Zurich; 2025-03-30, 2025-10-26, 2025-12-21 | The day window, from local midnight to the next local midnight (DOM-17). | 23 h, 25 h and 24 h. With 5-min steps that is 276, 300 and 288 steps; with 10-min steps, 138, 150 and 144 steps. | exact | analytic |
 
 ### B.4 Elevation encoding and interpolation (analytic, no DEM)
@@ -2418,7 +2149,7 @@ Decoding and interpolation as DOM-8 and ELEV-5 define them.
 
 ### B.5 Elevation at a point
 
-The expected value is swissALTI3D 2 m, interpolated bilinearly (verified: swisstopo swissALTI3D); the value under test is the Mapterhorn zoom-12 value, bilinear (ELEV-5). Tolerance by the slope of the terrain at the point, measured on swissALTI3D 2 m: below 10° ±1 m; 10° to 30° ±2 m; 30° to 45° ±3 m; 45° and more ±10 m. Summits: from 10 m below to 1 m above the reference. Inside Switzerland, Mapterhorn is derived from swissALTI3D, so agreement there measures Mapterhorn's tiling and resampling, not independent accuracy.
+The expected value is swissALTI3D 2 m, interpolated bilinearly (verified: swisstopo swissALTI3D); the value under test is the Mapterhorn zoom-12 value, bilinear (ELEV-5). Tolerance by the slope of the terrain at the point, measured on swissALTI3D 2 m: below 10° ±1 m; 10° to 30° ±2 m; 30° to 45° ±3 m; 45° and more ±10 m. Summits: from 10 m below to 1 m above the reference.
 
 | ID | Point | Lat, lon | Expected | Tolerance | Zoom-12 tile | Mapterhorn z12 (pinned) | DEM |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -2429,22 +2160,13 @@ The expected value is swissALTI3D 2 m, interpolated bilinearly (verified: swisst
 | REF-32 | Eiger summit | 46.57755, 8.00522 | 3966.9 m | 3956.9 to 3967.9 m | 12/2139/1447 | 3962.13 m (−4.8 m) | T-ELE |
 | REF-33 | Finsteraarhorn summit | 46.53729, 8.12618 | 4273.3 m | 4263.3 to 4274.3 m | 12/2140/1448 | 4267.21 m (−6.1 m) | T-ELE |
 | REF-34 | Sample point, slope 0° | 46.69407, 7.93112 | 563.7 m | ±1 m | 12/2138/1445 | 564.00 m | T-ELE |
-| REF-35 | Lauterbrunnen | 46.5935, 7.9091 | 785.7 m | ±1 m (gentle, slope not measured: see below the table) | 12/2137/1447 | 785.45 m | T-ELE |
-| REF-36 | Grindelwald | 46.6242, 8.0414 | 1048.6 m | ±1 m (gentle, slope not measured: see below the table) | 12/2139/1446 | 1048.71 m | T-ELE |
-| REF-37 | Mürren | 46.5590, 7.8920 | 1634.4 m | ±1 m (gentle, slope not measured: see below the table) | 12/2137/1447 | 1634.01 m | T-ELE |
+| REF-35 | Lauterbrunnen | 46.5935, 7.9091 | 785.7 m | ±1 m (slope not measured; gentle assumed) | 12/2137/1447 | 785.45 m | T-ELE |
+| REF-36 | Grindelwald | 46.6242, 8.0414 | 1048.6 m | ±1 m (slope not measured; gentle assumed) | 12/2139/1446 | 1048.71 m | T-ELE |
+| REF-37 | Mürren | 46.5590, 7.8920 | 1634.4 m | ±1 m (slope not measured; gentle assumed) | 12/2137/1447 | 1634.01 m | T-ELE |
 | REF-38 | Sample point, slope 12° | 46.71508, 8.00823 | 1553.5 m | ±2 m (slope 12°) | 12/2139/1445 | 1553.07 m | T-ELE |
 | REF-39 | Sample point, slope 26° | 46.67394, 7.95201 | 2177.4 m | ±2 m (slope 26°) | 12/2138/1446 | 2177.12 m | T-ELE |
 | REF-40 | Sample point, slope 41° | 46.69889, 7.82902 | 957.0 m | ±3 m (slope 41°) | 12/2137/1445 | 956.46 m | T-ELE |
 | REF-41 | Sample point, slope 72° | 46.63510, 7.80360 | 1699.5 m | ±10 m (slope 72°) | 12/2136/1446 | 1691.70 m | T-ELE |
-
-The slopes of Lauterbrunnen, Grindelwald and Mürren (REF-35 to REF-37) were not measured; ±1 m assumes gentle terrain. Their pinned zoom-12 values lie within 0.4 m of the expected values, so a steeper slope class, which would only widen the tolerance, would change no result.
-
-Measured accuracy of the Mapterhorn zoom-12 data against swissALTI3D, for context (not an oracle):
-
-- Over 300 random points around Interlaken: RMSE 1.8 m, bias 0.0 m, p95 2.9 m, maximum 14.8 m. Zoom 13: RMSE 0.9 m. Zoom 14: RMSE 0.4 m.
-- By slope (< 10°, 10–30°, 30–45°, ≥ 45°): RMSE 0.3, 0.7, 1.8 and 3.8 m; absolute error p95 0.5, 1.3, 2.2 and 8.5 m.
-- Swiss summits read low by 0.5–7.3 m: Mönch 4106.5 m −7.3 m; Schilthorn 2968.1 m −3.3 m; Niesen 2361.9 m −2.8 m; Wetterhorn 3689.8 m −4.2 m; Schreckhorn 4077.2 m −3.9 m.
-- swissALTI3D agrees with the published summit heights within 1 m: Jungfrau 4157.8 vs 4158 m, Eiger 3966.9 vs 3967 m, Finsteraarhorn 4273.3 vs 4274 m, Niesen 2361.9 vs 2362 m.
 
 **REF-42 Pinned pixels.** The 16 samples below are the four nearest samples of REF-28 to REF-31; with them alone a test can check decoding, sample indexing and bilinear interpolation without whole tiles. Column and row count 0–511 from the top left of the tile; a sample's centre lies at the world pixel position (512 × x + column + 0.5, 512 × y + row + 0.5), out of 512 × 2¹² px. Oracle: analytic, from the pinned values; the expected result is the bilinear interpolation of the four samples (±0.01 m), at the fractions east and south given (±0.001).
 
@@ -2483,7 +2205,7 @@ Where several apply, missing heights come first, then the anchor's ground, then 
 | REF-55 | A flat plain (the plain only); the sun at azimuth 180°. Every cell of the overlay. | Every cell is sun with the upper edge at 30°, and shade at −10°. | exact state |
 | REF-56 | The lowest possible horizon: eye at most 4812 m, ground at least 1000 m below sea level, out to 150 km. Here the anchor's ground is 4810.3 m (eye 4812 m) and the plain lies at −1000 m. Azimuth 90°. | −2.80°, at 150 km. Every horizon of an eye at most 4812 m therefore lies above −2.9°. Where H is 4810 m (DOM-25), no eye is higher, so an upper edge below −3.5° is shade wherever the ground is known (SHADE-5). | ±0.01° |
 | REF-57 | Map at zoom 12 (the world is 512 × 2¹² pt wide), centre Lauterbrunnen, 46.5935° N, 7.9091° E; visible area 400 × 850 pt. | 5.25 km (5.2466) wide (13.1 m per pt). | ±1 % |
-| REF-83 | An eye high above low ground: the anchor's ground at 500 m (eye 501.7 m) and the plain at 0 m. The tiles beyond 3 km to the north-west are unavailable: missing heights at 3–151 km, 300°–320°. The sun's upper edge at −3.3°, or at −12°, at azimuth 310°, where the sun's upper edge lies between −58.8° and −3.08° in the year (−3.3° on 2025-06-13 at 21:43 UTC+2). The point. | Unknown, or shade. The horizon at 310° is incomplete: lower bound −9.51° (the plain 3 km away), upper bound 55.1°. HOR-5 lets a profile stop early at 310° only with the sunshine of the full profile: "always blocked" there, as the sun never rises above the lowest horizon that complete terrain could give, would be shade at −3.3°. | exact state |
+| REF-83 | An eye high above low ground: the anchor's ground at 500 m (eye 501.7 m) and the plain at 0 m. The tiles beyond 3 km to the north-west are unavailable: missing heights at 3–151 km, 300°–320°. The sun's upper edge at −3.3°, or at −12°, at azimuth 310°, where the sun's upper edge lies between −58.8° and −3.08° in the year (−3.3° on 2025-06-13 at 21:43 UTC+2). The point. | Unknown, or shade. The horizon at 310° is incomplete: lower bound −9.51° (the plain 3 km away), upper bound 55.1°. | exact state |
 
 ### B.7 Sunshine on real terrain
 
@@ -2491,23 +2213,23 @@ Where several apply, missing heights come first, then the anchor's ground, then 
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | REF-58 | Interlaken, 46.6863° N, 7.8632° E | 2025-12-21 15:00 UTC+1 | Point state, and the overlay cell at the map centre of a 400 × 850 pt map view at map zoom 12, `Normal`, centred on the point (the view of T-INT-O) | Shade: the sun is behind a peak. | exact state | consistent with REF-60, which has no sun from 14:51 to 15:11 | T-INT; overlay T-INT-O |
 | REF-59 | Interlaken | 2025-12-21 12:00 UTC+1 | Point state, and the overlay cell at the map centre, in the view of REF-58 | Sun. | exact state | consistent with REF-60 | T-INT; overlay T-INT-O |
-| REF-60 | Interlaken | 2025-12-21, Europe/Zurich | Sun periods of the day | Two periods: 10:09–14:51 and 15:11–15:52. | ±5 min per boundary; a period or a gap of shade shorter than 5 min in either result may be absent from the other (PSUN-8) | Reference computation (PSUN-8) with this specification's sun model (B.1), on the reference data of 2026-12-08 listed in `spec/testdata/reference-tiles.csv`; the earlier values, within 1 min of these, were confirmed on a device. | T-INT |
+| REF-60 | Interlaken | 2025-12-21, Europe/Zurich | Sun periods of the day | Two periods: 10:09–14:51 and 15:11–15:52. | ±5 min per boundary; a period or a gap of shade shorter than 5 min in either result may be absent from the other (PSUN-8) | Reference computation (PSUN-8) with this specification's sun model (B.1), on the reference data of 2026-12-08 listed in `spec/testdata/reference-tiles.csv` | T-INT |
 | REF-61 | Lauterbrunnen, 46.5935° N, 7.9091° E | 2025-12-21, Europe/Zurich | Sun periods | One period, 11:46–13:13. | ±5 min, with the same sliver rule | as REF-60 | T-LAU |
 | REF-62 | Interlaken | 2025-06-21, Europe/Zurich | Sun periods | One period, 06:04–20:09 UTC+2. | ±5 min, with the same sliver rule | as REF-60 | T-INT |
 | REF-63 | Viganella church, 46.0519° N, 8.1939° E | 2025-12-21, Europe/Rome | Sun periods | None that day. | exact | (verified: documented sunless season 11 Nov – 2 Feb, Wikipedia and Life in Italy; reference computation 8 Nov – 2 Feb) | T-VIG |
 | REF-64 | Interlaken, overlay | 2025-12-21 02:00 UTC+1 | Overlay of the view of REF-58 at map zooms 12 and 17 | Every cell with known ground is shade. No elevation tile is read other than those that SHADE-5 allows. | exact | analytic (REF-56) | the zoom-14 tiles of T-INT-O |
-| REF-65 | Lauterbrunnen, map centre, zoom 12, 400 × 850 pt | 2025-12-21 15:00 UTC+1 | `Sun & shade`, `Normal` | At least 99.5 % of the cells have the state that point sunshine gives at their sample points. Every cell is checked; for each, a runner MAY trace only the two grid azimuths around the sun's azimuth that PSUN-3 uses. | ≥ 99.5 % | internal consistency (no external oracle) | T-LAU-O |
+| REF-65 | Lauterbrunnen, map centre, zoom 12, 400 × 850 pt | 2025-12-21 15:00 UTC+1 | `Sun & shade`, `Normal` | At least 99.5 % of the cells have the state that point sunshine gives at their sample points. Every cell is checked; for each, a runner MAY trace only the two grid azimuths around the sun's azimuth that DOM-25 uses. | ≥ 99.5 % | internal consistency (no external oracle) | T-LAU-O |
 
 ### B.8 Sunless seasons
 
-The reference computation's sunless season of each place in the winter of 2025/26, compared with the documented season; all five documented seasons are (verified: documented sunless seasons). The dates are very sensitive to the exact spot: moving 100 m north, south, east or west shifts the season by −18 to +26 days at Viganella and by −26 to +41 days at Bristen. Use the coordinates exactly as given (taken from OpenStreetMap).
+The reference computation's sunless season of each place in the winter of 2025/26, compared with the documented season; all five documented seasons are (verified: documented sunless seasons). Use the coordinates exactly as given: 100 m away, a season shifts by weeks.
 
 | ID | Place | Computed | Documented | Source | Test date inside the season, zone: no sun period (exact, as REF-63) | DEM |
 | --- | --- | --- | --- | --- | --- | --- |
 | REF-67 | Viganella church, 46.0519° N, 8.1939° E | 8 Nov – 2 Feb (87 d) | 11 Nov – 2 Feb (83 d); Candlemas marks the sun's return | Wikipedia; Life in Italy | 2025-12-21, Europe/Rome (same as REF-63) | T-VIG |
 | REF-68 | Bristen hamlet, 46.7694° N, 8.6918° E | 30 Oct – 11 Feb (105 d) | village centre: 30 Oct – 13 Feb | SRF, computed by solartopo.com | 2025-12-21, Europe/Zurich | T-BRI |
 | REF-69 | Vicosoprano village, 46.3507° N, 9.6216° E | 18 Nov – 23 Jan (67 d) | mid-November – end of January | SRF | 2025-12-21, Europe/Zurich | T-VIC |
-| REF-70 | Rattenberg centre, 47.4399° N, 11.8941° E | 28 Nov – 13 Jan (47 d); 100 m south: 31 Oct – 10 Feb | "November to February", in parts of the town | ORF | 2025-12-21, Europe/Vienna | T-RAT |
+| REF-70 | Rattenberg centre, 47.4399° N, 11.8941° E | 28 Nov – 13 Jan (47 d) | "November to February", in parts of the town | ORF | 2025-12-21, Europe/Vienna | T-RAT |
 | REF-71 | Rjukan town, 59.8787° N, 8.5942° E | 29 Sep – 13 Mar (166 d) | late September – mid-March | Wikipedia | 2025-12-21, Europe/Oslo | T-RJU |
 
 | ID | Place | Date, zone | Expected | Tolerance | Oracle | DEM |
@@ -2515,57 +2237,12 @@ The reference computation's sunless season of each place in the winter of 2025/2
 | REF-81 | Viganella church, 46.0519° N, 8.1939° E | 2025-10-15, Europe/Rome | At least one sun period (24 days before the computed start of the season, 27 days before the documented start). | exact: at least one period | (verified: documented sunless season, the date lies outside it) | T-VIG |
 | REF-82 | Viganella church | 2026-02-23, Europe/Rome | At least one sun period (21 days after the end of the season). | exact: at least one period | (verified: documented sunless season, the date lies outside it) | T-VIG |
 
-At Bristen, a point 100 m south of the hamlet computes 9 Oct – 3 Mar (146 d), against "village square: 10 Oct – early March" (SRF). That point's exact coordinates are not recorded, so it is informative only.
-
 ### B.9 Plausibility horizons (informative)
 
-Reference-computation horizons in degrees, every 10° of azimuth, for observers at the centres of the point sets of B.11 named in the table. The computation used Mapterhorn zoom 13, 0.5° steps, an eye 1.7 m above the ground, k = 0.13, and rays to 40 km. Ground heights: Interlaken 568.1 m, Lauterbrunnen 785.6 m, Grindelwald 1048.6 m, Mürren 1634.1 m, Kleine Scheidegg 2061.3 m.
-
-A smoke test, not a gate and not an exact oracle: it becomes no case (TEST-4), and the generation report lists its results (9.5). The app's horizon at the table's azimuth passes when:
+`spec/testdata/SETS.md` gives reference-computation horizons, every 10° of azimuth, for observers at the centres of the point sets T-INT, T-LAU, T-GRI, T-MUE and T-KS of B.11, computed from Mapterhorn zoom 13 with rays to 40 km. A smoke test, not a gate and not an exact oracle: it becomes no case (TEST-4), and the generation report lists its results (9.5). The app's horizon at the table's azimuth passes when:
 
 - the reference value is 3° or more: the app's value is within ±1.0° of it;
 - the reference value is below 3°: the app's value is at most 1.0° under it (any higher value passes, as terrain beyond 40 km can raise low values).
-
-A horizon from zoom 12 only differed from these values by up to 1.0°. Narrow peaks between the 10° samples are missing: the peak that hides the sun at Interlaken from 14:51 to 15:11 on 2025-12-21 (sun azimuth about 215°) lies between the 210° and 220° samples.
-
-| Azimuth | Interlaken (T-INT) | Lauterbrunnen (T-LAU) | Grindelwald (T-GRI) | Mürren (T-MUE) | Kleine Scheidegg (T-KS) |
-| --- | --- | --- | --- | --- | --- |
-| 0° | 24.49 | 12.25 | 16.93 | 21.39 | 6.87 |
-| 10° | 21.1 | 14.09 | 15.2 | 15.43 | 2.61 |
-| 20° | 18.0 | 18.26 | 14.12 | 12.48 | 3.49 |
-| 30° | 14.54 | 20.51 | 11.75 | 9.93 | 2.2 |
-| 40° | 11.5 | 23.75 | 11.04 | 6.73 | 2.39 |
-| 50° | 5.36 | 23.71 | 9.07 | 8.05 | 0.7 |
-| 60° | 3.52 | 24.65 | 10.64 | 6.21 | 5.38 |
-| 70° | 3.07 | 26.3 | 21.88 | 6.01 | 6.01 |
-| 80° | 8.07 | 30.82 | 21.78 | 12.65 | 8.1 |
-| 90° | 10.61 | 32.2 | 18.64 | 16.78 | 13.47 |
-| 100° | 14.17 | 32.78 | 26.64 | 20.03 | 26.08 |
-| 110° | 14.98 | 29.89 | 28.82 | 21.41 | 26.04 |
-| 120° | 15.07 | 27.43 | 33.39 | 20.62 | 24.45 |
-| 130° | 16.58 | 25.96 | 31.97 | 15.95 | 23.51 |
-| 140° | 16.22 | 24.3 | 24.01 | 17.12 | 25.82 |
-| 150° | 13.27 | 23.12 | 15.42 | 16.79 | 18.9 |
-| 160° | 9.3 | 21.07 | 18.44 | 16.03 | 17.68 |
-| 170° | 10.52 | 19.85 | 19.56 | 14.48 | 19.82 |
-| 180° | 13.36 | 13.83 | 28.6 | 11.38 | 21.03 |
-| 190° | 12.23 | 17.92 | 28.22 | 11.98 | 17.76 |
-| 200° | 11.13 | 23.15 | 25.4 | 11.17 | 14.26 |
-| 210° | 11.1 | 31.27 | 24.55 | 13.77 | 7.81 |
-| 220° | 8.65 | 35.48 | 13.1 | 12.18 | 5.75 |
-| 230° | 5.88 | 37.4 | 8.17 | 11.85 | 6.77 |
-| 240° | 4.45 | 39.73 | 8.81 | 15.46 | 9.53 |
-| 250° | 5.17 | 39.29 | 10.69 | 18.88 | 10.67 |
-| 260° | 2.25 | 36.62 | 8.63 | 20.8 | 12.92 |
-| 270° | 3.9 | 34.63 | 7.52 | 19.12 | 13.13 |
-| 280° | 9.02 | 30.99 | 5.07 | 21.13 | 14.46 |
-| 290° | 10.13 | 26.03 | 6.26 | 18.98 | 15.97 |
-| 300° | 16.17 | 25.42 | 9.29 | 19.56 | 16.73 |
-| 310° | 22.0 | 22.06 | 12.36 | 21.12 | 16.85 |
-| 320° | 24.79 | 15.92 | 13.54 | 23.69 | 13.32 |
-| 330° | 26.92 | 12.62 | 16.12 | 25.9 | 12.96 |
-| 340° | 26.56 | 10.13 | 18.99 | 26.47 | 9.75 |
-| 350° | 26.63 | 6.76 | 18.78 | 25.04 | 8.06 |
 
 ### B.10 Coordinates
 
@@ -2591,69 +2268,31 @@ A set holds the tiles that a correct implementation may read for the cases that 
 
 The box of a distance D at a zoom: with D′ = D + 2 px of that zoom at the point's latitude (ELEV-3), it reaches D′ / R north and south of the point in latitude and D′ / (R × cos φ′) east and west of it in longitude, both in radians, with φ′ the latitude of its poleward edge. The set holds every tile that the box touches. An overlay area's box extends the area's bounds in the same way, with the pixel taken at the area's centre.
 
-The whole box is pinned, although an implementation that stops tracing a ray early reads only 18–53 tiles per point, so that the tests do not depend on the stopping rule. The publisher's answer is recorded for every tile of a set, including 404 (no data, e.g. sea); a test MUST answer a recorded 404 with 404. Mean tile sizes: 119, 122, 141, 141 and 146 KiB at zooms 10, 11, 12, 13 and 14. Ranges are inclusive, as x / y; the tile count is in brackets.
+The whole box is pinned, so that the tests do not depend on where an implementation stops tracing a ray (HOR-5). The publisher's answer is recorded for every tile of a set, including 404 (no data, e.g. sea); a test MUST answer a recorded 404 with 404.
 
-| Set | Centre or area | Zoom 14 | Zoom 13 | Zoom 12 | Zoom 11 | Zoom 10 | Tiles |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| T-ELE | elevation points of B.5 | – | – | 2136–2140 / 1445–1448 (20) | – | – | 20, about 2.9 MiB |
-| T-INT | Interlaken 46.6863, 7.8632 | 8548–8550 / 5782–5784 (9) | 4274–4275 / 2891–2892 (4) | 2136–2138 / 1444–1446 (9) | 1066–1070 / 721–724 (20) | 528–540 / 355–367 (169) | 211, about 27 MiB |
-| T-LAU | Lauterbrunnen 46.5935, 7.9091 | 8551–8552 / 5788–5790 (6) | 4275–4276 / 2894–2895 (4) | 2137–2138 / 1446–1448 (6) | 1067–1070 / 721–725 (20) | 528–540 / 356–367 (156) | 192, about 25 MiB |
-| T-GRI | Grindelwald 46.6242, 8.0414 | 8557–8558 / 5786–5788 (6) | 4278–4279 / 2893–2894 (4) | 2138–2140 / 1446–1447 (6) | 1067–1071 / 721–725 (25) | 529–540 / 356–367 (144) | 185, about 25 MiB |
-| T-MUE | Mürren 46.5590, 7.8920 | 8550–8552 / 5791–5792 (6) | 4275–4276 / 2895–2896 (4) | 2136–2138 / 1447–1448 (6) | 1067–1070 / 722–725 (16) | 528–540 / 356–367 (156) | 188, about 25 MiB |
-| T-KS | Kleine Scheidegg 46.5853, 7.9610 | 8553–8555 / 5789–5791 (9) | 4276–4277 / 2894–2895 (4) | 2137–2139 / 1446–1448 (9) | 1067–1071 / 721–725 (25) | 528–540 / 356–367 (156) | 203, about 27 MiB |
-| T-VIG | Viganella church 46.0519, 8.1939 | 8564–8565 / 5824–5826 (6) | 4282 / 2912–2913 (2) | 2140–2142 / 1455–1457 (9) | 1068–1072 / 726–730 (25) | 529–540 / 358–369 (144) | 186, about 26 MiB |
-| T-BRI | Bristen 46.7694, 8.6918 | 8586–8588 / 5777–5778 (6) | 4293–4294 / 2888–2889 (4) | 2145–2147 / 1443–1445 (9) | 1071–1075 / 720–724 (25) | 530–542 / 355–366 (156) | 200, about 28 MiB |
-| T-VIC | Vicosoprano 46.3507, 9.6216 | 8628–8630 / 5804–5806 (9) | 4314–4315 / 2902–2903 (4) | 2156–2158 / 1450–1452 (9) | 1076–1080 / 723–727 (25) | 533–545 / 357–368 (156) | 203, about 27 MiB |
-| T-RAT | Rattenberg 47.4399, 11.8941 | 8732–8734 / 5732–5734 (9) | 4366–4367 / 2866–2867 (4) | 2182–2184 / 1432–1434 (9) | 1089–1093 / 714–718 (25) | 540–551 / 352–363 (144) | 191, about 25 MiB |
-| T-RJU | Rjukan 59.8787, 8.5942 | 8581–8584 / 4767–4770 (16) | 4290–4292 / 2383–2385 (9) | 2144–2147 / 1191–1193 (12) | 1070–1075 / 593–598 (36) | 528–544 / 290–305 (272) | 345, about 35 MiB |
-| T-INT-O | Overlay, Interlaken: 46.6362–46.7363° N, 7.8289–7.8975° E | 8547–8552 / 5779–5787 (54) | – | 2136–2138 / 1444–1447 (12) | 1066–1070 / 720–725 (30) | 528–540 / 355–367 (169) | 265, about 34 MiB |
-| T-LAU-O | Overlay, Lauterbrunnen: 46.5433–46.6436° N, 7.8748–7.9434° E | 8549–8554 / 5785–5793 (54) | – | 2136–2139 / 1445–1449 (20) | 1066–1071 / 721–725 (30) | 528–540 / 355–367 (169) | 273, about 37 MiB |
+| Set | Kind | Centre or area | Used by |
+| --- | --- | --- | --- |
+| T-ELE | elevation points | the points of B.5 | REF-28 to REF-41 |
+| T-INT | point | Interlaken 46.6863, 7.8632 | REF-58 to REF-60, REF-62; B.9 |
+| T-LAU | point | Lauterbrunnen 46.5935, 7.9091 | REF-61; B.9 |
+| T-GRI | point | Grindelwald 46.6242, 8.0414 | B.9 |
+| T-MUE | point | Mürren 46.5590, 7.8920 | B.9 |
+| T-KS | point | Kleine Scheidegg 46.5853, 7.9610 | B.9 |
+| T-VIG | point | Viganella church 46.0519, 8.1939 | REF-63, REF-67, REF-81, REF-82 |
+| T-BRI | point | Bristen 46.7694, 8.6918 | REF-68 |
+| T-VIC | point | Vicosoprano 46.3507, 9.6216 | REF-69 |
+| T-RAT | point | Rattenberg 47.4399, 11.8941 | REF-70 |
+| T-RJU | point | Rjukan 59.8787, 8.5942 | REF-71 |
+| T-INT-O | overlay area | Interlaken: 46.6362–46.7363° N, 7.8289–7.8975° E | REF-58, REF-59, REF-64 |
+| T-LAU-O | overlay area | Lauterbrunnen: 46.5433–46.6436° N, 7.8748–7.9434° E | REF-65 |
 
-Unions (the smaller ones say what a run of fewer cases needs):
-
-- the sets of this specification's own cases (T-INT, T-LAU, T-VIG, T-INT-O, T-LAU-O): 397 tiles, about 53 MiB;
-- the Bernese Oberland sets (five points and two overlays): 350 tiles, about 47 MiB;
-- all sets: 1057 tiles, about 130 MiB.
+The point and overlay sets also serve the tile counts of PERF-18. `spec/testdata/SETS.md` gives each set's tile ranges, counts and sizes, and the unions of sets.
 
 Each tile that answered 200 lies in `spec/testdata/mapterhorn/<z>/<x>/<y>.webp`, unchanged as served. `spec/testdata/manifest.csv` has one row per tile of the union, with the columns `z`, `x`, `y`, `status` (200, or 404 with no file), `bytes` and `sha256` (of the file, empty for a 404) and `sets` (the sets that hold the tile, separated by spaces). A tile with no row lies outside every set. A test that asks for a tile outside the sets that its case names in `dem` MUST fail.
 
-### Regression values (unverified)
-
-The app produced these values itself, with no independent check. They guard against unintended changes but are not oracles (TEST-4).
-
-- **Region of fixed bounds,** 46.55–46.65° N, 7.85–7.95° E: 1998 map tiles at tile zoom 17, and 2752 map tiles over tile zooms 6–17 (the tiles actually downloaded MAY differ from these counts by ±2 % for tiles touching the area's edges); DEM tiles per zoom: zoom 14: 63, zoom 13: 20, zoom 12: 20, zoom 11: 30, zoom 10: 169.
-- **Margin:** a margin of 150 km at 46.6° N moves the southern and northern edges by 1.3490° (±0.0001°) (111.19 km per degree).
-- **Region of the visible area at zoom 11,** a 400 × 850 pt map view centred on Lauterbrunnen, 46.5935° N, 7.9091° E: bounds 46.4931–46.6937° N, 7.8404–7.9778° E (recomputed independently and matching); 7406 map tiles and 413 DEM tiles; 10.5 × 22.3 km; estimated download time 25 min: 7406 map requests at 5 per second on their own host (7406 / 5 / 60 = 24.7, rounded up to 25). The estimate line reads `10.5 × 22.3 km, 7406 map tiles and 413 elevation tiles, about 25 min`.
-- **Zoom for a chosen search result:** centre 46° N, 8° E, extent 45.5–46.5° N, 7.5–8.5° E, on a 400 × 800 pt map: zoom 8.14 (±0.01).
-- **Merging same-name results within 250 m:** the Schynige Platte results lie 25–194 m apart and merge; Eigergletscher station and Eigergletscher glacier lie 1240 m apart and do not merge.
-- **Recorded Photon answers:** queries `eig`, `bachalpsee`, `hoeheweg 37`, `gemmipass`, `schynige` and `bluemlisalphuette`, at Interlaken. For `eig`, the merged list, nearest first, is: `Eigerstrasse` (1.5 km), `Eiget`, `Eigen`, `Eigergletscher` (station), `Eiger Mushroom`, `Eiger Nordwand`, `Eigergletscher` (glacier), `Eiger` (16.2 km). The Eiger's OpenStreetMap node is at 46.5776321° N, 8.0054694° E. Photon's data changes, so these answers are fixtures for parsing and merging only.
-- **Grindelwald,** 2025-12-21: two short sun periods, about 21 min of sun in total.
-
-### Not usable as oracles
-
-- **Older sunrise test plans for Interlaken.** They used 30 m SRTM heights from a per-point online service, which differ from swissALTI3D by up to 347 m on summits; 9 samples per ray; nearest-neighbour fixtures with a default of 570 m for points not covered; and expected values calibrated to their own calculator's 5–6 min offset. Their qualitative horizon claims, such as "the south-east wall at Interlaken gives about 15°" or "the summer north-east horizon is flat", are not quantified; B.9 replaces them. Their prediction that summer sunshine starts within about 15 min of sunrise contradicts the computed 06:04 against a 05:34 sunrise. Only their timeanddate.com times are valid: given in UTC at 46.6855° N, 7.8585° E (less than 1 s from the Interlaken point), they equal those of B.2 and add no cases.
-- **A sun calculator that searches sunrise in whole minutes.** It shows a systematic 5–6 min offset.
-- **Summit heights outside Switzerland.** These are published heights against the maximum within ±400 m, so they are indicative only:
-
-  | Summit | Published | Mapterhorn z13 | Mapterhorn z12 |
-  | --- | --- | --- | --- |
-  | Grossglockner | 3798 m | −3.4 m | −9.2 m |
-  | Wildspitze | 3768 m | −3.7 m | −7.2 m |
-  | Hoher Dachstein | 2995 m | −2.3 m | −8.2 m |
-  | Zugspitze | 2962 m | −4.1 m | −7.9 m |
-  | Watzmann | 2713 m | −5.9 m | −7.8 m |
-  | Triglav | 2864 m | −2.2 m | −3.9 m |
-  | Ortler | 3905 m | −11.6 m | −14.8 m |
-  | Marmolada | 3343 m | −1.5 m | −3.2 m |
-  | Gran Paradiso | 4061 m | −6.3 m | −8.4 m |
-  | Barre des Écrins | 4102 m | −4.7 m | −9.5 m |
-  | Mont Blanc | 4806 m | +0.3 m | −1.0 m |
-- **The Martinsloch above Elm.** The sun shines through a hole in a ridge there, which a horizon of solid terrain cannot model.
-- **No first-sunshine time with minute precision was found** in observations. The terrain oracles are seasonal (B.8).
-
 ## Appendix C: Implementation notes (informative)
 
-Not binding (0.1): what worked, what it cost and what failed. "The phone" is the product owner's mid-range Android phone running the first implementation in 2026, with a 411 × 891 pt map, `Normal` and online unless stated.
+Not binding (0.1): what worked, what it cost and what failed, and a recommended way of working (C.8). "The phone" is the product owner's mid-range Android phone running the first implementation in 2026, with a 411 × 891 pt map, `Normal` and online unless stated.
 
 ### Failure modes of the first implementation
 
@@ -2674,7 +2313,7 @@ Not binding (0.1): what worked, what it cost and what failed. "The phone" is the
 Practices of the Weyerguet project, which was generated the same way:
 
 - **Spec tooling.** OpenSpec, the latest stable version at the time of the generation, pinned exactly; one generator of feature files, shared by the three platforms.
-- **Tests.** Property-based tests for the calculations. Mutation testing of the calculations on the machine of a generation, with the surviving mutants in the generation report; in CI only as a job started by hand.
+- **Tests.** Property-based tests for the calculations. Mutation testing of the calculations late in a generation and in the background, so that no point of 9.6 waits for it, with the surviving mutants in the generation report; in CI only as a job started by hand.
 - **Step definitions** written by the test author against the test ids (0.2) and the case runner, not by the agent that implements the feature they test.
 - **Code checks.** Each platform's usual linter and formatter with zero findings, and no suppression without a written reason. Toolchains pinned; dependency updates with a waiting period.
 
@@ -2703,12 +2342,15 @@ Practices of the Weyerguet project, which was generated the same way:
 - Refraction gap (PSUN-5): at Interlaken on 2025-12-21 the apparent elevation equals the geometric one up to 08:14 and then jumps by 0.467° by 08:17. Above 0° it matches Sæmundsson (0.467° against 0.466° at +0.12°); the refraction missing at 0°, −0.5° and −1° is 0.483°, 0.561° and 0.647°. Real refraction varies by about ±0.2° (±1.5 min) with the weather. Some sun libraries apply refraction below 0° (−0.267° instead of −0.725° at REF-4), and others return an already refracted altitude: do not add a second correction.
 - The sun line is drawn in screen space: end = centre + L · (sin az, −cos az), y downwards; e.g. azimuth 46.9° and L = 100 → (73.02, −68.33).
 - No real place has polar day or night on a clock-change day (checked for Svalbard, Tromsø, McMurdo, Troll and Qaanaaq in 2025–2026), so SUN-5's 23 h and 25 h cases are covered by the rule only.
+- Camera at rest (DOM-12): draft 0.7 counted the camera at rest after 300 ms without movement; the map component's idle event after gestures, flings and animations serves as well.
 
 ### C.2 Notes on 3.4–3.6: elevation, horizon, sunshine at a point
 
 **Elevation data**
 
-- Rejected sources, against swissALTI3D 2 m (Mapterhorn's accuracy is in B.5): AWS Terrarium, RMSE 19.2 m (Jungfrau −172 m, unmaintained since 2018), horizon errors up to 1.35° RMSE and 6.68° maximum, i.e. 7.8–39 min; AWS Skadi, RMSE 26.6 m, errors up to 347 m; Copernicus GLO-30, a surface model with trees, RMSE 17.1 m with a +6.6 m bias (Finsteraarhorn −287 m). They cut summits by 30–290 m, which shifts first and last sunshine by up to 39 min.
+- Mapterhorn zoom 12 against swissALTI3D 2 m, over 300 random points around Interlaken: RMSE 1.8 m, bias 0.0 m, p95 2.9 m, maximum 14.8 m (zoom 13: RMSE 0.9 m; zoom 14: 0.4 m). By slope (< 10°, 10–30°, 30–45°, ≥ 45°): RMSE 0.3, 0.7, 1.8 and 3.8 m; absolute error p95 0.5, 1.3, 2.2 and 8.5 m. Swiss summits read low by 0.5–7.3 m: Mönch 4106.5 m −7.3 m, Schilthorn 2968.1 m −3.3 m, Niesen 2361.9 m −2.8 m, Wetterhorn 3689.8 m −4.2 m, Schreckhorn 4077.2 m −3.9 m. swissALTI3D agrees with the published summit heights within 1 m: Jungfrau 4157.8 vs 4158 m, Eiger 3966.9 vs 3967 m, Finsteraarhorn 4273.3 vs 4274 m, Niesen 2361.9 vs 2362 m. Inside Switzerland Mapterhorn is derived from swissALTI3D, so this measures its tiling and resampling, not independent accuracy.
+- Outside Switzerland, published summit heights against Mapterhorn's maximum within ±400 m, at zoom 13 / zoom 12 (indicative only, not usable as oracles): Grossglockner 3798 m −3.4 / −9.2 m, Wildspitze 3768 m −3.7 / −7.2 m, Hoher Dachstein 2995 m −2.3 / −8.2 m, Zugspitze 2962 m −4.1 / −7.9 m, Watzmann 2713 m −5.9 / −7.8 m, Triglav 2864 m −2.2 / −3.9 m, Ortler 3905 m −11.6 / −14.8 m, Marmolada 3343 m −1.5 / −3.2 m, Gran Paradiso 4061 m −6.3 / −8.4 m, Barre des Écrins 4102 m −4.7 / −9.5 m, Mont Blanc 4806 m +0.3 / −1.0 m.
+- Rejected sources, against swissALTI3D 2 m: AWS Terrarium, RMSE 19.2 m (Jungfrau −172 m, unmaintained since 2018), horizon errors up to 1.35° RMSE and 6.68° maximum, i.e. 7.8–39 min; AWS Skadi, RMSE 26.6 m, errors up to 347 m; Copernicus GLO-30, a surface model with trees, RMSE 17.1 m with a +6.6 m bias (Finsteraarhorn −287 m). They cut summits by 30–290 m, which shifts first and last sunshine by up to 39 min.
 - Heights belong to pixel centres: centre registration gives RMSE 1.8 m, corner registration 5.8 m at zoom 12. An off-by-half-a-pixel error is the typical bug.
 - Mapterhorn answers 500 for an invalid tile coordinate. After a rebuild, values at a point can shift by decimetres. It publishes no usage policy for its tile endpoint; ask the maintainers before a public release (the answer could change pacing or the endpoint, not the behaviour).
 - Mapterhorn's PMTiles archives (planet zooms 0–12, regional zooms 13–18) are byte-identical to its tile endpoint; an alternative transport, not used. For a 100 km × 100 km area: 64 zoom-11 tiles (about 8 MiB), 225 zoom-12 tiles (about 31 MiB), 900 zoom-13 tiles (about 126 MiB).
@@ -2722,15 +2364,24 @@ Practices of the Weyerguet project, which was generated the same way:
 - Rays: exact positions every 32 samples, interpolated linearly in between (deviation far below 0.001 px), save the trigonometry per sample. Sub-bands at 0.375, 0.75, 1.5, 3, 6, 12.5, 25, 50 and 100 km let early termination save whole tiles; each band asks only for the tiles of its still-active rays and loads them concurrently.
 - Exact early termination: a ray stops once no terrain up to the height bound at any further distance could rise above its running maximum; the result is identical. At Interlaken it cut the reads from 141 to 44 tiles (19.9 to 6.1 MB) and from 9.3 M to 3.5 M samples; with the distance-dependent zooms a new location needs 3–7 MB instead of 20–27 MB.
 - The distance-dependent zooms follow from error ∝ Δh / d: halving the resolution at each doubling of distance keeps the tiles per distance ring roughly constant. Against the reference of PSUN-8 at 10 places (12 dates each): at most 0.5 min at 7 places, at most 1.7 min everywhere. Uniform zoom 12 is cheaper but erred up to 8.3 min at the foot of cliffs (Bristen), 4 min at Lauterbrunnen and 6 min at Rattenberg, where the terrain 40 km away matters. The reference itself converged within 1 min except at Bristen, where adding zoom 15 within 1 km moved boundaries by 5.5 min (horizon 1.32° off).
-- Cost per place: 18–53 tiles (2.8–7.1 MB), 2.1–3.8 M samples. Desktop JVM: about 250 ms per horizon in a valley, about 0.8 s on a flat plain, where nothing stops early. Phone, Lauterbrunnen, mixed tile sources: 1.1–2.0 s per horizon, about 0.6 s of it reading tiles (one run: 1961 ms, of which 632 ms loading 80 tile requests, 43 from memory, 33 from storage, 4 from the network); sun periods of a date 146 ms. A prior estimate of 20–50 M samples/s (50–200 ms) was never measured on a phone.
+- Cost per place: 18–53 tiles (2.8–7.1 MB), 2.1–3.8 M samples, counting every tile a horizon reads (PERF-18); a count depends on where the rays stop (HOR-5): Interlaken 44 tiles (6.1 MB), Lauterbrunnen 18 (2.8 MB), Grindelwald 27 (4.1 MB), Mürren 21 (3.3 MB), Kleine Scheidegg 44 (6.9 MB), Viganella 24 (3.6 MB), Bristen 19 (3.1 MB), Vicosoprano 30 (4.9 MB), Rattenberg 53 (7.1 MB; web generation 1 read 50) and Rjukan 42 (4.5 MB). Desktop JVM: about 250 ms per horizon in a valley, about 0.8 s on a flat plain, where nothing stops early. Phone, Lauterbrunnen, mixed tile sources: 1.1–2.0 s per horizon, about 0.6 s of it reading tiles (one run: 1961 ms, of which 632 ms loading 80 tile requests, 43 from memory, 33 from storage, 4 from the network); sun periods of a date 146 ms. A prior estimate of 20–50 M samples/s (50–200 ms) was never measured on a phone.
 - The last 4 complete profiles were kept by location rounded to 1e-5° (about 1 m); incomplete profiles were not kept, so a later visit retried.
 - Sun periods: a boundary midway between the last sample of one state and the first of the other met PSUN-6; bisection between samples would too.
 - Sun speed: at 46.7° N the sun climbs at most 0.172°/min (0.14–0.17°/min near the horizon at Interlaken, hence PSUN-5's 3–5 min). A horizon error of Δ° shifts first or last sunshine by at least Δ / 0.172 min (0.12° → 0.7 min, 1.0° → 5.8 min), so near-field resolution matters most; far terrain is forgiving.
 - At 46–60° N the sun stays within azimuths 30°–330° while above the horizon.
-- Interpolating the upper bound like the angle between bins could call sun where one neighbouring bin cannot exclude shade; hence the larger of the two (PSUN-3).
+- Interpolating the upper bound like the angle between bins could call sun where one neighbouring bin cannot exclude shade; hence the larger of the two (DOM-25).
 - Open sea answers 404 at zoom 12 and coarser (ELEV-4); this stands for the Alps, most of which lie more than 150 km from the sea.
 - While the eye is below the height bound H, the maximum in HOR-7's upper bound lies at d = d\_gap.
 - Grazing terrain adds or drops periods and gaps of shade shorter than 5 min (at Kleine Scheidegg on 2 of 12 dates); PSUN-8's sliver rule allows for this.
+- The first implementation gave Grindelwald two short sun periods on 2025-12-21, about 21 min of sun in total (unverified).
+
+**Not usable as oracles**
+
+- Older sunrise test plans for Interlaken. They used 30 m SRTM heights from a per-point online service, which differ from swissALTI3D by up to 347 m on summits; 9 samples per ray; nearest-neighbour fixtures with a default of 570 m for points not covered; and expected values calibrated to their own calculator's 5–6 min offset. Their qualitative horizon claims, such as "the south-east wall at Interlaken gives about 15°" or "the summer north-east horizon is flat", are not quantified; B.9 replaces them. Their prediction that summer sunshine starts within about 15 min of sunrise contradicts the computed 06:04 against a 05:34 sunrise (REF-62). Only their timeanddate.com times are valid: given in UTC at 46.6855° N, 7.8585° E (less than 1 s from the Interlaken point), they equal those of B.2.
+- A sun calculator that searches sunrise in whole minutes: a systematic 5–6 min offset.
+- Summit heights outside Switzerland (above).
+- The Martinsloch above Elm: the sun shines through a hole in a ridge there, which a horizon of solid terrain cannot model.
+- No first-sunshine time with minute precision was found in observations; the terrain oracles are seasonal (B.8).
 
 **Rejected approaches**
 
@@ -2758,7 +2409,7 @@ Practices of the Weyerguet project, which was generated the same way:
 - Night shortcut: the lowest possible horizon of an eye Δ above all terrain is −(Δ / d + c·d); it rises with d up to √(Δ / c) ≈ 290 km, so within 150 km its minimum is −2.80° (REF-56). The 0.7° margin to −3.5° also covers the sun's change across the area. It removes about half of a day's steps. No cheaper exact rule exists between −3.5° and 0°; those steps are swept, and are the most expensive, as lines reach 150 km at low sun.
 - Plan, then compute: load the area's own tiles first (the cut needs the lowest ground), then the upwind tiles; lines are independent and can be split over threads. Keep the last grid's tiles while the next area intersects it at the same zoom, so a new time or the parts of a panned area load only new upwind tiles.
 - One sun position per computed area causes a time error of at most about 1 min at zoom 11, and about 2 min where reused parts of earlier areas are combined.
-- Data: a new screen at map zoom 12 reads mostly zoom-14 tiles in the visible area; a whole day adds up to about 50 zoom-10 and zoom-11 tiles (5–8 MB) for the other sun directions. A 6 × 10 km area at Lauterbrunnen plus 1.7 km margin is 54 zoom-14 tiles (8.9 MB); touching everything would be 291 tiles (41 MB).
+- Data: a new screen at map zoom 12 reads 45–70 tiles (7–10 MB), mostly zoom-14 tiles in the visible area; a whole day adds up to about 50 zoom-10 and zoom-11 tiles (5–8 MB) for the other sun directions. A 6 × 10 km area at Lauterbrunnen plus 1.7 km margin is 54 zoom-14 tiles (8.9 MB); touching everything would be 291 tiles (41 MB).
 - Storage: 2 bits per cell (4 cells per byte). A phone screen of 80,000–100,000 cells at 2 pt takes at most 23 KB; a `Normal` day at map zoom 12 on a 411 × 891 pt screen about 6.6 MiB. An image per step would be about 1.4 MB, too much for about 190 steps, so keep grids, never images.
 
 **Drawing**
@@ -2812,8 +2463,11 @@ Practices of the Weyerguet project, which was generated the same way:
 - Days were computed again after leaving the app when the computation was tied to the screen's lifetime; switching dates or the overlay off discarded days before they were kept.
 - The day's progress stopped one step short (`Day 287/288`) when the last step finished just before progress reporting stopped: record the state again when the day completes.
 - Legend swatches drawn with the overlay's translucency were barely visible on the card; opaque swatches fixed it.
+- While the visible area's own overlay computes (SHADE-11), draft 0.7 showed: after a camera move, the previous overlay on its own terrain with newly visible parts untinted; after a change of time or date that the visible area's day lacks, that time's overlay of the most recently used kept day of the same date and resolution that overlaps the view, else the previous overlay; after a change of resolution or a reconnect, the previous overlay; with no previous overlay, none.
+- Background day (SHADE-12) as in draft 0.7: steps nearest to the selected time first, of two equally near the later first; at most half of the processor cores, and at least one, for the background day, all of them for the selected time's overlay; kept days dropped least recently used first, never the shown day.
+- Reuse (SHADE-14) as in draft 0.7: at each step of a kept day of the same map zoom, compute only the parts of the new area it does not cover; results from one map zoom higher reused the same way.
 
-### C.4 Notes on 3.8 and 5: offline regions, network, storage
+### C.4 Notes on 3.8 and 5: offline regions, network, storage, performance
 
 - **One model for both kinds of tile.** A stored tile has a set of owning regions; a tile with no owner is a browsed tile. This one model gives OFF-1, STORE-2 and OFF-20 and avoids the two region failure modes of the first implementation.
 - **Stores.** The Android map engine's persistent tile database already behaves as browsed tiles with least recently used out (its ambient cache), and its offline regions are reference-counted pinned tiles. Elevation tiles got their own store that mirrors this: one file per tile, written to a temporary file and renamed, plus an index of validators, freshness, last use and region claims. At start, files without an index entry and entries without a file are dropped.
@@ -2831,9 +2485,20 @@ Practices of the Weyerguet project, which was generated the same way:
 - **Deletion.** The region is marked as deleted first, so it leaves the list at once; the rest (the map engine's region, claims, eviction) runs afterwards. A download cancelled during creation can leave a map-engine region whose id was not yet recorded; storing the app's region id in the engine region's metadata lets the app find and delete such orphans, and lets a resumed download reuse it rather than duplicate it.
 - **Last use** of elevation tiles is recorded in memory and written in batches at most every 5 s, so a crash loses at most 5 s of recency. Tests of the eviction order should leave more than 5 s between uses.
 - **404 records** of elevation tiles take no space: they are neither counted nor evicted by the limit, and only `Clear browsed tiles` removes browsed ones.
-- **Headers observed:** Mapterhorn answers 200 and 404 with `cache-control: public, max-age=604800`, without an ETag, and with a `last-modified` on some answers only (on 2026-12-08: on 548 of the 1057 tiles of B.11, and on none at zoom 14); OpenTopoMap with `max-age=604800`, an `etag` and an `expires`; Photon with `max-age=3600` and no validators. All three send `access-control-allow-origin: *` (Appendix A). A tile without a validator has no conditional request in NET-7: once expired, it is downloaded again.
+- **Headers observed:** Mapterhorn answers 200 and 404 with `cache-control: public, max-age=604800`, without an ETag, and with a `last-modified` on some answers only (on 2026-12-08: on 548 of the 1057 tiles of B.11, and on none at zoom 14); OpenTopoMap with `max-age=604800`, an `etag` and an `expires`; Photon with `max-age=3600` and no validators. OpenTopoMap's preflight answer allows only the request headers `Origin`, `Authorization` and `Accept` (hence NET-2's ban on custom headers). A tile without a validator has no conditional request in NET-7: once expired, it is downloaded again.
 - **Measured:** a zoom-11 region around Lauterbrunnen downloaded on the phone in 20 minutes, resumed after the network was cut, and worked in airplane mode, also after an overlapping region was deleted. A 360 × 780 pt screen covers 6181 map tiles (at least 20.6 min at 5 requests/s); tiles browsed before were claimed without requests, which explains the time. The region's sizes were not recorded; average tile sizes give about 180 MiB of map tiles and 50–60 MiB of elevation tiles per zoom-11 phone region.
-- **PERF-16's budgets** are design budgets: lowering the limit and clearing were seen working on the device but not timed.
+- **Values the first implementation computed** (unverified, not oracles). A region of fixed bounds, 46.55–46.65° N, 7.85–7.95° E: 1998 map tiles at tile zoom 17 and 2752 over tile zooms 6–17 (OFF-9's ±2 % applies); elevation tiles per zoom: 63 at zoom 14, 20 at zoom 13, 20 at zoom 12, 30 at zoom 11, 169 at zoom 10. A margin of 150 km at 46.6° N moves the southern and northern edges by 1.3490° (±0.0001°) (111.19 km per degree). The region of the visible area at zoom 11 of a 400 × 850 pt map view centred on Lauterbrunnen, 46.5935° N, 7.9091° E: bounds 46.4931–46.6937° N, 7.8404–7.9778° E (recomputed independently and matching); 7406 map tiles and 413 elevation tiles; 10.5 × 22.3 km; 7406 map requests at 5 per second take 24.7 min, rounded up to 25. Its estimate line (OFF-8) reads `10.5 × 22.3 km, 7406 map tiles and 413 elevation tiles, about 25 min`.
+
+**Targets for internal steps (5.3).** Steps that meet these targets leave room for the budgets of 5.3. They bind nothing (PROJ-13); an agent may use them as CI guards (PERF-1). Where a target was measured, its line says so.
+
+- Camera move and altitude (PERF-2, PERF-4): the work for a camera move on the interactive path constant in the size of the area and under 1 ms (C.1); reading one stored elevation tile at most 5 ms (apps), decoding one at most 50 ms.
+- Sun and strip (PERF-6, PERF-8): the sunshine state at a newly selected time within 1 ms; the colours of a day's 288 strip steps from a computed horizon within 20 ms, an update of the strip's steps within 5 ms (both measured on a desktop JVM, C.1).
+- Kept days (PERF-11): with 50 computed days kept, finding the day to show within 1 ms.
+- Search (PERF-14): parsing or formatting coordinates within 1 ms; the camera for a chosen result within 1 ms (met on a desktop JVM, C.5).
+- Offline page and storage (OFF-19, OFF-22, OFF-24, STORE-2): the page's first frame within 100 ms; its list of 20 regions with their sizes, and its storage lines, within 200 ms; the space freed by a deleted region's elevation tiles shown within 5 s (map tiles: OFF-22's 10 s); removing least-recently-used browsed tiles at most 1 s per 100 tiles, off the interactive path; lowering `Browsed tiles limit` or `Clear browsed tiles` finished within 10 s, with `Clear browsed tiles` showing its result line by then. Lowering the limit and clearing were seen working on the device but not timed.
+- Settings (SET-17, SET-9, MAP-10, UI-9): reading the settings at start within 50 ms (never measured); a change of `Overlay opacity` shown within 100 ms; a change of `Coordinates` shown in the next frame; the About section open within 100 ms.
+- Debug (DEBUG-3): recording the debug values slows no computation by more than 1 % (never verified: timings with and without the box were not compared); a new value shown in the box within 1 s.
+- Download estimate and margins (OFF-8, OFF-10) as in draft 0.7: one degree is 2π · 6371 km / 360 = 111.19 km; `<w>` = (east − west) · 111.19 km · cos((south + north) / 2), `<h>` = (north − south) · 111.19 km, rounded half up; a margin m extends the latitudes by m / 111.19 km degrees, then the longitudes by m / (111.19 km · cos φ), φ being the extended rectangle's latitude farthest from the equator.
 
 ### C.5 Notes on 3.9–3.10: location and search
 
@@ -2854,28 +2519,31 @@ Practices of the Weyerguet project, which was generated the same way:
 - Latency: 1.2–1.7 s per request on one day; on another, 2.6–9.9 s to the first byte (median about 5 s) whatever the text, bias or limit, and 6–8 s for Photon's own status endpoint, while other hosts answered in 0.08–0.3 s. Four concurrent requests each took about 8 s, so cancelled requests do not delay the next one. On the phone one search took about 11 s. Photon's maintainer gives "well below 1 s" as the public server's baseline. The app's own share is the 300 ms pause plus at most 50 ms.
 - Rounding the bias point to 0.1° makes repeated searches hit the saved answer without fuzzy matching (NET-8); a 0.1° cell is about 11 × 8 km in the Alps, within which Photon's default bias ranks the same. The exact crosshair would miss the saved answer after every pan.
 - Order: Photon's ranking for `eiger` from Bern lists the peak (58 km) first, then namesakes nearby; nearest first lists it last. Photon's `location_bias_scale` did not help: 0.5 ordered as the default 0.2, 0.0 dropped the peak from the 10 results, 1.0 returned Eigers up to 10 500 km away.
-- Merge radius: 100 m left `Schynige Platte` as three entries; 1 km swallowed distinct nearby features of one name; 250 m keeps the two `Eigergletscher` (1240 m apart) apart.
+- Merge radius: 100 m left `Schynige Platte` as three entries (its results lie 25–194 m apart); 1 km swallowed distinct nearby features of one name; 250 m keeps the two `Eigergletscher` (1240 m apart) apart.
 - Saved matches without a full-text index: store each title normalized once when saving; select candidates whose normalized title contains the text's longest word; apply the word rule with an allocation-free scan; compute each distance once before sorting. Measured on a desktop JVM with 20 000 saved places, 4 000 of them containing "Eiger", for `eig`: 99 ms cold, 18–33 ms warm with per-name normalization, 10–14 ms with the stored normalized titles (about 10 ms of it the query). At about 200 bytes per place, 20 000 places take about 4 MB. A full-text index was rejected as a second table to keep in sync for thousands of rows.
 - The search page's state outlives the page: a text not emptied when the page closes was searched again in the background when the connectivity changed. A flag kept across process recreation once skipped re-opening the search state, and nothing was searched; re-open it whenever it is not open.
+- Recorded Photon answers for `eig`, `bachalpsee`, `hoeheweg 37`, `gemmipass`, `schynige` and `bluemlisalphuette`, at Interlaken, served as fixtures for parsing and merging only, as Photon's data changes; SRCH-17's example is the answer for `eig`. The Eiger's OpenStreetMap node is at 46.5776321° N, 8.0054694° E.
 - Format distances independently of the device locale (a German locale writes `1,5 km`).
 - Long camera flights to a chosen result cross unloaded tiles. The map view is recreated each time the map screen is shown, so setting the camera before showing it places the map at the result without animation code (SRCH-27). The overlay needs zoom 11 or more, hence zoom 13 as the floor for points.
 - Rejected geocoders: Nominatim (forbids search while typing, 1 request/s for the whole app, and asks that an app can be switched off without an update) and swisstopo's search service (fast, 0.3–0.7 s, but Switzerland only and weaker matching). Also rejected: Overpass (its policy discourages apps using public instances as a backend), paid geocoders (an API key in the app) and a bundled gazetteer (GeoNames worldwide: 7.4 M rows, 92 MB compressed, 300–551 MB as an index; mountains only 1.09 M rows, 15 MB, 47–85 MB). Searching place names of downloaded regions offline is a possible later feature.
 - Saved places reveal past searches on the device, hence `Clear saved places`. OpenStreetMap data stored on the device is a cache for the user's own use.
 - Device verification of the search is still open: the layout at 360 pt in all three coordinate formats, the timings against the budgets on a phone, and how often requests reach the 10 s limit. The budgets were met on a desktop JVM only.
+- Search pause (SRCH-5): 300 ms worked. Saved data (SRCH-20) as shipped: a place's key, title, type label, place, region, country code, position, extent and time received; an answer's normalized text, rounded crosshair, arrival time and its places' keys in Photon's order.
 
 ### C.6 Notes on 3.11: settings, About, debug
 
-- Reading the settings once, synchronously, before the first map is created lets the first map follow them; waiting for an asynchronous first value needs more complex wiring. PERF-17's 50 ms were never measured.
+- Reading the settings once, synchronously, before the first map is created lets the first map follow them; waiting for an asynchronous first value needs more complex wiring.
 - A plain typed read of a value stored with another type may fail only where it is used; check the type when reading. A store that cannot be parsed at all was replaced by an empty one; tested with 256 random bytes.
 - Debug switches toggled in quick succession: write them in one read-modify-write of the stored switches, or the second write can overwrite the first (found in review).
 - `Custom resolution`: hold the values being edited outside the page so that a rotation keeps them. Storing on every slider step started a computation per step; storing when the page is torn down also fired on rotation, stored a half-edited draft and lost the edits (found in review). Store only on an explicit leave, and only values that differ from the stored ones.
 - Keep the status lines `Browsed tiles cleared` and `Saved places cleared` in state that survives a rotation; page-local state loses them. Showing OFF-25's note until the regions' state is known flashes it at every opening of the page.
-- The debug box reads one typed collection of the latest values, updated once per computation where the value arises; formatting is a pure function with unit tests for every line. Timings with and without the box were never compared, so PERF-20's 1 % is unverified.
+- The debug box reads one typed collection of the latest values, updated once per computation where the value arises; formatting is a pure function with unit tests for every line.
 - Agreement check: a cancelled check first left `Agreement …` in the box for good. Its profiles must not be cached as the selected location's. A fixed random seed makes the chosen cells repeatable for the same grid; for a grid combined from an earlier day and new parts, draw the samples from each in proportion to its share of the area.
 - Tile counts by source can be derived from counters of store and network loads, with `memory` as the rest; concurrent loads shift counts between `disk`/`network` and `memory`.
 - The OpenStreetMap Foundation's attribution guidelines accept attribution reachable from an "(i)" button or an About option, and their collapse options (dismiss, first map interaction, after 5 s) suggest an initial display; ABOUT-1 follows them.
 - Icons were copied as individual vector drawings rather than through a large icon library.
 - `Keep screen on` (SET-7): on Android a window flag set by the map screen and cleared when it is left; on iOS the platform's idle timer, disabled while the map screen is shown and restored on every page and in the background.
+- Debug lines of draft 0.7: `Grid tiles <n>: <k> kept, <c> memory, <d> disk, <w> network, <u> unavailable`, `Horizon tiles <n>: …`, `Memory <n> of <max> tiles`, `Shown own day|earlier day|previous overlay`, `Cache <n> days, <m> of <max> MiB`; durations `<n> ms` below 10 s (rounded down) and `<s> s` with one decimal from 10 s; the agreement check started 3 s after the later of the overlay being shown and the check being switched on, on 50 random cells.
 
 ### C.7 Notes on 4: user interface
 
@@ -2888,57 +2556,178 @@ Practices of the Weyerguet project, which was generated the same way:
 - Landscape: the panel's width depends on the left inset, and a cutout or navigation bar moves to the left side when the phone is rotated.
 - Without UI tests, look and gestures could only be checked on a device. Geometry and texts were pure functions with unit tests (tape scale, strip states, time format, panel width, toggle mapping); the test ids of UI-49 make UI tests possible.
 - Opening a page and returning (UI-9) was budgeted, not measured on a device.
-- Text widths on the web (UI-36): Chromium 153 rounded each glyph's advance to a whole px under `text-rendering: auto`, so layout scenarios failed only on CI; `text-rendering: geometricPrecision`, also on the canvases that measure text, gave the font's unrounded advances (web generation 1).
+- Text widths on the web: Chromium 153 rounded each glyph's advance to a whole px under `text-rendering: auto`, so layout scenarios failed only on CI; `text-rendering: geometricPrecision`, also on the canvases that measure text, gave the font's unrounded advances (web generation 1).
 
-## Finishing this spec
+#### A reference layout that meets section 4, from draft 0.7
 
-**Not verified**
+Informative (PROJ-13, PROJ-14): the layout and look that draft 0.7 required, kept as one design that meets section 4. An implementation may follow it or not; section 4's properties decide either way. Sizes are pt at the default text size; text widths were measured with HarfBuzz on the Fontsource variable fonts, from the font's unrounded advances. A window is w × h with insets T, B, L, R; x from the left, y from the top.
 
-- OpenSpec's limit on the length of a requirement: the Weyerguet spec says that OpenSpec 2.2.0 refuses a requirement longer than 500 characters. Web generation 1 checked its specs with OpenSpec 2.3.0 but kept every requirement within 500 characters, so the limit is still unchecked; the strict validation of 2.3.0 fails a requirement without MUST or SHALL.
-- That a cloud session can run an Android emulator for the UI scenarios; where it cannot, they run in CI (9.6).
-- How many CI minutes a generation and its checks use, in particular on macOS for iOS.
+**Spacing and type.** Elements 8 pt apart and 8 pt from the safe area's edges unless stated. Type roles (line height 1.3 × size, rounded to whole pt, at every text size; the font's default figures):
 
-**The product owner's actions**
+| Role | Size | Weight | Line height | Used for |
+| --- | --- | --- | --- | --- |
+| Title | 23 pt | 700 | 30 pt | Page titles |
+| Headline | 19 pt | 600 | 25 pt | `Sunshine …` |
+| Heading | 16 pt | 700 | 21 pt | Settings section names, `Regions`, dialog titles |
+| Body | 16 pt | 400 | 21 pt | Entry labels, option texts, About lines, region names, storage lines, result titles (at 600), the search field, the empty region list's line, dialog texts |
+| Label | 15 pt | 600 | 20 pt | Coordinates, chips, `Now`, toggle labels (700 when selected), `Details`, buttons, notices' actions |
+| Secondary | 14 pt | 400 | 18 pt | Values under labels, slider values, region status, the Offline estimate, search notices, result second lines, notes and results on pages, the hint's text, the details' labels; transient notices at 600 |
+| Value | 14 pt | 600 | 18 pt | The details' values, the offline and slowed notices, the status card's notices, legend labels, the progress, result distances |
+| Badge | 14 pt | 700 | 18 pt | The state badge |
+| Small | 12 pt | 600 | 16 pt | Tape hour labels, attribution lines |
+| Mono | 12 pt | 500 | 16 pt | The debug box |
 
-Before the first generation:
+Atkinson Hyperlegible Next and Mono as distributed by Google Fonts lack ′ U+2032 and ″ U+2033 (checked 2026-12-05), so in `46°41′10.7″ N, 7°51′47.5″ E` these two come from the fallback font (UI-36). Texts are Ink, except Slate for secondary texts, the progress, result distances, hour labels and the Search page's attribution line, and Paper on Ink, Shade and Night fills.
 
-- [x] Decide the proposals of D.4 (`spec/DECISIONS.md`).
-- [x] Accept or reject the open suggestions in this draft.
-- [x] Export this draft to `spec/SPEC.md`, and the decision record to `spec/DECISIONS.md`.
-- [x] Pin the 1057 tiles of B.11 under `spec/testdata/`, with `ATTRIBUTION.md`.
-- [x] Recompute REF-60 to REF-62 on the reference data of PSUN-8 (B.7).
-- [ ] Have an agent with a fresh context read the whole spec, list its gaps, and fix them.
-- [ ] Have the cases and `spec/cases/README.md` written from Appendix B (TEST-4), review them, and merge them into `main`.
-- [ ] Tag the first implementation `v1-final`, and reduce `main` to `spec/`, the licence, a short README and `.claude/settings.json` with the permissions of 9.10 (9.2).
-- [ ] Protect `main` on GitHub, so that only the product owner merges.
-- [ ] Prepare the session of 9.10, and start the website's generation with the first prompt (9.9).
+**Floating elements** (padding as above and below / left and right):
 
-After each generation:
+| Element | Size | Fill | Corners | Outline | Shadow | Padding | Content |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Search pill | the column less 56 pt, at least 48 pt tall | Paper | fully rounded | 1 pt Rule | floating | at least 4 pt / 14 pt | `search` 20 pt, 8 pt gap, coordinates in Label |
+| Settings, location button | 48 × 48 pt | Paper | 10 pt | none | floating | – | 24 pt icon |
+| Attribution button | circle 32 pt across in a 48 pt touch box | Paper | circle | none | floating | – | `info` 20 pt |
+| Overlay toggle | the column × 48 pt | Paper, selected Sun | 10 pt | 1.5 pt Ink | floating | – | segments (toggle width − 4 pt) / 2, 1 pt Rule separator, labels ≥ 4 pt from segment edges |
+| Status card | content, at most the column | Paper | 12 pt | none | floating | 8 / 12 pt | notice in Value; legend: 16 × 16 pt swatches with 4 pt corners, 6 pt before their labels, 16 pt between the pairs; lines 4 pt apart; 34 pt tall, 56 pt with a one-line notice |
+| Attribution card | the column | Paper | 12 pt | none | floating | 8 / 12 pt | Small, 16 pt per line |
+| First-run hint | the column | Paper | 12 pt | none | floating | 12 / 12 pt | items 8 pt apart |
+| Debug box | UI-21 | Paper | 10 pt | none | floating | 6 / 8 pt | Mono |
+| Panel, compact | full width, docked | Paper | 16 pt, top only | none | docked | 12 pt, 8 pt + B / 16 pt + L, 16 pt + R | UI-18 |
+| Panel, wide | W | Paper | 16 pt | none | floating | 12 pt, 8 pt / 16 pt | UI-18 |
+| Offline, slowed notice | text, at most the column | Ink | 10 pt | none | floating | 6 / 12 pt | Value Paper |
+| Transient notice | ≥ 48 pt tall, at most min(safe area − 16 pt, 600 pt) | Ink | 10 pt | none | floating | – / 12 pt | Secondary 600 Paper; action Label Sun |
 
-- [ ] Review, run the manual checks and merge (9.7).
-- [ ] Put the reported gaps into the spec. For the website, repeat its generation until no gap changes what a user sees (9.1).
-- [ ] Move the added cases into `spec/cases/`.
-- [ ] After the website's first good generation: choose its host (WEB-2). Then generate Android, then iOS on a Mac.
+Floating shadow #3314202B, offset 0, 2 pt down, blur radius 8 pt; docked shadow #2914202B, 2 pt up, blur radius 12 pt (blur radius as CSS `box-shadow`: standard deviation half the radius).
 
-Once the website runs:
+**Map screen graphics.** Crosshair: two lines through the centre reaching 16 pt from it (caps included), Ink 2 pt on Paper 5 pt, round caps. Sun line: nominal 30 % of the shorter side; ends 8 pt before the first floating element within its nominal length plus 8 pt (attribution button: its 32 pt circle); 40 pt where that element begins less than 48 pt from the centre; Sun 3 pt on Ink 6 pt, flat ends; dashed 8 pt drawn, 6 pt gap; dotted 2 pt drawn, 6 pt gap. Position dot: Here disc 14 pt in a 3 pt Paper ring (20 pt); accuracy circle outline 1 pt. Unknown hatching: the point (x, y) pt from the top-left (north-west) corner of the visible area the overlay was computed for (DOM-13), x east and y south, is on a stripe when (⌊x⌋ + ⌊y⌋) mod 8 < 2, at one pixel per pt; on the strip measured from the day's first step's top-left corner, in a swatch from its own; e.g. (4.5, 4.5), (5.5, 4.5), (3.5, 5.5) on a stripe, (6.5, 4.5), (7.5, 7.5) not.
 
-- [ ] Send OpenTopoMap the note below, with the placeholders in ‹ › filled in. Its about page asks for a short note about each use (checked on 2026-12-06) and gives no address; its imprint, https://opentopomap.org/credits, may.
+**Layouts.** W = min(360 pt, w/2 − L − 40 pt), Wr = min(360 pt, w/2 − R − 40 pt):
 
-> **Betreff:** Sunshine verwendet eure Kacheln
->
-> Hallo
->
-> Ich verwende die Kacheln von OpenTopoMap als Grundkarte in Sunshine. Sunshine zeigt Wanderern in den Alpen, wo und wann die Sonne scheint, mit dem Schatten der Berge. Es gibt eine Website (‹URL›) und Apps für Android und iOS. Die Website ist für meinen eigenen Gebrauch und weder beworben noch indexiert; die Apps ‹wie verbreitet, wie viele Nutzer›.
->
-> So nutzen sie euren Server:
->
-> - Geladene Kacheln werden behalten. Abgelaufene fragen die Apps mit If-None-Match oder If-Modified-Since nach.
-> - Die Website startet pro Browser-Tab höchstens 150 Anfragen in 10 Sekunden und 3000 pro Stunde.
-> - Die Apps laden auf Wunsch Gebiete für den Offline-Gebrauch, Zoomstufen 6 bis 17. Dabei starten sie höchstens 5 Anfragen pro Sekunde, nie mehr als 2 gleichzeitig, und warten, wenn der Server bremst.
-> - Die Apps senden den User-Agent `Sunshine/<Version> (Android; com.sunshine.app)` oder `Sunshine/<Version> (iOS; <Bundle-ID>)`. Die Website erkennt ihr am Referer.
-> - Gemessen: ‹Anfragen pro Tag› Anfragen pro Tag (Stand ‹Datum›).
-> - Auf der Karte und unter «About» steht: «Map data: © OpenStreetMap contributors, SRTM | Map style: © OpenTopoMap (CC-BY-SA)».
->
-> Wenn euch daran etwas stört, sagt es mir, dann passe ich es an. Danke für die schöne Karte.
->
-> Freundliche Grüsse ‹Name›
+| Window (w × h) | T / B / L / R | W | Wr | Layout |
+| --- | --- | --- | --- | --- |
+| 360 × 800 | 24 / 34 / 0 / 0 | – | – | compact |
+| 400 × 850 | 24 / 34 / 0 / 0 | – | – | compact |
+| 412 × 915 | 24 / 34 / 0 / 0 | – | – | compact |
+| 599 × 960 | 24 / 0 / 0 / 0 | – | – | compact |
+| 600 × 960 | 24 / 0 / 0 / 0 | 260 | 260 | wide |
+| 820 × 1180 | 24 / 20 / 0 / 0 | 360 | 360 | wide |
+| 800 × 360 | 0 / 0 / 0 / 0 | 360 | 360 | wide |
+| 732 × 412 | 0 / 0 / 48 / 0 | 278 | 326 | wide |
+| 1280 × 800 | 0 / 0 / 0 / 0 | 360 | 360 | wide |
+| 640 × 360 | 0 / 0 / 0 / 0 | 280 | 280 | wide |
+| 640 × 360 | 0 / 0 / 48 / 0 | 232 | 280 | compact |
+
+**Compact layout.** Crosshair box x w/2 ± 16, y h/2 ± 16; UI-23's clear margin is the square x w/2 ± 24, y h/2 ± 24, in both layouts. Top column x L + 8 to w − R − 8 (C = w − L − R − 16) from y T + 8; pill C − 56 pt (coordinates C − 112 pt); top column ends by y h/2 − 24. Give-way minimums: attribution card 32 pt, first-run hint 42 pt, status card 34 pt. Panel inner width w − L − R − 32 pt; its top at least y h/2 + 24 and 64 pt below the top column's lowest item. Location button right edge w − R − 8, bottom 8 pt above the panel; attribution touch box x L + 8 to L + 56, bottom 8 pt above the panel. Panel cases, details collapsed: (a) one date/time line, one headline line; (b) one, two; (c) two, two.
+
+| Window, T / B | Crosshair box | Row 1: pill (width, coordinates); Settings | Toggle segments | Top column ends by | Panel top no higher than | Panel top (a) / (b) / (c) |
+| --- | --- | --- | --- | --- | --- | --- |
+| 360 × 800, 24 / 34 | x 164–196, y 384–416 | x 8–296 (288, 232 pt); x 304–352 | 170 pt | y 376 | y 424 | y 546 / 524 / 476 |
+| 400 × 850, 24 / 34 | x 184–216, y 409–441 | x 8–336 (328, 272 pt); x 344–392 | 190 pt | y 401 | y 449 | y 596 / 574 / 526 |
+| 412 × 915, 24 / 34 | x 190–222, y 441.5–473.5 | x 8–348 (340, 284 pt); x 356–404 | 196 pt | y 433.5 | y 481.5 | y 661 / 639 / 591 |
+
+- 360 × 800 (row 1 y 32–80, toggle y 88–136): case (b) panel 276 pt (242 + B) from y 524; location button x 304–352, y 468–516; attribution touch box x 8–56, y 468–516, circle x 16–48, y 476–508; with B = 24 the panel starts at y 534. Case (c) (`Sunday 31 Oct 2027`, `02:30 UTC+1`): 324 pt from y 476. Case (b) with details expanded: content 462 pt + B, panel from y 424 (376 pt), the rest scrolling under the date/time row.
+- 400 × 850, case (b): panel from y 574, location button x 344–392, y 518–566; a three-line headline puts the panel at y 549. 412 × 915, case (b): panel from y 639, location button x 356–404, y 583–631.
+- Below the toggle (y 144 on): status card y 144–178, or 144–200 with a one-line notice; the offline notice below it y 186–216 or 208–238, alone at `Off` y 144–174 (294.1 × 30 pt, x 8–302.1); attribution card (64 pt) y 144–208, or 182–246 below the offline notice; first-run hint (164 pt) y 144–308, or 182–346. Worst case at 360 × 800: status card with notice, offline notice and a reopened attribution card end at y 310; the debug box gets y 318–376, two lines of 16 pt (6 + 32 + 6 = 44 pt). With no top card at `Off` online it has y 144–376: 13 lines, 43 characters a line (7.58 pt per character).
+- 640 × 360, L = 48 (compact): column x 56–632; row 1 y 8–56 (pill x 56–576, Settings x 584–632); toggle y 64–112, segments 286 pt; room ends at y 156. With the offline notice (y 120–150) no status card or top card fits and the panel's top is at y 214. Without it the status card fits at y 120–154, or with a notice takes y 120–156 and scrolls; at `Off` the attribution card takes y 120–156 and scrolls, and the first-run hint (minimum 42 pt) is not shown. Panel tops: y 218, 220 or 204; location button y 158–206, 162–210, 164–212 or 148–196.
+- A transient notice's bottom is 8 pt above the panel (compact; y 516 at 360 × 800, case (b)) or above the safe area's bottom edge (wide), centred.
+
+**Wide layout.** Left column x L + 8 to L + 8 + W, right column x w − R − 8 − Wr to w − R − 8; uncapped columns end 16 pt from the crosshair's box. Panel W wide, bottom at y h − B − 8, inner width W − 32 pt; location button's bottom-right corner (w − R − 8, h − B − 8), attribution touch box 8 pt left of it.
+
+| Window, insets | Left column | Right column | Gap to the box | Row 1: pill; Settings | Toggle segments | Panel (b): y | Location button | Attribution touch box |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 800 × 360 | x 8–368 | x 432–792 | 16 pt | y 8–56: x 8–312; x 320–368 | 178 pt | 110–352 | x 744–792, y 304–352 | x 688–736 |
+| 732 × 412, L 48 | x 56–334 | x 398–724 | 16 pt | y 8–56: x 56–278; x 286–334 | 161 pt | see below | x 676–724, y 356–404 | x 620–668 |
+| 1280 × 800 | x 8–368 | x 912–1272 | 256 pt | y 8–56: x 8–312; x 320–368 | 178 pt | 550–792 | x 1224–1272, y 744–792 | x 1168–1216 |
+| 820 × 1180, T 24, B 20 | x 8–368 | x 452–812 | 26 pt | y 32–80: x 8–312; x 320–368 | 178 pt | 910–1152 | x 764–812, y 1104–1152 | x 708–756 |
+
+- 800 × 360: panel inner width 328 pt; cases (a), (b) at y 132–352, 110–352. At a launch after the hint was dismissed (`Off`, online, (b)) the attribution card has y 64–102 (38 of 64 pt) and scrolls; with the offline notice (y 64–94) it keeps 32 pt (y 102–134) and the panel takes y 142–352, scrolling 32 pt. With the first-run hint: hint y 64–106 (42 pt), panel y 114–352 scrolling 4 pt; with the offline notice hint y 102–144, panel y 152–352 scrolling 42 pt.
+- 732 × 412, L 48: coordinates get 166 pt (`Decimal`, `Swiss grid LV95` on one line; degrees, minutes, seconds wrap after the comma); the offline notice wraps to 48 pt; panel inner width 246 pt, two date/time lines and the headline `Sunshine 10:09–14:51, 15:11–15:52` on three lines (`Sunshine`, `10:09–14:51,`, `15:11–15:52`): 315 pt, y 89–404. Attribution card (four lines, 80 pt) keeps 32 pt (y 64–96), panel y 104–404 scrolling 15 pt; first-run hint (198 pt) keeps 42 pt (y 64–106), panel y 114–404 scrolling 25 pt.
+- 1280 × 800: first-run hint y 64–228 above the panel (y 550–792). 820 × 1180: row 1 and the toggle y 32–80.
+
+**Sun line lengths:**
+
+| Map and situation | Length |
+| --- | --- |
+| Shorter side 400 pt; nearest element in the way begins 60 pt from the centre; or 30 pt | 52 pt; or 40 pt, passing under it |
+| 411 × 891 pt, nothing in the way | 123.3 pt |
+| 360 × 800, azimuth 90° | (180, 400) to (288, 400), 108 pt |
+| 360 × 800, case (b) | 108 pt in every direction |
+| 360 × 800, case (c), panel top y 476 | 68 pt at azimuth 180°; shortened between about 131° and 229°; else 108 pt |
+| 360 × 800, case (b), details expanded, panel top y 424 | 40 pt southward, its last 16 pt under the panel |
+| 400 × 850, case (b), no top card or the attribution card at launch | 120 pt in every direction |
+| 400 × 850, three-line headline (panel top y 549) | 116 pt southward |
+| 400 × 850, first-run hint y 144–308; or y 182–346 | 109 pt within about 24° of north; or 71 pt |
+| 400 × 850, attribution card reopened at y 246–310 | 107 pt within about 26° of north |
+| 412 × 915, case (b) | 123.6 pt in every direction |
+| 800 × 360 (wide), case (b) | 108 pt from 0° to 180° at `Off`; 56 pt at 210°; 40 pt at 225°, 270°, 315° (left column ends 32 pt left of the centre) |
+| 800 × 360, `Sun & shade`, status card y 64–98 from x 432 | shortened between about 16° and 45°, 80 pt at about 21° |
+| 800 × 360, status card with a notice y 64–120 from x 432 | 76.9 pt at 45° |
+| 732 × 412, L 48; 1280 × 800; 820 × 1180 | nominal 123.6 pt; 240 pt; 246 pt |
+
+**Information panel.** Parts: date/time row 48 pt per line (date chip, 8 pt, time chip, at least 8 pt, `Now`); 8 pt; badge and headline max(28 pt, 25 pt × lines), the headline 10 pt right of the badge, baselines matching; 12 pt; tape 56 pt; footer 48 pt (`Details` in Label, 4 pt, `expand_more`/`expand_less`; progress in Value Slate); details 8 pt below. Height 12 + 48 r + 8 + max(28, 25 n) + 12 + 56 + 48 + 8 pt, plus B when docked: (a) 220, (b) 242, (c) 290 pt; 732 × 412 wide (r 2, n 3) 315 pt. Expanded details add 8 + 4 × 36 + 3 × 8 + 8 + 36 = 220 pt, 26 pt more with the whole-day text; cells (inner width − 12) / 2 wide (158 pt at 360 pt), 12 pt apart, rows 8 pt apart, 36 pt tall, label Secondary Slate over value Value Ink. Pinned row: a 1 pt Rule line under it while content scrolls beneath.
+
+- 360 × 800, Interlaken, 2025-12-21 12:00 (periods 10:09–14:51 and 15:11–15:52), `Off`: date chip `Sunday 21 Dec` x 16–140.1 (124.1 pt), time chip `12:00` x 148.1–210.6, `Now` x 290.2–344; badge x 16–95.5, headline x 105.5–344 (238.5 pt); `Sunshine 10:09–14:51, 15:11–15:52` (295.3 pt) wraps after the comma; panel 276 pt.
+- 360 × 800, 2027-10-31, the second 02:30: `Sunday 31 Oct 2027` (162 pt) + 8 + `02:30 UTC+1` (113 pt) + 8 + `Now` (53.8 pt) = 344.8 pt > 328 pt → `Now` on a second line; the row is 96 pt.
+- Inner width 246 pt: `Sunday 21 Dec` + `12:00` + `Now` = 256.4 pt → `Now` on a second line; `Sunday 31 Oct 2027` + `02:30 UTC+1` = 283 pt → the time chip moves down too.
+- `Sunshine all day` (143.4 pt) fits beside the badge in a 360 pt window.
+
+**Time tape.** 56 pt (40 pt plus the line height of Small); from its top: strip 4–28 pt (a 1 pt Paper line between runs of different states, 1 pt Outline border); hour ticks 28–34 pt, 1.5 pt Slate; hour labels from 36 pt, Small Slate, centred on their ticks; needle 0–34 pt, 3 pt Ink, with a Sun circle 10 pt across and a 1.5 pt Ink edge centred on its top end, drawn above the needle. Visible ends 6 pt corners. A 328 pt tape shows 4 h 41 min.
+
+**Cards and badge.** First-run hint: text (Secondary), attribution lines (Small), `Got it` row; height 12 + 18 × text lines + 8 + 16 × attribution lines + 8 + 40 + 12 pt. At 360 × 800 (inner 320 pt): text on two lines (`Drag the map or tap a point to place the crosshair.`, `Drag the timeline to change the time.`), attribution on three, 164 pt, y 144–308, `Got it` x 277.3–340, y 256–296. At 732 × 412, L 48 (inner 254 pt): three and four lines, 198 pt; above a one-line-headline panel (268 pt, y 136–404) it takes y 64–128 and scrolls. Attribution card: at 360 × 800 three lines, `Map data: © OpenStreetMap contributors, SRTM |` (273.8 pt), `Map style: © OpenTopoMap (CC-BY-SA)`, `Elevation: © Mapterhorn and its sources`, 64 pt (y 144–208); at 732 × 412, L 48 four lines (`Map data: © OpenStreetMap contributors,`, `SRTM |`, …), 80 pt; compact windows at least 536 pt wide (inner 496 pt) fit the first line (495.3 pt), 48 pt. Draft 0.7 gave the links in these lines no touch minimum; for UI-45's 24 × 24 pt, lines that hold links need 24 pt from one to the next (16 pt lines, 8 pt between them), which makes the three-line card 80 pt and the hint at 360 × 800 180 pt (y 182–362 below the offline notice, still above y 376). State badge: fully rounded pill 28 pt tall, Badge role, `Unknown` plus 10 pt each side (79.5 pt); `Unknown` with a 1 pt Ink outline.
+
+**Narrow windows.** 360 pt compact: row 1 x 8–352 (pill x 8–296, 288 pt, 232 pt for the coordinates; Settings x 304–352); toggle x 8–352, segments 170 pt (344 pt less two 1.5 pt outlines and a 1 pt separator, halved). Coordinates of 46.6863° N, 7.8632° E: `46.6863° N, 7.8632° E` 154.7 pt, degrees, minutes, seconds about 181 pt, `Swiss grid LV95` 138.0 pt. `Sun & shade` wraps only in segments narrower than 196.4 pt; segments are 138 pt at 640 × 360 (Wr 280) and 128 pt at 600 × 960 (Wr 260).
+
+**Pages.** Top bar 64 pt, 4 pt padding left and right, a 1 pt Rule line under it; `arrow_back` 48 pt target, title 4 pt after it in Title. Content padding 16 pt, width min(600, w − L − R − 32) pt, centred above 632 pt (360 × 800: x 16–344; 1280 × 800: x 340–940). Settings: section names in Heading with 24 pt above and 8 pt below, other items 8 pt apart; choice entries label Body over value Secondary Slate; link entries with `chevron_right`, `Offline maps` with `download_for_offline`. Choice dialog rows: radio button, 16 pt, option in Body. Custom resolution: the two slider entries 16 pt apart. Offline page: items 16 pt apart; `delete` icon; delete confirmation with text buttons `Cancel` (Ink) and `Delete` (Here) at its bottom right. Search page: top bar 64 pt, back arrow 4 pt from the left, the field to 8 pt from the right edge with 8 pt above and below, clear button `close`; notices and `No places found` 16 / 8 pt padding in Secondary Slate; entries at least 56 pt tall, title Body 600 over Secondary Slate, distance Value Slate at least 8 pt from the texts; attribution line Small Slate.
+
+**Controls and icons.** Icons Material Symbols Rounded, weight 500, fill 0, grade 0, 24 pt unless stated: back `arrow_back`, clear `close`, delete `delete`, details `expand_more`/`expand_less`, link entries `chevron_right`, `Offline maps` `download_for_offline`, search pill `search` 20 pt, attribution `info` 20 pt.
+
+| Control | Look |
+| --- | --- |
+| Date chip, time chip | Paper, 1.5 pt Ink outline, 10 pt corners, Label, 40 pt tall (48 pt to touch), padding 12 pt |
+| `Now` | Mist, no outline, 10 pt corners, Label, 40 pt tall, padding 12 pt |
+| Primary buttons | Sun, Label Ink, 1.5 pt Ink outline, 10 pt corners; `Download visible area` 52 pt tall, padding 16 pt; `Got it` 40 pt tall, padding 12 pt |
+| Outlined buttons | Paper, 1.5 pt Ink outline, Label, 10 pt corners, 48 pt tall, padding 16 pt |
+| Text buttons | no fill, Label |
+| Disabled buttons | Mist, no outline, Slate text |
+| Switch | on: Ink track, Sun thumb; off: Paper track, 2 pt Outline edge, Outline thumb |
+| Slider | active track Ink 4 pt, inactive Outline 2 pt, thumb an Ink circle 20 pt |
+| Radio button | selected: Ink ring with an Ink dot; unselected: Outline ring |
+| Search field | single line, Mist, 10 pt corners, 48 pt tall, Body, placeholder Body Slate |
+| Dialogs | Paper, title Heading, text Body |
+
+Pressed: Mist at 50 % (#80EEF1F4) over the fill (UI-38 now asks for the platform's pressed feedback). Focus: a 2 pt Ink ring 2 pt outside the edge, following its corners, with a 2 pt Paper ring outside it, so that one of the two rings contrasts with any fill and background.
+
+**Motion.** Details 200 ms; tap to centre and double-tap zoom 300 ms; page transitions the platform's default within 100 ms; the waiting pulse: opacity 100 % to 30 % and back, 500 ms each way; under reduce motion a steady 60 % opacity.
+
+### C.8 A recommended order and way of working (informative)
+
+One way to meet section 9, from web generation 1 (23 h, 23 subagents). Section 9 binds only its invariants (9.3); the agent can change the order, the split, the names and the way of working below.
+
+**Order.** Each step is one OpenSpec change, proposed, applied, verified and archived. Step 2 writes every requirement and scenario; the changes of the later steps change none, set `skip_specs: true` in their `.openspec.yaml` and are archived without spec updates. The first generation does the calculations first, as the cases check them without a map, a screen or a device.
+
+| # | Step | Delivers | Done when |
+| --- | --- | --- | --- |
+| 0 | Phase 1 (9.9) | What the agent checked, and its questions for the product owner, in one message | The product owner has answered and given the go |
+| 1 | Setup with `spec-driven-setup` | The OpenSpec scaffold, CI, the local check script, the roadmap and the instructions for agents | The setup's own check passes |
+| 2 | `add-specs` | The requirements and scenarios of every rule, for all three platforms (TEST-3); `openspec/STEPS.md` | Strict validation and the rule check of TEST-2 pass |
+| 3 | `add-test-harness` | The feature generator, the rule check, the lock of TEST-5, the report check of TEST-7, the CI list of trust-critical files and changed scenarios that a pull request touches, the website's case runner | The three self-tests of 9.3 pass |
+| 4 | `web-calculations` | Sun, time, elevation, horizon, sunshine at a point, coordinates and LV95 (2, 3.2–3.6, 3.10) | Every case of these kinds passes |
+| 5 | `web-map-and-time` | The map, the crosshair, time selection, the sun panel and the sun line (3.1–3.6, 4) | Their scenarios pass |
+| 6 | `web-overlay` | `Sun & shade` (3.7) | Its cases and scenarios pass, and so do the CI timing tests of PERF-1 |
+| 7 | `web-location-search-settings` | My location, place search, settings, About and debug info (3.9–3.11) | Their scenarios pass |
+| 8 | Review and documents | A review by an agent with a fresh context, the fixes, the documents of PROJ-12 | Every point of 9.6 holds, apart from the open pull request |
+
+A spec probe does steps 0 to 4, with the scenarios checked and the website's step definitions written against a stub, and stops (9.3). A later generation skips steps 1 to 3, which `main` already holds, adds its platform's part of the harness, and does steps 4 to 8 for its platform, with the offline regions of 3.8 for an app.
+
+**Way of working.**
+
+- Plan before building: how to split the work, in which order, and how to check each part.
+- A team of subagents with different roles: for example an architect, implementers, a test author, a tester and a reviewer with a fresh context.
+- Scenarios checked before any app code by agents that did not write them, for example two per group of capabilities. In web generation 1 three checkers fixed 31 scenario defects and found 4 of the 14 gaps that change what a user sees; phase 1, the scenario authors and the checkers together found 61 % of all findings for 22 % of the cost, which is why a probe stops after them.
+- `openspec/STEPS.md` defines how simulated time passes while the app's own limits hold work back (TEST-6) before the first step definition is written. Web generation 1 lost about 4 h to this question.
+- Small contexts: 82 % of web generation 1's spend re-read or re-wrote context. A wait of more than about 5 minutes lets the prompt cache expire, so an agent that waits for a 30–70 min suite pays for its whole context again. Implementers run the scenarios of their task, which take minutes; fixes go to fresh, small agents.
+- Full suites in the background or on CI: the functional tests in parallel shards, the timing tests in one serial job. A full web run took 29–38 min; with 4 shards its functional part would take about 10 min.
+- Each agent with its own ports and scratch folders, and no reuse of a running preview server: agents collided on test-server ports, a shared scratch folder was overwritten, and a reused `vite preview` served old builds.
+- An orchestrator that compacts or restarts its context at step boundaries and keeps a wake-up for each background run; in web generation 1 it ended its turn while a run went on, and the product owner had to nudge it three times.
+- Time to fix what the review and the stability runs find. The first full series found most of what repeated runs found (4 app bugs and 3 harness bugs); later series found mainly measurement noise.
+- Long series and mutation testing run detached and incrementally, so that a restart of the machine does not lose them: two container restarts cut a series and a mutation run. Mutation testing found no gap in the spec.
+- Each gap marked, when it is logged, with whether it changes what a user sees, so that the report needs no later sorting.

@@ -2,7 +2,7 @@
 
 The draft of the specification ended with 93 open questions. The product owner decided them on 2026-12-05: some in an interview, the rest by accepting the draft's proposals, and the user interface questions by ordering a complete overhaul of the interface (section 4). The specification (`spec/SPEC.md`) states every outcome; this record only keeps what was asked, what was decided and where the text said it. It is informative and not an input to a generation (section 9.2). "Proposal" means the draft's proposal was accepted; "Interview" means the product owner chose in the interview; "Overhaul" means section 4's redesign decided it.
 
-Rule ids are those of draft 0.3. Draft 0.4 removed redundant text and retired some ids; D.5 lists them with their successors. Draft 0.5 removed the `Sun hours` heatmap; D.7 lists the ids it retired. Draft 0.6 took in what the preparation of the first test generation found; D.8 lists it. Draft 0.7 took in what the first website generation found; D.9 lists it.
+Rule ids are those of draft 0.3. Draft 0.4 removed redundant text and retired some ids; D.5 lists them with their successors. Draft 0.5 removed the `Sun hours` heatmap; D.7 lists the ids it retired. Draft 0.6 took in what the preparation of the first test generation found; D.8 lists it. Draft 0.7 took in what the first website generation found; D.9 lists it. Draft 0.8 left more details to the generating agents and changed how a generation runs; D.10 lists it and the ids it retired.
 
 ### D.1 Decided in the interview
 
@@ -10,7 +10,7 @@ Rule ids are those of draft 0.3. Draft 0.4 removed redundant text and retired so
 | --- | --- | --- |
 | OQ-1 Night on the time tape's strip | A strip step is night when the sun's upper edge is at or below 0° apparent elevation. On a summit whose horizon is below 0°, the strip can show night while the headline shows sun; this is accepted. | DOM-23, TIME-14, PSUN-4 |
 | OQ-54 Reference devices | Android: a mid-range phone with 8 cores released in the last 3 years. iOS: an iPhone of similar single-core speed. Web: a 4-core laptop with a current Chromium-based browser and Safari for compute budgets, and the Android reference phone's browser for responsiveness. | PERF-1, WEB-21 |
-| OQ-57 Horizon budget | The original budgets stay MUST: ≤ 300 ms with every tile held, ≤ 2 s from stored tiles. The first implementation's 1.1–2.0 s stay a measured fact. The draft's options were rejected. | PERF-5, HOR-12 |
+| OQ-57 Horizon budget | The original budgets stay MUST: ≤ 300 ms with every tile held, ≤ 2 s from stored tiles. The first implementation's 1.1–2.0 s stay a measured fact. The draft's options were rejected. | PERF-5 |
 | OQ-58 Sun periods budget | Stays ≤ 50 ms, MUST. The proposed ≤ 200 ms on the device was rejected. | PERF-6, PSUN-13 |
 | OQ-59 `Sun & shade` at map zoom 11 | ≤ 500 ms at map zoom 11 and 12 with `Normal`, MUST. The proposed ≤ 800 ms at zoom 11 was rejected. | PERF-7, SHADE-16 |
 | OQ-60 Whole-day budgets | The whole `Sun & shade` day stays SHOULD ≤ 110 s, and the `Sun hours` budgets stay as written. Neither proposal was added. | PERF-9, PERF-12, SHADE-16, HEAT-13 |
@@ -32,7 +32,7 @@ Rule ids are those of draft 0.3. Draft 0.4 removed redundant text and retired so
 | OQ-6 Start view after recreation | The camera is restored; `Start at` is not followed. | UI-7, AND-10 |
 | OQ-8 `Earlier` and `Later` | The previous and the next step, within the day. | TIME-12 |
 | OQ-9 Selectable dates | Exactly 1900-01-01 to 2100-12-31. | TIME-5 |
-| OQ-10 Repeated wall-clock time | The first occurrence, in the date change and in the clock dialog. | TIME-5, TIME-7 |
+| OQ-10 Repeated wall-clock time | The first occurrence, in the date change and in the clock dialog. Changed in part by D.10: confirming the clock dialog unchanged keeps the selected instant. | TIME-5, TIME-7 |
 | OQ-11 Time after the last step | Shown at the last step's position. | TIME-11 |
 | OQ-12 Refraction at or below 0° | The decided model stays on every platform. | DOM-21, SUN-2 |
 | OQ-13 Two sunrises or two sunsets | The details show the first occurrence; the day length is the true total above the horizon. | SUN-4, SUN-5 |
@@ -46,7 +46,7 @@ Rule ids are those of draft 0.3. Draft 0.4 removed redundant text and retired so
 | OQ-23 Agreement at map zoom 11 to 12 | At least 99 % at zoom 11 to 12 (12 excluded), 99.5 % from 12. The 99 % figure was never measured on the first implementation. | SHADE-6 |
 | OQ-26 Heatmap sample point | May differ per step; should be the cell's centre. | HEAT-2 |
 | OQ-28 Size limit and free-space check | Neither, apart from the region limit. | OFF-12 |
-| OQ-30 `Map tiles` after removals | The number reflects removals within 10 s (±1 MiB). | OFF-22, OFF-26, PERF-16 |
+| OQ-30 `Map tiles` after removals | The number reflects removals within 10 s (±1 MiB). | OFF-22, OFF-26 |
 | OQ-31 Notification permission | Asked at every download start while not granted (not on iOS, see OQ-75). | OFF-14 |
 | OQ-32 Stored tiles claimed | Whatever their age. | OFF-12 |
 | OQ-34 Return from the background | Old at the latest 30 s after the return. | LOC-12 |
@@ -58,7 +58,7 @@ Rule ids are those of draft 0.3. Draft 0.4 removed redundant text and retired so
 | OQ-56 Reference screen | 400 × 850 pt; a device within ±15 % of its area counts, with the visible-area budgets scaled by the area ratio. | PERF-1 |
 | OQ-61 Responsiveness | Frame rate as the goal; no frame interval longer than 100 ms while panning or dragging the tape during a computation, as the pass/fail rule. | PERF-2, TIME-18, SHADE-16 |
 | OQ-62 Timing checks | CI asserts pure computations of 20 ms or less and same-run ratios; device budgets are a manual checklist, median of 3 runs. | PERF-1 |
-| OQ-63 Budgets never measured | Stay MUST; each is checked at least once per platform. | PERF-1, OFF-26, SRCH-31 |
+| OQ-63 Budgets never measured | Stay MUST; each is checked at least once per platform. Reversed by D.10: only budgets a user notices bind; the others are targets in Appendix C.4. | PERF-1, OFF-26, SRCH-31 |
 | OQ-64 Data-volume budgets | SHOULD for the horizon and the overlay, MUST for the 4 tiles of an altitude. | PERF-18 |
 | OQ-65 `Retry-After` | MUST for every request: after a 429, or a 503 with `Retry-After`, nothing more to that server until then (5 s without the header). A request needed meanwhile waits. | NET-11, ELEV-10, OFF-13 |
 | OQ-66 Retry schedule for region tiles | 5 s doubling to 5 min for map and elevation tiles. | NET-10 |
@@ -101,7 +101,7 @@ Rule ids are those of draft 0.3. Draft 0.4 removed redundant text and retired so
 | OQ-45 Short windows | The panel never covers the crosshair; its content scrolls with the date and time row pinned; the sun line shortens before floating elements. | UI-14, UI-16, UI-17, UI-24 |
 | OQ-46 Pages on wide windows | Content at most 600 pt wide, centred, on windows wider than 632 pt. | UI-26, IOS-1, WEB-19 |
 | OQ-47 Touch targets | 48 pt everywhere, except links inside text (24 pt). | UI-45, SET-2 |
-| OQ-48 Transient state across rotation | Proposal accepted. | UI-6, SET-12, SET-14 |
+| OQ-48 Transient state across rotation | Proposal accepted. | UI-6, SET-12, OFF-24 |
 | OQ-49 System bar icons | Always dark. | UI-32 |
 | OQ-50 Large text sizes | Proposal accepted, adapted to the new layout. | UI-47 |
 | OQ-51 Language of platform dialogs | Proposal accepted. | UI-48, AND-14 |
@@ -263,6 +263,45 @@ On 2026-12-09 the first test generation of the website (web generation 1, pull r
 | Backups | The apps keep saved data out of the platforms' backups and device transfers (PRIV-3) |
 | Wording | All six fixes |
 | Permissions of generation agents | A draft allow-list in `.claude/settings.json` for the product owner to review; 9.2 and 9.10 allow it on `main` |
-| How the second round runs (9.1 says "from the start", 9.8 keeps the approved scenarios) | Open |
+| How the second round runs (9.1 says "from the start", 9.8 keeps the approved scenarios) | Open; decided in D.10 |
 
 Thirteen tests failed in web generation 1. In every one the scenario contradicted a clear rule, and the rule stays. Only UI-17's example invited the error: it assumed the first-run hint was dismissed, and it now gives both launches. Web generation 1 also had a bug in HOR-5's early stop where tiles are missing, and every case passed; the new reference value REF-83 in B.6, with its case, catches it. The examples of SUN-5 and PSUN-9 now use real places and dates, since the scenario author had to search for days that fit the synthetic ones. One finding, the meaning of the `was cancelled` step (G40), has no place in the spec and stays with STEPS.md.
+
+### D.10 More agency for the generating agents, draft 0.8
+
+On 2026-12-09, after web generation 1, two reviews looked back at the specification. The first collected details that a generating agent could decide better on its own: layout arithmetic, styling, internal algorithms, small budgets and the order of work. The second analysed how web generation 1 ran. Two of its findings shaped the process decisions below. Phase 1 and the writing and checking of the scenarios, about 1.3 of its 23 hours, found 66 of its 109 findings. The rule that every test pass five times in a row took about 10 hours. The product owner decided:
+
+| Question | Decided |
+| --- | --- |
+| How much the specification prescribes | Two new principles: outcomes, not means (PROJ-13), and details left to the agent are its decisions, not gaps (PROJ-14). Section 0.1's test for what belongs in Appendix C applies to every section. |
+| Layout of the screens | Section 4 states properties: the elements, their order and conditions, what gives way first, margins from the safe area and from each other, the crosshair kept clear, no text cut off (UI-10, UI-23). Draft 0.7's coordinates, breakpoints and arithmetic stay in C.7 as one reference layout that meets them. |
+| Visual details | The agent's design within bounds. Pinned: the palette, the colours that carry meaning, contrast minimums, touch targets of at least 48 pt, and inline links of at least 24 pt (OQ-47). |
+| Controls, pickers, dialogs and notices | They follow the platform's conventions. The specification fixes their texts, options and order, what confirming and dismissing do, and the accessibility minimums. |
+| Internals of sections 2 and 3 | Each becomes the outcome it serves; draft 0.7's means are kept in Appendix C. |
+| Ties | An exact tie on a continuous value may go either way unless a rule names the direction (DOM-33). No example depends on an unnamed tie. |
+| Performance budgets | Only budgets a user notices bind. Internal and never-measured budgets are targets in C.4, which reverses OQ-63. PERF-8's ratio is dropped. A timing test in CI gives the same verdict in every run. |
+| Section 9 | Binds only its invariants: phase 1, scenarios before code, the harness's self-tests, the done criteria, the product owner's control points and the safety rules of an unattended run. The step table and the advice on how to work moved to C.8. |
+| Facts said twice | Each fact is said once. Rules that only pointed elsewhere are retired. The product owner's checklist moved to `spec/CHECKLIST.md`, the tables of B.9 and B.11 to `spec/testdata/SETS.md`, and where each oracle comes from into its case's `NOTES.md`. |
+| OQ-10 | Changed in part: confirming the clock dialog unchanged keeps the selected instant. A changed time that occurs twice still becomes its first occurrence (TIME-7). |
+| How the second round runs (open in D.9) | A spec probe: phase 1, the scenarios and their checkers, the core of the harness, the calculations with the cases, and step definitions against a stub, then stop and report (9.1, 9.3). Probes repeat until none finds a gap that changes what a user sees. Then a full first generation runs, and after an accepted generation only rebuilds (9.8). |
+| Done criteria | A test must be shown stable in CI's configuration, no longer five times in a row; timing tests run in their own serial job. An intermittent failure gets at most two attempts at a fix and is then reported (9.6). Mutation testing runs late and in the background. |
+| How agents work | Each agent reads section 0, the rules of its task and STEPS.md, runs its own scenarios and works in its own worktree and branch; the orchestrator merges. Phase 1 checks that the run can finish unattended (9.9, 9.10). |
+| The base branch during a generation | Stays unchanged (9.2): in web generation 1 a change to it stopped the pull request's CI. |
+
+These ids are retired and not reused:
+
+| Retired id | Was | Now in |
+| --- | --- | --- |
+| PSUN-3 | Horizon between grid azimuths | DOM-25 |
+| HOR-12 | Horizon performance | PERF-5, WEB-21, DOM-10 |
+| PSUN-11 | Headline layout | UI-18 |
+| SET-10 | Shade resolution | SHADE-15 and the table of SET-5 |
+| SET-14 | Clear browsed tiles | OFF-24, OFF-25 |
+| SET-16 | Clear saved places | SRCH-29 |
+| DOM-27 | Where states are decided and shown | DOM-26 |
+| PERF-13 | Time-tape strip budget | PERF-8; targets in C.4 |
+| PERF-16 | Offline page and storage budgets | OFF-19, OFF-22, STORE-2; targets in C.4 |
+| PERF-17 | Settings budgets | SET-17, SET-9, SHADE-8; targets in C.4 |
+| PERF-20 | Debug instrumentation budget | DEBUG-3, DEBUG-7; target in C.4 |
+| DATA-2 | Elevation sources | The note under Appendix A's table |
+| DATA-3 | Use of the servers | NET-3, NET-4 and 5.1 |
