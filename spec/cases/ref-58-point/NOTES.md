@@ -10,7 +10,7 @@ profile (HOR-1 to HOR-8) at the sun's azimuth, interpolated as PSUN-3 says.
 **Catches.**
 
 - A horizon that misses the narrow peak between the 210° and 220° samples (azimuth grid coarser than
-  0.25°, or no interpolation, B.9): sun.
+  0.25°, or no interpolation; B.9's table in `spec/testdata/SETS.md`): sun.
 - Terrain read at the wrong data zoom near the observer, or pixel corners instead of centres.
 - The time read as UTC (16:00 local: the sun has set behind the terrain; that is shade too, so not
   caught here; ref-60 catches it).

@@ -7,7 +7,7 @@ Interlaken, 2025-06-21, Europe/Zurich (UTC+2), on the pinned tiles of T-INT.
 `spec/testdata/reference-tiles.csv`. The case runs on the app-resolution tiles of B.11; by PSUN-8
 the app's result differs from the reference only in the data resolution, the azimuth grid and,
 within the tolerance of DOM-20, the sun position, so the case tests that these differences stay
-within PSUN-8's tolerance. Appendix B ("Not usable as oracles") notes that this contradicts an older
+within PSUN-8's tolerance. Appendix C.2 ("Not usable as oracles") notes that this contradicts an older
 prediction of sunshine within about 15 min of the 05:34 sunrise.
 
 Tolerance (B.7, PSUN-8): each boundary within ±5 min; a period or a gap of shade shorter than 5 min

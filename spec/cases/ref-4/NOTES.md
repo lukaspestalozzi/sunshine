@@ -12,6 +12,7 @@ none is checked.
 
 - Refraction applied below 0° (astral's model, or Sæmundsson's formula evaluated at a negative h):
   about −0.27° or −0.13°, and a non-zero `refraction_deg`.
-- A refraction clamped at a negative h, like the reference computation's model of Appendix B (h
-  clamped at −1.9°): non-zero `refraction_deg`.
+- A refraction clamped at a negative h, like the model the reference computation used for the
+  seasons of B.8 (1.02 / tan(h + 10.3 / (h + 5.11)) arcmin with h clamped at −1.9°): non-zero
+  `refraction_deg`.
 - A sign error that subtracts the refraction: about −1.3°.
