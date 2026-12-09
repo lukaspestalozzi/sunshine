@@ -4,7 +4,6 @@ Not part of the spec, and no input of a generation: open points and the product 
 
 ## Not verified
 
-- OpenSpec's limit on the length of a requirement: the Weyerguet spec says that OpenSpec 2.2.0 refuses a requirement longer than 500 characters. Web generation 1 checked its specs with OpenSpec 2.3.0 but kept every requirement within 500 characters, so the limit is still unchecked; the strict validation of 2.3.0 fails a requirement without MUST or SHALL.
 - That a cloud session can run an Android emulator for the UI scenarios; where it cannot, they run in CI (9.6).
 - How many CI minutes a generation and its checks use, in particular on macOS for iOS.
 
@@ -22,7 +21,7 @@ Before the first generation:
 - [ ] Tag the first implementation `v1-final`, and reduce `main` to `spec/`, the licence, a short README and `.claude/settings.json` with the permissions of 9.10 (9.2).
 - [ ] Protect `main` on GitHub, so that only the product owner merges.
 - [ ] Prepare the session of 9.10.
-- [ ] Run a spec probe on the current draft (9.1), with the first prompt (9.9). Put the gaps it reports into the spec, and repeat the probe until it reports no gap that changes what a user sees.
+- [ ] Run a spec probe on the current draft (9.1), with the first prompt (9.9). Put the contradictions and everyday gaps it reports into the spec. Check the agent's decisions in the report, and lift into the spec any that should bind. Repeat the probe until it finds no contradiction and no everyday gap.
 - [ ] Start the website's full first generation with the first prompt (9.9).
 
 While a probe or a generation runs:
@@ -33,7 +32,7 @@ While a probe or a generation runs:
 After each generation:
 
 - [ ] Review, run the manual checks and merge (9.7).
-- [ ] Put the reported gaps into the spec.
+- [ ] Put the reported contradictions and everyday gaps into the spec. Check the agent's decisions in the report, and lift into the spec any that should bind.
 - [ ] Move the added cases into `spec/cases/`.
 - [ ] After the website's first good generation: choose its host (WEB-2). Then generate Android, then iOS on a Mac.
 
