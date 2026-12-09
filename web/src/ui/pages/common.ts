@@ -141,12 +141,25 @@ export function sliderEntry(
     sync();
     onCommit(Number(input.value));
   });
+  // While a finger or the pointer holds the slider, a redraw of the page keeps the value under it:
+  // the stored value changes only when the slider is let go (SET-9).
+  let held = false;
+  input.addEventListener('pointerdown', () => {
+    held = true;
+  });
+  const release = () => {
+    held = false;
+  };
+  input.addEventListener('pointerup', release);
+  input.addEventListener('pointercancel', release);
+  input.addEventListener('lostpointercapture', release);
   root.append(row, input);
   return {
     root,
     input,
     value: v,
     set(i: number) {
+      if (held) return;
       input.value = String(i);
       sync();
     },
