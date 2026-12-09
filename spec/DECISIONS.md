@@ -257,8 +257,8 @@ On 2026-12-09 the first test generation of the website (web generation 1, pull r
 
 | Question | Decided |
 | --- | --- |
-| The 14 gaps that change what a user sees | All fixed as proposed. Four of them were product choices: one wheel notch zooms by at most one level, about the pointer (WEB-11); withdrawn location access returns the button to idle and removes the dot (LOC-3); an offset with seconds is rounded to the minute, halves away from zero (DOM-18); a blur radius means what it means in CSS, on every platform (UI-12) |
-| Process and test rules | All fixed: worktrees start from the generation branch (9.9, 9.10); STEPS.md defines the clock while a request limit holds a request, and a scenario may replace the horizon profile (TEST-6); CI timing tests run alone (PERF-1); PERF-10 is measured on flat tiles; layout examples hold within stated tolerances (DOM-35); an agent cannot grant its own permissions and the tests use the browser build that the test tool pins (9.10) |
+| The 14 gaps that change what a user sees | All fixed; the wording of some fixes was adjusted to fit the rules around them. Four of them were product choices: one wheel notch zooms by at most one level, about the pointer (WEB-11); withdrawn location access returns the button to idle and removes the dot (LOC-3); an offset with seconds is rounded to the minute, halves away from zero (DOM-18); a blur radius means what it means in CSS, on every platform (UI-12) |
+| Process and test rules | All fixed: worktrees start from the generation branch (9.9, 9.10); STEPS.md defines the clock while a request limit holds a request, and a scenario may replace the horizon profile (TEST-6); CI timing tests run alone (PERF-1); PERF-10 is measured on simulated flat terrain; layout examples hold within stated tolerances (DOM-35); an agent cannot grant its own permissions and the tests use the browser build that the test tool pins (9.10) |
 | Android against itself | AND-4 allows the boot-completed and wake-lock permissions that AND-7's resumed downloads need |
 | Backups | The apps keep saved data out of the platforms' backups and device transfers (PRIV-3) |
 | Wording | All six fixes |

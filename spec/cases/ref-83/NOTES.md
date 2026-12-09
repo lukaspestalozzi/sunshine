@@ -32,8 +32,7 @@ line instead. The sun periods of the day are the same either way: the instant is
   whatever the data: shade at −3.3°. The first web generation did this: it skipped every azimuth
   where the sun's upper edge stays below the horizon of this eye over terrain at −1000 m out to
   150 km (−1.16°), less 0.2°, a horizon that is the lowest possible only where all terrain is known.
-  Its code gave shade, shade here before its fix (commit 34022e2 on its branch) and unknown, shade
-  after it.
+  Its code gave shade, shade here before its fix and unknown, shade after it.
 - Missing data read as flat ground, as the plain or as 0 m (HOR-6 forbids a default): a complete
   horizon of −0.67° (the plain about 86 km away), shade at −3.3°.
 - A ray that stops at its first missing point and calls the azimuth complete: −9.51°, sun at −3.3°.

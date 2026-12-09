@@ -117,7 +117,7 @@ Each platform's case runner reads every case of its platform in `spec/cases/` an
 
 A new case in `spec/extra-cases/` does not fail the job. A case that moves unchanged from `spec/extra-cases/<name>/` to `spec/cases/<name>/` (same name, same set of files, same content of every file) is no change; the job passes it and names it. The job has no way to accept a change and is not a required status check: a change of the spec or a case by the product owner fails it too, and the product owner merges knowing it. Expected values inside scenarios are not locked by this job; the product owner sees them in the diff of the specs.
 
-**TEST-6 Hermetic tests.** Tests make no request to a live server. Network, clock, device location and terrain data are simulated as the scenario states, and so is the horizon profile of every location where a scenario states it. `openspec/STEPS.md` defines how each step that waits moves the simulated clock, also while a request limit (WEB-22) or a server's pause (NET-11) holds a request back, and when a request sent during a jump of the clock counts as sent. Tests on real terrain read the pinned tiles in `spec/testdata/` and never the network.
+**TEST-6 Hermetic tests.** Tests make no request to a live server. Network, clock, the device's location and time zone, and terrain data are simulated as the scenario states, and so is the horizon profile of every location where a scenario states it. `openspec/STEPS.md` defines how each step that waits moves the simulated clock, also while a request limit (WEB-22) or a server's pause (NET-11) holds a request back, and when a request sent during a jump of the clock counts as sent. Tests on real terrain read the pinned tiles in `spec/testdata/` and never the network.
 
 **TEST-7 Every test runs.** On each platform, every scenario and every case of that platform runs as an automated test, apart from the manual checks. Steps, values and tolerances are used exactly as written; a test MUST NOT loosen a tolerance, change an expected value or skip a step. Each run writes a report that lists every scenario and case of its platform with its result. A report check compares each report with the platform's scenarios in the feature files and its cases in `spec/cases/` and `spec/extra-cases/`, and fails on any entry that is missing, extra, skipped, pending or marked as expected to fail. Every test program of an implementation is run by a check that CI runs; a test that no check runs does not count.
 
@@ -515,7 +515,7 @@ Events are astronomical (DOM-23): sea-level observer, no terrain. Tolerance: ±2
 
 Example:
 
-- Tromsø, 69.6492° N, 18.9553° E, Europe/Oslo, 2025-07-27, a 24-hour day: a sunset at 00:09:34, a sunrise at 01:32:47 and a second sunset at 23:56:16 UTC+2 (NOAA's formulas, SUN-1) → day length 22 h 33 min (9 min 34 s + 22 h 23 min 29 s); the details show sunrise `01:33` and sunset `00:10`.
+- Tromsø, 69.6492° N, 18.9553° E, Europe/Oslo, 2025-07-27, a 24-hour day: a sunset at 00:09:34, a sunrise at 01:32:47 and a second sunset at 23:56:16 UTC+2 (NOAA's formulas, SUN-1) → day length 22 h 33 min (±2 min) (9 min 34 s + 22 h 23 min 29 s); the details show sunrise `01:33` and sunset `00:10` (each ±2 min, SUN-4).
 
 **SUN-6 Information panel.** The map screen MUST always show the information panel for the selected location and time, with the parts of UI-18, placed as UI-14 and UI-17 specify: the date/time row (TIME-3), the state badge and the headline (PSUN-9), the time tape (TIME-8 to TIME-12), the footer row with the details toggle (SUN-7) and the progress (TIME-17), and the details (SUN-7).
 
@@ -589,7 +589,7 @@ The value MUST follow the crosshair while the map moves, without waiting for the
 
 **ELEV-8 Fetching on demand.** DEM tiles MUST be requested only as NET-4 specifies, with no prefetching around the crosshair, and within the limits of NET-5. When the crosshair moves on before its altitude is known, the work for the previous location MUST be abandoned and its requests SHOULD be cancelled: a slow tile never delays the new location's altitude, and its result is never shown.
 
-**ELEV-11 Determined again.** The altitude MUST be determined again when the crosshair moves to another location (not on a zoom alone) and when the network returns (DOM-29). An unknown altitude MUST become known within 5 s of the network returning, without the user moving the map, when its tiles can now be fetched. A failed tile MUST NOT be retried in a loop (NET-10): a location's altitude is evaluated once, and again only after the crosshair moves or the network returns.
+**ELEV-11 Determined again.** The altitude MUST be determined again when the crosshair moves to another location (not on a zoom alone) and when the network returns (DOM-29). An unknown altitude MUST become known within 5 s of the network returning, without the user moving the map, when its tiles can now be fetched. A failed tile MUST NOT be retried in a loop: a location's altitude is evaluated once, and again only after the crosshair moves or the network returns; a tile that failed is requested again only as NET-10 allows.
 
 ### 3.5 Terrain horizon
 
@@ -632,7 +632,7 @@ It MUST NOT be computed again when only the map zoom, the date or the time chang
 
 ### 3.6 Sunshine at a point
 
-**PSUN-2 Sunshine state at an instant.** For the crosshair and an instant, the sunshine state MUST be sun, shade or unknown as DOM-26 defines, by the sun's upper edge (DOM-22) against the horizon at the sun's azimuth, taken as PSUN-3 specifies. Reference values: REF-50, REF-51, REF-58, REF-59.
+**PSUN-2 Sunshine state at an instant.** For the crosshair and an instant, the sunshine state MUST be sun, shade or unknown as DOM-26 defines, by the sun's upper edge (DOM-22) against the horizon at the sun's azimuth, taken as PSUN-3 specifies. Reference values: REF-50, REF-51, REF-58, REF-59, REF-83.
 
 **PSUN-3 Horizon between grid azimuths.** At an azimuth between two grid azimuths of the profile:
 
@@ -668,7 +668,7 @@ Each time is `HH:mm` (DOM-32), rounded to the nearest minute (DOM-33), followed 
 
 Example:
 
-- Interlaken, 46.6863° N, 7.8632° E, seen from a device in America/New_York on 2025-03-09, the day its clocks go forward at 02:00 UTC-5, with a complete horizon of 0° in every direction: one period, from 00:56:09 UTC-5 to 13:22:37 UTC-4 (NOAA's formulas, SUN-1); selected time 12:00 UTC-4 → `Sunshine 00:56 UTC-5–13:23`.
+- Interlaken, 46.6863° N, 7.8632° E, seen from a device in America/New_York on 2025-03-09, the day its clocks go forward at 02:00 UTC-5, with a complete horizon of 0° in every direction: one period, from 00:56:09 UTC-5 to 13:22:37 UTC-4 (NOAA's formulas, SUN-1); selected time 12:00 UTC-4 → `Sunshine 00:56 UTC-5–13:23` (each time ±1 min: DOM-20 and PSUN-6 let a boundary move by about 45 s).
 
 **PSUN-10 Headline updates.** The headline MUST update when the crosshair rests at a new location, when the selected date changes, and when the network returns after an unknown or incomplete result (HOR-10). As soon as the crosshair moves, the headline MUST show `Sunshine …` until the horizon of the new location is computed; the periods of a previous location MUST NOT be shown for the new one. A change of the date or time alone MUST NOT show `Sunshine …` (HOR-10).
 
@@ -747,7 +747,7 @@ An overlay kept or borrowed meanwhile is drawn at the current map scale, so its 
 
 **SHADE-13 Computed days kept.** The app MUST keep computed days, also partly computed ones, while it runs, each for its visible area, date and resolution (cell size and step). A visible area is the same only as DOM-13 defines; after a camera move SHADE-14 applies. When a kept day is selected again, its computed steps MUST be shown without being computed again (PERF-11), and only its missing steps are computed, the selected time first. When the app drops days to stay within its memory budget, beyond the minimum that PERF-11 requires, it MUST drop the least recently used first and never the day being shown. A kept day with unknown cells MUST be computed anew when it is selected while the network is available, and after a reconnect while it is shown; a tile that failed for it is requested again only as NET-10 allows. Kept days need not survive an app restart.
 
-**SHADE-14 Reusing results after a camera move.** When the camera rests on a new visible area that overlaps the area of a kept day of the same date, resolution and map zoom, the app MUST compute, at each step that kept day has, only the parts of the new area it does not cover, and show the kept day's cells in the rest. Reused cells MUST meet every requirement of 3.7 for the new area, with two allowances: their sun position is that of their own computed area (SHADE-2), and their data resolution is that of the map zoom they were computed for. Where a kept day covers less than a quarter of the new area, or a step of it was already combined from two earlier days, the app MAY compute that step whole instead (C.3). Results computed at a lower map zoom (before the user zoomed in) MUST NOT be reused; results from up to one level higher (the user zoomed out) SHOULD be reused in the same way. While the network is available, results with unknown cells MUST NOT be reused. Every step of the new day MUST cover the whole new visible area, without gaps or doubled tint where reused and new parts meet; a shadow edge crossing that seam stays continuous to within one cell. Budget: PERF-10. The debug box shows the share of the area taken from an earlier day (DEBUG-6, `Reused`).
+**SHADE-14 Reusing results after a camera move.** When the camera rests on a new visible area that overlaps the area of a kept day of the same date, resolution and map zoom, the app MUST compute, at each step that kept day has, only the parts of the new area it does not cover, and show the kept day's cells in the rest. Reused cells MUST meet every requirement of 3.7 for the new area, with two allowances: their sun position is that of their own computed area (SHADE-2), and their data resolution is that of the map zoom they were computed for. Where a kept day covers less than a quarter of the new area, the app MAY compute every step whole instead, and where a step of it was already combined from two earlier days, that step (C.3). Results computed at a lower map zoom (before the user zoomed in) MUST NOT be reused; results from up to one level higher (the user zoomed out) SHOULD be reused in the same way. While the network is available, results with unknown cells MUST NOT be reused. Every step of the new day MUST cover the whole new visible area, without gaps or doubled tint where reused and new parts meet; a shadow edge crossing that seam stays continuous to within one cell. Budget: PERF-10. The debug box shows the share of the area taken from an earlier day (DEBUG-6, `Reused`).
 
 **SHADE-15 Shade resolution.** The overlay MUST use the cell size and step of the `Shade resolution` selected at the time (SET-10):
 
@@ -1402,7 +1402,7 @@ At the default text size its height is 12 + 18 × (text lines) + 8 + 16 × (attr
 Examples:
 
 - 360 × 800 (inner width 320 pt): the text takes two lines, `Drag the map or tap a point to place the crosshair.` and `Drag the timeline to change the time.`; the attribution three lines; the hint is 164 pt tall and spans y 144–308 below the toggle; `Got it` spans x 277.3–340, y 256–296.
-- 732 × 412 with L = 48 pt (inner width 254 pt): the text takes three lines and the attribution four; the hint is 198 pt tall and keeps only its minimum of 42 pt above the panel (UI-17).
+- 732 × 412 with L = 48 pt (inner width 254 pt): the text takes three lines and the attribution four; the hint is 198 pt tall. Above the 315 pt panel of UI-17's example it keeps only its minimum of 42 pt; above a panel with a one-line headline (268 pt, y 136–404) it takes y 64–128 and scrolls its content (UI-17).
 
 **UI-21 Debug box.** The debug box (DEBUG-2) MUST be the last item of the top column (compact layout) or of the left column's top group (wide layout), as UI-12 specifies. It is as wide as its longest line, at most the column; longer lines wrap. Its height is at most the room UI-14 or UI-17 leaves: lines that do not fit are cut off at the bottom, the box does not scroll, and when not even one line fits (6 + 16 + 6 = 28 pt) the box is not shown. It MUST NOT cover the crosshair, the information panel, the buttons, the toggle or the status card. Its lines are specified in DEBUG-3 to DEBUG-7.
 
@@ -1446,7 +1446,7 @@ Examples:
 
 Examples:
 
-- 360 × 800 (inner width 320 pt) → three lines, `Map data: © OpenStreetMap contributors, SRTM |` (273.8 pt), `Map style: © OpenTopoMap (CC-BY-SA)` and `Elevation: © Mapterhorn and its sources`; the card is 64 pt tall and spans y 144–208 at launch.
+- 360 × 800 (inner width 320 pt) → three lines, `Map data: © OpenStreetMap contributors, SRTM |` (273.8 pt), `Map style: © OpenTopoMap (CC-BY-SA)` and `Elevation: © Mapterhorn and its sources`; the card is 64 pt tall and spans y 144–208 at a launch after the first-run hint was dismissed.
 - 732 × 412 with L = 48 pt (inner width 254 pt) → `Map data: © OpenStreetMap contributors,`, `SRTM |`, `Map style: © OpenTopoMap (CC-BY-SA)`, `Elevation: © Mapterhorn and its sources`; the card is 80 pt tall.
 - A compact window at least 536 pt wide (inner width at least 496 pt) → the first line, 495.3 pt wide, fits whole, and the card is 48 pt tall.
 
@@ -1588,7 +1588,7 @@ Example: on the overlay, and in a swatch, where they lie outside its 4 pt corner
 - No text is smaller than 12 pt at the default text size. No label is written in capitals only. Figures are the font's default figures.
 - The bundled font files MUST include every character the texts of this specification use, among them − U+2212, … U+2026, · U+00B7, © U+00A9, ° U+00B0, ’ U+2019, – U+2013 and × U+00D7. Font subsets that omit some of them MUST NOT be used.
 - Where the typeface lacks a character, the platform's fallback font draws it at the same size, and the text itself is never altered. Atkinson Hyperlegible Next and Mono as distributed by Google Fonts lack ′ U+2032 and ″ U+2033 of degrees, minutes, seconds coordinates (MAP-10) (checked 2026-12-05 on their font files), so these two come from the fallback font, e.g. in `46°41′10.7″ N, 7°51′47.5″ E`.
-- The widths and line breaks of texts in this specification are those of the font's unrounded advance widths; an implementation lays its texts out with them, not with advances rounded to whole pixels (on the web: C.7).
+- The widths and line breaks of texts in this specification are those of the font's unrounded advance widths with its default kerning, as a text shaper applies them; an implementation lays its texts out with them, not with advances rounded to whole pixels (on the web: C.7).
 
 **UI-37 Icons.** Every icon of the app MUST be Material Symbols Rounded, weight 500, fill 0, grade 0, 24 × 24 pt unless stated, shipped with each implementation (Web: WEB-6), on every platform, never the platform's own symbols. They are credited in the About section (ABOUT-2). They are Ink; on a Sun fill Ink, and on a Shade, Night or Ink fill Paper.
 
@@ -1855,7 +1855,7 @@ Check: CI, with a fake server. Example: an elevation tile server accepts the con
 
 **NET-10 Retrying failed requests.** Failed requests MUST NOT be repeated in a loop:
 
-- Elevation tiles for browsing: a failed tile MUST NOT be requested again for the same need until the need changes or the network connection returns. The altitude's need changes when the crosshair moves to another location (ELEV-11), the horizon's when the crosshair rests at another location (HOR-10), a zoom alone changing neither, and the overlay's when the camera rests on another visible area (SHADE-11).
+- Elevation tiles for browsing: a failed tile MUST NOT be requested again for the same need until the need changes or the network connection returns. The altitude's and the horizon's need change when the camera comes to rest with the crosshair at another location (DOM-12; a zoom alone changes neither), and the overlay's when the camera rests on another visible area (SHADE-11).
 - Map tiles for browsing: a failed tile is requested again when it is needed again (the map moves or the network connection returns), or after a back-off of at least 1 s that grows with repeated failures.
 - Photon: a failed request MUST NOT be retried by the app; the current text is handled again when the network connection returns or the text changes.
 - Region downloads (apps only): a failed tile MUST be tried again after 5 s, then after waits that double each time up to 5 min (5, 10, 20, 40, 80, 160, 300, 300, … s), within the rate limit of NET-5, until it is obtained or the region is deleted.
@@ -1912,7 +1912,7 @@ Checks:
 
 - **CI:** an automated test on the CI machine, which MUST run alone, with no other test running, and take the fastest of at least 5 runs after 2 warm-up runs. It checks only absolute budgets of 20 ms and less of pure computations on data already in memory, and ratios measured on the same machine in the same run.
 - **Device:** a manual check (TEST-8) on the reference device, read from the debug box's timings (DEBUG-4) or from timing records of the same quantities, taking the median of 3 runs. Every device budget is checked at least once on each platform.
-- Budgets of data volume are checked by counting requests and bytes, not by timing.
+- Budgets of data volume are checked by counting requests, tiles read and bytes (PERF-18), not by timing.
 
 Example: a phone whose visible map area is 411 × 891 pt (366 201 pt², ratio 1.077) counts as having the reference screen; there the `Normal` budget of PERF-7 is ≤ 538.5 ms.
 
@@ -2323,7 +2323,7 @@ At the end, write the generation report (9.5).
 | Hosting and CI | GitHub, with GitHub Actions (PROJ-11). `main` is protected, so that only the product owner merges (PROJ-5) |
 | AI tools | Claude Code, in a cloud session or on the product owner's machine |
 | Tools on the machine | Node, OpenSpec and a way to open pull requests (such as `gh`) on every platform. Web: the browser build that the pinned test tool installs; a preinstalled browser of another version may lay text out differently. Android: a JDK, the Android SDK and an emulator image. iOS: a Mac with Xcode and a simulator |
-| Permissions of the session | `git add`, `git mv`, `git rm`, `git commit`, `git switch`, `git fetch`, `git clone`, a push of a branch, opening a pull request, and the build and test tools. The product owner grants them before phase 1, in the repository's `.claude/settings.json` (9.2); an agent cannot grant its own. They are no security boundary; the protection of `main` is |
+| Permissions of the session | `git add`, `git mv`, `git rm`, `git commit`, `git switch`, `git fetch`, `git merge`, `git worktree add`, `git clone`, a push of a branch, opening a pull request, and the build and test tools. The product owner grants them before phase 1, in the repository's `.claude/settings.json` (9.2), or leaves them to the session's permission mode; an agent cannot grant its own. They are no security boundary; the protection of `main` is |
 | Folder of the session | Holds no file of the first implementation that the tool loads by itself, such as its `CLAUDE.md` or `.claude/`, and the repository's default branch, from which tools start worktrees, holds only what 9.2 says. The files for agents that `main` holds belong to this project, and the agent uses them |
 | Network | The package registries of the chosen tools; tests need none (TEST-6) |
 | Website host | Chosen by the product owner after the first generation (WEB-2) |
