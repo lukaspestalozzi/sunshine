@@ -2,7 +2,7 @@
 
 The draft of the specification ended with 93 open questions. The product owner decided them on 2026-12-05: some in an interview, the rest by accepting the draft's proposals, and the user interface questions by ordering a complete overhaul of the interface (section 4). The specification (`spec/SPEC.md`) states every outcome; this record only keeps what was asked, what was decided and where the text said it. It is informative and not an input to a generation (section 9.2). "Proposal" means the draft's proposal was accepted; "Interview" means the product owner chose in the interview; "Overhaul" means section 4's redesign decided it.
 
-Rule ids are those of draft 0.3. Draft 0.4 removed redundant text and retired some ids; D.5 lists them with their successors. Draft 0.5 removed the `Sun hours` heatmap; D.7 lists the ids it retired. Draft 0.6 took in what the preparation of the first test generation found; D.8 lists it. Draft 0.7 took in what the first website generation found; D.9 lists it. Draft 0.8 left more details to the generating agents and changed how a generation runs; D.10 lists it and the ids it retired.
+Rule ids are those of draft 0.3. Draft 0.4 removed redundant text and retired some ids; D.5 lists them with their successors. Draft 0.5 removed the `Sun hours` heatmap; D.7 lists the ids it retired. Draft 0.6 took in what the preparation of the first test generation found; D.8 lists it. Draft 0.7 took in what the first website generation found; D.9 lists it. Draft 0.8 left more details to the generating agents and changed how a generation runs; D.10 lists it and the ids it retired. Draft 0.9 took in what the first spec probe found and changed when probes stop; D.11 lists it.
 
 ### D.1 Decided in the interview
 
@@ -283,7 +283,7 @@ On 2026-12-09, after web generation 1, two reviews looked back at the specificat
 | Section 9 | Binds only its invariants: phase 1, scenarios before code, the harness's self-tests, the done criteria, the product owner's control points and the safety rules of an unattended run. The step table and the advice on how to work moved to C.8. |
 | Facts said twice | Each fact is said once. Rules that only pointed elsewhere are retired. The product owner's checklist moved to `spec/CHECKLIST.md`, the tables of B.9 and B.11 to `spec/testdata/SETS.md`, and where each oracle comes from into its case's `NOTES.md`. Appendix B's regression values and the sources not usable as oracles moved to Appendix C (C.2, C.4, C.5). |
 | OQ-10 | Changed in part: confirming the clock dialog unchanged keeps the selected instant. A changed time that occurs twice still becomes its first occurrence (TIME-7). |
-| How the second round runs (open in D.9) | A spec probe: phase 1, the scenarios and their checkers, the harness and its self-tests, the calculations with the cases, and step definitions against a stub, then stop and report (9.1, 9.3). Probes repeat until none finds a gap that changes what a user sees. Then a full first generation runs, and after an accepted generation only rebuilds (9.8). |
+| How the second round runs (open in D.9) | A spec probe: phase 1, the scenarios and their checkers, the harness and its self-tests, the calculations with the cases, and step definitions against a stub, then stop and report (9.1, 9.3). Probes repeat until none finds a gap that changes what a user sees. Then a full first generation runs, and after an accepted generation only rebuilds (9.8). Changed by D.11: probes repeat until one finds no contradiction and no everyday gap. |
 | Done criteria | A test must be shown stable in CI's configuration, no longer five times in a row; timing tests run in their own serial job. An intermittent failure gets at most two attempts at a fix and is then reported (9.6). Mutation testing runs late and in the background. |
 | How agents work | Each agent reads section 0, the rules of its task and STEPS.md, runs its own scenarios and works in its own worktree and branch; the orchestrator merges. Phase 1 checks that the run can finish unattended (9.9, 9.10). |
 | The base branch during a generation | Stays unchanged (9.2): in web generation 1 a change to it stopped the pull request's CI. |
@@ -308,3 +308,32 @@ These ids are retired and not reused:
 | PERF-20 | Debug instrumentation budget | DEBUG-3, DEBUG-7; target in C.4 |
 | DATA-2 | Elevation sources | The note under Appendix A's table |
 | DATA-3 | Use of the servers | NET-3, NET-4 and 5.1 |
+
+### D.11 The first spec probe, draft 0.9
+
+On 2026-12-09 the first spec probe of the website (web probe 1) ran on draft 0.8 and stopped after its step definitions against a stub (9.3). It took 2 h 11 min after the go and cost $166. It reported 32 gaps that change what a user sees, 22 gaps that do not, 32 findings that are not gaps and 14 defects of the process or the test vocabulary. Its eight checkers fixed 85 scenario defects.
+
+All but one of the 32 gaps that change what a user sees cite wording that was already in draft 0.7; two of them (G-20, G-21) were answered in draft 0.7 by text that draft 0.8 removed. Two of the 32 were more than gaps: G-5 is a contradiction between rules, and G-4 had conflicting readings. The probe could not read CI, so it reported as passing some self-tests that failed on CI now and then. A `.gitignore` line hid a test fixture that existed only on one agent's disk. The product owner decided:
+
+| Question | Decided |
+| --- | --- |
+| G-1 Enlarged tiles of a lower zoom | Allowed in place of a map tile while it loads; once it has failed, or is neither stored nor loadable, its area is blank (MAP-11, DOM-7, UI-40) |
+| G-2 Retrying a failed map tile | By itself while the tile is still needed, after a back-off of at least 1 s that grows and never shrinks, within NET-5 and WEB-22; also when the map moves or the network returns (NET-10) |
+| G-3 The strip's progress | The share of the day's steps ready to be shown; the step of the selected time and the night steps count (TIME-17, SHADE-12, DEBUG-6) |
+| G-4 The dot without a tap on the website | As in the apps: after a grant from an earlier visit that the browser reports, position updates start when the map is shown; where the browser cannot tell, at the first tap (WEB-13) |
+| G-5 The start move and a tap that only starts waiting | MAP-5's move wins: the first fresh position moves the map once, and the waiting button shows ready (MAP-5, LOC-14) |
+| G-6 to G-16, G-20, G-21, G-26 to G-32 | The probe's readings became spec text in the rules concerned. Open parts decided: the map's centre stays within the latitude limit, a stored view beyond it moves within it, and the view's edges may pass it (G-9, G-32, DOM-2); a rotation neither repeats nor prevents the start move (G-10, MAP-5); after a failed write, iOS counts the storage as low until 500 MiB are free (G-16, IOS-6). G-7's reading was narrowed: the tiles missing when the network returns are requested again within 5 s, not loaded, unless a request limit or a server's pause holds them back (MAP-12) |
+| G-17 to G-19, G-22 to G-25 | Left to the agent: how screen readers word and group what they read beyond UI-46's texts follows the platform's conventions, without spec text; the forms that SRCH-22 lists must be recognised as coordinates, other spellings may be (SRCH-22, SRCH-23) |
+| G-33 to G-54 | Changed only where the spec was wrong: MAP-10's example cited the wrong reference value, NET-4's example ignored map tiles, UI-49 could be read to give the website's location notice no id, and REF-76 left the second coordinate of four points implicit. The rest is the agent's |
+| P-1 and P-2, test exposures | UI-54 exposes the symbol of each fixed icon and whether the location button's icon pulses, is steady or dimmed; UI-49 adds ids for the coordinates text, the legend's swatches and the website's date and time fields |
+| P-7 and P-8, simulated time and terrain | A scenario's terrain reaches the app as elevation tiles; the simulated clock drives every wait, age, window and timeout, while the durations of the app's own work are real (TEST-6) |
+| P-10, Appendix A without an id | Its sentence on the fixed sources is now DATA-4 |
+| P-3 to P-6, P-9, P-11 to P-14 | They concern `openspec/STEPS.md`, which a generation writes: no change of the spec |
+| When probes stop | When a probe finds no contradiction and no everyday gap, one that a user in the product's area meets in normal use (9.1, PROJ-6) |
+| Silence and rare gaps | The agent decides them itself, within the spec and in the spirit of the app, and records the decision; only contradictions and everyday gaps go to the product owner (PROJ-6). Such a decision is a detail left to the agent: tests check it only through the rule's bounds (PROJ-14), until the product owner puts it into the spec |
+| The report | Its core lists the agent's decisions that a user could notice, with a reason, each contradiction and everyday gap, what CI showed, and the time and usage of each step (9.5) |
+| Consistency across platforms | Decisions that a user could notice, recorded by an earlier generation, bind the other platforms unless the spec says otherwise; a generation may read another platform's documents, not its code (PROJ-7, 9.2) |
+| CI and clean checkouts | Phase 1 checks that the agent can read CI's results (9.9, 9.10); every agent runs its checks on a fresh checkout of its branch before it delivers (9.9); the harness's self-tests are shown stable like every other test (9.6) |
+| Lessons | OpenSpec's limit of 500 characters per requirement, the probe's time per step and the value of the checkers went to C.8 |
+
+One id is new: DATA-4. No id was retired.
