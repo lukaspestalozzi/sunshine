@@ -1,0 +1,939 @@
+# Web generation: mutants the unit tests did not catch
+
+Stryker 10.1.1 on `web/src/core/` at commit 0a106fa (2026-12-09), against the Vitest unit tests
+without the three timing tests `(CI)`. Survived: the tests ran and passed with the change. No
+coverage: no unit test reaches the code (the cases and scenarios do). One line per mutant:
+file, line, mutator, replacement.
+
+## coords.ts: survived (36)
+
+- 10: ConditionalExpression `true`
+- 53: EqualityOperator `v <= 0`
+- 56: StringLiteral `""`
+- 66: ConditionalExpression `false`
+- 66: StringLiteral `""`
+- 67: ConditionalExpression `true`
+- 84: ConditionalExpression `true`
+- 84: EqualityOperator `lat > -LAT_LIMIT`
+- 84: EqualityOperator `lat < LAT_LIMIT`
+- 84: ConditionalExpression `true`
+- 84: EqualityOperator `lon > -180`
+- 84: EqualityOperator `lon < 180`
+- 84: ConditionalExpression `true`
+- 96: ConditionalExpression `false`
+- 97: StringLiteral `""`
+- 111: MethodExpression `n2.endsWith('-')`
+- 115: ArithmeticOperator `Number(n1) / signOf(l1)`
+- 116: ArithmeticOperator `Number(n2) / signOf(l2)`
+- 123: StringLiteral `""`
+- 134: EqualityOperator `mi > 60`
+- 134: ConditionalExpression `false`
+- 134: EqualityOperator `s > 60`
+- 135: ArithmeticOperator `(d + mi / 60 + s / 3600) / signOf(m[o + 3])`
+- 135: ArithmeticOperator `o - 3`
+- 137: ConditionalExpression `false`
+- 139: ConditionalExpression `false`
+- 140: StringLiteral `""`
+- 151: LogicalOperator `first(m[1]) === '2' \|\| first(m[2]) === '1'`
+- 151: ConditionalExpression `true`
+- 151: ConditionalExpression `true`
+- 152: ConditionalExpression `true`
+- 152: LogicalOperator `first(m[1]) === '1' \|\| first(m[2]) === '2'`
+- 152: ConditionalExpression `true`
+- 152: ConditionalExpression `true`
+- 156: StringLiteral `""`
+- 166: ConditionalExpression `false`
+
+## format.ts: survived (25)
+
+- 24: EqualityOperator `x <= 0`
+- 30: ArithmeticOperator `Math.floor(clean(x * f)) * f`
+- 30: ArithmeticOperator `x / f`
+- 36: ArithmeticOperator `Math.ceil(clean(x * f)) * f`
+- 36: ArithmeticOperator `x / f`
+- 50: Regex `/0(\.0*)?$/`
+- 50: Regex `/^0(\.0*)$/`
+- 50: Regex `/^0(\.0)?$/`
+- 51: EqualityOperator `x <= 0`
+- 93: ConditionalExpression `false`
+- 93: EqualityOperator `a > 338`
+- 93: EqualityOperator `a < 22`
+- 94: EqualityOperator `a < 67`
+- 95: ConditionalExpression `false`
+- 95: EqualityOperator `a < 112`
+- 96: ConditionalExpression `false`
+- 96: EqualityOperator `a < 157`
+- 97: EqualityOperator `a < 202`
+- 98: ConditionalExpression `false`
+- 98: EqualityOperator `a < 247`
+- 99: ConditionalExpression `false`
+- 99: EqualityOperator `a < 292`
+- 118: EqualityOperator `i >= 0`
+- 119: ConditionalExpression `false`
+- 119: EqualityOperator `n <= 0`
+
+## format.ts: no coverage (5)
+
+- 95: StringLiteral `""`
+- 96: StringLiteral `""`
+- 98: StringLiteral `""`
+- 99: StringLiteral `""`
+- 119: StringLiteral `""`
+
+## geo.ts: survived (11)
+
+- 12: ArithmeticOperator `2 * Math.PI * R * 360`
+- 12: ArithmeticOperator `2 * Math.PI / R`
+- 12: ArithmeticOperator `2 / Math.PI`
+- 18: ArrowFunction `() => undefined`
+- 38: ConditionalExpression `false`
+- 38: EqualityOperator `b <= 0`
+- 38: ConditionalExpression `false`
+- 38: EqualityOperator `b > 360`
+- 107: ArithmeticOperator `size + 1`
+- 126: ConditionalExpression `true`
+- 126: ConditionalExpression `true`
+
+## geo.ts: no coverage (8)
+
+- 18: ArithmeticOperator `rad / R2D`
+- 38: ArithmeticOperator `b + 360`
+- 85: ArithmeticOperator `r - n`
+- 94: BlockStatement `{}`
+- 95: StringLiteral `""`
+- 96: ObjectLiteral `{}`
+- 130: BlockStatement `{}`
+- 131: ArithmeticOperator `widthPt / metresPerPt(lat, zoom)`
+
+## horizon.ts: survived (80)
+
+- 93: MethodExpression `Math.max(MAX_DISTANCE, Math.sqrt(delta / CURV))`
+- 95: ArithmeticOperator `Math.atan(-delta / dStar - CURV * dStar) * R2D + 0.2`
+- 95: ArithmeticOperator `Math.atan(-delta / dStar - CURV * dStar) / R2D`
+- 95: ArithmeticOperator `-delta / dStar + CURV * dStar`
+- 95: UnaryOperator `+delta`
+- 95: ArithmeticOperator `CURV / dStar`
+- 113: EqualityOperator `Math.abs(lat) <= MAX_DECLINATION + 1.5`
+- 113: ArithmeticOperator `MAX_DECLINATION - 1.5`
+- 116: ArithmeticOperator `unreachedEdge(eye) + 0.266`
+- 119: ArithmeticOperator `Math.cos(phi) / Math.cos(h)`
+- 120: ConditionalExpression `false`
+- 120: LogicalOperator `c >= 1 && c <= -1`
+- 120: ConditionalExpression `false`
+- 120: EqualityOperator `c > 1`
+- 120: ConditionalExpression `false`
+- 120: EqualityOperator `c < -1`
+- 123: ArithmeticOperator `edge - GRID_STEP + REACH_MARGIN`
+- 123: ArithmeticOperator `edge + GRID_STEP`
+- 124: EqualityOperator `i <= GRID`
+- 126: EqualityOperator `lat >= 0`
+- 126: ArithmeticOperator `360 + az`
+- 127: EqualityOperator `fromPole <= limit`
+- 147: EqualityOperator `d > b.to`
+- 167: ConditionalExpression `true`
+- 167: EqualityOperator `eye >= h`
+- 192: ObjectLiteral `{}`
+- 194: ArrowFunction `() => undefined`
+- 253: ArithmeticOperator `sp1 / cd`
+- 254: ConditionalExpression `false`
+- 254: EqualityOperator `sp2 >= 1`
+- 254: ConditionalExpression `false`
+- 254: EqualityOperator `sp2 <= -1`
+- 256: ArithmeticOperator `lon0 + dl * R2D - 180`
+- 260: ConditionalExpression `false`
+- 260: BooleanLiteral `false`
+- 261: ConditionalExpression `false`
+- 261: StringLiteral `""`
+- 276: ArithmeticOperator `i + i % EXACT_EVERY`
+- 277: MethodExpression `Math.max(a + EXACT_EVERY, n - 1)`
+- 278: ConditionalExpression `true`
+- 278: EqualityOperator `tMax > reachT`
+- 286: ConditionalExpression `true`
+- 286: LogicalOperator `i === a \|\| !exhaustive`
+- 286: ConditionalExpression `true`
+- 286: BlockStatement `{}`
+- 288: EqualityOperator `boundTangent(b.dist[i], eye, hb) < tMax`
+- 297: ConditionalExpression `true`
+- 297: EqualityOperator `e >= a`
+- 303: ConditionalExpression `true`
+- 303: EqualityOperator `e >= a`
+- 306: ConditionalExpression `true`
+- 307: ConditionalExpression `false`
+- 307: ConditionalExpression `true`
+- 307: EqualityOperator `i !== a`
+- 314: EqualityOperator `i <= stop`
+- 317: ConditionalExpression `false`
+- 344: UpdateOperator `stats.samples--`
+- 347: EqualityOperator `b.dist[i] <= g`
+- 351: EqualityOperator `t >= tMax`
+- 367: ConditionalExpression `false`
+- 370: ConditionalExpression `false`
+- 372: BooleanLiteral `done[r]`
+- 372: ConditionalExpression `true`
+- 372: ConditionalExpression `false`
+- 374: ConditionalExpression `true`
+- 374: EqualityOperator `active >= 0`
+- 391: ConditionalExpression `true`
+- 391: LogicalOperator `q !== undefined \|\| reach[q] !== 2`
+- 391: ConditionalExpression `true`
+- 391: ConditionalExpression `true`
+- 391: EqualityOperator `maxT[q] <= reachT`
+- 415: ConditionalExpression `false`
+- 415: UnaryOperator `+Infinity`
+- 416: ConditionalExpression `false`
+- 416: BlockStatement `{}`
+- 423: ConditionalExpression `false`
+- 423: EqualityOperator `upT < lowerT`
+- 434: MethodExpression `skipped`
+- 434: ArrowFunction `() => undefined`
+- 434: ArithmeticOperator `a + b`
+
+## horizon.ts: no coverage (17)
+
+- 177: BlockStatement `{}`
+- 178: StringLiteral `""`
+- 179: StringLiteral `""`
+- 200: CallExpression `;`
+- 254: UnaryOperator `+1`
+- 298: BlockStatement `{}`
+- 320: ConditionalExpression `true`
+- 320: EqualityOperator `tMax > reachT`
+- 320: EqualityOperator `tMax < reachT`
+- 320: BlockStatement `{}`
+- 321: CallExpression `;`
+- 367: CallExpression `;`
+- 378: StringLiteral ````
+- 423: BlockStatement `{}`
+- 438: BlockStatement `{}`
+- 439: ObjectLiteral `{}`
+- 443: ArithmeticOperator `ground - EYE_ABOVE_GROUND`
+
+## overlay-grid.ts: survived (28)
+
+- 103: ArithmeticOperator `mx * 360 + 180`
+- 128: ArithmeticOperator `v * Math.sqrt(1 + u * u)`
+- 128: ArithmeticOperator `1 - u * u`
+- 133: ArithmeticOperator `1 - u * u`
+- 166: EqualityOperator `i <= OUTLINE_STEPS`
+- 177: EqualityOperator `u <= uMin`
+- 178: EqualityOperator `u >= uMax`
+- 181: ArithmeticOperator `(uMin - m) / cs - 0.5`
+- 181: ArithmeticOperator `uMin + m`
+- 182: ArithmeticOperator `(uMax + m) / cs + 0.5`
+- 182: ArithmeticOperator `uMax - m`
+- 189: EqualityOperator `li <= nLines`
+- 191: ArithmeticOperator `(k - 0.5) * cs + m`
+- 192: ArithmeticOperator `(k + 0.5) * cs - m`
+- 196: EqualityOperator `i <= np`
+- 201: EqualityOperator `u1 > ua`
+- 201: EqualityOperator `u1 < ub`
+- 202: ConditionalExpression `false`
+- 202: EqualityOperator `v1 <= vLo`
+- 203: EqualityOperator `v1 >= vHi`
+- 206: EqualityOperator `(u1 - uc) * (u2 - uc) <= 0`
+- 206: ArithmeticOperator `(u1 - uc) / (u2 - uc)`
+- 208: EqualityOperator `vc <= vLo`
+- 209: EqualityOperator `vc >= vHi`
+- 214: ConditionalExpression `false`
+- 214: EqualityOperator `vLo >= vHi`
+- 218: AssignmentOperator `vLo += m`
+- 219: AssignmentOperator `vHi -= m`
+
+## overlay-grid.ts: no coverage (25)
+
+- 42: BlockStatement `{}`
+- 43: ConditionalExpression `true`
+- 43: ConditionalExpression `false`
+- 43: EqualityOperator `code !== CODE_SUN`
+- 43: StringLiteral `""`
+- 43: ConditionalExpression `true`
+- 43: ConditionalExpression `false`
+- 43: EqualityOperator `code !== CODE_SHADE`
+- 43: StringLiteral `""`
+- 43: StringLiteral `""`
+- 214: BlockStatement `{}`
+- 233: UnaryOperator `+1`
+- 235: UnaryOperator `+1`
+- 249: UpdateOperator `lo--`
+- 265: BlockStatement `{}`
+- 266: ArithmeticOperator `cells - 3`
+- 280: BlockStatement `{}`
+- 283: ConditionalExpression `true`
+- 283: ConditionalExpression `false`
+- 283: EqualityOperator `i <= 0`
+- 283: EqualityOperator `i >= 0`
+- 283: UnaryOperator `+1`
+- 287: BlockStatement `{}`
+- 288: ArithmeticOperator `(lat - view.lat) / 111_194.93`
+- 288: ArithmeticOperator `lat + view.lat`
+
+## overlay-raster.ts: no coverage (164)
+
+- 14: ArithmeticOperator `Math.PI * 180`
+- 28: ObjectLiteral `{}`
+- 28: UnaryOperator `+Infinity`
+- 28: UnaryOperator `+Infinity`
+- 30: BlockStatement `{}`
+- 31: ObjectLiteral `{}`
+- 31: MethodExpression `Math.min(1, Math.round(view.width))`
+- 31: MethodExpression `Math.min(1, Math.round(view.height))`
+- 35: BlockStatement `{}`
+- 37: ConditionalExpression `true`
+- 37: ConditionalExpression `false`
+- 37: LogicalOperator `out \|\| out.length === width * height * 4`
+- 37: ConditionalExpression `true`
+- 37: EqualityOperator `out.length !== width * height * 4`
+- 37: ArithmeticOperator `width * height / 4`
+- 37: ArithmeticOperator `width / height`
+- 37: ArithmeticOperator `width * height / 4`
+- 37: ArithmeticOperator `width / height`
+- 38: ArithmeticOperator `width / height`
+- 39: CallExpression `;`
+- 41: ArithmeticOperator `512 / 2 ** view.zoom`
+- 43: BlockStatement `{}`
+- 46: ConditionalExpression `false`
+- 46: EqualityOperator `i <= width`
+- 46: EqualityOperator `i >= width`
+- 46: UpdateOperator `i--`
+- 46: BlockStatement `{}`
+- 47: ArithmeticOperator `m.x0 - (i + 0.5) / world`
+- 47: ArithmeticOperator `(i + 0.5) * world`
+- 47: ArithmeticOperator `i - 0.5`
+- 48: ArithmeticOperator `(mx * 360 - 180 - l.geometry.lon0) / D2R`
+- 48: ArithmeticOperator `mx * 360 - 180 + l.geometry.lon0`
+- 48: ArithmeticOperator `mx * 360 + 180`
+- 48: ArithmeticOperator `mx / 360`
+- 52: ObjectLiteral `{}`
+- 55: ConditionalExpression `false`
+- 55: EqualityOperator `i <= width`
+- 55: EqualityOperator `i >= width`
+- 55: UpdateOperator `i--`
+- 55: ArithmeticOperator `m.x0 - (i + 0.5) / world`
+- 55: ArithmeticOperator `(i + 0.5) * world`
+- 55: ArithmeticOperator `i - 0.5`
+- 57: ArrowFunction `() => undefined`
+- 57: LogicalOperator `l.bounds && UNBOUNDED`
+- 59: BlockStatement `{}`
+- 61: ConditionalExpression `false`
+- 61: LogicalOperator `i0 < width \|\| colMx[i0] < b.x0`
+- 61: ConditionalExpression `true`
+- 61: EqualityOperator `i0 <= width`
+- 61: EqualityOperator `i0 >= width`
+- 61: ConditionalExpression `true`
+- 61: EqualityOperator `colMx[i0] <= b.x0`
+- 61: EqualityOperator `colMx[i0] >= b.x0`
+- 61: UpdateOperator `i0--`
+- 63: ConditionalExpression `false`
+- 63: LogicalOperator `i1 > i0 \|\| colMx[i1 - 1] > b.x1`
+- 63: ConditionalExpression `true`
+- 63: EqualityOperator `i1 >= i0`
+- 63: EqualityOperator `i1 <= i0`
+- 63: ConditionalExpression `true`
+- 63: EqualityOperator `colMx[i1 - 1] >= b.x1`
+- 63: EqualityOperator `colMx[i1 - 1] <= b.x1`
+- 63: ArithmeticOperator `i1 + 1`
+- 63: UpdateOperator `i1++`
+- 64: ArrayDeclaration `[]`
+- 66: ConditionalExpression `false`
+- 66: EqualityOperator `j <= height`
+- 66: EqualityOperator `j >= height`
+- 66: UpdateOperator `j--`
+- 66: BlockStatement `{}`
+- 67: ArithmeticOperator `m.y0 - (j + 0.5) / world`
+- 67: ArithmeticOperator `(j + 0.5) * world`
+- 67: ArithmeticOperator `j - 0.5`
+- 68: ArithmeticOperator `Math.PI / (1 - 2 * my)`
+- 68: ArithmeticOperator `1 + 2 * my`
+- 68: ArithmeticOperator `2 / my`
+- 71: ArithmeticOperator `j / width`
+- 72: ConditionalExpression `false`
+- 72: EqualityOperator `li <= nl`
+- 72: EqualityOperator `li >= nl`
+- 72: UpdateOperator `li--`
+- 72: BlockStatement `{}`
+- 75: ConditionalExpression `true`
+- 75: ConditionalExpression `false`
+- 75: LogicalOperator `my < b.y0 && my > b.y1`
+- 75: ConditionalExpression `false`
+- 75: EqualityOperator `my <= b.y0`
+- 75: EqualityOperator `my >= b.y0`
+- 75: ConditionalExpression `false`
+- 75: EqualityOperator `my >= b.y1`
+- 75: EqualityOperator `my <= b.y1`
+- 77: ArithmeticOperator `g.cosLat0 / sp`
+- 78: ArithmeticOperator `g.sinLat0 / cp`
+- 79: ArithmeticOperator `g.sinLat0 / sp`
+- 80: ArithmeticOperator `g.cosLat0 / cp`
+- 83: ArithmeticOperator `1 * g.cs`
+- 92: ConditionalExpression `false`
+- 92: EqualityOperator `i <= i1`
+- 92: EqualityOperator `i >= i1`
+- 92: UpdateOperator `i--`
+- 92: BlockStatement `{}`
+- 93: ArithmeticOperator `row - i`
+- 94: ConditionalExpression `true`
+- 94: ConditionalExpression `false`
+- 94: EqualityOperator `words[idx] === 0`
+- 95: ArithmeticOperator `cp / sdl[i]`
+- 96: ArithmeticOperator `nA + nB * cdl[i]`
+- 96: ArithmeticOperator `nB / cdl[i]`
+- 97: ArithmeticOperator `wA - wB * cdl[i]`
+- 97: ArithmeticOperator `wB / cdl[i]`
+- 98: ArithmeticOperator `(e * cosA - n * sinA) * w`
+- 98: ArithmeticOperator `e * cosA + n * sinA`
+- 98: ArithmeticOperator `e / cosA`
+- 98: ArithmeticOperator `n / sinA`
+- 99: ArithmeticOperator `(e * sinA + n * cosA) * w`
+- 99: ArithmeticOperator `e * sinA - n * cosA`
+- 99: ArithmeticOperator `e / sinA`
+- 99: ArithmeticOperator `n / cosA`
+- 100: ArithmeticOperator `Math.floor(u * inv + 0.5) + kMin`
+- 100: ArithmeticOperator `u * inv - 0.5`
+- 100: ArithmeticOperator `u / inv`
+- 101: ConditionalExpression `true`
+- 101: ConditionalExpression `false`
+- 101: LogicalOperator `line < 0 && line >= nLines`
+- 101: ConditionalExpression `false`
+- 101: EqualityOperator `line <= 0`
+- 101: EqualityOperator `line >= 0`
+- 101: ConditionalExpression `false`
+- 101: EqualityOperator `line > nLines`
+- 101: EqualityOperator `line < nLines`
+- 102: ArithmeticOperator `Math.floor(v * inv + 0.5) + j0[line]`
+- 102: ArithmeticOperator `v * inv - 0.5`
+- 102: ArithmeticOperator `v / inv`
+- 103: ConditionalExpression `true`
+- 103: ConditionalExpression `false`
+- 103: LogicalOperator `jj < 0 && jj >= count[line]`
+- 103: ConditionalExpression `false`
+- 103: EqualityOperator `jj <= 0`
+- 103: EqualityOperator `jj >= 0`
+- 103: ConditionalExpression `false`
+- 103: EqualityOperator `jj > count[line]`
+- 103: EqualityOperator `jj < count[line]`
+- 104: ArithmeticOperator `offset[line] - jj`
+- 107: ConditionalExpression `true`
+- 107: ConditionalExpression `false`
+- 107: EqualityOperator `code !== CODE_SUN`
+- 108: ConditionalExpression `true`
+- 108: ConditionalExpression `false`
+- 108: EqualityOperator `code !== CODE_SHADE`
+- 109: ConditionalExpression `true`
+- 109: ConditionalExpression `false`
+- 109: EqualityOperator `(i + j & 7) <= 2`
+- 109: EqualityOperator `(i + j & 7) >= 2`
+- 109: ArithmeticOperator `i - j`
+- 114: ConditionalExpression `false`
+- 114: EqualityOperator `k <= words.length`
+- 114: EqualityOperator `k >= words.length`
+- 114: UpdateOperator `k--`
+- 114: ConditionalExpression `true`
+- 114: ConditionalExpression `false`
+- 114: EqualityOperator `words[k] !== DECIDED`
+- 115: ObjectLiteral `{}`
+- 119: BlockStatement `{}`
+- 120: ObjectLiteral `{}`
+
+## overlay-sweep.ts: survived (190)
+
+- 54: ArithmeticOperator `0.125 * Math.PI * 180`
+- 54: ArithmeticOperator `0.125 / Math.PI`
+- 74: EqualityOperator `sun.upperEdge <= OVERLAY_NIGHT_THRESHOLD`
+- 87: BlockStatement `{}`
+- 88: ConditionalExpression `true`
+- 88: ConditionalExpression `false`
+- 88: EqualityOperator `typeof (t as Partial<TileArrays>).tileArray !== 'function'`
+- 88: StringLiteral `""`
+- 142: UnaryOperator `+Infinity`
+- 144: BlockStatement `{}`
+- 150: ConditionalExpression `true`
+- 150: EqualityOperator `this.x.length <= o.n`
+- 164: EqualityOperator `n > 2`
+- 168: EqualityOperator `(g[n - 1] - ag) * (px - ax) - (pg - ag) * (x[n - 1] - ax)...`
+- 187: ConditionalExpression `false`
+- 198: EqualityOperator `(x[mid] - ax) * (G - ag) - (g[mid] - ag) * (xp - ax) >= 0`
+- 245: ArrayDeclaration `["Stryker was here"]`
+- 258: ArrayDeclaration `["Stryker was here"]`
+- 259: ArrayDeclaration `["Stryker was here"]`
+- 263: UnaryOperator `+1`
+- 264: UnaryOperator `+1`
+- 265: UnaryOperator `+Infinity`
+- 277: LogicalOperator `opts.horizon && null`
+- 279: ConditionalExpression `true`
+- 279: EqualityOperator `this.l0 <= g.nLines`
+- 289: ArithmeticOperator `pixelSizeM(z, g.view.lat) * 2`
+- 294: ConditionalExpression `for (let l = 1; false; l++) {   const d = Math.max(MID, 2...`
+- 295: ArithmeticOperator `2 ** l * spacing / 2 * SIDEWAYS`
+- 295: ArithmeticOperator `2 ** l * spacing * 2`
+- 295: ArithmeticOperator `2 ** l / spacing`
+- 296: EqualityOperator `d > MAX_DISTANCE`
+- 296: ConditionalExpression `true`
+- 296: EqualityOperator `d < MAX_DISTANCE`
+- 301: EqualityOperator `l < levels + 1`
+- 303: CallExpression `;`
+- 304: CallExpression `;`
+- 314: EqualityOperator `li <= this.l1`
+- 316: ConditionalExpression `false`
+- 319: EqualityOperator `s <= cnt`
+- 320: MethodExpression `Math.max(s + EXACT_EVERY, cnt - 1)`
+- 320: ArithmeticOperator `cnt + 1`
+- 324: ConditionalExpression `true`
+- 325: EqualityOperator `i <= stop`
+- 356: ConditionalExpression `true`
+- 356: ConditionalExpression `false`
+- 356: LogicalOperator `heightBound(latOfMercY(m.y0), m.x0 * 360 - 180) === hb0 &...`
+- 356: ConditionalExpression `true`
+- 356: LogicalOperator `heightBound(latOfMercY(m.y0), m.x0 * 360 - 180) === hb0 &...`
+- 356: ConditionalExpression `true`
+- 356: LogicalOperator `heightBound(latOfMercY(m.y0), m.x0 * 360 - 180) === hb0 \...`
+- 356: ConditionalExpression `true`
+- 356: EqualityOperator `heightBound(latOfMercY(m.y0), m.x0 * 360 - 180) !== hb0`
+- 356: ArithmeticOperator `m.x0 * 360 + 180`
+- 356: ArithmeticOperator `m.x0 / 360`
+- 357: ConditionalExpression `true`
+- 357: EqualityOperator `heightBound(latOfMercY(m.y0), m.x1 * 360 - 180) !== hb0`
+- 357: ArithmeticOperator `m.x1 * 360 + 180`
+- 357: ArithmeticOperator `m.x1 / 360`
+- 358: ConditionalExpression `true`
+- 358: EqualityOperator `heightBound(latOfMercY(m.y1), m.x0 * 360 - 180) !== hb0`
+- 358: ArithmeticOperator `m.x0 * 360 + 180`
+- 358: ArithmeticOperator `m.x0 / 360`
+- 359: ConditionalExpression `true`
+- 359: EqualityOperator `heightBound(latOfMercY(m.y1), m.x1 * 360 - 180) !== hb0`
+- 359: ArithmeticOperator `m.x1 * 360 + 180`
+- 359: ArithmeticOperator `m.x1 / 360`
+- 361: EqualityOperator `li <= this.l1`
+- 363: ConditionalExpression `false`
+- 364: ArithmeticOperator `g.offset[li] + this.first`
+- 366: EqualityOperator `i <= cnt`
+- 369: ConditionalExpression `false`
+- 385: ConditionalExpression `true`
+- 385: EqualityOperator `h <= this.zMin`
+- 386: ConditionalExpression `true`
+- 386: ConditionalExpression `false`
+- 386: EqualityOperator `hbc >= this.hMax`
+- 386: EqualityOperator `hbc <= this.hMax`
+- 390: ConditionalExpression `false`
+- 398: ConditionalExpression `true`
+- 398: EqualityOperator `this.zMin <= Infinity`
+- 399: ArithmeticOperator `this.hMax + this.zMin`
+- 400: ArithmeticOperator `this.tanE / this.tanE`
+- 400: ArithmeticOperator `4 / CURV`
+- 401: UnaryOperator `+this.tanE`
+- 402: MethodExpression `Math.max(MAX_DISTANCE, dCut + g.cellM)`
+- 402: ArithmeticOperator `dCut - g.cellM`
+- 416: ArithmeticOperator `size / 2 ** zv`
+- 418: UnaryOperator `+1`
+- 419: UnaryOperator `+1`
+- 420: EqualityOperator `c <= first + count`
+- 423: ConditionalExpression `true`
+- 423: ConditionalExpression `false`
+- 461: EqualityOperator `li <= this.l1`
+- 475: MethodExpression `Math.min(g.kMin, b * size)`
+- 476: MethodExpression `Math.max(g.kMin + g.nLines - 1, (b + 1) * size - 1)`
+- 476: ArithmeticOperator `g.kMin + g.nLines + 1`
+- 476: ArithmeticOperator `(b + 1) * size + 1`
+- 477: ArithmeticOperator `k0 + g.kMin`
+- 485: ConditionalExpression `true`
+- 485: LogicalOperator `g.count[li] \|\| g.vExit[li] > vx`
+- 485: ConditionalExpression `true`
+- 485: EqualityOperator `g.vExit[li] >= vx`
+- 486: ArithmeticOperator `(a + z) / 2 - g.kMin`
+- 486: ArithmeticOperator `(a + z) * 2`
+- 486: ArithmeticOperator `a - z`
+- 494: ConditionalExpression `true`
+- 494: EqualityOperator `topV !== null`
+- 496: ConditionalExpression `true`
+- 496: EqualityOperator `top >= bottom`
+- 499: ArithmeticOperator `sE - FAR`
+- 500: ConditionalExpression `true`
+- 500: EqualityOperator `sHi >= sFar`
+- 501: ConditionalExpression `true`
+- 501: EqualityOperator `sFar >= sLo`
+- 511: ConditionalExpression `false`
+- 512: ArithmeticOperator `arcOf(u, g.j0[li] * g.cs) - MIN_DISTANCE`
+- 514: ArithmeticOperator `sE - FAR`
+- 515: ArithmeticOperator `sE - MID`
+- 516: ArithmeticOperator `sE - NEAR`
+- 522: ConditionalExpression `true`
+- 522: EqualityOperator `hi >= sLo`
+- 523: ConditionalExpression `false`
+- 523: LogicalOperator `sLo === sEnd \|\| lo < sEnd`
+- 523: ConditionalExpression `true`
+- 523: EqualityOperator `sLo !== sEnd`
+- 523: ConditionalExpression `true`
+- 523: EqualityOperator `lo <= sEnd`
+- 523: EqualityOperator `lo >= sEnd`
+- 584: EqualityOperator `a <= n`
+- 593: ConditionalExpression `false`
+- 593: ArithmeticOperator `n + 1`
+- 599: ConditionalExpression `false`
+- 612: ConditionalExpression `false`
+- 622: ConditionalExpression `false`
+- 649: ConditionalExpression `true`
+- 649: EqualityOperator `s - MIN_DISTANCE <= this.nextCellS`
+- 652: UpdateOperator `this.samples--`
+- 653: ConditionalExpression `false`
+- 674: EqualityOperator `s < limit`
+- 677: ConditionalExpression `false`
+- 677: LogicalOperator `this.codes[c] === CODE_NO_GROUND && this.night && this.hb...`
+- 677: ConditionalExpression `false`
+- 677: ConditionalExpression `false`
+- 680: ArithmeticOperator `h + CURV * s * s`
+- 682: ConditionalExpression `false`
+- 682: UnaryOperator `+Infinity`
+- 682: ArithmeticOperator `slope + 2 * CURV * xp`
+- 685: ConditionalExpression `false`
+- 685: UnaryOperator `+Infinity`
+- 685: EqualityOperator `tanE >= tLow`
+- 695: ConditionalExpression `true`
+- 695: EqualityOperator `this.nextCell > 0`
+- 695: UnaryOperator `+Infinity`
+- 701: ConditionalExpression `true`
+- 701: EqualityOperator `this.cellS.length <= cnt`
+- 703: EqualityOperator `i <= cnt`
+- 712: EqualityOperator `this.next <= this.l1`
+- 712: ConditionalExpression `true`
+- 712: EqualityOperator `done <= maxLines`
+- 714: ConditionalExpression `false`
+- 715: UpdateOperator `done--`
+- 719: ConditionalExpression `false`
+- 721: ArithmeticOperator `l + 1`
+- 721: ConditionalExpression `false`
+- 721: EqualityOperator `m > 1`
+- 723: ConditionalExpression `false`
+- 723: CallExpression `;`
+- 725: ArrayDeclaration `["Stryker was here"]`
+- 726: ConditionalExpression `true`
+- 726: EqualityOperator `l !== this.levels`
+- 731: ConditionalExpression `true`
+- 731: EqualityOperator `this.levels > 1`
+- 733: ArrayDeclaration `["Stryker was here"]`
+- 734: ConditionalExpression `true`
+- 734: EqualityOperator `this.levels > 1`
+- 738: UnaryOperator `+Infinity`
+- 749: BlockStatement `{}`
+- 750: ConditionalExpression `false`
+- 773: BlockStatement `{}`
+- 774: ConditionalExpression `false`
+- 775: CallExpression `;`
+- 778: ConditionalExpression `true`
+- 778: ConditionalExpression `false`
+- 787: LogicalOperator `job.decided \|\| job.night`
+- 788: ConditionalExpression `true`
+- 790: ConditionalExpression `false`
+- 790: ConditionalExpression `true`
+- 799: BlockStatement `{}`
+- 800: ConditionalExpression `false`
+- 801: CallExpression `;`
+
+## overlay-sweep.ts: no coverage (69)
+
+- 67: BlockStatement `{}`
+- 69: ObjectLiteral `{}`
+- 130: BlockStatement `{}`
+- 131: StringLiteral `""`
+- 132: StringLiteral `""`
+- 187: UnaryOperator `+Infinity`
+- 369: BlockStatement `{}`
+- 370: UpdateOperator `this.unplanned--`
+- 373: ArithmeticOperator `this.cx[c] * 360 + 180`
+- 373: ArithmeticOperator `this.cx[c] / 360`
+- 390: BlockStatement `{}`
+- 392: ConditionalExpression `true`
+- 392: ConditionalExpression `false`
+- 392: EqualityOperator `st !== 'sun'`
+- 392: StringLiteral `""`
+- 392: ConditionalExpression `true`
+- 392: ConditionalExpression `false`
+- 392: EqualityOperator `st !== 'shade'`
+- 392: StringLiteral `""`
+- 393: CallExpression `;`
+- 394: CallExpression `;`
+- 438: BlockStatement `{}`
+- 511: ArithmeticOperator `sE - this.dTop`
+- 612: BlockStatement `{}`
+- 614: ConditionalExpression `false`
+- 614: EqualityOperator `i <= stop`
+- 614: EqualityOperator `i >= stop`
+- 614: UpdateOperator `i--`
+- 614: BlockStatement `{}`
+- 615: ArithmeticOperator `r.sHi + i * step`
+- 615: ArithmeticOperator `i / step`
+- 616: ConditionalExpression `true`
+- 616: ConditionalExpression `false`
+- 616: EqualityOperator `s - MIN_DISTANCE <= this.nextCellS`
+- 616: EqualityOperator `s - MIN_DISTANCE >= this.nextCellS`
+- 616: ArithmeticOperator `s + MIN_DISTANCE`
+- 616: ArithmeticOperator `s + MIN_DISTANCE`
+- 617: UpdateOperator `this.samples--`
+- 618: ConditionalExpression `true`
+- 618: ConditionalExpression `false`
+- 618: EqualityOperator `-s >= hull.gap`
+- 618: EqualityOperator `-s <= hull.gap`
+- 618: UnaryOperator `+s`
+- 618: UnaryOperator `+s`
+- 653: BlockStatement `{}`
+- 654: UpdateOperator `this.unplanned--`
+- 677: ConditionalExpression `true`
+- 677: EqualityOperator `this.hb[c] !== NIGHT_BOUND`
+- 682: UnaryOperator `+Infinity`
+- 688: ConditionalExpression `true`
+- 688: ConditionalExpression `false`
+- 688: EqualityOperator `tanE >= tLow`
+- 688: EqualityOperator `tanE <= tLow`
+- 706: UnaryOperator `+Infinity`
+- 732: CallExpression `;`
+- 750: CallExpression `;`
+- 756: BlockStatement `{}`
+- 757: ArrowFunction `() => undefined`
+- 758: ConditionalExpression `true`
+- 758: ConditionalExpression `false`
+- 759: StringLiteral `""`
+- 759: ObjectLiteral `{}`
+- 759: BooleanLiteral `false`
+- 761: BlockStatement `{}`
+- 762: StringLiteral `""`
+- 763: CallExpression `;`
+- 765: BlockStatement `{}`
+- 766: StringLiteral `""`
+- 767: CallExpression `;`
+
+## sun.ts: survived (22)
+
+- 56: AssignmentOperator `tst -= 1440`
+- 84: EqualityOperator `h > HORIZON_THRESHOLD`
+- 111: EqualityOperator `fa <= 0`
+- 112: EqualityOperator `hi - lo >= BISECT_MS`
+- 114: EqualityOperator `f(mid) <= 0`
+- 127: EqualityOperator `t <= day.end`
+- 128: CallExpression `;`
+- 138: EqualityOperator `i <= times.length`
+- 141: EqualityOperator `a <= 0`
+- 141: EqualityOperator `b > 0`
+- 144: ConditionalExpression `true`
+- 145: EqualityOperator `a > 0`
+- 145: EqualityOperator `b <= 0`
+- 148: ConditionalExpression `true`
+- 161: EqualityOperator `hs[0] > HORIZON_THRESHOLD`
+- 165: LogicalOperator `above \|\| !c.up`
+- 166: ConditionalExpression `true`
+- 166: LogicalOperator `!above \|\| c.up`
+- 172: LogicalOperator `hor.rise === null \|\| hor.set === null`
+- 172: ConditionalExpression `true`
+- 172: ConditionalExpression `true`
+- 172: EqualityOperator `hs[0] > HORIZON_THRESHOLD`
+
+## sun.ts: no coverage (4)
+
+- 57: ArithmeticOperator `tst / 4 - 180`
+- 57: ArithmeticOperator `tst * 4`
+- 62: AssignmentOperator `az += 360`
+- 63: AssignmentOperator `az -= 360`
+
+## sunshine.ts: survived (21)
+
+- 25: ConditionalExpression `false`
+- 25: ConditionalExpression `true`
+- 25: EqualityOperator `a <= 0`
+- 25: EqualityOperator `a >= 0`
+- 34: ConditionalExpression `true`
+- 47: EqualityOperator `edge >= h.upper`
+- 78: ConditionalExpression `false`
+- 78: ArrayDeclaration `["Stryker was here"]`
+- 79: ArrayDeclaration `["Stryker was here"]`
+- 82: EqualityOperator `t <= day.end`
+- 86: ConditionalExpression `true`
+- 86: EqualityOperator `edge >= 0`
+- 86: ArrayDeclaration `["Stryker was here"]`
+- 88: ConditionalExpression `true`
+- 88: ConditionalExpression `false`
+- 88: EqualityOperator `t !== day.start`
+- 96: MethodExpression `periods`
+- 96: ConditionalExpression `true`
+- 96: EqualityOperator `b - a > MIN_PERIOD_MS`
+- 96: ArithmeticOperator `b + a`
+- 110: EqualityOperator `edge < 0`
+
+## sunshine.ts: no coverage (1)
+
+- 25: AssignmentOperator `a -= 360`
+
+## terrain.ts: survived (12)
+
+- 20: Regex `/#([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})$/`
+- 20: Regex `/^#([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})/`
+- 21: ConditionalExpression `false`
+- 30: ConditionalExpression `false`
+- 30: LogicalOperator `(width !== size \|\| height !== size) && rgba.length !== ...`
+- 30: ConditionalExpression `false`
+- 30: LogicalOperator `width !== size && height !== size`
+- 30: ConditionalExpression `false`
+- 30: ConditionalExpression `false`
+- 30: ConditionalExpression `false`
+- 31: ArithmeticOperator `size / size`
+- 34: EqualityOperator `h > MIN_HEIGHT`
+
+## terrain.ts: no coverage (95)
+
+- 21: StringLiteral ````
+- 243: BlockStatement `{}`
+- 244: ArrayDeclaration `[]`
+- 244: ArithmeticOperator `(a + 0.5) / factor + 0.5`
+- 244: ArithmeticOperator `(a + 0.5) * factor`
+- 244: ArithmeticOperator `a - 0.5`
+- 244: ArithmeticOperator `Math.floor((b + 0.5) / factor - 0.5) - 1`
+- 244: ArithmeticOperator `(b + 0.5) / factor + 0.5`
+- 244: ArithmeticOperator `(b + 0.5) * factor`
+- 244: ArithmeticOperator `b - 0.5`
+- 252: BlockStatement `{}`
+- 253: ArithmeticOperator `z + zc`
+- 254: ArithmeticOperator `size / 2 ** zc`
+- 255: ArithmeticOperator `x / size`
+- 255: ArithmeticOperator `x * size + size + 1`
+- 255: ArithmeticOperator `x * size - size`
+- 255: ArithmeticOperator `x / size`
+- 256: ArithmeticOperator `y / size`
+- 256: ArithmeticOperator `y * size + size + 1`
+- 256: ArithmeticOperator `y * size - size`
+- 256: ArithmeticOperator `y / size`
+- 257: ArrayDeclaration `["Stryker was here"]`
+- 258: ArrayDeclaration `[]`
+- 258: BlockStatement `{}`
+- 259: ArrayDeclaration `[]`
+- 259: BlockStatement `{}`
+- 260: ArithmeticOperator `col * size`
+- 260: ArithmeticOperator `row * size`
+- 261: BooleanLiteral `out.includes(key)`
+- 261: ConditionalExpression `true`
+- 261: ConditionalExpression `false`
+- 261: CallExpression `;`
+- 279: BlockStatement `{}`
+- 280: ArithmeticOperator `z + zc`
+- 281: ArithmeticOperator `size / 2 ** zc`
+- 282: ArithmeticOperator `size / size`
+- 289: ConditionalExpression `false`
+- 289: EqualityOperator `i <= size`
+- 289: EqualityOperator `i >= size`
+- 289: UpdateOperator `i--`
+- 289: BlockStatement `{}`
+- 290: ArithmeticOperator `(x * size + i + 0.5) / f + 0.5`
+- 290: ArithmeticOperator `(x * size + i + 0.5) * f`
+- 290: ArithmeticOperator `x * size + i - 0.5`
+- 290: ArithmeticOperator `x * size - i`
+- 290: ArithmeticOperator `x / size`
+- 292: ArithmeticOperator `xc + c0`
+- 294: ArithmeticOperator `c0 - 1`
+- 295: ArithmeticOperator `a * size`
+- 296: ArithmeticOperator `a + colT0[i] * size`
+- 296: ArithmeticOperator `colT0[i] / size`
+- 297: ArithmeticOperator `b * size`
+- 298: ArithmeticOperator `b + colT1[i] * size`
+- 298: ArithmeticOperator `colT1[i] / size`
+- 300: ConditionalExpression `false`
+- 300: EqualityOperator `j <= size`
+- 300: EqualityOperator `j >= size`
+- 300: UpdateOperator `j--`
+- 300: BlockStatement `{}`
+- 301: ArithmeticOperator `(y * size + j + 0.5) / f + 0.5`
+- 301: ArithmeticOperator `(y * size + j + 0.5) * f`
+- 301: ArithmeticOperator `y * size + j - 0.5`
+- 301: ArithmeticOperator `y * size - j`
+- 301: ArithmeticOperator `y / size`
+- 303: ArithmeticOperator `yc + r0`
+- 305: ArithmeticOperator `r0 - 1`
+- 306: ArithmeticOperator `ra * size`
+- 307: ArithmeticOperator `rb * size`
+- 308: ArithmeticOperator `(ra - ta * size) / size`
+- 308: ArithmeticOperator `ra + ta * size`
+- 308: ArithmeticOperator `ta / size`
+- 309: ArithmeticOperator `(rb - tb * size) / size`
+- 309: ArithmeticOperator `rb + tb * size`
+- 309: ArithmeticOperator `tb / size`
+- 310: ConditionalExpression `false`
+- 310: EqualityOperator `i <= size`
+- 310: EqualityOperator `i >= size`
+- 310: UpdateOperator `i--`
+- 310: BlockStatement `{}`
+- 311: ArithmeticOperator `ia - colI0[i]`
+- 312: ArithmeticOperator `ia - colI1[i]`
+- 313: ArithmeticOperator `ib - colI0[i]`
+- 314: ArithmeticOperator `ib - colI1[i]`
+- 316: ArithmeticOperator `j * size - i`
+- 316: ArithmeticOperator `j / size`
+- 316: ArithmeticOperator `(p00 + (p10 - p00) * fx) * (1 - fy) - (p01 + (p11 - p01) ...`
+- 316: ArithmeticOperator `(p00 + (p10 - p00) * fx) / (1 - fy)`
+- 316: ArithmeticOperator `p00 - (p10 - p00) * fx`
+- 316: ArithmeticOperator `(p10 - p00) / fx`
+- 316: ArithmeticOperator `p10 + p00`
+- 316: ArithmeticOperator `1 + fy`
+- 316: ArithmeticOperator `(p01 + (p11 - p01) * fx) / fy`
+- 316: ArithmeticOperator `p01 - (p11 - p01) * fx`
+- 316: ArithmeticOperator `(p11 - p01) / fx`
+- 316: ArithmeticOperator `p11 + p01`
+
+## test-terrain.ts: survived (1)
+
+- 9: ArrowFunction `() => undefined`
+
+## test-terrain.ts: no coverage (1)
+
+- 9: ArrayDeclaration `["Stryker was here"]`
+
+## time.ts: survived (13)
+
+- 11: ConditionalExpression `true`
+- 39: ObjectLiteral `{}`
+- 44: ObjectLiteral `{}`
+- 53: ConditionalExpression `case 'weekday':`
+- 53: StringLiteral `""`
+- 84: Regex `/(\d{4})-(\d{2})-(\d{2})$/`
+- 84: Regex `/^(\d{4})-(\d{2})-(\d{2})/`
+- 85: ConditionalExpression `false`
+- 111: ConditionalExpression `false`
+- 111: ArrayDeclaration `[]`
+- 147: ArrayDeclaration `new Array()`
+- 170: EqualityOperator `minutes <= 0`
+- 170: StringLiteral `""`
+
+## time.ts: no coverage (8)
+
+- 85: StringLiteral ````
+- 96: BlockStatement `{}`
+- 98: ObjectLiteral `{}`
+- 132: BlockStatement `{}`
+- 174: BlockStatement `{}`
+- 175: ConditionalExpression `true`
+- 175: ConditionalExpression `false`
+- 175: EqualityOperator `offsetMinutes(day.start, zone) === offsetMinutes(day.end,...`
+
+## timing.ts: no coverage (28)
+
+- 3: BlockStatement `{}`
+- 4: ConditionalExpression `false`
+- 4: EqualityOperator `i <= warmups`
+- 4: EqualityOperator `i >= warmups`
+- 4: UpdateOperator `i--`
+- 4: CallExpression `;`
+- 6: ConditionalExpression `false`
+- 6: EqualityOperator `i <= Math.max(3, runs)`
+- 6: EqualityOperator `i >= Math.max(3, runs)`
+- 6: MethodExpression `Math.min(3, runs)`
+- 6: UpdateOperator `i--`
+- 6: BlockStatement `{}`
+- 8: CallExpression `;`
+- 9: MethodExpression `Math.max(best, performance.now() - t0)`
+- 9: ArithmeticOperator `performance.now() + t0`
+- 14: BlockStatement `{}`
+- 15: ConditionalExpression `false`
+- 15: EqualityOperator `i <= warmups`
+- 15: EqualityOperator `i >= warmups`
+- 15: UpdateOperator `i--`
+- 17: ConditionalExpression `false`
+- 17: EqualityOperator `i <= Math.max(3, runs)`
+- 17: EqualityOperator `i >= Math.max(3, runs)`
+- 17: MethodExpression `Math.min(3, runs)`
+- 17: UpdateOperator `i--`
+- 17: BlockStatement `{}`
+- 20: MethodExpression `Math.max(best, performance.now() - t0)`
+- 20: ArithmeticOperator `performance.now() + t0`

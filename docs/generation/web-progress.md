@@ -71,10 +71,10 @@ wrapping exact (recorded as a gap) · 6a fontsource files together + a coverage 
   step fails only on the 13 recorded conflicts.
 - Step 8 `review-and-documents` archived; roadmap complete. Generation report written.
 
-## In progress (2026-12-09 05:40 UTC)
-
-- Mutation testing of `web/src/core/` (Stryker, 3353 mutants) in a scratch copy.
+- Mutation testing of `web/src/core/` (Stryker, 3353 mutants): score 74.2 %; the mutants the
+  unit tests did not catch are in `docs/generation/web-mutants.md`.
+- Pull request #38 opened against `ccr-7ff5a91f-t1kgom`.
 
 ## Next
 
-- Add the surviving mutants to the report. Watch CI on the pull request.
+- Watch CI on the pull request. The rest is the product owner's (see the report).

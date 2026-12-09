@@ -161,12 +161,33 @@ On this container (4 workers), not on CI hardware.
 
 ## Mutation testing
 
-Answer 7a allows it: less than half of the 48 h budget was used. Stryker 10.1 mutates the 13
-files of `web/src/core/` (3353 mutants) against their Vitest unit tests, in a copy of the tree
-(the tool is not added to `web/package.json`). The three timing tests marked `(CI)` are left out
-and the test timeout is 60 s, because instrumentation slows them. The cases and scenarios, which
-test the core far more, cannot run per mutant. The run was still going when the pull request was
-opened. Its surviving mutants follow in a later commit of this file.
+Answer 7a allows it: less than half of the 48 h budget was used. Stryker 10.1 mutated the 13
+files of `web/src/core/` against their Vitest unit tests, in a copy of the tree (the tool is not
+added to `web/package.json`). The three timing tests marked `(CI)` were left out and the test
+timeout was 60 s, because instrumentation slows them. The cases and scenarios test the core far
+more, but they cannot run per mutant. The run took 93 minutes.
+
+| File | Score | Killed | Timeout | Survived | No coverage |
+|------|-------|--------|---------|----------|-------------|
+| all 13 files | 74.2 % | 1826 | 663 | 439 | 425 |
+| coords.ts | 87.9 % | 261 | 0 | 36 | 0 |
+| format.ts | 77.9 % | 105 | 1 | 25 | 5 |
+| geo.ts | 87.7 % | 128 | 7 | 11 | 8 |
+| horizon.ts | 75.6 % | 229 | 71 | 80 | 17 |
+| overlay-grid.ts | 82.2 % | 204 | 40 | 28 | 25 |
+| overlay-raster.ts | 0 % | 0 | 0 | 0 | 164 |
+| overlay-sweep.ts | 73.2 % | 361 | 348 | 190 | 69 |
+| sun.ts | 90.6 % | 126 | 125 | 22 | 4 |
+| sunshine.ts | 82.4 % | 100 | 3 | 21 | 1 |
+| terrain.ts | 70.1 % | 185 | 66 | 12 | 95 |
+| test-terrain.ts | 81.8 % | 9 | 0 | 1 | 1 |
+| time.ts | 85.1 % | 118 | 2 | 13 | 8 |
+| timing.ts | 0 % | 0 | 0 | 0 | 28 |
+
+Every mutant the unit tests did not catch is listed in `docs/generation/web-mutants.md`. No unit
+test reaches `overlay-raster.ts` (the overlay image) or `timing.ts`. The overlay cases and the
+scenarios test them. The sweep (`overlay-sweep.ts`) and the horizon have the most survivors:
+unit tests for their edge cases would catch more.
 
 ## Fresh-context review (9.6)
 
