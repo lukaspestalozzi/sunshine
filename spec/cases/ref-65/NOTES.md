@@ -9,7 +9,7 @@ oracle. The point sunshine of each cell is PSUN-2 at its sample point (with its 
 to HOR-8), evaluated with the sun position the cell used (SHADE-2).
 
 **Cells (B.7).** "Every cell is checked; for each, a runner MAY trace only the two grid azimuths
-around the sun's azimuth that PSUN-3 uses." The view has about 85 000 cells; two rays per cell
+around the sun's azimuth that DOM-25 uses." The view has about 85 000 cells; two rays per cell
 replace a full point horizon each (Appendix C.3: about 1.7 s per full point horizon on a phone).
 
 **Catches.**

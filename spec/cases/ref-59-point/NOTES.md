@@ -5,7 +5,7 @@ Interlaken, 2025-12-21 12:00 UTC+1, Europe/Zurich, on the pinned tiles of T-INT.
 **Expected values.** B.7: point state sun. Oracle: consistent with REF-60, whose sun periods are
 10:09–14:51 and 15:11–15:52 (12:00 lies well inside the first period). Exact state (B.7). The state
 follows PSUN-2: the upper edge (DOM-22) against the crosshair's horizon profile (HOR-1 to HOR-8) at
-the sun's azimuth, interpolated as PSUN-3 says.
+the sun's azimuth, interpolated as DOM-25 says.
 
 **Catches.**
 
