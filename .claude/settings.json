@@ -11,6 +11,7 @@
       "Bash(git commit:*)",
       "Bash(git switch:*)",
       "Bash(git fetch:*)",
+      "Bash(git merge:*)",
       "Bash(git worktree add:*)",
       "Bash(git worktree list:*)",
       "Bash(openspec:*)",
