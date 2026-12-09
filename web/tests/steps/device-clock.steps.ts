@@ -56,7 +56,23 @@ async function setWindow(world: any, w: number, h: number, insets: { top: number
   world.viewport = { width: w, height: h };
   if (insets) world.insets = insets;
   if (world.page && !world.page.isClosed()) {
+    // The window has its new size once the page has had its `resize` event (the browser sends it
+    // at its next rendering opportunity, which can come after a frame of the steps).
+    const changed = await world.page.evaluate(
+      ([ww, hh]: number[]) => {
+        if (window.innerWidth === ww && window.innerHeight === hh) return false;
+        (window as any).__sunshineResized = false;
+        window.addEventListener('resize', () => ((window as any).__sunshineResized = true), { once: true });
+        return true;
+      },
+      [w, h],
+    );
     await world.page.setViewportSize({ width: w, height: h });
+    if (changed) {
+      await world.page
+        .waitForFunction(() => (window as any).__sunshineResized === true, null, { timeout: 10_000 })
+        .catch(() => fail(`the page had no resize event for ${w} × ${h} pt`));
+    }
     await world.applyInsets();
     await world.afterInput();
   }

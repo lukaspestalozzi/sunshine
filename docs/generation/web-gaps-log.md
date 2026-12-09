@@ -221,3 +221,9 @@ timing step's text. For Q's review: it widens what the step does, but no expecte
   test pages on 4 cores each page runs 4 overlay workers (8 emulated cores), and the budgets fail
   by up to 25 %. With Playwright's default of 2 pages (as on CI) they passed in the runs below,
   except PERF-5 once at 1.12 (alone: about 0.85). PERF-5's ratio has no margin.
+- UI-6 `The overlay follows the visible area after a change of the window's size` (1 run): the
+  browser sends `resize` at its next rendering opportunity, which could come after the step's
+  frame, so the notice was read before the app knew the new size. The resize steps now wait for
+  the page's `resize` event (step support).
+- DEBUG-7 `No check before 3 s` (1 run): the recorded possible conflict above (the steps' clock
+  moves past 3 s while held requests start).
