@@ -1,0 +1,24 @@
+ref = "REF-83"
+description = "Point sunshine where the sun reaches only low and the tiles beyond 3 km are unavailable: unknown, not shade"
+rules = ["HOR-5", "HOR-6", "HOR-7", "DOM-26", "PSUN-2"]
+kind = "point-state"
+dem = []
+
+[input]
+lat = 46.6863
+lon = 7.8632
+sun_azimuth_deg = 310.0  # B.6: the sun's upper edge at azimuth 310° lies between -58.8° and -3.08° in the year
+upper_edge_deg = [-3.3, -12.0]
+
+[input.terrain]
+ground_m = 500.0  # eye at 501.7 m
+plain_m = 0.0
+missing = [
+  { from_m = 3000.0, to_m = 151000.0, azimuth_from_deg = 300.0, azimuth_to_deg = 320.0 },
+]
+
+[expected]
+states = ["unknown", "shade"]
+
+[tolerance]
+# none: every expected value is compared exactly

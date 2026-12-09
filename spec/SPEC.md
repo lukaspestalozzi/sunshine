@@ -1,6 +1,6 @@
 # Sunshine — Product Specification
 
-Draft 0.6. What Sunshine does, and how AI agents build its three implementations from this text.
+Draft 0.7. What Sunshine does, and how AI agents build its three implementations from this text.
 
 ## 0 How to use this spec
 
@@ -515,7 +515,7 @@ Events are astronomical (DOM-23): sea-level observer, no terrain. Tolerance: ±2
 
 Example:
 
-- A 24-hour day with a sunset at 00:02, a sunrise at 01:30 and a second sunset at 23:58 → day length 22 h 30 min (2 min + 22 h 28 min); the details show sunrise `01:30` and sunset `00:02`.
+- Tromsø, 69.6492° N, 18.9553° E, Europe/Oslo, 2025-07-27, a 24-hour day: a sunset at 00:09:34, a sunrise at 01:32:47 and a second sunset at 23:56:16 UTC+2 (NOAA's formulas, SUN-1) → day length 22 h 33 min (9 min 34 s + 22 h 23 min 29 s); the details show sunrise `01:33` and sunset `00:10`.
 
 **SUN-6 Information panel.** The map screen MUST always show the information panel for the selected location and time, with the parts of UI-18, placed as UI-14 and UI-17 specify: the date/time row (TIME-3), the state badge and the headline (PSUN-9), the time tape (TIME-8 to TIME-12), the footer row with the details toggle (SUN-7) and the progress (TIME-17), and the details (SUN-7).
 
@@ -601,7 +601,7 @@ The value MUST follow the crosshair while the map moves, without waiting for the
 
 **HOR-4 Terrain considered and its resolution.** The terrain MUST be considered from 5 m to 150 km from the observer. At distance d, the terrain height is the bilinear interpolation, at pixel centres as in ELEV-5, of zoom 14 for 5 m ≤ d < 1.5 km, zoom 12 for 1.5 km ≤ d < 6 km, zoom 11 for 6 km ≤ d < 25 km and zoom 10 for 25 km ≤ d ≤ 150 km, with the fallback of ELEV-4. Evaluating α at points along the ray at most half a pixel apart (of the zoom in use there, at the observer's latitude; ELEV-3) is the accepted approximation of the maximum.
 
-**HOR-5 Accuracy of the profile.** Any method that meets HOR-1 to HOR-8 and their tolerances is correct. Where all terrain data is available, each grid azimuth's angle MUST be within ±0.05° of the value defined by HOR-1 to HOR-4 (REF-43 to REF-45). The profile MUST be exact wherever it can decide the sun's visibility on some day of the year. At azimuths the sun never reaches, or at angles the sun never reaches at an azimuth, a profile MAY stop early and record only that the sun is always blocked there, or that terrain cannot block it there; the sunshine (section 3.6) MUST then be the same as with the full profile.
+**HOR-5 Accuracy of the profile.** Any method that meets HOR-1 to HOR-8 and their tolerances is correct. Where all terrain data is available, each grid azimuth's angle MUST be within ±0.05° of the value defined by HOR-1 to HOR-4 (REF-43 to REF-45). The profile MUST be exact wherever it can decide the sun's visibility on some day of the year. At azimuths the sun never reaches, or at angles the sun never reaches at an azimuth, a profile MAY stop early and record only that the sun is always blocked there, or that terrain cannot block it there; the sunshine (section 3.6) MUST then be the same as with the full profile, also where terrain data is unavailable (REF-83).
 
 **HOR-6 Incomplete horizon: lower bound.** A point of a ray is missing when a height its value needs lies in an unavailable tile (ELEV-4, ELEV-6). At an azimuth whose ray has missing points, the horizon MUST be incomplete unless HOR-7 makes it complete. Its angle is then a lower bound: the largest α of all available points of the ray up to 150 km, including those beyond the missing points; the ray MUST continue past missing data. The app MUST NOT assume flat terrain, a height of 0 m or any other default height in place of missing data.
 
@@ -668,7 +668,7 @@ Each time is `HH:mm` (DOM-32), rounded to the nearest minute (DOM-33), followed 
 
 Example:
 
-- 2025-03-30 in Europe/Zurich, a period from 01:00 UTC+1 to 03:30 UTC+2, selected time 12:00 UTC+2 → `Sunshine 01:00 UTC+1–03:30`.
+- Interlaken, 46.6863° N, 7.8632° E, seen from a device in America/New_York on 2025-03-09, the day its clocks go forward at 02:00 UTC-5, with a complete horizon of 0° in every direction: one period, from 00:56:09 UTC-5 to 13:22:37 UTC-4 (NOAA's formulas, SUN-1); selected time 12:00 UTC-4 → `Sunshine 00:56 UTC-5–13:23`.
 
 **PSUN-10 Headline updates.** The headline MUST update when the crosshair rests at a new location, when the selected date changes, and when the network returns after an unknown or incomplete result (HOR-10). As soon as the crosshair moves, the headline MUST show `Sunshine …` until the horizon of the new location is computed; the periods of a previous location MUST NOT be shown for the new one. A change of the date or time alone MUST NOT show `Sunshine …` (HOR-10).
 
@@ -2483,6 +2483,7 @@ Where several apply, missing heights come first, then the anchor's ground, then 
 | REF-55 | A flat plain (the plain only); the sun at azimuth 180°. Every cell of the overlay. | Every cell is sun with the upper edge at 30°, and shade at −10°. | exact state |
 | REF-56 | The lowest possible horizon: eye at most 4812 m, ground at least 1000 m below sea level, out to 150 km. Here the anchor's ground is 4810.3 m (eye 4812 m) and the plain lies at −1000 m. Azimuth 90°. | −2.80°, at 150 km. Every horizon of an eye at most 4812 m therefore lies above −2.9°. Where H is 4810 m (DOM-25), no eye is higher, so an upper edge below −3.5° is shade wherever the ground is known (SHADE-5). | ±0.01° |
 | REF-57 | Map at zoom 12 (the world is 512 × 2¹² pt wide), centre Lauterbrunnen, 46.5935° N, 7.9091° E; visible area 400 × 850 pt. | 5.25 km (5.2466) wide (13.1 m per pt). | ±1 % |
+| REF-83 | An eye high above low ground: the anchor's ground at 500 m (eye 501.7 m) and the plain at 0 m. The tiles beyond 3 km to the north-west are unavailable: missing heights at 3–151 km, 300°–320°. The sun's upper edge at −3.3°, or at −12°, at azimuth 310°, where the sun's upper edge lies between −58.8° and −3.08° in the year (−3.3° on 2025-06-13 at 21:43 UTC+2). The point. | Unknown, or shade. The horizon at 310° is incomplete: lower bound −9.51° (the plain 3 km away), upper bound 55.1°. HOR-5 lets a profile stop early at 310° only with the sunshine of the full profile: "always blocked" there, as the sun never rises above the lowest horizon that complete terrain could give, would be shade at −3.3°. | exact state |
 
 ### B.7 Sunshine on real terrain
 

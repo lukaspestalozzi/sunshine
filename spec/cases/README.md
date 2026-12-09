@@ -317,7 +317,7 @@ Computes the height bound H of DOM-25 and HOR-7 at a position. Cases: REF-52.
 
 Computes the sunshine state at the crosshair at an instant (PSUN-2, PSUN-3, DOM-26): the sun's upper
 edge (DOM-22) against the horizon of the position at the sun's azimuth. Cases: REF-50, REF-51, REF-58,
-REF-59.
+REF-59, REF-83.
 
 - Input: `lat`, `lon`; the terrain, synthetic (2.5) or from `dem` (then the profile of HOR-1 to HOR-8);
   and either `date`, `times` (array of times, 2.3) and `zone`, or a synthetic sun (2.6) with
@@ -516,3 +516,4 @@ REF-80.
 | `ref-80` | REF-80 | `distance` | – | Great-circle distances from Interlaken to the Eiger and to Eigerstrasse |
 | `ref-81` | REF-81 | `sun-periods` | T-VIG | Viganella has sun on 15 October, before its sunless season |
 | `ref-82` | REF-82 | `sun-periods` | T-VIG | Viganella has sun on 23 February, after its sunless season |
+| `ref-83` | REF-83 | `point-state` | – | Point sunshine where the sun reaches only low and the tiles beyond 3 km are unavailable: unknown, not shade |
