@@ -110,14 +110,14 @@ Then the result of the case is as expected
 
 Each platform's case runner reads every case of its platform in `spec/cases/` and `spec/extra-cases/`, computes the kind's result with the same code that the app uses, not with a copy, and compares each value within the tolerance that the case gives, and no other. A runner MAY replace the elevation source, the sun position, the horizon profile and the device's time zone with those that the case's input gives. Each case starts with empty tile caches. A case of a kind that the runner does not know fails. A generation can add cases in `spec/extra-cases/`, in the same layout, named `extra-<n>-<short-name>`, with `ref = ""` and a kind of `spec/cases/README.md`; a new kind is proposed in the generation report instead. A second agent that did not write an added case checks it against this spec. After the merge, a small follow-up change moves the added cases unchanged into `spec/cases/`.
 
-**TEST-5 Expected results are locked.** CI never updates a case or this spec. A CI job compares each pull request with its base on `main`, and fails and names the files when:
+**TEST-5 Expected results are locked.** CI never updates a case or this spec. A CI job compares each pull request with its base branch (`main`, or the branch that the product owner names for a generation), and fails and names the files when:
 
 - `spec/SPEC.md` changes, or a file in `spec/testdata/` or `spec/cases/` is added, changed or deleted;
 - a file in `spec/extra-cases/` is changed or deleted, or is added to a case that exists.
 
 A new case in `spec/extra-cases/` does not fail the job. A case that moves unchanged from `spec/extra-cases/<name>/` to `spec/cases/<name>/` (same name, same set of files, same content of every file) is no change; the job passes it and names it. The job has no way to accept a change and is not a required status check: a change of the spec or a case by the product owner fails it too, and the product owner merges knowing it. Expected values inside scenarios are not locked by this job; the product owner sees them in the diff of the specs.
 
-**TEST-6 Hermetic tests.** Tests make no request to a live server. Network, clock, device location and terrain data are simulated as the scenario states. Tests on real terrain read the pinned tiles in `spec/testdata/` and never the network.
+**TEST-6 Hermetic tests.** Tests make no request to a live server. Network, clock, device location and terrain data are simulated as the scenario states, and so is the horizon profile of every location where a scenario states it. `openspec/STEPS.md` defines how each step that waits moves the simulated clock, also while a request limit (WEB-22) or a server's pause (NET-11) holds a request back, and when a request sent during a jump of the clock counts as sent. Tests on real terrain read the pinned tiles in `spec/testdata/` and never the network.
 
 **TEST-7 Every test runs.** On each platform, every scenario and every case of that platform runs as an automated test, apart from the manual checks. Steps, values and tolerances are used exactly as written; a test MUST NOT loosen a tolerance, change an expected value or skip a step. Each run writes a report that lists every scenario and case of its platform with its result. A report check compares each report with the platform's scenarios in the feature files and its cases in `spec/cases/` and `spec/extra-cases/`, and fails on any entry that is missing, extra, skipped, pending or marked as expected to fail. Every test program of an implementation is run by a check that CI runs; a test that no check runs does not count.
 
@@ -211,7 +211,7 @@ Example:
 
 so a position on a tile border belongs to the tile east or south of it. Columns wrap around the 180° meridian: column 2^n is column 0 (REF-27). Map tiles (DOM-7) and elevation tiles (DEM tiles, DOM-8) share these keys; their servers, requests and sizes are in Appendix A.
 
-**DOM-7 Map tile zoom.** At map zoom z the map MUST show OpenTopoMap tiles of tile zoom min(17, round(z + 1)), so tile zooms 6 to 17: a 256 px tile of tile zoom n is drawn 256 pt wide at map zoom n − 1, and from map zoom 16.5 up the zoom-17 tiles are drawn enlarged. Map zoom, map tile zoom and DEM zoom (DOM-8) are three different numbers; the DEM zoom does not follow the map zoom, except for the overlay's near field (z\_v, DOM-9).
+**DOM-7 Map tile zoom.** At map zoom z the map MUST show OpenTopoMap tiles of tile zoom min(17, round(z + 1)), rounded half up (DOM-33), so tile zooms 6 to 17: a 256 px tile of tile zoom n is drawn 256 pt wide at map zoom n − 1, and from map zoom 16.5 up the zoom-17 tiles are drawn enlarged. Map zoom, map tile zoom and DEM zoom (DOM-8) are three different numbers; the DEM zoom does not follow the map zoom, except for the overlay's near field (z\_v, DOM-9).
 
 Example:
 
@@ -266,7 +266,7 @@ Example:
 
 **DOM-17 Selected day.** The selected day MUST be the interval from 00:00 of the selected date in the device's zone up to, but not including, 00:00 of the next date, on the real timeline: 24 h long, 23 h or 25 h on a daylight-saving transition day, other lengths where a zone's transitions differ (REF-22). Every per-day result uses exactly this window: the sun events and the day length (SUN-4, SUN-5), the sun periods (PSUN-6) and the steps (DOM-19).
 
-**DOM-18 UTC offsets in texts.** An offset MUST be written `UTC` when it is zero, else `UTC+H`, `UTC-H`, `UTC+H:MM` or `UTC-H:MM`, hours without a leading zero and minutes as two digits. An offset is shown only where TIME-2, SUN-8 and PSUN-9 specify.
+**DOM-18 UTC offsets in texts.** An offset MUST be written `UTC` when it is zero, else `UTC+H`, `UTC-H`, `UTC+H:MM` or `UTC-H:MM`, hours without a leading zero and minutes as two digits. An offset with seconds, as some zones had before 1972, is rounded to whole minutes, half away from zero (DOM-33): −0:44:30 → `UTC-0:45`. An offset is shown only where TIME-2, SUN-8 and PSUN-9 specify.
 
 **DOM-19 Steps of a day.** A step size s MUST be one of 5, 10, 15, 20 or 30 min. Step k of the selected day is the instant k · s after the day's start on the real timeline, for every whole k ≥ 0 with k · s below the day's length; as every allowed s divides 23, 24 and 25 h, the last step is one step before the next midnight (REF-22). A day therefore has these numbers of steps:
 
@@ -393,7 +393,7 @@ This one rule decides the crosshair (PSUN-2) and every cell (SHADE-4). Reference
 | `…` | U+2026 | a value or result being computed or requested |
 | `×` | U+00D7 | the download estimate, debug areas |
 
-**DOM-35 Examples, tolerances and budgets.** A number followed by (±x), in a rule or an example, MUST be met within x; in an example, a number or a text without a tolerance MUST match exactly. "(verified: `oracle`)" marks a value checked against an independent source (Appendix B). Performance budgets are met on the reference setup of PERF-1. "A mid-range phone" and "the reference phone" in a feature section mean the platform's reference device of PERF-1.
+**DOM-35 Examples, tolerances and budgets.** A number followed by (±x), in a rule or an example, MUST be met within x; in an example, a number or a text without a tolerance MUST match exactly. In the layout examples of section 4, a position or a size without a tolerance MUST be met within ±0.5 pt and the width of a text within ±1 pt; their line breaks MUST match exactly. "(verified: `oracle`)" marks a value checked against an independent source (Appendix B). Performance budgets are met on the reference setup of PERF-1. "A mid-range phone" and "the reference phone" in a feature section mean the platform's reference device of PERF-1.
 
 ## 3 Features
 
@@ -421,7 +421,7 @@ Example:
 
 **MAP-10 Coordinate formats.** The coordinates MUST be written as follows, with the locale-independent rules of DOM-32:
 
-- `Decimal` (default): latitude, then longitude, separated by ` ,  `. Each is the absolute value rounded half away from zero to 4 decimals, all 4 shown, then `°`, a space and the hemisphere letter `N`/`S` (latitude) or `E`/`W` (longitude), e.g. `46.6863° N, 7.8632° E`. The letter comes from the rounded value; a value that rounds to zero gets `N` or `E`.
+- `Decimal` (default): latitude, then longitude, separated by a comma and a space (`, `). Each is the absolute value rounded half away from zero to 4 decimals, all 4 shown, then `°`, a space and the hemisphere letter `N`/`S` (latitude) or `E`/`W` (longitude), e.g. `46.6863° N, 7.8632° E`. The letter comes from the rounded value; a value that rounds to zero gets `N` or `E`.
 - `Degrees, minutes, seconds`: each value rounded half away from zero to whole tenths of an arcsecond, written as whole degrees, `°`, minutes as two digits, `′`, seconds as two digits, a dot and one decimal, `″`, a space and the hemisphere letter, e.g. `46°49′05.5″ N, 8°13′39.0″ E` (REF-77). Seconds that round to 60.0 carry into the minutes, and minutes that reach 60 into the degrees. A value that rounds to zero gets `N` or `E`.
 - `Swiss grid LV95`: easting E and northing N in whole metres, rounded half up, each with `'` as thousands separator, written `E, N`, e.g. `2'632'479, 1'170'652` (REF-73). They MUST be computed with swisstopo's approximate formulas for WGS84 → LV95 (REF-72), with φ, λ the latitude and longitude in decimal degrees:
   - φ′ = (3600 · φ − 169 028.66) / 10 000 and λ′ = (3600 · λ − 26 782.5) / 10 000;
@@ -656,9 +656,9 @@ Reference values: REF-21, REF-22.
 
 **PSUN-8 Accuracy of the sun periods.** Each period boundary MUST be within 5 min of the reference result. The reference result uses the same definitions (HOR-1 to HOR-7, PSUN-2, PSUN-3, PSUN-5 to PSUN-7, DOM-23) and the sun model of DOM-21 and DOM-22, with the sun position computed exactly by the formulas of the NOAA algorithm that SUN-1 names, in UTC without ΔT, not by any model within the tolerance of DOM-20. It is evaluated on reference data: zoom 14 from 5 m up to 3 km, zoom 13 up to 10 km, zoom 12 up to 30 km, zoom 11 up to 80 km and zoom 10 up to 150 km, each band including its start and excluding its end; the last band ends with a point at 150 km. In each band the points lie half a pixel of the band's zoom apart, at the observer's latitude (ELEV-3), starting at the band's start. The profile has 3600 azimuths, k × 0.1° for k = 0 to 3599, and is taken between them as PSUN-3 says. The app's result differs from it only in the data resolution, the azimuth grid and, within the tolerance of DOM-20, the sun position. The two results MUST have the same periods, except that a period shorter than 5 min in either result MAY be absent from the other, and a gap of shade shorter than 5 min in either result MAY be absent from the other (one period of one result then matches two of the other). Reference values: REF-60 to REF-63, REF-67 to REF-71, REF-81, REF-82.
 
-**PSUN-9 Sunshine headline.** The information panel MUST show the sun periods of the crosshair on the selected day as its headline: ` Sunshine  ` followed by
+**PSUN-9 Sunshine headline.** The information panel MUST show the sun periods of the crosshair on the selected day as its headline: `Sunshine` and a space, followed by
 
-- all periods in chronological order, each as `<start>–<end>`, separated by ` ,  ` (comma and space), e.g. `Sunshine 10:09–14:51, 15:11–15:52`;
+- all periods in chronological order, each as `<start>–<end>`, separated by a comma and a space (`, `), e.g. `Sunshine 10:09–14:51, 15:11–15:52`;
 - `all day` when one period covers the whole selected day, from its start to its end (also on a day whose UTC offset changes);
 - `none this day` when there is no period;
 - `…` while the horizon is being computed;
@@ -745,9 +745,9 @@ An overlay kept or borrowed meanwhile is drawn at the current map scale, so its 
 - **Leaving the app** MUST NOT discard computed steps. The computation continues in the background as far as the platform allows, and on return it resumes with the steps not computed yet (AND-8, IOS-7, WEB-8).
 - **Progress:** the time tape's strip and its percentage show which steps are computed (TIME-14, TIME-17).
 
-**SHADE-13 Computed days kept.** The app MUST keep computed days, also partly computed ones, while it runs, each for its visible area, date and resolution (cell size and step). A visible area is the same only as DOM-13 defines; after a camera move SHADE-14 applies. When a kept day is selected again, its computed steps MUST be shown without being computed again (PERF-11), and only its missing steps are computed, the selected time first. When the app drops days to stay within its memory budget, beyond the minimum that PERF-11 requires, it MUST drop the least recently used first and never the day being shown. A kept day with unknown cells MUST be computed anew when it is selected while the network is available, and after a reconnect while it is shown. Kept days need not survive an app restart.
+**SHADE-13 Computed days kept.** The app MUST keep computed days, also partly computed ones, while it runs, each for its visible area, date and resolution (cell size and step). A visible area is the same only as DOM-13 defines; after a camera move SHADE-14 applies. When a kept day is selected again, its computed steps MUST be shown without being computed again (PERF-11), and only its missing steps are computed, the selected time first. When the app drops days to stay within its memory budget, beyond the minimum that PERF-11 requires, it MUST drop the least recently used first and never the day being shown. A kept day with unknown cells MUST be computed anew when it is selected while the network is available, and after a reconnect while it is shown; a tile that failed for it is requested again only as NET-10 allows. Kept days need not survive an app restart.
 
-**SHADE-14 Reusing results after a camera move.** When the camera rests on a new visible area that overlaps the area of a kept day of the same date and resolution, the app SHOULD compute, at each step that kept day has, only the parts of the new area it does not cover, and show the kept day's cells in the rest. Reused cells MUST meet every requirement of 3.7 for the new area, with two allowances: their sun position is that of their own computed area (SHADE-2), and their data resolution is that of the map zoom they were computed for. Results computed at a lower map zoom (before the user zoomed in) MUST NOT be reused; results from the same map zoom or up to one level higher (the user zoomed out) SHOULD be reused. While the network is available, results with unknown cells MUST NOT be reused. Every step of the new day MUST cover the whole new visible area, without gaps or doubled tint where reused and new parts meet; a shadow edge crossing that seam stays continuous to within one cell. Budget: PERF-10. The debug box shows the share of the area taken from an earlier day (DEBUG-6, `Reused`).
+**SHADE-14 Reusing results after a camera move.** When the camera rests on a new visible area that overlaps the area of a kept day of the same date, resolution and map zoom, the app MUST compute, at each step that kept day has, only the parts of the new area it does not cover, and show the kept day's cells in the rest. Reused cells MUST meet every requirement of 3.7 for the new area, with two allowances: their sun position is that of their own computed area (SHADE-2), and their data resolution is that of the map zoom they were computed for. Where a kept day covers less than a quarter of the new area, or a step of it was already combined from two earlier days, the app MAY compute that step whole instead (C.3). Results computed at a lower map zoom (before the user zoomed in) MUST NOT be reused; results from up to one level higher (the user zoomed out) SHOULD be reused in the same way. While the network is available, results with unknown cells MUST NOT be reused. Every step of the new day MUST cover the whole new visible area, without gaps or doubled tint where reused and new parts meet; a shadow edge crossing that seam stays continuous to within one cell. Budget: PERF-10. The debug box shows the share of the area taken from an earlier day (DEBUG-6, `Reused`).
 
 **SHADE-15 Shade resolution.** The overlay MUST use the cell size and step of the `Shade resolution` selected at the time (SET-10):
 
@@ -840,19 +840,20 @@ The values of a 400 × 850 pt view at zoom 11 around Lauterbrunnen are among App
 
 **LOC-2 Button states.** The button MUST show which of three states it is in, with the icons of UI-37:
 
-- **idle**: no fresh position (LOC-12) is known and the user is not waiting for one, or a tap found location switched off on the device (LOC-3). The idle icon, fully opaque. The button is idle at launch.
+- **idle**: no fresh position (LOC-12) is known and the user is not waiting for one, or a tap found location switched off on the device, or location access was found withdrawn (LOC-3). The idle icon, fully opaque. The button is idle at launch.
 - **waiting**: the user tapped the button while no fresh position was known (LOC-14). The idle icon, pulsing as UI-37 and UI-52 specify.
-- **ready**: a fresh position is known, and no tap found location switched off since it arrived (LOC-3). The ready icon, fully opaque.
+- **ready**: a fresh position is known, and since it arrived no tap found location switched off and access was not found withdrawn (LOC-3). The ready icon, fully opaque.
 
 **LOC-3 State changes.** The button's state MUST change only as in this table; the actions happen in the order listed. "Access allowed" means precise or approximate access.
 
 | Event | From idle | From waiting | From ready |
 | --- | --- | --- | --- |
-| Tap, access not allowed | ask for access (LOC-4); stays idle | ask; stays waiting | ask; stays ready |
+| Tap, access not allowed | ask for access (LOC-4); stays idle | ask; idle (access withdrawn) | ask; idle (access withdrawn) |
 | Tap, access allowed, location switched off on the device | switched-off notice (LOC-10); idle | switched-off notice; idle | switched-off notice; idle |
 | Tap, access allowed, location on | waiting | idle | centre the map (LOC-13); stays ready |
 | A fresh position arrives | ready | ready | ready |
 | The position turns old (LOC-12) | idle | stays waiting | idle |
+| Access found withdrawn, when it is read (LOC-7) | the dot removed (LOC-11), no notice; stays idle | the dot removed, no notice; idle | the dot removed, no notice; idle |
 
 LOC-5 handles the answer to an access request; LOC-9 adds a notice to taps under approximate access.
 
@@ -870,19 +871,19 @@ While access is refused for good, every tap MUST show that notice again (the pla
 
 **LOC-7 Access changed outside the app.** The app MUST read the current location access at each tap of the location button and each time it returns to the foreground. When the user allowed access in the system settings meanwhile, the position dot MUST appear once a position arrives, without a further tap, and the note of SET-8 MUST disappear.
 
-**LOC-8 Notices.** The notices of this section MUST be shown as UI-22 specifies. Each has one text and the button `Settings`. A notice MUST disappear when its button is tapped, when it is swiped away sideways, or 10 s (±1 s) after it appeared; while the platform's screen reader is on, it stays until its button is tapped, it is swiped away or another notice replaces it (WCAG 2.2.1). A new notice MUST replace the one shown instead of waiting behind it.
+**LOC-8 Notices.** The notices of this section MUST be shown as UI-22 specifies. Each has one text and the button `Settings`. A notice MUST disappear when its button is tapped, when it is swiped away sideways, or 10 s (±1 s) after it appeared; while the platform's screen reader is on, it stays until its button is tapped, it is swiped away or another notice replaces it (WCAG 2.2.1). A new notice MUST replace the one shown instead of waiting behind it. Web: a browser does not report a screen reader, so the website keeps the 10 s limit; its notices have no button (WEB-13) and are announced as status messages (UI-46).
 
 **LOC-9 Approximate location.** When only approximate access is allowed, the dot and its accuracy circle MUST be drawn as for any position, with the accuracy the device reports. Each tap of the location button with location on MUST then also show the notice `Approximate location only. Allow precise location for your exact position.`, after the centring when the button is ready; its `Settings` opens the app's page in the system settings.
 
 **LOC-10 Location switched off.** When access is allowed, location is switched off on the device and the user taps the location button, the app MUST show the notice `Location is switched off.`, whose `Settings` opens the device's location settings. The button MUST turn or stay idle, and the map MUST NOT move. A dot already shown stays and turns old (LOC-12), as no fresh position arrives.
 
-**LOC-11 Position dot.** While location access is allowed and the map screen is visible, the map MUST show the device's latest position as a dot at that position (±0.0001°), with a translucent circle around it whose radius is the position's reported horizontal accuracy (±10 %). A position whose accuracy is not reported MUST be drawn without a circle. Before any position is known, no dot MUST be drawn. A fresh position MUST be drawn in red, an old one in grey (LOC-12), in the colours of UI-34 and the stacking order of UI-11. The dot MUST NOT show a direction (no heading arrow, no compass).
+**LOC-11 Position dot.** While location access is allowed and the map screen is visible, the map MUST show the device's latest position as a dot at that position (±0.0001°), with a translucent circle around it whose radius is the position's reported horizontal accuracy (±10 %). A position whose accuracy is not reported MUST be drawn without a circle (apps only: browsers always report an accuracy). Before any position is known, no dot MUST be drawn. A fresh position MUST be drawn in red, an old one in grey (LOC-12), in the colours of UI-34 and the stacking order of UI-11. The dot MUST NOT show a direction (no heading arrow, no compass).
 
 **LOC-12 Fresh and old positions.** A position is **fresh** when it was received while the map screen was visible, at most 30 s (±1 s) ago. Any other position is **old**: the device's last known position from before the map screen was shown (app launch, or return from a page), or a position received more than 30 s ago. The next fresh position MUST turn the dot back to red, at the new position. Time in the background MUST NOT make a position old: a position that was fresh when the app went to the background is still fresh when the map screen returns, and turns old at the latest 30 s (±1 s) after the return unless a new position arrives first.
 
 **LOC-13 Centre on the position.** A tap of the location button in the ready state MUST move the map so that its centre is the latest fresh position (±0.0001°), keeping the zoom level (±0.01). The move happens at once (UI-52). Apart from such a tap, the map MUST move to the position only once after launch when `Start at` is `My location` (MAP-5); a new position MUST never move the map by itself.
 
-**LOC-14 Wait for a position.** The waiting state (LOC-3) MUST last without a time limit and without a timeout message until a fresh position arrives; the button then shows ready, and the map MUST NOT move (a second tap centres it). A tap that ends the waiting MUST NOT move the map; position updates continue and the dot is still drawn. The waiting state MUST survive rotations and page visits (UI-3, UI-6).
+**LOC-14 Wait for a position.** The waiting state (LOC-3) MUST last without a time limit and without a timeout message until a fresh position arrives; the button then shows ready, and the map MUST NOT move (a second tap centres it). A tap that ends the waiting MUST NOT move the map; position updates continue and the dot is still drawn. Location access found withdrawn also ends it (LOC-3). The waiting state MUST survive rotations and page visits (UI-3, UI-6).
 
 **LOC-15 Updates only while visible.** The app MUST receive position updates only while the map screen is visible, at most one per second, requested at the platform's highest accuracy (satellite positioning, plus network-based positions when available). It MUST stop them when the app goes to the background, when the screen turns off and when a page (Settings, Offline, Search) replaces the map, and MUST resume them when the map screen is visible again. Positions MUST also be received without any network connection (satellite positioning alone).
 
@@ -912,9 +913,9 @@ Each change MUST cancel the handling of the previous one, including a request in
 | Field empty or only spaces | none | `Offline · showing saved places` when offline, else none | no |
 | Coordinates | the coordinates entry | `Offline · showing saved places` when offline, else none | no |
 | Name text, right after the change | saved matches | `Offline · showing saved places` when offline, else none | only when offline and there is no saved match |
-| Online, 3 characters or more, 300 ms after the change, reusable saved answer | the saved answer's entries | none | when the answer has no entries |
+| Online, 3 characters or more, 300 ms after the change, reusable saved answer | the saved answer's entries | none | when the answer has no entries (no result left after SRCH-11) |
 | Online, request in progress | saved matches | `Searching…` | no |
-| Request answered | the answer's entries | none | when the answer has no entries |
+| Request answered | the answer's entries | none | when the answer has no entries (no result left after SRCH-11) |
 | Request failed (NET-6, NET-9) | saved matches | `Search unavailable · showing saved places` | when there is no saved match |
 
 **SRCH-8 Request form.** A request MUST be an HTTPS GET of `https://photon.komoot.io/api/?q=<text>&lat=<lat>&lon=<lon>&limit=10`, with no other parameters (no language):
@@ -939,7 +940,7 @@ Examples:
 - `osm_key` with `_` replaced by spaces when `osm_value` is `yes`;
 - `osm_value` with `_` replaced by spaces.
 
-**SRCH-14 Second line.** An entry's second line MUST be its type label, then `·` and its place, region and country code joined by ` ,  `, each left out when missing; the label alone when all three are missing. The place is the result's `city`, else its `county`; the region is its `state`; the country code is its `countrycode` (two letters, as Photon gives it).
+**SRCH-14 Second line.** An entry's second line MUST be its type label, then `·` and its place, region and country code joined by a comma and a space (`, `), each left out when missing; the label alone when all three are missing. The place is the result's `city`, else its `county`; the region is its `state`; the country code is its `countrycode` (two letters, as Photon gives it).
 
 Example: the Eiger (`natural=peak`, city Grindelwald, state Bern/Berne, country code CH) → `peak · Grindelwald, Bern/Berne, CH`.
 
@@ -1161,7 +1162,7 @@ The sources are: `kept`, still held from the previous grid of an overlapping are
 
 Example: after a half-screen pan whose earlier day covers half of the new area → `Reused 50 %` (±2 %).
 
-**DEBUG-7 Agreement check.** While `Agreement check` is on, 3 s after a `Sun & shade` overlay is shown and as long as it stays shown, the app MUST check 50 of its cells, chosen at random over its area, against the point tracer: the sunshine at an instant (sun, shade or unknown) at the cell's sample point, at the overlay's time, with the sun position of the centre of the area that cell was computed for, is compared with the cell's state. A cell whose horizon profile cannot be computed is skipped. The line MUST read `Agreement …` while checking, then `Agreement <a> of <n> cells (<p> %)`, where `<n>` ≤ 50 is the number of cells checked, `<a>` how many agree, and `<p>` = a × 100 / n rounded down (`0 %` when n = 0). A newer overlay, switching the overlay off or switching the check off MUST cancel a running check, leaving `Agreement –`, never `Agreement …`. Otherwise the line keeps the last result until the next check starts. The check MUST run in the background. Its horizon profiles MUST NOT change the `Horizon` lines nor the selected location's values.
+**DEBUG-7 Agreement check.** While `Agreement check` is on, 3 s after a `Sun & shade` overlay is shown and as long as it stays shown, the app MUST check 50 of its cells, chosen at random over its area, against the point tracer: the sunshine at an instant (sun, shade or unknown) at the cell's sample point, at the overlay's time, with the sun position of the centre of the area that cell was computed for, is compared with the cell's state. A check starts 3 s after the later of the overlay being shown and the check being switched on, while both hold; returning to the map screen from a page does not start a new check of the same overlay. A cell whose horizon profile cannot be computed is skipped. The line MUST read `Agreement …` while checking, then `Agreement <a> of <n> cells (<p> %)`, where `<n>` ≤ 50 is the number of cells checked, `<a>` how many agree, and `<p>` = a × 100 / n rounded down (`0 %` when n = 0). A newer overlay, switching the overlay off or switching the check off MUST cancel a running check, leaving `Agreement –`, never `Agreement …`. Otherwise the line keeps the last result until the next check starts. The check MUST run in the background. Its horizon profiles MUST NOT change the `Horizon` lines nor the selected location's values.
 
 Example: 49 of 50 cells agree → `Agreement 49 of 50 cells (98 %)`.
 
@@ -1233,7 +1234,7 @@ Each page fills the whole window and replaces the map screen while it is shown; 
 - **Floating shadow:** #3314202B (Ink at 20 % opacity), offset 0 pt horizontally and 2 pt down, blur radius 8 pt.
 - **Docked shadow:** #2914202B (Ink at 16 % opacity), offset 0 pt horizontally and 2 pt up, blur radius 12 pt.
 
-A shadow is drawn outside its element and is not part of the element's size or touch box. Pages and dialogs have no shadows except the platform's own dialog shadow.
+A shadow is drawn outside its element and is not part of the element's size or touch box. A blur radius is that of CSS `box-shadow`: a Gaussian blur whose standard deviation is half the radius, on every platform. Pages and dialogs have no shadows except the platform's own dialog shadow.
 
 **UI-13 Layouts.** The map screen MUST use the **compact layout** (UI-14) when the window is in portrait (w ≤ h) and w < 600 pt, and in every window in which W < 240 pt or Wr < 240 pt (W and Wr as UI-17 defines them); it MUST use the **wide layout** (UI-17) in every other window. The layout MUST be chosen again at every change of the window's size (UI-6).
 
@@ -1333,8 +1334,8 @@ Lengths at the default text size, in the layouts of UI-14 and UI-17:
 
 Examples (sun line lengths in UI-16):
 
-- 800 × 360: the panel's inner width is 328 pt; cases (a) and (b) span y 132–352 and 110–352. At launch (`Off`, online, case (b)) the attribution card has y 64–102 left, 38 of its 64 pt, and scrolls its content. With the offline notice (y 64–94) the card keeps its minimum of 32 pt (y 102–134) and the panel takes y 142–352, 210 pt, scrolling its content by 32 pt.
-- 732 × 412 with L = 48 pt: the coordinates get 166 pt, so `Decimal` and `Swiss grid LV95` fit on one line and degrees, minutes, seconds wrap after the comma within the 48 pt pill (widths in UI-24). The offline notice is 48 pt tall (UI-44). The panel's inner width is 246 pt: the date/time row needs two lines (UI-18) and the headline `Sunshine 10:09–14:51, 15:11–15:52` three lines (`Sunshine`, `10:09–14:51,`, `15:11–15:52`), so the panel is 315 pt tall and spans y 89–404. At launch the attribution card (four lines, 80 pt) gets only y 64–81, so it keeps its minimum of 32 pt (y 64–96) and the panel takes y 104–404, scrolling its content by 15 pt.
+- 800 × 360: the panel's inner width is 328 pt; cases (a) and (b) span y 132–352 and 110–352. At a launch after the first-run hint was dismissed (`Off`, online, case (b)) the attribution card has y 64–102 left, 38 of its 64 pt, and scrolls its content. With the offline notice (y 64–94) the card keeps its minimum of 32 pt (y 102–134) and the panel takes y 142–352, 210 pt, scrolling its content by 32 pt. At a launch with the first-run hint (MAP-14; `Off`, online, case (b)) the hint keeps its minimum of 42 pt (y 64–106) and the panel takes y 114–352, 238 pt, scrolling its content by 4 pt; with the offline notice the hint spans y 102–144 and the panel y 152–352, 200 pt, scrolling its content by 42 pt.
+- 732 × 412 with L = 48 pt: the coordinates get 166 pt, so `Decimal` and `Swiss grid LV95` fit on one line and degrees, minutes, seconds wrap after the comma within the 48 pt pill (widths in UI-24). The offline notice is 48 pt tall (UI-44). The panel's inner width is 246 pt: the date/time row needs two lines (UI-18) and the headline `Sunshine 10:09–14:51, 15:11–15:52` three lines (`Sunshine`, `10:09–14:51,`, `15:11–15:52`), so the panel is 315 pt tall and spans y 89–404. At a launch after the first-run hint was dismissed the attribution card (four lines, 80 pt) gets only y 64–81, so it keeps its minimum of 32 pt (y 64–96) and the panel takes y 104–404, scrolling its content by 15 pt. At a launch with the first-run hint (MAP-14) the hint (198 pt, UI-20) keeps its minimum of 42 pt (y 64–106) and the panel takes y 114–404, scrolling its content by 25 pt.
 - 1280 × 800: the first-run hint (164 pt) spans y 64–228 above the panel (y 550–792).
 - 820 × 1180: row 1 and the toggle span y 32–80.
 
@@ -1386,7 +1387,7 @@ Examples:
 | Strip | 4 pt to 28 pt | coloured per step (UI-34); a 1 pt Paper line where two runs of different states meet; a 1 pt Outline border |
 | Hour ticks | 28 pt to 34 pt | 1.5 pt wide, Slate |
 | Hour labels (TIME-9) | tops at 36 pt | Small Slate, each centred on its tick |
-| Needle | 0 pt to 34 pt | 3 pt wide, Ink, at the tape's horizontal centre, drawn above the strip and the ticks and not crossing the hour labels; a Sun circle 10 pt across with a 1.5 pt Ink edge centred on its top end |
+| Needle | 0 pt to 34 pt | 3 pt wide, Ink, at the tape's horizontal centre, drawn above the strip and the ticks and not crossing the hour labels; a Sun circle 10 pt across with a 1.5 pt Ink edge centred on its top end and drawn above the needle |
 
 The tape's visible ends have 6 pt corners, and the moving content is clipped to them. The scale is 70 pt per hour (±1 pt), so a tape 328 pt wide (360 pt window) shows 4 h 41 min of the day, 2 h 20 min on each side of the needle. The strip, ticks and labels move under the fixed needle. Beyond the selected day's first and last step the tape shows the panel's Paper. The tape's behaviour is in TIME-8 to TIME-17.
 
@@ -1401,7 +1402,7 @@ At the default text size its height is 12 + 18 × (text lines) + 8 + 16 × (attr
 Examples:
 
 - 360 × 800 (inner width 320 pt): the text takes two lines, `Drag the map or tap a point to place the crosshair.` and `Drag the timeline to change the time.`; the attribution three lines; the hint is 164 pt tall and spans y 144–308 below the toggle; `Got it` spans x 277.3–340, y 256–296.
-- 732 × 412 with L = 48 pt (inner width 254 pt): the text takes three lines and the attribution four; the hint is 198 pt tall and takes the room left above the panel (UI-17).
+- 732 × 412 with L = 48 pt (inner width 254 pt): the text takes three lines and the attribution four; the hint is 198 pt tall and keeps only its minimum of 42 pt above the panel (UI-17).
 
 **UI-21 Debug box.** The debug box (DEBUG-2) MUST be the last item of the top column (compact layout) or of the left column's top group (wide layout), as UI-12 specifies. It is as wide as its longest line, at most the column; longer lines wrap. Its height is at most the room UI-14 or UI-17 leaves: lines that do not fit are cut off at the bottom, the box does not scroll, and when not even one line fits (6 + 16 + 6 = 28 pt) the box is not shown. It MUST NOT cover the crosshair, the information panel, the buttons, the toggle or the status card. Its lines are specified in DEBUG-3 to DEBUG-7.
 
@@ -1447,7 +1448,7 @@ Examples:
 
 - 360 × 800 (inner width 320 pt) → three lines, `Map data: © OpenStreetMap contributors, SRTM |` (273.8 pt), `Map style: © OpenTopoMap (CC-BY-SA)` and `Elevation: © Mapterhorn and its sources`; the card is 64 pt tall and spans y 144–208 at launch.
 - 732 × 412 with L = 48 pt (inner width 254 pt) → `Map data: © OpenStreetMap contributors,`, `SRTM |`, `Map style: © OpenTopoMap (CC-BY-SA)`, `Elevation: © Mapterhorn and its sources`; the card is 80 pt tall.
-- A compact window at least 536 pt wide (inner width at least 496 pt) → the first line fits whole, and the card is 48 pt tall.
+- A compact window at least 536 pt wide (inner width at least 496 pt) → the first line, 495.3 pt wide, fits whole, and the card is 48 pt tall.
 
 **UI-51 State badge.** The state badge (SUN-6) MUST be a fully rounded pill 28 pt tall, its text in Badge, centred, and as wide as the badge would be for `Unknown` at the same text size (`Unknown` plus 10 pt padding on each side, 79.5 pt at the default text size). Its colours:
 
@@ -1564,9 +1565,9 @@ Examples:
 - `Overlay opacity` 60 %, an unknown stripe over a white map pixel → #A3AAB1 (±2 per channel); between the stripes the pixel stays white.
 - `Overlay opacity` 30 %, a shade cell over a white map pixel → #C4D1E0 (±2 per channel).
 
-**UI-35 Unknown hatching.** Wherever the app shows "unknown" graphically, it MUST use one hatching pattern: diagonal stripes in Hatch rising to the right, from lower left to upper right. Measured along a horizontal line, each stripe is 2 pt wide and stripes repeat every 8 pt, so they rise at 45°. On the overlay, the point at (x, y) pt from the overlay's top-left (north-west) corner, x towards the east and y towards the south, is on a stripe when (⌊x⌋ + ⌊y⌋) mod 8 < 2, drawn at one pixel per pt (SHADE-8). On the tape's strip the same formula is measured from the top-left corner of the day's first step, so the stripes continue from one step to the next and move with the strip. A swatch measures it from its own top-left corner.
+**UI-35 Unknown hatching.** Wherever the app shows "unknown" graphically, it MUST use one hatching pattern: diagonal stripes in Hatch rising to the right, from lower left to upper right. Measured along a horizontal line, each stripe is 2 pt wide and stripes repeat every 8 pt, so they rise at 45°. On the overlay, the point at (x, y) pt from the top-left (north-west) corner of the visible area it was computed for (DOM-13), x towards the east and y towards the south, is on a stripe when (⌊x⌋ + ⌊y⌋) mod 8 < 2, drawn at one pixel per pt (SHADE-8). On the tape's strip the same formula is measured from the top-left corner of the day's first step, so the stripes continue from one step to the next and move with the strip. A swatch measures it from its own top-left corner.
 
-Example: on the overlay, the points (0, 0), (1, 0) and (7, 1) are on a stripe; (2, 0) and (3, 3) are not.
+Example: on the overlay, and in a swatch, where they lie outside its 4 pt corners, the points (4.5, 4.5), (5.5, 4.5) and (3.5, 5.5) are on a stripe; (6.5, 4.5) and (7.5, 7.5) are not.
 
 **UI-36 Typography.** Every text MUST use the typeface Atkinson Hyperlegible Next (Braille Institute, SIL Open Font License 1.1, variable, weights 200–800), and the debug box Atkinson Hyperlegible Mono, both shipped with each implementation (Web: served from the site's own origin, WEB-6), on every platform; no system font is used. They are credited in the About section (ABOUT-2). Texts use these roles at the default text size:
 
@@ -1587,6 +1588,7 @@ Example: on the overlay, the points (0, 0), (1, 0) and (7, 1) are on a stripe; (
 - No text is smaller than 12 pt at the default text size. No label is written in capitals only. Figures are the font's default figures.
 - The bundled font files MUST include every character the texts of this specification use, among them − U+2212, … U+2026, · U+00B7, © U+00A9, ° U+00B0, ’ U+2019, – U+2013 and × U+00D7. Font subsets that omit some of them MUST NOT be used.
 - Where the typeface lacks a character, the platform's fallback font draws it at the same size, and the text itself is never altered. Atkinson Hyperlegible Next and Mono as distributed by Google Fonts lack ′ U+2032 and ″ U+2033 of degrees, minutes, seconds coordinates (MAP-10) (checked 2026-12-05 on their font files), so these two come from the fallback font, e.g. in `46°41′10.7″ N, 7°51′47.5″ E`.
+- The widths and line breaks of texts in this specification are those of the font's unrounded advance widths; an implementation lays its texts out with them, not with advances rounded to whole pixels (on the web: C.7).
 
 **UI-37 Icons.** Every icon of the app MUST be Material Symbols Rounded, weight 500, fill 0, grade 0, 24 × 24 pt unless stated, shipped with each implementation (Web: WEB-6), on every platform, never the platform's own symbols. They are credited in the About section (ABOUT-2). They are Ink; on a Sun fill Ink, and on a Shade, Night or Ink fill Paper.
 
@@ -1673,6 +1675,7 @@ Examples:
 | Search icon of the search pill, read together with the coordinates | `Search places` |
 | Details toggle | `Show details` or `Hide details` (SUN-7) |
 | Time tape | `Timeline`, with its state and the actions `Earlier` and `Later` (TIME-12) |
+| Sliders (SET-9, UI-29) | the label of their entry, such as `Overlay opacity`, with the value that their entry shows, such as `60 %` |
 | Back arrows (UI-26, UI-31) | `Back` |
 | Search field's clear button | `Clear` |
 | Region delete button | `Delete region` (OFF-17) |
@@ -1681,7 +1684,7 @@ The toggle MUST be announced as one group from which a single option is chosen; 
 
 Status messages MUST be announced by screen readers when they appear or change, politely (after the current speech) and without moving the focus: the offline notice and the website's request-limit notice (MAP-12), the status card's notice (SHADE-10), the location notices (LOC-8), `Added to the list below.` (OFF-12), the Search page's notices and changes of its results count (SRCH-3), and the results of `Clear browsed tiles` and `Clear saved places` (SET-14, SRCH-29). The strip's progress (TIME-17) and the state badge are not announced on change; they are read when the user reaches them.
 
-The map MUST offer screen readers the actions `Zoom in` and `Zoom out` (one zoom level about the map's centre, within MAP-1's limits), so that zooming needs no multi-finger gesture (WCAG 2.5.1).
+The map MUST offer screen readers the actions `Zoom in` and `Zoom out` (one zoom level about the map's centre, within MAP-1's limits), so that zooming needs no multi-finger gesture (WCAG 2.5.1). Web: the time tape is a slider whose value text is its state, the selected time (TIME-12), and whose `Earlier` and `Later` are the Left and Right arrow keys; the focusable map offers `Zoom in` and `Zoom out` as its `+` and `-` keys, named in its `aria-keyshortcuts` (WEB-11).
 
 **UI-47 Text size.** Texts MUST follow the platform's text size setting. Elements that hold text grow to fit it: the pill and the headline wrap (the coordinates after the comma), the toggle's labels wrap between words and the toggle grows, the chips and rows grow, the date/time row takes further lines (UI-18), and the details, entries and results wrap. Line heights follow UI-36's rule, and the tape is 40 pt plus the line height of Small. No text is cut off, except the debug box's lower lines (UI-21); content that does not fit scrolls (UI-14, UI-17). Web: no text is cut off or overlaps when the user's style sheet sets line height to 1.5 times the font size, spacing after paragraphs to 2 times, letter spacing to 0.12 times and word spacing to 0.16 times the font size (WCAG 1.4.12). Sizes in pt of non-text elements do not change with the text size: the buttons' 48 pt, the attribution button's circle, the crosshair, the sun line, the tape's strip and its 70 pt per hour. The fit statements of UI-18, UI-23 and UI-24 are required at the default text size.
 
@@ -1784,7 +1787,7 @@ Search page:
 | --- | --- |
 | The time tape's strip | the state of each step of the selected day (`sun`, `shade`, `night`, `unknown` or `not computed`) with the step's time |
 | The sun line | its style (`solid`, `dashed` or `dotted`), its azimuth in degrees and its length in pt |
-| The state badge | its state (`sun`, `shade`, `night`, `unknown` or `not computed`) |
+| The state badge | the state that its text shows (SUN-6): `sun`, `shade`, `night`, `unknown` or `not computed` for `Sun`, `Shade`, `Night`, `Unknown` or `…` |
 | The position dot | whether its position is fresh or old |
 
 ## 5 Non-functional requirements
@@ -1798,7 +1801,7 @@ Examples:
 - The Android app with version name `0.1.0` requests a map tile, an elevation tile, or Photon's answer for `eiger` → each request's User-Agent header is exactly `Sunshine/0.1.0 (Android; com.sunshine.app)`.
 - The iOS app with version `0.1.0` and bundle identifier `com.sunshine.app` requests a map tile → its User-Agent header is exactly `Sunshine/0.1.0 (iOS; com.sunshine.app)`.
 
-**NET-2 Website identification.** A page cannot set the User-Agent, so the website MUST let the browser identify it by the `Referer` and `Origin` request headers, which name the website's origin: it MUST NOT suppress them, for example with a `no-referrer` referrer policy on its pages or on requests to the servers of NET-3. It MUST NOT add custom request headers to tile or Photon requests, which would require a cross-origin preflight that the servers may refuse.
+**NET-2 Website identification.** A page cannot set the User-Agent, so the website MUST let the browser identify it by the `Referer` request header, on every request, and the `Origin` header, where the browser sends it; both name the website's origin: it MUST NOT suppress them, for example with a `no-referrer` referrer policy on its pages or on requests to the servers of NET-3. It MUST NOT add custom request headers to tile or Photon requests, which would require a cross-origin preflight that the servers may refuse.
 
 **NET-3 Servers.** The apps and the website MUST send requests only to these servers, over HTTPS:
 
@@ -1833,6 +1836,8 @@ Browsing requests MUST NOT wait for region requests. Web: on top of these limits
 | Elevation tile | no connection within 10 s, or no data for 20 s |
 | Photon | no complete answer within 10 s |
 
+Web: a page cannot observe the connection; a map or elevation tile request fails when no data, headers included, has arrived for the data limit of its row (map tile 10 s, elevation tile 20 s).
+
 Check: CI, with a fake server. Example: an elevation tile server accepts the connection and sends nothing → the request has failed, and the tile is unavailable, after 20 s (±1 s).
 
 **NET-7 Caching and revalidation of tiles.** The apps MUST keep tiles (OFF-1) and decide the freshness of a stored tile, browsed or of a region, and of a stored 404, by the caching headers of the server's last response for it: fresh for `Cache-Control: max-age`, else until `Expires`, else for 7 days. While a tile is fresh, it MUST be used without a request. An expired tile needed while the network is connected MUST be revalidated with a conditional request: `If-None-Match` with the stored ETag when there is one (then without `If-Modified-Since`), else `If-Modified-Since` with the stored `Last-Modified`. On `304 Not Modified` the stored tile is used and is fresh again by the new response's headers (a 304 without validators keeps the stored ones); on `200` the new tile replaces the stored one (OFF-21 keeps its region memberships). A tile with a stored validator MUST NOT be downloaded again unconditionally while browsing. Region downloads do not revalidate stored tiles (OFF-12). Web: STORE-6.
@@ -1850,7 +1855,7 @@ Check: CI, with a fake server. Example: an elevation tile server accepts the con
 
 **NET-10 Retrying failed requests.** Failed requests MUST NOT be repeated in a loop:
 
-- Elevation tiles for browsing: a failed tile MUST NOT be requested again for the same location until the location changes or the network connection returns.
+- Elevation tiles for browsing: a failed tile MUST NOT be requested again for the same need until the need changes or the network connection returns. The altitude's need changes when the crosshair moves to another location (ELEV-11), the horizon's when the crosshair rests at another location (HOR-10), a zoom alone changing neither, and the overlay's when the camera rests on another visible area (SHADE-11).
 - Map tiles for browsing: a failed tile is requested again when it is needed again (the map moves or the network connection returns), or after a back-off of at least 1 s that grows with repeated failures.
 - Photon: a failed request MUST NOT be retried by the app; the current text is handled again when the network connection returns or the text changes.
 - Region downloads (apps only): a failed tile MUST be tried again after 5 s, then after waits that double each time up to 5 min (5, 10, 20, 40, 80, 160, 300, 300, … s), within the rate limit of NET-5, until it is obtained or the region is deleted.
@@ -1905,7 +1910,7 @@ Reference screen: a device whose visible map area is within ±15 % of 340 000 pt
 
 Checks:
 
-- **CI:** an automated test on the CI machine, which MUST take the fastest of at least 3 runs after 2 warm-up runs. It checks only absolute budgets of 20 ms and less of pure computations on data already in memory, and ratios measured on the same machine in the same run.
+- **CI:** an automated test on the CI machine, which MUST run alone, with no other test running, and take the fastest of at least 5 runs after 2 warm-up runs. It checks only absolute budgets of 20 ms and less of pure computations on data already in memory, and ratios measured on the same machine in the same run.
 - **Device:** a manual check (TEST-8) on the reference device, read from the debug box's timings (DEBUG-4) or from timing records of the same quantities, taking the median of 3 runs. Every device budget is checked at least once on each platform.
 - Budgets of data volume are checked by counting requests and bytes, not by timing.
 
@@ -1934,7 +1939,7 @@ Example: the four-tile corner 46.55886° N, 7.91016° E (REF-30), with its 4 til
 | tiles stored | ≤ 2 s, for up to 53 tiles |
 | cold | time not budgeted; data volume as PERF-18 |
 
-A horizon computed with some tiles unavailable (offline) MUST NOT take longer than the same horizon computed with all tiles. Check: device for the time budgets; CI for the offline-versus-online ratio.
+A horizon computed with some tiles unavailable (offline) MUST NOT take longer than the same horizon computed with all tiles. Check: device for the time budgets; CI for the offline-versus-online ratio, at most 1.1, which allows for measurement noise.
 
 **PERF-6 Sun periods and state.**
 
@@ -1951,7 +1956,7 @@ Check: CI (the state ≤ 1 ms; no data read on a date change) and device (the pe
 
 **PERF-9 Whole day of sun and shade.** At the reference setup, with the elevation tiles stored, a fresh `Sun & shade` day, computed in the background as SHADE-12 specifies, SHOULD be complete within 110 s. Check: device.
 
-**PERF-10 Day after a pan.** After a pan by half a screen at zoom 12, with the earlier day complete (SHADE-14), computing the new area's day MUST take at most 70 % of the time of a fresh day of the same area and date, on the same device. Check: device; on CI as a ratio, with pinned tiles.
+**PERF-10 Day after a pan.** After a pan by half a screen at zoom 12, with the earlier day complete (SHADE-14), computing the new area's day MUST take at most 70 % of the time of a fresh day of the same area and date, on the same device. Check: device; on CI as a ratio on simulated flat terrain (TEST-6), timing only the app's own work, not the waits for tiles.
 
 **PERF-11 Recall of computed days.** A computed day MUST be shown within 100 ms, without being computed again, when its date is selected again, the overlay is switched off and on, the user returns to the app, or the shade resolution returns to a preset whose day is computed. At least the 4 most recently used days MUST be recallable, on every platform; more MAY be kept (SHADE-13). With 50 computed days kept, finding the day to show MUST take at most 1 ms. Check: device for the 100 ms; CI for the 1 ms with 50 days.
 
@@ -1987,13 +1992,13 @@ Check: device.
 
 **PERF-18 Data volume.** In the Alps at the reference setup, cold:
 
-- a location's horizon SHOULD need at most 53 elevation tiles (about 7 MB);
+- a location's horizon SHOULD need at most 53 elevation tiles (about 7 MB), counting every tile it reads, those it shares with the altitude included;
 - a new screen's overlay SHOULD need at most 70 elevation tiles (about 10 MB); it needs 45–70 tiles, 7–10 MB;
 - an altitude MUST need at most 4 tiles of zoom 12 (about 140 KiB each).
 
-Check: CI, by counting requests against pinned tiles (B.11).
+Check: CI, by counting the tiles read from the pinned tiles of the point and overlay sets of B.11; a count above its limit fails the check, also where the limit is a SHOULD.
 
-Example: the horizon needs 44 tiles (6.1 MB) at Interlaken, 18 (2.8 MB) at Lauterbrunnen, 27 (4.1 MB) at Grindelwald, 21 (3.3 MB) at Mürren, 44 (6.9 MB) at Kleine Scheidegg, 24 (3.6 MB) at Viganella, 19 (3.1 MB) at Bristen, 30 (4.9 MB) at Vicosoprano, 53 (7.1 MB) at Rattenberg and 42 (4.5 MB) at Rjukan.
+Example (approximate: a count depends on where the horizon stops, HOR-5): the horizon needs 44 tiles (6.1 MB) at Interlaken, 18 (2.8 MB) at Lauterbrunnen, 27 (4.1 MB) at Grindelwald, 21 (3.3 MB) at Mürren, 44 (6.9 MB) at Kleine Scheidegg, 24 (3.6 MB) at Viganella, 19 (3.1 MB) at Bristen, 30 (4.9 MB) at Vicosoprano, 53 (7.1 MB) at Rattenberg and 42 (4.5 MB) at Rjukan.
 
 **PERF-19 Memory.** At the reference setup, the reference device MUST NOT stop the app for lack of memory while it computes a horizon, an overlay of one time or a whole day. It MUST keep the recall of PERF-11. Check: device.
 
@@ -2005,7 +2010,7 @@ Example: the horizon needs 44 tiles (6.1 MB) at Interlaken, 18 (2.8 MB) at Laute
 
 **PRIV-2 What leaves the device.** Requests reveal only what their feature needs: a map or elevation tile request reveals the tile; a search request sends the typed text and the rounded crosshair as its bias (SRCH-8). The device's own position (3.9) MUST NOT be sent anywhere.
 
-**PRIV-3 Local data.** Settings, saved places and searches, stored tiles and regions MUST stay on the device (Web: in the browser's storage for the website's origin). The app does not synchronise or back them up.
+**PRIV-3 Local data.** Settings, saved places and searches, stored tiles and regions MUST stay on the device (Web: in the browser's storage for the website's origin). The app does not synchronise or back them up. The apps MUST exclude them from the platform's backups and device transfers (Android: Auto Backup; iOS: iCloud backup).
 
 ## 6 Android
 
@@ -2018,7 +2023,8 @@ Example: the horizon needs 44 tiles (6.1 MB) at Interlaken, 18 (2.8 MB) at Laute
 - internet access and the network state;
 - precise and approximate location, while the app is in use only; never background location;
 - posting notifications (Android 13 and later), for the download notification;
-- a foreground job of the data-sync kind, for region downloads.
+- a foreground job of the data-sync kind, for region downloads;
+- receiving the device's start and keeping the processor awake (boot completed, wake lock), for the background work of AND-7.
 
 It MUST NOT ask for any other permission, such as storage access. It asks for location and notifications only as LOC-4, LOC-6 and OFF-14 specify.
 
@@ -2048,7 +2054,7 @@ It MUST NOT ask for any other permission, such as storage access. It asks for lo
 
 **IOS-1 Supported versions.** The app MUST run on iOS 18 and every newer version, on iPhone and iPad, in portrait and landscape. Split View and Slide Over windows are windows for UI-13.
 
-**IOS-2 Identity and distribution.** The app MUST be an iOS app named `Sunshine`. Its bundle identifier MUST be `com.sunshine.app` where that identifier is free. Its version string is the `<version name>` of the About section (ABOUT-2) and the `<version>` of the User-Agent (NET-1). Release signing, the distribution channel and version 1.0.0 are decided as on Android (AND-2).
+**IOS-2 Identity and distribution.** The app MUST be an iOS app named `Sunshine`. Its bundle identifier MUST be `com.sunshine.app` where that identifier is free, else the identifier that the product owner names in phase 1 of the iOS generation (9.9). Its version string is the `<version name>` of the About section (ABOUT-2) and the `<version>` of the User-Agent (NET-1). Release signing, the distribution channel and version 1.0.0 are decided as on Android (AND-2).
 
 **IOS-4 Location on iOS.**
 
@@ -2079,7 +2085,7 @@ It MUST NOT ask for any other permission, such as storage access. It asks for lo
 
 **WEB-1 Supported browsers.** The website MUST work in the latest two major versions of Chrome, Edge, Firefox and Safari, on desktop computers and on phones and tablets. Safari on iOS and iPadOS follows the system's version, so there the latest two major system versions count.
 
-**WEB-2 Distribution.** The website MUST consist of static files that any static web host can serve: it has no server of its own, and every computation runs in the browser. It MUST be served over HTTPS, as browsers offer geolocation and the screen wake lock only to secure pages. The About section's version line shows the website's version name (ABOUT-2). The website is for the product owner's personal use and is not announced or listed anywhere. It MUST ask search engines not to index it: every page MUST carry the robots directive `noindex, nofollow`, and the site's root MUST serve a `robots.txt` that disallows all crawlers: `User-agent: *` followed by `Disallow: /`.
+**WEB-2 Distribution.** The website MUST consist of static files that any static web host can serve: it has no server of its own, and every computation runs in the browser. It MUST be served over HTTPS, as browsers offer geolocation and the screen wake lock only to secure pages. The About section's version line shows the website's version name (ABOUT-2). The website is for the product owner's personal use and is not announced or listed anywhere. It MUST ask search engines not to index it: every page MUST carry the robots directive `<meta name="robots" content="noindex, nofollow">`, and the site's root MUST serve a `robots.txt` that disallows all crawlers: `User-agent: *` followed by `Disallow: /`.
 
 **WEB-3 Online only.** The website MUST NOT offer the Settings page's `Offline maps` entry, the Offline page or region downloads (3.8); its Settings page begins with the `Display` section. Its Storage section MUST NOT show `Browsed tiles limit`, its note, `Clear browsed tiles` or its status line, and starts with `Reuse searches for`. Without network the website shows what the browser happens to have cached (STORE-6): a map tile not cached is blank (MAP-11), and an elevation tile not cached is unavailable, its results unknown (DOM-10).
 
@@ -2095,7 +2101,7 @@ Example: the Settings page is open and the user reloads the page → the map scr
 
 **WEB-10 Browser storage.** Saved places and saved answers (SRCH-20) MUST be kept in the browser's persistent storage for the site, like the settings (SET-17). Clearing the site's data in the browser is a fresh install: every default applies and no place is saved. When the browser refuses storage (private browsing, a full quota), the search MUST work without saved places and without reusing saved answers, and `Clear saved places` still shows `Saved places cleared` (SRCH-29).
 
-**WEB-11 Pointer and keyboard.** With a mouse, dragging MUST pan the map, the wheel (forward: in) and a double click zoom it, and a single click centres it like a tap (MAP-1, MAP-8); the tape is dragged and flung with touch and mouse alike (TIME-10). With a keyboard:
+**WEB-11 Pointer and keyboard.** With a mouse, dragging MUST pan the map, the wheel (forward: in) and a double click zoom it, and a single click centres it like a tap (MAP-1, MAP-8); one wheel notch zooms by at most one level about the point under the pointer, as a double click does, and a trackpad pinch follows the gesture; the tape is dragged and flung with touch and mouse alike (TIME-10). With a keyboard:
 
 - every control MUST be reachable with the Tab key, including the links of the attribution card and of the About section;
 - the tape is focusable, and on the focused tape the Left and Right arrow keys MUST act as `Earlier` and `Later` (TIME-12);
@@ -2158,7 +2164,7 @@ The website is generated first; its generation also tests this spec. Each gap it
 ### 9.2 What goes in
 
 - **Every generation:** this spec, the pinned test data and the approved cases, on the repository's `main`. `spec/DECISIONS.md` is not an input.
-- **The first generation:** `main` holds only `spec/`, the licence and a short README. Nothing of the first implementation of Sunshine goes in (no code, no specs, no instructions for agents); it stays in git's history under the tag `v1-final`, and no agent reads it.
+- **The first generation:** `main` holds only `spec/`, the licence, a short README and `.claude/settings.json` with the permissions that the product owner grants (9.10). Nothing of the first implementation of Sunshine goes in (no code, no specs, no instructions for agents); it stays in git's history under the tag `v1-final`, and no agent reads it.
 - **A later generation** (Android, iOS or a rebuild): also the approved specs and scenarios, `openspec/STEPS.md`, the checks and CI, as `main` holds them, but not the code of the other platforms (PROJ-7).
 
 ### 9.3 How a generation runs
@@ -2287,6 +2293,11 @@ How to work
 - You can work as a team of subagents with different roles, for example an
   architect, implementers, a test author, a tester and a reviewer with a
   fresh context. No two agents write the same file at the same time.
+- Every agent works on your branch or on a branch made from its current
+  commit. Create each worktree from that commit (git worktree add -b
+  <name> <path> <your branch>), never from main or the repository's
+  default branch, and have each agent check git log -1 before it reads
+  any file.
 - Keep docs/generation/<platform>-progress.md current: what is done, in
   progress and next. It holds the state when you lose your context, or
   when you stop your agents at a usage limit and resume them later.
@@ -2311,9 +2322,9 @@ At the end, write the generation report (9.5).
 | Repository | `lukaspestalozzi/sunshine` on GitHub; its `main` before the first generation: 9.2 |
 | Hosting and CI | GitHub, with GitHub Actions (PROJ-11). `main` is protected, so that only the product owner merges (PROJ-5) |
 | AI tools | Claude Code, in a cloud session or on the product owner's machine |
-| Tools on the machine | Node, OpenSpec and a way to open pull requests (such as `gh`) on every platform. Web: a browser that the tests can drive. Android: a JDK, the Android SDK and an emulator image. iOS: a Mac with Xcode and a simulator |
-| Permissions of the session | `git add`, `git mv`, `git rm`, `git commit`, `git switch`, `git fetch`, `git clone`, a push of a branch, opening a pull request, and the build and test tools. They are no security boundary; the protection of `main` is |
-| Folder of the session | Holds no file of the first implementation that the tool loads by itself, such as its `CLAUDE.md` or `.claude/`. The files for agents that `main` holds belong to this project, and the agent uses them |
+| Tools on the machine | Node, OpenSpec and a way to open pull requests (such as `gh`) on every platform. Web: the browser build that the pinned test tool installs; a preinstalled browser of another version may lay text out differently. Android: a JDK, the Android SDK and an emulator image. iOS: a Mac with Xcode and a simulator |
+| Permissions of the session | `git add`, `git mv`, `git rm`, `git commit`, `git switch`, `git fetch`, `git clone`, a push of a branch, opening a pull request, and the build and test tools. The product owner grants them before phase 1, in the repository's `.claude/settings.json` (9.2); an agent cannot grant its own. They are no security boundary; the protection of `main` is |
+| Folder of the session | Holds no file of the first implementation that the tool loads by itself, such as its `CLAUDE.md` or `.claude/`, and the repository's default branch, from which tools start worktrees, holds only what 9.2 says. The files for agents that `main` holds belong to this project, and the agent uses them |
 | Network | The package registries of the chosen tools; tests need none (TEST-6) |
 | Website host | Chosen by the product owner after the first generation (WEB-2) |
 
@@ -2876,12 +2887,13 @@ Practices of the Weyerguet project, which was generated the same way:
 - Landscape: the panel's width depends on the left inset, and a cutout or navigation bar moves to the left side when the phone is rotated.
 - Without UI tests, look and gestures could only be checked on a device. Geometry and texts were pure functions with unit tests (tape scale, strip states, time format, panel width, toggle mapping); the test ids of UI-49 make UI tests possible.
 - Opening a page and returning (UI-9) was budgeted, not measured on a device.
+- Text widths on the web (UI-36): Chromium 153 rounded each glyph's advance to a whole px under `text-rendering: auto`, so layout scenarios failed only on CI; `text-rendering: geometricPrecision`, also on the canvases that measure text, gave the font's unrounded advances (web generation 1).
 
 ## Finishing this spec
 
 **Not verified**
 
-- OpenSpec's limit on the length of a requirement: the Weyerguet spec says that OpenSpec 2.2.0 refuses a requirement longer than 500 characters; OpenSpec 1.13.2, with which this draft was checked, only advises splitting it, but its strict validation fails a requirement without MUST or SHALL.
+- OpenSpec's limit on the length of a requirement: the Weyerguet spec says that OpenSpec 2.2.0 refuses a requirement longer than 500 characters. Web generation 1 checked its specs with OpenSpec 2.3.0 but kept every requirement within 500 characters, so the limit is still unchecked; the strict validation of 2.3.0 fails a requirement without MUST or SHALL.
 - That a cloud session can run an Android emulator for the UI scenarios; where it cannot, they run in CI (9.6).
 - How many CI minutes a generation and its checks use, in particular on macOS for iOS.
 
@@ -2896,7 +2908,7 @@ Before the first generation:
 - [x] Recompute REF-60 to REF-62 on the reference data of PSUN-8 (B.7).
 - [ ] Have an agent with a fresh context read the whole spec, list its gaps, and fix them.
 - [ ] Have the cases and `spec/cases/README.md` written from Appendix B (TEST-4), review them, and merge them into `main`.
-- [ ] Tag the first implementation `v1-final`, and reduce `main` to `spec/`, the licence and a short README (9.2).
+- [ ] Tag the first implementation `v1-final`, and reduce `main` to `spec/`, the licence, a short README and `.claude/settings.json` with the permissions of 9.10 (9.2).
 - [ ] Protect `main` on GitHub, so that only the product owner merges.
 - [ ] Prepare the session of 9.10, and start the website's generation with the first prompt (9.9).
 
@@ -2922,7 +2934,7 @@ Once the website runs:
 > - Geladene Kacheln werden behalten. Abgelaufene fragen die Apps mit If-None-Match oder If-Modified-Since nach.
 > - Die Website startet pro Browser-Tab höchstens 150 Anfragen in 10 Sekunden und 3000 pro Stunde.
 > - Die Apps laden auf Wunsch Gebiete für den Offline-Gebrauch, Zoomstufen 6 bis 17. Dabei starten sie höchstens 5 Anfragen pro Sekunde, nie mehr als 2 gleichzeitig, und warten, wenn der Server bremst.
-> - Die Apps senden den User-Agent `Sunshine/<Version> (Android; com.sunshine.app)` oder `Sunshine/<Version> (iOS; com.sunshine.app)`. Die Website erkennt ihr am Referer.
+> - Die Apps senden den User-Agent `Sunshine/<Version> (Android; com.sunshine.app)` oder `Sunshine/<Version> (iOS; <Bundle-ID>)`. Die Website erkennt ihr am Referer.
 > - Gemessen: ‹Anfragen pro Tag› Anfragen pro Tag (Stand ‹Datum›).
 > - Auf der Karte und unter «About» steht: «Map data: © OpenStreetMap contributors, SRTM | Map style: © OpenTopoMap (CC-BY-SA)».
 >
