@@ -9,6 +9,12 @@ Feb (83 d); Candlemas marks the sun's return (Wikipedia; Life in Italy); B.8 mar
 season verified. The coordinates are B.8's, exactly (B.8: the season shifts by weeks over 100 m).
 REF-67's test date is the same as REF-63's.
 
+**Provenance.** The computed season comes from a reference computation independent of the app, on
+Mapterhorn tiles fetched in September 2026 at the reference resolution of PSUN-8, with NOAA's sun
+position, continuous refraction 1.02 / tan(h + 10.3 / (h + 5.11)) arcmin with h clamped at −1.9°,
+and the upper limb at +0.266°. The coordinates are from OpenStreetMap. Moving 100 m north, south,
+east or west shifts the computed season by −18 to +26 days here.
+
 **Tolerance.** B.8: "no sun period (exact, as REF-63)". A computed period of any length (PSUN-6
 already omits periods under 1 min) fails; no sliver allowance applies. The periods must be known
 (PSUN-7).

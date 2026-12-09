@@ -8,7 +8,7 @@ astral 3.2/NOAA). Events as DOM-23 and SUN-4 define them, for an observer at sea
 terrain; tolerance ±2 min (B.2, SUN-4). The runner compares instants, so an event of another day
 fails even if its clock time is close. Oracle values: dawn –; 04:55:29; 04:54:53. Sunrise 05:34;
 05:35:05; 05:35:09. Sunset 21:25; 21:26:11; 21:25:40. Dusk –; 22:05:33; 22:05:55. B.2: the expected
-minutes are timeanddate.com's; NOAA's formulas (SUN-1), rounded to the nearest minute (DOM-33),
+minutes are timeanddate.com's. NOAA's formulas (SUN-1), rounded to the nearest minute (DOM-33),
 differ from them by 1 min for the sunrise, sunset and civil dusk, within the tolerance.
 
 **Catches.**
