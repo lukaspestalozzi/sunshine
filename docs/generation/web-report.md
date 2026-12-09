@@ -5,7 +5,28 @@ Branch `web-generation-1`, pull request against `ccr-7ff5a91f-t1kgom`.
 
 ## State against 9.6
 
-RESULTS_PLACEHOLDER
+| Point of 9.6 | State |
+|--------------|-------|
+| All scenarios and cases pass, apart from those that disagree with the spec | 95 of 95 cases pass. 1455 of 1468 tests pass; the 13 that fail are listed under "Scenarios that disagree with the spec" |
+| Strict validation, rule check, feature check, report check, lock | pass (`scripts/verify-local.sh` against `origin/ccr-7ff5a91f-t1kgom`, 2026-12-09) |
+| Five runs in a row, each failure explained | five full runs on 25f7ad4 with 2 test pages at once, as on CI: 1453 to 1455 of 1468 pass in each; the report check passes each time. Every failure is explained below; the ones that were bugs are fixed |
+| The app shows REF-60's two sun periods at Interlaken on T-INT | yes: `Sunshine 10:09–14:51, 15:11–15:52` |
+| Fresh-context review | done; findings and their state below |
+| The build of 9.4 as a CI artifact | CI's `web` job uploads `web/dist`; see the pull request's checks |
+| The documents of PROJ-12 match the implementation | `docs/user-manual.md`, `docs/implementation-overview.md`, `docs/trust-critical-files.md`, `docs/manual-checks.md` (generated, checked) |
+| Pull request open, CI green apart from the tests that disagree with the spec | the e2e step fails only on the 13 conflicts |
+| The generation report | this file |
+
+Failures that came and went during the runs, with their causes:
+
+- Fixed in the app: the agreement check's running state did not redraw the screen (DEBUG-7); a
+  kept day showed `Computing sun and shade …` while its image was drawn (PERF-11); the Settings
+  page reset a held slider when the app changed (SET-9); the background day slowed the timed
+  night step (PERF-7).
+- Fixed in the step support: a request was dated when it reached the simulated server instead of
+  when the page sent it; `the user goes back` did not wait for the page's history step; a resize
+  did not wait for the page's `resize` event.
+- Not fixed: the timing budgets under load and `No check before 3 s` (both below).
 
 ## The phase-1 check
 
