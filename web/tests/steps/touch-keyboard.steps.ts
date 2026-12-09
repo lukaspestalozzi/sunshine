@@ -120,8 +120,18 @@ Step('the user presses the key {string}', async ({ world }, key: string) => {
 });
 
 Step('the user goes back', async ({ world }) => {
+  // The browser's back button: done when the page has handled the history step (`popstate`).
   const page = world.requirePage();
+  await page.evaluate(() => {
+    (window as any).__sunshineBack = false;
+    window.addEventListener('popstate', () => ((window as any).__sunshineBack = true), { once: true });
+  });
   await page.goBack({ waitUntil: 'commit', timeout: 10_000 }).catch(() => null);
+  const handled = await page
+    .waitForFunction(() => (window as any).__sunshineBack === true, null, { timeout: 10_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!handled) fail('going back did not reach the app (no history step of the page)');
   await world.afterInput();
 });
 

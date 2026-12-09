@@ -204,3 +204,20 @@ page clock frozen, the timing waited forever. The timing steps now advance the c
 computation waits for nothing but a held request, as `the app settles` does. The duration is the
 workers' own time per step (`Day.workMs`), so the wait is not counted. STEPS.md says so in the
 timing step's text. For Q's review: it widens what the step does, but no expected value changed.
+
+## The five runs: intermittent failures and their causes
+
+- DEBUG-7 `Agreement …`: the check's running state did not redraw the screen; fixed in the app.
+- PERF-11 `overlay-notice` for a kept day: a computed step being drawn counted as not covered;
+  fixed in the app.
+- SET-9 `Shade is drawn at the opacity let go at`: the Settings page redraws on every app change
+  and reset a held slider to the stored value; a held slider now keeps its value (app fix).
+- place-search cancelled request: the simulated server dated a request when it arrived, not when
+  the page sent it (STEPS.md reads times on the simulated clock); fixed in the step support.
+- LOC-14 `waiting survives a window resize and a page visit` (1 of 9 full runs, not reproduced in
+  8 repeats): `the user goes back` did not wait for the page's `popstate`; it now does, and fails
+  clearly if the back step leaves the app.
+- PERF-7 (20 ms), PERF-8 (ratio 1.5) and PERF-5 (ratio 1.0) are timing budgets "on CI". With 4
+  test pages on 4 cores each page runs 4 overlay workers (8 emulated cores), and the budgets fail
+  by up to 25 %. With Playwright's default of 2 pages (as on CI) they passed in the runs below,
+  except PERF-5 once at 1.12 (alone: about 0.85). PERF-5's ratio has no margin.
