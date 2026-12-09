@@ -3,6 +3,14 @@
 The website of Sunshine, generated from `spec/SPEC.md` on 2026-12-08 (sections 9.3 to 9.6).
 Branch `web-generation-1`, pull request against `ccr-7ff5a91f-t1kgom`.
 
+## Not done
+
+- PERF-8's ratio (a step combined from two grids drawn in at most 1.5 times the time of one grid)
+  fails on CI: 1.86 and 1.67 in its first two runs. On this container with the pinned browser it
+  failed 1 of 6 times alone (1.53). Alone and without load the two drawings take about the same
+  time. A robust margin needs a different way to draw a combined step. So CI is not green apart
+  from the conflicts, as 9.6 asks.
+
 ## State against 9.6
 
 | Point of 9.6 | State |
@@ -14,7 +22,7 @@ Branch `web-generation-1`, pull request against `ccr-7ff5a91f-t1kgom`.
 | Fresh-context review | done. Findings and their state below |
 | The build of 9.4 as a CI artifact | CI's `web` job uploads `web/dist`. See the pull request's checks |
 | The documents of PROJ-12 match the implementation | `docs/user-manual.md`, `docs/implementation-overview.md`, `docs/trust-critical-files.md`, `docs/manual-checks.md` (generated, checked) |
-| Pull request open, CI green apart from the tests that disagree with the spec | the e2e step fails only on the 13 conflicts |
+| Pull request open, CI green apart from the tests that disagree with the spec | open (#38). Not met: the e2e step fails on the 13 conflicts and on PERF-8 (see "Not done") |
 | The generation report | this file |
 
 Failures that came and went during the runs, with their causes:
