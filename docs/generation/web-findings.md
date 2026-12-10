@@ -48,3 +48,12 @@ rare gap). Findings are checked by an agent with a fresh context before the repo
 - D DEBUG-7: the 49-of-50 example cannot be produced on purpose; the format is pinned by `(100 %)` and `Agreement 0 of 0 cells (0 %)`.
 - D ABOUT-1: unspecified whether the card shows expanded when `Sun & shade` hides the first-run hint before any gesture within 5 s; no scenario depends on it.
 - D ABOUT-4: scenarios check what the app states (licence line, link, credits).
+
+### product, domain-space-and-time, data-sources (PROD-6, DOM-1 to DOM-19, DATA)
+- D DOM-2/DOM-8 (ELEV-5): within half a pixel of the latitude limit, interpolation needs a row north of the world's first row; unspecified, rare, untested.
+- D DOM-18: the −0:44:30 example names no zone; Africa/Monrovia on 1972-01-06 used. Other DOM-18 scenarios rely on 2025 transitions of London and St. John's.
+- D DOM-17: "a 00:00 that the zone skips" has no example; America/Santiago 2025-09-07 used (23 h day, 276 steps).
+- D DOM-12: "at rest at the latest 300 ms after its last move" with HOR-10 read as: the horizon's first zoom-14 request within 0.3 s after a drag ends.
+- D DOM-7: scenarios forbid only finer tile zooms, never coarser stand-ins.
+- D DATA-1: each attribution line carries the link Appendix A or ABOUT-2 gives it; only Mapterhorn's link is pinned.
+- D DOM-1: the LV95 bounds are proven by case ref-76 only; screen scenarios avoid exact bounds (MAP-5 ±0.0001°).
