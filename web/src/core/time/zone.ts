@@ -91,8 +91,8 @@ export function wallTimeAt(zone: string, at: Instant): WallTime {
 export function wallMs(w: WallTime): number {
   const d = new Date(0);
   d.setUTCFullYear(w.year, w.month - 1, w.day); // keeps years 0–99 as written
-  d.setUTCHours(w.hour, w.minute, w.second, w.millisecond);
-  return d.getTime();
+  d.setUTCHours(w.hour, w.minute, w.second, 0);
+  return d.getTime() + w.millisecond; // added, not set: Date would truncate a fraction
 }
 
 /** The wall-clock reading of milliseconds-as-if-UTC. */
@@ -109,9 +109,10 @@ export function wallFromMs(ms: number): WallTime {
   };
 }
 
-/** The zone's UTC offset at an instant, in ms (wall clock − UTC); may hold seconds (DOM-18). */
+/** The zone's UTC offset at an instant, in ms (wall clock − UTC): whole seconds, which may not be whole minutes (DOM-18). */
 export function offsetAt(zone: string, at: Instant): number {
-  return wallMs(wallTimeAt(zone, at)) - at;
+  const whole = Math.floor(at / SECOND_MS) * SECOND_MS;
+  return wallMs(wallTimeAt(zone, whole)) - whole;
 }
 
 /**

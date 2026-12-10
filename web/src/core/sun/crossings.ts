@@ -21,7 +21,7 @@ export interface MonotonicPieces {
   readonly values: readonly number[];
 }
 
-/** Bisection and the extremum search stop at this width. */
+/** The extremum search stops at this width; crossings are found to the millisecond. */
 const WIDTH_MS = 1;
 const GOLDEN = (Math.sqrt(5) - 1) / 2;
 
@@ -39,10 +39,11 @@ export function monotonicPieces(
   const n = Math.max(1, Math.ceil((end - start) / sampleMs));
   const h = (end - start) / n;
   // Samples −1 … n + 1: one beyond each end, so that an extremum next to an end shows as one.
+  // Whole milliseconds, so that every node and crossing is an integer instant.
   const ts: number[] = [];
   const vs: number[] = [];
   for (let i = -1; i <= n + 1; i++) {
-    const t = i === n ? end : start + i * h;
+    const t = i === n ? end : start + Math.round(i * h);
     ts.push(t);
     vs.push(f(t));
   }
@@ -99,13 +100,14 @@ function extremum(f: (t: Instant) => number, a: number, b: number, max: boolean)
       g2 = g(x2);
     }
   }
-  const t = (a + b) / 2;
+  const t = Math.round((a + b) / 2);
   return { t, v: f(t) };
 }
 
 /**
- * Every crossing of `level` within [start, end) of the pieces, in order. A value equal to the
- * level counts as at or above it.
+ * Every crossing of `level` within [start, end) of the pieces, in order, at the first whole
+ * millisecond on the new side. A value equal to the level counts as at or above it. `start` and
+ * `end` are whole milliseconds.
  */
 export function crossings(
   f: (t: Instant) => number,
@@ -121,8 +123,8 @@ export function crossings(
     if (above0 === above1) continue;
     let lo = times[i - 1] as number;
     let hi = times[i] as number;
-    while (hi - lo > WIDTH_MS) {
-      const mid = (lo + hi) / 2;
+    while (hi - lo > 1) {
+      const mid = Math.floor((lo + hi) / 2);
       if (f(mid) >= level === above0) lo = mid;
       else hi = mid;
     }

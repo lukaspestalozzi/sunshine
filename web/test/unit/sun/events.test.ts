@@ -126,6 +126,39 @@ describe('properties of the events', () => {
     );
   });
 
+  it('reports the first occurrence: no crossing of a 1-minute scan comes earlier', () => {
+    fc.assert(
+      fc.property(dayArb, ({ lat, lon, days, zone }) => {
+        const day = windowOf(days, zone);
+        const e = sunEvents(day, lat, lon);
+        const h = (t: number): number => sunPosition(t, lat, lon).geometricElevationDeg;
+        const firstScanned = (level: number, rising: boolean): number | undefined => {
+          let prev = h(day.start) >= level;
+          for (let t = day.start + MINUTE_MS; t < day.end; t += MINUTE_MS) {
+            const now = h(t) >= level;
+            if (now !== prev && now === rising) return t;
+            prev = now;
+          }
+          return undefined;
+        };
+        for (const [t, level, rising] of [
+          [e.civilDawn, -6, true],
+          [e.sunrise, HORIZON_GEOMETRIC_DEG, true],
+          [e.sunset, HORIZON_GEOMETRIC_DEG, false],
+          [e.civilDusk, -6, false],
+        ] as const) {
+          if (t !== undefined) expect(Number.isInteger(t)).toBe(true);
+          const scanned = firstScanned(level, rising);
+          if (scanned === undefined) continue;
+          expect(t).toBeDefined();
+          expect(t as number).toBeLessThanOrEqual(scanned);
+          expect(t as number).toBeGreaterThan(scanned - MINUTE_MS);
+        }
+      }),
+      { numRuns: 60 },
+    );
+  });
+
   it('the day length matches a scan of the day at 1-minute steps within 2 min', () => {
     fc.assert(
       fc.property(dayArb, ({ lat, lon, days, zone }) => {

@@ -47,6 +47,12 @@ describe('zones (DOM-15, DOM-16)', () => {
     expect(offsetAt('Africa/Monrovia', Date.UTC(1971, 5, 1, 12))).toBe(-(44 * 60 + 30) * 1000);
   });
 
+  it('reads the offset of an instant with a fraction of a millisecond', () => {
+    const t = at('2025-12-21', '08:10:59', 60);
+    expect(offsetAt(ZH, t + 999.9998)).toBe(HOUR_MS);
+    expect(roundToNearestMinute(ZH, t + 999.9998)).toBe(at('2025-12-21', '08:11:00', 60));
+  });
+
   it('knows its zones', () => {
     expect(isTimeZone('Asia/Tokyo')).toBe(true);
     expect(isTimeZone('Mars/Olympus')).toBe(false);
