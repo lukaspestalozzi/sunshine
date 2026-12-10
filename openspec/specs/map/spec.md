@@ -68,7 +68,7 @@ The map zoom MUST stay between 5 and 17 inclusive: a gesture that would pass a l
 The map MUST always be shown north-up and flat (bearing 0°, no tilt). Rotation and tilt gestures MUST have no effect.
 
 #### Scenario: Rotation and tilt gestures leave the map north-up and flat
-@android @ios
+@android @ios @web
 - GIVEN the app is launched showing Interlaken at map zoom 12
 - THEN the map is north-up and flat
 - WHEN the user tries to rotate the map with two fingers
@@ -82,14 +82,6 @@ The map MUST always be shown north-up and flat (bearing 0°, no tilt). Rotation 
 - THEN the map is north-up and flat
 - WHEN the user pinches the map to zoom in by 1 level
 - AND the user drags the map 100 pt up
-- THEN the map is north-up and flat
-
-#### Scenario: Two-finger rotation and tilt leave the website's map north-up and flat
-@web
-- GIVEN the app is launched showing Interlaken at map zoom 12
-- WHEN the user tries to rotate the map with two fingers
-- THEN the map is north-up and flat
-- WHEN the user tries to tilt the map with two fingers
 - THEN the map is north-up and flat
 
 #### Scenario: Mouse rotation and tilt leave the map north-up and flat

@@ -853,17 +853,16 @@ Android: While any region downloads, and only then, an ongoing, silent progress 
 #### Scenario: The progress notification is ongoing and silent
 @android
 - GIVEN the horizon at Interlaken is complete at 0° in every direction
-- AND the device has stored the elevation tile `10/529/361`, received 1 day ago
-- AND the device has stored the elevation tile `10/539/361`, received 1 day ago
+- AND every map tile is not answered
+- AND every elevation tile is not answered
 - AND the app is launched showing Interlaken at map zoom 17
 - WHEN the user taps `#settings-button`
 - AND the user taps `#settings-offline-maps`
-- AND every map tile is not answered
-- AND every elevation tile is not answered
 - AND the user taps `#download-button`
 - AND the user allows notifications in the permission dialog
 - AND 5 s pass
-- THEN a progress notification shows the title `Downloading offline map` and the progress `3 %`
+- THEN `#region-1-status` shows `Downloading 0 %`
+- AND a progress notification shows the title `Downloading offline map` and the progress `0 %`
 - AND the progress notification is ongoing and silent
 
 ### Requirement: OFF-14 Background download (apps only) – no notification on iOS

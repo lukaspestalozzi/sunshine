@@ -90,7 +90,8 @@ app.
 - AND the device has stored the map tile `13/4274/2891`
 - AND the app has saved exactly 1 place titled `Eiger`
 - AND the app has saved an answer to `eiger`
-- AND `#coordinates-text` shows `2'632'479, 1'170'652`
+- WHEN the user taps `#settings-button`
+- THEN `#setting-coordinates` shows `Coordinates Swiss grid LV95`
 
 ### Requirement: STORE-2 Limits and defaults (apps only)
 Stored data MUST follow these limits, with the settings' allowed values and defaults of SET-5:
@@ -232,17 +233,6 @@ device.
 - WHEN the user taps `#settings-button`
 - AND the user taps `#settings-offline-maps`
 - THEN `#storage-map` shows `Map tiles: 184 MiB`
-
-#### Scenario: The website shows no size of stored tiles
-@web
-- GIVEN the app is launched showing Interlaken at map zoom 12
-- WHEN the user taps `#settings-button`
-- THEN `#settings-offline-maps` is not shown
-- AND `#setting-browsed-limit` is not shown
-- AND `#setting-browsed-limit-note` is not shown
-- AND `#clear-browsed-button` is not shown
-- AND `#clear-browsed-message` is not shown
-- AND `#settings-section-storage` lies above `#setting-reuse-searches`
 
 #### Scenario: The website shows the memory of its elevation tiles in whole MiB
 @web

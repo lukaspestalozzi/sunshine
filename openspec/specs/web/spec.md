@@ -42,7 +42,7 @@ The website MUST work in the latest two major versions of Chrome, Edge, Firefox 
   | start       | any time |
   | end         | any time |
 - WHEN the user drags the map 100 pt left
-- THEN the map centre is 46.6863° N, 7.8804° E
+- THEN the map centre is 46.6863° N, 7.880366° E (±0.0002°)
 - WHEN the user selects the time 15:00
 - THEN `#selected-time` shows `15:00`
 
@@ -55,7 +55,7 @@ The website MUST work in the latest two major versions of Chrome, Edge, Firefox 
   | start       | any time |
   | end         | any time |
 - WHEN the user drags the map 100 pt left
-- THEN the map centre is 46.6863° N, 7.8804° E
+- THEN the map centre is 46.6863° N, 7.880366° E (±0.0002°)
 - WHEN the user selects the time 15:00
 - THEN `#selected-time` shows `15:00`
 

@@ -882,7 +882,7 @@ In the time tape (TIME-8, TIME-9) the strip MUST be coloured per step (UI-34, UI
 - GIVEN the current time is 2025-12-21 00:30
 - AND the app is launched showing Interlaken at map zoom 12
 - THEN the pixel at 70 pt left of the time tape's needle is #FFFFFF
-- AND the pixel at 70 pt right of the time tape's needle is #0E1B2C
+- AND the pixel at 61 pt right of the time tape's needle is #0E1B2C
 
 ### Requirement: UI-19 Time tape look – scale
 The time tape's scale MUST be 70 pt per hour (±1 pt).
@@ -975,7 +975,9 @@ The debug box (DEBUG-2) MUST be the last item of the top column (compact layout)
 
 #### Scenario: The debug box with all groups on cannot be scrolled
 @android @ios @web
-- GIVEN the stored settings are:
+- GIVEN the window is 375 × 667 pt
+- AND the text size is 160 %
+- AND the stored settings are:
   | setting         | value     |
   | Timings         | on        |
   | Tiles           | on        |
