@@ -20,8 +20,9 @@ import type { WebpDecoder } from '../core/ports/webp-decoder';
 import { sunPosition } from '../core/sun';
 import { sunPeriods } from '../core/sunshine/periods';
 import { pointSunshine } from '../core/sunshine/state';
-import type { HorizonOverride, HorizonOverrideRow } from '../ports/overrides';
+import type { HorizonOverride, HorizonOverrideRow, SunOverride } from '../ports/overrides';
 import type { DemBytes } from '../services/tiles/dem-bytes';
+import type { HorizonJobArgs } from '../services/workers/jobs';
 import type { WorkerHost } from '../services/workers/host';
 import type { HorizonOutcome, PointTerrain } from './point';
 
@@ -39,6 +40,8 @@ export interface TerrainDeps {
   /** Engine worker F, whose tile source is `hostTiles(dem)`. */
   readonly foreground: Pick<WorkerHost, 'run'>;
   readonly horizonOverride: HorizonOverride;
+  /** A test's synthetic sun (STEPS.md step 202): while it is active, horizons are traced in full. */
+  readonly sunOverride: SunOverride;
 }
 
 /** The job's need as the host passes it to its tile source: `<purpose>#<epoch>`. */
@@ -120,11 +123,13 @@ export function createTerrain(deps: TerrainDeps): PointTerrain<HorizonProfile> {
       const profile = profileFromRows(rows, ground);
       return { ground: 'known', profile, complete: isComplete(profile) };
     }
-    const job = deps.foreground.run<HorizonProfile | null>(
-      'horizon',
-      { lat: at.lat, lon: at.lon },
-      { priority: 1, purpose: needOf('horizon', epoch), signal },
-    );
+    // HOR-5's early stop keeps every state of the app's own sun only (core/horizon/horizon.ts).
+    const args: HorizonJobArgs = { lat: at.lat, lon: at.lon, yearClamp: deps.sunOverride() === null };
+    const job = deps.foreground.run<HorizonProfile | null>('horizon', args, {
+      priority: 1,
+      purpose: needOf('horizon', epoch),
+      signal,
+    });
     const outcome = await job.outcome;
     if (outcome.status === 'cancelled') throw (signal.reason as Error | undefined) ?? new Error('horizon cancelled');
     if (outcome.status === 'failed') throw new Error(`horizon: ${outcome.message}`);

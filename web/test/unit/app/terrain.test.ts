@@ -58,6 +58,7 @@ describe('the altitude (ELEV-5, ELEV-6, ELEV-7)', () => {
       decoder: flat568,
       foreground: fakeHost(() => ({ status: 'cancelled' })),
       horizonOverride: () => undefined,
+      sunOverride: () => null,
     });
     const first = terrain.altitude(INTERLAKEN, 3, new AbortController().signal);
     expect(first).toBeInstanceOf(Promise);
@@ -74,6 +75,7 @@ describe('the altitude (ELEV-5, ELEV-6, ELEV-7)', () => {
       decoder: flat568,
       foreground: fakeHost(() => ({ status: 'cancelled' })),
       horizonOverride: () => undefined,
+      sunOverride: () => null,
     });
     expect(await terrain.altitude(INTERLAKEN, 1, new AbortController().signal)).toBe('unknown');
     expect(terrain.altitude({ lat: 86, lon: 0 }, 1, new AbortController().signal)).toBe('unknown');
@@ -85,18 +87,44 @@ describe('the horizon (HOR-8, HOR-10)', () => {
     const profile = uniformProfile(5);
     const host = fakeHost(() => ({ status: 'done', value: profile }));
     const { dem } = fakeDem(() => Promise.resolve({ status: 404 }));
-    const terrain = createTerrain({ dem, decoder: flat568, foreground: host, horizonOverride: () => undefined });
+    const terrain = createTerrain({
+      dem,
+      decoder: flat568,
+      foreground: host,
+      horizonOverride: () => undefined,
+      sunOverride: () => null,
+    });
     const outcome = await terrain.horizon(INTERLAKEN, 7, new AbortController().signal);
     expect(outcome).toEqual({ ground: 'known', profile, complete: true });
     expect(host.jobs[0]?.kind).toBe('horizon');
-    expect(host.jobs[0]?.args).toEqual(INTERLAKEN);
+    expect(host.jobs[0]?.args).toEqual({ ...INTERLAKEN, yearClamp: true });
     expect(host.jobs[0]?.options?.purpose).toBe(needOf('horizon', 7));
+  });
+
+  it('is traced in full while a test sun replaces the app’s own (HOR-5)', async () => {
+    const host = fakeHost(() => ({ status: 'done', value: uniformProfile(0) }));
+    const { dem } = fakeDem(() => Promise.resolve({ status: 404 }));
+    const terrain = createTerrain({
+      dem,
+      decoder: flat568,
+      foreground: host,
+      horizonOverride: () => undefined,
+      sunOverride: () => ({ azimuthDeg: 180, elevationDeg: 10 }),
+    });
+    await terrain.horizon(INTERLAKEN, 1, new AbortController().signal);
+    expect(host.jobs[0]?.args).toEqual({ ...INTERLAKEN, yearClamp: false });
   });
 
   it('is groundless when the worker finds no ground, and rejects when cancelled or failed', async () => {
     const { dem } = fakeDem(() => Promise.resolve({ status: 404 }));
     const make = (o: JobOutcome<unknown>) =>
-      createTerrain({ dem, decoder: flat568, foreground: fakeHost(() => o), horizonOverride: () => undefined });
+      createTerrain({
+        dem,
+        decoder: flat568,
+        foreground: fakeHost(() => o),
+        horizonOverride: () => undefined,
+        sunOverride: () => null,
+      });
     const signal = new AbortController().signal;
     expect(await make({ status: 'done', value: null }).horizon(INTERLAKEN, 1, signal)).toEqual({ ground: 'unknown' });
     await expect(make({ status: 'cancelled' }).horizon(INTERLAKEN, 1, signal)).rejects.toThrow();
@@ -111,6 +139,7 @@ describe('the horizon (HOR-8, HOR-10)', () => {
       decoder: flat568,
       foreground: host,
       horizonOverride: () => rows,
+      sunOverride: () => null,
     });
     const outcome = await known.horizon(INTERLAKEN, 1, new AbortController().signal);
     expect(outcome.ground).toBe('known');
@@ -124,6 +153,7 @@ describe('the horizon (HOR-8, HOR-10)', () => {
       decoder: flat568,
       foreground: host,
       horizonOverride: () => rows,
+      sunOverride: () => null,
     });
     expect(await unknown.horizon(INTERLAKEN, 1, new AbortController().signal)).toEqual({ ground: 'unknown' });
     expect(host.jobs).toHaveLength(0);
@@ -159,6 +189,7 @@ describe('state, periods and needs', () => {
     decoder: flat568,
     foreground: fakeHost(() => ({ status: 'cancelled' })),
     horizonOverride: () => undefined,
+    sunOverride: () => null,
   });
 
   it('gives the state of PSUN-2 and the periods of PSUN-6 from the profile', () => {

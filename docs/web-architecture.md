@@ -71,7 +71,9 @@ src/services/    main thread, environment-free given Ports (unit-tested in Node 
                  NET-10 failure memory per need epoch), map-tiles (needed set, back-off NET-10, MAP-11),
                  webp-decoder (the package's libwebp, its wasm a file of the site, decoding held as work)
   workers/       host (one engine worker: jobs by priority, cancellation, tile RPC; F and B are two hosts),
-                 engine.worker.ts (the engine on RPC tiles; job `horizon`), start (`new Worker` of it)
+                 engine.worker.ts (the engine on RPC tiles; job `horizon`, with HOR-5's early stop for the
+                 app's own sun and without it while a test sun is active), jobs (the job kinds and
+                 their arguments), start (`new Worker` of it)
   storage/       settings-store (SET-17..19); location (LOC-2/3, WEB-13); search (SRCH-5)
 src/app/         state (signals) and controllers: app.ts (the launch's state, UI-8, SET-17), start.tsx (mounts it,
                  hands the shell's handles to the probe), navigation (UI-2, WEB-9), camera (MAP-5 start view),

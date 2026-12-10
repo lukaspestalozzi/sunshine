@@ -74,14 +74,15 @@ export function createWorks(deps: WorksDeps): MeasureWork {
       case 'horizon': {
         const { elevation, read } = coldService();
         const engine = createEngine({ elevation });
-        await engine.horizon({ lat, lon });
+        // The crosshair's horizon as the app computes it, with HOR-5's early stop.
+        await engine.horizon({ lat, lon }, { yearClamp: true });
         const coldTiles = [...read];
-        const timed = await time(() => engine.horizon({ lat, lon }));
+        const timed = await time(() => engine.horizon({ lat, lon }, { yearClamp: true }));
         return { coldTiles, ...timed };
       }
       case 'sun-periods': {
         const { elevation, read } = coldService();
-        const profile = await createEngine({ elevation }).horizon({ lat, lon });
+        const profile = await createEngine({ elevation }).horizon({ lat, lon }, { yearClamp: true });
         const coldTiles = [...read];
         const day = dayWindow(dateAt(deps.zone, r.view.at), deps.zone);
         const timed = await time(() => sunPeriods(profile, (t) => sunPosition(t, lat, lon), day.start, day.end));

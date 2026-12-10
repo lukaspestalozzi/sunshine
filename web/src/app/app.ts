@@ -128,6 +128,7 @@ export function createApp(ports: Ports): App {
     decoder: packagedWebpDecoder(ports.work, 'altitude: decode'),
     foreground: engineF,
     horizonOverride: ports.horizonOverride,
+    sunOverride: ports.sunOverride,
   });
   const point = createPoint({
     camera,
