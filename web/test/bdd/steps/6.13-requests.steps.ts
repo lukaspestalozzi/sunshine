@@ -8,7 +8,15 @@ import { join, normalize, sep } from 'node:path';
 import type { Host, LoggedRequest } from '../../../src/e2e/test-api';
 import { then } from '../support/define';
 import { E2E_ROOT } from '../support/fixtures';
-import { countHolds, type Count, type Instant, type Position, type RequestKind, type RequestRef, type Tolerance } from '../support/params';
+import {
+  countHolds,
+  type Count,
+  type Instant,
+  type Position,
+  type RequestKind,
+  type RequestRef,
+  type Tolerance,
+} from '../support/params';
 import { carries, coordinatePatterns, describeRef, formRegExp, ofKind, tileKeyOf } from '../support/requests';
 import { describeInstant } from '../support/zone';
 import type { ScenarioWorld } from '../support/world';
@@ -23,15 +31,25 @@ async function pick(w: ScenarioWorld, ref: RequestRef): Promise<LoggedRequest> {
 
 const at = (w: ScenarioWorld, t: number): string => describeInstant(t, w.appZone());
 
-then(163, '{count} {request-kind} has/have been sent( between {instant} and {instant})', async (w, { p: [count, kind, a, b] }) => {
-  let log = (await w.requests()).filter((r) => ofKind(kind as RequestKind, r));
-  if (a !== undefined) {
-    const [lo, hi] = [await w.instant(a as Instant), await w.instant(b as Instant)];
-    log = log.filter((r) => r.sentAt >= lo && r.sentAt <= hi);
-  }
-  const n = 'different' in (kind as RequestKind) ? new Set(log.map((r) => tileKeyOf(r.url))).size : log.length;
-  if (!countHolds(count as Count, n)) throw new Error(`${n} have been sent, not ${(count as Count).text}: ${log.slice(0, 10).map((r) => r.url).join(', ')}`);
-});
+then(
+  163,
+  '{count} {request-kind} has/have been sent( between {instant} and {instant})',
+  async (w, { p: [count, kind, a, b] }) => {
+    let log = (await w.requests()).filter((r) => ofKind(kind as RequestKind, r));
+    if (a !== undefined) {
+      const [lo, hi] = [await w.instant(a as Instant), await w.instant(b as Instant)];
+      log = log.filter((r) => r.sentAt >= lo && r.sentAt <= hi);
+    }
+    const n = 'different' in (kind as RequestKind) ? new Set(log.map((r) => tileKeyOf(r.url))).size : log.length;
+    if (!countHolds(count as Count, n))
+      throw new Error(
+        `${n} have been sent, not ${(count as Count).text}: ${log
+          .slice(0, 10)
+          .map((r) => r.url)
+          .join(', ')}`,
+      );
+  },
+);
 
 then(164, 'a request to {text} has been sent', async (w, { p: [s] }) => {
   const url = await w.resolveText(s as string);
@@ -63,46 +81,68 @@ then(167, '{request} was sent at {instant}( {tolerance})', async (w, { p: [ref, 
   const r = await pick(w, ref as RequestRef);
   const t = await w.instant(i as Instant);
   const e = msTolerance(tol as Tolerance | undefined);
-  if (Math.abs(r.sentAt - t) > e) throw new Error(`${describeRef(ref as RequestRef)} was sent at ${at(w, r.sentAt)}, not ${at(w, t)} (±${e} ms)`);
+  if (Math.abs(r.sentAt - t) > e)
+    throw new Error(`${describeRef(ref as RequestRef)} was sent at ${at(w, r.sentAt)}, not ${at(w, t)} (±${e} ms)`);
 });
 
 then(168, '{request} was sent at least {duration} after {request}', async (w, { p: [a, d, b] }) => {
   const [ra, rb] = [await pick(w, a as RequestRef), await pick(w, b as RequestRef)];
-  if (ra.sentAt - rb.sentAt < (d as number)) throw new Error(`${describeRef(a as RequestRef)} was sent ${(ra.sentAt - rb.sentAt) / 1000} s after ${describeRef(b as RequestRef)}`);
+  if (ra.sentAt - rb.sentAt < (d as number))
+    throw new Error(
+      `${describeRef(a as RequestRef)} was sent ${(ra.sentAt - rb.sentAt) / 1000} s after ${describeRef(b as RequestRef)}`,
+    );
 });
 
-then(169, 'the requests for the map tile {key} were sent at least {duration} apart, the gaps never shrinking', async (w, { p: [key, d] }) => {
-  const k = (key as { key: string }).key;
-  const times = (await w.requests()).filter((r) => r.host === MAP && tileKeyOf(r.url) === k).map((r) => r.sentAt);
-  for (let i = 1; i < times.length; i += 1) {
-    const g = times[i]! - times[i - 1]!;
-    if (g < (d as number)) throw new Error(`requests ${i} and ${i + 1} for ${k} were sent ${g / 1000} s apart`);
-    if (i > 1 && g < times[i - 1]! - times[i - 2]!) throw new Error(`the gap before request ${i + 1} for ${k} (${g / 1000} s) is shorter than the one before it`);
-  }
-});
+then(
+  169,
+  'the requests for the map tile {key} were sent at least {duration} apart, the gaps never shrinking',
+  async (w, { p: [key, d] }) => {
+    const k = (key as { key: string }).key;
+    const times = (await w.requests()).filter((r) => r.host === MAP && tileKeyOf(r.url) === k).map((r) => r.sentAt);
+    for (let i = 1; i < times.length; i += 1) {
+      const g = times[i]! - times[i - 1]!;
+      if (g < (d as number)) throw new Error(`requests ${i} and ${i + 1} for ${k} were sent ${g / 1000} s apart`);
+      if (i > 1 && g < times[i - 1]! - times[i - 2]!)
+        throw new Error(`the gap before request ${i + 1} for ${k} (${g / 1000} s) is shorter than the one before it`);
+    }
+  },
+);
 
 then(170, 'every/no request to {server} carried the header {text}', async (w, { p: [host, h], alt: [which] }) => {
   const header = await w.resolveText(h as string);
   const log = (await w.requests()).filter((r) => r.host === host);
   const bad = which === 'every' ? log.filter((r) => !carries(r, header)) : log.filter((r) => carries(r, header));
-  if (bad.length > 0) throw new Error(`${bad.length} requests to ${host} ${which === 'every' ? 'did not carry' : 'carried'} ${header}, e.g. ${bad[0]!.url}: ${JSON.stringify(bad[0]!.wire.headers)}`);
+  if (bad.length > 0)
+    throw new Error(
+      `${bad.length} requests to ${host} ${which === 'every' ? 'did not carry' : 'carried'} ${header}, e.g. ${bad[0]!.url}: ${JSON.stringify(bad[0]!.wire.headers)}`,
+    );
 });
 
-then(171, 'every request to {server} carried a header {text} that starts with {text}', async (w, { p: [host, name, prefix] }) => {
-  const start = await w.resolveText(prefix as string);
-  const n = (name as string).toLowerCase();
-  const bad = (await w.requests()).filter((r) => {
-    if (r.host !== host) return false;
-    const v = Object.entries(r.wire.headers).find(([k]) => k.toLowerCase() === n)?.[1];
-    return v === undefined || !v.startsWith(start);
-  });
-  if (bad.length > 0) throw new Error(`${bad.length} requests to ${host} carried no ${name} starting with ${start}, e.g. ${bad[0]!.url}: ${JSON.stringify(bad[0]!.wire.headers)}`);
-});
+then(
+  171,
+  'every request to {server} carried a header {text} that starts with {text}',
+  async (w, { p: [host, name, prefix] }) => {
+    const start = await w.resolveText(prefix as string);
+    const n = (name as string).toLowerCase();
+    const bad = (await w.requests()).filter((r) => {
+      if (r.host !== host) return false;
+      const v = Object.entries(r.wire.headers).find(([k]) => k.toLowerCase() === n)?.[1];
+      return v === undefined || !v.startsWith(start);
+    });
+    if (bad.length > 0)
+      throw new Error(
+        `${bad.length} requests to ${host} carried no ${name} starting with ${start}, e.g. ${bad[0]!.url}: ${JSON.stringify(bad[0]!.wire.headers)}`,
+      );
+  },
+);
 
 then(172, '{request} carried the/no header {text}', async (w, { p: [ref, h], alt: [which] }) => {
   const r = await pick(w, ref as RequestRef);
   const header = await w.resolveText(h as string);
-  if (carries(r, header) !== (which === 'the')) throw new Error(`${describeRef(ref as RequestRef)} ${which === 'the' ? 'did not carry' : 'carried'} ${header}: ${JSON.stringify(r.wire.headers)}`);
+  if (carries(r, header) !== (which === 'the'))
+    throw new Error(
+      `${describeRef(ref as RequestRef)} ${which === 'the' ? 'did not carry' : 'carried'} ${header}: ${JSON.stringify(r.wire.headers)}`,
+    );
 });
 
 then(173, 'no request to {server} needed a CORS preflight', async (w, { p: [host] }) => {
@@ -122,10 +162,16 @@ then(175, 'at most {n} requests to {server} were sent in any {duration} window',
   // sent d apart fall in different windows. The fullest window starts at a sending.
   const log = (await w.requests()).filter((r) => r.host === host);
   for (const launch of new Set(log.map((r) => r.launch))) {
-    const times = log.filter((r) => r.launch === launch).map((r) => r.sentAt).sort((a, b) => a - b);
+    const times = log
+      .filter((r) => r.launch === launch)
+      .map((r) => r.sentAt)
+      .sort((a, b) => a - b);
     for (let i = 0; i < times.length; i += 1) {
       const inWindow = times.filter((t) => t >= times[i]! && t < times[i]! + (d as number)).length;
-      if (inWindow > (n as number)) throw new Error(`${inWindow} requests to ${host} were sent in the ${(d as number) / 1000} s from ${at(w, times[i]!)}`);
+      if (inWindow > (n as number))
+        throw new Error(
+          `${inWindow} requests to ${host} were sent in the ${(d as number) / 1000} s from ${at(w, times[i]!)}`,
+        );
     }
   }
 });
@@ -143,7 +189,8 @@ then(176, 'no request contained the coordinates of {position}', async (w, { p: [
     const texts = [r.url, decoded, ...Object.entries(r.wire.headers).map(([k, v]) => `${k}: ${v}`), r.body ?? ''];
     for (const t of texts) {
       const m = patterns.find((re) => re.test(t));
-      if (m) throw new Error(`a request contained the coordinates of ${p.lat}, ${p.lon} (${m.source}): ${t.slice(0, 200)}`);
+      if (m)
+        throw new Error(`a request contained the coordinates of ${p.lat}, ${p.lon} (${m.source}): ${t.slice(0, 200)}`);
     }
   }
 });

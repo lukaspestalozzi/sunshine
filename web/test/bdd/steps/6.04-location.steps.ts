@@ -1,7 +1,14 @@
 /** STEPS.md 6.4 Location: steps 25–29, 31, 32, 203, 205, 206 (30 and 204 are not on the web). */
 import type { Access, PromptAnswer } from '../../../src/e2e/test-api';
 import { given, then, unavailable, when } from '../support/define';
-import { countHolds, type AccessValue, type AnswerValue, type Count, type Instant, type Position } from '../support/params';
+import {
+  countHolds,
+  type AccessValue,
+  type AnswerValue,
+  type Count,
+  type Instant,
+  type Position,
+} from '../support/params';
 import type { ScenarioWorld } from '../support/world';
 
 /** STEPS.md 3.3 `{access}` on the web: precise and approximate are the same (WEB-13). */
@@ -43,7 +50,10 @@ when(27, 'the device reports the position {position}( {accuracy})', async (w, { 
     w.location.lastKnownAgo = null;
     return;
   }
-  await w.seam((api, [p, a]: [{ lat: number; lon: number }, number]) => api.world.reportPosition(p, a), [{ lat: at.lat, lon: at.lon }, accuracyM] as [{ lat: number; lon: number }, number]);
+  await w.seam((api, [p, a]: [{ lat: number; lon: number }, number]) => api.world.reportPosition(p, a), [
+    { lat: at.lat, lon: at.lon },
+    accuracyM,
+  ] as [{ lat: number; lon: number }, number]);
   await w.idle();
   await notePositionDot(w);
 });
@@ -83,23 +93,35 @@ when(29, 'the user {answer} in the location permission dialog', async (w, { p: [
   await w.seam((api, x) => api.world.answerPrompt(x), answer);
 });
 
-then(31, 'the location/notification permission dialog is( not) shown( with the text {text})', async (w, { alt: [which], opt: [not], p: [text] }) => {
-  if (text !== undefined) unavailable("a purpose text of the permission dialog: the browser's prompt shows none of the app's (IOS-4)");
-  let open: boolean;
-  if (which === 'location') open = w.running ? await w.seam((api) => api.world.promptOpen(), null) : false;
-  else {
-    // The browser's notification prompt: open once the page asked for the permission (the
-    // definitions' init script records it; no step answers it on the web).
-    open = w.running
-      ? await w.requirePage().evaluate(() => (window as unknown as { __sunshineBddNotificationPrompt?: { asked: boolean } }).__sunshineBddNotificationPrompt?.asked === true)
-      : false;
-  }
-  if (open === (not as boolean)) throw new Error(`the ${which} permission dialog is ${open ? '' : 'not '}shown`);
-});
+then(
+  31,
+  'the location/notification permission dialog is( not) shown( with the text {text})',
+  async (w, { alt: [which], opt: [not], p: [text] }) => {
+    if (text !== undefined)
+      unavailable("a purpose text of the permission dialog: the browser's prompt shows none of the app's (IOS-4)");
+    let open: boolean;
+    if (which === 'location') open = w.running ? await w.seam((api) => api.world.promptOpen(), null) : false;
+    else {
+      // The browser's notification prompt: open once the page asked for the permission (the
+      // definitions' init script records it; no step answers it on the web).
+      open = w.running
+        ? await w
+            .requirePage()
+            .evaluate(
+              () =>
+                (window as unknown as { __sunshineBddNotificationPrompt?: { asked: boolean } })
+                  .__sunshineBddNotificationPrompt?.asked === true,
+            )
+        : false;
+    }
+    if (open === (not as boolean)) throw new Error(`the ${which} permission dialog is ${open ? '' : 'not '}shown`);
+  },
+);
 
 then(32, 'the app is( not) receiving position updates', async (w, { opt: [not] }) => {
   const receiving = w.running ? await w.seam((api) => api.world.receivingPositions(), null) : false;
-  if (receiving === (not as boolean)) throw new Error(`the app is ${receiving ? '' : 'not '}receiving position updates (LOC-15)`);
+  if (receiving === (not as boolean))
+    throw new Error(`the app is ${receiving ? '' : 'not '}receiving position updates (LOC-15)`);
 });
 
 given(203, 'the device reports the heading {angle}', async (w, { p: [deg] }) => {
@@ -111,15 +133,21 @@ then(205, "the app's request for positions asks for the platform's highest accur
   const req = w.running ? await w.seam((api) => api.world.positionRequest(), null) : null;
   if (!req) throw new Error('the app has no running request for positions (step 32)');
   // Web: `enableHighAccuracy: true` (LOC-15).
-  if (req.enableHighAccuracy !== true) throw new Error(`the request for positions has enableHighAccuracy ${String(req.enableHighAccuracy)}`);
+  if (req.enableHighAccuracy !== true)
+    throw new Error(`the request for positions has enableHighAccuracy ${String(req.enableHighAccuracy)}`);
 });
 
-then(206, 'the app has taken {count} position/positions( between {instant} and {instant})', async (w, { p: [c, from, to] }) => {
-  const count = c as Count;
-  let taken = await w.takenPositions();
-  if (from !== undefined) {
-    const [a, b] = [await w.instant(from as Instant), await w.instant(to as Instant)];
-    taken = taken.filter((t) => t.at >= a && t.at <= b);
-  }
-  if (!countHolds(count, taken.length)) throw new Error(`the app has taken ${taken.length} positions, not ${count.text}`);
-});
+then(
+  206,
+  'the app has taken {count} position/positions( between {instant} and {instant})',
+  async (w, { p: [c, from, to] }) => {
+    const count = c as Count;
+    let taken = await w.takenPositions();
+    if (from !== undefined) {
+      const [a, b] = [await w.instant(from as Instant), await w.instant(to as Instant)];
+      taken = taken.filter((t) => t.at >= a && t.at <= b);
+    }
+    if (!countHolds(count, taken.length))
+      throw new Error(`the app has taken ${taken.length} positions, not ${count.text}`);
+  },
+);

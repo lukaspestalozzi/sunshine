@@ -426,12 +426,7 @@ export type Dir = 'left' | 'right' | 'up' | 'down';
 export type Side = 'above' | 'below' | 'left of' | 'right of';
 export type StripState = 'sun' | 'shade' | 'night' | 'unknown' | 'not computed';
 export type AccessValue =
-  | 'not decided'
-  | 'precise'
-  | 'approximate'
-  | 'precise for this session only'
-  | 'refused'
-  | 'refused for good';
+  'not decided' | 'precise' | 'approximate' | 'precise for this session only' | 'refused' | 'refused for good';
 export type AnswerValue =
   | 'allows precise access'
   | 'allows approximate access'
@@ -468,10 +463,7 @@ export function parseInsets(text: string): { top: number; bottom: number; left: 
 }
 
 export type DefectValue =
-  | 'unreadable-body'
-  | 'undecodable-file'
-  | { imagePx: [number, number] }
-  | { topLeftHeightM: number };
+  'unreadable-body' | 'undecodable-file' | { imagePx: [number, number] } | { topLeftHeightM: number };
 
 export function parseDefect(text: string): DefectValue {
   if (text === 'an unreadable body') return 'unreadable-body';
@@ -483,7 +475,8 @@ export function parseDefect(text: string): DefectValue {
   throw new Error(`not a defect: ${text}`);
 }
 
-export type TextTolerance = { kind: 'time'; min: number } | { kind: 'number'; abs: number } | { kind: 'percent'; pct: number };
+export type TextTolerance =
+  { kind: 'time'; min: number } | { kind: 'number'; abs: number } | { kind: 'percent'; pct: number };
 
 export function parseTextTolerance(text: string): TextTolerance {
   let m = new RegExp(`^with each time ±(${RE.N}) min$`).exec(text);
@@ -506,14 +499,7 @@ export type RoleValue =
   | 'a group of single choices';
 
 export type WorkValue =
-  | 'sun'
-  | 'altitude'
-  | 'horizon'
-  | 'sun-periods'
-  | 'overlay'
-  | 'fresh-day'
-  | 'day-after-pan'
-  | 'fresh-day-after-pan';
+  'sun' | 'altitude' | 'horizon' | 'sun-periods' | 'overlay' | 'fresh-day' | 'day-after-pan' | 'fresh-day-after-pan';
 
 const WORKS: Record<string, WorkValue> = {
   "the sun position, events and day length at the timed view's centre": 'sun',
@@ -576,7 +562,11 @@ export const PARAM_TYPES: readonly ParamType<unknown>[] = [
   { name: 'tolerance', regexp: '\\(±[^)]*\\)', parse: parseTolerance },
   { name: 'label', regexp: RE.BT1, parse: unquote },
   { name: 'text-list', regexp: `${RE.BT}(?:(?:, |,? and )${RE.BT})*`, parse: splitList },
-  { name: 'target-list', regexp: `${RE.BT1}(?:(?:, |,? and )${RE.BT1})*`, parse: (t) => splitList(t).map((i) => parseTarget(`\`${i}\``)) },
+  {
+    name: 'target-list',
+    regexp: `${RE.BT1}(?:(?:, |,? and )${RE.BT1})*`,
+    parse: (t) => splitList(t).map((i) => parseTarget(`\`${i}\``)),
+  },
   {
     name: 'point',
     regexp:

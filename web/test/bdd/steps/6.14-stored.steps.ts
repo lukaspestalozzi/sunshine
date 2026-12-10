@@ -7,7 +7,9 @@ then(179, 'the app has saved {count} place/places( titled {text})', async (w, { 
   let places = await w.seam((api) => api.stored.savedPlaces(), null);
   if (title !== undefined) places = places.filter((p) => p.title === title);
   if (!countHolds(count as Count, places.length)) {
-    throw new Error(`the app has saved ${places.length} such places, not ${(count as Count).text}: ${places.map((p) => p.title).join(', ')}`);
+    throw new Error(
+      `the app has saved ${places.length} such places, not ${(count as Count).text}: ${places.map((p) => p.title).join(', ')}`,
+    );
   }
 });
 

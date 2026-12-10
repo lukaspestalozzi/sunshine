@@ -5,7 +5,12 @@
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
 
 /** English names of regions that CLDR has since renamed, as people still write them. */
-const FORMER_REGION_NAMES: Record<string, string> = { Turkey: 'TR', 'Czech Republic': 'CZ', Swaziland: 'SZ', Macedonia: 'MK' };
+const FORMER_REGION_NAMES: Record<string, string> = {
+  Turkey: 'TR',
+  'Czech Republic': 'CZ',
+  Swaziland: 'SZ',
+  Macedonia: 'MK',
+};
 
 function codeOf(name: string, type: 'language' | 'region'): string | undefined {
   const names = new Intl.DisplayNames(['en'], { type, fallback: 'none' });

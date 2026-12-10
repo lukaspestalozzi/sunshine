@@ -7,6 +7,7 @@
  * Every step, whatever its handler does, ends as STEPS.md 5.2 and 4.7 require: the definitions wait
  * in real time until the app is idle, then fail the step on what fails every scenario.
  */
+import { appendFileSync } from 'node:fs';
 import { createBdd, defineParameterType, type DataTable } from 'playwright-bdd';
 import { expand } from './expand';
 import { test } from './fixtures';
@@ -61,12 +62,35 @@ function define(kind: 'Given' | 'When' | 'Then', num: number, pattern: string, h
       const rows = table ? tableRows(table) : [];
       const header = table ? (table.raw()[0] ?? []) : [];
       world.stepIndex += 1;
-      await handler(world, { p, alt: ex.alternatives, opt: ex.optionals, rows, header, text: $step.title });
-      // STEPS.md 5.2: every step ends with the app idle; 4.7: then the checks of every scenario.
-      await world.idle();
-      await world.afterStep();
+      try {
+        await handler(world, { p, alt: ex.alternatives, opt: ex.optionals, rows, header, text: $step.title });
+        // STEPS.md 5.2: every step ends with the app idle; 4.7: then the checks of every scenario.
+        await world.idle();
+        await world.afterStep();
+        logStep(num, $step.title, null);
+      } catch (e) {
+        logStep(num, $step.title, e);
+        throw e;
+      }
     });
   }
+}
+
+/**
+ * With `SUNSHINE_BDD_STEP_LOG` set to a file, each step that runs appends a line to it (JSON: the
+ * step's number, its text and its error or null): which definitions ran, and how they ended. Only
+ * for the development of the definitions; it changes nothing else.
+ */
+function logStep(num: number, text: string, error: unknown): void {
+  const file = process.env['SUNSHINE_BDD_STEP_LOG'];
+  if (!file) return;
+  const message =
+    error === null
+      ? null
+      : String(error instanceof Error ? error.message : error)
+          .split('\n')[0]!
+          .slice(0, 300);
+  appendFileSync(file, `${JSON.stringify({ num, text, error: message })}\n`);
 }
 
 /** A data table's rows by its header row (STEPS.md 2.3), cells as written (trimmed). */

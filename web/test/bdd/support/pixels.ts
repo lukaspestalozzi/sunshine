@@ -56,7 +56,8 @@ export async function readArea(w: ScenarioWorld, area: Box, keep: (p: XY) => boo
 
 /** The device pixel that holds a page point (step 135). */
 export async function pixelAt(w: ScenarioWorld, p: XY): Promise<Rgb> {
-  if (p.x < 0 || p.y < 0 || p.x >= w.dev.width || p.y >= w.dev.height) throw new Error(`(${p.x}, ${p.y}) pt lies outside the window`);
+  if (p.x < 0 || p.y < 0 || p.x >= w.dev.width || p.y >= w.dev.height)
+    throw new Error(`(${p.x}, ${p.y}) pt lies outside the window`);
   const x0 = Math.floor(p.x);
   const y0 = Math.floor(p.y);
   const { image, dpr } = await w.screenshot({ x: x0, y: y0, width: 1, height: 1 });
@@ -93,7 +94,8 @@ export async function countedTest(w: ScenarioWorld): Promise<{ counted: (p: XY) 
     if (!inBox(p, map)) return false;
     if (g.crosshair && inBox(p, g.crosshair, MARK_MARGIN_PT)) return false;
     if (g.dot && inBox(p, g.dot, MARK_MARGIN_PT)) return false;
-    if (g.accuracy && Math.hypot(p.x - g.accuracy.cx, p.y - g.accuracy.cy) <= g.accuracy.r + MARK_MARGIN_PT) return false;
+    if (g.accuracy && Math.hypot(p.x - g.accuracy.cx, p.y - g.accuracy.cy) <= g.accuracy.r + MARK_MARGIN_PT)
+      return false;
     if (g.sunLine) {
       const s = g.sunLine;
       if (distToSegment(p, { x: s.x1, y: s.y1 }, { x: s.x2, y: s.y2 }) <= s.half + MARK_MARGIN_PT) return false;
@@ -110,7 +112,12 @@ export const square16 = (c: XY): Box => ({ x: c.x - 8, y: c.y - 8, width: 16, he
  *  right, bottom left). */
 export function insideRounded(p: XY, b: Box, r: [number, number, number, number]): boolean {
   if (!inBox(p, b)) return false;
-  const corners: [[number, number, number], [number, number, number], [number, number, number], [number, number, number]] = [
+  const corners: [
+    [number, number, number],
+    [number, number, number],
+    [number, number, number],
+    [number, number, number],
+  ] = [
     [b.x + r[0], b.y + r[0], r[0]],
     [b.x + b.width - r[1], b.y + r[1], r[1]],
     [b.x + b.width - r[2], b.y + b.height - r[2], r[2]],

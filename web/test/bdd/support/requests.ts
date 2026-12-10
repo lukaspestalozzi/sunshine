@@ -12,7 +12,8 @@ const PHOTON: Host = 'photon.komoot.io';
 
 /** Whether a logged request is of a `{request-kind}` (3.6). */
 export function ofKind(k: RequestKind, r: LoggedRequest): boolean {
-  const zoomOk = (zooms: number[] | undefined): boolean => !zooms || zooms.includes(Number(tileKeyOf(r.url)?.split('/')[0]));
+  const zoomOk = (zooms: number[] | undefined): boolean =>
+    !zooms || zooms.includes(Number(tileKeyOf(r.url)?.split('/')[0]));
   if ('to' in k) return r.host === k.to;
   if ('tiles' in k) return r.host === (k.tiles === 'map' ? MAP : DEM) && tileKeyOf(r.url) !== null && zoomOk(k.zooms);
   if ('searches' in k) return r.host === PHOTON;
@@ -45,7 +46,6 @@ export function coordinatePatterns(v: number): RegExp[] {
   const rounded = v.toFixed(2);
   return [...new Set([cut, rounded])].map((s) => new RegExp(`(?<![0-9])${s.replace('.', '\\.').replace('-', '[-−]')}`));
 }
-
 
 export function describeRef(ref: RequestRef): string {
   const what =
@@ -81,4 +81,3 @@ export function requestMatches(ref: RequestRef, r: LoggedRequest): boolean {
   if ('demTile' in ref) return r.host === 'tiles.mapterhorn.com' && tileKeyOf(r.url) === ref.demTile;
   return r.host === 'photon.komoot.io' && searchQueryOf(r.url) === ref.search;
 }
-

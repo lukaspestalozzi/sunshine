@@ -29,7 +29,8 @@ export async function objectIdOf(w: ScenarioWorld, t: Target, operated: boolean)
   const value = t.kind === 'id' ? t.id : t.text;
   const expr = `(() => { const h = window.__sunshineBddHelpers; const e = h.find(${JSON.stringify(t.kind)}, ${JSON.stringify(value)}, null); return ${operated ? 'h.operated(e)' : 'e'}; })()`;
   const r = await cdp(w).send('Runtime.evaluate', { expression: expr, returnByValue: false });
-  if (r.exceptionDetails || !r.result.objectId) throw new Error(`${t.raw}: ${r.exceptionDetails?.exception?.description ?? 'no element'}`);
+  if (r.exceptionDetails || !r.result.objectId)
+    throw new Error(`${t.raw}: ${r.exceptionDetails?.exception?.description ?? 'no element'}`);
   return r.result.objectId;
 }
 

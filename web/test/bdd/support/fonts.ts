@@ -166,7 +166,8 @@ export function unicodeRange(text: string): (cp: number) => boolean {
   const ranges = parts.map((p) => {
     const m = /^U\+([0-9A-F?]+)(?:-([0-9A-F]+))?$/i.exec(p);
     if (!m) throw new Error(`not a unicode-range: ${p}`);
-    if (m[1]!.includes('?')) return [parseInt(m[1]!.replace(/\?/g, '0'), 16), parseInt(m[1]!.replace(/\?/g, 'F'), 16)] as const;
+    if (m[1]!.includes('?'))
+      return [parseInt(m[1]!.replace(/\?/g, '0'), 16), parseInt(m[1]!.replace(/\?/g, 'F'), 16)] as const;
     const a = parseInt(m[1]!, 16);
     return [a, m[2] ? parseInt(m[2], 16) : a] as const;
   });
@@ -180,7 +181,10 @@ export function firstUrl(src: string): string | null {
 }
 
 /** The characters of `text` (code points) that no face maps to a glyph. */
-export async function glyphCoverage(faces: { src: string; base: string; unicodeRange: string }[], text: string): Promise<string[]> {
+export async function glyphCoverage(
+  faces: { src: string; base: string; unicodeRange: string }[],
+  text: string,
+): Promise<string[]> {
   const maps: { covers: (cp: number) => boolean; glyph: (cp: number) => number }[] = [];
   for (const f of faces) {
     const url = firstUrl(f.src);
@@ -192,7 +196,9 @@ export async function glyphCoverage(faces: { src: string; base: string; unicodeR
     maps.push({ covers: unicodeRange(f.unicodeRange), glyph: cmapLookup(cmap) });
   }
   if (maps.length === 0) throw new Error('no face of the family has a font file');
-  return [...new Set([...text])].filter((c) => !maps.some((m) => m.covers(c.codePointAt(0)!) && m.glyph(c.codePointAt(0)!) !== 0));
+  return [...new Set([...text])].filter(
+    (c) => !maps.some((m) => m.covers(c.codePointAt(0)!) && m.glyph(c.codePointAt(0)!) !== 0),
+  );
 }
 
 const names = new Map<string, Set<string>>();
@@ -205,7 +211,10 @@ export function materialSymbolNames(set: string): Set<string> {
   if (!m) throw new Error(`the definitions know no symbol names of the set "${set}"`);
   const style = m[1]!.toLowerCase();
   const out = new Set<string>();
-  for (const nm of [join(REPO_ROOT, 'web', 'node_modules', '@material-symbols'), join(REPO_ROOT, 'node_modules', '@material-symbols')]) {
+  for (const nm of [
+    join(REPO_ROOT, 'web', 'node_modules', '@material-symbols'),
+    join(REPO_ROOT, 'node_modules', '@material-symbols'),
+  ]) {
     if (!existsSync(nm)) continue;
     for (const pkg of readdirSync(nm).filter((p) => p.startsWith('svg-'))) {
       const dir = join(nm, pkg, style);

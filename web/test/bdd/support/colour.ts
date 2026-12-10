@@ -17,7 +17,9 @@ export const hex = (c: Rgb): string =>
   `#${c.map((v) => Math.round(v).toString(16).padStart(2, '0').toUpperCase()).join('')}`;
 
 export function within(a: Rgb, b: Rgb, perChannel: number): boolean {
-  return Math.abs(a[0] - b[0]) <= perChannel && Math.abs(a[1] - b[1]) <= perChannel && Math.abs(a[2] - b[2]) <= perChannel;
+  return (
+    Math.abs(a[0] - b[0]) <= perChannel && Math.abs(a[1] - b[1]) <= perChannel && Math.abs(a[2] - b[2]) <= perChannel
+  );
 }
 
 /** `top` drawn over `ground` at the opacity `alpha` (0–1), unrounded. */

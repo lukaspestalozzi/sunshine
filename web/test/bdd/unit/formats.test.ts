@@ -10,7 +10,9 @@ import type { LoggedRequest } from '../../../src/e2e/test-api';
 
 describe('zones', () => {
   test('a wall-clock time names 0, 1 or 2 instants', () => {
-    expect(instantsOf({ y: 2025, m: 12, d: 21, h: 12, min: 0, s: 0 }, 'Europe/Zurich')).toEqual([Date.UTC(2025, 11, 21, 11)]);
+    expect(instantsOf({ y: 2025, m: 12, d: 21, h: 12, min: 0, s: 0 }, 'Europe/Zurich')).toEqual([
+      Date.UTC(2025, 11, 21, 11),
+    ]);
     expect(instantsOf({ y: 2025, m: 3, d: 30, h: 2, min: 30, s: 0 }, 'Europe/Zurich')).toEqual([]);
     expect(instantsOf({ y: 2025, m: 10, d: 26, h: 2, min: 30, s: 0 }, 'Europe/Zurich')).toHaveLength(2);
     expect(() => uniqueInstantOf({ y: 2025, m: 10, d: 26, h: 2, min: 30, s: 0 }, 'Europe/Zurich', '02:30')).toThrow();
@@ -43,11 +45,22 @@ describe('fonts (step 232)', () => {
     // Segments: 0x41–0x43 → glyphs 1–3 (delta −0x40), and 0xFFFF.
     const segX2 = 4;
     const sub = [
-      ...u16(4), ...u16(16 + 4 * segX2), ...u16(0), ...u16(segX2), ...u16(0), ...u16(0), ...u16(0),
-      ...u16(0x43), ...u16(0xffff), ...u16(0),
-      ...u16(0x41), ...u16(0xffff),
-      ...u16(0x10000 - 0x40), ...u16(1),
-      ...u16(0), ...u16(0),
+      ...u16(4),
+      ...u16(16 + 4 * segX2),
+      ...u16(0),
+      ...u16(segX2),
+      ...u16(0),
+      ...u16(0),
+      ...u16(0),
+      ...u16(0x43),
+      ...u16(0xffff),
+      ...u16(0),
+      ...u16(0x41),
+      ...u16(0xffff),
+      ...u16(0x10000 - 0x40),
+      ...u16(1),
+      ...u16(0),
+      ...u16(0),
     ];
     const look = cmapLookup(cmapWith(sub));
     expect([look(0x41), look(0x43), look(0x44), look(0x40)]).toEqual([1, 3, 0, 0]);

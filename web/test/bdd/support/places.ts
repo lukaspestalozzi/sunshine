@@ -42,7 +42,9 @@ export function readPlaces(specText: string): Place[] {
   let i = start + 1;
   while (i < lines.length && !lines[i]!.startsWith('| Place |')) i += 1;
   for (i += 2; i < lines.length && lines[i]!.startsWith('|'); i += 1) {
-    const cells = lines[i]!.split('|').slice(1, -1).map((c) => c.trim());
+    const cells = lines[i]!.split('|')
+      .slice(1, -1)
+      .map((c) => c.trim());
     const [name, lat, lon, zone] = cells;
     if (!name || !lat || !lon || !zone) throw new Error(`spec/SPEC.md: DOM-4 row not read: ${lines[i]}`);
     places.push({ name: name.replace(/\s*\(.*\)$/, ''), lat: parseDegrees(lat), lon: parseDegrees(lon), zone });

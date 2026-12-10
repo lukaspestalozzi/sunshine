@@ -26,7 +26,8 @@ when(4, 'the clock reaches {instant}', async (w, { p: [i] }) => {
   if (instant.kind === 'after') {
     // If that request has not been sent yet, S first advances until it is (at most 1 h).
     const sent = w.pick(instant.request, await w.requests()) ?? (await w.awaitRequest(instant.request));
-    if (!sent) throw new Error(`${describeRef(instant.request)} was not sent within ${AWAIT_REQUEST_MAX_MS / 60000} min`);
+    if (!sent)
+      throw new Error(`${describeRef(instant.request)} was not sent within ${AWAIT_REQUEST_MAX_MS / 60000} min`);
     await w.advanceTo(sent.sentAt + instant.ms);
     return;
   }

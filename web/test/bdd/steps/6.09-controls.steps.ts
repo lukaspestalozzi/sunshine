@@ -6,7 +6,12 @@ import type { ScenarioWorld, XY } from '../support/world';
 
 const id = (testId: string): Target => ({ kind: 'id', id: testId, raw: `#${testId}` });
 const text = (t: string): Target => ({ kind: 'text', text: t, raw: t });
-const UNIT: Record<Dir, XY> = { left: { x: -1, y: 0 }, right: { x: 1, y: 0 }, up: { x: 0, y: -1 }, down: { x: 0, y: 1 } };
+const UNIT: Record<Dir, XY> = {
+  left: { x: -1, y: 0 },
+  right: { x: 1, y: 0 },
+  up: { x: 0, y: -1 },
+  down: { x: 0, y: 1 },
+};
 
 when(79, 'the user taps {target}( in {target})', async (w, { p: [t, within] }) => {
   // On a link in a line, on the link's text; the second target narrows where the first is looked
@@ -65,7 +70,10 @@ when(84, 'the user types {text}( in {target})', async (w, { p: [s, t] }) => {
   // Into the focused field (or the target, focused first), one character at a time, each a change
   // of the text (SRCH-5), all at the current S.
   const page = w.requirePage();
-  if (t !== undefined) await (await w.element(t as Target)).evaluate((e) => (window.__sunshineBddHelpers!.operated(e) as HTMLElement).focus());
+  if (t !== undefined)
+    await (
+      await w.element(t as Target)
+    ).evaluate((e) => (window.__sunshineBddHelpers!.operated(e) as HTMLElement).focus());
   await page.keyboard.type(await w.resolveText(s as string));
 });
 
@@ -92,7 +100,12 @@ when(86, 'the user presses {text}( on {target})', async (w, { p: [key, t] }) => 
 });
 
 /** UI-46 on the web: the keys of the accessibility actions. */
-const ACTION_KEYS: Record<string, string> = { Earlier: 'ArrowLeft', Later: 'ArrowRight', 'Zoom in': '+', 'Zoom out': '-' };
+const ACTION_KEYS: Record<string, string> = {
+  Earlier: 'ArrowLeft',
+  Later: 'ArrowRight',
+  'Zoom in': '+',
+  'Zoom out': '-',
+};
 
 when(87, 'the user performs the accessibility action {text} on {target}', async (w, { p: [action, t] }) => {
   const key = ACTION_KEYS[action as string];
@@ -113,7 +126,10 @@ async function sliderText(w: ScenarioWorld, t: Target): Promise<string> {
   const el = await w.element(t);
   return el.evaluate((e) => {
     const c = window.__sunshineBddHelpers!.operated(e);
-    return c.getAttribute('aria-valuetext') ?? (c instanceof HTMLInputElement ? c.value : (c.getAttribute('aria-valuenow') ?? ''));
+    return (
+      c.getAttribute('aria-valuetext') ??
+      (c instanceof HTMLInputElement ? c.value : (c.getAttribute('aria-valuenow') ?? ''))
+    );
   });
 }
 
@@ -234,18 +250,15 @@ when(99, 'the user scrolls {target} until {target} is in view', async (w, { p: [
   // The least scrolling of the first that shows the second whole inside its visible part.
   const box = await w.element(t as Target);
   const el = await w.element(inner as Target, t as Target);
-  await box.evaluate(
-    (b, e) => {
-      const s = (window.__sunshineBddHelpers!.scroller(b) ?? b) as Element;
-      const sr = s.getBoundingClientRect();
-      const er = (e as Element).getBoundingClientRect();
-      let dy = 0;
-      if (er.top < sr.top) dy = er.top - sr.top;
-      else if (er.bottom > sr.bottom) dy = Math.min(er.bottom - sr.bottom, er.top - sr.top);
-      s.scrollBy({ top: dy, behavior: 'instant' });
-    },
-    el,
-  );
+  await box.evaluate((b, e) => {
+    const s = (window.__sunshineBddHelpers!.scroller(b) ?? b) as Element;
+    const sr = s.getBoundingClientRect();
+    const er = (e as Element).getBoundingClientRect();
+    let dy = 0;
+    if (er.top < sr.top) dy = er.top - sr.top;
+    else if (er.bottom > sr.bottom) dy = Math.min(er.bottom - sr.bottom, er.top - sr.top);
+    s.scrollBy({ top: dy, behavior: 'instant' });
+  }, el);
 });
 
 when(221, 'the text/bounds of {target} is/are noted as {label}', async (w, { alt: [what], p: [t, label] }) => {

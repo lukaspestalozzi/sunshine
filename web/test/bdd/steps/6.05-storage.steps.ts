@@ -13,7 +13,8 @@ function beforeLaunch(w: ScenarioWorld, step: number): void {
 
 given(33, 'the stored settings are:', async (w, { rows, header }) => {
   beforeLaunch(w, 33);
-  if (header.length !== 2 || header[0] !== 'setting' || header[1] !== 'value') throw new Error('the columns are setting and value');
+  if (header.length !== 2 || header[0] !== 'setting' || header[1] !== 'value')
+    throw new Error('the columns are setting and value');
   addSettings(
     w,
     rows.map((r) => ({ setting: r['setting']!, value: r['value']! })),
@@ -58,7 +59,7 @@ given(41, 'removing {stored} fails', async (w, { p: [what] }) => {
 });
 
 given(42, "the user clears the app's data", async (w) => {
-  if (w.running) throw new Error("step 42 happens while the app is closed (close it first)");
+  if (w.running) throw new Error('step 42 happens while the app is closed (close it first)');
   // Web: the site's data cleared, a fresh install; what earlier steps stored is gone with it, the
   // browser's HTTP cache too (the e2e build clears the site's storage at the next launch).
   w.storage.clearBeforeLaunch = true;

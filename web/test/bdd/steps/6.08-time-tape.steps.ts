@@ -55,7 +55,7 @@ when(77, 'the user flings the time tape left/right', async (w, { alt: [dir] }) =
   const sign = dir === 'left' ? -1 : 1;
   const a: XY = { x: s.x + s.width / 2 - (sign * s.width) / 4, y: s.y + s.height / 2 };
   const log = await w.seam((api) => api.tape.selectedTimes(), null);
-  const needle = await w.requirePage().locator('[data-testid="time-tape-needle"]').getAttribute('data-time');
+  const needle = await w.drawnAttribute('time-tape-needle', 'data-time');
   w.lastFling = { launch: w.launchCount, afterSeq: log[log.length - 1]?.seq ?? 0, selectedAtStart: Number(needle) };
   await w.fling(a, { x: sign, y: 0 }, INPUT.tapeFlingPtPerS);
   await w.sigma();
@@ -66,7 +66,8 @@ when(78, 'the user taps the time tape at {time}', async (w, { p: [time] }) => {
   const t = await w.timeOf(time as TimeValue);
   const at = await w.seam((api, x) => api.tape.pointAt(x), t);
   const s = await stripBox(w);
-  if (!at || at.x < s.x || at.x > s.x + s.width) throw new Error(`${(time as TimeValue).text} is not drawn in the tape's visible span`);
+  if (!at || at.x < s.x || at.x > s.x + s.width)
+    throw new Error(`${(time as TimeValue).text} is not drawn in the tape's visible span`);
   await w.tapAt({ x: at.x, y: s.y + s.height / 2 });
   await w.sigma();
 });

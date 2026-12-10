@@ -38,11 +38,19 @@ import {
   type WorkMeasurement,
   type WorkRequest,
 } from '../../../src/e2e/test-api';
-import { BrowserPool, type Engine } from './browsers';
+import type { BrowserPool, Engine } from './browsers';
 import { describeRef, requestMatches } from './requests';
 import { cachedTile, tileUrl } from './cache-entry';
 import { installHelpersScript, type Box } from './dom';
-import { AWAIT_REQUEST_MAX_MS, CALL_MARGIN_MS, DEFAULTS, DEFAULT_FONT_PX, GESTURE, IDLE_LIMIT_MS, SIGMA_MS } from './limits';
+import {
+  AWAIT_REQUEST_MAX_MS,
+  CALL_MARGIN_MS,
+  DEFAULTS,
+  DEFAULT_FONT_PX,
+  GESTURE,
+  IDLE_LIMIT_MS,
+  SIGMA_MS,
+} from './limits';
 import type { DateValue, Instant, Point as PointParam, RequestRef, Target, TimeValue } from './params';
 import { decodePng, type Image } from './png';
 import { tileBody } from './tile-bodies';
@@ -220,7 +228,8 @@ export class ScenarioWorld {
 
   /** Step 1: sets S's start; only before the first launch and before S has moved. */
   setStart(w: Wall, offsetMin: number | undefined): void {
-    if (this.launchCount > 0 || this.sMoved) throw new Error('step 1 is only allowed before the first launch and before S has moved');
+    if (this.launchCount > 0 || this.sMoved)
+      throw new Error('step 1 is only allowed before the first launch and before S has moved');
     this.startWall = w;
     if (offsetMin !== undefined) {
       this.s = instantAtOffset(w, offsetMin);
@@ -258,7 +267,12 @@ export class ScenarioWorld {
     let timer: NodeJS.Timeout | undefined;
     const hung = new Promise<never>((_, reject) => {
       timer = setTimeout(
-        () => reject(new Error(`the page did not answer within ${(limitMs + CALL_MARGIN_MS) / 1000} s of real time (STEPS.md 5.5)`)),
+        () =>
+          reject(
+            new Error(
+              `the page did not answer within ${(limitMs + CALL_MARGIN_MS) / 1000} s of real time (STEPS.md 5.5)`,
+            ),
+          ),
         limitMs + CALL_MARGIN_MS,
       );
     });
@@ -270,7 +284,8 @@ export class ScenarioWorld {
   }
 
   requirePage(): Page {
-    if (!this.page || !this.running) throw new Error('the app is not running: no step has launched it, or it was closed');
+    if (!this.page || !this.running)
+      throw new Error('the app is not running: no step has launched it, or it was closed');
     return this.page;
   }
 
@@ -289,13 +304,19 @@ export class ScenarioWorld {
       this.s! += ms;
       return;
     }
-    await this.seam((api, [d, limit]: [number, number]) => api.clock.advance(d, limit), [ms, IDLE_LIMIT_MS] as [number, number]);
+    await this.seam((api, [d, limit]: [number, number]) => api.clock.advance(d, limit), [ms, IDLE_LIMIT_MS] as [
+      number,
+      number,
+    ]);
   }
 
   /** Advances S to the instant `t`; fails when S is past it (step 4). */
   async advanceTo(t: number): Promise<void> {
     const now = await this.now();
-    if (t < now) throw new Error(`S is already past ${describeInstant(t, this.appZone())}: it is ${describeInstant(now, this.appZone())}`);
+    if (t < now)
+      throw new Error(
+        `S is already past ${describeInstant(t, this.appZone())}: it is ${describeInstant(now, this.appZone())}`,
+      );
     await this.advance(t - now);
   }
 
@@ -315,10 +336,10 @@ export class ScenarioWorld {
       if (found) return found;
       if (!this.running) throw new Error(`${describeRef(ref)} has not been sent, and the app is not running`);
       const limit = start + AWAIT_REQUEST_MAX_MS;
-      const next = await this.seam(
-        (api, [lim, rt]) => api.clock.advanceToNextDue(lim, rt),
-        [limit, IDLE_LIMIT_MS] as [number, number],
-      );
+      const next = await this.seam((api, [lim, rt]) => api.clock.advanceToNextDue(lim, rt), [limit, IDLE_LIMIT_MS] as [
+        number,
+        number,
+      ]);
       this.sMoved = true;
       if (next === null) {
         // Nothing is due until the limit: S moves to it; if the request is still not sent, fail.
@@ -335,7 +356,14 @@ export class ScenarioWorld {
   /** Steps 51, 52: a launch by the user, a page load in a new tab (WEB-9). */
   async launch(): Promise<void> {
     if (this.running) {
-      throw new Error('the app is already running: a launch while it runs would open a second tab (close it first)');
+      // A launch while the app runs opens it in a new tab in front (WEB-9): the tab that held it
+      // goes to the background, hidden, as a browser hides a tab behind another. It stays open, its
+      // simulated clock no longer moves; its records and world carry over to the new launch.
+      await this.seam((api) => api.world.setVisible(false), null);
+      await this.idle();
+      await this.takeSnapshot();
+      this.running = false;
+      this.cdp = undefined;
     }
     await this.ensureContext();
     this.pendingLoad = this.worldAtLaunch('app');
@@ -379,19 +407,24 @@ export class ScenarioWorld {
     this.running = false;
     await load();
     try {
-      await page.waitForFunction((g) => (window as unknown as Record<string, unknown>)[g] !== undefined, TEST_API_GLOBAL, {
-        timeout: IDLE_LIMIT_MS,
-      });
+      await page.waitForFunction(
+        (g) => (window as unknown as Record<string, unknown>)[g] !== undefined,
+        TEST_API_GLOBAL,
+        {
+          timeout: IDLE_LIMIT_MS,
+        },
+      );
     } catch {
       throw new Error(
         `the page at ${this.origin} did not install the test seam window.${TEST_API_GLOBAL}: is the e2e build served there?`,
       );
     }
     const contract = await page.evaluate(
-      (g) => ((window as unknown as Record<string, { contract?: number }>)[g]?.contract ?? null),
+      (g) => (window as unknown as Record<string, { contract?: number }>)[g]?.contract ?? null,
       TEST_API_GLOBAL,
     );
-    if (contract !== CONTRACT_VERSION) throw new Error(`the page implements contract ${contract}, not ${CONTRACT_VERSION}`);
+    if (contract !== CONTRACT_VERSION)
+      throw new Error(`the page implements contract ${contract}, not ${CONTRACT_VERSION}`);
     if (this.pendingLoad) throw new Error('the page did not ask for its world (binding __sunshineWorldAtLaunch)');
     this.running = true;
     await this.seam((api) => api.ready, null);
@@ -569,6 +602,13 @@ export class ScenarioWorld {
       } catch {
         frame = undefined;
       }
+      if (req.isNavigationRequest() && !frame) {
+        // The first navigation of a new tab (a link with target _blank): Playwright gives no frame
+        // for it yet. The tab is left open on the aborted load.
+        this.opened.push({ url: req.url(), newTab: true });
+        await route.abort('aborted');
+        return;
+      }
       if (req.isNavigationRequest() && frame && frame === frame.page().mainFrame()) {
         const p = frame.page();
         this.opened.push({ url: req.url(), newTab: p !== this.page });
@@ -583,7 +623,8 @@ export class ScenarioWorld {
       await route.abort('blockedbyclient');
     });
     ctx.on('request', (r) => {
-      if (r.url().startsWith(`${this.origin}/`) || r.url() === this.origin) this.ownOrigin.push({ method: r.method(), url: r.url() });
+      if (r.url().startsWith(`${this.origin}/`) || r.url() === this.origin)
+        this.ownOrigin.push({ method: r.method(), url: r.url() });
     });
   }
 
@@ -704,20 +745,30 @@ export class ScenarioWorld {
   /** The selected date: the date of the time at the needle in the app's zone while the app runs
    *  (TIME-11, `#time-tape-needle[data-time]`), else the date of S (TIME-4: a launch selects S). */
   async selectedDate(): Promise<DateValue> {
-    let t: number;
-    if (this.running && this.page) {
-      const attr = await this.page.locator('[data-testid="time-tape-needle"]').getAttribute('data-time', { timeout: 5000 }).catch(() => null);
-      t = attr !== null ? Number(attr) : await this.now();
-    } else t = await this.now();
+    const t = this.running ? Number(await this.drawnAttribute('time-tape-needle', 'data-time')) : await this.now();
     const w = wallOf(t, this.appZone());
     return { y: w.y, m: w.m, d: w.d, text: `${w.y}-${String(w.m).padStart(2, '0')}-${String(w.d).padStart(2, '0')}` };
   }
 
+  /** An exposed attribute of the element with that test id (the contract's DRAWN_STATE), read as
+   *  the page is now, without waiting; it fails when the element or the attribute is missing. */
+  async drawnAttribute(testId: string, attr: string): Promise<string> {
+    const v = await this.requirePage().evaluate(
+      ([id, a]) => {
+        const els = window.__sunshineBddHelpers!.byTestId(id);
+        if (els.length !== 1) return { missing: `${els.length} elements carry the test id ${id}` };
+        const value = els[0]!.getAttribute(a);
+        return value === null ? { missing: `#${id} exposes no ${a} (UI-54)` } : { value };
+      },
+      [testId, attr] as const,
+    );
+    if ('missing' in v) throw new Error(v.missing);
+    return v.value;
+  }
+
   /** The selected day's steps from `#time-tape-strip[data-steps]` (UI-54). */
   async strip(): Promise<{ start: number; end: number; state: string }[]> {
-    const raw = await this.requirePage().locator('[data-testid="time-tape-strip"]').getAttribute('data-steps', { timeout: 5000 });
-    if (raw === null) throw new Error('#time-tape-strip exposes no data-steps (UI-54)');
-    const steps = JSON.parse(raw) as [number, number, string][];
+    const steps = JSON.parse(await this.drawnAttribute('time-tape-strip', 'data-steps')) as [number, number, string][];
     return steps.map(([start, end, state]) => ({ start, end, state }));
   }
 
@@ -762,7 +813,11 @@ export class ScenarioWorld {
   /** The element's box (getBoundingClientRect) or its visible bounds or touch box (6.11). */
   async bounds(t: Target, kind: 'visible' | 'touch' = 'visible'): Promise<Box> {
     const el = await this.element(t);
-    return el.evaluate((e, k) => (k === 'touch' ? window.__sunshineBddHelpers!.touchBox(e) : window.__sunshineBddHelpers!.visibleBounds(e)), kind);
+    return el.evaluate(
+      (e, k) =>
+        k === 'touch' ? window.__sunshineBddHelpers!.touchBox(e) : window.__sunshineBddHelpers!.visibleBounds(e),
+      kind,
+    );
   }
 
   // === points on the screen (3.5) ========================================================================
@@ -847,7 +902,10 @@ export class ScenarioWorld {
   /** Points from `a` to `b` in steps of at most `step` pt. */
   private path(a: XY, b: XY, step: number): XY[] {
     const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / step));
-    return Array.from({ length: n }, (_, i) => ({ x: a.x + ((b.x - a.x) * (i + 1)) / n, y: a.y + ((b.y - a.y) * (i + 1)) / n }));
+    return Array.from({ length: n }, (_, i) => ({
+      x: a.x + ((b.x - a.x) * (i + 1)) / n,
+      y: a.y + ((b.y - a.y) * (i + 1)) / n,
+    }));
   }
 
   /** One drag from `a` to `b`, without a fling: it holds still before the release (`INPUT`). */
@@ -912,7 +970,10 @@ export class ScenarioWorld {
   async fling(a: XY, dir: XY, ptPerS: number): Promise<void> {
     const page = this.requirePage();
     const step = Math.max(GESTURE.flingStepPt, (ptPerS * GESTURE.moveIntervalMs * 2) / 1000);
-    const pts = Array.from({ length: GESTURE.flingMoves }, (_, i) => ({ x: a.x + dir.x * step * (i + 1), y: a.y + dir.y * step * (i + 1) }));
+    const pts = Array.from({ length: GESTURE.flingMoves }, (_, i) => ({
+      x: a.x + dir.x * step * (i + 1),
+      y: a.y + dir.y * step * (i + 1),
+    }));
     if (this.usesTouch()) {
       await this.touch('touchStart', [a]);
       for (const p of pts) {
@@ -956,7 +1017,14 @@ export class ScenarioWorld {
       const n = 10;
       if (this.cdp) {
         for (let i = 0; i < n; i += 1) {
-          await this.cdp.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: c.x, y: c.y, deltaX: 0, deltaY: total / n, modifiers: 2 });
+          await this.cdp.send('Input.dispatchMouseEvent', {
+            type: 'mouseWheel',
+            x: c.x,
+            y: c.y,
+            deltaX: 0,
+            deltaY: total / n,
+            modifiers: 2,
+          });
           await sleep(GESTURE.moveIntervalMs);
         }
       } else {
@@ -971,7 +1039,8 @@ export class ScenarioWorld {
     const maxHalf = Math.min(room, 200);
     const startHalf = scale >= 1 ? maxHalf / scale : maxHalf;
     const endHalf = startHalf * scale;
-    if (Math.min(startHalf, endHalf) < 10) throw new Error(`no room for a pinch of scale ${scale} about (${c.x}, ${c.y})`);
+    if (Math.min(startHalf, endHalf) < 10)
+      throw new Error(`no room for a pinch of scale ${scale} about (${c.x}, ${c.y})`);
     const steps = 20;
     await this.touch('touchStart', [
       { x: c.x, y: c.y - startHalf },

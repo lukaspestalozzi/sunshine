@@ -44,7 +44,8 @@ then(187, '{target} is announced as {role}', async (w, { p: [t, role] }) => {
   const n = await axNodeOf(w, t as Target);
   const got = str(n.role?.value);
   if (n.ignored) throw new Error(`${(t as Target).raw} is not announced`);
-  if (!ROLES[role as RoleValue].includes(got)) throw new Error(`${(t as Target).raw} is announced as ${got}, not ${role}`);
+  if (!ROLES[role as RoleValue].includes(got))
+    throw new Error(`${(t as Target).raw} is announced as ${got}, not ${role}`);
 });
 
 then(188, '{target} offers the accessibility actions {text-list}', async (w, { p: [t, actions] }) => {
@@ -66,7 +67,10 @@ then(188, '{target} offers the accessibility actions {text-list}', async (w, { p
             ? focusable && keys.includes('-')
             : null;
     if (ok === null) throw new Error(`UI-46 names no web form of the action ${a}`);
-    if (!ok) throw new Error(`${(t as Target).raw} (${role}, ${focusable ? 'focusable' : 'not focusable'}, key shortcuts "${keys.join(' ')}") does not offer ${a}`);
+    if (!ok)
+      throw new Error(
+        `${(t as Target).raw} (${role}, ${focusable ? 'focusable' : 'not focusable'}, key shortcuts "${keys.join(' ')}") does not offer ${a}`,
+      );
   }
 });
 
@@ -74,7 +78,10 @@ then(189, '{target} is not announced', async (w, { p: [t] }) => {
   // Nothing of it, itself or anything inside, is in the tree that screen readers read.
   const order = await readingOrder(w);
   const at = firstAnnounced(order, await backendIdOf(w, t as Target));
-  if (at !== null) throw new Error(`${(t as Target).raw} is announced: ${str(order[at]!.role?.value)} "${str(order[at]!.name?.value)}"`);
+  if (at !== null)
+    throw new Error(
+      `${(t as Target).raw} is announced: ${str(order[at]!.role?.value)} "${str(order[at]!.name?.value)}"`,
+    );
 });
 
 /** The politeness of the live region that an element's changes are announced in: the nearest
@@ -97,7 +104,8 @@ async function politeness(w: ScenarioWorld, t: Target): Promise<string | null> {
 
 then(190, '{target} is announced politely when it changes', async (w, { p: [t] }) => {
   const p = await politeness(w, t as Target);
-  if (p !== 'polite') throw new Error(`${(t as Target).raw} lies in ${p === null ? 'no live region' : `a live region that is ${p}`}`);
+  if (p !== 'polite')
+    throw new Error(`${(t as Target).raw} lies in ${p === null ? 'no live region' : `a live region that is ${p}`}`);
 });
 
 then(246, '{target} is not announced when it changes', async (w, { p: [t] }) => {
@@ -114,13 +122,17 @@ then(191, 'the screen reader reads {target-list} in this order', async (w, { p: 
     at.push(i);
   }
   for (let i = 1; i < at.length; i += 1) {
-    if (at[i]! <= at[i - 1]!) throw new Error(`${(targets as Target[])[i]!.raw} is read before ${(targets as Target[])[i - 1]!.raw}`);
+    if (at[i]! <= at[i - 1]!)
+      throw new Error(`${(targets as Target[])[i]!.raw} is read before ${(targets as Target[])[i - 1]!.raw}`);
   }
 });
 
 then(192, '{target} names the key shortcuts {text}', async (w, { p: [t, keys] }) => {
   const el = await w.element(t as Target);
-  const v = await el.evaluate((e) => window.__sunshineBddHelpers!.operated(e).getAttribute('aria-keyshortcuts') ?? e.getAttribute('aria-keyshortcuts'));
+  const v = await el.evaluate(
+    (e) =>
+      window.__sunshineBddHelpers!.operated(e).getAttribute('aria-keyshortcuts') ?? e.getAttribute('aria-keyshortcuts'),
+  );
   expect(v, `the aria-keyshortcuts of ${(t as Target).raw}`).toBe(keys);
 });
 
@@ -144,7 +156,8 @@ then(193, '{target} can be reached with the Tab key', async (w, { p: [t] }) => {
         if (a && (a === e || a === h.operated(e))) return { reached: true, key: '' };
         // A key of the focused element: its path in the document.
         const path: number[] = [];
-        for (let n: Element | null = a; n && n.parentElement; n = n.parentElement) path.unshift([...n.parentElement.children].indexOf(n));
+        for (let n: Element | null = a; n && n.parentElement; n = n.parentElement)
+          path.unshift([...n.parentElement.children].indexOf(n));
         return { reached: false, key: a && a !== document.body ? path.join('.') : '' };
       });
       if (r.reached) reached = true;
@@ -160,5 +173,8 @@ then(193, '{target} can be reached with the Tab key', async (w, { p: [t] }) => {
     });
     await w.idle();
   }
-  if (!reached) throw new Error(`the Tab key does not reach ${(t as Target).raw}: it goes through ${seen.length} elements and back`);
+  if (!reached)
+    throw new Error(
+      `the Tab key does not reach ${(t as Target).raw}: it goes through ${seen.length} elements and back`,
+    );
 });

@@ -82,8 +82,9 @@ test/world/      e2e only, trust-critical with the definitions: sim-clock, idle 
                  sim-transport (request log), sim-geolocation, sim-device, storage-world (fault layers, seed),
                  records (the probe), install.ts (the e2e `#ports`, implementing src/e2e/test-api.ts)
 test/support/    webp-node.ts (the Node decoder of §2)
-test/bdd/        playwright-bdd step definitions, world model, tile bodies, static server, reporter, stub
-                 page (trust-critical)
+test/bdd/        trust-critical: steps/ (the definitions of STEPS.md section 6, by its groups), support/ (the
+                 scenario's world in Node, parameter types, page helpers, tile bodies, static server,
+                 reporter), unit/ (unit tests of the helpers and of the coverage of section 6)
 ```
 
 **Rules.** `core` imports only `core`; `engine` imports `core`; `services` import `core`, `engine/protocol`
@@ -476,17 +477,28 @@ CSS, the wasm, the fonts (fontsource `latin` + `latin-ext` woff2 of the weights 
 holds − … · © ° ’ – ×, §11 D2) and the ≈ 12 icons inlined as SVG from
 `@material-symbols/svg-400/rounded/*.svg` (`?raw`; C.6). No service worker (STORE-6).
 
-**Playwright.** `testDir = defineBddConfig({ features: process.env.FEATURES_DIR ?? 'test/features',
-steps: 'test/steps/**/*.ts', tags: '@web' })`: the directory into which `tools/generate-features.mjs`
-writes the runnable copies (with `@<ID>`, `@case`, `@timing`, STEPS 2.7); `bddgen` makes them specs.
-Projects `functional` (`grepInvert: /@timing/`, fully parallel) and `timing` (`grep: /@timing/`,
-`workers: 1`). Browser: Playwright's Chromium headless shell 159.0.8154.6 (rev 1255) from
-`npx playwright install --with-deps chromium`, never `/opt/pw-browsers/chromium-1243`.
-`webServer`: `node test/support/serve.mjs` serving `dist-e2e/` and `spec/testdata/` read-only under
-`/__testdata/` (`no-store`), `reuseExistingServer: false`. Each agent sets its own
-`SUNSHINE_E2E_PORT`/`SUNSHINE_DEV_PORT` (46 000 + 10 × its number), `strictPort` everywhere. `@case`
-scenarios call `runCase` of `test/cases/engine` with the same adapters in the worker's Node process
-(no page). A reporter writes the report of `tools/report-format.md`.
+**Playwright (`web/playwright.config.ts`).** `npm run bdd:gen` writes the runnable copies with
+`tools/generate-features.mjs` into `build/features/` (never committed; `SUNSHINE_FEATURES_DIR`
+overrides) and runs `bddgen` (`defineBddConfig`: `tags: '@web'`, `missingSteps: 'fail-on-gen'`,
+steps `test/bdd/support/fixtures.ts` and `test/bdd/steps/*.steps.ts`, specs in `web/.features-gen/`).
+Projects `functional` (`grepInvert: /@timing/`, fully parallel, shardable) and `timing`
+(`grep: /@timing/`, `workers: 1`); `npm run test:scenarios`, `npm run test:timing`, and
+`npm run test:scenarios:list`, which writes `build/playwright-list.json` for
+`node tools/scenario-check.mjs --platform web --list build/playwright-list.json build/features`.
+`webServer`: `node test/bdd/support/serve.mjs` serving `dist-e2e/` (`SUNSHINE_E2E_ROOT`) read-only
+on 127.0.0.1 at `SUNSHINE_E2E_PORT` (default 47000), `no-store`, `reuseExistingServer: false`; it
+holds no test data: tile bodies come from the definitions through `__sunshineTileBody` (§5).
+Browsers: the builds that Playwright 1.65.1 pins, installed with `PLAYWRIGHT_BROWSERS_PATH=
+/root/.cache/ms-playwright npx playwright install chromium firefox webkit` (Chromium headless shell
+159.0.8154.6, Firefox 159.0, WebKit 27.2; `npx playwright install-deps webkit` for WebKit's system
+libraries), never `/opt/pw-browsers`. Chromium is the default (4.1); step 216 runs a scenario in
+Firefox or WebKit, where touch, text size, accessibility and listener checks that need the Chromium
+debugger are not available (the definitions say so when a step needs them). `@case` scenarios call
+`runCase` of `test/cases/engine` with the same adapters in the worker's Node process (no page). The
+reporter `test/bdd/support/reporter.ts` writes `test-results/scenarios/<projects>-<shard>.json` per
+run part and merges the parts of one run (`SUNSHINE_RUN_ID`) into `test-results/scenarios-report.json`
+(`tools/report-format.md`; skipped, fixme or not run is never passed). Unit tests of the definitions'
+helpers and the check that they cover STEPS.md section 6: `npm run test:bdd-support`.
 
 **CI (proposal).** `web-unit` (lint, typecheck, unit and harness self-tests, case runner);
 `web-build` (`vite build`, build checks, `web/dist` as artifact, 9.4); `web-e2e` (`vite build --mode

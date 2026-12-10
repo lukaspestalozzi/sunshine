@@ -97,14 +97,17 @@ export function terrarium(h: number): [number, number, number] {
  *  diagonal) are skipped without sampling. */
 export function touchesMissing(t: TerrainSpec, fn: HeightFn, z: number, x: number, y: number, px: number): boolean {
   if (!('synthetic' in t)) return false;
-  const parts = t.synthetic.rows.filter((r): r is Extract<TerrainRow, { part: 'no-heights' }> => r.part === 'no-heights');
+  const parts = t.synthetic.rows.filter(
+    (r): r is Extract<TerrainRow, { part: 'no-heights' }> => r.part === 'no-heights',
+  );
   if (parts.length === 0) return false;
   const corner = (i: number, j: number): LatLon => positionOfPixel(x * px - 0.5 + i * px, y * px - 0.5 + j * px, z, px);
   const centre = positionOfPixel(x * px - 0.5 + px / 2, y * px - 0.5 + px / 2, z, px);
   const half = distanceAndBearing(corner(0, 0), corner(1, 1)).d / 2;
   const dc = distanceAndBearing(t.synthetic.anchor, centre).d;
   // 1 % and 1 m spare for the curvature of the square's edges.
-  const near = (m: { fromM: number; toM: number }): boolean => dc + half * 1.01 + 1 >= m.fromM && dc - half * 1.01 - 1 <= m.toM;
+  const near = (m: { fromM: number; toM: number }): boolean =>
+    dc + half * 1.01 + 1 >= m.fromM && dc - half * 1.01 - 1 <= m.toM;
   if (!parts.some(near)) return false;
   const steps = 2 * px;
   for (let j = 0; j <= steps; j += 1) {

@@ -31,7 +31,12 @@ function stepsMdRows(): Row[] {
     const m = section ? /^\| (\d+) \| `([^`]*)` \|/.exec(line) : null;
     if (!m) continue;
     const cells = line.split(' | ');
-    rows.push({ num: Number(m[1]), pattern: m[2]!, on: cells[cells.length - 1]!.replace(/\s*\|\s*$/, '').trim(), section });
+    rows.push({
+      num: Number(m[1]),
+      pattern: m[2]!,
+      on: cells[cells.length - 1]!.replace(/\s*\|\s*$/, '').trim(),
+      section,
+    });
   }
   return rows;
 }
@@ -47,7 +52,11 @@ function definedSteps(): { num: number; pattern: string; file: string }[] {
   return out;
 }
 
-const webOn = (on: string): boolean => on.split(',').map((s) => s.trim()).some((s) => s === 'all' || s === 'web');
+const webOn = (on: string): boolean =>
+  on
+    .split(',')
+    .map((s) => s.trim())
+    .some((s) => s === 'all' || s === 'web');
 
 describe('the definitions and STEPS.md section 6', () => {
   const rows = stepsMdRows();
@@ -56,7 +65,8 @@ describe('the definitions and STEPS.md section 6', () => {
   test('STEPS.md section 6 is read whole', () => {
     expect(rows.length).toBeGreaterThan(200);
     expect(new Set(rows.map((r) => r.num)).size).toBe(rows.length);
-    for (const r of rows) expect(['all', 'apps', 'web', 'android', 'ios', 'web, android'], `step ${r.num}`).toContain(r.on);
+    for (const r of rows)
+      expect(['all', 'apps', 'web', 'android', 'ios', 'web, android'], `step ${r.num}`).toContain(r.on);
   });
 
   test('every web step is defined once, with its pattern, in the file of its group', () => {
@@ -64,7 +74,10 @@ describe('the definitions and STEPS.md section 6', () => {
       const d = defined.filter((x) => x.num === r.num);
       expect(d, `step ${r.num} ${r.pattern}`).toHaveLength(1);
       expect(d[0]!.pattern, `step ${r.num}`).toBe(r.pattern);
-      expect(d[0]!.file.startsWith(`${r.section.replace('6.', '6.').replace(/^6\.(\d)$/, '6.0$1')}-`), `step ${r.num} in ${d[0]!.file}`).toBe(true);
+      expect(
+        d[0]!.file.startsWith(`${r.section.replace('6.', '6.').replace(/^6\.(\d)$/, '6.0$1')}-`),
+        `step ${r.num} in ${d[0]!.file}`,
+      ).toBe(true);
     }
   });
 

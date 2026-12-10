@@ -8,7 +8,18 @@
 import type { PlaceRow } from '../../../src/e2e/test-api';
 import { parseN } from './params';
 
-const TEXT_COLUMNS = ['key', 'value', 'type', 'name', 'street', 'housenumber', 'city', 'county', 'state', 'countrycode'] as const;
+const TEXT_COLUMNS = [
+  'key',
+  'value',
+  'type',
+  'name',
+  'street',
+  'housenumber',
+  'city',
+  'county',
+  'state',
+  'countrycode',
+] as const;
 const ALL = new Set<string>(['osm', 'lat', 'lon', 'extent', ...TEXT_COLUMNS]);
 
 function cell(v: string): string | undefined {
@@ -20,7 +31,8 @@ function cell(v: string): string | undefined {
 
 export function placeRows(rows: Record<string, string>[], header: string[]): PlaceRow[] {
   for (const h of header) if (!ALL.has(h)) throw new Error(`the places table has an unknown column "${h}"`);
-  for (const req of ['osm', 'lat', 'lon']) if (!header.includes(req)) throw new Error(`the places table needs the column "${req}"`);
+  for (const req of ['osm', 'lat', 'lon'])
+    if (!header.includes(req)) throw new Error(`the places table needs the column "${req}"`);
   return rows.map((r) => {
     const osm = r['osm'] ?? '';
     if (!/^[NWR]\d+$/.test(osm)) throw new Error(`osm "${osm}" is not N, W or R and an id`);

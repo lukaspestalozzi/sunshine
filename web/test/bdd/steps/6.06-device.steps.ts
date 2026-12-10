@@ -78,7 +78,7 @@ given(48, "the device's {setting} is on/off", async (w, { p: [setting], alt: [st
       // The browser's clock convention is its locale's hour cycle (`-u-hc-h12` or `-u-hc-h23`).
       // Firefox ignores it, so there the clock follows the language.
       w.dev.hour12 = on;
-      if (w.dev.engine === 'firefox') unavailable("Firefox takes no hour cycle in its locale");
+      if (w.dev.engine === 'firefox') unavailable('Firefox takes no hour cycle in its locale');
       if (w.context) await w.applyLocale();
       return;
     case 'screen reader':
@@ -109,7 +109,8 @@ when(51, 'the app is launched', async (w) => {
 when(52, 'the app is launched showing {position} at map zoom {zoom}', async (w, { p: [pos, zoom] }) => {
   // Stores that last view (`Start at` must be `Last view`), then step 51.
   const startAt = w.storage.seed?.settings?.filter((s) => s.setting === 'Start at').pop();
-  if (startAt && startAt.value !== 'Last view') throw new Error(`step 52 needs Start at = Last view, not ${startAt.value}`);
+  if (startAt && startAt.value !== 'Last view')
+    throw new Error(`step 52 needs Start at = Last view, not ${startAt.value}`);
   const p = pos as Position;
   addSettings(w, [{ setting: 'Last view', value: `${p.written} at map zoom ${zoom as number}` }]);
   await w.launch();

@@ -107,11 +107,17 @@ describe('places, times and requests', () => {
     });
   });
   test('requests, request kinds and rules', () => {
-    expect(parseRequest('the last request for the map tile `12/2140/1447`')).toEqual({ which: 'last', mapTile: '12/2140/1447' });
+    expect(parseRequest('the last request for the map tile `12/2140/1447`')).toEqual({
+      which: 'last',
+      mapTile: '12/2140/1447',
+    });
     expect(parseRequestKind('elevation tile requests of zoom 12 and 13')).toEqual({ tiles: 'dem', zooms: [12, 13] });
     expect(parseRequestKind('different map tiles')).toEqual({ different: 'map' });
     expect(parseRequestKind('requests for the search `Bern`')).toEqual({ search: 'Bern' });
-    expect(parseRequests('the next 3 requests to `tiles.mapterhorn.com`')).toEqual({ next: 'tiles.mapterhorn.com', count: 3 });
+    expect(parseRequests('the next 3 requests to `tiles.mapterhorn.com`')).toEqual({
+      next: 'tiles.mapterhorn.com',
+      count: 3,
+    });
     expect(parseRequests('every map tile of zoom 10 to 11')).toEqual({ mapTiles: true, zooms: [10, 11] });
     expect(parseKey('`12/2140/1447`').key).toBe('12/2140/1447');
   });

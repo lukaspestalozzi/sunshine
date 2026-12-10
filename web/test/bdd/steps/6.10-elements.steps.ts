@@ -3,7 +3,14 @@
 import { expect } from '@playwright/test';
 import { findOrNull, shownElement, switchState } from '../support/actions';
 import { then, unavailable } from '../support/define';
-import { countHolds, type Count, type DateValue, type ClockValue, type Target, type TextTolerance } from '../support/params';
+import {
+  countHolds,
+  type Count,
+  type DateValue,
+  type ClockValue,
+  type Target,
+  type TextTolerance,
+} from '../support/params';
 import { compareLines, compareWithTolerance, matchPattern, type PlaceholderRow } from '../support/text';
 import type { ScenarioWorld } from '../support/world';
 
@@ -16,10 +23,12 @@ async function visibleText(w: ScenarioWorld, t: Target): Promise<string> {
 }
 
 then(100, '{target} is( not) shown', async (w, { p: [t], opt: [not] }) => {
-  const el = await findOrNull(w, t as Target);
+  // While the app is not running (closed, or left by the back), nothing of it is shown.
+  const el = w.running ? await findOrNull(w, t as Target) : null;
   const shown = el ? await el.evaluate((e) => window.__sunshineBddHelpers!.shown(e)) : false;
   if (not && shown) throw new Error(`${(t as Target).raw} is shown`);
-  if (!not && !shown) throw new Error(`${(t as Target).raw} is not shown${el ? ' (it is there, but hidden or on another screen)' : ''}`);
+  if (!not && !shown)
+    throw new Error(`${(t as Target).raw} is not shown${el ? ' (it is there, but hidden or on another screen)' : ''}`);
 });
 
 then(101, '{target} is fully visible', async (w, { p: [t] }) => {
@@ -39,7 +48,12 @@ then(102, '{target} shows {text}( {text-tolerance})', async (w, { p: [t, s, tol]
 
 then(103, '{target} shows {text} where:', async (w, { p: [t, s], rows }) => {
   const actual = await visibleText(w, t as Target);
-  const problem = matchPattern(actual, s as string, rows as unknown as PlaceholderRow[], await w.fixedPlaceholders(s as string));
+  const problem = matchPattern(
+    actual,
+    s as string,
+    rows as unknown as PlaceholderRow[],
+    await w.fixedPlaceholders(s as string),
+  );
   if (problem) throw new Error(`${(t as Target).raw}: ${problem}`);
 });
 
@@ -57,10 +71,16 @@ then(105, '{target} wraps into the lines( {text-tolerance}):', async (w, { p: [t
   const actual = await el.evaluate((e) => window.__sunshineBddHelpers!.wrappedLines(e));
   const expected = await Promise.all(rows.map((r) => w.resolveText(r['line']!)));
   if (actual.length !== expected.length) {
-    throw new Error(`${(t as Target).raw} wraps into ${actual.length} lines ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`);
+    throw new Error(
+      `${(t as Target).raw} wraps into ${actual.length} lines ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`,
+    );
   }
   expected.forEach((e, i) => {
-    const problem = tol ? compareWithTolerance(actual[i]!, e, tol as TextTolerance) : actual[i] === e ? null : `"${actual[i]}" is not "${e}"`;
+    const problem = tol
+      ? compareWithTolerance(actual[i]!, e, tol as TextTolerance)
+      : actual[i] === e
+        ? null
+        : `"${actual[i]}" is not "${e}"`;
     if (problem) throw new Error(`${(t as Target).raw}, line ${i + 1}: ${problem}`);
   });
 });
@@ -69,9 +89,14 @@ then(106, '{target} is enabled/disabled', async (w, { p: [t], alt: [state] }) =>
   const el = await shownElement(w, t as Target);
   const disabled = await el.evaluate((e) => {
     const c = window.__sunshineBddHelpers!.operated(e);
-    return c.matches(':disabled') || c.closest('[aria-disabled="true"]') !== null || e.closest('[aria-disabled="true"]') !== null;
+    return (
+      c.matches(':disabled') ||
+      c.closest('[aria-disabled="true"]') !== null ||
+      e.closest('[aria-disabled="true"]') !== null
+    );
   });
-  if (disabled !== (state === 'disabled')) throw new Error(`${(t as Target).raw} is ${disabled ? 'disabled' : 'enabled'}`);
+  if (disabled !== (state === 'disabled'))
+    throw new Error(`${(t as Target).raw} is ${disabled ? 'disabled' : 'enabled'}`);
 });
 
 then(107, '{target} is( not) selected', async (w, { p: [t], opt: [not] }) => {
@@ -90,7 +115,8 @@ then(107, '{target} is( not) selected', async (w, { p: [t], opt: [not] }) => {
     };
     return read(window.__sunshineBddHelpers!.operated(e)) ?? read(e);
   });
-  if (selected === null) throw new Error(`${(t as Target).raw} exposes no selection state: it is no toggle segment or option`);
+  if (selected === null)
+    throw new Error(`${(t as Target).raw} exposes no selection state: it is no toggle segment or option`);
   if (selected === !!not) throw new Error(`${(t as Target).raw} is ${selected ? '' : 'not '}selected`);
 });
 
@@ -107,15 +133,18 @@ then(109, '{target} has the keyboard focus', async (w, { p: [t] }) => {
     return document.hasFocus() && a !== null && (a === e || a === window.__sunshineBddHelpers!.operated(e));
   });
   if (!focused) {
-    const who = await w.requirePage().evaluate(() =>
-      document.activeElement ? window.__sunshineBddHelpers!.describeElement(document.activeElement) : 'nothing',
-    );
+    const who = await w
+      .requirePage()
+      .evaluate(() =>
+        document.activeElement ? window.__sunshineBddHelpers!.describeElement(document.activeElement) : 'nothing',
+      );
     throw new Error(`${(t as Target).raw} does not have the keyboard focus; ${who} has it`);
   }
 });
 
 then(110, 'the search results are:', async (w, { rows, header }) => {
-  for (const h of header) if (!['title', 'line', 'distance'].includes(h)) throw new Error(`step 110 has no column ${h}`);
+  for (const h of header)
+    if (!['title', 'line', 'distance'].includes(h)) throw new Error(`step 110 has no column ${h}`);
   const count = await w.requirePage().evaluate(() => {
     const h = window.__sunshineBddHelpers!;
     let n = 0;
@@ -157,38 +186,47 @@ then(112, 'no address has been opened outside the app', async (w) => {
   if (w.opened.length > 0) throw new Error(`opened: ${w.opened.map((o) => o.url).join(', ')}`);
 });
 
-then(114, 'the choice dialog {text} lists the options {text-list}, with {text} marked', async (w, { p: [title, options, marked] }) => {
-  const dialog = await shownElement(w, id('choice-dialog'));
-  const read = await dialog.evaluate((d) => {
-    const h = window.__sunshineBddHelpers!;
-    // The title: the dialog's accessible name from aria-labelledby or aria-label, else its heading.
-    const ids = d.getAttribute('aria-labelledby');
-    const title = ids
-      ? ids
-          .split(/\s+/)
-          .map((i) => document.getElementById(i))
-          .filter((e): e is HTMLElement => !!e)
-          .map((e) => h.visibleText(e))
-          .join(' ')
-      : (d.getAttribute('aria-label') ??
-        (() => {
-          const hd = d.querySelector('h1, h2, h3, h4, h5, h6, [role="heading"]');
-          return hd ? h.visibleText(hd) : null;
-        })());
-    const opts = [...d.querySelectorAll('[data-testid^="choice-option-"]')].filter(h.shown).map((o) => {
-      const c = h.operated(o);
-      const states = [c.getAttribute('aria-checked'), c.getAttribute('aria-selected'), o.getAttribute('aria-checked'), o.getAttribute('aria-selected')];
-      const checked = (c instanceof HTMLInputElement && c.checked) || states.includes('true');
-      return { text: h.visibleText(o), marked: checked };
+then(
+  114,
+  'the choice dialog {text} lists the options {text-list}, with {text} marked',
+  async (w, { p: [title, options, marked] }) => {
+    const dialog = await shownElement(w, id('choice-dialog'));
+    const read = await dialog.evaluate((d) => {
+      const h = window.__sunshineBddHelpers!;
+      // The title: the dialog's accessible name from aria-labelledby or aria-label, else its heading.
+      const ids = d.getAttribute('aria-labelledby');
+      const title = ids
+        ? ids
+            .split(/\s+/)
+            .map((i) => document.getElementById(i))
+            .filter((e): e is HTMLElement => !!e)
+            .map((e) => h.visibleText(e))
+            .join(' ')
+        : (d.getAttribute('aria-label') ??
+          (() => {
+            const hd = d.querySelector('h1, h2, h3, h4, h5, h6, [role="heading"]');
+            return hd ? h.visibleText(hd) : null;
+          })());
+      const opts = [...d.querySelectorAll('[data-testid^="choice-option-"]')].filter(h.shown).map((o) => {
+        const c = h.operated(o);
+        const states = [
+          c.getAttribute('aria-checked'),
+          c.getAttribute('aria-selected'),
+          o.getAttribute('aria-checked'),
+          o.getAttribute('aria-selected'),
+        ];
+        const checked = (c instanceof HTMLInputElement && c.checked) || states.includes('true');
+        return { text: h.visibleText(o), marked: checked };
+      });
+      return { title, opts };
     });
-    return { title, opts };
-  });
-  if (read.title !== title) throw new Error(`the choice dialog is titled "${read.title}", not "${title}"`);
-  const texts = read.opts.map((o) => o.text);
-  expect(texts, 'the options of #choice-dialog').toEqual(options as string[]);
-  const markedOnes = read.opts.filter((o) => o.marked).map((o) => o.text);
-  expect(markedOnes, 'the marked options').toEqual([marked as string]);
-});
+    if (read.title !== title) throw new Error(`the choice dialog is titled "${read.title}", not "${title}"`);
+    const texts = read.opts.map((o) => o.text);
+    expect(texts, 'the options of #choice-dialog').toEqual(options as string[]);
+    const markedOnes = read.opts.filter((o) => o.marked).map((o) => o.text);
+    expect(markedOnes, 'the marked options').toEqual([marked as string]);
+  },
+);
 
 then(115, 'the date dialog is open at {date}', async (w, { p: [d] }) => {
   await shownElement(w, id('date-dialog'));
@@ -207,10 +245,17 @@ then(116, 'the clock dialog is open at {clock}', async (w, { p: [c] }) => {
     const c = window.__sunshineBddHelpers!.operated(e) as HTMLInputElement;
     return { tag: c.tagName.toLowerCase(), type: c.type, value: c.value };
   });
-  if (f.tag !== 'input' || f.type === 'time') throw new Error(`#time-dialog-field is <${f.tag} type="${f.type}">, not a 24-hour text field`);
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(f.value)) throw new Error(`#time-dialog-field holds "${f.value}", not a 24-hour HH:MM`);
-  if (f.value !== (c as ClockValue).text) throw new Error(`the clock dialog is open at ${f.value}, not ${(c as ClockValue).text}`);
-  const ampm = await dialog.evaluate((d) => /\b(AM|PM|a\.m\.|p\.m\.)\b/i.test(window.__sunshineBddHelpers!.visibleText(d)) || d.querySelector('select') !== null);
+  if (f.tag !== 'input' || f.type === 'time')
+    throw new Error(`#time-dialog-field is <${f.tag} type="${f.type}">, not a 24-hour text field`);
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(f.value))
+    throw new Error(`#time-dialog-field holds "${f.value}", not a 24-hour HH:MM`);
+  if (f.value !== (c as ClockValue).text)
+    throw new Error(`the clock dialog is open at ${f.value}, not ${(c as ClockValue).text}`);
+  const ampm = await dialog.evaluate(
+    (d) =>
+      /\b(AM|PM|a\.m\.|p\.m\.)\b/i.test(window.__sunshineBddHelpers!.visibleText(d)) ||
+      d.querySelector('select') !== null,
+  );
   if (ampm) throw new Error('the clock dialog offers an AM/PM choice');
 });
 
@@ -223,15 +268,19 @@ then(117, 'the date dialog offers the dates from {date} to {date}', async (w, { 
   });
   if (r.type !== 'date') throw new Error(`#date-dialog-field is no <input type="date"> but type "${r.type}"`);
   // YYYY-MM-DD strings compare as dates; an empty min or max sets no bound.
-  if (r.min !== '' && r.min > (a as DateValue).text) throw new Error(`the earliest date is ${r.min}, after ${(a as DateValue).text}`);
-  if (r.max !== '' && r.max < (b as DateValue).text) throw new Error(`the latest date is ${r.max}, before ${(b as DateValue).text}`);
+  if (r.min !== '' && r.min > (a as DateValue).text)
+    throw new Error(`the earliest date is ${r.min}, after ${(a as DateValue).text}`);
+  if (r.max !== '' && r.max < (b as DateValue).text)
+    throw new Error(`the latest date is ${r.max}, before ${(b as DateValue).text}`);
 });
 
 then(118, 'no dialog is shown', async (w) => {
   // The app's dialogs, the browser's own (alert, confirm, prompt: recorded at this step), the
   // location prompt of the simulated platform and the notification prompt.
   const page = w.requirePage();
-  const open = await page.evaluate(() => window.__sunshineBddHelpers!.openDialogs().map((d) => window.__sunshineBddHelpers!.describeElement(d)));
+  const open = await page.evaluate(() =>
+    window.__sunshineBddHelpers!.openDialogs().map((d) => window.__sunshineBddHelpers!.describeElement(d)),
+  );
   if (open.length > 0) throw new Error(`a dialog is shown: ${open.join(', ')}`);
   const js = w.jsDialogs.filter((d) => d.step === w.stepIndex);
   if (js.length > 0) throw new Error(`a dialog of the browser is open: ${js[0]!.message}`);
@@ -252,7 +301,17 @@ then(120, 'the screen holds no control other than {target-list}', async (w, { p:
   const arr = await w.cdp.send('Runtime.evaluate', { expression: expr, returnByValue: false });
   if (!arr.result.objectId) throw new Error('the page gave no elements');
   const props = await w.cdp.send('Runtime.getProperties', { objectId: arr.result.objectId, ownProperties: true });
-  const tapTypes = new Set(['click', 'dblclick', 'auxclick', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend']);
+  const tapTypes = new Set([
+    'click',
+    'dblclick',
+    'auxclick',
+    'pointerdown',
+    'pointerup',
+    'mousedown',
+    'mouseup',
+    'touchstart',
+    'touchend',
+  ]);
   const reacting: string[] = [];
   for (const p of props.result) {
     if (!/^\d+$/.test(p.name) || !p.value?.objectId) continue;
@@ -276,9 +335,13 @@ then(121, "the browser's address is the same as at the launch", async (w) => {
 });
 
 then(122, "the page's robots directive is {text}", async (w, { p: [s] }) => {
-  const metas = await w.requirePage().evaluate(() =>
-    [...document.querySelectorAll('meta[name]')].filter((m) => m.getAttribute('name')!.toLowerCase() === 'robots').map((m) => m.getAttribute('content')),
-  );
+  const metas = await w
+    .requirePage()
+    .evaluate(() =>
+      [...document.querySelectorAll('meta[name]')]
+        .filter((m) => m.getAttribute('name')!.toLowerCase() === 'robots')
+        .map((m) => m.getAttribute('content')),
+    );
   if (metas.length !== 1) throw new Error(`the page has ${metas.length} robots meta elements`);
   if (metas[0] !== s) throw new Error(`the robots directive is "${metas[0]}", not "${s}"`);
 });
@@ -299,14 +362,16 @@ then(222, '{target} shows the text noted as {label}', async (w, { p: [t, label] 
   const note = w.notes.get(label as string);
   if (note?.text === undefined) throw new Error(`no text is noted as ${label}`);
   const actual = await visibleText(w, t as Target);
-  if (actual !== note.text) throw new Error(`${(t as Target).raw} shows "${actual}", the text noted as ${label} is "${note.text}"`);
+  if (actual !== note.text)
+    throw new Error(`${(t as Target).raw} shows "${actual}", the text noted as ${label} is "${note.text}"`);
 });
 
 then(223, '{target} is( not) underlined', async (w, { p: [t], opt: [not] }) => {
   const el = await shownElement(w, t as Target);
   const c = await el.evaluate((e) => window.__sunshineBddHelpers!.underlineCounts(e));
   if (c.underlined + c.plain === 0) throw new Error(`${(t as Target).raw} shows no text`);
-  if (!not && c.plain > 0) throw new Error(`${c.plain} of ${c.underlined + c.plain} characters of ${(t as Target).raw} are not underlined`);
+  if (!not && c.plain > 0)
+    throw new Error(`${c.plain} of ${c.underlined + c.plain} characters of ${(t as Target).raw} are not underlined`);
   if (not && c.underlined > 0) throw new Error(`${c.underlined} characters of ${(t as Target).raw} are underlined`);
 });
 
@@ -316,14 +381,19 @@ then(224, '{target} is the HTML element {text}', async (w, { p: [t, tag] }) => {
   if (actual !== tag) throw new Error(`${(t as Target).raw} is <${actual}>, not <${tag}>`);
 });
 
-then(225, "the debug box's {text} line counts {count} network/storage/memory tile/tiles", async (w, { p: [label, count], alt: [source] }) => {
-  // DEBUG_TILE_LINE_FORMAT of the contract: `<label> <total> (<n> network, <m> memory, <u> unavailable)`.
-  const el = await shownElement(w, id('debug-box'));
-  const lines = await el.evaluate((e) => window.__sunshineBddHelpers!.lines(e));
-  const line = lines.filter((l) => l.startsWith(`${label as string} `));
-  if (line.length !== 1) throw new Error(`the debug box has ${line.length} lines that start with "${label}": ${JSON.stringify(lines)}`);
-  const m = new RegExp(`(\\d+) ${source}\\b`).exec(line[0]!);
-  const n = m ? Number(m[1]) : 0;
-  if (!countHolds(count as Count, n)) throw new Error(`"${line[0]}" counts ${n} ${source} tiles, not ${(count as Count).text}`);
-});
-
+then(
+  225,
+  "the debug box's {text} line counts {count} network/storage/memory tile/tiles",
+  async (w, { p: [label, count], alt: [source] }) => {
+    // DEBUG_TILE_LINE_FORMAT of the contract: `<label> <total> (<n> network, <m> memory, <u> unavailable)`.
+    const el = await shownElement(w, id('debug-box'));
+    const lines = await el.evaluate((e) => window.__sunshineBddHelpers!.lines(e));
+    const line = lines.filter((l) => l.startsWith(`${label as string} `));
+    if (line.length !== 1)
+      throw new Error(`the debug box has ${line.length} lines that start with "${label}": ${JSON.stringify(lines)}`);
+    const m = new RegExp(`(\\d+) ${source}\\b`).exec(line[0]!);
+    const n = m ? Number(m[1]) : 0;
+    if (!countHolds(count as Count, n))
+      throw new Error(`"${line[0]}" counts ${n} ${source} tiles, not ${(count as Count).text}`);
+  },
+);

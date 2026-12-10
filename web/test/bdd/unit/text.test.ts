@@ -24,16 +24,26 @@ describe('step 102', () => {
 
 describe('step 103', () => {
   test('placeholders with rules', () => {
-    expect(matchPattern('Sunshine 08:12–16:40', 'Sunshine <start>–<end>', [
-      { placeholder: 'start', value: 'any time' },
-      { placeholder: 'end', value: 'any time' },
-    ])).toBeNull();
-    expect(matchPattern('Sunshine 8:12–16:40', 'Sunshine <start>–<end>', [{ placeholder: 'start', value: 'any time' }])).not.toBeNull();
-    expect(matchPattern('Altitude 1203 m', 'Altitude <h> m', [{ placeholder: 'h', value: 'at least 1200' }])).toBeNull();
-    expect(matchPattern('Altitude 1199 m', 'Altitude <h> m', [{ placeholder: 'h', value: 'at least 1200' }])).not.toBeNull();
+    expect(
+      matchPattern('Sunshine 08:12–16:40', 'Sunshine <start>–<end>', [
+        { placeholder: 'start', value: 'any time' },
+        { placeholder: 'end', value: 'any time' },
+      ]),
+    ).toBeNull();
+    expect(
+      matchPattern('Sunshine 8:12–16:40', 'Sunshine <start>–<end>', [{ placeholder: 'start', value: 'any time' }]),
+    ).not.toBeNull();
+    expect(
+      matchPattern('Altitude 1203 m', 'Altitude <h> m', [{ placeholder: 'h', value: 'at least 1200' }]),
+    ).toBeNull();
+    expect(
+      matchPattern('Altitude 1199 m', 'Altitude <h> m', [{ placeholder: 'h', value: 'at least 1200' }]),
+    ).not.toBeNull();
     expect(matchPattern('Day 9 h 30 min', 'Day <d>', [{ placeholder: 'd', value: 'any duration' }])).toBeNull();
     expect(matchPattern('at 12:03', 'at <t>', [{ placeholder: 't', value: '12:00', tolerance: '±3 min' }])).toBeNull();
-    expect(matchPattern('at 12:04', 'at <t>', [{ placeholder: 't', value: '12:00', tolerance: '±3 min' }])).not.toBeNull();
+    expect(
+      matchPattern('at 12:04', 'at <t>', [{ placeholder: 't', value: '12:00', tolerance: '±3 min' }]),
+    ).not.toBeNull();
     expect(matchPattern('43 %', '<p> %', [{ placeholder: 'p', value: '40', tolerance: '±5 %' }])).not.toBeNull();
   });
   test('a placeholder without a row matches any text; fixed ones are replaced', () => {

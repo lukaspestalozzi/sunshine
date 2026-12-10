@@ -9,4 +9,8 @@ export interface Part {
   entries: unknown[];
 }
 export function readParts(dir?: string): Part[];
-export function mergeParts(o?: { dir?: string; out?: string; runId?: string }): { runId: string; parts: string[]; out: string };
+export function mergeParts(o?: { dir?: string; out?: string; runId?: string }): {
+  runId: string;
+  parts: string[];
+  out: string;
+};

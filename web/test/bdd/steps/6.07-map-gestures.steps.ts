@@ -10,7 +10,12 @@ import { GESTURE } from '../support/limits';
 import type { Dir, Point, Position } from '../support/params';
 import type { ScenarioWorld, XY } from '../support/world';
 
-const UNIT: Record<Dir, XY> = { left: { x: -1, y: 0 }, right: { x: 1, y: 0 }, up: { x: 0, y: -1 }, down: { x: 0, y: 1 } };
+const UNIT: Record<Dir, XY> = {
+  left: { x: -1, y: 0 },
+  right: { x: 1, y: 0 },
+  up: { x: 0, y: -1 },
+  down: { x: 0, y: 1 },
+};
 
 const plus = (a: XY, d: XY, n = 1): XY => ({ x: a.x + d.x * n, y: a.y + d.y * n });
 
@@ -66,13 +71,17 @@ when(65, 'the user flings the map {dir}', async (w, { p: [dir] }) => {
   await w.sigma();
 });
 
-when(66, 'the user pinches the map to zoom in/out by {n} level/levels( about {point})', async (w, { alt: [inOut], p: [n, at] }) => {
-  // A pinch of scale 2^n about the point (default: the crosshair).
-  const levels = (n as number) * (inOut === 'in' ? 1 : -1);
-  const c = at === undefined ? await w.crosshair() : await w.point(at as Point);
-  await w.pinch(c, levels);
-  await w.sigma();
-});
+when(
+  66,
+  'the user pinches the map to zoom in/out by {n} level/levels( about {point})',
+  async (w, { alt: [inOut], p: [n, at] }) => {
+    // A pinch of scale 2^n about the point (default: the crosshair).
+    const levels = (n as number) * (inOut === 'in' ? 1 : -1);
+    const c = at === undefined ? await w.crosshair() : await w.point(at as Point);
+    await w.pinch(c, levels);
+    await w.sigma();
+  },
+);
 
 when(67, 'the user double-taps the map at {point}', async (w, { p: [at] }) => {
   await w.doubleTapAt(await w.point(at as Point));
@@ -132,12 +141,16 @@ when(72, 'the user lifts the finger', async (w) => {
   await w.sigma();
 });
 
-when(73, 'the user scrolls the mouse wheel {n} notch/notches forward/backward over {point}', async (w, { p: [n, at], alt: [, dir] }) => {
-  // WEB-11; forward zooms in. A mouse, also without step 47.
-  if (!Number.isInteger(n) || (n as number) < 1) throw new Error('a whole number of notches');
-  await w.wheel(await w.point(at as Point), n as number, dir === 'forward');
-  await w.sigma();
-});
+when(
+  73,
+  'the user scrolls the mouse wheel {n} notch/notches forward/backward over {point}',
+  async (w, { p: [n, at], alt: [, dir] }) => {
+    // WEB-11; forward zooms in. A mouse, also without step 47.
+    if (!Number.isInteger(n) || (n as number) < 1) throw new Error('a whole number of notches');
+    await w.wheel(await w.point(at as Point), n as number, dir === 'forward');
+    await w.sigma();
+  },
+);
 
 when(220, 'the user tries to rotate/tilt the map with the mouse', async (w, { alt: [what] }) => {
   // The mouse gestures with which map libraries rotate or tilt a map (MAP-4), each from the

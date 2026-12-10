@@ -189,7 +189,8 @@ export function pageHelpers() {
     const inner = [...el.querySelectorAll('*')].filter((e) => scrollsY(e) && rendered(e));
     const outermost = inner.filter((e) => !inner.some((o) => o !== e && o.contains(e)));
     if (outermost.length === 1) return outermost[0]!;
-    if (outermost.length > 1) throw new Error(`${outermost.length} scrolling elements lie inside; the step cannot tell which scrolls`);
+    if (outermost.length > 1)
+      throw new Error(`${outermost.length} scrolling elements lie inside; the step cannot tell which scrolls`);
     for (let e = el.parentElement; e; e = e.parentElement) if (scrollsY(e)) return e;
     return document.scrollingElement;
   };
@@ -200,7 +201,13 @@ export function pageHelpers() {
   const overflowing = (el: Element): { scrollable: string[]; clipped: string[] } => {
     const out = { scrollable: [] as string[], clipped: [] as string[] };
     for (const e of [el, ...el.querySelectorAll('*')]) {
-      if (!rendered(e) || e instanceof HTMLInputElement || e instanceof HTMLTextAreaElement || e instanceof HTMLSelectElement) continue;
+      if (
+        !rendered(e) ||
+        e instanceof HTMLInputElement ||
+        e instanceof HTMLTextAreaElement ||
+        e instanceof HTMLSelectElement
+      )
+        continue;
       if (e.scrollHeight <= e.clientHeight + 0.5 || e.clientHeight === 0) continue;
       const oy = getComputedStyle(e).overflowY;
       if (/(auto|scroll|overlay)/.test(oy)) out.scrollable.push(describeElement(e));
@@ -270,8 +277,8 @@ export function pageHelpers() {
   /**
    * Step 101: why the element is not fully visible, or null. Shown; its border box inside the
    * window and inside the visible part of every scrolling ancestor (±0.5 pt, DOM-35); and not
-   * covered: at every point of a 7 × 7 grid over its box, 1 px in from its edges, hit testing
-   * finds the element or one inside it. (Hit testing does not see an element with
+   * covered: at every point of a 7 × 7 grid over its box, 1 px in from its edges and inside its
+   * rounded corners, hit testing finds the element or one inside it. (Hit testing does not see an element with
    * `pointer-events: none`.)
    */
   const fullyVisibleProblem = (el: Element): string | null => {
@@ -282,10 +289,32 @@ export function pageHelpers() {
     if (r.left < c.x - eps || r.top < c.y - eps || r.right > c.x + c.width + eps || r.bottom > c.y + c.height + eps) {
       return `its box (${r.left}, ${r.top}, ${r.width} × ${r.height}) is not inside the visible part (${c.x}, ${c.y}, ${c.width} × ${c.height})`;
     }
+    // Rounded corners: points outside the element's rounded border box are not its own.
+    const radii = cornerRadii(el);
+    const inShape = (x: number, y: number): boolean => {
+      const corners: [number, number, number][] = [
+        [r.left + radii[0], r.top + radii[0], radii[0]],
+        [r.right - radii[1], r.top + radii[1], radii[1]],
+        [r.right - radii[2], r.bottom - radii[2], radii[2]],
+        [r.left + radii[3], r.bottom - radii[3], radii[3]],
+      ];
+      const [tl, tr, br, bl] = corners as [
+        [number, number, number],
+        [number, number, number],
+        [number, number, number],
+        [number, number, number],
+      ];
+      if (x < tl[0] && y < tl[1]) return Math.hypot(x - tl[0], y - tl[1]) <= tl[2] - 1;
+      if (x > tr[0] && y < tr[1]) return Math.hypot(x - tr[0], y - tr[1]) <= tr[2] - 1;
+      if (x > br[0] && y > br[1]) return Math.hypot(x - br[0], y - br[1]) <= br[2] - 1;
+      if (x < bl[0] && y > bl[1]) return Math.hypot(x - bl[0], y - bl[1]) <= bl[2] - 1;
+      return true;
+    };
     for (let j = 0; j < 7; j += 1) {
       for (let i = 0; i < 7; i += 1) {
         const x = r.left + 1 + ((r.width - 2) * i) / 6;
         const y = r.top + 1 + ((r.height - 2) * j) / 6;
+        if (!inShape(x, y)) continue;
         const h = document.elementFromPoint(x, y);
         if (h && h !== el && !el.contains(h)) {
           const id = h.closest('[data-testid]')?.getAttribute('data-testid');
@@ -308,8 +337,12 @@ export function pageHelpers() {
       for (let a: Element | null = start; a; a = a.parentElement) {
         const s = getComputedStyle(a);
         if (s.textDecorationLine.includes('underline')) {
-          const transparent = /rgba\([^)]*,\s*0\)$/.test(s.textDecorationColor) || s.textDecorationColor === 'transparent';
-          const thin = s.textDecorationThickness !== 'auto' && s.textDecorationThickness !== 'from-font' && parseFloat(s.textDecorationThickness) === 0;
+          const transparent =
+            /rgba\([^)]*,\s*0\)$/.test(s.textDecorationColor) || s.textDecorationColor === 'transparent';
+          const thin =
+            s.textDecorationThickness !== 'auto' &&
+            s.textDecorationThickness !== 'from-font' &&
+            parseFloat(s.textDecorationThickness) === 0;
           if (!transparent && !thin) return true;
         }
         const atomic = /^inline-(block|flex|grid|table)$/.test(s.display);
@@ -376,7 +409,9 @@ export function pageHelpers() {
       // Lengths of each shadow: x, y, blur and spread (spread absent for drop-shadow).
       for (const part of shadows.split(/,(?![^(]*\))/)) {
         if (part.includes('inset')) continue;
-        const nums = [...part.replace(/rgba?\([^)]*\)|#[0-9a-f]+/gi, '').matchAll(/(-?\d*\.?\d+)px/g)].map((m) => Number(m[1]));
+        const nums = [...part.replace(/rgba?\([^)]*\)|#[0-9a-f]+/gi, '').matchAll(/(-?\d*\.?\d+)px/g)].map((m) =>
+          Number(m[1]),
+        );
         if (nums.length < 2) continue;
         const [x, y, blur = 0, spread = 0] = nums as [number, number, number?, number?];
         const reach = blur + spread;
@@ -405,7 +440,11 @@ export function pageHelpers() {
     'slowed-notice',
   ];
   const floating = (): { id: string; el: Element }[] =>
-    FLOATING.flatMap((id) => byTestId(id).filter(shown).map((el) => ({ id, el })));
+    FLOATING.flatMap((id) =>
+      byTestId(id)
+        .filter(shown)
+        .map((el) => ({ id, el })),
+    );
 
   /**
    * The geometry of 6.12's counted pixels: the map's box, the marks whose surroundings (2 pt) are
@@ -441,17 +480,30 @@ export function pageHelpers() {
       map: map ? box(map) : null,
       crosshair: cross ? visibleBounds(cross) : null,
       dot: dot ? visibleBounds(dot) : null,
-      accuracy: accBox ? { cx: accBox.x + accBox.width / 2, cy: accBox.y + accBox.height / 2, r: Math.max(accBox.width, accBox.height) / 2 } : null,
+      accuracy: accBox
+        ? {
+            cx: accBox.x + accBox.width / 2,
+            cy: accBox.y + accBox.height / 2,
+            r: Math.max(accBox.width, accBox.height) / 2,
+          }
+        : null,
       sunLine,
       floating: floating().map((f) => paintBox(f.el)),
     };
   };
 
-  /** The rounded-corner radii of an element's border box, in px (step 230's legend swatch). */
+  /** The rounded-corner radii of an element's border box, in px (steps 101, 136, 230), each taken
+   *  as a circle of the smaller of its two radii; percentages are of the box's width and height,
+   *  and a radius is at most half the box's smaller side. */
   const cornerRadii = (el: Element): [number, number, number, number] => {
     const s = getComputedStyle(el);
-    return [s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius].map((v) =>
-      parseFloat(v) || 0,
+    const r = el.getBoundingClientRect();
+    const len = (v: string, of: number): number => (v.endsWith('%') ? (parseFloat(v) * of) / 100 : parseFloat(v) || 0);
+    return [s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius].map(
+      (v) => {
+        const [h = '0', vert = h] = v.trim().split(/\s+/);
+        return Math.min(len(h, r.width), len(vert, r.height), r.width / 2, r.height / 2);
+      },
     ) as [number, number, number, number];
   };
 
@@ -477,7 +529,8 @@ export function pageHelpers() {
         problems.push(`${describeElement(e)} is truncated with an ellipsis`);
       }
       const clamp = (s as unknown as Record<string, string>)['webkitLineClamp'] ?? 'none';
-      if (clamp !== 'none' && e.scrollHeight > e.clientHeight + 0.5) problems.push(`${describeElement(e)} is clamped to ${clamp} lines`);
+      if (clamp !== 'none' && e.scrollHeight > e.clientHeight + 0.5)
+        problems.push(`${describeElement(e)} is clamped to ${clamp} lines`);
     }
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     const range = document.createRange();
@@ -486,7 +539,12 @@ export function pageHelpers() {
       if (!parent || !(n.textContent ?? '').trim() || !shown(parent)) continue;
       if (parent.closest('script, style, noscript, template')) continue;
       // The clips of the ancestors on each axis.
-      let [left, top, right, bottom] = [docScrollsX ? -Infinity : 0, docScrollsY ? -Infinity : 0, docScrollsX ? Infinity : innerWidth, docScrollsY ? Infinity : innerHeight];
+      let [left, top, right, bottom] = [
+        docScrollsX ? -Infinity : 0,
+        docScrollsY ? -Infinity : 0,
+        docScrollsX ? Infinity : innerWidth,
+        docScrollsY ? Infinity : innerHeight,
+      ];
       let srOnly = false;
       let debugBottom: number | null = null;
       for (let a: Element | null = parent; a && a !== document.documentElement; a = a.parentElement) {

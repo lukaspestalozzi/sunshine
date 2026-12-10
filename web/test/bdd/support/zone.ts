@@ -34,7 +34,11 @@ function formatter(zone: string): Intl.DateTimeFormat {
 
 /** The wall clock in `zone` at the instant `t` (epoch ms), to the second. */
 export function wallOf(t: number, zone: string): Wall {
-  const parts = Object.fromEntries(formatter(zone).formatToParts(new Date(t)).map((p) => [p.type, p.value]));
+  const parts = Object.fromEntries(
+    formatter(zone)
+      .formatToParts(new Date(t))
+      .map((p) => [p.type, p.value]),
+  );
   return {
     y: Number(parts['year']),
     m: Number(parts['month']),

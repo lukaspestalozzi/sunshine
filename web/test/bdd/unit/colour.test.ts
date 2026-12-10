@@ -1,6 +1,17 @@
 /** The colour checks (support/colour.ts): classes of 6.12, contrast, step 136 and step 230. */
 import { describe, expect, test } from 'vitest';
-import { backgroundAndForeground, classHolds, contrast, frameColourFits, HATCH, hatchingHolds, isMix, over, SHADE, WHITE } from '../support/colour';
+import {
+  backgroundAndForeground,
+  classHolds,
+  contrast,
+  frameColourFits,
+  HATCH,
+  hatchingHolds,
+  isMix,
+  over,
+  SHADE,
+  WHITE,
+} from '../support/colour';
 import type { Rgb } from '../support/params';
 
 const round = (c: Rgb): Rgb => c.map(Math.round) as Rgb;
@@ -39,7 +50,14 @@ describe('steps 136 and 137', () => {
 
 /** A 32 × 32 px square of stripes rising to the right: x + y mod period < width is stripe. With
  *  `smooth`, the stripes' edge pixels are half mixes. */
-function stripes(period: number, width: number, stripe: Rgb, ground: Rgb, smooth = false, dir: 'rising' | 'falling' | 'flat' = 'rising'): Rgb[][] {
+function stripes(
+  period: number,
+  width: number,
+  stripe: Rgb,
+  ground: Rgb,
+  smooth = false,
+  dir: 'rising' | 'falling' | 'flat' = 'rising',
+): Rgb[][] {
   return Array.from({ length: 32 }, (_, y) =>
     Array.from({ length: 32 }, (_, x) => {
       const k = dir === 'rising' ? x + y : dir === 'falling' ? x - y + 64 : y;

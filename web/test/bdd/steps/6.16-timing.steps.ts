@@ -14,20 +14,25 @@ import type { ScenarioWorld } from '../support/world';
 
 const RESOLUTIONS = ['Fast', 'Normal', 'Detailed'] as const;
 
-given(194, 'the timed view is {n} × {n} pt at map zoom {zoom} centred on {position}, at {datetime}( with {text})', async (w, { p: [wd, ht, zoom, pos, dt, res] }) => {
-  const resolution = (res as string | undefined) ?? 'Normal';
-  if (!(RESOLUTIONS as readonly string[]).includes(resolution)) throw new Error(`not a shade resolution: ${resolution}`);
-  const d = dt as DateTimeValue;
-  const at = (pos as Position);
-  w.timedView = {
-    widthPt: wd as number,
-    heightPt: ht as number,
-    zoom: zoom as number,
-    centre: { lat: at.lat, lon: at.lon },
-    at: await w.timeOf(d.time, d.date),
-    resolution: resolution as (typeof RESOLUTIONS)[number],
-  };
-});
+given(
+  194,
+  'the timed view is {n} × {n} pt at map zoom {zoom} centred on {position}, at {datetime}( with {text})',
+  async (w, { p: [wd, ht, zoom, pos, dt, res] }) => {
+    const resolution = (res as string | undefined) ?? 'Normal';
+    if (!(RESOLUTIONS as readonly string[]).includes(resolution))
+      throw new Error(`not a shade resolution: ${resolution}`);
+    const d = dt as DateTimeValue;
+    const at = pos as Position;
+    w.timedView = {
+      widthPt: wd as number,
+      heightPt: ht as number,
+      zoom: zoom as number,
+      centre: { lat: at.lat, lon: at.lon },
+      at: await w.timeOf(d.time, d.date),
+      resolution: resolution as (typeof RESOLUTIONS)[number],
+    };
+  },
+);
 
 function measurement(w: ScenarioWorld, label: string) {
   const m = w.measurements.get(label);
@@ -47,7 +52,10 @@ when(195, '{work} is measured as {label}', async (w, { p: [work, label] }) => {
   };
   const m = await w.seam((api, r) => api.works.measure(r), req);
   w.measurements.set(label as string, m);
-  w.testInfo.annotations.push({ type: 'measurement', description: `${label}: median ${m.medianMs.toFixed(3)} ms of ${m.samplesMs.length} samples, ${m.coldTiles.length} tiles read cold` });
+  w.testInfo.annotations.push({
+    type: 'measurement',
+    description: `${label}: median ${m.medianMs.toFixed(3)} ms of ${m.samplesMs.length} samples, ${m.coldTiles.length} tiles read cold`,
+  });
 });
 
 then(196, 'the measurement {label} is {bound} {n} ms', async (w, { p: [label, bound, n] }) => {
@@ -58,11 +66,19 @@ then(196, 'the measurement {label} is {bound} {n} ms', async (w, { p: [label, bo
 
 then(197, 'the measurement {label} is at most {n} times the measurement {label}', async (w, { p: [a, n, b] }) => {
   const [ma, mb] = [measurement(w, a as string).medianMs, measurement(w, b as string).medianMs];
-  if (!(ma <= (n as number) * mb)) throw new Error(`${a} is ${ma.toFixed(3)} ms, ${(ma / mb).toFixed(2)} times ${b} (${mb.toFixed(3)} ms)`);
+  if (!(ma <= (n as number) * mb))
+    throw new Error(`${a} is ${ma.toFixed(3)} ms, ${(ma / mb).toFixed(2)} times ${b} (${mb.toFixed(3)} ms)`);
 });
 
-then(198, 'the work measured as {label} read {count} different elevation tiles( of zoom {zooms})', async (w, { p: [label, count, zooms] }) => {
-  let keys = [...new Set(measurement(w, label as string).coldTiles)];
-  if (zooms !== undefined) keys = keys.filter((k) => (zooms as number[]).includes(Number(k.split('/')[0])));
-  if (!countHolds(count as Count, keys.length)) throw new Error(`it read ${keys.length} different elevation tiles, not ${(count as Count).text}: ${keys.join(', ')}`);
-});
+then(
+  198,
+  'the work measured as {label} read {count} different elevation tiles( of zoom {zooms})',
+  async (w, { p: [label, count, zooms] }) => {
+    let keys = [...new Set(measurement(w, label as string).coldTiles)];
+    if (zooms !== undefined) keys = keys.filter((k) => (zooms as number[]).includes(Number(k.split('/')[0])));
+    if (!countHolds(count as Count, keys.length))
+      throw new Error(
+        `it read ${keys.length} different elevation tiles, not ${(count as Count).text}: ${keys.join(', ')}`,
+      );
+  },
+);

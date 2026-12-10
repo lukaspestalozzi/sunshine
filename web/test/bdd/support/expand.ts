@@ -12,10 +12,7 @@
  */
 
 export type Token =
-  | { t: 'lit'; s: string }
-  | { t: 'param'; name: string }
-  | { t: 'alt'; words: string[] }
-  | { t: 'opt'; body: Token[] };
+  { t: 'lit'; s: string } | { t: 'param'; name: string } | { t: 'alt'; words: string[] } | { t: 'opt'; body: Token[] };
 
 const isWordChar = (c: string | undefined): boolean => c !== undefined && /[\p{L}\p{N}]/u.test(c);
 

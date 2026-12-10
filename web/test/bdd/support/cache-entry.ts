@@ -6,7 +6,16 @@
  * and the rules say (map). Rules that decide the outcome (a status, a hold) do not apply: the step
  * states an answer of HTTP 200 that the cache holds.
  */
-import { TILE_URL_TEMPLATE, type AnswerRule, type Defect, type HttpCacheEntry, type RequestMatch, type TerrainSpec, type TileKind, type TileVersion } from '../../../src/e2e/test-api';
+import {
+  TILE_URL_TEMPLATE,
+  type AnswerRule,
+  type Defect,
+  type HttpCacheEntry,
+  type RequestMatch,
+  type TerrainSpec,
+  type TileKind,
+  type TileVersion,
+} from '../../../src/e2e/test-api';
 
 /** Whether a rule's requests include a tile request (STEPS.md 3.6); `next` rules count requests
  *  sent from then on and do not apply to an answer the cache already holds. */

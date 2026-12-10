@@ -34,7 +34,10 @@ export function pinnedManifest(): Manifest {
 
 // --- WebP ------------------------------------------------------------------------------------------
 
-type Encode = (data: { data: Uint8ClampedArray; width: number; height: number; colorSpace: 'srgb' }, o: object) => Promise<ArrayBuffer>;
+type Encode = (
+  data: { data: Uint8ClampedArray; width: number; height: number; colorSpace: 'srgb' },
+  o: object,
+) => Promise<ArrayBuffer>;
 let encoder: Promise<Encode> | undefined;
 
 /** libwebp's encoder, compiled once per worker process from the pinned `@jsquash/webp`. */
@@ -135,7 +138,8 @@ export function padWebp(simple: Uint8Array, bytes: number, version: number): Uin
   return padded;
 }
 
-const versionPayload = (v: number): Uint8Array => Uint8Array.from(Buffer.from(`sunshine-tile-version ${v}`.padEnd(32), 'latin1'));
+const versionPayload = (v: number): Uint8Array =>
+  Uint8Array.from(Buffer.from(`sunshine-tile-version ${v}`.padEnd(32), 'latin1'));
 
 // --- bodies ----------------------------------------------------------------------------------------
 
@@ -197,7 +201,8 @@ export async function tileBody(req: TileBodyRequest, ctx: TileBodyContext): Prom
     file = await encodeWebpLossless(rgba, size[0]!, size[1]!);
   }
   if (req.fileKiB !== null) return ok(padWebp(file, req.fileKiB * 1024, req.version), 'image/webp');
-  if (req.version !== 0) return ok(webpWithChunks(file, [{ tag: 'VERS', payload: versionPayload(req.version) }]), 'image/webp');
+  if (req.version !== 0)
+    return ok(webpWithChunks(file, [{ tag: 'VERS', payload: versionPayload(req.version) }]), 'image/webp');
   return ok(file, 'image/webp');
 }
 
@@ -212,8 +217,10 @@ function mapTileBody(req: TileBodyRequest): TileBody {
     return ok(broken, 'image/png');
   }
   let png = WHITE_MAP_TILE;
-  if (d !== null && typeof d === 'object' && 'imagePx' in d) png = encodePng(solidImage(d.imagePx[0], d.imagePx[1], [255, 255, 255]));
-  if (req.version !== 0) png = encodePng(solidImage(256, 256, [255, 255, 255]), { 'sunshine-tile-version': String(req.version) });
+  if (d !== null && typeof d === 'object' && 'imagePx' in d)
+    png = encodePng(solidImage(d.imagePx[0], d.imagePx[1], [255, 255, 255]));
+  if (req.version !== 0)
+    png = encodePng(solidImage(256, 256, [255, 255, 255]), { 'sunshine-tile-version': String(req.version) });
   if (req.fileKiB !== null) png = padPng(png, req.fileKiB * 1024);
   return ok(png, 'image/png');
 }

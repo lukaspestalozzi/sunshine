@@ -31,7 +31,8 @@ given(7, 'the device is/goes connected to a network without internet access', as
 given(8, '{requests} is/are answered with HTTP {n}( and the header {text})', async (w, { p: [r, n, header] }) => {
   const status = n as number;
   if (!Number.isInteger(status) || status < 100 || status > 599) throw new Error(`HTTP ${status} is no status`);
-  const rule: AnswerRule = header === undefined ? { match: match(r), status } : { match: match(r), status, header: header as string };
+  const rule: AnswerRule =
+    header === undefined ? { match: match(r), status } : { match: match(r), status, header: header as string };
   await addRule(w, rule);
 });
 

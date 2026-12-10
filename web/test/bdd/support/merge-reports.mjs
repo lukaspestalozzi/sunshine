@@ -52,7 +52,11 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     args.splice(i, 2);
   }
   try {
-    const r = mergeParts({ dir: args[0] ? resolve(args[0]) : PARTS_DIR, out: args[1] ? resolve(args[1]) : REPORT_FILE, runId });
+    const r = mergeParts({
+      dir: args[0] ? resolve(args[0]) : PARTS_DIR,
+      out: args[1] ? resolve(args[1]) : REPORT_FILE,
+      runId,
+    });
     console.log(`merge-reports: run ${r.runId}: ${r.parts.join('; ')} -> ${r.out}`);
   } catch (e) {
     console.error(`merge-reports: ${e.message}`);

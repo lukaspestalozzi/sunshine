@@ -30,7 +30,6 @@ interface Entry {
   details: Record<string, unknown> | null;
 }
 
-// eslint-disable-next-line no-control-regex
 const stripAnsi = (s: string): string => s.replace(/\u001b\[[0-9;]*m/g, '');
 
 /** The scenario id: the feature's title (the capability) and the test's title (the scenario's name). */
@@ -53,20 +52,35 @@ export function entryOf(test: TestCase, project: string, rootDir: string): Entry
     return { kind: 'scenario', id, status: 'expected-failure', details: { ...where, reason: 'marked to fail' } };
   }
   if (annotations.includes('skip') || annotations.includes('fixme') || test.expectedStatus === 'skipped') {
-    return { kind: 'scenario', id, status: 'skipped', details: { ...where, reason: `annotated ${annotations.join(', ')}` } };
+    return {
+      kind: 'scenario',
+      id,
+      status: 'skipped',
+      details: { ...where, reason: `annotated ${annotations.join(', ')}` },
+    };
   }
   if (!last) return { kind: 'scenario', id, status: 'skipped', details: { ...where, reason: 'did not run' } };
-  if (last.status === 'skipped') return { kind: 'scenario', id, status: 'skipped', details: { ...where, reason: 'skipped while running' } };
+  if (last.status === 'skipped')
+    return { kind: 'scenario', id, status: 'skipped', details: { ...where, reason: 'skipped while running' } };
   if (last.status === 'passed') {
     if (results.length === 1) return { kind: 'scenario', id, status: 'passed', details: where };
     return {
       kind: 'scenario',
       id,
       status: 'failed',
-      details: { ...where, reason: `passed only at attempt ${results.length}: a failure that came and went`, errors: errorsOf(results) },
+      details: {
+        ...where,
+        reason: `passed only at attempt ${results.length}: a failure that came and went`,
+        errors: errorsOf(results),
+      },
     };
   }
-  return { kind: 'scenario', id, status: 'failed', details: { ...where, reason: last.status, errors: errorsOf([last]) } };
+  return {
+    kind: 'scenario',
+    id,
+    status: 'failed',
+    details: { ...where, reason: last.status, errors: errorsOf([last]) },
+  };
 }
 
 function errorsOf(results: TestResult[]): string[] {
@@ -123,6 +137,8 @@ export default class ScenarioReporter implements Reporter {
       )}\n`,
     );
     const merged = mergeParts({ runId: this.runId });
-    console.log(`scenario report: ${entries.length} entries; run ${merged.runId}: ${merged.parts.join('; ')} -> ${merged.out}`);
+    console.log(
+      `scenario report: ${entries.length} entries; run ${merged.runId}: ${merged.parts.join('; ')} -> ${merged.out}`,
+    );
   }
 }

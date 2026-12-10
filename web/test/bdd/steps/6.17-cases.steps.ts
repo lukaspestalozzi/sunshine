@@ -4,6 +4,7 @@
  * network guard installed while it computes.
  */
 import { join } from 'node:path';
+import type { CaseResult } from '../../cases/engine/run-case';
 import { given, then, when } from '../support/define';
 import { REPO_ROOT } from '../support/places';
 
@@ -14,7 +15,8 @@ const CASE_TIMEOUT_MS = 300_000;
 given(199, 'the case {text}', async (w, { p: [name] }) => {
   const { findCaseFolders } = await import('../../cases/engine/case-file');
   const folders = findCaseFolders(SPEC_DIR).filter((f) => f.name === name);
-  if (folders.length !== 1) throw new Error(`${folders.length} cases are named ${name} in spec/cases/ and spec/extra-cases/`);
+  if (folders.length !== 1)
+    throw new Error(`${folders.length} cases are named ${name} in spec/cases/ and spec/extra-cases/`);
   w.caseRun = { folder: folders[0] };
 });
 
@@ -40,7 +42,7 @@ when(200, 'the case runs', async (w) => {
 });
 
 then(201, 'the result of the case is as expected', async (w) => {
-  const result = w.caseRun?.result as import('../../cases/engine/run-case').CaseResult | undefined;
+  const result = w.caseRun?.result as CaseResult | undefined;
   if (!result) throw new Error('the case has not run (step 200)');
   if (result.status !== 'passed') {
     const { describeFailure } = await import('../../cases/engine/run-case');

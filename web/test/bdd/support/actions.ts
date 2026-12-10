@@ -26,7 +26,11 @@ export async function currentScreen(w: ScenarioWorld): Promise<string | null> {
 
 /** A point at which a tap reaches the element. Scrolls it into view first only when no part of it
  *  can be tapped where it is, by the least scrolling that makes it tappable (step 79). */
-export async function tapPointOf(w: ScenarioWorld, el: ElementHandle<Element>, raw: string): Promise<{ x: number; y: number }> {
+export async function tapPointOf(
+  w: ScenarioWorld,
+  el: ElementHandle<Element>,
+  raw: string,
+): Promise<{ x: number; y: number }> {
   let p = await el.evaluate((e) => window.__sunshineBddHelpers!.tapPoint(e));
   if (!p) {
     await el.evaluate((e) => e.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' }));
@@ -96,7 +100,6 @@ export async function switchState(w: ScenarioWorld, t: Target): Promise<boolean>
   if (s === null) throw new Error(`${t.raw} is no switch: it exposes no checked state`);
   return s;
 }
-
 
 /** The element of a target, or null when there is none (an ambiguous target still fails). */
 export async function findOrNull(w: ScenarioWorld, t: Target, within?: Target): Promise<ElementHandle<Element> | null> {

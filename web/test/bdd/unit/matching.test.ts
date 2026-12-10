@@ -26,7 +26,8 @@ function webPatterns(): { num: number; pattern: string }[] {
     const h = /^### (6\.\d+) /.exec(line);
     if (h) section = h[1]!;
     const m = section ? /^\| (\d+) \| `([^`]*)` \|.*\| ([a-z, ]+) \|$/.exec(line) : null;
-    if (m && m[3]!.split(',').some((s) => ['all', 'web'].includes(s.trim()))) out.push({ num: Number(m[1]), pattern: m[2]! });
+    if (m && m[3]!.split(',').some((s) => ['all', 'web'].includes(s.trim())))
+      out.push({ num: Number(m[1]), pattern: m[2]! });
   }
   return out;
 }
@@ -34,15 +35,26 @@ function webPatterns(): { num: number; pattern: string }[] {
 describe('the steps of the web scenarios', () => {
   const registry = new ParameterTypeRegistry();
   for (const t of PARAM_TYPES) {
-    registry.defineParameterType(new ParameterType(t.name, new RegExp(t.regexp), null, (s: string) => t.parse(s), false, false));
+    registry.defineParameterType(
+      new ParameterType(t.name, new RegExp(t.regexp), null, (s: string) => t.parse(s), false, false),
+    );
   }
   const expressions = webPatterns().flatMap((p) =>
-    expand(p.pattern).map((e) => ({ num: p.num, table: p.pattern.endsWith(':'), expr: new CucumberExpression(e.expression, registry) })),
+    expand(p.pattern).map((e) => ({
+      num: p.num,
+      table: p.pattern.endsWith(':'),
+      expr: new CucumberExpression(e.expression, registry),
+    })),
   );
   const vocabulary = readVocabulary(root);
-  const scenarios = (allScenarios(readCapabilities(root)) as { name: string; manual: boolean; tags: string[]; steps: { text: string }[] }[]).filter(
-    (s) => !s.manual && s.tags.includes('@web'),
-  );
+  const scenarios = (
+    allScenarios(readCapabilities(root)) as {
+      name: string;
+      manual: boolean;
+      tags: string[];
+      steps: { text: string }[];
+    }[]
+  ).filter((s) => !s.manual && s.tags.includes('@web'));
 
   test('there are web scenarios', () => {
     expect(scenarios.length).toBeGreaterThan(1000);
@@ -58,7 +70,8 @@ describe('the steps of the web scenarios', () => {
         problems.push(`${hits.length} expressions match "${text}" (${hits.map((h) => h.num).join(', ')})`);
         continue;
       }
-      if (writers.length !== 1 || writers[0] !== hits[0]!.num) problems.push(`"${text}": step ${hits[0]!.num}, the writers' ${writers.join(', ')}`);
+      if (writers.length !== 1 || writers[0] !== hits[0]!.num)
+        problems.push(`"${text}": step ${hits[0]!.num}, the writers' ${writers.join(', ')}`);
       try {
         for (const a of hits[0]!.expr.match(text)!) a.getValue(null);
       } catch (e) {

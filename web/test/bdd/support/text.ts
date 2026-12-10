@@ -122,7 +122,8 @@ export function ruleOf(row: PlaceholderRow): Rule {
   }
   m = /^±([-−]?\d+(?:\.\d+)?)( %)?$/.exec(tol);
   if (m) {
-    if (!new RegExp(`^${RE_NUMBER}$`).test(v.replace('−', '-'))) throw new Error(`a number tolerance needs a number: ${v}`);
+    if (!new RegExp(`^${RE_NUMBER}$`).test(v.replace('−', '-')))
+      throw new Error(`a number tolerance needs a number: ${v}`);
     const limit = m[2] ? (Math.abs(num(v)) * num(m[1]!)) / 100 : num(m[1]!);
     return {
       source: RE_NUMBER,
@@ -146,7 +147,8 @@ export function matchPattern(
 ): string | null {
   const byName = new Map(rows.map((r) => [r.placeholder, r]));
   for (const r of rows) {
-    if (!pattern.includes(`<${r.placeholder}>`)) throw new Error(`the table names <${r.placeholder}>, which the text has not`);
+    if (!pattern.includes(`<${r.placeholder}>`))
+      throw new Error(`the table names <${r.placeholder}>, which the text has not`);
   }
   // Tokens: literal text and placeholders.
   type Tok = { lit: string } | { name: string; rule: Rule };
