@@ -253,3 +253,16 @@ rare gap). Findings are checked by an agent with a fresh context before the repo
 - D32 UI-36, UI-53: text roles: body 18 pt, secondary 17 pt Slate, 24 pt lines.
 - D33 UI-38, WEB-11: the switch is the native checkbox, drawn by itself; pages' controls get `scroll-margin: 24px`, so a control focused at the window's edge keeps its focus ring in view.
 - Defects of the step definitions, sent to `web-bdd-fixes`: step 186 read Chromium's AX `valuetext`, which holds the numeric value, not `aria-valuetext`; step 132 counted text below the fold of a page's inner scroller as cut off (UI-47: content that does not fit scrolls); steps 136/137 read an element below the fold without scrolling it into view.
+
+### web-location (My location; 143 of 163 location scenarios on its branch)
+- Conflict of scenarios with the spec (PROJ-2), not a contradiction of the spec: LOC-15 "MUST receive position updates … at most one per second", pinned by its scenario "The app takes at most one position per second" (three positions at one instant of S, at most one taken). LOC-11's "The dot and its accuracy circle show the latest position" and LOC-3's "A fresh position turns a waiting button ready and keeps a ready button ready" report a second position at the same instant of S and expect it drawn at once. LOC-11's "latest position" is the latest the app received, so the spec agrees with itself; the app follows LOC-15 and draws the second position 1 s later (computed at that instant: the dot at 46.6900° N, 7.8700° E; expected 46.6830° N, 7.8580° E). The agent logged it as C1 in docs/web-architecture.md; reclassified by the orchestrator as a PROJ-2 conflict of 2 scenarios.
+- D10 LOC-12 refined: F = 30 s, no time counted while the page is hidden; time on a page over the map counts.
+- D34 LOC-15: positions held back by the rate wait; the latest is taken 1 s after the last taken one.
+- D35 LOC-10: a tap finds location switched off when the browser reports it unavailable within 500 ms of S; a tap after an earlier "unavailable" asks again and waits up to 500 ms.
+- D36 LOC-8: notices stay 10 s of S.
+- D37 LOC-11, UI-34: the dot is 20 pt (a 14 pt disc in a 3 pt Paper ring); the accuracy circle has a 1 pt outline.
+- D38 LOC-12: the browser's last known position is drawn old and never replaces a fresh one.
+- D39 LOC-7: access changes the browser reports are applied when they come.
+- D40 WEB-13: without the Permissions API, the first tap asks.
+- D41 MAP-5, SET-5: the start view follows the `Start at` value read at launch.
+- Defect of the step definitions, sent to `web-bdd-fixes`: step 27 screenshots the dot's area also when the dot lies outside the window and throws (11 scenarios).
