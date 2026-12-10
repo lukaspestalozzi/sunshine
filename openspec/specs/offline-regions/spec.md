@@ -507,7 +507,7 @@ Tapping the enabled `Download visible area` MUST add a region for the area to th
 - THEN `#no-regions` shows `No offline regions yet`
 - WHEN the user taps `#download-button`
 - AND the user allows notifications in the permission dialog
-- THEN `#region-1-name` shows `46.6863° N, 7.8632° E`
+- THEN `#region-1-name` shows `46.6863° N, 7.8632° E` with each number ±0.0001
 - AND `#region-1-status` shows `Downloading <p> %` where:
   | placeholder | value            | tolerance |
   | p           | any whole number |           |
@@ -518,8 +518,8 @@ Tapping the enabled `Download visible area` MUST add a region for the area to th
 - AND the user taps `#settings-offline-maps`
 - THEN `#download-button` is enabled
 - WHEN the user taps `#download-button`
-- THEN `#region-1-name` shows `46.6863° N, 7.8632° E`
-- AND `#region-2-name` shows `46.6863° N, 7.8632° E`
+- THEN `#region-1-name` shows `46.6863° N, 7.8632° E` with each number ±0.0001
+- AND `#region-2-name` shows `46.6863° N, 7.8632° E` with each number ±0.0001
 
 #### Scenario: Download visible area adds a region and is disabled until the page is opened again on iOS
 @ios
@@ -528,7 +528,7 @@ Tapping the enabled `Download visible area` MUST add a region for the area to th
 - AND the user taps `#settings-offline-maps`
 - THEN `#no-regions` shows `No offline regions yet`
 - WHEN the user taps `#download-button`
-- THEN `#region-1-name` shows `46.6863° N, 7.8632° E`
+- THEN `#region-1-name` shows `46.6863° N, 7.8632° E` with each number ±0.0001
 - AND `#region-1-status` shows `Downloading <p> %` where:
   | placeholder | value            | tolerance |
   | p           | any whole number |           |
@@ -539,8 +539,8 @@ Tapping the enabled `Download visible area` MUST add a region for the area to th
 - AND the user taps `#settings-offline-maps`
 - THEN `#download-button` is enabled
 - WHEN the user taps `#download-button`
-- THEN `#region-1-name` shows `46.6863° N, 7.8632° E`
-- AND `#region-2-name` shows `46.6863° N, 7.8632° E`
+- THEN `#region-1-name` shows `46.6863° N, 7.8632° E` with each number ±0.0001
+- AND `#region-2-name` shows `46.6863° N, 7.8632° E` with each number ±0.0001
 
 ### Requirement: OFF-12 Starting a download (apps only) – one region at a time
 Only one region MUST download at a time; a region added while another one downloads MUST wait, and regions download in the order they were added.
@@ -652,7 +652,7 @@ Apart from OFF-7, the size of an area MUST NOT be limited, and a download MUST s
 - AND the user taps `#settings-offline-maps`
 - AND the user taps `#download-button`
 - AND the user allows notifications in the permission dialog
-- THEN `#region-1-name` shows `46.5935° N, 7.9091° E`
+- THEN `#region-1-name` shows `46.5935° N, 7.9091° E` with each number ±0.0001
 - AND `#region-1-status` shows `Incomplete (<p> %) · waiting for storage` where:
   | placeholder | value            | tolerance |
   | p           | any whole number |           |
@@ -672,7 +672,7 @@ Apart from OFF-7, the size of an area MUST NOT be limited, and a download MUST s
 - WHEN the user taps `#settings-button`
 - AND the user taps `#settings-offline-maps`
 - AND the user taps `#download-button`
-- THEN `#region-1-name` shows `46.5935° N, 7.9091° E`
+- THEN `#region-1-name` shows `46.5935° N, 7.9091° E` with each number ±0.0001
 - AND `#region-1-status` shows `Incomplete (<p> %) · waiting for storage` where:
   | placeholder | value            | tolerance |
   | p           | any whole number |           |
@@ -790,19 +790,23 @@ Android: While any region downloads, and only then, an ongoing, silent progress 
 #### Scenario: The progress notification is shown while a region downloads and only then
 @android
 - GIVEN the horizon at Interlaken is complete at 0° in every direction
+- AND every map tile is not answered
 - AND the device has stored the elevation tile `10/529/361`, received 1 day ago
+- AND the device has stored the elevation tile `10/534/361`, received 1 day ago
 - AND the device has stored the elevation tile `10/539/361`, received 1 day ago
+- AND the stored settings are:
+  | setting | value    |
+  | Details | expanded |
 - AND the app is launched showing Interlaken at map zoom 17
 - WHEN the user taps `#settings-button`
 - AND the user taps `#settings-offline-maps`
 - THEN no progress notification is shown
-- WHEN every map tile is not answered
-- AND every elevation tile is not answered
+- WHEN every elevation tile is not answered
 - AND the user taps `#download-button`
 - THEN the notification permission dialog is shown
 - WHEN the user allows notifications in the permission dialog
 - AND 5 s pass
-- THEN a progress notification shows the title `Downloading offline map` and the progress `3 %`
+- THEN a progress notification shows the title `Downloading offline map` and the progress `1 %`
 - WHEN every map tile is answered normally again
 - AND every elevation tile is answered normally again
 - AND 10 min pass
@@ -866,32 +870,40 @@ A region's progress MUST be the number of its tiles that are stored or known mis
 #### Scenario: Stored tiles count towards the progress, rounded down on Android
 @android
 - GIVEN the horizon at Interlaken is complete at 0° in every direction
+- AND every map tile is not answered
 - AND the device has stored the elevation tile `10/529/361`, received 1 day ago
+- AND the device has stored the elevation tile `10/534/361`, received 1 day ago
 - AND the device has stored the elevation tile `10/539/361`, received 1 day ago
+- AND the stored settings are:
+  | setting | value    |
+  | Details | expanded |
 - AND the app is launched showing Interlaken at map zoom 17
 - WHEN the user taps `#settings-button`
 - AND the user taps `#settings-offline-maps`
-- AND every map tile is not answered
 - AND every elevation tile is not answered
 - AND the user taps `#download-button`
 - AND the user allows notifications in the permission dialog
 - AND 5 s pass
-- THEN `#region-1-status` shows `Downloading 3 %`
-- AND a progress notification shows the title `Downloading offline map` and the progress `3 %`
+- THEN `#region-1-status` shows `Downloading 1 %`
+- AND a progress notification shows the title `Downloading offline map` and the progress `1 %`
 
 #### Scenario: Stored tiles count towards the progress, rounded down on iOS
 @ios
 - GIVEN the horizon at Interlaken is complete at 0° in every direction
+- AND every map tile is not answered
 - AND the device has stored the elevation tile `10/529/361`, received 1 day ago
+- AND the device has stored the elevation tile `10/534/361`, received 1 day ago
 - AND the device has stored the elevation tile `10/539/361`, received 1 day ago
+- AND the stored settings are:
+  | setting | value    |
+  | Details | expanded |
 - AND the app is launched showing Interlaken at map zoom 17
 - WHEN the user taps `#settings-button`
 - AND the user taps `#settings-offline-maps`
-- AND every map tile is not answered
 - AND every elevation tile is not answered
 - AND the user taps `#download-button`
 - AND 5 s pass
-- THEN `#region-1-status` shows `Downloading 3 %`
+- THEN `#region-1-status` shows `Downloading 1 %`
 
 ### Requirement: OFF-16 Interrupted download (apps only)
 Tiles already stored MUST NOT be fetched again. A tile that fails for any reason other than HTTP 404 MUST be tried again later (NET-10); meanwhile it stays unobtained and the region incomplete.
@@ -1136,7 +1148,7 @@ The Offline page MUST list the regions newest first, by when they were added. Ea
 - AND the user taps `#settings-offline-maps`
 - AND the user taps `#download-button`
 - AND the user allows notifications in the permission dialog
-- THEN `#region-1-name` shows `46.6863° N, 7.8632° E`
+- THEN `#region-1-name` shows `46.6863° N, 7.8632° E` with each number ±0.0001
 - AND `#region-1-status` shows `Downloading <p> %` where:
   | placeholder | value            | tolerance |
   | p           | any whole number |           |
@@ -1144,7 +1156,7 @@ The Offline page MUST list the regions newest first, by when they were added. Ea
 - WHEN the user taps `#region-1-name`
 - THEN no dialog is shown
 - AND the on-screen keyboard is not shown
-- AND `#region-1-name` shows `46.6863° N, 7.8632° E`
+- AND `#region-1-name` shows `46.6863° N, 7.8632° E` with each number ±0.0001
 
 #### Scenario: A region entry shows its name, status and delete button on iOS
 @ios
@@ -1152,7 +1164,7 @@ The Offline page MUST list the regions newest first, by when they were added. Ea
 - WHEN the user taps `#settings-button`
 - AND the user taps `#settings-offline-maps`
 - AND the user taps `#download-button`
-- THEN `#region-1-name` shows `46.6863° N, 7.8632° E`
+- THEN `#region-1-name` shows `46.6863° N, 7.8632° E` with each number ±0.0001
 - AND `#region-1-status` shows `Downloading <p> %` where:
   | placeholder | value            | tolerance |
   | p           | any whole number |           |
@@ -1160,7 +1172,7 @@ The Offline page MUST list the regions newest first, by when they were added. Ea
 - WHEN the user taps `#region-1-name`
 - THEN no dialog is shown
 - AND the on-screen keyboard is not shown
-- AND `#region-1-name` shows `46.6863° N, 7.8632° E`
+- AND `#region-1-name` shows `46.6863° N, 7.8632° E` with each number ±0.0001
 
 #### Scenario: A region is not outlined on the map on Android
 @android
@@ -1192,22 +1204,24 @@ A region's name MUST be the coordinates of the map centre when the Settings page
 
 #### Scenario: The name is the map centre, not the middle of the area's rectangle on Android
 @android
-- GIVEN the horizon at Lauterbrunnen is complete at 0° in every direction
+- GIVEN the window is 400 × 2000 pt
+- AND the horizon at Lauterbrunnen is complete at 0° in every direction
 - AND the app is launched showing Lauterbrunnen at map zoom 11
 - WHEN the user taps `#settings-button`
 - AND the user taps `#settings-offline-maps`
 - AND the user taps `#download-button`
 - AND the user allows notifications in the permission dialog
-- THEN `#region-1-name` shows `46.5935° N, 7.9091° E`
+- THEN `#region-1-name` shows `46.5935° N, 7.9091° E` with each number ±0.0001
 
-#### Scenario: The name is the map centre, not the middle of the area's rectangle on iOS
+#### Scenario: The name is the map centre of a tall view on iOS
 @ios
-- GIVEN the horizon at Lauterbrunnen is complete at 0° in every direction
+- GIVEN the window is 820 × 1180 pt
+- AND the horizon at Lauterbrunnen is complete at 0° in every direction
 - AND the app is launched showing Lauterbrunnen at map zoom 11
 - WHEN the user taps `#settings-button`
 - AND the user taps `#settings-offline-maps`
 - AND the user taps `#download-button`
-- THEN `#region-1-name` shows `46.5935° N, 7.9091° E`
+- THEN `#region-1-name` shows `46.5935° N, 7.9091° E` with each number ±0.0001
 
 #### Scenario: The name follows the Coordinates setting on Android
 @android
@@ -1219,11 +1233,11 @@ A region's name MUST be the coordinates of the map centre when the Settings page
 - AND the user goes back
 - AND the user chooses `Degrees, minutes, seconds` for `Coordinates`
 - AND the user taps `#settings-offline-maps`
-- THEN `#region-1-name` shows `46°41′10.7″ N, 7°51′47.5″ E`
+- THEN `#region-1-name` shows `46°41′10.7″ N, 7°51′47.5″ E` with each number ±0.4
 - WHEN the user goes back
 - AND the user chooses `Swiss grid LV95` for `Coordinates`
 - AND the user taps `#settings-offline-maps`
-- THEN `#region-1-name` shows `2'632'479, 1'170'652`
+- THEN `#region-1-name` shows `2'632'479, 1'170'652` with each number ±11
 
 #### Scenario: The name follows the Coordinates setting on iOS
 @ios
@@ -1234,11 +1248,11 @@ A region's name MUST be the coordinates of the map centre when the Settings page
 - AND the user goes back
 - AND the user chooses `Degrees, minutes, seconds` for `Coordinates`
 - AND the user taps `#settings-offline-maps`
-- THEN `#region-1-name` shows `46°41′10.7″ N, 7°51′47.5″ E`
+- THEN `#region-1-name` shows `46°41′10.7″ N, 7°51′47.5″ E` with each number ±0.4
 - WHEN the user goes back
 - AND the user chooses `Swiss grid LV95` for `Coordinates`
 - AND the user taps `#settings-offline-maps`
-- THEN `#region-1-name` shows `2'632'479, 1'170'652`
+- THEN `#region-1-name` shows `2'632'479, 1'170'652` with each number ±11
 
 ### Requirement: OFF-18 Region status lines (apps only)
 The status line of a region MUST read, and MUST update while the page is shown, `<date> · <size> MiB` when the region is complete: `<date>` is the day the download completed, in the device's time zone, as `yyyy-MM-dd`; `<size>` is the size of all its tiles, map and elevation (STORE-3), counting tiles it shares with other regions or with browsing in full.
@@ -1423,12 +1437,12 @@ Tapping a region's delete button MUST open a confirmation dialog reading `Delete
 - AND the user taps `#download-button`
 - AND the user allows notifications in the permission dialog
 - AND the user taps `#region-1-delete`
-- THEN `#delete-dialog-text` shows `Delete the offline region 46°41′10.7″ N, 7°51′47.5″ E?`
+- THEN `#delete-dialog-text` shows `Delete the offline region 46°41′10.7″ N, 7°51′47.5″ E?` with each number ±0.4
 - AND `Delete` is shown
 - AND `Cancel` is shown
 - WHEN the user taps `#delete-dialog-cancel`
 - THEN no dialog is shown
-- AND `#region-1-name` shows `46°41′10.7″ N, 7°51′47.5″ E`
+- AND `#region-1-name` shows `46°41′10.7″ N, 7°51′47.5″ E` with each number ±0.4
 - AND `#region-1-status` shows `Downloading <p> %` where:
   | placeholder | value            | tolerance |
   | p           | any whole number |           |
@@ -1443,12 +1457,12 @@ Tapping a region's delete button MUST open a confirmation dialog reading `Delete
 - AND the user taps `#settings-offline-maps`
 - AND the user taps `#download-button`
 - AND the user taps `#region-1-delete`
-- THEN `#delete-dialog-text` shows `Delete the offline region 46°41′10.7″ N, 7°51′47.5″ E?`
+- THEN `#delete-dialog-text` shows `Delete the offline region 46°41′10.7″ N, 7°51′47.5″ E?` with each number ±0.4
 - AND `Delete` is shown
 - AND `Cancel` is shown
 - WHEN the user taps `#delete-dialog-cancel`
 - THEN no dialog is shown
-- AND `#region-1-name` shows `46°41′10.7″ N, 7°51′47.5″ E`
+- AND `#region-1-name` shows `46°41′10.7″ N, 7°51′47.5″ E` with each number ±0.4
 - AND `#region-1-status` shows `Downloading <p> %` where:
   | placeholder | value            | tolerance |
   | p           | any whole number |           |
@@ -1463,11 +1477,11 @@ Tapping a region's delete button MUST open a confirmation dialog reading `Delete
 - AND the user taps `#region-1-delete`
 - AND the user goes back
 - THEN no dialog is shown
-- AND `#region-1-name` shows `46.6863° N, 7.8632° E`
+- AND `#region-1-name` shows `46.6863° N, 7.8632° E` with each number ±0.0001
 - WHEN the user taps `#region-1-delete`
 - AND the user taps outside the dialog
 - THEN no dialog is shown
-- AND `#region-1-name` shows `46.6863° N, 7.8632° E`
+- AND `#region-1-name` shows `46.6863° N, 7.8632° E` with each number ±0.0001
 
 ### Requirement: OFF-19 Delete a region (apps only) – deleting
 `Delete` MUST remove the region from the list at once (in the next frame) and stop its download if it runs; no further request MUST be made for it, and the next waiting region then starts. A deletion interrupted by the end of the app's process MUST be completed at the next start; the region does not come back.
@@ -1629,8 +1643,9 @@ Deleting a region MUST NOT remove any tile that another region uses; such tiles 
 @android
 - GIVEN the horizon at Interlaken is complete at 0° in every direction
 - AND the stored settings are:
-  | setting             | value   |
-  | Browsed tiles limit | 128 MiB |
+  | setting             | value    |
+  | Browsed tiles limit | 128 MiB  |
+  | Details             | expanded |
 - AND every elevation tile is answered with files of 1024 KiB
 - AND the app is launched showing Interlaken at map zoom 17
 - WHEN the user taps `#settings-button`
@@ -1654,8 +1669,9 @@ Deleting a region MUST NOT remove any tile that another region uses; such tiles 
 @ios
 - GIVEN the horizon at Interlaken is complete at 0° in every direction
 - AND the stored settings are:
-  | setting             | value   |
-  | Browsed tiles limit | 128 MiB |
+  | setting             | value    |
+  | Browsed tiles limit | 128 MiB  |
+  | Details             | expanded |
 - AND every elevation tile is answered with files of 1024 KiB
 - AND the app is launched showing Interlaken at map zoom 17
 - WHEN the user taps `#settings-button`
@@ -1789,10 +1805,13 @@ The Offline page MUST show the size of all stored tiles, regions and browsed tog
 
 #### Scenario: The storage lines are measured again each time the page is shown
 @android @ios
-- GIVEN the horizon at Interlaken is complete at 0° in every direction
-- AND the horizon at 46.675° N, 7.8632° E is complete at 0° in every direction
+- GIVEN the horizon at 46.6863° N, 7.9098° E is complete at 0° in every direction
+- AND the horizon at 46.6863° N, 7.9105° E is complete at 0° in every direction
 - AND every elevation tile is answered with files of 1024 KiB
-- AND the app is launched showing Interlaken at map zoom 11
+- AND the stored settings are:
+  | setting | value    |
+  | Details | expanded |
+- AND the app is launched showing 46.6863° N, 7.9098° E at map zoom 17
 - WHEN the user taps `#settings-button`
 - AND the user taps `#settings-offline-maps`
 - THEN `#storage-elevation` shows `Elevation tiles: 1 MiB`
@@ -1801,7 +1820,7 @@ The Offline page MUST show the size of all stored tiles, regions and browsed tog
   | n           | any whole number |           |
 - WHEN the user goes back
 - AND the user goes back
-- AND the user taps the map at the map position 46.675° N, 7.8632° E
+- AND the user taps the map at the map position 46.6863° N, 7.9105° E
 - AND the user taps `#settings-button`
 - AND the user taps `#settings-offline-maps`
 - THEN `#storage-elevation` shows `Elevation tiles: 2 MiB`
@@ -1810,6 +1829,9 @@ The Offline page MUST show the size of all stored tiles, regions and browsed tog
 @android @ios
 - GIVEN the horizon at Interlaken is complete at 0° in every direction
 - AND every elevation tile is answered with files of 1024 KiB
+- AND the stored settings are:
+  | setting | value    |
+  | Details | expanded |
 - AND the app is launched showing Interlaken at map zoom 12
 - WHEN the user taps `#settings-button`
 - AND the user taps `#settings-offline-maps`

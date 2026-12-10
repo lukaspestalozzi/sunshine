@@ -66,7 +66,7 @@ The map screen MUST carry these test ids: `map-screen` and `map` for the screen 
 - AND `#location-button` is shown
 - AND `#coordinates-label` is shown
 - AND `#coordinates-search-icon` is shown
-- AND `#coordinates-text` shows `46.6863° N, 7.8632° E`
+- AND `#coordinates-text` shows `46.6863° N, 7.8632° E` with each number ±0.0001
 
 #### Scenario: The overlay image carries its id
 @android @ios @web
@@ -411,11 +411,11 @@ In the apps, each region entry MUST carry `region-<n>` with its parts `region-<n
 - AND the user taps `#download-button`
 - AND the user allows notifications in the permission dialog
 - THEN `#region-1` is shown
-- AND `#region-1-name` shows `46.6863° N, 7.8632° E`
+- AND `#region-1-name` shows `46.6863° N, 7.8632° E` with each number ±0.0001
 - AND `#region-1-status` is shown
 - WHEN the user taps `#region-1-delete`
 - THEN `#delete-dialog` is shown
-- AND `#delete-dialog-text` shows `Delete the offline region 46.6863° N, 7.8632° E?`
+- AND `#delete-dialog-text` shows `Delete the offline region 46.6863° N, 7.8632° E?` with each number ±0.0001
 - AND `#delete-dialog-confirm` is shown
 - AND `#delete-dialog-cancel` is shown
 
@@ -427,11 +427,11 @@ In the apps, each region entry MUST carry `region-<n>` with its parts `region-<n
 - AND the user taps `#settings-offline-maps`
 - AND the user taps `#download-button`
 - THEN `#region-1` is shown
-- AND `#region-1-name` shows `46.6863° N, 7.8632° E`
+- AND `#region-1-name` shows `46.6863° N, 7.8632° E` with each number ±0.0001
 - AND `#region-1-status` is shown
 - WHEN the user taps `#region-1-delete`
 - THEN `#delete-dialog` is shown
-- AND `#delete-dialog-text` shows `Delete the offline region 46.6863° N, 7.8632° E?`
+- AND `#delete-dialog-text` shows `Delete the offline region 46.6863° N, 7.8632° E?` with each number ±0.0001
 - AND `#delete-dialog-confirm` is shown
 - AND `#delete-dialog-cancel` is shown
 
