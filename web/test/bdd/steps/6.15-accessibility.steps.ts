@@ -4,7 +4,8 @@
  * from the page's attributes, as the browser derives them; step 193 presses Tab.
  */
 import { expect } from '@playwright/test';
-import { axNodeOf, backendIdOf, firstAnnounced, prop, readingOrder, type AxNode } from '../support/ax';
+import { accessibleValue } from '../support/ax-value';
+import { axNodeOf, backendIdOf, objectIdOf, firstAnnounced, prop, readingOrder } from '../support/ax';
 import { then } from '../support/define';
 import type { RoleValue, Target } from '../support/params';
 import type { ScenarioWorld } from '../support/world';
@@ -17,14 +18,9 @@ then(185, 'the accessible name of {target} is {text}', async (w, { p: [t, name] 
   if (got !== name) throw new Error(`the accessible name of ${(t as Target).raw} is "${got}"`);
 });
 
-/** The accessible value: the value text where the element gives one, else its value. */
-function accessibleValue(n: AxNode): string {
-  const text = str(prop(n, 'valuetext'));
-  return text !== '' ? text : str(n.value?.value);
-}
-
 then(186, 'the accessible value of {target} is {text}', async (w, { p: [t, value] }) => {
-  const got = accessibleValue(await axNodeOf(w, t as Target));
+  const n = await axNodeOf(w, t as Target);
+  const got = await accessibleValue(w.cdp!, n, await objectIdOf(w, t as Target, true));
   if (got !== value) throw new Error(`the accessible value of ${(t as Target).raw} is "${got}"`);
 });
 

@@ -524,7 +524,8 @@ export function pageHelpers() {
    * element that shows an ellipsis (`text-overflow: ellipsis` with content wider than its box) or a
    * line clamp with content taller than its box. Cut off: a line box of a text that reaches more
    * than 0.5 pt outside an ancestor that clips without scrolling (overflow hidden or clip) on that
-   * axis, or outside the window where the document does not scroll that way. Text in an element of
+   * axis, or outside the window where the document does not scroll that way; text inside a scroll
+   * container is whole when it lies within the container's scrollable content (UI-47). Text in an element of
    * 1 px or less that clips (a screen-reader-only text) is not on the screen. The debug box's
    * lower lines are let off: lines that it cuts at its bottom (UI-21).
    */
@@ -550,13 +551,12 @@ export function pageHelpers() {
       const parent = n.parentElement;
       if (!parent || !(n.textContent ?? '').trim() || !shown(parent)) continue;
       if (parent.closest('script, style, noscript, template')) continue;
-      // The clips of the ancestors on each axis.
-      let [left, top, right, bottom] = [
-        docScrollsX ? -Infinity : 0,
-        docScrollsY ? -Infinity : 0,
-        docScrollsX ? Infinity : innerWidth,
-        docScrollsY ? Infinity : innerHeight,
-      ];
+      // The clips of the ancestors on each axis. A scroll container (overflow auto or scroll) does
+      // not cut what it can scroll into view (UI-47): on that axis the text is whole when it lies
+      // within the container's scrollable content, and the clips above the container (the window
+      // too) apply to the container's box, not to the text inside it.
+      let [left, top, right, bottom] = [-Infinity, -Infinity, Infinity, Infinity];
+      let [lockedX, lockedY] = [false, false];
       let srOnly = false;
       let debugBottom: number | null = null;
       for (let a: Element | null = parent; a && a !== document.documentElement; a = a.parentElement) {
@@ -564,17 +564,36 @@ export function pageHelpers() {
         const r = a.getBoundingClientRect();
         const clipsX = st.overflowX === 'hidden' || st.overflowX === 'clip';
         const clipsY = st.overflowY === 'hidden' || st.overflowY === 'clip';
+        const scrollsX = (st.overflowX === 'auto' || st.overflowX === 'scroll') && a.scrollWidth > a.clientWidth + 0.5;
+        const scrollsY =
+          (st.overflowY === 'auto' || st.overflowY === 'scroll') && a.scrollHeight > a.clientHeight + 0.5;
         if ((clipsX || clipsY || st.clip !== 'auto') && (r.width <= 1 || r.height <= 1)) srOnly = true;
         if (a === debugBox) debugBottom = r.bottom;
-        if (clipsX) {
-          left = Math.max(left, r.left + a.clientLeft);
-          right = Math.min(right, r.left + a.clientLeft + a.clientWidth);
+        const [cl, ct] = [r.left + a.clientLeft, r.top + a.clientTop];
+        if (!lockedX) {
+          if (scrollsX) {
+            left = Math.max(left, cl - a.scrollLeft);
+            right = Math.min(right, cl - a.scrollLeft + a.scrollWidth);
+            lockedX = true;
+          } else if (clipsX) {
+            left = Math.max(left, cl);
+            right = Math.min(right, cl + a.clientWidth);
+          }
         }
-        if (clipsY) {
-          top = Math.max(top, r.top + a.clientTop);
-          bottom = Math.min(bottom, r.top + a.clientTop + a.clientHeight);
+        if (!lockedY) {
+          if (scrollsY) {
+            top = Math.max(top, ct - a.scrollTop);
+            bottom = Math.min(bottom, ct - a.scrollTop + a.scrollHeight);
+            lockedY = true;
+          } else if (clipsY) {
+            top = Math.max(top, ct);
+            bottom = Math.min(bottom, ct + a.clientHeight);
+          }
         }
       }
+      // The window cuts what the document does not scroll, and what no scroll container has taken.
+      if (!lockedX && !docScrollsX) [left, right] = [Math.max(left, 0), Math.min(right, innerWidth)];
+      if (!lockedY && !docScrollsY) [top, bottom] = [Math.max(top, 0), Math.min(bottom, innerHeight)];
       if (srOnly) continue;
       range.selectNodeContents(n);
       for (const r of range.getClientRects()) {
