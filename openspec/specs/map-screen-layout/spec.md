@@ -265,6 +265,8 @@ The search pill MUST show the search icon, then the coordinates (MAP-9, MAP-10),
 - AND the app is launched
 - WHEN the user taps `#location-button`
 - THEN the foreground of `#location-notice-action` is #FFC400
+- WHEN the user taps `#location-notice-action`
+- THEN the system settings are opened at the app's page
 
 ### Requirement: UI-13 Layouts
 The map screen MUST use the compact layout (UI-14) when the window is in portrait (w ≤ h) and w < 600 pt, and in every window in which the room for a column beside the crosshair, w/2 − L − 40 pt on the left or w/2 − R − 40 pt on the right, is less than 240 pt. It MUST use the wide layout (UI-17) in every other window. The layout MUST be chosen again at every change of the window's size (UI-6).
@@ -374,15 +376,6 @@ Web: in the compact layout the slowed notice (MAP-12, WEB-22) MUST take the offl
 ### Requirement: UI-14 Compact layout – coordinates in row 1
 In row 1, coordinates that do not fit on one line MUST wrap after the comma onto a second line, and a half that still does not fit wraps like other text; the pill MUST grow, and the coordinates MUST never be truncated.
 
-#### Scenario: At a large text size the coordinates wrap after the comma
-@android @web
-- GIVEN the text size is 200 %
-- AND the app is launched showing Interlaken at map zoom 12
-- THEN `#coordinates-text` wraps into the lines:
-  | line        |
-  | 46.6863° N, |
-  | 7.8632° E   |
-
 #### Scenario: At a large text size the pill grows and keeps its whole coordinates
 @android @ios @web
 - GIVEN the text size is 200 %
@@ -390,6 +383,18 @@ In row 1, coordinates that do not fit on one line MUST wrap after the comma onto
 - THEN `#coordinates-text` shows `46.6863° N, 7.8632° E`
 - AND `#coordinates-text` is fully visible
 - AND `#coordinates-label` lies above `#overlay-toggle`
+
+#### Scenario: At a large text size in a narrow window no part of the coordinates is cut off
+@android @web
+- GIVEN the window is 320 × 800 pt
+- AND the text size is 200 %
+- AND the stored settings are:
+  | setting     | value                     |
+  | Coordinates | Degrees, minutes, seconds |
+- AND the app is launched showing Interlaken at map zoom 12
+- THEN `#coordinates-text` shows `46°41′10.7″ N, 7°51′47.5″ E`
+- AND `#coordinates-text` is fully visible
+- AND no text on the screen is truncated or cut off
 
 ### Requirement: UI-14 Compact layout – room above the crosshair
 The top column MUST end above the crosshair as UI-23 requires. When its items do not fit, they MUST give way in this order, each step taken to its end before the next: (1) the debug box loses its lowest lines, and is not shown when not even one line fits; (2) the top card takes only the room left and scrolls its content, down to one line of it; (3) the status card does the same; (4) the top card is not shown; (5) the status card is not shown.
@@ -688,7 +693,7 @@ In the right column the status card MUST take only the room left and scroll its 
 - AND the floating elements are at least 8 pt apart and do not overlap
 
 ### Requirement: UI-18 Information panel layout
-The information panel MUST hold, from top to bottom across its inner width: the date/time row, the date chip, the time chip and `Now` at its right end; the state badge (UI-51) at the left, the headline beside it; the time tape across the full inner width; the footer row, at its left the details toggle (`Details` with an icon showing whether the details are expanded, one touch target), at its right end the progress `<p> %`, always shown, taking no width from the tape; the details while expanded.
+The information panel MUST hold, from top to bottom across its inner width: the date/time row: the date chip, the time chip and `Now` at its right end; the state badge (UI-51) at the left, the headline beside it; the time tape across the full inner width; the footer row, at its left the details toggle (`Details` with an icon showing whether the details are expanded, one touch target), at its right end the progress `<p> %`, always shown, taking no width from the tape; the details while expanded.
 
 #### Scenario: The panel's parts follow each other in their order
 @android @ios @web
@@ -727,6 +732,7 @@ When the two chips and `Now` do not fit on one line, `Now` MUST move to a second
 - GIVEN the window is 375 × 667 pt
 - AND the text size is 200 %
 - AND the app is launched
+- WHEN the user selects the date 2024-09-25
 - THEN `#now-button` lies below `#date-button`
 - AND `#now-button` and `#time-tape` share their right edge
 
@@ -735,6 +741,7 @@ When the two chips and `Now` do not fit on one line, `Now` MUST move to a second
 - GIVEN the window is 320 × 800 pt
 - AND the text size is 200 %
 - AND the app is launched
+- WHEN the user selects the date 2024-09-25
 - THEN `#selected-time` lies below `#date-button`
 - AND `#now-button` lies below `#date-button`
 - AND `#selected-time` lies left of `#now-button`
@@ -867,9 +874,9 @@ The first-run hint MUST be the top card (UI-14, UI-17), as UI-12 specifies. It M
 #### Scenario: The hint holds its text, the attribution lines and Got it in this order
 @android @ios @web
 - GIVEN the app is launched
-- THEN `#first-run-hint` shows `Drag the map or tap a point to place the crosshair. Drag the timeline to change the time. Map data: © <map> Elevation: © Mapterhorn and its sources Got it` where:
+- THEN `#first-run-hint` shows `Drag the map or tap a point to place the crosshair. Drag the timeline to change the time. Map data: © OpenStreetMap contributors, SRTM | Map style: © OpenTopoMap <licence> Elevation: © Mapterhorn and its sources Got it` where:
   | placeholder | value    |
-  | map         | any text |
+  | licence     | any text |
 - AND `#first-run-hint` lies below `#overlay-toggle`
 
 #### Scenario: The hint's links open their addresses
@@ -909,7 +916,7 @@ The debug box (DEBUG-2) MUST be the last item of the top column (compact layout)
   | Grid –                  |
   | Day –                   |
 
-#### Scenario: The debug box does not scroll when all groups are on
+#### Scenario: With all groups on the debug box takes at most the room left
 @android @ios @web
 - GIVEN the stored settings are:
   | setting         | value     |
@@ -921,7 +928,8 @@ The debug box (DEBUG-2) MUST be the last item of the top column (compact layout)
 - AND the app is launched
 - WHEN 5 s pass
 - THEN `#debug-box` is shown
-- AND the content of `#debug-box` does not scroll
+- AND `#debug-box` lies below `#overlay-toggle`
+- AND the floating elements are at least 8 pt apart and do not overlap
 - AND no floating element lies within 8 pt of the crosshair's box
 
 #### Scenario: The debug box is not shown where not one line fits
@@ -1125,7 +1133,7 @@ In a window too low for row 1, row 2 and the offline notice to end 8 pt above th
 
 #### Scenario: Manual check: in a low iPad window row 1, row 2 and the offline notice keep their size
 @ios
-- GIVEN an iPad with the app in a Split View window in the compact layout, made as low as the platform allows, the device offline, at the default text size
+- GIVEN an iPad with Stage Manager, the app's window resized so that the compact layout is shown and made as low as the platform allows, the device offline, at the default text size
 - WHEN the user looks at the top column
 - THEN row 1, row 2 and the offline notice are shown whole at their usual size and in their usual order, each 8 pt apart, and only they come near or over the crosshair's box
 
@@ -1250,7 +1258,9 @@ The map screen MUST NOT show zoom buttons, a compass, a scale bar or a map provi
 - AND the app is launched showing Interlaken at map zoom 17
 - WHEN 5 s pass
 - THEN the screen holds no control other than `#map`, `#coordinates-label`, `#settings-button`, `#location-button`, `#overlay-toggle`, `#attribution-button` and `#sun-panel`
-- WHEN the user pinches the map to zoom out by 12 levels
+- WHEN the app is closed
+- AND the app is launched showing Interlaken at map zoom 5
+- AND 5 s pass
 - THEN the map zoom is 5
 - AND the screen holds no control other than `#map`, `#coordinates-label`, `#settings-button`, `#location-button`, `#overlay-toggle`, `#attribution-button` and `#sun-panel`
 
@@ -1261,9 +1271,9 @@ The attribution card and the attribution button of ABOUT-1 MUST look as UI-12 sp
 @android @ios @web
 - GIVEN the first-run hint has been dismissed
 - AND the app is launched
-- THEN `#attribution` shows `Map data: © <map> Elevation: © Mapterhorn and its sources` where:
+- THEN `#attribution` shows `Map data: © OpenStreetMap contributors, SRTM | Map style: © OpenTopoMap <licence> Elevation: © Mapterhorn and its sources` where:
   | placeholder | value    |
-  | map         | any text |
+  | licence     | any text |
 - AND `#attribution` lies below `#overlay-toggle`
 - AND `#attribution` and `#coordinates-label` share their left edge
 

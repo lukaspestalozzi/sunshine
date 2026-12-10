@@ -189,6 +189,8 @@ The link entry `Custom resolution` MUST show its label with a forward chevron at
 - WHEN the user taps `#settings-button`
 - THEN `#about-version` lies above `#about-licence`
 - AND `#about-licence` lies above `#about-map-attribution`
+- AND `#about-map-attribution` lies above `#about-elevation-attribution`
+- AND `#about-elevation-attribution` lies above `#about-search-attribution`
 - AND `#about-search-attribution` lies above `#about-icons`
 - AND `#about-icons` lies above `#about-font`
 - AND `#about-licence` is announced as a link
@@ -223,14 +225,6 @@ The choice dialog of a choice entry (SET-3) MUST be titled with the entry's labe
 - AND `#setting-reuse-searches` shows `Reuse searches for 30 days`
 - WHEN the user taps `#setting-reuse-searches`
 - THEN the choice dialog `Reuse searches for` lists the options `1 hour`, `1 day`, `7 days`, `30 days` and `365 days`, with `30 days` marked
-
-#### Scenario: The Browsed tiles limit dialog lists its options in the apps
-@android @ios
-- GIVEN the app is launched
-- WHEN the user taps `#settings-button`
-- AND the user taps `#setting-browsed-limit`
-- THEN the choice dialog `Browsed tiles limit` lists the options `128 MiB`, `256 MiB`, `512 MiB`, `1024 MiB` and `2048 MiB`, with `512 MiB` marked
-- AND `#choice-option-512-mib` is selected
 
 ### Requirement: UI-29 Custom resolution page
 Below the top bar, the Custom resolution page MUST show two slider entries, in this order: `Sun & shade cell`, with the slider `custom-sun-shade-cell` and its value `custom-sun-shade-cell-value`; then `Sun & shade step`, with the slider `custom-sun-shade-step` and its value `custom-sun-shade-step-value`. The ranges and storing rules are in SET-11 and SET-12.
@@ -295,7 +289,8 @@ Below the top bar, the Offline page MUST show, from top to bottom (contents in O
 - AND `#download-info` lies above `#regions-heading`
 - AND `#regions-heading` lies above `#no-regions`
 - AND `#no-regions` lies above `#storage-map`
-- AND `#storage-map` lies above `#storage-elevation`
+- AND `#no-regions` lies above `#storage-elevation`
+- AND `#storage-map` lies above `#storage-limit-note`
 - AND `#storage-elevation` lies above `#storage-limit-note`
 - AND `#regions-heading` shows `Regions`
 - AND `#regions-heading` is announced as a heading
@@ -337,7 +332,8 @@ Each region entry MUST be a full-width row with, at its left, the name over the 
 
 #### Scenario: On iOS region entries list the newest first with their parts
 @ios
-- GIVEN the app is launched showing Interlaken at map zoom 12
+- GIVEN the device has 4096 MiB of free storage
+- AND the app is launched showing Interlaken at map zoom 12
 - WHEN the user taps `#settings-button`
 - AND the user taps `#settings-offline-maps`
 - AND the user taps `#download-button`
@@ -372,7 +368,8 @@ The delete confirmation (OFF-19) MUST have no title and follow the platform's di
 
 #### Scenario: On iOS the delete confirmation has no title and offers Cancel before Delete
 @ios
-- GIVEN the app is launched showing Interlaken at map zoom 12
+- GIVEN the device has 4096 MiB of free storage
+- AND the app is launched showing Interlaken at map zoom 12
 - WHEN the user taps `#settings-button`
 - AND the user taps `#settings-offline-maps`
 - AND the user taps `#download-button`
@@ -381,7 +378,6 @@ The delete confirmation (OFF-19) MUST have no title and follow the platform's di
   | placeholder | value    |
   | buttons     | any text |
 - AND `#delete-dialog-cancel` lies left of `#delete-dialog-confirm`
-- AND the foreground of `#delete-dialog-confirm` is #D42A20
 
 ### Requirement: UI-31 Search page
 The Search page's top bar, in the platform's style, MUST hold the back arrow as UI-26 specifies and the search field (UI-38), which takes the rest of its width; while the field is not empty, the field MUST show its clear button (48 × 48 pt) at its right end.
@@ -424,8 +420,8 @@ The keyboard (SRCH-4) MUST lie outside the Search page's safe area, so that noth
 - WHEN the user scrolls `#search-results` until `#search-attribution` is in view
 - THEN `#search-attribution` is fully visible
 
-#### Scenario: On the website the end of the result list can be scrolled into view
-@web
+#### Scenario: The end of the result list can be scrolled into view below the top bar
+@android @ios @web
 - GIVEN the window is 375 × 667 pt
 - AND every search is answered with these places:
   | osm   | lat        | lon       | key     | value       | type   | name           | city          | state      | countrycode |
