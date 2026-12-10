@@ -188,9 +188,9 @@ When the sunshine state is unknown at any instant of the day at which the sun's 
 @android @ios @web
 - GIVEN the current time is 2025-06-13 21:43
 - AND the horizon at Interlaken is:
-  | azimuths   | angle | upper |
-  | 0°–359.75° | 0°    |       |
-  | 310°       | -90°  | 55.1° |
+  | azimuths        | angle | upper |
+  | 0°–359.75°      | 0°    |       |
+  | 309.75°–310.25° | -90°  | 55.1° |
 - AND the app is launched showing Interlaken at map zoom 12
 - THEN `#sun-state` shows `Unknown`
 - AND `#sunshine-headline` shows `Sunshine <start>–<end>` where:
