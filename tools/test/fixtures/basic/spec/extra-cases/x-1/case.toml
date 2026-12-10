@@ -1,0 +1,12 @@
+ref = ""
+description = "An added case that runs on Android only"
+rules = ["OFF-1"]
+kind = "distance"
+dem = []
+platforms = ["android"] # not on iOS or the web
+
+[input]
+points = [[46.0, 7.0], [46.1, 7.0]]
+
+[expected]
+distances_m = [11119.5]
