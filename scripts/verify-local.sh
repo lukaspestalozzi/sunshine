@@ -11,6 +11,27 @@
 #   6. tools/manual-checks-check.mjs      - the list of manual checks (TEST-8)
 #   7. tools/pr-summary.mjs origin/main   - the trust-critical files and scenarios that the
 #                                           branch touches; it lists and never fails
+#   8. the website (CI job `web`, in web/): format:check, lint, typecheck, test:unit,
+#      test:harness, test:bdd-support, and the production build with its checks
+#   9. the cases (CI job `cases`): test:cases, then the report check of the cases (--kind case)
+#  10. the scenarios (CI job `scenarios`): build:e2e, then test:scenarios
+#  11. the timing scenarios (CI job `timing`): test:timing, serial on one worker (PERF-1)
+#  12. the report (CI job `report`): the parts are merged and the complete report check of
+#      TEST-7 runs over the cases and the scenarios, without --kind
+#
+# Steps 8 to 12 need `npx -y npm@11.21.3 ci` in web/ and, for 10 and 11, the browsers that
+# Playwright 1.65.1 pins: `PLAYWRIGHT_BROWSERS_PATH=<dir> npx playwright install chromium firefox
+# webkit` in web/ once, and the same PLAYWRIGHT_BROWSERS_PATH exported when you run this script.
+# CI runs the scenarios in 4 shards (`--shard=i/4`), each with Playwright's default of 2 workers on
+# a 4-core runner; locally the 4 shards run as one run with `--workers=2` (SUNSHINE_E2E_WORKERS
+# changes it), so every scenario runs once, with CI's parallelism per run. The port of the
+# scenarios' server is SUNSHINE_E2E_PORT (default 47000). The scenarios fail until the features
+# they test are built: that is expected. The report check's exit status says how (1 incomplete,
+# 3 failed tests), as in CI.
+#
+# --no-browser is a local convenience that CI does not offer: it leaves out steps 10 to 12 (the
+# scenarios, the timing scenarios and the complete report check) for a machine without the
+# browsers. CI always runs them, and so does the script by default.
 #
 # The lock and the listing compare with origin/main, as CI does on a push; for a pull request
 # CI compares with its base branch. Run `git fetch origin` first so that origin/main is current.
@@ -23,6 +44,7 @@
 # Usage:
 #   ./scripts/verify-local.sh          # all steps
 #   ./scripts/verify-local.sh --quick  # the OpenSpec validation only
+#   ./scripts/verify-local.sh --no-browser  # everything but the browser scenarios (steps 10 to 12)
 #
 # Requirements: Node 22.23.5 (.nvmrc) and the root dependencies, installed with npm 11.21.3:
 # `npx -y npm@11.21.3 ci`. They bring the OpenSpec CLI in the version that package.json pins.
@@ -54,6 +76,26 @@ STEPS=(
     "node tools/manual-checks-check.mjs"
     "node tools/pr-summary.mjs origin/main"
 )
+# The website's steps, in CI's order (jobs web, cases, scenarios, timing, report).
+WEB_STEPS=(
+    "cd web && npm run format:check"
+    "cd web && npm run lint"
+    "cd web && npm run typecheck"
+    "cd web && npm run test:unit"
+    "cd web && npm run test:harness"
+    "cd web && npm run test:bdd-support"
+    "cd web && npm run build"
+    "cd web && npm run test:cases"
+    "node tools/report-check.mjs --kind case web web/test-results/cases-report.json"
+)
+# One run id for the parts of this run, so that the merge takes no part of an earlier run; the
+# parts of earlier runs are removed first.
+BROWSER_STEPS=(
+    "rm -rf web/test-results/scenarios && cd web && npm run build:e2e && npm run test:scenarios -- --workers=\${SUNSHINE_E2E_WORKERS:-2}"
+    "cd web && npm run test:timing"
+    'node web/test/bdd/support/merge-reports.mjs --run-id "$SUNSHINE_RUN_ID" && node tools/report-check.mjs web web/test-results/cases-report.json web/test-results/scenarios-report.json'
+)
+STEPS+=("${WEB_STEPS[@]}" "${BROWSER_STEPS[@]}")
 # The quick step: the OpenSpec validation, which every change of the specs needs first. The
 # version check below applies only to runs that include the OpenSpec step.
 QUICK_STEPS=(
@@ -63,6 +105,7 @@ QUICK_STEPS=(
 case "${1:-}" in
     "") ;;
     --quick) STEPS=("${QUICK_STEPS[@]}") ;;
+    --no-browser) STEPS=("${STEPS[@]:0:${#STEPS[@]}-${#BROWSER_STEPS[@]}}") ;;
     --help | -h)
         # The comment block above, without the shebang line.
         awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"
@@ -95,6 +138,8 @@ if printf '%s\n' "${STEPS[@]}" | grep -q '^openspec '; then
     fi
 fi
 export OPENSPEC_TELEMETRY=0
+SUNSHINE_RUN_ID="local-$(date +%s)-$$"
+export SUNSHINE_RUN_ID
 
 # Every step runs, so that one run shows all failures.
 failed=0
