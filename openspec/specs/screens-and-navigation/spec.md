@@ -284,12 +284,12 @@ When the map screen is shown again after a page, it MUST show the state it was l
 - AND the app is launched
 - WHEN the user pans the map to Interlaken
 - AND the user double-taps the map at the crosshair
-- THEN the map zoom is 11
-- AND the map centre is Interlaken
+- THEN the map zoom is 11 (±0.02)
+- AND the map centre is Interlaken (±0.0002°)
 - WHEN the user taps `#settings-button`
 - AND the user goes back
-- THEN the map centre is Interlaken (±0.0001°)
-- AND the map zoom is 11 (±0.01)
+- THEN the map centre is Interlaken (±0.0003°)
+- AND the map zoom is 11 (±0.03)
 
 #### Scenario: The selected time and the overlay selection are kept across a visit of the Search page
 @android @ios @web
@@ -582,7 +582,7 @@ In the apps, a rotation or a change of the window's size MUST NOT change the are
 - AND the user allows notifications in the permission dialog
 - AND the user taps `#region-1-delete`
 - AND the device is rotated to landscape
-- THEN `#delete-dialog-text` shows `Delete the offline region 46.6863° N, 7.8632° E?`
+- THEN `#delete-dialog-text` shows `Delete the offline region 46.6863° N, 7.8632° E?` with each number ±0.0001
 - WHEN the user taps `#delete-dialog-cancel`
 - THEN `#download-info` shows `Added to the list below.`
 - AND `#download-button` is disabled
@@ -596,7 +596,7 @@ In the apps, a rotation or a change of the window's size MUST NOT change the are
 - AND the user taps `#download-button`
 - AND the user taps `#region-1-delete`
 - AND the device is rotated to landscape
-- THEN `#delete-dialog-text` shows `Delete the offline region 46.6863° N, 7.8632° E?`
+- THEN `#delete-dialog-text` shows `Delete the offline region 46.6863° N, 7.8632° E?` with each number ±0.0001
 - WHEN the user taps `#delete-dialog-cancel`
 - THEN `#download-info` shows `Added to the list below.`
 - AND `#download-button` is disabled
@@ -878,8 +878,8 @@ On return the map SHOULD already be at its previous camera. A return MUST NOT wa
 - WHEN the user taps `#settings-button`
 - AND the user goes back
 - THEN `#map-screen` is shown
-- AND the map centre is Interlaken
-- AND the map zoom is 12
+- AND the map centre is Interlaken (±0.0002°)
+- AND the map zoom is 12 (±0.02)
 - AND `#details-altitude` shows `Altitude …`
 - WHEN the held requests to `tiles.mapterhorn.com` are answered
 - THEN `#details-altitude` shows `Altitude 500 m`

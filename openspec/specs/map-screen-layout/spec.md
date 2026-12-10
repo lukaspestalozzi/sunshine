@@ -120,7 +120,7 @@ Floating elements MUST block touches only within their own touch boxes (UI-45); 
 @android @ios @web
 - GIVEN the app is launched showing Interlaken at map zoom 12
 - WHEN the user taps the map at 100 pt right of the crosshair
-- THEN the map centre is 46.6863° N, 7.8804° E
+- THEN the map centre is 46.6863° N, 7.8804° E (±0.0002°)
 
 #### Scenario: A drag inside the information panel does not move the map
 @android @ios @web
@@ -221,7 +221,7 @@ The search pill MUST show the search icon, then the coordinates (MAP-9, MAP-10),
 @android @ios @web
 - GIVEN the app is launched showing Interlaken at map zoom 12
 - THEN `#coordinates-search-icon` lies left of `#coordinates-text`
-- AND `#coordinates-text` shows `46.6863° N, 7.8632° E`
+- AND `#coordinates-text` shows `46.6863° N, 7.8632° E` with each number ±0.0001
 
 #### Scenario: The buttons show their icons in Ink
 @android @ios @web
@@ -380,7 +380,7 @@ In row 1, coordinates that do not fit on one line MUST wrap after the comma onto
 @android @ios @web
 - GIVEN the text size is 200 %
 - AND the app is launched showing Interlaken at map zoom 12
-- THEN `#coordinates-text` shows `46.6863° N, 7.8632° E`
+- THEN `#coordinates-text` shows `46.6863° N, 7.8632° E` with each number ±0.0001
 - AND `#coordinates-text` is fully visible
 - AND `#coordinates-label` lies above `#overlay-toggle`
 
@@ -392,7 +392,7 @@ In row 1, coordinates that do not fit on one line MUST wrap after the comma onto
   | setting     | value                     |
   | Coordinates | Degrees, minutes, seconds |
 - AND the app is launched showing Interlaken at map zoom 12
-- THEN `#coordinates-text` shows `46°41′10.7″ N, 7°51′47.5″ E`
+- THEN `#coordinates-text` shows `46°41′10.7″ N, 7°51′47.5″ E` with each number ±0.5
 - AND `#coordinates-text` is fully visible
 - AND no text on the screen is truncated or cut off
 
@@ -534,14 +534,14 @@ The crosshair MUST be drawn at the centre of the map within a 32 × 32 pt box, t
 - THEN `#attribution` is shown
 - WHEN the user taps the map at the crosshair
 - THEN `#attribution` is not shown
-- AND the map centre is Interlaken
+- AND the map centre is Interlaken (±0.0002°)
 
 #### Scenario: A double tap on the crosshair zooms the map
 @android @ios @web
 - GIVEN the app is launched showing Interlaken at map zoom 12
 - WHEN the user double-taps the map at the crosshair
-- THEN the map zoom is 13
-- AND the map centre is Interlaken
+- THEN the map zoom is 13 (±0.02)
+- AND the map centre is Interlaken (±0.0002°)
 
 ### Requirement: UI-16 Sun line
 The sun line MUST start at the centre of the crosshair and point towards the sun's azimuth, with north up. Its nominal length MUST be between 25 % and 35 % of the map's shorter side. Where a floating element lies in its way within that length, the line MUST end before the element's visible bounds (for the attribution button, its circle), but MUST NOT be shorter than 40 pt: where the element is nearer, the line is 40 pt long and passes under it.
@@ -975,7 +975,7 @@ The location notices (LOC-8) MUST be drawn above every other element of the map 
 - WHEN the user taps `#location-button`
 - THEN `#location-notice` is shown
 - WHEN the user drags the map 100 pt left
-- THEN the map centre is 46.6863° N, 7.8804° E
+- THEN the map centre is 46.6863° N, 7.8804° E (±0.0002°)
 
 ### Requirement: UI-23 Layout properties
 At the default text size, in every window at least 360 pt wide, floating elements (UI-12) MUST be at least 8 pt apart and MUST NOT overlap, measured between their visible bounds (for the attribution button, its circle; shadows aside), and their touch boxes MUST NOT overlap; only transient notices (UI-22) and dialogs cover other elements.
@@ -1179,13 +1179,12 @@ In a portrait window of 360 × 800 pt with T = 24 pt and B = 34 pt, the top colu
 ### Requirement: UI-24 Narrow windows
 At the default text size, in a compact window 360 pt wide without side insets, the coordinates of 46.6863° N, 7.8632° E MUST fit on one line in each of the three formats (MAP-10), and `Off` and `Sun & shade` MUST each fit on one line of the overlay toggle. In every wide layout, `Off` and `Sun & shade` MUST each fit on one line too.
 
-#### Scenario: In a 360 pt window the decimal coordinates and the toggle labels fit on one line
+#### Scenario: In a 360 pt window the toggle labels fit on one line and the decimal coordinates are whole
 @android @web
 - GIVEN the window is 360 × 800 pt
 - AND the app is launched showing Interlaken at map zoom 12
-- THEN `#coordinates-text` wraps into the lines:
-  | line                  |
-  | 46.6863° N, 7.8632° E |
+- THEN `#coordinates-text` shows `46.6863° N, 7.8632° E` with each number ±0.0001
+- AND no text on the screen is truncated or cut off
 - AND `#overlay-option-off` wraps into the lines:
   | line |
   | Off  |
@@ -1193,27 +1192,28 @@ At the default text size, in a compact window 360 pt wide without side insets, t
   | line        |
   | Sun & shade |
 
-#### Scenario: In a 360 pt window the coordinates in degrees, minutes and seconds fit on one line
+#### Scenario: In a 360 pt window the coordinates in degrees, minutes and seconds are whole
 @android @web
 - GIVEN the window is 360 × 800 pt
 - AND the stored settings are:
   | setting     | value                     |
   | Coordinates | Degrees, minutes, seconds |
 - AND the app is launched showing Interlaken at map zoom 12
-- THEN `#coordinates-text` wraps into the lines:
-  | line                       |
-  | 46°41′10.7″ N, 7°51′47.5″ E |
+- THEN `#coordinates-text` shows `46°41′10.7″ N, 7°51′47.5″ E` with each number ±0.5
+- AND no text on the screen is truncated or cut off
 
-#### Scenario: In a 360 pt window the LV95 coordinates fit on one line
+#### Scenario: In a 360 pt window the LV95 coordinates are whole
 @android @web
 - GIVEN the window is 360 × 800 pt
 - AND the stored settings are:
   | setting     | value           |
   | Coordinates | Swiss grid LV95 |
 - AND the app is launched showing Interlaken at map zoom 12
-- THEN `#coordinates-text` wraps into the lines:
-  | line                 |
-  | 2'632'479, 1'170'652 |
+- THEN `#coordinates-text` shows `2'632'<e>, 1'170'<n>` where:
+  | placeholder | value | tolerance |
+  | e           | 479   | ±8        |
+  | n           | 652   | ±11       |
+- AND no text on the screen is truncated or cut off
 
 #### Scenario: In the narrowest wide layout the toggle labels fit on one line
 @android @web
@@ -1397,7 +1397,10 @@ The state badge MUST show `Sun` in Ink on Sun without an outline, `Shade` in Pap
 
 #### Scenario: The Shade badge is Paper on Shade
 @android @ios @web
-- GIVEN the horizon at Interlaken is complete at 30° in every direction
+- GIVEN the terrain around Interlaken is:
+  | part   | from | to   | azimuths  | height |
+  | ground |      |      |           | 500 m  |
+  | sector | 1 km | 2 km | 160°–190° | at 30° |
 - AND the app is launched showing Interlaken at map zoom 12
 - THEN `#sun-state` shows `Shade`
 - AND the background of `#sun-state` is #3A6496

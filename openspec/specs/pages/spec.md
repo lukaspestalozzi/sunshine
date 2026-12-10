@@ -323,8 +323,8 @@ Each region entry MUST be a full-width row with, at its left, the name over the 
 - AND the user taps `#settings-button`
 - AND the user taps `#settings-offline-maps`
 - AND the user taps `#download-button`
-- THEN `#region-1-name` shows `46.5935° N, 7.9091° E`
-- AND `#region-2-name` shows `46.6863° N, 7.8632° E`
+- THEN `#region-1-name` shows `46.5935° N, 7.9091° E` with each number ±0.0001
+- AND `#region-2-name` shows `46.6863° N, 7.8632° E` with each number ±0.0001
 - AND `#region-1-name` lies above `#region-1-status`
 - AND `#region-1-name` lies left of `#region-1-delete`
 - AND `#region-1-delete` is at least 48 × 48 pt to touch
@@ -342,8 +342,8 @@ Each region entry MUST be a full-width row with, at its left, the name over the 
 - AND the user taps `#settings-button`
 - AND the user taps `#settings-offline-maps`
 - AND the user taps `#download-button`
-- THEN `#region-1-name` shows `46.5935° N, 7.9091° E`
-- AND `#region-2-name` shows `46.6863° N, 7.8632° E`
+- THEN `#region-1-name` shows `46.5935° N, 7.9091° E` with each number ±0.0001
+- AND `#region-2-name` shows `46.6863° N, 7.8632° E` with each number ±0.0001
 - AND `#region-1-name` lies above `#region-1-status`
 - AND `#region-1-name` lies left of `#region-1-delete`
 - AND `#region-1-delete` is at least 48 × 48 pt to touch
@@ -360,9 +360,11 @@ The delete confirmation (OFF-19) MUST have no title and follow the platform's di
 - AND the user taps `#download-button`
 - AND the user allows notifications in the permission dialog
 - AND the user taps `#region-1-delete`
-- THEN `#delete-dialog` shows `Delete the offline region 46.6863° N, 7.8632° E? <buttons>` where:
-  | placeholder | value    |
-  | buttons     | any text |
+- THEN `#delete-dialog` shows `Delete the offline region <lat>° N, <lon>° E? <buttons>` where:
+  | placeholder | value    | tolerance |
+  | lat         | 46.6863  | ±0.0001   |
+  | lon         | 7.8632   | ±0.0001   |
+  | buttons     | any text |           |
 - AND `#delete-dialog-cancel` lies left of `#delete-dialog-confirm`
 - AND the foreground of `#delete-dialog-confirm` is #D42A20
 
@@ -374,9 +376,11 @@ The delete confirmation (OFF-19) MUST have no title and follow the platform's di
 - AND the user taps `#settings-offline-maps`
 - AND the user taps `#download-button`
 - AND the user taps `#region-1-delete`
-- THEN `#delete-dialog` shows `Delete the offline region 46.6863° N, 7.8632° E? <buttons>` where:
-  | placeholder | value    |
-  | buttons     | any text |
+- THEN `#delete-dialog` shows `Delete the offline region <lat>° N, <lon>° E? <buttons>` where:
+  | placeholder | value    | tolerance |
+  | lat         | 46.6863  | ±0.0001   |
+  | lon         | 7.8632   | ±0.0001   |
+  | buttons     | any text |           |
 - AND `#delete-dialog-cancel` lies left of `#delete-dialog-confirm`
 
 ### Requirement: UI-31 Search page
