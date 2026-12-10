@@ -1,6 +1,6 @@
 ref = "REF-83"
 description = "Point sunshine where the sun reaches only low and the tiles beyond 3 km are unavailable: unknown, not shade"
-rules = ["HOR-5", "HOR-6", "HOR-7", "DOM-26", "PSUN-2"]
+rules = ["HOR-5", "HOR-6", "HOR-7", "DOM-25", "DOM-26", "PSUN-2"]
 kind = "point-state"
 dem = []
 

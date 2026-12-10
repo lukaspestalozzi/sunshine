@@ -18,15 +18,15 @@ Before the first generation:
 - [x] Recompute REF-60 to REF-62 on the reference data of PSUN-8 (B.7).
 - [ ] Have an agent with a fresh context read the whole spec, list its gaps, and fix them.
 - [ ] Have the cases and `spec/cases/README.md` written from Appendix B (TEST-4), review them, and merge them into `main`.
-- [ ] Tag the first implementation `v1-final`, and reduce `main` to `spec/`, the licence, a short README and `.claude/settings.json` with the permissions of 9.10 (9.2).
+- [ ] Tag the first implementation `v1-final`, and reduce `main` to `spec/`, the licence, a short README and `.claude/settings.json`, which grants every tool (9.10, 9.2).
 - [ ] Protect `main` on GitHub, so that only the product owner merges.
 - [ ] Prepare the session of 9.10.
-- [ ] Run a spec probe on the current draft (9.1), with the first prompt (9.9). Put the contradictions and everyday gaps it reports into the spec. Check the agent's decisions in the report, and lift into the spec any that should bind. Repeat the probe until it finds no contradiction and no everyday gap.
+- [ ] Run a spec probe on the current draft (9.1), with the first prompt (9.9). Have an agent with a fresh context check the contradictions and everyday gaps it reports, and put those that hold into the spec. Check the agent's decisions in the report, and lift into the spec any that should bind. Repeat the probe until it finds no contradiction and no everyday gap, or until what it found needs no further probe (9.1).
 - [ ] Start the website's full first generation with the first prompt (9.9).
 
 While a probe or a generation runs:
 
-- [ ] In its phase 1, answer its questions, grant the permissions that it lists (9.10), and give the go (9.9).
+- [ ] In its phase 1, answer its questions, grant any permission that its session lacks (9.10), and give the go (9.9).
 - [ ] Leave its base branch unchanged (9.2).
 
 After each generation:

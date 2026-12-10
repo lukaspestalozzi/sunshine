@@ -1,6 +1,6 @@
 ref = "REF-77"
 description = "Degrees, minutes and seconds text of Interlaken"
-rules = ["DOM-32", "MAP-10"]
+rules = ["DOM-32", "DOM-34", "MAP-10"]
 kind = "coordinate-text"
 dem = []
 

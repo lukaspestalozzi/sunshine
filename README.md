@@ -19,7 +19,7 @@ it without supervision: a static website first, then an Android app and an iOS a
 | `spec/CHECKLIST.md` | The product owner's steps before, during and after a generation. Not read by a generation. |
 | `spec/cases/` | The approved test cases of the calculations, with their expected values (TEST-4). |
 | `spec/testdata/` | The elevation tiles that the tests read (Appendix B.11), with their `ATTRIBUTION.md`, and the tables of B.9 and B.11. |
-| `.claude/settings.json` | The permissions that the product owner grants the agents of a generation (9.10). |
+| `.claude/settings.json` | Lets the agents of a generation use every tool without asking (9.10). |
 
 The first Android app, built change by change before the specification existed, stays in git's
 history under the tag `v1-final`.
@@ -37,7 +37,8 @@ Appendix A of the specification gives the exact attribution texts.
 ## Licence
 
 Sunshine is licensed under the Apache License, Version 2.0 (SPDX: `Apache-2.0`). See
-[`LICENSE`](LICENSE) for the full text and [`NOTICE`](NOTICE). Commits up to `dafd57d` were
-published under the GNU General Public License, version 3 or later.
+[`LICENSE`](LICENSE) for the full text and [`NOTICE`](NOTICE). Commits before the one titled
+"chore(license): relicense under Apache-2.0" were published under the GNU General Public
+License, version 3 or later.
 
 The map and elevation data and the icons keep their own licences (see "Data sources").
