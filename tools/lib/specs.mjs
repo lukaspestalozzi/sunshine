@@ -20,8 +20,18 @@ const ID = /^[A-Z]+-\d+$/;
  * 1–8 or Appendix A (TEST-2). `knownIds` holds every id the spec defines anywhere: the bold ids of
  * all sections and appendices, and the ids in the first column of a table, such as REF-1.
  * `scope` is the rule's platform tags (STEPS.md 2.4): section 6 Android, 7 iOS, 8 the website; a
- * rule or a subsection marked "(apps only)" the apps; every other rule all three.
+ * rule or a subsection marked "(apps only)" the apps; a rule whose text starts with `Web:`,
+ * `Android:` or `iOS:` (0.2: such a sentence states what that platform does, and here it is the
+ * whole rule, as in STORE-6) that platform; a rule of SCOPE_BY_CONTENT the platforms named there;
+ * every other rule all three.
  */
+// Rules whose text concerns one platform only but carries no mark of 0.2. Each entry is reported
+// to the product owner as a finding (docs/generation/web-findings.md), so that the spec can add the
+// mark; the entry is removed when it does.
+//   NET-2 "Website identification": every sentence is about the website ("the website MUST ...").
+const SCOPE_BY_CONTENT = { 'NET-2': ['@web'] };
+const LEADING_PLATFORM = { 'Web:': ['@web'], 'Android:': ['@android'], 'iOS:': ['@ios'] };
+
 export function readSpecRules(specText) {
   const rules = [];
   const knownIds = new Set();
@@ -44,16 +54,20 @@ export function readSpecRules(specText) {
     if (!/^[1-8A]$/.test(section)) return;
     const title = /^\*\*[A-Z]+-\d+ (.+?)\.\*\*/.exec(line)?.[1] ?? '';
     const appsOnly = title.includes('(apps only)') || subsection.includes('(apps only)');
-    const scope =
-      section === '6'
-        ? ['@android']
-        : section === '7'
-          ? ['@ios']
-          : section === '8'
-            ? ['@web']
-            : appsOnly
-              ? ['@android', '@ios']
-              : [...PLATFORM_TAGS];
+    const lead = /^\*\*[A-Z]+-\d+ .+?\.\*\* (Web:|Android:|iOS:)/.exec(line)?.[1];
+    const scope = SCOPE_BY_CONTENT[bold[1]]
+      ? [...SCOPE_BY_CONTENT[bold[1]]]
+      : lead
+        ? [...LEADING_PLATFORM[lead]]
+        : section === '6'
+          ? ['@android']
+          : section === '7'
+            ? ['@ios']
+            : section === '8'
+              ? ['@web']
+              : appsOnly
+                ? ['@android', '@ios']
+                : [...PLATFORM_TAGS];
     rules.push({ id: bold[1], title, section, scope, line: i + 1 });
   });
   return { rules, knownIds };

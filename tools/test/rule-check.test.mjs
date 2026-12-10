@@ -33,6 +33,23 @@ test('the rules: bold ids of sections 1–8 and Appendix A, with their scope', (
   for (const id of ['PROJ-1', 'GEN-1', 'REF-1', 'REF-42']) assert.ok(knownIds.has(id), id);
 });
 
+test('a rule whose whole text starts with Web:, Android: or iOS: has that scope; NET-2 is the website', () => {
+  const spec = [
+    '## 5 Non-functional requirements',
+    '**STORE-6 Website storage.** Web: the website keeps no tiles.',
+    '**XX-1 Mixed.** Every platform does this. Web: the website does that.',
+    '**XX-2 Phone.** Android: the app does this.',
+    '**NET-2 Website identification.** A page cannot set the User-Agent, so the website MUST let the browser identify it.',
+  ].join('\n');
+  const scopes = Object.fromEntries(readSpecRules(spec).rules.map((r) => [r.id, r.scope.join(' ')]));
+  assert.deepEqual(scopes, {
+    'STORE-6': '@web',
+    'XX-1': '@android @ios @web',
+    'XX-2': '@android',
+    'NET-2': '@web',
+  });
+});
+
 test('the fixture passes, with its summary', () => {
   const r = check();
   assert.equal(r.status, 0, r.out);
