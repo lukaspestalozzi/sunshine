@@ -121,8 +121,9 @@ export interface WorldAtLaunch {
   };
   storage: {
     refused: boolean; // step 40
-    /** Step 42: the site's data were cleared while the app was closed: a fresh install, also of
-     *  the browser's HTTP cache (`httpCache` is then empty). Applied before the app starts. */
+    /** Step 42: the site's data were cleared while the app was closed: a fresh install. Applied
+     *  before the app starts and before `seed`. The browser's HTTP cache was cleared with it:
+     *  `httpCache` holds only what was cached after the clearing (step 207). */
     clearBeforeLaunch: boolean;
     failNextRemoval: 'saved-places' | null; // step 41
     /** Data to put into the site's storage with the app's own codecs before the app starts,
@@ -197,13 +198,13 @@ export interface PlaceRow {
 
 // --- answer rules (STEPS.md 6.2) --------------------------------------------------------------------------
 
-/** The requests a rule applies to (STEPS.md 3.6). Zoom ranges include both ends. */
+/** The requests a rule applies to (STEPS.md 3.6). `zooms`: the tile zooms it applies to. */
 export type RequestMatch =
   | { every: Host }
   /** The next `count` requests to the host sent from the rule on; `count` is what is left. */
   | { next: Host; count: number }
-  | { mapTiles: true; zooms?: [number, number]; key?: TileKey }
-  | { demTiles: true; zooms?: [number, number]; key?: TileKey }
+  | { mapTiles: true; zooms?: number[]; key?: TileKey }
+  | { demTiles: true; zooms?: number[]; key?: TileKey }
   /** `q` is the decoded `q` parameter that a request must equal. */
   | { searches: true; q?: string };
 
@@ -605,12 +606,26 @@ export const DRAWN_STATE = {
   hourLabels: ['data-hour-labels'],
   /** `#time-tape-needle`: `data-time`, the exact time at the needle, epoch ms (TIME-11). */
   needle: ['data-time'],
-  /** Every icon the app draws (UI-37), on the element that draws it: `data-icon-font` (the
-   *  symbol font's family, e.g. `Material Symbols Rounded`) and `data-icon-style` (its axes,
-   *  e.g. `wght 400, FILL 0, GRAD 0, opsz 24`). Step 233 takes every visible `svg` or `img`
-   *  outside `#map` as an icon, which must carry them itself or inside such an element. */
-  icon: ['data-icon-font', 'data-icon-style'],
+  /** STEPS.md 4.6 item 13, step 233: every icon of the app's own surfaces (UI-37), on the element
+   *  that draws it (an inline `svg`, an `img`, or a glyph of the symbol font): `data-icon-set` (the
+   *  symbol set, e.g. `Material Symbols Rounded`), `data-icon-name` (the symbol's name in the set,
+   *  e.g. `my_location`), `data-icon-weight` (e.g. `400`), `data-icon-fill` (`0` or `1`),
+   *  `data-icon-grade` (e.g. `0`) and `data-icon-opsz` (e.g. `24`). Step 233 takes every visible
+   *  `svg` or `img` outside `#map` as an icon, which must carry them itself or lie inside an
+   *  element that does. */
+  icon: ['data-icon-set', 'data-icon-name', 'data-icon-weight', 'data-icon-fill', 'data-icon-grade', 'data-icon-opsz'],
 } as const;
+
+/**
+ * How the definitions measure an element (STEPS.md 6.11, UI-23, UI-45), given as markers where the
+ * element with the test id is not itself what is measured:
+ *  - visible bounds: the border box of the element's descendant-or-self marked `data-visible-bounds`
+ *    (e.g. the attribution button's circle inside its 48 pt touch box), else its own border box;
+ *  - touch box (steps 127, 129, 130, 229): the border box of its descendant-or-self marked
+ *    `data-touch-target`, else its own border box. A touch box may extend beyond the visible
+ *    bounds (UI-45), so the marked element may be the wrapper with the test id itself.
+ */
+export const BOUNDS_MARKER = { visible: 'data-visible-bounds', touch: 'data-touch-target' } as const;
 
 /**
  * Step 225: the website's format of DEBUG-5's tile lines, which the definitions read. A line of
@@ -632,4 +647,7 @@ export const INPUT = {
   tapeFlingPtPerS: 1500,
   /** One wheel notch (step 73): `deltaY` −100 forward (zoom in), +100 backward. */
   wheelNotchDeltaY: 100,
+  /** A trackpad pinch (step 66 after step 47) is, as Chromium delivers it, `wheel` events with
+   *  `ctrlKey` whose `deltaY` add up to −100 · ln(scale): a pinch of scale 2^n zooms n levels. */
+  trackpadPinchDeltaYPerLnScale: -100,
 } as const;

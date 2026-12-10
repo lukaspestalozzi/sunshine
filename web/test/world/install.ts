@@ -93,7 +93,9 @@ export const createPorts: CreatePorts = async () => {
   if (world.storage.seed !== null) await applySeed(world.storage.seed, work);
   const faults = { failNextRemoval: world.storage.failNextRemoval === 'saved-places' };
 
-  const cache = new HttpCache(world.storage.clearBeforeLaunch ? [] : world.httpCache);
+  // Step 42 cleared the browser's HTTP cache with the site's data before the launch; the world
+  // holds only what was cached after the clearing (contract: storage.clearBeforeLaunch).
+  const cache = new HttpCache(world.httpCache);
   const rules = new RuleBook(world.rules);
   const servers = new SimServers(rules, world.terrain, world.tileVersions);
   const connectivity = new SimConnectivity(clock, world.connectivity);
