@@ -535,7 +535,7 @@ loaded it, load average 5–8; tiles from `spec/testdata/`, medians):
 | PERF-7 `Normal`, zoom 12, 4 instants per place (12:00, 15:00, 16:15 Dec 21; 7:30 Jun 21) | Lauterbrunnen 147–253 ms, Interlaken 157–267 ms | ≤ 500 ms |
 | PERF-7 `Normal`, zoom 11 (unpinned tiles count as unavailable) | 128–274 ms | ≤ 500 ms |
 | PERF-7 night step | 8–11 ms alone (10–32 ms beside the case suite) | ≤ 20 ms |
-| PERF-10 day after a half-screen pan east / fresh day, flat terrain, Lauterbrunnen Dec 21, every step | 0.60 of the time (0.71 of the samples) | ≤ 0.70 |
+| PERF-10 day after a half-screen pan east / fresh day, Lauterbrunnen Dec 21, through the day manager | flat terrain 0.39–0.62 (0.71 of the samples); real terrain 0.66–0.79 | ≤ 0.70 |
 | PERF-9 `Normal` day, tiles read and decoded on first use | Lauterbrunnen Dec 21 25 s (111 swept steps of 210 ms, 177 night steps), Interlaken Dec 21 28 s, Lauterbrunnen Jun 21 44 s (199 swept) | ≤ 110 s |
 | PERF-18 altitude and horizon tiles, with HOR-5's early stop | Interlaken 39, Lauterbrunnen 11; every Alpine point set 11–45 (Rattenberg 45, Kleine Scheidegg 36); Rjukan 40 | ≤ 53 |
 | PERF-18 overlay tiles, zoom 12, every step of both reference days | 34–65, the most in twilight | ≤ 70 |
@@ -872,6 +872,31 @@ e2e`, `playwright test --project=functional --shard=i/4`, 4 jobs); `web-timing` 
 - **D41 MAP-5, LOC-6, LOC-13.** The start view follows the `Start at` of the launch: choosing `My
   location` later does not move the map in this launch. A centring tap of the location button
   counts as a move by the user (it needs a fresh position, so the first fix has come anyway).
+- **D42 SHADE-12, SHADE-5.** Once the selected time's step is shown, the background day computes
+  its night steps first (nearest the selected time first), then the others nearest first, the later
+  of two equally near first: a night step needs only the area's own tiles, so it is "ready at once"
+  also while daytime steps wait for terrain. Test: `test/unit/overlay/day-manager.test.ts`.
+- **D43 SHADE-14.** A new day reuses, per step, every kept day of the same date, zone, cell and step
+  whose area overlaps the new one and whose map zoom is the same or higher (never lower), each layer
+  clipped to its own area, the first that holds a pixel showing it; while online none with unknown
+  cells. The new step computes the cells not wholly inside a reused area. No minimum share and no
+  rectangles of the uncovered part (C.3's shipped version): the new cells stay cells of the new area
+  with its own sun and data zooms (SHADE-2, SHADE-3 "for the new area"). Through the timing works
+  (`services/overlay/works.ts`), the day after a half-screen pan east at Lauterbrunnen on 21 Dec
+  took 0.39–0.62 of a fresh day on flat terrain (PERF-10's CI ratio) and 0.66–0.79 on the real
+  terrain (the manual check), on the loaded VM: lines whose new cells lie downwind of reused ones
+  still sweep the reused part's terrain. Far-field bundling (C.3) would lower both. Tests:
+  `test/unit/terrain/overlay-day.test.ts`, `day-manager.test.ts`.
+- **D44 DEBUG-4, DEBUG-6.** `Grid` is the selected time's step job's own work in the worker without
+  the waits for tile batches, `image` the time to make its picture; `Day` the real time during which
+  some step of the day was being computed (not while it was stopped); `Reused` the mean, over the
+  day's ready steps, of the share of the area that reused layers cover. Tests:
+  `day-manager.test.ts`, `sun-shade.test.ts`, `overlay-job.test.ts`.
+- **D45 DEBUG-7.** A check compares 64 different cells drawn at random over the step's area as the
+  picture shows it (the draw is fixed by the step's instant), each with its own layer's sun; cells
+  whose eye has no ground height are skipped. A step whose check was abandoned is checked when it
+  is shown again; switched off and on, the shown step is checked again. Test:
+  `test/unit/overlay/agreement-check.test.ts`.
 - **C1 LOC-15 against two scenarios (PROJ-2).** LOC-15: "The app MUST receive position updates …
   at most one per second". The scenarios `A fresh position turns a waiting button ready and keeps a
   ready button ready` (LOC-3) and `The dot and its accuracy circle show the latest position` (LOC-11)
