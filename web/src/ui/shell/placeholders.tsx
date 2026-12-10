@@ -1,26 +1,9 @@
 /**
  * Placeholders of the parts of the map screen that other features fill, each with its test ids
  * (UI-49), its drawn states (UI-54) and about its reference size (C.7), so that the frame's layout
- * holds them in their places: the location button and the information panel with its chips,
- * badge, headline, tape and footer. Each feature replaces its own.
+ * holds them in their places: the information panel with its chips, badge, headline, tape and
+ * footer. Each feature replaces its own.
  */
-import { Icon } from '../icons/Icon';
-
-/** LOC-2, UI-37, UI-54: the location button, idle. */
-export function LocationButton() {
-  return (
-    <button
-      type="button"
-      class="square-button"
-      data-testid="location-button"
-      data-symbol="location_searching"
-      data-icon="steady"
-      aria-label="My location"
-    >
-      <Icon name="location_searching" />
-    </button>
-  );
-}
 
 /** UI-18: the information panel's parts, with the date/time row pinned above the rest. */
 export function SunPanel() {

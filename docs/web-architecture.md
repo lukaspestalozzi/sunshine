@@ -56,6 +56,8 @@ src/core/        pure: imports only core/; no globals but Math, Intl (explicit z
                  answer), entries (SRCH-12..17, SRCH-19, SRCH-25), saved-index (SRCH-19/21 in memory), fit-zoom (SRCH-28)
   settings/      schema (SET-5 table, SET-19 validation, DOM-14 last view), codec (the stored document), labels
                  (the Settings page's labels and values, also the seed rows of step 33)
+  location/      button (LOC-2/3: the button's states and the table of a tap), freshness (LOC-12, D10: age
+                 on S, standing still while hidden), throttle (LOC-15, D34)
   text/          numbers (DOM-32/33: exact rounding of the decimal a number stands for, in BigInt; SRCH-15
                  distances), panel and debug texts
 src/engine/      engine.ts createEngine({ elevation } or { heights }): horizon, overlay steps, agreement cells;
@@ -74,9 +76,10 @@ src/services/    main thread, environment-free given Ports (unit-tested in Node 
                  NET-10 failure memory per need epoch), map-tiles (needed set, back-off NET-10, MAP-11)
   workers/       host (one engine worker: jobs by priority, cancellation, tile RPC; F and B are two hosts),
                  engine.worker.ts
-  storage/       settings-store (SET-17..19); location (LOC-2/3, WEB-13)
+  storage/       settings-store (SET-17..19)
   overlay/       day-manager (SHADE-7, SHADE-11..15: which day, which step next on which worker, what is shown,
-                 the notice), worker-env (its steps as `overlay-step` jobs on F and B)
+                 the notice), worker-env (its steps as `overlay-step` jobs on F and B), works (the timing works
+                 of the overlay, STEPS 6.16)
   search/        saved-search (SRCH-20/21/29, WEB-10: the places store and the index in memory), search-session
                  (SRCH-5/6/17/21: one opening of the Search page, its pause, request and notices)
   debug/         records (DEBUG-3: one signal per debug value; each part records its own, the debug box reads)
@@ -89,15 +92,16 @@ src/app/         state (signals) and controllers: app.ts (the launch's state, UI
                  map size, selected time, resolution, network; its debug values), agreement-check (DEBUG-7:
                  when a shown step is checked, abandoned, reported), notices, search (the launch's saved
                  places, sessions, choosing SRCH-27/28 by `map.jumpTo`, a move by the user for MAP-5),
-                 keep-screen-on (SET-7), coordinates (SET-6 format of the pill)
+                 keep-screen-on (SET-7), coordinates (SET-6 format of the pill), location (3.9, WEB-13: access,
+                 asking, the request for positions, the fix, the notices; section 8)
 src/ui/          App.tsx (map screen and page stack), scheduling (Preact effects as work), shell/ (map screen and
                  its slots, layout-controller, Settings button and map notice, top card, placeholders of other
                  features' parts), map/ (MapView, tile-grid, renderer, gestures, interaction: wheel and keys,
                  overlay-painter: the shown step's picture placed on the terrain), overlay/ (toggle, status
                  card), panel/ (chips, badge, headline, tape, footer, details), pages/ (frame; re-exports the
                  pages), search/ (pill, Search page), settings/ (Settings and Custom resolution pages, choice
-                 dialog, About), debug/ (debug box), dialogs/, layout (UI-13/14/17 arithmetic), motion
-                 (real-time motions on rAF), icons/,
+                 dialog, About), debug/ (debug box), location/ (location button, position marks, location
+                 notice), dialogs/, layout (UI-13/14/17 arithmetic), motion (real-time motions on rAF), icons/,
                  styles.css (UI-33 tokens, safe-area insets)
 src/main.ts      imports fonts and styles, `startApp(await createPorts())`: reads settings synchronously, builds
                  services from `#ports`, mounts the map screen
@@ -591,15 +595,35 @@ pill's tap focuses a stand-in field so that phones open the keyboard, which the 
 takes over (WEB-14). The saved data are loaded once in the background; a save adds to memory only
 when the store kept it (WEB-10).
 
-**Location (WEB-13).** `navigator.permissions.query({name: 'geolocation'})` at launch, at each tap
-and on return to the foreground (LOC-7): `granted` → start `watchPosition({enableHighAccuracy: true,
-maximumAge: 0})` while the map is visible (positions throttled to 1 per s of S, LOC-15); `prompt` →
-a tap calls `getCurrentPosition` (the browser's prompt); `denied` → refused for good. Errors:
-`PERMISSION_DENIED` then `prompt` → refused, would ask again; then `denied` → refused for good;
-`POSITION_UNAVAILABLE` → switched off (`Location is switched off.`); `TIMEOUT` ignored (no timeout
-set). A position's age runs on S from its arrival (LOC-12: F = 30 s). Last known position: only when
-granted, `getCurrentPosition({maximumAge: Infinity, timeout: 0})`, drawn old. Updates stop when the
-page is hidden or a page replaces the map. Notices without `Settings` (WEB-13), `role="status"`.
+**Location (WEB-13, 3.9).** `core/location` holds the pure parts: the table of LOC-3 (`tap(state,
+finding)` → next state, action, dot removed), the position's age (D10) and the rate (D34);
+`app/location.ts` the controller with its signals (`button`, `fix`, `notice`, `accessAllowed`, `tap()`,
+`askFromSettings()`); `ui/location/` the button, the marks and the notice.
+
+- Access: `navigator.permissions.query({name: 'geolocation'})` read at launch, at each tap, each
+  time the map is shown again and each time the page turns visible (LOC-7), and followed through its
+  `change` events (D39). Where the browser has no Permissions API (`unknown`), access counts as
+  allowed once a position came in this launch (D40).
+- Updates: one `watchPosition({enableHighAccuracy: true, maximumAge: 0})` runs while the map screen is
+  visible (no page over it, the page visible) and access is allowed or being asked for; it stops when
+  the page is hidden or a page replaces the map (LOC-15). Positions are taken at most one per s of S
+  (D34), each recorded through `probe.positionTaken`.
+- Asking: a tap without access asks by starting the watch (the browser's prompt, LOC-4); `granted`
+  (change event, or a position) → the tap is handled as a tap with access (LOC-5); `PERMISSION_DENIED`
+  then `prompt` → refused, nothing else; then `denied` (or `unknown`) → refused for good:
+  `Location access is off for Sunshine.`, idle. A tap while `denied` shows that notice without calling
+  the browser. The Settings page's `My location` calls `askFromSettings()`: a single
+  `getCurrentPosition` while the permission reads `prompt` or `unknown`, whose answer moves nothing
+  (LOC-6, D30).
+- Switched off: what the browser reports as `POSITION_UNAVAILABLE` (D35); `TIMEOUT` is ignored.
+- Fresh and old: F = 30 s on S from the arrival, not counting time while the page is hidden (D10).
+  The browser's last known position, `getCurrentPosition({maximumAge: Infinity, timeout: 0})` each
+  time the map is shown with access granted, is drawn old (D38).
+- Drawing: `#position-accuracy` and `#position-dot` are marks of `MapView` (section 3), placed from
+  the camera on every change (D37). Notices: `#location-notice` in an always present polite status
+  region (`role="status"`), without `Settings` (WEB-13), 10 s of S (D36).
+- Centring (LOC-13) and the first fix (MAP-5): `app.map.jumpTo` and `app.map.moveToFirstFix`; the
+  start view is the `Start at` of the launch (D41).
 
 ## 9 Build and tests
 
@@ -718,7 +742,9 @@ e2e`, `playwright test --project=functional --shard=i/4`, 4 jobs); `web-timing` 
   happen at once (UI-52 lists no keyboard motion). Test: `test/unit/map/map-state.test.ts`.
 - **D9 NET-3, PRIV-1.** A Content-Security-Policy meta limits `connect-src` to the three servers.
 - **D10 LOC-12.** F = 30 s, measured on S from the position's arrival, not from the browser's
-  `Position.timestamp`.
+  `Position.timestamp`; time while the page is hidden (the background, the screen off) does not
+  count, time on a page over the map does (it is not the background). A position held back by the
+  rate (D34) ages from its arrival. Tests: `test/unit/location/core.test.ts`, `controller.test.ts`.
 - **D11 PERF-4, PERF-1.** Sub-millisecond works are timed in batches of 1000 runs (coarsened
   `performance.now`).
 - **G1 MAP-12, WEB-22.** "Its own request limits" can include NET-5's in-progress limits, under
@@ -792,8 +818,9 @@ e2e`, `playwright test --project=functional --shard=i/4`, 4 jobs); `web-timing` 
   `Cache <n> day(s)[, <m> MiB]`. Test: `test/unit/debug/debug-lines.test.ts`.
 - **D30 SET-8, WEB-13.** The note shows while `My location` is selected and the permission reads
   `prompt` or `denied`; where the browser cannot tell (`unknown`) no note is shown. Selecting `My
-  location` without `granted` calls `getCurrentPosition({maximumAge: Infinity, timeout: 0})`, whose
-  answer is ignored (the map does not move, LOC-6).
+  location` calls the location feature's `askFromSettings()` (section 8): a single
+  `getCurrentPosition` while the permission reads `prompt` or `unknown`, nothing while it reads
+  `granted` or `denied`; its answer is not used (the map does not move, LOC-6).
 - **D31 SET-3, WEB-11.** In a choice dialog a tap applies at once; with the keyboard the arrow keys
   only move the mark (browsers click radios on arrow keys) and Enter or Space applies.
 - **D32 UI-36, STEPS step 136.** The text roles of the pages: headings 20 pt bold, body text
@@ -813,3 +840,43 @@ e2e`, `playwright test --project=functional --shard=i/4`, 4 jobs); `web-timing` 
   `scroll-margin` of 24 pt, so that a control focused at the edge of a scrolling page is scrolled
   into view with its touch box and focus ring, not only its own box (`focus()` scrolls just far
   enough to show the element).
+- **D34 LOC-15.** At most one position per 1 s of S: a position is taken at once when the last one
+  taken is at least 1 s old; one that comes sooner waits, and the latest of those is taken 1 s after
+  the last (the others are dropped unused, step 206). Browsers offer no rate for `watchPosition`.
+  Tests: `test/unit/location/core.test.ts`, `controller.test.ts`.
+- **D35 LOC-3, LOC-10, WEB-13.** A tap finds location switched off when the browser answers
+  `POSITION_UNAVAILABLE`: a tap with access acts at once on what is known, and an "unavailable" of the
+  running request within 500 ms of S after it (or after the prompt's grant) makes it the switched-off
+  tap (notice, idle). When the running request's last word was "unavailable", the tap first asks the
+  browser once more and waits up to 500 ms of S for its answer, so that a tap after location was
+  switched on again (the browser reports nothing then) starts waiting. An "unavailable" without a
+  tap changes nothing (LOC-3 has no such row). Test: `controller.test.ts`.
+- **D36 LOC-8.** A notice stays 10 s of S unless another replaces it; the website cannot tell a
+  screen reader (LOC-8 "where the platform can tell"). Its polite status region is always in the
+  DOM, so that a new text is announced; it is as large as the notice, so it blocks nothing else.
+- **D37 LOC-11, UI-34.** The dot is 20 pt: a 14 pt Here (Stale) disc in a 3 pt Paper ring; the
+  accuracy circle is filled at 12 % with a 1 pt outline at 40 %, its outer edge the accuracy's
+  radius. Marks outside the window stay placed at their positions, out of view (step 100's "shown").
+- **D38 LOC-12, WEB-13.** The browser's last known position (`maximumAge: Infinity, timeout: 0`) is
+  asked for each time the map is shown with access granted; it is drawn old, never in place of a
+  fresh position, and only when newer than the position the app holds. Test: `controller.test.ts`.
+- **D39 LOC-3, LOC-7.** Besides the reads at each tap and each return, a change the browser reports
+  (the permission's `change` event, a `PERMISSION_DENIED` of the running request) is applied when it
+  comes: withdrawn access removes the dot and leaves the button idle without a notice; a grant
+  starts the updates while the map is shown. A request refused while access reads allowed (the
+  system refusing the browser) answers a tap within D35's 500 ms with `Location access is off for
+  Sunshine.`.
+- **D40 WEB-13.** Where the browser has no Permissions API (`unknown`), nothing starts at launch
+  ("it waits for the first tap"); a tap asks, and access counts as allowed once a position came in
+  this launch.
+- **D41 MAP-5, LOC-6, LOC-13.** The start view follows the `Start at` of the launch: choosing `My
+  location` later does not move the map in this launch. A centring tap of the location button
+  counts as a move by the user (it needs a fresh position, so the first fix has come anyway).
+- **C1 LOC-15 against two scenarios (PROJ-2).** LOC-15: "The app MUST receive position updates …
+  at most one per second". The scenarios `A fresh position turns a waiting button ready and keeps a
+  ready button ready` (LOC-3) and `The dot and its accuracy circle show the latest position` (LOC-11)
+  report a second position at the same instant of S as the first (step 27 takes no S) and expect it
+  drawn at once; LOC-15's own scenario `The app takes at most one position per second` reports three
+  at one instant and allows at most one taken then. The website follows LOC-15 (D34): it draws the
+  second position 1 s later. Computed at 2 s: the dot at 46.6900° N, 7.8700° E; expected
+  46.6830° N, 7.8580° E. Both scenarios fail on every platform that keeps LOC-15.
