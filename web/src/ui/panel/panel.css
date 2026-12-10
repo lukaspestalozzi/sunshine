@@ -3,75 +3,28 @@
  * dialogs (UI-38) and the sun line's layer (UI-16), in the tokens of styles.css.
  */
 
-/* --- placement (UI-14 compact, UI-17 wide) ----------------------------------------------------------- */
-
-/*
- * Compact: the panel is docked to the window's bottom edge, the buttons just above its top, moving
- * with it (UI-14). Its top stays below the crosshair's box (16 pt) and its 8 pt margin (UI-23).
- */
-.bottom-dock {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  flex-direction: column;
-  pointer-events: none;
-}
-
-.bottom-dock > .bottom-buttons {
-  position: static;
-  display: flex;
-  justify-content: space-between;
-  padding: 0 calc(var(--safe-right) + 8px) 8px calc(var(--safe-left) + 8px);
-  pointer-events: none;
-}
-
-.bottom-dock > .bottom-buttons > * {
-  pointer-events: auto;
-}
+/* --- the panel in its slot (UI-14 compact, UI-17 wide; placed by ui/shell/layout-controller.ts) ------- */
 
 .sun-panel {
-  position: relative;
-  flex: 0 1 auto;
-  min-height: 0;
   display: flex;
   flex-direction: column;
-  max-height: calc(50vh - 24px);
-  max-height: calc(50dvh - 24px);
-  /* UI-10: the background reaches the window's edges; the content stays 8 pt inside the safe area. */
-  padding: 8px calc(var(--safe-right) + 12px) calc(var(--safe-bottom) + 8px) calc(var(--safe-left) + 12px);
-  border-radius: 16px 16px 0 0;
+  min-height: 0;
+  overflow: hidden;
   background: var(--paper);
-  box-shadow: 0 -1px 6px rgb(20 32 43 / 0.3);
-  pointer-events: auto;
+  color: var(--ink);
+  box-shadow: 0 -2px 12px rgb(20 32 43 / 0.16);
 }
 
-/* UI-13 without insets: the wide layout from 600 pt, or from 560 pt in landscape (UI-17). */
-@media (min-width: 600px), (min-width: 560px) and (orientation: landscape) {
-  .bottom-dock {
-    display: contents;
-  }
+/* UI-10: the background reaches the window's edges; the content stays inside the safe area. */
+.map-screen[data-layout='compact'] .sun-panel {
+  border-radius: 16px 16px 0 0;
+  padding: 12px calc(var(--safe-right) + 16px) calc(var(--safe-bottom) + 8px) calc(var(--safe-left) + 16px);
+}
 
-  .bottom-dock > .bottom-buttons {
-    position: absolute;
-    left: auto;
-    right: calc(var(--safe-right) + 8px);
-    bottom: calc(var(--safe-bottom) + 8px);
-    padding: 0;
-    gap: 8px;
-  }
-
-  .sun-panel {
-    position: absolute;
-    left: calc(var(--safe-left) + 8px);
-    bottom: calc(var(--safe-bottom) + 8px);
-    width: clamp(240px, calc(50% - 16px - 8px - 8px - var(--safe-left)), 360px);
-    max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 8px - 48px - 8px - 8px);
-    padding: 8px 12px;
-    border-radius: 16px;
-    box-shadow: 0 1px 6px rgb(20 32 43 / 0.3);
-  }
+.map-screen[data-layout='wide'] .sun-panel {
+  border-radius: 16px;
+  padding: 12px 16px 8px;
+  box-shadow: var(--floating-shadow);
 }
 
 /* UI-18: the date/time row stays on top, separated from content scrolled under it. */

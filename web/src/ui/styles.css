@@ -1,6 +1,6 @@
 /*
  * The website's base styles: the palette of UI-33 and UI-34 as tokens, the typefaces of UI-36, the
- * safe area of UI-10 and WEB-19, the page frame of UI-26 and the shell's map screen. Light only
+ * safe area of UI-10 and WEB-19 and the page frame of UI-26. Light only
  * (UI-32). Features style their own parts with these tokens.
  */
 
@@ -120,92 +120,7 @@ button.primary {
   cursor: pointer;
 }
 
-/* --- map screen (UI-10, UI-12, UI-14) ------------------------------------------------------------ */
-
-.map-screen {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-}
-
-.map {
-  position: absolute;
-  inset: 0;
-  background: var(--fog);
-  touch-action: none;
-}
-
-.top-column {
-  position: absolute;
-  top: calc(var(--safe-top) + 8px);
-  left: calc(var(--safe-left) + 8px);
-  right: calc(var(--safe-right) + 8px);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  max-width: 600px;
-  pointer-events: none;
-}
-
-.top-column > * {
-  pointer-events: auto;
-}
-
-.row-1 {
-  display: flex;
-  gap: 8px;
-  align-self: stretch;
-}
-
-.search-pill {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 4px 16px 4px 12px;
-  border: none;
-  border-radius: 24px;
-  background: var(--paper);
-  text-align: left;
-  cursor: pointer;
-  box-shadow: 0 1px 4px rgb(20 32 43 / 0.3);
-}
-
-.row-1 .round-button,
-.bottom-buttons .round-button {
-  box-shadow: 0 1px 4px rgb(20 32 43 / 0.3);
-}
-
-.card {
-  align-self: stretch;
-  padding: 12px 16px;
-  border-radius: 12px;
-  background: var(--paper);
-  box-shadow: 0 1px 4px rgb(20 32 43 / 0.3);
-}
-
-.card p {
-  margin: 0 0 8px;
-}
-
-.attribution-lines p {
-  margin: 0;
-  font-size: 0.875rem;
-}
-
-.card-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 8px;
-}
-
-.bottom-buttons {
-  position: absolute;
-  left: calc(var(--safe-left) + 8px);
-  bottom: calc(var(--safe-bottom) + 8px);
-}
+/* The map screen's own styles are in ui/shell/map-screen.css and ui/map/map.css. */
 
 /* --- pages (UI-26) ----------------------------------------------------------------------------------- */
 

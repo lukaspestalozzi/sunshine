@@ -27,9 +27,9 @@ const SYMBOLS = {
 
 export type SymbolName = keyof typeof SYMBOLS;
 
-/** DRAWN_STATE.icon (step 233): the set and style that every icon element exposes. */
+/** DRAWN_STATE.icon (step 233): the set and the style that every icon element exposes. */
 export const ICON_SET = 'Material Symbols Rounded';
-const ICON_AXES = { weight: '400', fill: '0', grade: '0', opsz: '48' } as const;
+export const ICON_AXES = { weight: '400', fill: '0', grade: '0', opsz: '48' } as const;
 
 export function Icon({ name, size = 24 }: { name: SymbolName; size?: number }) {
   return (

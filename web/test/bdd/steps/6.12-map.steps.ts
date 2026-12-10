@@ -9,6 +9,7 @@ import { classHolds, frameColourFits, hex, within, CLASS_TOLERANCE, type Overlay
 import { then } from '../support/define';
 import type { Camera } from '../../../src/e2e/test-api';
 import {
+  absoluteTolerance,
   countHolds,
   type Count,
   type Instant,
@@ -28,9 +29,10 @@ const id = (testId: string): Target => ({ kind: 'id', id: testId, raw: `#${testI
 /** A difference of longitudes or azimuths, around the circle. */
 const circular = (a: number, b: number): number => Math.abs(((((a - b) % 360) + 540) % 360) - 180);
 
+/** A position's tolerance: in °; a relative one has no meaning for a coordinate pair. */
 function degTolerance(tol: Tolerance | undefined, dflt: number): number {
   if (!tol) return dflt;
-  if (tol.unit !== '°') throw new Error(`an angle takes a tolerance in °, not ${tol.text}`);
+  if (tol.unit !== '°') throw new Error(`a position takes a tolerance in °, not ${tol.text}`);
   return tol.value;
 }
 
@@ -65,8 +67,7 @@ then(141, 'the map centre is {position}( {tolerance})', async (w, { p: [pos, tol
 then(142, 'the map zoom is {zoom}( {tolerance})', async (w, { p: [z, tol] }) => {
   const c = await camera(w);
   const t = tol as Tolerance | undefined;
-  if (t && t.unit !== '') throw new Error(`a map zoom takes a tolerance without a unit, not ${t.text}`);
-  const e = t ? t.value : 0.01;
+  const e = absoluteTolerance(t, z as number, '', 0.01, 'a map zoom');
   if (Math.abs(c.zoom - (z as number)) > e) throw new Error(`the map zoom is ${c.zoom}, not ${z} (±${e})`);
 });
 
@@ -134,15 +135,14 @@ then(147, 'the sun line is solid/dashed/dotted', async (w, { alt: [style] }) => 
 
 then(148, 'the sun line points to the azimuth {angle}( {tolerance})', async (w, { p: [az, tol] }) => {
   const v = Number(await drawn(w, 'sun-line', 'data-azimuth'));
-  const e = degTolerance(tol as Tolerance | undefined, 1);
+  const e = absoluteTolerance(tol as Tolerance | undefined, az as number, '°', 1, 'an angle');
   if (!(circular(v, az as number) <= e)) throw new Error(`the sun line points to ${v}°, not ${az}° (±${e}°)`);
 });
 
 then(149, 'the sun line is {n} pt long( {tolerance})', async (w, { p: [n, tol] }) => {
   const v = Number(await drawn(w, 'sun-line', 'data-length'));
   const t = tol as Tolerance | undefined;
-  if (t && t.unit !== 'pt') throw new Error(`a length takes a tolerance in pt, not ${t.text}`);
-  const e = t ? t.value : 0.5;
+  const e = absoluteTolerance(t, n as number, 'pt', 0.5, 'a length');
   if (!(Math.abs(v - (n as number)) <= e)) throw new Error(`the sun line is ${v} pt long, not ${n} pt (±${e})`);
 });
 
@@ -395,8 +395,7 @@ then(
     const last = frames[frames.length - 1];
     if (!last) throw new Error('the map has drawn no frame');
     const t = tol as Tolerance | undefined;
-    if (t && t.unit !== 'pt') throw new Error(`a width takes a tolerance in pt, not ${t.text}`);
-    const e = t ? t.value : 0.5;
+    const e = absoluteTolerance(t, n as number, 'pt', 0.5, 'a width');
     const inside = last.tiles.filter(
       (x) =>
         x.bounds.x < w.dev.width &&

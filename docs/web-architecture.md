@@ -76,20 +76,24 @@ src/services/    main thread, environment-free given Ports (unit-tested in Node 
                  their arguments), start (`new Worker` of it)
   storage/       settings-store (SET-17..19); location (LOC-2/3, WEB-13); search (SRCH-5)
 src/app/         state (signals) and controllers: app.ts (the launch's state, UI-8, SET-17), start.tsx (mounts it,
-                 hands the shell's handles to the probe), navigation (UI-2, WEB-9), camera (MAP-5 start view),
+                 hands the shell's handles to the probe), navigation (UI-2, WEB-9), camera (view arithmetic: pan,
+                 zoom about a point, limits, projection, MAP-5 start view), map (size, rest DOM-12, user moves
+                 MAP-5, overlay painter slot),
                  attribution (the top card: MAP-14, ABOUT-1, UI-50), time (the selected time: DOM-16/17,
                  TIME-4..7, TIME-12/13, every change to the probe), sun (SUN-1/4 at the crosshair, the synthetic
                  sun), point (the crosshair's altitude ELEV-7/8/11 at every move, its horizon HOR-10 at rest
                  with 16 kept complete profiles, state, headline, strip TIME-14..17; the terrain behind the
-                 `PointTerrain` interface), point-states (SUN-6 badge, SUN-9 line, TIME-14 night), terrain
-                 (the adapter to the terrain core: altitude on the main thread, horizon in F, an injected
-                 horizon, needs `<purpose>#<epoch>` of the host's jobs), works (the timing works of the
-                 crosshair), overlay (SHADE-11..15 day manager, kept days), notices
-src/ui/          App.tsx (map screen and page stack), scheduling (Preact effects as work), shell/ (map screen, top
-                 card), map/ (camera, renderer, gestures, keyboard, marks), panel/ (SunPanel: badge, headline,
-                 footer, details; panel.css), time/ (the date/time row and its two dialogs; the tape: geometry,
-                 motion of the fling, strip-paint on a canvas, TimeTape), sun-line/ (SunLine and its length,
-                 UI-16), pages/, dialogs/, layout (UI-13/14/17), motion (Web Animations), icons/,
+                 `PointTerrain` interface; `cameraMoving` is `!map.atRest`), point-states (SUN-6 badge, SUN-9
+                 line, TIME-14 night), terrain (the adapter to the terrain core: altitude on the main thread,
+                 horizon in F, an injected horizon, needs `<purpose>#<epoch>` of the host's jobs), works (the
+                 timing works of the crosshair), overlay (SHADE-11..15 day manager, kept days), notices
+src/ui/          App.tsx (map screen and page stack), scheduling (Preact effects as work), shell/ (map screen and
+                 its slots, layout-controller, search pill, top card, placeholders of other features' parts),
+                 map/ (MapView, tile-grid, renderer, gestures, interaction: wheel and keys), panel/ (SunPanel:
+                 badge, headline, footer, details; panel.css), time/ (the date/time row and its two dialogs;
+                 the tape: geometry, motion of the fling, strip-paint on a canvas, TimeTape), sun-line/
+                 (SunLine, a mark of the map, and its length, UI-16), pages/, dialogs/, layout (UI-13/14/17
+                 arithmetic), motion (real-time motions on rAF), icons/,
                  styles.css (UI-33 tokens, safe-area insets)
 src/main.ts      imports fonts and styles, `startApp(await createPorts())`: reads settings synchronously, builds
                  services from `#ports`, mounts the map screen
@@ -127,7 +131,8 @@ the page's arrow and the platform's back alike, is `history.back()`; the page cl
 and the arrow holds the work token `navigation: back` until then. An entry of an earlier page load
 (another launch id) counts as the map screen. Escape closes the top page unless a dialog is open.
 The map screen stays mounted under the pages (`hidden`), so its state survives a page. Leaving the
-map screen for a page and the page becoming hidden store the last view (MAP-6).
+map screen for a page, the page becoming hidden and every rest of the camera after a move store the
+last view (MAP-6, D23).
 
 **What the case runner calls** (README section 3; "the same code the app uses"). Each adapter
 builds a fresh `ElevationService` or `createEngine` per case with `ctx.tiles.source` (README 2.4),
@@ -193,31 +198,59 @@ output is range-checked; a later change may rebuild the decoder from a current l
 **Decision: own renderer** in `ui/map/`, three stacked layers inside `#map` (UI-11):
 
 1. `canvas` tiles: Fog background (UI-34); OpenTopoMap tiles of tile zoom `min(17, ⌊z + 1 + 0.5⌋)`
-   (DOM-7), each drawn 256 px scaled by `2^(z − (n − 1))`; a loading, not-failed tile MAY show its
-   nearest loaded ancestor enlarged; a failed tile stays blank, also while retried (MAP-11).
-2. `canvas#overlay-layer`: the shown overlay image(s) placed by their Mercator corners,
-   `imageSmoothingEnabled = false` (nearest, SHADE-8), opacity as the element's CSS `opacity`
-   (change = one composite, no recomputation, SET-9). Images are opaque Shade/Hatch on transparent.
-3. `svg` marks in this order: accuracy circle `#position-accuracy`, dot `#position-dot`, sun line
-   `#sun-line` (dash pattern from the crosshair's centre, UI-16), crosshair `#crosshair` (32 × 32).
-   Until the map feature's marks exist, `ui/sun-line/SunLine.tsx` draws the sun line in its own `svg`
-   right after `#map` (pointer-events none); the crosshair must stay above it. Its length is 30 % of
-   the map's shorter side, shortened to end before the visible bounds of the floating elements
+   (DOM-7), each drawn 256 px scaled by `2^(z − (n − 1))` at device-pixel-snapped rects; only the
+   tiles that intersect the map are requested (no prefetch: WEB-22's 150 starts cover a 3584 × 2410 pt
+   window exactly), nearest first, and a waiting request of a tile that left the view is dropped
+   unsent; a loading tile that never failed shows its nearest loaded ancestor (≤ 5 levels) enlarged;
+   a failed tile stays Fog, also while retried (MAP-11, D16). `services/tiles/map-tiles.ts` keeps the
+   needed set and the decoded images (LRU, needed + 192), `ui/map/renderer.ts` draws one frame per rAF
+   while a work token `map: frame` is held, and records it (`map.frames`: camera, tiles with their
+   bounds, colour histogram of tiles + overlay at its opacity) only when the probe is active.
+2. `canvas#overlay-layer`: shown only while `Sun & shade` is selected; the overlay feature registers
+   a painter in `app.map.overlayPainter` (`(ctx, view, size, pixelRatio) => void`, the canvas cleared
+   and sized to the map) and calls `app.map.invalidate()` when its content changes; opacity is the
+   element's CSS `opacity` (SET-9). Images are opaque Shade/Hatch on transparent, nearest (SHADE-8).
+3. marks (`MapView`'s `marks` prop, `div.map-marks`), in this order: accuracy circle
+   `#position-accuracy`, dot `#position-dot`, sun line `#sun-line`, then the crosshair `#crosshair`
+   (SVG 32 × 32, Ink 3 pt on a 6 pt Paper edge, D26). A focus ring (UI-38) is drawn inside the map.
+   The sun line is `ui/sun-line/SunLine.tsx`, given as a mark by the map screen: 30 % of the map's
+   shorter side, shortened to end before the visible bounds of the floating elements
    (`data-visible-bounds` where given), never below 40 pt.
 
-Camera (`ui/map/camera.ts`): centre (lat, continuous lon), zoom z ∈ [5, 17], viewport W × H CSS px;
-world 512·2^z px (the spec's convention, DOM-5, so no zoom offset); `project`/`unproject` exact
-Web Mercator; centre clamped to ±85.0511287798° (DOM-2). Canvases at `devicePixelRatio`.
+Camera (`app/camera.ts`, the view a signal of `app.ts`; `app/map.ts` the map's state): centre (lat,
+continuous lon), zoom z ∈ [5, 17], viewport W × H CSS px; world 512·2^z px (the spec's convention,
+DOM-5, so no zoom offset); exact Web Mercator; centre clamped to ±85.0511287798° (DOM-2); every view
+set goes through `MapState.set`, which clamps. Other features move the map with
+`app.map.jumpTo(view, byUser)` (a search result: `byUser` true, MAP-5) and the location feature with
+`app.map.moveToFirstFix(position)` (once per launch, only for `Start at` = `My location` and while
+the user has not moved the map); `app.map.atRest` is DOM-12's rest. Canvases at `devicePixelRatio`.
 `text-rendering: geometricPrecision` everywhere text is measured (C.7).
+
+**Frame of the map screen (UI-10 to UI-25).** `ui/shell/MapScreen.tsx` holds the map and, in
+`.floating`, one absolutely placed slot per floating element (`[data-slot]` row1, toggle, status,
+notice, card, debug, and the panel slot with the buttons row, `#sun-panel` and the transient
+notices). `ui/layout.ts` computes the layout from the window, the safe area (measured from a probe
+element at `var(--safe-*)`) and the measured heights; `ui/shell/layout-controller.ts` writes the
+slots' places and the give-way heights (`max-height`; an item not shown for lack of room keeps its
+state with `visibility: hidden`), re-running on DOM mutations, resizes and font loads.
+`#map-screen[data-layout=compact|wide]` tells the panel which look to take. Parts of other features
+are placeholders in `ui/shell/placeholders.tsx` with their test ids: each feature replaces its own in
+its slot; `#sun-panel` is a flex item of the panel slot (`min-height: 0`) that scrolls its content
+below its pinned first child. Elements whose visible bounds or touch box are not their own box use
+`data-visible-bounds` / `data-touch-target` (the attribution button's circle, `Got it`'s face); a
+container with a test id that holds such a marked part marks itself (`#map-screen`,
+`#first-run-hint`), because the definitions take the first marked descendant-or-self.
 
 **Input** (Pointer Events only; touch and mouse alike): drag pans; release velocity from the
 pointer samples of the last 80 ms of real time (event timestamps) → fling when ≥ 300 pt/s and the
 last move was ≤ 50 ms before release (exponential decay, real-time motion); two pointers pinch
-about their midpoint; tap = down/up within 10 pt and 500 ms; double tap = second tap within 250 ms
-of S and 30 pt → +1 zoom about the tapped point, animated ≤ 250 ms; a single tap/click centres
-(MAP-8) when the 250 ms of S pass without a second tap; wheel: `deltaY` normalised to px, 100 px
-(one notch) = 1 level about the pointer, animated ≤ 200 ms, `ctrlKey` (trackpad pinch) follows
-proportionally without animation; keys on the focused `#map` (`tabindex=0`,
+about their midpoint (no fling after a gesture that had two pointers); tap = down/up within 6 pt;
+double tap = second tap within 250 ms of S and 30 pt → +1 zoom about the tapped point, animated
+≤ 250 ms; a single tap/click centres (MAP-8) when the 250 ms of S pass without a second tap,
+animated ≤ 250 ms; wheel: `deltaY` normalised to px, 100 px (one notch) = 0.5 level about the
+pointer (D8), animated ≤ 150 ms, notches during an animation add to its target; `ctrlKey`
+(Chromium's trackpad pinch, `deltaY` = −100 · ln scale) follows the scale exactly without
+animation; only the primary mouse button drags; keys on the focused `#map` (`tabindex=0`,
 `aria-keyshortcuts="+ -"`): arrows pan 25 % of W or H, `+`/`=`/`-` zoom 1 level about the centre,
 both at once (not in UI-52's list of motions). Reduce motion: every animation jumps to its end.
 
@@ -643,8 +676,10 @@ e2e`, `playwright test --project=functional --shard=i/4`, 4 jobs); `web-timing` 
 - **D6 MAP-8, WEB-11.** A single tap or click centres after 250 ms of S without a second tap.
 - **D7 DOM-12.** After wheel zoom the camera is at rest 150 ms of S after the last wheel event and
   the end of its motion.
-- **D8 WEB-11, UI-52.** One wheel notch (100 px) zooms exactly 1 level, animated ≤ 200 ms; keyboard
-  pans and zooms happen at once (UI-52 lists no keyboard motion).
+- **D8 WEB-11, UI-52.** One wheel notch (100 px) zooms half a level, animated ≤ 150 ms (WEB-11 allows
+  at most one; a whole level per notch would put two notches from 12 at exactly 13, where the
+  scenario's 12.505 ± 0.495 leaves no room for floating-point error); keyboard pans and zooms
+  happen at once (UI-52 lists no keyboard motion). Test: `test/unit/map/map-state.test.ts`.
 - **D9 NET-3, PRIV-1.** A Content-Security-Policy meta limits `connect-src` to the three servers.
 - **D10 LOC-12.** F = 30 s, measured on S from the position's arrival, not from the browser's
   `Position.timestamp`.
@@ -675,8 +710,11 @@ e2e`, `playwright test --project=functional --shard=i/4`, 4 jobs); `web-timing` 
   so the gaps between sendings never shrink either.
 - **D17 NET-11.** A `Retry-After` the app cannot parse counts as missing (429: 5 s; 503: a failed
   request, no pause); a date at or before the answer's arrival pauses nothing.
-- **D18 MAP-14, ABOUT-1.** While `Sun & shade` hides the first-run hint, the attribution card
-  takes its place as at a launch: expanded, collapsing 5 s of S later or at the first map gesture.
+- **D18 MAP-14, ABOUT-1.** The attribution card is expanded at every launch and collapses by
+  ABOUT-1's rule (5 s of S, the first map gesture or tap) also while the first-run hint holds its
+  lines; while `Sun & shade` hides the hint, the card is shown if it is still expanded, else the
+  button (MAP-14's example: a pan, then `Sun & shade`, shows the button). `Got it` collapses it.
+  Test: `test/unit/app/shell.test.ts`.
 - **D19 PSUN-6, PSUN-7.** The sunshine state is scanned every 20 s and each change bisected to
   0.5 s: every period of 1 min or more is found and its boundaries lie within 1 s, but a shade or
   unknown interval shorter than 20 s between two scans can be missed (a missed unknown leaves the
@@ -694,25 +732,41 @@ e2e`, `playwright test --project=functional --shard=i/4`, 4 jobs); `web-timing` 
   cannot depend on the rest (§7), in the exact form that keeps every sunshine state of the app's
   sun; its yearly envelope takes declinations within ±23.5°. Tests:
   `test/unit/terrain/year-clamp.test.ts`, `test/unit/terrain/perf18.test.ts`.
-- **D23 TIME-9, UI-47.** The tape (strip, ticks, hour labels) is drawn on one canvas; the labels are
+- **D23 MAP-6, DOM-14.** The last view is stored at every rest of the camera after a move (and when
+  a page opens or the page turns hidden): a reload or a closed tab need not fire a hidden event.
+- **D24 MAP-1, MAP-8.** Gestures: a tap moves at most 6 pt; a fling needs ≥ 300 pt/s over the last
+  80 ms of real time with its last move ≤ 50 ms before the release and glides with a 250 ms time
+  constant; a gesture that had two pointers does not fling; only the primary mouse button drags
+  (the secondary one rotates in map libraries: here it does nothing, MAP-4). Tests:
+  `test/unit/map/gestures.test.ts`.
+- **D25 NET-10, MAP-11, MAP-12.** A failed map tile that left the view and is needed again, and every
+  needed failed tile when the network returns, is requested at once ("needed again"); an
+  unpublished (404) map tile is not requested again in the page load; a tile that failed in this
+  page load gets no stand-in until it loads. Tests: `test/unit/map/map-tiles.test.ts`.
+- **D26 UI-15, C.7.** The crosshair's Ink stroke is 3 pt (C.7: 2 pt) on a 6 pt Paper edge, so that
+  the window's centre pixel is Ink also where the centre falls on a pixel boundary.
+- **D27 UI-14, UI-17.** "One line of its content" of a card that gives way is its first text line
+  with the card's own bottom padding; the panel's minimum is its pinned first row plus 24 pt.
+  Tests: `test/unit/map/layout.test.ts` (C.7's reference layout).
+- **D28 TIME-9, UI-47.** The tape (strip, ticks, hour labels) is drawn on one canvas; the labels are
   no DOM text, because a label scrolled to the tape's edge is text cut by its box. The labels are
   `0.75 rem` and grow with the text size, the 70 pt per hour do not; `#time-tape[data-hour-labels]`
   gives them to the tests.
-- **D24 TIME-10.** A tap is a touch within 10 pt and 500 ms of real time. A fling starts at a
+- **D29 TIME-10.** A tap is a touch within 10 pt and 500 ms of real time. A fling starts at a
   release of ≥ 300 pt/s (velocity of the last 80 ms, last move ≤ 50 ms before release), carries
   v × 0.325 s, slows with a cubic ease-out (150 ms to 1.2 s), never turns back and stops on a step;
   a touch on a flinging tape stops it. The tape cancels the browser's own touch gestures
   (`touchstart` default prevented): Chromium otherwise makes a scroll fling of a fast release, and
   the next tap anywhere only stops that fling and makes no click.
-- **D25 PSUN-10, SUN-6, SUN-9.** While any gesture, fling or animation moves the camera (DOM-12),
+- **D30 PSUN-10, SUN-6, SUN-9.** While any gesture, fling or animation moves the camera (DOM-12),
   the state, the headline and the line show `…` and dotted, also for a zoom about the crosshair (the
   scenario "The badge shows … while the map moves" expects it at the first touch). Once the camera
   rests at a location whose complete profile is kept, it shows again without a computation.
-- **D26 UI-18, UI-46.** Each detail cell is one element for assistive technology (`role=group`,
+- **D31 UI-18, UI-46.** Each detail cell is one element for assistive technology (`role=group`,
   named `<label> <value>`); the details toggle is a button named `Show details`/`Hide details` with
   the visible text `Details`.
-- **D27 TIME-5.** The date field offers 1900-01-01 to 2199-12-31 (TIME-5: at least 2000–2100).
-- **D28 TIME-12, UI-46.** The tape's control is a read-only text field with the role `slider`, its
+- **D32 TIME-5.** The date field offers 1900-01-01 to 2199-12-31 (TIME-5: at least 2000–2100).
+- **D33 TIME-12, UI-46.** The tape's control is a read-only text field with the role `slider`, its
   value `HH:mm` (also `aria-valuetext`), laid over the tape without taking touches; the tape around
   it draws the focus ring. Chromium's accessibility tree takes a slider's value text only from a
   field's value, so a `div` slider with `aria-valuetext` reads as its number there.
