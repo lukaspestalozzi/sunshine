@@ -7,6 +7,7 @@ import {
   destination,
   distanceM,
   dmsText,
+  EARTH_RADIUS_M,
   inLv95Area,
   initialBearingDeg,
   lv95Text,
@@ -17,6 +18,7 @@ import {
 } from '../../../src/core/geo';
 
 const INTERLAKEN = { lat: 46.6863, lon: 7.8632 };
+const HAVERSINE_SLACK_M = 3 * EARTH_RADIUS_M * Math.sqrt(Number.EPSILON);
 const lat = fc.double({ min: -85, max: 85, noNaN: true });
 const lon = fc.double({ min: -180, max: 180, noNaN: true });
 const swissLat = fc.double({ min: 45.81, max: 47.81, noNaN: true });
@@ -35,9 +37,12 @@ describe('sphere (DOM-3)', () => {
         const b = { lat: a2, lon: o2 };
         const c = { lat: a3, lon: o3 };
         expect(distanceM(a, b)).toBeCloseTo(distanceM(b, a), 6);
-        // Haversine loses up to R · √ε ≈ 0.1 m next to antipodal points; DOM-3 names it all the same.
-        expect(distanceM(a, c)).toBeLessThanOrEqual(distanceM(a, b) + distanceM(b, c) + 0.1);
+        // Haversine (DOM-3 names it) loses up to R · √ε ≈ 0.095 m next to antipodal points, in each
+        // of the three distances, so the inequality holds within three times that.
+        expect(distanceM(a, c)).toBeLessThanOrEqual(distanceM(a, b) + distanceM(b, c) + HAVERSINE_SLACK_M);
       }),
+      // Found by a random draw: a 0.13 m from c's antipode, b 0.07 m from c; excess 0.123 m.
+      { examples: [[0, -179.99999879258175, -6.037091348628667e-7, 0, 0, 0]] },
     );
   });
 
