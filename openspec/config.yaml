@@ -1,32 +1,108 @@
 schema: spec-driven
 
-# Project context (optional)
-# Add only constraints that should guide OpenSpec artifacts and workflows.
-# Include constraints an agent cannot infer by reading the code.
-# Keep general project documentation and discoverable codebase facts out.
-# Example:
-#   context: |
-#     Designs and tasks must cover Windows, macOS, and Linux
-#     Write all artifacts in Spanish
+context: |
+  Product: Sunshine shows where and when the sun actually shines, with mountains and valleys taken
+  into account. It traces the real terrain horizon from elevation data and tells the user when the
+  sun clears it. The users are hikers planning trips in the Alps (spec/SPEC.md section 1). "Sun"
+  means the sun's direct light under a clear sky, blocked only by terrain (PROD-6).
 
-# Per-artifact rules (optional)
-# Add custom rules for specific artifacts.
-# Example:
-#   rules:
-#     proposal:
-#       - Keep proposals under 500 words
-#       - Always state what is out of scope
-#     tasks:
-#       - Break tasks into chunks of max 2 hours
+  Source of truth
+  - spec/SPEC.md is the single source of truth (PROJ-1). Its section 0 binds every artifact: what
+    is binding (0.1), conventions (0.2), project rules PROJ-1 to PROJ-14 (0.3), tests TEST-1 to
+    TEST-8 (0.4), where things live (0.5). Where a requirement, a scenario or a case disagrees
+    with the spec, the spec applies and the code follows it (PROJ-2).
+  - openspec/specs/ holds the requirements and scenarios, written from the spec (TEST-1 to
+    TEST-3), with one step vocabulary, openspec/STEPS.md, that all three platforms implement.
+  - A gap or contradiction of the spec is handled as PROJ-6 says; a detail that the spec leaves to
+    the agent is decided and recorded as PROJ-14 says.
 
-# Per-operation guidance (optional)
-# Add advisory guidance for how apply and archive work should be conducted.
-# This is separate from artifact rules above.
-# Example:
-#   operations:
-#     apply:
-#       guidance:
-#         - Keep test summaries concise
-#     archive:
-#       guidance:
-#         - Summarize the archive outcome before finishing
+  Hard constraints
+  1. Agents never change spec/ (spec/SPEC.md, spec/testdata/, spec/cases/) or an approved case
+     (PROJ-6); a CI job fails a pull request that does (TEST-5).
+  2. Only the product owner merges into main. Agents push branches and open pull requests, and
+     never merge one (PROJ-5).
+  3. Tests are hermetic: no request to a live server; network, clock, location, time zone and
+     terrain are simulated as the scenario states (TEST-6).
+  4. Every test runs: every scenario and case of a platform runs as an automated test, apart from
+     the manual checks, with steps, values and tolerances exactly as written; the report check
+     fails on any entry that is missing, extra, skipped, pending or expected to fail (TEST-7).
+  5. One platform per generation: a generation does not read the code of another platform, only
+     its documents (PROJ-7). Nobody reads the tag v1-final, the first implementation (9.2).
+  6. The trust-critical files of PROJ-3 are the product owner's review scope: the CI
+     configuration, the local check script and every check script, the generator of runnable
+     scenario copies, openspec/STEPS.md and each platform's step definitions, each case runner,
+     the code that writes the test report, .claude/settings.json and the session hook, and the
+     build files that pin tools and dependencies. docs/trust-critical-files.md names their paths.
+
+  Platforms
+  - Three implementations, one folder each: web/ (generated first), then android/, then ios/
+    (spec 0.5 and 9.1). docs/roadmap.md lists the OpenSpec changes of the current generation.
+
+  Tech stack (decided)
+  - Repository toolchain: Node 22.23.5 (.nvmrc, engines), npm 11.21.3 (packageManager; npm 10.9.9
+    crashes on later installs), @fission-ai/openspec 2.3.0 exactly, locked in package-lock.json.
+    CI: GitHub Actions, actions pinned by commit SHA.
+  - Each platform's languages, frameworks and libraries are the agents' choice (PROJ-4), pinned
+    exactly in that platform's build files and recorded in the design of the change that adds
+    them. docs/generation/web-progress.md lists those chosen for the website.
+  - The data sources of spec Appendix A are fixed product decisions, not technology choices.
+
+  Layout
+  - spec/: the product owner's. openspec/: specs, STEPS.md and changes. web/, android/, ios/:
+    one implementation each, with its build, tests, case runner and step definitions; a platform
+    folder never uses another platform's code (PROJ-7).
+  - tools/: platform-neutral checks in Node ESM with node:test self-tests; they use no platform
+    folder. scripts/verify-local.sh: the one script that runs every CI check locally (PROJ-11).
+  - docs/: the documents of PROJ-12; docs/generation/: the progress record and the reports.
+
+  Quality bar
+  - CI (.github/workflows/ci.yml) and ./scripts/verify-local.sh run the same checks in the same
+    order (PROJ-11). Today: OpenSpec strict validation; each later change adds its checks to both.
+  - A pull request is opened, or a branch that has one pushed, only when ./scripts/verify-local.sh
+    passes for the platforms the change touches (PROJ-11).
+  - Calculations are tested by the cases of spec/cases/ (TEST-4): each value within the tolerance
+    that the case gives, and no other.
+  - Conventional commits, type(scope): description; files staged by name, never with git add .
+    or -A; no attribution lines.
+  - English everywhere: specs, scenarios, documents, code, comments, commit messages and the
+    interface (PROJ-10).
+
+  Glossary
+  - Domain terms are used as spec/SPEC.md section 2 defines them. Scenario (TEST-1), case
+    (TEST-4), manual check (TEST-8), trust-critical file (PROJ-3), delegated detail (PROJ-14),
+    generation and spec probe (9.1, 9.3) mean what the spec says.
+
+rules:
+  proposal:
+    - Name the commit of spec/SPEC.md that the change implements (PROJ-9), and the docs/roadmap.md row it implements, or state that it is off-roadmap and why.
+    - Name the platform folder the change touches (web/, android/ or ios/), at most one, and state that it reads no code of another platform (PROJ-7).
+    - Name the trust-critical files (PROJ-3) that the change adds or changes.
+    - "Once app code exists, a change adds scenarios at most and changes no existing requirement or scenario, except the first step of a spec revision (9.3, TEST-3, PROJ-9). A change without spec deltas sets skip_specs: true in its .openspec.yaml."
+  specs:
+    - "Each requirement's name starts with the id of the spec rule it covers, as in `### Requirement: HOR-6 Incomplete horizon: lower bound`; a long rule becomes several requirements whose names start with the same id. No requirement for an id that the spec does not have, and none for the rules of sections 0 and 9 (TEST-2)."
+    - A requirement's text is at most 500 characters, the limit that OpenSpec 2.3.0 enforces under --strict; examples go into scenarios, and a long rule is split (TEST-2).
+    - Every requirement has at least one scenario (a behaviour scenario, a case scenario or a manual check), and each example of a rule is the basis of at least one scenario (TEST-2).
+    - Scenarios are Gherkin in English and use only the steps of openspec/STEPS.md, as written there (TEST-1).
+    - Every scenario states its platforms (@android, @ios, @web) in the form that openspec/STEPS.md defines, following its requirement's platform scope; "(apps only)" means Android and iOS, and a "Web:" sentence states what the website does instead (TEST-3, spec 0.2).
+    - "A requirement about a calculation names the cases of spec/cases/ that prove it, with one case scenario per case: Given the case `<name>`, When the case runs, Then the result of the case is as expected (TEST-4)."
+    - A scenario tests a detail that the spec leaves to the agent only through the rule's bounds and properties, never through a value the agent chose (PROJ-14).
+    - 'A manual check is a scenario whose name starts with "Manual check:" and that states its steps and its expected result (TEST-8).'
+    - Scenarios simulate network, clock, location, time zone and terrain as TEST-6 says; none relies on a live server.
+    - Requirements and scenarios are written from spec/SPEC.md alone, by an agent that has seen no implementation (TEST-3).
+  design:
+    - Record every decision with the alternatives considered; after the go nothing waits for the product owner (9.3). A delegated detail that a user could notice is described in docs/implementation-overview.md (PROJ-14); a contradiction or everyday gap of the spec goes into the generation report with the reading taken (PROJ-6).
+    - Name every tool and dependency that the change adds, and pin its exact version in the build files (PROJ-3).
+  tasks:
+    - Every task ends with its verification step, the exact command or manual check plus the expected result.
+    - Every test program that the change adds is run by a check that CI runs and by ./scripts/verify-local.sh (TEST-7, PROJ-11).
+    - No task loosens a tolerance, changes an expected value, or skips a step or a test (TEST-7).
+    - The last tasks update the documents of PROJ-12 that the change affects, docs/trust-critical-files.md included, and the change's row in docs/roadmap.md.
+
+operations:
+  apply:
+    guidance:
+      - Run ./scripts/verify-local.sh before opening a pull request or pushing to a branch that has one (PROJ-11); report failures with the raw error, do not silently retry.
+      - Never change spec/ (PROJ-6). Where an approved requirement, scenario or case disagrees with the spec, the code follows the spec; the test then fails and stays red, and the generation report names the conflict, quoting the rule with the computed and the expected values (PROJ-2).
+  archive:
+    guidance:
+      - Run the verify workflow before archiving, and update the change's status in docs/roadmap.md.
