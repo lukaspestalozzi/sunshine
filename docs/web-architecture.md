@@ -25,11 +25,16 @@ engine in `web/test/cases/`. Spike numbers: scratch spikes (not committed) on th
 ```
 src/core/        pure: imports only core/; no globals but Math, Intl (explicit zones), typed arrays
   ports/         dem-tile-source.ts (exists), height-field.ts, webp-decoder.ts (types only)
-  geo/           sphere (DOM-3), mercator (DOM-5/6/8 pixels, tile keys, wrap, DOM-2), map-scale, visible-area
-                 (DOM-13), lv95 (MAP-10, SRCH-24), coord-format (MAP-10), coord-parse (SRCH-22/23)
-  time/          zone (instant ↔ wall clock in an explicit zone via Intl.formatToParts, DOM-16), day (DOM-17/19,
-                 TIME-13 rounding), text (DOM-18, TIME-2, DOM-33 nearest minute)
-  sun/           noaa (DOM-20, no ΔT), refraction (DOM-21/22), thresholds (DOM-23), events (SUN-4/5, roots < 1 s)
+  geo/           sphere (DOM-3: haversine distance, initial bearing, destination), mercator (DOM-6/8 pixels, tile
+                 keys, wrap, DOM-2), map-scale (DOM-5 metres and degrees per pt), visible-area (DOM-13), lv95
+                 (MAP-10, SRCH-24, DOM-1 area), coord-format (MAP-10), coord-parse (SRCH-22/23, SRCH-25 title)
+  time/          instant (epoch ms, unit constants), zone (instant ↔ wall clock in an explicit zone via
+                 Intl.formatToParts, DOM-16 gaps and repeats), day (dates, DOM-17 window, DOM-19 steps, TIME-12
+                 Earlier/Later, TIME-13 rounding), text (DOM-18 offsets, DOM-33 minutes of the wall clock, TIME-2)
+  sun/           noaa (DOM-20, no ΔT), refraction (DOM-21/22), thresholds (DOM-23), position (`sunPosition(at,
+                 lat, lon)` → azimuth, geometric and apparent elevation, upper edge), crossings (monotonic pieces
+                 cut at the extrema, roots bisected to 1 ms), events (SUN-4/5), text (SUN-8)
+                 Each of geo/, time/ and sun/ has an index.ts: the API the other folders import, not the files
   elevation/     terrarium (DOM-8, ELEV-2), dem-heights (§2), interpolate (bilinear at pixel centres, ≤ 4 tiles),
                  elevation (ElevationService: decoded LRU, in-flight sharing, ELEV-4 parent resampling, ELEV-6)
   horizon/       height-bound (DOM-25), profile (HOR-1, DOM-25), trace (HOR-2..7: bands, exact early termination,
@@ -38,7 +43,9 @@ src/core/        pure: imports only core/; no globals but Math, Intl (explicit z
   overlay/       grid (SHADE-1 rotated cells, gnomonic lines), plan (bands, upwind cut, bundles), sweep (one line
                  range), night (SHADE-5), packed (2 bits), image (north-up Mercator RGBA), reuse (SHADE-14), day
   search/        normalize (SRCH-8/18), photon (SRCH-11), entries (SRCH-12..17), saved-index (SRCH-19), fit-zoom
-  settings/      schema (SET-5 table, SET-19 validation), codec;  text/ numbers (DOM-32/33), panel and debug texts
+  settings/      schema (SET-5 table, SET-19 validation), codec
+  text/          numbers (DOM-32/33: exact rounding of the decimal a number stands for, in BigInt; SRCH-15
+                 distances), panel and debug texts
 src/engine/      engine.ts createEngine(deps): horizon, overlay steps, images, agreement cells; webp.ts (jsquash);
                  protocol.ts (jobs, tile RPC). In a worker in the app, in-process in tests and the case runner
 src/ports/       index.ts (Ports), clock, work, transport, connectivity, visibility, geolocation, storage,
@@ -82,13 +89,13 @@ the Node WASM decoder of §2, and for synthetic terrain `heights: b6Terrain(inpu
 
 | Kind | Code |
 | --- | --- |
-| `sun-position`, `sun-events`, `day-steps` | `core/sun` (noaa, refraction, thresholds, events) on `core/time/day.dayWindow(date, zone)` and `daySteps` |
+| `sun-position`, `sun-events`, `day-steps` | `core/sun` `sunPosition`, `sunEvents` on `core/time` `dayWindow(date, zone)`, and `stepCount` |
 | `sun-periods`, `point-state` | `engine.horizon` (dem or synthetic terrain) or `core/horizon/profile.uniform(horizon_deg)`, then `core/sunshine` periods or state, with `core/sun` or the synthetic sun |
 | `terrarium-decode`, `height-bound` | `core/elevation/terrarium.heightOf`, `core/horizon/height-bound` |
 | `elevation` | `ElevationService.heightAt` (dem; `samples` and synthetic tiles through a decoded-tile source), `tilesFor`, `interpolate.weights` |
 | `horizon` | `engine.horizon(at, { azimuths })`; `eye_m` from its result (HOR-2) |
 | `overlay` | `engine.overlayStep` (all lines, one thread) → cells with sample points and states; `min_point_agreement_percent` by `engine.agreementCells` (2-azimuth tracer, B.7) |
-| `map-scale`, LV95 kinds, `coordinate-text`, `coordinate-search`, `distance` | `core/geo` map-scale, lv95, coord-format, coord-parse, sphere |
+| `map-scale`, LV95 kinds, `coordinate-text`, `coordinate-search`, `distance` | `core/geo` `metresPerPt`, `wgs84ToLv95`/`lv95ToWgs84`/`inLv95Area`, `coordinatesText`, `recogniseCoordinates`, `distanceM` |
 
 The engine samples ground heights through `core/ports/height-field.ts`
 (`sampler(zoom).at(gx, gy)` in global pixel coordinates, `NaN` = missing); the DEM implements it
@@ -499,3 +506,18 @@ e2e`, `playwright test --project=functional --shard=i/4`, 4 jobs); `web-timing` 
   which a slow server alone would show `Loading slowed to spare the free map servers.` whenever 5
   elevation requests are in progress for 2 s. Met by users on slow connections in normal use.
   Reading: only WEB-22's start windows count; NET-5 queueing never shows the notice.
+- **D12 DOM-17, DOM-16, TIME-5.** A date that the zone skips entirely (Pacific/Apia 2011-12-30) has an
+  empty selected day (start = end, no step); a selected time on it moves forward by the gap (DOM-16),
+  so it never becomes the selected date. Rare, no contradiction in normal use. Test:
+  `test/unit/time/time.test.ts` "a date that the zone skips entirely".
+- **D13 SUN-4.** An event is the first whole millisecond on the new side of its threshold, found per
+  monotonic piece of the elevation (cut at its extrema, sampled every 20 min) and bisected; events
+  that the sun only grazes are found too. Tests: `test/unit/sun/events.test.ts`.
+- **D14 MAP-10, SRCH-24, C.1.** swisstopo's two approximate formulas are not exact inverses: a round
+  trip moves a point by up to 4.4 m at the north-west corner of LV95's area of use (< 1 m within 0.3°
+  of Interlaken), more than C.1's "about 0.6 m". Nothing depends on it (SRCH-25 writes the typed
+  values). Test: `test/unit/geo/geo.test.ts` "a round trip through LV95".
+- **D15 SRCH-22.** Only the listed spellings are recognised ("other spellings MAY"): no leading or
+  trailing decimal point, no `−` (U+2212), no `″` written as two apostrophes. Tests:
+  `test/unit/geo/geo.test.ts` "coordinates as search text".
+
