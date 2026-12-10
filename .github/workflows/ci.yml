@@ -140,6 +140,19 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run test:harness
 
+      # Some self-tests of the scenario support code run their helpers in the pinned Chromium
+      # (test/bdd/unit/page-helpers.test.ts), so this job installs it too.
+      - name: Cache the Playwright browsers
+        if: ${{ !cancelled() }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-1.65.1-${{ runner.os }}-chromium
+
+      - name: Install the pinned Chromium
+        if: ${{ !cancelled() }}
+        run: npx playwright install --with-deps chromium
+
       - name: Self-tests of the scenario support code
         if: ${{ !cancelled() }}
         run: npm run test:bdd-support
