@@ -16,6 +16,8 @@
     "bdd:gen": "node ../tools/generate-features.mjs --root .. build/features && bddgen",
     "test:scenarios": "npm run bdd:gen && playwright test --project=functional",
     "test:timing": "npm run bdd:gen && playwright test --project=timing",
+    "test:ref60": "playwright test --config playwright.ref60.config.ts",
+    "test:b9": "vitest run --config vitest.b9.config.ts",
     "test:scenarios:list": "npm run bdd:gen && playwright test --list --reporter=json > ../build/playwright-list.json",
     "test:bdd-support": "vitest run --config vitest.bdd.config.ts"
   },
