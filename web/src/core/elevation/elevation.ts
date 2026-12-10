@@ -39,6 +39,11 @@ export interface ElevationServiceOptions {
   /** Decoded tiles kept, least recently used out. */
   readonly capacity?: number;
   readonly onRead?: (read: TileRead) => void;
+  /**
+   * The bytes of the decoded tiles kept now, after each change of the kept set (a tile kept or
+   * dropped), not at each read: the debug box's `Memory` (DEBUG-5).
+   */
+  readonly onHeldBytes?: (bytes: number) => void;
 }
 
 /** Coarsest zoom that ELEV-4's fallback reaches; a 404 at it or coarser means no data. */
@@ -75,6 +80,8 @@ export class ElevationService {
   private readonly source: DecodedTileSource;
   private readonly capacity: number;
   private readonly onRead: ((read: TileRead) => void) | undefined;
+  private readonly onHeldBytes: ((bytes: number) => void) | undefined;
+  private heldBytes = 0;
   /** Decoded tiles by key text, in least-recently-used order (Map keeps insertion order). */
   private readonly held = new Map<string, TileHeights>();
   private readonly loading = new Map<string, Load>();
@@ -84,6 +91,7 @@ export class ElevationService {
     this.tileSize = options.tileSize ?? TILE_SIZE;
     this.capacity = Math.max(1, options.capacity ?? 64);
     this.onRead = options.onRead;
+    this.onHeldBytes = options.onHeldBytes;
   }
 
   /**
@@ -239,11 +247,16 @@ export class ElevationService {
   }
 
   private keep(text: string, heights: TileHeights): void {
+    const replaced = this.held.get(text);
+    if (replaced !== undefined) this.heldBytes -= replaced.values.byteLength;
     this.held.delete(text);
     this.held.set(text, heights);
+    this.heldBytes += heights.values.byteLength;
     while (this.held.size > this.capacity) {
       const oldest = this.held.keys().next().value as string;
+      this.heldBytes -= (this.held.get(oldest) as TileHeights).values.byteLength;
       this.held.delete(oldest);
     }
+    this.onHeldBytes?.(this.heldBytes);
   }
 }

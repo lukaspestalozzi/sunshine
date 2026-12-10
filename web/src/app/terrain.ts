@@ -28,6 +28,7 @@ import type { HorizonJobArgs, HorizonJobValue } from '../services/workers/jobs';
 import type { WorkerHost } from '../services/workers/host';
 import type { HorizonOutcome, PointTerrain } from './point';
 import type { TileLedger } from './tile-ledger';
+import type { TileMemory } from './tile-memory';
 
 /** ELEV-5: the altitude's DEM zoom. */
 export const ALTITUDE_ZOOM = 12;
@@ -49,6 +50,8 @@ export interface TerrainDeps {
   readonly ledger?: TileLedger;
   /** The debug lines of the crosshair's horizon and sun periods (DEBUG-4, DEBUG-5). */
   readonly debug?: Pick<DebugRecords, 'horizon' | 'horizonTiles' | 'sunPeriods'>;
+  /** Told the bytes of the altitude's decoded tiles, as the part `altitude` (DEBUG-5). */
+  readonly memory?: Pick<TileMemory, 'set'>;
 }
 
 /** The job's need as the host passes it to its tile source: `<purpose>#<epoch>`. */
@@ -114,6 +117,7 @@ export function createTerrain(deps: TerrainDeps): PointTerrain<HorizonProfile> {
       deps.decoder,
     ),
     capacity: ALTITUDE_CAPACITY,
+    ...(deps.memory === undefined ? {} : { onHeldBytes: (bytes: number) => deps.memory?.set('altitude', bytes) }),
   });
 
   function altitude(
