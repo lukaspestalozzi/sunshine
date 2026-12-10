@@ -1,0 +1,25 @@
+/*
+ * The debug box (UI-12, UI-21): a Paper card as wide as its longest line, at most the column, in
+ * the debug typeface; longer lines wrap. It does not scroll: the map screen's layout gives it the
+ * room left and cuts off its lower lines (overflow hidden; the layout controller sets its
+ * `max-height`).
+ */
+
+.debug-box {
+  width: fit-content;
+  max-width: 100%;
+  min-height: 0;
+  overflow: hidden;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-debug);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  box-shadow: var(--floating-shadow);
+}
+
+.debug-line {
+  overflow-wrap: anywhere;
+}
