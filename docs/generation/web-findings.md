@@ -207,3 +207,8 @@ rare gap). Findings are checked by an agent with a fresh context before the repo
 ## STEPS.md 1.1 (completion agent)
 - 49 steps added (202–250), 79 scenarios added; clarifications: placeholder as visible text, inline links joined as drawn, URL-standard address comparison, steps 61/218/219 arm the next write, scroll only when needed, `an adjustable control` = ARIA `slider` on the web, step 103 bounds, sub-pt drags, stated horizons within 0.00015°, step 37's stored tile content, step 130's UI-10 exception, a `{clock}` type for skipped/repeated wall-clock times.
 - Not done: UI-18 wrapped-headline rows (line breaks depend on chosen font sizes); SHADE-12 stop variants for another date, resolution or area (the counter cannot tell days apart).
+
+### STEPS.md 1.1 and the 79 added scenarios (final checker)
+- 16 defects fixed: steps 230 (hatching with smoothed edges on the strip and swatch) and 233 (icons as inline SVG) would have failed a correct site; DOM-2 upper bound 85.0512°; DOM-7 tile widths within ±1 %; OFF-14 percent now `0 %`; STORE-1, WEB-1, AND-7, UI-19 fixes; UI-21 now overflows; tags of MAP-4, UI-38, TIME-5.
+- New D: UI-35/SHADE-8 smoothing of stripe edges is ruled only on the overlay; UI-37 an icon may be a font glyph or the symbol's vector image.
+- Gap: SHADE-12 "stop" on another date, resolution or area (step 241 cannot tell days apart); `the app's notification permission is granted` would merge Android/iOS twins.
