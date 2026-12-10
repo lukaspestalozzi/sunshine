@@ -5,19 +5,20 @@
  * the kind's field names; the engine (../engine) validates the case, serves its tiles, guards the
  * network and compares. The contract is in ../engine/adapter.ts, the fields in ../engine/kinds.ts.
  *
- * No calculation exists yet, so every adapter throws "not implemented" and every case fails,
- * which is right before the app's code is written (SPEC 9.3). The calculations change replaces
- * each stub with a call into `web/src/`.
+ * A kind whose calculation does not exist yet keeps a stub that throws "not implemented", so its
+ * cases fail, which is right before the app's code is written (SPEC 9.3). The calculations change
+ * replaces each stub with a call into `web/src/`.
  */
 import type { AdapterRegistry, KindAdapter } from '../engine/adapter';
 import type { KindName } from '../engine/kinds';
+import { sunPositionAdapter } from './sun';
 
 function notImplemented<K extends KindName>(kind: K): KindAdapter<K> {
   return () => Promise.reject(new Error(`not implemented: no adapter computes the kind ${kind} yet`));
 }
 
 export const adapters: AdapterRegistry = Object.freeze({
-  'sun-position': notImplemented('sun-position'),
+  'sun-position': sunPositionAdapter,
   'sun-events': notImplemented('sun-events'),
   'day-steps': notImplemented('day-steps'),
   'sun-periods': notImplemented('sun-periods'),

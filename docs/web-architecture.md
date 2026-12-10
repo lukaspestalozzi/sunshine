@@ -29,7 +29,9 @@ src/core/        pure: imports only core/; no globals but Math, Intl (explicit z
                  (DOM-13), lv95 (MAP-10, SRCH-24), coord-format (MAP-10), coord-parse (SRCH-22/23)
   time/          zone (instant ↔ wall clock in an explicit zone via Intl.formatToParts, DOM-16), day (DOM-17/19,
                  TIME-13 rounding), text (DOM-18, TIME-2, DOM-33 nearest minute)
-  sun/           noaa (DOM-20, no ΔT), refraction (DOM-21/22), thresholds (DOM-23), events (SUN-4/5, roots < 1 s)
+  sun/           noaa (DOM-20, no ΔT), refraction (DOM-21/22), thresholds (DOM-23), events (SUN-4/5, roots < 1 s);
+                 position: `sunPosition(at, lat, lon)` → azimuth, geometric and apparent elevation, upper edge;
+                 index.ts is the API the other folders import (`core/sun`), not the files
   elevation/     terrarium (DOM-8, ELEV-2), dem-heights (§2), interpolate (bilinear at pixel centres, ≤ 4 tiles),
                  elevation (ElevationService: decoded LRU, in-flight sharing, ELEV-4 parent resampling, ELEV-6)
   horizon/       height-bound (DOM-25), profile (HOR-1, DOM-25), trace (HOR-2..7: bands, exact early termination,

@@ -6,6 +6,7 @@
   "scripts": {
     "test:cases": "vitest run --config vitest.cases.config.ts",
     "test:harness": "vitest run --config vitest.harness.config.ts",
+    "test:unit": "vitest run --config vitest.unit.config.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "devDependencies": {
