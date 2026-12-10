@@ -43,16 +43,22 @@ describe('sphere (DOM-3)', () => {
 
   it('destination goes the given distance along the given initial bearing', () => {
     fc.assert(
-      fc.property(lat, lon, fc.double({ min: 0, max: 359.999, noNaN: true }), fc.double({ min: 5, max: 150_000, noNaN: true }), (la, lo, b, d) => {
-        const from = { lat: la, lon: lo };
-        const to = destination(from, b, d);
-        expect(Math.abs(distanceM(from, to) - d)).toBeLessThan(1e-6 * d + 1e-6);
-        expect(to.lon).toBeGreaterThanOrEqual(-180);
-        expect(to.lon).toBeLessThanOrEqual(180);
-        const back = initialBearingDeg(from, to);
-        const diff = Math.abs(((((back - b) % 360) + 540) % 360) - 180);
-        if (Math.abs(la) < 89) expect(diff).toBeLessThan(1e-6);
-      }),
+      fc.property(
+        lat,
+        lon,
+        fc.double({ min: 0, max: 359.999, noNaN: true }),
+        fc.double({ min: 5, max: 150_000, noNaN: true }),
+        (la, lo, b, d) => {
+          const from = { lat: la, lon: lo };
+          const to = destination(from, b, d);
+          expect(Math.abs(distanceM(from, to) - d)).toBeLessThan(1e-6 * d + 1e-6);
+          expect(to.lon).toBeGreaterThanOrEqual(-180);
+          expect(to.lon).toBeLessThanOrEqual(180);
+          const back = initialBearingDeg(from, to);
+          const diff = Math.abs(((((back - b) % 360) + 540) % 360) - 180);
+          if (Math.abs(la) < 89) expect(diff).toBeLessThan(1e-6);
+        },
+      ),
     );
   });
 });
@@ -98,12 +104,12 @@ describe('LV95 (MAP-10, SRCH-24, REF-72 to REF-76)', () => {
       true,
       true,
     ]);
-    expect([inLv95Area(45.8099, 8), inLv95Area(47.8101, 8), inLv95Area(46.8, 5.9499), inLv95Area(46.8, 10.5001)]).toEqual([
-      false,
-      false,
-      false,
-      false,
-    ]);
+    expect([
+      inLv95Area(45.8099, 8),
+      inLv95Area(47.8101, 8),
+      inLv95Area(46.8, 5.9499),
+      inLv95Area(46.8, 10.5001),
+    ]).toEqual([false, false, false, false]);
     expect(inLv95Area(47.4211, 10.9853)).toBe(false);
   });
 
@@ -118,11 +124,15 @@ describe('LV95 (MAP-10, SRCH-24, REF-72 to REF-76)', () => {
       }),
     );
     fc.assert(
-      fc.property(fc.double({ min: -0.3, max: 0.3, noNaN: true }), fc.double({ min: -0.3, max: 0.3, noNaN: true }), (dla, dlo) => {
-        const [la, lo] = [46.6863 + dla, 7.8632 + dlo];
-        const p = wgs84ToLv95(la, lo);
-        expect(distanceM({ lat: la, lon: lo }, lv95ToWgs84(p.e, p.n))).toBeLessThan(1);
-      }),
+      fc.property(
+        fc.double({ min: -0.3, max: 0.3, noNaN: true }),
+        fc.double({ min: -0.3, max: 0.3, noNaN: true }),
+        (dla, dlo) => {
+          const [la, lo] = [46.6863 + dla, 7.8632 + dlo];
+          const p = wgs84ToLv95(la, lo);
+          expect(distanceM({ lat: la, lon: lo }, lv95ToWgs84(p.e, p.n))).toBeLessThan(1);
+        },
+      ),
     );
   });
 });
@@ -239,13 +249,17 @@ describe('coordinates as search text (SRCH-22 to SRCH-25)', () => {
       }),
     );
     fc.assert(
-      fc.property(fc.double({ min: 45.82, max: 47.8, noNaN: true }), fc.double({ min: 5.96, max: 10.49, noNaN: true }), (la, lo) => {
-        const p = wgs84ToLv95(la, lo);
-        const c = recogniseCoordinates(lv95Text(p.e, p.n));
-        expect(c?.kind).toBe('lv95');
-        // The formulas' round trip (above) and whole metres (≤ 0.71 m).
-        expect(distanceM({ lat: la, lon: lo }, c ?? { lat: NaN, lon: NaN })).toBeLessThan(5.2);
-      }),
+      fc.property(
+        fc.double({ min: 45.82, max: 47.8, noNaN: true }),
+        fc.double({ min: 5.96, max: 10.49, noNaN: true }),
+        (la, lo) => {
+          const p = wgs84ToLv95(la, lo);
+          const c = recogniseCoordinates(lv95Text(p.e, p.n));
+          expect(c?.kind).toBe('lv95');
+          // The formulas' round trip (above) and whole metres (≤ 0.71 m).
+          expect(distanceM({ lat: la, lon: lo }, c ?? { lat: NaN, lon: NaN })).toBeLessThan(5.2);
+        },
+      ),
     );
   });
 });
