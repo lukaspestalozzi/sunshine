@@ -106,7 +106,7 @@ describe('answer rules (STEPS.md 6.2)', () => {
     const w = world([
       { match: { mapTiles: true }, status: 500 },
       { match: { mapTiles: true, key: '13/1/1' }, status: 404 },
-      { match: { mapTiles: true, zooms: [13, 13] }, addHeader: 'Cache-Control: max-age=60' },
+      { match: { mapTiles: true, zooms: [13] }, addHeader: 'Cache-Control: max-age=60' },
     ]);
     expect(await w.get(MAP(13, 1, 1))).toMatchObject({ status: 404 });
     expect(await w.get(MAP(13, 2, 1))).toMatchObject({ status: 500 });

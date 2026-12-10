@@ -29,7 +29,9 @@ describe('PERF-3 sun position and events', () => {
     }
     times.sort((a, b) => a - b);
     const median = times[100] as number;
-    console.log(`PERF-3: median ${median.toFixed(3)} ms, p95 ${(times[190] as number).toFixed(3)} ms, max ${(times[199] as number).toFixed(3)} ms`);
+    console.log(
+      `PERF-3: median ${median.toFixed(3)} ms, p95 ${(times[190] as number).toFixed(3)} ms, max ${(times[199] as number).toFixed(3)} ms`,
+    );
     expect(median).toBeLessThanOrEqual(5);
   });
 });
