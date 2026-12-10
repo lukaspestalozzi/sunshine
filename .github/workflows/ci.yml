@@ -1,0 +1,46 @@
+name: CI
+
+# CI runs on every pull request, whatever its base, on main, and on the branches of a
+# generation (PROJ-11). scripts/verify-local.sh runs the same checks locally, in the same order.
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - 'web-generation-*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  # Validates the OpenSpec specs and changes with the CLI that package.json and
+  # package-lock.json pin (@fission-ai/openspec 2.3.0).
+  specs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install npm 11.21.3
+        run: npm install -g npm@11.21.3
+
+      - name: Install root dependencies
+        run: |
+          npm ci --no-audit --no-fund
+          echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
+
+      - name: Validate OpenSpec specs and changes
+        env:
+          OPENSPEC_TELEMETRY: '0'
+        run: openspec validate --all --strict --no-interactive
