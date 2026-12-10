@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Mutation testing of the pure core (`npm run test:mutation`). Late and informative: it is in
 // neither CI nor the verify script (SPEC 9.5). Incremental, so that an interrupted run goes on.
 export default {

@@ -1,4 +1,3 @@
-// @ts-nocheck
 // The tests that Stryker runs against each mutant (`npm run test:mutation`): the unit config with a
 // longer test timeout, because instrumented code on a shared machine is many times slower, and
 // without the performance tests, whose limits mean nothing there. No test file is changed.
