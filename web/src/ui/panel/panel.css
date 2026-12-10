@@ -42,6 +42,10 @@
 .panel-body {
   flex: 1 1 auto;
   min-height: 0;
+  /* The scrolling box clips at its padding: 8 pt to each side keep the focus rings of the tape and
+     the full-width controls in view (UI-38), with the content where it was. */
+  margin: 0 -8px;
+  padding: 0 8px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
