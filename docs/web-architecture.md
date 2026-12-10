@@ -42,7 +42,9 @@ src/core/        pure: imports only core/; no globals but Math, Intl (explicit z
                  HeightField over the service), ground (the DOM-8 ground height through a HeightField)
   horizon/       height-bound (DOM-25), reach (the steepest slope that terrain up to H can show beyond a distance),
                  profile (HOR-1 0.25° grid; DOM-25 between grid azimuths), trace (HOR-2..7: bands, exact early
-                 termination, gaps; any set of observers and azimuths, so also the 2-azimuth check of B.7)
+                 termination, gaps; any set of observers and azimuths, so also the 2-azimuth check of B.7),
+                 sun-envelope (the sun's upper edges per 0.25° bin over all dates), horizon (a location's
+                 profile: ground, eye, rays, HOR-5's early stop where the sun cannot tell)
   sunshine/      state (DOM-26, PSUN-2), periods (PSUN-6/7), strip (TIME-14/15 from a profile or a day)
   overlay/       resolution (SHADE-1 presets), frame (the sun frame of §7), grid (SHADE-1 cells per line), hull
                  (upper hull of g = h − c·s² and its tangents), step (one instant: plan, tiles, height bounds,
@@ -466,18 +468,34 @@ loaded it, load average 5–8; tiles from `spec/testdata/`, medians):
 | PERF-7 `Normal`, zoom 11 (unpinned tiles count as unavailable) | 128–274 ms | ≤ 500 ms |
 | PERF-7 night step | 8–11 ms alone (10–32 ms beside the case suite) | ≤ 20 ms |
 | PERF-9 `Normal` day, tiles read and decoded on first use | Lauterbrunnen Dec 21 25 s (111 swept steps of 210 ms, 177 night steps), Interlaken Dec 21 28 s, Lauterbrunnen Jun 21 44 s (199 swept) | ≤ 110 s |
-| PERF-18 horizon tiles | Interlaken 45, Lauterbrunnen 21; other point sets 19–48, Rattenberg 57 | ≤ 53 |
-| PERF-18 overlay tiles, zoom 12 | 39–56 | ≤ 70 |
+| PERF-18 altitude and horizon tiles, with HOR-5's early stop | Interlaken 39, Lauterbrunnen 11; every Alpine point set 11–45 (Rattenberg 45, Kleine Scheidegg 36); Rjukan 40 | ≤ 53 |
+| PERF-18 overlay tiles, zoom 12, every step of both reference days | 34–65, the most in twilight | ≤ 70 |
 | SHADE-6 agreement with the point tracer | 99.92–99.97 % (night 100 %); the check takes 13–20 s | ≥ 99.5 % |
 
 The horizon tracer loads tiles as rays reach them: all rays advance until each is finished or
 needs a tile that is not loaded; those tiles are loaded together and the rays resume, and a
 segment of 32 points that crosses into an absent tile is walked point by point with the early
 termination checked first. So no ray reads a tile beyond the point where it stops (planning by
-C.2's sub-bands read 59 tiles at Interlaken in a first version of this code). Rattenberg (T-RAT)
-reads 57 > 53: rays along the Inn valley see low horizons and run to 150 km. HOR-5's yearly sun
-envelope would cut that (C.2 measured 9–45 % fewer tiles cold) but changes the profile at azimuths
-the sun never reaches, which the horizon cases read; not built.
+C.2's sub-bands read 59 tiles at Interlaken in a first version of this code).
+
+**PERF-18 and HOR-5's early stop.** The exact tracer read 57 tiles at Rattenberg (T-RAT), over 53.
+None of them is read for the bilinear margin alone (every tile read holds the own pixel of some
+point), none after a ray's exact stop, and the bands are HOR-4's: rays along the Inn valley see
+horizons of 1–2° and run to 85–150 km (azimuths 49–54° and 231–246°), and rays to the north-west
+to 25–31 km. An exact tracer reads them all. HOR-5 lets a ray stop where the rest of it cannot
+change whether the sun is visible (C.2's "year clamp"), and `core/horizon/horizon.ts` does so in
+an exact form: a ray stops once its running maximum is above every upper edge the sun can have in
+the 0.25° bins on both sides (always blocked) or nothing further can reach the lowest one (never
+blocked); then each bin is checked with both of its rays, a stopped ray's angle taken as anywhere
+between its running maximum and the highest terrain that could follow, and where a sun position
+of the bin falls in between, the stopped rays are traced again to their exact end. So every
+sunshine state of the sun is the full profile's, and no value at an angle the sun reaches at its
+azimuth changes (the horizon cases are at such angles). It reads 5–48 % fewer tiles (Rattenberg
+45) and takes less time. The profile marks such azimuths (`clamped`); a profile for another sun
+(a synthetic or overridden one) is traced in full (`yearClamp` off), and so are the agreement
+check and the overlay. `test/unit/terrain/perf18.test.ts` (in `npm run test:unit`) counts, cold,
+the tiles of a location's altitude and horizon for every point set of B.11, of a new screen's
+overlay at 13 instants of the reference days for both overlay sets, and REF-30's altitude.
 
 ## 8 Storage, search and location in the browser (WEB-10, WEB-13, WEB-14, 3.9, 3.10)
 
@@ -668,29 +686,31 @@ e2e`, `playwright test --project=functional --shard=i/4`, 4 jobs); `web-timing` 
 - **D21 B.7, README 3.10.** `min_point_agreement_percent` traces the two grid azimuths around the
   sun's azimuth (README allows it) and is computed on pinned tiles only: no case asks for it on B.6
   terrain, where rays over plains do not stop early and the check would take minutes per case.
-- **G2 PERF-18.** "In the Alps at the reference setup", checked by "counting the tiles read from the
-  pinned tiles of the point and overlay sets of B.11": whether every point set counts or only the
-  reference places of PERF-1 is open. Reading: the reference places (Interlaken 45, Lauterbrunnen
-  21 tiles). Rattenberg reads 57 (C.2's first implementation: 53); §7 names the lever.
-- **D22 TIME-9, UI-47.** The tape (strip, ticks, hour labels) is drawn on one canvas; the labels are
+- **D22 HOR-5, PERF-18.** Every point set of B.11 in the Alps counts for PERF-18 (B.11: "the point
+  and overlay sets also serve the tile counts of PERF-18"; an earlier reading here, G2, is
+  withdrawn). The app's horizon of the crosshair stops rays early where the sun's visibility
+  cannot depend on the rest (§7), in the exact form that keeps every sunshine state of the app's
+  sun; its yearly envelope takes declinations within ±23.5°. Tests:
+  `test/unit/terrain/year-clamp.test.ts`, `test/unit/terrain/perf18.test.ts`.
+- **D23 TIME-9, UI-47.** The tape (strip, ticks, hour labels) is drawn on one canvas; the labels are
   no DOM text, because a label scrolled to the tape's edge is text cut by its box. The labels are
   `0.75 rem` and grow with the text size, the 70 pt per hour do not; `#time-tape[data-hour-labels]`
   gives them to the tests.
-- **D23 TIME-10.** A tap is a touch within 10 pt and 500 ms of real time. A fling starts at a
+- **D24 TIME-10.** A tap is a touch within 10 pt and 500 ms of real time. A fling starts at a
   release of ≥ 300 pt/s (velocity of the last 80 ms, last move ≤ 50 ms before release), carries
   v × 0.325 s, slows with a cubic ease-out (150 ms to 1.2 s), never turns back and stops on a step;
   a touch on a flinging tape stops it. The tape cancels the browser's own touch gestures
   (`touchstart` default prevented): Chromium otherwise makes a scroll fling of a fast release, and
   the next tap anywhere only stops that fling and makes no click.
-- **D24 PSUN-10, SUN-6, SUN-9.** While any gesture, fling or animation moves the camera (DOM-12),
+- **D25 PSUN-10, SUN-6, SUN-9.** While any gesture, fling or animation moves the camera (DOM-12),
   the state, the headline and the line show `…` and dotted, also for a zoom about the crosshair (the
   scenario "The badge shows … while the map moves" expects it at the first touch). Once the camera
   rests at a location whose complete profile is kept, it shows again without a computation.
-- **D25 UI-18, UI-46.** Each detail cell is one element for assistive technology (`role=group`,
+- **D26 UI-18, UI-46.** Each detail cell is one element for assistive technology (`role=group`,
   named `<label> <value>`); the details toggle is a button named `Show details`/`Hide details` with
   the visible text `Details`.
-- **D26 TIME-5.** The date field offers 1900-01-01 to 2199-12-31 (TIME-5: at least 2000–2100).
-- **D27 TIME-12, UI-46.** The tape's control is a read-only text field with the role `slider`, its
+- **D27 TIME-5.** The date field offers 1900-01-01 to 2199-12-31 (TIME-5: at least 2000–2100).
+- **D28 TIME-12, UI-46.** The tape's control is a read-only text field with the role `slider`, its
   value `HH:mm` (also `aria-valuetext`), laid over the tape without taking touches; the tape around
   it draws the focus ring. Chromium's accessibility tree takes a slider's value text only from a
   field's value, so a `div` slider with `aria-valuetext` reads as its number there.
