@@ -99,3 +99,16 @@ rare gap). Findings are checked by an agent with a fresh context before the repo
 - D OFF-24: going back to the map screen leaves the Settings page; sub-pages not pinned.
 - D OFF-18: which line shows when offline and low on storage at once is not stated (rare).
 - D OFF-5: the order of the two storage lines is not stated.
+
+### android, ios, web (AND, IOS, WEB)
+- G AND-9/UI-2: the Search page opens with the keyboard shown (SRCH-4); Android's back by default only hides the keyboard. Every Android user leaving a search with back meets it. Reading: back does what the back arrow does (one back leaves the page). Pinned by "Back on the Search page returns to the map screen with the keyboard open".
+- D AND-4: permissions mapped to Android names (INTERNET, ACCESS_NETWORK_STATE, ACCESS_FINE/COARSE_LOCATION, POST_NOTIFICATIONS, FOREGROUND_SERVICE, FOREGROUND_SERVICE_DATA_SYNC, RECEIVE_BOOT_COMPLETED, WAKE_LOCK).
+- D AND-5/UI-6: the grey dot after a rotation is a drawing allowance; not pinned.
+- D AND-7/IOS-5: no minimum download rate; scenarios check ≥ 1 elevation request within 2 min and completion within 10 min of a zoom-17 region.
+- D AND-8/IOS-7/WEB-8: background day observed with a night time and delayed zoom 10–11 tiles.
+- D AND-13/WEB-19: text size checked on `#about-version` (≥ 24 pt at 200 % on Android, ≥ 32 pt on the web).
+- D IOS-2: scenarios use `<bundle identifier>`.
+- D IOS-12: Dynamic Type checked through the date/time row.
+- D WEB-11: one wheel notch checked as zoom 12.505 (±0.495); Up/Down arrow positions (46.7113°, 46.6613°) are the writer's own Web Mercator arithmetic.
+- D WEB-22: example 1 adapted (a 4000 × 3000 window hits the 150 limit at launch); example 2 pinned as sent 1.05 s (±0.05 s) after `eig`.
+- D WEB-2: HTTPS from a static host is a manual check.
