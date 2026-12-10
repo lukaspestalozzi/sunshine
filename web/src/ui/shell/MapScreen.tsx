@@ -51,8 +51,9 @@ export function MapScreen({ hidden }: { hidden: boolean }) {
   const { topCard } = useApp();
   return (
     <main class="map-screen" data-testid="map-screen" hidden={hidden}>
-      <div class="map" data-testid="map" tabIndex={0} aria-label="Map" aria-keyshortcuts="+ -" />
-      <SunLine />
+      <div class="map" data-testid="map" tabIndex={0} aria-label="Map" aria-keyshortcuts="+ -">
+        <SunLine />
+      </div>
       <div class="top-column">
         <div class="row-1">
           <SearchPill />

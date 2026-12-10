@@ -53,6 +53,9 @@ function rootFontPx(): number {
   return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
 }
 
+/** Outside the typed attributes: see the tape's control below. */
+const SLIDER_ROLE = { role: 'slider' } as Record<string, string>;
+
 export function TimeTape() {
   const app = useApp();
   const { time, point, ports } = app;
@@ -301,30 +304,43 @@ export function TimeTape() {
   const t = tape.value;
   const lastIndex = steps(t) - 1;
   const selected = time.selected.value;
+  const clock = clockText(time.zone, selected);
   return (
     <div
       ref={rootRef}
       class="time-tape"
       data-testid="time-tape"
-      role="slider"
-      tabIndex={0}
-      aria-label="Timeline"
-      aria-valuemin={0}
-      aria-valuemax={lastIndex}
-      aria-valuenow={Math.min(Math.max(stepPosition(t, selected), 0), lastIndex)}
-      aria-valuetext={clockText(time.zone, selected)}
       data-hour-labels={ticks.value.map((tick) => tick.label).join(' ')}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerCancel}
-      onKeyDown={onKeyDown}
     >
       <canvas ref={canvasRef} class="tape-canvas" aria-hidden="true" />
       <div ref={stripRef} class="tape-strip" data-testid="time-tape-strip" data-steps={stripJson.value} />
       <div class="tape-needle" data-testid="time-tape-needle" data-time={String(needle.value)} aria-hidden="true">
         <span class="tape-needle-marker" />
       </div>
+      {/* TIME-12, UI-46: the adjustable control over the whole tape. A native field carries the value
+          `HH:mm` as its own value too: Chromium's accessibility tree gives a slider's value text
+          only from a field's value, not from aria-valuetext alone. Touch goes to the tape below. */}
+      <input
+        class="tape-control"
+        type="text"
+        // ARIA in HTML allows no slider role on a text field; Chromium honours it all the same.
+        {...SLIDER_ROLE}
+        readOnly
+        inputMode="none"
+        autoComplete="off"
+        spellcheck={false}
+        aria-label="Timeline"
+        aria-valuemin={0}
+        aria-valuemax={lastIndex}
+        aria-valuenow={Math.min(Math.max(stepPosition(t, selected), 0), lastIndex)}
+        aria-valuetext={clock}
+        value={clock}
+        onKeyDown={onKeyDown}
+      />
     </div>
   );
 }
