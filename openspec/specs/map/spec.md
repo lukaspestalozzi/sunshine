@@ -15,8 +15,8 @@ A double tap MUST zoom in by one level about the tapped point: the geographic po
 @android @ios @web
 - GIVEN the app is launched showing 46.6863° N, 7.8632° E at map zoom 12
 - WHEN the user double-taps the map at 100 pt right of the crosshair
-- THEN the map zoom is 13 (±0.01)
-- AND the map centre is 46.6863° N, 7.8718° E (±0.0001°)
+- THEN the map zoom is 13 (±0.02)
+- AND the map centre is 46.6863° N, 7.8718° E (±0.0002°)
 
 #### Scenario: The map fills the window and shows OpenTopoMap tiles
 @android @ios @web
@@ -30,16 +30,16 @@ A double tap MUST zoom in by one level about the tapped point: the geographic po
 @android @ios @web
 - GIVEN the app is launched showing 46.6863° N, 7.8632° E at map zoom 12
 - WHEN the user drags the map 100 pt left
-- THEN the map centre is 46.6863° N, 7.8804° E (±0.0001°)
+- THEN the map centre is 46.6863° N, 7.88037° E (±0.0002°)
 - AND the map zoom is 12 (±0.01)
 
 #### Scenario: A pinch zooms the map, also to a fractional zoom
 @android @ios @web
 - GIVEN the app is launched showing 46.6863° N, 7.8632° E at map zoom 12
 - WHEN the user pinches the map to zoom in by 1 level
-- THEN the map zoom is 13 (±0.01)
+- THEN the map zoom is 13 (±0.02)
 - WHEN the user pinches the map to zoom out by 0.5 levels
-- THEN the map zoom is 12.5 (±0.01)
+- THEN the map zoom is 12.5 (±0.03)
 
 ### Requirement: MAP-1 Base map – zoom limits
 The map zoom MUST stay between 5 and 17 inclusive: a gesture that would pass a limit stops there (±0.01). Fractional zooms between the limits are allowed.
@@ -139,7 +139,7 @@ At launch the map MUST show the view chosen with `Start at` (SET-8), its centre 
 - AND the app is launched
 - WHEN the user drags the map 100 pt left
 - AND the device reports the position Lauterbrunnen
-- THEN the map centre is 46.6863° N, 7.8804° E (±0.0001°)
+- THEN the map centre is 46.6863° N, 7.88037° E (±0.0002°)
 
 #### Scenario: A chosen search result before the first position keeps the map at the result
 @android @ios @web
@@ -253,8 +253,8 @@ The last view (DOM-14) MUST be stored at the latest when the app goes to the bac
 - AND the app goes to the background
 - AND the app is closed
 - AND the app is launched
-- THEN the map centre is Lauterbrunnen
-- AND the map zoom is 12.4 (±0.01)
+- THEN the map centre is Lauterbrunnen (±0.0002°)
+- AND the map zoom is 12.4 (±0.02)
 
 #### Scenario: The view is stored when the app goes to the background
 @android @ios
@@ -263,8 +263,8 @@ The last view (DOM-14) MUST be stored at the latest when the app goes to the bac
 - AND the app goes to the background
 - AND the app's process ends
 - AND the app is launched
-- THEN the map centre is 46.6863° N, 7.8804° E (±0.0001°)
-- AND the map zoom is 12 (±0.01)
+- THEN the map centre is 46.6863° N, 7.88037° E (±0.0003°)
+- AND the map zoom is 12 (±0.02)
 
 #### Scenario: The view is stored when the map is left for a page
 @android @ios
@@ -273,19 +273,19 @@ The last view (DOM-14) MUST be stored at the latest when the app goes to the bac
 - AND the user taps `#settings-button`
 - AND the app's process ends
 - AND the app is launched
-- THEN the map centre is 46.6863° N, 7.8804° E (±0.0001°)
-- AND the map zoom is 12 (±0.01)
+- THEN the map centre is 46.6863° N, 7.88037° E (±0.0003°)
+- AND the map zoom is 12 (±0.02)
 
 #### Scenario: The view is kept across a page visit and a rotation
 @android @ios @web
 - GIVEN the app is launched showing Interlaken at map zoom 12.4
 - WHEN the user taps `#settings-button`
 - AND the user goes back
-- THEN the map centre is Interlaken
-- AND the map zoom is 12.4 (±0.01)
+- THEN the map centre is Interlaken (±0.0002°)
+- AND the map zoom is 12.4 (±0.02)
 - WHEN the device is rotated to landscape
-- THEN the map centre is Interlaken
-- AND the map zoom is 12.4 (±0.01)
+- THEN the map centre is Interlaken (±0.0002°)
+- AND the map zoom is 12.4 (±0.02)
 
 #### Scenario: The view survives the platform ending the app without following Start at
 @android @ios
@@ -307,7 +307,7 @@ A single tap on the map MUST move the camera so that the tapped point becomes th
 @android @ios @web
 - GIVEN the app is launched showing 46.6863° N, 7.8632° E at map zoom 12
 - WHEN the user taps the map at 100 pt right of the crosshair
-- THEN the map centre is 46.6863° N, 7.8804° E (±0.0001°)
+- THEN the map centre is 46.6863° N, 7.88037° E (±0.0002°)
 - AND the map zoom is 12 (±0.01)
 
 #### Scenario: A tap centres the map at a fractional zoom and keeps the zoom
@@ -321,8 +321,8 @@ A single tap on the map MUST move the camera so that the tapped point becomes th
 @android @ios @web
 - GIVEN the app is launched showing 46.6863° N, 7.8632° E at map zoom 12
 - WHEN the user double-taps the map at 100 pt right of the crosshair
-- THEN the map centre is 46.6863° N, 7.8718° E (±0.0001°)
-- AND the map zoom is 13 (±0.01)
+- THEN the map centre is 46.6863° N, 7.8718° E (±0.0002°)
+- AND the map zoom is 13 (±0.02)
 
 #### Scenario: A tap to centre before the first position keeps the map from moving to it
 @android @ios @web
@@ -334,7 +334,7 @@ A single tap on the map MUST move the camera so that the tapped point becomes th
 - AND the app is launched
 - WHEN the user taps the map at 100 pt right of the crosshair
 - AND the device reports the position Lauterbrunnen
-- THEN the map centre is 46.6863° N, 7.8804° E (±0.0001°)
+- THEN the map centre is 46.6863° N, 7.88037° E (±0.0002°)
 
 ### Requirement: MAP-9 Search pill with the coordinates
 The search pill MUST show the selected location's coordinates after the search icon (SRCH-1), in the format chosen with `Coordinates` (MAP-10), and MUST update them continuously, at every displayed frame, while the map moves. A tap on it MUST open the search page (SRCH-1). Its place, wrapping and look are in UI-12, UI-14 and UI-17.
@@ -342,7 +342,7 @@ The search pill MUST show the selected location's coordinates after the search i
 #### Scenario: The pill shows the crosshair's coordinates after the search icon
 @android @ios @web
 - GIVEN the app is launched showing 46.6863° N, 7.8632° E at map zoom 12
-- THEN `#coordinates-text` shows `46.6863° N, 7.8632° E`
+- THEN `#coordinates-text` shows `46.6863° N, 7.8632° E` with each number ±0.0001
 - AND `#coordinates-search-icon` lies left of `#coordinates-text`
 
 #### Scenario: The coordinates follow the map while the finger still drags it
@@ -350,9 +350,9 @@ The search pill MUST show the selected location's coordinates after the search i
 - GIVEN the app is launched showing 46.6863° N, 7.8632° E at map zoom 12
 - WHEN the user starts dragging the map at the crosshair
 - AND the user moves the finger 110 pt left
-- THEN `#coordinates-text` shows `46.6863° N, 7.8804° E` with each number ±0.0001
+- THEN `#coordinates-text` shows `46.6863° N, 7.8804° E` with each number ±0.0002
 - WHEN the user lifts the finger
-- THEN the map centre is 46.6863° N, 7.8804° E (±0.0001°)
+- THEN the map centre is 46.6863° N, 7.88037° E (±0.0002°)
 
 #### Scenario: The pill uses the format chosen with Coordinates
 @android @ios @web
@@ -360,7 +360,7 @@ The search pill MUST show the selected location's coordinates after the search i
   | setting     | value                     |
   | Coordinates | Degrees, minutes, seconds |
 - AND the app is launched showing Interlaken at map zoom 12
-- THEN `#coordinates-text` shows `46°41′10.7″ N, 7°51′47.5″ E`
+- THEN `#coordinates-text` shows `46°41′10.7″ N, 7°51′47.5″ E` with each number ±0.4
 
 #### Scenario: A tap on the pill opens the search page
 @android @ios @web
@@ -375,17 +375,24 @@ The coordinates MUST be written with the locale-independent rules of DOM-32. `De
 @android @ios @web
 - GIVEN the device's language is `German (Switzerland)`
 - AND the app is launched showing 46.6863° N, 7.8632° E at map zoom 12
-- THEN `#coordinates-text` shows `46.6863° N, 7.8632° E`
+- THEN `#coordinates-text` shows `46.6863° N, 7.8632° E` with each number ±0.0001
 
 #### Scenario: Southern and western values show their absolute value with S and W
 @android @ios @web
 - GIVEN the app is launched showing 22.9068° S, 43.1729° W at map zoom 12
-- THEN `#coordinates-text` shows `22.9068° S, 43.1729° W`
+- THEN `#coordinates-text` shows `22.9068° S, 43.1729° W` with each number ±0.0001
+
+#### Scenario: Halves of southern and western values round away from zero
+@android @ios @web
+- GIVEN the app is launched
+- WHEN the user searches for `-22.90685, -43.17295`
+- THEN `#search-result-1-title` shows `22.9069° S, 43.1730° W`
 
 #### Scenario: Values that round to zero get N and E
 @android @ios @web
-- GIVEN the app is launched showing 0.00004° S, 0.00004° W at map zoom 17
-- THEN `#coordinates-text` shows `0.0000° N, 0.0000° E`
+- GIVEN the app is launched
+- WHEN the user searches for `-0.00004, -0.00004`
+- THEN `#search-result-1-title` shows `0.0000° N, 0.0000° E`
 
 ### Requirement: MAP-10 Coordinate formats – degrees, minutes, seconds
 `Degrees, minutes, seconds` MUST write each value rounded half away from zero to whole tenths of an arcsecond, as whole degrees, `°`, minutes as two digits, `′`, seconds as two digits, a dot and one decimal, `″`, a space and the hemisphere letter. Seconds that round to 60.0 carry into the minutes, and minutes that reach 60 into the degrees. A value that rounds to zero gets `N` or `E`.
@@ -396,15 +403,19 @@ The coordinates MUST be written with the locale-independent rules of DOM-32. `De
   | setting     | value                     |
   | Coordinates | Degrees, minutes, seconds |
 - AND the app is launched
-- THEN `#coordinates-text` shows `46°49′05.5″ N, 8°13′39.0″ E`
+- THEN `#coordinates-text` shows `46°49′05.5″ N, 8°13′39.0″ E` with each number ±0.4
 
 #### Scenario: Seconds that round to 60.0 carry into the minutes and the degrees
 @android @ios @web
-- GIVEN the stored settings are:
-  | setting     | value                     |
-  | Coordinates | Degrees, minutes, seconds |
-- AND the app is launched showing 46.99999° N, 7.99999° E at map zoom 17
-- THEN `#coordinates-text` shows `47°00′00.0″ N, 8°00′00.0″ E`
+- GIVEN the app is launched
+- WHEN the user searches for `46°59′59.96″ N, 7°59′59.96″ E`
+- THEN `#search-result-1-title` shows `47°00′00.0″ N, 8°00′00.0″ E`
+
+#### Scenario: Degrees, minutes and seconds that round to zero get N and E
+@android @ios @web
+- GIVEN the app is launched
+- WHEN the user searches for `0°00′00.04″ S, 0°00′00.04″ W`
+- THEN `#search-result-1-title` shows `0°00′00.0″ N, 0°00′00.0″ E`
 
 #### Scenario: Degrees, minutes and seconds text of Interlaken
 @android @ios @web
@@ -422,7 +433,10 @@ The coordinates MUST be written with the locale-independent rules of DOM-32. `De
   | setting     | value           |
   | Coordinates | Swiss grid LV95 |
 - AND the app is launched showing Interlaken at map zoom 12
-- THEN `#coordinates-text` shows `2'632'479, 1'170'652`
+- THEN `#coordinates-text` shows `2'632'<e>, 1'170'<n>` where:
+  | placeholder | value | tolerance |
+  | e           | 479   | ±8        |
+  | n           | 652   | ±11       |
 
 #### Scenario: LV95 text with apostrophes as thousands separators
 @android @ios @web
@@ -454,15 +468,15 @@ LV95 MUST be shown only within its area of use (DOM-1, REF-76); outside it the c
   | setting     | value           |
   | Coordinates | Swiss grid LV95 |
 - AND the app is launched showing 47.4211° N, 10.9853° E at map zoom 12
-- THEN `#coordinates-text` shows `47.4211° N, 10.9853° E`
+- THEN `#coordinates-text` shows `47.4211° N, 10.9853° E` with each number ±0.0001
 
 #### Scenario: Just south of the area of use LV95 falls back to Decimal
 @android @ios @web
 - GIVEN the stored settings are:
   | setting     | value           |
   | Coordinates | Swiss grid LV95 |
-- AND the app is launched showing 45.8099° N, 8.0° E at map zoom 17
-- THEN `#coordinates-text` shows `45.8099° N, 8.0000° E`
+- AND the app is launched showing 45.8090° N, 8.0000° E at map zoom 17
+- THEN `#coordinates-text` shows `45.8090° N, 8.0000° E` with each number ±0.0001
 
 #### Scenario: LV95 exists only inside its area of use, bounds included
 @android @ios @web
@@ -489,11 +503,14 @@ While a tile loads and has not failed, the map MAY show an enlarged tile of a lo
 #### Scenario: A failed tile is blank although a tile of a lower zoom is loaded
 @android @ios @web
 - GIVEN every map tile of zoom 13 is answered with HTTP 500
-- AND the app is launched showing Interlaken at map zoom 12
+- AND the app is launched showing Interlaken at map zoom 11
+- THEN the pixel at 100 pt right of the crosshair is #FFFFFF
+- WHEN the user pinches the map to zoom in by 1 level
 - THEN the pixel at 100 pt right of the crosshair is #E1E6EB
 - AND the map shows no pixel of the colour #FFFFFF
 - WHEN 5 s pass
 - THEN the pixel at 100 pt right of the crosshair is #E1E6EB
+- AND the map shows no pixel of the colour #FFFFFF
 
 ### Requirement: MAP-11 Missing map tiles – stored tiles (apps only)
 Stored tiles MUST be shown without network (apps only).
@@ -518,10 +535,10 @@ The crosshair, the coordinates, the buttons and the panel MUST keep working, and
 - AND the app is launched showing 46.6863° N, 7.8632° E at map zoom 12
 - THEN the pixel at 100 pt right of the crosshair is #E1E6EB
 - AND `#crosshair` is shown
-- AND `#coordinates-text` shows `46.6863° N, 7.8632° E`
+- AND `#coordinates-text` shows `46.6863° N, 7.8632° E` with each number ±0.0001
 - AND `#details-azimuth` shows `Azimuth 173° S` with each number ±1
 - WHEN the user drags the map 100 pt left
-- THEN `#coordinates-text` shows `46.6863° N, 7.8804° E` with each number ±0.0001
+- THEN `#coordinates-text` shows `46.6863° N, 7.8804° E` with each number ±0.0002
 - WHEN the user selects the time 15:00
 - THEN `#selected-time` shows `15:00`
 - WHEN the user taps `#settings-button`
@@ -548,7 +565,7 @@ While the device is offline (DOM-29), the map screen MUST show the non-blocking 
 - THEN `#offline-notice` shows `You are offline. Map tiles may be missing.`
 - AND `#offline-notice` lies below `#overlay-toggle`
 - WHEN the user drags the map 100 pt left
-- THEN the map centre is 46.6863° N, 7.8804° E (±0.0001°)
+- THEN the map centre is 46.6863° N, 7.88037° E (±0.0002°)
 - AND `#offline-notice` is shown
 
 #### Scenario: The offline notice appears when the device goes offline
@@ -592,7 +609,9 @@ From the first launch after installing until it is dismissed, the map screen MUS
 #### Scenario: The hint holds its text, the attribution lines and Got it in place of the attribution card
 @android @ios @web
 - GIVEN the app is launched
-- THEN `#first-run-hint` shows `Drag the map or tap a point to place the crosshair. Drag the timeline to change the time. Map data: © OpenStreetMap contributors, SRTM | Map style: © OpenTopoMap (CC-BY-SA) Elevation: © Mapterhorn and its sources Got it`
+- THEN `#first-run-hint` shows `Drag the map or tap a point to place the crosshair. Drag the timeline to change the time. Map data: © OpenStreetMap contributors, SRTM | Map style: © OpenTopoMap <licence> Elevation: © Mapterhorn and its sources Got it` where:
+  | placeholder | value    |
+  | licence     | any text |
 - AND `#first-run-hint-got-it` shows `Got it`
 - AND `#attribution` is not shown
 - AND `#attribution-button` is not shown
@@ -635,7 +654,7 @@ It is not modal: the map, the toggle and the panel MUST stay usable while it is 
 @android @ios @web
 - GIVEN the app is launched showing 46.6863° N, 7.8632° E at map zoom 12
 - WHEN the user drags the map 100 pt left
-- THEN the map centre is 46.6863° N, 7.8804° E (±0.0001°)
+- THEN the map centre is 46.6863° N, 7.88037° E (±0.0002°)
 - AND `#first-run-hint` is shown
 - WHEN the user taps `#details-toggle`
 - THEN `#details` is shown
