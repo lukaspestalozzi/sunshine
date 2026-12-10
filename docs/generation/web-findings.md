@@ -164,3 +164,10 @@ rare gap). Findings are checked by an agent with a fresh context before the repo
 - Writer's C DOM-31 vs SET-5/SET-15 kept as C (section 2's opening calls such a difference a contradiction); reading: texts in backticks shown as written.
 - Agrees with D SUN-6/SUN-9 (no computed area while `Off`: crosshair's upper edge used).
 - Cross-cutting: MAP-5 lets a launch restore the camera within ±0.0001°, but injected horizons (STEPS 4.3) apply within 0.00001° and several files check exact coordinate texts after a launch. Sent to the completion agent (STEPS) and to the checkers of map, settings, storage, offline-regions.
+
+### map, time-selection, sun-position, my-location (checker)
+- Defects fixed: map 29 (26 a correct app would fail, 2 a wrong app would pass, 1 coverage); my-location 17 (3 correct-app-fails, 6 coverage, 8 tags); time-selection and sun-position none.
+- Main fixes: stacked tolerances after launch + gesture (±0.0002°/±0.0003°, ±0.02 zoom); coordinate texts after a launch with MAP-5's tolerance; MAP-10 edge cases moved to the coordinates entry title; MAP-11 substitute imagery made discriminating; location notices split by platform with `iOS:`/`Web:` requirements.
+- Writer's C TIME-8 vs TIME-10/TIME-11 reclassified D: TIME-10 and TIME-11 say exactly what holds; nothing is left open.
+- Architect's G MAP-12/WEB-22 reclassified D: WEB-22's limits apply "on top of NET-5" and its bullet speaks of its own limits; only WEB-22's start windows count.
+- New D: MAP-5/MAP-10 format edge cases pinned via SRCH-25; LOC-5's re-ask branch cannot happen on iOS (IOS-4); LOC-6/SET-8 `My location` after launch does not move the map; MAP-11 stored map tile assumed white.
