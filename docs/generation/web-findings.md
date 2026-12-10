@@ -81,3 +81,11 @@ rare gap). Findings are checked by an agent with a fresh context before the repo
 - D NET-3/PRIV-1: a Content-Security-Policy meta tag limits connections to the three servers.
 - D LOC-12: F = 30 s on S.
 - D PERF-4: sub-millisecond works timed in batches of 1000.
+
+### map, time-selection, sun-position (MAP, TIME, SUN)
+- C TIME-8 vs TIME-10/TIME-11: TIME-8 says the selected time is the time under the needle; TIME-10 (nearest step during a drag) and TIME-11 (after the last step, shown at the last step) let them differ. Reading: the specific rules apply. Pinned by "A time after the day's last step is shown at the last step's place" and "During a drag the selected time is the step nearest to the needle".
+- D TIME-6/TIME-7: "while `Sun & shade` is shown" read as selected, at any zoom (TIME-13).
+- D TIME-6: `Now` under Sun & shade truncates to the minute, then rounds (12:07:31 → `12:00` with 15-min steps).
+- D SUN-6/SUN-9: the −3.5° threshold read at the crosshair's upper edge; scenarios stay far from −3.5°.
+- D MAP-14 with ABOUT-1: Sun & shade within 5 s of a first launch before any gesture: the 5 s count from the launch; not pinned.
+- D TIME-17: whether night steps count as ready while tiles load is not pinned.
