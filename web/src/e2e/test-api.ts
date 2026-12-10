@@ -121,8 +121,9 @@ export interface WorldAtLaunch {
   };
   storage: {
     refused: boolean; // step 40
-    /** Step 42: the site's data were cleared while the app was closed: a fresh install, also of
-     *  the browser's HTTP cache (`httpCache` is then empty). Applied before the app starts. */
+    /** Step 42: the site's data were cleared while the app was closed: a fresh install. Applied
+     *  before the app starts and before `seed`. The browser's HTTP cache was cleared with it:
+     *  `httpCache` holds only what was cached after the clearing (step 207). */
     clearBeforeLaunch: boolean;
     failNextRemoval: 'saved-places' | null; // step 41
     /** Data to put into the site's storage with the app's own codecs before the app starts,
