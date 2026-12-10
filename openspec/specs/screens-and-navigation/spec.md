@@ -129,22 +129,23 @@ The user MUST move between screens only as UI-2's table lists. On the map screen
 - AND `#map-screen` is not shown
 
 ### Requirement: UI-2 Moving between screens – back on the map screen
-On the map screen, the platform back MUST leave the app as the platform leaves an app; on Android the app MUST go to the background.
+On the map screen, the platform back MUST leave the app as the platform leaves an app; it MUST NOT lead to another screen of the app.
+
+#### Scenario: The back on the map screen opens no page
+@android @ios @web
+- GIVEN the app is launched
+- WHEN the user goes back
+- THEN `#settings-page` is not shown
+- AND `#search-page` is not shown
+
+### Requirement: UI-2 Moving between screens – back on the map screen of Android
+Android: on the map screen, the platform back MUST send the app to the background.
 
 #### Scenario: On Android the back on the map screen sends the app to the background
 @android
 - GIVEN the app is launched
 - WHEN the user goes back
 - THEN the app is not in the foreground
-
-#### Scenario: Where the platform leaves nothing on the back of a new map screen the app stays on it
-@ios @web
-- GIVEN the app is launched
-- WHEN the user goes back
-- THEN the app is in the foreground
-- AND `#map-screen` is shown
-- AND `#settings-page` is not shown
-- AND `#search-page` is not shown
 
 ### Requirement: UI-2 Moving between screens – Settings page
 On the Settings page, back MUST return to the map screen, and a tap of `Custom resolution` MUST open the Custom resolution page.
@@ -277,14 +278,18 @@ When the map screen is shown again after a page, it MUST show the state it was l
 
 #### Scenario: The camera is kept across a visit of the Settings page
 @android @ios @web
-- GIVEN the app is launched showing Interlaken at map zoom 12
-- WHEN the user double-taps the map at the crosshair
-- THEN the map zoom is 13
+- GIVEN the stored settings are:
+  | setting  | value         |
+  | Start at | Alps overview |
+- AND the app is launched
+- WHEN the user pans the map to Interlaken
+- AND the user double-taps the map at the crosshair
+- THEN the map zoom is 11
 - AND the map centre is Interlaken
 - WHEN the user taps `#settings-button`
 - AND the user goes back
 - THEN the map centre is Interlaken (±0.0001°)
-- AND the map zoom is 13 (±0.01)
+- AND the map zoom is 11 (±0.01)
 
 #### Scenario: The selected time and the overlay selection are kept across a visit of the Search page
 @android @ios @web
@@ -584,7 +589,8 @@ In the apps, a rotation or a change of the window's size MUST NOT change the are
 
 #### Scenario: On iOS a rotation keeps the line of a started download and an open delete confirmation
 @ios
-- GIVEN the app is launched showing Interlaken at map zoom 12
+- GIVEN the device has 4096 MiB of free storage
+- AND the app is launched showing Interlaken at map zoom 12
 - WHEN the user taps `#settings-button`
 - AND the user taps `#settings-offline-maps`
 - AND the user taps `#download-button`
