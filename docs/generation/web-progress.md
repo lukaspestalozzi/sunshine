@@ -35,10 +35,10 @@ at each step boundary.
 | # | Step | Agents | State |
 | --- | --- | --- | --- |
 | 1 | Setup with spec-driven-setup | setup | done, merged 7178551 |
-| 2a | `openspec/STEPS.md` and the scenario format | steps author | in progress |
-| 2b | Requirements and scenarios of every rule (TEST-3) | 11 writers by section | next |
+| 2a | `openspec/STEPS.md` and the scenario format | steps author | done, merged 7330545 |
+| 2b | Requirements and scenarios of every rule (TEST-3) | 13 writers by section (branches `specs-<group>`) | in progress |
 | 2c | Scenario check by agents that did not write them | checkers | next |
-| 3 | Harness: generator, scenario check, rule check, lock, report check, manual-check list check, CI lists, case runner, self-tests | harness | next |
+| 3 | Harness: lock and case engine (done, merged 1041a14); generator, scenario check, rule check, report check, manual-check list check, CI lists (branch `harness-checks`, in progress) | harness | in progress |
 | 4 | Web calculations, cases | implementer | – |
 | 5 | Step definitions against test ids | test author | – |
 | 6 | Map, time, sun panel; overlay; location, search, settings, About, debug | implementers | – |
@@ -51,11 +51,12 @@ at each step boundary.
 
 ## In progress
 
-- Step 2a (STEPS.md), harness part 1 (lock check, web case engine; branch `harness-lock-cases`).
+- Step 2b: 13 writers (groups domain-a, domain-b, map-time-sun, terrain, overlay, offline, location, search, settings, ui-a, ui-b, nfr, platforms). Shared brief: /home/user/wt/shared/writer-brief.md (not in the repository). Missing steps they list go to the STEPS.md author, then back to the writers (STEPS.md 7.5).
+- Step 3 part 2: harness checks (branch `harness-checks`).
 
 ## Next
 
-- Step 2b once 1 and 2a are merged.
+- Merge the writers' branches; rule check and strict validation; extend STEPS.md with missing steps; checkers (agents that did not write) per group.
 
 ## Findings log (PROJ-6)
 
