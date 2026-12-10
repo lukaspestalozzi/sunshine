@@ -53,6 +53,7 @@ import {
 } from './limits';
 import type { DateValue, Instant, Point as PointParam, RequestRef, Target, TimeValue } from './params';
 import { decodePng, type Image } from './png';
+import { choosePinch, pinchLayouts, type PinchLayout } from './pinch';
 import { tileBody } from './tile-bodies';
 import { describeInstant, instantAtOffset, uniqueInstantOf, wallOf, type Wall } from './zone';
 
@@ -1006,11 +1007,33 @@ export class ScenarioWorld {
     await this.touch('touchEnd', []);
   }
 
+  /** Which of the points of the layouts a touch (or a wheel) reaches the map at: the element
+   *  hit there is the map or inside it, and the point is inside the window (as step 101 hits). */
+  private async onMapTest(layouts: PinchLayout[]): Promise<(p: XY) => boolean> {
+    const key = (p: XY): string => `${p.x},${p.y}`;
+    const pts = new Map<string, XY>();
+    for (const l of layouts) for (const [a, b] of l.path) for (const p of [a, b]) pts.set(key(p), p);
+    const list = [...pts.values()];
+    const hits = await this.requirePage().evaluate((ps) => {
+      const map = document.querySelector('[data-testid="map"]');
+      return ps.map(({ x, y }) => {
+        if (!map || x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return false;
+        const h = document.elementFromPoint(x, y);
+        return !!h && map.contains(h);
+      });
+    }, list);
+    const result = new Map(list.map((p, i) => [key(p), hits[i]!]));
+    return (p) => result.get(key(p)) === true;
+  }
+
   /** A pinch of scale 2^levels about `c` (step 66): two fingers on a line through `c`, their
-   *  distance growing or shrinking geometrically; a trackpad pinch after step 47. */
+   *  distance growing or shrinking geometrically, both on the map along their whole path; a
+   *  trackpad pinch after step 47, which must lie over the map too. */
   async pinch(c: XY, levels: number): Promise<void> {
     const scale = 2 ** levels;
     if (!this.usesTouch()) {
+      const here = await this.onMapTest([{ axis: '', startHalf: 0, endHalf: 0, path: [[c, c]] }]);
+      if (!here(c)) throw new Error(`the point (${c.x.toFixed(1)}, ${c.y.toFixed(1)}) of the pinch is not on the map`);
       const total = INPUT.trackpadPinchDeltaYPerLnScale * Math.log(scale);
       const page = this.requirePage();
       await page.mouse.move(c.x, c.y);
@@ -1034,25 +1057,14 @@ export class ScenarioWorld {
       }
       return;
     }
-    // Room around the centre inside the window, along the longer free axis.
-    const room = Math.min(c.y - 1, this.dev.height - c.y - 1);
-    const maxHalf = Math.min(room, 200);
-    const startHalf = scale >= 1 ? maxHalf / scale : maxHalf;
-    const endHalf = startHalf * scale;
-    if (Math.min(startHalf, endHalf) < 10)
-      throw new Error(`no room for a pinch of scale ${scale} about (${c.x}, ${c.y})`);
-    const steps = 20;
-    await this.touch('touchStart', [
-      { x: c.x, y: c.y - startHalf },
-      { x: c.x, y: c.y + startHalf },
-    ]);
-    for (let i = 1; i <= steps; i += 1) {
-      const half = startHalf * scale ** (i / steps);
+    // Both fingers stay on the map along their whole path: floating elements take touches (UI-11).
+    const chosen = choosePinch(c, scale, await this.onMapTest(pinchLayouts(c, scale)));
+    if ('reason' in chosen) throw new Error(chosen.reason);
+    const { path } = chosen.layout;
+    await this.touch('touchStart', path[0]!);
+    for (let i = 1; i < path.length; i += 1) {
       await sleep(GESTURE.moveIntervalMs * 2);
-      await this.touch('touchMove', [
-        { x: c.x, y: c.y - half },
-        { x: c.x, y: c.y + half },
-      ]);
+      await this.touch('touchMove', path[i]!);
     }
     await sleep(Math.max(GESTURE.holdBeforeReleaseMs, INPUT.dragHoldBeforeReleaseMs));
     await this.touch('touchEnd', []);

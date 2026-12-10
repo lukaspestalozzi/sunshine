@@ -309,6 +309,25 @@ export function parseTolerance(text: string): Tolerance {
   return { value, unit: m[2]!.trim() as ToleranceUnit, text };
 }
 
+/**
+ * The absolute tolerance of a step's `{tolerance}` for one expected value (STEPS.md 3.2): `(±{n}
+ * {unit})` in the unit of the value, or `(±{n} %)` relative to the expected value; the default
+ * applies when none is written. Any other unit is rejected with the reason.
+ * @param unit the unit the step's value is in ('' for a value without one, such as a zoom)
+ */
+export function absoluteTolerance(
+  tol: Tolerance | undefined,
+  expected: number,
+  unit: ToleranceUnit,
+  dflt: number,
+  what: string,
+): number {
+  if (!tol) return dflt;
+  if (tol.unit === unit) return tol.value;
+  if (tol.unit === '%') return (Math.abs(expected) * tol.value) / 100;
+  throw new Error(`${what} takes a tolerance in ${unit === '' ? 'no unit' : unit} or %, not ${tol.text}`);
+}
+
 export type Point =
   | { kind: 'crosshair' }
   | { kind: 'offset'; dx: number; dy: number }

@@ -12,14 +12,16 @@
  */
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { useApp } from '../context';
-import { MapView } from '../map/MapView';
-import { LayoutController } from './layout-controller';
-import './map-screen.css';
+import { DebugBox } from '../debug/DebugBox';
 import { LocationButton } from '../location/LocationButton';
 import { LocationNotice } from '../location/LocationNotice';
 import { PositionMarks } from '../location/PositionMarks';
-import { DebugBox, OverlayToggle, StatusCard, SunPanel } from './placeholders';
-import { MapNotice, SearchPill, SettingsButton } from './SearchPill';
+import { MapView } from '../map/MapView';
+import { SearchPill } from '../search/SearchPill';
+import { LayoutController } from './layout-controller';
+import './map-screen.css';
+import { OverlayToggle, StatusCard, SunPanel } from './placeholders';
+import { MapNotice, SettingsButton } from './SearchPill';
 import { AttributionButton, AttributionCard, FirstRunHint } from './TopCard';
 
 function TopCard() {

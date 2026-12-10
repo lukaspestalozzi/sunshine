@@ -138,8 +138,20 @@ export function pageHelpers() {
     const r = e.getBoundingClientRect();
     return { x: r.x, y: r.y, width: r.width, height: r.height };
   };
-  const marked = (el: Element, attr: string): Element =>
-    el.hasAttribute(attr) ? el : (el.querySelector(`[${attr}]`) ?? el);
+  /**
+   * The element that a bounds marker (BOUNDS_MARKER of the contract) names for `el`: `el` itself
+   * when it carries the marker; else the first marked descendant that belongs to `el`, that is,
+   * with no other test-id element between it and `el` (a marker inside another test-id element
+   * measures that element); else `el`. A wrapper's marker thus never takes the bounds of a
+   * control that has a test id of its own.
+   */
+  const marked = (el: Element, attr: string): Element => {
+    if (el.hasAttribute(attr)) return el;
+    for (const d of el.querySelectorAll(`[${attr}]`)) {
+      if (d.closest('[data-testid]') === el) return d;
+    }
+    return el;
+  };
 
   /** Visible bounds (6.11, BOUNDS_MARKER of the contract). */
   const visibleBounds = (el: Element): Box => box(marked(el, 'data-visible-bounds'));
@@ -400,7 +412,7 @@ export function pageHelpers() {
   /** What an element paints beyond its visible bounds: its box shadows (offset, blur, spread)
    *  and drop-shadow filters widen the box it covers (6.12: pixels under a floating element). */
   const paintBox = (el: Element): Box => {
-    const target = el.hasAttribute('data-visible-bounds') ? el : (el.querySelector('[data-visible-bounds]') ?? el);
+    const target = marked(el, 'data-visible-bounds');
     const b = box(target);
     let [l, t, r, btm] = [0, 0, 0, 0];
     for (const e of new Set([target, el])) {
@@ -588,6 +600,7 @@ export function pageHelpers() {
     lines,
     wrappedLines,
     box,
+    marked,
     visibleBounds,
     touchBox,
     operated,

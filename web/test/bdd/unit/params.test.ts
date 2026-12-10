@@ -3,6 +3,7 @@
 import { describe, expect, test } from 'vitest';
 import { escapeLiteral, expand } from '../support/expand';
 import {
+  absoluteTolerance,
   countHolds,
   paramType,
   parseAccuracy,
@@ -167,5 +168,25 @@ describe('expansion of patterns (STEPS.md 3.1)', () => {
   test('words of an alternative in an absent optional part do not repeat an expression', () => {
     const ex = expand('{count} {request-kind} has/have been sent( between {instant} and {instant})');
     expect(ex).toHaveLength(4);
+  });
+});
+
+describe('{tolerance} of a step (STEPS.md 3.2)', () => {
+  const tol = (t: string) => parseTolerance(t);
+  test('the unit of the value, or % of the expected value, or the default', () => {
+    expect(absoluteTolerance(undefined, 256, 'pt', 0.5, 'a width')).toBe(0.5);
+    expect(absoluteTolerance(tol('(±2 pt)'), 256, 'pt', 0.5, 'a width')).toBe(2);
+    expect(absoluteTolerance(tol('(±1 %)'), 256, 'pt', 0.5, 'a width')).toBeCloseTo(2.56, 12);
+    expect(absoluteTolerance(tol('(±1 %)'), 512, 'pt', 0.5, 'a width')).toBeCloseTo(5.12, 12);
+    expect(absoluteTolerance(tol('(±10 %)'), -50, '°', 1, 'an angle')).toBe(5);
+    expect(absoluteTolerance(tol('(±0.05)'), 12.5, '', 0.01, 'a map zoom')).toBe(0.05);
+    expect(absoluteTolerance(tol('(±1 %)'), 12.5, '', 0.01, 'a map zoom')).toBeCloseTo(0.125, 12);
+  });
+  test('another unit is rejected with the reason', () => {
+    expect(() => absoluteTolerance(tol('(±1 m)'), 256, 'pt', 0.5, 'a width')).toThrow(
+      /a width takes a tolerance in pt or %/,
+    );
+    expect(() => absoluteTolerance(tol('(±1 pt)'), 12, '', 0.01, 'a map zoom')).toThrow(/no unit or %/);
+    expect(() => absoluteTolerance(tol('(±2 per channel)'), 12, '°', 1, 'an angle')).toThrow(/°/);
   });
 });

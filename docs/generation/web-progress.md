@@ -50,36 +50,36 @@ at each step boundary.
 - **Scenarios final at b01fd42** (after the last check): 701 requirements, 1936 scenarios (1889 automated: android 1650, ios 1589, web 1544; 47 manual checks; 239 case scenarios). App code starts after this commit (9.3 point 2); from here the run changes no scenario of `openspec/specs/` and no step of STEPS.md 1.1, and may only add scenarios of its own.
 - Step 1: scaffold (OpenSpec 2.3.0, CI `specs` job, `scripts/verify-local.sh`, hook, CLAUDE.md, roadmap). OpenSpec 2.3.0 facts: strict validation rejects requirement text > 500 chars and a proposal "Why" > 1000 chars; `skip_specs: true` in a change's `.openspec.yaml` works.
 
-## In progress (state at 18:45 UTC)
+## In progress (state at 19:30 UTC)
+
+The container restarted at 19:19 UTC (files kept, processes lost); agents were resumed.
 
 Running agents (each in /home/user/wt/<branch>; ids in /tmp/claude-0/s/192040648349/scratchpad/agents.md):
 
-- Wave 1 of features: `web-map` (ports 47200–47299: renderer, camera, gestures, crosshair, layout of
-  4.2, attribution card), `web-time-panel` (47300–47399: chips, tape, dialogs, sun panel, altitude,
-  horizon and headline wiring, sun line), `web-search-settings` (47400–47499: Search, Settings, Custom
-  resolution, About, debug box, search pill). Told at 18:20 to merge web-generation-2 (step
-  definitions merged at a7c624d) and run their scenarios.
-- `web-ci` (47500–47599): CI jobs web, cases, scenarios (4 shards), timing, report, static-files
-  artifact; verify-local.sh; trust-critical list.
+- `web-time-panel` (47300–47399): chips, tape, dialogs, sun panel, altitude, horizon and headline
+  wiring, sun line; also built the DEM tile service and the engine worker (`services/tiles/dem-bytes.ts`,
+  `services/workers/engine.worker.ts`, `start.ts`, `app/terrain.ts`).
+- `web-search-settings` (47400–47499): Search, Settings, Custom resolution, About, debug box.
+- `web-calc-terrain` Part B (47600–47699): the overlay feature (3.7), extending web-time-panel's
+  worker after that merges.
+- `web-bdd-fixes` (47700–47799): step definition defects (pinch on floating elements, `%` tolerances,
+  bounds markers); collects further definition defects.
+- `web-location` (47800–47899): My location (3.9).
 
-Done in code and merged: `web-calc-sun` (34/34 cases of its kinds), `web-app-infra` (385cd7c: builds,
-lint, clock S, idle, network, storage, workers, shell, e2e world, test API), `web-step-definitions`
-(1dd9c58: 217 definitions, bddgen 0 missing; 202 of 1527 functional scenarios passed on the bare
-shell), `web-calc-terrain` (elevation, horizon, point sunshine, overlay core; 96/96 cases with the sun
-kinds; decisions D19–D21 in docs/web-architecture.md section 11).
+Merged: web-calc-sun, web-app-infra, web-step-definitions, web-calc-terrain (core and PERF-18 fix
+98025d6), web-ci (CI jobs web, cases, scenarios ×4, timing, report; first run 48617683880: the report is
+complete, 1640 of 1640 entries), web-map (46eb3d4).
 
 ## Next
 
-1. `web-calc-terrain` again: Rattenberg's horizon reads 57 tiles, over PERF-18's 53 (every point set
-   counts); add the PERF-18 tile-count test over all point and overlay sets of B.11; then the overlay
-   feature (3.7): engine wired to the workers, day manager, kept days, reuse after a pan, resolution;
-   once the map is merged, its drawing, status card, strip and legend.
-2. Merge wave 1 as each delivers; then wave 2: my location (3.9); remaining states of 4.4–4.6.
-3. Push and watch the first CI run with the web jobs.
-4. Full suite in CI, fix rounds, stability (9.6), REF-60 at Interlaken in the app headline, fresh-context
+1. Merge web-time-panel, web-search-settings, web-bdd-fixes as they deliver; tell web-calc-terrain when
+   the worker is merged. Then wave 3: the remaining states of 4.4–4.6 and whatever the full CI run shows.
+2. Full suite in CI, fix rounds, stability (9.6), REF-60 at Interlaken in the app headline, fresh-context
    review, PROJ-12 documents (docs index, implementation-overview.md, trust-critical-files.md,
    manual-checks.md), extra cases if any (spec/extra-cases + second-agent check), B.9 smoke test,
    mutation testing in the background, findings check by a fresh agent, report (9.5), pull request.
+3. Run `./scripts/verify-local.sh --no-browser` before every push (a push once skipped it and CI failed
+   on the manual-check list).
 
 ## Findings log (PROJ-6)
 

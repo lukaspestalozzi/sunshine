@@ -2,8 +2,8 @@
  * Placeholders of the parts of the map screen that other features fill, each with its test ids
  * (UI-49), its drawn states (UI-54) and about its reference size (C.7), so that the frame's layout
  * holds them in their places: the overlay toggle with its segments (a working toggle of
- * `app.overlay`), the status card with its legend, the debug box and the information panel with its
- * chips, badge, headline, tape and footer. Each feature replaces its own.
+ * `app.overlay`), the status card with its legend and the information panel with its chips, badge,
+ * headline, tape and footer. Each feature replaces its own.
  */
 import { useApp } from '../context';
 
@@ -45,25 +45,6 @@ export function StatusCard() {
           Unknown
         </span>
       </div>
-    </div>
-  );
-}
-
-/** UI-21: the debug box while a debug switch is on, one line per value. */
-export function DebugBox() {
-  const { settings } = useApp();
-  const s = settings.value;
-  const lines: string[] = [];
-  if (s.debugTimings) lines.push('Horizon –', 'Sun periods –', 'Grid –', 'Day –');
-  if (s.debugTiles) lines.push('Horizon tiles –', 'Grid tiles –');
-  if (s.debugDayState) lines.push('Day –');
-  if (s.debugAgreement) lines.push('Agreement –');
-  if (lines.length === 0) return null;
-  return (
-    <div class="debug-box" data-testid="debug-box">
-      {lines.map((line, i) => (
-        <span key={i}>{line}</span>
-      ))}
     </div>
   );
 }

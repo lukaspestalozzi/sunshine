@@ -7,6 +7,8 @@ import { computed, signal } from '@preact/signals';
 import type { ReadonlySignal, Signal } from '@preact/signals';
 import type { Settings } from '../core/settings/schema';
 import type { Ports } from '../ports';
+import type { DebugRecords } from '../services/debug/records';
+import { createDebugRecords } from '../services/debug/records';
 import type { NetworkService } from '../services/net/network';
 import { createNetworkService } from '../services/net/network';
 import { openSettingsStore } from '../services/storage/settings-store';
@@ -14,12 +16,15 @@ import type { TopCard } from './attribution';
 import { createTopCard } from './attribution';
 import type { CameraView } from './camera';
 import { startView, storedView } from './camera';
+import { keepScreenOn } from './keep-screen-on';
 import type { Location } from './location';
 import { createLocation } from './location';
 import type { MapState } from './map';
 import { createMapState } from './map';
 import type { Navigation } from './navigation';
 import { createNavigation } from './navigation';
+import type { SearchFeature } from './search';
+import { createSearchFeature } from './search';
 
 export type OverlaySelection = 'off' | 'sun-shade';
 
@@ -49,6 +54,10 @@ export interface App {
   readonly visible: ReadonlySignal<boolean>;
   /** MAP-12, WEB-22. */
   readonly slowed: ReadonlySignal<boolean>;
+  /** DEBUG-3: the latest value of each debug line, recorded where it arises. */
+  readonly debug: DebugRecords;
+  /** 3.10: saved places, the Search page's sessions and choosing a result. */
+  readonly search: SearchFeature;
   /** My location (3.9): the button, the position dot, the notices, access for SET-8's note. */
   readonly location: Location;
 }
@@ -87,6 +96,13 @@ export function createApp(ports: Ports): App {
     if (!isVisible && navigation.stack.peek().length === 0) keepLastView();
   });
 
+  // SET-7: the wake lock while the switch is on, the map screen is in front and the page is visible.
+  keepScreenOn({
+    wakeLock: ports.wakeLock,
+    work: ports.work,
+    wanted: computed(() => settings.value.keepScreenOn && navigation.stack.value.length === 0 && visible.value),
+  });
+
   const topCard = createTopCard({
     clock: ports.clock,
     hintDismissed: computed(() => settings.value.hintDismissed),
@@ -101,6 +117,16 @@ export function createApp(ports: Ports): App {
     onUserAction: () => topCard.mapGesture(),
     onRestAfterMove: keepLastView,
     initialSize: { width: 0, height: 0 },
+  });
+
+  const search = createSearchFeature({
+    clock: ports.clock,
+    places: ports.storage.places,
+    network,
+    settings,
+    online,
+    map,
+    navigation,
   });
 
   const location = createLocation({
@@ -131,6 +157,8 @@ export function createApp(ports: Ports): App {
     online,
     visible,
     slowed,
+    debug: createDebugRecords(),
+    search,
     location,
   };
 }

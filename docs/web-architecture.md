@@ -50,7 +50,8 @@ src/core/        pure: imports only core/; no globals but Math, Intl (explicit z
                  (upper hull of g = h − c·s² and its tangents), step (one instant: plan, tiles, height bounds,
                  SHADE-5 night, upwind cut, bands, sweep), agreement (the SHADE-6 check by the point tracer);
                  still to come: packed (2 bits), image (north-up Mercator RGBA), reuse (SHADE-14), day
-  search/        normalize (SRCH-8/18), photon (SRCH-11), entries (SRCH-12..17), saved-index (SRCH-19), fit-zoom
+  search/        text (SRCH-8 normalized text, SRCH-18 folding and matching), photon (SRCH-8 request, SRCH-11
+                 answer), entries (SRCH-12..17, SRCH-19, SRCH-25), saved-index (SRCH-19/21 in memory), fit-zoom (SRCH-28)
   settings/      schema (SET-5 table, SET-19 validation, DOM-14 last view), codec (the stored document), labels
                  (the Settings page's labels and values, also the seed rows of step 33)
   text/          numbers (DOM-32/33: exact rounding of the decimal a number stands for, in BigInt; SRCH-15
@@ -71,18 +72,25 @@ src/services/    main thread, environment-free given Ports (unit-tested in Node 
                  NET-10 failure memory per need epoch), map-tiles (needed set, back-off NET-10, MAP-11)
   workers/       host (one engine worker: jobs by priority, cancellation, tile RPC; F and B are two hosts),
                  engine.worker.ts
-  storage/       settings-store (SET-17..19); location (LOC-2/3, WEB-13); search (SRCH-5)
+  storage/       settings-store (SET-17..19); location (LOC-2/3, WEB-13)
+  search/        saved-search (SRCH-20/21/29, WEB-10: the places store and the index in memory), search-session
+                 (SRCH-5/6/17/21: one opening of the Search page, its pause, request and notices)
+  debug/         records (DEBUG-3: one signal per debug value; each part records its own, the debug box reads)
 src/app/         state (signals) and controllers: app.ts (the launch's state, UI-8, SET-17), start.tsx (mounts it,
                  hands the shell's handles to the probe), navigation (UI-2, WEB-9), camera (view arithmetic: pan,
                  zoom about a point, limits, projection, MAP-5 start view), map (size, rest DOM-12, user moves
                  MAP-5, overlay painter slot),
                  attribution (the top card: MAP-14, ABOUT-1, UI-50), altitude (ELEV-7/11), horizon (HOR-10,
-                 4 profiles), overlay (SHADE-11..15 day manager, kept days), notices
+                 4 profiles), overlay (SHADE-11..15 day manager, kept days), notices, search (the launch's saved
+                 places, sessions, choosing SRCH-27/28 by `map.jumpTo`, a move by the user for MAP-5),
+                 keep-screen-on (SET-7), coordinates (SET-6 format of the pill)
 src/ui/          App.tsx (map screen and page stack), scheduling (Preact effects as work), shell/ (map screen and
-                 its slots, layout-controller, search pill, top card, placeholders of other features' parts),
-                 map/ (MapView, tile-grid, renderer, gestures, interaction: wheel and keys), panel/ (chips, badge,
-                 headline, tape, footer, details), pages/, dialogs/, layout (UI-13/14/17 arithmetic), motion
-                 (real-time motions on rAF), icons/,
+                 its slots, layout-controller, Settings button and map notice, top card, placeholders of other
+                 features' parts), map/ (MapView, tile-grid, renderer, gestures, interaction: wheel and keys),
+                 panel/ (chips, badge, headline, tape, footer, details), pages/ (frame; re-exports the pages),
+                 search/ (pill, Search page), settings/ (Settings and Custom resolution pages, choice dialog,
+                 About), debug/ (debug box), dialogs/, layout (UI-13/14/17 arithmetic), motion (real-time
+                 motions on rAF), icons/,
                  styles.css (UI-33 tokens, safe-area insets)
 src/main.ts      imports fonts and styles, `startApp(await createPorts())`: reads settings synchronously, builds
                  services from `#ports`, mounts the map screen
@@ -535,7 +543,13 @@ per launch in the background (PERF-14: 20 000 places ≈ 4 MB, C.5). Failure mod
 **Search (SRCH-5..8).** The pause of SRCH-5 is 300 ms of S; each change aborts the previous request
 (AbortController through the network service; a held request is dropped unsent, WEB-22). Photon's
 URL is built exactly as SRCH-8; no custom headers (NET-2); answer complete within 10 s of S (NET-6);
-JSON parse error = unreadable answer = failed (NET-9).
+JSON parse error = unreadable answer = failed (NET-9). A session lives as long as one opening of the
+page and works on the area taken at the pill's tap (UI-4: centre, zoom and the map's size); choosing
+calls `map.jumpTo(view, true)` before `history.back()`, so the map's first frame is at the result
+without a motion (SRCH-27) and the jump counts as the user's move (MAP-5). The
+pill's tap focuses a stand-in field so that phones open the keyboard, which the page's field then
+takes over (WEB-14). The saved data are loaded once in the background; a save adds to memory only
+when the store kept it (WEB-10).
 
 **Location (WEB-13).** `navigator.permissions.query({name: 'geolocation'})` at launch, at each tap
 and on return to the foreground (LOC-7): `granted` → start `watchPosition({enableHighAccuracy: true,
@@ -730,3 +744,32 @@ e2e`, `playwright test --project=functional --shard=i/4`, 4 jobs); `web-timing` 
 - **D27 UI-14, UI-17.** "One line of its content" of a card that gives way is its first text line
   with the card's own bottom padding; the panel's minimum is its pinned first row plus 24 pt.
   Tests: `test/unit/map/layout.test.ts` (C.7's reference layout).
+- **D28 SRCH-16, SRCH-20.** Merge radius 250 m (C.5). Results that SRCH-11 leaves out (no name and
+  no street, beyond the latitude limit) are not saved: "every result" read as every result the
+  search uses. Tests: `test/unit/search/entries.test.ts`, `search-session.test.ts`.
+- **D29 DEBUG-3, DEBUG-5, DEBUG-6.** Durations below 10 ms with one decimal (rounded down), below
+  1 s in whole ms (down), from 1 s in s with one decimal (half up); memory in whole MiB (half up);
+  `Cache <n> day(s)[, <m> MiB]`. Test: `test/unit/debug/debug-lines.test.ts`.
+- **D30 SET-8, WEB-13.** The note shows while `My location` is selected and the permission reads
+  `prompt` or `denied`; where the browser cannot tell (`unknown`) no note is shown. Selecting `My
+  location` without `granted` calls `getCurrentPosition({maximumAge: Infinity, timeout: 0})`, whose
+  answer is ignored (the map does not move, LOC-6).
+- **D31 SET-3, WEB-11.** In a choice dialog a tap applies at once; with the keyboard the arrow keys
+  only move the mark (browsers click radios on arrow keys) and Enter or Space applies.
+- **D32 UI-36, STEPS step 136.** The text roles of the pages: headings 20 pt bold, body text
+  (labels, About lines, result titles, the search field, dialog texts) 18 pt, secondary text
+  (values, notes, second lines, distances, notices) 17 pt in Slate, on lines of 24 pt; sizes that
+  also suit reading outdoors. Step 136 takes the most frequent colour of an element's
+  non-background pixels as its foreground; with `text-rendering: geometricPrecision` (C.7)
+  antialiased text of 14 to 16 pt often has more pixels of one lighter shade than of its own colour
+  (measured in Chromium 1255: Slate won for 6 to 8 of 13 sample texts at 14 pt and 11 to 13 at
+  16 pt; on the Search page `Eiger` in Ink at 16 pt lost 25 to 26 and 6 of 7 distances at 16 pt
+  lost), and from 17 pt it won for every text measured. Whole-pt line heights keep glyphs on whole
+  pixels vertically. Other secondary texts of the website (the panel's values, the progress) need
+  17 pt too for step 136, and keep each role one size (UI-36).
+- **D33 UI-38, UI-45.** The settings switch is the native checkbox with the role `switch`, drawn by
+  its own `appearance: none` box in a 56 × 48 pt touch box: an input made transparent over drawn
+  parts has no rendered control for the definitions to operate. The pages' controls have a
+  `scroll-margin` of 24 pt, so that a control focused at the edge of a scrolling page is scrolled
+  into view with its touch box and focus ring, not only its own box (`focus()` scrolls just far
+  enough to show the element).
