@@ -10,16 +10,22 @@ change after `add-specs` changes no spec: its `.openspec.yaml` sets `skip_specs:
 
 | # | Change | Capabilities | Scope | Open decisions | Status |
 |---|--------|--------------|-------|----------------|--------|
-| 1 | `add-specs` | not named yet: one or more per area of the spec, created here | The requirements and scenarios of every rule of sections 1–8 and Appendix A, for all three platforms (TEST-2, TEST-3), and `openspec/STEPS.md`, the one step vocabulary (TEST-1). Pass strict validation; checked by agents that did not write them (9.3). | How the rules are split into capabilities. | planned |
-| 2 | `add-test-harness` | none (`skip_specs: true`) | The generator of runnable scenario copies, the scenario check (TEST-1), the rule check (TEST-2), the lock (TEST-5), the report check (TEST-7), the check of the manual-checks list (TEST-8), the CI lists of trust-critical files and of changed scenarios (9.3), the web case runner (TEST-4), and self-tests that show each check failing when it should (9.3). | The form of the runnable copies and of the test report that the report check reads. | planned |
-| 3 | `web-calculations` | none (`skip_specs: true`) | The website's calculations of spec section 2, 3.2–3.6 and the coordinates of 3.10, run against their cases (TEST-4). | none named | planned |
-| 4 | `web-step-definitions` | none (`skip_specs: true`) | The website's definitions of the steps of `openspec/STEPS.md`. | none named | planned |
-| 5 | `web-map-and-time` | none (`skip_specs: true`) | Spec 3.1–3.6 and section 4: the map, time selection, sun position, elevation, terrain horizon and sunshine at a point, in the user interface. | none named | planned |
-| 6 | `web-overlay` | none (`skip_specs: true`) | Spec 3.7: the sun and shade overlay. | none named | planned |
-| 7 | `web-location-search-settings` | none (`skip_specs: true`) | Spec 3.9–3.11: my location, place search, settings, About and debug info. | none named | planned |
-| 8 | `web-review-and-docs` | none (`skip_specs: true`) | A review of the website, and the documents of PROJ-12 for it. | none named | planned |
+| 1 | `add-specs` | not named yet: one or more per area of the spec, created here | The requirements and scenarios of every rule of sections 1–8 and Appendix A, for all three platforms (TEST-2, TEST-3), and `openspec/STEPS.md`, the one step vocabulary (TEST-1). Pass strict validation; checked by agents that did not write them (9.3). | How the rules are split into capabilities. | done, archived as `openspec/changes/archive/2026-12-10-add-specs` |
+| 2 | `add-test-harness` | none (`skip_specs: true`) | The generator of runnable scenario copies, the scenario check (TEST-1), the rule check (TEST-2), the lock (TEST-5), the report check (TEST-7), the check of the manual-checks list (TEST-8), the CI lists of trust-critical files and of changed scenarios (9.3), the web case runner (TEST-4), and self-tests that show each check failing when it should (9.3). | The form of the runnable copies and of the test report that the report check reads. | done, archived as `openspec/changes/archive/2026-12-10-add-test-harness` |
+| 3 | `web-calculations` | none (`skip_specs: true`) | The website's calculations of spec section 2, 3.2–3.6 and the coordinates of 3.10, run against their cases (TEST-4). | none named | done, archived as `openspec/changes/archive/2026-12-10-web-calculations` |
+| 4 | `web-step-definitions` | none (`skip_specs: true`) | The website's definitions of the steps of `openspec/STEPS.md`. | none named | done, archived as `openspec/changes/archive/2026-12-10-web-step-definitions` |
+| 5 | `web-map-and-time` | none (`skip_specs: true`) | Spec 3.1–3.6 and section 4: the map, time selection, sun position, elevation, terrain horizon and sunshine at a point, in the user interface. | none named | done, archived as `openspec/changes/archive/2026-12-10-web-map-and-time` (one open task: the `#map` focus ring) |
+| 6 | `web-overlay` | none (`skip_specs: true`) | Spec 3.7: the sun and shade overlay. | none named | in progress: `openspec/changes/web-overlay` (merged, PERF-10 and the CI run after the merge open) |
+| 7 | `web-location-search-settings` | none (`skip_specs: true`) | Spec 3.9–3.11: my location, place search, settings, About and debug info. | none named | done, archived as `openspec/changes/archive/2026-12-10-web-location-search-settings` |
+| 8 | `web-review-and-docs` | none (`skip_specs: true`) | A review of the website, and the documents of PROJ-12 for it. | none named | in progress: `openspec/changes/web-review-and-docs` (documents merged; review, stability runs, report open) |
 | 9 | `android-generation` | decided by that generation | The Android generation (spec 9.1, 9.2): the Android app in `android/`, with its step definitions, case runner, CI job and part of the local check script (9.3). Split into changes by that generation. | Its split into changes. | later generation |
 | 10 | `ios-generation` | decided by that generation | The iOS generation (spec 9.1, 9.2): the iOS app in `ios/`, with the same parts as row 9 (9.3). Split into changes by that generation. | Its split into changes. | later generation |
+
+Recorded after the work: the run did the work of rows 1–8 on agent branches, merged into
+`web-generation-2`, and recorded the changes at the end of the run, from the progress record, the
+findings log, the architecture and the merge commits (spec 9.3 point 4). Each proposal names the
+merge commits that hold its work. The archive folders carry the date of the recording; the
+work took the same day. Rows 6 and 8 were still open then and stay under `openspec/changes/`.
 
 v1 is not decided in the brief. The website's generation is done when spec 9.6 holds; rows 1–8
 are its changes. Rows 9 and 10 are later generations (spec 9.1).
