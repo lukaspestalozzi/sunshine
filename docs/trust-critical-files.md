@@ -42,7 +42,7 @@ docs/trust-critical-files.md
 | `web/test/cases/engine/report.ts` | The code that writes the website's case report (TEST-7); inside `web/test/cases/**`. |
 | `web/test/cases/engine/**` | The case engine: reads a case, runs it on the adapters and compares values within the case's tolerances (TEST-4); inside `web/test/cases/**`. |
 | `web/test/world/**` | The simulated world of the e2e build (clock, device, geolocation, servers, tiles, storage): what the scenarios observe the app against, so a fault there changes what a scenario proves. |
-| `web/test/support/b6-terrain.ts` | Planned: the terrain of the B.6 reference scenes that the scenarios and the world share; a wrong terrain makes scenarios pass or fail wrongly. |
+| `web/test/support/b6-terrain.ts` | B.6's synthetic terrain as the source of ground heights of the synthetic cases (spec/cases/README.md 2.5); a wrong terrain makes cases pass or fail wrongly. |
 | `.claude/settings.json` | The permissions of agents. |
 | `.claude/hooks/**` | The session start hook of web sessions. |
 | `package.json`, `package-lock.json` | Pin Node, npm and the OpenSpec CLI for CI, the local script and the hook. |
