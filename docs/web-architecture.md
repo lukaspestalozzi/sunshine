@@ -25,11 +25,16 @@ engine in `web/test/cases/`. Spike numbers: scratch spikes (not committed) on th
 ```
 src/core/        pure: imports only core/; no globals but Math, Intl (explicit zones), typed arrays
   ports/         dem-tile-source.ts (exists), height-field.ts, webp-decoder.ts (types only)
-  geo/           sphere (DOM-3), mercator (DOM-5/6/8 pixels, tile keys, wrap, DOM-2), map-scale, visible-area
-                 (DOM-13), lv95 (MAP-10, SRCH-24), coord-format (MAP-10), coord-parse (SRCH-22/23)
-  time/          zone (instant ↔ wall clock in an explicit zone via Intl.formatToParts, DOM-16), day (DOM-17/19,
-                 TIME-13 rounding), text (DOM-18, TIME-2, DOM-33 nearest minute)
-  sun/           noaa (DOM-20, no ΔT), refraction (DOM-21/22), thresholds (DOM-23), events (SUN-4/5, roots < 1 s)
+  geo/           sphere (DOM-3: haversine distance, initial bearing, destination), mercator (DOM-6/8 pixels, tile
+                 keys, wrap, DOM-2), map-scale (DOM-5 metres and degrees per pt), visible-area (DOM-13), lv95
+                 (MAP-10, SRCH-24, DOM-1 area), coord-format (MAP-10), coord-parse (SRCH-22/23, SRCH-25 title)
+  time/          instant (epoch ms, unit constants), zone (instant ↔ wall clock in an explicit zone via
+                 Intl.formatToParts, DOM-16 gaps and repeats), day (dates, DOM-17 window, DOM-19 steps, TIME-12
+                 Earlier/Later, TIME-13 rounding), text (DOM-18 offsets, DOM-33 minutes of the wall clock, TIME-2)
+  sun/           noaa (DOM-20, no ΔT), refraction (DOM-21/22), thresholds (DOM-23), position (`sunPosition(at,
+                 lat, lon)` → azimuth, geometric and apparent elevation, upper edge), crossings (monotonic pieces
+                 cut at the extrema, roots bisected to 1 ms), events (SUN-4/5), text (SUN-8)
+                 Each of geo/, time/ and sun/ has an index.ts: the API the other folders import, not the files
   elevation/     terrarium (DOM-8, ELEV-2), dem-heights (§2), interpolate (bilinear at pixel centres, ≤ 4 tiles),
                  elevation (ElevationService: decoded LRU, in-flight sharing, ELEV-4 parent resampling, ELEV-6)
   horizon/       height-bound (DOM-25), profile (HOR-1, DOM-25), trace (HOR-2..7: bands, exact early termination,
@@ -38,29 +43,44 @@ src/core/        pure: imports only core/; no globals but Math, Intl (explicit z
   overlay/       grid (SHADE-1 rotated cells, gnomonic lines), plan (bands, upwind cut, bundles), sweep (one line
                  range), night (SHADE-5), packed (2 bits), image (north-up Mercator RGBA), reuse (SHADE-14), day
   search/        normalize (SRCH-8/18), photon (SRCH-11), entries (SRCH-12..17), saved-index (SRCH-19), fit-zoom
-  settings/      schema (SET-5 table, SET-19 validation), codec;  text/ numbers (DOM-32/33), panel and debug texts
+  settings/      schema (SET-5 table, SET-19 validation, DOM-14 last view), codec (the stored document), labels
+                 (the Settings page's labels and values, also the seed rows of step 33)
+  text/          numbers (DOM-32/33: exact rounding of the decimal a number stands for, in BigInt; SRCH-15
+                 distances), panel and debug texts
 src/engine/      engine.ts createEngine(deps): horizon, overlay steps, images, agreement cells; webp.ts (jsquash);
                  protocol.ts (jobs, tile RPC). In a worker in the app, in-process in tests and the case runner
-src/ports/       index.ts (Ports), clock, work, transport, connectivity, visibility, geolocation, storage,
-                 wake-lock, platform, horizon-override; browser/ = the real ones, the only code that may touch
-                 Date.now, setTimeout, fetch, navigator.*, localStorage, indexedDB, visibilityState
+src/ports/       index.ts (Ports), clock, work, transport, device (connectivity, visibility, wake lock, platform,
+                 window history), geolocation, storage, overrides (horizon, sun), probe (the e2e records);
+                 places-idb.ts (the IndexedDB places store over an IDBFactory, used by both builds);
+                 browser/ = the real ones, the only code that may touch Date.now, setTimeout, fetch, navigator.*,
+                 localStorage, indexedDB, visibilityState, history
 src/services/    main thread, environment-free given Ports (unit-tested in Node with fakes)
   net/           network (NET-5 in progress, WEB-22 windows, NET-11 pauses, NET-6 timeouts on S, NET-9, held and
-                 dropped requests, slowed signal), servers (NET-3 hosts and limits)
+                 dropped requests, slowed signal), servers (NET-3 hosts and limits), start-windows (WEB-22),
+                 retry-after (NET-11), retry (NET-10 back-off and failure memory)
   tiles/         dem-bytes (DemTileSource for main and workers: in-flight sharing NET-4, held bytes, 404 records,
                  NET-10 failure memory per need epoch), map-tiles (needed set, back-off NET-10, MAP-11)
-  workers/       pool (engine workers F and B, jobs, cancellation, tile RPC), engine.worker.ts
-  storage/       settings-store (SET-17..19), places-db (IndexedDB, WEB-10); location (LOC-2/3, WEB-13); search (SRCH-5)
-src/app/         state (signals) and controllers: altitude (ELEV-7/11), horizon (HOR-10, 4 profiles), overlay
-                 (SHADE-11..15 day manager, kept days), notices, attribution, launch (UI-8, MAP-5)
-src/ui/          map/ (camera, renderer, gestures, keyboard, marks), panel/ (chips, badge, headline, tape, footer,
-                 details), top/, pages/, dialogs/, layout (UI-13/14/17), motion (Web Animations), icons/
-src/main.ts      reads settings synchronously, builds services from `#ports`, mounts the map screen
+  workers/       host (one engine worker: jobs by priority, cancellation, tile RPC; F and B are two hosts),
+                 engine.worker.ts
+  storage/       settings-store (SET-17..19); location (LOC-2/3, WEB-13); search (SRCH-5)
+src/app/         state (signals) and controllers: app.ts (the launch's state, UI-8, SET-17), start.tsx (mounts it,
+                 hands the shell's handles to the probe), navigation (UI-2, WEB-9), camera (MAP-5 start view),
+                 attribution (the top card: MAP-14, ABOUT-1, UI-50), altitude (ELEV-7/11), horizon (HOR-10,
+                 4 profiles), overlay (SHADE-11..15 day manager, kept days), notices
+src/ui/          App.tsx (map screen and page stack), scheduling (Preact effects as work), shell/ (map screen, top
+                 card), map/ (camera, renderer, gestures, keyboard, marks), panel/ (chips, badge, headline, tape,
+                 footer, details), pages/, dialogs/, layout (UI-13/14/17), motion (Web Animations), icons/,
+                 styles.css (UI-33 tokens, safe-area insets)
+src/main.ts      imports fonts and styles, `startApp(await createPorts())`: reads settings synchronously, builds
+                 services from `#ports`, mounts the map screen
+scripts/         check-build.ts (the build check of §9)
 test/cases/      the case engine (exists) and kinds/ adapters calling core/ and engine/
-test/unit/       Vitest unit and property tests (fast-check)
+test/unit/       Vitest unit and property tests (fast-check; fake-indexeddb for the places store)
 src/e2e/         test-api.ts: the test seam contract (§5), types and constants only
-test/world/      e2e only, trust-critical with the definitions: sim clock, servers, geolocation, fault layers,
-                 install.ts (the e2e `#ports`, implementing src/e2e/test-api.ts)
+test/world/      e2e only, trust-critical with the definitions: sim-clock, idle (work tracker, STEPS 5.2/5.4),
+                 rules (6.2), sim-servers, http-cache (RFC 9111 on S), wire (the Chromium model of §4),
+                 sim-transport (request log), sim-geolocation, sim-device, storage-world (fault layers, seed),
+                 records (the probe), install.ts (the e2e `#ports`, implementing src/e2e/test-api.ts)
 test/support/    webp-node.ts (the Node decoder of §2)
 test/bdd/        playwright-bdd step definitions, world model, tile bodies, static server, reporter, stub
                  page (trust-critical)
@@ -73,8 +93,18 @@ ESLint `no-restricted-imports` per folder and `no-restricted-globals`/`-properti
 navigator.geolocation/permissions/onLine/wakeLock, localStorage, indexedDB, visibilityState,
 `resolvedOptions().timeZone`) outside `ports/browser/`. `requestAnimationFrame` and
 `performance.now` only in `ui/motion.ts`, `ui/map/renderer.ts` and engine timing.
-*Rejected:* a services-first layout where calculations read tiles or time themselves (the case
-runner could not call them without the browser); one package per area (no gain at this size).
+ESLint's own rule `layers/imports` enforces the import rules; `#ports` is imported by `main.ts`
+alone. *Rejected:* a services-first layout where calculations read tiles or time themselves (the
+case runner could not call them without the browser); one package per area (no gain at this size).
+
+**Shell (UI-2, UI-8, WEB-9).** Every page load is a launch on the map screen: `navigation` replaces
+the current history entry with `{ sunshine: <launch id>, stack: [] }` and pushes one entry per page
+opened (`Settings` and `Search` from the map screen, `Custom resolution` from `Settings`). Back,
+the page's arrow and the platform's back alike, is `history.back()`; the page closes on `popstate`,
+and the arrow holds the work token `navigation: back` until then. An entry of an earlier page load
+(another launch id) counts as the map screen. Escape closes the top page unless a dialog is open.
+The map screen stays mounted under the pages (`hidden`), so its state survives a page. Leaving the
+map screen for a page and the page becoming hidden store the last view (MAP-6).
 
 **What the case runner calls** (README section 3; "the same code the app uses"). Each adapter
 builds a fresh `ElevationService` or `createEngine` per case with `ctx.tiles.source` (README 2.4),
@@ -82,13 +112,13 @@ the Node WASM decoder of §2, and for synthetic terrain `heights: b6Terrain(inpu
 
 | Kind | Code |
 | --- | --- |
-| `sun-position`, `sun-events`, `day-steps` | `core/sun` (noaa, refraction, thresholds, events) on `core/time/day.dayWindow(date, zone)` and `daySteps` |
+| `sun-position`, `sun-events`, `day-steps` | `core/sun` `sunPosition`, `sunEvents` on `core/time` `dayWindow(date, zone)`, and `stepCount` |
 | `sun-periods`, `point-state` | `engine.horizon` (dem or synthetic terrain) or `core/horizon/profile.uniform(horizon_deg)`, then `core/sunshine` periods or state, with `core/sun` or the synthetic sun |
 | `terrarium-decode`, `height-bound` | `core/elevation/terrarium.heightOf`, `core/horizon/height-bound` |
 | `elevation` | `ElevationService.heightAt` (dem; `samples` and synthetic tiles through a decoded-tile source), `tilesFor`, `interpolate.weights` |
 | `horizon` | `engine.horizon(at, { azimuths })`; `eye_m` from its result (HOR-2) |
 | `overlay` | `engine.overlayStep` (all lines, one thread) → cells with sample points and states; `min_point_agreement_percent` by `engine.agreementCells` (2-azimuth tracer, B.7) |
-| `map-scale`, LV95 kinds, `coordinate-text`, `coordinate-search`, `distance` | `core/geo` map-scale, lv95, coord-format, coord-parse, sphere |
+| `map-scale`, LV95 kinds, `coordinate-text`, `coordinate-search`, `distance` | `core/geo` `metresPerPt`, `wgs84ToLv95`/`lv95ToWgs84`/`inLv95Area`, `coordinatesText`, `recogniseCoordinates`, `distanceM` |
 
 The engine samples ground heights through `core/ports/height-field.ts`
 (`sampler(zoom).at(gx, gy)` in global pixel coordinates, `NaN` = missing); the DEM implements it
@@ -187,16 +217,21 @@ the app is identical in both builds.
 
 ```ts
 export interface Ports {
+  readonly mode: 'app' | 'works';        // `works`: only the timing works run (e2e, STEPS 6.16)
   readonly clock: Clock;                 // S: now(): epoch ms; setTimeout(fn, ms); clearTimeout(h)
   readonly work: Work;                   // begin(label) → end(); track(label, promise)
-  readonly transport: HttpTransport;     // send(req, signal) → { status, headers, chunks } | network error
+  readonly transport: HttpTransport;     // send(req, signal) → { status, headers, body stream } | TransportError
   readonly connectivity: Connectivity;   // online(): boolean; onChange(cb)  (DOM-29)
   readonly visibility: Visibility;       // visible(): boolean; onChange(cb)  (DOM-30, WEB-8)
-  readonly geolocation: GeolocationPort; // access(): Promise<Access>; request(); watch(cb, err); clear()
-  readonly storage: { kv: KeyValueStore; places: PlacesDbFactory };
-  readonly wakeLock: WakeLockPort;       // available(); acquire(); release()
-  readonly platform: { timeZone(): string; reducedMotion(): Signal<boolean>; versionName: string };
-  readonly horizonOverride: (at: LatLon) => HorizonProfile | undefined;   // production: () => undefined
+  readonly geolocation: GeolocationPort; // permission(); onPermissionChange; getCurrentPosition; watchPosition;
+                                         // clearWatch; onHeading
+  readonly storage: { kv: KeyValueStore; places: PlacesStore };   // places: load, saveAnswer, clear
+  readonly wakeLock: WakeLockPort;       // available(); request() → handle (release, onRelease)
+  readonly platform: Platform;           // timeZone (read once at launch), reducedMotion, versionName
+  readonly window: WindowPort;           // history: push, replace, back, state, onPop
+  readonly horizonOverride: HorizonOverride; // production: none
+  readonly sunOverride: SunOverride;     // step 202; production: none
+  readonly probe: Probe;                 // the e2e records (frames, computations, …); production: inactive
 }
 ```
 
@@ -228,8 +263,11 @@ S = t + d, idle; over 100 000 due instants fails (runaway).
 cancel acknowledgement); every awaited async browser API (`createImageBitmap`, IndexedDB,
 `WebAssembly.compile`, `import()`, `document.fonts.ready`); each real-time motion (Web Animations'
 `finished`, camera and tape animations); the renderer from a state change to its drawn frame (not
-while hidden); sim-server synthesis. Not: a request waiting for S, a held answer (step 10), an open
-permission prompt, the button's pulse. `idle()` resolves when no token and no timer due ≤ S remain
+while hidden); Preact's effects (`options.requestAnimationFrame` runs them on the next task, also in
+a hidden page, holding `ui: effects`); the back of §1 until `popstate`; sim-server synthesis. Not: a
+request waiting for S, an answer whose body arrives on S (the network service holds no token), a
+held answer (step 10), a worker job while its tile batch is out (its token returns with the tiles),
+an open permission prompt, the button's pulse. `idle()` resolves when no token and no timer due ≤ S remain
 across two consecutive macrotasks; at the real-time limit it rejects naming the busy labels (5.5).
 
 **Network seam.** The boundary is `HttpTransport.send`, the one call by which the app's network
@@ -405,7 +443,8 @@ page is hidden or a page replaces the map. Notices without `Settings` (WEB-13), 
 ## 9 Build and tests
 
 **Toolchain (pinned exactly, each release ≥ 2 weeks old).** TypeScript 6.0.3, Vite 8.4.0, Vitest
-5.1.1, fast-check 4.10.3, Preact 11.2.0 + @preact/signals 2.11.4 (JSX by `jsxImportSource`),
+5.1.1, fast-check 4.10.3, Preact 11.2.0 + @preact/signals 2.11.4 with @preact/signals-core 1.14.5
+pinned (JSX by `jsxImportSource`), fake-indexeddb 6.2.8 (Apache-2.0, unit tests),
 @jsquash/webp 1.5.0, @fontsource/atkinson-hyperlegible-next and -mono 5.3.0 (OFL-1.1),
 @material-symbols/svg-400 0.49.0 (Apache-2.0), @playwright/test 1.65.1, playwright-bdd 9.2.1,
 ESLint 10.15.0, typescript-eslint 8.74.0, Prettier 3.10.1. *Rejected for the UI:* plain DOM (more
@@ -415,15 +454,24 @@ code for pages and lists), Lit (shadow DOM in the way of test ids and focus), Re
 `worker.format: 'es'`; `assetsInlineLimit: 0` (fonts, wasm and icons as files from the own origin,
 WEB-6); `define: { __SUNSHINE_VERSION__ }` from `web/package.json` (ABOUT-2 `Sunshine <version>`);
 `resolve.alias['#ports']` = `src/ports/browser/index.ts`, or `test/world/install.ts` when
-`mode === 'e2e'` (`outDir: 'dist-e2e'`, source maps). A build check fails when `dist/` contains
-`__sunshineTest` or `test/world`.
+`mode === 'e2e'` (`outDir: 'dist-e2e'`, source maps). `npm run build` and `npm run build:e2e` end
+with `scripts/check-build.ts`, which reads every built file: the robots meta on every page, the CSP
+directives below, no referrer policy (NET-2), no script, style, font or image from another origin
+(WEB-6), `robots.txt`; a production build must hold none of the e2e markers (`__sunshineTest`,
+`__sunshineWorldAtLaunch`, `__sunshineTileBody`, `sunshine-e2e-world`, `test/world/`), an e2e build
+must hold the seam.
+
+**Lint and format.** ESLint with typescript-eslint's type-checked rules and the layer rules of §1;
+the trust-critical harness folders `test/cases/` and `test/bdd/` get the rules without type
+information (their owners decide their code). Prettier: `printWidth` 120, single quotes.
 
 **Static files (9.4).** `index.html` with `<meta name="robots" content="noindex, nofollow">`,
 `<meta name="color-scheme" content="light">`, `viewport-fit=cover`, and a CSP meta
 (`default-src 'self'; connect-src 'self' https://tile.opentopomap.org https://tiles.mapterhorn.com
 https://photon.komoot.io; img-src 'self' blob: data:; script-src 'self' 'wasm-unsafe-eval';
-worker-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'`) that enforces NET-3 and
-PRIV-1 in the browser; `public/robots.txt` = `User-agent: *` / `Disallow: /` (WEB-2); hashed JS,
+worker-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri
+'self'; form-action 'none'`) that enforces NET-3 and PRIV-1 in the browser; `<link rel="icon"
+href="data:,">`, so the browser asks for no `favicon.ico`; `public/robots.txt` = `User-agent: *` / `Disallow: /` (WEB-2); hashed JS,
 CSS, the wasm, the fonts (fontsource `latin` + `latin-ext` woff2 of the weights used; the latin file
 holds − … · © ° ’ – ×, §11 D2) and the ≈ 12 icons inlined as SVG from
 `@material-symbols/svg-400/rounded/*.svg` (`?raw`; C.6). No service worker (STORE-6).
@@ -503,3 +551,26 @@ e2e`, `playwright test --project=functional --shard=i/4`, 4 jobs); `web-timing` 
   which a slow server alone would show `Loading slowed to spare the free map servers.` whenever 5
   elevation requests are in progress for 2 s. Met by users on slow connections in normal use.
   Reading: only WEB-22's start windows count; NET-5 queueing never shows the notice.
+- **D12 DOM-17, DOM-16, TIME-5.** A date that the zone skips entirely (Pacific/Apia 2011-12-30) has an
+  empty selected day (start = end, no step); a selected time on it moves forward by the gap (DOM-16),
+  so it never becomes the selected date. Rare, no contradiction in normal use. Test:
+  `test/unit/time/time.test.ts` "a date that the zone skips entirely".
+- **D13 SUN-4.** An event is the first whole millisecond on the new side of its threshold, found per
+  monotonic piece of the elevation (cut at its extrema, sampled every 20 min) and bisected; events
+  that the sun only grazes are found too. Tests: `test/unit/sun/events.test.ts`.
+- **D14 MAP-10, SRCH-24, C.1.** swisstopo's two approximate formulas are not exact inverses: a round
+  trip moves a point by up to 4.4 m at the north-west corner of LV95's area of use (< 1 m within 0.3°
+  of Interlaken), more than C.1's "about 0.6 m". Nothing depends on it (SRCH-25 writes the typed
+  values). Test: `test/unit/geo/geo.test.ts` "a round trip through LV95".
+- **D15 SRCH-22.** Only the listed spellings are recognised ("other spellings MAY"): no leading or
+  trailing decimal point, no `−` (U+2212), no `″` written as two apostrophes. Tests:
+  `test/unit/geo/geo.test.ts` "coordinates as search text".
+
+- **D16 NET-10.** A failed map tile that is still needed is requested again 1 s after the failure,
+  each further failure in a row doubling the back-off up to 64 s; when NET-5, WEB-22 or NET-11 delay
+  a retry, the next one also waits at least as long after it as it waited after its predecessor,
+  so the gaps between sendings never shrink either.
+- **D17 NET-11.** A `Retry-After` the app cannot parse counts as missing (429: 5 s; 503: a failed
+  request, no pause); a date at or before the answer's arrival pauses nothing.
+- **D18 MAP-14, ABOUT-1.** While `Sun & shade` hides the first-run hint, the attribution card
+  takes its place as at a launch: expanded, collapsing 5 s of S later or at the first map gesture.

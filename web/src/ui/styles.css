@@ -1,0 +1,259 @@
+/*
+ * The website's base styles: the palette of UI-33 and UI-34 as tokens, the typefaces of UI-36, the
+ * safe area of UI-10 and WEB-19, the page frame of UI-26 and the shell's map screen. Light only
+ * (UI-32). Features style their own parts with these tokens.
+ */
+
+:root {
+  --paper: #ffffff;
+  --ink: #14202b;
+  --slate: #4a5866;
+  --outline: #5b6875;
+  --rule: #c5cdd5;
+  --mist: #eef1f4;
+  --sun: #ffc400;
+  --shade: #3a6496;
+  --night: #0e1b2c;
+  --fog: #e1e6eb;
+  --hatch: #66717d;
+  --here: #d42a20;
+  --stale: #8a949e;
+
+  /* WEB-19: the viewport's safe-area insets; the e2e build sets them inline from the world. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+
+  --font-text: 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+  --font-debug: 'Atkinson Hyperlegible Mono', ui-monospace, monospace;
+
+  color-scheme: light;
+  color: var(--ink);
+  background: var(--paper);
+  font-family: var(--font-text);
+  /* UI-47, WEB-19: 1rem follows the browser's font size; 16 px by default. */
+  font-size: 100%;
+  line-height: 1.35;
+  text-rendering: geometricPrecision;
+  -webkit-text-size-adjust: 100%;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+/* UI-38: a focus ring of at least 2 pt that contrasts with the unfocused pixels (WEB-11). */
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--paper);
+}
+
+.icon {
+  display: inline-flex;
+  flex: none;
+  color: inherit;
+}
+
+.icon svg {
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+}
+
+/* UI-45: buttons with an icon only are 48 × 48 pt. */
+.round-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+button.primary {
+  min-height: 48px;
+  padding: 0 20px;
+  border: none;
+  border-radius: 24px;
+  background: var(--sun);
+  color: var(--ink);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* --- map screen (UI-10, UI-12, UI-14) ------------------------------------------------------------ */
+
+.map-screen {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.map {
+  position: absolute;
+  inset: 0;
+  background: var(--fog);
+  touch-action: none;
+}
+
+.top-column {
+  position: absolute;
+  top: calc(var(--safe-top) + 8px);
+  left: calc(var(--safe-left) + 8px);
+  right: calc(var(--safe-right) + 8px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 600px;
+  pointer-events: none;
+}
+
+.top-column > * {
+  pointer-events: auto;
+}
+
+.row-1 {
+  display: flex;
+  gap: 8px;
+  align-self: stretch;
+}
+
+.search-pill {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 4px 16px 4px 12px;
+  border: none;
+  border-radius: 24px;
+  background: var(--paper);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgb(20 32 43 / 0.3);
+}
+
+.row-1 .round-button,
+.bottom-buttons .round-button {
+  box-shadow: 0 1px 4px rgb(20 32 43 / 0.3);
+}
+
+.card {
+  align-self: stretch;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: 0 1px 4px rgb(20 32 43 / 0.3);
+}
+
+.card p {
+  margin: 0 0 8px;
+}
+
+.attribution-lines p {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.card-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+.bottom-buttons {
+  position: absolute;
+  left: calc(var(--safe-left) + 8px);
+  bottom: calc(var(--safe-bottom) + 8px);
+}
+
+/* --- pages (UI-26) ----------------------------------------------------------------------------------- */
+
+.page {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+}
+
+.top-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: calc(var(--safe-top) + 4px) calc(var(--safe-right) + 8px) 4px calc(var(--safe-left) + 4px);
+  border-bottom: 1px solid var(--rule);
+}
+
+.page-title {
+  margin: 0;
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+
+.page-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
+}
+
+.page-content {
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 8px 16px 24px;
+}
+
+.entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 0;
+  border: none;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
