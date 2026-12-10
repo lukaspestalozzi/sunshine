@@ -105,7 +105,13 @@ export interface PointView {
 /** TIME-15: the overlay's day is the strip's source from this map zoom on. */
 export const DAY_SOURCE_MIN_ZOOM = 11;
 
-const same = (a: LatLon, b: LatLon): boolean => a.lat === b.lat && a.lon === b.lon;
+/**
+ * Far below any distance on the ground (1e-9° ≈ 0.1 mm): a zoom about the crosshair may move the
+ * centre by the rounding of its projection, which is not another location (HOR-10, ELEV-11).
+ */
+const SAME_LOCATION_DEG = 1e-9;
+const same = (a: LatLon, b: LatLon): boolean =>
+  Math.abs(a.lat - b.lat) <= SAME_LOCATION_DEG && Math.abs(a.lon - b.lon) <= SAME_LOCATION_DEG;
 const keyOf = (a: LatLon): string => `${a.lat},${a.lon}`;
 
 export function createPoint<P>(deps: PointDeps<P>): PointView {

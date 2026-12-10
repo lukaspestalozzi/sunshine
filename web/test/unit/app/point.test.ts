@@ -182,6 +182,17 @@ describe('the horizon at rest (HOR-10, DOM-12)', () => {
     expect(terrain.horizons).toHaveLength(1);
   });
 
+  it('takes a centre moved only by the rounding of a zoom for the same location (HOR-10)', async () => {
+    const { terrain, point, moving, camera } = setup();
+    terrain.lastHorizon().answer.resolve({ ground: 'known', profile: { angleDeg: 0 }, complete: false });
+    await settle();
+    moving.value = true;
+    camera.value = { lat: INTERLAKEN.lat + 1e-14, lon: INTERLAKEN.lon, zoom: 13 };
+    moving.value = false;
+    expect(point.state.value).toBe('sun');
+    expect(terrain.horizons).toHaveLength(1);
+  });
+
   it('resumes a computation that a zoom abandoned once the camera rests', () => {
     const { terrain, moving, camera } = setup();
     moving.value = true;
