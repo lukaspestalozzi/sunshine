@@ -29,6 +29,8 @@ import type { SunState } from './sun';
 import { createSunState } from './sun';
 import { createTerrain, hostTiles } from './terrain';
 import { createTileLedger } from './tile-ledger';
+import type { TileMemory } from './tile-memory';
+import { createTileMemory } from './tile-memory';
 import type { TimeState } from './time';
 import { createTimeState } from './time';
 import { sunShadeResolution } from '../core/settings/resolution';
@@ -83,6 +85,12 @@ export interface App {
   readonly dem: DemBytes;
   /** Engine worker F (architecture section 6): the crosshair's horizon, the selected time's overlay. */
   readonly engineF: WorkerHost;
+  /**
+   * DEBUG-5's `Memory`: the parts that keep elevation tiles report their bytes here; another
+   * worker's host adds its own part (`createWorkerHost(…, { onMemory: (b) => tileMemory.set('worker
+   * B', b) })`).
+   */
+  readonly tileMemory: TileMemory;
   /** DEBUG-3: the latest value of each debug line, recorded where it arises. */
   readonly debug: DebugRecords;
   /** 3.10: saved places, the Search page's sessions and choosing a result. */
@@ -166,12 +174,16 @@ export function createApp(ports: Ports): App {
   });
   const sunShadeDay = signal<SunShadeDayView | null>(null);
   const debug = createDebugRecords();
-  const dem = createDemBytes({ network, onHeldBytes: (bytes) => (debug.tileMemoryBytes.value = bytes) });
+  const tileMemory = createTileMemory((bytes) => (debug.tileMemoryBytes.value = bytes));
+  const dem = createDemBytes({ network, onHeldBytes: (bytes) => tileMemory.set('held files', bytes) });
   const horizonTiles = createTileLedger();
-  const engineF = createWorkerHost('F', startEngineWorker('engine F'), ports.work, hostTiles(dem, horizonTiles));
+  const engineF = createWorkerHost('F', startEngineWorker('engine F'), ports.work, hostTiles(dem, horizonTiles), {
+    onMemory: (bytes) => tileMemory.set('worker F', bytes),
+  });
   const terrain = createTerrain({
     ledger: horizonTiles,
     debug,
+    memory: tileMemory,
     dem,
     decoder: packagedWebpDecoder(ports.work, 'altitude: decode'),
     foreground: engineF,
@@ -235,6 +247,7 @@ export function createApp(ports: Ports): App {
     sunShadeDay,
     dem,
     engineF,
+    tileMemory,
     debug,
     search,
     location,

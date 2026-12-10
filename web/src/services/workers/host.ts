@@ -56,7 +56,18 @@ interface Job {
   endToken: (() => void) | null;
 }
 
-export function createWorkerHost(name: string, worker: WorkerEndpoint, work: Work, tiles: HostTileSource): WorkerHost {
+export interface WorkerHostOptions {
+  /** The bytes of the decoded tiles the worker keeps, at each change it reports (DEBUG-5). */
+  readonly onMemory?: (bytes: number) => void;
+}
+
+export function createWorkerHost(
+  name: string,
+  worker: WorkerEndpoint,
+  work: Work,
+  tiles: HostTileSource,
+  options: WorkerHostOptions = {},
+): WorkerHost {
   const queue: Job[] = [];
   let current: Job | null = null;
   let nextId = 1;
@@ -93,6 +104,10 @@ export function createWorkerHost(name: string, worker: WorkerEndpoint, work: Wor
 
   worker.onmessage = (event: MessageEvent<FromWorker>) => {
     const message = event.data;
+    if (message.type === 'memory') {
+      options.onMemory?.(message.bytes);
+      return;
+    }
     const job = find(message.id);
     if (job === null) return;
     switch (message.type) {

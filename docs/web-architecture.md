@@ -93,7 +93,8 @@ src/app/         state (signals) and controllers: app.ts (the launch's state, UI
                  line, TIME-14 night), terrain (the adapter to the terrain core: altitude on the main thread,
                  horizon in F, an injected horizon, needs `<purpose>#<epoch>` of the host's jobs; the debug
                  lines of the horizon and the sun periods), tile-ledger (where a horizon's tiles came from,
-                 DEBUG-5), works (the timing works of the crosshair), overlay (SHADE-11..15 day manager, kept
+                 DEBUG-5), tile-memory (DEBUG-5's `Memory`, summed over the parts that keep tiles),
+                 works (the timing works of the crosshair), overlay (SHADE-11..15 day manager, kept
                  days), notices, search (the launch's saved places, sessions, choosing SRCH-27/28 by
                  `map.jumpTo`, a move by the user for MAP-5), keep-screen-on (SET-7), coordinates (SET-6
                  format of the pill), location (3.9, WEB-13: access, asking, the request for positions, the
@@ -891,9 +892,12 @@ e2e`, `playwright test --project=functional --shard=i/4`, 4 jobs); `web-timing` 
   counts as `memory` when the worker still had it decoded or the page held its file (or 404) before
   the horizon began; a file a request brought while it ran counts as `network`, also when the
   altitude asked for it first (the page cannot tell the browser's cache); a 404, a failure or a tile
-  not requested again for the need (NET-10) is `unavailable`. `Memory` is the bytes of the held
-  files (`services/tiles/dem-bytes.ts`), not of decoded tiles. `Sun periods` times `sunPeriods`
-  on the main thread. Tests: `test/unit/app/tile-ledger.test.ts`, `terrain.test.ts`.
+  not requested again for the need (NET-10) is `unavailable`. `Memory` is the sum of what the kept
+  elevation tiles take now (`app/tile-memory.ts`): the held files and 404s
+  (`services/tiles/dem-bytes.ts`), the altitude's decoded tiles, and each worker's decoded tiles,
+  which a worker reports to its host in a `memory` message whenever its cache changes (worker B
+  adds its own part through its host's `onMemory`). `Sun periods` times `sunPeriods` on the main
+  thread. Tests: `test/unit/app/tile-ledger.test.ts`, `tile-memory.test.ts`, `terrain.test.ts`.
 - **D50 UI-38, C.7.** `Now` has 10 pt corners (C.7), not a pill's: Chromium drew the arc at the
   middle of a pill's end one pixel lighter or darker from one focusing to the next, and the
   definitions' focus ring check needs the same pixels each time the focus is given.
