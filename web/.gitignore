@@ -1,2 +1,4 @@
 node_modules/
 test-results/
+dist/
+dist-e2e/
