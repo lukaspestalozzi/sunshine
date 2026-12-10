@@ -314,7 +314,10 @@ then(162, 'the app is( not) in the foreground', async (w, { opt: [not] }) => {
 then(235, 'the position dot shows no direction', async (w) => {
   await shownElement(w, id('position-dot'));
   const patch = w.dotPatch;
-  if (!patch) throw new Error('no position was reported (step 27) while the position dot was shown');
+  if (!patch)
+    throw new Error(
+      'no position was reported (step 27) while the position dot was in the window, so there is nothing to compare',
+    );
   const c = patch.centre;
   const clip = { x: c.x - 48, y: c.y - 48, width: 96, height: 96 };
   const now = await w.screenshot(clip);

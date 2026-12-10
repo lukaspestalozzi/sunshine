@@ -1,4 +1,5 @@
 /** STEPS.md 6.4 Location: steps 25–29, 31, 32, 203, 205, 206 (30 and 204 are not on the web). */
+import { dotPatchBox } from '../support/dot-patch';
 import type { Access, PromptAnswer } from '../../../src/e2e/test-api';
 import { given, then, unavailable, when } from '../support/define';
 import {
@@ -68,7 +69,13 @@ async function notePositionDot(w: ScenarioWorld): Promise<void> {
   }
   const b = (await dot.boundingBox())!;
   const centre = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
-  const shot = await w.screenshot({ x: centre.x - 48, y: centre.y - 48, width: 96, height: 96 });
+  // Playwright's isVisible() holds for a dot outside the window too; there is nothing to read then.
+  const clip = dotPatchBox(centre, w.dev);
+  if (!clip) {
+    w.dotPatch = null;
+    return;
+  }
+  const shot = await w.screenshot(clip);
   w.dotPatch = { centre, image: shot.image };
 }
 
