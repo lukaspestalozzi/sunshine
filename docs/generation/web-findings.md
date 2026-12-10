@@ -266,3 +266,6 @@ rare gap). Findings are checked by an agent with a fresh context before the repo
 - D40 WEB-13: without the Permissions API, the first tap asks.
 - D41 MAP-5, SET-5: the start view follows the `Start at` value read at launch.
 - Defect of the step definitions, sent to `web-bdd-fixes`: step 27 screenshots the dot's area also when the dot lies outside the window and throws (11 scenarios).
+
+### Scenario conflicts with the spec found in CI (PROJ-2; orchestrator)
+- STEPS 6.2 and NET-5 against 4 scenarios: test-ids "The badge exposes the state that its text shows", map-screen-layout "The headline stays beside the badge while the state changes from computing to sun" and "The badge keeps its bounds while the state changes from computing to sun", accessibility-and-language "The strip's progress and the state badge are not announced when they change". Each holds every elevation tile (step 10), answers the held requests once (step 13) and expects `Sun`. STEPS 6.2: an answer rule "applies … to the requests sent from then on", so requests sent after step 13 are held again; NET-5 allows 5 elevation requests in progress, and a horizon reads 11–45 tiles (PERF-18), loaded as its rays reach them. No correct app can finish the horizon after one step 13: the badge stays `…` (computed: `…`; expected: `Sun`). Found by web-time-panel, checked by the orchestrator.
