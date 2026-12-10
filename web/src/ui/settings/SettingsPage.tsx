@@ -45,14 +45,9 @@ export function SettingsPage({ hidden }: { hidden: boolean }) {
 
   const choose = (name: ChoiceName, option: string) => {
     changeSettings({ [name]: option });
-    // LOC-6: asks whenever the browser would still show its prompt; the answer moves nothing.
-    if (name === 'startAt' && option === 'My location' && access !== 'granted') {
-      ports.geolocation.getCurrentPosition(
-        { enableHighAccuracy: false, maximumAge: Number.POSITIVE_INFINITY, timeout: 0 },
-        () => undefined,
-        () => undefined,
-      );
-    }
+    // LOC-6: asks whenever the browser would still show its prompt, also when chosen again; the
+    // answer moves nothing and shows no notice (app/location.ts).
+    if (name === 'startAt' && option === 'My location') void app.location.askFromSettings();
   };
 
   const clearSaved = () => {
