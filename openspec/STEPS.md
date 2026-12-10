@@ -259,7 +259,11 @@ other types inside a value are parameters.
 The visible text of an element is the text of the element and its descendants in reading order, each
 part trimmed, the parts joined by one space, every run of white space made one space; where text
 wraps on the screen nothing is added. So a detail cell reads `Altitude 568 m`, and a headline that
-wraps after `14:51,` reads `Sunshine 10:09–14:51, 15:11–15:52`. An empty text field's visible text
+wraps after `14:51,` reads `Sunshine 10:09–14:51, 15:11–15:52`. The parts are the element's blocks
+(lines, cells, rows); inline runs inside one line of text, such as the links of an attribution
+line, are no parts of their own: the line's text is taken as it is drawn, with only the spaces that
+the line has. So `Map style: © OpenTopoMap (CC-BY-SA)` stays as written, never
+`Map style: © OpenTopoMap ( CC-BY-SA )`. An empty text field's visible text
 is its placeholder: while the search field is empty, `#search-field` shows
 `Search places or coordinates` (SRCH-3).
 
@@ -413,10 +417,11 @@ behaviour:
 9. **Frames**: for each frame that the map draws, its instant of S, its camera and its pixels
    (steps 238, 239), and the map tiles it draws with their keys and their bounds on the screen
    (step 240).
-10. **Computations**: each computation of 3.3's `{computation}` that the app starts and each one
+10. **The selected time**: each change of it, in order, during a gesture (step 249).
+11. **Computations**: each computation of 3.3's `{computation}` that the app starts and each one
     that ends, with its instant of S and, for a `Sun & shade` step, its day (visible area, date,
     resolution) and step (steps 241, 242).
-11. **Storage reads**: a storage seam that holds the reading of the offline regions until S has
+12. **Storage reads**: a storage seam that holds the reading of the offline regions until S has
     advanced (step 208), and that records each read of a kept tile with its instant of S
     (step 248).
 
@@ -656,7 +661,7 @@ The finger, or the mouse after step 47, acts on the map; the map's content follo
 | --- | --- | --- | --- | --- |
 | 62 | `the user drags the map {n} pt {dir}` | One drag from the crosshair, without a fling. | σ | all |
 | 63 | `the user drags the map from {point} to {point}` | One drag, without a fling. | σ | all |
-| 64 | `the user pans the map to {position}` | As many drags as needed until the map centre is the position (±0.0001°); the zoom stays. | σ | all |
+| 64 | `the user pans the map to {position}` | As many drags as needed until the map centre is the position (±0.0001°); the zoom stays. The definitions drag by fractions of a pt where needed: at map zoom 5 one pt is about 0.02°. | σ | all |
 | 65 | `the user flings the map {dir}` | A fast swipe (at least 2000 pt/s at release); the map moves on and stops by itself. | σ | all |
 | 66 | `the user pinches the map to zoom in/out by {n} level/levels( about {point})` | A pinch of scale 2^n about the point (default: the crosshair). | σ | all |
 | 67 | `the user double-taps the map at {point}` | — | σ | all |
@@ -734,7 +739,7 @@ The finger, or the mouse after step 47, acts on the map; the map's content follo
 | 122 | `the page's robots directive is {text}` | WEB-2, e.g. `noindex, nofollow`. | 0 | web |
 | 123 | `the website's file {text} has the lines:` | The file at that path from the website's root, e.g. `robots.txt`, has exactly the rows of the column `line` (WEB-2). | 0 | web |
 | 222 | `{target} shows the text noted as {label}` | Its visible text equals the text noted under that name (step 221). | 0 | all |
-| 223 | `{target} is( not) underlined` | Its text is drawn underlined, as a link in a line is; or no part of it is. | 0 | all |
+| 223 | `{target} is( not) underlined` | Underlined: every character of its visible text is drawn with an underline, as a link in a line is. Not underlined: none is. | 0 | all |
 | 224 | `{target} is the HTML element {text}` | The element with that test id, or where the test id sits on a wrapper the one element inside it that the user operates, is that HTML element, by its lower-case tag name: e.g. `button`, `a`, `input`, `dialog` (WEB-11). | 0 | web |
 | 225 | `the debug box's {text} line counts {count} tile/tiles from the network/storage/memory` | The debug box's line that starts with that label (DEBUG-5: `Grid tiles`, `Horizon tiles`) gives so many tiles from that source. The definitions read the line in the implementation's own format of DEBUG-5, which they document; a source that the line does not give counts as 0. | 0 | all |
 
@@ -803,6 +808,7 @@ floating element, are left out (UI-23).
 | 153 | `the first/last strip step that is not {state} is between {time} and {time}` | The step's start lies in that range, both ends included (TIME-14). | 0 | all |
 | 154 | `the strip has {n} steps of {duration}` | The selected day's steps (DOM-19, REF-22). | 0 | all |
 | 155 | `the time under the needle is {time}` | The exact time at the needle (TIME-11), seconds allowed. | 0 | all |
+| 249 | `the selected time took every step that the last fling passed` | During the last fling of the time tape (step 77) the selected time changed step by step (4.6): in order, it took every step of the selected day from the step selected when the fling began to the step on which the needle stopped, none skipped (TIME-10). | 0 | all |
 | 156 | `the time tape's hour labels are {text}` | The labels over the whole selected day, in order, separated by one space (TIME-9). | 0 | all |
 | 157 | `the position dot is fresh/old at {position}( {tolerance})` | `#position-dot` is shown there (default ±0.0001°) with that exposed state (UI-54). | 0 | all |
 | 158 | `the accuracy circle has a radius of {distance}( {tolerance})` | `#position-accuracy`, measured on the ground; default ±10 % (LOC-11). | 0 | all |
@@ -1132,4 +1138,4 @@ versions; scenarios never refer to them, only to the patterns.
 | Version | Date | Change |
 | --- | --- | --- |
 | 1.0 | 2026-12-10 | First version, for web generation 2: the scenario format, the simulated world and time, and 201 steps. |
-| 1.1 | 2026-12-10 | The steps that the writers and the checkers missed (7.5): steps 202 to 248, in the tables of their subjects; the type `{clock}`, now taken by steps 93, 96 and 116, and the enumeration `{computation}`; steps 69, 86 and 140 on every platform and step 182 on the apps; step 105 with a tolerance; settled: an empty field's visible text (3.4), the address comparison of step 111, the armed end of step 61, step 79's scrolling, `an adjustable control` on the web, the value and tolerance cells of step 103 and the 24-hour clock of step 116; what the definitions need (4.6, items 7 to 11); the radius of a stated horizon (4.3) and what a stored tile holds (step 37). |
+| 1.1 | 2026-12-10 | The steps that the writers and the checkers missed (7.5): steps 202 to 249, in the tables of their subjects; the type `{clock}`, now taken by steps 93, 96 and 116, and the enumeration `{computation}`; steps 69, 86 and 140 on every platform and step 182 on the apps; step 105 with a tolerance; settled: an empty field's visible text and the joining of inline links (3.4), step 64's sub-point drags, the address comparison of step 111, the armed end of step 61, step 79's scrolling, `an adjustable control` on the web, the value and tolerance cells of step 103 and the 24-hour clock of step 116; what the definitions need (4.6, items 7 to 12); the radius of a stated horizon (4.3) and what a stored tile holds (step 37). |
