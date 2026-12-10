@@ -171,3 +171,8 @@ rare gap). Findings are checked by an agent with a fresh context before the repo
 - Writer's C TIME-8 vs TIME-10/TIME-11 reclassified D: TIME-10 and TIME-11 say exactly what holds; nothing is left open.
 - Architect's G MAP-12/WEB-22 reclassified D: WEB-22's limits apply "on top of NET-5" and its bullet speaks of its own limits; only WEB-22's start windows count.
 - New D: MAP-5/MAP-10 format edge cases pinned via SRCH-25; LOC-5's re-ask branch cannot happen on iOS (IOS-4); LOC-6/SET-8 `My location` after launch does not move the map; MAP-11 stored map tile assumed white.
+
+### visual-style, common-states, accessibility-and-language, test-ids, offline-regions (checker)
+- Defects fixed: 41 where a correct app would fail (most from MAP-5's restore tolerance on texts and centres; progress percentages under stand-in tiles; the 48 pt check on `#about-version`), 2 where a wrong app would pass (OFF-17 centre vs middle), 1 coverage (UI-53 `Delete` contrast on Android).
+- No writer C/G findings in these files; D entries accepted.
+- New D: UI-45/ABOUT-2 only the 4 About lines that react to a tap are tap targets; UI-46/SUN-7 the toggle's name contains its visible label; UI-47 search field wrapping not pinned; STORE-2/OFF-20 downloaded tiles have no defined last use; ELEV-7 whether the altitude is computed while details are collapsed is not stated; OFF-16 (Android) no time bound to resume (1 or 10 min allowed); MAP-5 vs OFF-17 centre and middle differ by less than the restore tolerance in iOS simulator windows.
