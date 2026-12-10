@@ -89,3 +89,13 @@ rare gap). Findings are checked by an agent with a fresh context before the repo
 - D SUN-6/SUN-9: the −3.5° threshold read at the crosshair's upper edge; scenarios stay far from −3.5°.
 - D MAP-14 with ABOUT-1: Sun & shade within 5 s of a first launch before any gesture: the 5 s count from the launch; not pinned.
 - D TIME-17: whether night steps count as ready while tiles load is not pinned.
+
+### offline-regions (OFF, apps only)
+- D OFF-8 to OFF-10: expected counts derived by the writer from DOM-13's example and the rules (400 × 850 pt: `10.5 × 22.3 km, 7406 map tiles and 413 elevation tiles`, matching C.4); `<t>` checked as `25.5 (±2 %)`.
+- D OFF-8: one decimal cannot meet ±1 % for areas under about 5 km; ±1 % read as applying before rounding.
+- D OFF-14: a region waiting for the network is not downloading (no notification).
+- D OFF-20: the browsed-limit trim happens at the deletion, shown within OFF-22's 10 s.
+- D OFF-16 (iOS): whether an app already in the foreground resumes at once is not stated; scenarios go to the background and back.
+- D OFF-24: going back to the map screen leaves the Settings page; sub-pages not pinned.
+- D OFF-18: which line shows when offline and low on storage at once is not stated (rare).
+- D OFF-5: the order of the two storage lines is not stated.
