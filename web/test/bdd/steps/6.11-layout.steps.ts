@@ -4,7 +4,7 @@
  * distances are met within ±0.5 pt unless a tolerance is given (DOM-35).
  */
 import { expect } from '@playwright/test';
-import { shownElement } from '../support/actions';
+import { scrollIntoViewForPixels, shownElement } from '../support/actions';
 import { backgroundAndForeground, contrast, hatchingHolds, hex, within, CLASS_TOLERANCE } from '../support/colour';
 import { then } from '../support/define';
 import type { Box } from '../support/dom';
@@ -245,6 +245,7 @@ async function colours(w: ScenarioWorld, t: Target): Promise<{ background: Rgb; 
   // The element's pixels: those inside its visible bounds less their rounded corners (a round
   // button's pixels are those of its circle).
   const el = await shownElement(w, t);
+  await scrollIntoViewForPixels(w, el);
   const { b, radii } = await el.evaluate((e) => {
     const h = window.__sunshineBddHelpers!;
     const marked = h.marked(e, 'data-visible-bounds');

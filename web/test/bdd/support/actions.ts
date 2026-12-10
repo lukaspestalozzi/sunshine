@@ -41,6 +41,30 @@ export async function tapPointOf(
   return p;
 }
 
+/** Brings the element's visible bounds into view for reading its pixels (steps 136, 137), by the
+ *  least scrolling and only when they are not wholly in view: inside the window and inside every
+ *  ancestor that clips or scrolls. */
+export async function scrollIntoViewForPixels(w: ScenarioWorld, el: ElementHandle<Element>): Promise<void> {
+  const inView = (): Promise<boolean> =>
+    el.evaluate((e) => {
+      const b = window.__sunshineBddHelpers!.visibleBounds(e);
+      let [l, t, r, btm] = [0, 0, innerWidth, innerHeight];
+      for (let a = e.parentElement; a && a !== document.documentElement; a = a.parentElement) {
+        const s = getComputedStyle(a);
+        if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
+        const q = a.getBoundingClientRect();
+        if (s.overflowX !== 'visible')
+          [l, r] = [Math.max(l, q.left + a.clientLeft), Math.min(r, q.left + a.clientLeft + a.clientWidth)];
+        if (s.overflowY !== 'visible')
+          [t, btm] = [Math.max(t, q.top + a.clientTop), Math.min(btm, q.top + a.clientTop + a.clientHeight)];
+      }
+      return b.x >= l - 0.5 && b.y >= t - 0.5 && b.x + b.width <= r + 0.5 && b.y + b.height <= btm + 0.5;
+    });
+  if (await inView()) return;
+  await el.evaluate((e) => e.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' }));
+  await w.idle();
+}
+
 /** Whether a tap on the element takes σ (STEPS.md 5.3): `#location-button` and a search result
  *  (`#search-result-<n>` or a part of it). */
 export async function tapTakesSigma(el: ElementHandle<Element>): Promise<boolean> {

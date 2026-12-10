@@ -18,6 +18,7 @@ import {
   type OverlayState,
 } from '../services/overlay/day-manager';
 import type { CellToCheck, CheckOutcome } from '../core/overlay/agreement';
+import type { DebugRecords } from '../services/debug/records';
 import type { KeptDays, StepResult } from '../core/overlay/day';
 import { type AgreementLine, createAgreementCheck } from './agreement-check';
 import type { CameraView } from './camera';
@@ -139,4 +140,39 @@ export function createSunShade(deps: SunShadeDeps): SunShade {
       manager.stop();
     },
   };
+}
+
+/**
+ * DEBUG-3 to DEBUG-7: records the feature's values in the app's debug records as they arise,
+ * whether or not the debug box is shown. A line keeps its last value while the overlay is off.
+ */
+export function recordSunShadeDebug(sunShade: SunShade, debug: DebugRecords): () => void {
+  const stops = [
+    effect(() => {
+      const grid = sunShade.grid.value;
+      if (grid?.imageMs !== undefined) debug.grid.value = { gridMs: grid.gridMs, imageMs: grid.imageMs };
+    }),
+    effect(() => {
+      const last = sunShade.state.value.lastDay;
+      if (last !== undefined) debug.dayTiming.value = { steps: last.steps, nightSteps: last.night, ms: last.ms };
+    }),
+    effect(() => {
+      const day = sunShade.state.value.day;
+      if (day === undefined) return;
+      const { view, cellPt, stepMinutes } = day.spec;
+      debug.day.value = { ready: day.ready, steps: day.stepCount, cellPt, stepMin: stepMinutes };
+      debug.area.value = { widthPt: view.widthPt, heightPt: view.heightPt, zoom: view.zoom };
+      debug.reused.value = day.reusedShare;
+    }),
+    effect(() => {
+      const cache = sunShade.cache.value;
+      debug.cache.value = { days: cache.days, bytes: cache.bytes };
+    }),
+    effect(() => {
+      const line = sunShade.agreement.value;
+      debug.agreement.value =
+        line.kind === 'done' ? { kind: 'done', agree: line.agreeing, compared: line.cells } : { kind: line.kind };
+    }),
+  ];
+  return () => stops.forEach((stop) => stop());
 }

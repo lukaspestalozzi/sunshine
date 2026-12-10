@@ -2,7 +2,10 @@ import { signal } from '@preact/signals';
 import { describe, expect, it } from 'vitest';
 import type { CameraView } from '../../../src/app/camera';
 import type { MapSize } from '../../../src/app/map';
-import { createSunShade } from '../../../src/app/sun-shade';
+import { createSunShade, recordSunShadeDebug } from '../../../src/app/sun-shade';
+import { createDebugRecords } from '../../../src/services/debug/records';
+import { dayStateLines } from '../../../src/core/text/debug';
+import { readDebugValues as readValues } from '../../../src/services/debug/records';
 import { packStates } from '../../../src/core/overlay/packed';
 import { DEFAULT_SETTINGS, type Settings } from '../../../src/core/settings/schema';
 import { CELL_SHADE } from '../../../src/core/overlay/step';
@@ -116,6 +119,36 @@ describe('the Sun & shade feature in the app', () => {
     expect(w.sunShade.state.value.day?.spec.date).toBe('2025-12-22');
     w.deps.selected.value = at(23, '2025-12-21');
     expect(w.sunShade.state.value.day?.spec.date).toBe('2025-12-21');
+  });
+});
+
+describe('the debug values of the Sun & shade day (DEBUG-4, DEBUG-6, DEBUG-7)', () => {
+  it('are recorded as they arise and kept while the overlay is off', async () => {
+    const w = world();
+    const debug = createDebugRecords();
+    recordSunShadeDebug(w.sunShade, debug);
+    expect(debug.day.value).toBeNull();
+    expect(debug.cache.value).toEqual({ days: 0, bytes: 0 });
+    expect(debug.agreement.value).toEqual({ kind: 'none' });
+    w.deps.on.value = true;
+    expect(debug.day.value).toEqual({ ready: 0, steps: 144, cellPt: 4, stepMin: 10 });
+    expect(debug.area.value).toEqual({ widthPt: 400, heightPt: 850, zoom: 12 });
+    w.live()[0]?.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(debug.day.value?.ready).toBe(1);
+    expect(debug.reused.value).toBe(0);
+    expect(debug.grid.value).toBeNull();
+    w.sunShade.pictureMade(w.sunShade.state.value.shown?.result as never, 4);
+    expect(debug.grid.value).toEqual({ gridMs: 12, imageMs: 4 });
+    // The agreement check ran on the shown step (switch on).
+    w.deps.settings.value = { ...w.deps.settings.value, debugAgreement: true };
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(debug.agreement.value).toEqual({ kind: 'done', agree: 50, compared: 50 });
+    w.deps.on.value = false;
+    expect(debug.day.value?.ready).toBe(1);
+    expect(dayStateLines(readValues(debug))[0]).toBe('Day 1/144 steps, 4 pt / 10 min');
   });
 });
 

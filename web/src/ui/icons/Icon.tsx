@@ -5,6 +5,7 @@
  */
 import arrowBack from '@material-symbols/svg-400/rounded/arrow_back.svg?raw';
 import chevronRight from '@material-symbols/svg-400/rounded/chevron_right.svg?raw';
+import close from '@material-symbols/svg-400/rounded/close.svg?raw';
 import info from '@material-symbols/svg-400/rounded/info.svg?raw';
 import locationSearching from '@material-symbols/svg-400/rounded/location_searching.svg?raw';
 import myLocation from '@material-symbols/svg-400/rounded/my_location.svg?raw';
@@ -14,6 +15,7 @@ import settings from '@material-symbols/svg-400/rounded/settings.svg?raw';
 const SYMBOLS = {
   arrow_back: arrowBack,
   chevron_right: chevronRight,
+  close,
   info,
   location_searching: locationSearching,
   my_location: myLocation,

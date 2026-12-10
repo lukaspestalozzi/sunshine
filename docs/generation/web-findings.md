@@ -244,3 +244,12 @@ rare gap). Findings are checked by an agent with a fresh context before the repo
 - D26 UI-15, C.7: the crosshair's Ink stroke is 3 pt (C.7: 2 pt), so the window's centre pixel is Ink also on a pixel boundary.
 - D27 UI-14, UI-17: "one line of its content" of a card that gives way is its first text line with the card's bottom padding; the panel's minimum is its pinned first row plus 24 pt.
 - Defects of the step definitions (ours, not of the scenarios), sent to `web-bdd-fixes`: step 66's pinch put a finger on `#first-run-hint` or `#sun-panel` (UI-11: floating elements take touches); step 240 rejected `(±1 %)`, which STEPS.md's `{tolerance}` allows; the bounds-marker lookup took a marked child's bounds for a marked container.
+
+### web-search-settings (Search, Settings, Custom resolution, About, debug box; 371 of 499 scenarios of its capabilities on its branch, the rest wait for other parts or for definition fixes)
+- D28 SRCH-11/19/20: results within 250 m of each other merge; results left out of the list are not saved.
+- D29 DEBUG-2 to DEBUG-7: the debug lines' formats beyond their labels.
+- D30 SET-8: no note while the permission state is `unknown`.
+- D31 the choice dialog's keys.
+- D32 UI-36, UI-53: text roles: body 18 pt, secondary 17 pt Slate, 24 pt lines.
+- D33 UI-38, WEB-11: the switch is the native checkbox, drawn by itself; pages' controls get `scroll-margin: 24px`, so a control focused at the window's edge keeps its focus ring in view.
+- Defects of the step definitions, sent to `web-bdd-fixes`: step 186 read Chromium's AX `valuetext`, which holds the numeric value, not `aria-valuetext`; step 132 counted text below the fold of a page's inner scroller as cut off (UI-47: content that does not fit scrolls); steps 136/137 read an element below the fold without scrolling it into view.
