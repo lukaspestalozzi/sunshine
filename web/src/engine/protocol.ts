@@ -20,7 +20,9 @@ export type FromWorker =
   | { readonly type: 'failed'; readonly id: number; readonly message: string }
   /** The acknowledgement of a cancel: the job has stopped. */
   | { readonly type: 'cancelled'; readonly id: number }
-  | { readonly type: 'tiles'; readonly id: number; readonly rid: number; readonly keys: readonly DemTileKey[] };
+  | { readonly type: 'tiles'; readonly id: number; readonly rid: number; readonly keys: readonly DemTileKey[] }
+  /** The bytes of the decoded tiles the worker keeps now, sent when they change (DEBUG-5's `Memory`). */
+  | { readonly type: 'memory'; readonly bytes: number };
 
 /** The shape of a worker as the host uses it: a `Worker`, or a fake in the unit tests. */
 export interface WorkerEndpoint {

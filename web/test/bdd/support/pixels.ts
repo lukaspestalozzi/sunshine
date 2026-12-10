@@ -81,6 +81,20 @@ function distToSegment(p: XY, a: XY, b: XY): number {
 /** The left-out margin around the marks (6.12, UI-23). */
 export const MARK_MARGIN_PT = 2;
 
+/** The crosshair as the page reports it: its box and the strokes it paints. */
+export interface CrosshairMarks {
+  box: Box;
+  strokes: { x1: number; y1: number; x2: number; y2: number; half: number }[];
+}
+
+/** Whether a point lies within 2 pt of what the crosshair draws: of its strokes, so that the
+ *  32 × 32 pt box (UI-15) around the lines does not hide the pixels between them; of its box where
+ *  it paints no stroke. */
+export function nearCrosshair(p: XY, c: CrosshairMarks): boolean {
+  if (c.strokes.length === 0) return inBox(p, c.box, MARK_MARGIN_PT);
+  return c.strokes.some((s) => distToSegment(p, { x: s.x1, y: s.y1 }, { x: s.x2, y: s.y2 }) <= s.half + MARK_MARGIN_PT);
+}
+
 /**
  * 6.12's counted pixels: on the map, not within 2 pt of the crosshair, the sun line, the position
  * dot or its accuracy circle, and not under a floating element (the box it paints, its shadow
@@ -92,7 +106,7 @@ export async function countedTest(w: ScenarioWorld): Promise<{ counted: (p: XY) 
   const map = g.map;
   const counted = (p: XY): boolean => {
     if (!inBox(p, map)) return false;
-    if (g.crosshair && inBox(p, g.crosshair, MARK_MARGIN_PT)) return false;
+    if (g.crosshair && nearCrosshair(p, g.crosshair)) return false;
     if (g.dot && inBox(p, g.dot, MARK_MARGIN_PT)) return false;
     if (g.accuracy && Math.hypot(p.x - g.accuracy.cx, p.y - g.accuracy.cy) <= g.accuracy.r + MARK_MARGIN_PT)
       return false;

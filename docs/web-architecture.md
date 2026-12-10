@@ -98,7 +98,8 @@ src/app/         state (signals) and controllers: app.ts (the launch's state, UI
                  line, TIME-14 night), terrain (the adapter to the terrain core: altitude on the main thread,
                  horizon in F, an injected horizon, needs `<purpose>#<epoch>` of the host's jobs; the debug
                  lines of the horizon and the sun periods), tile-ledger (where a horizon's tiles came from,
-                 DEBUG-5), works (the timing works; the overlay's from services/overlay/works), sun-shade (the
+                 DEBUG-5), tile-memory (DEBUG-5's `Memory`, summed over the parts that keep tiles),
+                 works (the timing works; the overlay's from services/overlay/works), sun-shade (the
                  day manager fed by the app's signals: toggle, camera at rest, map size, selected time,
                  resolution, network; its debug values and the day under the crosshair, TIME-15),
                  agreement-check (DEBUG-7: when a shown step is checked, abandoned, reported), notices, search (the launch's saved places, sessions, choosing SRCH-27/28 by
@@ -426,7 +427,7 @@ type="date">` (fill `YYYY-MM-DD`); the time field `#time-dialog-field` is a 24-h
 | --- | --- |
 | Main | UI, camera, S and every timer, all HTTP, `dem-bytes`, the picture of a shown overlay step (below), altitude (zoom-12 tiles decoded here, ≤ 4 per location, ≈ 7 ms each; the value is then synchronous, ELEV-7, PERF-4), sun position and events, sun periods and strip from a profile (HOR-10: no tile read on date change), the `Sun & shade` day manager and kept days (packed grids), search, storage |
 | Engine worker F (foreground) | crosshair horizon (HOR-10) |
-| Engine worker B (background) | the `Sun & shade` day (D54): the selected time's step first (it stops a background step in its way), then the agreement check (DEBUG-7, 2-azimuth tracer), then the other steps, night steps first, then nearest to the selected time, later of two equal first |
+| Engine worker B (background) | the `Sun & shade` day (D55): the selected time's step first (it stops a background step in its way), then the agreement check (DEBUG-7, 2-azimuth tracer), then the other steps, night steps first, then nearest to the selected time, later of two equal first |
 
 Both workers run `engine.worker.ts` → `createEngine({ tiles: rpcSource, decode })`: the same code that
 the case runner calls in-process. Each keeps its own decoded-tile LRU (F 64, B 96 tiles; u16 ≈ 512
@@ -456,7 +457,7 @@ preempted), up to PERF-7's 500 ms, which PERF-8's 100 ms cannot. It costs ≈ 15
 
 **Selected time on more workers.** The sweep splits by line ranges (each line is swept on its own;
 far-field bundles, if added, are fixed by line index, C.3), so splitting gives identical grids. The
-first implementation uses B alone (D54); a split over a further worker is switched on if the device
+first implementation uses B alone (D55); a split over a further worker is switched on if the device
 check of PERF-7 on the Android phone needs it (§7).
 
 **Timing works** (`works.measure`, STEPS 6.16) build a fresh engine on the world's tiles, run once
@@ -933,14 +934,20 @@ e2e`, `playwright test --project=functional --shard=i/4`, 4 jobs); `web-timing` 
   counts as `memory` when the worker still had it decoded or the page held its file (or 404) before
   the horizon began; a file a request brought while it ran counts as `network`, also when the
   altitude asked for it first (the page cannot tell the browser's cache); a 404, a failure or a tile
-  not requested again for the need (NET-10) is `unavailable`. `Memory` is the bytes of the held
-  files (`services/tiles/dem-bytes.ts`), not of decoded tiles. `Sun periods` times `sunPeriods`
-  on the main thread. Tests: `test/unit/app/tile-ledger.test.ts`, `terrain.test.ts`.
-- **D50 SHADE-12, SHADE-5.** Once the selected time's step is shown, the background day computes
+  not requested again for the need (NET-10) is `unavailable`. `Memory` is the sum of what the kept
+  elevation tiles take now (`app/tile-memory.ts`): the held files and 404s
+  (`services/tiles/dem-bytes.ts`), the altitude's decoded tiles, and each worker's decoded tiles,
+  which a worker reports to its host in a `memory` message whenever its cache changes (worker B
+  adds its own part through its host's `onMemory`). `Sun periods` times `sunPeriods` on the main
+  thread. Tests: `test/unit/app/tile-ledger.test.ts`, `tile-memory.test.ts`, `terrain.test.ts`.
+- **D50 UI-38, C.7.** `Now` has 10 pt corners (C.7), not a pill's: Chromium drew the arc at the
+  middle of a pill's end one pixel lighter or darker from one focusing to the next, and the
+  definitions' focus ring check needs the same pixels each time the focus is given.
+- **D51 SHADE-12, SHADE-5.** Once the selected time's step is shown, the background day computes
   its night steps first (nearest the selected time first), then the others nearest first, the later
   of two equally near first: a night step needs only the area's own tiles, so it is "ready at once"
   also while daytime steps wait for terrain. Test: `test/unit/overlay/day-manager.test.ts`.
-- **D51 SHADE-14.** A new day reuses, per step, every kept day of the same date, zone, cell and step
+- **D52 SHADE-14.** A new day reuses, per step, every kept day of the same date, zone, cell and step
   whose area overlaps the new one and whose map zoom is the same or higher (never lower), each layer
   clipped to its own area, the first that holds a pixel showing it; while online none with unknown
   cells. The new step computes the cells not wholly inside a reused area. No minimum share and no
@@ -951,17 +958,17 @@ e2e`, `playwright test --project=functional --shard=i/4`, 4 jobs); `web-timing` 
   terrain (the manual check), on the loaded VM: lines whose new cells lie downwind of reused ones
   still sweep the reused part's terrain. Far-field bundling (C.3) would lower both. Tests:
   `test/unit/terrain/overlay-day.test.ts`, `day-manager.test.ts`.
-- **D52 DEBUG-4, DEBUG-6.** `Grid` is the selected time's step job's own work in the worker without
+- **D53 DEBUG-4, DEBUG-6.** `Grid` is the selected time's step job's own work in the worker without
   the waits for tile batches, `image` the time to make its picture; `Day` the real time during which
   some step of the day was being computed (not while it was stopped); `Reused` the mean, over the
   day's ready steps, of the share of the area that reused layers cover. Tests:
   `day-manager.test.ts`, `sun-shade.test.ts`, `overlay-job.test.ts`.
-- **D53 DEBUG-7.** A check compares 64 different cells drawn at random over the step's area as the
+- **D54 DEBUG-7.** A check compares 64 different cells drawn at random over the step's area as the
   picture shows it (the draw is fixed by the step's instant), each with its own layer's sun; cells
   whose eye has no ground height are skipped. A step whose check was abandoned is checked when it
   is shown again; switched off and on, the shown step is checked again. Test:
   `test/unit/overlay/agreement-check.test.ts`.
-- **D54 SHADE-12, PERF-7, architecture §6.** Every `Sun & shade` job runs on worker B, the selected
+- **D55 SHADE-12, PERF-7, architecture §6.** Every `Sun & shade` job runs on worker B, the selected
   time's step at the highest priority; when it starts, a background step that B is computing is
   stopped and computed again later (an abandoned computation is no computation, STEPS step 242).
   On F the selected step waited behind the crosshair's horizon, which may wait for a tile without

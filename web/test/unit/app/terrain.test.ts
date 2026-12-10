@@ -81,6 +81,23 @@ describe('the altitude (ELEV-5, ELEV-6, ELEV-7)', () => {
     expect(terrain.altitude(INTERLAKEN, 3, new AbortController().signal)).toBe(568);
   });
 
+  it('reports the bytes of its decoded tiles as the part `altitude` (DEBUG-5)', async () => {
+    const { dem } = fakeDem(() => Promise.resolve({ status: 200, bytes: new Uint8Array([1]) }));
+    const parts: [string, number][] = [];
+    const terrain = createTerrain({
+      dem,
+      decoder: flat568,
+      foreground: fakeHost(() => ({ status: 'cancelled' })),
+      horizonOverride: () => undefined,
+      sunOverride: () => null,
+      memory: { set: (part, bytes) => parts.push([part, bytes]) },
+    });
+    await terrain.altitude(INTERLAKEN, 1, new AbortController().signal);
+    expect(parts.length).toBeGreaterThanOrEqual(1);
+    expect(parts.every(([part]) => part === 'altitude')).toBe(true);
+    expect(parts.at(-1)?.[1]).toBeGreaterThanOrEqual(512 * 512 * 2);
+  });
+
   it('is unknown when a tile is unavailable, and beyond the Mercator limit', async () => {
     const { dem } = fakeDem(() => Promise.resolve({ status: 'error', message: 'HTTP 500' }));
     const terrain = createTerrain({

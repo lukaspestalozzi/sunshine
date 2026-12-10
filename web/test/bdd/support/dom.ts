@@ -459,8 +459,46 @@ export function pageHelpers() {
     );
 
   /**
+   * What an element paints with SVG strokes, as segments in page points with the half width of
+   * each stroke (including a Paper edge drawn as a wider stroke under the Ink one): every path, line
+   * or polyline below it is sampled along its length and mapped by its
+   * screen transform. Empty where the element draws no stroke (then the caller takes its box).
+   */
+  const strokesOf = (el: Element): { x1: number; y1: number; x2: number; y2: number; half: number }[] => {
+    const out: { x1: number; y1: number; x2: number; y2: number; half: number }[] = [];
+    const shapes = el.matches('path, line, polyline') ? [el] : [...el.querySelectorAll('path, line, polyline')];
+    for (const g of shapes) {
+      if (!(g instanceof SVGGeometryElement)) continue;
+      const style = getComputedStyle(g);
+      const width = parseFloat(style.strokeWidth);
+      if (style.stroke === 'none' || !(width > 0)) continue;
+      const m = g.getScreenCTM();
+      if (!m) continue;
+      // The stroke's width is in user units: scale it by the transform's linear part.
+      const scale = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c));
+      // getPointAtLength runs on across a path's move commands, so a jump between two samples
+      // (far more than their spacing) is a gap between subpaths, not a stroke. The samples are
+      // 0.25 user units apart, so a subpath's ends are caught to within that.
+      const total = g.getTotalLength();
+      const step = 0.25;
+      const n = Math.max(1, Math.ceil(total / step));
+      const jump = 4 * step * scale + 1e-6;
+      let prev: { x: number; y: number } | null = null;
+      for (let i = 0; i <= n; i += 1) {
+        const q = g.getPointAtLength((total * i) / n);
+        const p = { x: m.a * q.x + m.c * q.y + m.e, y: m.b * q.x + m.d * q.y + m.f };
+        if (prev && Math.hypot(p.x - prev.x, p.y - prev.y) <= jump)
+          out.push({ x1: prev.x, y1: prev.y, x2: p.x, y2: p.y, half: (width * scale) / 2 });
+        prev = p;
+      }
+    }
+    return out;
+  };
+
+  /**
    * The geometry of 6.12's counted pixels: the map's box, the marks whose surroundings (2 pt) are
-   * left out — the crosshair's and the position dot's visible bounds, the accuracy circle as a
+   * left out — the crosshair's drawn strokes (its box where it draws none), the position dot's visible
+   * bounds, the accuracy circle as a
    * disc, the sun line as a segment from the crosshair's centre along its exposed azimuth and
    * length with half its thickness — and the boxes that floating elements paint over the map.
    */
@@ -490,7 +528,7 @@ export function pageHelpers() {
     const accBox = acc ? box(acc) : null;
     return {
       map: map ? box(map) : null,
-      crosshair: cross ? visibleBounds(cross) : null,
+      crosshair: cross ? { box: visibleBounds(cross), strokes: strokesOf(cross) } : null,
       dot: dot ? visibleBounds(dot) : null,
       accuracy: accBox
         ? {

@@ -14,7 +14,8 @@
  *   tracer.
  *
  * Other features add their job kinds to `HANDLERS` (and their arguments to ./jobs.ts); every job
- * reads its tiles through `running`.
+ * reads its tiles through `running`. The worker tells the host the bytes of its decoded tiles at
+ * each change (`memory`, DEBUG-5).
  */
 import type { DecodedTileSource } from '../../core/elevation/elevation';
 import { ElevationService, decodingSource } from '../../core/elevation/elevation';
@@ -58,12 +59,16 @@ const timedSource: DecodedTileSource = async (key, signal) => {
   }
 };
 
+const scope = self as unknown as WorkerScope;
+
 const elevation = new ElevationService({
   source: timedSource,
   capacity: CAPACITY,
   onRead: (read) => {
     if (firstReads !== null && !firstReads.has(read.key)) firstReads.set(read.key, read.from);
   },
+  // Sent during the job that changed the cache, so that it arrives before the job's end.
+  onHeldBytes: (bytes) => scope.postMessage({ type: 'memory', bytes }),
 });
 const engine = createEngine({ elevation });
 
@@ -133,4 +138,4 @@ const HANDLERS: Readonly<Record<string, JobHandler>> = {
   [OVERLAY_CHECK_JOB]: overlayCheck,
 };
 
-serveJobs(self as unknown as WorkerScope, HANDLERS);
+serveJobs(scope, HANDLERS);
