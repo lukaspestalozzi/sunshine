@@ -1,16 +1,17 @@
 /**
- * Placeholders of the parts of the map screen that other features fill, each with its test ids
- * (UI-49), its drawn states (UI-54) and about its reference size (C.7), so that the frame's layout
- * holds them in their places: the overlay toggle with its segments (a working toggle of
- * `app.overlay`) and the status card with its legend. Each feature replaces its own (the
- * information panel is ui/panel/SunPanel.tsx, the debug box ui/debug/DebugBox.tsx).
+ * The overlay toggle (SHADE-9, UI-38, UI-46) and the status card (SHADE-10): the notice, if any,
+ * announced politely (UI-46), then the legend, `Shade` then `Unknown`, its swatches opaque
+ * (SHADE-8, UI-34, UI-35). Placed by the map screen's frame (UI-12, UI-14, UI-17, UI-23).
  */
+import type { OverlaySelection } from '../../app/app';
+import { NOTICE_TEXT } from '../../app/sun-shade';
 import { useApp } from '../context';
+import './overlay.css';
 
 /** UI-38: two segments of equal width, the selected one in Sun; a group of single choices (UI-46). */
 export function OverlayToggle() {
   const { overlay } = useApp();
-  const option = (value: 'off' | 'sun-shade', label: string, id: string) => (
+  const option = (value: OverlaySelection, label: string, id: string) => (
     <button
       type="button"
       role="radio"
@@ -29,12 +30,20 @@ export function OverlayToggle() {
   );
 }
 
-/** SHADE-10: the status card with its legend, shown while `Sun & shade` is selected. */
+/** SHADE-10: shown while `Sun & shade` is selected; no name and no progress bar. */
 export function StatusCard() {
-  const { overlay } = useApp();
+  const { overlay, sunShade } = useApp();
   if (overlay.value !== 'sun-shade') return null;
+  const notice = sunShade.notice.value;
   return (
     <div class="status-card" data-testid="overlay-status-card">
+      <div role="status" aria-live="polite">
+        {notice !== undefined && (
+          <p class="overlay-notice" data-testid="overlay-notice">
+            {NOTICE_TEXT[notice]}
+          </p>
+        )}
+      </div>
       <div class="overlay-legend" data-testid="overlay-legend">
         <span class="legend-row" data-testid="legend-shade">
           <span class="legend-swatch legend-shade-swatch" data-testid="legend-shade-swatch" />

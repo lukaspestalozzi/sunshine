@@ -42,6 +42,10 @@ import { createWorkerHost } from '../services/workers/host';
 import { startEngineWorker } from '../services/workers/start';
 import type { SearchFeature } from './search';
 import { createSearchFeature } from './search';
+import type { SunShade } from './sun-shade';
+import { createSunShade, recordSunShadeDebug, sunShadeDayView } from './sun-shade';
+import { stopwatch } from '../engine/timing';
+import { OverlayNeeds, workerCheck, workerOverlayEnv } from '../services/overlay/worker-env';
 
 export type OverlaySelection = 'off' | 'sun-shade';
 
@@ -64,6 +68,8 @@ export interface App {
   readonly cameraMoving: ReadonlySignal<boolean>;
   /** SHADE-9: `Off` at every launch. */
   readonly overlay: Signal<OverlaySelection>;
+  /** The `Sun & shade` day, what the overlay shows and the status card's notice (3.7). */
+  readonly sunShade: SunShade;
   readonly navigation: Navigation;
   readonly topCard: TopCard;
   readonly network: NetworkService;
@@ -83,8 +89,10 @@ export interface App {
   readonly sunShadeDay: Signal<SunShadeDayView | null>;
   /** The elevation tile files of every computation (NET-4, NET-10). */
   readonly dem: DemBytes;
-  /** Engine worker F (architecture section 6): the crosshair's horizon, the selected time's overlay. */
+  /** Engine worker F (architecture section 6): the crosshair's horizon. */
   readonly engineF: WorkerHost;
+  /** Engine worker B: the `Sun & shade` day's steps and the agreement check (DEBUG-7). */
+  readonly engineB: WorkerHost;
   /**
    * DEBUG-5's `Memory`: the parts that keep elevation tiles report their bytes here; another
    * worker's host adds its own part (`createWorkerHost(…, { onMemory: (b) => tileMemory.set('worker
@@ -190,6 +198,38 @@ export function createApp(ports: Ports): App {
     horizonOverride: ports.horizonOverride,
     sunOverride: ports.sunOverride,
   });
+  // 3.7: the `Sun & shade` day and the agreement check on worker B, beside F's horizon.
+  const gridTiles = createTileLedger();
+  const engineB = createWorkerHost('B', startEngineWorker('engine B'), ports.work, hostTiles(dem, gridTiles), {
+    onMemory: (bytes) => tileMemory.set('worker B', bytes),
+  });
+  const realTime = stopwatch();
+  const needs = new OverlayNeeds();
+  const sunShade = createSunShade({
+    on: computed(() => overlay.value === 'sun-shade'),
+    camera,
+    size: map.size,
+    atRest: map.atRest,
+    settings,
+    online,
+    zone: timeZone,
+    selected: time.selected,
+    date: time.date,
+    env: workerOverlayEnv(
+      engineB,
+      {
+        computation: (record) => ports.probe.computation({ kind: 'sun-shade', ...record }),
+        now: realTime,
+        tiles: { dem, ledger: gridTiles, debug },
+      },
+      needs,
+    ),
+    check: workerCheck(engineB, needs),
+  });
+  sunShade.state.subscribe(() => map.invalidate());
+  recordSunShadeDebug(sunShade, debug);
+  sunShadeDay.value = sunShadeDayView(sunShade);
+
   const point = createPoint({
     camera,
     moving: cameraMoving,
@@ -235,6 +275,7 @@ export function createApp(ports: Ports): App {
     map,
     cameraMoving,
     overlay,
+    sunShade,
     navigation,
     topCard,
     network,
@@ -247,6 +288,7 @@ export function createApp(ports: Ports): App {
     sunShadeDay,
     dem,
     engineF,
+    engineB,
     tileMemory,
     debug,
     search,

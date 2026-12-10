@@ -8,6 +8,11 @@
  *   it took from this worker's cache (DEBUG-4, DEBUG-5). `yearClamp`: HOR-5's early stop, exact for
  *   the app's own sun only (core/horizon/horizon.ts).
  *
+ * - `overlay-step` (`OverlayStepArgs` → `OverlayStepValue`, engine/overlay-job.ts): one step of a
+ *   `Sun & shade` day, its packed states transferred, with its own work's time and the tiles it took
+ *   from this worker's cache (DEBUG-4, DEBUG-5); `overlay-check`: DEBUG-7's cells against the point
+ *   tracer.
+ *
  * Other features add their job kinds to `HANDLERS` (and their arguments to ./jobs.ts); every job
  * reads its tiles through `running`. The worker tells the host the bytes of its decoded tiles at
  * each change (`memory`, DEBUG-5).
@@ -19,13 +24,14 @@ import type { DemTileSource } from '../../core/ports/dem-tile-source';
 import { createEngine } from '../../engine/engine';
 import { BusyTime, stopwatch } from '../../engine/timing';
 import type { JobContext, JobHandler, WorkerScope } from '../../engine/protocol';
+import { OVERLAY_CHECK_JOB, OVERLAY_STEP_JOB, overlayCheckHandler, overlayStepHandler } from '../../engine/overlay-job';
 import { serveJobs } from '../../engine/worker-runtime';
 import { UNTRACKED_WORK } from '../../ports/work';
 import { packagedWebpDecoder } from '../tiles/webp-decoder';
 import type { HorizonJobArgs, HorizonJobValue } from './jobs';
 
-/** F's decoded tiles (architecture section 6). */
-const CAPACITY = 64;
+/** The decoded tiles of F and of B, which sweeps the day's other sun directions (architecture section 6). */
+const CAPACITY = (self as unknown as { name?: string }).name === 'engine B' ? 96 : 64;
 
 // Jobs run one at a time, so the tiles of every load go through the job that runs now.
 let running: JobContext | null = null;
@@ -93,6 +99,43 @@ const horizon: JobHandler = async (args, ctx) => {
   }
 };
 
-const HANDLERS: Readonly<Record<string, JobHandler>> = { horizon };
+/** Runs a job's handler with the job's tile RPC and a record of its first reads. */
+function withTiles(handler: JobHandler): JobHandler {
+  return async (args, ctx) => {
+    firstReads = new Map();
+    try {
+      return await handler(args, ctx);
+    } finally {
+      running = null;
+      firstReads = null;
+    }
+  };
+}
+
+const cachedKeys = (): string[] => [...(firstReads ?? [])].filter(([, from]) => from === 'cache').map(([key]) => key);
+
+const clock = stopwatch();
+const overlayStep = withTiles(
+  overlayStepHandler(
+    (ctx) => {
+      running = ctx;
+      return engine;
+    },
+    clock,
+    cachedKeys,
+  ),
+);
+const overlayCheck = withTiles(
+  overlayCheckHandler((ctx) => {
+    running = ctx;
+    return engine;
+  }),
+);
+
+const HANDLERS: Readonly<Record<string, JobHandler>> = {
+  horizon,
+  [OVERLAY_STEP_JOB]: overlayStep,
+  [OVERLAY_CHECK_JOB]: overlayCheck,
+};
 
 serveJobs(scope, HANDLERS);

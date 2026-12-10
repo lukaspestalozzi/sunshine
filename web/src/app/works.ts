@@ -5,7 +5,9 @@
  * files, whose reads in the cold run are the tiles it reports (PERF-18); the warm runs read the tiles
  * held then, so that no run waits for a tile.
  *
- * The overlay's works are the overlay feature's; they reject until it registers them.
+ * The overlay's works (PERF-7, PERF-9, PERF-10) run through services/overlay/works.ts: one step by
+ * the engine, a day by the day manager with the engine in-process. Their cold run reads the tiles
+ * that later runs find held; for the day after a pan it also computes the day before (untimed).
  */
 import { ElevationService, decodingSource } from '../core/elevation/elevation';
 import type { WebpDecoder } from '../core/ports/webp-decoder';
@@ -14,7 +16,8 @@ import { sunPeriods } from '../core/sunshine/periods';
 import { dateAt, dayWindow } from '../core/time';
 import type { WorkMeasurement, WorkRequest } from '../e2e/test-api';
 import { createEngine } from '../engine/engine';
-import { timeRuns } from '../engine/timing';
+import { median, stopwatch, timeRuns } from '../engine/timing';
+import { overlayWork } from '../services/overlay/works';
 import type { NetworkService } from '../services/net/network';
 import { createDemBytes } from '../services/tiles/dem-bytes';
 import { ALTITUDE_ZOOM } from './terrain';
@@ -88,8 +91,25 @@ export function createWorks(deps: WorksDeps): MeasureWork {
         const timed = await time(() => sunPeriods(profile, (t) => sunPosition(t, lat, lon), day.start, day.end));
         return { coldTiles, ...timed };
       }
-      default:
-        throw new Error(`not implemented yet: the work ${r.work} comes with the overlay`);
+      case 'overlay':
+      case 'fresh-day':
+      case 'day-after-pan':
+      case 'fresh-day-after-pan': {
+        const { elevation, read } = coldService();
+        const runner = overlayWork(
+          createEngine({ elevation }),
+          r.work,
+          { ...r.view, centre: { lat, lon } },
+          deps.zone,
+          stopwatch(),
+        );
+        await runner.run();
+        const coldTiles = [...read];
+        for (let i = 0; i < r.warmups; i++) await runner.run();
+        const samplesMs: number[] = [];
+        for (let i = 0; i < r.repetitions; i++) samplesMs.push(await runner.run());
+        return { coldTiles, samplesMs, medianMs: median(samplesMs) };
+      }
     }
   };
 }

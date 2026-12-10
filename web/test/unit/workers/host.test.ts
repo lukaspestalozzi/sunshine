@@ -81,6 +81,36 @@ describe('the worker host', () => {
     expect(work.count()).toBe(0);
   });
 
+  it('holds no token for a job queued behind one that waits for tiles, and one once it starts', async () => {
+    const { work, clock, idle, advance } = simTime();
+    const worker = pair({
+      horizon: async (_args, ctx) => {
+        await ctx.tiles([key(1)]);
+        return { value: 'horizon' };
+      },
+      step: async (_args, ctx) => {
+        await ctx.yield();
+        return { value: 'step' };
+      },
+    });
+    const source = () =>
+      new Promise<DemTileResult>((resolve) => clock.setTimeout(() => resolve({ status: 404 }), 3000));
+    const host = createWorkerHost('F', worker, work, source);
+    const first = host.run<string>('horizon', null);
+    const queued = host.run<string>('step', null);
+    // Started in the same task as the first ended: work from then on.
+    let atFirstEnd: string[] = [];
+    void first.outcome.then(() => (atFirstEnd = work.labels()));
+    // The running job waits for the network; the queued one waits for it: the app is idle.
+    await idle();
+    expect(work.count()).toBe(0);
+    await advance(3000);
+    expect(await first.outcome).toEqual({ status: 'done', value: 'horizon' });
+    expect(await queued.outcome).toEqual({ status: 'done', value: 'step' });
+    expect(atFirstEnd).toEqual(['worker F: step']);
+    expect(work.count()).toBe(0);
+  });
+
   it('drops a queued job at once and stops a running one at the worker acknowledgement', async () => {
     const { work, idle } = simTime();
     const steps: string[] = [];

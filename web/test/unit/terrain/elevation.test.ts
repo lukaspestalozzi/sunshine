@@ -102,6 +102,43 @@ describe('bilinear sampling (DOM-8)', () => {
     );
   });
 
+  it('bounds every height in a box from above with maxIn, and is NaN where a height may be missing', () => {
+    fc.assert(
+      fc.property(
+        heights,
+        fc.double({ min: -20, max: 30, noNaN: true }),
+        fc.double({ min: 0, max: 14.9, noNaN: true }),
+        fc.double({ min: 0, max: 8, noNaN: true }),
+        fc.double({ min: 0, max: 8, noNaN: true }),
+        fc.boolean(),
+        (values, x0, y0, w, h, gap) => {
+          const tiles = grid(values);
+          if (gap) tiles.set(tileIndex(2, 1, zoom), null as unknown as TileHeights);
+          const s = new TileGridSampler(zoom, size, (i) => tiles.get(i) ?? null);
+          const y1 = Math.min(y0 + h, 14.99);
+          const top = s.maxIn(x0, y0, x0 + w, y1);
+          let anyMissing = false;
+          for (let i = 0; i <= 8; i++) {
+            for (let j = 0; j <= 8; j++) {
+              const v = s.at(x0 + (w * i) / 8, y0 + ((y1 - y0) * j) / 8);
+              if (Number.isNaN(v)) anyMissing = true;
+              else if (!Number.isNaN(top)) expect(v).toBeLessThanOrEqual(top);
+            }
+          }
+          if (anyMissing) expect(top).toBeNaN();
+          if (!gap) expect(top).toBeLessThanOrEqual(Math.max(...values));
+        },
+      ),
+    );
+    // Blocks of 16 pixels within a larger tile: the bound is that of the blocks touched, not the tile's.
+    const big = tileFrom(0, 0, 64, (gx, gy) => (gx >= 48 && gy >= 48 ? 900 : 100 + gx + gy));
+    const s = new TileGridSampler(0, 64, () => big);
+    expect(s.maxIn(2.5, 3.5, 10, 12)).toBe(100 + 15 + 15);
+    expect(s.maxIn(40, 40, 50, 41)).toBe(100 + 63 + 47);
+    expect(s.maxIn(40, 47.5, 50, 48)).toBe(900);
+    expect(s.maxIn(5, 70, 6, 71)).toBeNaN(); // below the world's last row
+  });
+
   it('is missing where a pixel it needs lies in an unavailable tile, or outside the world', () => {
     const tiles = grid(Array.from({ length: 256 }, () => 100));
     tiles.set(tileIndex(1, 1, zoom), null as unknown as TileHeights);

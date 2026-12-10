@@ -1,6 +1,6 @@
 /**
- * The timing works of the crosshair (STEPS.md 6.16): a cold run that records the tiles it reads,
- * then timed samples without tile waits.
+ * The timing works (STEPS.md 6.16): a cold run that records the tiles it reads, then timed samples
+ * without tile waits.
  */
 import { describe, expect, it } from 'vitest';
 import { createWorks } from '../../../src/app/works';
@@ -60,12 +60,17 @@ describe('the timing works (STEPS.md 6.16)', () => {
     expect(transport.sent.length).toBe(2 * first);
   });
 
-  it('times a horizon whose ground is unknown, and leaves the overlay to its feature', async () => {
+  it('times a horizon whose ground is unknown, and an overlay without tiles', async () => {
     const { works } = setup(() => ({ status: 500 }));
     const m = await works(request('horizon'));
     expect(m.coldTiles.every((k) => k.startsWith('14/') || k.startsWith('13/') || k.startsWith('12/'))).toBe(true);
     expect(m.samplesMs).toHaveLength(5);
-    await expect(works(request('overlay'))).rejects.toThrow(/overlay/);
+    // The overlay's works are the overlay feature's (services/overlay/works.ts): its cold run reads
+    // the visible area's zoom-14 tiles first.
+    const o = await works(request('overlay'));
+    expect(o.coldTiles.some((k) => k.startsWith('14/'))).toBe(true);
+    expect(o.samplesMs).toHaveLength(5);
+    expect(o.medianMs).toBe(median(o.samplesMs));
   });
 
   it('times synchronous runs in batches', async () => {

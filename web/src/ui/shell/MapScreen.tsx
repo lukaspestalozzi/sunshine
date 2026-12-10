@@ -8,8 +8,7 @@
  * panel (`#sun-panel`), with the buttons (the attribution button and the location button) above it
  * (compact) or at the right column's bottom (wide), and the transient notices (UI-22). The map's
  * marks are the position dot with its accuracy circle (ui/location), then the sun line (ui/sun-line).
- * The parts of other features are placeholders (placeholders.tsx) until those features replace them
- * in their slots.
+ * The toggle and the status card are the overlay feature's (ui/overlay).
  */
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { useApp } from '../context';
@@ -21,9 +20,9 @@ import { MapView } from '../map/MapView';
 import { SearchPill } from '../search/SearchPill';
 import { LayoutController } from './layout-controller';
 import './map-screen.css';
+import { OverlayToggle, StatusCard } from '../overlay/OverlayControls';
 import { SunPanel } from '../panel/SunPanel';
 import { SunLine } from '../sun-line/SunLine';
-import { OverlayToggle, StatusCard } from './placeholders';
 import { MapNotice, SettingsButton } from './SearchPill';
 import { AttributionButton, AttributionCard, FirstRunHint } from './TopCard';
 

@@ -23,3 +23,9 @@ export interface HorizonJobValue<P> {
   readonly totalMs: number;
   readonly tilesMs: number;
 }
+
+/**
+ * `overlay-step` and `overlay-check`: a step of a `Sun & shade` day and DEBUG-7's check, defined
+ * with their handlers in engine/overlay-job.ts.
+ */
+export type { OverlayCheckArgs, OverlayCheckValue, OverlayStepArgs, OverlayStepValue } from '../../engine/overlay-job';

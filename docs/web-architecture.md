@@ -48,8 +48,10 @@ src/core/        pure: imports only core/; no globals but Math, Intl (explicit z
   sunshine/      state (DOM-26, PSUN-2), periods (PSUN-6/7), strip (TIME-14/15 from a profile or a day)
   overlay/       resolution (SHADE-1 presets), frame (the sun frame of §7), grid (SHADE-1 cells per line), hull
                  (upper hull of g = h − c·s² and its tangents), step (one instant: plan, tiles, height bounds,
-                 SHADE-5 night, upwind cut, bands, sweep), agreement (the SHADE-6 check by the point tracer);
-                 still to come: packed (2 bits), image (north-up Mercator RGBA), reuse (SHADE-14), day
+                 SHADE-5 night, upwind cut, bands, sweep), agreement (the SHADE-6 check by the point tracer),
+                 packed (2-bit states), image (a step's north-up Mercator RGBA picture from its layers), day
+                 (a day's steps and results, kept days, SHADE-14 reuse: which kept days, which layers), check
+                 (DEBUG-7: the cells of a shown step to compare, at random over its area)
   search/        text (SRCH-8 normalized text, SRCH-18 folding and matching), photon (SRCH-8 request, SRCH-11
                  answer), entries (SRCH-12..17, SRCH-19, SRCH-25), saved-index (SRCH-19/21 in memory), fit-zoom (SRCH-28)
   settings/      schema (SET-5 table, SET-19 validation, DOM-14 last view), codec (the stored document), labels
@@ -58,9 +60,9 @@ src/core/        pure: imports only core/; no globals but Math, Intl (explicit z
                  on S, standing still while hidden), throttle (LOC-15, D34)
   text/          numbers (DOM-32/33: exact rounding of the decimal a number stands for, in BigInt; SRCH-15
                  distances), panel and debug texts
-src/engine/      engine.ts createEngine({ elevation } or { heights }): horizon, overlay steps, agreement cells (images
-                 to come); webp.ts (jsquash);
-                 protocol.ts (jobs, tile RPC). In a worker in the app, in-process in tests and the case runner
+src/engine/      engine.ts createEngine({ elevation } or { heights }): horizon, overlay steps, agreement cells;
+                 webp.ts (jsquash); protocol.ts (jobs, tile RPC); overlay-job.ts (the `overlay-step` job: packed
+                 states, transferred). In a worker in the app, in-process in tests and the case runner
 src/ports/       index.ts (Ports), clock, work, transport, device (connectivity, visibility, wake lock, platform,
                  window history), geolocation, storage, overrides (horizon, sun), probe (the e2e records);
                  places-idb.ts (the IndexedDB places store over an IDBFactory, used by both builds);
@@ -78,6 +80,9 @@ src/services/    main thread, environment-free given Ports (unit-tested in Node 
                  app's own sun and without it while a test sun is active), jobs (the job kinds and
                  their arguments), start (`new Worker` of it)
   storage/       settings-store (SET-17..19)
+  overlay/       day-manager (SHADE-7, SHADE-11..15: which day, which step next on which worker, what is shown,
+                 the notice), worker-env (its steps as `overlay-step` jobs on B), works (the timing works
+                 of the overlay, STEPS 6.16)
   search/        saved-search (SRCH-20/21/29, WEB-10: the places store and the index in memory), search-session
                  (SRCH-5/6/17/21: one opening of the Search page, its pause, request and notices)
   debug/         records (DEBUG-3: one signal per debug value; each part records its own, the debug box reads)
@@ -94,15 +99,17 @@ src/app/         state (signals) and controllers: app.ts (the launch's state, UI
                  horizon in F, an injected horizon, needs `<purpose>#<epoch>` of the host's jobs; the debug
                  lines of the horizon and the sun periods), tile-ledger (where a horizon's tiles came from,
                  DEBUG-5), tile-memory (DEBUG-5's `Memory`, summed over the parts that keep tiles),
-                 works (the timing works of the crosshair), overlay (SHADE-11..15 day manager, kept
-                 days), notices, search (the launch's saved places, sessions, choosing SRCH-27/28 by
+                 works (the timing works; the overlay's from services/overlay/works), sun-shade (the
+                 day manager fed by the app's signals: toggle, camera at rest, map size, selected time,
+                 resolution, network; its debug values and the day under the crosshair, TIME-15),
+                 agreement-check (DEBUG-7: when a shown step is checked, abandoned, reported), notices, search (the launch's saved places, sessions, choosing SRCH-27/28 by
                  `map.jumpTo`, a move by the user for MAP-5), keep-screen-on (SET-7), coordinates (SET-6
                  format of the pill), location (3.9, WEB-13: access, asking, the request for positions, the
                  fix, the notices; section 8)
 src/ui/          App.tsx (map screen and page stack), scheduling (Preact effects as work), shell/ (map screen and
-                 its slots, layout-controller, Settings button and map notice, top card, placeholders of other
-                 features' parts), map/ (MapView, tile-grid, renderer, gestures, interaction: wheel and keys),
-                 panel/ (SunPanel: badge, headline, footer, details; panel.css), time/ (the date/time row and
+                 its slots, layout-controller, Settings button and map notice, top card), map/ (MapView,
+                 tile-grid, renderer, gestures, interaction: wheel and keys, overlay-painter: the shown step's
+                 picture placed on the terrain), overlay/ (toggle, status card), panel/ (SunPanel: badge, headline, footer, details; panel.css), time/ (the date/time row and
                  its two dialogs; the tape: geometry, motion of the fling, strip-paint on a canvas, TimeTape),
                  sun-line/ (SunLine, a mark of the map after the position marks, and its length, UI-16),
                  pages/ (frame; re-exports the pages), search/ (pill, Search page), settings/ (Settings and
@@ -334,8 +341,10 @@ in (due, seq) order through a `MessageChannel` pump, so zero-delay work goes on.
 STEPS 5.4: idle; while the earliest timer ≤ t + d, S = its due, run all due then, idle; then
 S = t + d, idle; over 100 000 due instants fails (runaway).
 
-**Idle (STEPS 5.2).** `Work` counts labelled tokens, held by: each worker job (until its result or
-cancel acknowledgement); every awaited async browser API (`createImageBitmap`, IndexedDB,
+**Idle (STEPS 5.2).** `Work` counts labelled tokens, held by: each worker job from its start in
+the worker until its result or cancel acknowledgement (queued, it holds none: it waits for the
+running job, which may wait for the network; the next job takes its token in the task in which the
+previous one ends, so no idle gap opens between them); every awaited async browser API (`createImageBitmap`, IndexedDB,
 `WebAssembly.compile`, `import()`, `document.fonts.ready`); each real-time motion (Web Animations'
 `finished`, camera and tape animations); the renderer from a state change to its drawn frame (not
 while hidden); Preact's effects (`options.requestAnimationFrame` runs them on the next task, also in
@@ -416,9 +425,9 @@ type="date">` (fill `YYYY-MM-DD`); the time field `#time-dialog-field` is a 24-h
 
 | Thread | Runs |
 | --- | --- |
-| Main | UI, camera, S and every timer, all HTTP, `dem-bytes`, altitude (zoom-12 tiles decoded here, ≤ 4 per location, ≈ 7 ms each; the value is then synchronous, ELEV-7, PERF-4), sun position and events, sun periods and strip from a profile (HOR-10: no tile read on date change), the `Sun & shade` day manager and kept days (packed grids), search, storage |
-| Engine worker F (foreground) | crosshair horizon (HOR-10), the overlay of the selected time, overlay images for shown steps, timing works |
-| Engine worker B (background) | the other steps of the `Sun & shade` day, nearest to the selected time first, later of two equal first; the agreement check (DEBUG-7, 2-azimuth tracer) |
+| Main | UI, camera, S and every timer, all HTTP, `dem-bytes`, the picture of a shown overlay step (below), altitude (zoom-12 tiles decoded here, ≤ 4 per location, ≈ 7 ms each; the value is then synchronous, ELEV-7, PERF-4), sun position and events, sun periods and strip from a profile (HOR-10: no tile read on date change), the `Sun & shade` day manager and kept days (packed grids), search, storage |
+| Engine worker F (foreground) | crosshair horizon (HOR-10) |
+| Engine worker B (background) | the `Sun & shade` day (D55): the selected time's step first (it stops a background step in its way), then the agreement check (DEBUG-7, 2-azimuth tracer), then the other steps, night steps first, then nearest to the selected time, later of two equal first |
 
 Both workers run `engine.worker.ts` → `createEngine({ tiles: rpcSource, decode })`: the same code that
 the case runner calls in-process. Each keeps its own decoded-tile LRU (F 64, B 96 tiles; u16 ≈ 512
@@ -440,10 +449,16 @@ increments on rest at another location/area and on "the network returns"; `dem-b
 re-request a tile that failed for the same purpose and epoch (NET-10, ELEV-11). Leaving the app
 (page hidden) neither stops nor discards anything; browsers may slow it (WEB-8).
 
-**Selected time on both workers.** The sweep splits by line ranges (each line is swept on its own;
+**Overlay pictures on the main thread.** A shown step's picture (`core/overlay/image.ts`) is made
+where it is drawn, once per shown step, and placed on the terrain at every frame
+(`ui/map/overlay-painter.ts`). Made in F, it would wait behind a running step (a job is never
+preempted), up to PERF-7's 500 ms, which PERF-8's 100 ms cannot. It costs ≈ 15–20 ns per pixel
+(17 ms for 400 × 850 pt on the loaded VM): frame positions exact every 8 px, linear in between.
+
+**Selected time on more workers.** The sweep splits by line ranges (each line is swept on its own;
 far-field bundles, if added, are fixed by line index, C.3), so splitting gives identical grids. The
-first implementation uses F alone; the split over F and B is switched on if the device check of
-PERF-7 on the Android phone needs it (§7).
+first implementation uses B alone (D55); a split over a further worker is switched on if the device
+check of PERF-7 on the Android phone needs it (§7).
 
 **Timing works** (`works.measure`, STEPS 6.16) build a fresh engine on the world's tiles, run once
 cold (distinct tiles recorded), warm up, and time each repetition with `performance.now` where the
@@ -474,17 +489,48 @@ Per step (C.3's convex-hull directional sweep, `core/overlay/step.ts`):
   exactly s_p + 5 m (HOR-4's nearest terrain). All tiles of a step are planned from the line
   segments and loaded before the sweep.
 - **Sweep** from far upwind: the upper hull of g = h − c·s² over the points; a cell's horizon is
-  the tangent from its eye to the hull of the points at least 5 m upwind; the nearest gap upwind
-  gives HOR-7's upper bound with the cell's H; states by DOM-26, as 1 byte per cell for now.
+  the tangent from its eye to the hull of the points at least 5 m upwind, found by galloping from
+  the nearest vertex and bisecting (on a plain every point is a vertex); the nearest gap upwind
+  gives HOR-7's upper bound with the cell's H; states by DOM-26, as 1 byte per cell for now. A
+  segment of 32 points whose highest ground (`HeightSampler.maxIn`, the largest pixel of 16-pixel
+  blocks, NaN where a height may be missing) cannot reach the upper edge from any cell still to be
+  decided is not read, and a line stops once its nearest point already shades every cell left
+  (D56). The segment ends planned for the tiles are kept for the sweep.
+- **Packed states and pictures.** A step's states travel and are kept as 2 bits per cell
+  (`packed.ts`: 0 not computed, sun, shade, unknown). The picture of a shown step is north-up in
+  its area's Mercator pixels, 1 px per pt, Shade and Hatch opaque on clear (the map applies the
+  opacity, SHADE-8), the hatching phased on global Mercator pixels so that stripes continue across
+  cells, layers and areas (UI-35). Each pixel takes the first layer whose own area holds it.
+- **Days** (`day.ts`, `services/overlay/day-manager.ts`). A day is keyed by its visible area (DOM-13),
+  date, zone, cell and step. The selected time's step runs on B first (D55); once it is shown, B
+  computes the rest: the night steps first (they need only the area's own tiles, so they are ready while daytime
+  steps wait for terrain, SHADE-12), then the others nearest the selected time, the later of two
+  equally near first. A newer selected time replaces the selected job unless the background is
+  computing that step. A camera move stops both; the shown step stays and moves with the map until its replacement is
+  ready (SHADE-11). Kept days: least recently used out, never the shown day, at least 4 (PERF-11)
+  within 64 MiB of packed states. A job that fails (not stopped) is not started again until the day
+  is taken up anew or the network returns, so a failing step cannot loop.
+- **Reuse after a pan** (SHADE-14). A new day takes, per step, the layers of kept days of the same
+  date, zone, cell and step whose map zoom is the same or higher (never lower: "computed before
+  zooming in") and whose area overlaps, without layers with unknown cells while online; each is
+  clipped to its own area within the new one. The new step computes only the cells not wholly
+  inside a reused area (its sides at the new area's edge count as open), and draws after them.
+  `Reused` (DEBUG-6) is the share of the area that reused layers cover.
 - **Not built yet:** far-field bundles (SHADE-3's sideways allowance; not needed for the budgets
-  measured below), packed 2-bit grids, images, kept days and reuse after a pan (SHADE-14); these
-  are the overlay UI's work. Image per shown step: north-up in the area's Mercator pixels, 1 px per
-  pt, hatching phase on global Mercator pixels so stripes continue across areas (UI-35). Kept days:
-  packed grids per (area, date, cell, step), least recently used out, never the shown day, ≥ 4
-  (PERF-11) within 64 MiB. Reuse after a pan as in C.3.
+  measured below).
 
 The agreement check (`core/overlay/agreement.ts`, DEBUG-7, B.7) traces, per cell, the two grid
-azimuths around the sun's azimuth with the point tracer and interpolates them as DOM-25 says.
+azimuths around the sun's azimuth with the point tracer and interpolates them as DOM-25 says. In
+the app (`app/agreement-check.ts`) it checks each shown step once the notice is gone: 64 cells
+drawn at random over the area as the picture shows it (each with its own layer's sun, SHADE-2), on
+worker B ahead of the day's next step; a cell whose eye has no ground (HOR-8) is skipped. An
+abandoned check (its step no longer shown, the switch off) is never reported, and the step is
+checked when it is shown again.
+
+DEBUG-4's `Grid` is the selected time's step job's own work in the worker, without the waits for
+tile batches; `image` the time to make its picture on the main thread. `Day` is the real time
+during which some step of the day was being computed, from its first job to its last, without the
+time it was stopped (a camera move, another day).
 
 **Measured inner loop:** V8 (Node 22.23.5), bilinear sample + hull step + tangent, 24–36 ns per
 sample (min–median, 7 runs of 3.15 M samples) on the VM; ≈ 50 ns planned with tiles and gaps.
@@ -517,6 +563,7 @@ loaded it, load average 5–8; tiles from `spec/testdata/`, medians):
 | PERF-7 `Normal`, zoom 12, 4 instants per place (12:00, 15:00, 16:15 Dec 21; 7:30 Jun 21) | Lauterbrunnen 147–253 ms, Interlaken 157–267 ms | ≤ 500 ms |
 | PERF-7 `Normal`, zoom 11 (unpinned tiles count as unavailable) | 128–274 ms | ≤ 500 ms |
 | PERF-7 night step | 8–11 ms alone (10–32 ms beside the case suite) | ≤ 20 ms |
+| PERF-10 day after a half-screen pan east / fresh day, Lauterbrunnen Dec 21, through the day manager | flat terrain 0.39–0.62 (0.71 of the samples); real terrain 0.66–0.79 | ≤ 0.70 |
 | PERF-9 `Normal` day, tiles read and decoded on first use | Lauterbrunnen Dec 21 25 s (111 swept steps of 210 ms, 177 night steps), Interlaken Dec 21 28 s, Lauterbrunnen Jun 21 44 s (199 swept) | ≤ 110 s |
 | PERF-18 altitude and horizon tiles, with HOR-5's early stop | Interlaken 39, Lauterbrunnen 11; every Alpine point set 11–45 (Rattenberg 45, Kleine Scheidegg 36); Rjukan 40 | ≤ 53 |
 | PERF-18 overlay tiles, zoom 12, every step of both reference days | 34–65, the most in twilight | ≤ 70 |
@@ -901,6 +948,51 @@ e2e`, `playwright test --project=functional --shard=i/4`, 4 jobs); `web-timing` 
 - **D50 UI-38, C.7.** `Now` has 10 pt corners (C.7), not a pill's: Chromium drew the arc at the
   middle of a pill's end one pixel lighter or darker from one focusing to the next, and the
   definitions' focus ring check needs the same pixels each time the focus is given.
+- **D51 SHADE-12, SHADE-5.** Once the selected time's step is shown, the background day computes
+  its night steps first (nearest the selected time first), then the others nearest first, the later
+  of two equally near first: a night step needs only the area's own tiles, so it is "ready at once"
+  also while daytime steps wait for terrain. Test: `test/unit/overlay/day-manager.test.ts`.
+- **D52 SHADE-14.** A new day reuses, per step, every kept day of the same date, zone, cell and step
+  whose area overlaps the new one and whose map zoom is the same or higher (never lower), each layer
+  clipped to its own area, the first that holds a pixel showing it; while online none with unknown
+  cells. The new step computes the cells not wholly inside a reused area. No minimum share and no
+  rectangles of the uncovered part (C.3's shipped version): the new cells stay cells of the new area
+  with its own sun and data zooms (SHADE-2, SHADE-3 "for the new area"). Through the timing works
+  (`services/overlay/works.ts`), the day after a half-screen pan east at Lauterbrunnen on 21 Dec
+  takes 0.72 of a fresh day in Node and 0.76 in the browser on flat terrain (PERF-10's CI ratio,
+  not met yet), on the VM: lines whose new cells lie downwind of reused ones still sweep the reused
+  part's terrain (0.74 of a fresh day's points over the day), and each step's layout and night
+  steps cost the same in both. Far-field bundling (C.3) would lower both days alike. Tests:
+  `test/unit/terrain/overlay-day.test.ts`, `day-manager.test.ts`.
+- **D53 DEBUG-4, DEBUG-6.** `Grid` is the selected time's step job's own work in the worker without
+  the waits for tile batches, `image` the time to make its picture; `Day` the real time during which
+  some step of the day was being computed (not while it was stopped); `Reused` the mean, over the
+  day's ready steps, of the share of the area that reused layers cover. Tests:
+  `day-manager.test.ts`, `sun-shade.test.ts`, `overlay-job.test.ts`.
+- **D54 DEBUG-7.** A check compares 64 different cells drawn at random over the step's area as the
+  picture shows it (the draw is fixed by the step's instant), each with its own layer's sun; cells
+  whose eye has no ground height are skipped. A step whose check was abandoned is checked when it
+  is shown again; switched off and on, the shown step is checked again. Test:
+  `test/unit/overlay/agreement-check.test.ts`.
+- **D55 SHADE-12, PERF-7, architecture §6.** Every `Sun & shade` job runs on worker B, the selected
+  time's step at the highest priority; when it starts, a background step that B is computing is
+  stopped and computed again later (an abandoned computation is no computation, STEPS step 242).
+  On F the selected step waited behind the crosshair's horizon, which may wait for a tile without
+  end (`the elevation tile … is not answered`): the night step of the selected time was then not
+  "ready at once". F and B now compute the horizon and the overlay side by side. Tests:
+  `day-manager.test.ts`, the SHADE-11/12 scenarios.
+- **D56 SHADE-4, C.3, PERF-9, PERF-10.** Three exact speed-ups of the sweep. (1) The tangent search
+  gallops and bisects instead of walking vertex by vertex: on a plain every point is a hull vertex
+  and the tangent lies about 5 km away, so a `Normal` day of 400 × 850 pt took 47 s on flat terrain
+  and the PERF-10 works ran past STEPS 5.5's 660 s. (2) A segment of 32 points is not read when the
+  highest ground in its box (block maxima of the decoded tiles) cannot reach the upper
+  edge from the lowest eye still to be decided at the least demanding distance: SHADE-4 compares
+  the horizon only with the upper edge, so no state changes (a box with a possible gap is read).
+  (3) A line stops once its nearest point reaches the upper edge from the highest eye left at both
+  ends of their distances: nearer terrain only raises horizons. A `Normal` day on flat terrain now
+  takes about 4–7 s. Tests: `test/unit/terrain/overlay.test.ts` (the same states with and without
+  `maxIn` from high sun to twilight, with a gap; the hull against a brute force on a plain),
+  `elevation.test.ts` (`maxIn` bounds every sample).
 - **G3 STEPS.md 4.3, HOR-8, TIME-15.** An injected horizon "reads no terrain", yet the scenario
   "With the ground height unknown every step that is not night is unknown" injects one and expects
   unknown when every tile fails. Reading: the injected profile replaces the tracing; its ground is

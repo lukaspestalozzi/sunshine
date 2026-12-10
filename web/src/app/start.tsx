@@ -5,6 +5,7 @@
 import { render } from 'preact';
 import type { Ports } from '../ports';
 import { App } from '../ui/App';
+import { createOverlayPainter } from '../ui/map/overlay-painter';
 import { scheduleEffectsAsWork } from '../ui/scheduling';
 import type { App as AppState } from './app';
 import { createApp } from './app';
@@ -28,6 +29,11 @@ export function startApp(ports: Ports, root: HTMLElement): AppState | null {
   }
   scheduleEffectsAsWork(ports.work);
   const app = createApp(ports);
+  app.map.overlayPainter.value = createOverlayPainter(
+    () => app.sunShade.state.peek().shown,
+    (width, height) => Object.assign(document.createElement('canvas'), { width, height }),
+    (result, ms) => app.sunShade.pictureMade(result, ms),
+  );
   render(<App app={app} />, root);
   if (ports.probe.active) {
     provideShellHandles(app, root);

@@ -89,11 +89,78 @@ export class TileGridSampler implements HeightSampler {
     return top + (bottom - top) * fy;
   }
 
+  /**
+   * A height that `at` exceeds nowhere in the box (HeightSampler.maxIn): the largest pixel of the
+   * blocks holding the pixels a bilinear sample there reads (an interpolation never exceeds its
+   * pixels), NaN where one of them is unavailable or outside the world's rows.
+   */
+  maxIn(x0: number, y0: number, x1: number, y1: number): number {
+    const n = this.n;
+    const rowMin = Math.floor(Math.min(y0, y1));
+    const rowMax = Math.floor(Math.max(y0, y1)) + 1;
+    if (!(rowMin >= 0 && rowMax <= n - 1)) return NaN;
+    const colMin = Math.floor(Math.min(x0, x1));
+    const colMax = Math.min(Math.floor(Math.max(x0, x1)) + 1, colMin + n - 1);
+    const size = this.tileSize;
+    const block = Math.min(BLOCK_PX, size);
+    const blocksAcross = size / block;
+    let max = -Infinity;
+    for (let ty = rowMin >> this.shift; ty <= rowMax >> this.shift; ty++) {
+      const r0 = Math.max(rowMin - ty * size, 0) / block;
+      const r1 = Math.min(rowMax - ty * size, size - 1) / block;
+      for (let tc = Math.floor(colMin / size); tc <= Math.floor(colMax / size); tc++) {
+        const t = this.tile(((tc % this.tilesAcross) + this.tilesAcross) % this.tilesAcross, ty);
+        if (t === null) return NaN;
+        const maxima = blockMaxima(t, block);
+        const c0 = Math.max(colMin - tc * size, 0) / block;
+        const c1 = Math.min(colMax - tc * size, size - 1) / block;
+        for (let r = Math.floor(r0); r <= Math.floor(r1); r++) {
+          for (let c = Math.floor(c0); c <= Math.floor(c1); c++) {
+            const m = maxima[r * blocksAcross + c] as number;
+            if (m !== m) return NaN;
+            if (m > max) max = m;
+          }
+        }
+      }
+    }
+    return max;
+  }
+
   private tile(tx: number, ty: number): TileHeights | null {
     const t = this.lookup(ty * this.tilesAcross + tx);
     if (t === undefined) throw new Error(`DEM tile ${this.zoom}/${tx}/${ty} is sampled but was never loaded`);
     return t;
   }
+}
+
+/** The side of the blocks whose largest height `maxIn` reads, pixels. */
+const BLOCK_PX = 16;
+const maximaByTile = new WeakMap<TileHeights, Float64Array>();
+
+/**
+ * Per block of `block` × `block` pixels, rows from the top, the largest height, in metres and
+ * computed as `at` computes heights (base + step · v) so that no rounding puts it below one; NaN
+ * where a pixel has no height. Made once per decoded tile.
+ */
+function blockMaxima(t: TileHeights, block: number): Float64Array {
+  const known = maximaByTile.get(t);
+  if (known !== undefined) return known;
+  const size = t.size;
+  const across = size / block;
+  const raw = new Float64Array(across * across).fill(-Infinity);
+  const v = t.values;
+  for (let row = 0; row < size; row++) {
+    const rb = Math.floor(row / block) * across;
+    for (let col = 0; col < size; col++) {
+      const x = v[row * size + col] as number;
+      const b = rb + Math.floor(col / block);
+      if (x !== x) raw[b] = NaN;
+      else if (x > (raw[b] as number)) raw[b] = x;
+    }
+  }
+  const maxima = raw.map((x) => (x !== x ? NaN : t.base + t.step * x));
+  maximaByTile.set(t, maxima);
+  return maxima;
 }
 
 /** The tile index of key (x, y) at a zoom: y · 2^zoom + x. */

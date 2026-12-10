@@ -3,8 +3,8 @@
  * one job at a time in the worker, cancellation, the tile RPC, and the work tokens of the idle
  * tracker (STEPS.md 5.2).
  *
- * A job holds a token from `run` until its outcome, except while it waits for a tile batch: then it
- * waits for the network, which is not work. A cancelled job keeps its token until the worker
+ * A job holds a token from its start until its outcome, except while it waits for a tile batch: then
+ * it waits for the network, which is not work. Queued, it holds none: it waits for the running job. A cancelled job keeps its token until the worker
  * acknowledges that it stopped, so the tests never read a state that the job may still change.
  */
 import type { DemTileKey, DemTileResult } from '../../core/ports/dem-tile-source';
@@ -95,6 +95,9 @@ export function createWorkerHost(
     if (job === undefined) return;
     current = job;
     job.state = 'running';
+    // A job is work from its start: queued, it waits for the running job, which holds a token
+    // while it computes and none while it waits for the network (then nothing would end the wait).
+    hold(job);
     worker.postMessage({ type: 'job', id: job.id, kind: job.kind, args: job.args }, job.transfer);
   }
 
@@ -183,7 +186,6 @@ export function createWorkerHost(
         return { outcome: outcome as Promise<JobOutcome<T>>, cancel: () => undefined };
       }
       options.signal?.addEventListener('abort', () => cancel(job), { once: true });
-      hold(job);
       let i = queue.length;
       while (i > 0 && (queue[i - 1] as Job).priority < job.priority) i--;
       queue.splice(i, 0, job);
