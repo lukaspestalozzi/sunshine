@@ -293,3 +293,14 @@ rare gap). Findings are checked by an agent with a fresh context before the repo
 
 ### Harness and own tests
 - `web/test/unit/geo/geo.test.ts` "distance is symmetric and obeys the triangle inequality" failed on one random draw (a 0.13 m from c's antipode, b 0.07 m from c; excess 0.123 m over the 0.1 m margin). The margin was wrong by the test's own analysis: haversine (DOM-3) loses up to R·√ε ≈ 0.095 m near antipodes in each of the three distances. Fixed to 3·R·√ε (≈ 0.28 m) with the draw pinned as an example. An own unit test, not a spec expectation.
+
+### web-calc-terrain Part B (the overlay; 128 of 130 overlay and debug-info scenarios on its branch, the 2 others the tape-drag conflict)
+- D51 SHADE-12, SHADE-5: the background day computes its night steps first (nearest the selected time first), then the others nearest first.
+- D52 SHADE-14: a new day reuses, per step, every kept day of the same date, zone, cell and step whose area overlaps and whose map zoom is the same or higher; the new step computes the cells not wholly inside a reused area.
+- D53 DEBUG-4, DEBUG-6: `Grid` is the selected step's own work without waits for tile batches (overlapping waits count once), `image` its picture; `Day` the real time some step was computed; `Reused` the mean share covered by reused layers.
+- D54 DEBUG-7: the agreement check compares 64 random cells of the shown step (the draw fixed by the step's instant); cells without ground height are skipped.
+- D55 SHADE-12, PERF-7: every `Sun & shade` job runs on worker B, the selected time's step first, so a night step is ready at once while the crosshair's horizon waits for tiles on worker F.
+- D56 SHADE-4, C.3, PERF-9, PERF-10: three exact speed-ups of the sweep (galloping tangent search; segments that cannot reach the upper edge are skipped; a line stops once every cell is shade). A `Normal` day on flat terrain went from 47 s to 4.4–5.0 s; PERF-10's day after a pan 0.61 of a fresh day in the browser (CI before D56: 0.82).
+- Fixed: the night step's `Grid` showed `0.0 ms` because overlapping waits for tile batches were summed; a defect of `services/workers/host.ts` (a queued job held its work token, so the app was never idle while a horizon waited for tiles).
+- Open: far-field bundling (C.3) is not built; overlay pictures are made on the main thread (17–50 ms on the loaded VM); PERF-10 on real terrain (manual check) not measured after D56.
+- Under investigation: `test/unit/terrain/horizon.test.ts` "stops rays exactly" failed on one random draw (seed -789134276): the early-stopping trace and the full trace differ by 1 ulp (0.15470670703213849 against 0.1547067070321385), far inside HOR-5's ±0.05°, but against the design's promise of identical results. Present since the terrain core; sent to its owner for the root cause.
