@@ -99,6 +99,8 @@ export default class ScenarioReporter implements Reporter {
   }
 
   onBegin(config: FullConfig, suite: Suite): void {
+    // A listing (`playwright test --list`) runs no scenario: it writes no report and removes none.
+    if (process.argv.includes('--list')) return;
     this.config = config;
     this.suite = suite;
     const projects = [...new Set(suite.allTests().map((t) => t.parent.project()?.name ?? 'none'))].sort();
