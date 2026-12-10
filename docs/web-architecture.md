@@ -894,6 +894,9 @@ e2e`, `playwright test --project=functional --shard=i/4`, 4 jobs); `web-timing` 
   not requested again for the need (NET-10) is `unavailable`. `Memory` is the bytes of the held
   files (`services/tiles/dem-bytes.ts`), not of decoded tiles. `Sun periods` times `sunPeriods`
   on the main thread. Tests: `test/unit/app/tile-ledger.test.ts`, `terrain.test.ts`.
+- **D50 UI-38, C.7.** `Now` has 10 pt corners (C.7), not a pill's: Chromium drew the arc at the
+  middle of a pill's end one pixel lighter or darker from one focusing to the next, and the
+  definitions' focus ring check needs the same pixels each time the focus is given.
 - **G3 STEPS.md 4.3, HOR-8, TIME-15.** An injected horizon "reads no terrain", yet the scenario
   "With the ground height unknown every step that is not night is unknown" injects one and expects
   unknown when every tile fails. Reading: the injected profile replaces the tracing; its ground is

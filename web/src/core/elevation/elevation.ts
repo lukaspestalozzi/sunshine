@@ -101,10 +101,15 @@ export class ElevationService {
       return held;
     }
     let load = this.loading.get(text);
+    // A load that every reader gave up is aborted, and leaves the map only after its rejection
+    // settles: a reader that comes before then starts a new load instead of joining it.
+    if (load?.controller.signal.aborted) load = undefined;
     this.onRead?.({ key: text, from: load === undefined ? 'source' : 'shared' });
     if (load === undefined) {
       const controller = new AbortController();
-      const promise = this.resolve(key, controller.signal).finally(() => this.loading.delete(text));
+      const promise = this.resolve(key, controller.signal).finally(() => {
+        if (this.loading.get(text)?.controller === controller) this.loading.delete(text);
+      });
       load = { promise, controller, waiters: 0 };
       this.loading.set(text, load);
       // A load nobody waits for any more is abandoned; its rejection is the abandoner's.
