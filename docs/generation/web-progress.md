@@ -36,9 +36,9 @@ at each step boundary.
 | --- | --- | --- | --- |
 | 1 | Setup with spec-driven-setup | setup | done, merged 7178551 |
 | 2a | `openspec/STEPS.md` and the scenario format | steps author | done, merged 7330545 |
-| 2b | Requirements and scenarios of every rule (TEST-3) | 13 writers by section (branches `specs-<group>`) | in progress |
-| 2c | Scenario check by agents that did not write them | checkers | next |
-| 3 | Harness: lock and case engine (done, merged 1041a14); generator, scenario check, rule check, report check, manual-check list check, CI lists (branch `harness-checks`, in progress) | harness | in progress |
+| 2b | Requirements and scenarios of every rule (TEST-3) | 13 writers by section | done: 31 files, 695 requirements, 1845 scenarios |
+| 2c | Scenario check by agents that did not write them; STEPS.md extension with the writers' missing steps | 7 checkers (branches `check-<k>`), completion agent (branch `steps-completion`) | in progress |
+| 3 | Harness: lock, case engine, generator, scenario check, rule check, report check, manual-check list check, CI lists | harness | done (web step definitions and case adapters come with the code) |
 | 4 | Web calculations, cases | implementer | – |
 | 5 | Step definitions against test ids | test author | – |
 | 6 | Map, time, sun panel; overlay; location, search, settings, About, debug | implementers | – |
@@ -51,12 +51,13 @@ at each step boundary.
 
 ## In progress
 
-- Step 2b: 13 writers (groups domain-a, domain-b, map-time-sun, terrain, overlay, offline, location, search, settings, ui-a, ui-b, nfr, platforms). Shared brief: /home/user/wt/shared/writer-brief.md (not in the repository). Missing steps they list go to the STEPS.md author, then back to the writers (STEPS.md 7.5).
-- Step 3 part 2: harness checks (branch `harness-checks`).
+- Step 2c: 7 checkers and the completion agent. Briefs (not in the repository): /home/user/wt/shared/checker-brief.md, completion-brief.md; missing steps: missing-steps.md.
+- Architecture: `docs/web-architecture.md` (merged): own canvas renderer, Preact, jsquash WebP, app clock S via an e2e build alias, test seam contract in its section 5.
 
 ## Next
 
-- Merge the writers' branches; rule check and strict validation; extend STEPS.md with missing steps; checkers (agents that did not write) per group.
+- Merge checkers and completion; rule check, scenario check, strict validation; a checker for the scenarios the completion agent added.
+- Then code: web calculations + case adapters; step definitions (test author) against the seam contract; app shell; features.
 
 ## Findings log (PROJ-6)
 

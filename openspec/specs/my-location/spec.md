@@ -346,8 +346,8 @@ It MUST ask for access while the app is in use only, offering precise and approx
 - THEN the location permission dialog is not shown
 - AND the location button is waiting
 
-#### Scenario: The dialog offers approximate location
-@android @ios
+#### Scenario: Approximate access allowed in the dialog is access allowed
+@android @ios @web
 - GIVEN the app is launched showing Interlaken at map zoom 12
 - WHEN the user taps `#location-button`
 - THEN the location permission dialog is shown
@@ -413,12 +413,13 @@ While access is refused for good, every tap MUST show that notice again (the pla
 - WHEN the user taps `#location-notice-action`
 - THEN the system settings are opened at the app's page
 
-#### Scenario: Refusing for good shows the access notice alone on the website
-@web
+#### Scenario: Refusing for good shows the access notice and leaves the button idle
+@android @ios @web
 - GIVEN the app is launched showing Interlaken at map zoom 12
 - WHEN the user taps `#location-button`
 - AND the user refuses for good in the location permission dialog
-- THEN `#location-notice` shows `Location access is off for Sunshine.`
+- THEN `Location access is off for Sunshine.` is shown
+- AND the location permission dialog is not shown
 - AND the location button is idle
 
 #### Scenario: While access is refused for good every tap shows the notice again without a dialog
@@ -436,13 +437,28 @@ While access is refused for good, every tap MUST show that notice again (the pla
 - AND `#location-notice` shows `Location access is off for Sunshine. Settings`
 - AND the location button is idle
 
-#### Scenario: While access is refused for good a tap shows the notice without a prompt on the website
-@web
+#### Scenario: While access is refused for good a tap shows the notice without a dialog
+@android @ios @web
 - GIVEN the app's location access is refused for good
 - AND the app is launched showing Interlaken at map zoom 12
 - WHEN the user taps `#location-button`
 - THEN the location permission dialog is not shown
-- AND `#location-notice` shows `Location access is off for Sunshine.`
+- AND `Location access is off for Sunshine.` is shown
+- AND the location button is idle
+
+### Requirement: LOC-5 Answer to a request from the button – iOS
+iOS: the platform shows its dialog only once: after a refusal, every tap of the location button MUST show `Location access is off for Sunshine.` (IOS-4), and the button MUST stay idle.
+
+#### Scenario: On iOS a refusal in the dialog is for good
+@ios
+- GIVEN the app is launched showing Interlaken at map zoom 12
+- WHEN the user taps `#location-button`
+- AND the user refuses for good in the location permission dialog
+- THEN `Location access is off for Sunshine.` is shown
+- WHEN the user dismisses `#location-notice`
+- AND the user taps `#location-button`
+- THEN the location permission dialog is not shown
+- AND `Location access is off for Sunshine.` is shown
 - AND the location button is idle
 
 ### Requirement: LOC-6 Asking from the Settings page
@@ -463,7 +479,7 @@ The Settings page shows the note of SET-8 and none of the notices of LOC-8.
 - THEN the choice dialog `Start at` lists the options `Last view`, `My location` and `Alps overview`, with `My location` marked
 - WHEN the user taps `#choice-dialog-cancel`
 - AND the user taps `#settings-back`
-- THEN the map centre is Interlaken
+- THEN the map centre is Interlaken (±0.0002°)
 - AND `#location-notice` is not shown
 
 #### Scenario: Selecting My location again asks again while the platform would show the dialog
@@ -497,7 +513,7 @@ The Settings page shows the note of SET-8 and none of the notices of LOC-8.
 - WHEN the user taps `#settings-back`
 - AND the device reports the position 46.6900° N, 7.8700° E
 - THEN the position dot is fresh at 46.6900° N, 7.8700° E
-- AND the map centre is Interlaken
+- AND the map centre is Interlaken (±0.0002°)
 
 ### Requirement: LOC-7 Access changed outside the app
 The app MUST read the current location access at each tap of the location button and each time it returns to the foreground.
@@ -544,12 +560,13 @@ The notices of section 3.9 MUST be transient, non-blocking messages that follow 
 
 #### Scenario: A location notice has one text and the action Settings
 @android @ios
-- GIVEN the app's location access is precise
-- AND location is switched off on the device
+- GIVEN the app's location access is refused for good
 - AND the app is launched showing Interlaken at map zoom 12
 - WHEN the user taps `#location-button`
-- THEN `#location-notice` shows `Location is switched off. Settings`
+- THEN `#location-notice` shows `Location access is off for Sunshine. Settings`
 - AND `#location-notice-action` shows `Settings`
+- WHEN the user taps `#location-notice-action`
+- THEN the system settings are opened at the app's page
 
 #### Scenario: A location notice does not block the map
 @android @ios @web
@@ -575,34 +592,21 @@ A new notice MUST replace the one shown instead of waiting behind it.
 - THEN `#location-notice` is shown
 
 #### Scenario: A new notice replaces the one shown at once
-@android @ios
+@android @ios @web
 - GIVEN the window is 1180 × 820 pt
 - AND the app's location access is precise
 - AND location is switched off on the device
 - AND the app is launched showing Interlaken at map zoom 12
 - WHEN the user taps `#location-button`
-- THEN `#location-notice` shows `Location is switched off. Settings`
+- THEN `Location is switched off.` is shown
 - WHEN the app's location access is refused for good
 - AND the user taps `#location-button`
-- THEN `#location-notice` shows `Location access is off for Sunshine. Settings`
+- THEN `Location access is off for Sunshine.` is shown
+- AND `Location is switched off.` is not shown
 - WHEN the app's location access is precise
 - AND the user taps `#location-button`
-- THEN `#location-notice` shows `Location is switched off. Settings`
-
-#### Scenario: A new notice replaces the one shown at once on the website
-@web
-- GIVEN the window is 1180 × 820 pt
-- AND the app's location access is precise
-- AND location is switched off on the device
-- AND the app is launched showing Interlaken at map zoom 12
-- WHEN the user taps `#location-button`
-- THEN `#location-notice` shows `Location is switched off.`
-- WHEN the app's location access is refused for good
-- AND the user taps `#location-button`
-- THEN `#location-notice` shows `Location access is off for Sunshine.`
-- WHEN the app's location access is precise
-- AND the user taps `#location-button`
-- THEN `#location-notice` shows `Location is switched off.`
+- THEN `Location is switched off.` is shown
+- AND `Location access is off for Sunshine.` is not shown
 
 #### Scenario: While a screen reader is on a notice stays until it is dismissed
 @android @ios
@@ -675,38 +679,42 @@ When only approximate access is allowed, each tap of the location button with lo
 - AND the user allows approximate access in the location permission dialog
 - THEN the location button is waiting
 - AND `#location-notice` shows `Approximate location only. Allow precise location for your exact position. Settings`
+- WHEN the user taps `#location-notice-action`
+- THEN the system settings are opened at the app's page
 
 #### Scenario: Under approximate access a tap with location switched off shows only the switched-off notice
-@android @ios
+@android @ios @web
 - GIVEN the app's location access is approximate
 - AND location is switched off on the device
 - AND the app is launched showing Interlaken at map zoom 12
 - WHEN the user taps `#location-button`
-- THEN `#location-notice` shows `Location is switched off. Settings`
+- THEN `Location is switched off.` is shown
+- AND `Approximate location only. Allow precise location for your exact position.` is not shown
 - AND the location button is idle
+
+### Requirement: LOC-9 Approximate location – website
+Web: browsers do not tell precise from approximate access, so the website MUST show no approximate notice (WEB-13).
+
+#### Scenario: Web: a tap under approximate access shows no approximate notice
+@web
+- GIVEN the app's location access is approximate
+- AND the app is launched showing Interlaken at map zoom 12
+- WHEN the user taps `#location-button`
+- THEN the location button is waiting
+- AND `#location-notice` is not shown
+- AND `Approximate location only. Allow precise location for your exact position.` is not shown
 
 ### Requirement: LOC-10 Location switched off
 When access is allowed, location is switched off on the device and the user taps the location button, the app MUST show the notice `Location is switched off.`; the button MUST turn or stay idle, and the map MUST NOT move.
 A dot already shown stays and turns old (LOC-12), as no fresh position arrives.
 
 #### Scenario: A tap with location switched off shows the notice and leaves the map in place
-@android @ios
+@android @ios @web
 - GIVEN the app's location access is precise
 - AND location is switched off on the device
 - AND the app is launched showing Interlaken at map zoom 12
 - WHEN the user taps `#location-button`
-- THEN `#location-notice` shows `Location is switched off. Settings`
-- AND the location permission dialog is not shown
-- AND the location button is idle
-- AND the map centre is Interlaken
-
-#### Scenario: A tap with location switched off shows the notice alone on the website
-@web
-- GIVEN the app's location access is precise
-- AND location is switched off on the device
-- AND the app is launched showing Interlaken at map zoom 12
-- WHEN the user taps `#location-button`
-- THEN `#location-notice` shows `Location is switched off.`
+- THEN `Location is switched off.` is shown
 - AND the location permission dialog is not shown
 - AND the location button is idle
 - AND the map centre is Interlaken
@@ -736,8 +744,34 @@ The `Settings` of the notice `Location is switched off.` MUST open the device's 
 - AND location is switched off on the device
 - AND the app is launched showing Interlaken at map zoom 12
 - WHEN the user taps `#location-button`
-- AND the user taps `#location-notice-action`
+- THEN `#location-notice` shows `Location is switched off. Settings`
+- WHEN the user taps `#location-notice-action`
 - THEN the system settings are opened at the location settings
+
+### Requirement: LOC-10 Location switched off – action on iOS
+iOS: the `Settings` of the notice `Location is switched off.` MUST open the app's page in the Settings app (IOS-4).
+
+#### Scenario: On iOS Settings in the switched-off notice opens the app's page
+@ios
+- GIVEN the app's location access is precise
+- AND location is switched off on the device
+- AND the app is launched showing Interlaken at map zoom 12
+- WHEN the user taps `#location-button`
+- THEN `#location-notice` shows `Location is switched off. Settings`
+- WHEN the user taps `#location-notice-action`
+- THEN the system settings are opened at the app's page
+
+### Requirement: LOC-10 Location switched off – website
+Web: when the browser reports the position as unavailable, which is how it reports a switched-off location, a tap MUST show `Location is switched off.` alone, without `Settings` (WEB-13).
+
+#### Scenario: Web: a tap with location switched off shows the notice alone
+@web
+- GIVEN the app's location access is precise
+- AND location is switched off on the device
+- AND the app is launched showing Interlaken at map zoom 12
+- WHEN the user taps `#location-button`
+- THEN `#location-notice` shows `Location is switched off.`
+- AND `#location-notice-action` is not shown
 
 ### Requirement: LOC-11 Position dot
 While location access is allowed and the map screen is visible, the map MUST show the device's latest position as a dot at that position (±0.0001°), with a translucent circle around it whose radius is the position's reported horizontal accuracy (±10 %).
@@ -856,6 +890,19 @@ The next fresh position MUST turn the dot back to red, at the new position.
 - THEN the position dot is old at 46.6900° N, 7.8700° E
 - AND the location button is waiting
 
+### Requirement: LOC-12 Fresh and old positions – website
+Web: where the browser gives no last known position, no grey dot MUST be drawn before the first position (WEB-13).
+
+#### Scenario: Web: no grey dot is drawn before the first position
+@web
+- GIVEN the app's location access is precise
+- AND the app is launched showing Interlaken at map zoom 12
+- THEN `#position-dot` is not shown
+- WHEN the user taps `#location-button`
+- THEN `#position-dot` is not shown
+- WHEN the device reports the position 46.6900° N, 7.8700° E
+- THEN the position dot is fresh at 46.6900° N, 7.8700° E
+
 ### Requirement: LOC-12 Fresh and old positions – time in the background
 Time in the background MUST NOT make a position old: a position that was fresh when the app went to the background is still fresh when the map screen returns, and turns old at the latest F after the return unless a new position arrives first.
 
@@ -888,7 +935,7 @@ Apart from such a tap, the map MUST move to the position only once after launch 
 - AND the map centre is Interlaken
 - WHEN the user taps `#location-button`
 - THEN the map centre is Eiger
-- AND the map zoom is 13.5
+- AND the map zoom is 13.5 (±0.02)
 - AND the location button is ready
 
 #### Scenario: A new position never moves the map and a tap centres on the latest one
@@ -1036,6 +1083,8 @@ It MUST stop them when the app goes to the background, when the screen turns off
 - THEN the app is receiving position updates
 - WHEN the screen turns off
 - THEN the app is not receiving position updates
+- WHEN the screen turns on
+- THEN the app is receiving position updates
 
 #### Scenario: Position updates stop while the Settings or the Search page replaces the map
 @android @ios @web

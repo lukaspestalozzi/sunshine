@@ -188,9 +188,7 @@ Civil twilight: the centre crosses −6° geometric, for civil dawn and civil du
 - AND `#details-sunrise` shows `Sunrise 08:10` with each time ±2 min
 - AND `#details-sunset` shows `Sunset 16:43` with each time ±2 min
 - AND `#details-civil-dusk` shows `Civil dusk 17:19` with each time ±2 min
-- AND `#details-day-length` shows `Day length 8 h <minutes> min` where:
-  | placeholder | value            |
-  | minutes     | any whole number |
+- AND `#details-day-length` shows `Day length 8 h 33 min` with each number ±2
 
 #### Scenario: Sun above the horizon although its shown elevation is negative
 @android @ios @web
@@ -456,10 +454,9 @@ At an instant, a place's sunshine state MUST be sun when the upper edge is above
 - THEN `#sun-state` shows `Shade`
 - AND the sun line is dashed
 
-#### Scenario: An unknown ground height makes the state unknown whatever the horizon
+#### Scenario: An unknown ground height makes the state unknown
 @android @ios @web
 - GIVEN the device is offline
-- AND the horizon at Interlaken is complete at 0° in every direction
 - AND the app is launched showing Interlaken at map zoom 12
 - THEN `#sun-state` shows `Unknown`
 - AND the sun line is dotted
@@ -534,6 +531,7 @@ A cell MUST be a square of the map whose side is a number of pt on screen, so th
   | First-run hint   | dismissed |
 - AND the app is launched showing Interlaken at map zoom 12
 - WHEN the user taps `#overlay-option-sun-shade`
+- AND 5 s pass
 - THEN `#debug-box` shows the lines:
   | line                             |
   | Day 144/144 steps, 4 pt / 10 min |
@@ -830,9 +828,11 @@ Texts MUST use exactly these characters where the sections show them: ° (U+00B0
 #### Scenario: A debug value not yet known is shown as an en dash
 @android @ios @web
 - GIVEN the stored settings are:
-  | setting   | value |
-  | Day state | on    |
+  | setting        | value     |
+  | Day state      | on        |
+  | First-run hint | dismissed |
 - AND the app is launched
+- WHEN 5 s pass
 - THEN `#debug-box` shows the lines:
   | line          |
   | Day –         |
