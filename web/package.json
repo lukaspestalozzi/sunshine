@@ -6,11 +6,19 @@
   "scripts": {
     "test:cases": "vitest run --config vitest.cases.config.ts",
     "test:harness": "vitest run --config vitest.harness.config.ts",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "bdd:gen": "node ../tools/generate-features.mjs --root .. ../build/features && bddgen",
+    "test:scenarios": "npm run bdd:gen && playwright test --project=functional",
+    "test:timing": "npm run bdd:gen && playwright test --project=timing",
+    "test:scenarios:list": "npm run bdd:gen && playwright test --list --reporter=json > ../build/playwright-list.json",
+    "test:bdd-support": "vitest run --config vitest.bdd.config.ts"
   },
   "devDependencies": {
+    "@jsquash/webp": "1.5.0",
+    "@playwright/test": "1.65.1",
     "@types/node": "22.20.7",
     "fast-check": "4.10.3",
+    "playwright-bdd": "9.2.1",
     "smol-toml": "1.9.1",
     "typescript": "6.0.3",
     "vite": "8.4.0",
