@@ -9,6 +9,7 @@
  * - `sunEvents(day, lat, lon)`: the first civil dawn, sunrise, sunset and civil dusk within the
  *   selected day, the day length and the whole-day class (SUN-4, SUN-5).
  * - `monotonicPieces` + `crossings`: the root finding behind the events, for other smooth functions.
+ * - The detail texts of SUN-8: azimuth, elevation, event times, day length, whole day.
  */
 export { sunPosition, sunPositionFrom, type SunPosition } from './position';
 export { solarCoordinates, normalizeAzimuth, type SolarCoordinates } from './noaa';
@@ -24,3 +25,4 @@ export {
 } from './thresholds';
 export { sunEvents, type SunEvents } from './events';
 export { crossings, monotonicPieces, type Crossing, type MonotonicPieces } from './crossings';
+export { azimuthText, dayLengthText, elevationText, eventText, wholeDayText } from './text';

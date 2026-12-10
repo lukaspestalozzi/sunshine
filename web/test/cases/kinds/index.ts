@@ -11,6 +11,14 @@
  */
 import type { AdapterRegistry, KindAdapter } from '../engine/adapter';
 import type { KindName } from '../engine/kinds';
+import {
+  coordinateSearchAdapter,
+  coordinateTextAdapter,
+  distanceAdapter,
+  lv95ToWgs84Adapter,
+  mapScaleAdapter,
+  wgs84ToLv95Adapter,
+} from './geo';
 import { dayStepsAdapter, sunEventsAdapter, sunPositionAdapter } from './sun';
 
 function notImplemented<K extends KindName>(kind: K): KindAdapter<K> {
@@ -28,10 +36,10 @@ export const adapters: AdapterRegistry = Object.freeze({
   'height-bound': notImplemented('height-bound'),
   'point-state': notImplemented('point-state'),
   overlay: notImplemented('overlay'),
-  'map-scale': notImplemented('map-scale'),
-  'wgs84-to-lv95': notImplemented('wgs84-to-lv95'),
-  'lv95-to-wgs84': notImplemented('lv95-to-wgs84'),
-  'coordinate-text': notImplemented('coordinate-text'),
-  'coordinate-search': notImplemented('coordinate-search'),
-  distance: notImplemented('distance'),
+  'map-scale': mapScaleAdapter,
+  'wgs84-to-lv95': wgs84ToLv95Adapter,
+  'lv95-to-wgs84': lv95ToWgs84Adapter,
+  'coordinate-text': coordinateTextAdapter,
+  'coordinate-search': coordinateSearchAdapter,
+  distance: distanceAdapter,
 });
