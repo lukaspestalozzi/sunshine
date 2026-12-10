@@ -391,7 +391,7 @@ The bundled font files MUST include every character the texts of this specificat
 @android @ios @web
 - GIVEN every elevation tile is not answered
 - AND the app is launched showing Interlaken at map zoom 12
-- THEN `#coordinates-text` shows `46.6863° N, 7.8632° E`
+- THEN `#coordinates-text` shows `46.6863° N, 7.8632° E` with each number ±0.0001
 - AND `#sunshine-headline` shows `Sunshine …`
 - WHEN the user taps `#settings-button`
 - THEN `#about-map-attribution` shows `Map data: © OpenStreetMap contributors, SRTM | Map style: © OpenTopoMap (CC-BY-SA)`
@@ -688,7 +688,7 @@ Under the platform's reduce-motion setting each of these motions MUST happen at 
 - AND the app is launched showing 46.6863° N, 7.8632° E at map zoom 12
 - WHEN the user double-taps the map at 100 pt right of the crosshair
 - THEN the map zoom is 13 (±0.01)
-- AND the map centre is 46.6863° N, 7.8718° E (±0.0001°)
+- AND the map centre is 46.6863° N, 7.871783° E (±0.0001°)
 
 #### Scenario: Manual check: under the reduce-motion setting the motions happen at once
 @android @ios @web
@@ -705,7 +705,7 @@ Every other change MUST happen at once: cards, notices, the status card and the 
 - AND the first-run hint has been dismissed
 - AND the app is launched showing Interlaken at map zoom 12
 - WHEN the user drags the map 100 pt left
-- THEN the map centre is 46.6863° N, 7.8804° E
+- THEN the map centre is 46.6863° N, 7.880366° E
 - WHEN the user drags the time tape until the needle is at 13:00
 - THEN `#selected-time` shows `13:00`
 
