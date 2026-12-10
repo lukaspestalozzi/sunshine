@@ -999,6 +999,11 @@ self-tests, step-definition self-tests, `vite build` with its checks, `web/dist`
   compute by segments of 32 cells in z_v's pixels, not cell by cell. Tests: `test/unit/terrain/overlay.test.ts` (the same states with and without
   `maxIn` from high sun to twilight, with a gap; the hull against a brute force on a plain),
   `elevation.test.ts` (`maxIn` bounds every sample).
+- **D57 UI-35, step 230.** The legend's swatches have square corners, not C.7's 4 pt ones (corner
+  radii are the agent's design, section 4). The browser paints a box snapped to device pixels, so on
+  a card at a fractional place a rounded corner's pixel was the card's Paper where step 230, which
+  cuts the rounded corners from the unsnapped box, expected Hatch or Fog. Test: the UI-35 scenarios
+  of visual-style.
 - **G3 STEPS.md 4.3, HOR-8, TIME-15.** An injected horizon "reads no terrain", yet the scenario
   "With the ground height unknown every step that is not night is unknown" injects one and expects
   unknown when every tile fails. Reading: the injected profile replaces the tracing; its ground is
