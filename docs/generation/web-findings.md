@@ -120,3 +120,12 @@ rare gap). Findings are checked by an agent with a fresh context before the repo
 - D SHADE-13/NET-10: a date change or re-selecting a kept day is no new need for failed tiles.
 - D SHADE-11/SHADE-13: no time bound for recomputing when the network returns; scenarios allow 5 s.
 - D scenario design: missing/held tiles placed at REF-30's four-tile corner; expected values from REF-1/5/9 with margins of several degrees.
+
+### visual-style, common-states, accessibility-and-language, test-ids (UI-32 to UI-54)
+- D UI-30/UI-38/UI-53: `Delete` colour is Here wherever the app sets it; a native iOS alert keeps the system red. Not checked.
+- D UI-36: Atkinson and the 16 pt floor apply to the app's own dialogs; native dialogs keep the platform's font.
+- D UI-46: the results-count announcement has no text or id in the spec; wording is the agent's, untested.
+- D UI-46: `Search places` description on the icon; sliders: accessible name = label, value = shown value.
+- D UI-53: Paper on Shade computes to 6.098:1 (spec: 6.10); checks use ≥ 6:1 and ≥ 6.4:1.
+- D UI-54/UI-16: sun line length checked as 120.6 pt (±20.1 pt) = 25–35 % of a 402 pt side.
+- Not tested: UI-40 "`Clear browsed tiles` disabled until the regions' state is known" (too brief to observe).
