@@ -841,8 +841,13 @@ describe('running a case', () => {
     expect(JSON.stringify(entry.details)).toMatch(/173\.75/);
   });
 
-  test('every kind is a stub before the app exists: the case fails, not skipped', async () => {
-    const r = await runCase(ref('ref-1'), { adapters: realAdapters, manifest, timeoutMs: 10_000 });
+  // A kind whose adapter is still a stub makes its cases fail, never skip (TEST-7). The stub is
+  // given explicitly, because the real adapters are filled in as the app's code comes.
+  test('a kind whose adapter is not implemented fails the case, not skipped', async () => {
+    const r = await runCase(
+      ref('ref-1'),
+      withAdapter('sun-position', () => Promise.reject(new Error('not implemented'))),
+    );
     expect(r.status).toBe('failed');
     expect(r.errors.join()).toMatch(/not implemented/);
   });
