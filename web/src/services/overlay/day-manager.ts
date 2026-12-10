@@ -2,19 +2,19 @@
  * The `Sun & shade` day manager (SHADE-7, SHADE-11 to SHADE-15): which day is computed, which of
  * its steps next and on which engine worker, what the map shows meanwhile, and the notices. It runs
  * on the main thread and knows neither the browser nor the workers: `DayManagerEnv` computes a step
- * (in the app on engine worker F for the selected time and B for the rest of the day; architecture
- * section 6) and gives the sun position.
+ * (in the app on engine worker B, the selected time's ahead of the rest; architecture section 6) and
+ * gives the sun position.
  *
  * - Off, or map zoom below 11: nothing is computed or shown (SHADE-7, SHADE-9).
  * - A camera move stops the jobs; the shown overlay stays and moves with the map. At rest, the day
  *   of the visible area, date and resolution is taken from the kept days or made anew, with the
  *   cells it may reuse from kept days (SHADE-13, SHADE-14).
- * - The selected time's step goes first, on its own lane; a newer selected time replaces it unless
- *   the background lane is already computing that step. Once it is shown, the background lane
- *   computes the rest: first the night steps, which need only the area's own tiles (SHADE-5,
- *   SHADE-12: "ready at once" also while daytime steps wait for terrain), then the others, nearest
- *   to the selected time first, the later of two equally near first. A change of the selected time
- *   within the day does not restart it.
+ * - The selected time's step goes first, on its own lane; it stops a background step in its way
+ *   (computed again later), and a newer selected time replaces it unless the background lane is
+ *   already computing that step. Once it is shown, the background lane computes the rest: first the
+ *   night steps, which need only the area's own tiles (SHADE-5, SHADE-12: "ready at once" also while
+ *   daytime steps wait for terrain), then the others, nearest to the selected time first, the later
+ *   of two equally near first. A change of the selected time within the day does not restart it.
  * - A shown overlay stays until its replacement is ready (SHADE-11). The notice `Computing sun and
  *   shade …` is shown exactly while the shown overlay is not the selected time's of the current
  *   resolution over the whole visible area.
@@ -257,6 +257,9 @@ export class OverlayDayManager {
       if (running !== undefined && (running.day !== day || running.step !== selectedStep)) this.abandon('selected');
       const busy = inBackground !== undefined && inBackground.day === day && inBackground.step === selectedStep;
       if (!this.jobs.has('selected') && !busy && failed?.has(selectedStep) !== true) {
+        // The selected time's step goes first: a background step in the way is stopped and
+        // computed again later (it may wait for terrain the selected step does not need).
+        if (inBackground !== undefined) this.abandon('background');
         this.start(day, selectedStep, 'selected');
       }
     }

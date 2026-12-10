@@ -425,8 +425,8 @@ type="date">` (fill `YYYY-MM-DD`); the time field `#time-dialog-field` is a 24-h
 | Thread | Runs |
 | --- | --- |
 | Main | UI, camera, S and every timer, all HTTP, `dem-bytes`, the picture of a shown overlay step (below), altitude (zoom-12 tiles decoded here, ≤ 4 per location, ≈ 7 ms each; the value is then synchronous, ELEV-7, PERF-4), sun position and events, sun periods and strip from a profile (HOR-10: no tile read on date change), the `Sun & shade` day manager and kept days (packed grids), search, storage |
-| Engine worker F (foreground) | crosshair horizon (HOR-10), the overlay of the selected time, timing works |
-| Engine worker B (background) | the other steps of the `Sun & shade` day, nearest to the selected time first, later of two equal first; the agreement check (DEBUG-7, 2-azimuth tracer) |
+| Engine worker F (foreground) | crosshair horizon (HOR-10) |
+| Engine worker B (background) | the `Sun & shade` day (D54): the selected time's step first (it stops a background step in its way), then the agreement check (DEBUG-7, 2-azimuth tracer), then the other steps, night steps first, then nearest to the selected time, later of two equal first |
 
 Both workers run `engine.worker.ts` → `createEngine({ tiles: rpcSource, decode })`: the same code that
 the case runner calls in-process. Each keeps its own decoded-tile LRU (F 64, B 96 tiles; u16 ≈ 512
@@ -454,10 +454,10 @@ where it is drawn, once per shown step, and placed on the terrain at every frame
 preempted), up to PERF-7's 500 ms, which PERF-8's 100 ms cannot. It costs ≈ 15–20 ns per pixel
 (17 ms for 400 × 850 pt on the loaded VM): frame positions exact every 8 px, linear in between.
 
-**Selected time on both workers.** The sweep splits by line ranges (each line is swept on its own;
+**Selected time on more workers.** The sweep splits by line ranges (each line is swept on its own;
 far-field bundles, if added, are fixed by line index, C.3), so splitting gives identical grids. The
-first implementation uses F alone; the split over F and B is switched on if the device check of
-PERF-7 on the Android phone needs it (§7).
+first implementation uses B alone (D54); a split over a further worker is switched on if the device
+check of PERF-7 on the Android phone needs it (§7).
 
 **Timing works** (`works.measure`, STEPS 6.16) build a fresh engine on the world's tiles, run once
 cold (distinct tiles recorded), warm up, and time each repetition with `performance.now` where the
@@ -961,6 +961,13 @@ e2e`, `playwright test --project=functional --shard=i/4`, 4 jobs); `web-timing` 
   whose eye has no ground height are skipped. A step whose check was abandoned is checked when it
   is shown again; switched off and on, the shown step is checked again. Test:
   `test/unit/overlay/agreement-check.test.ts`.
+- **D54 SHADE-12, PERF-7, architecture §6.** Every `Sun & shade` job runs on worker B, the selected
+  time's step at the highest priority; when it starts, a background step that B is computing is
+  stopped and computed again later (an abandoned computation is no computation, STEPS step 242).
+  On F the selected step waited behind the crosshair's horizon, which may wait for a tile without
+  end (`the elevation tile … is not answered`): the night step of the selected time was then not
+  "ready at once". F and B now compute the horizon and the overlay side by side. Tests:
+  `day-manager.test.ts`, the SHADE-11/12 scenarios.
 - **G3 STEPS.md 4.3, HOR-8, TIME-15.** An injected horizon "reads no terrain", yet the scenario
   "With the ground height unknown every step that is not night is unknown" injects one and expects
   unknown when every tile fails. Reading: the injected profile replaces the tracing; its ground is

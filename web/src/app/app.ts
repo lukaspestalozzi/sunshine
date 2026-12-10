@@ -87,9 +87,9 @@ export interface App {
   readonly sunShadeDay: Signal<SunShadeDayView | null>;
   /** The elevation tile files of every computation (NET-4, NET-10). */
   readonly dem: DemBytes;
-  /** Engine worker F (architecture section 6): the crosshair's horizon, the selected time's overlay. */
+  /** Engine worker F (architecture section 6): the crosshair's horizon. */
   readonly engineF: WorkerHost;
-  /** Engine worker B: the rest of the `Sun & shade` day and the agreement check (DEBUG-7). */
+  /** Engine worker B: the `Sun & shade` day's steps and the agreement check (DEBUG-7). */
   readonly engineB: WorkerHost;
   /** DEBUG-3: the latest value of each debug line, recorded where it arises. */
   readonly debug: DebugRecords;
@@ -186,11 +186,9 @@ export function createApp(ports: Ports): App {
     horizonOverride: ports.horizonOverride,
     sunOverride: ports.sunOverride,
   });
-  // 3.7: the `Sun & shade` day; the rest of the day and the agreement check on worker B.
+  // 3.7: the `Sun & shade` day and the agreement check on worker B, beside F's horizon.
   const gridTiles = createTileLedger();
   const engineB = createWorkerHost('B', startEngineWorker('engine B'), ports.work, hostTiles(dem, gridTiles));
-  const workers = { foreground: engineF, background: engineB };
-  const ledgers = { foreground: horizonTiles, background: gridTiles };
   const realTime = stopwatch();
   const needs = new OverlayNeeds();
   const sunShade = createSunShade({
@@ -204,15 +202,15 @@ export function createApp(ports: Ports): App {
     selected: time.selected,
     date: time.date,
     env: workerOverlayEnv(
-      workers,
+      engineB,
       {
         computation: (record) => ports.probe.computation({ kind: 'sun-shade', ...record }),
         now: realTime,
-        tiles: { dem, ledgers, debug },
+        tiles: { dem, ledger: gridTiles, debug },
       },
       needs,
     ),
-    check: workerCheck(workers, needs),
+    check: workerCheck(engineB, needs),
   });
   sunShade.state.subscribe(() => map.invalidate());
   recordSunShadeDebug(sunShade, debug);

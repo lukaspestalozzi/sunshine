@@ -119,17 +119,17 @@ describe('the Sun & shade day manager', () => {
     w.manager.update(inputs({ selected: running as number }));
     expect(w.live().map((p) => p.lane)).toEqual(['background']);
     expect(w.manager.state.notice).toBe('computing');
-    // Another step: computed on its own lane; a newer one replaces it.
+    // Another step: computed on its own lane, first: the background step in its way stops; a newer
+    // selected time replaces it.
     w.manager.update(inputs({ selected: at(12) }));
     w.manager.update(inputs({ selected: at(13) }));
-    expect(w.live().map((p) => [p.lane, p.job.at])).toEqual([
-      ['background', running],
-      ['selected', at(13)],
-    ]);
-    expect(w.records.filter((r) => r.event === 'abandon').map((r) => r.step)).toEqual([at(12)]);
+    expect(w.live().map((p) => [p.lane, p.job.at])).toEqual([['selected', at(13)]]);
+    expect(w.records.filter((r) => r.event === 'abandon').map((r) => r.step)).toEqual([running, at(12)]);
     await w.finish('selected');
     expect(w.manager.state.shown?.result.at).toBe(at(13));
     expect(w.manager.state.notice).toBeUndefined();
+    // The stopped background step is computed again, after the selected one.
+    expect(w.live().map((p) => p.lane)).toEqual(['background']);
   });
 
   it('keeps the shown overlay through a camera move and a new date until the replacement is ready (SHADE-11)', async () => {
