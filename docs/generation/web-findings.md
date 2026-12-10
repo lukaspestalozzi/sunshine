@@ -283,3 +283,9 @@ rare gap). Findings are checked by an agent with a fresh context before the repo
 - D50 UI-38, C.7: `Now` has 10 pt corners (C.7), not a pill's: Chromium drew the pill's arc one pixel differently between two focusings.
 - Fixed after the first full CI run: a zoom about the centre no longer starts a horizon (locations compared within 1e-9°, the projection's rounding); a reader no longer joins an abandoned elevation load (the altitude stayed `…`); the tape's focus ring is no longer clipped by the panel.
 - Open: the `#map` focus ring is drawn inside the map's bottom edge, under the docked panel (WEB-11 scenario); the debug `Memory` line counted only held compressed bytes (0 MiB after 89 tiles), sent back to include the workers' decoded tiles.
+
+### web-acceptance (spec 9.6 REF-60 in the app's headline; B.9 smoke test)
+- The app showed `Sunshine 10:09–14:51, 15:11–15:52` at 46.6863° N, 7.8632° E on 2025-12-21 (Europe/Zurich) on the pinned T-INT tiles: REF-60 exactly. Check `npm run test:ref60` (CI job `timing`, artifact `ref60-headline` with the screenshot).
+- B.9: 180 of 180 azimuths pass over T-INT, T-LAU, T-GRI, T-MUE, T-KS; largest difference +0.45° (Grindelwald, 280°). `docs/generation/web-b9-smoke.md`, `npm run test:b9` (CI job `cases`).
+- D (acceptance) the headline check requires exactly the case's two periods (9.6: "the two sun periods"); PSUN-8's sliver rule, which the case runner applies, is not used there.
+- D (acceptance) B.9 is judged on rays traced to their end (the options the app uses while a test sun is active); the app's own-sun crosshair profile stops early where the sun never reaches (D22, HOR-5), and it is listed in its own column: it matches wherever it traced to the end. The app never draws the profile itself.

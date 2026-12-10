@@ -50,28 +50,35 @@ at each step boundary.
 - **Scenarios final at b01fd42** (after the last check): 701 requirements, 1936 scenarios (1889 automated: android 1650, ios 1589, web 1544; 47 manual checks; 239 case scenarios). App code starts after this commit (9.3 point 2); from here the run changes no scenario of `openspec/specs/` and no step of STEPS.md 1.1, and may only add scenarios of its own.
 - Step 1: scaffold (OpenSpec 2.3.0, CI `specs` job, `scripts/verify-local.sh`, hook, CLAUDE.md, roadmap). OpenSpec 2.3.0 facts: strict validation rejects requirement text > 500 chars and a proposal "Why" > 1000 chars; `skip_specs: true` in a change's `.openspec.yaml` works.
 
-## In progress (state at 20:25 UTC)
+## In progress (state at 22:50 UTC)
 
 Running agents (each in /home/user/wt/<branch>; ids in /tmp/claude-0/s/192040648349/scratchpad/agents.md):
 
-- `web-time-panel` (47300–47399): interim state merged (6c45330); continues with its scenarios.
-- `web-calc-terrain` Part B (47600–47699): the overlay feature (3.7) on web-time-panel's worker.
-- `web-bdd-fixes` (on call): fixes step definition defects (three rounds merged).
+- `web-calc-terrain` Part B (47600–47699): the overlay feature (3.7) on web-time-panel's worker; the
+  last feature. Its CI failures (61 overlay scenarios, 19 debug-info, and overlay parts of others) wait
+  for it.
 
-Merged: web-calc-sun, web-app-infra, web-step-definitions, web-calc-terrain core and PERF-18,
-web-ci, web-map, web-bdd-fixes (×3), web-search-settings (185da15), web-location (ba074e2),
-web-time-panel interim (6c45330). Decisions D1–D49 in docs/web-architecture.md section 11.
+Merged: web-calc-sun, web-app-infra, web-step-definitions, web-calc-terrain core and PERF-18, web-ci,
+web-map, web-bdd-fixes (×4), web-search-settings, web-location, web-time-panel (final and Memory line),
+web-acceptance (REF-60 in the app's headline: `Sunshine 10:09–14:51, 15:11–15:52`; B.9 180 of 180).
+Decisions D1–D50, G3 in docs/web-architecture.md section 11.
+
+CI (run 48646472818, b276b79): 1411 of 1544 scenarios pass; jobs specs, checks, web, cases green.
+Non-overlay failures left: the 4 step-13 scenarios and 2 LOC-15 scenarios (PROJ-2 conflicts, logged),
+the `#map` focus ring under the docked panel (WEB-11 scenario; web-map's, unassigned).
 
 ## Next
 
-1. Merge web-time-panel, web-search-settings, web-bdd-fixes as they deliver; tell web-calc-terrain when
-   the worker is merged. Then wave 3: the remaining states of 4.4–4.6 and whatever the full CI run shows.
-2. Full suite in CI, fix rounds, stability (9.6), REF-60 at Interlaken in the app headline, fresh-context
-   review, PROJ-12 documents (docs index, implementation-overview.md, trust-critical-files.md,
-   manual-checks.md), extra cases if any (spec/extra-cases + second-agent check), B.9 smoke test,
-   mutation testing in the background, findings check by a fresh agent, report (9.5), pull request.
-3. Run `./scripts/verify-local.sh --no-browser` before every push (a push once skipped it and CI failed
-   on the manual-check list).
+1. Merge the overlay (web-calc-terrain Part B); full CI run; a fix round for whatever fails that is not
+   a logged PROJ-2 conflict (the `#map` focus ring among it).
+2. Stability (9.6): two more full CI runs on the final head with the same verdicts; timing serial.
+3. Fresh-context review against the spec (an agent that wrote none of it); fix or list findings.
+4. PROJ-12 documents: docs index, implementation-overview.md, trust-critical-files.md (current),
+   manual-checks.md (how to run them); humanize the human-facing ones.
+5. Mutation testing (Stryker) in the background on web/src/core; report the survivors.
+6. Findings check by a fresh agent (C/G/D classification of web-findings.md).
+7. Report docs/generation/web-report.md (9.5), humanized; pull request as ready; subscribe to it.
+Run `./scripts/verify-local.sh --no-browser` before every push.
 
 ## Findings log (PROJ-6)
 

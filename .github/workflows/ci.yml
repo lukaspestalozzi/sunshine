@@ -198,6 +198,13 @@ jobs:
         working-directory: web
         run: npm run test:cases
 
+      # The B.9 plausibility horizons (informative, spec 9.5): a miss never fails the step, only a
+      # run that cannot read its data does. It rewrites docs/generation/web-b9-smoke.md.
+      - name: B.9 smoke test of the horizons
+        if: ${{ !cancelled() }}
+        working-directory: web
+        run: npm run test:b9
+
       - name: Report check of the cases (TEST-7)
         if: ${{ !cancelled() }}
         run: node tools/report-check.mjs --kind case web web/test-results/cases-report.json
@@ -272,7 +279,8 @@ jobs:
           path: web/test-results/scenarios/*.json
           if-no-files-found: warn
 
-  # The serial @timing scenarios (PERF-1) in a job of their own, on one worker.
+  # The serial @timing scenarios (PERF-1) in a job of their own, on one worker; then the check that
+  # the app shows REF-60 in its headline (spec 9.6), which needs the same e2e build and browser.
   timing:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -321,6 +329,24 @@ jobs:
           name: scenarios-part-timing
           path: web/test-results/scenarios/*.json
           if-no-files-found: warn
+
+      # Spec 9.6: the app itself shows REF-60's two sun periods in its headline at Interlaken on
+      # 2025-12-21, on the pinned tiles of T-INT: the e2e build in the pinned Chromium, launched by
+      # the scenario world. It is no scenario, so it stays out of the report (TEST-7). It runs after
+      # the timing scenarios, also when they failed, and leaves the map screen and a one-line result.
+      - name: REF-60 in the app's headline (spec 9.6)
+        if: ${{ !cancelled() }}
+        run: npm run test:ref60
+
+      - name: Upload the REF-60 headline check
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ref60-headline
+          path: |
+            web/test-results/ref60-headline.png
+            web/test-results/ref60-headline.txt
+          if-no-files-found: error
 
   # The complete report check of TEST-7 and spec 9.6, without --kind: every case and every
   # scenario of the website has exactly one entry and passed. It runs when the test jobs failed,

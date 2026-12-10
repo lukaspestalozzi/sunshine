@@ -19,6 +19,7 @@ web/test/bdd/**
 web/test/cases/**
 web/test/world/**
 web/test/support/b6-terrain.ts
+web/test/acceptance/**
 .claude/settings.json
 .claude/hooks/**
 package.json
@@ -43,6 +44,7 @@ docs/trust-critical-files.md
 | `web/test/cases/engine/**` | The case engine: reads a case, runs it on the adapters and compares values within the case's tolerances (TEST-4); inside `web/test/cases/**`. |
 | `web/test/world/**` | The simulated world of the e2e build (clock, device, geolocation, servers, tiles, storage): what the scenarios observe the app against, so a fault there changes what a scenario proves. |
 | `web/test/support/b6-terrain.ts` | B.6's synthetic terrain as the source of ground heights of the synthetic cases (spec/cases/README.md 2.5); a wrong terrain makes cases pass or fail wrongly. |
+| `web/test/acceptance/**` | The checks of spec 9.6 beyond the scenarios: REF-60 in the app's own headline (`test:ref60`, CI job `timing`) and the B.9 smoke test (`test:b9`, CI job `cases`); they decide what the generation report states about them. |
 | `.claude/settings.json` | The permissions of agents. |
 | `.claude/hooks/**` | The session start hook of web sessions. |
 | `package.json`, `package-lock.json` | Pin Node, npm and the OpenSpec CLI for CI, the local script and the hook. |
