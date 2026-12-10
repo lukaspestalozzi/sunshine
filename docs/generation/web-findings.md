@@ -112,3 +112,11 @@ rare gap). Findings are checked by an agent with a fresh context before the repo
 - D WEB-11: one wheel notch checked as zoom 12.505 (±0.495); Up/Down arrow positions (46.7113°, 46.6613°) are the writer's own Web Mercator arithmetic.
 - D WEB-22: example 1 adapted (a 4000 × 3000 window hits the 150 limit at launch); example 2 pinned as sent 1.05 s (±0.05 s) after `eig`.
 - D WEB-2: HTTPS from a static host is a manual check.
+
+### sun-and-shade-overlay (SHADE)
+- D SHADE-6/TIME-15: "the panel" means the point results (badge, headline); the strip follows TIME-15.
+- D SHADE-11: a shown overlay is replaced only as a whole when the selected time's overlay of the whole visible area is ready.
+- D SHADE-12/SHADE-5: night steps are ready once their sample-point ground tiles are loaded.
+- D SHADE-13/NET-10: a date change or re-selecting a kept day is no new need for failed tiles.
+- D SHADE-11/SHADE-13: no time bound for recomputing when the network returns; scenarios allow 5 s.
+- D scenario design: missing/held tiles placed at REF-30's four-tile corner; expected values from REF-1/5/9 with margins of several degrees.
