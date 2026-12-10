@@ -197,3 +197,13 @@ rare gap). Findings are checked by an agent with a fresh context before the repo
 - Writer's C ABOUT-1 example vs UI-14/UI-50: kept as C.
 - New D: SRCH-15/MAP-5 the sub-kilometre distance scenario relies on exact start placement; SRCH-20/SRCH-11/SRCH-19 every returned result is saved, including results left out, which could become a saved match; SHADE-4 vs SHADE-6 (DEBUG-7) with only the z_v tiles unavailable, 99 % agreement cannot hold (artificial).
 - Coverage gaps: DEBUG-7's 49-of-50 example needs a seam fixing the checked cells; SRCH-15 tens of metres would suit a case kind for distance texts.
+
+### network-etiquette, storage, performance, privacy, android, ios, web (checker)
+- 30 defects fixed: 22 a correct app would fail (WEB-7 altitudes near rounding ties replaced by a 500.75 m plain and REF-28; MAP-5 tolerances; resumption bounds), 4 a wrong app would pass (AND-8 background day; STORE-1 tiles kept in a cache directory), 2 coverage (STORE-3 on the web: debug `Memory <m> MiB`; WEB-22 example 1 exactly, 3584 × 2410 pt window).
+- Writer/architect findings reclassified: C NET-2 vs 0.2 → D (an unmarked rule whose every sentence says "the website MUST" applies to the website by its own words); G AND-9/UI-2 → D; G MAP-12/WEB-22 → D.
+- New D: DEBUG-5/WEB-20 `Tiles` lines have no fixed format beyond their labels; MAP-1's example assumes an exact start (MAP-5 ±0.0001°); WEB-22/SRCH-6 `Searching…` while a request waits is not observable for every allowed pause; WEB-22 example 1 implies half-open windows; OFF-16/AND-7/IOS-6 no time bound for resuming; DOM-7/NET-3 map tile zooms 0–5 forbidden at map zoom 5.
+- Untested (step gaps): IOS-6's second rule (write fails while ≥ 500 MiB free); NET-7 "then without `If-Modified-Since`"; NET-9 stored map tile of any age.
+
+## STEPS.md 1.1 (completion agent)
+- 49 steps added (202–250), 79 scenarios added; clarifications: placeholder as visible text, inline links joined as drawn, URL-standard address comparison, steps 61/218/219 arm the next write, scroll only when needed, `an adjustable control` = ARIA `slider` on the web, step 103 bounds, sub-pt drags, stated horizons within 0.00015°, step 37's stored tile content, step 130's UI-10 exception, a `{clock}` type for skipped/repeated wall-clock times.
+- Not done: UI-18 wrapped-headline rows (line breaks depend on chosen font sizes); SHADE-12 stop variants for another date, resolution or area (the counter cannot tell days apart).

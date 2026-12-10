@@ -37,7 +37,7 @@ at each step boundary.
 | 1 | Setup with spec-driven-setup | setup | done, merged 7178551 |
 | 2a | `openspec/STEPS.md` and the scenario format | steps author | done, merged 7330545 |
 | 2b | Requirements and scenarios of every rule (TEST-3) | 13 writers by section | done: 31 files, 695 requirements, 1845 scenarios |
-| 2c | Scenario check by agents that did not write them; STEPS.md extension with the writers' missing steps | 7 checkers (branches `check-<k>`), completion agent (branch `steps-completion`) | in progress |
+| 2c | Scenario check by agents that did not write them; STEPS.md extension with the writers' missing steps | 7 checkers, completion agent | done: about 200 defects fixed; STEPS.md 1.1 (250 steps); 701 requirements, 1936 scenarios; all checks pass |
 | 3 | Harness: lock, case engine, generator, scenario check, rule check, report check, manual-check list check, CI lists | harness | done (web step definitions and case adapters come with the code) |
 | 4 | Web calculations, cases | implementer | – |
 | 5 | Step definitions against test ids | test author | – |
