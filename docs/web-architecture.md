@@ -25,9 +25,10 @@ engine in `web/test/cases/`. Spike numbers: scratch spikes (not committed) on th
 ```
 src/core/        pure: imports only core/; no globals but Math, Intl (explicit zones), typed arrays
   ports/         dem-tile-source.ts (exists), height-field.ts, webp-decoder.ts (types only)
-  geo/           sphere (DOM-3: haversine distance, initial bearing, destination), mercator (DOM-6/8 pixels, tile
-                 keys, wrap, DOM-2), map-scale (DOM-5 metres and degrees per pt), visible-area (DOM-13), lv95
-                 (MAP-10, SRCH-24, DOM-1 area), coord-format (MAP-10), coord-parse (SRCH-22/23, SRCH-25 title)
+  geo/           sphere (DOM-3: haversine distance, initial bearing, destination), line-of-sight (HOR-3: the drop
+                 d²·(1 − k)/(2R), k = 0.13), mercator (DOM-6/8 pixels, tile keys, wrap, DOM-2), map-scale (DOM-5
+                 metres and degrees per pt), visible-area (DOM-13), lv95 (MAP-10, SRCH-24, DOM-1 area),
+                 coord-format (MAP-10), coord-parse (SRCH-22/23, SRCH-25 title)
   time/          instant (epoch ms, unit constants), zone (instant ↔ wall clock in an explicit zone via
                  Intl.formatToParts, DOM-16 gaps and repeats), day (dates, DOM-17 window, DOM-19 steps, TIME-12
                  Earlier/Later, TIME-13 rounding), text (DOM-18 offsets, DOM-33 minutes of the wall clock, TIME-2)
@@ -35,19 +36,25 @@ src/core/        pure: imports only core/; no globals but Math, Intl (explicit z
                  lat, lon)` → azimuth, geometric and apparent elevation, upper edge), crossings (monotonic pieces
                  cut at the extrema, roots bisected to 1 ms), events (SUN-4/5), text (SUN-8)
                  Each of geo/, time/ and sun/ has an index.ts: the API the other folders import, not the files
-  elevation/     terrarium (DOM-8, ELEV-2), dem-heights (§2), interpolate (bilinear at pixel centres, ≤ 4 tiles),
-                 elevation (ElevationService: decoded LRU, in-flight sharing, ELEV-4 parent resampling, ELEV-6)
-  horizon/       height-bound (DOM-25), profile (HOR-1, DOM-25), trace (HOR-2..7: bands, exact early termination,
-                 gaps and bounds; a 2-azimuth variant)
+  elevation/     terrarium (DOM-8, ELEV-2), dem-heights (§2), tile-grid (bilinear at pixel centres over ≤ 4 tiles,
+                 columns wrapped; the tiles a pixel box reads), elevation (ElevationService: decoded LRU, in-flight
+                 sharing, every read reported, ELEV-4 parent resampling, ELEV-6), dem-field (one computation's
+                 HeightField over the service), ground (the DOM-8 ground height through a HeightField)
+  horizon/       height-bound (DOM-25), reach (the steepest slope that terrain up to H can show beyond a distance),
+                 profile (HOR-1 0.25° grid; DOM-25 between grid azimuths), trace (HOR-2..7: bands, exact early
+                 termination, gaps; any set of observers and azimuths, so also the 2-azimuth check of B.7)
   sunshine/      state (DOM-26, PSUN-2), periods (PSUN-6/7), strip (TIME-14/15 from a profile or a day)
-  overlay/       grid (SHADE-1 rotated cells, gnomonic lines), plan (bands, upwind cut, bundles), sweep (one line
-                 range), night (SHADE-5), packed (2 bits), image (north-up Mercator RGBA), reuse (SHADE-14), day
+  overlay/       resolution (SHADE-1 presets), frame (the sun frame of §7), grid (SHADE-1 cells per line), hull
+                 (upper hull of g = h − c·s² and its tangents), step (one instant: plan, tiles, height bounds,
+                 SHADE-5 night, upwind cut, bands, sweep), agreement (the SHADE-6 check by the point tracer);
+                 still to come: packed (2 bits), image (north-up Mercator RGBA), reuse (SHADE-14), day
   search/        normalize (SRCH-8/18), photon (SRCH-11), entries (SRCH-12..17), saved-index (SRCH-19), fit-zoom
   settings/      schema (SET-5 table, SET-19 validation, DOM-14 last view), codec (the stored document), labels
                  (the Settings page's labels and values, also the seed rows of step 33)
   text/          numbers (DOM-32/33: exact rounding of the decimal a number stands for, in BigInt; SRCH-15
                  distances), panel and debug texts
-src/engine/      engine.ts createEngine(deps): horizon, overlay steps, images, agreement cells; webp.ts (jsquash);
+src/engine/      engine.ts createEngine({ elevation } or { heights }): horizon, overlay steps, agreement cells (images
+                 to come); webp.ts (jsquash);
                  protocol.ts (jobs, tile RPC). In a worker in the app, in-process in tests and the case runner
 src/ports/       index.ts (Ports), clock, work, transport, device (connectivity, visibility, wake lock, platform,
                  window history), geolocation, storage, overrides (horizon, sun), probe (the e2e records);
@@ -81,7 +88,8 @@ test/world/      e2e only, trust-critical with the definitions: sim-clock, idle 
                  rules (6.2), sim-servers, http-cache (RFC 9111 on S), wire (the Chromium model of §4),
                  sim-transport (request log), sim-geolocation, sim-device, storage-world (fault layers, seed),
                  records (the probe), install.ts (the e2e `#ports`, implementing src/e2e/test-api.ts)
-test/support/    webp-node.ts (the Node decoder of §2)
+test/support/    webp-node.ts (the Node decoder of §2), b6-terrain.ts (B.6 terrain as a HeightField; trust-critical,
+                 as it defines what the synthetic cases see)
 test/bdd/        trust-critical: steps/ (the definitions of STEPS.md section 6, by its groups), support/ (the
                  scenario's world in Node, parameter types, page helpers, tile bodies, static server,
                  reporter), unit/ (unit tests of the helpers and of the coverage of section 6)
@@ -109,21 +117,21 @@ map screen for a page and the page becoming hidden store the last view (MAP-6).
 
 **What the case runner calls** (README section 3; "the same code the app uses"). Each adapter
 builds a fresh `ElevationService` or `createEngine` per case with `ctx.tiles.source` (README 2.4),
-the Node WASM decoder of §2, and for synthetic terrain `heights: b6Terrain(input.terrain)`:
+the Node WASM decoder of §2, and for synthetic terrain `heights: () => b6Field(anchor, input.terrain)`:
 
 | Kind | Code |
 | --- | --- |
 | `sun-position`, `sun-events`, `day-steps` | `core/sun` `sunPosition`, `sunEvents` on `core/time` `dayWindow(date, zone)`, and `stepCount` |
 | `sun-periods`, `point-state` | `engine.horizon` (dem or synthetic terrain) or `core/horizon/profile.uniform(horizon_deg)`, then `core/sunshine` periods or state, with `core/sun` or the synthetic sun |
 | `terrarium-decode`, `height-bound` | `core/elevation/terrarium.heightOf`, `core/horizon/height-bound` |
-| `elevation` | `ElevationService.heightAt` (dem; `samples` and synthetic tiles through a decoded-tile source), `tilesFor`, `interpolate.weights` |
+| `elevation` | `ElevationService.heightAt` and `tilesFor` (dem; synthetic tiles through a decoded-tile source); `samples` by `heightsFromRgba` and `pixelHeight`; the fractions from `globalPixel` |
 | `horizon` | `engine.horizon(at, { azimuths })`; `eye_m` from its result (HOR-2) |
 | `overlay` | `engine.overlayStep` (all lines, one thread) → cells with sample points and states; `min_point_agreement_percent` by `engine.agreementCells` (2-azimuth tracer, B.7) |
 | `map-scale`, LV95 kinds, `coordinate-text`, `coordinate-search`, `distance` | `core/geo` `metresPerPt`, `wgs84ToLv95`/`lv95ToWgs84`/`inLv95Area`, `coordinatesText`, `recogniseCoordinates`, `distanceM` |
 
 The engine samples ground heights through `core/ports/height-field.ts`
 (`sampler(zoom).at(gx, gy)` in global pixel coordinates, `NaN` = missing); the DEM implements it
-with tiles, `b6Terrain` analytically. The tracers are the same code either way (TEST-4 allows
+with tiles, `b6Field` analytically. The tracers are the same code either way (TEST-4 allows
 replacing the elevation source).
 
 ## 2 WebP elevation tiles (ELEV-2, WEB-7)
@@ -366,8 +374,8 @@ increments on rest at another location/area and on "the network returns"; `dem-b
 re-request a tile that failed for the same purpose and epoch (NET-10, ELEV-11). Leaving the app
 (page hidden) neither stops nor discards anything; browsers may slow it (WEB-8).
 
-**Selected time on both workers.** The sweep splits by line ranges with far-field bundles fixed by
-line index (C.3), so splitting gives identical grids (a property test checks split = unsplit). The
+**Selected time on both workers.** The sweep splits by line ranges (each line is swept on its own;
+far-field bundles, if added, are fixed by line index, C.3), so splitting gives identical grids. The
 first implementation uses F alone; the split over F and B is switched on if the device check of
 PERF-7 on the Android phone needs it (§7).
 
@@ -378,17 +386,36 @@ repetition with `performance.now` where the work runs, without tile waits. Chrom
 
 ## 7 Overlay algorithm and cost (3.7, PERF-7..11, C.3)
 
-Per step (C.3's convex-hull directional sweep): plan cells rotated with the sun's azimuth at the
-area's centre (SHADE-2), lines c pt apart, cells c pt along them, sample point in the middle,
-gnomonic lines (great circles), exact positions every 32 samples → load the area's own z_v tiles
-(z_min for the exact upwind cut) → upwind tiles band by band (z_v to 1.5 km beyond the edge, then
-12, 11, 10; ELEV-4) → sweep each line from far upwind keeping the upper hull of g = h − c·s², a
-cell's horizon being the tangent from its eye; per-line nearest upwind gap gives HOR-6/7 bounds →
-2-bit states. Far field beyond 6 km bundled by powers of two of lines (SHADE-3's sideways
-allowance). Night steps (SHADE-5): z_v ground heights only. Image per shown step: north-up in the
-area's Mercator pixels, 1 px per pt, hatching phase on global Mercator pixels so stripes continue
-across areas (UI-35). Kept days: packed grids per (area, date, cell, step), least recently used
-out, never the shown day, ≥ 4 (PERF-11) within 64 MiB. Reuse after a pan (SHADE-14) as in C.3.
+Per step (C.3's convex-hull directional sweep, `core/overlay/step.ts`):
+
+- **Frame and cells.** The pole Q lies 90° from the area's centre in the sun's azimuth (SHADE-2);
+  the lines are the great circles through Q, c pt apart, s runs along a line towards the sun and v
+  across, both in metres. Cells sit at (k·c, i·c) in (s, v), centred on the map centre; a line holds
+  the cells that overlap the visible area (DOM-13); the sample point is the cell's centre.
+- **Ground and bounds.** Ground heights at z_v = min(14, ⌊zoom⌋ + 2), positions exact every 32
+  cells and interpolated between. H is 4810 m for the whole area when its corners, grown by a cell,
+  lie in DOM-25's box, otherwise per cell.
+- **Night** (SHADE-5, upper edge < −3.5°): only the area's z_v tiles; shade where the ground is
+  known, unknown elsewhere.
+- **Upwind cut.** Per line, d_max = (−tan E + √(tan² E + 4c(H − z_eye,min))) / (2c) beyond the most
+  upwind cell: no terrain up to H beyond it can reach the sun's upper edge E (exact), and never
+  beyond 150 km past the line's exit from the area (SHADE-3).
+- **Bands** by distance from that exit: z_v to 1.5 km, 12 to 6 km, 11 to 25 km, 10 to 150 km
+  (ELEV-4 fallback); points half a pixel of the band's zoom apart, and for each cell one point at
+  exactly s_p + 5 m (HOR-4's nearest terrain). All tiles of a step are planned from the line
+  segments and loaded before the sweep.
+- **Sweep** from far upwind: the upper hull of g = h − c·s² over the points; a cell's horizon is
+  the tangent from its eye to the hull of the points at least 5 m upwind; the nearest gap upwind
+  gives HOR-7's upper bound with the cell's H; states by DOM-26, as 1 byte per cell for now.
+- **Not built yet:** far-field bundles (SHADE-3's sideways allowance; not needed for the budgets
+  measured below), packed 2-bit grids, images, kept days and reuse after a pan (SHADE-14); these
+  are the overlay UI's work. Image per shown step: north-up in the area's Mercator pixels, 1 px per
+  pt, hatching phase on global Mercator pixels so stripes continue across areas (UI-35). Kept days:
+  packed grids per (area, date, cell, step), least recently used out, never the shown day, ≥ 4
+  (PERF-11) within 64 MiB. Reuse after a pan as in C.3.
+
+The agreement check (`core/overlay/agreement.ts`, DEBUG-7, B.7) traces, per cell, the two grid
+azimuths around the sun's azimuth with the point tracer and interpolates them as DOM-25 says.
 
 **Measured inner loop:** V8 (Node 22.23.5), bilinear sample + hull step + tangent, 24–36 ns per
 sample (min–median, 7 runs of 3.15 M samples) on the VM; ≈ 50 ns planned with tiles and gaps.
@@ -407,6 +434,33 @@ The cost columns are estimates from the measured inner loop and C.3's sample cou
 check of PERF-7 on the phone decides whether the two-worker split is switched on. *Rejected:*
 per-cell rays or profiles, GPU shadow maps, viewport-only terrain, zoom-12 samples everywhere,
 images per step in kept days (C.3's table).
+
+**Measured** (web-calc-terrain, Node 22.23.5, one thread, on the 4-core VM while other agents
+loaded it, load average 5–8; tiles from `spec/testdata/`, medians):
+
+| Budget | Measured | Limit |
+| --- | --- | --- |
+| PERF-4 altitude, 4 tiles held (REF-30 corner) | 1.0 µs | < 0.1 ms |
+| PERF-5 horizon, tiles held | Lauterbrunnen 126–158 ms, Interlaken 177–193 ms | ≤ 300 ms |
+| PERF-5 horizon, files read and decoded (stands in for stored) | 0.4 s, 0.6 s | ≤ 2 s |
+| PERF-5 offline / online (zoom 10, or zooms 10 and 11, unavailable) | 0.93–1.02 | ≤ 1.1 |
+| PERF-6 sun periods of a day from a profile | 1.5–6.3 ms | ≤ 50 ms |
+| PERF-7 `Normal`, zoom 12, 4 instants per place (12:00, 15:00, 16:15 Dec 21; 7:30 Jun 21) | Lauterbrunnen 147–253 ms, Interlaken 157–267 ms | ≤ 500 ms |
+| PERF-7 `Normal`, zoom 11 (unpinned tiles count as unavailable) | 128–274 ms | ≤ 500 ms |
+| PERF-7 night step | 8–11 ms alone (10–32 ms beside the case suite) | ≤ 20 ms |
+| PERF-9 `Normal` day, tiles read and decoded on first use | Lauterbrunnen Dec 21 25 s (111 swept steps of 210 ms, 177 night steps), Interlaken Dec 21 28 s, Lauterbrunnen Jun 21 44 s (199 swept) | ≤ 110 s |
+| PERF-18 horizon tiles | Interlaken 45, Lauterbrunnen 21; other point sets 19–48, Rattenberg 57 | ≤ 53 |
+| PERF-18 overlay tiles, zoom 12 | 39–56 | ≤ 70 |
+| SHADE-6 agreement with the point tracer | 99.92–99.97 % (night 100 %); the check takes 13–20 s | ≥ 99.5 % |
+
+The horizon tracer loads tiles as rays reach them: all rays advance until each is finished or
+needs a tile that is not loaded; those tiles are loaded together and the rays resume, and a
+segment of 32 points that crosses into an absent tile is walked point by point with the early
+termination checked first. So no ray reads a tile beyond the point where it stops (planning by
+C.2's sub-bands read 59 tiles at Interlaken in a first version of this code). Rattenberg (T-RAT)
+reads 57 > 53: rays along the Inn valley see low horizons and run to 150 km. HOR-5's yearly sun
+envelope would cut that (C.2 measured 9–45 % fewer tiles cold) but changes the profile at azimuths
+the sun never reaches, which the horizon cases read; not built.
 
 ## 8 Storage, search and location in the browser (WEB-10, WEB-13, WEB-14, 3.9, 3.10)
 
@@ -586,3 +640,18 @@ e2e`, `playwright test --project=functional --shard=i/4`, 4 jobs); `web-timing` 
   request, no pause); a date at or before the answer's arrival pauses nothing.
 - **D18 MAP-14, ABOUT-1.** While `Sun & shade` hides the first-run hint, the attribution card
   takes its place as at a launch: expanded, collapsing 5 s of S later or at the first map gesture.
+- **D19 PSUN-6, PSUN-7.** The sunshine state is scanned every 20 s and each change bisected to
+  0.5 s: every period of 1 min or more is found and its boundaries lie within 1 s, but a shade or
+  unknown interval shorter than 20 s between two scans can be missed (a missed unknown leaves the
+  day known). Tests: `test/unit/terrain/periods.test.ts`.
+- **D20 SHADE-3, HOR-4.** Each cell's line gets one terrain point at exactly 5 m upwind of its
+  sample point, the point tracer's first point; with only the line's regular points, steep ground
+  at the sample point disagreed with the point state (§7). Test: `test/unit/terrain/overlay.test.ts`
+  "SHADE-6".
+- **D21 B.7, README 3.10.** `min_point_agreement_percent` traces the two grid azimuths around the
+  sun's azimuth (README allows it) and is computed on pinned tiles only: no case asks for it on B.6
+  terrain, where rays over plains do not stop early and the check would take minutes per case.
+- **G2 PERF-18.** "In the Alps at the reference setup", checked by "counting the tiles read from the
+  pinned tiles of the point and overlay sets of B.11": whether every point set counts or only the
+  reference places of PERF-1 is open. Reading: the reference places (Interlaken 45, Lauterbrunnen
+  21 tiles). Rattenberg reads 57 (C.2's first implementation: 53); §7 names the lever.
