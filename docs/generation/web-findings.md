@@ -156,3 +156,11 @@ rare gap). Findings are checked by an agent with a fresh context before the repo
 ### Rule check (orchestrator)
 - C NET-2 vs 0.2: NET-2 "Website identification" concerns the website only ("the website MUST …") but carries no `Web:` mark, so by 0.2 its scope would be all three platforms, and the apps have nothing to satisfy. Reading: scope is the website; `tools/lib/specs.mjs` names it in `SCOPE_BY_CONTENT` until the spec adds the mark.
 - D STORE-6: a rule whose whole text is a `Web:` sentence has the website's scope (0.2); the rule check reads it so.
+
+## Scenario checkers (step 2c)
+
+### domain (checker)
+- 16 defects fixed: 13 where a correct app would fail (DOM-1 ×4, DOM-2, DOM-4, DOM-5, DOM-11 ×3, DOM-26, DOM-28, DOM-34), 3 where a wrong app would pass (DOM-9, DOM-23, DATA-4).
+- Writer's C DOM-31 vs SET-5/SET-15 kept as C (section 2's opening calls such a difference a contradiction); reading: texts in backticks shown as written.
+- Agrees with D SUN-6/SUN-9 (no computed area while `Off`: crosshair's upper edge used).
+- Cross-cutting: MAP-5 lets a launch restore the camera within ±0.0001°, but injected horizons (STEPS 4.3) apply within 0.00001° and several files check exact coordinate texts after a launch. Sent to the completion agent (STEPS) and to the checkers of map, settings, storage, offline-regions.
