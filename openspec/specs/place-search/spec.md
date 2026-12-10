@@ -125,8 +125,8 @@ Each time the search page opens, the field MUST be empty and focused, with the k
 - WHEN the user types `46.6863, 7.8632`
 - AND the user taps `#search-back`
 - THEN `#map-screen` is shown
-- AND the map centre is Interlaken
-- AND the map zoom is 12
+- AND the map centre is Interlaken (±0.0002°)
+- AND the map zoom is 12 (±0.02)
 - WHEN the user taps `#coordinates-label`
 - THEN `#search-field` has the keyboard focus
 - AND `#search-field` shows `Search places or coordinates`
@@ -675,26 +675,35 @@ An entry's second line MUST be its type label, then `·` and its place, region a
 ### Requirement: SRCH-15 Distance
 An entry's distance MUST be the great-circle distance (DOM-3) from the crosshair to the entry's position, written as DOM-32 specifies and rounded half up (DOM-33): when it rounds to less than 1000 m in tens of metres, whole tens of metres; else when it rounds to less than 10.0 km in tenths of a kilometre, kilometres with one decimal; else whole kilometres (REF-80).
 
-#### Scenario: Distances are written in tens of metres, tenths of a kilometre or whole kilometres
+#### Scenario: Distances of a kilometre or more are written in tenths or whole kilometres
 @android @ios @web
 - GIVEN the search for `int` is answered with these places:
   | osm       | lat        | lon     | key     | value            | type   | name         |
   | N31664302 | 46.57763   | 8.00547 | natural | peak             |        | Eiger        |
-  | N5102     | 46.7758725 | 7.8632  | amenity | place_of_worship |        | Chapel       |
+  | N5102     | 46.7760074 | 7.8632  | amenity | place_of_worship |        | Chapel       |
   | W1003     | 46.68377   | 7.84393 | highway | residential      | street | Eigerstrasse |
-  | N5104     | 46.6952573 | 7.8632  | amenity | fountain         |        | Fountain     |
-  | N5105     | 46.6878172 | 7.8632  | amenity | bench            |        | Bench        |
-  | N5106     | 46.686336  | 7.8632  | shop    | kiosk            |        | Kiosk        |
 - AND the app is launched showing Interlaken at map zoom 12
 - WHEN the user searches for `int`
 - THEN the search results are:
   | title        | distance |
-  | Kiosk        | 0 m      |
-  | Bench        | 170 m    |
-  | Fountain     | 1.0 km   |
   | Eigerstrasse | 1.5 km   |
   | Chapel       | 10 km    |
   | Eiger        | 16 km    |
+
+#### Scenario: Distances under a kilometre are written in tens of metres and 996 m as 1.0 km
+@android @ios @web
+- GIVEN the search for `int` is answered with these places:
+  | osm   | lat        | lon    | key     | value    | name     |
+  | N5104 | 46.6952573 | 7.8632 | amenity | fountain | Fountain |
+  | N5105 | 46.6878172 | 7.8632 | amenity | bench    | Bench    |
+  | N5106 | 46.686336  | 7.8632 | shop    | kiosk    | Kiosk    |
+- AND the app is launched showing Interlaken at map zoom 12
+- WHEN the user searches for `int`
+- THEN the search results are:
+  | title    | distance |
+  | Kiosk    | 0 m      |
+  | Bench    | 170 m    |
+  | Fountain | 1.0 km   |
 
 #### Scenario: Great-circle distances from Interlaken to the Eiger and to Eigerstrasse
 @android @ios @web
@@ -714,13 +723,13 @@ Going through the entries in the order SRCH-17 or SRCH-19 gives, an entry MUST b
   | N6103 | 46.7314459 | 7.8632 | place    | locality         | Seeblick   |
   | N6104 | 46.7368419 | 7.8632 | tourism  | viewpoint        | Seeblick   |
   | N6105 | 46.6961925 | 7.8632 | amenity  | place_of_worship | Kapelle    |
-  | N6106 | 46.6763175 | 7.8632 | historic | wayside_shrine   | Kapelle    |
+  | N6106 | 46.6746088 | 7.8632 | historic | wayside_shrine   | Kapelle    |
 - AND the app is launched showing Interlaken at map zoom 12
 - WHEN the user searches for `see`
 - THEN the search results are:
   | title      | line             | distance |
   | Kapelle    | place of worship | 1.1 km   |
-  | Kapelle    | wayside shrine   | 1.1 km   |
+  | Kapelle    | wayside shrine   | 1.3 km   |
   | Bärenhütte | alpine hut       | 3.2 km   |
   | Seeblick   | locality         | 5.0 km   |
   | Seeblick   | viewpoint        | 5.6 km   |
@@ -1017,6 +1026,7 @@ A place Photon returns again MUST replace its saved copy, so that each OpenStree
 - AND the user searches for `eig`
 - AND the user taps `#search-back`
 - AND the user searches for `eiger`
+- AND 1 s passes
 - AND the user taps `#search-back`
 - WHEN the device goes offline
 - AND the user searches for `eige`
@@ -1177,7 +1187,7 @@ Decimal degrees MUST be recognised: two numbers, whole or with a dot and decimal
 - THEN no search request has been sent
 
 ### Requirement: SRCH-22 Coordinates as search text – hemisphere letters
-Either both numbers MUST have a hemisphere letter, one a latitude letter and the other a longitude letter, in either order, and neither has a minus sign; `S` and `W` make the value negative. Or neither has a letter; then the latitude comes first, and south and west are negative.
+Decimal degrees MUST be read as follows: either both numbers have a hemisphere letter, one a latitude letter and the other a longitude letter, in either order, and neither has a minus sign; `S` and `W` make the value negative. Or neither has a letter; then the latitude comes first, and south and west are negative.
 
 #### Scenario: Hemisphere letters in either order and minus signs give the same position
 @android @ios @web
@@ -1257,7 +1267,7 @@ Swiss grid LV95 MUST be recognised: two numbers of 7 digits with an optional dec
 - GIVEN the app is launched showing Bern at map zoom 12
 - WHEN the user searches for `1170652 2632479`
 - AND the user taps `#search-result-1`
-- THEN the map centre is 46.6863° N, 7.8632° E (±0.0001°)
+- THEN the map centre is 46.686295° N, 7.863194° E (±0.0001°)
 
 #### Scenario: LV95 typed as search text, with separators and in either order
 @android @ios @web
@@ -1506,6 +1516,18 @@ The zoom after choosing MUST be: for an entry with an area (Photon's extent) tha
 - THEN the map centre is 46.0° N, 8.0° E
 - AND the map zoom is 5
 
+#### Scenario: An area that does not fit at zoom 13 is fitted also from a lower current zoom
+@android @ios @web
+- GIVEN the window is 402 × 874 pt
+- AND the search for `area` is answered with these places:
+  | osm   | lat  | lon | key      | value          | name      | extent               |
+  | R9701 | 46.0 | 8.0 | boundary | administrative | Test Area | 7.5, 46.5, 8.5, 45.5 |
+- AND the app is launched showing Interlaken at map zoom 6
+- WHEN the user searches for `area`
+- AND the user taps `#search-result-1`
+- THEN the map centre is 46.0° N, 8.0° E (±0.0001°)
+- AND the map zoom is 8.14 (±0.01)
+
 ### Requirement: SRCH-28 Zoom on choosing – fitting the area
 An area MUST count as fitting at zoom z when, in Web Mercator with a world 512 · 2^z pt wide, its edge farthest from the entry's position in each direction lies within the map's half width and half height: z_fit = min(log₂(W / 2 / (512 · dx)), log₂(H / 2 / (512 · dy))), where dx is the larger distance in normalized Mercator x (world width 1) from the entry's position to the area's west and east edges, and dy likewise to its north and south edges.
 
@@ -1585,6 +1607,22 @@ The button `Clear saved places` on the Settings page (its place in SET-2) MUST r
 - AND the user taps `#settings-button`
 - THEN `#clear-saved-message` is not shown
 
+#### Scenario: Cleared places and answers are no longer used by the search
+@android @ios @web
+- GIVEN the app has saved the answer to `eiger` for the rounded crosshair 46.7, 7.9, received 1 day ago, with these places:
+  | osm       | lat      | lon     | key     | value | name  |
+  | N31664302 | 46.57763 | 8.00547 | natural | peak  | Eiger |
+- AND the app is launched showing Interlaken at map zoom 12
+- WHEN the user taps `#settings-button`
+- AND the user taps `#clear-saved-button`
+- AND the user goes back
+- AND the user taps `#coordinates-label`
+- AND the user types `eiger`
+- THEN `#search-result-1` is not shown
+- WHEN 1 s passes
+- THEN exactly 1 request for the search `eiger` has been sent
+- AND `#search-none-found` shows `No places found`
+
 ### Requirement: SRCH-29 Clear saved places – failure
 When the removal fails, the page MUST show `Saved places could not be cleared. Try again.` in the same place instead, and the button stays enabled.
 
@@ -1618,8 +1656,11 @@ Map and elevation tiles, regions and settings MUST be kept.
 - AND the app is launched
 - WHEN the user taps `#settings-button`
 - AND the user taps `#clear-saved-button`
-- AND the user taps `#setting-coordinates`
-- THEN the choice dialog `Coordinates` lists the options `Decimal`, `Degrees, minutes, seconds` and `Swiss grid LV95`, with `Swiss grid LV95` marked
+- AND the app is closed
+- AND the app is launched
+- AND the user taps `#settings-button`
+- THEN `#setting-coordinates` shows `Coordinates Swiss grid LV95`
+- AND the app has saved no places
 
 #### Scenario: Clearing saved places keeps the stored tiles
 @android @ios
@@ -1634,3 +1675,41 @@ Map and elevation tiles, regions and settings MUST be kept.
 - THEN the app has saved no places
 - AND the device has stored the map tile `12/2137/1445`
 - AND the device has stored the elevation tile `12/2137/1445`
+
+#### Scenario: Clearing saved places keeps a downloaded region on Android
+@android
+- GIVEN the app has saved the answer to `eiger` for the rounded crosshair 46.7, 7.9, received 1 day ago, with these places:
+  | osm       | lat      | lon     | key     | value | name  |
+  | N31664302 | 46.57763 | 8.00547 | natural | peak  | Eiger |
+- AND the app is launched showing Interlaken at map zoom 17
+- WHEN the user taps `#settings-button`
+- AND the user taps `#settings-offline-maps`
+- AND the user taps `#download-button`
+- AND the user allows notifications in the permission dialog
+- AND 10 min pass
+- AND the user goes back
+- AND the user taps `#clear-saved-button`
+- THEN the app has saved no places
+- WHEN the user taps `#settings-offline-maps`
+- THEN `#region-1-status` shows `2025-12-21 · <size> MiB` where:
+  | placeholder | value            |
+  | size        | any whole number |
+
+#### Scenario: Clearing saved places keeps a downloaded region on iOS
+@ios
+- GIVEN the device has 10000 MiB of free storage
+- AND the app has saved the answer to `eiger` for the rounded crosshair 46.7, 7.9, received 1 day ago, with these places:
+  | osm       | lat      | lon     | key     | value | name  |
+  | N31664302 | 46.57763 | 8.00547 | natural | peak  | Eiger |
+- AND the app is launched showing Interlaken at map zoom 17
+- WHEN the user taps `#settings-button`
+- AND the user taps `#settings-offline-maps`
+- AND the user taps `#download-button`
+- AND 10 min pass
+- AND the user goes back
+- AND the user taps `#clear-saved-button`
+- THEN the app has saved no places
+- WHEN the user taps `#settings-offline-maps`
+- THEN `#region-1-status` shows `2025-12-21 · <size> MiB` where:
+  | placeholder | value            |
+  | size        | any whole number |

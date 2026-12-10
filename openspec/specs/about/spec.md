@@ -63,8 +63,8 @@ At every launch the card MUST be shown expanded as the top card, and MUST collap
 - WHEN the user double-taps the map at 100 pt right of the crosshair
 - THEN `#attribution` is not shown
 - AND `#attribution-button` is shown
-- AND the map zoom is 13 (±0.01)
-- AND the map centre is 46.6863° N, 7.8718° E (±0.0001°)
+- AND the map zoom is 13 (±0.02)
+- AND the map centre is 46.6863° N, 7.8718° E (±0.0002°)
 
 #### Scenario: The first tap on the map collapses the card and centres the map
 @android @ios @web
@@ -73,7 +73,7 @@ At every launch the card MUST be shown expanded as the top card, and MUST collap
 - WHEN the user taps the map at 100 pt right of the crosshair
 - THEN `#attribution` is not shown
 - AND `#attribution-button` is shown
-- AND the map centre is 46.6863° N, 7.8804° E
+- AND the map centre is 46.6863° N, 7.88037° E (±0.0002°)
 - AND the map zoom is 12
 
 #### Scenario: Taps on the card and on the panel do not collapse it

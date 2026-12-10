@@ -92,7 +92,7 @@ While at least one debug switch is on, the map screen MUST show the debug box (U
 
 #### Scenario: Timings, Day state and Agreement check follow in their order, one value per line
 @android @ios @web
-- GIVEN the window is 440 × 956 pt
+- GIVEN the window is 820 × 1180 pt
 - AND the current time is 2025-12-21 02:00
 - AND the stored settings are:
   | setting          | value     |
@@ -113,14 +113,14 @@ While at least one debug switch is on, the map screen MUST show the debug box (U
   | Grid <d>, image <e>                 |
   | Day 48 steps (<f> night) <g>        |
   | Day 48/48 steps, 8 pt / 30 min      |
-  | Area 440×956 pt, zoom 11.0          |
+  | Area 820×1180 pt, zoom 11.0          |
   | Reused 0 %                          |
   | Cache <h>                           |
   | Agreement <i> of <j> cells (100 %)  |
 
 #### Scenario: Timings come before Tiles and Tiles before Day state
 @android @ios @web
-- GIVEN the window is 440 × 956 pt
+- GIVEN the window is 820 × 1180 pt
 - AND the current time is 2025-12-21 02:00
 - AND the stored settings are:
   | setting          | value     |
@@ -134,7 +134,7 @@ While at least one debug switch is on, the map screen MUST show the debug box (U
 - AND the app is launched showing Interlaken at map zoom 11
 - WHEN the user taps `#overlay-option-sun-shade`
 - AND the clock reaches 6 s
-- THEN `#debug-box` shows `Horizon <a> Sun periods <b> Grid <c>, image <d> Day 48 steps (<e> night) <f> Grid tiles <g> Day 48/48 steps, 8 pt / 30 min Area 440×956 pt, zoom 11.0 Reused 0 % Cache <h>` where:
+- THEN `#debug-box` shows `Horizon <a> Sun periods <b> Grid <c>, image <d> Day 48 steps (<e> night) <f> Grid tiles <g> Day 48/48 steps, 8 pt / 30 min Area 820×1180 pt, zoom 11.0 Reused 0 % Cache <h>` where:
   | placeholder | value            |
   | c           | any duration     |
   | d           | any duration     |
@@ -458,6 +458,7 @@ The line MUST read `Agreement …` while checking, then, until the next check st
 @android @ios @web
 - GIVEN the current time is 2025-12-21 02:00
 - AND every elevation tile of zoom 14 is not answered
+- AND the horizon at Interlaken is complete at 0° in every direction
 - AND the stored settings are:
   | setting          | value     |
   | Shade resolution | Custom    |
@@ -485,6 +486,7 @@ A check MUST be abandoned, and never reported, when its overlay is no longer sho
 @android @ios @web
 - GIVEN the current time is 2025-12-21 02:00
 - AND every elevation tile of zoom 14 is not answered
+- AND the horizon at Interlaken is complete at 0° in every direction
 - AND the stored settings are:
   | setting          | value     |
   | Shade resolution | Custom    |
@@ -494,7 +496,10 @@ A check MUST be abandoned, and never reported, when its overlay is no longer sho
   | First-run hint   | dismissed |
 - AND the app is launched showing Interlaken at map zoom 11
 - AND the user taps `#overlay-option-sun-shade`
-- AND the clock reaches 6 s
+- WHEN the clock reaches 6 s
+- THEN `#debug-box` shows the lines:
+  | line        |
+  | Agreement … |
 - WHEN the user taps `#overlay-option-off`
 - THEN `#debug-box` shows the lines:
   | line        |

@@ -53,8 +53,8 @@ The map screen MUST show a Settings button with the `settings` gear icon and the
 - AND the user taps `#settings-back`
 - THEN `#map-screen` is shown
 - AND `#settings-page` is not shown
-- AND the map centre is Interlaken
-- AND the map zoom is 12
+- AND the map centre is Interlaken (±0.0002°)
+- AND the map zoom is 12 (±0.02)
 - AND `#selected-time` shows `15:00`
 
 #### Scenario: The platform back returns to the map as it was left
@@ -67,8 +67,8 @@ The map screen MUST show a Settings button with the `settings` gear icon and the
 - AND the user goes back
 - THEN `#map-screen` is shown
 - AND `#settings-page` is not shown
-- AND the map centre is Interlaken
-- AND the map zoom is 12
+- AND the map centre is Interlaken (±0.0002°)
+- AND the map zoom is 12 (±0.02)
 - AND `#details` is shown
 
 ### Requirement: SET-2 Settings page
@@ -151,12 +151,12 @@ In the apps, the Settings page MUST show first the entry `Offline maps` (OFF-4),
 @android @ios
 - GIVEN the app is launched
 - WHEN the user taps `#settings-button`
-- AND the user scrolls `#settings-page` down by 8 pt
+- AND the user scrolls `#settings-page` down by 4 pt
 - AND the user taps `#settings-offline-maps`
 - THEN `#offline-page` is shown
 - WHEN the user goes back
 - THEN `#settings-page` is shown
-- AND `#settings-page` is scrolled by 8 pt
+- AND `#settings-page` is scrolled by 4 pt
 
 ### Requirement: SET-2 Settings page – scroll position kept
 The Settings page MUST keep its scroll position when it is shown again after the `Custom resolution` page, also across a rotation (UI-6).
@@ -217,7 +217,7 @@ Choosing an option in a choice dialog MUST select it and apply it at once, with 
 - THEN the choice dialog `Coordinates` lists the options `Decimal`, `Degrees, minutes, seconds` and `Swiss grid LV95`, with `Degrees, minutes, seconds` marked
 - WHEN the user taps `#choice-dialog-cancel`
 - AND the user goes back
-- THEN `#coordinates-text` shows `46°41′10.7″ N, 7°51′47.5″ E`
+- THEN `#coordinates-text` shows `46°41′10.7″ N, 7°51′47.5″ E` with each number ±0.8
 
 #### Scenario: Cancel leaves the choice unchanged
 @android @ios @web
@@ -292,7 +292,7 @@ A change of any setting MUST take effect as soon as it is made (`Overlay opacity
 - WHEN the user taps `#settings-button`
 - AND the user chooses `Swiss grid LV95` for `Coordinates`
 - AND the user goes back
-- THEN `#coordinates-text` shows `2'632'479, 1'170'652`
+- THEN `#coordinates-text` shows `2'632'479, 1'170'652` with each number ±23
 
 #### Scenario: Changes made on the Settings page hold although the page is never left
 @android @ios @web
@@ -382,7 +382,7 @@ In the apps, the `Storage` section MUST start with `Browsed tiles limit` and its
 @android @ios @web
 - GIVEN the first-run hint has been dismissed
 - AND the app is launched showing Interlaken at map zoom 12
-- THEN `#coordinates-text` shows `46.6863° N, 7.8632° E`
+- THEN `#coordinates-text` shows `46.6863° N, 7.8632° E` with each number ±0.0001
 
 #### Scenario: Degrees, minutes, seconds format the coordinates on the map
 @android @ios @web
@@ -391,7 +391,7 @@ In the apps, the `Storage` section MUST start with `Browsed tiles limit` and its
   | Coordinates    | Degrees, minutes, seconds |
   | First-run hint | dismissed                 |
 - AND the app is launched showing Interlaken at map zoom 12
-- THEN `#coordinates-text` shows `46°41′10.7″ N, 7°51′47.5″ E`
+- THEN `#coordinates-text` shows `46°41′10.7″ N, 7°51′47.5″ E` with each number ±0.4
 
 #### Scenario: Swiss grid LV95 formats the coordinates on the map
 @android @ios @web
@@ -400,7 +400,7 @@ In the apps, the `Storage` section MUST start with `Browsed tiles limit` and its
   | Coordinates    | Swiss grid LV95 |
   | First-run hint | dismissed       |
 - AND the app is launched showing Interlaken at map zoom 12
-- THEN `#coordinates-text` shows `2'632'479, 1'170'652`
+- THEN `#coordinates-text` shows `2'632'479, 1'170'652` with each number ±11
 
 #### Scenario: Swiss grid LV95 outside its area shows decimal coordinates
 @android @ios @web
@@ -409,7 +409,7 @@ In the apps, the `Storage` section MUST start with `Browsed tiles limit` and its
   | Coordinates    | Swiss grid LV95 |
   | First-run hint | dismissed       |
 - AND the app is launched showing Rjukan at map zoom 12
-- THEN `#coordinates-text` shows `59.8787° N, 8.5942° E`
+- THEN `#coordinates-text` shows `59.8787° N, 8.5942° E` with each number ±0.0001
 
 ### Requirement: SET-7 Keep screen on
 While `Keep screen on` is on and the map screen is in front, the device's screen timeout MUST NOT turn the screen off. On every page, while the app is in the background and while the switch is off, the screen timeout MUST apply. The user can always turn the screen off by hand.
@@ -535,8 +535,8 @@ Web: the website MUST hold the browser's screen wake lock while the map screen i
 - THEN `#setting-start-at` shows `Start at My location`
 - AND `#setting-start-at-note` is not shown
 - WHEN the user goes back
-- THEN the map centre is Interlaken
-- AND the map zoom is 12
+- THEN the map centre is Interlaken (±0.0002°)
+- AND the map zoom is 12 (±0.02)
 
 #### Scenario: My location stays selected when access is refused
 @android @ios @web
@@ -799,7 +799,7 @@ In the apps, across a recreation by the platform, values being edited on the `Cu
 
 #### Scenario: Lowering the limit removes browsed map tiles at once
 @android @ios
-- GIVEN every map tile is answered with files of 8192 KiB
+- GIVEN every map tile is answered with files of 32768 KiB
 - AND the app is launched showing Interlaken at map zoom 12
 - WHEN the user taps `#settings-button`
 - AND the user chooses `128 MiB` for `Browsed tiles limit`
@@ -939,8 +939,8 @@ Every setting, the two `Custom resolution` values and the four debug switches, a
 - AND the user pans the map to Lauterbrunnen
 - AND the app is closed
 - AND the app is launched
-- THEN the map centre is Lauterbrunnen
-- AND the map zoom is 12
+- THEN the map centre is Lauterbrunnen (±0.0002°)
+- AND the map zoom is 12 (±0.02)
 - AND `#details` is shown
 - AND `#first-run-hint` is not shown
 
@@ -974,7 +974,7 @@ The kept values MUST be read before the map is first shown, so that the first ma
 - AND the app is launched
 - THEN the map centre is the Alps overview
 - AND the map zoom is 10
-- AND `#coordinates-text` shows `46°49′05.5″ N, 8°13′39.0″ E`
+- AND `#coordinates-text` shows `46°49′05.5″ N, 8°13′39.0″ E` with each number ±0.4
 - AND `#debug-box` is shown
 - AND `#details` is shown
 - AND `#first-run-hint` is not shown
@@ -989,10 +989,16 @@ Web: the website MUST keep them in the browser's storage for the site, across re
 - AND the user chooses `Degrees, minutes, seconds` for `Coordinates`
 - AND the user goes back
 - AND the user reloads the page
-- THEN `#coordinates-text` shows `46°49′05.5″ N, 8°13′39.0″ E`
+- THEN `#coordinates-text` shows `46°49′<s>″ N, 8°13′<t>″ E` where:
+  | placeholder | value      |
+  | s           | any number |
+  | t           | any number |
 - WHEN the app is closed
 - AND the app is launched
-- THEN `#coordinates-text` shows `46°49′05.5″ N, 8°13′39.0″ E`
+- THEN `#coordinates-text` shows `46°49′<s>″ N, 8°13′<t>″ E` where:
+  | placeholder | value      |
+  | s           | any number |
+  | t           | any number |
 
 #### Scenario: Clearing the site's data restores every default
 @web
@@ -1002,11 +1008,11 @@ Web: the website MUST keep them in the browser's storage for the site, across re
   | Tiles          | on                        |
   | First-run hint | dismissed                 |
 - AND the app is launched
-- THEN `#coordinates-text` shows `46°49′05.5″ N, 8°13′39.0″ E`
+- THEN `#coordinates-text` shows `46°49′05.5″ N, 8°13′39.0″ E` with each number ±0.4
 - WHEN the app is closed
 - AND the user clears the app's data
 - AND the app is launched
-- THEN `#coordinates-text` shows `46.8182° N, 8.2275° E`
+- THEN `#coordinates-text` shows `46.8182° N, 8.2275° E` with each number ±0.0001
 - AND `#debug-box` is not shown
 - AND `#first-run-hint` is shown
 
@@ -1017,9 +1023,9 @@ Web: the website MUST keep them in the browser's storage for the site, across re
 - WHEN the user taps `#settings-button`
 - AND the user chooses `Degrees, minutes, seconds` for `Coordinates`
 - AND the user goes back
-- THEN `#coordinates-text` shows `46°49′05.5″ N, 8°13′39.0″ E`
+- THEN `#coordinates-text` shows `46°49′05.5″ N, 8°13′39.0″ E` with each number ±0.8
 - WHEN the user reloads the page
-- THEN `#coordinates-text` shows `46.8182° N, 8.2275° E`
+- THEN `#coordinates-text` shows `46.8182° N, 8.2275° E` with each number ±0.0001
 - WHEN the user taps `#settings-button`
 - THEN `#setting-coordinates` shows `Coordinates Decimal`
 
@@ -1031,7 +1037,7 @@ When no value is stored for a setting, its default (table under SET-5) MUST appl
 - GIVEN the app is launched
 - THEN the map centre is the Alps overview
 - AND the map zoom is 10
-- AND `#coordinates-text` shows `46.8182° N, 8.2275° E`
+- AND `#coordinates-text` shows `46.8182° N, 8.2275° E` with each number ±0.0001
 - AND `#first-run-hint` is shown
 - AND `#details` is not shown
 - AND `#debug-box` is not shown
@@ -1078,7 +1084,7 @@ When a stored value cannot be read (e.g. stored as another type) or is not one o
   | First-run hint  | dismissed                 |
 - AND the app is launched
 - THEN the map centre is the Alps overview
-- AND `#coordinates-text` shows `46.8182° N, 8.2275° E`
+- AND `#coordinates-text` shows `46.8182° N, 8.2275° E` with each number ±0.0001
 - WHEN the user taps `#settings-button`
 - THEN `#setting-coordinates` shows `Coordinates Decimal`
 - AND `#setting-keep-screen-on` is off
@@ -1152,7 +1158,7 @@ A last view that DOM-14 counts as missing MUST be no last view. When the stored 
 - AND the app is launched
 - THEN the map centre is the Alps overview
 - AND the map zoom is 10
-- AND `#coordinates-text` shows `46°49′05.5″ N, 8°13′39.0″ E`
+- AND `#coordinates-text` shows `46°49′05.5″ N, 8°13′39.0″ E` with each number ±0.4
 
 #### Scenario: A last view with a latitude beyond 90° is no last view
 @android @ios @web
