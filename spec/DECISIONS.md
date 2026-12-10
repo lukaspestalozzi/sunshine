@@ -2,7 +2,7 @@
 
 The draft of the specification ended with 93 open questions. The product owner decided them on 2026-12-05: some in an interview, the rest by accepting the draft's proposals, and the user interface questions by ordering a complete overhaul of the interface (section 4). The specification (`spec/SPEC.md`) states every outcome; this record only keeps what was asked, what was decided and where the text said it. It is informative and not an input to a generation (section 9.2). "Proposal" means the draft's proposal was accepted; "Interview" means the product owner chose in the interview; "Overhaul" means section 4's redesign decided it.
 
-Rule ids are those of draft 0.3. Draft 0.4 removed redundant text and retired some ids; D.5 lists them with their successors. Draft 0.5 removed the `Sun hours` heatmap; D.7 lists the ids it retired. Draft 0.6 took in what the preparation of the first test generation found; D.8 lists it. Draft 0.7 took in what the first website generation found; D.9 lists it. Draft 0.8 left more details to the generating agents and changed how a generation runs; D.10 lists it and the ids it retired. Draft 0.9 took in what the first spec probe found and changed when probes stop; D.11 lists it.
+Rule ids are those of draft 0.3. Draft 0.4 removed redundant text and retired some ids; D.5 lists them with their successors. Draft 0.5 removed the `Sun hours` heatmap; D.7 lists the ids it retired. Draft 0.6 took in what the preparation of the first test generation found; D.8 lists it. Draft 0.7 took in what the first website generation found; D.9 lists it. Draft 0.8 left more details to the generating agents and changed how a generation runs; D.10 lists it and the ids it retired. Draft 0.9 took in what the first spec probe found and changed when probes stop; D.11 lists it. Draft 0.10 took in what the second spec probe found; D.12 lists it.
 
 ### D.1 Decided in the interview
 
@@ -337,3 +337,26 @@ All but one of the 32 gaps that change what a user sees cite wording that was al
 | Lessons | OpenSpec's limit of 500 characters per requirement, the probe's time per step and the value of the checkers went to C.8 |
 
 One id is new: DATA-4. No id was retired.
+
+### D.12 The second spec probe, draft 0.10
+
+On 2026-12-09 the second spec probe of the website (web probe 2) ran on draft 0.9. It took about 4 h 50 min after the go and cost $125. About 1 h went to the spec work. About 3 h went to runs of the whole suite against the stub of 9.3, 85 min locally and 1 h 36 min in CI, in which 922 of 1238 scenarios failed, as they must against a stub. The probe wrote 440 requirements and 1594 scenarios, and its checkers found 105 defects, about 55 of them in scenarios that a correct app would fail.
+
+The probe marked 7 of its findings as contradictions and 14 as gaps. An agent with a fresh context checked all 46 findings of its report against the spec: 1 contradiction held, and no everyday gap. WEB-22 said that the slowed notice shows once a request has been held back for more than 2 s, while its example shows it at exactly 2 s; no user can see the difference, but a test with a simulated clock can. 28 items were rare gaps or silences, which the agent decides (PROJ-6), and 17 were no defect of the spec: the spec already answered them, or they concerned the harness or the agent's own files.
+
+The probe's numbers showed a flaw that it did not report as one. At 46.7° N a horizon (HOR-4) needs about 160 Mapterhorn tiles, more than the 150 that WEB-22 allowed in 10 s. Every launch would have shown the slowed notice, with the horizon about 10 s late, and at Longyearbyen about 100 s late. Mapterhorn publishes no usage policy. The product owner decided:
+
+| Question | Decided |
+| --- | --- |
+| Mapterhorn's limit and the horizon | 400 requests in any 10 s; the limit of 2000 in any 60 min stays (WEB-22) |
+| The slowed notice at 2 s | Shown once a request has been held back for 2 s or longer (WEB-22, MAP-12) |
+| An upper bound on NET-10's back-off | None: the agent chooses it within the rule's bounds (NET-10) |
+| A third probe | None. Draft 0.10 goes to `main`, and the website's full first generation follows; the product owner may end the probes when what a probe found needs no further probe (9.1) |
+| Permissions | The session may use every tool without asking: `.claude/settings.json` grants them all, and phase 1 no longer lists permissions (9.9, 9.10) |
+| How a probe runs | It runs each step definition once against the stub, locally, and no whole suite (9.3) |
+| The report | Each contradiction and everyday gap says who meets it and how often; defects of the harness and of the agent's own files go elsewhere in the report (9.5) |
+| Jobs started by hand | GitHub starts one only from a workflow on the default branch, which a first generation's `main` lacks; 9.6 no longer names such a job, and PROJ-11 names pushes to the agent's branches as a further trigger (PROJ-11, 9.6) |
+| Wording | DOM-19's aside names the day lengths it covers. The cases REF-77 and REF-83 name DOM-34 and DOM-25 among their rules |
+| Lessons | The probe's time and cost, the checkers' yield, the probe's overcount of contradictions and gaps, and that Web Workers do not see the simulated clock went to C.8 |
+
+No id is new, and none was retired.

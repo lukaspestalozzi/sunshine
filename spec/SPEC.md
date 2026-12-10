@@ -1,6 +1,6 @@
 # Sunshine — Product Specification
 
-Draft 0.9. What Sunshine does, and how AI agents build its three implementations from this text.
+Draft 0.10. What Sunshine does, and how AI agents build its three implementations from this text.
 
 ## 0 How to use this spec
 
@@ -49,7 +49,7 @@ An item belongs in Appendix C if replacing it leaves the app's outside behaviour
 
 **PROJ-10 Language.** This spec, the scenarios, documents, code and comments are in English, and so is the interface (UI-48).
 
-**PROJ-11 Pull request after a local check.** CI runs at least on every pull request and on `main`; further triggers, such as jobs started by hand (9.6), are the agent's, within the CI minutes that the budget of the run allows (9.9). One script runs locally every check that CI runs. An agent opens a pull request, or pushes to a branch that has one, only when that script passes for the platforms the change touches. A branch without a pull request can be pushed at any time, and should be pushed often. In a generation, the agent opens the pull request only at the end; a spec probe opens none (9.3).
+**PROJ-11 Pull request after a local check.** CI runs at least on every pull request and on `main`; further triggers, such as pushes to the agent's branches, are the agent's (GitHub starts a job by hand only from a workflow that the default branch holds), within the CI minutes that the budget of the run allows (9.9). One script runs locally every check that CI runs. An agent opens a pull request, or pushes to a branch that has one, only when that script passes for the platforms the change touches. A branch without a pull request can be pushed at any time, and should be pushed often. In a generation, the agent opens the pull request only at the end; a spec probe opens none (9.3).
 
 **PROJ-12 Documents for the product owner.** Each generation writes or updates, in `docs/`, documents that tell the product owner how to build, install, run and test each implementation, read the test report and run the manual checks. Three of them have fixed names:
 
@@ -239,7 +239,7 @@ Example:
 
 **DOM-18 UTC offsets in texts.** An offset MUST be written `UTC` when it is zero, else `UTC+H`, `UTC-H`, `UTC+H:MM` or `UTC-H:MM`, hours without a leading zero and minutes as two digits. An offset with seconds, as some zones had before 1972, is rounded to whole minutes, half away from zero (DOM-33): −0:44:30 → `UTC-0:45`. An offset is shown only where TIME-2, SUN-8 and PSUN-9 specify.
 
-**DOM-19 Steps of a day.** A step size s MUST be one of 5, 10, 15, 20 or 30 min. Step k of the selected day is the instant k · s after the day's start on the real timeline, for every whole k ≥ 0 with k · s below the day's length; as every allowed s divides 23, 24 and 25 h, the last step is one step before the next midnight (REF-22).
+**DOM-19 Steps of a day.** A step size s MUST be one of 5, 10, 15, 20 or 30 min. Step k of the selected day is the instant k · s after the day's start on the real timeline, for every whole k ≥ 0 with k · s below the day's length; on days of 23, 24 or 25 h, as every allowed s divides each of these lengths, the last step is one step before the next midnight (REF-22).
 
 Two step sizes exist side by side: the time tape's (TIME-8) and the `Sun & shade` step of the shade resolution (SHADE-15). A time is rounded to a step by real time elapsed since the day's start: to the nearest step, a time exactly halfway to the later step, a time after the last step to the last step (TIME-13).
 
@@ -395,7 +395,7 @@ Example:
 
 **MAP-11 Missing map tiles.** A map tile that is neither stored on the device (apps only; OFF-1) nor loadable (no network, a server error or a timeout) MUST leave its area blank, in the map background colour (UI-34), and so MUST a tile that is not stored and has failed (NET-9), also while it is requested again (NET-10). While a tile loads and has not failed, the map MAY show an enlarged tile of a lower tile zoom in its place; apart from that, the app MUST NOT show substitute imagery that could be mistaken for map data. Stored tiles MUST be shown without network (apps only). The crosshair, the coordinates, the buttons and the panel MUST keep working, and every computation that needs no network goes on. Web: as WEB-3 specifies.
 
-**MAP-12 Offline notice.** While the device is offline (DOM-29), the map screen MUST show the non-blocking notice `You are offline. Map tiles may be missing.`, placed and styled as UI-44 specifies. When the connection returns, the notice MUST disappear within 5 s, and within the same 5 s, without any user action, the tiles of the visible area that could not be loaded MUST be requested again, unless a request limit or a server's pause holds them back (NET-5, WEB-22, NET-11). Web: in the same place and style the website shows the notice `Loading slowed to spare the free map servers.` while its own request limits have held a needed request back for more than 2 s (WEB-22). The two notices are never shown together: the offline notice wins.
+**MAP-12 Offline notice.** While the device is offline (DOM-29), the map screen MUST show the non-blocking notice `You are offline. Map tiles may be missing.`, placed and styled as UI-44 specifies. When the connection returns, the notice MUST disappear within 5 s, and within the same 5 s, without any user action, the tiles of the visible area that could not be loaded MUST be requested again, unless a request limit or a server's pause holds them back (NET-5, WEB-22, NET-11). Web: in the same place and style the website shows the notice `Loading slowed to spare the free map servers.` while its own request limits have held a needed request back for 2 s or longer (WEB-22). The two notices are never shown together: the offline notice wins.
 
 **MAP-14 First-run hint.** From the first launch after installing until it is dismissed, the map screen MUST show the first-run hint at every launch, as the top card in place of the attribution card (ABOUT-1), laid out as UI-20 specifies. It holds the text `Drag the map or tap a point to place the crosshair. Drag the timeline to change the time.`, the two attribution lines of ABOUT-1 with their links, and the button `Got it`. It is not modal: the map, the toggle and the panel MUST stay usable while it is shown, and map gestures do not hide it. While `Sun & shade` is selected, the hint MUST be hidden and the attribution follows ABOUT-1; the hint MUST be shown again when `Off` is selected, until `Got it` is tapped. `Got it` MUST dismiss it for good: it MUST NOT be shown again, also after restarts and updates (STORE-1).
 
@@ -1826,14 +1826,14 @@ Example: PERF-7, `Normal`, map zoom 12, tiles held → ≤ 500 ms on the laptop,
 | Server | Started requests, any 10 s window | Started requests, any 60 min window |
 | --- | --- | --- |
 | `tile.opentopomap.org` | at most 150 | at most 3000 |
-| `tiles.mapterhorn.com` | at most 150 | at most 2000 |
+| `tiles.mapterhorn.com` | at most 400 | at most 2000 |
 | `photon.komoot.io` | at most 10, and at most 1 in any 1 s | at most 120 |
 
 A request counts when the page starts it, whether the server or the browser's cache then answers it.
 
 - A request over a limit MUST wait until the window allows it. It is not dropped, and it does not count as failed (NET-9): a result that waits for it is not unknown because of the wait.
 - A waiting request that is no longer needed (a map tile that left the view, a search text that changed) MUST be dropped without being sent.
-- While a limit has held a needed request back for more than 2 s, the map screen MUST show the slowed notice of MAP-12. It disappears when no needed request has been held back for more than 2 s any more.
+- While a limit has held a needed request back for 2 s or longer, the map screen MUST show the slowed notice of MAP-12. It disappears when no needed request has been held back for 2 s or longer any more.
 - On the search page, `Searching…` stays shown while a search request waits (SRCH-6).
 
 Examples:
@@ -1845,17 +1845,17 @@ Examples:
 
 ### 9.1 The idea
 
-The website is generated first, and its runs also test this spec. They begin with spec probes: a probe is the first part of the website's first generation, after which it stops and reports (9.3). The product owner puts each contradiction and everyday gap (PROJ-6) that a probe reports into the spec, and probes repeat until a probe finds no contradiction and no everyday gap. Then the website's full first generation runs. Android follows, then iOS.
+The website is generated first, and its runs also test this spec. They begin with spec probes: a probe is the first part of the website's first generation, after which it stops and reports (9.3). The product owner puts each contradiction and everyday gap (PROJ-6) that a probe reports into the spec, and probes repeat until a probe finds no contradiction and no everyday gap, or until the product owner judges that what a probe found needs no further probe. Then the website's full first generation runs. Android follows, then iOS.
 
 Until the product owner has accepted a generation of the website by merging it (9.7), each probe and each full generation starts from the spec alone, as a first generation (9.2). Once a platform's generation has been accepted, that platform is generated again only as a rebuild (9.8).
 
 ### 9.2 What goes in
 
 - **Every generation:** this spec, the pinned test data and the approved cases, on the repository's `main`. `spec/DECISIONS.md` and `spec/CHECKLIST.md` are not inputs.
-- **The first generation, and every spec probe:** `main` holds only `spec/`, the licence, a short README and `.claude/settings.json` with the permissions that the product owner grants (9.10). Nothing of the first implementation of Sunshine goes in (no code, no specs, no instructions for agents); it stays in git's history under the tag `v1-final`, and no agent reads it.
+- **The first generation, and every spec probe:** `main` holds only `spec/`, the licence, a short README and `.claude/settings.json`, which grants every tool (9.10). Nothing of the first implementation of Sunshine goes in (no code, no specs, no instructions for agents); it stays in git's history under the tag `v1-final`, and no agent reads it.
 - **A later generation** (Android, iOS or a rebuild): also the approved specs and scenarios, `openspec/STEPS.md`, the checks, CI and the documents of PROJ-12, as `main` holds them, but not the code of the other platforms (PROJ-7).
 
-The base branch of a generation (TEST-5) stays unchanged from the go (9.9) until the generation's pull request is merged or closed, or a probe has reported: a change there can conflict with the generation's branch and stop the pull request's CI. Changes before the go, such as permissions that the product owner grants in phase 1, are made first; the agent makes its generation branch after the go, from the base as it then stands.
+The base branch of a generation (TEST-5) stays unchanged from the go (9.9) until the generation's pull request is merged or closed, or a probe has reported: a change there can conflict with the generation's branch and stop the pull request's CI. Changes before the go, such as a permission that the session lacks and the product owner grants in phase 1, are made first; the agent makes its generation branch after the go, from the base as it then stands.
 
 ### 9.3 How a generation runs
 
@@ -1867,7 +1867,7 @@ Every generation keeps these invariants. The order and split of the work, the Op
 4. **The implementation**, recorded as OpenSpec changes, with the offline regions of 3.8 for an app.
 5. **Done** when 9.6 holds.
 
-A **spec probe** (9.1) does points 1 to 3, the scenarios for all three platforms and the harness for the website, with the scenarios checked by agents that did not write them. It then implements the calculations of 2, 3.2–3.6 and 3.10 and runs their cases (TEST-4), and writes the website's definitions of the steps of `openspec/STEPS.md` against a stub of the app: the test ids of UI-49 without behaviour, against which each step definition is built and run once; the scenarios need not pass against it. Then it stops: it builds no other part of the app, does not show stability (9.6), opens no pull request and is not merged. It pushes its branch and ends with its report (9.5).
+A **spec probe** (9.1) does points 1 to 3, the scenarios for all three platforms and the harness for the website, with the scenarios checked by agents that did not write them. It then implements the calculations of 2, 3.2–3.6 and 3.10 and runs their cases (TEST-4), and writes the website's definitions of the steps of `openspec/STEPS.md` against a stub of the app: the test ids of UI-49 without behaviour, against which each step definition is run at least once, locally, in a scenario that uses it; the probe does not run the whole suite against the stub, locally or in CI, and the scenarios need not pass against it. Then it stops: it builds no other part of the app, does not show stability (9.6), opens no pull request and is not merged. It pushes its branch and ends with its report (9.5).
 
 ### 9.4 What comes out
 
@@ -1885,7 +1885,7 @@ The agent writes one report at the end, as `docs/generation/<platform>-report.md
 - the state of the run against each point of 9.6, with what CI showed, not only what ran locally;
 - the time and the usage of each step of the run, such as the steps of C.8;
 - the questions of phase 1 with the product owner's answers;
-- each contradiction and everyday gap of PROJ-6, with its reading and the tests that pin it, and the conflicts of PROJ-2;
+- each contradiction and everyday gap of PROJ-6, with who meets it and how often, its reading and the tests that pin it, and the conflicts of PROJ-2; a defect of the harness or of the agent's own files is no gap of the spec and goes elsewhere in the report;
 - each decision that the agent took under PROJ-6 and that a user could notice, such as a text that the interface shows and this spec does not give, with a short reason;
 - each check that the agent could not run and each build of 9.4 that CI could not make, with the reason, and each test that it thinks wrong;
 - how the stability of 9.6 was shown, how the timing tests give the same verdict in every run (PERF-1), and each failure that came and went and was reported instead of fixed;
@@ -1900,7 +1900,7 @@ Beyond the core and what other rules ask the report to name, its content and its
 
 - all scenarios and all cases of the platform pass, apart from those that disagree with the spec (PROJ-2);
 - strict validation, the scenario check of TEST-1, the rule check, the report check of TEST-7 and the lock of TEST-5 pass;
-- the platform's automated scenarios and cases and the harness's self-tests (9.3), with the timing tests in their own serial job (PERF-1), are shown stable in CI's configuration: in CI (a job started by hand, PROJ-11), or locally with the same pinned tools, browser build and parallelism as CI. Each failure is explained, and fixed unless it is a conflict with the spec (PROJ-2). A failure that comes and goes gets at most 2 attempts at a fix; then it is reported (9.5), not chased, and counts against no point of this list, also where it is a timing test that PERF-1 requires to give the same verdict in every run;
+- the platform's automated scenarios and cases and the harness's self-tests (9.3), with the timing tests in their own serial job (PERF-1), are shown stable in CI's configuration: in CI (PROJ-11), or locally with the same pinned tools, browser build and parallelism as CI. Each failure is explained, and fixed unless it is a conflict with the spec (PROJ-2). A failure that comes and goes gets at most 2 attempts at a fix; then it is reported (9.5), not chased, and counts against no point of this list, also where it is a timing test that PERF-1 requires to give the same verdict in every run;
 - the app itself, not only the case runner, shows at Interlaken on 21 December 2025, on the pinned tiles of T-INT, the two sun periods of REF-60 in its headline;
 - an agent with a fresh context has reviewed the result against the spec, and each finding is fixed or listed in the generation report;
 - the build of 9.4 exists as a CI artifact;
@@ -1931,7 +1931,7 @@ spec/SPEC.md, in two phases. This run is <run> (9.1).
 Phase 1, with the product owner (Q): ready to run unattended
 - Read section 0, section 9 and what else you need to plan; you need not
   read the whole spec.
-- Name the tools and the permissions that your run needs (9.10).
+- Name the tools that your run needs (9.10).
 - Check, by trying them: your access to the repository (clone, and push
   to a branch); that you can read the results of CI runs (on GitHub,
   through its REST API, e.g. gh api repos/<owner>/<repo>/actions/runs);
@@ -1954,10 +1954,10 @@ Phase 1, with the product owner (Q): ready to run unattended
 - Decide engineering choices yourself (PROJ-4). Ask Q only what the spec
   leaves to Q, such as the budget, the base branch (TEST-5) or the iOS
   bundle identifier (IOS-2), and what blocks the run.
-- Put this to Q in one message: the tools and permissions that you
-  named, what you checked, and each question with the answer that you
-  recommend. If nothing is open, say so. Then wait for Q's answers, the
-  permissions and the go.
+- Put this to Q in one message: the tools that you named, what you
+  checked, and each question with the answer that you recommend. If
+  nothing is open, say so. Then wait for Q's answers, any permission
+  that you lack, and the go.
 
 Phase 2, without Q: the run
 After the go, you work alone until the run is finished. Do not stop to
@@ -2037,7 +2037,7 @@ PROJ-12. At the end of every run, write its report (9.5).
 | Hosting and CI | GitHub, with GitHub Actions (PROJ-11). `main` is protected, so that only the product owner merges (PROJ-5) |
 | AI tools | Claude Code, in a cloud session or on the product owner's machine |
 | Tools on the machine | OpenSpec (TEST-1) and a way to open pull requests (such as `gh`). The other tools follow the agent's choices (PROJ-4); the agent names them in phase 1 and checks them there (9.9). Local runs use the same pinned tool and browser builds as CI: for the website, the browser build that the pinned test tool installs, as a preinstalled browser of another version may lay text out differently |
-| Permissions of the session | Those that the run needs, which the agent lists in phase 1 (9.9): at least commits, pushes of branches other than `main`, pull requests, and the build and test tools. The product owner grants them before the go, through the session's permission mode or in the repository's `.claude/settings.json` (9.2); an agent cannot grant its own. They are no security boundary; the protection of `main` is |
+| Permissions of the session | All: the repository's `.claude/settings.json` (9.2) sets the permission mode `bypassPermissions` and allows each built-in tool, so that the agent uses every tool without asking. The agent checks in phase 1 that its session has them (9.9); where the session's own permission mode holds one back, the product owner grants it before the go, as an agent cannot grant its own. They are no security boundary; the protection of `main` is |
 | Folder of the session | Holds no file of the first implementation that the tool loads by itself, such as its `CLAUDE.md` or `.claude/`, and the repository's default branch, from which tools start worktrees, holds only what 9.2 says. The files for agents that `main` holds belong to this project, and the agent uses them |
 | Network | The package registries of the chosen tools, and GitHub's REST API, through which the agent reads the results of CI runs (9.9); tests need none (TEST-6) |
 | Website host | Chosen by the product owner after the first generation (WEB-2) |
@@ -2294,7 +2294,7 @@ Not binding (0.1): what worked, what it cost and what failed, and a recommended 
 Practices of the Weyerguet project, which was generated the same way:
 
 - **Spec tooling.** OpenSpec, the latest stable version at the time of the generation, pinned exactly; one generator of feature files, shared by the three platforms.
-- **Tests.** Property-based tests for the calculations. Mutation testing of the calculations late in a generation and in the background, so that no point of 9.6 waits for it, with the surviving mutants in the generation report; in CI only as a job started by hand.
+- **Tests.** Property-based tests for the calculations. Mutation testing of the calculations late in a generation and in the background, so that no point of 9.6 waits for it, with the surviving mutants in the generation report; in CI only outside the checks of a pull request.
 - **Step definitions** written by the test author against the test ids (0.2) and the case runner, not by the agent that implements the feature they test.
 - **Code checks.** Each platform's usual linter and formatter with zero findings, and no suppression without a written reason. Toolchains pinned; dependency updates with a waiting period.
 
@@ -2697,13 +2697,13 @@ One way to meet section 9, from web generation 1 (23 h, 23 subagents). Section 9
 | 7 | `web-location-search-settings` | My location, place search, settings, About and debug info (3.9–3.11) | Their scenarios pass |
 | 8 | Review and documents | A review by an agent with a fresh context, the fixes, the documents of PROJ-12 | Every point of 9.6 holds, apart from the open pull request |
 
-A spec probe does steps 0 to 4, with the scenarios checked and the website's step definitions written against a stub, and stops (9.3). Web probe 1 took 2 h 11 min after the go and cost $166. Its timed steps: setup and vocabulary 14 min, scenario writing 24 min, checking 12 min, calculations and cases 25 min, step definitions 30 min, consolidation and report 22 min. A later generation skips steps 1 to 3, which `main` already holds, adds its platform's part of the harness, and does steps 4 to 8 for its platform, with the offline regions of 3.8 for an app.
+A spec probe does steps 0 to 4, with the scenarios checked and the website's step definitions written against a stub, and stops (9.3). Web probe 1 took 2 h 11 min after the go and cost $166. Its timed steps: setup and vocabulary 14 min, scenario writing 24 min, checking 12 min, calculations and cases 25 min, step definitions 30 min, consolidation and report 22 min. Web probe 2, on draft 0.9, took about 4 h 50 min and cost $125: about 1 h for the spec work, and about 3 h for runs of the whole suite against the stub (85 min locally, 1 h 36 min in CI), which 9.3 no longer asks for. A later generation skips steps 1 to 3, which `main` already holds, adds its platform's part of the harness, and does steps 4 to 8 for its platform, with the offline regions of 3.8 for an app.
 
 **Way of working.**
 
 - Plan before building: how to split the work, in which order, and how to check each part.
 - A team of subagents with different roles: for example an architect, implementers, a test author, a tester and a reviewer with a fresh context.
-- Scenarios checked before any app code by agents that did not write them, for example two per group of capabilities. In web generation 1 three checkers fixed 31 scenario defects and found 4 of the 14 gaps that change what a user sees; phase 1, the scenario authors and the checkers together found 61 % of all findings for 22 % of the cost, which is why a probe stops after them. In web probe 1, eight checkers fixed 85 scenario defects and found the most important ones, such as scenarios that a correct app would fail.
+- Scenarios checked before any app code by agents that did not write them, for example two per group of capabilities. In web generation 1 three checkers fixed 31 scenario defects and found 4 of the 14 gaps that change what a user sees; phase 1, the scenario authors and the checkers together found 61 % of all findings for 22 % of the cost, which is why a probe stops after them. In web probe 1, eight checkers fixed 85 scenario defects and found the most important ones, such as scenarios that a correct app would fail; in web probe 2 the checkers found 105 defects, about 55 of them in scenarios that a correct app would fail.
 - OpenSpec 2.2.0's strict validation rejects a requirement text over 500 characters, so a long rule becomes several requirements (TEST-2).
 - `openspec/STEPS.md` defines how simulated time passes while the app's own limits hold work back (TEST-6) before the first step definition is written. Web generation 1 lost about 4 h to this question.
 - Small contexts: 82 % of web generation 1's spend re-read or re-wrote context. A wait of more than about 5 minutes lets the prompt cache expire, so an agent that waits for a 30–70 min suite pays for its whole context again. Implementers run the scenarios of their task, which take minutes; fixes go to fresh, small agents.
@@ -2712,4 +2712,5 @@ A spec probe does steps 0 to 4, with the scenarios checked and the website's ste
 - An orchestrator that compacts or restarts its context at step boundaries and keeps a wake-up for each background run; in web generation 1 it ended its turn while a run went on, and the product owner had to nudge it three times.
 - Time to fix what the review and the stability runs find. The first full series found most of what repeated runs found (4 app bugs and 3 harness bugs); later series found mainly measurement noise.
 - Long series and mutation testing run detached and incrementally, so that a restart of the machine does not lose them: two container restarts cut a series and a mutation run. Mutation testing found no gap in the spec.
-- Each finding marked, when it is logged, as a contradiction, an everyday gap or a decision of the agent (PROJ-6), so that the report needs no later sorting.
+- Each finding marked, when it is logged, as a contradiction, an everyday gap or a decision of the agent (PROJ-6), so that the report needs no later sorting, and checked by an agent with a fresh context before the report: web probe 2 marked 7 contradictions and 14 gaps, of which such a check kept 1 contradiction and no everyday gap.
+- Web Workers do not see Playwright's simulated clock (TEST-6); web probe 2 therefore timed every rule on the main thread.
