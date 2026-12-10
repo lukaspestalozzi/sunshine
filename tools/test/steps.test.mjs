@@ -94,6 +94,9 @@ test('version 1.1: clock readings, counted computations and a table with a toler
     '{count} {computation} has/have started( between {instant} and {instant})',
   ]);
   assert.deepEqual(patterns('no shade computation has started'), []);
+  assert.deepEqual(patterns("the pixel at 70 pt left of the time tape's needle is #FFFFFF"), [
+    'the pixel at {point} is {colour}( {tolerance})',
+  ]);
   const wraps = matchStep(vocabulary, '`#sunshine-headline` wraps into the lines with each time ±1 min:');
   assert.deepEqual(
     wraps.map((s) => [s.pattern, s.table]),

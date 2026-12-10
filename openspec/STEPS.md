@@ -276,6 +276,7 @@ is its placeholder: while the search field is empty, `#search-field` shows
 | `({n}, {n}) pt from the crosshair` | Offset x to the right, y downwards. |
 | `the map position {position}` | Where the map draws that position now. |
 | `the time tape at {time}` | On the strip, the middle of the step that holds that time of the selected day. |
+| `{n} pt left of the time tape's needle`; `{n} pt right of the time tape's needle` | At the height of the strip's middle, that far from the needle, wherever the selected day's steps are (UI-19). |
 | `the centre of {target}` | The centre of the element's bounds. |
 
 A gesture at a point acts there, whatever element lies under it.
@@ -582,7 +583,7 @@ rule lapses once used.
 | 22 | `the terrain is the pinned tile set/sets {sets}` | Real terrain (4.3). | 0 | all |
 | 23 | `the horizon at {position} is complete at {angle} in every direction` | A complete profile with that angle at every grid azimuth (4.3). | 0 | all |
 | 24 | `the horizon at {position} is:` | A profile by rows, later rows overriding earlier ones; together they cover every grid azimuth. Columns: `azimuths` (`0°–359.75°`, `80°–100°` or one grid azimuth; clockwise, both included), `angle` (the horizon angle; the lower bound where `upper` is given), `upper` (empty for a complete azimuth, else the upper bound). | 0 | all |
-| 202 | `the sun at the crosshair is at the azimuth {angle} and the geometric elevation {angle}` | A synthetic sun (4.6): from now on the sun position of the selected location at the selected instant (SUN-1) is that azimuth and that geometric elevation h (DOM-20), wherever the crosshair is and whatever the selected time. The app derives from it, as from a computed one, the apparent elevation (DOM-21), the details' azimuth and elevation (SUN-8), the sun line (SUN-9) and the sunshine state at that instant. Sun events, day length, sun periods, the strip and the overlay are computed as usual. | 0 | all |
+| 202 | `the sun at the crosshair is at the azimuth {angle} and the geometric elevation {angle}` | A synthetic sun (4.6): from now on the sun position of the selected location at the selected instant (SUN-1) is that azimuth and that geometric elevation h (DOM-20), wherever the crosshair is and whatever the selected time. The app derives from it, as from a computed one, the apparent elevation (DOM-21), the details' azimuth and elevation (SUN-8), the sun line (SUN-9) and the sunshine state at that instant. Sun events, day length, sun periods, the strip and the overlay are computed as usual. It shows from the app's next computation of the sun position: write it before the launch, or follow it with a change of the time or the camera. | 0 | all |
 
 ### 6.4 Location
 
@@ -741,7 +742,7 @@ The finger, or the mouse after step 47, acts on the map; the map's content follo
 | 222 | `{target} shows the text noted as {label}` | Its visible text equals the text noted under that name (step 221). | 0 | all |
 | 223 | `{target} is( not) underlined` | Underlined: every character of its visible text is drawn with an underline, as a link in a line is. Not underlined: none is. | 0 | all |
 | 224 | `{target} is the HTML element {text}` | The element with that test id, or where the test id sits on a wrapper the one element inside it that the user operates, is that HTML element, by its lower-case tag name: e.g. `button`, `a`, `input`, `dialog` (WEB-11). | 0 | web |
-| 225 | `the debug box's {text} line counts {count} tile/tiles from the network/storage/memory` | The debug box's line that starts with that label (DEBUG-5: `Grid tiles`, `Horizon tiles`) gives so many tiles from that source. The definitions read the line in the implementation's own format of DEBUG-5, which they document; a source that the line does not give counts as 0. | 0 | all |
+| 225 | `the debug box's {text} line counts {count} network/storage/memory tile/tiles` | The debug box's line that starts with that label (DEBUG-5: `Grid tiles`, `Horizon tiles`) gives so many tiles that came from the network, from storage on the device or from memory. The definitions read the line in the implementation's own format of DEBUG-5, which they document; a source that the line does not give counts as 0. | 0 | all |
 
 ### 6.11 Layout and drawing checks
 
@@ -760,10 +761,11 @@ tolerance is given (DOM-35).
 | 127 | `{target} is at least {n} × {n} pt to touch` | Its touch target (UI-45). | 0 | all |
 | 128 | `the compact/wide layout is shown` | Compact: `#sun-panel` spans the window's full width and reaches its bottom edge. Wide: `#sun-panel` lies left of the crosshair's box and `#overlay-toggle` right of it (UI-13). | 0 | all |
 | 129 | `the floating elements are at least {n} pt apart and do not overlap` | Every pair of shown floating elements, by visible bounds; and their touch targets do not overlap. | 0 | all |
-| 130 | `every floating element lies inside the safe area, at least {n} pt from its edges` | Visible bounds; touch targets inside the safe area (UI-10). | 0 | all |
+| 130 | `every floating element lies inside the safe area, at least {n} pt from its edges` | Visible bounds; touch targets inside the safe area (UI-10). UI-10's exception: in the compact layout the information panel's background may reach the window's bottom and side edges, so `#sun-panel` counts there by the bounds of its content. | 0 | all |
 | 131 | `no floating element lies within {n} pt of the crosshair's box` | UI-23. | 0 | all |
 | 132 | `no text on the screen is truncated or cut off` | Every text of the current screen is shown whole, apart from the debug box's lower lines (UI-21, UI-23). | 0 | web, android |
 | 133 | `the content of {target} does( not) scroll` | Its content is taller than its visible part, or fits. | 0 | all |
+| 250 | `{target} can/cannot be scrolled` | A drag on it, the mouse wheel over it or the platform's scroll action moves its content; or none does, so content that does not fit stays cut off (UI-21). | 0 | all |
 | 134 | `{target} is scrolled by {n} pt( {tolerance})` | Its scroll offset from the top. | 0 | all |
 | 135 | `the pixel at {point} is {colour}( {tolerance})` | The colour drawn there; exact unless a tolerance is given. | 0 | all |
 | 136 | `the background/foreground of {target} is {colour}` | Background: the colour of most of the element's pixels. Foreground: the colour of most of its other pixels (text, icons), ±8 per channel. | 0 | all |
@@ -1024,7 +1026,7 @@ These scenarios pass strict validation in a capability file (2.8).
 - GIVEN the app is launched showing 46.6863° N, 7.8632° E at map zoom 12
 - WHEN the user double-taps the map at 100 pt right of the crosshair
 - THEN the map zoom is 13 (±0.01)
-- AND the map centre is 46.6863° N, 7.8718° E (±0.0001°)
+- AND the map centre is 46.6863° N, 7.871783° E (±0.0002°)
 
 #### Scenario: The search request carries the normalized text and the rounded crosshair
 @android @ios @web
@@ -1138,4 +1140,4 @@ versions; scenarios never refer to them, only to the patterns.
 | Version | Date | Change |
 | --- | --- | --- |
 | 1.0 | 2026-12-10 | First version, for web generation 2: the scenario format, the simulated world and time, and 201 steps. |
-| 1.1 | 2026-12-10 | The steps that the writers and the checkers missed (7.5): steps 202 to 249, in the tables of their subjects; the type `{clock}`, now taken by steps 93, 96 and 116, and the enumeration `{computation}`; steps 69, 86 and 140 on every platform and step 182 on the apps; step 105 with a tolerance; settled: an empty field's visible text and the joining of inline links (3.4), step 64's sub-point drags, the address comparison of step 111, the armed end of step 61, step 79's scrolling, `an adjustable control` on the web, the value and tolerance cells of step 103 and the 24-hour clock of step 116; what the definitions need (4.6, items 7 to 12); the radius of a stated horizon (4.3) and what a stored tile holds (step 37). |
+| 1.1 | 2026-12-10 | The steps that the writers and the checkers missed (7.5): steps 202 to 250, in the tables of their subjects; the type `{clock}`, now taken by steps 93, 96 and 116, and the enumeration `{computation}`; steps 69, 86 and 140 on every platform and step 182 on the apps; step 105 with a tolerance; new points beside the time tape's needle (3.5); step 130 with UI-10's exception; the double-tap example of section 8 with the restore of MAP-5; settled: an empty field's visible text and the joining of inline links (3.4), step 64's sub-point drags, the address comparison of step 111, the armed end of step 61, step 79's scrolling, `an adjustable control` on the web, the value and tolerance cells of step 103 and the 24-hour clock of step 116; what the definitions need (4.6, items 7 to 12); the radius of a stated horizon (4.3) and what a stored tile holds (step 37). |

@@ -66,7 +66,7 @@ function buildTypes(places, servers) {
     point:
       `(?:the crosshair|${N} pt (?:right of|left of|above|below) the crosshair` +
       `|\\(${N}, ${N}\\) pt from the crosshair|the map position ${POSITION}` +
-      `|the time tape at ${TIME}|the centre of ${BT1})`,
+      `|the time tape at ${TIME}|${N} pt (?:left|right) of the time tape's needle|the centre of ${BT1})`,
     requests:
       `(?:every request to ${SERVER}|the next request to ${SERVER}|the next ${N} requests to ${SERVER}` +
       `|every map tile(?: of zoom ${ZOOMS})?|the map tile ${KEY}` +
