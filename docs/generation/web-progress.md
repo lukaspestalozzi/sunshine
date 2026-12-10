@@ -52,14 +52,17 @@ at each step boundary.
 
 ## In progress
 
-- Final scenario check of STEPS.md 1.1 (steps 202–250) and the 79 scenarios the completion agent added (branch `check-steps-1-1`). App code waits for it (9.3 point 2).
-- Web step definitions, runner, report writer, stub (branch `web-step-definitions`); test code, started before app code.
-- Pinned Chromium 1255 (Playwright 1.65.1) is at /root/.cache/ms-playwright; run Playwright with PLAYWRIGHT_BROWSERS_PATH=/root/.cache/ms-playwright.
+- Web step definitions, runner, report writer, stub (branch `web-step-definitions`); contract merged at e0cba9c; contract extensions come as commits `feat(web): extend the test seam contract`.
+- `web-calc-sun`: sun, time, coordinates, formats + 9 case kinds; commits the sun core early (`feat(web): sun position core`) for `web-calc-terrain`.
+- `web-calc-terrain`: elevation, horizon, point sunshine, overlay core + 7 case kinds.
+- `web-app-infra` (ports 47100–47199): Vite builds (prod, e2e), lint/format, clock S, idle, network layer, storage, workers, ports, e2e simulation and `window.__sunshineTest`, app shell.
+- Implementer brief: /home/user/wt/shared/implementer-brief.md (not in the repository).
 
 ## Next
 
-- After the final check: web calculations + case adapters (two agents: sun/time/coordinates/formats; elevation/horizon/point/overlay core); app infrastructure (clock S, idle, network, storage, e2e simulation and test API per docs/web-architecture.md section 5, Vite build, index.html with robots/CSP, fonts and icons).
-- Then features: map renderer and camera; time tape and panels; overlay and workers; location, search, settings, About, debug.
+- Hand the sun core to `web-calc-terrain`; hand contract extensions to `web-app-infra`.
+- CI jobs for the web (build, unit, cases, scenarios in 4 shards, timing serial, report check, static-files artifact) once the infra and step definitions land.
+- Features: map renderer and camera; time tape and panels; overlay drawing and workers; location, search, settings, About, debug.
 
 ## Findings log (PROJ-6)
 
