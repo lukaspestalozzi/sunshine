@@ -50,19 +50,37 @@ at each step boundary.
 - **Scenarios final at b01fd42** (after the last check): 701 requirements, 1936 scenarios (1889 automated: android 1650, ios 1589, web 1544; 47 manual checks; 239 case scenarios). App code starts after this commit (9.3 point 2); from here the run changes no scenario of `openspec/specs/` and no step of STEPS.md 1.1, and may only add scenarios of its own.
 - Step 1: scaffold (OpenSpec 2.3.0, CI `specs` job, `scripts/verify-local.sh`, hook, CLAUDE.md, roadmap). OpenSpec 2.3.0 facts: strict validation rejects requirement text > 500 chars and a proposal "Why" > 1000 chars; `skip_specs: true` in a change's `.openspec.yaml` works.
 
-## In progress
+## In progress (state at 17:35 UTC)
 
-- Web step definitions, runner, report writer, stub (branch `web-step-definitions`); contract merged at e0cba9c; contract extensions come as commits `feat(web): extend the test seam contract`.
-- `web-calc-sun`: sun, time, coordinates, formats + 9 case kinds; commits the sun core early (`feat(web): sun position core`) for `web-calc-terrain`.
-- `web-calc-terrain`: elevation, horizon, point sunshine, overlay core + 7 case kinds.
-- `web-app-infra` (ports 47100–47199): Vite builds (prod, e2e), lint/format, clock S, idle, network layer, storage, workers, ports, e2e simulation and `window.__sunshineTest`, app shell.
-- Implementer brief: /home/user/wt/shared/implementer-brief.md (not in the repository).
+Running agents (each in /home/user/wt/<branch>, branch from web-generation-2; ids of this session in
+/tmp/claude-0/s/192040648349/scratchpad/agents.md):
+
+- `web-step-definitions`: web step definitions (`web/test/bdd/`), Playwright + playwright-bdd config,
+  scenario report writer, stub page; contract `web/src/e2e/test-api.ts` (merged at e0cba9c; further
+  contract changes come as commits `feat(web): extend the test seam contract`, to hand to the infra).
+- `web-calc-terrain`: elevation, horizon, point sunshine, overlay core and 7 case kinds; told to merge
+  web-generation-2 for the sun core.
+- `web-app-infra` (ports 47100–47199): Vite prod and e2e builds, lint/format, clock S, idle, network
+  layer, storage, workers, ports, e2e simulation, `window.__sunshineTest`, app shell with UI-49 frame ids.
+
+Done in code: `web-calc-sun` merged (34/34 cases of its 9 kinds; PERF-3 0.13 ms). Harness self-test
+"every kind is a stub" rewritten with an explicit stub (d51cb48~1).
+
+Shared briefs (not in the repository): /home/user/wt/shared/{writer,checker,completion,implementer}-brief.md.
 
 ## Next
 
-- Hand the sun core to `web-calc-terrain`; hand contract extensions to `web-app-infra`.
-- CI jobs for the web (build, unit, cases, scenarios in 4 shards, timing serial, report check, static-files artifact) once the infra and step definitions land.
-- Features: map renderer and camera; time tape and panels; overlay drawing and workers; location, search, settings, About, debug.
+1. Merge `web-calc-terrain` (all 96 cases should pass), `web-app-infra`, `web-step-definitions`.
+2. CI web jobs (one agent): lint, typecheck, unit, harness, cases + report check, e2e build, scenarios in
+   4 shards + timing serial + report check over the merged reports, static-files artifact (9.4); extend
+   `scripts/verify-local.sh` likewise; trust-critical list updated.
+3. Feature agents, each running the scenarios of its capabilities: map renderer and camera (3.1, 4.2
+   map parts); time tape, chips, sun panel, sun line (3.2–3.6, 4.2); overlay drawing, workers, strip,
+   legend (3.7); location (3.9); search (3.10); settings, About, debug (3.11); pages and states (4.3–4.6).
+4. Full suite in CI, fix rounds, stability (9.6), REF-60 at Interlaken in the app headline, fresh-context
+   review, PROJ-12 documents (docs index, implementation-overview.md, trust-critical-files.md,
+   manual-checks.md), extra cases if any (spec/extra-cases + second-agent check), B.9 smoke test,
+   mutation testing in the background, findings check by a fresh agent, report (9.5), pull request.
 
 ## Findings log (PROJ-6)
 
