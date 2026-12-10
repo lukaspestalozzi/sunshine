@@ -176,3 +176,10 @@ rare gap). Findings are checked by an agent with a fresh context before the repo
 - Defects fixed: 41 where a correct app would fail (most from MAP-5's restore tolerance on texts and centres; progress percentages under stand-in tiles; the 48 pt check on `#about-version`), 2 where a wrong app would pass (OFF-17 centre vs middle), 1 coverage (UI-53 `Delete` contrast on Android).
 - No writer C/G findings in these files; D entries accepted.
 - New D: UI-45/ABOUT-2 only the 4 About lines that react to a tap are tap targets; UI-46/SUN-7 the toggle's name contains its visible label; UI-47 search field wrapping not pinned; STORE-2/OFF-20 downloaded tiles have no defined last use; ELEV-7 whether the altitude is computed while details are collapsed is not stated; OFF-16 (Android) no time bound to resume (1 or 10 min allowed); MAP-5 vs OFF-17 centre and middle differ by less than the restore tolerance in iOS simulator windows.
+
+### screens-and-navigation, map-screen-layout, pages (checker)
+- 23 defects fixed: 7 a correct app would fail (exact wraps at 200 % text, the order of storage lines, `Delete` colour on iOS, a "no scroll" check), 4 a wrong app would pass (attribution lines now exact; UI-3 `Start at`), coverage, texts, tags.
+- Writer's C ABOUT-1 example vs UI-14/UI-50 kept as C.
+- G AND-9/UI-2 (Android back on the Search page) reclassified D: UI-2 says back and the back arrow do the same on every page.
+- New D: UI-50/MAP-14/ABOUT-1 card after `Sun & shade` hides an undismissed hint before any gesture (not pinned); UI-14/UI-18/UI-47 text breaks depend on chosen type sizes (only whole, uncut text checked); UI-30/OFF-22 order of storage lines not stated.
+- Residual risks: crosshair centre pixel at device pixel ratio 1; UI-17 short-right-column and UI-4 distance scenarios discriminate weakly.
