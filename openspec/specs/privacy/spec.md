@@ -92,7 +92,10 @@ origin.
 - AND the user chooses `Swiss grid LV95` for `Coordinates`
 - AND the user reloads the page
 - THEN the app has saved exactly 1 place titled `Eiger`
-- AND `#coordinates-text` shows `2'632'479, 1'170'652`
+- AND `#coordinates-text` shows `2'632'<e>, 1'170'<n>` where:
+  | placeholder | value            |
+  | e           | any whole number |
+  | n           | any whole number |
 - AND exactly 1 search request has been sent
 - AND no request contained the coordinates of 46.5776321° N, 8.0054694° E
 

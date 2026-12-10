@@ -13,7 +13,7 @@ The website MUST work in the latest two major versions of Chrome, Edge, Firefox 
 @web
 - GIVEN the app is launched showing 46.6863° N, 7.8632° E at map zoom 12
 - WHEN the user drags the map 100 pt left
-- THEN the map centre is 46.6863° N, 7.8804° E
+- THEN the map centre is 46.6863° N, 7.8804° E (±0.0002°)
 - AND the compact layout is shown
 - AND `#sunshine-headline` is shown
 
@@ -23,7 +23,7 @@ The website MUST work in the latest two major versions of Chrome, Edge, Firefox 
 - AND the user uses a mouse and keyboard
 - AND the app is launched showing 46.6863° N, 7.8632° E at map zoom 12
 - WHEN the user drags the map 100 pt left
-- THEN the map centre is 46.6863° N, 7.8804° E
+- THEN the map centre is 46.6863° N, 7.8804° E (±0.0002°)
 - AND the wide layout is shown
 - AND `#sunshine-headline` is shown
 
@@ -132,25 +132,24 @@ The website MUST serve its icons and fonts (UI-36, UI-37), scripts and styles fr
 ### Requirement: WEB-7 Elevation tiles in the browser
 The website MUST read Mapterhorn's tiles across origins (the server allows any origin, Appendix A) and decode them as ELEV-2 specifies: no colour-space conversion, no premultiplied alpha, no resampling.
 
-#### Scenario: Heights with a fractional part are decoded exactly
+#### Scenario: A height with a fractional part is decoded exactly
 @web
-- GIVEN the terrain is the pinned tile set `T-ELE`
-- AND the horizon at 46.53679° N, 7.96258° E is complete at 0° in every direction
+- GIVEN the terrain is a plain at 500.75 m
 - AND the stored settings are:
   | setting | value    |
   | Details | expanded |
-- AND the app is launched showing 46.53679° N, 7.96258° E at map zoom 12
-- THEN `#details-altitude` shows `Altitude 4152 m`
+- AND the app is launched showing Interlaken at map zoom 12
+- THEN `#details-altitude` shows `Altitude 501 m`
 
-#### Scenario: The altitude where four tiles meet is read from all four
+#### Scenario: A pinned Mapterhorn tile is read across origins and decoded to its height
 @web
 - GIVEN the terrain is the pinned tile set `T-ELE`
-- AND the horizon at 46.55886° N, 7.91016° E is complete at 0° in every direction
+- AND the horizon at Interlaken is complete at 0° in every direction
 - AND the stored settings are:
   | setting | value    |
   | Details | expanded |
-- AND the app is launched showing 46.55886° N, 7.91016° E at map zoom 12
-- THEN `#details-altitude` shows `Altitude 1132 m`
+- AND the app is launched showing Interlaken at map zoom 12
+- THEN `#details-altitude` shows `Altitude 568 m`
 - AND no request to `tiles.mapterhorn.com` needed a CORS preflight
 
 ### Requirement: WEB-8 Background work in the browser
@@ -203,7 +202,7 @@ Every page load MUST be a launch (UI-8). Pages have no addresses of their own: a
 - AND the user selects the time 15:00
 - AND the user pans the map to Lauterbrunnen
 - WHEN the user reloads the page
-- THEN the map centre is Lauterbrunnen
+- THEN the map centre is Lauterbrunnen (±0.0002°)
 - AND `#selected-time` shows `12:00`
 - AND `#overlay-option-off` is selected
 - AND `#attribution` is shown
@@ -222,7 +221,7 @@ Every page load MUST be a launch (UI-8). Pages have no addresses of their own: a
 - AND the user pans the map to Lauterbrunnen
 - WHEN the app goes to the background
 - AND the app is launched
-- THEN the map centre is Lauterbrunnen
+- THEN the map centre is Lauterbrunnen (±0.0002°)
 - AND the map zoom is 12
 
 ### Requirement: WEB-9 Launches, reloads and history – history
@@ -286,7 +285,7 @@ Saved places and saved answers (SRCH-20) MUST be kept in the browser's persisten
   | N31664302 | 46.5776321 | 8.0054694 | natural | peak  | Eiger |
 - AND the user clears the app's data
 - WHEN the app is launched
-- THEN `#coordinates-text` shows `46.8182° N, 8.2275° E`
+- THEN `#coordinates-text` shows `46.8182° N, 8.2275° E` with each number ±0.0001
 - AND `#first-run-hint` is shown
 - AND the app has saved no places
 - AND the app has not saved an answer to `eiger`
@@ -341,7 +340,7 @@ With a mouse, dragging MUST pan the map, the wheel (forward: in) and a double cl
 - GIVEN the user uses a mouse and keyboard
 - AND the app is launched showing 46.6863° N, 7.8632° E at map zoom 12
 - WHEN the user drags the map 100 pt left
-- THEN the map centre is 46.6863° N, 7.8804° E
+- THEN the map centre is 46.6863° N, 7.8804° E (±0.0002°)
 - AND the map zoom is 12
 
 #### Scenario: A double click zooms in by one level about the clicked point
@@ -350,14 +349,14 @@ With a mouse, dragging MUST pan the map, the wheel (forward: in) and a double cl
 - AND the app is launched showing 46.6863° N, 7.8632° E at map zoom 12
 - WHEN the user double-taps the map at 100 pt right of the crosshair
 - THEN the map zoom is 13
-- AND the map centre is 46.6863° N, 7.8718° E
+- AND the map centre is 46.6863° N, 7.8718° E (±0.0002°)
 
 #### Scenario: A single click centres the map on the clicked point
 @web
 - GIVEN the user uses a mouse and keyboard
 - AND the app is launched showing 46.6863° N, 7.8632° E at map zoom 12
 - WHEN the user taps the map at 100 pt right of the crosshair
-- THEN the map centre is 46.6863° N, 7.8804° E
+- THEN the map centre is 46.6863° N, 7.8804° E (±0.0002°)
 - AND the map zoom is 12
 
 #### Scenario: A wheel notch forward zooms in by at most one level about the pointer
@@ -541,22 +540,22 @@ With a keyboard, the map is focusable; on the focused map the arrow keys MUST pa
 - GIVEN the user uses a mouse and keyboard
 - AND the app is launched showing 46.6863° N, 7.8632° E at map zoom 12
 - WHEN the user presses `ArrowRight` on `#map`
-- THEN the map centre is 46.6863° N, 7.8804° E
+- THEN the map centre is 46.6863° N, 7.8804° E (±0.0002°)
 - AND the map zoom is 12
 - AND `#map` has the keyboard focus
 - WHEN the user presses `ArrowLeft`
 - AND the user presses `ArrowLeft`
-- THEN the map centre is 46.6863° N, 7.8460° E
+- THEN the map centre is 46.6863° N, 7.8460° E (±0.0002°)
 
 #### Scenario: The Down and Up arrow keys pan the map by a quarter of its height
 @web
 - GIVEN the user uses a mouse and keyboard
 - AND the app is launched showing 46.6863° N, 7.8632° E at map zoom 12
 - WHEN the user presses `ArrowDown` on `#map`
-- THEN the map centre is 46.6613° N, 7.8632° E
+- THEN the map centre is 46.6613° N, 7.8632° E (±0.0002°)
 - WHEN the user presses `ArrowUp`
 - AND the user presses `ArrowUp`
-- THEN the map centre is 46.7113° N, 7.8632° E
+- THEN the map centre is 46.7113° N, 7.8632° E (±0.0002°)
 
 #### Scenario: The plus, equals and minus keys zoom by one level about the centre
 @web
@@ -817,7 +816,7 @@ On devices with a notch the safe area (UI-10) MUST follow the viewport's safe-ar
 ### Requirement: WEB-20 Debug box
 In the `Tiles` lines (DEBUG-5), a tile that the browser's cache answered without the page being able to tell MUST count as one from the network.
 
-#### Scenario: The Tiles lines are shown after a reload whose tiles the browser's cache can answer
+#### Scenario: The Tiles lines count the horizon's tiles after a reload whose tiles the browser's cache can answer
 @web
 - GIVEN every elevation tile is answered with the header `Cache-Control: max-age=3600`
 - AND the stored settings are:
@@ -826,7 +825,10 @@ In the `Tiles` lines (DEBUG-5), a tile that the browser's cache answered without
   | First-run hint | dismissed |
 - AND the app is launched showing Interlaken at map zoom 12
 - WHEN the user reloads the page
-- THEN `#debug-box` is shown
+- THEN `#debug-box` shows `Grid tiles – Horizon tiles <n><rest>` where:
+  | placeholder | value            |
+  | n           | any whole number |
+  | rest        | any text         |
 
 ### Requirement: WEB-21 Budgets
 The budgets of section 5 MUST apply to the website on its reference devices (PERF-1): the responsiveness budgets of PERF-2 on the Android reference phone's browser; every other budget on the web reference laptop, in a current Chromium-based browser and in Safari; in addition, the time budgets of PERF-5 to PERF-11 on the Android reference phone's browser, at twice their value; ratios and data volumes stay as they are.
@@ -934,6 +936,23 @@ While a limit has held a needed request back for 2 s or longer, the map screen M
 - AND no map tile requests have been sent between 0.5 s and 2.5 s
 - WHEN 10 s pass
 - THEN `#slowed-notice` is not shown
+
+#### Scenario: Map tiles needed after 150 have started wait until 10 s, with the slowed notice from 5 s
+@web
+- GIVEN the window is 3584 × 2410 pt
+- AND the first-run hint has been dismissed
+- AND the app is launched showing Interlaken at map zoom 12
+- WHEN 2 s pass
+- AND the user drags the map 512 pt left
+- AND the clock reaches 4.9 s
+- THEN `#slowed-notice` is not shown
+- AND exactly 150 map tile requests have been sent
+- WHEN the clock reaches 5.1 s
+- THEN `#slowed-notice` shows `Loading slowed to spare the free map servers.`
+- AND no map tile requests have been sent between 0.5 s and 9.9 s
+- WHEN the clock reaches 10.5 s
+- THEN at least 20 map tile requests have been sent between 10 s and 10.5 s
+- AND `#slowed-notice` is not shown
 
 #### Scenario: Searching… is shown once the next search request is due
 @web

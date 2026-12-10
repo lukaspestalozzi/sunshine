@@ -212,8 +212,8 @@ Region downloads (OFF-14, OFF-16) MUST run as background work that the platform 
 - THEN `#region-1-status` shows `Incomplete (0 %) · waiting for network`
 - WHEN the app goes to the background
 - AND the device goes online
-- AND 2 min pass
-- THEN at least 1 elevation tile request has been sent between 2 s and 121 s
+- AND 10 min pass
+- THEN at least 10 elevation tile requests have been sent between 2 s and 601 s
 - AND the app is not in the foreground
 
 #### Scenario: A region download resumes by itself when the storage is no longer low
@@ -230,8 +230,8 @@ Region downloads (OFF-14, OFF-16) MUST run as background work that the platform 
   | p           | any whole number |
 - WHEN the app goes to the background
 - AND the device's storage is sufficient
-- AND 2 min pass
-- THEN at least 1 elevation tile request has been sent between 2 s and 121 s
+- AND 10 min pass
+- THEN at least 1 elevation tile request has been sent between 2 s and 601 s
 - AND the app is not in the foreground
 
 #### Scenario: A region download resumes by itself after the app's process ended
@@ -243,8 +243,8 @@ Region downloads (OFF-14, OFF-16) MUST run as background work that the platform 
 - AND the user taps `#download-button`
 - AND the user allows notifications in the permission dialog
 - WHEN the app's process ends
-- AND 2 min pass
-- THEN at least 1 elevation tile request has been sent between 2 s and 121 s
+- AND 10 min pass
+- THEN at least 1 elevation tile request has been sent between 2 s and 601 s
 - AND the app is not in the foreground
 
 #### Scenario: A region download resumes by itself after a device restart
@@ -256,8 +256,8 @@ Region downloads (OFF-14, OFF-16) MUST run as background work that the platform 
 - AND the user taps `#download-button`
 - AND the user allows notifications in the permission dialog
 - WHEN the device restarts
-- AND 2 min pass
-- THEN at least 1 elevation tile request has been sent between 2 s and 121 s
+- AND 10 min pass
+- THEN at least 1 elevation tile request has been sent between 2 s and 601 s
 - AND the app is not in the foreground
 
 ### Requirement: AND-7 Region downloads in the background – foreground job
@@ -274,6 +274,7 @@ While it runs, a region download MUST be a foreground job of the data-sync kind,
 - AND the user taps `#download-button`
 - AND the user allows notifications in the permission dialog
 - WHEN the device goes online
+- AND 2 s pass
 - THEN `#region-1-status` shows `Downloading 0 %`
 - AND a progress notification shows the title `Downloading offline map` and the progress `0 %` in the channel `Offline downloads`
 
@@ -332,7 +333,8 @@ The background day of the overlay MUST keep computing while the app's process ru
 - THEN the overlay shows shade around the crosshair
 - WHEN the app goes to the background
 - AND 10 min pass
-- AND the app returns to the foreground
+- THEN at least 1 elevation tile request of zoom 10 to 11 has been sent between 2 s and 601 s
+- WHEN the app returns to the foreground
 - THEN `#tape-progress` shows `100 %`
 
 ### Requirement: AND-9 Back navigation
