@@ -76,4 +76,38 @@ describe('the overlay step job', () => {
     const out = await handler({ view, cellPt: 4, sun: { azimuthDeg: 180, upperEdgeDeg: -10 }, covered: [] }, waiting);
     expect((out.value as OverlayStepValue).computeMs).toBe(10);
   });
+
+  it('counts tile batches awaited side by side once, so that a night step is not timed at 0 ms (DEBUG-4)', async () => {
+    let clock = 0;
+    const real = createEngine({ heights: plain });
+    const handler = overlayStepHandler(
+      (job) => ({
+        ...real,
+        async overlayStep(request, signal, pause) {
+          clock += 5;
+          // Three tiles loaded side by side, as a step loads them.
+          await Promise.all([job.tiles([]), job.tiles([]), job.tiles([])]);
+          clock += 5;
+          return real.overlayStep(request, signal, pause);
+        },
+      }),
+      () => clock,
+    );
+    let answers: (() => void)[] = [];
+    const waiting: JobContext = {
+      ...ctx({ n: 0 }),
+      tiles: () => new Promise((resolve) => answers.push(() => resolve([]))),
+    };
+    const view = { lat: 46.6863, lon: 7.8632, zoom: 12, widthPt: 100, heightPt: 100 };
+    const out = handler({ view, cellPt: 4, sun: { azimuthDeg: 180, upperEdgeDeg: -10 }, covered: [] }, waiting);
+    await Promise.resolve();
+    // The batches are answered one after another, 100 ms apart, all three awaited from the start.
+    for (const answer of answers.splice(0)) {
+      clock += 100;
+      answer();
+      await Promise.resolve();
+    }
+    answers = [];
+    expect(((await out).value as OverlayStepValue).computeMs).toBe(10);
+  });
 });
