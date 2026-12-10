@@ -712,9 +712,12 @@ run part and merges the parts of one run (`SUNSHINE_RUN_ID`) into `test-results/
 (`tools/report-format.md`; skipped, fixme or not run is never passed). Unit tests of the definitions'
 helpers and the check that they cover STEPS.md section 6: `npm run test:bdd-support`.
 
-**CI (proposal).** `web-unit` (lint, typecheck, unit and harness self-tests, case runner);
-`web-build` (`vite build`, build checks, `web/dist` as artifact, 9.4); `web-e2e` (`vite build --mode
-e2e`, `playwright test --project=functional --shard=i/4`, 4 jobs); `web-timing` (serial, PERF-1).
+**CI.** As built, the website's jobs are `web` (format, lint, typecheck, unit and harness
+self-tests, step-definition self-tests, `vite build` with its checks, `web/dist` as the artifact
+`sunshine-web-static`, 9.4), `cases` (case runner, B.9, report check of the cases), `scenarios`
+(`vite build --mode e2e`, `playwright test --project=functional --shard=i/4`, 4 jobs), `timing`
+(serial, PERF-1, then REF-60 in the headline) and `report` (the complete report check);
+[`web-guide.md`](web-guide.md) describes them.
 
 ## 10 Risks and order of implementation
 

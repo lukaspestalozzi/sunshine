@@ -1,13 +1,137 @@
 # Manual checks
 
-A placeholder until the website's documents are written: how to run the manual checks on a device
-is added here later (PROJ-12).
-
 A manual check is a scenario whose name starts with `Manual check:` (TEST-8, `openspec/STEPS.md`
-2.6). The product owner runs it on a device. The list below names every manual check of
-`openspec/specs/` with the requirement it covers. It is written from the specs by
-`node tools/write-manual-checks.mjs --write`; the check `tools/manual-checks-check.mjs`, which CI
-runs, fails while it does not match them.
+2.6). The product owner runs it on a device before the merge (spec 9.7). The list at the end names
+every manual check of `openspec/specs/` with the requirement it covers.
+`node tools/write-manual-checks.mjs --write` writes the list from the specs. The check
+`tools/manual-checks-check.mjs`, which CI runs, fails while the list does not match them. Do not
+edit the list by hand.
+
+## The website's manual checks
+
+The checks of the website are the 33 rows whose platforms include `@web`. The other rows are for
+the Android and iOS apps.
+
+### Devices and browsers
+
+PERF-1 and WEB-21 name the reference devices of the website:
+
+- The web reference laptop is a laptop with 4 cores. The checks run on it in a current
+  Chromium-based browser (such as Chrome or Edge) and in Safari. Safari needs a Mac.
+- The Android reference phone is a mid-range Android phone with 8 cores, released in the last 3
+  years. The checks run in its browser.
+
+| Device and browser | Checks |
+| --- | --- |
+| The reference laptop, in a Chromium-based browser and in Safari | PERF-3, PERF-5, PERF-6, PERF-7 (4 checks), PERF-8 (2), PERF-9, PERF-10, PERF-11, PERF-14, PERF-19, and the two laptop checks of WEB-21 |
+| The browser of the Android reference phone | PERF-2 (2 checks), UI-9, WEB-8, the two phone checks of WEB-21, and PERF-5 to PERF-11 again, with twice the budget of the laptop |
+| A reference device with the reference screen (a visible map of 289 000 to 391 000 pt², such as 400 × 850 pt or a phone of 411 × 891 pt) | The reference-screen check of PERF-1, SHADE-12, TIME-10 |
+| A phone browser and a desktop browser | UI-16, UI-38, UI-52 (3 checks, each with a screen recording at 60 frames per second or more) |
+| The latest two major versions of each browser of WEB-1, on desktop computers, phones and tablets | WEB-1 |
+| The published website on its HTTPS host | WEB-2, DEBUG-1 |
+| Each device above | The other two checks of PERF-1: record each device with its results, and take the median of three runs |
+
+### Before you start
+
+1. Use the production build. This is the artifact `sunshine-web-static` of the last CI run of the
+   pull request, or the output of `npm run build` in `web/`. Never use the e2e build
+   (`web/dist-e2e/`).
+2. Open the build as [`web-guide.md`](web-guide.md) says. On the laptop, a local server at
+   `http://localhost` is enough. The phone, WEB-1, WEB-2 and DEBUG-1 need the website published
+   over HTTPS.
+3. Set the time zone of the device to Europe/Zurich (PERF-1). The website reads the time zone of
+   the device when the page loads.
+4. Keep the zoom of the browser at 100 % and the text size at its default, so that one CSS pixel is
+   one pt (DOM-31). On the laptop, size the browser window so that the page is about 400 × 850 pt.
+   The map fills the window, and the budgets then apply as written. With `Day state` on and
+   `Sun & shade` selected, the debug box shows the size as `Area 400×850 pt, zoom 12.0`.
+5. For each budget, plug the device in and close all other work on it.
+
+### The reference setup in the website
+
+These steps were followed in the production build in Chromium, in a window of 400 × 850 pt. The
+debug box then showed `Area 400×850 pt, zoom 12.0`.
+
+- Debug switches: tap the Settings button. In the `Debug` section, turn on `Timings`, and `Tiles`
+  or `Day state` where the check needs them. Go back. The debug box shows on the map.
+- Place: tap the search pill and type the coordinates, `46.5935, 7.9091` for Lauterbrunnen or
+  `46.6863, 7.8632` for Interlaken. Choose the entry, such as `46.5935° N, 7.9091° E`. The map
+  then shows the place at map zoom 13 or more.
+- Map zoom 12: on the laptop, click the crosshair, which gives the map the focus and does not move
+  it. Then press `-` once for each level. On the phone, pinch about the crosshair until the debug
+  box shows `zoom 12.0`.
+- Date and time: tap the date to choose 2025-12-21 or 2025-06-21. Tap the time to type it as
+  `HH:MM`.
+- Shade resolution: on the Settings page, use `Shade resolution` in the `Calculation` section.
+  Choose `Normal` unless the check says otherwise.
+- Elevation tiles held, stored or cold (DOM-10):
+  - Held tiles are tiles that the page loaded in this page load. Show the place once and wait until
+    the horizon or the overlay is done. Then run the check without a reload.
+  - Stored tiles are, on the web, tiles in the HTTP cache of the browser. Show the place once, then
+    reload the page normally, not with a reload that bypasses the cache.
+  - For cold tiles, first clear the data of the site and the cache of the browser, in the settings
+    of the browser or in its developer tools.
+- 20 000 saved places (PERF-14): the website saves places only from search answers. To fill its
+  storage, open the developer tools of the browser on the page of the website. Paste this code into
+  the console and reload the page. `Clear saved places` on the Settings page removes the places
+  again.
+
+  ```js
+  (() => {
+    const open = indexedDB.open('sunshine', 1);
+    open.onupgradeneeded = () => {
+      open.result.createObjectStore('places', { keyPath: 'key' });
+      open.result.createObjectStore('answers', { keyPath: 'id' });
+    };
+    open.onsuccess = () => {
+      const tx = open.result.transaction('places', 'readwrite');
+      const places = tx.objectStore('places');
+      for (let i = 0; i < 20000; i++) {
+        places.put({
+          key: `N${900000000 + i}`, name: `Testort ${i}`, osmKey: 'place', osmValue: 'village',
+          type: 'city', countrycode: 'CH', lat: 46 + (i % 200) / 100, lon: 6 + Math.floor(i / 200) / 25,
+          receivedAt: Date.now(),
+        });
+      }
+      tx.oncomplete = () => console.log('20000 places saved: reload the page');
+    };
+  })();
+  ```
+
+  This code was tested in Chromium on the production build. After the reload, a search for
+  `Testort 1234` listed the saved places `Testort 12340` to `Testort 12349`.
+
+### Reading the timings
+
+- The debug box (DEBUG-4) shows the most recent value of each line: `Horizon <t> (tiles <t>)`,
+  `Sun periods <t>`, `Grid <t>, image <t>` and `Day <n> steps (<m> night) <t>`. The `Tiles` group
+  ends with `Memory`. Read the line after each run.
+- A device budget is the median of three runs (PERF-1).
+- For what the debug box does not show, record a profile with the developer tools of the browser.
+  This applies to the frame intervals (PERF-2, WEB-8, SHADE-12, TIME-10), the sun position
+  (PERF-3), the time from a change to the drawn overlay or strip colour (PERF-8), the work of the
+  Search page itself (PERF-14) and the opening of a page (UI-9). Use the Performance panel of a
+  Chromium-based browser, or the Timelines of the Web Inspector of Safari. For the phone, use Chrome
+  on the laptop at `chrome://inspect`. Read the time from the input to the next frame drawn, or the
+  length of the main-thread task after the change. The website writes no timing marks of its own.
+  The production build is minified and has no source maps, so a profile shows few readable
+  function names.
+- For the motions of UI-52, count the frames of a screen recording at 60 frames per second or more.
+
+### Recording a result
+
+Write one line for each check and device, for example in a comment on the pull request of the
+generation:
+
+```text
+<requirement> | <manual check> | <date> | <build: CI run or commit> | <device: model, cores, release year, system> | <browser and version> | <readings and their median, or what you saw> | pass or fail
+```
+
+The first check of PERF-1 asks for the model, the number of cores and the release date of each
+device, and on the web its browsers, with the results. A failed check goes to the agents like any
+other finding, with the name of the check, the device and what you saw.
+
+## The list
 
 <!-- BEGIN manual checks: written by `node tools/write-manual-checks.mjs --write`; do not edit by hand -->
 
