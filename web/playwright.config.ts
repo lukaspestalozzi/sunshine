@@ -4,14 +4,16 @@
  *
  * - Feature files: the runnable copies that `node tools/generate-features.mjs build/features` writes
  *   at the repository's root (STEPS.md 2.7); never committed. `SUNSHINE_FEATURES_DIR` points
- *   elsewhere (e.g. throwaway features against the stub). Only `@web` scenarios are generated.
+ *   elsewhere (e.g. throwaway features). Only `@web` scenarios are generated (`npm run bdd:gen`).
  * - Step definitions: test/bdd/steps/, with the fixtures of test/bdd/support/.
  * - Projects: `functional`, every `@web` scenario that is not `@timing`, fully parallel and run in
  *   4 shards in CI (`--shard=i/4`); `timing`, the `@web` and `@timing` scenarios, serial on one
  *   worker (PERF-1).
  * - The e2e build (`dist-e2e/`, or `SUNSHINE_E2E_ROOT`) served on 127.0.0.1 at `SUNSHINE_E2E_PORT`
  *   (default 47000).
- * - The reporter test/bdd/support/reporter.ts writes the report of tools/report-format.md.
+ * - The reporter test/bdd/support/reporter.ts writes the report of tools/report-format.md. A
+ *   `--reporter` option on the command line replaces the reporters below, and with them the
+ *   report: add `--reporter=list,./test/bdd/support/reporter.ts` to keep it.
  * - Browsers: the pinned builds that Playwright 1.65.1 installs (test/bdd/support/browsers.ts);
  *   run with PLAYWRIGHT_BROWSERS_PATH set to where they are installed.
  */

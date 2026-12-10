@@ -13,7 +13,7 @@
     "test:unit": "vitest run --config vitest.unit.config.ts",
     "test:cases": "vitest run --config vitest.cases.config.ts",
     "test:harness": "vitest run --config vitest.harness.config.ts",
-    "bdd:gen": "node ../tools/generate-features.mjs --root .. ../build/features && bddgen",
+    "bdd:gen": "node ../tools/generate-features.mjs --root .. build/features && bddgen",
     "test:scenarios": "npm run bdd:gen && playwright test --project=functional",
     "test:timing": "npm run bdd:gen && playwright test --project=timing",
     "test:scenarios:list": "npm run bdd:gen && playwright test --list --reporter=json > ../build/playwright-list.json",
