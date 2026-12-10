@@ -770,6 +770,10 @@ e2e`, `playwright test --project=functional --shard=i/4`, 4 jobs); `web-timing` 
   value `HH:mm` (also `aria-valuetext`), laid over the tape without taking touches; the tape around
   it draws the focus ring. Chromium's accessibility tree takes a slider's value text only from a
   field's value, so a `div` slider with `aria-valuetext` reads as its number there.
+- **D34 UI-51.** A badge without an outline paints its fill 1 pt beyond its box (a box shadow of its
+  background colour). The badge sits wherever the panel's text puts it, often at a fraction of a
+  pixel; a whole edge row would otherwise be one blend of the fill and Paper, and outnumber the few
+  pixels of `…`.
 - **G3 STEPS.md 4.3, HOR-8, TIME-15.** An injected horizon "reads no terrain", yet the scenario
   "With the ground height unknown every step that is not night is unknown" injects one and expects
   unknown when every tile fails. Reading: the injected profile replaces the tracing; its ground is

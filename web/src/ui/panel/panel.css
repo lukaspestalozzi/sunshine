@@ -117,18 +117,26 @@
   visibility: hidden;
 }
 
+/*
+ * The fill reaches 1 px beyond the box: the badge often sits at a fraction of a pixel (the panel's
+ * height follows its text), and every pixel whose centre lies in the box is then wholly the fill,
+ * not a blend of the fill and the panel's Paper along a whole edge.
+ */
 .badge-sun {
   background: var(--sun);
+  box-shadow: 0 0 0 1px var(--sun);
   color: var(--ink);
 }
 
 .badge-shade {
   background: var(--shade);
+  box-shadow: 0 0 0 1px var(--shade);
   color: var(--paper);
 }
 
 .badge-night {
   background: var(--night);
+  box-shadow: 0 0 0 1px var(--night);
   color: var(--paper);
 }
 
@@ -140,6 +148,7 @@
 
 .badge-not-computed {
   background: var(--fog);
+  box-shadow: 0 0 0 1px var(--fog);
   color: var(--ink);
 }
 
