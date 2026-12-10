@@ -57,3 +57,13 @@ rare gap). Findings are checked by an agent with a fresh context before the repo
 - D DOM-7: scenarios forbid only finer tile zooms, never coarser stand-ins.
 - D DATA-1: each attribution line carries the link Appendix A or ABOUT-2 gives it; only Mapterhorn's link is pinned.
 - D DOM-1: the LV95 bounds are proven by case ref-76 only; screen scenarios avoid exact bounds (MAP-5 ±0.0001°).
+
+### elevation, terrain-horizon, sunshine-at-a-point (ELEV, HOR, PSUN)
+- D PSUN-9: no UI scenario expects exactly `Sunshine 10:09–14:51, 15:11–15:52` on pinned tiles (PSUN-8 allows an extra sliver under 5 min); values pinned by case ref-60, the format by synthetic scenarios.
+- D HOR-10/PSUN-10: no time limit for recomputing when the network returns; scenarios allow 5 s (as ELEV-11, MAP-12).
+- D ELEV-8: requests of the previous location must not hold the NET-5 slots the new altitude needs.
+- D ELEV-11 with NET-9/NET-10: open whether the horizon may request again a tile the altitude just failed; at most 2 requests allowed.
+- D ELEV-7 with DOM-33: exact rounding ties avoided (float noise of bilinear sums).
+- D HOR-5: "exact wherever it can decide" read as within ±0.05°.
+- D ELEV-6: "kept for later use" read as no new request for a loaded tile seconds later.
+- Coverage: no case covers ELEV-4's bilinear fallback or PSUN-6's omission of periods under 1 min (candidates for spec/extra-cases). Two scenarios have tight margins from spec tolerances (19.82° horizon vs REF-1; Pacific/Auckland day cut).
