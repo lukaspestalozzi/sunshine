@@ -768,6 +768,49 @@ Changes on the `Custom resolution` page MUST be stored and take effect when the 
 - AND the user taps `#setting-custom-resolution`
 - THEN `#custom-sun-shade-cell-value` shows `6 pt`
 
+#### Scenario: Moving the sliders starts no computation before the page is left
+@android @ios @web
+- GIVEN the current time is 2025-12-21 02:00
+- AND the stored settings are:
+  | setting          | value     |
+  | Shade resolution | Custom    |
+  | Sun & shade cell | 8 pt      |
+  | Sun & shade step | 30 min    |
+  | First-run hint   | dismissed |
+- AND the app is launched showing Interlaken at map zoom 12
+- AND the user taps `#overlay-option-sun-shade`
+- AND 1 s passes
+- WHEN the user taps `#settings-button`
+- AND the user taps `#setting-custom-resolution`
+- AND the user moves the slider `#custom-sun-shade-cell` to `6 pt`
+- AND the user moves the slider `#custom-sun-shade-step` to `20 min`
+- THEN no Sun & shade computations have started between 2 s and 2 s
+- WHEN the user goes back
+- AND the user goes back
+- THEN the strip has 72 steps of 20 min
+- AND at least 1 Sun & shade computation has started between 2 s and 2 s
+
+#### Scenario: Leaving the page with the values unchanged recomputes nothing
+@android @ios @web
+- GIVEN the current time is 2025-12-21 02:00
+- AND the stored settings are:
+  | setting          | value     |
+  | Shade resolution | Custom    |
+  | Sun & shade cell | 8 pt      |
+  | Sun & shade step | 30 min    |
+  | First-run hint   | dismissed |
+- AND the app is launched showing Interlaken at map zoom 12
+- AND the user taps `#overlay-option-sun-shade`
+- AND 1 s passes
+- WHEN the user taps `#settings-button`
+- AND the user taps `#setting-custom-resolution`
+- AND the user moves the slider `#custom-sun-shade-cell` to `6 pt`
+- AND the user moves the slider `#custom-sun-shade-cell` to `8 pt`
+- AND the user goes back
+- AND the user goes back
+- THEN the strip has 48 steps of 30 min
+- AND no Sun & shade computations have started between 2 s and 2 s
+
 ### Requirement: SET-12 Custom values apply when the page is left – recreation by the platform
 In the apps, across a recreation by the platform, values being edited on the `Custom resolution` page MUST behave as UI-7 says: the page shows the stored values, and values not yet stored are lost.
 

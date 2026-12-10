@@ -33,6 +33,32 @@ The website MUST work in the latest two major versions of Chrome, Edge, Firefox 
 - WHEN the product owner opens the website in each of them, pans and zooms the map, drags the time tape, selects `Sun & shade`, searches for `eiger`, taps the location button and opens the Settings page
 - THEN in each of them the map, the panel, the overlay, the search results, the position dot and the Settings page are shown and respond as in the automated tests, and no error is shown
 
+#### Scenario: The website works in Firefox
+@web
+- GIVEN the browser is `Firefox`
+- AND the app is launched showing 46.6863° N, 7.8632° E at map zoom 12
+- THEN `#sunshine-headline` shows `Sunshine <start>–<end>` where:
+  | placeholder | value    |
+  | start       | any time |
+  | end         | any time |
+- WHEN the user drags the map 100 pt left
+- THEN the map centre is 46.6863° N, 7.8804° E
+- WHEN the user selects the time 15:00
+- THEN `#selected-time` shows `15:00`
+
+#### Scenario: The website works in WebKit
+@web
+- GIVEN the browser is `WebKit`
+- AND the app is launched showing 46.6863° N, 7.8632° E at map zoom 12
+- THEN `#sunshine-headline` shows `Sunshine <start>–<end>` where:
+  | placeholder | value    |
+  | start       | any time |
+  | end         | any time |
+- WHEN the user drags the map 100 pt left
+- THEN the map centre is 46.6863° N, 7.8804° E
+- WHEN the user selects the time 15:00
+- THEN `#selected-time` shows `15:00`
+
 ### Requirement: WEB-2 Distribution
 The website MUST consist of static files that any static web host can serve: it has no server of its own, and every computation runs in the browser. It MUST be served over HTTPS, as browsers offer geolocation and the screen wake lock only to secure pages. The About section's version line shows the website's version name (ABOUT-2). The website is for the product owner's personal use and is not announced or listed anywhere.
 
@@ -60,6 +86,21 @@ The website MUST consist of static files that any static web host can serve: it 
 - GIVEN the website published from its build output on a static web host, without a server of its own
 - WHEN the product owner opens the website's address with `https://`, then the same address with `http://`
 - THEN the page loads over HTTPS with the browser's secure-connection indicator, the `http://` address does not show the website without HTTPS, and a tap of the location button shows the browser's location prompt
+
+#### Scenario: The website asks its own origin for nothing but its built files
+@web
+- GIVEN the current time is 2025-12-21 02:00
+- AND the stored settings are:
+  | setting          | value     |
+  | Details          | expanded  |
+  | Shade resolution | Fast      |
+  | First-run hint   | dismissed |
+- AND the app is launched showing Interlaken at map zoom 12
+- WHEN the user taps `#overlay-option-sun-shade`
+- AND the user selects the time 03:00
+- THEN `#details-altitude` shows `Altitude 500 m`
+- AND the overlay shows shade around 100 pt left of the crosshair
+- AND every request to the website's origin was for one of its built files
 
 ### Requirement: WEB-2 Distribution – no indexing
 The website MUST ask search engines not to index it: every page MUST carry the robots directive `<meta name="robots" content="noindex, nofollow">`, and the site's root MUST serve a `robots.txt` that disallows all crawlers: `User-agent: *` followed by `Disallow: /`.
@@ -332,6 +373,23 @@ The platform conventions of UI-38 MUST be those of native HTML elements: buttons
 - THEN `#settings-back` is announced as a button
 - AND `#about-licence` is announced as a link
 - AND `#about-search-attribution` is announced as a link
+
+#### Scenario: Buttons, links, fields and dialogs are their native HTML elements
+@web
+- GIVEN the app is launched
+- THEN `#settings-button` is the HTML element `button`
+- AND `#date-button` is the HTML element `button`
+- AND `#now-button` is the HTML element `button`
+- WHEN the user taps `#date-button`
+- THEN `#date-dialog` is the HTML element `dialog`
+- AND `#date-dialog-ok` is the HTML element `button`
+- WHEN the user taps `#date-dialog-cancel`
+- AND the user taps `#settings-button`
+- THEN `#settings-back` is the HTML element `button`
+- AND `#about-licence` is the HTML element `a`
+- WHEN the user goes back
+- AND the user taps `#coordinates-label`
+- THEN `#search-field` is the HTML element `input`
 
 ### Requirement: WEB-11 Pointer and keyboard – mouse
 With a mouse, dragging MUST pan the map, the wheel (forward: in) and a double click zoom it about the point under the pointer, and a single click centres it like a tap (MAP-1, MAP-8); one wheel notch zooms by at most one level, and a trackpad pinch follows the gesture; the tape is dragged and flung with touch and mouse alike (TIME-10).
@@ -827,6 +885,19 @@ In the `Tiles` lines (DEBUG-5), a tile that the browser's cache answered without
 - AND the app is launched showing Interlaken at map zoom 12
 - WHEN the user reloads the page
 - THEN `#debug-box` is shown
+
+#### Scenario: Tiles that the browser's cache answers after a reload count as from the network
+@web
+- GIVEN every elevation tile is answered with the header `Cache-Control: max-age=3600`
+- AND the stored settings are:
+  | setting        | value     |
+  | Tiles          | on        |
+  | First-run hint | dismissed |
+- AND the app is launched showing Interlaken at map zoom 12
+- WHEN the user reloads the page
+- THEN the debug box's `Horizon tiles` line counts at least 1 network tile
+- AND the debug box's `Horizon tiles` line counts no memory tiles
+- AND the debug box's `Horizon tiles` line counts no storage tiles
 
 ### Requirement: WEB-21 Budgets
 The budgets of section 5 MUST apply to the website on its reference devices (PERF-1): the responsiveness budgets of PERF-2 on the Android reference phone's browser; every other budget on the web reference laptop, in a current Chromium-based browser and in Safari; in addition, the time budgets of PERF-5 to PERF-11 on the Android reference phone's browser, at twice their value; ratios and data volumes stay as they are.

@@ -29,6 +29,20 @@ The app MUST run on iOS 18 and every newer version, on iPhone and iPad, in portr
 - THEN the wide layout is shown
 - AND the map centre is Interlaken
 
+#### Scenario: Split View and Slide Over windows choose the layout
+@ios
+- GIVEN the window is 820 × 1180 pt
+- AND the device is rotated to landscape
+- AND the app is launched showing Interlaken at map zoom 12
+- THEN the wide layout is shown
+- WHEN the app is shown in Split View at two-thirds of the screen's width
+- THEN the wide layout is shown
+- WHEN the app is shown in Split View at one-third of the screen's width
+- THEN the compact layout is shown
+- WHEN the app is shown in Slide Over
+- THEN the compact layout is shown
+- AND the map centre is Interlaken
+
 ### Requirement: IOS-2 Identity and distribution
 The app MUST be an iOS app named `Sunshine`. Its bundle identifier MUST be `com.sunshine.app` where that identifier is free, else the identifier that the product owner names in phase 1 of the iOS generation (9.9). Its version string is the `<version name>` of the About section (ABOUT-2) and the `<version>` of the User-Agent (NET-1). Release signing, the distribution channel and version 1.0.0 are decided as on Android (AND-2).
 
@@ -254,6 +268,24 @@ The background day of the overlay (SHADE-12) MUST compute while the platform let
 - AND the app returns to the foreground
 - AND 10 min pass
 - THEN `#tape-progress` shows `100 %`
+
+#### Scenario: The resumed day computes no step twice
+@ios
+- GIVEN the current time is 2025-12-21 02:00
+- AND the horizon at Interlaken is complete at 0° in every direction
+- AND every elevation tile of zoom 10 to 11 is answered after 10 s
+- AND the stored settings are:
+  | setting          | value     |
+  | Shade resolution | Fast      |
+  | First-run hint   | dismissed |
+- AND the app is launched showing Interlaken at map zoom 12
+- WHEN the user taps `#overlay-option-sun-shade`
+- AND the app goes to the background
+- AND 10 min pass
+- AND the app returns to the foreground
+- AND 10 min pass
+- THEN `#tape-progress` shows `100 %`
+- AND no Sun & shade step has been computed twice
 
 ### Requirement: IOS-8 Back navigation
 On every page (Settings, Custom resolution, Offline, Search) the platform back (UI-2) MUST be the page's back arrow and the swipe from the left edge; the map screen has no back.

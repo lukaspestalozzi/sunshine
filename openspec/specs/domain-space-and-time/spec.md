@@ -99,6 +99,14 @@ The map, every tile and every computation on tiles MUST be limited to latitudes 
 - WHEN the case runs
 - THEN the result of the case is as expected
 
+#### Scenario: A drag and a fling towards the north keep the centre within the latitude limit
+@android @ios @web
+- GIVEN the app is launched showing 84.9° N, 8.2275° E at map zoom 5
+- WHEN the user drags the map 300 pt down
+- THEN the map centre's latitude is between 80° and 85.0511287798°
+- WHEN the user flings the map down
+- THEN the map centre's latitude is between 80° and 85.0511287798°
+
 ### Requirement: DOM-3 Earth model
 Every distance, direction and curvature computation MUST use a sphere of radius R = 6371 km: the ground distance between two positions is the great-circle distance (haversine formula; SRCH-15; REF-80), and the line from a position in azimuth A is the great circle that leaves it with initial bearing A (HOR-3).
 
@@ -280,6 +288,16 @@ At map zoom z the map MUST show OpenTopoMap tiles of tile zoom min(17, round(z +
 - GIVEN the app is launched showing Interlaken at map zoom 17
 - THEN at least 1 map tile request of zoom 17 has been sent
 - AND no map tile requests of zoom 18 have been sent
+
+#### Scenario: At map zoom 12 the zoom-13 map tiles are drawn 256 pt wide
+@android @ios @web
+- GIVEN the app is launched showing Interlaken at map zoom 12
+- THEN the map shows only map tiles of zoom 13, each drawn 256 pt wide
+
+#### Scenario: At map zoom 17 the zoom-17 map tiles are drawn enlarged to 512 pt
+@android @ios @web
+- GIVEN the app is launched showing Interlaken at map zoom 17
+- THEN the map shows only map tiles of zoom 17, each drawn 512 pt wide
 
 ### Requirement: DOM-7 Map tile zoom – DEM zoom apart from the map zoom
 Map zoom, map tile zoom and DEM zoom (DOM-8) are three different numbers: the DEM zoom MUST NOT follow the map zoom, except for the overlay's near field (z_v, DOM-9).
@@ -567,6 +585,18 @@ For one need, a tile MUST be in exactly one of these states: held, already read 
 @android @ios
 - GIVEN the horizon at Interlaken is complete at 0° in every direction
 - AND the device has stored the elevation tile `12/2137/1445`, received 1 day ago
+- AND the device is offline
+- AND the stored settings are:
+  | setting | value    |
+  | Details | expanded |
+- AND the app is launched showing Interlaken at map zoom 12
+- THEN `#details-altitude` shows `Altitude 500 m`
+- AND no elevation tile requests have been sent
+
+#### Scenario: An elevation tile in the browser's cache is used without network
+@web
+- GIVEN the horizon at Interlaken is complete at 0° in every direction
+- AND the browser has cached the elevation tile `12/2137/1445`, received 1 day ago with the header `Cache-Control: max-age=604800`
 - AND the device is offline
 - AND the stored settings are:
   | setting | value    |

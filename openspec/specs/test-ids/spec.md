@@ -532,3 +532,16 @@ Each implementation MUST also expose, for UI tests only and without showing them
 - GIVEN the current time is 2025-12-21 02:00
 - AND the app is launched showing Interlaken at map zoom 12
 - THEN `#sun-state` shows `Night`
+
+#### Scenario: The badge exposes the state that its text shows
+@android @ios @web
+- GIVEN every elevation tile is not answered
+- AND the app is launched showing Interlaken at map zoom 12
+- THEN `#sun-state` shows `…`
+- AND the state badge is not computed
+- WHEN the held requests to `tiles.mapterhorn.com` are answered
+- THEN `#sun-state` shows `Sun`
+- AND the state badge is sun
+- WHEN the user selects the time 02:00
+- THEN `#sun-state` shows `Night`
+- AND the state badge is night

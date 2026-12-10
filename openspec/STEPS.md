@@ -213,6 +213,7 @@ step text matches two patterns.
 | `{duration}` | `{n}`, a space, and `ms`, `s`, `min`, `h`, `day` or `days`. | `300 ms`, `1 day`, `31 days` |
 | `{date}` | `YYYY-MM-DD`. | `2025-12-21` |
 | `{time}` | `HH:MM` or `HH:MM:SS` (24-hour), optionally followed by a space and the UTC offset as DOM-18 writes it. A wall-clock time of the app's zone (the device's zone at the app's launch; before the first launch, the zone it will start in), on the selected date unless the step gives a date. Without an offset the time must occur exactly once on that date; with one it names the instant at which the clock shows it at that offset. | `08:05`, `02:30 UTC+2` |
+| `{clock}` | `HH:MM` (24-hour): a reading of the clock dialog, the wall-clock time as it is set there, on the selected date. It need not occur exactly once that day: the app resolves a time that the zone skips or repeats as DOM-16 says. | `02:30` |
 | `{datetime}` | `{date} {time}`. | `2025-03-09 12:00` |
 | `{instant}` | An instant of S: `{n} s` (elapsed time, 5.1); a `{datetime}`; or `{duration} after {request}` (3.6). | `3 s`, `2025-12-21 15:00`, 0.1 s after the first request for the search `eig` |
 | `{zone}` | An IANA time zone id in backticks. | `` `America/New_York` `` |
@@ -222,7 +223,7 @@ step text matches two patterns.
 | `{sets}` | One or more tile sets of B.11 in backticks, joined by `and`. | `` `T-INT` and `T-INT-O` `` |
 | `{colour}` | `#RRGGBB`. | `#89A2C0` |
 | `{tolerance}` | `(±{n} {unit})` in the unit of the value (`°`, `pt`, `m`, `ms`, `s`, `min`); `(±{n} %)` relative to the expected value; `(±{n} per channel)` for a colour. A step's default applies when none is written. | `(±0.0001°)`, `(±10 %)`, `(±2 per channel)` |
-| `{label}` | A measurement's name in backticks (6.16). | `` `held` `` |
+| `{label}` | A name in backticks: of a measurement (6.16) or of a noted text or bounds (step 221). | `` `held` `` |
 | `{text-list}`, `{target-list}` | Several items of the type, separated by `, `, the last optionally by ` and `. | `` `Earlier` and `Later` `` |
 | `{point}` | A point on the screen (3.5). | `100 pt right of the crosshair` |
 | `{requests}`, `{request-kind}`, `{request}` | Sets of requests, kinds to count, one request (3.6). | `every elevation tile of zoom 14` |
@@ -249,15 +250,22 @@ other types inside a value are parameters.
 | `{text-tolerance}` | `with each time ±{n} min`; `with each number ±{n}`; `with each number ±{n} % of its value` |
 | `{identity}` | `application id`; `bundle identifier`; `name` |
 | `{bound}` | `at most`; `less than` |
-| `{role}` | `a button`; `a switch`; `a slider`; `an adjustable control`; `a link`; `a heading`; `a text field`; `a group of single choices` |
+| `{role}` | `a button`; `a switch`; `a slider`; `an adjustable control` (on the web the ARIA role `slider`, which UI-46 gives the time tape); `a link`; `a heading`; `a text field`; `a group of single choices` |
 | `{work}` | the works of 6.16 |
+| `{computation}` | `Sun & shade computation`; `Sun & shade computations`: the computation of the cells of one step of a `Sun & shade` day (SHADE-12), the selected time's included; a step resumed after an interruption starts again. `horizon computation`; `horizon computations`: the computation of the crosshair's horizon profile (HOR-10); the horizons of the agreement check (DEBUG-7) and of overlay cells do not count. |
 
 ### 3.4 Visible text
 
 The visible text of an element is the text of the element and its descendants in reading order, each
 part trimmed, the parts joined by one space, every run of white space made one space; where text
 wraps on the screen nothing is added. So a detail cell reads `Altitude 568 m`, and a headline that
-wraps after `14:51,` reads `Sunshine 10:09–14:51, 15:11–15:52`.
+wraps after `14:51,` reads `Sunshine 10:09–14:51, 15:11–15:52`. The parts are the element's blocks
+(lines, cells, rows); inline runs inside one line of text, such as the links of an attribution
+line, are no parts of their own: the line's text is taken as it is drawn, with only the spaces that
+the line has. So `Map style: © OpenTopoMap (CC-BY-SA)` stays as written, never
+`Map style: © OpenTopoMap ( CC-BY-SA )`. An empty text field's visible text
+is its placeholder: while the search field is empty, `#search-field` shows
+`Search places or coordinates` (SRCH-3).
 
 ### 3.5 Points on the screen
 
@@ -268,6 +276,7 @@ wraps after `14:51,` reads `Sunshine 10:09–14:51, 15:11–15:52`.
 | `({n}, {n}) pt from the crosshair` | Offset x to the right, y downwards. |
 | `the map position {position}` | Where the map draws that position now. |
 | `the time tape at {time}` | On the strip, the middle of the step that holds that time of the selected day. |
+| `{n} pt left of the time tape's needle`; `{n} pt right of the time tape's needle` | At the height of the strip's middle, that far from the needle, wherever the selected day's steps are (UI-19). |
 | `the centre of {target}` | The centre of the element's bounds. |
 
 A gesture at a point acts there, whatever element lies under it.
@@ -316,11 +325,12 @@ What holds where a scenario states nothing else:
 | Search | Every search is answered at once with HTTP 200, no places (an empty GeoJSON `FeatureCollection`) and `Cache-Control: max-age=3600`. |
 | Every answer | Also carries `Access-Control-Allow-Origin: *` and its content type. |
 | Horizon | Computed by the app from the terrain. |
-| Location | Switched on; the app's location access not decided; no last known position; no position reported. |
+| Location | Switched on; the app's location access not decided; no last known position; no position reported; no heading reported (step 203). |
 | Storage | A fresh install: no stored setting (each default of SET-5), details collapsed, first-run hint not dismissed, no last view, no saved place or answer, no stored tile, no region; storage available, with enough free space. |
 | Window | 400 × 850 pt, portrait. Web: a 400 × 850 px viewport without insets. Android: a 400 × 850 dp window, with the insets of the emulator's system bars. iOS: the simulator that the iOS definitions use by default, with its insets (step 44). |
 | Device settings | Text size 100 % (UI-47); no reduce motion, no screen reader, no dark mode; language English (United States), 24-hour clock; the screen on; the app, once launched, in the foreground. |
 | Input | Touch; on the web a touch screen is emulated. Step 47 switches to a mouse and keyboard. |
+| Device and browser | The display's own density (web: 1 pixel per pt; step 210). Android: the newest Android version that the Android definitions use, with Google Play services (steps 211, 212). Web: the Chromium build that the web definitions pin (step 216). |
 | App | Not running: a scenario launches it (6.6). |
 
 ### 4.2 Servers
@@ -340,7 +350,9 @@ simulation.
   network error and reaches no server.
 - **Request log.** The simulation records every request that the app sends (5.4): the instant of S,
   the server, the address as sent (percent-encoding included), the headers, whether a CORS preflight
-  preceded it (web), how it ended (answer, failure, cancellation, `offline`) and when.
+  preceded it (web), how it ended (answer, failure, cancellation, `offline`) and when. On the web it
+  also records the page's requests to its own origin (step 243). A request that the browser's HTTP
+  cache answers (step 207) reaches no server and is not in the log.
 - **Other hosts.** The app's own files (web: its origin) are served by the harness. A request to any
   other host is refused and fails the scenario (4.7). Opening a link is no request of the app: the
   harness records the address and does not load it (step 111).
@@ -362,8 +374,12 @@ the app asks for.
   is never read from the network.
 - **Horizon profiles** (steps 23 and 24). Where a scenario states the horizon of a location, the app
   uses that profile, on HOR-1's grid and taken between grid azimuths as DOM-25 says, as the point
-  horizon wherever the crosshair is within 0.00001° of that location. It reads no terrain for that
-  horizon; the altitude still comes from the terrain. Overlay cells always use the terrain.
+  horizon wherever the crosshair is within 0.00015° of that location in latitude and in longitude:
+  wider than the ±0.0001° within which a launch restores a stored view (MAP-5) or a tap centres the
+  map, and narrower than any move with which a scenario leaves the location (100 pt at map zoom 17
+  is about 0.0005°). Where two stated locations are both that near, the nearer one applies; writers
+  keep stated locations at least 0.0003° apart. It reads no terrain for that horizon; the altitude
+  still comes from the terrain. Overlay cells always use the terrain.
 
 ### 4.4 Location and permissions
 
@@ -394,8 +410,26 @@ behaviour:
    the terrain; horizon profiles; location and permissions; storage; the time zone; the window and
    the device settings.
 6. **The works of 6.16**, run through the code that the app uses, not a copy.
+7. **A sun position** for the selected location and instant, used in place of the computed one
+   (step 202), as a horizon profile is (4.3); and the device's heading (step 203) through the
+   location seam.
+8. **Positions**: the parameters of the app's request for positions (step 205) and each position
+   that the app takes from it, with its instant of S (step 206).
+9. **Frames**: for each frame that the map draws, its instant of S, its camera and its pixels
+   (steps 238, 239), and the map tiles it draws with their keys and their bounds on the screen
+   (step 240).
+10. **The selected time**: each change of it, in order, during a gesture (step 249).
+11. **Computations**: each computation of 3.3's `{computation}` that the app starts and each one
+    that ends, with its instant of S and, for a `Sun & shade` step, its day (visible area, date,
+    resolution) and step (steps 241, 242).
+12. **Storage reads**: a storage seam that holds the reading of the offline regions until S has
+    advanced (step 208), and that records each read of a kept tile with its instant of S
+    (step 248).
 
-Each exists only in test builds or behind a test-only switch, and is never shown to the user.
+Each exists only in test builds or behind a test-only switch, and is never shown to the user. The
+definitions read what the platform itself shows about the app (its permissions and their dialogs,
+its notifications and their channels, its foreground jobs, its system bars, the installed app's
+files) from the platform, not through the app.
 
 ### 4.7 Checks of every scenario
 
@@ -434,8 +468,8 @@ are real time.
 The app is **idle** when none of its work can go on without S moving or a server answering: every
 computation, decoding, parsing, storage operation, layout, drawing and real-time motion has ended,
 and what is left waits for a later instant of S (a timer, a delayed answer, a request held by the
-app's own limits or by a server's pause), for an answer that a server holds (step 10), or for the
-user. The waiting pulse of the location button (UI-52) does not count. The background `Sun & shade`
+app's own limits or by a server's pause, a read of the regions that step 208 delays), for an answer
+that a server holds (step 10), or for the user. The waiting pulse of the location button (UI-52) does not count. The background `Sun & shade`
 day (SHADE-12), the agreement check (DEBUG-7) and region downloads are part of the app's work: steps
 wait for them too.
 
@@ -500,6 +534,11 @@ check, exactly what passes; **S**: `0` takes no S, `σ` adds the settle second w
 (5.3), `+d` advances S; **On**: the platforms on which the step is available (`all`, `apps` for
 Android and iOS, or a list).
 
+Steps added after version 1.0 are numbered on from 202 and stand in the table of their subject, so
+the numbers in a table are not always in order (section 9). A step that "arms" an event (steps 61,
+218, 219) is written before the step that makes the app do what the event interrupts; the event
+then happens during that step.
+
 ### 6.1 Clock and time zone
 
 | # | Pattern | Meaning | S | On |
@@ -535,7 +574,7 @@ rule lapses once used.
 | 18 | `{requests} is/are answered with these places:` | Searches: HTTP 200 with one GeoJSON feature per row, in the rows' order. Columns: `osm` (required: `N`, `W` or `R` and the id, e.g. `N31664302`), `lat` and `lon` (required, degrees) and any of `key`, `value`, `type`, `name`, `street`, `housenumber`, `city`, `county`, `state`, `countrycode`, `extent` (`<west>, <north>, <east>, <south>` in degrees); `key` and `value` are `osm_key` and `osm_value`. An empty cell leaves the field out, `<empty>` sends an empty string and `<blank>` two spaces. A header row alone answers with no places. | 0 | all |
 | 19 | `the map/elevation tile {key} changes on the server` | Its content changes and each of its validators gets a new value, so that a conditional request gets 200 (NET-7). | 0 | all |
 
-### 6.3 Terrain and horizon
+### 6.3 Terrain, horizon and sun
 
 | # | Pattern | Meaning | S | On |
 | --- | --- | --- | --- | --- |
@@ -544,6 +583,7 @@ rule lapses once used.
 | 22 | `the terrain is the pinned tile set/sets {sets}` | Real terrain (4.3). | 0 | all |
 | 23 | `the horizon at {position} is complete at {angle} in every direction` | A complete profile with that angle at every grid azimuth (4.3). | 0 | all |
 | 24 | `the horizon at {position} is:` | A profile by rows, later rows overriding earlier ones; together they cover every grid azimuth. Columns: `azimuths` (`0°–359.75°`, `80°–100°` or one grid azimuth; clockwise, both included), `angle` (the horizon angle; the lower bound where `upper` is given), `upper` (empty for a complete azimuth, else the upper bound). | 0 | all |
+| 202 | `the sun at the crosshair is at the azimuth {angle} and the geometric elevation {angle}` | A synthetic sun (4.6): from now on the sun position of the selected location at the selected instant (SUN-1) is that azimuth and that geometric elevation h (DOM-20), wherever the crosshair is and whatever the selected time. The app derives from it, as from a computed one, the apparent elevation (DOM-21), the details' azimuth and elevation (SUN-8), the sun line (SUN-9) and the sunshine state at that instant. Sun events, day length, sun periods, the strip and the overlay are computed as usual. It shows from the app's next computation of the sun position: write it before the launch, or follow it with a change of the time or the camera. | 0 | all |
 
 ### 6.4 Location
 
@@ -557,6 +597,10 @@ rule lapses once used.
 | 30 | `the user allows/refuses notifications in the permission dialog` | Android 13 and later (OFF-14, AND-7). | 0 | android |
 | 31 | `the location/notification permission dialog is( not) shown( with the text {text})` | The platform's dialog is open now, on iOS with that purpose text (IOS-4); or it is not. | 0 | all |
 | 32 | `the app is( not) receiving position updates` | The app has, or has not, a running request for positions (LOC-15). | 0 | all |
+| 203 | `the device reports the heading {angle}` | The device's compass heading from now on, 0° = north, clockwise: apps through the platform's heading and orientation sensors; web as `deviceorientationabsolute` and `deviceorientation` events, with `webkitCompassHeading` where the browser has it. Before this step the device reports no heading. | 0 | all |
+| 204 | `the app has( not) asked for location access in the background` | Asked: the app has requested, or declares that it may request, location access beyond while in use (LOC-4): on Android `ACCESS_BACKGROUND_LOCATION` in its manifest or in a request; on iOS the `Always` authorization or the `NSLocationAlwaysAndWhenInUseUsageDescription` key. Not asked: none of these. | 0 | apps |
+| 205 | `the app's request for positions asks for the platform's highest accuracy` | The app has a running request for positions (step 32) at the platform's highest accuracy (LOC-15): Android satellite positioning (the GPS provider, with the network provider where available, or the high-accuracy priority); iOS `kCLLocationAccuracyBest` or `kCLLocationAccuracyBestForNavigation`; web `enableHighAccuracy: true`. | 0 | all |
+| 206 | `the app has taken {count} position/positions( between {instant} and {instant})` | So many positions reached the app's own code from its request for positions and were used by it (4.6), in the scenario or with S in that range, both ends included. A position that the platform withholds under the app's request, or that the app drops on arrival without using it, is not taken (LOC-15: at most one per second). | 0 | all |
 
 ### 6.5 Storage
 
@@ -566,13 +610,15 @@ rule lapses once used.
 | 34 | `the stored settings cannot be read as a whole` | Before the launch (SET-19). | 0 | all |
 | 35 | `the first-run hint has been dismissed` | Before the launch; as the row `First-run hint`, `dismissed` of step 33. | 0 | all |
 | 36 | `the app has saved the answer to {text} for the rounded crosshair {n}, {n}, received {duration} ago, with these places:` | Saved places and a saved answer (SRCH-20), as if Photon had answered the normalized text at that rounded crosshair that long ago; the table as step 18. | 0 | all |
-| 37 | `the device has stored the map/elevation tile {key}( as not published), received {duration} ago( with the header {text})` | A browsed tile or a 404 record (OFF-1), with that header of its answer (NET-7). | 0 | apps |
+| 37 | `the device has stored the map/elevation tile {key}( as not published), received {duration} ago( with the header {text})` | A browsed tile or a 404 record (OFF-1), with that header of its answer (NET-7). It holds what the server would answer for that tile at the launch: an elevation tile drawn from the scenario's terrain (4.3), a map tile as 4.1 or the answer rules given before the launch say. | 0 | apps |
 | 38 | `the device's storage is low/full/sufficient` | Low: the platform's low-storage condition (STORE-4; iOS: under 500 MiB free, IOS-6). Full: no tile can be written (STORE-7). | 0 | apps |
 | 39 | `the device has {n} MiB of free storage` | IOS-6. | 0 | ios |
 | 40 | `the browser refuses storage for the site` | WEB-10, SET-17, e.g. in private browsing. | 0 | web |
 | 41 | `removing {stored} fails` | The next removal of them fails (SRCH-29), or leaves some of them (OFF-24). | 0 | all |
 | 42 | `the user clears the app's data` | While the app is closed. Apps: the app's data deleted in the system settings; web: the site's data cleared. A fresh install. | 0 | all |
 | 43 | `the app's cache is cleared` | By the system or the user (STORE-1). | 0 | apps |
+| 207 | `the browser has cached the map/elevation tile {key}, received {duration} ago( with the header {text})` | Before the launch: the browser's HTTP cache holds the tile's answer from the simulated world, as step 37 says what a stored tile holds (HTTP 200, with that header of its answer, NET-7), received that long before S, as if the website had loaded it then (STORE-6, DOM-10). The web counterpart of step 37; an answer that the cache gives is not in the request log (4.2). | 0 | web |
+| 208 | `the app's stored regions are read only after {duration}` | From now on, each read of the offline regions and their states from the app's storage ends that long (of S) after it starts; until then the app waits for a later instant of S (5.2). For the unknown regions' state of OFF-25. | 0 | apps |
 
 ### 6.6 Device, window and lifecycle
 
@@ -595,7 +641,18 @@ rule lapses once used.
 | 58 | `the app's process ends` | Ended by the platform or the user (OFF-16). | 0 | apps |
 | 59 | `the platform ends the app in the background` | For UI-7 and IOS-9. | 0 | apps |
 | 60 | `the device restarts` | AND-7, OFF-16. | 0 | apps |
-| 61 | `the app's process ends while it stores the map/elevation tile {key}` | STORE-5. | 0 | apps |
+| 61 | `the app's process ends while it stores the map/elevation tile {key}` | Arms the end (STORE-5): the process ends during the app's next write of that tile, after part of it has been written, not at this step. Written before the step that makes the app store the tile (e.g. the launch at a view that needs it); after that step the app is not running. | 0 | apps |
+| 209 | `the app is updated to a newer version` | While the app is closed: a build of the same app with a higher version is installed over it, as an update from the store is; its data are kept (DOM-30, STORE-1). | 0 | apps |
+| 210 | `the display has {n} pixels per pt` | Before the launch: the display's density; the window's size in pt stays (DOM-31). Android: the dp scale, e.g. `2.625`; iOS: only the scale of a simulator that the iOS definitions use (`3` for the default iPhone, `2` for the 820 × 1180 pt iPad, 7.6); web: `devicePixelRatio`. | 0 | all |
+| 211 | `the device runs Android {n}` | Before the launch: the emulator runs that major version of Android, whole, from `10` (API level 29) on (AND-1). | 0 | android |
+| 212 | `the device has no Google Play services` | Before the launch: the emulator's system image has no Google Play services (AND-1, AND-5). | 0 | android |
+| 213 | `the platform refuses the app's data-sync foreground jobs` | From now on the platform refuses to start a foreground job of the data-sync kind for the app, as Android 12 and later do while the app is in the background and Android 15 does once the app's daily time for such jobs is used up (AND-7); the start fails as the platform fails it. | 0 | android |
+| 214 | `the app is shown in Split View at one-third/half/two-thirds of the screen's width` | On the iPad window (820 × 1180 pt, step 44) in its current orientation, the app shares the screen with another app in Split View and takes about that part of its width, at the size that the platform gives it (IOS-1, UI-13); the iOS definitions document the sizes. | σ | ios |
+| 215 | `the app is shown in Slide Over` | On the iPad window, the app floats in Slide Over over another app, at the platform's size (IOS-1). | σ | ios |
+| 216 | `the browser is {text}` | Before the launch: the website runs in that browser engine, in the build that the web definitions pin: `Chromium` (as Chrome and Edge), `Firefox` or `WebKit` (as Safari) (WEB-1). | 0 | web |
+| 217 | `the user's style sheet sets the text spacing of WCAG 1.4.12` | A user style sheet that sets, on every element, the line height to 1.5 times the font size, the spacing after paragraphs to 2 times, the letter spacing to 0.12 times and the word spacing to 0.16 times the font size (UI-47). | 0 | web |
+| 218 | `the app's process ends while it deletes a region` | Arms the end, as step 61 does: the process ends during the app's next deletion of a region (OFF-19), after the region has left the list and before all its data are removed. | 0 | apps |
+| 219 | `the device loses power while the app stores the map/elevation tile {key}` | Arms the power loss, as step 61 does: during the app's next write of that tile (STORE-5) the device loses power, so the app's process ends and what was written but not yet on the storage medium is lost; the device then starts again, as after step 60. | 0 | apps |
 
 ### 6.7 Map gestures
 
@@ -605,16 +662,17 @@ The finger, or the mouse after step 47, acts on the map; the map's content follo
 | --- | --- | --- | --- | --- |
 | 62 | `the user drags the map {n} pt {dir}` | One drag from the crosshair, without a fling. | σ | all |
 | 63 | `the user drags the map from {point} to {point}` | One drag, without a fling. | σ | all |
-| 64 | `the user pans the map to {position}` | As many drags as needed until the map centre is the position (±0.0001°); the zoom stays. | σ | all |
+| 64 | `the user pans the map to {position}` | As many drags as needed until the map centre is the position (±0.0001°); the zoom stays. The definitions drag by fractions of a pt where needed: at map zoom 5 one pt is about 0.02°. | σ | all |
 | 65 | `the user flings the map {dir}` | A fast swipe (at least 2000 pt/s at release); the map moves on and stops by itself. | σ | all |
 | 66 | `the user pinches the map to zoom in/out by {n} level/levels( about {point})` | A pinch of scale 2^n about the point (default: the crosshair). | σ | all |
 | 67 | `the user double-taps the map at {point}` | — | σ | all |
 | 68 | `the user taps the map at {point}` | — | σ | all |
-| 69 | `the user tries to rotate/tilt the map with two fingers` | A two-finger rotation by 45°, or a two-finger vertical drag by 100 pt (MAP-4). | σ | apps |
+| 69 | `the user tries to rotate/tilt the map with two fingers` | A two-finger rotation by 45°, or a two-finger vertical drag by 100 pt (MAP-4); on the web with two touch points of the emulated touch screen. | σ | all |
 | 70 | `the user starts dragging the map at {point}` | Finger down and a first move of 10 pt to the right; the finger stays down. | 0 | web, android |
 | 71 | `the user moves the finger {n} pt {dir}` | While a drag of step 70 or 76 is held. | 0 | web, android |
 | 72 | `the user lifts the finger` | Ends the held drag, without a fling. | σ | web, android |
 | 73 | `the user scrolls the mouse wheel {n} notch/notches forward/backward over {point}` | WEB-11; forward zooms in. A mouse, also without step 47. | σ | web |
+| 220 | `the user tries to rotate/tilt the map with the mouse` | The mouse gestures with which map libraries rotate or tilt a map (MAP-4), each from the crosshair: rotate, a drag of 100 pt to the right with the right button held, then the same with the left button and Ctrl held; tilt, a drag of 100 pt up with the right button held, then the same with the left button and Ctrl held. A mouse, also without step 47. | σ | web |
 
 ### 6.8 Time tape
 
@@ -630,27 +688,28 @@ The finger, or the mouse after step 47, acts on the map; the map's content follo
 
 | # | Pattern | Meaning | S | On |
 | --- | --- | --- | --- | --- |
-| 79 | `the user taps {target}( in {target})` | A tap on the element (on a link in a line, on the link's text); the second target narrows where the first is looked for. Scrolls it into view first where needed. | 0; σ for `#location-button` and a search result (`#search-result-<n>` or a part of it) | all |
+| 79 | `the user taps {target}( in {target})` | A tap on the element (on a link in a line, on the link's text); the second target narrows where the first is looked for. Scrolls it into view first only when no part of it can be tapped where it is, by the least scrolling that makes it tappable; an element that can be tapped is tapped without scrolling. | 0; σ for `#location-button` and a search result (`#search-result-<n>` or a part of it) | all |
 | 80 | `the user drags {target} {n} pt {dir}` | One drag that starts at the element's centre, e.g. inside the panel (UI-11). | σ | all |
 | 81 | `the user goes back` | The platform's back (UI-2): Android's back, on iOS the swipe from the left edge of a page, on the web the browser's back button. | 0 | all |
 | 82 | `the user taps outside the dialog` | Closes a dialog where the platform allows it (IOS-8). | 0 | all |
 | 83 | `the user dismisses {target}` | Swipes a transient notice away, as the platform offers (LOC-8). | 0 | apps |
 | 84 | `the user types {text}( in {target})` | Into the focused field (or the target, focused first), one character at a time, each a change of the text (SRCH-5), all at the current S. | 0 | all |
 | 85 | `the user replaces the text of {target} with {text}` | One change of the whole text. | 0 | all |
-| 86 | `the user presses {text}( on {target})` | A key, on the focused element or on the target (focused first): `Tab`, `Shift+Tab`, `Enter`, `Space`, `Escape`, `Backspace`, `ArrowLeft`, `ArrowRight`, `ArrowUp`, `ArrowDown`, `+`, `=` or `-`. | 0; σ on `#map` | web |
+| 86 | `the user presses {text}( on {target})` | A key, on the focused element or on the target (focused first): `Tab`, `Shift+Tab`, `Enter`, `Space`, `Escape`, `Backspace`, `ArrowLeft`, `ArrowRight`, `ArrowUp`, `ArrowDown`, `+`, `=` or `-`. Apps: on a hardware keyboard attached to the device (iOS: with Full Keyboard Access on), as the platform delivers the key. | 0; σ on `#map` | all |
 | 87 | `the user performs the accessibility action {text} on {target}` | E.g. `Zoom in` on `#map`, `Later` on `#time-tape` (UI-46, TIME-12), as the platform's screen reader performs it; on the web, the key that UI-46 names. | 0; σ on `#map` | all |
 | 88 | `the user turns {target} on/off` | Taps the switch unless it is already in that state. | 0 | all |
 | 89 | `the user moves the slider {target} to {text}` | Drags it to the stop whose value text is the text, and lets go. | 0 | all |
 | 90 | `the user moves the slider {target} to {text} without letting go` | — | 0 | web, android |
 | 91 | `the user lets go of the slider` | — | 0 | web, android |
 | 92 | `the user picks {date} in the date dialog` | Sets the open date dialog's value, without confirming. | 0 | all |
-| 93 | `the user picks {time} in the clock dialog` | `HH:MM`, without confirming. | 0 | all |
+| 93 | `the user picks {clock} in the clock dialog` | Sets the open clock dialog's hour and minute, without confirming. | 0 | all |
 | 94 | `the user searches for {text}` | Taps `#coordinates-label`, types the text (step 84), then 1 s passes. | +1 s | all |
 | 95 | `the user selects the date {date}` | Taps `#date-button`, picks the date, taps `#date-dialog-ok`. | 0 | all |
-| 96 | `the user selects the time {time}` | Taps `#selected-time`, picks the time, taps `#time-dialog-ok`. | 0 | all |
+| 96 | `the user selects the time {clock}` | Taps `#selected-time`, picks the time (step 93), taps `#time-dialog-ok`. | 0 | all |
 | 97 | `the user chooses {text} for {text}` | On the Settings page: taps the choice entry whose label is the second text, then the option that is the first (SET-3). | 0 | all |
 | 98 | `the user scrolls {target} up/down by {n} pt` | Scrolls the scrolling element. | 0 | all |
 | 99 | `the user scrolls {target} until {target} is in view` | — | 0 | all |
+| 221 | `the text/bounds of {target} is/are noted as {label}` | Records, under that name for the rest of the scenario, the element's visible text (3.4) or its visible bounds (6.11), for steps 222 and 226. | 0 | all |
 
 ### 6.10 Element checks
 
@@ -659,20 +718,20 @@ The finger, or the mouse after step 47, acts on the map; the map's content follo
 | 100 | `{target} is( not) shown` | Shown: on the current screen and not hidden; it may lie in a part of a scrolling element that is scrolled out of view. Not shown: absent or hidden. | 0 | all |
 | 101 | `{target} is fully visible` | Shown, entirely inside the window and the visible part of its scrolling element, and not covered by another element. | 0 | all |
 | 102 | `{target} shows {text}( {text-tolerance})` | Its visible text (3.4) equals the text; with a tolerance, each `HH:mm` time or each number may differ by that much, and all else is equal. | 0 | all |
-| 103 | `{target} shows {text} where:` | The text is a pattern whose placeholders `<name>` stand for values, and the visible text matches it. Columns: `placeholder` (the name), `value` (the expected value, or `any time`, `any number`, `any whole number`, `any duration`, `any text`), `tolerance` (optional: `±1 min`, `±2 %`). A placeholder not in the table, other than those of `{text}`, matches any text. | 0 | all |
+| 103 | `{target} shows {text} where:` | The text is a pattern whose placeholders `<name>` stand for values, and the visible text matches it. Columns: `placeholder` (the name), `value` (the expected value; `at least {n}` or `at most {n}` for a number; or `any time`, `any number`, `any whole number`, `any duration`, `any text`), `tolerance` (optional: `±{n} min` for a time, `±{n}` for a number in its own unit, e.g. the minutes of `<m> min`, `±{n} %` of the expected value). A placeholder not in the table, other than those of `{text}`, matches any text. | 0 | all |
 | 104 | `{target} shows the lines:` | Its separate lines of text (values on lines of their own, as in the debug box), in order and no others, equal the rows of the column `line`; `<name>` in a row matches any text. | 0 | all |
-| 105 | `{target} wraps into the lines:` | Its text as drawn breaks into exactly the rows of the column `line`, in order, white space at the breaks left out. | 0 | web, android |
+| 105 | `{target} wraps into the lines( {text-tolerance}):` | Its text as drawn breaks into exactly the rows of the column `line`, in order, white space at the breaks left out; with a tolerance, each row is compared as step 102 compares a text. | 0 | web, android |
 | 106 | `{target} is enabled/disabled` | — | 0 | all |
 | 107 | `{target} is( not) selected` | A toggle segment, or an option marked in a choice dialog. | 0 | all |
 | 108 | `{target} is on/off` | A switch. | 0 | all |
 | 109 | `{target} has the keyboard focus` | — | 0 | all |
 | 110 | `the search results are:` | `#search-result-1` onwards hold exactly the rows, in order. Columns, any of: `title`, `line`, `distance`, compared with the parts `-title`, `-line` and `-distance` (UI-49). | 0 | all |
-| 111 | `the address {text} is opened outside the app` | The device's browser was asked to open it (web: in a new tab), and the app's screen stays as it was. | 0 | all |
+| 111 | `the address {text} is opened outside the app` | The device's browser was asked to open it (web: in a new tab), and the app's screen stays as it was. The two addresses are compared as the URL standard (WHATWG) writes them out after parsing, which browsers and the platforms do to a link's address: so `https://opentopomap.org` and `https://opentopomap.org/` are the same address. Nothing else is normalised. | 0 | all |
 | 112 | `no address has been opened outside the app` | — | 0 | all |
 | 113 | `the system settings are opened at {settings-page}` | LOC-5, LOC-9, LOC-10. | 0 | apps |
 | 114 | `the choice dialog {text} lists the options {text-list}, with {text} marked` | `#choice-dialog` is open, titled with the first text, with exactly these options in this order, only that one marked. | 0 | all |
 | 115 | `the date dialog is open at {date}` | `#date-dialog` is open with that date selected. | 0 | all |
-| 116 | `the clock dialog is open at {time}` | `#time-dialog` is open with that hour and minute, in 24-hour form. | 0 | all |
+| 116 | `the clock dialog is open at {clock}` | `#time-dialog` is open with that hour and minute, shown as a 24-hour clock whatever the device's clock setting: its hours run from 0 to 23 and it offers no AM/PM choice (TIME-7). | 0 | all |
 | 117 | `the date dialog offers the dates from {date} to {date}` | At least that range can be picked (TIME-5). | 0 | all |
 | 118 | `no dialog is shown` | No dialog of the app or the platform is open. | 0 | all |
 | 119 | `the on-screen keyboard is( not) shown` | — | 0 | apps |
@@ -680,6 +739,10 @@ The finger, or the mouse after step 47, acts on the map; the map's content follo
 | 121 | `the browser's address is the same as at the launch` | WEB-9. | 0 | web |
 | 122 | `the page's robots directive is {text}` | WEB-2, e.g. `noindex, nofollow`. | 0 | web |
 | 123 | `the website's file {text} has the lines:` | The file at that path from the website's root, e.g. `robots.txt`, has exactly the rows of the column `line` (WEB-2). | 0 | web |
+| 222 | `{target} shows the text noted as {label}` | Its visible text equals the text noted under that name (step 221). | 0 | all |
+| 223 | `{target} is( not) underlined` | Underlined: every character of its visible text is drawn with an underline, as a link in a line is. Not underlined: none is. | 0 | all |
+| 224 | `{target} is the HTML element {text}` | The element with that test id, or where the test id sits on a wrapper the one element inside it that the user operates, is that HTML element, by its lower-case tag name: e.g. `button`, `a`, `input`, `dialog` (WEB-11). | 0 | web |
+| 225 | `the debug box's {text} line counts {count} network/storage/memory tile/tiles` | The debug box's line that starts with that label (DEBUG-5: `Grid tiles`, `Horizon tiles`) gives so many tiles that came from the network, from storage on the device or from memory. The definitions read the line in the implementation's own format of DEBUG-5, which they document; a source that the line does not give counts as 0. | 0 | all |
 
 ### 6.11 Layout and drawing checks
 
@@ -698,17 +761,27 @@ tolerance is given (DOM-35).
 | 127 | `{target} is at least {n} × {n} pt to touch` | Its touch target (UI-45). | 0 | all |
 | 128 | `the compact/wide layout is shown` | Compact: `#sun-panel` spans the window's full width and reaches its bottom edge. Wide: `#sun-panel` lies left of the crosshair's box and `#overlay-toggle` right of it (UI-13). | 0 | all |
 | 129 | `the floating elements are at least {n} pt apart and do not overlap` | Every pair of shown floating elements, by visible bounds; and their touch targets do not overlap. | 0 | all |
-| 130 | `every floating element lies inside the safe area, at least {n} pt from its edges` | Visible bounds; touch targets inside the safe area (UI-10). | 0 | all |
+| 130 | `every floating element lies inside the safe area, at least {n} pt from its edges` | Visible bounds; touch targets inside the safe area (UI-10). UI-10's exception: in the compact layout the information panel's background may reach the window's bottom and side edges, so `#sun-panel` counts there by the bounds of its content. | 0 | all |
 | 131 | `no floating element lies within {n} pt of the crosshair's box` | UI-23. | 0 | all |
 | 132 | `no text on the screen is truncated or cut off` | Every text of the current screen is shown whole, apart from the debug box's lower lines (UI-21, UI-23). | 0 | web, android |
 | 133 | `the content of {target} does( not) scroll` | Its content is taller than its visible part, or fits. | 0 | all |
+| 250 | `{target} can/cannot be scrolled` | A drag on it, the mouse wheel over it or the platform's scroll action moves its content; or none does, so content that does not fit stays cut off (UI-21). | 0 | all |
 | 134 | `{target} is scrolled by {n} pt( {tolerance})` | Its scroll offset from the top. | 0 | all |
 | 135 | `the pixel at {point} is {colour}( {tolerance})` | The colour drawn there; exact unless a tolerance is given. | 0 | all |
 | 136 | `the background/foreground of {target} is {colour}` | Background: the colour of most of the element's pixels. Foreground: the colour of most of its other pixels (text, icons), ±8 per channel. | 0 | all |
 | 137 | `the contrast of the foreground of {target} against its background is at least {n}:1` | The WCAG 2 ratio of the two colours of step 136 (UI-53). | 0 | all |
 | 138 | `the text of {target} is set in {text}( at least {n} pt)` | Its typeface family, and its size at least that (UI-36). | 0 | web, android |
 | 139 | `{target} shows the symbol {text}` | The exposed symbol name (UI-37, UI-54), e.g. `my_location`. | 0 | all |
-| 140 | `{target} shows a focus ring at least {n} pt thick with a contrast of at least {n}:1` | The ring's pixels against the same pixels unfocused (UI-38). | 0 | web |
+| 140 | `{target} shows a focus ring at least {n} pt thick with a contrast of at least {n}:1` | The ring's pixels against the same pixels unfocused (UI-38). | 0 | all |
+| 226 | `{target} has the bounds noted as {label}( {tolerance})` | Its visible bounds equal those noted under that name (step 221), each edge within ±0.5 pt or the tolerance. | 0 | all |
+| 227 | `{target} is {n} pt wide/tall or more/less` | Its visible width, or height, is at least (`or more`) or at most (`or less`) that. | 0 | all |
+| 228 | `{target} and {target} are equally wide/tall` | Their visible widths, or heights, are equal. | 0 | all |
+| 229 | `the touch targets of {target-list} do not overlap` | No two of the elements' touch targets (UI-45) share a point. | 0 | all |
+| 230 | `the hatching around {point} is {colour}( {tolerance}) on {colour}` | The pixels of the 16 × 16 pt square centred on the point, as far as it lies inside the element drawn there (the overlay, the tape's strip, or a legend swatch less its rounded corners; on the map without the pixels that 6.12 leaves out): each is within the tolerance (default ±8 per channel) of the first colour, a stripe, or within ±8 of the second, the ground; together they form stripes rising to the right (from lower left to upper right), each narrower than the gaps beside it, with at least one stripe and one gap (UI-35). | 0 | all |
+| 231 | `the text of {target} is set at the same size as the text of {target}` | Their font sizes are equal (UI-36). | 0 | web, android |
+| 232 | `the bundled typeface {text} has a glyph for every character of {text}` | The font files of that family that the implementation ships (UI-36) map every character of the second text to a glyph of their own, so that no fallback font draws it. | 0 | all |
+| 233 | `every icon on the screen is a {text} symbol of one weight and style` | Every icon of the app's own surfaces on the current screen (UI-37) is drawn from that symbol font, all of them with the same weight, fill, grade and optical size. | 0 | web, android |
+| 234 | `the system bars' icons are dark/light` | The icons that the platform draws over the app in its status bar and navigation bar (UI-32): Android the light-bars appearance (dark icons) or not; iOS the status bar style with dark content, or light content. | 0 | apps |
 
 ### 6.12 Map, overlay, sun line, strip and position
 
@@ -724,6 +797,7 @@ floating element, are left out (UI-23).
 | 141 | `the map centre is {position}( {tolerance})` | The camera's centre; default ±0.0001°. | 0 | all |
 | 142 | `the map zoom is {zoom}( {tolerance})` | The camera's zoom (DOM-5); default ±0.01. | 0 | all |
 | 143 | `the map is north-up and flat` | Bearing 0° and tilt 0° (MAP-4). | 0 | all |
+| 247 | `the map centre's latitude is between {angle} and {angle}` | The camera's centre has a latitude in that range, both ends included, whatever its longitude (DOM-2). | 0 | all |
 | 144 | `the overlay shows sun/shade/unknown around {point}` | Every counted pixel of the 16 × 16 pt square centred on the point is of that class. | 0 | all |
 | 145 | `the overlay shows sun/shade/unknown in the whole visible area` | Every counted pixel of the map is of that class. | 0 | all |
 | 146 | `the map shows no pixel of the colour {colour}` | No counted pixel of the map is within ±8 per channel of it, e.g. Fog #E1E6EB for a blank tile (MAP-11). | 0 | all |
@@ -736,6 +810,7 @@ floating element, are left out (UI-23).
 | 153 | `the first/last strip step that is not {state} is between {time} and {time}` | The step's start lies in that range, both ends included (TIME-14). | 0 | all |
 | 154 | `the strip has {n} steps of {duration}` | The selected day's steps (DOM-19, REF-22). | 0 | all |
 | 155 | `the time under the needle is {time}` | The exact time at the needle (TIME-11), seconds allowed. | 0 | all |
+| 249 | `the selected time took every step that the last fling passed` | During the last fling of the time tape (step 77) the selected time changed step by step (4.6): in order, it took every step of the selected day from the step selected when the fling began to the step on which the needle stopped, none skipped (TIME-10). | 0 | all |
 | 156 | `the time tape's hour labels are {text}` | The labels over the whole selected day, in order, separated by one space (TIME-9). | 0 | all |
 | 157 | `the position dot is fresh/old at {position}( {tolerance})` | `#position-dot` is shown there (default ±0.0001°) with that exposed state (UI-54). | 0 | all |
 | 158 | `the accuracy circle has a radius of {distance}( {tolerance})` | `#position-accuracy`, measured on the ground; default ±10 % (LOC-11). | 0 | all |
@@ -743,6 +818,14 @@ floating element, are left out (UI-23).
 | 160 | `the location button's icon is pulsing/dimmed/steady` | Its exposed state (UI-54). | 0 | all |
 | 161 | `the app does( not) keep the screen on` | Apps: the screen timeout is held off; web: a screen wake lock is held (SET-7). | 0 | all |
 | 162 | `the app is( not) in the foreground` | Not in the foreground: the app has been left, e.g. by the platform's back on the map screen (UI-2); web: the page is hidden or another page is shown. | 0 | all |
+| 235 | `the position dot shows no direction` | `#position-dot` is shown, and what is drawn within 48 pt of its centre is the same (±8 per channel) as at the end of the last step that reported a position (step 27): a heading reported since (step 203) has changed nothing there, so no arrow, cone or compass shows it (LOC-11). | 0 | all |
+| 236 | `the needle is on a step` | The time under the needle (step 155) is exactly the time of one of the selected day's steps (DOM-19, TIME-8). | 0 | all |
+| 237 | `the state badge is {state}` | The exposed state of `#sun-state` (UI-54). | 0 | all |
+| 238 | `the map has drawn no frame with another camera since the launch/return` | Every frame that the map has drawn since the app's last launch, or since the start of the map screen's last return from a page (the tap or back that left the page), shows the camera that the map shows now (centre ±0.0001°, zoom ±0.01, north-up and flat), and it has drawn at least one: no move, animated or not, led there (UI-8, UI-9, SRCH-27). | 0 | all |
+| 239 | `every map frame drawn since {instant} shows only sun, shade and unknown overlay pixels` | In every frame that the map has drawn while S was at or after the instant, every counted pixel (6.12) is sun, shade, or a pixel of the unknown hatching (white, or Hatch over white at the opacity, ±8 per channel): no frame blends two overlays or smooths a cell edge (SHADE-8). | 0 | all |
+| 240 | `the map shows only map tiles of zoom {zooms}, each drawn {n} pt wide( {tolerance})` | Every map tile that the map draws now inside the window has a tile zoom of `{zooms}` and is drawn that wide (default ±0.5 pt), and at least one is drawn (DOM-7). | 0 | all |
+| 241 | `{count} {computation} has/have started( between {instant} and {instant})` | So many computations of that kind (3.3) have started in the scenario, across launches, or with S in that range, both ends included. | 0 | all |
+| 242 | `no Sun & shade step has been computed twice` | Within each launch, no step of a `Sun & shade` day (one visible area, date and resolution: DOM-13, SHADE-13) has been computed again after a computation of it had ended; a computation abandoned before its end does not count (SHADE-13, IOS-7). | 0 | all |
 
 ### 6.13 Request checks
 
@@ -764,6 +847,7 @@ Counts and times come from the request log (4.2) of the whole scenario, across l
 | 174 | `at most {n} requests to {server} were in progress at the same time` | In the whole scenario (NET-5, 5.4). | 0 | all |
 | 175 | `at most {n} requests to {server} were sent in any {duration} window` | Within each launch (web: each page load, WEB-22). | 0 | all |
 | 176 | `no request contained the coordinates of {position}` | No address, header or body holds its latitude or its longitude written with 2 or more decimals (PRIV-2). | 0 | all |
+| 243 | `every request to the website's origin was for one of its built files` | Every request that the page sent to its own origin (4.2) was a `GET` of a file of the website's build output: none sent the page's data to the origin or asked it to compute anything (WEB-2). | 0 | web |
 
 ### 6.14 Stored data and the installed app
 
@@ -773,10 +857,13 @@ Counts and times come from the request log (4.2) of the whole scenario, across l
 | 178 | `the stored map/elevation tiles take {n} MiB( {tolerance})` | The sum of their data (STORE-3). | 0 | apps |
 | 179 | `the app has saved {count} place/places( titled {text})` | Saved places (SRCH-20), or those with that title. | 0 | all |
 | 180 | `the app has( not) saved an answer to {text}` | A saved answer for that normalized text. | 0 | all |
+| 248 | `{count} stored map/elevation tile/tiles has/have been read( between {instant} and {instant})` | So many reads of kept tiles (OFF-1) from the device's storage, each read of a tile counted, in the scenario or with S in that range, both ends included; a tile that the app holds in memory is not read from storage (HOR-10). | 0 | apps |
 | 181 | `a progress notification shows the title {text} and the progress {text}( in the channel {text})` | OFF-14, AND-7. | 0 | android |
-| 182 | `no progress notification is shown` | — | 0 | android |
+| 182 | `no progress notification is shown` | Android: no notification of the app with a progress is shown; iOS: the app shows no notification (IOS-5). | 0 | apps |
 | 183 | `the installed app's {identity} is {text}` | AND-2, IOS-2. | 0 | apps |
 | 184 | `the app uses only the platform permissions:` | Column `permission`, by the platform's names (AND-4). | 0 | android |
+| 244 | `the progress notification is ongoing and silent` | The progress notification of step 181 is ongoing (the user cannot swipe it away) and silent: it makes no sound or vibration and does not pop up, in a channel without sound (OFF-14). | 0 | android |
+| 245 | `the app runs a foreground job of the data-sync kind` | The app runs a foreground service of the type `dataSync` (AND-7). | 0 | android |
 
 ### 6.15 Accessibility checks
 
@@ -788,6 +875,7 @@ Counts and times come from the request log (4.2) of the whole scenario, across l
 | 188 | `{target} offers the accessibility actions {text-list}` | E.g. `Earlier` and `Later`; `Zoom in` and `Zoom out`. | 0 | all |
 | 189 | `{target} is not announced` | Hidden from screen readers (UI-46). | 0 | all |
 | 190 | `{target} is announced politely when it changes` | A polite status message that does not move the focus (UI-46). | 0 | web, android |
+| 246 | `{target} is not announced when it changes` | A change of its text is no live region, status message or announcement: a screen reader reads it only when the user moves to it (UI-46). | 0 | web, android |
 | 191 | `the screen reader reads {target-list} in this order` | — | 0 | all |
 | 192 | `{target} names the key shortcuts {text}` | WEB-11, UI-46, e.g. `+ -`. | 0 | web |
 | 193 | `{target} can be reached with the Tab key` | Pressing Tab from the start of the page reaches it (WEB-11). | 0 | web |
@@ -922,6 +1010,11 @@ writer then completes the scenario. A manual check is no substitute for a missin
 - **Native dialogs** may write `OK` and `Cancel` in the platform's letter case: a text target there
   ignores case; step 102 does not.
 - **Placeholders.** Write `Sunshine <version>`, never a version number.
+- **Clock readings.** The clock dialog's steps (93, 96, 116) take a `{clock}`, which may be skipped
+  or repeated on the selected date; every other time is a `{time}` that names one instant.
+- **Counting computations.** The `Sun & shade` day goes on in the background after each change
+  (SHADE-12): a count of step 241 that should be `no` starts its range after that work has ended,
+  or after the change that must start none.
 
 ## 8 Complete examples
 
@@ -933,7 +1026,7 @@ These scenarios pass strict validation in a capability file (2.8).
 - GIVEN the app is launched showing 46.6863° N, 7.8632° E at map zoom 12
 - WHEN the user double-taps the map at 100 pt right of the crosshair
 - THEN the map zoom is 13 (±0.01)
-- AND the map centre is 46.6863° N, 7.8718° E (±0.0001°)
+- AND the map centre is 46.6863° N, 7.871783° E (±0.0002°)
 
 #### Scenario: The search request carries the normalized text and the rounded crosshair
 @android @ios @web
@@ -1047,3 +1140,4 @@ versions; scenarios never refer to them, only to the patterns.
 | Version | Date | Change |
 | --- | --- | --- |
 | 1.0 | 2026-12-10 | First version, for web generation 2: the scenario format, the simulated world and time, and 201 steps. |
+| 1.1 | 2026-12-10 | The steps that the writers and the checkers missed (7.5): steps 202 to 250, in the tables of their subjects; the type `{clock}`, now taken by steps 93, 96 and 116, and the enumeration `{computation}`; steps 69, 86 and 140 on every platform and step 182 on the apps; step 105 with a tolerance; new points beside the time tape's needle (3.5); step 130 with UI-10's exception; the double-tap example of section 8 with the restore of MAP-5; settled: an empty field's visible text and the joining of inline links (3.4), step 64's sub-point drags, the address comparison of step 111, the armed end of step 61, step 79's scrolling, `an adjustable control` on the web, the value and tolerance cells of step 103 and the 24-hour clock of step 116; what the definitions need (4.6, items 7 to 12); the radius of a stated horizon (4.3) and what a stored tile holds (step 37). |

@@ -195,6 +195,18 @@ The link entry `Custom resolution` MUST show its label with a forward chevron at
 - AND `#about-icons` lies above `#about-font`
 - AND `#about-licence` is announced as a link
 
+#### Scenario: About lines that open a link are underlined and the others are not
+@android @ios @web
+- GIVEN the app is launched
+- WHEN the user taps `#settings-button`
+- THEN `#about-licence` is underlined
+- AND `#about-map-attribution` is underlined
+- AND `#about-elevation-attribution` is underlined
+- AND `#about-search-attribution` is underlined
+- AND `#about-version` is not underlined
+- AND `#about-icons` is not underlined
+- AND `#about-font` is not underlined
+
 ### Requirement: UI-28 Choice dialog
 The choice dialog of a choice entry (SET-3) MUST be titled with the entry's label and list one row per option, each with the option's text and the platform's mark of a single choice (a radio button on Android and the web, a checkmark on iOS), the selected option marked. Its dismiss button MUST read `Cancel` and change nothing; otherwise the dialog follows the platform's dialogs (UI-38).
 
@@ -494,6 +506,17 @@ Below the top bar, within the page's content width (UI-26), the Search page MUST
 - AND the app is launched showing Interlaken at map zoom 12
 - WHEN the user searches for `eig`
 - THEN `#search-back` lies left of `#search-result-1` at least 150 pt apart
+
+#### Scenario: The attribution line's links are underlined
+@android @ios @web
+- GIVEN every search is answered with these places:
+  | osm       | lat        | lon       | key     | value | name  | city        | state      | countrycode |
+  | N31664302 | 46.5776321 | 8.0054694 | natural | peak  | Eiger | Grindelwald | Bern/Berne | CH          |
+- AND the app is launched showing Interlaken at map zoom 12
+- WHEN the user searches for `eig`
+- THEN `#search-attribution` shows `Search: Photon by komoot, © OpenStreetMap contributors`
+- AND `Photon` is underlined
+- AND `OpenStreetMap` is underlined
 
 ### Requirement: UI-31 Search page – result entries
 Each result entry MUST be a full-width row with, at its left, the title over the second line in secondary text and, at its right end, clear of the texts, the distance in secondary text.

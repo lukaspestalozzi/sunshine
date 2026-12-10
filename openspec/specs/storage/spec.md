@@ -68,6 +68,25 @@ app.
 - AND the device has not stored the elevation tile `12/2137/1445`
 - AND the device has not stored the map tile `13/4274/2891`
 
+#### Scenario: Tiles, saved places and settings survive an app update
+@android @ios
+- GIVEN every search is answered with these places:
+  | osm       | lat        | lon       | key     | value | name  | city        | state      | countrycode |
+  | N31664302 | 46.5776321 | 8.0054694 | natural | peak  | Eiger | Grindelwald | Bern/Berne | CH          |
+- AND the app is launched showing Interlaken at map zoom 12
+- WHEN the user searches for `eiger`
+- AND the user goes back
+- AND the user taps `#settings-button`
+- AND the user chooses `Swiss grid LV95` for `Coordinates`
+- AND the app is closed
+- AND the app is updated to a newer version
+- AND the app is launched
+- THEN the device has stored the elevation tile `12/2137/1445`
+- AND the device has stored the map tile `13/4274/2891`
+- AND the app has saved exactly 1 place titled `Eiger`
+- AND the app has saved an answer to `eiger`
+- AND `#coordinates-text` shows `2'632'479, 1'170'652`
+
 ### Requirement: STORE-2 Limits and defaults (apps only)
 Stored data MUST follow these limits, with the settings' allowed values and defaults of SET-5:
 browsed map tiles up to `Browsed tiles limit`; browsed elevation tiles up to the same
@@ -209,6 +228,17 @@ device.
 - AND the user taps `#settings-offline-maps`
 - THEN `#storage-map` shows `Map tiles: 184 MiB`
 
+#### Scenario: The website shows no size of stored tiles
+@web
+- GIVEN the app is launched showing Interlaken at map zoom 12
+- WHEN the user taps `#settings-button`
+- THEN `#settings-offline-maps` is not shown
+- AND `#setting-browsed-limit` is not shown
+- AND `#setting-browsed-limit-note` is not shown
+- AND `#clear-browsed-button` is not shown
+- AND `#clear-browsed-message` is not shown
+- AND `#settings-section-storage` lies above `#setting-reuse-searches`
+
 ### Requirement: STORE-4 Low device storage (apps only)
 The device's storage MUST count as low by the platform's own low-storage condition (iOS: IOS-6).
 While it is low, region downloads MUST pause, and resume as OFF-16 specifies.
@@ -262,6 +292,18 @@ gone counts as not stored and is fetched again when needed.
 - AND the app is launched showing Interlaken at map zoom 12
 - THEN exactly 2 requests for the map tile `13/4274/2891` have been sent
 - AND the device has stored the map tile `13/4274/2891`
+
+#### Scenario: An elevation tile cut off by a power loss is fetched again
+@android @ios
+- GIVEN the stored settings are:
+  | setting | value    |
+  | Details | expanded |
+- AND the device loses power while the app stores the elevation tile `12/2137/1445`
+- WHEN the app is launched showing Interlaken at map zoom 12
+- AND the app is launched showing Interlaken at map zoom 12
+- THEN `#details-altitude` shows `Altitude 500 m`
+- AND exactly 2 requests for the elevation tile `12/2137/1445` have been sent
+- AND the device has stored the elevation tile `12/2137/1445`
 
 ### Requirement: STORE-6 Website storage
 Web: the website keeps no tiles, regions or tile limits of its own and gives no offline guarantee.

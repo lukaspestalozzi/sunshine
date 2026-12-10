@@ -368,3 +368,27 @@ The horizon MUST NOT be computed again when only the map zoom, the date or the t
   | placeholder | value    |
   | start       | any time |
   | end         | any time |
+
+#### Scenario: Changing only the date, the time or the zoom computes no horizon
+@android @ios @web
+- GIVEN the app is launched showing Interlaken at map zoom 12
+- WHEN 2 s pass
+- AND the user selects the date 2025-06-21
+- AND the user selects the time 15:00
+- AND the user performs the accessibility action `Zoom in` on `#map`
+- AND 2 s pass
+- THEN at least 1 horizon computation has started between 0 s and 1 s
+- AND no horizon computations have started between 3 s and 6 s
+
+#### Scenario: Changing only the date or the time reads no stored elevation tile
+@android @ios
+- GIVEN the app is launched showing Interlaken at map zoom 12
+- AND the app is closed
+- AND the app is launched showing Interlaken at map zoom 12
+- WHEN 2 s pass
+- AND the user selects the date 2025-06-21
+- AND the user selects the time 15:00
+- AND 2 s pass
+- THEN at least 1 stored elevation tile has been read between 1 s and 2 s
+- AND no stored elevation tiles have been read between 4 s and 6 s
+- AND no horizon computations have started between 4 s and 6 s

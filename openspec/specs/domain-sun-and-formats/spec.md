@@ -621,6 +621,15 @@ In the apps, a kept (stored) value MUST be kept in the app's persistent storage 
 - AND the app is launched
 - THEN `#details` is shown
 
+#### Scenario: A stored value survives an app update
+@android @ios
+- GIVEN the app is launched
+- WHEN the user taps `#details-toggle`
+- AND the app is closed
+- AND the app is updated to a newer version
+- AND the app is launched
+- THEN `#details` is shown
+
 ### Requirement: DOM-30 Kept values and launches – stored values on the website
 Web: a kept (stored) value MUST be kept in the browser's storage for the site until the user clears the site's data.
 
@@ -700,6 +709,17 @@ Sizes on screen MUST be given in pt, independent of pixel density: dp on Android
 - AND the user taps `#setting-custom-resolution`
 - THEN `#custom-sun-shade-cell-value` shows `2 pt`
 - AND `#custom-sun-shade-step-value` shows `5 min`
+
+#### Scenario: Sizes on screen do not change with the pixel density
+@android @ios @web
+- GIVEN the display has 3 pixels per pt
+- AND the first-run hint has been dismissed
+- AND the app is launched
+- THEN `#settings-button` is 48 × 48 pt
+- AND `#location-button` is 48 × 48 pt
+- AND `#overlay-toggle` is 48 pt tall or more
+- WHEN the user drags the time tape 70 pt left
+- THEN `#selected-time` shows `13:00`
 
 ### Requirement: DOM-31 Units – other quantities
 Angles MUST be given in degrees, azimuth 0° = north, clockwise; distances and heights in m and km; durations in ms, s, min and h; data sizes in MiB = 1 048 576 bytes (STORE-3), tile sizes as KiB or MB where stated; colours as #RRGGBB when opaque and #AARRGGBB with the alpha first.

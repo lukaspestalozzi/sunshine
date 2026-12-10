@@ -33,6 +33,14 @@ The app MUST always use the light appearance of section 4.4, whatever the device
 - AND the user taps `#coordinates-label`
 - THEN the background of `#search-field` is #EEF1F4
 
+#### Scenario: The system bars' icons stay dark in dark mode
+@android @ios
+- GIVEN the device's dark mode is on
+- AND the app is launched
+- THEN the system bars' icons are dark
+- WHEN the user taps `#settings-button`
+- THEN the system bars' icons are dark
+
 ### Requirement: UI-33 Interface colours
 The app's surfaces, texts, icons and controls MUST use only the colours of UI-33's palette, the tokens from Sun to Stale only as their rows say, so that each keeps its meaning; contrast ratios are WCAG 2 ratios of relative luminance (UI-53). Paper #FFFFFF MUST be every surface: floating elements, the information panel, pages and dialogs. Ink #14202B MUST be used for text and icons, outlines of active controls, the needle, the crosshair and the surface of the offline and transient notices.
 
@@ -204,6 +212,18 @@ The map screen's graphics MUST use these colours: the map background where no ti
 - AND the background of `#legend-unknown-swatch` is #E1E6EB
 - AND the foreground of `#legend-unknown-swatch` is #66717D
 
+#### Scenario: An unknown stripe over a white map pixel at 60 % opacity
+@android @ios @web
+- GIVEN the current time is 2025-12-21 02:00
+- AND every elevation tile is answered with HTTP 500
+- AND the stored settings are:
+  | setting          | value     |
+  | Shade resolution | Fast      |
+  | First-run hint   | dismissed |
+- AND the app is launched showing Interlaken at map zoom 12
+- WHEN the user taps `#overlay-option-sun-shade`
+- THEN the hatching around 100 pt left of the crosshair is #A3AAB1 (±2 per channel) on #FFFFFF
+
 ### Requirement: UI-34 Map and data colours – strip and position
 The tape's strip MUST show sun, terrain shade and night in Sun, Shade and Night, unknown as Hatch stripes on Fog, and not computed yet in Fog. The position dot of a fresh position MUST be a Here disc in a Paper ring, its accuracy circle filled with Here at 12 % opacity (#1FD42A20) with an outline of Here at 40 % opacity (#66D42A20); for an old position (LOC-12) both are drawn the same in Stale (#1F8A949E fill, #668A949E outline).
 
@@ -263,6 +283,16 @@ Wherever the app shows unknown graphically, it MUST use one hatching pattern: di
 - WHEN the user taps `#overlay-option-sun-shade`
 - THEN the overlay shows unknown around 100 pt left of the crosshair
 - AND the overlay shows unknown around 100 pt right of the crosshair
+
+#### Scenario: The strip's unknown steps and the legend's swatch carry Hatch stripes on Fog
+@android @ios @web
+- GIVEN every elevation tile is answered with HTTP 500
+- AND the first-run hint has been dismissed
+- AND the app is launched showing Interlaken at map zoom 12
+- THEN the strip steps from 12:20 to 12:40 are unknown
+- AND the hatching around the time tape at 12:30 is #66717D on #E1E6EB
+- WHEN the user taps `#overlay-option-sun-shade`
+- THEN the hatching around the centre of `#legend-unknown-swatch` is #66717D on #E1E6EB
 
 ### Requirement: UI-35 Unknown hatching – distinguishable from shade
 Unknown MUST be clearly distinguishable from shade at every map zoom: every unknown area of at least 16 × 16 pt MUST show both stripes and gaps.
@@ -384,6 +414,20 @@ Texts MUST use a few sizes in a clear hierarchy: page titles, the headline, head
 - WHEN the user inspects the map screen, the Settings page and the Search page with results of `eiger`
 - THEN no text of the app's own surfaces is smaller than 12 pt, entry labels, About lines, result titles and the search field are at least 16 pt, and each role (titles, headline, headings, body, secondary text) has one size throughout
 
+#### Scenario: Texts of one role have one size
+@android @web
+- GIVEN every search is answered with these places:
+  | osm       | lat        | lon       | key     | value | name  | city        | state      | countrycode |
+  | N31664302 | 46.5776321 | 8.0054694 | natural | peak  | Eiger | Grindelwald | Bern/Berne | CH          |
+- AND the app is launched showing Interlaken at map zoom 12
+- WHEN the user searches for `eiger`
+- THEN the text of `#search-result-1-line` is set at the same size as the text of `#search-result-1-distance`
+- WHEN the user taps `#search-back`
+- AND the user taps `#settings-button`
+- AND the user taps `#clear-saved-button`
+- THEN the text of `#clear-saved-message` is set at the same size as the text of `#setting-reuse-searches-note`
+- AND the text of `#about-version` is set at the same size as the text of `#about-font`
+
 ### Requirement: UI-36 Typography – characters
 The bundled font files MUST include every character the texts of this specification use, among them − U+2212, … U+2026, · U+00B7, © U+00A9, ° U+00B0, ’ U+2019, – U+2013 and × U+00D7; font subsets that omit some of them MUST NOT be used. Where the typeface lacks a character, the platform's fallback font draws it at the same size, and the text itself MUST NOT be altered.
 
@@ -429,6 +473,12 @@ The bundled font files MUST include every character the texts of this specificat
   | Reused <r> %                 |
   | Cache <k>                    |
 
+#### Scenario: The bundled typefaces have a glyph for each special character
+@android @ios @web
+- GIVEN the app is launched
+- THEN the bundled typeface `Atkinson Hyperlegible Next` has a glyph for every character of `−…·©°’–×`
+- AND the bundled typeface `Atkinson Hyperlegible Mono` has a glyph for every character of `–×…`
+
 ### Requirement: UI-37 Icons
 Every icon on the app's own surfaces MUST be a Material Symbols Rounded symbol, shipped with each implementation, in one weight and style throughout, each symbol chosen to match its function; native controls and dialogs of the platform keep their own symbols (UI-38). The icons are credited in the About section (ABOUT-2). Icons MUST be Ink; on a Sun fill Ink, and on a Shade, Night or Ink fill Paper.
 
@@ -447,6 +497,13 @@ Every icon on the app's own surfaces MUST be a Material Symbols Rounded symbol, 
 - GIVEN the app is launched
 - WHEN the user taps `#settings-button`
 - THEN `#about-icons` shows `Icons: Material Symbols (Apache License 2.0)`
+
+#### Scenario: The map screen's icons are Material Symbols Rounded of one weight and style
+@android @web
+- GIVEN the first-run hint has been dismissed
+- AND the app is launched
+- WHEN 5 s pass
+- THEN every icon on the screen is a `Material Symbols Rounded` symbol of one weight and style
 
 ### Requirement: UI-37 Icons – fixed symbols
 The Settings button MUST show the symbol `settings`, the location button `location_searching` while idle or waiting and `my_location` while ready, and the attribution button `info`. The overlay toggle MUST have text labels and no icons. While waiting, the location button's icon pulses (LOC-2, UI-52).
@@ -562,6 +619,14 @@ The overlay toggle MUST be one row of two segments of equal width, as wide as it
 - THEN `#overlay-option-sun-shade` shows `Sun & shade`
 - AND no text on the screen is truncated or cut off
 
+#### Scenario: The toggle's two segments are equally wide
+@android @ios @web
+- GIVEN the first-run hint has been dismissed
+- AND the app is launched
+- THEN `#overlay-option-off` and `#overlay-option-sun-shade` are equally wide
+- WHEN the user taps `#overlay-option-sun-shade`
+- THEN `#overlay-option-off` and `#overlay-option-sun-shade` are equally wide
+
 ### Requirement: UI-38 Controls and platform conventions – buttons
 Primary buttons (`Download visible area`, `Got it`) MUST be Sun with Ink text; other buttons (`Now`, `Clear browsed tiles`, `Clear saved places`) visibly buttons, less prominent than primary buttons; text buttons of dialogs and notices (`Cancel`, `OK`, `Delete`, `Settings`) Ink in dialogs, `Delete` in Here, Sun on a transient notice; disabled buttons visibly dimmed, their text at UI-53's contrast; and switches, radio buttons and sliders on or selected in Ink or Sun.
 
@@ -647,6 +712,14 @@ The element that has the keyboard focus MUST show a ring around it, at least 2 p
 - THEN `#debug-switch-timings` is on
 - AND `#debug-switch-timings` has the keyboard focus
 - AND `#debug-switch-timings` shows a focus ring at least 2 pt thick with a contrast of at least 3:1
+
+#### Scenario: A button focused from a hardware keyboard shows a focus ring in the apps
+@android @ios
+- GIVEN the first-run hint has been dismissed
+- AND the app is launched
+- WHEN the user presses `Space` on `#now-button`
+- THEN `#now-button` has the keyboard focus
+- AND `#now-button` shows a focus ring at least 2 pt thick with a contrast of at least 3:1
 
 ### Requirement: UI-52 Motion and reduced motion
 The app MUST move things on the screen only in answer to an action of the user, and only these: the details expanding and collapsing (SUN-7); the camera's move of a tap to centre (MAP-8); a double-tap zoom, one level about the tapped point (MAP-1), and on the website a wheel zoom (WEB-11); page transitions (UI-9); the location button's waiting pulse (UI-37). Each of these motions except the pulse MUST end within 300 ms of its start.

@@ -850,6 +850,22 @@ Android: While any region downloads, and only then, an ongoing, silent progress 
   | p           | any whole number |           |
 - AND no progress notification is shown
 
+#### Scenario: The progress notification is ongoing and silent
+@android
+- GIVEN the horizon at Interlaken is complete at 0° in every direction
+- AND the device has stored the elevation tile `10/529/361`, received 1 day ago
+- AND the device has stored the elevation tile `10/539/361`, received 1 day ago
+- AND the app is launched showing Interlaken at map zoom 17
+- WHEN the user taps `#settings-button`
+- AND the user taps `#settings-offline-maps`
+- AND every map tile is not answered
+- AND every elevation tile is not answered
+- AND the user taps `#download-button`
+- AND the user allows notifications in the permission dialog
+- AND 5 s pass
+- THEN a progress notification shows the title `Downloading offline map` and the progress `3 %`
+- AND the progress notification is ongoing and silent
+
 ### Requirement: OFF-14 Background download (apps only) – no notification on iOS
 iOS: The app MUST show no notification during a download and MUST ask for no permission for it (IOS-5).
 
@@ -863,6 +879,20 @@ iOS: The app MUST show no notification during a download and MUST ask for no per
 - AND `#region-1-status` shows `Downloading <p> %` where:
   | placeholder | value            | tolerance |
   | p           | any whole number |           |
+
+#### Scenario: The iOS app shows no notification while a region downloads
+@ios
+- GIVEN the app is launched showing Interlaken at map zoom 17
+- WHEN the user taps `#settings-button`
+- AND the user taps `#settings-offline-maps`
+- AND every map tile is not answered
+- AND the user taps `#download-button`
+- AND 5 s pass
+- THEN the notification permission dialog is not shown
+- AND no progress notification is shown
+- AND `#region-1-status` shows `Downloading <p> %` where:
+  | placeholder | value            |
+  | p           | any whole number |
 
 ### Requirement: OFF-15 Progress (apps only)
 A region's progress MUST be the number of its tiles that are stored or known missing, divided by the number of its tiles, map and elevation together, in percent, rounded down; 0 % before the number of tiles is known. It MUST show 100 % only when the region is complete. The region list and the notification MUST show the same progress.
@@ -1585,6 +1615,41 @@ Tapping a region's delete button MUST open a confirmation dialog reading `Delete
 - THEN `#region-1` is not shown
 - AND `#no-regions` shows `No offline regions yet`
 
+#### Scenario: A deletion cut off by the end of the process is completed at the next start on Android
+@android
+- GIVEN the horizon at Interlaken is complete at 0° in every direction
+- AND the app is launched showing Interlaken at map zoom 17
+- WHEN the user taps `#settings-button`
+- AND the user taps `#settings-offline-maps`
+- AND the user taps `#download-button`
+- AND the user allows notifications in the permission dialog
+- AND 10 min pass
+- AND the app's process ends while it deletes a region
+- AND the user taps `#region-1-delete`
+- AND the user taps `#delete-dialog-confirm`
+- AND the app is launched
+- AND the user taps `#settings-button`
+- AND the user taps `#settings-offline-maps`
+- THEN `#region-1` is not shown
+- AND `#no-regions` shows `No offline regions yet`
+
+#### Scenario: A deletion cut off by the end of the process is completed at the next start on iOS
+@ios
+- GIVEN the horizon at Interlaken is complete at 0° in every direction
+- AND the app is launched showing Interlaken at map zoom 17
+- WHEN the user taps `#settings-button`
+- AND the user taps `#settings-offline-maps`
+- AND the user taps `#download-button`
+- AND 10 min pass
+- AND the app's process ends while it deletes a region
+- AND the user taps `#region-1-delete`
+- AND the user taps `#delete-dialog-confirm`
+- AND the app is launched
+- AND the user taps `#settings-button`
+- AND the user taps `#settings-offline-maps`
+- THEN `#region-1` is not shown
+- AND `#no-regions` shows `No offline regions yet`
+
 ### Requirement: OFF-20 Shared tiles survive (apps only)
 Deleting a region MUST NOT remove any tile that another region uses; such tiles stay in that region. The deleted region's other tiles MUST become browsed tiles with their last use unchanged, which the browsed limit then trims, least recently used first (STORE-2).
 
@@ -2073,3 +2138,14 @@ While any region is not complete (downloading, waiting or incomplete), `Clear br
 - AND the user goes back
 - THEN `#clear-browsed-button` is disabled
 - AND `#clear-browsed-message` shows `Not available while a region is downloading`
+
+#### Scenario: Clear browsed tiles waits for the regions' state without the line
+@android @ios
+- GIVEN the app's stored regions are read only after 5 s
+- AND the app is launched
+- WHEN the user taps `#settings-button`
+- THEN `#clear-browsed-button` is disabled
+- AND `Not available while a region is downloading` is not shown
+- WHEN 6 s pass
+- THEN `#clear-browsed-button` is enabled
+- AND `Not available while a region is downloading` is not shown

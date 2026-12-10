@@ -390,6 +390,23 @@ An overlay that was complete when the map screen was left MUST be shown again wi
 - THEN `#overlay-status-card` shows `Shade Unknown`
 - AND the overlay shows shade in the whole visible area
 
+#### Scenario: A complete overlay is not computed again after a page visit
+@android @ios @web
+- GIVEN the current time is 2025-12-21 02:00
+- AND the stored settings are:
+  | setting          | value     |
+  | Shade resolution | Custom    |
+  | Sun & shade cell | 8 pt      |
+  | Sun & shade step | 30 min    |
+  | First-run hint   | dismissed |
+- AND the app is launched showing Interlaken at map zoom 12
+- AND the user taps `#overlay-option-sun-shade`
+- AND 1 s passes
+- WHEN the user taps `#settings-button`
+- AND the user goes back
+- THEN `#overlay-status-card` shows `Shade Unknown`
+- AND no Sun & shade computations have started between 2 s and 2 s
+
 ### Requirement: UI-4 The area a page works on
 The Search page MUST work on the map area visible when the search pill was tapped: its centre (the crosshair), its zoom and the map's width and height in pt. It MUST NOT follow later changes of the map; a rotation while the Search page is open does not change the area. The Search page's ranking, distances and fitted zoom MUST use this area.
 
@@ -855,6 +872,14 @@ At launch the camera MUST follow `Start at` (MAP-5), the selected time MUST be t
 - WHEN the user taps `Mapterhorn` in `#first-run-hint`
 - THEN the address `https://mapterhorn.com/attribution/` is opened outside the app
 
+#### Scenario: The first map frame of a launch shows the start view
+@android @ios @web
+- GIVEN the first-run hint has been dismissed
+- AND the app is launched showing Interlaken at map zoom 12
+- THEN the map has drawn no frame with another camera since the launch
+- AND the map centre is Interlaken
+- AND the map zoom is 12
+
 ### Requirement: UI-9 Page transitions
 Opening a page and returning to the map screen SHOULD each be complete within 100 ms of the tap, with the map at zoom 12; this MUST be checked on the reference phone of PERF-1. Page transitions MUST use the platform's default style, shortened where needed to end within this budget (UI-52).
 
@@ -893,3 +918,16 @@ On return the map SHOULD already be at its previous camera. A return MUST NOT wa
 - AND the user goes back
 - THEN `#map-screen` is shown
 - AND the map shows no pixel of the colour #E1E6EB
+
+#### Scenario: The first map frame of a return shows the previous camera
+@android @ios @web
+- GIVEN every elevation tile is not answered
+- AND the stored settings are:
+  | setting | value    |
+  | Details | expanded |
+- AND the app is launched showing Interlaken at map zoom 12
+- WHEN the user taps `#settings-button`
+- AND the user goes back
+- THEN the map has drawn no frame with another camera since the return
+- AND the map centre is Interlaken
+- AND `#details-altitude` shows `Altitude …`

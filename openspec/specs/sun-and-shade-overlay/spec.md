@@ -429,6 +429,19 @@ Below map zoom 11, while `Sun & shade` is selected, the app MUST NOT draw an ove
 - THEN the overlay shows shade in the whole visible area
 - AND `#overlay-notice` is not shown
 
+#### Scenario: Below map zoom 11 no overlay is computed
+@android @ios @web
+- GIVEN the current time is 2025-12-21 02:00
+- AND the stored settings are:
+  | setting          | value     |
+  | Shade resolution | Fast      |
+  | First-run hint   | dismissed |
+- AND the app is launched showing Interlaken at map zoom 10.9
+- WHEN the user taps `#overlay-option-sun-shade`
+- AND 5 s pass
+- THEN `#overlay-notice` shows `Zoom in to see sun and shade`
+- AND no Sun & shade computations have started
+
 ### Requirement: SHADE-8 Appearance
 The overlay MUST be drawn on the map at its place in the stacking order (UI-11), fixed to the terrain (it moves and scales with the map), at a resolution of at least one pixel per pt. In `Sun & shade`, shade cells MUST be tinted, sun cells MUST NOT be tinted, and unknown cells MUST carry the unknown hatching, in the colours of UI-34 and UI-35.
 
@@ -520,6 +533,38 @@ The tint and the hatching MUST be drawn at the chosen `Overlay opacity` (SET-9; 
 - AND the user goes back
 - THEN the pixel at (8, 8) pt from the crosshair is #C4D1E0 (±2 per channel)
 - AND the overlay shows shade in the whole visible area
+
+#### Scenario: A change of the opacity starts no computation
+@android @ios @web
+- GIVEN the current time is 2025-12-21 02:00
+- AND the stored settings are:
+  | setting          | value     |
+  | Shade resolution | Fast      |
+  | First-run hint   | dismissed |
+- AND the app is launched showing Interlaken at map zoom 12
+- AND the user taps `#overlay-option-sun-shade`
+- AND 1 s passes
+- WHEN the user taps `#settings-button`
+- AND the user moves the slider `#setting-overlay-opacity` to `30 %`
+- AND the user goes back
+- THEN the pixel at (8, 8) pt from the crosshair is #C4D1E0 (±2 per channel)
+- AND at least 1 Sun & shade computation has started between 1 s and 1 s
+- AND no Sun & shade computations have started between 2 s and 2 s
+
+#### Scenario: Cell edges stay crisp when one overlay replaces another
+@android @ios @web
+- GIVEN the current time is 2025-12-21 07:00
+- AND the stored settings are:
+  | setting          | value     |
+  | Shade resolution | Fast      |
+  | First-run hint   | dismissed |
+- AND the app is launched showing Interlaken at map zoom 12
+- AND the user taps `#overlay-option-sun-shade`
+- AND 1 s passes
+- THEN the overlay shows shade around 100 pt left of the crosshair
+- WHEN the user drags the time tape until the needle is at 09:00
+- THEN the overlay shows sun around 100 pt left of the crosshair
+- AND every map frame drawn since 2 s shows only sun, shade and unknown overlay pixels
 
 ### Requirement: SHADE-9 Overlay toggle
 A two-way toggle MUST select what the overlay shows, from left to right: `Off`, then `Sun & shade` (the overlay of the selected time, 3.7). Its place, look, labels and accessibility MUST be those of UI-14, UI-17, UI-24, UI-38 and UI-46.
@@ -626,6 +671,17 @@ While `Off` is selected, the app MUST show no overlay and no status card, and MU
 - AND the app is launched showing Interlaken at map zoom 12
 - THEN at most 9 different elevation tiles of zoom 14 have been sent
 - AND no elevation tile requests of zoom 13 have been sent
+
+#### Scenario: Off computes no overlay
+@android @ios @web
+- GIVEN the current time is 2025-12-21 02:00
+- AND the first-run hint has been dismissed
+- AND the app is launched showing Interlaken at map zoom 12
+- WHEN 5 s pass
+- AND the user selects the time 03:00
+- AND the user drags the map 100 pt left
+- THEN `#overlay-option-off` is selected
+- AND no Sun & shade computations have started
 
 ### Requirement: SHADE-10 Status card
 While `Sun & shade` is selected, a status card MUST be shown directly below the toggle, placed and sized as UI-12, UI-14, UI-17 and UI-23 specify. From top to bottom it MUST hold the notice, if any (SHADE-7, SHADE-11), then the legend: the swatch and label `Shade`, then the swatch and label `Unknown`.
@@ -919,6 +975,22 @@ Steps nearer the selected time SHOULD be ready first, also after the selected ti
 - AND the held requests to `tiles.mapterhorn.com` are answered
 - THEN `#tape-progress` shows `100 %`
 
+#### Scenario: A time change within the day does not restart it
+@android @ios @web
+- GIVEN the current time is 2025-12-21 02:00
+- AND the elevation tile `11/1069/724` is not answered
+- AND the stored settings are:
+  | setting          | value     |
+  | Shade resolution | Fast      |
+  | First-run hint   | dismissed |
+- AND the app is launched showing 46.55886° N, 7.91016° E at map zoom 12
+- AND the user taps `#overlay-option-sun-shade`
+- WHEN the user drags the time tape until the needle is at 03:00
+- AND the elevation tile `11/1069/724` is answered normally again
+- AND the held requests to `tiles.mapterhorn.com` are answered
+- THEN `#tape-progress` shows `100 %`
+- AND no Sun & shade step has been computed twice
+
 ### Requirement: SHADE-12 The whole day in the background – priority and night steps
 The background computation MUST NOT make the map, the time tape or the overlay of the selected time miss PERF-2, PERF-7 or PERF-8, and SHOULD run at the platform's background priority. Night steps (SHADE-5) need no terrain computation where SHADE-5 decides every cell, and MUST then be ready at once.
 
@@ -971,6 +1043,25 @@ Only the day of the selected date and the visible area MUST be computed. A day's
 - AND 60 s pass
 - THEN no elevation tile requests have been sent between 62 s and 121 s
 
+#### Scenario: Switching the overlay off starts no further step of its day
+@android @ios @web
+- GIVEN the current time is 2025-12-21 02:00
+- AND the elevation tile `11/1069/724` is not answered
+- AND the stored settings are:
+  | setting          | value     |
+  | Shade resolution | Fast      |
+  | First-run hint   | dismissed |
+- AND the app is launched showing 46.55886° N, 7.91016° E at map zoom 12
+- AND the user taps `#overlay-option-sun-shade`
+- AND 1 s passes
+- WHEN the user taps `#overlay-option-off`
+- AND 1 s passes
+- AND the elevation tile `11/1069/724` is answered normally again
+- AND the held requests to `tiles.mapterhorn.com` are answered
+- AND 1 min passes
+- THEN `#overlay-option-off` is selected
+- AND no Sun & shade computations have started between 3 s and 63 s
+
 ### Requirement: SHADE-12 The whole day in the background – leaving the app
 Leaving the app MUST NOT discard computed steps. The computation continues in the background as far as the platform allows, and on return it MUST resume with the steps not computed yet (AND-8, IOS-7, WEB-8).
 
@@ -991,6 +1082,23 @@ Leaving the app MUST NOT discard computed steps. The computation continues in th
 - THEN the overlay shows shade in the whole visible area
 - AND `#overlay-notice` is not shown
 - AND `#tape-progress` shows `100 %`
+
+#### Scenario: Leaving the app discards no computed step
+@android @ios @web
+- GIVEN the current time is 2025-12-21 02:00
+- AND the elevation tile `11/1069/724` is not answered
+- AND the stored settings are:
+  | setting          | value     |
+  | Shade resolution | Fast      |
+  | First-run hint   | dismissed |
+- AND the app is launched showing 46.55886° N, 7.91016° E at map zoom 12
+- AND the user taps `#overlay-option-sun-shade`
+- WHEN the app goes to the background
+- AND the elevation tile `11/1069/724` is answered normally again
+- AND the held requests to `tiles.mapterhorn.com` are answered
+- AND the app returns to the foreground
+- THEN `#tape-progress` shows `100 %`
+- AND no Sun & shade step has been computed twice
 
 ### Requirement: SHADE-12 The whole day in the background – progress
 The time tape's strip and its percentage MUST show which steps are ready (TIME-14, TIME-17).
@@ -1049,6 +1157,23 @@ The app MUST keep computed days, also partly computed ones, while it runs, each 
 - WHEN the elevation tile `11/1069/724` is answered normally again
 - AND the held requests to `tiles.mapterhorn.com` are answered
 - THEN `#tape-progress` shows `100 %`
+
+#### Scenario: A kept day is shown without being computed again
+@android @ios @web
+- GIVEN the current time is 2025-12-21 02:00
+- AND the stored settings are:
+  | setting          | value     |
+  | Shade resolution | Fast      |
+  | First-run hint   | dismissed |
+- AND the app is launched showing Interlaken at map zoom 12
+- AND the user taps `#overlay-option-sun-shade`
+- AND the user selects the date 2025-12-22
+- AND 1 s passes
+- WHEN the user selects the date 2025-12-21
+- THEN `#tape-progress` shows `100 %`
+- AND `#overlay-notice` is not shown
+- AND no Sun & shade computations have started between 2 s and 2 s
+- AND no Sun & shade step has been computed twice
 
 ### Requirement: SHADE-13 Computed days kept – which days are kept
 Beyond PERF-11's minimum, which days are kept is the agent's, but the day being shown MUST NOT be dropped.
