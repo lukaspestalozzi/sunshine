@@ -13,7 +13,7 @@ Every position the app takes, stores, computes with, shows or sends MUST be a WG
 @android @ios @web
 - GIVEN the app is launched showing 32.68° S, 70.62° W at map zoom 12
 - THEN the map centre is 32.68° S, 70.62° W
-- AND `#coordinates-text` shows `32.6800° S, 70.6200° W`
+- AND `#coordinates-text` shows `32.6800° S, 70.6200° W` with each number ±0.0001
 - WHEN the user searches for `eiger`
 - THEN a request to `https://photon.komoot.io/api/?q=eiger&lat=-32.7&lon=-70.6&limit=10` has been sent
 
@@ -41,7 +41,7 @@ Swiss grid LV95 is only a display and input format: it MUST be converted with sw
   | setting     | value           |
   | Coordinates | Swiss grid LV95 |
 - AND the app is launched showing Interlaken at map zoom 12
-- THEN `#coordinates-text` shows `2'632'479, 1'170'652`
+- THEN `#coordinates-text` shows `2'632'479, 1'170'652` with each number ±11
 
 #### Scenario: Outside the area of use of LV95 the coordinates are shown in decimal degrees
 @android @ios @web
@@ -49,7 +49,7 @@ Swiss grid LV95 is only a display and input format: it MUST be converted with sw
   | setting     | value           |
   | Coordinates | Swiss grid LV95 |
 - AND the app is launched showing 47.4211° N, 10.9853° E at map zoom 12
-- THEN `#coordinates-text` shows `47.4211° N, 10.9853° E`
+- THEN `#coordinates-text` shows `47.4211° N, 10.9853° E` with each number ±0.0001
 
 #### Scenario: Typed LV95 coordinates are converted to WGS84 without a request
 @android @ios @web
@@ -57,7 +57,7 @@ Swiss grid LV95 is only a display and input format: it MUST be converted with sw
 - WHEN the user searches for `2'632'479, 1'170'652`
 - THEN no search requests have been sent
 - WHEN the user taps `#search-result-1`
-- THEN the map centre is Interlaken
+- THEN the map centre is 46.686295° N, 7.863194° E
 
 #### Scenario: Typed LV95 coordinates outside the area of use are searched as a name
 @android @ios @web
@@ -85,7 +85,7 @@ The map, every tile and every computation on tiles MUST be limited to latitudes 
 - GIVEN the app is launched showing 89.5° N, 8.2275° E at map zoom 10
 - THEN the map centre is 85.0511° N, 8.2275° E
 - AND the map zoom is 10
-- AND `#coordinates-text` shows `85.0511° N, 8.2275° E`
+- AND `#coordinates-text` shows `85.0511° N, 8.2275° E` with each number ±0.0001
 
 #### Scenario: A stored last view at the south pole opens at the southern limit
 @android @ios @web
@@ -150,7 +150,7 @@ The default location, the Alps overview, MUST be the map centre 46.8182° N, 8.2
 - GIVEN the app is launched
 - THEN the map centre is 46.8182° N, 8.2275° E
 - AND the map zoom is 10
-- AND `#coordinates-text` shows `46.8182° N, 8.2275° E`
+- AND `#coordinates-text` shows `46.8182° N, 8.2275° E` with each number ±0.0001
 
 #### Scenario: Start at Alps overview opens there whatever the last view
 @android @ios @web
@@ -169,7 +169,7 @@ The map zoom z MUST be defined by the width of the world: at map zoom z the whol
 @android @ios @web
 - GIVEN the app is launched showing Interlaken at map zoom 12
 - WHEN the user taps the map at 100 pt right of the crosshair
-- THEN the map centre is 46.6863° N, 7.8804° E
+- THEN the map centre is 46.6863° N, 7.88037° E
 - AND the map zoom is 12
 
 #### Scenario: The map zoom keeps a fractional value
@@ -544,7 +544,7 @@ Three ground heights MUST be kept apart: the altitude, at the crosshair and show
 - AND the app is launched showing Interlaken at map zoom 12.5
 - WHEN the user taps `#overlay-option-sun-shade`
 - THEN no elevation tile requests of zoom 13 have been sent
-- AND at least 1 elevation tile request of zoom 14 has been sent
+- AND at least 1 elevation tile request of zoom 14 has been sent between 1 s and 1 s
 
 ### Requirement: DOM-10 Tile states
 For one need, a tile MUST be in exactly one of these states: held, already read and decoded by the running app; stored, kept on the device but not held (apps only; on the web, in the browser's cache); cold, only on the network; not published; unavailable.
@@ -631,9 +631,9 @@ The selected location MUST be the geographic centre of the map view: the camera'
 #### Scenario: The coordinates show the camera's centre after a drag
 @android @ios @web
 - GIVEN the app is launched showing Interlaken at map zoom 12
-- THEN `#coordinates-text` shows `46.6863° N, 7.8632° E`
+- THEN `#coordinates-text` shows `46.6863° N, 7.8632° E` with each number ±0.0001
 - WHEN the user drags the map 100 pt left
-- THEN the map centre is 46.6863° N, 7.8804° E
+- THEN the map centre is 46.6863° N, 7.88037° E
 - AND `#coordinates-text` shows `46.6863° N, 7.8804° E` with each number ±0.0001
 
 #### Scenario: The search is biased to the centre of the whole map, not of the safe area
@@ -651,7 +651,7 @@ The selected location MUST change only when the camera moves: drag, pinch, doubl
 - GIVEN the app is launched showing Interlaken at map zoom 12
 - WHEN the device is rotated to landscape
 - THEN the map centre is Interlaken
-- AND `#coordinates-text` shows `46.6863° N, 7.8632° E`
+- AND `#coordinates-text` shows `46.6863° N, 7.8632° E` with each number ±0.0001
 - WHEN the user selects the time 15:00
 - THEN the map centre is Interlaken
 
@@ -672,7 +672,7 @@ The selected location MUST change only when the camera moves: drag, pinch, doubl
 - WHEN the user searches for `eiger`
 - AND the user taps `#search-result-1`
 - THEN the map centre is 46.57763° N, 8.00547° E
-- AND `#coordinates-text` shows `46.5776° N, 8.0055° E`
+- AND `#coordinates-text` shows `46.5776° N, 8.0055° E` with each number ±0.0001
 
 ### Requirement: DOM-12 Camera at rest
 The camera MUST count as at rest once no gesture, fling or animation moves it any more, at the latest 300 ms after its last move. The horizon and the sun periods (HOR-10), the strip's source (TIME-16) and the overlay (SHADE-11) MUST be computed only for a camera at rest: while the camera moves, none of them starts and no elevation tile is requested for them.

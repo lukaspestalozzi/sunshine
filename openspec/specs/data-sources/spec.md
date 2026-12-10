@@ -24,6 +24,8 @@ The map, the elevation data and the place search MUST each come from one fixed s
 - THEN `#details-altitude` shows `Altitude 500 m`
 - AND at least 1 elevation tile request has been sent
 - AND every request to `tiles.mapterhorn.com` has an address of the form `https://tiles.mapterhorn.com/<z>/<x>/<y>.webp`
+- AND no elevation tile requests of zoom 0 to 9 have been sent
+- AND no elevation tile requests of zoom 15 to 22 have been sent
 
 #### Scenario: The place search asks Photon
 @android @ios @web
