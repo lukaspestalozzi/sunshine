@@ -28,20 +28,29 @@ export interface OverlayStepValue {
   readonly nightOnly: boolean;
   /** DEBUG-4 `Grid`: the job's own work, ms, without the waits for tiles. */
   readonly computeMs: number;
+  /** DEBUG-5: the tiles the job read first from the worker's own decoded tiles. */
+  readonly cachedKeys: readonly string[];
 }
 
 export interface OverlayCheckArgs {
   readonly cells: readonly CellToCheck[];
 }
 
+export type OverlayCheckValue = CheckOutcome;
+
 /** Architecture section 6: a worker takes its messages after about this much compute, ms. */
 const SLICE_MS = 8;
 
 /**
  * The job's handler, on the engine that `engineOf` gives for the job (the worker's engine on the
- * job's tile RPC). `now` is the worker's clock of compute time (`performance.now`).
+ * job's tile RPC). `now` is the worker's clock of compute time (`performance.now`); `cachedKeys`
+ * the tiles the job read first from the worker's cache, asked once the step is computed.
  */
-export function overlayStepHandler(engineOf: (ctx: JobContext) => Engine, now: () => number): JobHandler {
+export function overlayStepHandler(
+  engineOf: (ctx: JobContext) => Engine,
+  now: () => number,
+  cachedKeys: () => readonly string[] = () => [],
+): JobHandler {
   return async (args, ctx) => {
     const { view, cellPt, sun, covered } = args as OverlayStepArgs;
     const started = now();
@@ -73,6 +82,7 @@ export function overlayStepHandler(engineOf: (ctx: JobContext) => Engine, now: (
       cellCount: grid.states.length,
       nightOnly: grid.nightOnly,
       computeMs: now() - started - waited,
+      cachedKeys: cachedKeys(),
     };
     return { value, transfer: [packed.buffer] };
   };
@@ -82,7 +92,7 @@ export function overlayStepHandler(engineOf: (ctx: JobContext) => Engine, now: (
 export function overlayCheckHandler(engineOf: (ctx: JobContext) => Engine): JobHandler {
   return async (args, ctx) => {
     const { cells } = args as OverlayCheckArgs;
-    const value: CheckOutcome = await engineOf(ctx).checkCells(cells, ctx.signal);
+    const value: OverlayCheckValue = await engineOf(ctx).checkCells(cells, ctx.signal);
     return { value };
   };
 }

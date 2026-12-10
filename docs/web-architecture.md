@@ -73,9 +73,12 @@ src/services/    main thread, environment-free given Ports (unit-tested in Node 
                  dropped requests, slowed signal), servers (NET-3 hosts and limits), start-windows (WEB-22),
                  retry-after (NET-11), retry (NET-10 back-off and failure memory)
   tiles/         dem-bytes (DemTileSource for main and workers: in-flight sharing NET-4, held bytes, 404 records,
-                 NET-10 failure memory per need epoch), map-tiles (needed set, back-off NET-10, MAP-11)
+                 NET-10 failure memory per need epoch), map-tiles (needed set, back-off NET-10, MAP-11),
+                 webp-decoder (the package's libwebp, its wasm a file of the site, decoding held as work)
   workers/       host (one engine worker: jobs by priority, cancellation, tile RPC; F and B are two hosts),
-                 engine.worker.ts
+                 engine.worker.ts (the engine on RPC tiles; job `horizon`, with HOR-5's early stop for the
+                 app's own sun and without it while a test sun is active), jobs (the job kinds and
+                 their arguments), start (`new Worker` of it)
   storage/       settings-store (SET-17..19)
   overlay/       day-manager (SHADE-7, SHADE-11..15: which day, which step next on which worker, what is shown,
                  the notice), worker-env (its steps as `overlay-step` jobs on F and B), works (the timing works
@@ -87,21 +90,31 @@ src/app/         state (signals) and controllers: app.ts (the launch's state, UI
                  hands the shell's handles to the probe), navigation (UI-2, WEB-9), camera (view arithmetic: pan,
                  zoom about a point, limits, projection, MAP-5 start view), map (size, rest DOM-12, user moves
                  MAP-5, overlay painter slot),
-                 attribution (the top card: MAP-14, ABOUT-1, UI-50), altitude (ELEV-7/11), horizon (HOR-10,
-                 4 profiles), sun-shade (the day manager fed by the app's signals: toggle, camera at rest,
-                 map size, selected time, resolution, network; its debug values), agreement-check (DEBUG-7:
-                 when a shown step is checked, abandoned, reported), notices, search (the launch's saved
-                 places, sessions, choosing SRCH-27/28 by `map.jumpTo`, a move by the user for MAP-5),
-                 keep-screen-on (SET-7), coordinates (SET-6 format of the pill), location (3.9, WEB-13: access,
-                 asking, the request for positions, the fix, the notices; section 8)
+                 attribution (the top card: MAP-14, ABOUT-1, UI-50), time (the selected time: DOM-16/17,
+                 TIME-4..7, TIME-12/13, every change to the probe), sun (SUN-1/4 at the crosshair, the synthetic
+                 sun), point (the crosshair's altitude ELEV-7/8/11 at every move, its horizon HOR-10 at rest
+                 with 16 kept complete profiles, state, headline, strip TIME-14..17; the terrain behind the
+                 `PointTerrain` interface; `cameraMoving` is `!map.atRest`), point-states (SUN-6 badge, SUN-9
+                 line, TIME-14 night), terrain (the adapter to the terrain core: altitude on the main thread,
+                 horizon in F, an injected horizon, needs `<purpose>#<epoch>` of the host's jobs; the debug
+                 lines of the horizon and the sun periods), tile-ledger (where a horizon's tiles came from,
+                 DEBUG-5), works (the timing works; the overlay's from services/overlay/works), sun-shade (the
+                 day manager fed by the app's signals: toggle, camera at rest, map size, selected time,
+                 resolution, network; its debug values and the day under the crosshair, TIME-15),
+                 agreement-check (DEBUG-7: when a shown step is checked, abandoned, reported), notices, search (the launch's saved places, sessions, choosing SRCH-27/28 by
+                 `map.jumpTo`, a move by the user for MAP-5), keep-screen-on (SET-7), coordinates (SET-6
+                 format of the pill), location (3.9, WEB-13: access, asking, the request for positions, the
+                 fix, the notices; section 8)
 src/ui/          App.tsx (map screen and page stack), scheduling (Preact effects as work), shell/ (map screen and
-                 its slots, layout-controller, Settings button and map notice, top card, placeholders of other
-                 features' parts), map/ (MapView, tile-grid, renderer, gestures, interaction: wheel and keys,
-                 overlay-painter: the shown step's picture placed on the terrain), overlay/ (toggle, status
-                 card), panel/ (chips, badge, headline, tape, footer, details), pages/ (frame; re-exports the
-                 pages), search/ (pill, Search page), settings/ (Settings and Custom resolution pages, choice
-                 dialog, About), debug/ (debug box), location/ (location button, position marks, location
-                 notice), dialogs/, layout (UI-13/14/17 arithmetic), motion (real-time motions on rAF), icons/,
+                 its slots, layout-controller, Settings button and map notice, top card), map/ (MapView,
+                 tile-grid, renderer, gestures, interaction: wheel and keys, overlay-painter: the shown step's
+                 picture placed on the terrain), overlay/ (toggle, status card), panel/ (SunPanel: badge, headline, footer, details; panel.css), time/ (the date/time row and
+                 its two dialogs; the tape: geometry, motion of the fling, strip-paint on a canvas, TimeTape),
+                 sun-line/ (SunLine, a mark of the map after the position marks, and its length, UI-16),
+                 pages/ (frame; re-exports the pages), search/ (pill, Search page), settings/ (Settings and
+                 Custom resolution pages, choice dialog, About), debug/ (debug box), location/ (location
+                 button, position marks, location notice), dialogs/, layout (UI-13/14/17 arithmetic), motion
+                 (real-time motions on rAF), icons/,
                  styles.css (UI-33 tokens, safe-area insets)
 src/main.ts      imports fonts and styles, `startApp(await createPorts())`: reads settings synchronously, builds
                  services from `#ports`, mounts the map screen
@@ -126,7 +139,8 @@ ESLint `no-restricted-imports` per folder and `no-restricted-globals`/`-properti
 `new Date()` without argument, local-time Date getters, setTimeout, setInterval, fetch,
 navigator.geolocation/permissions/onLine/wakeLock, localStorage, indexedDB, visibilityState,
 `resolvedOptions().timeZone`) outside `ports/browser/`. `requestAnimationFrame` and
-`performance.now` only in `ui/motion.ts`, `ui/map/renderer.ts` and engine timing.
+`performance.now` only in `ui/motion.ts`, `ui/map/renderer.ts`, `ui/time/tape-motion.ts` (the tape's
+fling) and engine timing.
 ESLint's own rule `layers/imports` enforces the import rules; `#ports` is imported by `main.ts`
 alone. *Rejected:* a services-first layout where calculations read tiles or time themselves (the
 case runner could not call them without the browser); one package per area (no gain at this size).
@@ -220,6 +234,9 @@ output is range-checked; a later change may rebuild the decoder from a current l
 3. marks (`MapView`'s `marks` prop, `div.map-marks`), in this order: accuracy circle
    `#position-accuracy`, dot `#position-dot`, sun line `#sun-line`, then the crosshair `#crosshair`
    (SVG 32 × 32, Ink 3 pt on a 6 pt Paper edge, D26). A focus ring (UI-38) is drawn inside the map.
+   The sun line is `ui/sun-line/SunLine.tsx`, given as a mark by the map screen: 30 % of the map's
+   shorter side, shortened to end before the visible bounds of the floating elements
+   (`data-visible-bounds` where given), never below 40 pt.
 
 Camera (`app/camera.ts`, the view a signal of `app.ts`; `app/map.ts` the map's state): centre (lat,
 continuous lon), zoom z ∈ [5, 17], viewport W × H CSS px; world 512·2^z px (the spec's convention,
@@ -323,8 +340,10 @@ in (due, seq) order through a `MessageChannel` pump, so zero-delay work goes on.
 STEPS 5.4: idle; while the earliest timer ≤ t + d, S = its due, run all due then, idle; then
 S = t + d, idle; over 100 000 due instants fails (runaway).
 
-**Idle (STEPS 5.2).** `Work` counts labelled tokens, held by: each worker job (until its result or
-cancel acknowledgement); every awaited async browser API (`createImageBitmap`, IndexedDB,
+**Idle (STEPS 5.2).** `Work` counts labelled tokens, held by: each worker job from its start in
+the worker until its result or cancel acknowledgement (queued, it holds none: it waits for the
+running job, which may wait for the network; the next job takes its token in the task in which the
+previous one ends, so no idle gap opens between them); every awaited async browser API (`createImageBitmap`, IndexedDB,
 `WebAssembly.compile`, `import()`, `document.fonts.ready`); each real-time motion (Web Animations'
 `finished`, camera and tape animations); the renderer from a state change to its drawn frame (not
 while hidden); Preact's effects (`options.requestAnimationFrame` runs them on the next task, also in
@@ -440,9 +459,12 @@ far-field bundles, if added, are fixed by line index, C.3), so splitting gives i
 first implementation uses F alone; the split over F and B is switched on if the device check of
 PERF-7 on the Android phone needs it (§7).
 
-**Timing works** (`works.measure`, STEPS 6.16) build a fresh engine in F (main for `sun` and
-`altitude`) on the world's tiles, run once cold (distinct tiles recorded), warm up, and time each
-repetition with `performance.now` where the work runs, without tile waits. Chromium coarsens
+**Timing works** (`works.measure`, STEPS 6.16) build a fresh engine on the world's tiles, run once
+cold (distinct tiles recorded), warm up, and time each repetition with `performance.now` where the
+work runs (`engine/timing.ts`), without tile waits. `sun`, `altitude`, `horizon` and `sun-periods`
+(`app/works.ts`) run on the main thread, each from a fresh elevation service and fresh held files
+(the same engine code as F; a worker round trip per repetition would add nothing to compare); the
+overlay's works are the overlay feature's. Chromium coarsens
 `performance.now` to 100 µs without cross-origin isolation: `altitude` uses `batch: 1000`.
 
 ## 7 Overlay algorithm and cost (3.7, PERF-7..11, C.3)
@@ -872,11 +894,53 @@ e2e`, `playwright test --project=functional --shard=i/4`, 4 jobs); `web-timing` 
 - **D41 MAP-5, LOC-6, LOC-13.** The start view follows the `Start at` of the launch: choosing `My
   location` later does not move the map in this launch. A centring tap of the location button
   counts as a move by the user (it needs a fresh position, so the first fix has come anyway).
-- **D42 SHADE-12, SHADE-5.** Once the selected time's step is shown, the background day computes
+- **C1 LOC-15 against two scenarios (PROJ-2).** LOC-15: "The app MUST receive position updates …
+  at most one per second". The scenarios `A fresh position turns a waiting button ready and keeps a
+  ready button ready` (LOC-3) and `The dot and its accuracy circle show the latest position` (LOC-11)
+  report a second position at the same instant of S as the first (step 27 takes no S) and expect it
+  drawn at once; LOC-15's own scenario `The app takes at most one position per second` reports three
+  at one instant and allows at most one taken then. The website follows LOC-15 (D34): it draws the
+  second position 1 s later. Computed at 2 s: the dot at 46.6900° N, 7.8700° E; expected
+  46.6830° N, 7.8580° E. Both scenarios fail on every platform that keeps LOC-15.
+- **D42 TIME-9, UI-47.** The tape (strip, ticks, hour labels) is drawn on one canvas; the labels are
+  no DOM text, because a label scrolled to the tape's edge is text cut by its box. The labels are
+  `0.75 rem` and grow with the text size, the 70 pt per hour do not; `#time-tape[data-hour-labels]`
+  gives them to the tests.
+- **D43 TIME-10.** A tap is a touch within 10 pt and 500 ms of real time. A fling starts at a
+  release of ≥ 300 pt/s (velocity of the last 80 ms, last move ≤ 50 ms before release), carries
+  v × 0.325 s, slows with a cubic ease-out (150 ms to 1.2 s), never turns back and stops on a step;
+  a touch on a flinging tape stops it. The tape cancels the browser's own touch gestures
+  (`touchstart` default prevented): Chromium otherwise makes a scroll fling of a fast release, and
+  the next tap anywhere only stops that fling and makes no click.
+- **D44 PSUN-10, SUN-6, SUN-9.** While any gesture, fling or animation moves the camera (DOM-12),
+  the state, the headline and the line show `…` and dotted, also for a zoom about the crosshair (the
+  scenario "The badge shows … while the map moves" expects it at the first touch). Once the camera
+  rests at a location whose complete profile is kept, it shows again without a computation.
+- **D45 UI-18, UI-46.** Each detail cell is one element for assistive technology (`role=group`,
+  named `<label> <value>`); the details toggle is a button named `Show details`/`Hide details` with
+  the visible text `Details`.
+- **D46 TIME-5.** The date field offers 1900-01-01 to 2199-12-31 (TIME-5: at least 2000–2100).
+- **D47 TIME-12, UI-46.** The tape's control is a read-only text field with the role `slider`, its
+  value `HH:mm` (also `aria-valuetext`), laid over the tape without taking touches; the tape around
+  it draws the focus ring. Chromium's accessibility tree takes a slider's value text only from a
+  field's value, so a `div` slider with `aria-valuetext` reads as its number there.
+- **D48 UI-51.** A badge without an outline paints its fill 1 pt beyond its box (a box shadow of its
+  background colour). The badge sits wherever the panel's text puts it, often at a fraction of a
+  pixel; a whole edge row would otherwise be one blend of the fill and Paper, and outnumber the few
+  pixels of `…`.
+- **D49 DEBUG-4, DEBUG-5, WEB-20.** `Horizon` is the worker's real time of the job, `tiles` the
+  time during which any of its tile loads (request and decoding) was under way. A horizon's tile
+  counts as `memory` when the worker still had it decoded or the page held its file (or 404) before
+  the horizon began; a file a request brought while it ran counts as `network`, also when the
+  altitude asked for it first (the page cannot tell the browser's cache); a 404, a failure or a tile
+  not requested again for the need (NET-10) is `unavailable`. `Memory` is the bytes of the held
+  files (`services/tiles/dem-bytes.ts`), not of decoded tiles. `Sun periods` times `sunPeriods`
+  on the main thread. Tests: `test/unit/app/tile-ledger.test.ts`, `terrain.test.ts`.
+- **D50 SHADE-12, SHADE-5.** Once the selected time's step is shown, the background day computes
   its night steps first (nearest the selected time first), then the others nearest first, the later
   of two equally near first: a night step needs only the area's own tiles, so it is "ready at once"
   also while daytime steps wait for terrain. Test: `test/unit/overlay/day-manager.test.ts`.
-- **D43 SHADE-14.** A new day reuses, per step, every kept day of the same date, zone, cell and step
+- **D51 SHADE-14.** A new day reuses, per step, every kept day of the same date, zone, cell and step
   whose area overlaps the new one and whose map zoom is the same or higher (never lower), each layer
   clipped to its own area, the first that holds a pixel showing it; while online none with unknown
   cells. The new step computes the cells not wholly inside a reused area. No minimum share and no
@@ -887,21 +951,18 @@ e2e`, `playwright test --project=functional --shard=i/4`, 4 jobs); `web-timing` 
   terrain (the manual check), on the loaded VM: lines whose new cells lie downwind of reused ones
   still sweep the reused part's terrain. Far-field bundling (C.3) would lower both. Tests:
   `test/unit/terrain/overlay-day.test.ts`, `day-manager.test.ts`.
-- **D44 DEBUG-4, DEBUG-6.** `Grid` is the selected time's step job's own work in the worker without
+- **D52 DEBUG-4, DEBUG-6.** `Grid` is the selected time's step job's own work in the worker without
   the waits for tile batches, `image` the time to make its picture; `Day` the real time during which
   some step of the day was being computed (not while it was stopped); `Reused` the mean, over the
   day's ready steps, of the share of the area that reused layers cover. Tests:
   `day-manager.test.ts`, `sun-shade.test.ts`, `overlay-job.test.ts`.
-- **D45 DEBUG-7.** A check compares 64 different cells drawn at random over the step's area as the
+- **D53 DEBUG-7.** A check compares 64 different cells drawn at random over the step's area as the
   picture shows it (the draw is fixed by the step's instant), each with its own layer's sun; cells
   whose eye has no ground height are skipped. A step whose check was abandoned is checked when it
   is shown again; switched off and on, the shown step is checked again. Test:
   `test/unit/overlay/agreement-check.test.ts`.
-- **C1 LOC-15 against two scenarios (PROJ-2).** LOC-15: "The app MUST receive position updates …
-  at most one per second". The scenarios `A fresh position turns a waiting button ready and keeps a
-  ready button ready` (LOC-3) and `The dot and its accuracy circle show the latest position` (LOC-11)
-  report a second position at the same instant of S as the first (step 27 takes no S) and expect it
-  drawn at once; LOC-15's own scenario `The app takes at most one position per second` reports three
-  at one instant and allows at most one taken then. The website follows LOC-15 (D34): it draws the
-  second position 1 s later. Computed at 2 s: the dot at 46.6900° N, 7.8700° E; expected
-  46.6830° N, 7.8580° E. Both scenarios fail on every platform that keeps LOC-15.
+- **G3 STEPS.md 4.3, HOR-8, TIME-15.** An injected horizon "reads no terrain", yet the scenario
+  "With the ground height unknown every step that is not night is unknown" injects one and expects
+  unknown when every tile fails. Reading: the injected profile replaces the tracing; its ground is
+  the altitude's (zoom 12, which the altitude reads anyway), so HOR-8 still applies and no tile is
+  read for that horizon. Test: `test/unit/app/terrain.test.ts` "takes an injected profile".

@@ -7,7 +7,7 @@
 import type { MapView } from '../../core/geo';
 import { KeptDays } from '../../core/overlay/day';
 import { packStates } from '../../core/overlay/packed';
-import { resolutionOf } from '../../core/overlay/resolution';
+import { sunShadeResolution } from '../../core/settings/resolution';
 import type { ShadeResolution } from '../../core/settings/schema';
 import { sunPosition } from '../../core/sun';
 import { type Instant, dateAt, isoDate } from '../../core/time';
@@ -41,7 +41,7 @@ export function overlayWork(
   zone: string,
   now: () => number,
 ): OverlayWorkRunner {
-  const { cellPt, stepMinutes } = resolutionOf({
+  const { cellPt, stepMinutes } = sunShadeResolution({
     shadeResolution: timed.resolution,
     customCellPt: 0,
     customStepMin: 0,

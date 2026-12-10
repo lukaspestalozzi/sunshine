@@ -1,16 +1,17 @@
-import { signal } from '@preact/signals';
+import { computed, signal } from '@preact/signals';
 import { describe, expect, it } from 'vitest';
 import type { CameraView } from '../../../src/app/camera';
 import type { MapSize } from '../../../src/app/map';
-import { createSunShade, recordSunShadeDebug } from '../../../src/app/sun-shade';
+import { createSunShade, recordSunShadeDebug, sunShadeDayView } from '../../../src/app/sun-shade';
 import { createDebugRecords } from '../../../src/services/debug/records';
 import { dayStateLines } from '../../../src/core/text/debug';
 import { readDebugValues as readValues } from '../../../src/services/debug/records';
+import { layerLayout } from '../../../src/core/overlay/day';
 import { packStates } from '../../../src/core/overlay/packed';
 import { DEFAULT_SETTINGS, type Settings } from '../../../src/core/settings/schema';
 import { CELL_SHADE } from '../../../src/core/overlay/step';
 import { sunPosition } from '../../../src/core/sun';
-import { parseIsoDate, resolveWallTime } from '../../../src/core/time';
+import { dateAt, parseIsoDate, resolveWallTime } from '../../../src/core/time';
 import type { StepJob, StepOutcome } from '../../../src/services/overlay/day-manager';
 import { placement } from '../../../src/ui/map/overlay-painter';
 
@@ -26,6 +27,7 @@ const at = (hour: number, date = '2025-12-21') =>
 
 function world() {
   const jobs: { job: StepJob; resolve: () => void; signal: AbortSignal }[] = [];
+  const selected = signal(at(2));
   const deps = {
     on: signal(false),
     camera: signal<CameraView>({ lat: 46.6863, lon: 7.8632, zoom: 12 }),
@@ -34,7 +36,8 @@ function world() {
     settings: signal<Settings>({ ...DEFAULT_SETTINGS, shadeResolution: 'Fast' }),
     online: signal(true),
     zone: ZONE,
-    selected: signal(at(2)),
+    selected,
+    date: computed(() => dateAt(ZONE, selected.value)),
     env: {
       sun: (t: number, lat: number, lon: number) => sunPosition(t, lat, lon),
       compute: (job: StepJob, _lane: unknown, abort: AbortSignal) =>
@@ -44,9 +47,10 @@ function world() {
             signal: abort,
             resolve: () => {
               jobs.splice(jobs.indexOf(entry), 1);
+              const cells = layerLayout(job.view, job.cellPt, job.sun.azimuthDeg).cellCount;
               resolve({
-                packed: packStates(new Uint8Array(4).fill(CELL_SHADE)),
-                cellCount: 4,
+                packed: packStates(new Uint8Array(cells).fill(CELL_SHADE)),
+                cellCount: cells,
                 nightOnly: true,
                 computeMs: 12,
               });
@@ -149,6 +153,26 @@ describe('the debug values of the Sun & shade day (DEBUG-4, DEBUG-6, DEBUG-7)', 
     w.deps.on.value = false;
     expect(debug.day.value?.ready).toBe(1);
     expect(dayStateLines(readValues(debug))[0]).toBe('Day 1/144 steps, 4 pt / 10 min');
+  });
+});
+
+describe('the strip source of the Sun & shade day (TIME-15, TIME-17)', () => {
+  it('gives the state of the cell under the crosshair at each computed step and the share ready', async () => {
+    const w = world();
+    const view = sunShadeDayView(w.sunShade);
+    expect(view.stepStates.value).toEqual([]);
+    expect(view.progressPercent.value).toBe(0);
+    w.deps.on.value = true;
+    expect(view.stepStates.value).toHaveLength(144);
+    expect(view.stepStates.value.every((s) => s === 'not computed')).toBe(true);
+    w.live()[0]?.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    const k = w.sunShade.state.value.day?.stepOf(at(2)) as number;
+    // The fake job's cells are all shade; the crosshair's cell among them.
+    expect(view.stepStates.value[k]).toBe('shade');
+    expect(view.stepStates.value.filter((s) => s !== 'not computed')).toHaveLength(1);
+    expect(view.progressPercent.value).toBe(0);
   });
 });
 

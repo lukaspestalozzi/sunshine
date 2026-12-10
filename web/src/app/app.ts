@@ -11,7 +11,6 @@ import type { DebugRecords } from '../services/debug/records';
 import { createDebugRecords } from '../services/debug/records';
 import type { NetworkService } from '../services/net/network';
 import { createNetworkService } from '../services/net/network';
-import { waitingCheck, waitingOverlayEnv } from '../services/overlay/worker-env';
 import { openSettingsStore } from '../services/storage/settings-store';
 import type { TopCard } from './attribution';
 import { createTopCard } from './attribution';
@@ -24,10 +23,27 @@ import type { MapState } from './map';
 import { createMapState } from './map';
 import type { Navigation } from './navigation';
 import { createNavigation } from './navigation';
-import type { SunShade } from './sun-shade';
-import { createSunShade, recordSunShadeDebug } from './sun-shade';
+import type { PointView, SunShadeDayView } from './point';
+import { createPoint } from './point';
+import type { SunState } from './sun';
+import { createSunState } from './sun';
+import { createTerrain, hostTiles } from './terrain';
+import { createTileLedger } from './tile-ledger';
+import type { TimeState } from './time';
+import { createTimeState } from './time';
+import { sunShadeResolution } from '../core/settings/resolution';
+import type { DemBytes } from '../services/tiles/dem-bytes';
+import { createDemBytes } from '../services/tiles/dem-bytes';
+import { packagedWebpDecoder } from '../services/tiles/webp-decoder';
+import type { WorkerHost } from '../services/workers/host';
+import { createWorkerHost } from '../services/workers/host';
+import { startEngineWorker } from '../services/workers/start';
 import type { SearchFeature } from './search';
 import { createSearchFeature } from './search';
+import type { SunShade } from './sun-shade';
+import { createSunShade, recordSunShadeDebug, sunShadeDayView } from './sun-shade';
+import { stopwatch } from '../engine/timing';
+import { OverlayNeeds, workerCheck, workerOverlayEnv } from '../services/overlay/worker-env';
 
 export type OverlaySelection = 'off' | 'sun-shade';
 
@@ -46,6 +62,8 @@ export interface App {
   readonly camera: Signal<CameraView>;
   /** The map: its size, rest (DOM-12), the user's moves (MAP-5), jumps and layers. */
   readonly map: MapState;
+  /** DOM-12: true while a gesture, fling or animation moves the camera (from `map.atRest`). */
+  readonly cameraMoving: ReadonlySignal<boolean>;
   /** SHADE-9: `Off` at every launch. */
   readonly overlay: Signal<OverlaySelection>;
   /** The `Sun & shade` day, what the overlay shows and the status card's notice (3.7). */
@@ -59,6 +77,20 @@ export interface App {
   readonly visible: ReadonlySignal<boolean>;
   /** MAP-12, WEB-22. */
   readonly slowed: ReadonlySignal<boolean>;
+  /** The selected time (3.2). */
+  readonly time: TimeState;
+  /** The sun at the selected location and time (3.3). */
+  readonly sun: SunState;
+  /** The crosshair's altitude, horizon and sunshine (3.4–3.6) and the strip (TIME-14). */
+  readonly point: PointView;
+  /** TIME-15: the `Sun & shade` day under the crosshair, which the overlay feature gives. */
+  readonly sunShadeDay: Signal<SunShadeDayView | null>;
+  /** The elevation tile files of every computation (NET-4, NET-10). */
+  readonly dem: DemBytes;
+  /** Engine worker F (architecture section 6): the crosshair's horizon, the selected time's overlay. */
+  readonly engineF: WorkerHost;
+  /** Engine worker B: the rest of the `Sun & shade` day and the agreement check (DEBUG-7). */
+  readonly engineB: WorkerHost;
   /** DEBUG-3: the latest value of each debug line, recorded where it arises. */
   readonly debug: DebugRecords;
   /** 3.10: saved places, the Search page's sessions and choosing a result. */
@@ -123,11 +155,44 @@ export function createApp(ports: Ports): App {
     onRestAfterMove: keepLastView,
     initialSize: { width: 0, height: 0 },
   });
+  const cameraMoving = computed(() => !map.atRest.value);
 
-  const launchedAt = ports.clock.now();
   const timeZone = ports.platform.timeZone();
-  // The selected instant stands at the launch until the time panel's selection drives it.
-  const selected = signal(launchedAt);
+  const time = createTimeState({
+    clock: ports.clock,
+    zone: timeZone,
+    overlay,
+    sunShadeStep: computed(() => sunShadeResolution(settings.value).stepMinutes),
+    probe: ports.probe,
+  });
+  const crosshair = computed(() => ({ lat: camera.value.lat, lon: camera.value.lon }));
+  const sun = createSunState({
+    location: crosshair,
+    selected: time.selected,
+    day: time.day,
+    override: ports.sunOverride,
+  });
+  const sunShadeDay = signal<SunShadeDayView | null>(null);
+  const debug = createDebugRecords();
+  const dem = createDemBytes({ network, onHeldBytes: (bytes) => (debug.tileMemoryBytes.value = bytes) });
+  const horizonTiles = createTileLedger();
+  const engineF = createWorkerHost('F', startEngineWorker('engine F'), ports.work, hostTiles(dem, horizonTiles));
+  const terrain = createTerrain({
+    ledger: horizonTiles,
+    debug,
+    dem,
+    decoder: packagedWebpDecoder(ports.work, 'altitude: decode'),
+    foreground: engineF,
+    horizonOverride: ports.horizonOverride,
+    sunOverride: ports.sunOverride,
+  });
+  // 3.7: the `Sun & shade` day; the rest of the day and the agreement check on worker B.
+  const gridTiles = createTileLedger();
+  const engineB = createWorkerHost('B', startEngineWorker('engine B'), ports.work, hostTiles(dem, gridTiles));
+  const workers = { foreground: engineF, background: engineB };
+  const ledgers = { foreground: horizonTiles, background: gridTiles };
+  const realTime = stopwatch();
+  const needs = new OverlayNeeds();
   const sunShade = createSunShade({
     on: computed(() => overlay.value === 'sun-shade'),
     camera,
@@ -136,13 +201,35 @@ export function createApp(ports: Ports): App {
     settings,
     online,
     zone: timeZone,
-    selected,
-    env: waitingOverlayEnv({ computation: (record) => ports.probe.computation({ kind: 'sun-shade', ...record }) }),
-    check: waitingCheck,
+    selected: time.selected,
+    date: time.date,
+    env: workerOverlayEnv(
+      workers,
+      {
+        computation: (record) => ports.probe.computation({ kind: 'sun-shade', ...record }),
+        now: realTime,
+        tiles: { dem, ledgers, debug },
+      },
+      needs,
+    ),
+    check: workerCheck(workers, needs),
   });
   sunShade.state.subscribe(() => map.invalidate());
-  const debug = createDebugRecords();
   recordSunShadeDebug(sunShade, debug);
+  sunShadeDay.value = sunShadeDayView(sunShade);
+
+  const point = createPoint({
+    camera,
+    moving: cameraMoving,
+    online,
+    time,
+    sun: sun.position,
+    overlay,
+    sunShadeDay,
+    terrain,
+    probe: ports.probe,
+  });
+
   const search = createSearchFeature({
     clock: ports.clock,
     places: ports.storage.places,
@@ -167,13 +254,14 @@ export function createApp(ports: Ports): App {
 
   return {
     ports,
-    launchedAt,
+    launchedAt: ports.clock.now(),
     timeZone,
     settings,
     changeSettings,
     settingsKept: () => store.persistent(),
     camera,
     map,
+    cameraMoving,
     overlay,
     sunShade,
     navigation,
@@ -182,6 +270,13 @@ export function createApp(ports: Ports): App {
     online,
     visible,
     slowed,
+    time,
+    sun,
+    point,
+    sunShadeDay,
+    dem,
+    engineF,
+    engineB,
     debug,
     search,
     location,

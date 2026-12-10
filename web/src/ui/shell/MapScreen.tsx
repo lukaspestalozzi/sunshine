@@ -7,8 +7,8 @@
  * `card` the first-run hint or the attribution card; `debug` the debug box; `panel` the information
  * panel (`#sun-panel`), with the buttons (the attribution button and the location button) above it
  * (compact) or at the right column's bottom (wide), and the transient notices (UI-22). The map's
- * marks are the position dot with its accuracy circle (ui/location). The parts of other features are
- * placeholders (placeholders.tsx) until those features replace them in their slots.
+ * marks are the position dot with its accuracy circle (ui/location), then the sun line (ui/sun-line).
+ * The toggle and the status card are the overlay feature's (ui/overlay).
  */
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { useApp } from '../context';
@@ -21,7 +21,8 @@ import { SearchPill } from '../search/SearchPill';
 import { LayoutController } from './layout-controller';
 import './map-screen.css';
 import { OverlayToggle, StatusCard } from '../overlay/OverlayControls';
-import { SunPanel } from './placeholders';
+import { SunPanel } from '../panel/SunPanel';
+import { SunLine } from '../sun-line/SunLine';
 import { MapNotice, SettingsButton } from './SearchPill';
 import { AttributionButton, AttributionCard, FirstRunHint } from './TopCard';
 
@@ -59,7 +60,14 @@ export function MapScreen({ hidden }: { hidden: boolean }) {
   return (
     // Marked itself: its visible bounds are its own box, not those of a control marked inside it.
     <main class="map-screen" data-testid="map-screen" data-visible-bounds ref={screenRef} hidden={hidden}>
-      <MapView marks={<PositionMarks />} />
+      <MapView
+        marks={
+          <>
+            <PositionMarks />
+            <SunLine />
+          </>
+        }
+      />
       <div class="safe-area-probe" ref={safeRef} aria-hidden="true" />
       <div class="floating" ref={floatingRef}>
         <div class="slot row-1" data-slot="row1">

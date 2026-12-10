@@ -8,9 +8,9 @@
 import { computed, effect, signal } from '@preact/signals';
 import type { ReadonlySignal } from '@preact/signals';
 import type { MapView } from '../core/geo';
-import { resolutionOf } from '../core/overlay/resolution';
+import { sunShadeResolution } from '../core/settings/resolution';
 import type { Settings } from '../core/settings/schema';
-import { type Instant, dateAt, isoDate } from '../core/time';
+import { type CalendarDate, type Instant, isoDate } from '../core/time';
 import {
   OverlayDayManager,
   type DayManagerEnv,
@@ -20,9 +20,13 @@ import {
 import type { CellToCheck, CheckOutcome } from '../core/overlay/agreement';
 import type { DebugRecords } from '../services/debug/records';
 import type { KeptDays, StepResult } from '../core/overlay/day';
+import { LayoutCache, stateAt } from '../core/overlay/image';
+import { CELL_SHADE, CELL_SUN, CELL_UNKNOWN } from '../core/overlay/step';
 import { type AgreementLine, createAgreementCheck } from './agreement-check';
 import type { CameraView } from './camera';
 import type { MapSize } from './map';
+import type { SunShadeDayView } from './point';
+import type { PointState } from './point-states';
 
 export interface SunShadeDeps {
   /** `Sun & shade` is selected (SHADE-9). */
@@ -36,8 +40,9 @@ export interface SunShadeDeps {
   readonly online: ReadonlySignal<boolean>;
   /** The device's zone (DOM-15). */
   readonly zone: string;
-  /** The selected instant (DOM-17); its date in `zone` is the selected date. */
+  /** The selected instant (DOM-16) and its date in `zone` (DOM-17). */
   readonly selected: ReadonlySignal<Instant>;
+  readonly date: ReadonlySignal<CalendarDate>;
   readonly env: DayManagerEnv;
   readonly kept?: KeptDays;
   /** DEBUG-7: compares chosen cells with the point tracer (engine worker B in the app). */
@@ -87,7 +92,7 @@ export function createSunShade(deps: SunShadeDeps): SunShade {
   const stopFollowing = effect(() => {
     const camera = deps.camera.value;
     const size = deps.size.value;
-    const { cellPt, stepMinutes } = resolutionOf(deps.settings.value);
+    const { cellPt, stepMinutes } = sunShadeResolution(deps.settings.value);
     const selected = deps.selected.value;
     const view: MapView = {
       lat: camera.lat,
@@ -101,7 +106,7 @@ export function createSunShade(deps: SunShadeDeps): SunShade {
       view,
       // A map not laid out yet has no visible area to compute: it waits as a moving camera does.
       resting: deps.atRest.value && size.width > 0 && size.height > 0,
-      date: isoDate(dateAt(deps.zone, selected)),
+      date: isoDate(deps.date.value),
       zone: deps.zone,
       cellPt,
       stepMinutes,
@@ -175,4 +180,45 @@ export function recordSunShadeDebug(sunShade: SunShade, debug: DebugRecords): ()
     }),
   ];
   return () => stops.forEach((stop) => stop());
+}
+
+/**
+ * TIME-15, TIME-17: the day of the visible area as the strip's source: at each step the state of
+ * the cell under the crosshair (the area's centre), not computed until the day has the step, and
+ * the share of its steps that are ready.
+ */
+export function sunShadeDayView(sunShade: SunShade): SunShadeDayView {
+  const layouts = new LayoutCache(4);
+  // A step's state at the crosshair is read once per result.
+  const known = new WeakMap<StepResult, PointState>();
+  const stepStates = computed((): readonly PointState[] => {
+    const day = sunShade.state.value.day;
+    if (day === undefined) return [];
+    const { lat, lon } = day.spec.view;
+    return day.steps.map((_, k) => {
+      const result = day.result(k);
+      if (result === undefined) return 'not computed';
+      let state = known.get(result);
+      if (state === undefined) {
+        state = pointStateOf(stateAt(result, lat, lon, layouts));
+        known.set(result, state);
+      }
+      return state;
+    });
+  });
+  return {
+    stepStates,
+    progressPercent: computed(() => sunShadeDayProgress(sunShade.state.value.day)),
+  };
+}
+
+function sunShadeDayProgress(day: OverlayState['day']): number {
+  return day === undefined ? 0 : day.progressPercent;
+}
+
+function pointStateOf(cell: number): PointState {
+  if (cell === CELL_SUN) return 'sun';
+  if (cell === CELL_SHADE) return 'shade';
+  if (cell === CELL_UNKNOWN) return 'unknown';
+  return 'not computed';
 }

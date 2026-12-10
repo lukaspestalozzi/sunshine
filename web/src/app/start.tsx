@@ -10,9 +10,20 @@ import { scheduleEffectsAsWork } from '../ui/scheduling';
 import type { App as AppState } from './app';
 import { createApp } from './app';
 import { metresPerPt, offsetFromCentre, positionAtOffset } from './camera';
+import { createNetworkService } from '../services/net/network';
+import { packagedWebpDecoder } from '../services/tiles/webp-decoder';
+import { createWorks } from './works';
 
 export function startApp(ports: Ports, root: HTMLElement): AppState | null {
   if (ports.mode === 'works') {
+    // STEPS.md 6.16: only the works, on their own network service.
+    ports.probe.provide({
+      measureWork: createWorks({
+        network: createNetworkService({ clock: ports.clock, transport: ports.transport }),
+        decoder: packagedWebpDecoder(ports.work, 'works: decode'),
+        zone: ports.platform.timeZone(),
+      }),
+    });
     ports.probe.ready();
     return null;
   }
@@ -24,7 +35,17 @@ export function startApp(ports: Ports, root: HTMLElement): AppState | null {
     (result, ms) => app.sunShade.pictureMade(result, ms),
   );
   render(<App app={app} />, root);
-  if (ports.probe.active) provideShellHandles(app, root);
+  if (ports.probe.active) {
+    provideShellHandles(app, root);
+    // The works also run beside a running app (STEPS.md 6.16), on its network service.
+    app.ports.probe.provide({
+      measureWork: createWorks({
+        network: app.network,
+        decoder: packagedWebpDecoder(ports.work, 'works: decode'),
+        zone: app.timeZone,
+      }),
+    });
+  }
   ports.probe.ready();
   return app;
 }
