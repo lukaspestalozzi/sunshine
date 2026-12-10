@@ -5,7 +5,15 @@
  */
 import { expect } from '@playwright/test';
 import { scrollIntoViewForPixels, shownElement } from '../support/actions';
-import { backgroundAndForeground, contrast, hatchingHolds, hex, within, CLASS_TOLERANCE } from '../support/colour';
+import {
+  backgroundAndForeground,
+  contrast,
+  foregroundOf,
+  hatchingHolds,
+  hex,
+  within,
+  CLASS_TOLERANCE,
+} from '../support/colour';
 import { then } from '../support/define';
 import type { Box } from '../support/dom';
 import { glyphCoverage, materialSymbolNames } from '../support/fonts';
@@ -255,9 +263,9 @@ async function colours(w: ScenarioWorld, t: Target): Promise<{ background: Rgb; 
   const px = area.pixels.map((p) => p.rgb);
   const { background } = backgroundAndForeground(px);
   // The other pixels: those not within ±8 of the background (antialiased edges of the background
-  // count with it); the foreground is the colour of most of them.
+  // count with it); the foreground is the colour drawn among them (`foregroundOf`).
   const others = px.filter((p) => !within(p, background, CLASS_TOLERANCE));
-  const foreground = others.length > 0 ? backgroundAndForeground(others).background : null;
+  const foreground = foregroundOf(others, background);
   return { background, foreground };
 }
 
