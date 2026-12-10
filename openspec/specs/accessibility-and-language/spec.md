@@ -102,6 +102,29 @@ Links inside a line of text (the attribution lines of the attribution card and t
 - AND `Photon` is at least 24 × 24 pt to touch
 - AND `OpenStreetMap` is at least 24 × 24 pt to touch
 
+#### Scenario: The attribution card's links have touch targets that do not overlap
+@android @ios @web
+- GIVEN the first-run hint has been dismissed
+- AND the app is launched
+- THEN `#attribution` is shown
+- AND the touch targets of `OpenStreetMap`, `OpenTopoMap`, `CC-BY-SA` and `Mapterhorn` do not overlap
+
+#### Scenario: The first-run hint's links have touch targets that do not overlap
+@android @ios @web
+- GIVEN the app is launched
+- THEN `#first-run-hint` is shown
+- AND the touch targets of `OpenStreetMap`, `OpenTopoMap`, `CC-BY-SA` and `Mapterhorn` do not overlap
+
+#### Scenario: The Search page's attribution links have touch targets that do not overlap
+@android @ios @web
+- GIVEN every search is answered with these places:
+  | osm       | lat        | lon       | key     | value | name  | city        | state      | countrycode |
+  | N31664302 | 46.5776321 | 8.0054694 | natural | peak  | Eiger | Grindelwald | Bern/Berne | CH          |
+- AND the app is launched showing Interlaken at map zoom 12
+- WHEN the user searches for `eiger`
+- THEN `#search-attribution` is shown
+- AND the touch targets of `Photon` and `OpenStreetMap` do not overlap
+
 ### Requirement: UI-45 Touch targets – Offline page and notice actions (apps only)
 In the apps, the elements that react to a tap on the Offline page (`Download visible area`, its back arrow and the region entries' delete buttons), the `Offline maps` entry, `Clear browsed tiles`, `Browsed tiles limit` and the actions of the location notices MUST be at least 48 × 48 pt to touch.
 
@@ -328,6 +351,18 @@ Status messages MUST be announced by screen readers when they appear or change, 
 - WHEN the user selects `Sun & shade`, turns on airplane mode, taps the location button, searches for `eiger`, and on the Settings page taps `Clear saved places`
 - THEN VoiceOver announces `Zoom in to see sun and shade`, the offline notice, `Location access is off for Sunshine.`, the Search page's notice and `Saved places cleared` each after the current speech, without moving the VoiceOver focus, and does not announce changes of the progress or the state badge
 
+#### Scenario: The strip's progress and the state badge are not announced when they change
+@android @web
+- GIVEN every elevation tile is not answered
+- AND the app is launched showing Interlaken at map zoom 12
+- THEN `#sun-state` shows `…`
+- AND `#sun-state` is not announced when it changes
+- AND `#tape-progress` is not announced when it changes
+- WHEN the held requests to `tiles.mapterhorn.com` are answered
+- THEN `#sun-state` shows `Sun`
+- AND `#sun-state` is not announced when it changes
+- AND `#tape-progress` is not announced when it changes
+
 ### Requirement: UI-46 Descriptions for screen readers – zoom actions of the map
 The map MUST offer screen readers the actions `Zoom in` and `Zoom out` (one zoom level about the map's centre, within MAP-1's limits), so that zooming needs no multi-finger gesture (WCAG 2.5.1).
 
@@ -473,6 +508,16 @@ Web: no text MUST be cut off or overlap when the user's style sheet sets line he
 - AND the first-run hint has been dismissed
 - AND the app is launched
 - THEN no text on the screen is truncated or cut off
+- WHEN the user taps `#settings-button`
+- THEN no text on the screen is truncated or cut off
+
+#### Scenario: With the text spacing of WCAG 1.4.12 no text of the website is cut off or overlaps
+@web
+- GIVEN the user's style sheet sets the text spacing of WCAG 1.4.12
+- AND the first-run hint has been dismissed
+- AND the app is launched
+- THEN no text on the screen is truncated or cut off
+- AND the floating elements are at least 0 pt apart and do not overlap
 - WHEN the user taps `#settings-button`
 - THEN no text on the screen is truncated or cut off
 

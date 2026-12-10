@@ -271,6 +271,24 @@ The clock dialog (TIME-3) MUST be a 24-hour time picker that follows the platfor
 - THEN `#selected-time` shows `15:30`
 - AND the time under the needle is 15:30
 
+#### Scenario: A clock time that the zone skips moves forward by the length of the gap
+@android @ios @web
+- GIVEN the current time is 2025-03-30 12:00
+- AND the app is launched
+- WHEN the user taps `#selected-time`
+- AND the user picks 02:30 in the clock dialog
+- AND the user taps `#time-dialog-ok`
+- THEN `#selected-time` shows `03:30 UTC+2`
+- AND `#date-button` shows `Sunday 30 Mar`
+
+#### Scenario: A clock time that occurs twice is set to its first occurrence
+@android @ios @web
+- GIVEN the current time is 2025-10-26 12:00
+- AND the app is launched
+- WHEN the user selects the time 02:30
+- THEN `#selected-time` shows `02:30 UTC+2`
+- AND `#date-button` shows `Sunday 26 Oct`
+
 ### Requirement: TIME-7 Exact time – unchanged time and closing
 Confirming the time unchanged with `OK` MUST keep the selected instant, also when it is the second occurrence of a repeated time. `Cancel` and every other way of closing the dialog MUST leave the selected time unchanged.
 
@@ -295,6 +313,16 @@ Confirming the time unchanged with `OK` MUST keep the selected instant, also whe
 - AND the user picks 15:30 in the clock dialog
 - AND the user taps outside the dialog
 - THEN `#selected-time` shows `12:00`
+
+#### Scenario: Picking the shown repeated time again keeps its second occurrence
+@android @ios @web
+- GIVEN the current time is 2025-10-26 02:30 UTC+1
+- AND the app is launched
+- WHEN the user taps `#selected-time`
+- THEN the clock dialog is open at 02:30
+- WHEN the user picks 02:30 in the clock dialog
+- AND the user taps `#time-dialog-ok`
+- THEN `#selected-time` shows `02:30 UTC+1`
 
 ### Requirement: TIME-8 Time tape steps
 The time of day MUST be chosen on a time tape: a horizontal scale of the selected day that moves under a fixed needle at its horizontal centre; the selected time is the time under the needle. The tape MUST cover the selected day (DOM-17) in the day's steps (DOM-19, REF-22) of size s: while `Sun & shade` is selected, at any zoom, the `Sun & shade` step of the shade resolution (SHADE-15); while `Off` is selected, 5 min.
@@ -405,6 +433,20 @@ Fling: the scale MUST keep moving and slow down like the platform's scrolling li
 - WHEN the user flings the time tape right
 - THEN the time under the needle is 00:00
 - AND `#selected-time` shows `00:00`
+
+#### Scenario: A fling stops with the needle on a step
+@android @ios @web
+- GIVEN the current time is 2025-12-21 12:02
+- AND the app is launched
+- WHEN the user flings the time tape left
+- THEN the needle is on a step
+
+#### Scenario: A fling selects every step that it passes
+@android @ios @web
+- GIVEN the app is launched
+- WHEN the user flings the time tape left
+- THEN the selected time took every step that the last fling passed
+- AND the needle is on a step
 
 ### Requirement: TIME-10 Time tape gestures – edges
 Edges: the needle MUST reach the day's first and last step and stop there, whatever the drag or fling.

@@ -453,6 +453,21 @@ The azimuth in the details MUST be rounded to whole degrees, half up (360 is sho
 - AND the user selects the time 15:00
 - THEN `#details-azimuth` shows `Azimuth 225° SW` with each number ±1
 
+#### Scenario: Azimuths at the borders of the compass directions
+@android @ios @web
+- GIVEN the sun at the crosshair is at the azimuth 22.4° and the geometric elevation 10°
+- AND the stored settings are:
+  | setting | value    |
+  | Details | expanded |
+- AND the app is launched showing Interlaken at map zoom 12
+- THEN `#details-azimuth` shows `Azimuth 22° N`
+- WHEN the sun at the crosshair is at the azimuth 22.5° and the geometric elevation 10°
+- AND the user selects the time 13:00
+- THEN `#details-azimuth` shows `Azimuth 23° NE`
+- WHEN the sun at the crosshair is at the azimuth 359.6° and the geometric elevation 10°
+- AND the user selects the time 14:00
+- THEN `#details-azimuth` shows `Azimuth 0° N`
+
 ### Requirement: SUN-8 Detail texts – elevation
 The elevation in the details MUST be the apparent elevation (DOM-21) with one decimal, rounded half away from zero, then `°`.
 
@@ -468,6 +483,15 @@ The elevation in the details MUST be the apparent elevation (DOM-21) with one de
 - THEN `#details-elevation` shows `Elevation -0.7°` with each number ±0.1
 - WHEN the user selects the time 02:00
 - THEN `#details-elevation` shows `Elevation -60.1°` with each number ±0.1
+
+#### Scenario: An elevation that rounds to zero is shown without a sign
+@android @ios @web
+- GIVEN the sun at the crosshair is at the azimuth 180° and the geometric elevation -0.04°
+- AND the stored settings are:
+  | setting | value    |
+  | Details | expanded |
+- AND the app is launched showing Interlaken at map zoom 12
+- THEN `#details-elevation` shows `Elevation 0.0°`
 
 ### Requirement: SUN-8 Detail texts – events
 Civil dawn, sunrise, sunset and civil dusk MUST be written `HH:mm`, rounded to the nearest minute. When the rounded event's UTC offset differs from the selected time's offset, a space and the offset MUST follow (DOM-18). An absent event MUST be shown as `none this day`.

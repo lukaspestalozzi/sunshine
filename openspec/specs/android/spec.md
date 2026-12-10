@@ -29,6 +29,20 @@ The app MUST run on Android 10 (API level 29) and every newer version, on phones
 - THEN the wide layout is shown
 - AND the map centre is Interlaken
 
+#### Scenario: The app runs on Android 10
+@android
+- GIVEN the device runs Android 10
+- AND the app is launched showing Interlaken at map zoom 12
+- THEN `#map-screen` is shown
+- AND the map centre is Interlaken
+- AND `#sunshine-headline` shows `Sunshine <start>–<end>` where:
+  | placeholder | value    |
+  | start       | any time |
+  | end         | any time |
+- WHEN the device is rotated to landscape
+- THEN `#map-screen` is shown
+- AND the map centre is Interlaken
+
 ### Requirement: AND-2 Identity and distribution
 The app's application id MUST be `com.sunshine.app` and its name on the launcher `Sunshine`. Its version name MUST be the `<version name>` of the About section (ABOUT-2) and the `<versionName>` of the User-Agent (NET-1). The app is distributed as an installable APK. Release signing, the launcher icon, the distribution channel and version 1.0.0 are decided by the product owner before the first public release; until then the builds of the continuous integration are the deliverable.
 
@@ -139,6 +153,17 @@ Positions MUST come from the platform's own location service, with its satellite
 - WHEN the device is rotated to landscape
 - AND the device reports the position 46.6875° N, 7.8645° E
 - THEN the position dot is fresh at 46.6875° N, 7.8645° E
+- AND the location button is ready
+
+#### Scenario: A position arrives without Google Play services and without a network
+@android
+- GIVEN the device has no Google Play services
+- AND the device is offline
+- AND the app's location access is precise
+- AND the app is launched showing Interlaken at map zoom 12
+- WHEN the user taps `#location-button`
+- AND the device reports the position 46.6870° N, 7.8640° E
+- THEN the position dot is fresh at 46.6870° N, 7.8640° E
 - AND the location button is ready
 
 ### Requirement: AND-6 Online on Android
@@ -277,6 +302,21 @@ While it runs, a region download MUST be a foreground job of the data-sync kind,
 - THEN `#region-1-status` shows `Downloading 0 %`
 - AND a progress notification shows the title `Downloading offline map` and the progress `0 %` in the channel `Offline downloads`
 
+#### Scenario: A running download is a foreground job of the data-sync kind with an ongoing notification
+@android
+- GIVEN the device is offline
+- AND every request to `tiles.mapterhorn.com` is not answered
+- AND every request to `tile.opentopomap.org` is not answered
+- AND the app is launched showing Interlaken at map zoom 17
+- AND the user taps `#settings-button`
+- AND the user taps `#settings-offline-maps`
+- AND the user taps `#download-button`
+- AND the user allows notifications in the permission dialog
+- WHEN the device goes online
+- THEN `#region-1-status` shows `Downloading 0 %`
+- AND the app runs a foreground job of the data-sync kind
+- AND the progress notification is ongoing and silent
+
 ### Requirement: AND-7 Region downloads in the background – refused foreground job
 Where the platform refuses to start the foreground job from the background (Android 12 and later, e.g. when the network returns while the app is not shown), or ends or refuses it because of Android 15's limit of 6 hours of data-sync foreground jobs per day, the download MUST continue as ordinary background work, without the notification.
 
@@ -293,6 +333,27 @@ Where the platform refuses to start the foreground job from the background (Andr
 - AND 10 min pass
 - THEN the app is not in the foreground
 - WHEN the app returns to the foreground
+- THEN `#region-1-status` shows `<date> · <size> MiB` where:
+  | placeholder | value            |
+  | date        | 2025-12-21       |
+  | size        | any whole number |
+
+#### Scenario: A download whose foreground job the platform refuses completes without a notification
+@android
+- GIVEN the device is offline
+- AND the app is launched showing Interlaken at map zoom 17
+- AND the user taps `#settings-button`
+- AND the user taps `#settings-offline-maps`
+- AND the user taps `#download-button`
+- AND the user allows notifications in the permission dialog
+- AND the app goes to the background
+- WHEN the platform refuses the app's data-sync foreground jobs
+- AND the device goes online
+- AND 1 min passes
+- THEN no progress notification is shown
+- AND at least 1 elevation tile request has been sent between 1 s and 61 s
+- WHEN 10 min pass
+- AND the app returns to the foreground
 - THEN `#region-1-status` shows `<date> · <size> MiB` where:
   | placeholder | value            |
   | date        | 2025-12-21       |

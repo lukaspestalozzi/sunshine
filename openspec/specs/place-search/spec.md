@@ -1424,6 +1424,15 @@ A tap anywhere on an entry MUST return to the map with the entry's position as t
 - AND the user taps `#search-result-1-title`
 - THEN the map centre is Eiger
 
+#### Scenario: The chosen place is shown without an animated move
+@android @ios @web
+- GIVEN the app is launched showing Interlaken at map zoom 12
+- WHEN the user searches for `46.57763, 8.00547`
+- AND the user taps `#search-result-1`
+- THEN the map centre is Eiger
+- AND the map zoom is 13
+- AND the map has drawn no frame with another camera since the return
+
 ### Requirement: SRCH-27 Choosing a result – kept state
 On choosing, the selected time and the overlay MUST stay as they were, and the search text MUST NOT be kept.
 

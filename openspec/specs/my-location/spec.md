@@ -357,6 +357,17 @@ It MUST ask for access while the app is in use only, offering precise and approx
 - THEN the position dot is fresh at 46.6900° N, 7.8700° E
 - AND the accuracy circle has a radius of 1 km
 
+#### Scenario: The app asks for location access while in use only
+@android @ios
+- GIVEN the app is launched showing Interlaken at map zoom 12
+- WHEN the user taps `#location-button`
+- THEN the location permission dialog is shown
+- AND the app has not asked for location access in the background
+- WHEN the user allows precise access in the location permission dialog
+- AND the app goes to the background
+- AND the app returns to the foreground
+- THEN the app has not asked for location access in the background
+
 ### Requirement: LOC-5 Answer to a request from the button
 After the user answers the dialog that a tap asked for with precise or approximate access allowed, the tap MUST be handled as a tap with that access (LOC-3): centring when ready, otherwise waiting.
 
@@ -836,6 +847,19 @@ The dot MUST NOT show a direction (no heading arrow, no compass).
 - THEN the position dot is old at 46.6900° N, 7.8700° E
 - AND the accuracy circle has a radius of 200 m
 
+#### Scenario: The position dot shows no direction whatever the heading
+@android @ios @web
+- GIVEN the app's location access is precise
+- AND the first-run hint has been dismissed
+- AND the app is launched showing Interlaken at map zoom 12
+- WHEN the user taps `#location-button`
+- AND the device reports the position 46.6863° N, 7.8804° E
+- AND the device reports the heading 90°
+- THEN the position dot is fresh at 46.6863° N, 7.8804° E
+- AND the position dot shows no direction
+- WHEN the device reports the heading 225°
+- THEN the position dot shows no direction
+
 ### Requirement: LOC-12 Fresh and old positions
 A position MUST count as fresh when it was received while the map screen was visible, at most F ago, F being a time from 20 s to 60 s that the agent chooses (PROJ-14).
 Any other position MUST count as old: the device's last known position from before the map screen was shown (app launch, or return from a page), or a position received more than F ago.
@@ -1111,6 +1135,26 @@ It MUST stop them when the app goes to the background, when the screen turns off
 - WHEN the user taps `#offline-back`
 - AND the user taps `#settings-back`
 - THEN the app is receiving position updates
+
+#### Scenario: Position updates are requested at the platform's highest accuracy
+@android @ios @web
+- GIVEN the app's location access is precise
+- AND the app is launched showing Interlaken at map zoom 12
+- WHEN the user taps `#location-button`
+- THEN the app is receiving position updates
+- AND the app's request for positions asks for the platform's highest accuracy
+
+#### Scenario: The app takes at most one position per second
+@android @ios @web
+- GIVEN the app's location access is precise
+- AND the app is launched showing Interlaken at map zoom 12
+- WHEN the user taps `#location-button`
+- AND the device reports the position 46.6900° N, 7.8700° E
+- AND the device reports the position 46.6901° N, 7.8701° E
+- AND the device reports the position 46.6902° N, 7.8702° E
+- THEN the app has taken at most 1 position between 2 s and 2 s
+- WHEN 1 s passes
+- THEN the app has taken at least 1 position between 2 s and 3 s
 
 ### Requirement: LOC-15 Updates only while visible – without network
 Positions MUST also be received without any network connection (satellite positioning alone).

@@ -415,6 +415,21 @@ While `Agreement check` is on, the app MUST check every shown `Sun & shade` over
   | line                               |
   | Agreement <a> of <n> cells (100 %) |
 
+#### Scenario: The check compares at least 50 cells
+@android @ios @web
+- GIVEN the current time is 2025-12-21 02:00
+- AND the stored settings are:
+  | setting          | value     |
+  | Shade resolution | Fast      |
+  | Agreement check  | on        |
+  | First-run hint   | dismissed |
+- AND the app is launched showing Interlaken at map zoom 12
+- WHEN the user taps `#overlay-option-sun-shade`
+- AND the clock reaches 6 s
+- THEN `#debug-box` shows `Agreement <a> of <n> cells (100 %)` where:
+  | placeholder | value       |
+  | n           | at least 50 |
+
 ### Requirement: DEBUG-7 Agreement check – comparison of a cell
 For each checked cell, the app MUST compare the sunshine at an instant (sun, shade or unknown) at its sample point, at the overlay's time, with the sun position of the centre of the area that cell was computed for, with the cell's state; a cell whose horizon profile cannot be computed MUST be skipped.
 
@@ -524,3 +539,28 @@ A check MUST be abandoned, and never reported, when its overlay is no longer sho
   | line                               |
   | Agreement <a> of <n> cells (100 %) |
 - AND `#sunshine-headline` shows `Sunshine none this day`
+
+#### Scenario: The check leaves the Horizon lines unchanged
+@android @ios @web
+- GIVEN the current time is 2025-12-21 02:00
+- AND the stored settings are:
+  | setting          | value     |
+  | Shade resolution | Custom    |
+  | Sun & shade cell | 8 pt      |
+  | Sun & shade step | 30 min    |
+  | Timings          | on        |
+  | First-run hint   | dismissed |
+- AND the app is launched showing Interlaken at map zoom 11
+- AND the user taps `#overlay-option-sun-shade`
+- AND the clock reaches 6 s
+- WHEN the text of `#debug-box` is noted as `before the check`
+- AND the user taps `#settings-button`
+- AND the user turns `#debug-switch-agreement` on
+- AND the user goes back
+- THEN `#debug-box` shows `<timings> Agreement <a> of <n> cells (100 %)` where:
+  | placeholder | value       |
+  | n           | at least 50 |
+- WHEN the user taps `#settings-button`
+- AND the user turns `#debug-switch-agreement` off
+- AND the user goes back
+- THEN `#debug-box` shows the text noted as `before the check`

@@ -84,6 +84,23 @@ The map MUST always be shown north-up and flat (bearing 0°, no tilt). Rotation 
 - AND the user drags the map 100 pt up
 - THEN the map is north-up and flat
 
+#### Scenario: Two-finger rotation and tilt leave the website's map north-up and flat
+@web
+- GIVEN the app is launched showing Interlaken at map zoom 12
+- WHEN the user tries to rotate the map with two fingers
+- THEN the map is north-up and flat
+- WHEN the user tries to tilt the map with two fingers
+- THEN the map is north-up and flat
+
+#### Scenario: Mouse rotation and tilt leave the map north-up and flat
+@web
+- GIVEN the user uses a mouse and keyboard
+- AND the app is launched showing Interlaken at map zoom 12
+- WHEN the user tries to rotate the map with the mouse
+- THEN the map is north-up and flat
+- WHEN the user tries to tilt the map with the mouse
+- THEN the map is north-up and flat
+
 ### Requirement: MAP-5 Start view
 At launch the map MUST show the view chosen with `Start at` (SET-8), its centre within ±0.0001° and its zoom within ±0.01, also after the move of `My location`.
 `Last view` (default): the last view (DOM-14, MAP-6); while none is stored, the Alps overview.

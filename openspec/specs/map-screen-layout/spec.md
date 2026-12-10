@@ -189,6 +189,15 @@ The Settings button and the location button MUST be 48 × 48 pt; the attribution
 - AND `#attribution` and `#coordinates-label` share their left edge
 - AND `#attribution` and `#settings-button` share their right edge
 
+#### Scenario: The search pill and the overlay toggle are at least 48 pt tall
+@android @ios @web
+- GIVEN the app is launched
+- THEN `#coordinates-label` is 48 pt tall or more
+- AND `#overlay-toggle` is 48 pt tall or more
+- WHEN the device is rotated to landscape
+- THEN `#coordinates-label` is 48 pt tall or more
+- AND `#overlay-toggle` is 48 pt tall or more
+
 ### Requirement: UI-12 Floating elements – information panel and notices
 The information panel MUST span the window's full width, docked to its bottom edge, in the compact layout, and be a floating card of the left column's width in the wide layout. Transient notices MUST be as wide as their content, at most the safe area's width less its margins.
 
@@ -601,6 +610,17 @@ In the wide layout the map screen MUST place its elements in two columns, one le
 - AND `#sun-panel` and `#coordinates-label` share their left edge
 - AND `#sun-panel` lies left of `#overlay-toggle`
 
+#### Scenario: Each column of the wide layout is from 240 pt to 360 pt wide
+@android @ios @web
+- GIVEN the window is 820 × 1180 pt
+- AND the first-run hint has been dismissed
+- AND the app is launched showing Interlaken at map zoom 10
+- THEN the wide layout is shown
+- AND `#sun-panel` is 240 pt wide or more
+- AND `#sun-panel` is 360 pt wide or less
+- AND `#overlay-toggle` is 240 pt wide or more
+- AND `#overlay-toggle` is 360 pt wide or less
+
 ### Requirement: UI-17 Wide layout – right column
 In the wide layout the right column MUST hold at its top the overlay toggle and below it the status card as in UI-14, left-aligned in the column, and at the bottom right of the safe area the location button with the attribution button left of it.
 
@@ -857,6 +877,13 @@ In the time tape (TIME-8, TIME-9) the strip MUST be coloured per step (UI-34, UI
 - THEN the pixel at the time tape at 16:00 is #E1E6EB
 - AND the pixel at the time tape at 19:00 is #0E1B2C
 
+#### Scenario: Before the day's first step the tape shows the panel's surface
+@android @ios @web
+- GIVEN the current time is 2025-12-21 00:30
+- AND the app is launched showing Interlaken at map zoom 12
+- THEN the pixel at 70 pt left of the time tape's needle is #FFFFFF
+- AND the pixel at 70 pt right of the time tape's needle is #0E1B2C
+
 ### Requirement: UI-19 Time tape look – scale
 The time tape's scale MUST be 70 pt per hour (±1 pt).
 
@@ -945,6 +972,20 @@ The debug box (DEBUG-2) MUST be the last item of the top column (compact layout)
 - AND `#debug-box` is not shown
 - WHEN the window is 400 × 850 pt
 - THEN `#debug-box` is shown
+
+#### Scenario: The debug box with all groups on cannot be scrolled
+@android @ios @web
+- GIVEN the stored settings are:
+  | setting         | value     |
+  | Timings         | on        |
+  | Tiles           | on        |
+  | Day state       | on        |
+  | Agreement check | on        |
+  | First-run hint  | dismissed |
+- AND the app is launched
+- WHEN 5 s pass
+- THEN `#debug-box` is shown
+- AND `#debug-box` cannot be scrolled
 
 ### Requirement: UI-22 Transient notices
 The location notices (LOC-8) MUST be drawn above every other element of the map screen except dialogs, horizontally centred in the safe area, above the information panel in the compact layout and at the bottom of the safe area in the wide layout, in front of the panel and the buttons, which they may cover while shown. A notice MUST NOT block the map.
@@ -1285,6 +1326,16 @@ The attribution card and the attribution button of ABOUT-1 MUST look as UI-12 sp
 - THEN `#attribution` is fully visible
 - AND no text on the screen is truncated or cut off
 
+#### Scenario: The attribution card's links are underlined
+@android @ios @web
+- GIVEN the first-run hint has been dismissed
+- AND the app is launched
+- THEN `#attribution` is shown
+- AND `OpenStreetMap` is underlined
+- AND `OpenTopoMap` is underlined
+- AND `CC-BY-SA` is underlined
+- AND `Mapterhorn` is underlined
+
 ### Requirement: UI-50 Map attribution – when the card is shown
 The attribution card MUST be shown as ABOUT-1 specifies, unless the first-run hint is shown, which holds the same lines (UI-20, MAP-14). Taps on the card and its links MUST NOT collapse it. Time spent on pages MUST count towards the 5 s (UI-3). After `Got it` the attribution MUST be collapsed.
 
@@ -1384,6 +1435,29 @@ The state badge (SUN-6) MUST keep one width whatever its text, that of `Unknown`
 - WHEN the held requests to `tiles.mapterhorn.com` are answered
 - THEN `#sun-state` shows `Sun`
 - AND `#sun-state` lies left of `#sunshine-headline`
+
+#### Scenario: The badge keeps its bounds while the state changes from computing to sun
+@android @ios @web
+- GIVEN every elevation tile is not answered
+- AND the app is launched showing Interlaken at map zoom 12
+- THEN `#sun-state` shows `…`
+- WHEN the bounds of `#sun-state` are noted as `computing`
+- AND the held requests to `tiles.mapterhorn.com` are answered
+- THEN `#sun-state` shows `Sun`
+- AND `#sun-state` has the bounds noted as `computing`
+- AND `#sun-state` lies left of `#sunshine-headline`
+
+#### Scenario: The badge of Unknown and the badge of Sun have the same bounds
+@android @ios @web
+- GIVEN the device is offline
+- AND the app is launched showing Interlaken at map zoom 12
+- THEN `#sun-state` shows `Unknown`
+- WHEN the bounds of `#sun-state` are noted as `unknown`
+- AND 2 s pass
+- AND the device goes online
+- AND 5 s pass
+- THEN `#sun-state` shows `Sun`
+- AND `#sun-state` has the bounds noted as `unknown`
 
 ### Requirement: UI-51 State badge – colours
 The state badge MUST show `Sun` in Ink on Sun without an outline, `Shade` in Paper on Shade without an outline, `Night` in Paper on Night without an outline, `Unknown` in Ink on Fog with an Ink outline, and `…` in Ink on Fog without an outline.
