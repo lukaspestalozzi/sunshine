@@ -159,6 +159,21 @@ describe('the top card (MAP-14, ABOUT-1, UI-50)', () => {
     sunShade.value = false;
     expect(top.hintShown.value).toBe(true);
   });
+
+  it('D18: counts the card from the launch also while the hint holds its lines', async () => {
+    // MAP-14's example: a pan, then `Sun & shade`: the attribution button.
+    const panned = card(false);
+    panned.top.mapGesture();
+    panned.sunShade.value = true;
+    expect([panned.top.cardShown.value, panned.top.buttonShown.value]).toEqual([false, true]);
+    // Without a gesture, the card is shown until 5 s after the launch.
+    const waited = card(false);
+    await waited.advance(ATTRIBUTION_SHOWN_MS - 1);
+    waited.sunShade.value = true;
+    expect(waited.top.cardShown.value).toBe(true);
+    await waited.advance(1);
+    expect([waited.top.cardShown.value, waited.top.buttonShown.value]).toEqual([false, true]);
+  });
 });
 
 describe('the start view and the projection (MAP-5, DOM-4, DOM-5)', () => {

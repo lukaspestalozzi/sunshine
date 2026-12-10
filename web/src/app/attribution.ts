@@ -1,10 +1,11 @@
 /**
  * The top card's states (ABOUT-1, MAP-14, UI-50): the first-run hint, shown at every launch until
- * `Got it` and hidden while `Sun & shade` is selected; and the attribution card, shown expanded
- * when the hint is not, collapsing to the attribution button at the first map gesture or tap or
- * 5 s of S after it was shown, time on pages included (UI-3).
+ * `Got it` and hidden while `Sun & shade` is selected; and the attribution card, expanded at launch
+ * and after a tap of the attribution button, collapsing to the button at the first map gesture or
+ * tap or 5 s of S after it was expanded, time on pages included (UI-3). The card is shown while it
+ * is expanded and the hint is not.
  */
-import { computed, effect, signal } from '@preact/signals';
+import { computed, signal } from '@preact/signals';
 import type { ReadonlySignal, Signal } from '@preact/signals';
 import type { Clock, TimerHandle } from '../ports/clock';
 
@@ -56,15 +57,11 @@ export function createTopCard(deps: TopCardDeps): TopCard {
     }, ATTRIBUTION_SHOWN_MS);
   }
 
-  // At launch the card is shown unless the hint is (UI-8). When the hint gives way to `Sun & shade`,
-  // the card is shown as at a launch (architecture §11 D14).
-  let hintWasShown = hintShown.peek();
-  if (!hintWasShown) expand();
-  effect(() => {
-    const shown = hintShown.value;
-    if (hintWasShown && !shown && !deps.hintDismissed.peek()) expand();
-    hintWasShown = shown;
-  });
+  // ABOUT-1: at launch the card is expanded, collapsing 5 s later or at the first map gesture or
+  // tap, whether the hint holds its lines meanwhile or not. So when `Sun & shade` hides the hint, the
+  // attribution is as ABOUT-1 has it since the launch: the card while it is still expanded, else the
+  // button (MAP-14's example; architecture D18).
+  expand();
 
   return {
     hintShown,
