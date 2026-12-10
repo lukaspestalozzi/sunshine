@@ -66,9 +66,10 @@ src/services/    main thread, environment-free given Ports (unit-tested in Node 
                  dropped requests, slowed signal), servers (NET-3 hosts and limits), start-windows (WEB-22),
                  retry-after (NET-11), retry (NET-10 back-off and failure memory)
   tiles/         dem-bytes (DemTileSource for main and workers: in-flight sharing NET-4, held bytes, 404 records,
-                 NET-10 failure memory per need epoch), map-tiles (needed set, back-off NET-10, MAP-11)
+                 NET-10 failure memory per need epoch), map-tiles (needed set, back-off NET-10, MAP-11),
+                 webp-decoder (the package's libwebp, its wasm a file of the site, decoding held as work)
   workers/       host (one engine worker: jobs by priority, cancellation, tile RPC; F and B are two hosts),
-                 engine.worker.ts
+                 engine.worker.ts (the engine on RPC tiles; job `horizon`), start (`new Worker` of it)
   storage/       settings-store (SET-17..19); location (LOC-2/3, WEB-13); search (SRCH-5)
 src/app/         state (signals) and controllers: app.ts (the launch's state, UI-8, SET-17), start.tsx (mounts it,
                  hands the shell's handles to the probe), navigation (UI-2, WEB-9), camera (MAP-5 start view),
@@ -77,7 +78,9 @@ src/app/         state (signals) and controllers: app.ts (the launch's state, UI
                  sun), point (the crosshair's altitude ELEV-7/8/11 at every move, its horizon HOR-10 at rest
                  with 16 kept complete profiles, state, headline, strip TIME-14..17; the terrain behind the
                  `PointTerrain` interface), point-states (SUN-6 badge, SUN-9 line, TIME-14 night), terrain
-                 (the adapter to the terrain core), overlay (SHADE-11..15 day manager, kept days), notices
+                 (the adapter to the terrain core: altitude on the main thread, horizon in F, an injected
+                 horizon, needs `<purpose>#<epoch>` of the host's jobs), works (the timing works of the
+                 crosshair), overlay (SHADE-11..15 day manager, kept days), notices
 src/ui/          App.tsx (map screen and page stack), scheduling (Preact effects as work), shell/ (map screen, top
                  card), map/ (camera, renderer, gestures, keyboard, marks), panel/ (SunPanel: badge, headline,
                  footer, details; panel.css), time/ (the date/time row and its two dialogs; the tape: geometry,
@@ -390,9 +393,12 @@ far-field bundles, if added, are fixed by line index, C.3), so splitting gives i
 first implementation uses F alone; the split over F and B is switched on if the device check of
 PERF-7 on the Android phone needs it (§7).
 
-**Timing works** (`works.measure`, STEPS 6.16) build a fresh engine in F (main for `sun` and
-`altitude`) on the world's tiles, run once cold (distinct tiles recorded), warm up, and time each
-repetition with `performance.now` where the work runs, without tile waits. Chromium coarsens
+**Timing works** (`works.measure`, STEPS 6.16) build a fresh engine on the world's tiles, run once
+cold (distinct tiles recorded), warm up, and time each repetition with `performance.now` where the
+work runs (`engine/timing.ts`), without tile waits. `sun`, `altitude`, `horizon` and `sun-periods`
+(`app/works.ts`) run on the main thread, each from a fresh elevation service and fresh held files
+(the same engine code as F; a worker round trip per repetition would add nothing to compare); the
+overlay's works are the overlay feature's. Chromium coarsens
 `performance.now` to 100 µs without cross-origin isolation: `altitude` uses `batch: 1000`.
 
 ## 7 Overlay algorithm and cost (3.7, PERF-7..11, C.3)
@@ -683,3 +689,12 @@ e2e`, `playwright test --project=functional --shard=i/4`, 4 jobs); `web-timing` 
   named `<label> <value>`); the details toggle is a button named `Show details`/`Hide details` with
   the visible text `Details`.
 - **D26 TIME-5.** The date field offers 1900-01-01 to 2199-12-31 (TIME-5: at least 2000–2100).
+- **D27 TIME-12, UI-46.** The tape's control is a read-only text field with the role `slider`, its
+  value `HH:mm` (also `aria-valuetext`), laid over the tape without taking touches; the tape around
+  it draws the focus ring. Chromium's accessibility tree takes a slider's value text only from a
+  field's value, so a `div` slider with `aria-valuetext` reads as its number there.
+- **G3 STEPS.md 4.3, HOR-8, TIME-15.** An injected horizon "reads no terrain", yet the scenario
+  "With the ground height unknown every step that is not night is unknown" injects one and expects
+  unknown when every tile fails. Reading: the injected profile replaces the tracing; its ground is
+  the altitude's (zoom 12, which the altitude reads anyway), so HOR-8 still applies and no tile is
+  read for that horizon. Test: `test/unit/app/terrain.test.ts` "takes an injected profile".
