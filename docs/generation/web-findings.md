@@ -67,3 +67,17 @@ rare gap). Findings are checked by an agent with a fresh context before the repo
 - D HOR-5: "exact wherever it can decide" read as within ±0.05°.
 - D ELEV-6: "kept for later use" read as no new request for a loaded tile seconds later.
 - Coverage: no case covers ELEV-4's bilinear fallback or PSUN-6's omission of periods under 1 min (candidates for spec/extra-cases). Two scenarios have tight margins from spec tolerances (19.82° horizon vs REF-1; Pacific/Auckland day cut).
+
+### Architecture (docs/web-architecture.md, section 11)
+- G MAP-12/WEB-22: "its own request limits" could include NET-5's in-progress limit; then a slow server alone would show the slowed notice during most cold overlays. Reading: only WEB-22's start windows count. (To be checked before the report.)
+- D TIME-7/UI-38/WEB-11: `<input type="time">` shows 12-hour in en-US; the clock dialog is a native `<dialog>` with a 24-hour `HH:MM` field.
+- D UI-36: ′ and ″ drawn by the browser's fallback font.
+- D ELEV-2: decoded heights stored exactly (C.2's 0.25 m would be inexact at zoom 14).
+- D WEB-7: WASM decoding (canvas readback may be noised by fingerprinting protection).
+- D STORE-6/DOM-10: tile bytes in memory count as "held".
+- D MAP-8: a single tap centres after 250 ms of S without a second tap.
+- D DOM-12: after a wheel zoom the camera rests 150 ms after the last wheel event.
+- D WEB-11/UI-52: one wheel notch = 1 zoom level; keyboard pans and zooms are instant.
+- D NET-3/PRIV-1: a Content-Security-Policy meta tag limits connections to the three servers.
+- D LOC-12: F = 30 s on S.
+- D PERF-4: sub-millisecond works timed in batches of 1000.
