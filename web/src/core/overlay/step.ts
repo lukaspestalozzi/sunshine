@@ -16,7 +16,17 @@
  *    cannot reach the upper edge from any cell still to be decided is not read: it could not
  *    change a state, only the angle below the sun (on a plain in daylight, every stretch).
  */
-import { CURVATURE_PER_M, DEG, EARTH_RADIUS_M, type GeoRect, type MapView, metresPerPt, visibleArea } from '../geo';
+import {
+  CURVATURE_PER_M,
+  DEG,
+  EARTH_RADIUS_M,
+  type GeoRect,
+  type MapView,
+  mercatorX,
+  mercatorY,
+  metresPerPt,
+  visibleArea,
+} from '../geo';
 import { addTilesOfPixelBox } from '../elevation/tile-grid';
 import { EUROPE_HEIGHT_BOUND_M, heightBound } from '../horizon/height-bound';
 import { EYE_ABOVE_GROUND_M } from '../horizon/profile';
@@ -108,7 +118,7 @@ export async function computeOverlayStep(
   const samplePoints = (): { lats: Float64Array; lons: Float64Array } =>
     (positions ??= samplePointsOf(layout, origins));
   // Per line, the cells to compute: kFrom … kTo (all of them unless `covered`).
-  const needed = neededCells(layout, area, request.covered, samplePoints);
+  const needed = neededCells(layout, origins, area, request.covered, zvOf(view.zoom), field.tileSize);
   const kFrom = Int32Array.from(layout.kMin);
   const kTo = Int32Array.from(layout.kMax);
   if (needed !== undefined) narrowToNeeded(layout, needed, kFrom, kTo);
@@ -625,36 +635,81 @@ function samplePointsOf(
  * Per cell, 1 where it must be computed: where the part of its square (a cell's half diagonal
  * around its sample point) within the area does not lie wholly inside one of the covered areas.
  * An edge of a covered area at or beyond the area's own edge bounds nothing that is shown.
- * Undefined when nothing is covered.
+ * Undefined when nothing is covered. Tested in z_v's Mercator pixels, where a covered area is a box
+ * and the sample points lie on straight segments between positions exact every 32 cells: a segment
+ * with both ends in a box lies in it, one with both ends beyond the same side lies outside, and
+ * only the rest is tested cell by cell.
  */
 function neededCells(
   layout: CellLayout,
+  origins: readonly (readonly [number, number, number])[],
   area: GeoRect,
   covered: readonly GeoRect[] | undefined,
-  samplePoints: () => { lats: Float64Array; lons: Float64Array },
+  zv: number,
+  tileSize: number,
 ): Uint8Array | undefined {
   if (covered === undefined || covered.length === 0) return undefined;
+  const pixels = tileSize * 2 ** zv;
   const reach = (layout.cellM * Math.SQRT1_2) / EARTH_RADIUS_M / DEG;
-  const inner = covered.map((r) => {
-    const poleward = Math.min(89, Math.max(Math.abs(r.north), Math.abs(r.south)) + reach);
-    const reachLon = reach / Math.cos(poleward * DEG);
-    return {
-      south: r.south <= area.south ? -Infinity : r.south + reach,
-      north: r.north >= area.north ? Infinity : r.north - reach,
-      west: r.west <= area.west ? -Infinity : r.west + reachLon,
-      east: r.east >= area.east ? Infinity : r.east - reachLon,
-    };
-  });
-  const { lats, lons } = samplePoints();
+  const boxes = covered
+    .map((r) => {
+      const poleward = Math.min(89, Math.max(Math.abs(r.north), Math.abs(r.south)) + reach);
+      const reachLon = reach / Math.cos(poleward * DEG);
+      const south = r.south <= area.south ? -Infinity : r.south + reach;
+      const north = r.north >= area.north ? Infinity : r.north - reach;
+      const west = r.west <= area.west ? -Infinity : r.west + reachLon;
+      const east = r.east >= area.east ? Infinity : r.east - reachLon;
+      return {
+        x0: west === -Infinity ? -Infinity : mercatorX(west) * pixels - 0.5,
+        x1: east === Infinity ? Infinity : mercatorX(east) * pixels - 0.5,
+        y0: north === Infinity ? -Infinity : mercatorY(north) * pixels - 0.5,
+        y1: south === -Infinity ? Infinity : mercatorY(south) * pixels - 0.5,
+        empty: south > north || west > east,
+      };
+    })
+    .filter((b) => !b.empty);
   const needed = new Uint8Array(layout.cellCount).fill(1);
-  for (let i = 0; i < layout.cellCount; i++) {
-    const lat = lats[i] as number;
-    const lon = lons[i] as number;
-    for (const r of inner) {
-      if (lat >= r.south && lat <= r.north && lon >= r.west && lon <= r.east) {
-        needed[i] = 0;
-        break;
+  const pa = new Float64Array(2);
+  const pb = new Float64Array(2);
+  for (let l = 0; l < layout.lineCount; l++) {
+    const k0 = layout.kMin[l] as number;
+    const k1 = layout.kMax[l] as number;
+    if (k1 < k0) continue;
+    const base = (layout.offset[l] as number) - k0;
+    const a = origins[l] as [number, number, number];
+    pixelOnLine(layout.frame, a, k0 * layout.cellM, pixels, pa);
+    for (let kA = k0; kA <= k1;) {
+      const kB = Math.min(kA + ANCHOR_EVERY, k1);
+      pixelOnLine(layout.frame, a, kB * layout.cellM, pixels, pb);
+      const ax = pa[0] as number;
+      const ay = pa[1] as number;
+      const bx = pb[0] as number;
+      const by = pb[1] as number;
+      for (const b of boxes) {
+        const inA = ax >= b.x0 && ax <= b.x1 && ay >= b.y0 && ay <= b.y1;
+        const inB = bx >= b.x0 && bx <= b.x1 && by >= b.y0 && by <= b.y1;
+        if (inA && inB) {
+          needed.fill(0, base + kA, base + kB + 1);
+          break;
+        }
+        if (
+          (ax < b.x0 && bx < b.x0) ||
+          (ax > b.x1 && bx > b.x1) ||
+          (ay < b.y0 && by < b.y0) ||
+          (ay > b.y1 && by > b.y1)
+        ) {
+          continue;
+        }
+        for (let k = kA; k <= kB; k++) {
+          const t = kB > kA ? (k - kA) / (kB - kA) : 0;
+          const x = ax + (bx - ax) * t;
+          const y = ay + (by - ay) * t;
+          if (x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1) needed[base + k] = 0;
+        }
       }
+      pa[0] = bx;
+      pa[1] = by;
+      kA = kB === k1 ? k1 + 1 : kB;
     }
   }
   return needed;

@@ -11,8 +11,6 @@ import { type GeoRect, type MapView, metresPerPt, visibleArea } from '../geo';
 import { type DayWindow, type Instant, MINUTE_MS, dayWindow, daySteps, nearestStepIndex, parseIsoDate } from '../time';
 import { sunFrame } from './frame';
 import { layoutCells, type CellLayout } from './grid';
-import { packedState } from './packed';
-import { CELL_UNKNOWN } from './step';
 
 export interface DaySpec {
   /** The view whose visible area is the computed area (DOM-13). */
@@ -65,9 +63,16 @@ export function layerLayout(view: MapView, cellPt: number, sunAzimuthDeg: number
   );
 }
 
-/** Whether some cell of packed states is unknown. */
+/**
+ * Whether some cell of packed states is unknown: a 2-bit state of 3 (both bits set), tested four
+ * cells per byte; the bytes' unused cells are 0.
+ */
 export function hasUnknown(packed: Uint8Array, count: number): boolean {
-  for (let i = 0; i < count; i++) if (packedState(packed, i) === CELL_UNKNOWN) return true;
+  const bytes = Math.ceil(count / 4);
+  for (let i = 0; i < bytes; i++) {
+    const b = packed[i] as number;
+    if ((b & (b >> 1) & 0x55) !== 0) return true;
+  }
   return false;
 }
 
@@ -289,6 +294,19 @@ export function intersect(a: GeoRect | undefined, b: GeoRect): GeoRect | undefin
  */
 export function coveredShare(area: GeoRect, rects: readonly GeoRect[]): number {
   if (rects.length === 0) return 0;
+  // The steps of a day mostly reuse the same areas: measure each set once.
+  const key = [area, ...rects].map((r) => `${r.south},${r.north},${r.west},${r.east}`).join(';');
+  const known = shares.get(key);
+  if (known !== undefined) return known;
+  const share = measureShare(area, rects);
+  if (shares.size >= 64) shares.clear();
+  shares.set(key, share);
+  return share;
+}
+
+const shares = new Map<string, number>();
+
+function measureShare(area: GeoRect, rects: readonly GeoRect[]): number {
   const n = 200;
   let inside = 0;
   for (let i = 0; i < n; i++) {
