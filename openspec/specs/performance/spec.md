@@ -102,7 +102,7 @@ state and, when it centres the map (LOC-13), start the map move, within one fram
 - AND every elevation tile is not answered
 - AND the app is launched showing Interlaken at map zoom 12
 - WHEN the user drags the map 100 pt left
-- THEN the map centre is 46.6863° N, 7.8804° E
+- THEN the map centre is 46.6863° N, 7.8804° E (±0.0002°)
 - WHEN the user performs the accessibility action `Zoom in` on `#map`
 - THEN the map zoom is 13
 

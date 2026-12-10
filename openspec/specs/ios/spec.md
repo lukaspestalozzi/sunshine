@@ -454,11 +454,11 @@ The safe area (UI-10) MUST follow the platform's safe-area layout.
 ### Requirement: IOS-12 Screen and text – text size
 The platform's text size setting (UI-47) MUST be Dynamic Type (default: Large).
 
-#### Scenario: At the default Dynamic Type size the date and time row is one line
+#### Scenario: At the default Dynamic Type size the collapsed panel fits without scrolling
 @ios
-- GIVEN the app is launched
-- THEN `#selected-time` lies right of `#date-button`
-- AND `#now-button` lies right of `#selected-time`
+- GIVEN the app is launched showing Interlaken at map zoom 12
+- THEN the compact layout is shown
+- AND the content of `#sun-panel` does not scroll
 
 #### Scenario: At the largest Dynamic Type size Now moves to a second line
 @ios

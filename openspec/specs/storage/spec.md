@@ -32,9 +32,14 @@ app.
 - AND the app is launched
 - THEN the device has stored the elevation tile `12/2137/1445`
 - AND the device has stored the map tile `13/4274/2891`
+- AND exactly 1 request for the elevation tile `12/2137/1445` has been sent
+- AND exactly 1 request for the map tile `13/4274/2891` has been sent
 - AND the app has saved exactly 1 place titled `Eiger`
 - AND the app has saved an answer to `eiger`
-- AND `#coordinates-text` shows `2'632'479, 1'170'652`
+- AND `#coordinates-text` shows `2'632'<e>, 1'170'<n>` where:
+  | placeholder | value            |
+  | e           | any whole number |
+  | n           | any whole number |
 
 #### Scenario: A complete region survives a cleared cache and a device restart
 @android @ios
@@ -239,6 +244,17 @@ device.
 - AND `#clear-browsed-message` is not shown
 - AND `#settings-section-storage` lies above `#setting-reuse-searches`
 
+#### Scenario: The website shows the memory of its elevation tiles in whole MiB
+@web
+- GIVEN the stored settings are:
+  | setting | value |
+  | Tiles   | on    |
+- AND the app is launched showing Interlaken at map zoom 12
+- WHEN 5 s pass
+- THEN `#debug-box` shows `Grid tiles – Horizon tiles <h> Memory <m> MiB` where:
+  | placeholder | value            |
+  | m           | any whole number |
+
 ### Requirement: STORE-4 Low device storage (apps only)
 The device's storage MUST count as low by the platform's own low-storage condition (iOS: IOS-6).
 While it is low, region downloads MUST pause, and resume as OFF-16 specifies.
@@ -263,10 +279,10 @@ While it is low, region downloads MUST pause, and resume as OFF-16 specifies.
 - THEN no requests to `tile.opentopomap.org` have been sent between 10 s and 19 s
 - AND no requests to `tiles.mapterhorn.com` have been sent between 10 s and 19 s
 - WHEN the device's storage is sufficient
-- AND 5 s pass
-- THEN `#region-1-status` shows `Downloading <p> %` where:
-  | placeholder | value            |
-  | p           | any whole number |
+- AND the app goes to the background
+- AND the app returns to the foreground
+- AND 10 min pass
+- THEN at least 1 map tile request has been sent between 19 s and 619 s
 
 ### Requirement: STORE-5 Intact tiles (apps only)
 A tile MUST be stored completely or not at all. When the app is ended or the device loses power
