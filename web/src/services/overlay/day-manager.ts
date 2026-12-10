@@ -123,6 +123,11 @@ export class OverlayDayManager {
   private current: OverlayDay | undefined;
   /** Per day, the kept days it may reuse cells from, fixed when it was made. */
   private readonly sources = new WeakMap<OverlayDay, OverlayDay[]>();
+  /**
+   * Per day, the steps whose job failed (not stopped): they are not started again until the day
+   * is taken up anew or the network returns, so that a failing step cannot run in a loop.
+   */
+  private readonly failed = new WeakMap<OverlayDay, Set<number>>();
   private shown: ShownOverlay | undefined;
   private readonly jobs = new Map<Lane, Job>();
   private readonly listeners = new Set<() => void>();
@@ -179,6 +184,7 @@ export class OverlayDayManager {
         this.sources.set(day, reusableDays(this.kept.list(), spec));
       }
       this.current = day;
+      this.failed.delete(day);
       this.kept.keep(day);
       this.kept.trim(key);
       if (inputs.online) this.forgetUnknown(day);
@@ -194,6 +200,7 @@ export class OverlayDayManager {
   }
 
   private forgetUnknown(day: OverlayDay): void {
+    this.failed.delete(day);
     if (!day.unknown) return;
     for (const lane of ['selected', 'background'] as const) {
       const job = this.jobs.get(lane);
@@ -207,6 +214,7 @@ export class OverlayDayManager {
     const day = this.current;
     if (inputs === undefined || day === undefined) return;
     const selectedStep = day.stepOf(inputs.selected);
+    const failed = this.failed.get(day);
     const ready = day.result(selectedStep);
     if (ready !== undefined) {
       this.shown = { view: day.spec.view, day, step: selectedStep, result: ready };
@@ -217,11 +225,13 @@ export class OverlayDayManager {
       const inBackground = this.jobs.get('background');
       if (running !== undefined && (running.day !== day || running.step !== selectedStep)) this.abandon('selected');
       const busy = inBackground !== undefined && inBackground.day === day && inBackground.step === selectedStep;
-      if (!this.jobs.has('selected') && !busy) this.start(day, selectedStep, 'selected');
+      if (!this.jobs.has('selected') && !busy && failed?.has(selectedStep) !== true) {
+        this.start(day, selectedStep, 'selected');
+      }
     }
     // SHADE-12: the rest of the day once the selected time's overlay is shown.
     if (this.jobs.has('background') || day.result(selectedStep) === undefined) return;
-    const exclude = (k: number) => this.jobs.get('selected')?.step === k;
+    const exclude = (k: number) => this.jobs.get('selected')?.step === k || failed?.has(k) === true;
     const next = this.nextNight(day, exclude) ?? day.next(inputs.selected, exclude);
     if (next !== undefined) this.start(day, next, 'background');
   }
@@ -254,6 +264,11 @@ export class OverlayDayManager {
         this.jobs.delete(lane);
         if (outcome === undefined || job.controller.signal.aborted) {
           this.env.computation?.({ event: 'abandon', id: job.id, day: day.key, step: at });
+          if (!job.controller.signal.aborted) {
+            let steps = this.failed.get(day);
+            if (steps === undefined) this.failed.set(day, (steps = new Set()));
+            steps.add(step);
+          }
         } else {
           this.env.computation?.({ event: 'end', id: job.id, day: day.key, step: at });
           day.set(step, resultOf(day, step, sun, reused, outcome));

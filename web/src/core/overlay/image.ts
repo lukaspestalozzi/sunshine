@@ -37,7 +37,7 @@ export interface OverlayImage {
   readonly width: number;
   readonly height: number;
   /** Row by row from the north-west corner, 4 bytes per pixel. */
-  readonly rgba: Uint8ClampedArray;
+  readonly rgba: Uint8ClampedArray<ArrayBuffer>;
 }
 
 /** Pixels between the exact frame positions; in between s and v are interpolated linearly. */
@@ -77,17 +77,23 @@ export function renderOverlay(view: MapView, layers: readonly OverlayLayer[]): O
   const rows = Math.ceil((height - 1) / BLOCK) + 1;
   const gridS = new Float64Array(cols * rows);
   const gridV = new Float64Array(cols * rows);
+  // Whole pixels at once, in the platform's byte order (the bytes stay R, G, B, A).
+  const words = new Uint32Array(rgba.buffer);
+  const shadeWord = word(SHADE_RGBA);
+  const hatchWord = word(HATCH_RGBA);
   layers.forEach((layer, index) => {
     const { frame, cellM, firstLine, lineCount, kMin, kMax, offset } = layer.layout;
+    const perCell = 1 / cellM;
     for (let r = 0; r < rows; r++) {
       const y = Math.min(r * BLOCK, height - 1);
       for (let c = 0; c < cols; c++) {
         const x = Math.min(c * BLOCK, width - 1);
         const f = toFrame(frame, lats[y] as number, lons[x] as number);
-        gridS[r * cols + c] = f.s;
-        gridV[r * cols + c] = f.v;
+        gridS[r * cols + c] = f.s * perCell;
+        gridV[r * cols + c] = f.v * perCell;
       }
     }
+    const lastBlock = cols - 2 < 0 ? 0 : cols - 2;
     for (let y = 0; y < height; y++) {
       const r0 = Math.min(Math.floor(y / BLOCK), rows - 2 < 0 ? 0 : rows - 2);
       const r1 = Math.min(r0 + 1, rows - 1);
@@ -95,32 +101,34 @@ export function renderOverlay(view: MapView, layers: readonly OverlayLayer[]): O
       const y1 = Math.min(r1 * BLOCK, height - 1);
       const fy = y1 > y0 ? (y - y0) / (y1 - y0) : 0;
       const gy = Math.floor(top + y);
-      for (let x = 0; x < width; x++) {
-        const p = y * width + x;
-        if (owner[p] !== index) continue;
-        const c0 = Math.min(Math.floor(x / BLOCK), cols - 2 < 0 ? 0 : cols - 2);
+      const row = y * width;
+      // Per block of columns: s and v (in cells) are linear in x between its two exact columns.
+      for (let c0 = 0; c0 <= lastBlock; c0++) {
         const c1 = Math.min(c0 + 1, cols - 1);
         const x0 = Math.min(c0 * BLOCK, width - 1);
         const x1 = Math.min(c1 * BLOCK, width - 1);
-        const fx = x1 > x0 ? (x - x0) / (x1 - x0) : 0;
-        const i00 = r0 * cols + c0;
-        const i01 = r0 * cols + c1;
-        const i10 = r1 * cols + c0;
-        const i11 = r1 * cols + c1;
-        const s =
-          ((gridS[i00] as number) * (1 - fx) + (gridS[i01] as number) * fx) * (1 - fy) +
-          ((gridS[i10] as number) * (1 - fx) + (gridS[i11] as number) * fx) * fy;
-        const v =
-          ((gridV[i00] as number) * (1 - fx) + (gridV[i01] as number) * fx) * (1 - fy) +
-          ((gridV[i10] as number) * (1 - fx) + (gridV[i11] as number) * fx) * fy;
-        const l = Math.round(v / cellM) - firstLine;
-        if (l < 0 || l >= lineCount) continue;
-        const k = Math.round(s / cellM);
-        const k0 = kMin[l] as number;
-        if (k < k0 || k > (kMax[l] as number)) continue;
-        const state = packedState(layer.packed, (offset[l] as number) + k - k0);
-        if (state === CELL_SHADE) put(rgba, p, SHADE_RGBA);
-        else if (state === CELL_UNKNOWN && stripe(Math.floor(left + x), gy)) put(rgba, p, HATCH_RGBA);
+        const xEnd = c0 === lastBlock ? width : x1;
+        const i0 = r0 * cols;
+        const i1 = r1 * cols;
+        const sA = (gridS[i0 + c0] as number) * (1 - fy) + (gridS[i1 + c0] as number) * fy;
+        const sB = (gridS[i0 + c1] as number) * (1 - fy) + (gridS[i1 + c1] as number) * fy;
+        const vA = (gridV[i0 + c0] as number) * (1 - fy) + (gridV[i1 + c0] as number) * fy;
+        const vB = (gridV[i0 + c1] as number) * (1 - fy) + (gridV[i1 + c1] as number) * fy;
+        const perPx = 1 / (x1 > x0 ? x1 - x0 : 1);
+        const dS = (sB - sA) * perPx;
+        const dV = (vB - vA) * perPx;
+        for (let x = x0; x < xEnd; x++) {
+          const p = row + x;
+          if (owner[p] !== index) continue;
+          const l = Math.round(vA + dV * (x - x0)) - firstLine;
+          if (l < 0 || l >= lineCount) continue;
+          const k = Math.round(sA + dS * (x - x0));
+          const k0 = kMin[l] as number;
+          if (k < k0 || k > (kMax[l] as number)) continue;
+          const state = packedState(layer.packed, (offset[l] as number) + k - k0);
+          if (state === CELL_SHADE) words[p] = shadeWord;
+          else if (state === CELL_UNKNOWN && stripe(Math.floor(left + x), gy)) words[p] = hatchWord;
+        }
       }
     }
   });
@@ -133,12 +141,9 @@ export function stripe(gx: number, gy: number): boolean {
   return (m < 0 ? m + HATCH_PERIOD_PX : m) < HATCH_STRIPE_PX;
 }
 
-function put(rgba: Uint8ClampedArray, p: number, colour: readonly [number, number, number, number]): void {
-  const o = p * 4;
-  rgba[o] = colour[0];
-  rgba[o + 1] = colour[1];
-  rgba[o + 2] = colour[2];
-  rgba[o + 3] = colour[3];
+/** A colour as one pixel of a Uint32Array over RGBA bytes, in the platform's byte order. */
+function word(colour: readonly [number, number, number, number]): number {
+  return new Uint32Array(Uint8ClampedArray.from(colour).buffer)[0] as number;
 }
 
 /** Layouts of layers by their identity, so that a step's layers are laid out once. */

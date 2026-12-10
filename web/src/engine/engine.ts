@@ -31,8 +31,15 @@ export interface Engine {
     at: { readonly lat: number; readonly lon: number },
     options?: HorizonOptions,
   ): Promise<HorizonProfile | undefined>;
-  /** SHADE-1 to SHADE-5: the cells of one instant's overlay of a view. */
-  overlayStep(request: OverlayRequest, signal?: AbortSignal): Promise<OverlayGrid>;
+  /**
+   * SHADE-1 to SHADE-5: the cells of one instant's overlay of a view. `pause` lets a worker take
+   * messages between swept lines (see computeOverlayStep).
+   */
+  overlayStep(
+    request: OverlayRequest,
+    signal?: AbortSignal,
+    pause?: () => Promise<void> | undefined,
+  ): Promise<OverlayGrid>;
   /**
    * SHADE-6: the share of cells whose state equals the point sunshine at their sample point with the
    * cell's sun, tracing the two grid azimuths around the sun's azimuth (B.7).
@@ -50,8 +57,8 @@ export function createEngine(deps: EngineDeps): Engine {
     horizon(at, options = {}) {
       return computeProfile(field(), at, options);
     },
-    overlayStep(request, signal) {
-      return computeOverlayStep(field(), request, signal);
+    overlayStep(request, signal, pause) {
+      return computeOverlayStep(field(), request, signal, pause);
     },
     agreementCells(grid, sun, signal) {
       return agreementShare(field(), grid, sun, signal);

@@ -1,54 +1,11 @@
 /**
  * Placeholders of the parts of the map screen that other features fill, each with its test ids
  * (UI-49), its drawn states (UI-54) and about its reference size (C.7), so that the frame's layout
- * holds them in their places: the overlay toggle with its segments (a working toggle of
- * `app.overlay`), the status card with its legend, the location button, the debug box and the
- * information panel with its chips, badge, headline, tape and footer. Each feature replaces its own.
+ * holds them in their places: the location button, the debug box and the information panel with
+ * its chips, badge, headline, tape and footer. Each feature replaces its own.
  */
 import { useApp } from '../context';
 import { Icon } from '../icons/Icon';
-
-/** UI-38: two segments of equal width, the selected one in Sun; a group of single choices (UI-46). */
-export function OverlayToggle() {
-  const { overlay } = useApp();
-  const option = (value: 'off' | 'sun-shade', label: string, id: string) => (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={overlay.value === value}
-      data-testid={id}
-      onClick={() => (overlay.value = value)}
-    >
-      {label}
-    </button>
-  );
-  return (
-    <div class="overlay-toggle" data-testid="overlay-toggle" role="radiogroup" aria-label="Overlay">
-      {option('off', 'Off', 'overlay-option-off')}
-      {option('sun-shade', 'Sun & shade', 'overlay-option-sun-shade')}
-    </div>
-  );
-}
-
-/** SHADE-10: the status card with its legend, shown while `Sun & shade` is selected. */
-export function StatusCard() {
-  const { overlay } = useApp();
-  if (overlay.value !== 'sun-shade') return null;
-  return (
-    <div class="status-card" data-testid="overlay-status-card">
-      <div class="overlay-legend" data-testid="overlay-legend">
-        <span class="legend-row" data-testid="legend-shade">
-          <span class="legend-swatch legend-shade-swatch" data-testid="legend-shade-swatch" />
-          Shade
-        </span>
-        <span class="legend-row" data-testid="legend-unknown">
-          <span class="legend-swatch legend-unknown-swatch" data-testid="legend-unknown-swatch" />
-          Unknown
-        </span>
-      </div>
-    </div>
-  );
-}
 
 /** LOC-2, UI-37, UI-54: the location button, idle. */
 export function LocationButton() {

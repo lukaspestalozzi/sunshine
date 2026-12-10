@@ -14,7 +14,8 @@ import { useApp } from '../context';
 import { MapView } from '../map/MapView';
 import { LayoutController } from './layout-controller';
 import './map-screen.css';
-import { DebugBox, LocationButton, OverlayToggle, StatusCard, SunPanel } from './placeholders';
+import { OverlayToggle, StatusCard } from '../overlay/OverlayControls';
+import { DebugBox, LocationButton, SunPanel } from './placeholders';
 import { MapNotice, SearchPill, SettingsButton } from './SearchPill';
 import { AttributionButton, AttributionCard, FirstRunHint } from './TopCard';
 

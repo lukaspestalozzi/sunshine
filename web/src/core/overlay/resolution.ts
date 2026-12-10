@@ -13,3 +13,15 @@ export const SHADE_RESOLUTIONS: Readonly<Record<ShadeResolution, ResolutionValue
   Normal: { cellPt: 2, stepMinutes: 5 },
   Detailed: { cellPt: 1, stepMinutes: 5 },
 });
+
+/** SHADE-15: the cell size and step of the stored settings; `Custom` takes SET-11's values. */
+export function resolutionOf(settings: {
+  readonly shadeResolution: ShadeResolution | 'Custom';
+  readonly customCellPt: number;
+  readonly customStepMin: number;
+}): ResolutionValues {
+  if (settings.shadeResolution === 'Custom') {
+    return { cellPt: settings.customCellPt, stepMinutes: settings.customStepMin };
+  }
+  return SHADE_RESOLUTIONS[settings.shadeResolution];
+}

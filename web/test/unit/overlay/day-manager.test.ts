@@ -182,4 +182,24 @@ describe('the Sun & shade day manager', () => {
     await w.finish('selected');
     expect(w.manager.state.shown?.result.unknown).toBe(false);
   });
+
+  it('starts a failed step again only when the day is taken up anew, never in a loop', async () => {
+    const w = world();
+    w.manager.update(inputs());
+    const p = w.live()[0] as Pending;
+    w.pending.splice(w.pending.indexOf(p), 1);
+    p.resolve(undefined);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(w.live()).toHaveLength(0);
+    expect(w.records.map((r) => r.event)).toEqual(['start', 'abandon']);
+    expect(w.manager.state.notice).toBe('computing');
+    // The same inputs again: still not started.
+    w.manager.update(inputs());
+    expect(w.live()).toHaveLength(0);
+    // Another day and back: taken up anew.
+    w.manager.update(inputs({ cellPt: 2 }));
+    w.manager.update(inputs());
+    expect(w.live().map((q) => q.job.at)).toEqual([at(2)]);
+  });
 });

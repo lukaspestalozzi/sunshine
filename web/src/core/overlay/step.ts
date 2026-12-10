@@ -82,10 +82,15 @@ export function upwindCutM(tanE: number, riseM: number): number {
   return Math.max(0, (-tanE + Math.sqrt(disc)) / (2 * c));
 }
 
+/**
+ * `pause` is asked after every swept line; where it returns a promise, the sweep waits for it, so
+ * that a worker can take messages (a cancel) between lines (architecture section 6).
+ */
 export async function computeOverlayStep(
   field: HeightField,
   request: OverlayRequest,
   signal?: AbortSignal,
+  pause?: () => Promise<void> | undefined,
 ): Promise<OverlayGrid> {
   const { view, sun } = request;
   const area = visibleArea(view);
@@ -249,6 +254,11 @@ export async function computeOverlayStep(
     const plan = plans[l] as LinePlan;
     const a = origins[l] as [number, number, number];
     sweep.run(plan, l, kFrom[l] as number, kTo[l] as number, a, samplerOf, field.tileSize, pa, pb);
+    const wait = pause?.();
+    if (wait !== undefined) {
+      await wait;
+      signal?.throwIfAborted();
+    }
   }
   return grid;
 }

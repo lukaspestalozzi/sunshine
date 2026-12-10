@@ -1,0 +1,7 @@
+/* SHADE-10: the status card's notice, above the legend, in the card's own ink (UI-44). */
+.overlay-notice {
+  margin: 0 0 6px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.2858;
+}

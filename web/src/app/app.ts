@@ -9,6 +9,7 @@ import type { Settings } from '../core/settings/schema';
 import type { Ports } from '../ports';
 import type { NetworkService } from '../services/net/network';
 import { createNetworkService } from '../services/net/network';
+import { waitingOverlayEnv } from '../services/overlay/worker-env';
 import { openSettingsStore } from '../services/storage/settings-store';
 import type { TopCard } from './attribution';
 import { createTopCard } from './attribution';
@@ -18,6 +19,8 @@ import type { MapState } from './map';
 import { createMapState } from './map';
 import type { Navigation } from './navigation';
 import { createNavigation } from './navigation';
+import type { SunShade } from './sun-shade';
+import { createSunShade } from './sun-shade';
 
 export type OverlaySelection = 'off' | 'sun-shade';
 
@@ -38,6 +41,8 @@ export interface App {
   readonly map: MapState;
   /** SHADE-9: `Off` at every launch. */
   readonly overlay: Signal<OverlaySelection>;
+  /** The `Sun & shade` day, what the overlay shows and the status card's notice (3.7). */
+  readonly sunShade: SunShade;
   readonly navigation: Navigation;
   readonly topCard: TopCard;
   readonly network: NetworkService;
@@ -96,16 +101,34 @@ export function createApp(ports: Ports): App {
     initialSize: { width: 0, height: 0 },
   });
 
+  const launchedAt = ports.clock.now();
+  const timeZone = ports.platform.timeZone();
+  // The selected instant stands at the launch until the time panel's selection drives it.
+  const selected = signal(launchedAt);
+  const sunShade = createSunShade({
+    on: computed(() => overlay.value === 'sun-shade'),
+    camera,
+    size: map.size,
+    atRest: map.atRest,
+    settings,
+    online,
+    zone: timeZone,
+    selected,
+    env: waitingOverlayEnv((record) => ports.probe.computation({ kind: 'sun-shade', ...record })),
+  });
+  sunShade.state.subscribe(() => map.invalidate());
+
   return {
     ports,
-    launchedAt: ports.clock.now(),
-    timeZone: ports.platform.timeZone(),
+    launchedAt,
+    timeZone,
     settings,
     changeSettings,
     settingsKept: () => store.persistent(),
     camera,
     map,
     overlay,
+    sunShade,
     navigation,
     topCard,
     network,
