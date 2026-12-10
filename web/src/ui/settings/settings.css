@@ -3,7 +3,7 @@
  * are at least 48 pt tall (UI-45); labels, About lines and dialog texts are body text (18 pt),
  * values and notes secondary text in Slate (17 pt; UI-33, UI-36), on lines of 24 pt; controls are
  * native and take Ink and Sun (UI-38). Sizes and line heights are whole pt at the default text
- * size, so that text lies on whole pixels and its strokes keep their colour (architecture D27).
+ * size, so that text lies on whole pixels and its strokes keep their colour (architecture D32).
  */
 
 .settings {

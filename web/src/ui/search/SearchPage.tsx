@@ -88,11 +88,18 @@ function countText(n: number): string {
 }
 
 export function SearchPage({ hidden }: { hidden: boolean }) {
-  const { search, camera } = useApp();
+  const { search, camera, map } = useApp();
   const [session] = useState(() =>
     search.openSession(() => {
       const { lat, lon, zoom } = camera.peek();
-      return { lat, lon, zoom, widthPt: window.innerWidth, heightPt: window.innerHeight };
+      const size = map.size.peek();
+      return {
+        lat,
+        lon,
+        zoom,
+        widthPt: size.width > 0 ? size.width : window.innerWidth,
+        heightPt: size.height > 0 ? size.height : window.innerHeight,
+      };
     }),
   );
   useLayoutEffect(() => () => session.dispose(), [session]);

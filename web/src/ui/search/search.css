@@ -1,8 +1,9 @@
 /*
- * The search pill's coordinates (MAP-9, UI-14) and the Search page (UI-31): the field in Mist with
+ * The search pill's icon (the frame draws the pill, ui/shell/map-screen.css) and the Search page
+ * (UI-31): the field in Mist with
  * its placeholder in Slate (UI-33, UI-53), results as full-width rows at least 48 pt tall (UI-45),
  * the field and titles in body text (18 pt), second lines, distances and notices in secondary text
- * (17 pt; UI-36), on lines of 24 pt (docs/web-architecture.md D27).
+ * (17 pt; UI-36), on lines of 24 pt (docs/web-architecture.md D32).
  */
 
 .search-page-content {
@@ -17,18 +18,6 @@
 .search-pill-icon {
   display: inline-flex;
   flex: none;
-}
-
-.search-pill-text {
-  min-width: 0;
-  font-size: 1rem;
-}
-
-/* UI-14: the coordinates wrap after the comma; a half wider than the line wraps like other text. */
-.coordinates-half {
-  display: inline-block;
-  max-width: 100%;
-  overflow-wrap: anywhere;
 }
 
 /* --- the field in the top bar ------------------------------------------------------------------------ */

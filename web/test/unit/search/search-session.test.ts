@@ -8,6 +8,9 @@ import type { PlacesStore, SavedAnswer, SavedPlace, SavedSearchData } from '../.
 import { createNetworkService } from '../../../src/services/net/network';
 import { createSavedSearch } from '../../../src/services/search/saved-search';
 import { SEARCH_PAUSE_MS, createSearchSession } from '../../../src/services/search/search-session';
+import type { CameraView } from '../../../src/app/camera';
+import { createSearchFeature } from '../../../src/app/search';
+import { DEFAULT_SETTINGS } from '../../../src/core/settings/schema';
 import type { Reply } from '../helpers';
 import { FakeTransport, SEARCH, START, simTime } from '../helpers';
 
@@ -334,5 +337,39 @@ describe('clearing saved places (SRCH-29)', () => {
     expect(await saved.clear()).toBe('cleared');
     await saved.loaded;
     expect(saved.matches('eig', { lat: 46.6863, lon: 7.8632 })).toEqual([]);
+  });
+});
+
+describe('choosing a result (SRCH-27, SRCH-28, MAP-5)', () => {
+  it('jumps the map to the entry as a move by the user, then leaves the page', () => {
+    const t = simTime();
+    const transport = new FakeTransport(t.clock, () => ({ body: photon() }));
+    const calls: string[] = [];
+    const jumps: { view: CameraView; byUser: boolean }[] = [];
+    const feature = createSearchFeature({
+      clock: t.clock,
+      places: new MemoryStore(),
+      network: createNetworkService({ clock: t.clock, transport }),
+      settings: signal(DEFAULT_SETTINGS),
+      online: signal(true),
+      map: {
+        jumpTo: (view, byUser) => {
+          calls.push('jump');
+          jumps.push({ view, byUser });
+        },
+      },
+      navigation: { back: () => calls.push('back') },
+    });
+    feature.prepare(INTERLAKEN);
+    const session = feature.openSession(() => {
+      throw new Error('the prepared area is used');
+    });
+    session.setText('46.57763, 8.00547');
+    const entry = session.view.value.entries[0]!;
+    feature.choose(entry, session);
+    // The map is at the result before the page goes back, so that its first frame is there.
+    expect(calls).toEqual(['jump', 'back']);
+    expect(jumps).toEqual([{ view: { lat: 46.57763, lon: 8.00547, zoom: 13 }, byUser: true }]);
+    expect(transport.sentTo('photon.komoot.io')).toEqual([]);
   });
 });

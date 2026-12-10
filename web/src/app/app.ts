@@ -17,6 +17,8 @@ import { createTopCard } from './attribution';
 import type { CameraView } from './camera';
 import { startView, storedView } from './camera';
 import { keepScreenOn } from './keep-screen-on';
+import type { MapState } from './map';
+import { createMapState } from './map';
 import type { Navigation } from './navigation';
 import { createNavigation } from './navigation';
 import type { SearchFeature } from './search';
@@ -35,8 +37,10 @@ export interface App {
   changeSettings(change: Partial<Settings>): void;
   /** Whether changes are kept; false while the browser refuses storage (WEB-10). */
   settingsKept(): boolean;
-  /** The camera; the map feature drives it. */
+  /** The camera; the map feature drives it (also `map.camera`). */
   readonly camera: Signal<CameraView>;
+  /** The map: its size, rest (DOM-12), the user's moves (MAP-5), jumps and layers. */
+  readonly map: MapState;
   /** SHADE-9: `Off` at every launch. */
   readonly overlay: Signal<OverlaySelection>;
   readonly navigation: Navigation;
@@ -76,21 +80,13 @@ export function createApp(ports: Ports): App {
 
   const navigation = createNavigation(ports.window.history, ports.work, `${ports.clock.now()}-${Math.random()}`);
 
-  // MAP-6: the last view is stored when the map gives way to a page and when the page is hidden.
+  // MAP-6: the last view is stored when the map gives way to a page and when the page is hidden,
+  // and also whenever the camera comes to rest after a move, so that a page load that ends without
+  // either (a reload, a closed tab) still finds it.
   const keepLastView = () => changeSettings({ lastView: storedView(camera.peek()) });
   navigation.onLeaveMap(keepLastView);
   ports.visibility.onChange((isVisible) => {
     if (!isVisible && navigation.stack.peek().length === 0) keepLastView();
-  });
-
-  const search = createSearchFeature({
-    clock: ports.clock,
-    places: ports.storage.places,
-    network,
-    settings,
-    online,
-    camera,
-    navigation,
   });
 
   // SET-7: the wake lock while the switch is on, the map screen is in front and the page is visible.
@@ -107,6 +103,25 @@ export function createApp(ports: Ports): App {
     sunShadeSelected: computed(() => overlay.value === 'sun-shade'),
   });
 
+  const map = createMapState({
+    clock: ports.clock,
+    camera,
+    startAtMyLocation: () => settings.peek().startAt === 'My location',
+    onUserAction: () => topCard.mapGesture(),
+    onRestAfterMove: keepLastView,
+    initialSize: { width: 0, height: 0 },
+  });
+
+  const search = createSearchFeature({
+    clock: ports.clock,
+    places: ports.storage.places,
+    network,
+    settings,
+    online,
+    map,
+    navigation,
+  });
+
   return {
     ports,
     launchedAt: ports.clock.now(),
@@ -115,6 +130,7 @@ export function createApp(ports: Ports): App {
     changeSettings,
     settingsKept: () => store.persistent(),
     camera,
+    map,
     overlay,
     navigation,
     topCard,

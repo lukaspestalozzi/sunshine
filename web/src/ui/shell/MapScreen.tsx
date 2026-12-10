@@ -1,45 +1,87 @@
 /**
- * The map screen's frame (UI-1, UI-10, UI-14): the map filling the window and the floating elements
- * the shell owns. The map feature draws into `#map` and the panel, toggle and buttons of the other
- * features take their places in the columns.
+ * The map screen's frame (UI-1, UI-10 to UI-25): the map filling the window and the floating elements
+ * over it, each in a slot that the layout controller places (layout-controller.ts, ui/layout.ts).
+ *
+ * The slots (`[data-slot]`) and what fills them: `row1` the search pill and the Settings button;
+ * `toggle` the overlay toggle; `status` the status card; `notice` the offline or slowed notice;
+ * `card` the first-run hint or the attribution card; `debug` the debug box; `panel` the information
+ * panel (`#sun-panel`), with the buttons (the attribution button and the location button) above it
+ * (compact) or at the right column's bottom (wide), and the transient notices (UI-22). The parts of
+ * other features are placeholders (placeholders.tsx) until those features replace them in their slots.
  */
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { useApp } from '../context';
 import { DebugBox } from '../debug/DebugBox';
-import { Icon } from '../icons/Icon';
+import { MapView } from '../map/MapView';
 import { SearchPill } from '../search/SearchPill';
+import { LayoutController } from './layout-controller';
+import './map-screen.css';
+import { LocationButton, OverlayToggle, StatusCard, SunPanel } from './placeholders';
+import { MapNotice, SettingsButton } from './SearchPill';
 import { AttributionButton, AttributionCard, FirstRunHint } from './TopCard';
 
-function SettingsButton() {
-  const { navigation } = useApp();
+function TopCard() {
+  const { topCard } = useApp();
+  if (topCard.hintShown.value) return <FirstRunHint />;
+  if (topCard.cardShown.value) return <AttributionCard />;
+  return null;
+}
+
+function Buttons() {
+  const { topCard } = useApp();
   return (
-    <button
-      type="button"
-      class="round-button"
-      data-testid="settings-button"
-      data-symbol="settings"
-      aria-label="Settings"
-      onClick={() => navigation.open('settings')}
-    >
-      <Icon name="settings" />
-    </button>
+    <div class="buttons-row">
+      {topCard.buttonShown.value && <AttributionButton />}
+      <LocationButton />
+    </div>
   );
 }
 
 export function MapScreen({ hidden }: { hidden: boolean }) {
-  const { topCard } = useApp();
+  const app = useApp();
+  const screenRef = useRef<HTMLElement>(null);
+  const safeRef = useRef<HTMLDivElement>(null);
+  const floatingRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const screen = screenRef.current;
+    const safeArea = safeRef.current;
+    const floating = floatingRef.current;
+    if (screen === null || safeArea === null || floating === null) return;
+    const controller = new LayoutController({ screen, safeArea, floating }, app.ports.work);
+    controller.update();
+    return () => controller.dispose();
+  }, [app]);
   return (
-    <main class="map-screen" data-testid="map-screen" hidden={hidden}>
-      <div class="map" data-testid="map" tabIndex={0} aria-label="Map" aria-keyshortcuts="+ -" />
-      <div class="top-column">
-        <div class="row-1">
+    // Marked itself: its visible bounds are its own box, not those of a control marked inside it.
+    <main class="map-screen" data-testid="map-screen" data-visible-bounds ref={screenRef} hidden={hidden}>
+      <MapView />
+      <div class="safe-area-probe" ref={safeRef} aria-hidden="true" />
+      <div class="floating" ref={floatingRef}>
+        <div class="slot row-1" data-slot="row1">
           <SearchPill />
           <SettingsButton />
         </div>
-        {topCard.hintShown.value && <FirstRunHint />}
-        {topCard.cardShown.value && <AttributionCard />}
-        <DebugBox />
+        <div class="slot" data-slot="toggle">
+          <OverlayToggle />
+        </div>
+        <div class="slot" data-slot="status">
+          <StatusCard />
+        </div>
+        <div class="slot" data-slot="notice">
+          <MapNotice />
+        </div>
+        <div class="slot" data-slot="card">
+          <TopCard />
+        </div>
+        <div class="slot" data-slot="debug">
+          <DebugBox />
+        </div>
+        <div class="panel-slot" data-slot="panel">
+          <Buttons />
+          <SunPanel />
+          <div class="transient-notices" data-slot-part="transient-notices" />
+        </div>
       </div>
-      <div class="bottom-buttons">{topCard.buttonShown.value && <AttributionButton />}</div>
     </main>
   );
 }
