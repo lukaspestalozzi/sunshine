@@ -69,7 +69,8 @@ export function matches(match: RequestMatch, request: Pick<SimRequest, 'host' | 
   if ('mapTiles' in match || 'demTiles' in match) {
     const kind = 'mapTiles' in match ? 'map' : 'dem';
     if (t.kind !== kind) return false;
-    if (match.zooms !== undefined && (t.z < match.zooms[0] || t.z > match.zooms[1])) return false;
+    // The zooms named, as a list (contract: `13 and 14` is those two, `10 to 14` each between).
+    if (match.zooms !== undefined && !match.zooms.includes(t.z)) return false;
     return match.key === undefined || match.key === t.key;
   }
   if (t.kind !== 'search') return false;
