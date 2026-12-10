@@ -197,7 +197,7 @@ export default defineConfig(
   },
   {
     // Drawing and real-time motions run on frames; the engine times its own work (PERF-1).
-    files: ['src/ui/motion.ts', 'src/ui/map/renderer.ts', 'src/engine/**'],
+    files: ['src/ui/motion.ts', 'src/ui/map/renderer.ts', 'src/ui/time/tape-motion.ts', 'src/engine/**'],
     rules: {
       'no-restricted-globals': ['error', ...restrictedGlobals.filter((r) => r.name !== 'requestAnimationFrame')],
       'no-restricted-properties': [
