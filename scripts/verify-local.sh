@@ -16,10 +16,12 @@
 #   9. the cases (CI job `cases`): test:cases, then the report check of the cases (--kind case)
 #  10. the scenarios (CI job `scenarios`): build:e2e, then test:scenarios
 #  11. the timing scenarios (CI job `timing`): test:timing, serial on one worker (PERF-1)
-#  12. the report (CI job `report`): the parts are merged and the complete report check of
+#  12. the app's headline at Interlaken shows REF-60 (CI job `timing`, spec 9.6): test:ref60,
+#      which leaves web/test-results/ref60-headline.png and ref60-headline.txt
+#  13. the report (CI job `report`): the parts are merged and the complete report check of
 #      TEST-7 runs over the cases and the scenarios, without --kind
 #
-# Steps 8 to 12 need `npx -y npm@11.21.3 ci` in web/ and, for 10 and 11, the browsers that
+# Steps 8 to 13 need `npx -y npm@11.21.3 ci` in web/ and, for 10 to 12, the browsers that
 # Playwright 1.65.1 pins: `PLAYWRIGHT_BROWSERS_PATH=<dir> npx playwright install chromium firefox
 # webkit` in web/ once, and the same PLAYWRIGHT_BROWSERS_PATH exported when you run this script.
 # CI runs the scenarios in 4 shards (`--shard=i/4`), each with Playwright's default of 2 workers on
@@ -29,9 +31,9 @@
 # they test are built: that is expected. The report check's exit status says how (1 incomplete,
 # 3 failed tests), as in CI.
 #
-# --no-browser is a local convenience that CI does not offer: it leaves out steps 10 to 12 (the
-# scenarios, the timing scenarios and the complete report check) for a machine without the
-# browsers. CI always runs them, and so does the script by default.
+# --no-browser is a local convenience that CI does not offer: it leaves out steps 10 to 13 (the
+# scenarios, the timing scenarios, the REF-60 headline check and the complete report check) for a
+# machine without the browsers. CI always runs them, and so does the script by default.
 #
 # The lock and the listing compare with origin/main, as CI does on a push; for a pull request
 # CI compares with its base branch. Run `git fetch origin` first so that origin/main is current.
@@ -44,7 +46,7 @@
 # Usage:
 #   ./scripts/verify-local.sh          # all steps
 #   ./scripts/verify-local.sh --quick  # the OpenSpec validation only
-#   ./scripts/verify-local.sh --no-browser  # everything but the browser scenarios (steps 10 to 12)
+#   ./scripts/verify-local.sh --no-browser  # everything but the browser steps (steps 10 to 13)
 #
 # Requirements: Node 22.23.5 (.nvmrc) and the root dependencies, installed with npm 11.21.3:
 # `npx -y npm@11.21.3 ci`. They bring the OpenSpec CLI in the version that package.json pins.
@@ -93,6 +95,7 @@ WEB_STEPS=(
 BROWSER_STEPS=(
     "rm -rf web/test-results/scenarios && cd web && npm run build:e2e && npm run test:scenarios -- --workers=\${SUNSHINE_E2E_WORKERS:-2}"
     "cd web && npm run test:timing"
+    "cd web && npm run test:ref60"
     'node web/test/bdd/support/merge-reports.mjs --run-id "$SUNSHINE_RUN_ID" && node tools/report-check.mjs web web/test-results/cases-report.json web/test-results/scenarios-report.json'
 )
 STEPS+=("${WEB_STEPS[@]}" "${BROWSER_STEPS[@]}")
