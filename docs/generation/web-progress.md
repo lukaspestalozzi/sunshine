@@ -50,33 +50,32 @@ at each step boundary.
 - **Scenarios final at b01fd42** (after the last check): 701 requirements, 1936 scenarios (1889 automated: android 1650, ios 1589, web 1544; 47 manual checks; 239 case scenarios). App code starts after this commit (9.3 point 2); from here the run changes no scenario of `openspec/specs/` and no step of STEPS.md 1.1, and may only add scenarios of its own.
 - Step 1: scaffold (OpenSpec 2.3.0, CI `specs` job, `scripts/verify-local.sh`, hook, CLAUDE.md, roadmap). OpenSpec 2.3.0 facts: strict validation rejects requirement text > 500 chars and a proposal "Why" > 1000 chars; `skip_specs: true` in a change's `.openspec.yaml` works.
 
-## In progress (state at 18:10 UTC)
+## In progress (state at 18:45 UTC)
 
 Running agents (each in /home/user/wt/<branch>; ids in /tmp/claude-0/s/192040648349/scratchpad/agents.md):
 
-- `web-step-definitions`: definitions, runner, reporter; told to build on the infra's e2e world
-  (`web/test/world/`, now owned by it with `web/test/bdd/`).
-- `web-calc-terrain`: elevation, horizon, point sunshine, overlay core and 7 case kinds.
 - Wave 1 of features: `web-map` (ports 47200–47299: renderer, camera, gestures, crosshair, layout of
   4.2, attribution card), `web-time-panel` (47300–47399: chips, tape, dialogs, sun panel, altitude,
   horizon and headline wiring, sun line), `web-search-settings` (47400–47499: Search, Settings, Custom
-  resolution, About, debug box, search pill). Each merges web-generation-2 when told that the step
-  definitions (and, for web-time-panel, the terrain core) are merged.
+  resolution, About, debug box, search pill). Told at 18:20 to merge web-generation-2 (step
+  definitions merged at a7c624d) and run their scenarios.
+- `web-ci` (47500–47599): CI jobs web, cases, scenarios (4 shards), timing, report, static-files
+  artifact; verify-local.sh; trust-critical list.
 
-Done in code: `web-calc-sun` (34/34 cases of its kinds), `web-app-infra` (merged 385cd7c: builds, lint,
-clock S, idle, network NET-5/6/10/11 and WEB-22, storage, workers, shell, e2e world, test API; 191 unit
-tests, 63 harness self-tests; decisions D16–D18 in docs/web-architecture.md section 11).
+Done in code and merged: `web-calc-sun` (34/34 cases of its kinds), `web-app-infra` (385cd7c: builds,
+lint, clock S, idle, network, storage, workers, shell, e2e world, test API), `web-step-definitions`
+(1dd9c58: 217 definitions, bddgen 0 missing; 202 of 1527 functional scenarios passed on the bare
+shell), `web-calc-terrain` (elevation, horizon, point sunshine, overlay core; 96/96 cases with the sun
+kinds; decisions D19–D21 in docs/web-architecture.md section 11).
 
 ## Next
 
-1. Merge `web-calc-terrain` (all 96 cases should pass) and `web-step-definitions`; tell the wave-1 agents to merge web-generation-2.
-   Wave 2 after them: overlay drawing, workers, strip and legend (3.7); my location (3.9); remaining states of 4.4–4.6.
-2. CI web jobs (one agent): lint, typecheck, unit, harness, cases + report check, e2e build, scenarios in
-   4 shards + timing serial + report check over the merged reports, static-files artifact (9.4); extend
-   `scripts/verify-local.sh` likewise; trust-critical list updated.
-3. Feature agents, each running the scenarios of its capabilities: map renderer and camera (3.1, 4.2
-   map parts); time tape, chips, sun panel, sun line (3.2–3.6, 4.2); overlay drawing, workers, strip,
-   legend (3.7); location (3.9); search (3.10); settings, About, debug (3.11); pages and states (4.3–4.6).
+1. `web-calc-terrain` again: Rattenberg's horizon reads 57 tiles, over PERF-18's 53 (every point set
+   counts); add the PERF-18 tile-count test over all point and overlay sets of B.11; then the overlay
+   feature (3.7): engine wired to the workers, day manager, kept days, reuse after a pan, resolution;
+   once the map is merged, its drawing, status card, strip and legend.
+2. Merge wave 1 as each delivers; then wave 2: my location (3.9); remaining states of 4.4–4.6.
+3. Push and watch the first CI run with the web jobs.
 4. Full suite in CI, fix rounds, stability (9.6), REF-60 at Interlaken in the app headline, fresh-context
    review, PROJ-12 documents (docs index, implementation-overview.md, trust-critical-files.md,
    manual-checks.md), extra cases if any (spec/extra-cases + second-agent check), B.9 smoke test,
@@ -84,6 +83,5 @@ tests, 63 harness self-tests; decisions D16–D18 in docs/web-architecture.md se
 
 ## Findings log (PROJ-6)
 
-Each finding marked as contradiction (C), everyday gap (G) or decision of the agent (D).
-
-(none yet)
+Each finding marked as contradiction (C), everyday gap (G) or decision of the agent (D), in
+`docs/generation/web-findings.md`.
