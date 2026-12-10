@@ -81,7 +81,7 @@ src/services/    main thread, environment-free given Ports (unit-tested in Node 
                  their arguments), start (`new Worker` of it)
   storage/       settings-store (SET-17..19)
   overlay/       day-manager (SHADE-7, SHADE-11..15: which day, which step next on which worker, what is shown,
-                 the notice), worker-env (its steps as `overlay-step` jobs on F and B), works (the timing works
+                 the notice), worker-env (its steps as `overlay-step` jobs on B), works (the timing works
                  of the overlay, STEPS 6.16)
   search/        saved-search (SRCH-20/21/29, WEB-10: the places store and the index in memory), search-session
                  (SRCH-5/6/17/21: one opening of the Search page, its pause, request and notices)
@@ -489,19 +489,24 @@ Per step (C.3's convex-hull directional sweep, `core/overlay/step.ts`):
   exactly s_p + 5 m (HOR-4's nearest terrain). All tiles of a step are planned from the line
   segments and loaded before the sweep.
 - **Sweep** from far upwind: the upper hull of g = h − c·s² over the points; a cell's horizon is
-  the tangent from its eye to the hull of the points at least 5 m upwind; the nearest gap upwind
-  gives HOR-7's upper bound with the cell's H; states by DOM-26, as 1 byte per cell for now.
+  the tangent from its eye to the hull of the points at least 5 m upwind, found by galloping from
+  the nearest vertex and bisecting (on a plain every point is a vertex); the nearest gap upwind
+  gives HOR-7's upper bound with the cell's H; states by DOM-26, as 1 byte per cell for now. A
+  segment of 32 points whose highest ground (`HeightSampler.maxIn`, the largest pixel of 16-pixel
+  blocks, NaN where a height may be missing) cannot reach the upper edge from any cell still to be
+  decided is not read, and a line stops once its nearest point already shades every cell left
+  (D56). The segment ends planned for the tiles are kept for the sweep.
 - **Packed states and pictures.** A step's states travel and are kept as 2 bits per cell
   (`packed.ts`: 0 not computed, sun, shade, unknown). The picture of a shown step is north-up in
   its area's Mercator pixels, 1 px per pt, Shade and Hatch opaque on clear (the map applies the
   opacity, SHADE-8), the hatching phased on global Mercator pixels so that stripes continue across
   cells, layers and areas (UI-35). Each pixel takes the first layer whose own area holds it.
 - **Days** (`day.ts`, `services/overlay/day-manager.ts`). A day is keyed by its visible area (DOM-13),
-  date, zone, cell and step. The selected time's step runs on F; once it is shown, B computes the
-  rest: the night steps first (they need only the area's own tiles, so they are ready while daytime
+  date, zone, cell and step. The selected time's step runs on B first (D55); once it is shown, B
+  computes the rest: the night steps first (they need only the area's own tiles, so they are ready while daytime
   steps wait for terrain, SHADE-12), then the others nearest the selected time, the later of two
-  equally near first. A newer selected time replaces F's job unless B is computing that step. A
-  camera move stops both; the shown step stays and moves with the map until its replacement is
+  equally near first. A newer selected time replaces the selected job unless the background is
+  computing that step. A camera move stops both; the shown step stays and moves with the map until its replacement is
   ready (SHADE-11). Kept days: least recently used out, never the shown day, at least 4 (PERF-11)
   within 64 MiB of packed states. A job that fails (not stopped) is not started again until the day
   is taken up anew or the network returns, so a failing step cannot loop.
@@ -954,9 +959,10 @@ e2e`, `playwright test --project=functional --shard=i/4`, 4 jobs); `web-timing` 
   rectangles of the uncovered part (C.3's shipped version): the new cells stay cells of the new area
   with its own sun and data zooms (SHADE-2, SHADE-3 "for the new area"). Through the timing works
   (`services/overlay/works.ts`), the day after a half-screen pan east at Lauterbrunnen on 21 Dec
-  took 0.39–0.62 of a fresh day on flat terrain (PERF-10's CI ratio) and 0.66–0.79 on the real
-  terrain (the manual check), on the loaded VM: lines whose new cells lie downwind of reused ones
-  still sweep the reused part's terrain. Far-field bundling (C.3) would lower both. Tests:
+  takes 0.72 of a fresh day in Node and 0.76 in the browser on flat terrain (PERF-10's CI ratio,
+  not met yet), on the VM: lines whose new cells lie downwind of reused ones still sweep the reused
+  part's terrain (0.74 of a fresh day's points over the day), and each step's layout and night
+  steps cost the same in both. Far-field bundling (C.3) would lower both days alike. Tests:
   `test/unit/terrain/overlay-day.test.ts`, `day-manager.test.ts`.
 - **D53 DEBUG-4, DEBUG-6.** `Grid` is the selected time's step job's own work in the worker without
   the waits for tile batches, `image` the time to make its picture; `Day` the real time during which
@@ -975,6 +981,18 @@ e2e`, `playwright test --project=functional --shard=i/4`, 4 jobs); `web-timing` 
   end (`the elevation tile … is not answered`): the night step of the selected time was then not
   "ready at once". F and B now compute the horizon and the overlay side by side. Tests:
   `day-manager.test.ts`, the SHADE-11/12 scenarios.
+- **D56 SHADE-4, C.3, PERF-9, PERF-10.** Three exact speed-ups of the sweep. (1) The tangent search
+  gallops and bisects instead of walking vertex by vertex: on a plain every point is a hull vertex
+  and the tangent lies about 5 km away, so a `Normal` day of 400 × 850 pt took 47 s on flat terrain
+  and the PERF-10 works ran past STEPS 5.5's 660 s. (2) A segment of 32 points is not read when the
+  highest ground in its box (block maxima of the decoded tiles) cannot reach the upper
+  edge from the lowest eye still to be decided at the least demanding distance: SHADE-4 compares
+  the horizon only with the upper edge, so no state changes (a box with a possible gap is read).
+  (3) A line stops once its nearest point reaches the upper edge from the highest eye left at both
+  ends of their distances: nearer terrain only raises horizons. A `Normal` day on flat terrain now
+  takes about 4–7 s. Tests: `test/unit/terrain/overlay.test.ts` (the same states with and without
+  `maxIn` from high sun to twilight, with a gap; the hull against a brute force on a plain),
+  `elevation.test.ts` (`maxIn` bounds every sample).
 - **G3 STEPS.md 4.3, HOR-8, TIME-15.** An injected horizon "reads no terrain", yet the scenario
   "With the ground height unknown every step that is not night is unknown" injects one and expects
   unknown when every tile fails. Reading: the injected profile replaces the tracing; its ground is

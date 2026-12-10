@@ -15,6 +15,13 @@ export interface HeightSampler {
    * needs lies in an unavailable tile (HOR-6), or the position has no height.
    */
   at(gx: number, gy: number): number;
+  /**
+   * Optional: a height that `at` exceeds nowhere in the box of global pixel coordinates
+   * [x0, x1] × [y0, y1] (gx not wrapped), or NaN when `at` may be NaN somewhere in it. It lets the
+   * overlay's sweep skip terrain that cannot rise above the sun (core/overlay/step.ts); without it
+   * every sample is read.
+   */
+  maxIn?(x0: number, y0: number, x1: number, y1: number): number;
 }
 
 export interface HeightField {

@@ -55,23 +55,45 @@ export class UpperHull {
   /**
    * The largest tangent of the elevation angle of the points added, seen from an eye of height
    * `eyeM` at position `sP` below all of them; −∞ when there is none. The slope from the eye along
-   * the hull rises to the tangent point and falls after it; the eye is only 1.7 m above the ground
-   * next to the nearest point, so the walk from the nearest vertex is short (C.3).
+   * the hull rises to the tangent point and falls after it. Over terrain the eye, 1.7 m above the
+   * ground next to the nearest vertex, finds it within 0–1 steps (C.3), but on a plain every sample
+   * is a hull vertex (g = h − c·s² is concave) and the tangent point lies at the geometric horizon,
+   * about 5 km and thousands of vertices away (REF-45). So the search gallops from the nearest
+   * vertex (1, 2, 4 … vertices) and then bisects: one or two slopes over terrain, O(log n) on a
+   * plain, where a walk vertex by vertex made a `Normal` day take minutes.
    */
   tangent(sP: number, eyeM: number): number {
-    if (this.n === 0) return -Infinity;
+    const n = this.n;
+    if (n === 0) return -Infinity;
     const c = CURVATURE_PER_M;
     const G = eyeM - c * sP * sP;
-    const hs = this.s;
-    const hg = this.g;
-    let t = this.n - 1;
-    let best = ((hg[t] as number) - G) / ((hs[t] as number) - sP);
-    while (t > 0) {
-      const next = ((hg[t - 1] as number) - G) / ((hs[t - 1] as number) - sP);
-      if (next < best) break;
-      best = next;
-      t--;
+    // The tangent point lies in [lo, hi]. `beyond(t)`, the slope not falling from vertex t to the
+    // next one upwind, holds from the nearest vertex down to just past the tangent point and
+    // nowhere upwind of it.
+    let hi = n - 1;
+    let lo = 0;
+    for (let reach = 1; ; reach *= 2) {
+      const probe = hi - reach + 1;
+      if (probe <= 0) break;
+      if (!this.beyond(probe, sP, G)) {
+        lo = probe;
+        break;
+      }
+      hi = probe - 1;
     }
-    return best + 2 * c * sP;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (this.beyond(mid, sP, G)) hi = mid - 1;
+      else lo = mid;
+    }
+    return this.slope(lo, sP, G) + 2 * c * sP;
+  }
+
+  private slope(i: number, sP: number, G: number): number {
+    return ((this.g[i] as number) - G) / ((this.s[i] as number) - sP);
+  }
+
+  private beyond(t: number, sP: number, G: number): boolean {
+    return this.slope(t - 1, sP, G) >= this.slope(t, sP, G);
   }
 }

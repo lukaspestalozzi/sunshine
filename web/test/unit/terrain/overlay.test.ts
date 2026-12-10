@@ -9,6 +9,8 @@ import { lineOrigin, positionOnLine, sunFrame, toFrame } from '../../../src/core
 import { layoutCells, outline, stripRange } from '../../../src/core/overlay/grid';
 import { UpperHull } from '../../../src/core/overlay/hull';
 import { CELL_SHADE, CELL_SUN, CELL_UNKNOWN, computeOverlayStep, upwindCutM } from '../../../src/core/overlay/step';
+import { packHeights, type TileHeights } from '../../../src/core/elevation/dem-heights';
+import { TileGridSampler, tileOfIndex } from '../../../src/core/elevation/tile-grid';
 import type { HeightField } from '../../../src/core/ports/height-field';
 
 describe('the upper hull of the sweep (C.3)', () => {
@@ -45,6 +47,33 @@ describe('the upper hull of the sweep (C.3)', () => {
         },
       ),
     );
+  });
+
+  it('finds the geometric horizon of a plain, where every sample is a vertex, as a brute force does', () => {
+    // 30 km of a plain sampled 1.6 m apart (half a zoom-14 pixel), with a ridge 20 km upwind or
+    // without: the tangent point lies about 5 km away (REF-45) or on the ridge.
+    for (const ridge of [false, true]) {
+      const spacing = 1.6;
+      const points: [number, number][] = [];
+      for (let s = 30_000; s >= 0; s -= spacing) points.push([s, ridge && Math.abs(s - 20_000) < 50 ? 1_500 : 800]);
+      const hull = new UpperHull(4);
+      hull.reset(points.length);
+      let added = 0;
+      for (const sP of [8_000, 3_000, 1_000, -2]) {
+        while (added < points.length && (points[added] as [number, number])[0] >= sP + 5) {
+          hull.add(...(points[added] as [number, number]));
+          added++;
+        }
+        const eye = 801.7;
+        let brute = -Infinity;
+        for (const [s, h] of points.slice(0, added)) {
+          const d = s - sP;
+          brute = Math.max(brute, (h - eye - CURVATURE_PER_M * d * d) / d);
+        }
+        expect(Math.abs(hull.tangent(sP, eye) - brute)).toBeLessThan(1e-12);
+      }
+      if (!ridge) expect(hull.size).toBe(added);
+    }
   });
 });
 
@@ -211,6 +240,33 @@ describe('the overlay of one instant (SHADE-2 to SHADE-6)', () => {
     expect(new Set(loads)).toEqual(new Set([Math.min(14, 15 + 2)]));
   });
 
+  it('skipping terrain that cannot reach the sun, and stopping once every cell is shade, changes no state', async () => {
+    // The same tiles sampled with and without `maxIn`: from high sun to twilight, with a gap.
+    const suns = [
+      { azimuthDeg: 190, upperEdgeDeg: 26 },
+      { azimuthDeg: 120, upperEdgeDeg: 6 },
+      { azimuthDeg: 250, upperEdgeDeg: 1.2 },
+      { azimuthDeg: 135, upperEdgeDeg: 0.3 },
+      { azimuthDeg: 230, upperEdgeDeg: -0.4 },
+      { azimuthDeg: 125, upperEdgeDeg: -2.5 },
+    ];
+    for (const missing of [undefined, (d: number, b: number) => d > 4000 && d < 6000 && b > 300]) {
+      const tiled = tiledField(hills(view.lat, view.lon, missing));
+      const plain: HeightField = {
+        ...tiled,
+        sampler: (zoom) => {
+          const s = tiled.sampler(zoom);
+          return { at: (x, y) => s.at(x, y) };
+        },
+      };
+      for (const sun of missing === undefined ? suns : [{ azimuthDeg: 330, upperEdgeDeg: 15 }, ...suns]) {
+        const fast = await computeOverlayStep(tiled, { view, cellPt: 4, sun });
+        const full = await computeOverlayStep(plain, { view, cellPt: 4, sun });
+        expect(Array.from(fast.states)).toEqual(Array.from(full.states));
+      }
+    }
+  });
+
   it("C.3's upwind cut: no terrain beyond it reaches the sun's upper edge", () => {
     fc.assert(
       fc.property(
@@ -227,3 +283,29 @@ describe('the overlay of one instant (SHADE-2 to SHADE-6)', () => {
     );
   });
 });
+
+/** The field's heights at pixel centres as tiles of 64 pixels, made when loaded, sampled bilinearly. */
+function tiledField(f: HeightField): HeightField {
+  const size = 64;
+  const tiles = new Map<string, TileHeights>();
+  return {
+    tileSize: size,
+    tiled: true,
+    async load(zoom, indices) {
+      // 64-pixel tiles at zoom z have the pixel grid of 512-pixel tiles at zoom z − 3.
+      const exact = f.sampler(zoom - 3);
+      for (const i of indices) {
+        const key = `${zoom}/${i}`;
+        if (tiles.has(key)) continue;
+        const { x, y } = tileOfIndex(i, zoom);
+        const h = new Float64Array(size * size);
+        for (let r = 0; r < size; r++)
+          for (let c = 0; c < size; c++) h[r * size + c] = exact.at(x * size + c, y * size + r);
+        tiles.set(key, packHeights(h, size));
+      }
+      return Promise.resolve();
+    },
+    has: (zoom, i) => tiles.has(`${zoom}/${i}`),
+    sampler: (zoom) => new TileGridSampler(zoom, size, (i) => tiles.get(`${zoom}/${i}`)),
+  };
+}
