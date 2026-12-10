@@ -1,0 +1,266 @@
+/*
+ * The Settings and Custom resolution pages (UI-27 to UI-29): entries span the content's width and
+ * are at least 48 pt tall (UI-45); labels and About lines are body text (16 pt), values and notes
+ * secondary text in Slate (UI-33, UI-36); controls are native and take Ink and Sun (UI-38).
+ */
+
+.settings {
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-section {
+  margin: 24px 0 4px;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.settings-section:first-child {
+  margin-top: 8px;
+}
+
+.settings-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: 8px 0;
+  border: none;
+  background: none;
+  color: var(--ink);
+  font-size: 1rem;
+  text-align: left;
+}
+
+button.settings-entry {
+  cursor: pointer;
+}
+
+button.settings-entry:active {
+  background: var(--mist);
+}
+
+.entry-label {
+  overflow-wrap: anywhere;
+}
+
+.entry-value,
+.settings-note {
+  color: var(--slate);
+  font-size: 0.875rem;
+}
+
+.choice-entry {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 2px;
+}
+
+/* --- switches: a checkbox with the role switch, drawn as a track and thumb (UI-38) --------------- */
+
+.switch-entry {
+  cursor: pointer;
+}
+
+.switch {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 48px;
+}
+
+.switch input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.switch-track {
+  position: relative;
+  width: 44px;
+  height: 26px;
+  border: 2px solid var(--outline);
+  border-radius: 13px;
+  background: var(--paper);
+  pointer-events: none;
+}
+
+.switch-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--outline);
+}
+
+.switch input:checked + .switch-track {
+  border-color: var(--ink);
+  background: var(--sun);
+}
+
+.switch input:checked + .switch-track .switch-thumb {
+  left: 21px;
+  background: var(--ink);
+}
+
+.switch input:focus-visible + .switch-track {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--paper);
+}
+
+/* --- sliders --------------------------------------------------------------------------------------- */
+
+.slider-entry {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.slider-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.slider {
+  width: 100%;
+  min-height: 32px;
+  margin: 0;
+  accent-color: var(--ink);
+  cursor: pointer;
+}
+
+/* --- notes, buttons ----------------------------------------------------------------------------------- */
+
+.settings-note {
+  margin: 0 0 8px;
+}
+
+.settings-button-row {
+  display: flex;
+  justify-content: flex-start;
+  padding: 8px 0;
+}
+
+/* UI-38: another button, visibly a button and less prominent than a primary one. */
+.other-button {
+  min-height: 48px;
+  padding: 0 20px;
+  border: 2px solid var(--ink);
+  border-radius: 24px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.other-button:active {
+  background: var(--mist);
+}
+
+/* --- About ------------------------------------------------------------------------------------------- */
+
+.about-line {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  margin: 0;
+  padding: 8px 0;
+  color: var(--ink);
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.about-link {
+  text-decoration: underline;
+}
+
+/* --- choice dialog (UI-28) --------------------------------------------------------------------------- */
+
+.choice-dialog {
+  width: min(560px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  padding: 20px 0 8px;
+  border: none;
+  border-radius: 16px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 4px 24px rgb(20 32 43 / 0.35);
+}
+
+.choice-dialog::backdrop {
+  background: rgb(20 32 43 / 0.4);
+}
+
+.choice-dialog-title {
+  margin: 0 24px 8px;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.choice-options {
+  display: flex;
+  flex-direction: column;
+}
+
+.choice-option {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 48px;
+  padding: 4px 24px;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.choice-option:active {
+  background: var(--mist);
+}
+
+.choice-option input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--ink);
+  cursor: pointer;
+}
+
+.choice-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px 16px 0;
+}
+
+.text-button {
+  min-width: 64px;
+  min-height: 48px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 24px;
+  background: none;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.text-button:active {
+  background: var(--mist);
+}

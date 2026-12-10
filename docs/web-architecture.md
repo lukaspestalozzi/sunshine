@@ -42,7 +42,8 @@ src/core/        pure: imports only core/; no globals but Math, Intl (explicit z
   sunshine/      state (DOM-26, PSUN-2), periods (PSUN-6/7), strip (TIME-14/15 from a profile or a day)
   overlay/       grid (SHADE-1 rotated cells, gnomonic lines), plan (bands, upwind cut, bundles), sweep (one line
                  range), night (SHADE-5), packed (2 bits), image (north-up Mercator RGBA), reuse (SHADE-14), day
-  search/        normalize (SRCH-8/18), photon (SRCH-11), entries (SRCH-12..17), saved-index (SRCH-19), fit-zoom
+  search/        text (SRCH-8 normalized text, SRCH-18 folding and matching), photon (SRCH-8 request, SRCH-11
+                 answer), entries (SRCH-12..17, SRCH-19, SRCH-25), saved-index (SRCH-19/21 in memory), fit-zoom (SRCH-28)
   settings/      schema (SET-5 table, SET-19 validation, DOM-14 last view), codec (the stored document), labels
                  (the Settings page's labels and values, also the seed rows of step 33)
   text/          numbers (DOM-32/33: exact rounding of the decimal a number stands for, in BigInt; SRCH-15
@@ -62,14 +63,21 @@ src/services/    main thread, environment-free given Ports (unit-tested in Node 
                  NET-10 failure memory per need epoch), map-tiles (needed set, back-off NET-10, MAP-11)
   workers/       host (one engine worker: jobs by priority, cancellation, tile RPC; F and B are two hosts),
                  engine.worker.ts
-  storage/       settings-store (SET-17..19); location (LOC-2/3, WEB-13); search (SRCH-5)
+  storage/       settings-store (SET-17..19); location (LOC-2/3, WEB-13)
+  search/        saved-search (SRCH-20/21/29, WEB-10: the places store and the index in memory), search-session
+                 (SRCH-5/6/17/21: one opening of the Search page, its pause, request and notices)
+  debug/         records (DEBUG-3: one signal per debug value; each part records its own, the debug box reads)
 src/app/         state (signals) and controllers: app.ts (the launch's state, UI-8, SET-17), start.tsx (mounts it,
                  hands the shell's handles to the probe), navigation (UI-2, WEB-9), camera (MAP-5 start view),
                  attribution (the top card: MAP-14, ABOUT-1, UI-50), altitude (ELEV-7/11), horizon (HOR-10,
-                 4 profiles), overlay (SHADE-11..15 day manager, kept days), notices
+                 4 profiles), overlay (SHADE-11..15 day manager, kept days), notices, search (the launch's saved
+                 places, sessions, choosing SRCH-27/28, `onChosen` for MAP-5), keep-screen-on (SET-7), coordinates
+                 (SET-6 format of the pill)
 src/ui/          App.tsx (map screen and page stack), scheduling (Preact effects as work), shell/ (map screen, top
                  card), map/ (camera, renderer, gestures, keyboard, marks), panel/ (chips, badge, headline, tape,
-                 footer, details), pages/, dialogs/, layout (UI-13/14/17), motion (Web Animations), icons/,
+                 footer, details), pages/ (frame; re-exports the pages), search/ (pill, Search page), settings/
+                 (Settings and Custom resolution pages, choice dialog, About), debug/ (debug box), dialogs/, layout
+                 (UI-13/14/17), motion (Web Animations), icons/,
                  styles.css (UI-33 tokens, safe-area insets)
 src/main.ts      imports fonts and styles, `startApp(await createPorts())`: reads settings synchronously, builds
                  services from `#ports`, mounts the map screen
@@ -424,7 +432,12 @@ per launch in the background (PERF-14: 20 000 places ≈ 4 MB, C.5). Failure mod
 **Search (SRCH-5..8).** The pause of SRCH-5 is 300 ms of S; each change aborts the previous request
 (AbortController through the network service; a held request is dropped unsent, WEB-22). Photon's
 URL is built exactly as SRCH-8; no custom headers (NET-2); answer complete within 10 s of S (NET-6);
-JSON parse error = unreadable answer = failed (NET-9).
+JSON parse error = unreadable answer = failed (NET-9). A session lives as long as one opening of the
+page and works on the area taken at the pill's tap (UI-4: centre, zoom and `#map`'s size); choosing
+sets the camera before `history.back()`, so the map's first frame is at the result (SRCH-27). The
+pill's tap focuses a stand-in field so that phones open the keyboard, which the page's field then
+takes over (WEB-14). The saved data are loaded once in the background; a save adds to memory only
+when the store kept it (WEB-10).
 
 **Location (WEB-13).** `navigator.permissions.query({name: 'geolocation'})` at launch, at each tap
 and on return to the foreground (LOC-7): `granted` → start `watchPosition({enableHighAccuracy: true,
@@ -570,3 +583,15 @@ e2e`, `playwright test --project=functional --shard=i/4`, 4 jobs); `web-timing` 
   request, no pause); a date at or before the answer's arrival pauses nothing.
 - **D18 MAP-14, ABOUT-1.** While `Sun & shade` hides the first-run hint, the attribution card
   takes its place as at a launch: expanded, collapsing 5 s of S later or at the first map gesture.
+- **D19 SRCH-16, SRCH-20.** Merge radius 250 m (C.5). Results that SRCH-11 leaves out (no name and
+  no street, beyond the latitude limit) are not saved: "every result" read as every result the
+  search uses. Tests: `test/unit/search/entries.test.ts`, `search-session.test.ts`.
+- **D20 DEBUG-3, DEBUG-5, DEBUG-6.** Durations below 10 ms with one decimal (rounded down), below
+  1 s in whole ms (down), from 1 s in s with one decimal (half up); memory in whole MiB (half up);
+  `Cache <n> day(s)[, <m> MiB]`. Test: `test/unit/debug/debug-lines.test.ts`.
+- **D21 SET-8, WEB-13.** The note shows while `My location` is selected and the permission reads
+  `prompt` or `denied`; where the browser cannot tell (`unknown`) no note is shown. Selecting `My
+  location` without `granted` calls `getCurrentPosition({maximumAge: Infinity, timeout: 0})`, whose
+  answer is ignored (the map does not move, LOC-6).
+- **D22 SET-3, WEB-11.** In a choice dialog a tap applies at once; with the keyboard the arrow keys
+  only move the mark (browsers click radios on arrow keys) and Enter or Space applies.
