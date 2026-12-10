@@ -2,11 +2,10 @@
  * Placeholders of the parts of the map screen that other features fill, each with its test ids
  * (UI-49), its drawn states (UI-54) and about its reference size (C.7), so that the frame's layout
  * holds them in their places: the overlay toggle with its segments (a working toggle of
- * `app.overlay`), the status card with its legend and the location button. Each feature replaces
- * its own (the information panel is ui/panel/SunPanel.tsx, the debug box ui/debug/DebugBox.tsx).
+ * `app.overlay`) and the status card with its legend. Each feature replaces its own (the
+ * information panel is ui/panel/SunPanel.tsx, the debug box ui/debug/DebugBox.tsx).
  */
 import { useApp } from '../context';
-import { Icon } from '../icons/Icon';
 
 /** UI-38: two segments of equal width, the selected one in Sun; a group of single choices (UI-46). */
 export function OverlayToggle() {
@@ -47,21 +46,5 @@ export function StatusCard() {
         </span>
       </div>
     </div>
-  );
-}
-
-/** LOC-2, UI-37, UI-54: the location button, idle. */
-export function LocationButton() {
-  return (
-    <button
-      type="button"
-      class="square-button"
-      data-testid="location-button"
-      data-symbol="location_searching"
-      data-icon="steady"
-      aria-label="My location"
-    >
-      <Icon name="location_searching" />
-    </button>
   );
 }

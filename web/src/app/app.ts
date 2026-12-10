@@ -17,6 +17,8 @@ import { createTopCard } from './attribution';
 import type { CameraView } from './camera';
 import { startView, storedView } from './camera';
 import { keepScreenOn } from './keep-screen-on';
+import type { Location } from './location';
+import { createLocation } from './location';
 import type { MapState } from './map';
 import { createMapState } from './map';
 import type { Navigation } from './navigation';
@@ -85,6 +87,8 @@ export interface App {
   readonly debug: DebugRecords;
   /** 3.10: saved places, the Search page's sessions and choosing a result. */
   readonly search: SearchFeature;
+  /** My location (3.9): the button, the position dot, the notices, access for SET-8's note. */
+  readonly location: Location;
 }
 
 export function createApp(ports: Ports): App {
@@ -95,7 +99,10 @@ export function createApp(ports: Ports): App {
     store.save(settings.peek());
   };
 
-  const camera = signal(startView(settings.peek().startAt, settings.peek().lastView));
+  // MAP-5: the start view is the one chosen at launch; choosing `My location` later moves nothing
+  // in this launch (LOC-6).
+  const startAtLaunch = settings.peek().startAt;
+  const camera = signal(startView(startAtLaunch, settings.peek().lastView));
   const overlay = signal<OverlaySelection>('off');
 
   const online = signal(ports.connectivity.online());
@@ -135,7 +142,7 @@ export function createApp(ports: Ports): App {
   const map = createMapState({
     clock: ports.clock,
     camera,
-    startAtMyLocation: () => settings.peek().startAt === 'My location',
+    startAtMyLocation: () => startAtLaunch === 'My location',
     onUserAction: () => topCard.mapGesture(),
     onRestAfterMove: keepLastView,
     initialSize: { width: 0, height: 0 },
@@ -150,8 +157,13 @@ export function createApp(ports: Ports): App {
     sunShadeStep: computed(() => sunShadeResolution(settings.value).stepMinutes),
     probe: ports.probe,
   });
-  const location = computed(() => ({ lat: camera.value.lat, lon: camera.value.lon }));
-  const sun = createSunState({ location, selected: time.selected, day: time.day, override: ports.sunOverride });
+  const crosshair = computed(() => ({ lat: camera.value.lat, lon: camera.value.lon }));
+  const sun = createSunState({
+    location: crosshair,
+    selected: time.selected,
+    day: time.day,
+    override: ports.sunOverride,
+  });
   const sunShadeDay = signal<SunShadeDayView | null>(null);
   const debug = createDebugRecords();
   const dem = createDemBytes({ network, onHeldBytes: (bytes) => (debug.tileMemoryBytes.value = bytes) });
@@ -188,6 +200,18 @@ export function createApp(ports: Ports): App {
     navigation,
   });
 
+  const location = createLocation({
+    geolocation: ports.geolocation,
+    clock: ports.clock,
+    work: ports.work,
+    probe: ports.probe,
+    pageVisible: visible,
+    mapOnTop: computed(() => navigation.stack.value.length === 0),
+    camera,
+    jumpTo: (view, byUser) => map.jumpTo(view, byUser),
+    moveToFirstFix: (at) => map.moveToFirstFix(at),
+  });
+
   return {
     ports,
     launchedAt: ports.clock.now(),
@@ -213,5 +237,6 @@ export function createApp(ports: Ports): App {
     engineF,
     debug,
     search,
+    location,
   };
 }
