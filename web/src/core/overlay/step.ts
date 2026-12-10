@@ -1,0 +1,446 @@
+/**
+ * One instant's `Sun & shade` overlay of a computed area (SHADE-1 to SHADE-5), by the convex-hull
+ * directional sweep of Appendix C.3:
+ *
+ * 1. Lay out the cells in the sun frame (grid.ts) and read every sample point's ground at z_v.
+ * 2. Night (SHADE-5): with the upper edge below −3.5°, every cell where H is 4810 m is shade if its
+ *    ground is known, unknown if not; only the area's own z_v tiles are read for them.
+ * 3. Otherwise sweep each line from far upwind towards its downwind end, keeping the upper convex
+ *    hull of the terrain samples seen so far in g = h − c·s²; a cell's horizon is the tangent from
+ *    its eye to the hull, (g_j − G_p) / (s_j − s_p) + 2c·s_p, exact with earth curvature.
+ *    Terrain is sampled half a pixel apart of SHADE-3's zoom for its distance beyond where the line
+ *    leaves the area (z_v up to 1.5 km, then 12, 11, 10 up to 150 km), only from 5 m beyond a cell
+ *    (HOR-4), and only as far as terrain could still rise above the sun's upper edge (C.3's exact
+ *    upwind cut). Missing samples are not pushed; the nearest one upwind gives a cell's d_gap and
+ *    HOR-7's upper bound.
+ */
+import { CURVATURE_PER_M, DEG, EARTH_RADIUS_M, type GeoRect, type MapView, metresPerPt, visibleArea } from '../geo';
+import { addTilesOfPixelBox } from '../elevation/tile-grid';
+import { EUROPE_HEIGHT_BOUND_M, heightBound } from '../horizon/height-bound';
+import { EYE_ABOVE_GROUND_M } from '../horizon/profile';
+import { maxReachSlope } from '../horizon/reach';
+import { ANCHOR_EVERY, MAX_DISTANCE_M, MIN_DISTANCE_M, halfPixelM, pointsBelow } from '../horizon/trace';
+import type { HeightField, HeightSampler } from '../ports/height-field';
+import { isOverlayNightStep } from '../sun';
+import type { SunDirection } from '../sunshine/state';
+import { lineOrigin, pixelOnLine, positionOnLine, sunFrame } from './frame';
+import { layoutCells, type CellLayout } from './grid';
+import { UpperHull } from './hull';
+
+export const CELL_SUN = 1;
+export const CELL_SHADE = 2;
+export const CELL_UNKNOWN = 3;
+
+export interface OverlayRequest {
+  /** The view whose visible area (DOM-13) is the computed area. */
+  readonly view: MapView;
+  /** The cell side c of the shade resolution, pt (SHADE-15). */
+  readonly cellPt: number;
+  /** The sun at the area's centre at the instant (SHADE-2), used for every cell. */
+  readonly sun: SunDirection;
+}
+
+export interface OverlayGrid {
+  readonly request: OverlayRequest;
+  readonly area: GeoRect;
+  readonly layout: CellLayout;
+  /** SHADE-3's z_v = min(14, ⌊map zoom⌋ + 2). */
+  readonly zv: number;
+  /** Per cell (in layout order): CELL_SUN, CELL_SHADE or CELL_UNKNOWN. */
+  readonly states: Uint8Array;
+  /** Per cell: the sample point's ground at z_v, NaN when unknown. */
+  readonly grounds: Float64Array;
+  /** Per cell: the sample point, computed on first use. */
+  samplePoints(): { readonly lats: Float64Array; readonly lons: Float64Array };
+  /** Whether SHADE-5 decided every cell, so that no terrain was swept. */
+  readonly nightOnly: boolean;
+}
+
+/** SHADE-3: beyond where a line leaves the area, the zoom of each distance band. */
+const FAR_BANDS: readonly { readonly zoom: number; readonly from: number; readonly to: number }[] = [
+  { zoom: 12, from: 1_500, to: 6_000 },
+  { zoom: 11, from: 6_000, to: 25_000 },
+  { zoom: 10, from: 25_000, to: MAX_DISTANCE_M },
+];
+const NEAR_BAND_M = 1_500;
+
+export function zvOf(mapZoom: number): number {
+  return Math.min(14, Math.floor(mapZoom) + 2);
+}
+
+/** C.3's exact upwind cut: beyond this distance no terrain up to `riseM` above the lowest eye reaches the tangent `tanE`. */
+export function upwindCutM(tanE: number, riseM: number): number {
+  const c = CURVATURE_PER_M;
+  const disc = tanE * tanE + 4 * c * riseM;
+  if (disc < 0) return 0;
+  return Math.max(0, (-tanE + Math.sqrt(disc)) / (2 * c));
+}
+
+export async function computeOverlayStep(
+  field: HeightField,
+  request: OverlayRequest,
+  signal?: AbortSignal,
+): Promise<OverlayGrid> {
+  const { view, sun } = request;
+  const area = visibleArea(view);
+  const frame = sunFrame(view.lat, view.lon, sun.azimuthDeg);
+  const cellM = request.cellPt * metresPerPt(view.lat, view.zoom);
+  const layout = layoutCells(frame, area, cellM);
+  const zv = zvOf(view.zoom);
+  const n = layout.cellCount;
+  const origins = Array.from({ length: layout.lineCount }, (_, l) => lineOrigin(frame, (layout.firstLine + l) * cellM));
+
+  // 1. Sample points at z_v: exact every 32 cells, linear in between (C.2, C.3); first the
+  // anchors and the tiles they need, then the grounds.
+  const pixelsV = field.tileSize * 2 ** zv;
+  const anchorStart = new Int32Array(layout.lineCount + 1);
+  for (let l = 0; l < layout.lineCount; l++) {
+    const cells = (layout.kMax[l] as number) - (layout.kMin[l] as number);
+    anchorStart[l + 1] = (anchorStart[l] as number) + (cells < 0 ? 0 : Math.ceil(cells / ANCHOR_EVERY) + 1);
+  }
+  const ax = new Float64Array(anchorStart[layout.lineCount] as number);
+  const ay = new Float64Array(ax.length);
+  const zvTiles = new Set<number>();
+  const pa = new Float64Array(2);
+  const pb = new Float64Array(2);
+  for (let l = 0; l < layout.lineCount; l++) {
+    const k0 = layout.kMin[l] as number;
+    const k1 = layout.kMax[l] as number;
+    const a = origins[l] as [number, number, number];
+    for (
+      let m = anchorStart[l] as number, k = k0;
+      m < (anchorStart[l + 1] as number);
+      m++, k = Math.min(k + ANCHOR_EVERY, k1)
+    ) {
+      pixelOnLine(frame, a, k * cellM, pixelsV, pa);
+      ax[m] = pa[0] as number;
+      ay[m] = pa[1] as number;
+      if (field.tiled) {
+        const p = m > (anchorStart[l] as number) ? m - 1 : m;
+        addTilesOfPixelBox(
+          zvTiles,
+          zv,
+          field.tileSize,
+          ax[p] as number,
+          ax[m] as number,
+          ay[p] as number,
+          ay[m] as number,
+        );
+      }
+    }
+  }
+  if (field.tiled) await field.load(zv, zvTiles, signal);
+  signal?.throwIfAborted();
+  const groundSampler = field.sampler(zv);
+  const grounds = new Float64Array(n);
+  for (let l = 0; l < layout.lineCount; l++) {
+    const k0 = layout.kMin[l] as number;
+    const k1 = layout.kMax[l] as number;
+    const base = (layout.offset[l] as number) - k0;
+    const first = anchorStart[l] as number;
+    for (let k = k0; k <= k1; k++) {
+      const m = first + Math.floor((k - k0) / ANCHOR_EVERY);
+      const kA = k0 + (m - first) * ANCHOR_EVERY;
+      const kB = Math.min(kA + ANCHOR_EVERY, k1);
+      const t = kB > kA ? (k - kA) / (kB - kA) : 0;
+      const m1 = kB > kA ? m + 1 : m;
+      const x = (ax[m] as number) + ((ax[m1] as number) - (ax[m] as number)) * t;
+      const y = (ay[m] as number) + ((ay[m1] as number) - (ay[m] as number)) * t;
+      grounds[base + k] = groundSampler.at(x, y);
+    }
+  }
+
+  // 2. The height bound of each cell (DOM-25), and night (SHADE-5).
+  let positions: { lats: Float64Array; lons: Float64Array } | undefined;
+  const samplePoints = (): { lats: Float64Array; lons: Float64Array } =>
+    (positions ??= samplePointsOf(layout, origins));
+  const bounds = new Float64Array(n);
+  const uniform = uniformBound(area, cellM);
+  if (uniform !== undefined) bounds.fill(uniform);
+  else {
+    const { lats, lons } = samplePoints();
+    for (let i = 0; i < n; i++) bounds[i] = heightBound(lats[i] as number, lons[i] as number);
+  }
+  const states = new Uint8Array(n);
+  const night = isOverlayNightStep(sun.upperEdgeDeg);
+  let open = 0;
+  let zMin = Infinity;
+  let boundMax = -Infinity;
+  for (let i = 0; i < n; i++) {
+    const g = grounds[i] as number;
+    const h = bounds[i] as number;
+    if (g !== g) states[i] = CELL_UNKNOWN;
+    else if (night && h === EUROPE_HEIGHT_BOUND_M) states[i] = CELL_SHADE;
+    else {
+      open++;
+      if (g < zMin) zMin = g;
+      if (h > boundMax) boundMax = h;
+    }
+  }
+  const grid: OverlayGrid = { request, area, layout, zv, states, grounds, samplePoints, nightOnly: open === 0 };
+  if (open === 0) return grid;
+
+  // 3. The sweep.
+  const tanE = Math.tan(sun.upperEdgeDeg * DEG);
+  const cut = upwindCutM(tanE, boundMax - (zMin + EYE_ABOVE_GROUND_M));
+  const plans: LinePlan[] = [];
+  const tilesByZoom = new Map<number, Set<number>>();
+  let capacity = 0;
+  for (let l = 0; l < layout.lineCount; l++) {
+    const plan = planLine(layout, l, cut, zv, view.lat, field.tileSize);
+    plans.push(plan);
+    capacity = Math.max(capacity, plan.samples);
+    if (!field.tiled) continue;
+    const a = origins[l] as [number, number, number];
+    for (const band of plan.bands) {
+      let set = tilesByZoom.get(band.zoom);
+      if (set === undefined) tilesByZoom.set(band.zoom, (set = new Set()));
+      const pixels = field.tileSize * 2 ** band.zoom;
+      forEachSegment(band.count, (jA, jB) => {
+        pixelOnLine(frame, a, band.start + jA * band.step, pixels, pa);
+        pixelOnLine(frame, a, band.start + jB * band.step, pixels, pb);
+        addTilesOfPixelBox(
+          set,
+          band.zoom,
+          field.tileSize,
+          pa[0] as number,
+          pb[0] as number,
+          pa[1] as number,
+          pb[1] as number,
+        );
+      });
+      if (band.end !== undefined) {
+        pixelOnLine(frame, a, band.end, pixels, pa);
+        addTilesOfPixelBox(
+          set,
+          band.zoom,
+          field.tileSize,
+          pa[0] as number,
+          pa[0] as number,
+          pa[1] as number,
+          pa[1] as number,
+        );
+      }
+    }
+  }
+  for (const [zoom, tiles] of tilesByZoom) await field.load(zoom, tiles, signal);
+  signal?.throwIfAborted();
+
+  const samplers = new Map<number, HeightSampler>();
+  const samplerOf = (zoom: number): HeightSampler => {
+    let s = samplers.get(zoom);
+    if (s === undefined) samplers.set(zoom, (s = field.sampler(zoom)));
+    return s;
+  };
+  const sweep = new LineSweep(grid, bounds, tanE, capacity + 2);
+  for (let l = 0; l < layout.lineCount; l++) {
+    sweep.run(plans[l] as LinePlan, l, origins[l] as [number, number, number], samplerOf, field.tileSize, pa, pb);
+  }
+  return grid;
+}
+
+/** The samples of a line in one band: s = start + j · step for j < count, and an end point. */
+interface BandSamples {
+  readonly zoom: number;
+  readonly start: number;
+  readonly step: number;
+  readonly count: number;
+  /** The last band's point at 150 km beyond the exit, if the cut keeps it. */
+  readonly end?: number;
+}
+
+interface LinePlan {
+  /** From near to far. */
+  readonly bands: readonly BandSamples[];
+  readonly samples: number;
+}
+
+function planLine(layout: CellLayout, l: number, cut: number, zv: number, lat: number, tileSize: number): LinePlan {
+  const k0 = layout.kMin[l] as number;
+  const k1 = layout.kMax[l] as number;
+  if (k1 < k0) return { bands: [], samples: 0 };
+  const exit = layout.exitS[l] as number;
+  const near = k0 * layout.cellM + MIN_DISTANCE_M;
+  // Terrain farther than the cut from every cell, i.e. beyond the most upwind cell plus the cut,
+  // cannot rise above the sun's upper edge for any cell of the line.
+  // The near band always reaches past the most upwind cell's own point at 5 m.
+  const far = Math.max(
+    Math.min(exit + MAX_DISTANCE_M, k1 * layout.cellM + cut),
+    k1 * layout.cellM + 2 * MIN_DISTANCE_M,
+  );
+  const bands: BandSamples[] = [];
+  let samples = 0;
+  const nearStep = halfPixelM(lat, zv, tileSize);
+  const nearCount = pointsBelow(near, nearStep, Math.min(exit + NEAR_BAND_M, far + 1e-6));
+  bands.push({ zoom: zv, start: near, step: nearStep, count: nearCount });
+  samples += nearCount;
+  for (const b of FAR_BANDS) {
+    const start = exit + b.from;
+    const step = halfPixelM(lat, b.zoom, tileSize);
+    const last = b.to === MAX_DISTANCE_M;
+    const count = pointsBelow(start, step, Math.min(exit + b.to, far + 1e-6));
+    const end = last && far >= exit + b.to ? exit + b.to : undefined;
+    if (count === 0 && end === undefined) continue;
+    bands.push(end === undefined ? { zoom: b.zoom, start, step, count } : { zoom: b.zoom, start, step, count, end });
+    samples += count + (end === undefined ? 0 : 1);
+  }
+  return { bands, samples };
+}
+
+/** Calls fn(jA, jB) for the anchor segments of `count` points: exact every ANCHOR_EVERY points. */
+function forEachSegment(count: number, fn: (jA: number, jB: number) => void): void {
+  for (let jA = 0; jA < count; jA += ANCHOR_EVERY) fn(jA, Math.min(jA + ANCHOR_EVERY, count - 1));
+}
+
+/**
+ * The sweep of one line at a time (C.3). Samples arrive from far upwind towards the downwind end;
+ * before the first sample nearer than 5 m beyond a cell, that cell's own point at exactly 5 m is
+ * added (the point tracer's first point, HOR-4, which on steep ground often holds the horizon), and
+ * the cell is decided from the hull of every sample at least 5 m upwind of it.
+ */
+class LineSweep {
+  private readonly hull: UpperHull;
+  private nearestGap = Infinity;
+  private nextCell = 0;
+  private base = 0;
+  private lastS = Infinity;
+
+  constructor(
+    private readonly grid: OverlayGrid,
+    private readonly bounds: Float64Array,
+    private readonly tanE: number,
+    capacity: number,
+  ) {
+    this.hull = new UpperHull(capacity);
+  }
+
+  run(
+    plan: LinePlan,
+    l: number,
+    origin: readonly [number, number, number],
+    samplerOf: (zoom: number) => HeightSampler,
+    tileSize: number,
+    pa: Float64Array,
+    pb: Float64Array,
+  ): void {
+    const layout = this.grid.layout;
+    const k0 = layout.kMin[l] as number;
+    const k1 = layout.kMax[l] as number;
+    if (k1 < k0) return;
+    this.hull.reset(plan.samples + (k1 - k0) + 2);
+    this.base = (layout.offset[l] as number) - k0;
+    this.nearestGap = Infinity;
+    this.nextCell = k1;
+    this.lastS = Infinity;
+    const frame = layout.frame;
+    const cellM = layout.cellM;
+    for (let bi = plan.bands.length - 1; bi >= 0; bi--) {
+      const band = plan.bands[bi] as BandSamples;
+      const sampler = samplerOf(band.zoom);
+      const pixels = tileSize * 2 ** band.zoom;
+      if (band.end !== undefined) {
+        pixelOnLine(frame, origin, band.end, pixels, pa);
+        this.push(band.end, sampler.at(pa[0] as number, pa[1] as number));
+      }
+      const count = band.count;
+      if (count === 0) continue;
+      const lastSegment = Math.floor((count - 1) / ANCHOR_EVERY) * ANCHOR_EVERY;
+      for (let jA = lastSegment; jA >= 0; jA -= ANCHOR_EVERY) {
+        const jB = Math.min(jA + ANCHOR_EVERY, count - 1);
+        const jTop = Math.min(jA + ANCHOR_EVERY - 1, count - 1);
+        const sA = band.start + jA * band.step;
+        pixelOnLine(frame, origin, sA, pixels, pa);
+        pixelOnLine(frame, origin, band.start + jB * band.step, pixels, pb);
+        const ax = pa[0] as number;
+        const ay = pa[1] as number;
+        const dx = (pb[0] as number) - ax;
+        const dy = (pb[1] as number) - ay;
+        const inv = jB > jA ? 1 / (jB - jA) : 0;
+        for (let j = jTop; j >= jA; j--) {
+          const s = band.start + j * band.step;
+          while (this.nextCell >= k0 && this.nextCell * cellM + MIN_DISTANCE_M > s) {
+            // The cell's own point at 5 m lies between the last sample and this one.
+            const s5 = this.nextCell * cellM + MIN_DISTANCE_M;
+            if (s5 < this.lastS) {
+              const t = ((s5 - sA) / band.step) * inv;
+              this.push(s5, sampler.at(ax + dx * t, ay + dy * t));
+            }
+            this.decide(this.nextCell--);
+          }
+          const t = (j - jA) * inv;
+          this.push(s, sampler.at(ax + dx * t, ay + dy * t));
+        }
+      }
+    }
+    while (this.nextCell >= k0) this.decide(this.nextCell--);
+  }
+
+  private push(s: number, h: number): void {
+    this.lastS = s;
+    if (h !== h) this.nearestGap = s;
+    else this.hull.add(s, h);
+  }
+
+  private decide(k: number): void {
+    const { states, grounds, layout } = this.grid;
+    const i = this.base + k;
+    if (states[i] !== 0) return;
+    const sP = k * layout.cellM;
+    const eye = (grounds[i] as number) + EYE_ABOVE_GROUND_M;
+    const slope = this.hull.tangent(sP, eye);
+    const tanE = this.tanE;
+    if (this.nearestGap === Infinity) {
+      states[i] = tanE > slope ? CELL_SUN : CELL_SHADE;
+      return;
+    }
+    const upper = maxReachSlope((this.bounds[i] as number) - eye, this.nearestGap - sP, MAX_DISTANCE_M);
+    if (upper <= slope) states[i] = tanE > slope ? CELL_SUN : CELL_SHADE;
+    else states[i] = tanE <= slope ? CELL_SHADE : tanE > upper ? CELL_SUN : CELL_UNKNOWN;
+  }
+}
+
+/**
+ * DOM-25's height bound when it is the same for every cell: the area grown by a cell (as far as
+ * sample points reach) lies on one side of every edge of the 4810 m region; else undefined.
+ */
+function uniformBound(area: GeoRect, cellM: number): number | undefined {
+  const grow = cellM / EARTH_RADIUS_M / DEG;
+  const poleward = Math.min(89, Math.max(Math.abs(area.north), Math.abs(area.south)) + grow);
+  const growLon = grow / Math.cos(poleward * DEG);
+  const corners = [
+    heightBound(area.north + grow, area.west - growLon),
+    heightBound(area.north + grow, area.east + growLon),
+    heightBound(area.south - grow, area.west - growLon),
+    heightBound(area.south - grow, area.east + growLon),
+  ];
+  // The 4810 m region is a box of latitude and longitude, so a box with all corners inside lies inside.
+  if (corners.every((h) => h === EUROPE_HEIGHT_BOUND_M)) return EUROPE_HEIGHT_BOUND_M;
+  return undefined;
+}
+
+/** Every cell's sample point, exact every 32 cells and linear in between. */
+function samplePointsOf(
+  layout: CellLayout,
+  origins: readonly (readonly [number, number, number])[],
+): { lats: Float64Array; lons: Float64Array } {
+  const lats = new Float64Array(layout.cellCount);
+  const lons = new Float64Array(layout.cellCount);
+  for (let l = 0; l < layout.lineCount; l++) {
+    const k0 = layout.kMin[l] as number;
+    const k1 = layout.kMax[l] as number;
+    const base = (layout.offset[l] as number) - k0;
+    const a = origins[l] as [number, number, number];
+    for (let kA = k0; kA <= k1;) {
+      const kB = Math.min(kA + ANCHOR_EVERY, k1);
+      const A = positionOnLine(layout.frame, a, kA * layout.cellM);
+      const B = positionOnLine(layout.frame, a, kB * layout.cellM);
+      for (let k = kA; k <= kB; k++) {
+        const t = kB > kA ? (k - kA) / (kB - kA) : 0;
+        lats[base + k] = A.lat + (B.lat - A.lat) * t;
+        lons[base + k] = A.lon + (B.lon - A.lon) * t;
+      }
+      kA = kB === k1 ? k1 + 1 : kB;
+    }
+  }
+  return { lats, lons };
+}

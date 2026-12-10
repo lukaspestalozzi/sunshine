@@ -220,3 +220,16 @@ rare gap). Findings are checked by an agent with a fresh context before the repo
 - D SUN-4: an event is the first whole millisecond past its threshold; grazing events are found.
 - D MAP-10/SRCH-24: swisstopo's approximate formulas are not exact inverses (round trip up to 4.4 m at the north-west corner of LV95's area, under 1 m near Interlaken).
 - D SRCH-22: only the listed spellings are recognised.
+
+### web-step-definitions (217 definitions of STEPS.md 1.1; bddgen 0 missing, 0 ambiguous)
+- D step 27 "without an accuracy": STEPS lists it for all platforms, but a browser always reports an accuracy (WEB-13). The only scenario using it (LOC-11) is tagged `@android @ios`, so no web scenario needs it; on the web the definition fails as "not available" (the step definitions agent logged it as C; reclassified D by the orchestrator: no web scenario meets it).
+- G step 51 while the app runs: STEPS does not say what happens to the running tab; the definition hides it and freezes its clock (the new launch is the only tab that runs).
+- G step 239: frames drawn before a relaunch are gone after it; only the current launch's frames are checked.
+- D one idle limit of 600 s for every step; step 175 half-open windows, time tolerances wrap at midnight; step 101 hit testing (covers with `pointer-events: none` not seen); step 230 stripe direction by agreement of neighbouring pixels, edge noise ±8; step 136 background exact, foreground ±8; step 140 focus ring checked within ±8 after blur and refocus; step 193 Tab round the whole order; step 250 scrollability read from CSS; step 243 GET of built files only, no query string; step 176 flags a coordinate cut or rounded to 2 decimals.
+- App defect found (for the features): `Icon.tsx` exposed the old `data-icon-font/style` attributes, not the contract's `data-icon-set/name/weight/fill/grade/opsz`; bounds markers (`data-touch-target`, `data-visible-bounds`) missing.
+
+### web-calc-terrain (elevation, horizon, sunshine at a point, overlay core; 62 of 62 cases of its kinds pass)
+- D PSUN-6/7: the sunshine state is scanned every 20 s and each change bisected to 0.5 s; a shade or unknown interval shorter than 20 s can be missed.
+- D SHADE-3: each overlay cell gets its own terrain point at exactly 5 m above the ground; without it, steep ground at the sample point disagreed with the point state.
+- D B.7: the agreement figure is computed on pinned tiles only; no case asks for it on B.6 terrain, where it would take minutes per case.
+- The agent read PERF-18 as counting the reference places only (G). Not a gap (orchestrator): PERF-18's check counts "the tiles read from the pinned tiles of the point and overlay sets of B.11", and B.11 says the point sets serve its counts, so every point set in the Alps counts. Rattenberg (T-RAT) read 57 tiles, over 53: an implementation defect, sent back for a fix (C.2: the first implementation read 53 there, web generation 1 read 50).
