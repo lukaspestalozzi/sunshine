@@ -44,3 +44,52 @@ jobs:
         env:
           OPENSPEC_TELEMETRY: '0'
         run: openspec validate --all --strict --no-interactive
+
+  # The platform-neutral checks of tools/ (spec 9.3 point 3): their self-tests, the lock (TEST-5),
+  # the rule check (TEST-2, TEST-3), the runnable copies and the scenario check (TEST-1) and the
+  # list of manual checks (TEST-8); then the trust-critical files and the scenarios that the change
+  # touches, in the job summary. The checks need Node alone, no dependencies. Each step runs even
+  # when an earlier one failed, so that one run shows every failure.
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      # The base of the comparison: the pull request's base branch, else main.
+      BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'origin/main' }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The whole history and every branch, so that the base and the merge base are there.
+          fetch-depth: 0
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Self-tests of the checks
+        run: node --test --test-reporter=spec "tools/test/*.test.mjs"
+
+      - name: Lock of the expected results (TEST-5)
+        if: ${{ !cancelled() }}
+        run: node tools/lock-check.mjs "$BASE_REF"
+
+      - name: Rule check (TEST-2, TEST-3)
+        if: ${{ !cancelled() }}
+        run: node tools/rule-check.mjs
+
+      - name: Runnable copies and scenario check (TEST-1)
+        if: ${{ !cancelled() }}
+        run: |
+          node tools/generate-features.mjs build/features
+          node tools/scenario-check.mjs build/features
+
+      - name: List of manual checks (TEST-8)
+        if: ${{ !cancelled() }}
+        run: node tools/manual-checks-check.mjs
+
+      - name: Trust-critical files and scenarios of this change (job summary)
+        if: ${{ !cancelled() }}
+        run: node tools/pr-summary.mjs "$BASE_REF" >> "$GITHUB_STEP_SUMMARY"
