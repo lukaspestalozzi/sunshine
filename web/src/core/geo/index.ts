@@ -4,7 +4,19 @@
  */
 export { EARTH_RADIUS_M, destination, distanceM, initialBearingDeg, type LatLon } from './sphere';
 export { CURVATURE_PER_M, DEG, TERRAIN_REFRACTION_K } from './line-of-sight';
-export { MAX_LATITUDE, TILE_SIZE, globalPixel, positionOfPixel, tileKeyText, tileOf, type TileKey } from './mercator';
+export {
+  MAX_LATITUDE,
+  TILE_SIZE,
+  globalPixel,
+  latitudeOfMercatorY,
+  longitudeOfMercatorX,
+  mercatorX,
+  mercatorY,
+  positionOfPixel,
+  tileKeyText,
+  tileOf,
+  type TileKey,
+} from './mercator';
 export { visibleArea, type GeoRect, type MapView } from './visible-area';
 export { WORLD_PT_AT_ZOOM_0, degreesPerPt, metresPerPt } from './map-scale';
 export { inLv95Area, lv95ToWgs84, wgs84ToLv95, type Lv95 } from './lv95';

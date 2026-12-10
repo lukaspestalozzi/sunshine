@@ -38,6 +38,12 @@ export interface OverlayRequest {
   readonly cellPt: number;
   /** The sun at the area's centre at the instant (SHADE-2), used for every cell. */
   readonly sun: SunDirection;
+  /**
+   * Areas whose overlay of this instant comes from earlier days (SHADE-14): a cell that lies
+   * wholly inside one of them is not computed and keeps the state 0, nor are its terrain and tiles
+   * read. Longitudes counted continuously, as the area's own (DOM-13).
+   */
+  readonly covered?: readonly GeoRect[];
 }
 
 export interface OverlayGrid {
@@ -46,7 +52,7 @@ export interface OverlayGrid {
   readonly layout: CellLayout;
   /** SHADE-3's z_v = min(14, ⌊map zoom⌋ + 2). */
   readonly zv: number;
-  /** Per cell (in layout order): CELL_SUN, CELL_SHADE or CELL_UNKNOWN. */
+  /** Per cell (in layout order): CELL_SUN, CELL_SHADE or CELL_UNKNOWN; 0 where `covered`. */
   readonly states: Uint8Array;
   /** Per cell: the sample point's ground at z_v, NaN when unknown. */
   readonly grounds: Float64Array;
@@ -89,13 +95,21 @@ export async function computeOverlayStep(
   const zv = zvOf(view.zoom);
   const n = layout.cellCount;
   const origins = Array.from({ length: layout.lineCount }, (_, l) => lineOrigin(frame, (layout.firstLine + l) * cellM));
+  let positions: { lats: Float64Array; lons: Float64Array } | undefined;
+  const samplePoints = (): { lats: Float64Array; lons: Float64Array } =>
+    (positions ??= samplePointsOf(layout, origins));
+  // Per line, the cells to compute: kFrom … kTo (all of them unless `covered`).
+  const needed = neededCells(layout, area, request.covered, samplePoints);
+  const kFrom = Int32Array.from(layout.kMin);
+  const kTo = Int32Array.from(layout.kMax);
+  if (needed !== undefined) narrowToNeeded(layout, needed, kFrom, kTo);
 
   // 1. Sample points at z_v: exact every 32 cells, linear in between (C.2, C.3); first the
   // anchors and the tiles they need, then the grounds.
   const pixelsV = field.tileSize * 2 ** zv;
   const anchorStart = new Int32Array(layout.lineCount + 1);
   for (let l = 0; l < layout.lineCount; l++) {
-    const cells = (layout.kMax[l] as number) - (layout.kMin[l] as number);
+    const cells = (kTo[l] as number) - (kFrom[l] as number);
     anchorStart[l + 1] = (anchorStart[l] as number) + (cells < 0 ? 0 : Math.ceil(cells / ANCHOR_EVERY) + 1);
   }
   const ax = new Float64Array(anchorStart[layout.lineCount] as number);
@@ -104,8 +118,8 @@ export async function computeOverlayStep(
   const pa = new Float64Array(2);
   const pb = new Float64Array(2);
   for (let l = 0; l < layout.lineCount; l++) {
-    const k0 = layout.kMin[l] as number;
-    const k1 = layout.kMax[l] as number;
+    const k0 = kFrom[l] as number;
+    const k1 = kTo[l] as number;
     const a = origins[l] as [number, number, number];
     for (
       let m = anchorStart[l] as number, k = k0;
@@ -132,11 +146,11 @@ export async function computeOverlayStep(
   if (field.tiled) await field.load(zv, zvTiles, signal);
   signal?.throwIfAborted();
   const groundSampler = field.sampler(zv);
-  const grounds = new Float64Array(n);
+  const grounds = new Float64Array(n).fill(NaN);
   for (let l = 0; l < layout.lineCount; l++) {
-    const k0 = layout.kMin[l] as number;
-    const k1 = layout.kMax[l] as number;
-    const base = (layout.offset[l] as number) - k0;
+    const k0 = kFrom[l] as number;
+    const k1 = kTo[l] as number;
+    const base = (layout.offset[l] as number) - (layout.kMin[l] as number);
     const first = anchorStart[l] as number;
     for (let k = k0; k <= k1; k++) {
       const m = first + Math.floor((k - k0) / ANCHOR_EVERY);
@@ -151,9 +165,6 @@ export async function computeOverlayStep(
   }
 
   // 2. The height bound of each cell (DOM-25), and night (SHADE-5).
-  let positions: { lats: Float64Array; lons: Float64Array } | undefined;
-  const samplePoints = (): { lats: Float64Array; lons: Float64Array } =>
-    (positions ??= samplePointsOf(layout, origins));
   const bounds = new Float64Array(n);
   const uniform = uniformBound(area, cellM);
   if (uniform !== undefined) bounds.fill(uniform);
@@ -167,6 +178,7 @@ export async function computeOverlayStep(
   let zMin = Infinity;
   let boundMax = -Infinity;
   for (let i = 0; i < n; i++) {
+    if (needed !== undefined && needed[i] === 0) continue;
     const g = grounds[i] as number;
     const h = bounds[i] as number;
     if (g !== g) states[i] = CELL_UNKNOWN;
@@ -187,7 +199,7 @@ export async function computeOverlayStep(
   const tilesByZoom = new Map<number, Set<number>>();
   let capacity = 0;
   for (let l = 0; l < layout.lineCount; l++) {
-    const plan = planLine(layout, l, cut, zv, view.lat, field.tileSize);
+    const plan = planLine(layout, l, kFrom[l] as number, kTo[l] as number, cut, zv, view.lat, field.tileSize);
     plans.push(plan);
     capacity = Math.max(capacity, plan.samples);
     if (!field.tiled) continue;
@@ -234,7 +246,9 @@ export async function computeOverlayStep(
   };
   const sweep = new LineSweep(grid, bounds, tanE, capacity + 2);
   for (let l = 0; l < layout.lineCount; l++) {
-    sweep.run(plans[l] as LinePlan, l, origins[l] as [number, number, number], samplerOf, field.tileSize, pa, pb);
+    const plan = plans[l] as LinePlan;
+    const a = origins[l] as [number, number, number];
+    sweep.run(plan, l, kFrom[l] as number, kTo[l] as number, a, samplerOf, field.tileSize, pa, pb);
   }
   return grid;
 }
@@ -255,9 +269,16 @@ interface LinePlan {
   readonly samples: number;
 }
 
-function planLine(layout: CellLayout, l: number, cut: number, zv: number, lat: number, tileSize: number): LinePlan {
-  const k0 = layout.kMin[l] as number;
-  const k1 = layout.kMax[l] as number;
+function planLine(
+  layout: CellLayout,
+  l: number,
+  k0: number,
+  k1: number,
+  cut: number,
+  zv: number,
+  lat: number,
+  tileSize: number,
+): LinePlan {
   if (k1 < k0) return { bands: [], samples: 0 };
   const exit = layout.exitS[l] as number;
   const near = k0 * layout.cellM + MIN_DISTANCE_M;
@@ -317,6 +338,8 @@ class LineSweep {
   run(
     plan: LinePlan,
     l: number,
+    k0: number,
+    k1: number,
     origin: readonly [number, number, number],
     samplerOf: (zoom: number) => HeightSampler,
     tileSize: number,
@@ -324,11 +347,9 @@ class LineSweep {
     pb: Float64Array,
   ): void {
     const layout = this.grid.layout;
-    const k0 = layout.kMin[l] as number;
-    const k1 = layout.kMax[l] as number;
     if (k1 < k0) return;
     this.hull.reset(plan.samples + (k1 - k0) + 2);
-    this.base = (layout.offset[l] as number) - k0;
+    this.base = (layout.offset[l] as number) - (layout.kMin[l] as number);
     this.nearestGap = Infinity;
     this.nextCell = k1;
     this.lastS = Infinity;
@@ -443,4 +464,58 @@ function samplePointsOf(
     }
   }
   return { lats, lons };
+}
+
+/**
+ * Per cell, 1 where it must be computed: where the part of its square (a cell's half diagonal
+ * around its sample point) within the area does not lie wholly inside one of the covered areas.
+ * An edge of a covered area at or beyond the area's own edge bounds nothing that is shown.
+ * Undefined when nothing is covered.
+ */
+function neededCells(
+  layout: CellLayout,
+  area: GeoRect,
+  covered: readonly GeoRect[] | undefined,
+  samplePoints: () => { lats: Float64Array; lons: Float64Array },
+): Uint8Array | undefined {
+  if (covered === undefined || covered.length === 0) return undefined;
+  const reach = (layout.cellM * Math.SQRT1_2) / EARTH_RADIUS_M / DEG;
+  const inner = covered.map((r) => {
+    const poleward = Math.min(89, Math.max(Math.abs(r.north), Math.abs(r.south)) + reach);
+    const reachLon = reach / Math.cos(poleward * DEG);
+    return {
+      south: r.south <= area.south ? -Infinity : r.south + reach,
+      north: r.north >= area.north ? Infinity : r.north - reach,
+      west: r.west <= area.west ? -Infinity : r.west + reachLon,
+      east: r.east >= area.east ? Infinity : r.east - reachLon,
+    };
+  });
+  const { lats, lons } = samplePoints();
+  const needed = new Uint8Array(layout.cellCount).fill(1);
+  for (let i = 0; i < layout.cellCount; i++) {
+    const lat = lats[i] as number;
+    const lon = lons[i] as number;
+    for (const r of inner) {
+      if (lat >= r.south && lat <= r.north && lon >= r.west && lon <= r.east) {
+        needed[i] = 0;
+        break;
+      }
+    }
+  }
+  return needed;
+}
+
+/** Narrows each line's range to its first and last needed cell (empty when it has none). */
+function narrowToNeeded(layout: CellLayout, needed: Uint8Array, kFrom: Int32Array, kTo: Int32Array): void {
+  for (let l = 0; l < layout.lineCount; l++) {
+    const k0 = layout.kMin[l] as number;
+    const k1 = layout.kMax[l] as number;
+    const base = (layout.offset[l] as number) - k0;
+    let a = k0;
+    while (a <= k1 && needed[base + a] === 0) a++;
+    let b = k1;
+    while (b >= a && needed[base + b] === 0) b--;
+    kFrom[l] = a;
+    kTo[l] = b;
+  }
 }
