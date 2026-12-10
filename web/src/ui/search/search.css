@@ -2,7 +2,7 @@
  * The search pill's coordinates (MAP-9, UI-14) and the Search page (UI-31): the field in Mist with
  * its placeholder in Slate (UI-33, UI-53), results as full-width rows at least 48 pt tall (UI-45),
  * the field and titles in body text (18 pt), second lines, distances and notices in secondary text
- * (17 pt; UI-36), on lines of 24 pt (docs/web-architecture.md D26).
+ * (17 pt; UI-36), on lines of 24 pt (docs/web-architecture.md D27).
  */
 
 .search-page-content {

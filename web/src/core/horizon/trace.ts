@@ -56,6 +56,24 @@ export interface RayOutcome {
   readonly maxSlope: Float64Array;
   /** Per ray: the distance of the nearest missing point (HOR-7's d_gap); +∞ if none. */
   readonly gapM: Float64Array;
+  /** Per ray: 1 where it stopped at one of `RayStops`' thresholds rather than at its exact end. */
+  readonly early: Uint8Array;
+  /**
+   * Per ray stopped early: the largest tangent at which terrain up to H beyond its stop could
+   * appear; the angle and the bounds lie between the running maximum and this.
+   */
+  readonly reachSlope: Float64Array;
+}
+
+/**
+ * HOR-5's early stop: per ray, thresholds beyond which the rest of the ray cannot change whether
+ * the sun is visible (./sun-envelope.ts). Rays are checked against them every 32 points.
+ */
+export interface RayStops {
+  /** Stop once the running maximum tangent reaches this: the sun is always below the horizon. */
+  readonly blockedSlope: Float64Array;
+  /** Stop once no terrain further on, nor a gap, can reach this tangent: the sun is always above. */
+  readonly clearSlope: Float64Array;
 }
 
 /** Half a pixel of DEM zoom n at latitude φ (HOR-4, ELEV-3). */
@@ -112,10 +130,13 @@ export async function traceRays(
   observers: readonly Observer[],
   rays: readonly Ray[],
   signal?: AbortSignal,
+  stops?: RayStops,
 ): Promise<RayOutcome> {
   const count = rays.length;
   const maxSlope = new Float64Array(count).fill(-Infinity);
   const gapM = new Float64Array(count).fill(Infinity);
+  const early = new Uint8Array(count);
+  const reachSlope = new Float64Array(count).fill(NaN);
   const states: RayState[] = rays.map((r) => {
     const o = observers[r.observer] as Observer;
     const az = r.azimuthDeg * DEG;
@@ -140,7 +161,7 @@ export async function traceRays(
     };
   });
   const samplers = HORIZON_BANDS.map((b) => field.sampler(b.zoom));
-  const tracer = new Tracer(field, samplers, maxSlope, gapM);
+  const tracer = new Tracer(field, samplers, maxSlope, gapM, early, reachSlope, stops);
   let waiting = states.map((_, i) => i);
   while (waiting.length > 0) {
     const next: number[] = [];
@@ -149,7 +170,7 @@ export async function traceRays(
     signal?.throwIfAborted();
     waiting = next;
   }
-  return { maxSlope, gapM };
+  return { maxSlope, gapM, early, reachSlope };
 }
 
 class Tracer {
@@ -162,7 +183,29 @@ class Tracer {
     private readonly samplers: readonly HeightSampler[],
     private readonly maxSlopes: Float64Array,
     private readonly gaps: Float64Array,
+    private readonly early: Uint8Array,
+    private readonly reachSlopes: Float64Array,
+    private readonly stops: RayStops | undefined,
   ) {}
+
+  /**
+   * Whether ray r may stop here by `stops` (checked only at segment starts, so that where a ray
+   * stops does not depend on which tiles were already loaded).
+   */
+  private stopsEarly(r: number, ms: number, gap: number, reach: number, reachA: number): boolean {
+    const stops = this.stops;
+    if (stops === undefined) return false;
+    let stop = ms >= (stops.blockedSlope[r] as number);
+    if (!stop) {
+      const upper = Math.max(ms, gap < Infinity ? maxReachSlope(reachA, gap, MAX_DISTANCE_M) : reach);
+      stop = upper < (stops.clearSlope[r] as number);
+    }
+    if (stop) {
+      this.early[r] = 1;
+      this.reachSlopes[r] = reach;
+    }
+    return stop;
+  }
 
   takeNeeds(): Map<number, Set<number>> {
     const n = this.needs;
@@ -191,7 +234,9 @@ class Tracer {
         // within a segment interpolates the same positions as one traced without waiting.
         const jS = g.j;
         const jA = jS - (jS % ANCHOR_EVERY);
-        if (ms >= maxReachSlope(reachA, from + jS * step, MAX_DISTANCE_M)) break bands;
+        const reach = maxReachSlope(reachA, from + jS * step, MAX_DISTANCE_M);
+        if (ms >= reach) break bands;
+        if (jS === jA && this.stopsEarly(r, ms, gap, reach, reachA)) break bands;
         const jB = Math.min(jA + ANCHOR_EVERY, last);
         const jEnd = jB === last ? last : jB - 1;
         positionAt(g, from + jA * step, pixels, a);

@@ -42,7 +42,9 @@ src/core/        pure: imports only core/; no globals but Math, Intl (explicit z
                  HeightField over the service), ground (the DOM-8 ground height through a HeightField)
   horizon/       height-bound (DOM-25), reach (the steepest slope that terrain up to H can show beyond a distance),
                  profile (HOR-1 0.25° grid; DOM-25 between grid azimuths), trace (HOR-2..7: bands, exact early
-                 termination, gaps; any set of observers and azimuths, so also the 2-azimuth check of B.7)
+                 termination, gaps; any set of observers and azimuths, so also the 2-azimuth check of B.7),
+                 sun-envelope (the sun's upper edges per 0.25° bin over all dates), horizon (a location's
+                 profile: ground, eye, rays, HOR-5's early stop where the sun cannot tell)
   sunshine/      state (DOM-26, PSUN-2), periods (PSUN-6/7), strip (TIME-14/15 from a profile or a day)
   overlay/       resolution (SHADE-1 presets), frame (the sun frame of §7), grid (SHADE-1 cells per line), hull
                  (upper hull of g = h − c·s² and its tangents), step (one instant: plan, tiles, height bounds,
@@ -457,18 +459,34 @@ loaded it, load average 5–8; tiles from `spec/testdata/`, medians):
 | PERF-7 `Normal`, zoom 11 (unpinned tiles count as unavailable) | 128–274 ms | ≤ 500 ms |
 | PERF-7 night step | 8–11 ms alone (10–32 ms beside the case suite) | ≤ 20 ms |
 | PERF-9 `Normal` day, tiles read and decoded on first use | Lauterbrunnen Dec 21 25 s (111 swept steps of 210 ms, 177 night steps), Interlaken Dec 21 28 s, Lauterbrunnen Jun 21 44 s (199 swept) | ≤ 110 s |
-| PERF-18 horizon tiles | Interlaken 45, Lauterbrunnen 21; other point sets 19–48, Rattenberg 57 | ≤ 53 |
-| PERF-18 overlay tiles, zoom 12 | 39–56 | ≤ 70 |
+| PERF-18 altitude and horizon tiles, with HOR-5's early stop | Interlaken 39, Lauterbrunnen 11; every Alpine point set 11–45 (Rattenberg 45, Kleine Scheidegg 36); Rjukan 40 | ≤ 53 |
+| PERF-18 overlay tiles, zoom 12, every step of both reference days | 34–65, the most in twilight | ≤ 70 |
 | SHADE-6 agreement with the point tracer | 99.92–99.97 % (night 100 %); the check takes 13–20 s | ≥ 99.5 % |
 
 The horizon tracer loads tiles as rays reach them: all rays advance until each is finished or
 needs a tile that is not loaded; those tiles are loaded together and the rays resume, and a
 segment of 32 points that crosses into an absent tile is walked point by point with the early
 termination checked first. So no ray reads a tile beyond the point where it stops (planning by
-C.2's sub-bands read 59 tiles at Interlaken in a first version of this code). Rattenberg (T-RAT)
-reads 57 > 53: rays along the Inn valley see low horizons and run to 150 km. HOR-5's yearly sun
-envelope would cut that (C.2 measured 9–45 % fewer tiles cold) but changes the profile at azimuths
-the sun never reaches, which the horizon cases read; not built.
+C.2's sub-bands read 59 tiles at Interlaken in a first version of this code).
+
+**PERF-18 and HOR-5's early stop.** The exact tracer read 57 tiles at Rattenberg (T-RAT), over 53.
+None of them is read for the bilinear margin alone (every tile read holds the own pixel of some
+point), none after a ray's exact stop, and the bands are HOR-4's: rays along the Inn valley see
+horizons of 1–2° and run to 85–150 km (azimuths 49–54° and 231–246°), and rays to the north-west
+to 25–31 km. An exact tracer reads them all. HOR-5 lets a ray stop where the rest of it cannot
+change whether the sun is visible (C.2's "year clamp"), and `core/horizon/horizon.ts` does so in
+an exact form: a ray stops once its running maximum is above every upper edge the sun can have in
+the 0.25° bins on both sides (always blocked) or nothing further can reach the lowest one (never
+blocked); then each bin is checked with both of its rays, a stopped ray's angle taken as anywhere
+between its running maximum and the highest terrain that could follow, and where a sun position
+of the bin falls in between, the stopped rays are traced again to their exact end. So every
+sunshine state of the sun is the full profile's, and no value at an angle the sun reaches at its
+azimuth changes (the horizon cases are at such angles). It reads 5–48 % fewer tiles (Rattenberg
+45) and takes less time. The profile marks such azimuths (`clamped`); a profile for another sun
+(a synthetic or overridden one) is traced in full (`yearClamp` off), and so are the agreement
+check and the overlay. `test/unit/terrain/perf18.test.ts` (in `npm run test:unit`) counts, cold,
+the tiles of a location's altitude and horizon for every point set of B.11, of a new screen's
+overlay at 13 instants of the reference days for both overlay sets, and REF-30's altitude.
 
 ## 8 Storage, search and location in the browser (WEB-10, WEB-13, WEB-14, 3.9, 3.10)
 
@@ -664,23 +682,25 @@ e2e`, `playwright test --project=functional --shard=i/4`, 4 jobs); `web-timing` 
 - **D21 B.7, README 3.10.** `min_point_agreement_percent` traces the two grid azimuths around the
   sun's azimuth (README allows it) and is computed on pinned tiles only: no case asks for it on B.6
   terrain, where rays over plains do not stop early and the check would take minutes per case.
-- **G2 PERF-18.** "In the Alps at the reference setup", checked by "counting the tiles read from the
-  pinned tiles of the point and overlay sets of B.11": whether every point set counts or only the
-  reference places of PERF-1 is open. Reading: the reference places (Interlaken 45, Lauterbrunnen
-  21 tiles). Rattenberg reads 57 (C.2's first implementation: 53); §7 names the lever.
-- **D22 SRCH-16, SRCH-20.** Merge radius 250 m (C.5). Results that SRCH-11 leaves out (no name and
+- **D22 HOR-5, PERF-18.** Every point set of B.11 in the Alps counts for PERF-18 (B.11: "the point
+  and overlay sets also serve the tile counts of PERF-18"; an earlier reading here, G2, is
+  withdrawn). The app's horizon of the crosshair stops rays early where the sun's visibility
+  cannot depend on the rest (§7), in the exact form that keeps every sunshine state of the app's
+  sun; its yearly envelope takes declinations within ±23.5°. Tests:
+  `test/unit/terrain/year-clamp.test.ts`, `test/unit/terrain/perf18.test.ts`.
+- **D23 SRCH-16, SRCH-20.** Merge radius 250 m (C.5). Results that SRCH-11 leaves out (no name and
   no street, beyond the latitude limit) are not saved: "every result" read as every result the
   search uses. Tests: `test/unit/search/entries.test.ts`, `search-session.test.ts`.
-- **D23 DEBUG-3, DEBUG-5, DEBUG-6.** Durations below 10 ms with one decimal (rounded down), below
+- **D24 DEBUG-3, DEBUG-5, DEBUG-6.** Durations below 10 ms with one decimal (rounded down), below
   1 s in whole ms (down), from 1 s in s with one decimal (half up); memory in whole MiB (half up);
   `Cache <n> day(s)[, <m> MiB]`. Test: `test/unit/debug/debug-lines.test.ts`.
-- **D24 SET-8, WEB-13.** The note shows while `My location` is selected and the permission reads
+- **D25 SET-8, WEB-13.** The note shows while `My location` is selected and the permission reads
   `prompt` or `denied`; where the browser cannot tell (`unknown`) no note is shown. Selecting `My
   location` without `granted` calls `getCurrentPosition({maximumAge: Infinity, timeout: 0})`, whose
   answer is ignored (the map does not move, LOC-6).
-- **D25 SET-3, WEB-11.** In a choice dialog a tap applies at once; with the keyboard the arrow keys
+- **D26 SET-3, WEB-11.** In a choice dialog a tap applies at once; with the keyboard the arrow keys
   only move the mark (browsers click radios on arrow keys) and Enter or Space applies.
-- **D26 UI-36, STEPS step 136.** The text roles of the pages: headings 20 pt bold, body text
+- **D27 UI-36, STEPS step 136.** The text roles of the pages: headings 20 pt bold, body text
   (labels, About lines, result titles, the search field, dialog texts) 18 pt, secondary text
   (values, notes, second lines, distances, notices) 17 pt in Slate, on lines of 24 pt; sizes that
   also suit reading outdoors. Step 136 takes the most frequent colour of an element's
@@ -691,7 +711,7 @@ e2e`, `playwright test --project=functional --shard=i/4`, 4 jobs); `web-timing` 
   lost), and from 17 pt it won for every text measured. Whole-pt line heights keep glyphs on whole
   pixels vertically. Other secondary texts of the website (the panel's values, the progress) need
   17 pt too for step 136, and keep each role one size (UI-36).
-- **D27 UI-38, UI-45.** The settings switch is the native checkbox with the role `switch`, drawn by
+- **D28 UI-38, UI-45.** The settings switch is the native checkbox with the role `switch`, drawn by
   its own `appearance: none` box in a 56 × 48 pt touch box: an input made transparent over drawn
   parts has no rendered control for the definitions to operate. The pages' controls have a
   `scroll-margin` of 24 pt, so that a control focused at the edge of a scrolling page is scrolled

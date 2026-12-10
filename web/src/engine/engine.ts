@@ -6,19 +6,8 @@
  */
 import { demHeightField } from '../core/elevation/dem-field';
 import type { ElevationService } from '../core/elevation/elevation';
-import { groundAt } from '../core/elevation/ground';
-import { heightBound } from '../core/horizon/height-bound';
-import {
-  AZIMUTH_COUNT,
-  AZIMUTH_STEP_DEG,
-  EYE_ABOVE_GROUND_M,
-  EYE_ZOOM,
-  emptyProfile,
-  rayValue,
-  setAzimuth,
-  type HorizonProfile,
-} from '../core/horizon/profile';
-import { traceRays, type Observer, type Ray } from '../core/horizon/trace';
+import { computeProfile, type ProfileOptions } from '../core/horizon/horizon';
+import type { HorizonProfile } from '../core/horizon/profile';
 import { computeOverlayStep, type OverlayGrid, type OverlayRequest } from '../core/overlay/step';
 import { agreementShare, type AgreementResult } from '../core/overlay/agreement';
 import type { HeightField } from '../core/ports/height-field';
@@ -34,11 +23,7 @@ export interface EngineDeps {
   readonly heights?: () => HeightField;
 }
 
-export interface HorizonOptions {
-  /** The grid azimuth indices to trace (0 … 1439); all of them when absent. */
-  readonly azimuths?: readonly number[];
-  readonly signal?: AbortSignal;
-}
+export type HorizonOptions = ProfileOptions;
 
 export interface Engine {
   /** HOR-1 to HOR-8: the horizon profile of a location; undefined when its ground is unknown (HOR-8). */
@@ -62,28 +47,8 @@ export function createEngine(deps: EngineDeps): Engine {
     return demHeightField(deps.elevation);
   };
   return {
-    async horizon(at, options = {}) {
-      const heights = field();
-      const ground = await groundAt(heights, at.lat, at.lon, EYE_ZOOM, options.signal);
-      if (Number.isNaN(ground)) return undefined;
-      const observer: Observer = {
-        lat: at.lat,
-        lon: at.lon,
-        eyeM: ground + EYE_ABOVE_GROUND_M,
-        boundM: heightBound(at.lat, at.lon),
-      };
-      const indices = options.azimuths ?? Array.from({ length: AZIMUTH_COUNT }, (_, i) => i);
-      const rays: Ray[] = indices.map((i) => ({ observer: 0, azimuthDeg: i * AZIMUTH_STEP_DEG }));
-      const outcome = await traceRays(heights, [observer], rays, options.signal);
-      const profile = emptyProfile(ground, observer.eyeM, observer.boundM);
-      indices.forEach((i, r) => {
-        setAzimuth(
-          profile,
-          i,
-          rayValue(outcome.maxSlope[r] as number, outcome.gapM[r] as number, observer.eyeM, observer.boundM),
-        );
-      });
-      return profile;
+    horizon(at, options = {}) {
+      return computeProfile(field(), at, options);
     },
     overlayStep(request, signal) {
       return computeOverlayStep(field(), request, signal);

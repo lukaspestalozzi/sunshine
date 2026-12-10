@@ -28,6 +28,12 @@ export interface HorizonProfile {
    * agreement check) holds no others; reading one of those is a programming error.
    */
   readonly traced: Uint8Array;
+  /**
+   * Per grid azimuth: 1 where the ray stopped early because the rest of it cannot change whether
+   * the sun is visible (HOR-5, ./sun-envelope.ts). The lower bound is then the angle of the terrain
+   * traced, the upper bound that of a gap found on it; the sunshine is that of the full profile.
+   */
+  readonly clamped: Uint8Array;
 }
 
 /** The horizon at one azimuth (DOM-25). */
@@ -58,6 +64,7 @@ export function emptyProfile(groundM: number, eyeM: number, heightBoundM: number
     upperDeg: new Float64Array(AZIMUTH_COUNT),
     complete: new Uint8Array(AZIMUTH_COUNT),
     traced: new Uint8Array(AZIMUTH_COUNT),
+    clamped: new Uint8Array(AZIMUTH_COUNT),
   };
 }
 
