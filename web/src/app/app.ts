@@ -1,0 +1,100 @@
+/**
+ * The running app's state and services, built once per launch (UI-8, WEB-9) from the ports. The
+ * stored settings are read here, synchronously, before anything is drawn (SET-17), so that the first
+ * map already follows them; the features add their state and controllers to this frame.
+ */
+import { computed, signal } from '@preact/signals';
+import type { ReadonlySignal, Signal } from '@preact/signals';
+import type { Settings } from '../core/settings/schema';
+import type { Ports } from '../ports';
+import type { NetworkService } from '../services/net/network';
+import { createNetworkService } from '../services/net/network';
+import { openSettingsStore } from '../services/storage/settings-store';
+import type { TopCard } from './attribution';
+import { createTopCard } from './attribution';
+import type { CameraView } from './camera';
+import { startView, storedView } from './camera';
+import type { Navigation } from './navigation';
+import { createNavigation } from './navigation';
+
+export type OverlaySelection = 'off' | 'sun-shade';
+
+export interface App {
+  readonly ports: Ports;
+  /** S at this launch. */
+  readonly launchedAt: number;
+  /** The device's zone at this launch, kept until the next (DOM-15). */
+  readonly timeZone: string;
+  readonly settings: ReadonlySignal<Settings>;
+  /** Applies a change at once and keeps it (SET-5, SET-17). */
+  changeSettings(change: Partial<Settings>): void;
+  /** Whether changes are kept; false while the browser refuses storage (WEB-10). */
+  settingsKept(): boolean;
+  /** The camera; the map feature drives it. */
+  readonly camera: Signal<CameraView>;
+  /** SHADE-9: `Off` at every launch. */
+  readonly overlay: Signal<OverlaySelection>;
+  readonly navigation: Navigation;
+  readonly topCard: TopCard;
+  readonly network: NetworkService;
+  /** DOM-29. */
+  readonly online: ReadonlySignal<boolean>;
+  /** DOM-30: false while the page is hidden. */
+  readonly visible: ReadonlySignal<boolean>;
+  /** MAP-12, WEB-22. */
+  readonly slowed: ReadonlySignal<boolean>;
+}
+
+export function createApp(ports: Ports): App {
+  const store = openSettingsStore(ports.storage.kv);
+  const settings = signal(store.initial);
+  const changeSettings = (change: Partial<Settings>) => {
+    settings.value = Object.freeze({ ...settings.peek(), ...change });
+    store.save(settings.peek());
+  };
+
+  const camera = signal(startView(settings.peek().startAt, settings.peek().lastView));
+  const overlay = signal<OverlaySelection>('off');
+
+  const online = signal(ports.connectivity.online());
+  ports.connectivity.onChange((value) => (online.value = value));
+  const visible = signal(ports.visibility.visible());
+  ports.visibility.onChange((value) => (visible.value = value));
+
+  const network = createNetworkService({ clock: ports.clock, transport: ports.transport });
+  const slowed = signal(network.slowed());
+  network.onSlowedChange((value) => (slowed.value = value));
+
+  const navigation = createNavigation(ports.window.history, ports.work, `${ports.clock.now()}-${Math.random()}`);
+
+  // MAP-6: the last view is stored when the map gives way to a page and when the page is hidden.
+  const keepLastView = () => changeSettings({ lastView: storedView(camera.peek()) });
+  navigation.onLeaveMap(keepLastView);
+  ports.visibility.onChange((isVisible) => {
+    if (!isVisible && navigation.stack.peek().length === 0) keepLastView();
+  });
+
+  const topCard = createTopCard({
+    clock: ports.clock,
+    hintDismissed: computed(() => settings.value.hintDismissed),
+    setHintDismissed: () => changeSettings({ hintDismissed: true }),
+    sunShadeSelected: computed(() => overlay.value === 'sun-shade'),
+  });
+
+  return {
+    ports,
+    launchedAt: ports.clock.now(),
+    timeZone: ports.platform.timeZone(),
+    settings,
+    changeSettings,
+    settingsKept: () => store.persistent(),
+    camera,
+    overlay,
+    navigation,
+    topCard,
+    network,
+    online,
+    visible,
+    slowed,
+  };
+}

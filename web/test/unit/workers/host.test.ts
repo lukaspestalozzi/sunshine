@@ -1,0 +1,148 @@
+/**
+ * The worker host and the worker runtime together (architecture section 6): priority, cancellation,
+ * the tile RPC, and the work tokens of the idle tracker (STEPS.md 5.2).
+ */
+import { describe, expect, it } from 'vitest';
+import type { DemTileKey, DemTileResult } from '../../../src/core/ports/dem-tile-source';
+import type { FromWorker, JobHandler, ToWorker, WorkerEndpoint, WorkerScope } from '../../../src/engine/protocol';
+import { serveJobs } from '../../../src/engine/worker-runtime';
+import { createWorkerHost } from '../../../src/services/workers/host';
+import { simTime } from '../helpers';
+
+/** A worker in the same process: messages cross on a macrotask, as between threads. */
+function pair(handlers: Record<string, JobHandler>): WorkerEndpoint {
+  const endpoint: WorkerEndpoint = {
+    onmessage: null,
+    onerror: null,
+    postMessage: (message: ToWorker) =>
+      setImmediate(() => scope.onmessage?.({ data: message } as MessageEvent<ToWorker>)),
+    terminate: () => undefined,
+  };
+  const scope: WorkerScope = {
+    onmessage: null,
+    postMessage: (message: FromWorker) =>
+      setImmediate(() => endpoint.onmessage?.({ data: message } as MessageEvent<FromWorker>)),
+  };
+  serveJobs(scope, handlers);
+  return endpoint;
+}
+
+const key = (x: number): DemTileKey => ({ z: 14, x, y: 1 });
+
+describe('the worker host', () => {
+  it('runs jobs one at a time, by priority, then in the order asked', async () => {
+    const { work, idle } = simTime();
+    const order: string[] = [];
+    const worker = pair({
+      log: async (args) => {
+        order.push(String(args));
+        await Promise.resolve();
+        return { value: args };
+      },
+    });
+    const host = createWorkerHost('F', worker, work, () => Promise.resolve({ status: 404 }));
+    const a = host.run<string>('log', 'a');
+    const b = host.run<string>('log', 'b', { priority: 0 });
+    const c = host.run<string>('log', 'c', { priority: 5 });
+    const d = host.run<string>('log', 'd', { priority: 5 });
+    expect(await a.outcome).toEqual({ status: 'done', value: 'a' });
+    await Promise.all([b.outcome, c.outcome, d.outcome]);
+    await idle();
+    expect(order).toEqual(['a', 'c', 'd', 'b']);
+    expect(host.pending()).toBe(0);
+  });
+
+  it('holds a token while a job computes and none while it waits for tiles', async () => {
+    const { work, clock, idle, advance } = simTime();
+    let tilesAsked = 0;
+    const worker = pair({
+      horizon: async (_args, ctx) => {
+        const tiles = await ctx.tiles([key(1), key(2)]);
+        await ctx.yield();
+        return { value: tiles.map((t) => t.status) };
+      },
+    });
+    // The tiles arrive 3 s of S after they are asked for.
+    const source = (k: DemTileKey) => {
+      tilesAsked++;
+      return new Promise<DemTileResult>((resolve) =>
+        clock.setTimeout(() => resolve(k.x === 1 ? { status: 404 } : { status: 'error', message: 'x' }), 3000),
+      );
+    };
+    const host = createWorkerHost('F', worker, work, source);
+    const job = host.run<unknown[]>('horizon', null, { purpose: 'horizon' });
+    expect(work.labels()).toEqual(['worker F: horizon']);
+    await idle();
+    // Waiting for the network on S is no work: the app is idle with the job out.
+    expect(tilesAsked).toBe(2);
+    expect(work.count()).toBe(0);
+    await advance(3000);
+    expect(await job.outcome).toEqual({ status: 'done', value: [404, 'error'] });
+    expect(work.count()).toBe(0);
+  });
+
+  it('drops a queued job at once and stops a running one at the worker acknowledgement', async () => {
+    const { work, idle } = simTime();
+    const steps: string[] = [];
+    const worker = pair({
+      long: async (_args, ctx) => {
+        for (let i = 0; i < 1000; i++) {
+          steps.push(`step ${i}`);
+          await ctx.yield();
+        }
+        return { value: 'finished' };
+      },
+    });
+    const host = createWorkerHost('B', worker, work, () => Promise.resolve({ status: 404 }));
+    const running = host.run('long', null);
+    const queued = host.run('long', null);
+    queued.cancel();
+    expect(await queued.outcome).toEqual({ status: 'cancelled' });
+    await new Promise((r) => setTimeout(r, 5));
+    running.cancel();
+    // Until the worker acknowledges, the job is still work.
+    expect(work.labels()).toEqual(['worker B: long']);
+    expect(await running.outcome).toEqual({ status: 'cancelled' });
+    await idle();
+    expect(steps.length).toBeLessThan(1000);
+    expect(work.count()).toBe(0);
+  });
+
+  it('cancels through the signal, also a job that waits for tiles, and aborts its tile requests', async () => {
+    const { work, idle } = simTime();
+    let aborted = false;
+    const worker = pair({
+      wait: async (_args, ctx) => {
+        await ctx.tiles([key(3)]);
+        return { value: 'never' };
+      },
+    });
+    const host = createWorkerHost('F', worker, work, (_k, _purpose, signal) => {
+      return new Promise<DemTileResult>((_resolve, reject) =>
+        signal.addEventListener('abort', () => {
+          aborted = true;
+          reject(signal.reason as Error);
+        }),
+      );
+    });
+    const controller = new AbortController();
+    const job = host.run('wait', null, { signal: controller.signal });
+    await idle();
+    expect(work.count()).toBe(0);
+    controller.abort();
+    expect(await job.outcome).toEqual({ status: 'cancelled' });
+    expect(aborted).toBe(true);
+    await idle();
+  });
+
+  it('reports a job that fails', async () => {
+    const { work } = simTime();
+    const worker = pair({
+      broken: () => Promise.reject(new Error('no terrain')),
+    });
+    const host = createWorkerHost('F', worker, work, () => Promise.resolve({ status: 404 }));
+    expect(await host.run('broken', null).outcome).toEqual({ status: 'failed', message: 'no terrain' });
+    expect(await host.run('missing', null).outcome).toEqual({ status: 'failed', message: 'no job of kind missing' });
+    expect(work.count()).toBe(0);
+  });
+});
