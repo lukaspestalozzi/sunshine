@@ -20,11 +20,14 @@ import type { WebpDecoder } from '../core/ports/webp-decoder';
 import { sunPosition } from '../core/sun';
 import { sunPeriods } from '../core/sunshine/periods';
 import { pointSunshine } from '../core/sunshine/state';
+import { stopwatch } from '../engine/timing';
 import type { HorizonOverride, HorizonOverrideRow, SunOverride } from '../ports/overrides';
+import type { DebugRecords } from '../services/debug/records';
 import type { DemBytes } from '../services/tiles/dem-bytes';
-import type { HorizonJobArgs } from '../services/workers/jobs';
+import type { HorizonJobArgs, HorizonJobValue } from '../services/workers/jobs';
 import type { WorkerHost } from '../services/workers/host';
 import type { HorizonOutcome, PointTerrain } from './point';
+import type { TileLedger } from './tile-ledger';
 
 /** ELEV-5: the altitude's DEM zoom. */
 export const ALTITUDE_ZOOM = 12;
@@ -42,6 +45,10 @@ export interface TerrainDeps {
   readonly horizonOverride: HorizonOverride;
   /** A test's synthetic sun (STEPS.md step 202): while it is active, horizons are traced in full. */
   readonly sunOverride: SunOverride;
+  /** The ledger that `hostTiles(dem, ledger)` notes the horizon's tiles in (DEBUG-5). */
+  readonly ledger?: TileLedger;
+  /** The debug lines of the crosshair's horizon and sun periods (DEBUG-4, DEBUG-5). */
+  readonly debug?: Pick<DebugRecords, 'horizon' | 'horizonTiles' | 'sunPeriods'>;
 }
 
 /** The job's need as the host passes it to its tile source: `<purpose>#<epoch>`. */
@@ -49,12 +56,24 @@ export function needOf(purpose: 'horizon' | 'overlay', epoch: number): string {
   return `${purpose}#${epoch}`;
 }
 
-/** The host's tile source over the DEM byte source, reading the need from the job's purpose. */
-export function hostTiles(dem: DemBytes) {
+/**
+ * The host's tile source over the DEM byte source, reading the need from the job's purpose; the
+ * answers of every need go to `ledger`, which keeps those of the needs it has open.
+ */
+export function hostTiles(dem: DemBytes, ledger?: TileLedger) {
   return (key: DemTileKey, need: string, signal: AbortSignal): Promise<DemTileResult> => {
     const [purpose, epoch] = need.split('#');
     const overlay = purpose === 'overlay';
-    return dem.source(overlay ? 'overlay' : 'horizon', Number(epoch ?? 0), overlay ? 0 : HORIZON_PRIORITY)(key, signal);
+    const observe =
+      ledger === undefined
+        ? undefined
+        : (k: string, answer: DemTileResult, heldMark: number | null) => ledger.note(need, k, answer, heldMark);
+    return dem.source(
+      overlay ? 'overlay' : 'horizon',
+      Number(epoch ?? 0),
+      overlay ? 0 : HORIZON_PRIORITY,
+      observe,
+    )(key, signal);
   };
 }
 
@@ -125,15 +144,25 @@ export function createTerrain(deps: TerrainDeps): PointTerrain<HorizonProfile> {
     }
     // HOR-5's early stop keeps every state of the app's own sun only (core/horizon/horizon.ts).
     const args: HorizonJobArgs = { lat: at.lat, lon: at.lon, yearClamp: deps.sunOverride() === null };
-    const job = deps.foreground.run<HorizonProfile | null>('horizon', args, {
+    const need = needOf('horizon', epoch);
+    deps.ledger?.open(need, deps.dem.mark());
+    const job = deps.foreground.run<HorizonJobValue<HorizonProfile>>('horizon', args, {
       priority: 1,
-      purpose: needOf('horizon', epoch),
+      purpose: need,
       signal,
     });
     const outcome = await job.outcome;
-    if (outcome.status === 'cancelled') throw (signal.reason as Error | undefined) ?? new Error('horizon cancelled');
-    if (outcome.status === 'failed') throw new Error(`horizon: ${outcome.message}`);
-    const profile = outcome.value;
+    if (outcome.status !== 'done') {
+      deps.ledger?.close(need);
+      if (outcome.status === 'cancelled') throw (signal.reason as Error | undefined) ?? new Error('horizon cancelled');
+      throw new Error(`horizon: ${outcome.message}`);
+    }
+    const { profile, cachedKeys, totalMs, tilesMs } = outcome.value;
+    const tiles = deps.ledger?.close(need, cachedKeys);
+    if (deps.debug !== undefined) {
+      deps.debug.horizon.value = { totalMs, tilesMs };
+      if (tiles !== undefined) deps.debug.horizonTiles.value = tiles;
+    }
     if (profile === null) return { ground: 'unknown' };
     return { ground: 'known', profile, complete: isComplete(profile) };
   }
@@ -144,7 +173,12 @@ export function createTerrain(deps: TerrainDeps): PointTerrain<HorizonProfile> {
     networkReturned: () => deps.dem.networkReturned(),
     state: (profile, sun) => pointSunshine(profile, sun),
     periods(profile, day, at) {
+      const elapsed = stopwatch();
       const periods = sunPeriods(profile, (t) => sunPosition(t, at.lat, at.lon), day.start, day.end);
+      const ms = elapsed();
+      const record = deps.debug?.sunPeriods;
+      // Called inside the headline's computation, which may not write signals: recorded right after.
+      if (record !== undefined) void Promise.resolve().then(() => (record.value = { ms }));
       return periods === 'unknown' ? 'unknown' : periods.map(([start, end]) => ({ start, end }));
     },
   };

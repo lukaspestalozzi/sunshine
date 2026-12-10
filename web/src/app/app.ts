@@ -26,6 +26,7 @@ import { createPoint } from './point';
 import type { SunState } from './sun';
 import { createSunState } from './sun';
 import { createTerrain, hostTiles } from './terrain';
+import { createTileLedger } from './tile-ledger';
 import type { TimeState } from './time';
 import { createTimeState } from './time';
 import { sunShadeResolution } from '../core/settings/resolution';
@@ -152,9 +153,13 @@ export function createApp(ports: Ports): App {
   const location = computed(() => ({ lat: camera.value.lat, lon: camera.value.lon }));
   const sun = createSunState({ location, selected: time.selected, day: time.day, override: ports.sunOverride });
   const sunShadeDay = signal<SunShadeDayView | null>(null);
-  const dem = createDemBytes({ network });
-  const engineF = createWorkerHost('F', startEngineWorker('engine F'), ports.work, hostTiles(dem));
+  const debug = createDebugRecords();
+  const dem = createDemBytes({ network, onHeldBytes: (bytes) => (debug.tileMemoryBytes.value = bytes) });
+  const horizonTiles = createTileLedger();
+  const engineF = createWorkerHost('F', startEngineWorker('engine F'), ports.work, hostTiles(dem, horizonTiles));
   const terrain = createTerrain({
+    ledger: horizonTiles,
+    debug,
     dem,
     decoder: packagedWebpDecoder(ports.work, 'altitude: decode'),
     foreground: engineF,
@@ -206,7 +211,7 @@ export function createApp(ports: Ports): App {
     sunShadeDay,
     dem,
     engineF,
-    debug: createDebugRecords(),
+    debug,
     search,
   };
 }

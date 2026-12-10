@@ -11,3 +11,15 @@ export interface HorizonJobArgs {
   /** HOR-5's early stop, exact for the app's own sun only (core/horizon/horizon.ts). */
   readonly yearClamp: boolean;
 }
+
+/**
+ * The value of a `horizon` job: the profile (null without ground, HOR-8) and what the debug box
+ * tells of it (DEBUG-4, DEBUG-5): the keys of the tiles it read from the worker's own decoded
+ * tiles, its duration and the part spent loading tiles (real time of the worker).
+ */
+export interface HorizonJobValue<P> {
+  readonly profile: P | null;
+  readonly cachedKeys: readonly string[];
+  readonly totalMs: number;
+  readonly tilesMs: number;
+}

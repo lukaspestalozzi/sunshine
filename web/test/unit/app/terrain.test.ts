@@ -9,6 +9,8 @@ import { AZIMUTH_COUNT, horizonAt, uniformProfile } from '../../../src/core/hori
 import type { DemTileKey, DemTileResult } from '../../../src/core/ports/dem-tile-source';
 import { dayWindow, parseIsoDate, type CalendarDate } from '../../../src/core/time';
 import { createTerrain, hostTiles, isComplete, needOf, profileFromRows } from '../../../src/app/terrain';
+import { createTileLedger } from '../../../src/app/tile-ledger';
+import { createDebugRecords } from '../../../src/services/debug/records';
 import type { DemBytes, DemPurpose } from '../../../src/services/tiles/dem-bytes';
 import type { JobOptions, JobOutcome } from '../../../src/services/workers/host';
 
@@ -19,14 +21,17 @@ function fakeDem(answer: () => Promise<DemTileResult>) {
   const asked: { key: DemTileKey; purpose: DemPurpose; epoch: number; priority: number | undefined }[] = [];
   let returned = 0;
   const dem: DemBytes = {
-    source: (purpose, epoch, priority) => (key) => {
+    source: (purpose, epoch, priority, observe) => async (key) => {
       asked.push({ key, purpose, epoch, priority });
-      return answer();
+      const result = await answer();
+      observe?.(`${key.z}/${key.x}/${key.y}`, result, null);
+      return result;
     },
     held: () => undefined,
     networkReturned: () => {
       returned++;
     },
+    mark: () => 0,
   };
   return { dem, asked, returned: () => returned };
 }
@@ -38,6 +43,14 @@ const flat568 = () =>
     height: 512,
     data: new Uint8Array(512 * 512 * 4).map((_, i) => [0x82, 0x38, 0, 255][i % 4] as number),
   });
+
+/** The value of a `horizon` job (services/workers/jobs.ts). */
+const jobValue = (profile: HorizonProfile | null, cachedKeys: string[] = []) => ({
+  profile,
+  cachedKeys,
+  totalMs: 12,
+  tilesMs: 5,
+});
 
 function fakeHost(outcome: (options: JobOptions | undefined) => JobOutcome<unknown>) {
   const jobs: { kind: string; args: unknown; options: JobOptions | undefined }[] = [];
@@ -85,7 +98,7 @@ describe('the altitude (ELEV-5, ELEV-6, ELEV-7)', () => {
 describe('the horizon (HOR-8, HOR-10)', () => {
   it('runs in the engine worker for the horizon’s need', async () => {
     const profile = uniformProfile(5);
-    const host = fakeHost(() => ({ status: 'done', value: profile }));
+    const host = fakeHost(() => ({ status: 'done', value: jobValue(profile) }));
     const { dem } = fakeDem(() => Promise.resolve({ status: 404 }));
     const terrain = createTerrain({
       dem,
@@ -102,7 +115,7 @@ describe('the horizon (HOR-8, HOR-10)', () => {
   });
 
   it('is traced in full while a test sun replaces the app’s own (HOR-5)', async () => {
-    const host = fakeHost(() => ({ status: 'done', value: uniformProfile(0) }));
+    const host = fakeHost(() => ({ status: 'done', value: jobValue(uniformProfile(0)) }));
     const { dem } = fakeDem(() => Promise.resolve({ status: 404 }));
     const terrain = createTerrain({
       dem,
@@ -126,9 +139,49 @@ describe('the horizon (HOR-8, HOR-10)', () => {
         sunOverride: () => null,
       });
     const signal = new AbortController().signal;
-    expect(await make({ status: 'done', value: null }).horizon(INTERLAKEN, 1, signal)).toEqual({ ground: 'unknown' });
+    expect(await make({ status: 'done', value: jobValue(null) }).horizon(INTERLAKEN, 1, signal)).toEqual({
+      ground: 'unknown',
+    });
     await expect(make({ status: 'cancelled' }).horizon(INTERLAKEN, 1, signal)).rejects.toThrow();
     await expect(make({ status: 'failed', message: 'boom' }).horizon(INTERLAKEN, 1, signal)).rejects.toThrow('boom');
+  });
+
+  it('records its durations and where its tiles came from for the debug box (DEBUG-4, DEBUG-5)', async () => {
+    const debug = createDebugRecords();
+    const ledger = createTileLedger();
+    const { dem } = fakeDem(() => Promise.resolve({ status: 200, bytes: new Uint8Array([1]) }));
+    const tiles = hostTiles(dem, ledger);
+    const host = {
+      jobs: 0,
+      run<T>(_kind: string, _args: unknown, options?: JobOptions) {
+        this.jobs++;
+        const need = options?.purpose ?? '';
+        const outcome = (async (): Promise<JobOutcome<T>> => {
+          await tiles({ z: 14, x: 1, y: 1 }, need, new AbortController().signal);
+          await tiles({ z: 12, x: 1, y: 1 }, need, new AbortController().signal);
+          return { status: 'done', value: jobValue(uniformProfile(3), ['10/1/1']) as T };
+        })();
+        return { outcome, cancel: () => undefined };
+      },
+    };
+    const terrain = createTerrain({
+      dem,
+      decoder: flat568,
+      foreground: host,
+      horizonOverride: () => undefined,
+      sunOverride: () => null,
+      ledger,
+      debug,
+    });
+    expect(debug.horizon.value).toBeNull();
+    await terrain.horizon(INTERLAKEN, 2, new AbortController().signal);
+    expect(debug.horizon.value).toEqual({ totalMs: 12, tilesMs: 5 });
+    expect(debug.horizonTiles.value).toEqual({ total: 3, network: 2, memory: 1, unavailable: 0 });
+    const day = dayWindow(parseIsoDate('2025-12-21') as CalendarDate, 'Europe/Zurich');
+    terrain.periods(uniformProfile(0), day, INTERLAKEN);
+    expect(debug.sunPeriods.value).toBeNull();
+    await Promise.resolve();
+    expect(debug.sunPeriods.value?.ms).toBeGreaterThanOrEqual(0);
   });
 
   it('takes an injected profile, with the altitude as its ground (STEPS.md 4.3)', async () => {

@@ -23,19 +23,29 @@ export function demTileUrl(k: DemTileKey): string {
 /** The computations that need elevation tiles (NET-10 keeps a need per purpose). */
 export type DemPurpose = 'altitude' | 'horizon' | 'overlay';
 
+/**
+ * Told of each answer a need's source gives: `heldMark` is the mark (see `mark()`) of the held file
+ * or 404 that answered it, null when a request or the failure memory answered.
+ */
+export type DemAnswerObserver = (key: string, answer: DemTileResult, heldMark: number | null) => void;
+
 export interface DemBytes {
   /** The source for one need; `priority` orders its requests among the server's waiting ones. */
-  source(purpose: DemPurpose, epoch: number, priority?: number): DemTileSource;
+  source(purpose: DemPurpose, epoch: number, priority?: number, observe?: DemAnswerObserver): DemTileSource;
   /** The file or 404 of a tile held now (DOM-10), without a request. */
   held(tile: DemTileKey): DemTileResult | undefined;
   /** DOM-29: the network returned; every failed tile may be requested again. */
   networkReturned(): void;
+  /** Rises with every file or 404 held from now on: what is held with a mark ≤ it was held before. */
+  mark(): number;
 }
 
 export interface DemBytesDeps {
   readonly network: Pick<NetworkService, 'request'>;
   /** The most bytes of files held at once; the least recently used leave first. */
   readonly maxHeldBytes?: number;
+  /** The bytes of the files held now, after every change (the debug box's `Memory`, DEBUG-5). */
+  readonly onHeldBytes?: (bytes: number) => void;
 }
 
 /** About 150 zoom-12 to zoom-14 tiles of the Alps. */
@@ -56,6 +66,8 @@ const keyOf = (k: DemTileKey): string => `${k.z}/${k.x}/${k.y}`;
 export function createDemBytes(deps: DemBytesDeps): DemBytes {
   const maxHeld = deps.maxHeldBytes ?? DEFAULT_MAX_HELD_BYTES;
   const held = new Map<string, Held>();
+  const marks = new Map<string, number>();
+  let lastMark = 0;
   let heldBytes = 0;
   const failures = new FailureMemory();
   const flights = new Map<string, Flight>();
@@ -65,12 +77,15 @@ export function createDemBytes(deps: DemBytesDeps): DemBytes {
     if (previous?.status === 200) heldBytes -= previous.bytes.byteLength;
     held.delete(key);
     held.set(key, value);
+    marks.set(key, ++lastMark);
     if (value.status === 200) heldBytes += value.bytes.byteLength;
     for (const [k, v] of held) {
       if (heldBytes <= maxHeld || k === key) break;
       held.delete(k);
+      marks.delete(k);
       if (v.status === 200) heldBytes -= v.bytes.byteLength;
     }
+    deps.onHeldBytes?.(heldBytes);
   }
 
   function heldResult(key: string): DemTileResult | undefined {
@@ -113,15 +128,20 @@ export function createDemBytes(deps: DemBytesDeps): DemBytes {
     return flight;
   }
 
-  function source(purpose: DemPurpose, epoch: number, priority = 0): DemTileSource {
+  function source(purpose: DemPurpose, epoch: number, priority = 0, observe?: DemAnswerObserver): DemTileSource {
     const need = `${purpose}#${epoch}`;
     return (tile, signal) => {
       if (signal?.aborted) return Promise.reject(signal.reason as Error);
       const key = keyOf(tile);
       const h = heldResult(key);
-      if (h !== undefined) return Promise.resolve(h);
+      if (h !== undefined) {
+        observe?.(key, h, marks.get(key) ?? 0);
+        return Promise.resolve(h);
+      }
       if (failures.hasFailed(key, purpose, epoch)) {
-        return Promise.resolve({ status: 'error', message: `elevation tile ${key}: failed for this need` });
+        const failed: DemTileResult = { status: 'error', message: `elevation tile ${key}: failed for this need` };
+        observe?.(key, failed, null);
+        return Promise.resolve(failed);
       }
       const current = flights.get(key);
       const flight = current === undefined || current.controller.signal.aborted ? start(tile, key, priority) : current;
@@ -145,8 +165,11 @@ export function createDemBytes(deps: DemBytesDeps): DemBytes {
           if (done) return;
           done = true;
           // A flight that every earlier consumer gave up ends without a result; this one asks anew.
-          if (r === null) source(purpose, epoch, priority)(tile, signal).then(resolve, reject);
-          else resolve(r);
+          if (r === null) source(purpose, epoch, priority, observe)(tile, signal).then(resolve, reject);
+          else {
+            observe?.(key, r, null);
+            resolve(r);
+          }
         });
       });
     };
@@ -156,5 +179,6 @@ export function createDemBytes(deps: DemBytesDeps): DemBytes {
     source,
     held: (tile) => heldResult(keyOf(tile)),
     networkReturned: () => failures.clear(),
+    mark: () => lastMark,
   };
 }

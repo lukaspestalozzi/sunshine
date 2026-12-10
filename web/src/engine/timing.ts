@@ -38,3 +38,35 @@ export async function timeRuns(
   for (let i = 0; i < repetitions; i++) samplesMs.push(await once());
   return { samplesMs, medianMs: median(samplesMs) };
 }
+
+/** Real time since this call, in ms, with the clock of the thread (the debug box's durations, DEBUG-4). */
+export function stopwatch(): () => number {
+  const start = performance.now();
+  return () => performance.now() - start;
+}
+
+/**
+ * The real time during which at least one of several overlapping operations was under way (the
+ * part of a horizon spent loading its tiles, DEBUG-4): loads run side by side, so their durations
+ * are not summed.
+ */
+export class BusyTime {
+  private open = 0;
+  private since = 0;
+  private total = 0;
+
+  /** Starts one operation; the returned function ends it (once). */
+  begin(): () => void {
+    if (this.open++ === 0) this.since = performance.now();
+    let ended = false;
+    return () => {
+      if (ended) return;
+      ended = true;
+      if (--this.open === 0) this.total += performance.now() - this.since;
+    };
+  }
+
+  ms(): number {
+    return this.total + (this.open > 0 ? performance.now() - this.since : 0);
+  }
+}

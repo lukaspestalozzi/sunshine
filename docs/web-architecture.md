@@ -89,8 +89,9 @@ src/app/         state (signals) and controllers: app.ts (the launch's state, UI
                  with 16 kept complete profiles, state, headline, strip TIME-14..17; the terrain behind the
                  `PointTerrain` interface; `cameraMoving` is `!map.atRest`), point-states (SUN-6 badge, SUN-9
                  line, TIME-14 night), terrain (the adapter to the terrain core: altitude on the main thread,
-                 horizon in F, an injected horizon, needs `<purpose>#<epoch>` of the host's jobs), works (the
-                 timing works of the crosshair), overlay (SHADE-11..15 day manager, kept days), notices,
+                 horizon in F, an injected horizon, needs `<purpose>#<epoch>` of the host's jobs; the debug
+                 lines of the horizon and the sun periods), tile-ledger (where a horizon's tiles came from,
+                 DEBUG-5), works (the timing works of the crosshair), overlay (SHADE-11..15 day manager, kept days), notices,
                  search (the launch's saved places, sessions, choosing SRCH-27/28 by `map.jumpTo`, a move by
                  the user for MAP-5), keep-screen-on (SET-7), coordinates (SET-6 format of the pill)
 src/ui/          App.tsx (map screen and page stack), scheduling (Preact effects as work), shell/ (map screen and
@@ -817,6 +818,14 @@ e2e`, `playwright test --project=functional --shard=i/4`, 4 jobs); `web-timing` 
   background colour). The badge sits wherever the panel's text puts it, often at a fraction of a
   pixel; a whole edge row would otherwise be one blend of the fill and Paper, and outnumber the few
   pixels of `…`.
+- **D41 DEBUG-4, DEBUG-5, WEB-20.** `Horizon` is the worker's real time of the job, `tiles` the
+  time during which any of its tile loads (request and decoding) was under way. A horizon's tile
+  counts as `memory` when the worker still had it decoded or the page held its file (or 404) before
+  the horizon began; a file a request brought while it ran counts as `network`, also when the
+  altitude asked for it first (the page cannot tell the browser's cache); a 404, a failure or a tile
+  not requested again for the need (NET-10) is `unavailable`. `Memory` is the bytes of the held
+  files (`services/tiles/dem-bytes.ts`), not of decoded tiles. `Sun periods` times `sunPeriods`
+  on the main thread. Tests: `test/unit/app/tile-ledger.test.ts`, `terrain.test.ts`.
 - **G3 STEPS.md 4.3, HOR-8, TIME-15.** An injected horizon "reads no terrain", yet the scenario
   "With the ground height unknown every step that is not night is unknown" injects one and expects
   unknown when every tile fails. Reading: the injected profile replaces the tracing; its ground is
