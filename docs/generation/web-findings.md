@@ -26,3 +26,14 @@ rare gap). Findings are checked by an agent with a fresh context before the repo
 - D DOM-33: only "down" and the wall-clock rule are tested here; exact ties for half-up/half-away are left to the sections that use them.
 - D DOM-25: "between grid azimuths the larger bound counts" is not pinned at an exact grid azimuth.
 - D DEBUG-3/6: before any day exists, `Cache` value unspecified; scenario accepts any text.
+
+### place-search (SRCH)
+- D SRCH-1: UI-37 fixes no symbol for the search icon; only presence and placement are tested.
+- D SRCH-15: distances under 1 km depend on the crosshair to the metre; the camera is assumed to start exactly at the stored last view (MAP-5 allows ±0.0001°).
+- D SRCH-24: the examples' ±0.000001° is checked only through REF-74/75 (±0.00002°) and the map centre (±0.0001°); the 2 600 000 / 1 200 000 example has no case (candidate for spec/extra-cases).
+- D SRCH-28: fit arithmetic of the writer (z_fit 8.143 for a 402 pt window; 0.01° area keeps zoom 16; 40° area gives zoom 5).
+- D SRCH-8: a crosshair that rounds to zero is sent as `0.0`.
+- D SRCH-3: the attribution line ends the list only while it shows an entry.
+- D SRCH-22: "searched as a name" tested only with out-of-range values.
+- D SRCH-16/SRCH-20: entries without a name never merge; open whether dropped results or late answers are saved (no scenario depends on it).
+- Not covered: "regions MUST be kept" of SRCH-29 (needs a full region download).
