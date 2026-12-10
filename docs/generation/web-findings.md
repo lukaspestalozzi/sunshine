@@ -190,3 +190,10 @@ rare gap). Findings are checked by an agent with a fresh context before the repo
 - D MAP-5/STEPS 4.3: several terrain scenarios presume the crosshair lands exactly on the stored position (ELEV-6 at 0.02 px from a tile border, B.6's 5 m ground disc); kept on the reading that an app restores the stored view exactly (the web implementation stores and restores the exact camera). Injected horizons: STEPS widened (completion agent).
 - D SHADE-11: whether a partly computed overlay of the selected time may be shown is not stated; scenarios no longer depend on it.
 - Untested: PSUN-6 omission of periods under 1 min (needs an extra case); SHADE-14 continuity across the seam of reused and new cells.
+
+### place-search, settings, about, debug-info (checker)
+- 36 defects fixed: 29 a correct app would fail (DEBUG-7 held zoom-14 tiles filled NET-5's slots; SET-13 limit with too-small tiles; MAP-5 tolerances; SRCH-20 WEB-22 spacing; DEBUG-2 long boxes cut off), 4 a wrong app would pass, 2 coverage (SRCH-28 zoom below fit; SRCH-29 regions kept), 1 requirement text.
+- Writer's C DOM-31 vs SET-5/SET-15: this checker reclassifies D (only one reading, nothing a user meets); the domain checker kept C. To settle in the final findings check.
+- Writer's C ABOUT-1 example vs UI-14/UI-50: kept as C.
+- New D: SRCH-15/MAP-5 the sub-kilometre distance scenario relies on exact start placement; SRCH-20/SRCH-11/SRCH-19 every returned result is saved, including results left out, which could become a saved match; SHADE-4 vs SHADE-6 (DEBUG-7) with only the z_v tiles unavailable, 99 % agreement cannot hold (artificial).
+- Coverage gaps: DEBUG-7's 49-of-50 example needs a seam fixing the checked cells; SRCH-15 tens of metres would suit a case kind for distance texts.
