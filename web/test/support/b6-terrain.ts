@@ -28,8 +28,9 @@ function haversine(lat1: number, lon1: number, lat2: number, lon2: number): numb
 function bearing(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const y = Math.sin((lon2 - lon1) * RAD) * Math.cos(lat2 * RAD);
   const x =
-    Math.cos(lat1 * RAD) * Math.sin(lat2 * RAD) - Math.sin(lat1 * RAD) * Math.cos(lat2 * RAD) * Math.cos((lon2 - lon1) * RAD);
-  return ((Math.atan2(y, x) / RAD) % 360 + 360) % 360;
+    Math.cos(lat1 * RAD) * Math.sin(lat2 * RAD) -
+    Math.sin(lat1 * RAD) * Math.cos(lat2 * RAD) * Math.cos((lon2 - lon1) * RAD);
+  return (((Math.atan2(y, x) / RAD) % 360) + 360) % 360;
 }
 
 interface SectorBounds {

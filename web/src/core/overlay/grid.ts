@@ -75,12 +75,12 @@ export function stripRange(poly: Float64Array, lo: number, hi: number): [number,
     const j = i + 1 === n ? 0 : i + 1;
     const s2 = poly[2 * j] as number;
     const v2 = poly[2 * j + 1] as number;
-    if ((v1 < lo) !== (v2 < lo)) {
+    if (v1 < lo !== v2 < lo) {
       const s = s1 + ((s2 - s1) * (lo - v1)) / (v2 - v1);
       if (s < min) min = s;
       if (s > max) max = s;
     }
-    if ((v1 > hi) !== (v2 > hi)) {
+    if (v1 > hi !== v2 > hi) {
       const s = s1 + ((s2 - s1) * (hi - v1)) / (v2 - v1);
       if (s < min) min = s;
       if (s > max) max = s;

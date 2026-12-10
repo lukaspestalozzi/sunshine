@@ -167,7 +167,7 @@ export class ElevationService {
       const onAbort = (): void => {
         load.waiters--;
         if (load.waiters === 0) load.controller.abort(signal.reason);
-        reject(signal.reason);
+        reject(signal.reason as Error);
       };
       signal.addEventListener('abort', onAbort, { once: true });
       load.promise.then(
@@ -175,7 +175,7 @@ export class ElevationService {
           signal.removeEventListener('abort', onAbort);
           resolve(v);
         },
-        (e: unknown) => {
+        (e: Error) => {
           signal.removeEventListener('abort', onAbort);
           reject(e);
         },

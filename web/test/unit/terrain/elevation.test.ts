@@ -41,7 +41,9 @@ describe('Terrarium decoding (DOM-8, ELEV-2)', () => {
         fc.array(fc.integer({ min: 0, max: 1 << 20 }), { minLength: 16, maxLength: 16 }),
         fc.integer({ min: 0, max: 8 }),
         (base, offsets, shift) => {
-          const units = Int32Array.from(offsets, (o) => Math.min(base + (o >> shift) * (1 << shift), (15383.5 + 32768) * 256));
+          const units = Int32Array.from(offsets, (o) =>
+            Math.min(base + (o >> shift) * (1 << shift), (15383.5 + 32768) * 256),
+          );
           const t = packUnits(units, 4, 1 / 256, -32768);
           for (let i = 0; i < 16; i++) {
             expect(pixelHeight(t, i % 4, Math.floor(i / 4))).toBe((units[i] as number) / 256 - 32768);
@@ -58,28 +60,45 @@ describe('bilinear sampling (DOM-8)', () => {
   const grid = (values: number[]): Map<number, TileHeights> => {
     const tiles = new Map<number, TileHeights>();
     for (let ty = 0; ty < 4; ty++) {
-      for (let tx = 0; tx < 4; tx++) tiles.set(tileIndex(tx, ty, zoom), tileFrom(tx, ty, size, (gx, gy) => values[gy * 16 + gx] as number));
+      for (let tx = 0; tx < 4; tx++)
+        tiles.set(
+          tileIndex(tx, ty, zoom),
+          tileFrom(tx, ty, size, (gx, gy) => values[gy * 16 + gx] as number),
+        );
     }
     return tiles;
   };
-  const heights = fc.array(fc.integer({ min: -4000, max: 60000 }).map((v) => v / 4), { minLength: 256, maxLength: 256 });
+  const heights = fc.array(
+    fc.integer({ min: -4000, max: 60000 }).map((v) => v / 4),
+    { minLength: 256, maxLength: 256 },
+  );
 
   it('lies within the range of the four pixels around the position, and equals a pixel at its centre', () => {
     fc.assert(
-      fc.property(heights, fc.double({ min: -3, max: 30, noNaN: true }), fc.double({ min: 0, max: 14.999, noNaN: true }), (values, gx, gy) => {
-        const tiles = grid(values);
-        const s = new TileGridSampler(zoom, size, (i) => tiles.get(i));
-        const h = s.at(gx, gy);
-        const i0 = ((Math.floor(gx) % 16) + 16) % 16;
-        const i1 = (i0 + 1) % 16;
-        const j0 = Math.floor(gy);
-        const around = [values[j0 * 16 + i0], values[j0 * 16 + i1], values[(j0 + 1) * 16 + i0], values[(j0 + 1) * 16 + i1]] as number[];
-        expect(h).toBeGreaterThanOrEqual(Math.min(...around) - 1e-9);
-        expect(h).toBeLessThanOrEqual(Math.max(...around) + 1e-9);
-        expect(s.at(i0, j0)).toBe(values[j0 * 16 + i0]);
-        // Columns wrap around the 180° meridian (DOM-6).
-        expect(s.at(gx + 16, gy)).toBeCloseTo(h, 9);
-      }),
+      fc.property(
+        heights,
+        fc.double({ min: -3, max: 30, noNaN: true }),
+        fc.double({ min: 0, max: 14.999, noNaN: true }),
+        (values, gx, gy) => {
+          const tiles = grid(values);
+          const s = new TileGridSampler(zoom, size, (i) => tiles.get(i));
+          const h = s.at(gx, gy);
+          const i0 = ((Math.floor(gx) % 16) + 16) % 16;
+          const i1 = (i0 + 1) % 16;
+          const j0 = Math.floor(gy);
+          const around = [
+            values[j0 * 16 + i0],
+            values[j0 * 16 + i1],
+            values[(j0 + 1) * 16 + i0],
+            values[(j0 + 1) * 16 + i1],
+          ] as number[];
+          expect(h).toBeGreaterThanOrEqual(Math.min(...around) - 1e-9);
+          expect(h).toBeLessThanOrEqual(Math.max(...around) + 1e-9);
+          expect(s.at(i0, j0)).toBe(values[j0 * 16 + i0]);
+          // Columns wrap around the 180° meridian (DOM-6).
+          expect(s.at(gx + 16, gy)).toBeCloseTo(h, 9);
+        },
+      ),
     );
   });
 
@@ -94,17 +113,21 @@ describe('bilinear sampling (DOM-8)', () => {
 
   it('plans exactly the tiles that a sample reads', () => {
     fc.assert(
-      fc.property(fc.double({ min: -40, max: 40, noNaN: true }), fc.double({ min: -2, max: 17, noNaN: true }), (gx, gy) => {
-        const read = new Set<number>();
-        const s = new TileGridSampler(zoom, size, (i) => {
-          read.add(i);
-          return tileFrom(0, 0, size, () => 1);
-        });
-        s.at(gx, gy);
-        const planned = new Set<number>();
-        addTilesOfPixelBox(planned, zoom, size, gx, gx, gy, gy);
-        for (const i of read) expect(planned.has(i)).toBe(true);
-      }),
+      fc.property(
+        fc.double({ min: -40, max: 40, noNaN: true }),
+        fc.double({ min: -2, max: 17, noNaN: true }),
+        (gx, gy) => {
+          const read = new Set<number>();
+          const s = new TileGridSampler(zoom, size, (i) => {
+            read.add(i);
+            return tileFrom(0, 0, size, () => 1);
+          });
+          s.at(gx, gy);
+          const planned = new Set<number>();
+          addTilesOfPixelBox(planned, zoom, size, gx, gx, gy, gy);
+          for (const i of read) expect(planned.has(i)).toBe(true);
+        },
+      ),
     );
   });
 });
@@ -134,7 +157,11 @@ describe('elevation service (ELEV-4 to ELEV-6)', () => {
     const t = await s.tile({ z: 14, x: 10, y: 20 });
     expect(t).not.toBeNull();
     // A linear ramp at zoom 13 is the same ramp at zoom 14 in its own pixels: g13 = (g14 + 0.5) / 2 − 0.5.
-    for (const [c, r] of [[0, 0], [3, 3], [1, 2]] as const) {
+    for (const [c, r] of [
+      [0, 0],
+      [3, 3],
+      [1, 2],
+    ] as const) {
       const g14x = 10 * S + c;
       const g14y = 20 * S + r;
       expect(pixelHeight(t as TileHeights, c, r)).toBeCloseTo(ramp((g14x + 0.5) / 2 - 0.5, (g14y + 0.5) / 2 - 0.5), 9);
@@ -143,7 +170,11 @@ describe('elevation service (ELEV-4 to ELEV-6)', () => {
 
   it('ELEV-4: the finer tile is unavailable when a coarser tile it needs is; a 404 at zoom 12 is unavailable', async () => {
     const { s } = service((k) =>
-      k.z === 14 ? { kind: 'not-published' } : k.x === 4 ? { kind: 'unavailable', reason: 'x' } : { kind: 'heights', heights: tileFrom(k.x, k.y, S, ramp) },
+      k.z === 14
+        ? { kind: 'not-published' }
+        : k.x === 4
+          ? { kind: 'unavailable', reason: 'x' }
+          : { kind: 'heights', heights: tileFrom(k.x, k.y, S, ramp) },
     );
     expect(await s.tile({ z: 14, x: 10, y: 20 })).toBeNull(); // needs parent column 4 (x = 5 − 1)
     expect(await s.tile({ z: 14, x: 11, y: 20 })).not.toBeNull();
@@ -202,12 +233,16 @@ describe('Web Mercator (DOM-6, DOM-8, DOM-13)', () => {
 
   it('global pixels and positions are inverse', () => {
     fc.assert(
-      fc.property(fc.double({ min: -85, max: 85, noNaN: true }), fc.double({ min: -180, max: 180, noNaN: true }), (lat, lon) => {
-        const p = globalPixel(lat, lon, 14);
-        const q = positionOfPixel(p.x, p.y, 14);
-        expect(q.lat).toBeCloseTo(lat, 9);
-        expect(q.lon).toBeCloseTo(lon, 9);
-      }),
+      fc.property(
+        fc.double({ min: -85, max: 85, noNaN: true }),
+        fc.double({ min: -180, max: 180, noNaN: true }),
+        (lat, lon) => {
+          const p = globalPixel(lat, lon, 14);
+          const q = positionOfPixel(p.x, p.y, 14);
+          expect(q.lat).toBeCloseTo(lat, 9);
+          expect(q.lon).toBeCloseTo(lon, 9);
+        },
+      ),
     );
   });
 

@@ -53,13 +53,18 @@ describe('cells of an area (SHADE-1)', () => {
 
   it('the sun frame maps positions on a line back to its s and v', () => {
     fc.assert(
-      fc.property(fc.double({ min: 0, max: 360, noNaN: true }), fc.double({ min: -20_000, max: 20_000, noNaN: true }), fc.double({ min: -150_000, max: 150_000, noNaN: true }), (az, v, s) => {
-        const f = sunFrame(view.lat, view.lon, az);
-        const p = positionOnLine(f, lineOrigin(f, v), s);
-        const back = toFrame(f, p.lat, p.lon);
-        expect(back.s).toBeCloseTo(s, 4);
-        expect(back.v).toBeCloseTo(v, 4);
-      }),
+      fc.property(
+        fc.double({ min: 0, max: 360, noNaN: true }),
+        fc.double({ min: -20_000, max: 20_000, noNaN: true }),
+        fc.double({ min: -150_000, max: 150_000, noNaN: true }),
+        (az, v, s) => {
+          const f = sunFrame(view.lat, view.lon, az);
+          const p = positionOnLine(f, lineOrigin(f, v), s);
+          const back = toFrame(f, p.lat, p.lon);
+          expect(back.s).toBeCloseTo(s, 4);
+          expect(back.v).toBeCloseTo(v, 4);
+        },
+      ),
     );
   });
 
@@ -79,39 +84,57 @@ describe('cells of an area (SHADE-1)', () => {
       return out;
     };
     fc.assert(
-      fc.property(fc.double({ min: 0, max: 360, noNaN: true }), fc.double({ min: -7000, max: 7000, noNaN: true }), fc.double({ min: 1, max: 60, noNaN: true }), (az, v, w) => {
-        const poly = outline(sunFrame(view.lat, view.lon, az), visibleArea(view));
-        const clipped = clip(clip([...poly], v - w, 1), v + w, -1);
-        const got = stripRange(poly, v - w, v + w);
-        if (clipped.length === 0) expect(got).toBeUndefined();
-        else {
-          const ss = clipped.filter((_, i) => i % 2 === 0);
-          expect(got?.[0]).toBeCloseTo(Math.min(...ss), 6);
-          expect(got?.[1]).toBeCloseTo(Math.max(...ss), 6);
-        }
-      }),
+      fc.property(
+        fc.double({ min: 0, max: 360, noNaN: true }),
+        fc.double({ min: -7000, max: 7000, noNaN: true }),
+        fc.double({ min: 1, max: 60, noNaN: true }),
+        (az, v, w) => {
+          const poly = outline(sunFrame(view.lat, view.lon, az), visibleArea(view));
+          const clipped = clip(clip([...poly], v - w, 1), v + w, -1);
+          const got = stripRange(poly, v - w, v + w);
+          if (clipped.length === 0) expect(got).toBeUndefined();
+          else {
+            const ss = clipped.filter((_, i) => i % 2 === 0);
+            expect(got?.[0]).toBeCloseTo(Math.min(...ss), 6);
+            expect(got?.[1]).toBeCloseTo(Math.max(...ss), 6);
+          }
+        },
+      ),
     );
   });
 
   it('cover every point of the visible area and reach at most one cell beyond it', () => {
     fc.assert(
-      fc.property(fc.double({ min: 0, max: 360, noNaN: true }), fc.double({ min: 0, max: 1, noNaN: true }), fc.double({ min: 0, max: 1, noNaN: true }), (az, fx, fy) => {
-        const area = visibleArea(view);
-        const cellM = 2 * metresPerPt(view.lat, view.zoom);
-        const layout = layoutCells(sunFrame(view.lat, view.lon, az), area, cellM);
-        const p = toFrame(layout.frame, area.south + (area.north - area.south) * fy, area.west + (area.east - area.west) * fx);
-        const l = Math.round(p.v / cellM) - layout.firstLine;
-        const k = Math.round(p.s / cellM);
-        expect(l).toBeGreaterThanOrEqual(0);
-        expect(l).toBeLessThan(layout.lineCount);
-        expect(k).toBeGreaterThanOrEqual(layout.kMin[l] as number);
-        expect(k).toBeLessThanOrEqual(layout.kMax[l] as number);
-        // The first and last cell of a line overlap the area: their centres lie within half a cell
-        // diagonal of it, measured here in the frame of the line.
-        const range = stripRange(outline(layout.frame, area), (l + layout.firstLine - 0.5) * cellM, (l + layout.firstLine + 0.5) * cellM) as [number, number];
-        expect((layout.kMin[l] as number) * cellM).toBeGreaterThan(range[0] - cellM / 2 - 1e-6);
-        expect((layout.kMax[l] as number) * cellM).toBeLessThan(range[1] + cellM / 2 + 1e-6);
-      }),
+      fc.property(
+        fc.double({ min: 0, max: 360, noNaN: true }),
+        fc.double({ min: 0, max: 1, noNaN: true }),
+        fc.double({ min: 0, max: 1, noNaN: true }),
+        (az, fx, fy) => {
+          const area = visibleArea(view);
+          const cellM = 2 * metresPerPt(view.lat, view.zoom);
+          const layout = layoutCells(sunFrame(view.lat, view.lon, az), area, cellM);
+          const p = toFrame(
+            layout.frame,
+            area.south + (area.north - area.south) * fy,
+            area.west + (area.east - area.west) * fx,
+          );
+          const l = Math.round(p.v / cellM) - layout.firstLine;
+          const k = Math.round(p.s / cellM);
+          expect(l).toBeGreaterThanOrEqual(0);
+          expect(l).toBeLessThan(layout.lineCount);
+          expect(k).toBeGreaterThanOrEqual(layout.kMin[l] as number);
+          expect(k).toBeLessThanOrEqual(layout.kMax[l] as number);
+          // The first and last cell of a line overlap the area: their centres lie within half a cell
+          // diagonal of it, measured here in the frame of the line.
+          const range = stripRange(
+            outline(layout.frame, area),
+            (l + layout.firstLine - 0.5) * cellM,
+            (l + layout.firstLine + 0.5) * cellM,
+          ) as [number, number];
+          expect((layout.kMin[l] as number) * cellM).toBeGreaterThan(range[0] - cellM / 2 - 1e-6);
+          expect((layout.kMax[l] as number) * cellM).toBeLessThan(range[1] + cellM / 2 + 1e-6);
+        },
+      ),
     );
   });
 });
@@ -139,7 +162,7 @@ function hills(lat: number, lon: number, missing?: (d: number, b: number) => boo
         const p = positionOfPixel(gx, gy, zoom);
         const x = (p.lon - lon) * mPerDeg * Math.cos((lat * Math.PI) / 180);
         const y = (p.lat - lat) * mPerDeg;
-        if (missing?.(Math.hypot(x, y), (((Math.atan2(x, y) * 180) / Math.PI) + 360) % 360)) return NaN;
+        if (missing?.(Math.hypot(x, y), ((Math.atan2(x, y) * 180) / Math.PI + 360) % 360)) return NaN;
         let h = 500;
         for (const k of list) h += k.rise * Math.exp(-((x - k.x) ** 2 + (y - k.y) ** 2) / (k.w * k.w));
         return h;
@@ -190,13 +213,17 @@ describe('the overlay of one instant (SHADE-2 to SHADE-6)', () => {
 
   it("C.3's upwind cut: no terrain beyond it reaches the sun's upper edge", () => {
     fc.assert(
-      fc.property(fc.double({ min: -3, max: 60, noNaN: true }), fc.double({ min: 1, max: 9000, noNaN: true }), (e, rise) => {
-        const tanE = Math.tan((e * Math.PI) / 180);
-        const cut = upwindCutM(tanE, rise);
-        for (const d of [cut + 1, cut * 1.5 + 10, cut * 3 + 100]) {
-          expect((rise - CURVATURE_PER_M * d * d) / d).toBeLessThan(tanE + 1e-12);
-        }
-      }),
+      fc.property(
+        fc.double({ min: -3, max: 60, noNaN: true }),
+        fc.double({ min: 1, max: 9000, noNaN: true }),
+        (e, rise) => {
+          const tanE = Math.tan((e * Math.PI) / 180);
+          const cut = upwindCutM(tanE, rise);
+          for (const d of [cut + 1, cut * 1.5 + 10, cut * 3 + 100]) {
+            expect((rise - CURVATURE_PER_M * d * d) / d).toBeLessThan(tanE + 1e-12);
+          }
+        },
+      ),
     );
   });
 });

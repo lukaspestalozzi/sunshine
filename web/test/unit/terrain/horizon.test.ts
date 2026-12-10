@@ -52,7 +52,7 @@ function bumps(list: readonly Bump[]): (d: number, b: number) => number {
   return (d, b) => {
     let h = 500;
     for (const k of list) {
-      const db = (((b - k.bearing) % 360) + 540) % 360 - 180;
+      const db = ((((b - k.bearing) % 360) + 540) % 360) - 180;
       const across = d * Math.sin((db * Math.PI) / 180);
       const along = d * Math.cos((db * Math.PI) / 180) - k.d;
       h += k.rise * Math.exp(-(across * across + along * along) / (k.width * k.width));
@@ -64,32 +64,45 @@ const observer = (bound: number): Observer => ({ lat: O.lat, lon: O.lon, eyeM: 5
 
 describe('horizon tracer (HOR-1 to HOR-7)', () => {
   it('REF-45: flat terrain seen from 1.7 m is −0.039° at every azimuth', async () => {
-    const out = await traceRays(field(() => 500), [observer(4810)], [0, 90, 213.25].map((a) => ({ observer: 0, azimuthDeg: a })));
+    const out = await traceRays(
+      field(() => 500),
+      [observer(4810)],
+      [0, 90, 213.25].map((a) => ({ observer: 0, azimuthDeg: a })),
+    );
     for (const s of out.maxSlope) expect((Math.atan(s) * 180) / Math.PI).toBeCloseTo(-0.039, 3);
   });
 
   it('stops rays exactly: the result equals the full ray without early termination', async () => {
     await fc.assert(
-      fc.asyncProperty(fc.array(bump, { minLength: 1, maxLength: 4 }), fc.double({ min: 0, max: 360, noNaN: true, maxExcluded: true }), async (list, az) => {
-        const f = field(bumps(list));
-        const rays = [{ observer: 0, azimuthDeg: az }];
-        const early = await traceRays(f, [observer(4810)], rays);
-        // An unreachable height bound: no terrain can be excluded, so every ray runs to 150 km.
-        const full = await traceRays(f, [observer(1e9)], rays);
-        expect(early.maxSlope[0]).toBe(full.maxSlope[0]);
-      }),
+      fc.asyncProperty(
+        fc.array(bump, { minLength: 1, maxLength: 4 }),
+        fc.double({ min: 0, max: 360, noNaN: true, maxExcluded: true }),
+        async (list, az) => {
+          const f = field(bumps(list));
+          const rays = [{ observer: 0, azimuthDeg: az }];
+          const early = await traceRays(f, [observer(4810)], rays);
+          // An unreachable height bound: no terrain can be excluded, so every ray runs to 150 km.
+          const full = await traceRays(f, [observer(1e9)], rays);
+          expect(early.maxSlope[0]).toBe(full.maxSlope[0]);
+        },
+      ),
       { numRuns: 25 },
     );
   });
 
   it('never lowers the horizon when terrain is added', async () => {
     await fc.assert(
-      fc.asyncProperty(fc.array(bump, { minLength: 1, maxLength: 3 }), bump, fc.double({ min: 0, max: 360, noNaN: true, maxExcluded: true }), async (list, extra, az) => {
-        const rays = [{ observer: 0, azimuthDeg: az }];
-        const before = await traceRays(field(bumps(list)), [observer(4810)], rays);
-        const after = await traceRays(field(bumps([...list, extra])), [observer(4810)], rays);
-        expect(after.maxSlope[0] as number).toBeGreaterThanOrEqual(before.maxSlope[0] as number);
-      }),
+      fc.asyncProperty(
+        fc.array(bump, { minLength: 1, maxLength: 3 }),
+        bump,
+        fc.double({ min: 0, max: 360, noNaN: true, maxExcluded: true }),
+        async (list, extra, az) => {
+          const rays = [{ observer: 0, azimuthDeg: az }];
+          const before = await traceRays(field(bumps(list)), [observer(4810)], rays);
+          const after = await traceRays(field(bumps([...list, extra])), [observer(4810)], rays);
+          expect(after.maxSlope[0] as number).toBeGreaterThanOrEqual(before.maxSlope[0] as number);
+        },
+      ),
       { numRuns: 25 },
     );
   });
@@ -97,7 +110,8 @@ describe('horizon tracer (HOR-1 to HOR-7)', () => {
   it('HOR-6, HOR-7: missing data makes the horizon incomplete; terrain beyond the gap raises the lower bound', async () => {
     const terrain = (d: number, b: number): number => {
       if (b > 80 && b < 100 && d >= 20_000 && d < 25_000) return NaN;
-      if (b > 80 && b < 100 && d >= 30_000 && d < 30_100) return 501.7 + d * Math.tan((6 * Math.PI) / 180) + CURVATURE_PER_M * d * d;
+      if (b > 80 && b < 100 && d >= 30_000 && d < 30_100)
+        return 501.7 + d * Math.tan((6 * Math.PI) / 180) + CURVATURE_PER_M * d * d;
       return 500;
     };
     const out = await traceRays(field(terrain), [observer(4810)], [{ observer: 0, azimuthDeg: 90 }]);
@@ -111,20 +125,28 @@ describe('horizon tracer (HOR-1 to HOR-7)', () => {
 
   it('HOR-7: the upper bound is the largest angle of terrain at H from the gap on, never below the lower bound', () => {
     fc.assert(
-      fc.property(fc.double({ min: -2000, max: 9000, noNaN: true }), fc.double({ min: 5, max: 150_000, noNaN: true }), (a, from) => {
-        const best = maxReachSlope(a, from, 150_000);
-        for (let k = 0; k <= 50; k++) {
-          const d = from + ((150_000 - from) * k) / 50;
-          expect(best).toBeGreaterThanOrEqual(a / d - CURVATURE_PER_M * d - 1e-12);
-        }
-      }),
+      fc.property(
+        fc.double({ min: -2000, max: 9000, noNaN: true }),
+        fc.double({ min: 5, max: 150_000, noNaN: true }),
+        (a, from) => {
+          const best = maxReachSlope(a, from, 150_000);
+          for (let k = 0; k <= 50; k++) {
+            const d = from + ((150_000 - from) * k) / 50;
+            expect(best).toBeGreaterThanOrEqual(a / d - CURVATURE_PER_M * d - 1e-12);
+          }
+        },
+      ),
     );
     fc.assert(
-      fc.property(fc.double({ min: -1, max: 1, noNaN: true }), fc.double({ min: 5, max: 150_000, noNaN: true }), (slope, gap) => {
-        const v = rayValue(slope, gap, 1000, 4810);
-        expect(v.upperDeg).toBeGreaterThanOrEqual(v.lowerDeg);
-        if (v.complete) expect(v.upperDeg).toBe(v.lowerDeg);
-      }),
+      fc.property(
+        fc.double({ min: -1, max: 1, noNaN: true }),
+        fc.double({ min: 5, max: 150_000, noNaN: true }),
+        (slope, gap) => {
+          const v = rayValue(slope, gap, 1000, 4810);
+          expect(v.upperDeg).toBeGreaterThanOrEqual(v.lowerDeg);
+          if (v.complete) expect(v.upperDeg).toBe(v.lowerDeg);
+        },
+      ),
     );
   });
 
@@ -183,4 +205,3 @@ describe('the profile between grid azimuths (DOM-25)', () => {
     expect(horizonAt(uniformProfile(10), 123.4).angleDeg).toBe(10);
   });
 });
-

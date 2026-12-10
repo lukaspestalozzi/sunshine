@@ -70,7 +70,11 @@ export async function caseEngine(
   terrain: Terrain | undefined,
 ): Promise<{ engine: Engine } & CaseReads> {
   if (terrain !== undefined) {
-    return { engine: createEngine({ heights: () => b6Field(anchor.lat, anchor.lon, terrain) }), reads: [], notPublished: new Set() };
+    return {
+      engine: createEngine({ heights: () => b6Field(anchor.lat, anchor.lon, terrain) }),
+      reads: [],
+      notPublished: new Set(),
+    };
   }
   const { service, reads, notPublished } = await caseElevation(ctx);
   return { engine: createEngine({ elevation: service }), reads, notPublished };

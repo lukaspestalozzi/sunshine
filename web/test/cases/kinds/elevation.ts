@@ -4,11 +4,7 @@
  * every request with a tile of 0 m while it records which tiles the elevation needs.
  */
 import { packHeights, pixelHeight } from '../../../src/core/elevation/dem-heights';
-import {
-  ElevationService,
-  type DecodedTileSource,
-  type TileState,
-} from '../../../src/core/elevation/elevation';
+import { ElevationService, type DecodedTileSource, type TileState } from '../../../src/core/elevation/elevation';
 import { heightsFromRgba } from '../../../src/core/elevation/terrarium';
 import { globalPixel, tileKeyText } from '../../../src/core/geo';
 import type { CaseContext, KindAdapter } from '../engine/adapter';
@@ -102,7 +98,12 @@ async function fromSamples(
 }
 
 /** README 3.6, no data: every request is answered with a 0 m tile and recorded, per position. */
-async function recordTiles(positions: readonly (readonly [number, number])[], many: boolean, zoom: number, ctx: CaseContext) {
+async function recordTiles(
+  positions: readonly (readonly [number, number])[],
+  many: boolean,
+  zoom: number,
+  ctx: CaseContext,
+) {
   const zero = packHeights(new Float64Array(512 * 512), 512);
   const source = served(ctx, () => zero);
   const tiles: string[][] = [];

@@ -18,7 +18,8 @@ export const horizon: KindAdapter<'horizon'> = async (input, ctx) => {
   // HOR-8: without a ground height there is no profile, so no field can be computed.
   if (profile === undefined) return {};
   const values = azimuths.map((a) => horizonAt(profile, a));
-  const each = <T>(f: (v: (typeof values)[number]) => T): T | readonly T[] => (many ? values.map(f) : (values.map(f)[0] as T));
+  const each = <T>(f: (v: (typeof values)[number]) => T): T | readonly T[] =>
+    many ? values.map(f) : (values.map(f)[0] as T);
   return {
     eye_m: profile.eyeM,
     ...(azimuths.length === 0

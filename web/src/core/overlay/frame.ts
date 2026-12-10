@@ -57,7 +57,11 @@ export function lineOrigin(f: SunFrame, v: number): [number, number, number] {
 }
 
 /** The position at s on the line with origin a; the longitude is continuous around lon0. */
-export function positionOnLine(f: SunFrame, a: readonly [number, number, number], s: number): { lat: number; lon: number } {
+export function positionOnLine(
+  f: SunFrame,
+  a: readonly [number, number, number],
+  s: number,
+): { lat: number; lon: number } {
   const sigma = s / EARTH_RADIUS_M;
   const cs = Math.cos(sigma);
   const ss = Math.sin(sigma);

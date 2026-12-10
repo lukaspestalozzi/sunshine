@@ -12,7 +12,7 @@ export function demHeightField(service: ElevationService): HeightField {
   const byZoom = new Map<number, Map<number, TileHeights | null>>();
   const tilesOf = (zoom: number): Map<number, TileHeights | null> => {
     let m = byZoom.get(zoom);
-    if (m === undefined) byZoom.set(zoom, (m = new Map()));
+    if (m === undefined) byZoom.set(zoom, (m = new Map<number, TileHeights | null>()));
     return m;
   };
   return {

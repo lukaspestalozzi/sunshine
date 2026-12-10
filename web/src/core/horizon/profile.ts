@@ -99,7 +99,12 @@ export function gridAzimuthsAround(azimuthDeg: number): number[] {
 function valueAt(profile: HorizonProfile, i: number): HorizonValue {
   if (profile.traced[i] !== 1) throw new Error(`the profile holds no value at ${i * AZIMUTH_STEP_DEG}°`);
   const lower = profile.lowerDeg[i] as number;
-  return { angleDeg: lower, lowerDeg: lower, upperDeg: profile.upperDeg[i] as number, complete: profile.complete[i] === 1 };
+  return {
+    angleDeg: lower,
+    lowerDeg: lower,
+    upperDeg: profile.upperDeg[i] as number,
+    complete: profile.complete[i] === 1,
+  };
 }
 
 /**

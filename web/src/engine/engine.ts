@@ -42,7 +42,10 @@ export interface HorizonOptions {
 
 export interface Engine {
   /** HOR-1 to HOR-8: the horizon profile of a location; undefined when its ground is unknown (HOR-8). */
-  horizon(at: { readonly lat: number; readonly lon: number }, options?: HorizonOptions): Promise<HorizonProfile | undefined>;
+  horizon(
+    at: { readonly lat: number; readonly lon: number },
+    options?: HorizonOptions,
+  ): Promise<HorizonProfile | undefined>;
   /** SHADE-1 to SHADE-5: the cells of one instant's overlay of a view. */
   overlayStep(request: OverlayRequest, signal?: AbortSignal): Promise<OverlayGrid>;
   /**

@@ -19,6 +19,9 @@ export const pointState: KindAdapter<'point-state'> = async (input, ctx) => {
   const { engine } = await caseEngine(ctx, at, input.terrain);
   const azimuths =
     input.terrain === undefined ? undefined : [...new Set(suns.flatMap((s) => gridAzimuthsAround(s.azimuthDeg)))];
-  const profile = await engine.horizon(at, azimuths === undefined ? { signal: ctx.signal } : { azimuths, signal: ctx.signal });
+  const profile = await engine.horizon(
+    at,
+    azimuths === undefined ? { signal: ctx.signal } : { azimuths, signal: ctx.signal },
+  );
   return { states: suns.map((sun) => pointSunshine(profile, sun)) };
 };

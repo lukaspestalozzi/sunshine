@@ -14,15 +14,7 @@
  *    upwind cut). Missing samples are not pushed; the nearest one upwind gives a cell's d_gap and
  *    HOR-7's upper bound.
  */
-import {
-  CURVATURE_PER_M,
-  DEG,
-  EARTH_RADIUS_M,
-  type GeoRect,
-  type MapView,
-  metresPerPt,
-  visibleArea,
-} from '../geo';
+import { CURVATURE_PER_M, DEG, EARTH_RADIUS_M, type GeoRect, type MapView, metresPerPt, visibleArea } from '../geo';
 import { addTilesOfPixelBox } from '../elevation/tile-grid';
 import { EUROPE_HEIGHT_BOUND_M, heightBound } from '../horizon/height-bound';
 import { EYE_ABOVE_GROUND_M } from '../horizon/profile';
@@ -96,9 +88,7 @@ export async function computeOverlayStep(
   const layout = layoutCells(frame, area, cellM);
   const zv = zvOf(view.zoom);
   const n = layout.cellCount;
-  const origins = Array.from({ length: layout.lineCount }, (_, l) =>
-    lineOrigin(frame, (layout.firstLine + l) * cellM),
-  );
+  const origins = Array.from({ length: layout.lineCount }, (_, l) => lineOrigin(frame, (layout.firstLine + l) * cellM));
 
   // 1. Sample points at z_v: exact every 32 cells, linear in between (C.2, C.3); first the
   // anchors and the tiles they need, then the grounds.
@@ -117,13 +107,25 @@ export async function computeOverlayStep(
     const k0 = layout.kMin[l] as number;
     const k1 = layout.kMax[l] as number;
     const a = origins[l] as [number, number, number];
-    for (let m = anchorStart[l] as number, k = k0; m < (anchorStart[l + 1] as number); m++, k = Math.min(k + ANCHOR_EVERY, k1)) {
+    for (
+      let m = anchorStart[l] as number, k = k0;
+      m < (anchorStart[l + 1] as number);
+      m++, k = Math.min(k + ANCHOR_EVERY, k1)
+    ) {
       pixelOnLine(frame, a, k * cellM, pixelsV, pa);
       ax[m] = pa[0] as number;
       ay[m] = pa[1] as number;
       if (field.tiled) {
         const p = m > (anchorStart[l] as number) ? m - 1 : m;
-        addTilesOfPixelBox(zvTiles, zv, field.tileSize, ax[p] as number, ax[m] as number, ay[p] as number, ay[m] as number);
+        addTilesOfPixelBox(
+          zvTiles,
+          zv,
+          field.tileSize,
+          ax[p] as number,
+          ax[m] as number,
+          ay[p] as number,
+          ay[m] as number,
+        );
       }
     }
   }
@@ -197,11 +199,27 @@ export async function computeOverlayStep(
       forEachSegment(band.count, (jA, jB) => {
         pixelOnLine(frame, a, band.start + jA * band.step, pixels, pa);
         pixelOnLine(frame, a, band.start + jB * band.step, pixels, pb);
-        addTilesOfPixelBox(set, band.zoom, field.tileSize, pa[0] as number, pb[0] as number, pa[1] as number, pb[1] as number);
+        addTilesOfPixelBox(
+          set,
+          band.zoom,
+          field.tileSize,
+          pa[0] as number,
+          pb[0] as number,
+          pa[1] as number,
+          pb[1] as number,
+        );
       });
       if (band.end !== undefined) {
         pixelOnLine(frame, a, band.end, pixels, pa);
-        addTilesOfPixelBox(set, band.zoom, field.tileSize, pa[0] as number, pa[0] as number, pa[1] as number, pa[1] as number);
+        addTilesOfPixelBox(
+          set,
+          band.zoom,
+          field.tileSize,
+          pa[0] as number,
+          pa[0] as number,
+          pa[1] as number,
+          pa[1] as number,
+        );
       }
     }
   }
@@ -246,7 +264,10 @@ function planLine(layout: CellLayout, l: number, cut: number, zv: number, lat: n
   // Terrain farther than the cut from every cell, i.e. beyond the most upwind cell plus the cut,
   // cannot rise above the sun's upper edge for any cell of the line.
   // The near band always reaches past the most upwind cell's own point at 5 m.
-  const far = Math.max(Math.min(exit + MAX_DISTANCE_M, k1 * layout.cellM + cut), k1 * layout.cellM + 2 * MIN_DISTANCE_M);
+  const far = Math.max(
+    Math.min(exit + MAX_DISTANCE_M, k1 * layout.cellM + cut),
+    k1 * layout.cellM + 2 * MIN_DISTANCE_M,
+  );
   const bands: BandSamples[] = [];
   let samples = 0;
   const nearStep = halfPixelM(lat, zv, tileSize);
@@ -409,7 +430,7 @@ function samplePointsOf(
     const k1 = layout.kMax[l] as number;
     const base = (layout.offset[l] as number) - k0;
     const a = origins[l] as [number, number, number];
-    for (let kA = k0; kA <= k1; ) {
+    for (let kA = k0; kA <= k1;) {
       const kB = Math.min(kA + ANCHOR_EVERY, k1);
       const A = positionOnLine(layout.frame, a, kA * layout.cellM);
       const B = positionOnLine(layout.frame, a, kB * layout.cellM);

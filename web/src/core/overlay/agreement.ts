@@ -75,7 +75,8 @@ export async function agreementShare(
         const r = k * azimuths.length + m;
         return rayValue(outcome.maxSlope[r] as number, outcome.gapM[r] as number, o.eyeM, o.boundM);
       });
-      const horizon = f === 0 ? (values[0] as HorizonValue) : between(values[0] as HorizonValue, values[1] as HorizonValue, f);
+      const horizon =
+        f === 0 ? (values[0] as HorizonValue) : between(values[0] as HorizonValue, values[1] as HorizonValue, f);
       states[(cellOf[k] as number) - first] = sunshineOf(horizon, sun.upperEdgeDeg);
     });
     for (let i = first; i < last; i++) {

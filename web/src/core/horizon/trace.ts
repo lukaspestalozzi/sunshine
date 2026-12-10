@@ -123,7 +123,7 @@ export async function traceRays(
     const counts = new Int32Array(HORIZON_BANDS.length);
     HORIZON_BANDS.forEach((b, i) => {
       steps[i] = halfPixelM(o.lat, b.zoom, field.tileSize);
-      counts[i] = pointsBelow(b.from, steps[i] as number, b.to);
+      counts[i] = pointsBelow(b.from, steps[i], b.to);
     });
     return {
       lon0: o.lon,
@@ -258,7 +258,16 @@ class Tracer {
    * Whether every tile that the points jS … jEnd of a segment read is loaded. Most segments lie
    * within one tile; otherwise the points are walked to find the tiles their four pixels lie in.
    */
-  private loaded(zoom: number, ax: number, ay: number, dx: number, dy: number, inv: number, jS: number, jEnd: number): boolean {
+  private loaded(
+    zoom: number,
+    ax: number,
+    ay: number,
+    dx: number,
+    dy: number,
+    inv: number,
+    jS: number,
+    jEnd: number,
+  ): boolean {
     const field = this.field;
     const size = field.tileSize;
     const across = 2 ** zoom;

@@ -24,20 +24,24 @@ function crossings(peak: number, amplitude: number, angle: number): [number, num
 describe('sun periods (PSUN-6, PSUN-7)', () => {
   it('finds each period with boundaries within a second of the change of state', () => {
     fc.assert(
-      fc.property(fc.double({ min: 11, max: 60, noNaN: true }), fc.double({ min: 5, max: 70, noNaN: true }), (peak, amplitude) => {
-        const periods = sunPeriods(uniformProfile(10), sun(peak, amplitude), START, END);
-        expect(periods).not.toBe('unknown');
-        const list = periods as [number, number][];
-        if (peak - 2 * amplitude > 10) {
-          expect(list).toEqual([[START, END]]);
-          return;
-        }
-        const [a, b] = crossings(peak, amplitude, 10);
-        if (b - a < 60_000) return; // PSUN-6 omits a period under a minute
-        expect(list.length).toBe(1);
-        expect(Math.abs((list[0] as [number, number])[0] - a)).toBeLessThan(1000);
-        expect(Math.abs((list[0] as [number, number])[1] - b)).toBeLessThan(1000);
-      }),
+      fc.property(
+        fc.double({ min: 11, max: 60, noNaN: true }),
+        fc.double({ min: 5, max: 70, noNaN: true }),
+        (peak, amplitude) => {
+          const periods = sunPeriods(uniformProfile(10), sun(peak, amplitude), START, END);
+          expect(periods).not.toBe('unknown');
+          const list = periods as [number, number][];
+          if (peak - 2 * amplitude > 10) {
+            expect(list).toEqual([[START, END]]);
+            return;
+          }
+          const [a, b] = crossings(peak, amplitude, 10);
+          if (b - a < 60_000) return; // PSUN-6 omits a period under a minute
+          expect(list.length).toBe(1);
+          expect(Math.abs((list[0] as [number, number])[0] - a)).toBeLessThan(1000);
+          expect(Math.abs((list[0] as [number, number])[1] - b)).toBeLessThan(1000);
+        },
+      ),
     );
   });
 
@@ -58,7 +62,14 @@ describe('sun periods (PSUN-6, PSUN-7)', () => {
     setAzimuth(p, 720, { angleDeg: 2, lowerDeg: 2, upperDeg: 30, complete: false });
     expect(sunPeriods(p, sun(20, 30), START, END)).toBe('unknown');
     // The same gap at an azimuth the sun passes only at night (upper edge ≤ 0°) counts as no sun.
-    expect(sunPeriods(p, (t) => ({ ...sun(20, 30)(t), upperEdgeDeg: Math.min(-0.1, sun(20, 30)(t).upperEdgeDeg) }), START, END)).toEqual([]);
+    expect(
+      sunPeriods(
+        p,
+        (t) => ({ ...sun(20, 30)(t), upperEdgeDeg: Math.min(-0.1, sun(20, 30)(t).upperEdgeDeg) }),
+        START,
+        END,
+      ),
+    ).toEqual([]);
     expect(sunPeriods(undefined, sun(20, 30), START, END)).toBe('unknown');
   });
 

@@ -5,5 +5,10 @@ import { positionsOf, shaped } from './terrain-common';
 
 export const heightBound: KindAdapter<'height-bound'> = (input) => {
   const { positions, many } = positionsOf(input);
-  return Promise.resolve({ height_bound_m: shaped(positions.map(([lat, lon]) => appHeightBound(lat, lon)), many) });
+  return Promise.resolve({
+    height_bound_m: shaped(
+      positions.map(([lat, lon]) => appHeightBound(lat, lon)),
+      many,
+    ),
+  });
 };
