@@ -13,8 +13,6 @@ From this spec, kept as `spec/SPEC.md`, AI agents generate an Android app, an iO
 | Sections 0–9, with the examples inside their requirements; Appendices A and B, apart from the informative B.9, with the tables in `spec/testdata/` that Appendix B refers to | Hard requirements |
 | The approved cases in `spec/cases/` (TEST-4) | Tests that decide (PROJ-2) |
 | Appendix C: implementation notes (approaches that worked, their measured costs, rejected approaches, pitfalls) and a recommended way of working (C.8) | Informative, never a requirement |
-| `spec/DECISIONS.md`: the decision record | Informative |
-| `spec/CHECKLIST.md`: open points and the product owner's actions | Not part of the spec (9.2) |
 
 An item belongs in Appendix C if replacing it leaves the app's outside behaviour the same. This test applies to every section, 0, 4, 5 and 9 included; for the process of sections 0 and 9, replacing the item must also leave the product owner's control points, the tests that decide and the safety of the unattended run the same. Where a platform section (6–8) differs from the common sections, it applies on its platform. Where a requirement's text and one of its examples disagree, the example applies, and the disagreement is reported as a contradiction (PROJ-6). Where section 9 seems to differ from sections 0–8, sections 0–8 decide.
 
@@ -100,7 +98,7 @@ One repository holds all three implementations:
 
 | Path | Holds | Who changes it |
 | --- | --- | --- |
-| `spec/SPEC.md`, `spec/DECISIONS.md`, `spec/CHECKLIST.md` | This spec; the decision record; the product owner's checklist | The product owner |
+| `spec/SPEC.md` | This spec | The product owner |
 | `spec/testdata/` | The pinned elevation tiles of Appendix B with their `ATTRIBUTION.md`, and the tables that Appendix B refers to | The product owner |
 | `spec/cases/` | The approved cases and their `README.md` (TEST-4) | The product owner, by merge |
 | `spec/extra-cases/` | Cases that a generation adds, until they move to `spec/cases/` | A generation adds; nobody changes |
@@ -1851,7 +1849,7 @@ Until the product owner has accepted a generation of the website by merging it (
 
 ### 9.2 What goes in
 
-- **Every generation:** this spec, the pinned test data and the approved cases, on the repository's `main`. `spec/DECISIONS.md` and `spec/CHECKLIST.md` are not inputs.
+- **Every generation:** this spec, the pinned test data and the approved cases, on the repository's `main`.
 - **The first generation, and every spec probe:** `main` holds only `spec/`, the licence, a short README and `.claude/settings.json`, which grants every tool (9.10). Nothing of the first implementation of Sunshine goes in (no code, no specs, no instructions for agents); it stays in git's history under the tag `v1-final`, and no agent reads it.
 - **A later generation** (Android, iOS or a rebuild): also the approved specs and scenarios, `openspec/STEPS.md`, the checks, CI and the documents of PROJ-12, as `main` holds them, but not the code of the other platforms (PROJ-7).
 
