@@ -25,17 +25,21 @@ const SYMBOLS = {
 
 export type SymbolName = keyof typeof SYMBOLS;
 
-/** DRAWN_STATE.icon (step 233): what every icon element carries. */
-export const ICON_FONT = 'Material Symbols Rounded';
-export const ICON_STYLE = 'wght 400, FILL 0, GRAD 0, opsz 48';
+/** DRAWN_STATE.icon (step 233): the set and style that every icon element exposes. */
+export const ICON_SET = 'Material Symbols Rounded';
+const ICON_STYLE = { weight: '400', fill: '0', grade: '0', opsz: '48' } as const;
 
 export function Icon({ name, size = 24 }: { name: SymbolName; size?: number }) {
   return (
     <span
       class="icon"
       aria-hidden="true"
-      data-icon-font={ICON_FONT}
-      data-icon-style={ICON_STYLE}
+      data-icon-set={ICON_SET}
+      data-icon-name={name}
+      data-icon-weight={ICON_STYLE.weight}
+      data-icon-fill={ICON_STYLE.fill}
+      data-icon-grade={ICON_STYLE.grade}
+      data-icon-opsz={ICON_STYLE.opsz}
       style={{ width: `${size}px`, height: `${size}px` }}
       // The SVGs come from the pinned package at build time, not from any input.
       dangerouslySetInnerHTML={{ __html: SYMBOLS[name] }}

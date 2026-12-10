@@ -101,44 +101,46 @@ export function SearchPage({ hidden }: { hidden: boolean }) {
 
   return (
     <PageFrame id="search-page" backId="search-back" hidden={hidden} bar={<SearchField session={session} />}>
-      <div class="search-status" role="status">
-        {notice !== null && (
-          <p class="search-notice" data-testid="search-notice">
-            {NOTICE_TEXT[notice]}
-          </p>
-        )}
-        {noneFound && (
-          <p class="search-notice" data-testid="search-none-found">
-            {NONE_FOUND}
-          </p>
-        )}
-        <span class="visually-hidden">{entries.length > 0 ? countText(entries.length) : ''}</span>
-      </div>
-      {entries.length > 0 && (
-        <div class="search-results" data-testid="search-results">
-          <ol class="search-result-list" aria-label="Results">
-            {entries.map((entry, i) => (
-              <ResultEntry
-                key={`${i}:${entry.key}`}
-                entry={entry}
-                n={i + 1}
-                onChoose={() => search.choose(entry, session)}
-              />
-            ))}
-          </ol>
-          <p class="search-attribution" data-testid="search-attribution">
-            Search:{' '}
-            <a href="https://photon.komoot.io/" target="_blank" rel="noopener">
-              Photon
-            </a>{' '}
-            by komoot, ©{' '}
-            <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">
-              OpenStreetMap
-            </a>{' '}
-            contributors
-          </p>
+      <div class="search-page-content">
+        <div class="search-status" role="status">
+          {notice !== null && (
+            <p class="search-notice" data-testid="search-notice">
+              {NOTICE_TEXT[notice]}
+            </p>
+          )}
+          {noneFound && (
+            <p class="search-notice" data-testid="search-none-found">
+              {NONE_FOUND}
+            </p>
+          )}
+          <span class="visually-hidden">{entries.length > 0 ? countText(entries.length) : ''}</span>
         </div>
-      )}
+        {entries.length > 0 && (
+          <div class="search-results" data-testid="search-results">
+            <ol class="search-result-list" aria-label="Results">
+              {entries.map((entry, i) => (
+                <ResultEntry
+                  key={`${i}:${entry.key}`}
+                  entry={entry}
+                  n={i + 1}
+                  onChoose={() => search.choose(entry, session)}
+                />
+              ))}
+            </ol>
+            <p class="search-attribution" data-testid="search-attribution">
+              Search:{' '}
+              <a href="https://photon.komoot.io/" target="_blank" rel="noopener">
+                Photon
+              </a>{' '}
+              by komoot, ©{' '}
+              <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">
+                OpenStreetMap
+              </a>{' '}
+              contributors
+            </p>
+          </div>
+        )}
+      </div>
     </PageFrame>
   );
 }

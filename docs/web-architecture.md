@@ -611,3 +611,20 @@ e2e`, `playwright test --project=functional --shard=i/4`, 4 jobs); `web-timing` 
   answer is ignored (the map does not move, LOC-6).
 - **D22 SET-3, WEB-11.** In a choice dialog a tap applies at once; with the keyboard the arrow keys
   only move the mark (browsers click radios on arrow keys) and Enter or Space applies.
+- **D23 UI-36, STEPS step 136.** The text roles of the pages: headings 20 pt bold, body text
+  (labels, About lines, result titles, the search field, dialog texts) 18 pt, secondary text
+  (values, notes, second lines, distances, notices) 17 pt in Slate, on lines of 24 pt; sizes that
+  also suit reading outdoors. Step 136 takes the most frequent colour of an element's
+  non-background pixels as its foreground; with `text-rendering: geometricPrecision` (C.7)
+  antialiased text of 14 to 16 pt often has more pixels of one lighter shade than of its own colour
+  (measured in Chromium 1255: Slate won for 6 to 8 of 13 sample texts at 14 pt and 11 to 13 at
+  16 pt; on the Search page `Eiger` in Ink at 16 pt lost 25 to 26 and 6 of 7 distances at 16 pt
+  lost), and from 17 pt it won for every text measured. Whole-pt line heights keep glyphs on whole
+  pixels vertically. Other secondary texts of the website (the panel's values, the progress) need
+  17 pt too for step 136, and keep each role one size (UI-36).
+- **D24 UI-38, UI-45.** The settings switch is the native checkbox with the role `switch`, drawn by
+  its own `appearance: none` box in a 56 × 48 pt touch box: an input made transparent over drawn
+  parts has no rendered control for the definitions to operate. The pages' controls have a
+  `scroll-margin` of 24 pt, so that a control focused at the edge of a scrolling page is scrolled
+  into view with its touch box and focus ring, not only its own box (`focus()` scrolls just far
+  enough to show the element).

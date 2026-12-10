@@ -1,19 +1,29 @@
 /*
  * The Settings and Custom resolution pages (UI-27 to UI-29): entries span the content's width and
- * are at least 48 pt tall (UI-45); labels and About lines are body text (16 pt), values and notes
- * secondary text in Slate (UI-33, UI-36); controls are native and take Ink and Sun (UI-38).
+ * are at least 48 pt tall (UI-45); labels, About lines and dialog texts are body text (18 pt),
+ * values and notes secondary text in Slate (17 pt; UI-33, UI-36), on lines of 24 pt; controls are
+ * native and take Ink and Sun (UI-38). Sizes and line heights are whole pt at the default text
+ * size, so that text lies on whole pixels and its strokes keep their colour (architecture D23).
  */
 
 .settings {
   display: flex;
   flex-direction: column;
+  line-height: 1.5rem;
+}
+
+/* A control focused at the edge of the page scrolls into view with its touch box and its focus
+   ring, not only its own box (UI-38): focus() scrolls just far enough to show the element. */
+.settings :is(button, input, a),
+.choice-dialog :is(button, input) {
+  scroll-margin: 24px;
 }
 
 .settings-section {
   margin: 24px 0 4px;
-  font-size: 1.125rem;
+  font-size: 1.25rem;
   font-weight: 700;
-  line-height: 1.3;
+  line-height: 1.5rem;
 }
 
 .settings-section:first-child {
@@ -32,7 +42,7 @@
   border: none;
   background: none;
   color: var(--ink);
-  font-size: 1rem;
+  font-size: 1.125rem;
   text-align: left;
 }
 
@@ -51,24 +61,24 @@ button.settings-entry:active {
 .entry-value,
 .settings-note {
   color: var(--slate);
-  font-size: 0.875rem;
+  font-size: 1.0625rem;
 }
 
 .choice-entry {
   flex-direction: column;
   align-items: stretch;
   justify-content: center;
-  gap: 2px;
+  gap: 0;
 }
 
-/* --- switches: a checkbox with the role switch, drawn as a track and thumb (UI-38) --------------- */
+/* --- switches: a checkbox with the role switch, drawn as a track with its thumb (UI-38) ---------- */
 
 .switch-entry {
   cursor: pointer;
 }
 
+/* The 48 pt touch box around the switch (UI-45); a tap anywhere on the row toggles it too. */
 .switch {
-  position: relative;
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -78,49 +88,19 @@ button.settings-entry:active {
 }
 
 .switch input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  appearance: none;
+  width: 44px;
+  height: 26px;
   margin: 0;
-  opacity: 0;
+  border: 2px solid var(--outline);
+  border-radius: 13px;
+  background: radial-gradient(circle at 11px 50%, var(--outline) 7.5px, transparent 8px) var(--paper);
   cursor: pointer;
 }
 
-.switch-track {
-  position: relative;
-  width: 44px;
-  height: 26px;
-  border: 2px solid var(--outline);
-  border-radius: 13px;
-  background: var(--paper);
-  pointer-events: none;
-}
-
-.switch-thumb {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--outline);
-}
-
-.switch input:checked + .switch-track {
+.switch input:checked {
   border-color: var(--ink);
-  background: var(--sun);
-}
-
-.switch input:checked + .switch-track .switch-thumb {
-  left: 21px;
-  background: var(--ink);
-}
-
-.switch input:focus-visible + .switch-track {
-  outline: 3px solid var(--ink);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 2px var(--paper);
+  background: radial-gradient(circle at calc(100% - 11px) 50%, var(--ink) 7.5px, transparent 8px) var(--sun);
 }
 
 /* --- sliders --------------------------------------------------------------------------------------- */
@@ -140,7 +120,7 @@ button.settings-entry:active {
 
 .slider {
   width: 100%;
-  min-height: 32px;
+  height: 48px;
   margin: 0;
   accent-color: var(--ink);
   cursor: pointer;
@@ -166,7 +146,7 @@ button.settings-entry:active {
   border-radius: 24px;
   background: var(--paper);
   color: var(--ink);
-  font-size: 1rem;
+  font-size: 1.125rem;
   cursor: pointer;
 }
 
@@ -183,7 +163,7 @@ button.settings-entry:active {
   margin: 0;
   padding: 8px 0;
   color: var(--ink);
-  font-size: 1rem;
+  font-size: 1.125rem;
   overflow-wrap: anywhere;
 }
 
@@ -201,6 +181,7 @@ button.settings-entry:active {
   border-radius: 16px;
   background: var(--paper);
   color: var(--ink);
+  line-height: 1.5rem;
   box-shadow: 0 4px 24px rgb(20 32 43 / 0.35);
 }
 
@@ -212,6 +193,7 @@ button.settings-entry:active {
   margin: 0 24px 8px;
   font-size: 1.25rem;
   font-weight: 700;
+  line-height: 2rem;
 }
 
 .choice-options {
@@ -225,7 +207,7 @@ button.settings-entry:active {
   gap: 16px;
   min-height: 48px;
   padding: 4px 24px;
-  font-size: 1rem;
+  font-size: 1.125rem;
   cursor: pointer;
 }
 
@@ -256,7 +238,7 @@ button.settings-entry:active {
   border-radius: 24px;
   background: none;
   color: var(--ink);
-  font-size: 1rem;
+  font-size: 1.125rem;
   font-weight: 700;
   cursor: pointer;
 }

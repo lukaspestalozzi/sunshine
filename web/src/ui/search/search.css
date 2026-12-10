@@ -1,8 +1,18 @@
 /*
  * The search pill's coordinates (MAP-9, UI-14) and the Search page (UI-31): the field in Mist with
  * its placeholder in Slate (UI-33, UI-53), results as full-width rows at least 48 pt tall (UI-45),
- * titles in body text, second lines, distances and notices in secondary text (UI-36).
+ * the field and titles in body text (18 pt), second lines, distances and notices in secondary text
+ * (17 pt; UI-36), on lines of 24 pt (docs/web-architecture.md D23).
  */
+
+.search-page-content {
+  line-height: 1.5rem;
+}
+
+/* A result focused at the edge of the list scrolls into view with its focus ring (UI-38). */
+.search-page-content :is(button, input, a) {
+  scroll-margin: 24px;
+}
 
 .search-pill-icon {
   display: inline-flex;
@@ -40,7 +50,7 @@
   border-radius: 24px;
   background: var(--mist);
   color: var(--ink);
-  font-size: 1rem;
+  font-size: 1.125rem;
   appearance: none;
 }
 
@@ -74,7 +84,7 @@
 .search-notice {
   margin: 8px 0;
   color: var(--slate);
-  font-size: 0.875rem;
+  font-size: 1.0625rem;
 }
 
 .search-result-list {
@@ -108,11 +118,11 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 0;
 }
 
 .search-result-title {
-  font-size: 1rem;
+  font-size: 1.125rem;
   overflow-wrap: anywhere;
 }
 
@@ -120,7 +130,7 @@
 .search-result-distance,
 .search-attribution {
   color: var(--slate);
-  font-size: 0.875rem;
+  font-size: 1.0625rem;
 }
 
 .search-result-line {
@@ -134,7 +144,7 @@
 
 .search-attribution {
   margin: 12px 0 0;
-  line-height: 24px;
+  line-height: 1.5rem;
 }
 
 /* UI-45: links inside a line are at least 24 × 24 pt to touch and do not overlap. */

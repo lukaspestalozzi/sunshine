@@ -51,9 +51,6 @@ export function SwitchEntry({ testId, label, on, onChange }: SwitchEntryProps) {
       <span class="entry-label">{label}</span>
       <span class="switch" data-testid={testId}>
         <input type="checkbox" role="switch" checked={on} onChange={(event) => onChange(event.currentTarget.checked)} />
-        <span class="switch-track" aria-hidden="true">
-          <span class="switch-thumb" />
-        </span>
       </span>
     </label>
   );
