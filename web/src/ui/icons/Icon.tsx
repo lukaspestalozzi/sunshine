@@ -6,6 +6,8 @@
 import arrowBack from '@material-symbols/svg-400/rounded/arrow_back.svg?raw';
 import chevronRight from '@material-symbols/svg-400/rounded/chevron_right.svg?raw';
 import info from '@material-symbols/svg-400/rounded/info.svg?raw';
+import keyboardArrowDown from '@material-symbols/svg-400/rounded/keyboard_arrow_down.svg?raw';
+import keyboardArrowUp from '@material-symbols/svg-400/rounded/keyboard_arrow_up.svg?raw';
 import locationSearching from '@material-symbols/svg-400/rounded/location_searching.svg?raw';
 import myLocation from '@material-symbols/svg-400/rounded/my_location.svg?raw';
 import search from '@material-symbols/svg-400/rounded/search.svg?raw';
@@ -15,6 +17,8 @@ const SYMBOLS = {
   arrow_back: arrowBack,
   chevron_right: chevronRight,
   info,
+  keyboard_arrow_down: keyboardArrowDown,
+  keyboard_arrow_up: keyboardArrowUp,
   location_searching: locationSearching,
   my_location: myLocation,
   search,

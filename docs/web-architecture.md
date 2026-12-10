@@ -65,11 +65,17 @@ src/services/    main thread, environment-free given Ports (unit-tested in Node 
   storage/       settings-store (SET-17..19); location (LOC-2/3, WEB-13); search (SRCH-5)
 src/app/         state (signals) and controllers: app.ts (the launch's state, UI-8, SET-17), start.tsx (mounts it,
                  hands the shell's handles to the probe), navigation (UI-2, WEB-9), camera (MAP-5 start view),
-                 attribution (the top card: MAP-14, ABOUT-1, UI-50), altitude (ELEV-7/11), horizon (HOR-10,
-                 4 profiles), overlay (SHADE-11..15 day manager, kept days), notices
+                 attribution (the top card: MAP-14, ABOUT-1, UI-50), time (the selected time: DOM-16/17,
+                 TIME-4..7, TIME-12/13, every change to the probe), sun (SUN-1/4 at the crosshair, the synthetic
+                 sun), point (the crosshair's altitude ELEV-7/8/11 at every move, its horizon HOR-10 at rest
+                 with 16 kept complete profiles, state, headline, strip TIME-14..17; the terrain behind the
+                 `PointTerrain` interface), point-states (SUN-6 badge, SUN-9 line, TIME-14 night), terrain
+                 (the adapter to the terrain core), overlay (SHADE-11..15 day manager, kept days), notices
 src/ui/          App.tsx (map screen and page stack), scheduling (Preact effects as work), shell/ (map screen, top
-                 card), map/ (camera, renderer, gestures, keyboard, marks), panel/ (chips, badge, headline, tape,
-                 footer, details), pages/, dialogs/, layout (UI-13/14/17), motion (Web Animations), icons/,
+                 card), map/ (camera, renderer, gestures, keyboard, marks), panel/ (SunPanel: badge, headline,
+                 footer, details; panel.css), time/ (the date/time row and its two dialogs; the tape: geometry,
+                 motion of the fling, strip-paint on a canvas, TimeTape), sun-line/ (SunLine and its length,
+                 UI-16), pages/, dialogs/, layout (UI-13/14/17), motion (Web Animations), icons/,
                  styles.css (UI-33 tokens, safe-area insets)
 src/main.ts      imports fonts and styles, `startApp(await createPorts())`: reads settings synchronously, builds
                  services from `#ports`, mounts the map screen
@@ -92,7 +98,8 @@ ESLint `no-restricted-imports` per folder and `no-restricted-globals`/`-properti
 `new Date()` without argument, local-time Date getters, setTimeout, setInterval, fetch,
 navigator.geolocation/permissions/onLine/wakeLock, localStorage, indexedDB, visibilityState,
 `resolvedOptions().timeZone`) outside `ports/browser/`. `requestAnimationFrame` and
-`performance.now` only in `ui/motion.ts`, `ui/map/renderer.ts` and engine timing.
+`performance.now` only in `ui/motion.ts`, `ui/map/renderer.ts`, `ui/time/tape-motion.ts` (the tape's
+fling) and engine timing.
 ESLint's own rule `layers/imports` enforces the import rules; `#ports` is imported by `main.ts`
 alone. *Rejected:* a services-first layout where calculations read tiles or time themselves (the
 case runner could not call them without the browser); one package per area (no gain at this size).
@@ -177,6 +184,10 @@ output is range-checked; a later change may rebuild the decoder from a current l
    (change = one composite, no recomputation, SET-9). Images are opaque Shade/Hatch on transparent.
 3. `svg` marks in this order: accuracy circle `#position-accuracy`, dot `#position-dot`, sun line
    `#sun-line` (dash pattern from the crosshair's centre, UI-16), crosshair `#crosshair` (32 × 32).
+   Until the map feature's marks exist, `ui/sun-line/SunLine.tsx` draws the sun line in its own `svg`
+   right after `#map` (pointer-events none); the crosshair must stay above it. Its length is 30 % of
+   the map's shorter side, shortened to end before the visible bounds of the floating elements
+   (`data-visible-bounds` where given), never below 40 pt.
 
 Camera (`ui/map/camera.ts`): centre (lat, continuous lon), zoom z ∈ [5, 17], viewport W × H CSS px;
 world 512·2^z px (the spec's convention, DOM-5, so no zoom offset); `project`/`unproject` exact
@@ -570,3 +581,20 @@ e2e`, `playwright test --project=functional --shard=i/4`, 4 jobs); `web-timing` 
   request, no pause); a date at or before the answer's arrival pauses nothing.
 - **D18 MAP-14, ABOUT-1.** While `Sun & shade` hides the first-run hint, the attribution card
   takes its place as at a launch: expanded, collapsing 5 s of S later or at the first map gesture.
+- **D19 TIME-9, UI-47.** The tape (strip, ticks, hour labels) is drawn on one canvas; the labels are
+  no DOM text, because a label scrolled to the tape's edge is text cut by its box. The labels are
+  `0.75 rem` and grow with the text size, the 70 pt per hour do not; `#time-tape[data-hour-labels]`
+  gives them to the tests.
+- **D20 TIME-10.** A tap is a touch within 10 pt and 500 ms of real time. A fling starts at a
+  release of ≥ 300 pt/s (velocity of the last 80 ms, last move ≤ 50 ms before release), carries
+  v × 0.325 s, slows with a cubic ease-out (150 ms to 1.2 s), never turns back and stops on a step;
+  a touch on a flinging tape stops it. The tape cancels the browser's own touch gestures
+  (`touchstart` default prevented): Chromium otherwise makes a scroll fling of a fast release, and
+  the next tap anywhere only stops that fling and makes no click.
+- **D21 PSUN-10, SUN-9.** A zoom about the crosshair keeps its state, headline and line; any move
+  of the crosshair shows `…` and the dotted line until the horizon of the rested location is known.
+  The state follows the crosshair's location, not the motion.
+- **D22 UI-18, UI-46.** Each detail cell is one element for assistive technology (`role=group`,
+  named `<label> <value>`); the details toggle is a button named `Show details`/`Hide details` with
+  the visible text `Details`.
+- **D23 TIME-5.** The date field offers 1900-01-01 to 2199-12-31 (TIME-5: at least 2000–2100).

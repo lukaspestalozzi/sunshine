@@ -16,6 +16,14 @@ import type { CameraView } from './camera';
 import { startView, storedView } from './camera';
 import type { Navigation } from './navigation';
 import { createNavigation } from './navigation';
+import type { PointView, SunShadeDayView } from './point';
+import { createPoint } from './point';
+import type { SunState } from './sun';
+import { createSunState } from './sun';
+import { pendingTerrain } from './terrain';
+import type { TimeState } from './time';
+import { createTimeState } from './time';
+import { sunShadeResolution } from '../core/settings/resolution';
 
 export type OverlaySelection = 'off' | 'sun-shade';
 
@@ -32,6 +40,8 @@ export interface App {
   settingsKept(): boolean;
   /** The camera; the map feature drives it. */
   readonly camera: Signal<CameraView>;
+  /** DOM-12: true while a gesture, fling or animation moves the camera; the map feature sets it. */
+  readonly cameraMoving: Signal<boolean>;
   /** SHADE-9: `Off` at every launch. */
   readonly overlay: Signal<OverlaySelection>;
   readonly navigation: Navigation;
@@ -43,6 +53,14 @@ export interface App {
   readonly visible: ReadonlySignal<boolean>;
   /** MAP-12, WEB-22. */
   readonly slowed: ReadonlySignal<boolean>;
+  /** The selected time (3.2). */
+  readonly time: TimeState;
+  /** The sun at the selected location and time (3.3). */
+  readonly sun: SunState;
+  /** The crosshair's altitude, horizon and sunshine (3.4–3.6) and the strip (TIME-14). */
+  readonly point: PointView;
+  /** TIME-15: the `Sun & shade` day under the crosshair, which the overlay feature gives. */
+  readonly sunShadeDay: Signal<SunShadeDayView | null>;
 }
 
 export function createApp(ports: Ports): App {
@@ -54,6 +72,7 @@ export function createApp(ports: Ports): App {
   };
 
   const camera = signal(startView(settings.peek().startAt, settings.peek().lastView));
+  const cameraMoving = signal(false);
   const overlay = signal<OverlaySelection>('off');
 
   const online = signal(ports.connectivity.online());
@@ -81,14 +100,38 @@ export function createApp(ports: Ports): App {
     sunShadeSelected: computed(() => overlay.value === 'sun-shade'),
   });
 
+  const timeZone = ports.platform.timeZone();
+  const time = createTimeState({
+    clock: ports.clock,
+    zone: timeZone,
+    overlay,
+    sunShadeStep: computed(() => sunShadeResolution(settings.value).stepMinutes),
+    probe: ports.probe,
+  });
+  const location = computed(() => ({ lat: camera.value.lat, lon: camera.value.lon }));
+  const sun = createSunState({ location, selected: time.selected, day: time.day, override: ports.sunOverride });
+  const sunShadeDay = signal<SunShadeDayView | null>(null);
+  const point = createPoint({
+    camera,
+    moving: cameraMoving,
+    online,
+    time,
+    sun: sun.position,
+    overlay,
+    sunShadeDay,
+    terrain: pendingTerrain(),
+    probe: ports.probe,
+  });
+
   return {
     ports,
     launchedAt: ports.clock.now(),
-    timeZone: ports.platform.timeZone(),
+    timeZone,
     settings,
     changeSettings,
     settingsKept: () => store.persistent(),
     camera,
+    cameraMoving,
     overlay,
     navigation,
     topCard,
@@ -96,5 +139,9 @@ export function createApp(ports: Ports): App {
     online,
     visible,
     slowed,
+    time,
+    sun,
+    point,
+    sunShadeDay,
   };
 }

@@ -8,6 +8,8 @@
  */
 import { useApp } from '../context';
 import { Icon } from '../icons/Icon';
+import { SunPanel } from '../panel/SunPanel';
+import { SunLine } from '../sun-line/SunLine';
 import { AttributionButton, AttributionCard, FirstRunHint } from './TopCard';
 
 function decimalCoordinates(lat: number, lon: number): string {
@@ -50,6 +52,7 @@ export function MapScreen({ hidden }: { hidden: boolean }) {
   return (
     <main class="map-screen" data-testid="map-screen" hidden={hidden}>
       <div class="map" data-testid="map" tabIndex={0} aria-label="Map" aria-keyshortcuts="+ -" />
+      <SunLine />
       <div class="top-column">
         <div class="row-1">
           <SearchPill />
@@ -58,7 +61,10 @@ export function MapScreen({ hidden }: { hidden: boolean }) {
         {topCard.hintShown.value && <FirstRunHint />}
         {topCard.cardShown.value && <AttributionCard />}
       </div>
-      <div class="bottom-buttons">{topCard.buttonShown.value && <AttributionButton />}</div>
+      <div class="bottom-dock">
+        <div class="bottom-buttons">{topCard.buttonShown.value && <AttributionButton />}</div>
+        <SunPanel />
+      </div>
     </main>
   );
 }
