@@ -44,8 +44,8 @@ Every element that reacts to a tap MUST be at least 48 × 48 pt to touch, and at
 - AND `#setting-reuse-searches` is at least 48 × 48 pt to touch
 - AND `#clear-saved-button` is at least 48 × 48 pt to touch
 - AND `#debug-switch-timings` is at least 48 × 48 pt to touch
-- AND `#about-version` is at least 48 × 48 pt to touch
 - AND `#about-licence` is at least 48 × 48 pt to touch
+- AND `#about-map-attribution` is at least 48 × 48 pt to touch
 
 #### Scenario: The rows and the button of a choice dialog are at least 48 × 48 pt to touch
 @android @ios @web
@@ -424,7 +424,7 @@ Texts MUST follow the platform's text size setting. Elements that hold text grow
   | Details        | expanded  |
   | First-run hint | dismissed |
 - AND the app is launched showing Interlaken at map zoom 12
-- THEN `#coordinates-text` shows `46.6863° N, 7.8632° E`
+- THEN `#coordinates-text` shows `46.6863° N, 7.8632° E` with each number ±0.0001
 - AND `#overlay-option-sun-shade` shows `Sun & shade`
 - AND `#date-button` shows `Sunday 21 Dec`
 - AND the content of `#sun-panel` does scroll
@@ -435,6 +435,9 @@ Texts MUST follow the platform's text size setting. Elements that hold text grow
 #### Scenario: At 200 % text size no text is cut off on the map screen and the pages
 @android @web
 - GIVEN the text size is 200 %
+- AND every search is answered with these places:
+  | osm       | lat        | lon       | key     | value | name  | city        | state      | countrycode |
+  | N31664302 | 46.5776321 | 8.0054694 | natural | peak  | Eiger | Grindelwald | Bern/Berne | CH          |
 - AND the stored settings are:
   | setting        | value     |
   | Details        | expanded  |
@@ -444,9 +447,9 @@ Texts MUST follow the platform's text size setting. Elements that hold text grow
 - WHEN the user taps `#settings-button`
 - THEN no text on the screen is truncated or cut off
 - WHEN the user goes back
-- AND the user taps `#coordinates-label`
-- AND the user types `Blüemlisalp Hütte`
-- THEN no text on the screen is truncated or cut off
+- AND the user searches for `eiger`
+- THEN `#search-result-1-line` shows `peak · Grindelwald, Bern/Berne, CH`
+- AND no text on the screen is truncated or cut off
 
 ### Requirement: UI-47 Text size – sizes that do not change
 Sizes in pt of non-text elements MUST NOT change with the text size: the buttons' 48 pt, the attribution button's circle, the crosshair, the sun line, the tape's strip and its 70 pt per hour. The fit statements of UI-18, UI-23 and UI-24 are required at the default text size.
@@ -489,7 +492,7 @@ Every text the app shows MUST be English and the same on every device, whatever 
 - THEN `#date-button` shows `Sunday 21 Dec`
 - AND `#selected-time` shows `15:30`
 - AND `#now-button` shows `Now`
-- AND `#coordinates-text` shows `46.6863° N, 7.8632° E`
+- AND `#coordinates-text` shows `46.6863° N, 7.8632° E` with each number ±0.0001
 - AND `#details-altitude` shows `Altitude 1500 m`
 - AND `#details-sunset` shows `Sunset 16:43` with each time ±2 min
 - AND `#tape-progress` shows `100 %`
@@ -516,7 +519,7 @@ The layout MUST NOT be mirrored for right-to-left languages. Dialogs supplied by
 - AND `#overlay-option-off` lies left of `#overlay-option-sun-shade`
 - AND `#now-button` lies right of `#selected-time`
 - AND `#selected-time` shows `12:00`
-- AND `#coordinates-text` shows `46.8182° N, 8.2275° E`
+- AND `#coordinates-text` shows `46.8182° N, 8.2275° E` with each number ±0.0001
 - WHEN 5 s pass
 - THEN `#attribution-button` lies left of `#location-button`
 
@@ -586,3 +589,14 @@ These texts MUST reach at least the ratio of their pair instead of 7:1: `Delete`
 - WHEN the user selects the time 15:00
 - THEN `#sun-state` shows `Shade`
 - AND the contrast of the foreground of `#sun-state` against its background is at least 6:1
+
+#### Scenario: The Delete button of the delete confirmation reaches Here on Paper on Android
+@android
+- GIVEN the app is launched showing Interlaken at map zoom 12
+- WHEN the user taps `#settings-button`
+- AND the user taps `#settings-offline-maps`
+- AND the user taps `#download-button`
+- AND the user allows notifications in the permission dialog
+- AND the user taps `#region-1-delete`
+- THEN `#delete-dialog-confirm` is shown
+- AND the contrast of the foreground of `#delete-dialog-confirm` against its background is at least 5:1

@@ -17,7 +17,7 @@ Loading data or computing MUST NOT block input on any screen: while tiles load, 
 - THEN `#sunshine-headline` shows `Sunshine …`
 - AND no dialog is shown
 - WHEN the user drags the map 100 pt left
-- THEN the map centre is 46.6863° N, 7.8804° E
+- THEN the map centre is 46.6863° N, 7.880366° E
 - WHEN the user double-taps the map at the crosshair
 - THEN the map zoom is 13
 - WHEN the user drags the time tape until the needle is at 13:00
