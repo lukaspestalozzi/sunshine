@@ -212,3 +212,11 @@ rare gap). Findings are checked by an agent with a fresh context before the repo
 - 16 defects fixed: steps 230 (hatching with smoothed edges on the strip and swatch) and 233 (icons as inline SVG) would have failed a correct site; DOM-2 upper bound 85.0512°; DOM-7 tile widths within ±1 %; OFF-14 percent now `0 %`; STORE-1, WEB-1, AND-7, UI-19 fixes; UI-21 now overflows; tags of MAP-4, UI-38, TIME-5.
 - New D: UI-35/SHADE-8 smoothing of stripe edges is ruled only on the overlay; UI-37 an icon may be a font glyph or the symbol's vector image.
 - Gap: SHADE-12 "stop" on another date, resolution or area (step 241 cannot tell days apart); `the app's notification permission is granted` would merge Android/iOS twins.
+
+## Implementers
+
+### web-calc-sun (sun, time, coordinates; 34 of 34 cases of its kinds pass; PERF-3 0.13 ms)
+- D DOM-16/17, TIME-5: a date the zone skips entirely (Pacific/Apia 2011-12-30) has an empty day and can never become the selected date.
+- D SUN-4: an event is the first whole millisecond past its threshold; grazing events are found.
+- D MAP-10/SRCH-24: swisstopo's approximate formulas are not exact inverses (round trip up to 4.4 m at the north-west corner of LV95's area, under 1 m near Interlaken).
+- D SRCH-22: only the listed spellings are recognised.
