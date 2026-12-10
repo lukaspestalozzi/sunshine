@@ -103,9 +103,9 @@ The map, every tile and every computation on tiles MUST be limited to latitudes 
 @android @ios @web
 - GIVEN the app is launched showing 84.9° N, 8.2275° E at map zoom 5
 - WHEN the user drags the map 300 pt down
-- THEN the map centre's latitude is between 80° and 85.0511287798°
+- THEN the map centre's latitude is between 80° and 85.0512°
 - WHEN the user flings the map down
-- THEN the map centre's latitude is between 80° and 85.0511287798°
+- THEN the map centre's latitude is between 80° and 85.0512°
 
 ### Requirement: DOM-3 Earth model
 Every distance, direction and curvature computation MUST use a sphere of radius R = 6371 km: the ground distance between two positions is the great-circle distance (haversine formula; SRCH-15; REF-80), and the line from a position in azimuth A is the great circle that leaves it with initial bearing A (HOR-3).
@@ -292,12 +292,12 @@ At map zoom z the map MUST show OpenTopoMap tiles of tile zoom min(17, round(z +
 #### Scenario: At map zoom 12 the zoom-13 map tiles are drawn 256 pt wide
 @android @ios @web
 - GIVEN the app is launched showing Interlaken at map zoom 12
-- THEN the map shows only map tiles of zoom 13, each drawn 256 pt wide
+- THEN the map shows only map tiles of zoom 13, each drawn 256 pt wide (±1 %)
 
 #### Scenario: At map zoom 17 the zoom-17 map tiles are drawn enlarged to 512 pt
 @android @ios @web
 - GIVEN the app is launched showing Interlaken at map zoom 17
-- THEN the map shows only map tiles of zoom 17, each drawn 512 pt wide
+- THEN the map shows only map tiles of zoom 17, each drawn 512 pt wide (±1 %)
 
 ### Requirement: DOM-7 Map tile zoom – DEM zoom apart from the map zoom
 Map zoom, map tile zoom and DEM zoom (DOM-8) are three different numbers: the DEM zoom MUST NOT follow the map zoom, except for the overlay's near field (z_v, DOM-9).

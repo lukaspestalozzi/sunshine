@@ -713,8 +713,8 @@ The element that has the keyboard focus MUST show a ring around it, at least 2 p
 - AND `#debug-switch-timings` has the keyboard focus
 - AND `#debug-switch-timings` shows a focus ring at least 2 pt thick with a contrast of at least 3:1
 
-#### Scenario: A button focused from a hardware keyboard shows a focus ring in the apps
-@android @ios
+#### Scenario: A button focused from a keyboard shows a focus ring
+@android @ios @web
 - GIVEN the first-run hint has been dismissed
 - AND the app is launched
 - WHEN the user presses `Space` on `#now-button`

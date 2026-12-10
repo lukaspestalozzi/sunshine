@@ -200,7 +200,8 @@ Confirming a date with `OK` MUST select exactly that date, whatever the device's
 
 #### Scenario: Escape closes the date dialog without a change
 @web
-- GIVEN the app is launched
+- GIVEN the user uses a mouse and keyboard
+- AND the app is launched
 - WHEN the user taps `#date-button`
 - AND the user picks 2025-06-21 in the date dialog
 - AND the user presses `Escape`

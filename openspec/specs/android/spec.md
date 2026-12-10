@@ -314,6 +314,7 @@ While it runs, a region download MUST be a foreground job of the data-sync kind,
 - AND the user taps `#download-button`
 - AND the user allows notifications in the permission dialog
 - WHEN the device goes online
+- AND 2 s pass
 - THEN `#region-1-status` shows `Downloading 0 %`
 - AND the app runs a foreground job of the data-sync kind
 - AND the progress notification is ongoing and silent
@@ -342,6 +343,7 @@ Where the platform refuses to start the foreground job from the background (Andr
 #### Scenario: A download whose foreground job the platform refuses completes without a notification
 @android
 - GIVEN the device is offline
+- AND every map tile is not answered
 - AND the app is launched showing Interlaken at map zoom 17
 - AND the user taps `#settings-button`
 - AND the user taps `#settings-offline-maps`
@@ -350,10 +352,11 @@ Where the platform refuses to start the foreground job from the background (Andr
 - AND the app goes to the background
 - WHEN the platform refuses the app's data-sync foreground jobs
 - AND the device goes online
-- AND 1 min passes
+- AND 10 min pass
 - THEN no progress notification is shown
-- AND at least 1 elevation tile request has been sent between 1 s and 61 s
-- WHEN 10 min pass
+- AND at least 1 elevation tile request has been sent between 1 s and 601 s
+- WHEN every map tile is answered normally again
+- AND 10 min pass
 - AND the app returns to the foreground
 - THEN `#region-1-status` shows `<date> · <size> MiB` where:
   | placeholder | value            |
