@@ -47,7 +47,8 @@ with the script, the engine worker, the WebP decoder (`.wasm`), the style sheet 
 build takes less than a second.
 
 The CI job `web` uploads the same folder as the artifact `sunshine-web-static` and keeps it for 30
-days. Download it from the page of the run on GitHub (Summary, Artifacts), or with:
+days. Download it from the page of the run on GitHub (Summary, Artifacts), or with `gh` in a
+clone of the repository:
 
 ```sh
 gh run download <run id> -n sunshine-web-static -D sunshine-web-static
@@ -78,7 +79,7 @@ With each of them, the website opened in Chromium 159 without an error. It showe
 with its map and computed the sun periods at its start view. To run the app from the source
 instead, run `npx vite` in `web/` and open `http://localhost:5173/`.
 
-- The website also runs from a sub-folder of a host, such as `https://example.org/sunshine/`. The
+- The website also runs from a sub-folder of a host, such as `https://example.org/sunshine/`. A
   test served the artifact at `/sunshine-web-static/`.
 - A `file://` address does not work. The browser blocks the scripts of a page that it opens from a
   file (tested).
@@ -148,11 +149,12 @@ The steps run in this order:
 Every step runs, also after a step that failed. At the end, the script prints
 `[PASS] All <n> steps passed` (exit 0) or `[FAIL] <k> of <n> steps failed` (exit 1).
 
-- The script refuses to run when the OpenSpec CLI in `node_modules` is not the version that
-  `package.json` pins (2.3.0). Run the root install first.
+- The script puts `node_modules/.bin` first on its `PATH`. It refuses to run when the OpenSpec CLI
+  that it finds on this `PATH` is not the version that `package.json` pins (2.3.0). Run the root install
+  first.
 - `--no-browser` leaves out the 4 browser steps. It still needs the pinned Chromium for
-  `test:bdd-support`. On a fresh clone on the 4-core machine of the generation, its 17 steps passed
-  in 5.5 minutes.
+  `test:bdd-support`. On fresh clones on the 4-core machine of the generation, its 17 steps passed
+  in 4 to 5.5 minutes (two runs).
 - The browser steps run the functional scenarios as one run with 2 workers, which is the
   parallelism of CI for each shard. `SUNSHINE_E2E_WORKERS` changes the number of workers. The
   browser steps did not run here as a whole. In CI, each of the 4 shards took 14 to 26 minutes (run
