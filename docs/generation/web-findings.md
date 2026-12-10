@@ -37,3 +37,14 @@ rare gap). Findings are checked by an agent with a fresh context before the repo
 - D SRCH-22: "searched as a name" tested only with out-of-range values.
 - D SRCH-16/SRCH-20: entries without a name never merge; open whether dropped results or late answers are saved (no scenario depends on it).
 - Not covered: "regions MUST be kept" of SRCH-29 (needs a full region download).
+
+### settings, about, debug-info (SET, ABOUT, DEBUG)
+- D SET-5: table split by section; apps-only Storage rows in an `@android @ios` requirement.
+- D SET-2: apps-only parts (`Offline maps` entry, scroll position after the Offline page) in an `@android @ios` requirement; "across a rotation" read as rotating on the Custom resolution page.
+- D SET-6: region names covered by OFF-17; SET-6 checks the search pill in the three formats and decimals outside the LV95 area.
+- D SET-12: the recreation part is apps-only (UI-7).
+- D DEBUG-1/DEBUG-7: "the check does not run while off" observed by zoom-14 elevation requests.
+- D DEBUG-3: whether `Cache` and `Memory` show `–` before the first computation is left open.
+- D DEBUG-7: the 49-of-50 example cannot be produced on purpose; the format is pinned by `(100 %)` and `Agreement 0 of 0 cells (0 %)`.
+- D ABOUT-1: unspecified whether the card shows expanded when `Sun & shade` hides the first-run hint before any gesture within 5 s; no scenario depends on it.
+- D ABOUT-4: scenarios check what the app states (licence line, link, credits).
