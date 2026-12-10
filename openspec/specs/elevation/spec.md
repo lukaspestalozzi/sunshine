@@ -180,6 +180,13 @@ A coarser pixel that the fallback interpolation of a tile not published at zoom 
 - THEN `#sunshine-headline` shows `Sunshine unknown`
 - AND `#details-altitude` shows `Altitude 500 m`
 
+#### Scenario: A failed neighbouring zoom-13 tile makes the unpublished zoom-14 tile unavailable
+@android @ios @web
+- GIVEN every elevation tile of zoom 14 is answered with HTTP 404
+- AND the elevation tile `13/4276/2895` is answered with HTTP 500
+- AND the app is launched showing 46.55131° N, 7.92114° E at map zoom 12
+- THEN `#sunshine-headline` shows `Sunshine unknown`
+
 ### Requirement: ELEV-4 Zooms not published – zoom 12 or coarser
 A 404 at zoom 12 or coarser MUST mean that there is no elevation data there (e.g. open sea): the tile is unavailable, also for rays over it (HOR-6).
 
@@ -503,6 +510,7 @@ DEM tiles MUST be requested only as NET-4 specifies, with no prefetching around 
 - GIVEN the app is launched showing Interlaken at map zoom 12
 - WHEN 60 s pass
 - THEN no elevation tile requests have been sent between 2 s and 61 s
+- AND at most 9 different elevation tiles of zoom 12 have been sent
 
 #### Scenario: Held tiles of the previous location do not delay the new altitude
 @android @ios @web

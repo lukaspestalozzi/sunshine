@@ -353,7 +353,7 @@ For at least 99.5 % of the cells at map zoom 12 or more, and for at least 99 % o
   | First-run hint   | dismissed |
 - AND the app is launched showing Interlaken at map zoom 12
 - WHEN the user taps `#overlay-option-sun-shade`
-- THEN the overlay shows unknown around the crosshair
+- THEN the overlay shows unknown around (-16, -16) pt from the crosshair
 - AND `#sun-state` shows `Unknown`
 
 ### Requirement: SHADE-6 Agreement with the point's sunshine – the crosshair
@@ -791,7 +791,7 @@ Until the visible area's own overlay of the selected time is shown, the map MAY 
   | First-run hint   | dismissed |
 - AND the app is launched showing 46.55886° N, 7.91016° E at map zoom 12
 - AND the user taps `#overlay-option-sun-shade`
-- WHEN the user selects the time 12:00
+- WHEN the user selects the time 08:20
 - THEN the overlay shows shade in the whole visible area
 - AND `#overlay-notice` shows `Computing sun and shade …`
 - WHEN the elevation tile `11/1069/724` is answered normally again
@@ -956,6 +956,20 @@ Only the day of the selected date and the visible area MUST be computed. A day's
 - WHEN the user taps `#overlay-option-sun-shade`
 - THEN `#tape-progress` shows `100 %`
 - AND at most 60 different elevation tiles of zoom 14 have been sent
+
+#### Scenario: Switching the overlay off stops its day
+@android @ios @web
+- GIVEN every elevation tile is answered after 2 s
+- AND the stored settings are:
+  | setting          | value     |
+  | Shade resolution | Fast      |
+  | First-run hint   | dismissed |
+- AND the app is launched showing Interlaken at map zoom 12
+- AND 60 s pass
+- WHEN the user taps `#overlay-option-sun-shade`
+- AND the user taps `#overlay-option-off`
+- AND 60 s pass
+- THEN no elevation tile requests have been sent between 62 s and 121 s
 
 ### Requirement: SHADE-12 The whole day in the background – leaving the app
 Leaving the app MUST NOT discard computed steps. The computation continues in the background as far as the platform allows, and on return it MUST resume with the steps not computed yet (AND-8, IOS-7, WEB-8).
