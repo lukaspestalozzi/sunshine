@@ -269,3 +269,17 @@ rare gap). Findings are checked by an agent with a fresh context before the repo
 
 ### Scenario conflicts with the spec found in CI (PROJ-2; orchestrator)
 - STEPS 6.2 and NET-5 against 4 scenarios: test-ids "The badge exposes the state that its text shows", map-screen-layout "The headline stays beside the badge while the state changes from computing to sun" and "The badge keeps its bounds while the state changes from computing to sun", accessibility-and-language "The strip's progress and the state badge are not announced when they change". Each holds every elevation tile (step 10), answers the held requests once (step 13) and expects `Sun`. STEPS 6.2: an answer rule "applies … to the requests sent from then on", so requests sent after step 13 are held again; NET-5 allows 5 elevation requests in progress, and a horizon reads 11–45 tiles (PERF-18), loaded as its rays reach them. No correct app can finish the horizon after one step 13: the badge stays `…` (computed: `…`; expected: `Sun`). Found by web-time-panel, checked by the orchestrator.
+
+### web-time-panel (time selection, sun panel, altitude, horizon and sun periods wiring, headline, sun line, engine worker, DEM bytes; 457 of 467 scenarios of its tags on its branch, the rest the overlay's, web-map's `#map` ring and the step-13 conflict)
+- G3 STEPS 4.3, HOR-8, TIME-15: an injected horizon "reads no terrain", yet "With the ground height unknown every step that is not night is unknown" injects one and expects unknown when every tile fails. Reading: the injected profile replaces the tracing; its ground is the altitude's (zoom 12), so HOR-8 still applies and no tile is read for that horizon.
+- D42 TIME-9, UI-47: the tape (strip, ticks, hour labels) is drawn on one canvas.
+- D43 TIME-10: a tap is a touch within 10 pt and 500 ms of real time; fling thresholds.
+- D44 PSUN-10, SUN-6, SUN-9: while any gesture, fling or animation moves the camera, the location's values wait for its rest.
+- D45 UI-18, UI-46: each detail cell is one element for assistive technology.
+- D46 TIME-5: the date field offers 1900-01-01 to 2199-12-31 (TIME-5: at least 2000–2100).
+- D47 TIME-12, UI-46: the tape's control is a read-only text field with the role `slider`.
+- D48 UI-51: a badge without an outline paints its fill 1 pt beyond its box.
+- D49 DEBUG-4, DEBUG-5, WEB-20: `Horizon` is the worker's real time of the job, `tiles` its time waiting for tiles.
+- D50 UI-38, C.7: `Now` has 10 pt corners (C.7), not a pill's: Chromium drew the pill's arc one pixel differently between two focusings.
+- Fixed after the first full CI run: a zoom about the centre no longer starts a horizon (locations compared within 1e-9°, the projection's rounding); a reader no longer joins an abandoned elevation load (the altitude stayed `…`); the tape's focus ring is no longer clipped by the panel.
+- Open: the `#map` focus ring is drawn inside the map's bottom edge, under the docked panel (WEB-11 scenario); the debug `Memory` line counted only held compressed bytes (0 MiB after 89 tiles), sent back to include the workers' decoded tiles.
