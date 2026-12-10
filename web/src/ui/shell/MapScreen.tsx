@@ -12,13 +12,15 @@
  */
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { useApp } from '../context';
+import { DebugBox } from '../debug/DebugBox';
 import { MapView } from '../map/MapView';
+import { SearchPill } from '../search/SearchPill';
 import { LayoutController } from './layout-controller';
 import './map-screen.css';
 import { SunPanel } from '../panel/SunPanel';
 import { SunLine } from '../sun-line/SunLine';
-import { DebugBox, LocationButton, OverlayToggle, StatusCard } from './placeholders';
-import { MapNotice, SearchPill, SettingsButton } from './SearchPill';
+import { LocationButton, OverlayToggle, StatusCard } from './placeholders';
+import { MapNotice, SettingsButton } from './SearchPill';
 import { AttributionButton, AttributionCard, FirstRunHint } from './TopCard';
 
 function TopCard() {

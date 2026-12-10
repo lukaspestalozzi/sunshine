@@ -291,27 +291,6 @@
   background: repeating-linear-gradient(-45deg, var(--hatch) 0 1.4px, var(--fog) 1.4px 5.66px);
 }
 
-/* --- the debug box (UI-21): placeholder ---------------------------------------------------------- */
-
-.debug-box {
-  width: fit-content;
-  max-width: 100%;
-  overflow: hidden;
-  margin: 0;
-  padding: 6px 8px;
-  border-radius: 10px;
-  background: var(--paper);
-  color: var(--ink);
-  font-family: var(--font-debug);
-  font-size: 0.75rem;
-  line-height: 1.3334;
-  box-shadow: var(--floating-shadow);
-}
-
-.debug-box > * {
-  display: block;
-}
-
 /* --- the bottom: the panel with the buttons above it (UI-14, UI-17, UI-18) ----------------------- */
 
 .panel-slot {

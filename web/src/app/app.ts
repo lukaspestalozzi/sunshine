@@ -7,6 +7,8 @@ import { computed, signal } from '@preact/signals';
 import type { ReadonlySignal, Signal } from '@preact/signals';
 import type { Settings } from '../core/settings/schema';
 import type { Ports } from '../ports';
+import type { DebugRecords } from '../services/debug/records';
+import { createDebugRecords } from '../services/debug/records';
 import type { NetworkService } from '../services/net/network';
 import { createNetworkService } from '../services/net/network';
 import { openSettingsStore } from '../services/storage/settings-store';
@@ -14,6 +16,7 @@ import type { TopCard } from './attribution';
 import { createTopCard } from './attribution';
 import type { CameraView } from './camera';
 import { startView, storedView } from './camera';
+import { keepScreenOn } from './keep-screen-on';
 import type { MapState } from './map';
 import { createMapState } from './map';
 import type { Navigation } from './navigation';
@@ -32,6 +35,8 @@ import { packagedWebpDecoder } from '../services/tiles/webp-decoder';
 import type { WorkerHost } from '../services/workers/host';
 import { createWorkerHost } from '../services/workers/host';
 import { startEngineWorker } from '../services/workers/start';
+import type { SearchFeature } from './search';
+import { createSearchFeature } from './search';
 
 export type OverlaySelection = 'off' | 'sun-shade';
 
@@ -75,6 +80,10 @@ export interface App {
   readonly dem: DemBytes;
   /** Engine worker F (architecture section 6): the crosshair's horizon, the selected time's overlay. */
   readonly engineF: WorkerHost;
+  /** DEBUG-3: the latest value of each debug line, recorded where it arises. */
+  readonly debug: DebugRecords;
+  /** 3.10: saved places, the Search page's sessions and choosing a result. */
+  readonly search: SearchFeature;
 }
 
 export function createApp(ports: Ports): App {
@@ -106,6 +115,13 @@ export function createApp(ports: Ports): App {
   navigation.onLeaveMap(keepLastView);
   ports.visibility.onChange((isVisible) => {
     if (!isVisible && navigation.stack.peek().length === 0) keepLastView();
+  });
+
+  // SET-7: the wake lock while the switch is on, the map screen is in front and the page is visible.
+  keepScreenOn({
+    wakeLock: ports.wakeLock,
+    work: ports.work,
+    wanted: computed(() => settings.value.keepScreenOn && navigation.stack.value.length === 0 && visible.value),
   });
 
   const topCard = createTopCard({
@@ -157,6 +173,16 @@ export function createApp(ports: Ports): App {
     probe: ports.probe,
   });
 
+  const search = createSearchFeature({
+    clock: ports.clock,
+    places: ports.storage.places,
+    network,
+    settings,
+    online,
+    map,
+    navigation,
+  });
+
   return {
     ports,
     launchedAt: ports.clock.now(),
@@ -180,5 +206,7 @@ export function createApp(ports: Ports): App {
     sunShadeDay,
     dem,
     engineF,
+    debug: createDebugRecords(),
+    search,
   };
 }

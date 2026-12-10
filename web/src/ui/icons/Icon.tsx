@@ -5,6 +5,7 @@
  */
 import arrowBack from '@material-symbols/svg-400/rounded/arrow_back.svg?raw';
 import chevronRight from '@material-symbols/svg-400/rounded/chevron_right.svg?raw';
+import close from '@material-symbols/svg-400/rounded/close.svg?raw';
 import info from '@material-symbols/svg-400/rounded/info.svg?raw';
 import keyboardArrowDown from '@material-symbols/svg-400/rounded/keyboard_arrow_down.svg?raw';
 import keyboardArrowUp from '@material-symbols/svg-400/rounded/keyboard_arrow_up.svg?raw';
@@ -16,6 +17,7 @@ import settings from '@material-symbols/svg-400/rounded/settings.svg?raw';
 const SYMBOLS = {
   arrow_back: arrowBack,
   chevron_right: chevronRight,
+  close,
   info,
   keyboard_arrow_down: keyboardArrowDown,
   keyboard_arrow_up: keyboardArrowUp,
