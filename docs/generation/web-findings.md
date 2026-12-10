@@ -183,3 +183,10 @@ rare gap). Findings are checked by an agent with a fresh context before the repo
 - G AND-9/UI-2 (Android back on the Search page) reclassified D: UI-2 says back and the back arrow do the same on every page.
 - New D: UI-50/MAP-14/ABOUT-1 card after `Sun & shade` hides an undismissed hint before any gesture (not pinned); UI-14/UI-18/UI-47 text breaks depend on chosen type sizes (only whole, uncut text checked); UI-30/OFF-22 order of storage lines not stated.
 - Residual risks: crosshair centre pixel at device pixel ratio 1; UI-17 short-right-column and UI-4 distance scenarios discriminate weakly.
+
+### elevation, terrain-horizon, sunshine-at-a-point, sun-and-shade-overlay (checker)
+- 6 defects fixed: 3 a correct app would fail (PSUN-7 unknown row now 309.75°–310.25° for DOM-20's ±0.2°; SHADE-11 reselected time 08:20; SHADE-6 hatch square moved clear of crosshair and sun line), 3 a wrong app would pass (new SHADE-12 stop scenario; new ELEV-4 coarser-tile scenario; ELEV-8 at most 9 zoom-12 tiles at launch).
+- No writer C/G in these files; the two "tight" margins verified safe.
+- D MAP-5/STEPS 4.3: several terrain scenarios presume the crosshair lands exactly on the stored position (ELEV-6 at 0.02 px from a tile border, B.6's 5 m ground disc); kept on the reading that an app restores the stored view exactly (the web implementation stores and restores the exact camera). Injected horizons: STEPS widened (completion agent).
+- D SHADE-11: whether a partly computed overlay of the selected time may be shown is not stated; scenarios no longer depend on it.
+- Untested: PSUN-6 omission of periods under 1 min (needs an extra case); SHADE-14 continuity across the seam of reused and new cells.
