@@ -87,3 +87,69 @@ export async function agreementShare(
   }
   return { cells: n, agreeing, percent: n === 0 ? 100 : (100 * agreeing) / n };
 }
+
+/** A cell to compare (DEBUG-7): its sample point, its state, and the sun its area used. */
+export interface CellToCheck {
+  readonly lat: number;
+  readonly lon: number;
+  /** CELL_SUN, CELL_SHADE or CELL_UNKNOWN. */
+  readonly state: number;
+  readonly sun: SunDirection;
+}
+
+export interface CheckOutcome {
+  /** The cells compared: those whose horizon profile could be computed (HOR-8). */
+  readonly cells: number;
+  readonly agreeing: number;
+}
+
+/**
+ * DEBUG-7: compares each cell with the point sunshine at its sample point with its own sun, by the
+ * point tracer at the two grid azimuths around that sun's azimuth (B.7). A cell whose eye has no
+ * ground height has no horizon profile (HOR-8) and is skipped.
+ */
+export async function checkCells(
+  field: HeightField,
+  cells: readonly CellToCheck[],
+  signal?: AbortSignal,
+): Promise<CheckOutcome> {
+  if (field.tiled) {
+    const tiles = new Set<number>();
+    for (const c of cells) {
+      const p = globalPixel(c.lat, c.lon, EYE_ZOOM, field.tileSize);
+      addTilesOfPixelBox(tiles, EYE_ZOOM, field.tileSize, p.x, p.x, p.y, p.y);
+    }
+    await field.load(EYE_ZOOM, tiles, signal);
+  }
+  const eyeSampler = field.sampler(EYE_ZOOM);
+  const observers: Observer[] = [];
+  const checked: CellToCheck[] = [];
+  const rays: Ray[] = [];
+  const firstRay: number[] = [];
+  for (const c of cells) {
+    const p = globalPixel(c.lat, c.lon, EYE_ZOOM, field.tileSize);
+    const ground = eyeSampler.at(p.x, p.y);
+    if (Number.isNaN(ground)) continue;
+    const o = observers.length;
+    observers.push({ lat: c.lat, lon: c.lon, eyeM: ground + EYE_ABOVE_GROUND_M, boundM: heightBound(c.lat, c.lon) });
+    checked.push(c);
+    firstRay.push(rays.length);
+    const { i0, i1, f } = gridPosition(c.sun.azimuthDeg);
+    rays.push({ observer: o, azimuthDeg: i0 * AZIMUTH_STEP_DEG });
+    if (f !== 0) rays.push({ observer: o, azimuthDeg: i1 * AZIMUTH_STEP_DEG });
+  }
+  const outcome = await traceRays(field, observers, rays, signal);
+  let agreeing = 0;
+  checked.forEach((c, o) => {
+    const observer = observers[o] as Observer;
+    const value = (r: number): HorizonValue =>
+      rayValue(outcome.maxSlope[r] as number, outcome.gapM[r] as number, observer.eyeM, observer.boundM);
+    const { f } = gridPosition(c.sun.azimuthDeg);
+    const r = firstRay[o] as number;
+    const horizon = f === 0 ? value(r) : between(value(r), value(r + 1), f);
+    const point = sunshineOf(horizon, c.sun.upperEdgeDeg);
+    const cell: Sunshine = c.state === CELL_SUN ? 'sun' : c.state === CELL_SHADE ? 'shade' : 'unknown';
+    if (point === cell) agreeing++;
+  });
+  return { cells: checked.length, agreeing };
+}

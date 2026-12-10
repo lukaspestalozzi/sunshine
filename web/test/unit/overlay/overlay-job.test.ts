@@ -49,4 +49,31 @@ describe('the overlay step job', () => {
     expect((day.value as OverlayStepValue).nightOnly).toBe(false);
     expect(yields.n).toBeGreaterThan(5);
   });
+
+  it('times its own work without the waits for tiles (DEBUG-4)', async () => {
+    let clock = 0;
+    const real = createEngine({ heights: plain });
+    const handler = overlayStepHandler(
+      (job) => ({
+        ...real,
+        async overlayStep(request, signal, pause) {
+          clock += 5;
+          await job.tiles([]);
+          clock += 5;
+          return real.overlayStep(request, signal, pause);
+        },
+      }),
+      () => clock,
+    );
+    const waiting: JobContext = {
+      ...ctx({ n: 0 }),
+      tiles: () => {
+        clock += 1000;
+        return Promise.resolve([]);
+      },
+    };
+    const view = { lat: 46.6863, lon: 7.8632, zoom: 12, widthPt: 100, heightPt: 100 };
+    const out = await handler({ view, cellPt: 4, sun: { azimuthDeg: 180, upperEdgeDeg: -10 }, covered: [] }, waiting);
+    expect((out.value as OverlayStepValue).computeMs).toBe(10);
+  });
 });

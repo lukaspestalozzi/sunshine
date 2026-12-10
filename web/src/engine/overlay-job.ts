@@ -1,15 +1,18 @@
 /**
- * The engine workers' `Sun & shade` step job (SHADE-1 to SHADE-5, SHADE-14; architecture section
- * 6): one step of a day over its visible area, without the cells that reused layers cover, as
- * packed states (C.3) transferred to the main thread's day manager.
+ * The engine workers' `Sun & shade` jobs (architecture section 6): one step of a day over its
+ * visible area, without the cells that reused layers cover, as packed states (C.3) transferred to
+ * the main thread's day manager (SHADE-1 to SHADE-5, SHADE-14); and the agreement check of chosen
+ * cells of a shown step (DEBUG-7).
  */
 import type { GeoRect, MapView } from '../core/geo';
+import type { CellToCheck, CheckOutcome } from '../core/overlay/agreement';
 import { packStates } from '../core/overlay/packed';
 import type { SunDirection } from '../core/sunshine/state';
 import type { Engine } from './engine';
 import type { JobContext, JobHandler } from './protocol';
 
 export const OVERLAY_STEP_JOB = 'overlay-step';
+export const OVERLAY_CHECK_JOB = 'overlay-check';
 
 export interface OverlayStepArgs {
   readonly view: MapView;
@@ -23,6 +26,12 @@ export interface OverlayStepValue {
   readonly packed: Uint8Array;
   readonly cellCount: number;
   readonly nightOnly: boolean;
+  /** DEBUG-4 `Grid`: the job's own work, ms, without the waits for tiles. */
+  readonly computeMs: number;
+}
+
+export interface OverlayCheckArgs {
+  readonly cells: readonly CellToCheck[];
 }
 
 /** Architecture section 6: a worker takes its messages after about this much compute, ms. */
@@ -35,6 +44,21 @@ const SLICE_MS = 8;
 export function overlayStepHandler(engineOf: (ctx: JobContext) => Engine, now: () => number): JobHandler {
   return async (args, ctx) => {
     const { view, cellPt, sun, covered } = args as OverlayStepArgs;
+    const started = now();
+    let waited = 0;
+    // The tile batches are waits for the network, not the job's work (DEBUG-4).
+    const timed: JobContext = {
+      signal: ctx.signal,
+      yield: () => ctx.yield(),
+      tiles: async (keys) => {
+        const from = now();
+        try {
+          return await ctx.tiles(keys);
+        } finally {
+          waited += now() - from;
+        }
+      },
+    };
     let sliceStart = now();
     const pause = (): Promise<void> | undefined => {
       if (now() - sliceStart < SLICE_MS) return undefined;
@@ -42,9 +66,23 @@ export function overlayStepHandler(engineOf: (ctx: JobContext) => Engine, now: (
         sliceStart = now();
       });
     };
-    const grid = await engineOf(ctx).overlayStep({ view, cellPt, sun, covered }, ctx.signal, pause);
+    const grid = await engineOf(timed).overlayStep({ view, cellPt, sun, covered }, ctx.signal, pause);
     const packed = packStates(grid.states);
-    const value: OverlayStepValue = { packed, cellCount: grid.states.length, nightOnly: grid.nightOnly };
+    const value: OverlayStepValue = {
+      packed,
+      cellCount: grid.states.length,
+      nightOnly: grid.nightOnly,
+      computeMs: now() - started - waited,
+    };
     return { value, transfer: [packed.buffer] };
+  };
+}
+
+/** DEBUG-7's check of chosen cells, on the engine that `engineOf` gives for the job. */
+export function overlayCheckHandler(engineOf: (ctx: JobContext) => Engine): JobHandler {
+  return async (args, ctx) => {
+    const { cells } = args as OverlayCheckArgs;
+    const value: CheckOutcome = await engineOf(ctx).checkCells(cells, ctx.signal);
+    return { value };
   };
 }

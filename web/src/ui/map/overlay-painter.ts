@@ -10,6 +10,7 @@ import type { LayerPainter, MapSize } from '../../app/map';
 import { mercatorX, mercatorY } from '../../core/geo';
 import { LayoutCache, renderStep } from '../../core/overlay/image';
 import type { ShownOverlay } from '../../services/overlay/day-manager';
+import { realNow } from '../motion';
 
 /** Where a picture made for `area` lies in a frame of `view`, in pt from the frame's top-left. */
 export function placement(
@@ -26,21 +27,25 @@ export function placement(
   return { x, y, width: width * scale, height: height * scale };
 }
 
+/** `pictureMade` learns how long each picture took to make (DEBUG-4 `image`). */
 export function createOverlayPainter(
   shown: () => ShownOverlay | undefined,
   createCanvas: (width: number, height: number) => HTMLCanvasElement,
+  pictureMade: (result: ShownOverlay['result'], ms: number) => void = () => undefined,
 ): LayerPainter {
   const layouts = new LayoutCache();
   let picture: { readonly of: ShownOverlay['result']; readonly canvas: HTMLCanvasElement } | undefined;
 
   const pictureOf = (s: ShownOverlay): HTMLCanvasElement | undefined => {
     if (picture?.of === s.result) return picture.canvas;
+    const started = realNow();
     const image = renderStep(s.view, s.result, layouts);
     const canvas = createCanvas(image.width, image.height);
     const ctx = canvas.getContext('2d');
     if (ctx === null) return undefined;
     ctx.putImageData(new ImageData(image.rgba, image.width, image.height), 0, 0);
     picture = { of: s.result, canvas };
+    pictureMade(s.result, realNow() - started);
     return canvas;
   };
 

@@ -50,7 +50,8 @@ src/core/        pure: imports only core/; no globals but Math, Intl (explicit z
                  (upper hull of g = h − c·s² and its tangents), step (one instant: plan, tiles, height bounds,
                  SHADE-5 night, upwind cut, bands, sweep), agreement (the SHADE-6 check by the point tracer),
                  packed (2-bit states), image (a step's north-up Mercator RGBA picture from its layers), day
-                 (a day's steps and results, kept days, SHADE-14 reuse: which kept days, which layers)
+                 (a day's steps and results, kept days, SHADE-14 reuse: which kept days, which layers), check
+                 (DEBUG-7: the cells of a shown step to compare, at random over its area)
   search/        normalize (SRCH-8/18), photon (SRCH-11), entries (SRCH-12..17), saved-index (SRCH-19), fit-zoom
   settings/      schema (SET-5 table, SET-19 validation, DOM-14 last view), codec (the stored document), labels
                  (the Settings page's labels and values, also the seed rows of step 33)
@@ -81,7 +82,8 @@ src/app/         state (signals) and controllers: app.ts (the launch's state, UI
                  MAP-5, overlay painter slot),
                  attribution (the top card: MAP-14, ABOUT-1, UI-50), altitude (ELEV-7/11), horizon (HOR-10,
                  4 profiles), sun-shade (the day manager fed by the app's signals: toggle, camera at rest,
-                 map size, selected time, resolution, network), notices
+                 map size, selected time, resolution, network; its debug values), agreement-check (DEBUG-7:
+                 when a shown step is checked, abandoned, reported), notices
 src/ui/          App.tsx (map screen and page stack), scheduling (Preact effects as work), shell/ (map screen and
                  its slots, layout-controller, search pill, top card, placeholders of other features' parts),
                  map/ (MapView, tile-grid, renderer, gestures, interaction: wheel and keys, overlay-painter: the
@@ -478,7 +480,17 @@ Per step (C.3's convex-hull directional sweep, `core/overlay/step.ts`):
   measured below).
 
 The agreement check (`core/overlay/agreement.ts`, DEBUG-7, B.7) traces, per cell, the two grid
-azimuths around the sun's azimuth with the point tracer and interpolates them as DOM-25 says.
+azimuths around the sun's azimuth with the point tracer and interpolates them as DOM-25 says. In
+the app (`app/agreement-check.ts`) it checks each shown step once the notice is gone: 64 cells
+drawn at random over the area as the picture shows it (each with its own layer's sun, SHADE-2), on
+worker B ahead of the day's next step; a cell whose eye has no ground (HOR-8) is skipped. An
+abandoned check (its step no longer shown, the switch off) is never reported, and the step is
+checked when it is shown again.
+
+DEBUG-4's `Grid` is the selected time's step job's own work in the worker, without the waits for
+tile batches; `image` the time to make its picture on the main thread. `Day` is the real time
+during which some step of the day was being computed, from its first job to its last, without the
+time it was stopped (a camera move, another day).
 
 **Measured inner loop:** V8 (Node 22.23.5), bilinear sample + hull step + tangent, 24–36 ns per
 sample (min–median, 7 runs of 3.15 M samples) on the VM; ≈ 50 ns planned with tiles and gaps.
@@ -511,6 +523,7 @@ loaded it, load average 5–8; tiles from `spec/testdata/`, medians):
 | PERF-7 `Normal`, zoom 12, 4 instants per place (12:00, 15:00, 16:15 Dec 21; 7:30 Jun 21) | Lauterbrunnen 147–253 ms, Interlaken 157–267 ms | ≤ 500 ms |
 | PERF-7 `Normal`, zoom 11 (unpinned tiles count as unavailable) | 128–274 ms | ≤ 500 ms |
 | PERF-7 night step | 8–11 ms alone (10–32 ms beside the case suite) | ≤ 20 ms |
+| PERF-10 day after a half-screen pan east / fresh day, flat terrain, Lauterbrunnen Dec 21, every step | 0.60 of the time (0.71 of the samples) | ≤ 0.70 |
 | PERF-9 `Normal` day, tiles read and decoded on first use | Lauterbrunnen Dec 21 25 s (111 swept steps of 210 ms, 177 night steps), Interlaken Dec 21 28 s, Lauterbrunnen Jun 21 44 s (199 swept) | ≤ 110 s |
 | PERF-18 altitude and horizon tiles, with HOR-5's early stop | Interlaken 39, Lauterbrunnen 11; every Alpine point set 11–45 (Rattenberg 45, Kleine Scheidegg 36); Rjukan 40 | ≤ 53 |
 | PERF-18 overlay tiles, zoom 12, every step of both reference days | 34–65, the most in twilight | ≤ 70 |

@@ -8,7 +8,7 @@ import { DEFAULT_SETTINGS, type Settings } from '../../../src/core/settings/sche
 import { CELL_SHADE } from '../../../src/core/overlay/step';
 import { sunPosition } from '../../../src/core/sun';
 import { parseIsoDate, resolveWallTime } from '../../../src/core/time';
-import type { StepJob } from '../../../src/services/overlay/day-manager';
+import type { StepJob, StepOutcome } from '../../../src/services/overlay/day-manager';
 import { placement } from '../../../src/ui/map/overlay-painter';
 
 const ZONE = 'Europe/Zurich';
@@ -35,19 +35,25 @@ function world() {
     env: {
       sun: (t: number, lat: number, lon: number) => sunPosition(t, lat, lon),
       compute: (job: StepJob, _lane: unknown, abort: AbortSignal) =>
-        new Promise<{ packed: Uint8Array; cellCount: number; nightOnly: boolean } | undefined>((resolve) => {
+        new Promise<StepOutcome | undefined>((resolve) => {
           const entry = {
             job,
             signal: abort,
             resolve: () => {
               jobs.splice(jobs.indexOf(entry), 1);
-              resolve({ packed: packStates(new Uint8Array(4).fill(CELL_SHADE)), cellCount: 4, nightOnly: true });
+              resolve({
+                packed: packStates(new Uint8Array(4).fill(CELL_SHADE)),
+                cellCount: 4,
+                nightOnly: true,
+                computeMs: 12,
+              });
             },
           };
           jobs.push(entry);
           abort.addEventListener('abort', () => resolve(undefined));
         }),
     },
+    check: () => Promise.resolve({ cells: 50, agreeing: 50 }),
   };
   const sunShade = createSunShade(deps);
   const live = () => jobs.filter((j) => !j.signal.aborted);
@@ -69,7 +75,14 @@ describe('the Sun & shade feature in the app', () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(w.sunShade.notice.value).toBeUndefined();
-    expect(w.sunShade.state.value.shown?.result.at).toBe(at(2));
+    const shown = w.sunShade.state.value.shown;
+    expect(shown?.result.at).toBe(at(2));
+    // DEBUG-4 `Grid`, its image once the map has drawn it; DEBUG-6 `Cache`.
+    expect(w.sunShade.grid.value).toEqual({ gridMs: 12, imageMs: undefined });
+    w.sunShade.pictureMade(shown?.result as never, 3);
+    expect(w.sunShade.grid.value).toEqual({ gridMs: 12, imageMs: 3 });
+    expect(w.sunShade.cache.value.days).toBe(1);
+    expect(w.sunShade.cache.value.bytes).toBeGreaterThan(0);
     // Custom resolution: SET-11's cell and step make a new day.
     w.deps.settings.value = { ...DEFAULT_SETTINGS, shadeResolution: 'Custom', customCellPt: 3, customStepMin: 20 };
     expect(w.sunShade.state.value.day?.spec).toMatchObject({ cellPt: 3, stepMinutes: 20 });

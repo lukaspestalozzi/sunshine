@@ -17,7 +17,9 @@ import {
   type OverlayNotice,
   type OverlayState,
 } from '../services/overlay/day-manager';
-import type { KeptDays } from '../core/overlay/day';
+import type { CellToCheck, CheckOutcome } from '../core/overlay/agreement';
+import type { KeptDays, StepResult } from '../core/overlay/day';
+import { type AgreementLine, createAgreementCheck } from './agreement-check';
 import type { CameraView } from './camera';
 import type { MapSize } from './map';
 
@@ -37,6 +39,21 @@ export interface SunShadeDeps {
   readonly selected: ReadonlySignal<Instant>;
   readonly env: DayManagerEnv;
   readonly kept?: KeptDays;
+  /** DEBUG-7: compares chosen cells with the point tracer (engine worker B in the app). */
+  readonly check: (cells: readonly CellToCheck[], signal: AbortSignal) => Promise<CheckOutcome | undefined>;
+}
+
+/** DEBUG-4 `Grid <t>, image <t>`: the last step computed for the selected time and its picture. */
+export interface GridLine {
+  readonly gridMs: number;
+  /** Until the map has drawn its picture: undefined. */
+  readonly imageMs: number | undefined;
+}
+
+/** DEBUG-6 `Cache`: the kept days and the memory of their packed states. */
+export interface CacheLine {
+  readonly days: number;
+  readonly bytes: number;
 }
 
 export interface SunShade {
@@ -44,6 +61,14 @@ export interface SunShade {
   readonly state: ReadonlySignal<OverlayState>;
   /** SHADE-7, SHADE-11: the status card's notice. */
   readonly notice: ReadonlySignal<OverlayNotice | undefined>;
+  /** DEBUG-4 `Grid`. */
+  readonly grid: ReadonlySignal<GridLine | undefined>;
+  /** DEBUG-6 `Cache`. */
+  readonly cache: ReadonlySignal<CacheLine>;
+  /** DEBUG-7. */
+  readonly agreement: ReadonlySignal<AgreementLine>;
+  /** The map drew the picture of a step; `ms` the time it took to make (DEBUG-4 `image`). */
+  pictureMade(result: StepResult, ms: number): void;
   /** Stops following the app's signals and every job. */
   dispose(): void;
 }
@@ -83,10 +108,32 @@ export function createSunShade(deps: SunShadeDeps): SunShade {
       online: deps.online.value,
     });
   });
+  const picture = signal<{ readonly result: StepResult; readonly ms: number } | undefined>(undefined);
+  const agreement = createAgreementCheck({
+    enabled: computed(() => deps.settings.value.debugAgreement),
+    state,
+    sun: (at, lat, lon) => deps.env.sun(at, lat, lon),
+    run: deps.check,
+  });
   return {
     state,
     notice: computed(() => state.value.notice),
+    grid: computed(() => {
+      const last = state.value.lastGrid;
+      if (last === undefined) return undefined;
+      const drawn = picture.value;
+      return { gridMs: last.computeMs, imageMs: drawn?.result === last.result ? drawn.ms : undefined };
+    }),
+    cache: computed(() => {
+      void state.value;
+      return { days: manager.kept.count, bytes: manager.kept.bytes };
+    }),
+    agreement: agreement.line,
+    pictureMade(result, ms) {
+      picture.value = { result, ms };
+    },
     dispose() {
+      agreement.dispose();
       stopFollowing();
       unsubscribe();
       manager.stop();

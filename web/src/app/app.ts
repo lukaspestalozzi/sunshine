@@ -9,7 +9,7 @@ import type { Settings } from '../core/settings/schema';
 import type { Ports } from '../ports';
 import type { NetworkService } from '../services/net/network';
 import { createNetworkService } from '../services/net/network';
-import { waitingOverlayEnv } from '../services/overlay/worker-env';
+import { waitingCheck, waitingOverlayEnv } from '../services/overlay/worker-env';
 import { openSettingsStore } from '../services/storage/settings-store';
 import type { TopCard } from './attribution';
 import { createTopCard } from './attribution';
@@ -114,7 +114,8 @@ export function createApp(ports: Ports): App {
     online,
     zone: timeZone,
     selected,
-    env: waitingOverlayEnv((record) => ports.probe.computation({ kind: 'sun-shade', ...record })),
+    env: waitingOverlayEnv({ computation: (record) => ports.probe.computation({ kind: 'sun-shade', ...record }) }),
+    check: waitingCheck,
   });
   sunShade.state.subscribe(() => map.invalidate());
 

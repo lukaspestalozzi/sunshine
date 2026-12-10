@@ -74,6 +74,8 @@ export interface StepOutcome {
   readonly packed: Uint8Array;
   readonly cellCount: number;
   readonly nightOnly: boolean;
+  /** The job's own work, ms, without the waits for tiles (DEBUG-4 `Grid`). */
+  readonly computeMs?: number;
 }
 
 export type Lane = 'selected' | 'background';
@@ -91,6 +93,23 @@ export interface DayManagerEnv {
   compute(job: StepJob, lane: Lane, signal: AbortSignal): Promise<StepOutcome | undefined>;
   /** For the tests' records of computations (STEPS.md 3.3). */
   computation?(record: ComputationRecord): void;
+  /** Real time, ms, for the durations of DEBUG-4 (not S: work is timed, not waited for). */
+  now?(): number;
+}
+
+/** DEBUG-4 `Grid`: the last step computed for the selected time. */
+export interface GridTiming {
+  readonly result: StepResult;
+  readonly computeMs: number;
+}
+
+/** DEBUG-4 `Day`: the last day computed to its end. */
+export interface DayTiming {
+  readonly steps: number;
+  /** Its overlay night steps (SHADE-5). */
+  readonly night: number;
+  /** The time some step of it was being computed, ms. */
+  readonly ms: number;
 }
 
 export interface ShownOverlay {
@@ -108,6 +127,8 @@ export interface OverlayState {
   readonly day: OverlayDay | undefined;
   readonly shown: ShownOverlay | undefined;
   readonly notice: OverlayNotice | undefined;
+  readonly lastGrid: GridTiming | undefined;
+  readonly lastDay: DayTiming | undefined;
 }
 
 interface Job {
@@ -133,6 +154,10 @@ export class OverlayDayManager {
   private readonly listeners = new Set<() => void>();
   private nextId = 1;
   private wasOnline = true;
+  /** Per day: the time its jobs ran, and since when one runs now. */
+  private readonly busy = new WeakMap<OverlayDay, { ms: number; since: number | undefined }>();
+  private lastGrid: GridTiming | undefined;
+  private lastDay: DayTiming | undefined;
 
   constructor(
     private readonly env: DayManagerEnv,
@@ -146,7 +171,13 @@ export class OverlayDayManager {
 
   get state(): OverlayState {
     const inputs = this.inputs;
-    return { day: this.current, shown: this.shown, notice: inputs === undefined ? undefined : this.noticeOf(inputs) };
+    return {
+      day: this.current,
+      shown: this.shown,
+      notice: inputs === undefined ? undefined : this.noticeOf(inputs),
+      lastGrid: this.lastGrid,
+      lastDay: this.lastDay,
+    };
   }
 
   /** Takes the app's current inputs; call it whenever one of them changes. */
@@ -255,6 +286,7 @@ export class OverlayDayManager {
     const reused = reusedLayers(this.sources.get(day) ?? [], step, area, inputs.online);
     const job: Job = { day, step, lane, controller: new AbortController(), id: this.nextId++ };
     this.jobs.set(lane, job);
+    this.busyStart(day);
     this.env.computation?.({ event: 'start', id: job.id, day: day.key, step: at });
     const covered = reused.map((l) => l.clip);
     void this.env
@@ -262,6 +294,7 @@ export class OverlayDayManager {
       .then((outcome) => {
         if (this.jobs.get(lane) !== job) return;
         this.jobs.delete(lane);
+        this.busyEnd(day);
         if (outcome === undefined || job.controller.signal.aborted) {
           this.env.computation?.({ event: 'abandon', id: job.id, day: day.key, step: at });
           if (!job.controller.signal.aborted) {
@@ -271,7 +304,10 @@ export class OverlayDayManager {
           }
         } else {
           this.env.computation?.({ event: 'end', id: job.id, day: day.key, step: at });
-          day.set(step, resultOf(day, step, sun, reused, outcome));
+          const result = resultOf(day, step, sun, reused, outcome);
+          day.set(step, result);
+          if (lane === 'selected') this.lastGrid = { result, computeMs: outcome.computeMs ?? 0 };
+          if (day.complete) this.dayDone(day);
           this.kept.trim(this.current?.key);
         }
         if (this.current === day) this.schedule();
@@ -279,10 +315,31 @@ export class OverlayDayManager {
       });
   }
 
+  private busyStart(day: OverlayDay): void {
+    let b = this.busy.get(day);
+    if (b === undefined) this.busy.set(day, (b = { ms: 0, since: undefined }));
+    b.since ??= this.env.now?.() ?? 0;
+  }
+
+  private busyEnd(day: OverlayDay): void {
+    const b = this.busy.get(day);
+    if (b?.since === undefined) return;
+    for (const job of this.jobs.values()) if (job.day === day) return;
+    b.ms += (this.env.now?.() ?? 0) - b.since;
+    b.since = undefined;
+  }
+
+  private dayDone(day: OverlayDay): void {
+    const { lat, lon } = day.spec.view;
+    const night = day.steps.filter((t) => isOverlayNightStep(this.env.sun(t, lat, lon).upperEdgeDeg)).length;
+    this.lastDay = { steps: day.stepCount, night, ms: this.busy.get(day)?.ms ?? 0 };
+  }
+
   private abandon(lane: Lane): void {
     const job = this.jobs.get(lane);
     if (job === undefined) return;
     this.jobs.delete(lane);
+    this.busyEnd(job.day);
     job.controller.abort();
     this.env.computation?.({ event: 'abandon', id: job.id, day: job.day.key, step: job.day.steps[job.step] as number });
   }

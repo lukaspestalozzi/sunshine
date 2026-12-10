@@ -23,7 +23,9 @@ interface Pending {
 function world() {
   const pending: Pending[] = [];
   const records: ComputationRecord[] = [];
+  const clock = { ms: 0 };
   const manager = new OverlayDayManager({
+    now: () => clock.ms,
     sun: (at, lat, lon) => sunPosition(at, lat, lon),
     compute: (job, lane, signal) =>
       new Promise((resolve) => {
@@ -39,12 +41,12 @@ function world() {
     const p = live().find((q) => q.lane === lane);
     if (p === undefined) throw new Error(`no ${lane} job`);
     pending.splice(pending.indexOf(p), 1);
-    p.resolve({ packed: packStates(new Uint8Array(4).fill(state)), cellCount: 4, nightOnly: false });
+    p.resolve({ packed: packStates(new Uint8Array(4).fill(state)), cellCount: 4, nightOnly: false, computeMs: 7 });
     await Promise.resolve();
     await Promise.resolve();
     return p.job;
   };
-  return { manager, pending, live, finish, records };
+  return { manager, pending, live, finish, records, clock };
 }
 
 const at = (hour: number, minute = 0, date = '2025-12-21') =>
@@ -201,5 +203,31 @@ describe('the Sun & shade day manager', () => {
     w.manager.update(inputs({ cellPt: 2 }));
     w.manager.update(inputs());
     expect(w.live().map((q) => q.job.at)).toEqual([at(2)]);
+  });
+
+  it('records the last grid of the selected time and the last day computed to its end (DEBUG-4)', async () => {
+    const w = world();
+    w.manager.update(inputs());
+    w.clock.ms = 100;
+    await w.finish('selected');
+    expect(w.manager.state.lastGrid).toMatchObject({ computeMs: 7 });
+    expect(w.manager.state.lastGrid?.result.at).toBe(at(2));
+    expect(w.manager.state.lastDay).toBeUndefined();
+    // A camera move stops the day for 1000 ms of real time, which do not count.
+    w.manager.update(inputs({ resting: false }));
+    w.clock.ms = 1100;
+    w.manager.update(inputs());
+    for (let i = 0; i < 143; i++) {
+      w.clock.ms += 10;
+      await w.finish('background');
+    }
+    const day = w.manager.state.lastDay;
+    expect(day?.steps).toBe(144);
+    expect(day?.ms).toBe(100 + 1430);
+    const night = (w.manager.state.day?.steps ?? []).filter((t) =>
+      isOverlayNightStep(sunPosition(t, VIEW.lat, VIEW.lon).upperEdgeDeg),
+    ).length;
+    expect(day?.night).toBe(night);
+    expect(night).toBeGreaterThan(70);
   });
 });

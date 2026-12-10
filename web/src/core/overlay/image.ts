@@ -176,22 +176,40 @@ export function renderStep(view: MapView, result: StepResult, layouts: LayoutCac
   );
 }
 
+/** A cell of a step at a position: the layer that holds it, its line and index, its state. */
+export interface CellAt {
+  readonly layer: number;
+  readonly layout: CellLayout;
+  readonly l: number;
+  readonly k: number;
+  readonly state: number;
+}
+
 /**
- * The state of the cell at a position (TIME-15: the cell under the crosshair), from the first
- * layer whose area holds it; 0 where no layer computed one.
+ * The cell at a position, from the first layer whose area holds it, as the picture shows it;
+ * undefined where that layer has no cell there.
  */
-export function stateAt(result: StepResult, lat: number, lon: number, layouts: LayoutCache): number {
-  for (const layer of result.layers) {
+export function cellAt(result: StepResult, lat: number, lon: number, layouts: LayoutCache): CellAt | undefined {
+  for (let i = 0; i < result.layers.length; i++) {
+    const layer = result.layers[i] as StepResult['layers'][number];
     const c = layer.clip;
     if (lat < c.south || lat > c.north || lon < c.west || lon > c.east) continue;
     const layout = layouts.of(layer.view, layer.cellPt, layer.sunAzimuthDeg);
     const p = toFrame(layout.frame, lat, lon);
     const l = Math.round(p.v / layout.cellM) - layout.firstLine;
-    if (l < 0 || l >= layout.lineCount) return 0;
+    if (l < 0 || l >= layout.lineCount) return undefined;
     const k = Math.round(p.s / layout.cellM);
     const k0 = layout.kMin[l] as number;
-    if (k < k0 || k > (layout.kMax[l] as number)) return 0;
-    return packedState(layer.packed, (layout.offset[l] as number) + k - k0);
+    if (k < k0 || k > (layout.kMax[l] as number)) return undefined;
+    return { layer: i, layout, l, k, state: packedState(layer.packed, (layout.offset[l] as number) + k - k0) };
   }
-  return 0;
+  return undefined;
+}
+
+/**
+ * The state of the cell at a position (TIME-15: the cell under the crosshair), from the first
+ * layer whose area holds it; 0 where no layer computed one.
+ */
+export function stateAt(result: StepResult, lat: number, lon: number, layouts: LayoutCache): number {
+  return cellAt(result, lat, lon, layouts)?.state ?? 0;
 }

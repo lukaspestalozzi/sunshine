@@ -21,6 +21,7 @@ export function startApp(ports: Ports, root: HTMLElement): AppState | null {
   app.map.overlayPainter.value = createOverlayPainter(
     () => app.sunShade.state.peek().shown,
     (width, height) => Object.assign(document.createElement('canvas'), { width, height }),
+    (result, ms) => app.sunShade.pictureMade(result, ms),
   );
   render(<App app={app} />, root);
   if (ports.probe.active) provideShellHandles(app, root);

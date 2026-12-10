@@ -9,7 +9,13 @@ import type { ElevationService } from '../core/elevation/elevation';
 import { computeProfile, type ProfileOptions } from '../core/horizon/horizon';
 import type { HorizonProfile } from '../core/horizon/profile';
 import { computeOverlayStep, type OverlayGrid, type OverlayRequest } from '../core/overlay/step';
-import { agreementShare, type AgreementResult } from '../core/overlay/agreement';
+import {
+  agreementShare,
+  checkCells,
+  type AgreementResult,
+  type CellToCheck,
+  type CheckOutcome,
+} from '../core/overlay/agreement';
 import type { HeightField } from '../core/ports/height-field';
 import type { SunDirection } from '../core/sunshine/state';
 
@@ -45,6 +51,8 @@ export interface Engine {
    * cell's sun, tracing the two grid azimuths around the sun's azimuth (B.7).
    */
   agreementCells(grid: OverlayGrid, sun: SunDirection, signal?: AbortSignal): Promise<AgreementResult>;
+  /** DEBUG-7: chosen cells of a shown step against the point tracer; cells without a profile skipped. */
+  checkCells(cells: readonly CellToCheck[], signal?: AbortSignal): Promise<CheckOutcome>;
 }
 
 export function createEngine(deps: EngineDeps): Engine {
@@ -62,6 +70,9 @@ export function createEngine(deps: EngineDeps): Engine {
     },
     agreementCells(grid, sun, signal) {
       return agreementShare(field(), grid, sun, signal);
+    },
+    checkCells(cells, signal) {
+      return checkCells(field(), cells, signal);
     },
   };
 }
