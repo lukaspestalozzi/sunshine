@@ -16,3 +16,13 @@ rare gap). Findings are checked by an agent with a fresh context before the repo
 - D LOC-11/13/7 web: positions without a tap when access is already granted assume the browser reports the grant (WEB-13).
 - D LOC-5/LOC-9: a dialog answered with approximate access shows the approximate notice.
 - D LOC-5: no path found to the "centring when ready" branch; no scenario pins it.
+
+### domain-sun-and-formats (DOM-20 to DOM-35)
+- C DOM-31 vs SET-5/SET-15: DOM-31 gives durations in ms, s, min, h only; `Reuse searches for` options are `1 hour`, `1 day`, `7 days`, `30 days`, `365 days`. Reading: texts in backticks are shown as written; DOM-31 applies where the spec gives no text. No scenario pins it.
+- D DOM-23 example: no instant given at which the upper edge is −0.5°; 08:11 on 2025-12-21 used, bounded by REF-4/REF-6/REF-7 values.
+- D DOM-29: on the web the browser reports online without internet; split into an apps requirement and a `Web:` requirement.
+- D DOM-30: split into "In the apps" and `Web:` requirements.
+- D DOM-32: coordinate texts after a launch use ±0.0001 (MAP-5); "never -0" tested through `Altitude 0 m`.
+- D DOM-33: only "down" and the wall-clock rule are tested here; exact ties for half-up/half-away are left to the sections that use them.
+- D DOM-25: "between grid azimuths the larger bound counts" is not pinned at an exact grid azimuth.
+- D DEBUG-3/6: before any day exists, `Cache` value unspecified; scenario accepts any text.
