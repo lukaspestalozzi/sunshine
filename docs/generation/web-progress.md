@@ -34,7 +34,7 @@ at each step boundary.
 
 | # | Step | Agents | State |
 | --- | --- | --- | --- |
-| 1 | Setup with spec-driven-setup | setup | in progress |
+| 1 | Setup with spec-driven-setup | setup | done, merged 7178551 |
 | 2a | `openspec/STEPS.md` and the scenario format | steps author | in progress |
 | 2b | Requirements and scenarios of every rule (TEST-3) | 11 writers by section | next |
 | 2c | Scenario check by agents that did not write them | checkers | next |
@@ -47,10 +47,11 @@ at each step boundary.
 ## Done
 
 - Phase 1 (checks and questions), answers received.
+- Step 1: scaffold (OpenSpec 2.3.0, CI `specs` job, `scripts/verify-local.sh`, hook, CLAUDE.md, roadmap). OpenSpec 2.3.0 facts: strict validation rejects requirement text > 500 chars and a proposal "Why" > 1000 chars; `skip_specs: true` in a change's `.openspec.yaml` works.
 
 ## In progress
 
-- Step 1 and step 2a.
+- Step 2a (STEPS.md), harness part 1 (lock check, web case engine; branch `harness-lock-cases`).
 
 ## Next
 
