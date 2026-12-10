@@ -3,13 +3,26 @@
 # (PROJ-11). Run it before opening a pull request or pushing to a branch that has one.
 #
 #   1. openspec validate --all --strict   - OpenSpec specs and changes (CI job `specs`)
+#   2. node --test tools/test/*.test.mjs  - the self-tests of the checks (CI job `checks`)
+#   3. tools/lock-check.mjs origin/main   - the lock of the expected results (TEST-5)
+#   4. tools/rule-check.mjs               - every rule has a requirement (TEST-2, TEST-3)
+#   5. tools/generate-features.mjs and tools/scenario-check.mjs
+#                                         - the runnable copies of the scenarios (TEST-1)
+#   6. tools/manual-checks-check.mjs      - the list of manual checks (TEST-8)
+#   7. tools/pr-summary.mjs origin/main   - the trust-critical files and scenarios that the
+#                                           branch touches; it lists and never fails
 #
-# Each later change that adds a CI job adds its steps here, in the order of the CI file, and
-# points --quick at the fastest step.
+# The lock and the listing compare with origin/main, as CI does on a push; for a pull request
+# CI compares with its base branch. Run `git fetch origin` first so that origin/main is current.
+#
+# Until openspec/specs/ holds the requirements of every rule (change add-specs), step 4 fails:
+# that is the expected state, not a fault of the check.
+#
+# Each later change that adds a CI job adds its steps here, in the order of the CI file.
 #
 # Usage:
 #   ./scripts/verify-local.sh          # all steps
-#   ./scripts/verify-local.sh --quick  # the fastest step only
+#   ./scripts/verify-local.sh --quick  # the OpenSpec validation only
 #
 # Requirements: Node 22.23.5 (.nvmrc) and the root dependencies, installed with npm 11.21.3:
 # `npx -y npm@11.21.3 ci`. They bring the OpenSpec CLI in the version that package.json pins.
@@ -34,9 +47,15 @@ fi
 # single quotes, so that it is expanded when the step runs and not when this script starts.
 STEPS=(
     "openspec validate --all --strict --no-interactive"
+    'node --test --test-reporter=spec "tools/test/*.test.mjs"'
+    "node tools/lock-check.mjs origin/main"
+    "node tools/rule-check.mjs"
+    "node tools/generate-features.mjs build/features && node tools/scenario-check.mjs build/features"
+    "node tools/manual-checks-check.mjs"
+    "node tools/pr-summary.mjs origin/main"
 )
-# The fastest check that exists. While the OpenSpec validation is the only step, it is also the
-# quick one. The version check below applies only to runs that include the OpenSpec step.
+# The quick step: the OpenSpec validation, which every change of the specs needs first. The
+# version check below applies only to runs that include the OpenSpec step.
 QUICK_STEPS=(
     "openspec validate --all --strict --no-interactive"
 )

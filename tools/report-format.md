@@ -69,7 +69,20 @@ An added case whose folder name is already an approved case's (TEST-4 forbids it
 
 ## What the report check does with it (TEST-7)
 
-For each platform, the report check fails when a case or scenario of that platform has no entry,
-when an entry names no case or scenario of that platform, when an id occurs twice, and when an
-entry is `"skipped"`, `"pending"` or `"expected-failure"`. A `"failed"` entry also fails the run of
-its suite, whose check is red already.
+`node tools/report-check.mjs <platform> <report.json>...` reads all the reports of one platform
+together, so that suites that run in different jobs (cases, scenarios, the serial `@timing`
+scenarios) are checked as one. The platform's scenarios are those of `openspec/specs/` tagged with
+the platform, without the manual checks; its cases are the folders of `spec/cases/` and
+`spec/extra-cases/` whose `platforms` names it or is absent.
+
+The report is **incomplete**, and the check exits with 1, when a case or scenario of the platform
+has no entry, when an entry names no case or scenario of the platform, when a `kind` and `id` occur
+twice, when an entry is `"skipped"`, `"pending"` or `"expected-failure"` or has another status, and
+when a file is not a report of the platform in this format.
+
+A complete report with `"failed"` entries makes the check exit with 3 and name them: the tests ran
+as written and some are red. A complete report in which every entry passed exits with 0. Exit 2
+means that the check could not run (a file that cannot be read, a wrong command line).
+
+`--kind case` or `--kind scenario` checks the entries of one kind only, for a job that runs only
+that kind; its output says so. The complete check of TEST-7 and spec 9.6 is the one without it.
