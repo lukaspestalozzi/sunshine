@@ -129,3 +129,15 @@ rare gap). Findings are checked by an agent with a fresh context before the repo
 - D UI-53: Paper on Shade computes to 6.098:1 (spec: 6.10); checks use ≥ 6:1 and ≥ 6.4:1.
 - D UI-54/UI-16: sun line length checked as 120.6 pt (±20.1 pt) = 25–35 % of a 402 pt side.
 - Not tested: UI-40 "`Clear browsed tiles` disabled until the regions' state is known" (too brief to observe).
+
+### network-etiquette, storage, performance, privacy (NET, STORE, PERF, PRIV)
+- D NET-2: no platform mark but only about the website; scoped `@web` with a `Web:` text.
+- D STORE-3: the website shows no sizes (WEB-3); scoped to the apps.
+- D NET-10: no upper bound on the first automatic map-tile retry; read as within 300 s.
+- D NET-6: the 10 s timeouts have no tolerance; checked at 9.9 s and 10.1 s.
+- D NET-5: "any 1-second window" read as half-open.
+- D NET-11 with SRCH-6: the notice while a search waits for a server's pause is not stated; only timing and the final `No places found` are checked.
+- D NET-9: "stored map tile used whatever its age" has no scenario (step 37 defines no tile content).
+- D STORE-7: whether full storage counts as low on Android is not said; not tested.
+- D PRIV-3: backups are manual checks.
+- D NET-4: example done with a tap to centre at zoom 17.
