@@ -8,8 +8,9 @@
 //
 // Guards against drift: reading stops with an error when a pattern uses a type that is not below,
 // when the types that STEPS.md 3.2 and 3.3 list differ from those below, or when the step numbers
-// of section 6 are not 1, 2, 3, ... (a row that was not read). A changed value of an enumeration
-// (STEPS.md 3.3) must be changed here as well; STEPS.md section 9 records each such change.
+// of section 6 are not 1, 2, 3, ... each once (a row that was not read); since version 1.1 a step
+// stands in the table of its subject, so the numbers need not be in order. A changed value of an
+// enumeration (STEPS.md 3.3) must be changed here as well; STEPS.md section 9 records each such change.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -54,6 +55,7 @@ function buildTypes(places, servers) {
     duration: DURATION,
     date: DATE,
     time: TIME,
+    clock: '\\d{2}:\\d{2}',
     datetime: DATETIME,
     instant: `(?:${N} s|${DATETIME}|${DURATION} after ${REQUEST})`,
     zooms: ZOOMS,
@@ -102,6 +104,7 @@ function buildTypes(places, servers) {
       "|the sun periods at the timed view's centre|the overlay of the timed view|a fresh day of the timed view" +
       '|the day of the timed view after a pan by half its width to the east' +
       '|a fresh day of the timed view after a pan by half its width to the east)',
+    computation: '(?:Sun & shade computations?|horizon computations?)',
   };
 }
 
@@ -226,8 +229,10 @@ export function parseVocabulary(stepsText, places, servers) {
       });
     }
   }
-  if (steps.length === 0 || steps.some((s, i) => s.num !== i + 1)) {
-    throw new Error('STEPS.md section 6: the steps are not numbered 1, 2, 3, ...; a row was not read');
+  // Each number from 1 to the count once, in any order (STEPS.md section 6).
+  const numbers = steps.map((s) => s.num).sort((a, b) => a - b);
+  if (steps.length === 0 || numbers.some((n, i) => n !== i + 1)) {
+    throw new Error('STEPS.md section 6: the steps are not numbered 1, 2, 3, ..., each once; a row was not read');
   }
   if (!steps.some((s) => s.section === TIMING_SECTION)) throw new Error(`STEPS.md: no steps in ${TIMING_SECTION}`);
   return { steps };

@@ -82,3 +82,30 @@ test('a row of section 6 that is not read stops the reading', () => {
   const broken = text.replace('| 3 | `{duration} pass/passes` |', '| 3 | {duration} pass/passes |');
   assert.throws(() => parseVocabulary(broken, ['Interlaken'], ['photon.komoot.io']), /not numbered 1, 2, 3/);
 });
+
+test('version 1.1: clock readings, counted computations and a table with a tolerance', () => {
+  assert.deepEqual(patterns('the user selects the time 02:30'), ['the user selects the time {clock}']);
+  assert.deepEqual(patterns('the clock dialog is open at 02:30'), ['the clock dialog is open at {clock}']);
+  assert.deepEqual(patterns('the user selects the time 02:30 UTC+1'), []); // a clock reading has no offset
+  assert.deepEqual(patterns('no Sun & shade computation has started between 3 s and 9 s'), [
+    '{count} {computation} has/have started( between {instant} and {instant})',
+  ]);
+  assert.deepEqual(patterns('exactly 2 horizon computations have started'), [
+    '{count} {computation} has/have started( between {instant} and {instant})',
+  ]);
+  assert.deepEqual(patterns('no shade computation has started'), []);
+  const wraps = matchStep(vocabulary, '`#sunshine-headline` wraps into the lines with each time ±1 min:');
+  assert.deepEqual(
+    wraps.map((s) => [s.pattern, s.table]),
+    [['{target} wraps into the lines( {text-tolerance}):', true]],
+  );
+});
+
+test('steps stand in the tables of their subjects; each number from 1 on once', () => {
+  const nums = vocabulary.steps.map((s) => s.num);
+  assert.ok(nums.some((n, i) => i > 0 && n < nums[i - 1]), 'a later step stands before an earlier one');
+  assert.equal(vocabulary.steps.find((s) => s.pattern === 'the device reports the heading {angle}').section, '6.4');
+  const text = readFileSync(join(REPO, 'openspec/STEPS.md'), 'utf8');
+  const twice = text.replace('| 203 | `the device reports', '| 202 | `the device reports');
+  assert.throws(() => parseVocabulary(twice, ['Interlaken'], ['photon.komoot.io']), /not numbered 1, 2, 3/);
+});
