@@ -31,8 +31,8 @@ Recorded after the work: every task is done unless marked open, with the verific
 
 ## 4. Open at the end of the record
 
-- [ ] 4.1 The `#map` focus ring under the docked panel (WEB-11 scenario). Verified when:
-  `npm run test:scenarios` in `web/` passes that scenario. Not fixed in this run.
+- [x] 4.1 The `#map` focus ring under the docked panel (WEB-11 scenario): moved to the open change
+  `web-review-and-docs`, task 2.7, where the fix round after the overlay handles it.
 
 ## 5. Documents
 

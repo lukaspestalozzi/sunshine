@@ -26,3 +26,6 @@ This change is not archived: it is in progress.
 - [ ] 2.5 Generation report `docs/generation/web-report.md` (9.5), then the pull request as ready,
   not merged (PROJ-5). Verified when: `./scripts/verify-local.sh` passes on the final head.
 - [ ] 2.6 Update `docs/roadmap.md` (row 8) when done.
+- [ ] 2.7 The `#map` focus ring under the docked panel (WEB-11 scenario "The focused tape and the
+  focused map show the focus ring"; moved from `web-map-and-time` 4.1), with the other failures of
+  the full CI run after the overlay. Verified when: CI's scenario shards pass that scenario.
