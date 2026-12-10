@@ -124,6 +124,46 @@ export function backgroundAndForeground(pixels: Rgb[]): { background: Rgb; foreg
 }
 
 /**
+ * Step 136's foreground: the colour that the element's text or icons are drawn in, among the
+ * pixels that are not its background. Antialiasing blends that colour into the background, and
+ * subpixel antialiasing (LCD text) tints the blends, so the most common of the other pixels is
+ * often a pale fringe, not the drawn colour (CI read #FFF9E2 for Slate text; measured in Chromium,
+ * the most common colour was wrong for a third of the 11 to 16 px texts, with and without LCD).
+ *
+ * A blend never lies beyond the colour it blends, so in each channel the pixel farthest from the
+ * background's value has the drawn colour's value, wherever a stem covers a pixel's subpixel
+ * wholly (13 px and above). The foreground is made of these three channel values, taken over the
+ * pixels that can be blends of the drawn colour: first the most common colour among the pixels
+ * farthest from the background (at least 0.97 of the largest RGB distance) is the seed; then a
+ * pixel counts when in every channel it lies on the seed's side of the background and not
+ * more than `SLACK` beyond the seed (the seed of a thin text is paler than what was drawn). Other
+ * colours in the element, such as a Paper edge on a Sun surface, are not blends and are left out.
+ * Text in a wrong colour is found in that colour, not in Slate.
+ */
+export const FOREGROUND_CORE = 0.97;
+const SLACK = 8;
+export function foregroundOf(others: Rgb[], background: Rgb): Rgb | null {
+  if (others.length === 0) return null;
+  const dist = (p: Rgb): number => Math.hypot(p[0] - background[0], p[1] - background[1], p[2] - background[2]);
+  const far = others.reduce((m, p) => Math.max(m, dist(p)), 0);
+  const seed = modeColour(others.filter((p) => dist(p) >= far * FOREGROUND_CORE))!.colour;
+  const blends = others.filter((p) =>
+    [0, 1, 2].every((c) => {
+      const toward = Math.sign(seed[c]! - background[c]!);
+      const d = (p[c]! - background[c]!) * (toward === 0 ? 1 : toward);
+      return d >= -SLACK / 4 && d <= Math.abs(seed[c]! - background[c]!) + SLACK;
+    }),
+  );
+  const pool = blends.length > 0 ? blends : [seed];
+  const channel = (c: 0 | 1 | 2): number => {
+    let best = pool[0]![c];
+    for (const p of pool) if (Math.abs(p[c] - background[c]) > Math.abs(best - background[c])) best = p[c];
+    return best;
+  };
+  return [channel(0), channel(1), channel(2)];
+}
+
+/**
  * Step 230 (STEPS.md 1.1): the pixels of a square, `grid[y][x]`, null where a pixel lies outside the
  * element or is left out (6.12) and is not counted.
  *  - Each counted pixel is within ±8 per channel of a mix of `stripe` and `ground`, and is a stripe
