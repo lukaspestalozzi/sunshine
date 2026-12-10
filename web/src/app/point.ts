@@ -212,11 +212,15 @@ export function createPoint<P>(deps: PointDeps<P>): PointView {
   let altitudeRequest: AbortController | null = null;
 
   function evaluateAltitude(at: LatLon): void {
-    altitudeRequest?.abort();
+    const previous = altitudeRequest;
     altitudeRequest = null;
     altitudeAt = at;
     const controller = new AbortController();
     const value = terrain.altitude(forTerrain(at), altitudeEpoch, controller.signal);
+    // The previous location's request is given up only once the new one waits for its tiles: a
+    // tile that both need goes on loading, not cancelled and requested again at every move of a
+    // drag (NET-4); a tile that only the previous location needed is abandoned (ELEV-8).
+    previous?.abort();
     if (!(value instanceof Promise)) {
       altitude.value = value === 'unknown' ? 'unknown' : { metres: value };
       return;
