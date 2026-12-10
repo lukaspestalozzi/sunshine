@@ -682,9 +682,10 @@ e2e`, `playwright test --project=functional --shard=i/4`, 4 jobs); `web-timing` 
   a touch on a flinging tape stops it. The tape cancels the browser's own touch gestures
   (`touchstart` default prevented): Chromium otherwise makes a scroll fling of a fast release, and
   the next tap anywhere only stops that fling and makes no click.
-- **D24 PSUN-10, SUN-9.** A zoom about the crosshair keeps its state, headline and line; any move
-  of the crosshair shows `…` and the dotted line until the horizon of the rested location is known.
-  The state follows the crosshair's location, not the motion.
+- **D24 PSUN-10, SUN-6, SUN-9.** While any gesture, fling or animation moves the camera (DOM-12),
+  the state, the headline and the line show `…` and dotted, also for a zoom about the crosshair (the
+  scenario "The badge shows … while the map moves" expects it at the first touch). Once the camera
+  rests at a location whose complete profile is kept, it shows again without a computation.
 - **D25 UI-18, UI-46.** Each detail cell is one element for assistive technology (`role=group`,
   named `<label> <value>`); the details toggle is a button named `Show details`/`Hide details` with
   the visible text `Details`.

@@ -89,7 +89,7 @@ export interface PointView {
   readonly altitude: ReadonlySignal<Altitude>;
   /** PSUN-9. */
   readonly headline: ReadonlySignal<Headline>;
-  /** The crosshair's state at the selected time (PSUN-2); not computed once it moves. */
+  /** The crosshair's state at the selected time (PSUN-2); not computed while the camera moves. */
   readonly state: ReadonlySignal<PointState>;
   /** SUN-6. */
   readonly badge: ReadonlySignal<DrawnState>;
@@ -264,11 +264,12 @@ export function createPoint<P>(deps: PointDeps<P>): PointView {
   });
 
   // --- what is shown ------------------------------------------------------------------------------
-  // The horizon's result while the crosshair is where it was computed: a zoom about the crosshair
-  // keeps it; any move of the crosshair shows `…` (PSUN-10, SUN-9) until the new one is computed.
+  // The horizon's result while the camera rests where it was computed: any gesture, fling or
+  // animation shows `…` (SUN-6's "while the map moves", PSUN-10, SUN-9), also a zoom about the
+  // crosshair, which then shows the kept result again without computing it anew (HOR-10).
   const here = computed(() => {
     const r = horizon.value;
-    return same(r.at, camera.value) ? r : null;
+    return !moving.value && same(r.at, camera.value) ? r : null;
   });
 
   const state = computed<PointState>(() => {

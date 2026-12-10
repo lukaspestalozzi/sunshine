@@ -169,14 +169,16 @@ describe('the horizon at rest (HOR-10, DOM-12)', () => {
     expect(terrain.lastHorizon().epoch).toBeGreaterThan(first.epoch);
   });
 
-  it('computes nothing again for a zoom alone, and keeps showing the state while zooming', async () => {
+  it('shows … while the camera moves, and after a zoom alone the kept state without computing', async () => {
     const { terrain, point, moving, camera } = setup();
     terrain.lastHorizon().answer.resolve({ ground: 'known', profile: { angleDeg: 0 }, complete: true });
     await settle();
     moving.value = true;
+    expect(point.state.value).toBe('not computed');
+    expect(point.headline.value).toBe('computing');
     camera.value = { ...INTERLAKEN, zoom: 14 };
-    expect(point.state.value).toBe('sun');
     moving.value = false;
+    expect(point.state.value).toBe('sun');
     expect(terrain.horizons).toHaveLength(1);
   });
 
