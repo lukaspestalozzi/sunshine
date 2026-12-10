@@ -54,17 +54,21 @@ export function overlayStepHandler(
   return async (args, ctx) => {
     const { view, cellPt, sun, covered } = args as OverlayStepArgs;
     const started = now();
+    // The tile batches are waits for the network, not the job's work (DEBUG-4). A step loads its
+    // tiles side by side, so the time during which at least one batch is awaited counts once:
+    // summed, overlapping waits exceeded the job's whole time at night and `Grid` read 0.0 ms.
     let waited = 0;
-    // The tile batches are waits for the network, not the job's work (DEBUG-4).
+    let open = 0;
+    let since = 0;
     const timed: JobContext = {
       signal: ctx.signal,
       yield: () => ctx.yield(),
       tiles: async (keys) => {
-        const from = now();
+        if (open++ === 0) since = now();
         try {
           return await ctx.tiles(keys);
         } finally {
-          waited += now() - from;
+          if (--open === 0) waited += now() - since;
         }
       },
     };
