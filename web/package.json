@@ -1,0 +1,19 @@
+{
+  "name": "sunshine-web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:cases": "vitest run --config vitest.cases.config.ts",
+    "test:harness": "vitest run --config vitest.harness.config.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "fast-check": "4.10.3",
+    "smol-toml": "1.9.1",
+    "typescript": "6.0.3",
+    "vite": "8.4.0",
+    "vitest": "5.1.1"
+  }
+}
