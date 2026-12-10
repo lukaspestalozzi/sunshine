@@ -41,6 +41,8 @@ export interface PointTerrain<P> {
   state(profile: P, sun: SunPosition): SunshineState;
   /** PSUN-6, PSUN-7: the sun periods of the day, or unknown. */
   periods(profile: P, day: DayWindow, at: LatLon): readonly SunPeriod[] | 'unknown';
+  /** DOM-29: the network returned; failed tiles may be requested again (NET-10). Called first. */
+  networkReturned?(): void;
 }
 
 /**
@@ -119,7 +121,9 @@ export function createPoint<P>(deps: PointDeps<P>): PointView {
   const horizon = signal<HorizonResult<P>>({ at: centre(), status: 'computing' });
   const restedZoom = signal(camera.peek().zoom);
   const kept = new Map<string, HorizonResult<P>>();
+  // NET-10: the horizon's need changes on rest at another location and when the network returns.
   let horizonEpoch = 0;
+  let epochAt: LatLon | null = null;
   let job: { controller: AbortController; at: LatLon } | null = null;
   let nextJobId = 1;
 
@@ -135,9 +139,12 @@ export function createPoint<P>(deps: PointDeps<P>): PointView {
     job = null;
   }
 
-  function computeHorizon(at: LatLon): void {
+  function computeHorizon(at: LatLon, newNeed = false): void {
     abandonHorizon();
-    horizonEpoch++;
+    if (newNeed || epochAt === null || !same(epochAt, at)) {
+      horizonEpoch++;
+      epochAt = at;
+    }
     const controller = new AbortController();
     const mine = { controller, at };
     job = mine;
@@ -159,7 +166,17 @@ export function createPoint<P>(deps: PointDeps<P>): PointView {
         if (result.status === 'done' && result.complete) keepProfile(result);
         horizon.value = result;
       },
-      () => probe.computation({ kind: 'horizon', event: 'abandon', id }),
+      () => {
+        if (job !== mine || controller.signal.aborted) {
+          probe.computation({ kind: 'horizon', event: 'abandon', id });
+          return;
+        }
+        // A computation that failed for another reason than a move: its ground is taken as unknown,
+        // so that it is computed again when the network returns (HOR-10), never `…` for ever.
+        job = null;
+        probe.computation({ kind: 'horizon', event: 'end', id });
+        horizon.value = { at, status: 'no-ground' };
+      },
     );
   }
 
@@ -237,12 +254,13 @@ export function createPoint<P>(deps: PointDeps<P>): PointView {
     const returned = isOnline && !wasOnline;
     wasOnline = isOnline;
     if (!returned) return;
+    terrain.networkReturned?.();
     // ELEV-11, HOR-10: determined again when the network returns.
     altitudeEpoch++;
     if (altitudeAt !== null) evaluateAltitude(altitudeAt);
     const r = horizon.peek();
     const incomplete = r.status === 'no-ground' || (r.status === 'done' && !r.complete);
-    if (incomplete && !moving.peek() && same(r.at, centre())) computeHorizon(r.at);
+    if (incomplete && !moving.peek() && same(r.at, centre())) computeHorizon(r.at, true);
   });
 
   // --- what is shown ------------------------------------------------------------------------------

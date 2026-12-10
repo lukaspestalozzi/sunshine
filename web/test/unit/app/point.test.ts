@@ -28,11 +28,16 @@ interface Profile {
 interface Deferred<T> {
   readonly promise: Promise<T>;
   resolve(value: T): void;
+  reject(error: Error): void;
 }
 function deferred<T>(): Deferred<T> {
   let resolve!: (value: T) => void;
-  const promise = new Promise<T>((r) => (resolve = r));
-  return { promise, resolve };
+  let reject!: (error: Error) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
 }
 
 interface HorizonCall {
@@ -71,7 +76,7 @@ class FakeTerrain implements PointTerrain<Profile> {
     this.horizons.push({ at, epoch, signal, answer });
     return new Promise<HorizonOutcome<Profile>>((resolve, reject) => {
       signal.addEventListener('abort', () => reject(new Error('aborted')));
-      void answer.promise.then(resolve);
+      answer.promise.then(resolve, reject);
     });
   }
 
@@ -183,6 +188,28 @@ describe('the horizon at rest (HOR-10, DOM-12)', () => {
     expect(terrain.horizons).toHaveLength(2);
     expect(terrain.horizons[0]?.signal.aborted).toBe(true);
     expect(terrain.horizons[1]?.signal.aborted).toBe(false);
+  });
+
+  it('keeps the need of a location for a zoom, and changes it on rest elsewhere (NET-10)', () => {
+    const { terrain, moving, camera, moveTo } = setup();
+    moving.value = true;
+    camera.value = { ...INTERLAKEN, zoom: 13 };
+    moving.value = false;
+    expect(terrain.horizons[1]?.epoch).toBe(terrain.horizons[0]?.epoch);
+    moveTo(ELSEWHERE);
+    expect(terrain.lastHorizon().epoch).toBeGreaterThan(terrain.horizons[0]?.epoch ?? 0);
+  });
+
+  it('shows unknown when a computation fails for another reason than a move', async () => {
+    const { terrain, point, computations, online } = setup();
+    terrain.lastHorizon().answer.reject(new Error('the worker failed'));
+    await settle();
+    expect(point.state.value).toBe('unknown');
+    expect(computations.map((c) => c.event)).toEqual(['start', 'end']);
+    online.value = false;
+    online.value = true;
+    expect(terrain.horizons).toHaveLength(2);
+    expect(terrain.lastHorizon().epoch).toBeGreaterThan(terrain.horizons[0]?.epoch ?? 0);
   });
 
   it('keeps complete profiles and shows them again at once', async () => {

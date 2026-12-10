@@ -20,10 +20,16 @@ import type { PointView, SunShadeDayView } from './point';
 import { createPoint } from './point';
 import type { SunState } from './sun';
 import { createSunState } from './sun';
-import { pendingTerrain } from './terrain';
+import { createTerrain, hostTiles } from './terrain';
 import type { TimeState } from './time';
 import { createTimeState } from './time';
 import { sunShadeResolution } from '../core/settings/resolution';
+import type { DemBytes } from '../services/tiles/dem-bytes';
+import { createDemBytes } from '../services/tiles/dem-bytes';
+import { packagedWebpDecoder } from '../services/tiles/webp-decoder';
+import type { WorkerHost } from '../services/workers/host';
+import { createWorkerHost } from '../services/workers/host';
+import { startEngineWorker } from '../services/workers/start';
 
 export type OverlaySelection = 'off' | 'sun-shade';
 
@@ -61,6 +67,10 @@ export interface App {
   readonly point: PointView;
   /** TIME-15: the `Sun & shade` day under the crosshair, which the overlay feature gives. */
   readonly sunShadeDay: Signal<SunShadeDayView | null>;
+  /** The elevation tile files of every computation (NET-4, NET-10). */
+  readonly dem: DemBytes;
+  /** Engine worker F (architecture section 6): the crosshair's horizon, the selected time's overlay. */
+  readonly engineF: WorkerHost;
 }
 
 export function createApp(ports: Ports): App {
@@ -111,6 +121,14 @@ export function createApp(ports: Ports): App {
   const location = computed(() => ({ lat: camera.value.lat, lon: camera.value.lon }));
   const sun = createSunState({ location, selected: time.selected, day: time.day, override: ports.sunOverride });
   const sunShadeDay = signal<SunShadeDayView | null>(null);
+  const dem = createDemBytes({ network });
+  const engineF = createWorkerHost('F', startEngineWorker('engine F'), ports.work, hostTiles(dem));
+  const terrain = createTerrain({
+    dem,
+    decoder: packagedWebpDecoder(ports.work, 'altitude: decode'),
+    foreground: engineF,
+    horizonOverride: ports.horizonOverride,
+  });
   const point = createPoint({
     camera,
     moving: cameraMoving,
@@ -119,7 +137,7 @@ export function createApp(ports: Ports): App {
     sun: sun.position,
     overlay,
     sunShadeDay,
-    terrain: pendingTerrain(),
+    terrain,
     probe: ports.probe,
   });
 
@@ -143,5 +161,7 @@ export function createApp(ports: Ports): App {
     sun,
     point,
     sunShadeDay,
+    dem,
+    engineF,
   };
 }
