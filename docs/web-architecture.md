@@ -58,10 +58,12 @@ src/ui/          map/ (camera, renderer, gestures, keyboard, marks), panel/ (chi
 src/main.ts      reads settings synchronously, builds services from `#ports`, mounts the map screen
 test/cases/      the case engine (exists) and kinds/ adapters calling core/ and engine/
 test/unit/       Vitest unit and property tests (fast-check)
+src/e2e/         test-api.ts: the test seam contract (§5), types and constants only
 test/world/      e2e only, trust-critical with the definitions: sim clock, servers, geolocation, fault layers,
-                 install.ts (the e2e `#ports`), api.ts (§5)
-test/support/    b6-terrain.ts (B.6, shared by case adapters and sim servers), webp-node.ts, serve.mjs, reporter
-test/steps/      playwright-bdd step definitions (trust-critical)
+                 install.ts (the e2e `#ports`, implementing src/e2e/test-api.ts)
+test/support/    webp-node.ts (the Node decoder of §2)
+test/bdd/        playwright-bdd step definitions, world model, tile bodies, static server, reporter, stub
+                 page (trust-critical)
 ```
 
 **Rules.** `core` imports only `core`; `engine` imports `core`; `services` import `core`, `engine/protocol`
@@ -201,8 +203,8 @@ export interface Ports {
 | Seam (STEPS 4.6 item 5) | Production | e2e build |
 | --- | --- | --- |
 | S | `Date.now`, `setTimeout` | `SimClock`: S stands still; a heap of timers by (due, seq) |
-| Network, terrain | `fetch(url, FETCH_INIT)`, streamed body | `SimServers` in the page: rules of 6.2, request log, places, synthetic tiles encoded as lossless WebP, pinned files from `/__testdata/` |
-| Horizon profiles | none | `horizonOverride` from the world (within 0.00001°, STEPS 4.3) |
+| Network, terrain | `fetch(url, FETCH_INIT)`, streamed body | `SimServers` in the page: rules of 6.2 on S, the browser's HTTP cache on S, request log, places; tile bodies from the definitions through the binding `__sunshineTileBody` (§5: synthetic tiles encoded as lossless WebP, pinned files of `spec/testdata/`) |
+| Horizon profiles, sun | none | `horizonOverride` from the world (within 0.00015°, STEPS 4.3); the synthetic sun of step 202 |
 | Location, permissions | `navigator.geolocation`, `navigator.permissions` | `SimGeolocation`: access, switch, positions, last known, prompt state |
 | Storage | `localStorage`, IndexedDB | the real ones behind a fault layer (refused, next removal fails), seeded at boot with the app's own codecs |
 | Time zone | `Intl.DateTimeFormat().resolvedOptions().timeZone`, read once at launch | the world's zone at launch |
@@ -244,177 +246,54 @@ delay and idle check crosses processes and races, and the browser cache would an
 
 ## 5 The test seam contract
 
-`web/test/world/api.ts` declares exactly this (every property `readonly` there, omitted here);
-`test/world/install.ts` implements it in the e2e build. The step definitions use nothing else of
-the app. Unused, it changes nothing: it adds no listener and no timer, and only answers calls.
-Instants are epoch ms of S, durations ms, positions decimal degrees, points page CSS px.
+The contract is `web/src/e2e/test-api.ts`: types and constants only, the single source of what
+follows (contract 1, for STEPS.md 1.1, steps 1–250). `test/world/install.ts` implements it in the
+e2e build; the step definitions in `web/test/bdd/` use nothing else of the app than it and the DOM.
+Unused, it changes nothing: it adds no listener and no timer, and only answers calls. Instants are
+epoch ms of S, durations ms, positions decimal degrees, points page CSS px (= pt).
 
-```ts
-export type Host = 'tile.opentopomap.org' | 'tiles.mapterhorn.com' | 'photon.komoot.io';
-export interface LatLon { lat: number; lon: number }
-export interface Point { x: number; y: number }
-export type TileKey = string;                                           // "z/x/y"
-export type Connectivity = 'online' | 'offline' | 'no-internet';       // steps 5, 7
-export type Access = 'not-decided' | 'granted' | 'refused' | 'refused-for-good';  // step 26; precise = approximate
-export type PromptAnswer = 'allow' | 'refuse' | 'refuse-for-good' | 'close';      // step 29 on the web
+| Part | What it gives | Steps |
+| --- | --- | --- |
+| `WorldAtLaunch` (binding `__sunshineWorldAtLaunch`) | The world of one launch, fetched by the e2e entry at every page load before the app starts: mode (`app`, or `works` for the timing steps, which run without a launch), launch number, S, zone, connectivity, answer rules (with `reset` rules for step 14 and what is left of `next` rules), tile versions, terrain, injected horizons, synthetic sun, location (switch, access, last known position, heading), storage (refused, cleared, next removal fails, a seed written with the app's own codecs over what is stored), the browser's HTTP cache, insets, wake lock, visibility | 1–2, 5–29, 33–36, 40–42, 44, 50, 55–57, 202, 203, 207 |
+| `TileBody` (binding `__sunshineTileBody`) | The page's sim servers decide status, delay, hold and headers by the rules on S; the bodies of tile answers come from the definitions: elevation tiles drawn from the terrain as lossless 512 px WebP (encoded once per content and run), pinned tiles of `spec/testdata/` by `manifest.csv` (a tile outside the sets fails the scenario), map tiles as an opaque white 256 px PNG; defects and padded sizes. The page holds a work token while it waits | 15, 17, 19–22, STEPS 4.3, 4.7 |
+| `clock`, `idle`, `busy` | S and idle (STEPS 5.2, 5.4); every advance and wait takes the definitions' real-time limit (STEPS 5.5) | every step |
+| `world` | The live world: snapshot for the next launch, and each world step while the app runs; location prompt, positions taken, the running request's options, wake lock | 2, 5–29, 32, 41, 44, 55–57, 161, 202–206 |
+| `net` | The request log of the launch (address as sent, method, body, the app's headers, the fetch options, the headers on the wire by the documented Chromium model with the preflight, requests in progress at sending, how it ended) and the violations the page saw | 163–176, 4.7 |
+| `camera`, `map.frames`, `tape`, `computations` | Camera and projection; every frame drawn (S, camera, tiles with bounds, colour histogram of the map's own layers); the strip's geometry and every change of the selected time; every start, end and abandonment of a `Sun & shade` step or a crosshair horizon | 62–78, 141–143, 238–242, 247, 249 |
+| `stored`, `app`, `works` | Saved places and answers; version name, page errors, the overlay opacity in effect; the works of 6.16 run by the app's code | 179, 180, 4.7, 144–146, 194–198 |
 
-/** Fetched by the e2e entry at every page load, before the app starts, through the binding
- *  window.__sunshineWorldAtLaunch() that the definitions expose with page.exposeBinding. */
-export interface WorldAtLaunch {
-  launch: number;                 // 1, 2, … in the scenario (WEB-22 counts per launch)
-  now: number;                    // S at this launch (step 1; S carries across launches)
-  timeZone: string;               // step 2: the zone this launch keeps (DOM-15)
-  connectivity: Connectivity;
-  rules: AnswerRule[];            // in the order given; `next` rules with their remaining count
-  tileVersions: { kind: 'map' | 'dem'; key: TileKey; version: number }[];          // step 19
-  terrain: TerrainSpec;
-  horizons: InjectedHorizon[];
-  location: { switchedOn: boolean; access: Access;
-              lastKnown: { at: LatLon; accuracyM: number; receivedAt: number } | null };  // step 28
-  storage: { refused: boolean;                       // step 40
-             clearBeforeLaunch: boolean;             // step 42: site data cleared while closed
-             failNextRemoval: 'saved-places' | null; // step 41
-             seed: StorageSeed | null };             // applied once, with the app's own codecs
-  device: { insets: { top: number; bottom: number; left: number; right: number };
-            wakeLockAvailable: boolean; visible: boolean };                        // steps 44, 50, 55
-}
-export interface StorageSeed {
-  settings?: { setting: string; value: string }[];  // step 33 rows; Last view as "lat, lon, zoom";
-                                                    // "unreadable" stores a value of another type
-  settingsUnreadable?: true;                        // step 34
-  savedAnswers?: { text: string; rounded: LatLon; receivedAgoMs: number; places: PlaceRow[] }[];  // 36
-}
-export interface PlaceRow {         // step 18; '' for <empty>, '  ' for <blank>
-  osm: string; lat: number; lon: number; key?: string; value?: string; type?: string; name?: string;
-  street?: string; housenumber?: string; city?: string; county?: string; state?: string;
-  countrycode?: string; extent?: [west: number, north: number, east: number, south: number];
-}
-export type RequestMatch =          // STEPS 3.6
-  | { every: Host } | { next: Host; count: number }
-  | { mapTiles: true; zooms?: [number, number]; key?: TileKey }
-  | { demTiles: true; zooms?: [number, number]; key?: TileKey }
-  | { searches: true; q?: string };                                     // q decoded
-export type AnswerRule = { match: RequestMatch } & (                    // one aspect each (6.2)
-  | { status: number; header?: string }                                 // step 8; "Name: value"
-  | { delayMs: number }                                                 // step 9
-  | { hold: true } | { refuse: true } | { networkError: true }           // steps 10, 11, 12
-  | { defect: 'unreadable-body' | 'undecodable-file' | { imagePx: [number, number] }
-            | { topLeftHeightM: number } }                              // step 15
-  | { addHeader: string } | { fileKiB: number } | { places: PlaceRow[] });  // steps 16, 17, 18
-export type TerrainSpec =
-  | { plain: number }                                                   // step 20, m
-  | { synthetic: { anchor: LatLon; rows: TerrainRow[] } }               // step 21 (B.6)
-  | { pinned: string[] };                                               // step 22, sets of B.11
-export type TerrainRow =
-  | { part: 'ground' | 'plain'; heightM: number }
-  | { part: 'sector'; fromM: number; toM: number; azimuths: [number, number];
-      height: { m: number } | { aboveEyeM: number } | { atDeg: number } }
-  | { part: 'band'; northFromM: number; northToM: number; heightM: number }
-  | { part: 'no-heights'; fromM: number; toM: number; azimuths: [number, number] };
-export interface InjectedHorizon {                                      // steps 23, 24
-  at: LatLon; rows: { azimuths: [number, number]; angleDeg: number; upperDeg: number | null }[];
-}
-export interface LoggedRequest {                                        // STEPS 4.2
-  seq: number; launch: number;
-  sentAt: number;                 // S when the app handed it to the transport (STEPS 5.4)
-  host: Host | 'other'; url: string;                   // url as sent, percent-encoding included
-  appHeaders: Record<string, string>;                  // headers the app set (NET-2: none)
-  init: Record<string, string>;                        // mode, credentials, cache, redirect, referrerPolicy
-  wire: { referer: string | null; origin: string | null; preflight: boolean };  // the model of §4
-  inProgressAtSend: number;       // this host's requests in progress, this one included (NET-5)
-  end: { at: number; outcome: 'answered' | 'failed' | 'cancelled' | 'offline'; status?: number } | null;
-}
-export type WorkName = 'sun' | 'altitude' | 'horizon' | 'sun-periods' | 'overlay'
-  | 'fresh-day' | 'day-after-pan' | 'fresh-day-after-pan';             // STEPS 6.16, in its order
-export interface WorkRequest {
-  work: WorkName; warmups: number; repetitions: number;
-  batch?: number;                 // runs per sample (sample = total / batch), for sub-ms works
-  view: { widthPt: number; heightPt: number; zoom: number; centre: LatLon; at: number;
-          resolution: 'Fast' | 'Normal' | 'Detailed' };                // step 194
-}
-export interface WorkMeasurement {
-  coldTiles: TileKey[];           // distinct elevation tiles read in the cold run (step 198)
-  samplesMs: number[];            // real time of the work, without waits for tiles
-  medianMs: number;
-}
-
-export interface SunshineTestApi {
-  contract: 1;
-  ready: Promise<void>;           // the map screen is mounted and the launch's own work started
-  clock: {
-    now(): number;
-    advance(ms: number): Promise<void>;          // STEPS 5.4; resolves with the app idle at now + ms
-    advanceTo(t: number): Promise<void>;         // rejects when t < now()
-    advanceToNextDue(limit: number): Promise<number | null>;  // next due instant ≤ limit, then idle
-  };
-  idle(realTimeLimitMs: number): Promise<void>;  // rejects with Error('busy: <labels>') at the limit
-  busy(): string[];
-  world: {
-    snapshot(): WorldAtLaunch;                   // the world now, carried into the next launch
-    setTimeZone(zone: string): void;             // the device's zone; the running app keeps its own
-    setConnectivity(c: Connectivity): void;      // fires online/offline as the app sees them
-    addRule(rule: AnswerRule): void;
-    answerHeld(host: Host): void;                // step 13
-    resetRules(match: RequestMatch): void;       // step 14
-    changeTile(kind: 'map' | 'dem', key: TileKey): void;  // step 19: new content and validators
-    setTerrain(t: TerrainSpec): void;
-    setHorizon(h: InjectedHorizon): void;
-    setLocationSwitch(on: boolean): void;
-    setLocationAccess(a: Access): void;          // a change outside the app (LOC-7)
-    reportPosition(at: LatLon, accuracyM: number): void;  // reaches the app only while it watches
-    promptOpen(): boolean;                       // step 31
-    answerPrompt(a: PromptAnswer): void;         // step 29
-    receivingPositions(): boolean;               // step 32
-    failNextRemoval(what: 'saved-places'): void;
-    setInsets(i: WorldAtLaunch['device']['insets']): void;
-    setVisible(visible: boolean): void;          // steps 55-57
-    wakeLockHeld(): boolean;                     // step 161
-  };
-  net: {
-    log(): LoggedRequest[];                      // this launch; the definitions join the launches
-    violations(): string[];                      // other hosts, tiles outside the sets (STEPS 4.7)
-  };
-  camera: {
-    get(): { lat: number; lon: number; zoom: number; bearing: 0; tilt: 0 };   // steps 141-143
-    project(at: LatLon): Point;                  // where the map draws the position now
-    unproject(p: Point): LatLon;
-    metresPerPt(lat: number): number;            // DOM-5 at the current zoom
-  };
-  tape: { pointAt(t: number): Point | null };    // the strip at that instant; null outside the span
-  stored: {
-    savedPlaces(): Promise<{ key: string; title: string }[]>;                       // step 179
-    savedAnswers(): Promise<{ text: string; rounded: LatLon; receivedAt: number }[]>;  // step 180
-  };
-  app: {
-    versionName(): string;                       // for <version>
-    errors(): string[];                          // uncaught errors and rejections (STEPS 4.7)
-    openedAddresses(): string[];                 // links activated (step 111), not loaded in e2e
-  };
-  works: { measure(r: WorkRequest): Promise<WorkMeasurement> };   // the app's code (§6)
-}
-declare global { interface Window { __sunshineTest?: SunshineTestApi } }
-```
-
-**Drawn states (UI-54), in both builds as attributes of the elements with the test ids:**
-`#sun-line[data-style=solid|dashed|dotted][data-azimuth=<deg>][data-length=<pt>]`;
+**Drawn states (UI-54), in both builds, as attributes of the elements with the test ids**
+(`DRAWN_STATE`): `#sun-line[data-style=solid|dashed|dotted][data-azimuth=<deg>][data-length=<pt>]`;
 `#sun-state[data-state=sun|shade|night|unknown|not computed]`;
-`#position-dot[data-fresh=fresh|old][data-lat][data-lon]`, `#position-accuracy[data-radius-m]`;
+`#position-dot[data-fresh=fresh|old][data-lat][data-lon]`;
 `[data-symbol=<name>]` on `#settings-button`, `#location-button`, `#attribution-button`;
 `#location-button[data-icon=pulsing|dimmed|steady]`;
-`#time-tape-strip[data-steps]` = JSON `[[startEpochMs, state], …]` for every step of the selected day;
-`#time-tape[data-hour-labels="0 1 … 23"]`; `#time-tape-needle[data-time=<epoch ms>]` (TIME-11).
-Overlay and colour checks read screenshots (`#overlay-layer` is a canvas).
+`#time-tape-strip[data-steps]` = JSON `[[startEpochMs, endEpochMs, state], …]` for every step of
+the selected day; `#time-tape[data-hour-labels="0 1 … 23"]`; `#time-tape-needle[data-time=<epoch
+ms>]` (TIME-11); every icon (UI-37) with `data-icon-font` and `data-icon-style` (step 233). The
+debug box's tile lines read `<label> <total> (<n> network, <m> memory, <u> unavailable)` (step 225,
+`DEBUG_TILE_LINE_FORMAT`). Overlay and colour checks read screenshots (`#overlay-layer` is a
+canvas); step 239 reads the frames' colour histograms.
+
+**What the definitions do themselves, not through the seam.** The browser context and its
+settings (viewport, touch, density, locale, reduce motion, dark mode, text size through CDP
+`Page.setFontSizes`, the user style sheet of step 217); links opened outside the app (step 111:
+a popup or navigation away from the origin is recorded and not loaded); the page's requests to its
+own origin (step 243); requests that bypass the transport (`context.route` refuses every host but
+the e2e origin and fails the scenario); accessibility facts through CDP's accessibility tree; fonts
+used through CDP `CSS.getPlatformFontsForNode`.
 
 **Contract for the definitions (input and lifecycle).** Each scenario: a new browser context
 (fresh storage = fresh install), `viewport` 400 × 850, `hasTouch`, `deviceScaleFactor` 1, locale
 `en-US`; `context.route` refuses every host but the e2e origin (STEPS 4.7). Launch = a new page,
-`exposeBinding('__sunshineWorldAtLaunch')`, `goto(origin)`, `await __sunshineTest.ready`, then σ.
-Close and reload: read `net.log()` and `world.snapshot()` first. A drag without a fling holds still
-≥ 100 ms of real time before release; a fling releases ≤ 16 ms after moves faster than 2000 pt/s;
-taps of one step are simultaneous on S; wheel steps send `deltaY = ∓100` per notch. The date field
-`#date-dialog-field` is `<input type="date">` (fill `YYYY-MM-DD`); the time field
-`#time-dialog-field` is a 24-hour text field (fill `HH:MM`, §11 D1). Sliders are
-`<input type="range">`: `input` events follow the drag, `change` is the let-go (SET-9).
+`exposeBinding` of both bindings, `goto(origin)`, `await __sunshineTest.ready`, then σ. Close,
+reload and back: read `net.log()` and `world.snapshot()` first. A drag without a fling holds
+still ≥ 100 ms of real time before release; a fling releases ≤ 16 ms after moves faster than
+2000 pt/s (map) or 1500 pt/s (tape); taps of one step are simultaneous on S; wheel steps send
+`deltaY = ∓100` per notch (`INPUT`). The date field `#date-dialog-field` is `<input
+type="date">` (fill `YYYY-MM-DD`); the time field `#time-dialog-field` is a 24-hour text field
+(fill `HH:MM`, §11 D1). Sliders are `<input type="range">`: `input` events follow the drag,
+`change` is the let-go (SET-9).
 
 ## 6 Workers (WEB-8, PERF-2, SHADE-12)
 
@@ -580,7 +459,7 @@ e2e`, `playwright test --project=functional --shard=i/4`, 4 jobs); `web-timing` 
 1. `web-calculations`: `core/` (geo, time, sun, elevation with the decoder, horizon, sunshine,
    coordinates, search parsing, map scale), `engine.horizon`, the adapters of every kind but
    `overlay` → those cases pass in `npm run test:cases`.
-2. Ports, `Work`, `SimClock`, the sim servers, `test/world/api.ts`, the e2e build, `serve.mjs`, and an
+2. Ports, `Work`, `SimClock`, the sim servers, `test/world/install.ts` (implementing `src/e2e/test-api.ts`), the e2e build, and an
    app shell that renders every test id of UI-49 with the attributes of §5 → `web-step-definitions`
    runs each step against it (9.3); the network service with its unit tests on S.
 3. `web-map-and-time`: renderer, camera, gestures, panel, tape, worker F (horizon), altitude, strip →
