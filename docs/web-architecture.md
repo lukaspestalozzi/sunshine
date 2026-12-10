@@ -270,7 +270,10 @@ epoch ms of S, durations ms, positions decimal degrees, points page CSS px (= pt
 `#location-button[data-icon=pulsing|dimmed|steady]`;
 `#time-tape-strip[data-steps]` = JSON `[[startEpochMs, endEpochMs, state], …]` for every step of
 the selected day; `#time-tape[data-hour-labels="0 1 … 23"]`; `#time-tape-needle[data-time=<epoch
-ms>]` (TIME-11); every icon (UI-37) with `data-icon-font` and `data-icon-style` (step 233). The
+ms>]` (TIME-11); every icon (UI-37) with `data-icon-set`, `data-icon-name`, `data-icon-weight`, `data-icon-fill`,
+`data-icon-grade` and `data-icon-opsz` (STEPS 4.6 item 13, step 233). Visible bounds and touch
+boxes are border boxes, of a descendant marked `data-visible-bounds` or `data-touch-target` where
+the element with the test id is not itself what is measured (`BOUNDS_MARKER`; UI-23, UI-45). The
 debug box's tile lines read `<label> <total> (<n> network, <m> memory, <u> unavailable)` (step 225,
 `DEBUG_TILE_LINE_FORMAT`). Overlay and colour checks read screenshots (`#overlay-layer` is a
 canvas); step 239 reads the frames' colour histograms.
