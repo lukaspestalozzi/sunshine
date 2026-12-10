@@ -51,13 +51,14 @@ at each step boundary.
 
 ## In progress
 
-- Step 2c: 7 checkers and the completion agent. Briefs (not in the repository): /home/user/wt/shared/checker-brief.md, completion-brief.md; missing steps: missing-steps.md.
-- Architecture: `docs/web-architecture.md` (merged): own canvas renderer, Preact, jsquash WebP, app clock S via an e2e build alias, test seam contract in its section 5.
+- Final scenario check of STEPS.md 1.1 (steps 202–250) and the 79 scenarios the completion agent added (branch `check-steps-1-1`). App code waits for it (9.3 point 2).
+- Web step definitions, runner, report writer, stub (branch `web-step-definitions`); test code, started before app code.
+- Pinned Chromium 1255 (Playwright 1.65.1) is at /root/.cache/ms-playwright; run Playwright with PLAYWRIGHT_BROWSERS_PATH=/root/.cache/ms-playwright.
 
 ## Next
 
-- Merge checkers and completion; rule check, scenario check, strict validation; a checker for the scenarios the completion agent added.
-- Then code: web calculations + case adapters; step definitions (test author) against the seam contract; app shell; features.
+- After the final check: web calculations + case adapters (two agents: sun/time/coordinates/formats; elevation/horizon/point/overlay core); app infrastructure (clock S, idle, network, storage, e2e simulation and test API per docs/web-architecture.md section 5, Vite build, index.html with robots/CSP, fonts and icons).
+- Then features: map renderer and camera; time tape and panels; overlay and workers; location, search, settings, About, debug.
 
 ## Findings log (PROJ-6)
 
