@@ -1,0 +1,58 @@
+# Roadmap
+
+Ordered list of planned OpenSpec changes. Each row becomes one change under `openspec/changes/`
+(proposal → apply → verify → archive); in a generation the approved spec approves the whole run,
+so nothing waits for a review between the steps (spec 9.3). The capability names and the
+questions under "Open decisions" are drafts until the change is proposed.
+
+Generation: the website, web generation 2 (spec 9.1), from `spec/SPEC.md` draft 0.10. Every
+change after `add-specs` changes no spec: its `.openspec.yaml` sets `skip_specs: true`.
+
+| # | Change | Capabilities | Scope | Open decisions | Status |
+|---|--------|--------------|-------|----------------|--------|
+| 1 | `add-specs` | not named yet: one or more per area of the spec, created here | The requirements and scenarios of every rule of sections 1–8 and Appendix A, for all three platforms (TEST-2, TEST-3), and `openspec/STEPS.md`, the one step vocabulary (TEST-1). Pass strict validation; checked by agents that did not write them (9.3). | How the rules are split into capabilities. | planned |
+| 2 | `add-test-harness` | none (`skip_specs: true`) | The generator of runnable scenario copies, the scenario check (TEST-1), the rule check (TEST-2), the lock (TEST-5), the report check (TEST-7), the check of the manual-checks list (TEST-8), the CI lists of trust-critical files and of changed scenarios (9.3), the web case runner (TEST-4), and self-tests that show each check failing when it should (9.3). | The form of the runnable copies and of the test report that the report check reads. | planned |
+| 3 | `web-calculations` | none (`skip_specs: true`) | The website's calculations of spec section 2, 3.2–3.6 and the coordinates of 3.10, run against their cases (TEST-4). | none named | planned |
+| 4 | `web-step-definitions` | none (`skip_specs: true`) | The website's definitions of the steps of `openspec/STEPS.md`. | none named | planned |
+| 5 | `web-map-and-time` | none (`skip_specs: true`) | Spec 3.1–3.6 and section 4: the map, time selection, sun position, elevation, terrain horizon and sunshine at a point, in the user interface. | none named | planned |
+| 6 | `web-overlay` | none (`skip_specs: true`) | Spec 3.7: the sun and shade overlay. | none named | planned |
+| 7 | `web-location-search-settings` | none (`skip_specs: true`) | Spec 3.9–3.11: my location, place search, settings, About and debug info. | none named | planned |
+| 8 | `web-review-and-docs` | none (`skip_specs: true`) | A review of the website, and the documents of PROJ-12 for it. | none named | planned |
+| 9 | `android-generation` | decided by that generation | The Android generation (spec 9.1, 9.2): the Android app in `android/`, with its step definitions, case runner, CI job and part of the local check script (9.3). Split into changes by that generation. | Its split into changes. | later generation |
+| 10 | `ios-generation` | decided by that generation | The iOS generation (spec 9.1, 9.2): the iOS app in `ios/`, with the same parts as row 9 (9.3). Split into changes by that generation. | Its split into changes. | later generation |
+
+v1 is not decided in the brief. The website's generation is done when spec 9.6 holds; rows 1–8
+are its changes. Rows 9 and 10 are later generations (spec 9.1).
+
+Decided while drafting (given in the orchestrator's brief for this run, 2026-12-10):
+- **The rows 1–8, their names, scope and order, and the Android and iOS generations as later
+  rows.** Given as decided.
+- **The changes after `add-specs` change no spec and set `skip_specs: true`.** Given as decided,
+  on the condition that OpenSpec 2.3.0 supports it. Verified with 2.3.0: a change whose
+  `.openspec.yaml` says `skip_specs: true` passes `openspec validate --strict` with no spec
+  deltas, `openspec status` marks its specs artifact as skipped, and `openspec archive` archives
+  it without touching `openspec/specs/`. Without the line, strict validation fails such a change.
+
+Drafted by the setup, not decided in the brief (2026-12-10). Check each when the change is
+proposed:
+- The Capabilities column, the questions under "Open decisions", the scope text of row 8 beyond
+  its name, and the names `android-generation` and `ios-generation`.
+- That row 2 creates `web/` and `tools/`, as `CLAUDE.md` says (the web case runner and the
+  checks are its scope).
+- Which change first writes each document with a fixed name (PROJ-12), as `CLAUDE.md` names it:
+  `docs/trust-critical-files.md` and `docs/manual-checks.md` in row 2, whose CI listing and list
+  check need them; `docs/implementation-overview.md` in row 3, the first change with app code.
+
+## Investigations
+
+None planned. The reference values are the approved cases in `spec/cases/` (TEST-4) and the
+pinned test data in `spec/testdata/`, both the product owner's.
+
+## Open, not assigned to a change
+
+No planned change is named for these; each is asked by the first change that needs the answer.
+
+- Which change adds the CI job that builds the website and keeps its static files as a CI
+  artifact (spec 9.4).
+- The follow-up change that moves the cases a generation adds in `spec/extra-cases/` unchanged
+  into `spec/cases/` after the merge (TEST-4).
