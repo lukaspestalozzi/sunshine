@@ -11,7 +11,7 @@
  */
 import type { AdapterRegistry, KindAdapter } from '../engine/adapter';
 import type { KindName } from '../engine/kinds';
-import { sunPositionAdapter } from './sun';
+import { dayStepsAdapter, sunEventsAdapter, sunPositionAdapter } from './sun';
 
 function notImplemented<K extends KindName>(kind: K): KindAdapter<K> {
   return () => Promise.reject(new Error(`not implemented: no adapter computes the kind ${kind} yet`));
@@ -19,8 +19,8 @@ function notImplemented<K extends KindName>(kind: K): KindAdapter<K> {
 
 export const adapters: AdapterRegistry = Object.freeze({
   'sun-position': sunPositionAdapter,
-  'sun-events': notImplemented('sun-events'),
-  'day-steps': notImplemented('day-steps'),
+  'sun-events': sunEventsAdapter,
+  'day-steps': dayStepsAdapter,
   'sun-periods': notImplemented('sun-periods'),
   'terrarium-decode': notImplemented('terrarium-decode'),
   elevation: notImplemented('elevation'),
