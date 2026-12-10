@@ -290,7 +290,8 @@ used through CDP `CSS.getPlatformFontsForNode`.
 reload and back: read `net.log()` and `world.snapshot()` first. A drag without a fling holds
 still ≥ 100 ms of real time before release; a fling releases ≤ 16 ms after moves faster than
 2000 pt/s (map) or 1500 pt/s (tape); taps of one step are simultaneous on S; wheel steps send
-`deltaY = ∓100` per notch (`INPUT`). The date field `#date-dialog-field` is `<input
+`deltaY = ∓100` per notch, and a trackpad pinch of scale s sends `ctrlKey` wheel events whose
+`deltaY` add up to −100 · ln s (`INPUT`). The date field `#date-dialog-field` is `<input
 type="date">` (fill `YYYY-MM-DD`); the time field `#time-dialog-field` is a 24-hour text field
 (fill `HH:MM`, §11 D1). Sliders are `<input type="range">`: `input` events follow the drag,
 `change` is the let-go (SET-9).

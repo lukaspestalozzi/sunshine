@@ -197,13 +197,13 @@ export interface PlaceRow {
 
 // --- answer rules (STEPS.md 6.2) --------------------------------------------------------------------------
 
-/** The requests a rule applies to (STEPS.md 3.6). Zoom ranges include both ends. */
+/** The requests a rule applies to (STEPS.md 3.6). `zooms`: the tile zooms it applies to. */
 export type RequestMatch =
   | { every: Host }
   /** The next `count` requests to the host sent from the rule on; `count` is what is left. */
   | { next: Host; count: number }
-  | { mapTiles: true; zooms?: [number, number]; key?: TileKey }
-  | { demTiles: true; zooms?: [number, number]; key?: TileKey }
+  | { mapTiles: true; zooms?: number[]; key?: TileKey }
+  | { demTiles: true; zooms?: number[]; key?: TileKey }
   /** `q` is the decoded `q` parameter that a request must equal. */
   | { searches: true; q?: string };
 
@@ -632,4 +632,7 @@ export const INPUT = {
   tapeFlingPtPerS: 1500,
   /** One wheel notch (step 73): `deltaY` −100 forward (zoom in), +100 backward. */
   wheelNotchDeltaY: 100,
+  /** A trackpad pinch (step 66 after step 47) is, as Chromium delivers it, `wheel` events with
+   *  `ctrlKey` whose `deltaY` add up to −100 · ln(scale): a pinch of scale 2^n zooms n levels. */
+  trackpadPinchDeltaYPerLnScale: -100,
 } as const;
