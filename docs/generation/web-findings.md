@@ -152,3 +152,7 @@ rare gap). Findings are checked by an agent with a fresh context before the repo
 - D UI-6: "offset" is the scroll offset in pt.
 - D UI-18: "The collapsed panel fits the default window" also runs on Android.
 - D UI-16: 25–35 % length written as a tolerance range; azimuths from REF-1 and REF-5.
+
+### Rule check (orchestrator)
+- C NET-2 vs 0.2: NET-2 "Website identification" concerns the website only ("the website MUST …") but carries no `Web:` mark, so by 0.2 its scope would be all three platforms, and the apps have nothing to satisfy. Reading: scope is the website; `tools/lib/specs.mjs` names it in `SCOPE_BY_CONTENT` until the spec adds the mark.
+- D STORE-6: a rule whose whole text is a `Web:` sentence has the website's scope (0.2); the rule check reads it so.
