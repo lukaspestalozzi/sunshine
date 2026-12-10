@@ -109,12 +109,7 @@ function extremum(f: (t: Instant) => number, a: number, b: number, max: boolean)
  * millisecond on the new side. A value equal to the level counts as at or above it. `start` and
  * `end` are whole milliseconds.
  */
-export function crossings(
-  f: (t: Instant) => number,
-  pieces: MonotonicPieces,
-  level: number,
-  end: Instant,
-): Crossing[] {
+export function crossings(f: (t: Instant) => number, pieces: MonotonicPieces, level: number, end: Instant): Crossing[] {
   const found: Crossing[] = [];
   const { times, values } = pieces;
   for (let i = 1; i < times.length; i++) {

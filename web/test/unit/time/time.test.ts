@@ -71,12 +71,16 @@ describe('zones (DOM-15, DOM-16)', () => {
   it('round trip: every instant is one of the instants of its wall-clock reading', () => {
     const zones = ['Europe/Zurich', 'America/Havana', 'Australia/Lord_Howe', 'Asia/Kolkata', 'America/Santiago'];
     fc.assert(
-      fc.property(fc.integer({ min: Date.UTC(1990, 0, 1), max: Date.UTC(2100, 0, 1) }), fc.constantFrom(...zones), (t, z) => {
-        const w = wallTimeAt(z, t);
-        const found = instantsAt(z, w);
-        expect(found).toContain(t);
-        expect(resolveWallTime(z, w)).toBe(found[0]);
-      }),
+      fc.property(
+        fc.integer({ min: Date.UTC(1990, 0, 1), max: Date.UTC(2100, 0, 1) }),
+        fc.constantFrom(...zones),
+        (t, z) => {
+          const w = wallTimeAt(z, t);
+          const found = instantsAt(z, w);
+          expect(found).toContain(t);
+          expect(resolveWallTime(z, w)).toBe(found[0]);
+        },
+      ),
       { numRuns: 500 },
     );
   });
@@ -84,7 +88,11 @@ describe('zones (DOM-15, DOM-16)', () => {
 
 describe('the selected day (DOM-17, REF-22)', () => {
   it('is 23 h, 25 h and 24 h in Zurich on the clock-change days and in winter', () => {
-    for (const [d, hours] of [['2025-03-30', 23], ['2025-10-26', 25], ['2025-12-21', 24]] as const) {
+    for (const [d, hours] of [
+      ['2025-03-30', 23],
+      ['2025-10-26', 25],
+      ['2025-12-21', 24],
+    ] as const) {
       const w = dayWindow(date(d), ZH);
       expect((w.end - w.start) / HOUR_MS).toBe(hours);
       expect(w.start).toBe(at(d, '00:00:00', d === '2025-03-30' || d === '2025-12-21' ? 60 : 120));
@@ -114,17 +122,22 @@ describe('the selected day (DOM-17, REF-22)', () => {
   it('consecutive days abut and every step lies within its day', () => {
     const zones = ['Europe/Zurich', 'America/Havana', 'Australia/Lord_Howe', 'Pacific/Apia', 'America/St_Johns'];
     fc.assert(
-      fc.property(fc.integer({ min: 0, max: 365 * 80 }), fc.constantFrom(...zones), fc.constantFrom(5, 10, 15, 20, 30), (n, z, s) => {
-        // From 2012: Samoa skipped the whole of 2011-12-30 (tested below).
-        const d = addDays({ year: 2012, month: 1, day: 1 }, n);
-        const w = dayWindow(d, z);
-        expect(dayWindow(addDays(d, 1), z).start).toBe(w.end);
-        expect(dateAt(z, w.start)).toEqual(d);
-        const steps = daySteps(w, s);
-        expect(steps[0]).toBe(w.start);
-        expect(steps[steps.length - 1] as number).toBeLessThan(w.end);
-        expect((steps[steps.length - 1] as number) + s * MINUTE_MS).toBeGreaterThanOrEqual(w.end);
-      }),
+      fc.property(
+        fc.integer({ min: 0, max: 365 * 80 }),
+        fc.constantFrom(...zones),
+        fc.constantFrom(5, 10, 15, 20, 30),
+        (n, z, s) => {
+          // From 2012: Samoa skipped the whole of 2011-12-30 (tested below).
+          const d = addDays({ year: 2012, month: 1, day: 1 }, n);
+          const w = dayWindow(d, z);
+          expect(dayWindow(addDays(d, 1), z).start).toBe(w.end);
+          expect(dateAt(z, w.start)).toEqual(d);
+          const steps = daySteps(w, s);
+          expect(steps[0]).toBe(w.start);
+          expect(steps[steps.length - 1] as number).toBeLessThan(w.end);
+          expect((steps[steps.length - 1] as number) + s * MINUTE_MS).toBeGreaterThanOrEqual(w.end);
+        },
+      ),
       { numRuns: 300 },
     );
   });

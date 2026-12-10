@@ -22,8 +22,10 @@ describe('sun events (SUN-4) against the oracles of B.2', () => {
   ];
   it.each(rows)('%s at Interlaken', (_, d, off, rise1, rise2, set1, set2) => {
     const e = sunEvents(dayWindow(date(d), 'Europe/Zurich'), ...INTERLAKEN);
-    for (const oracle of [rise1, rise2]) expect(Math.abs((e.sunrise ?? NaN) - at(d, oracle, off))).toBeLessThan(40 * SECOND_MS);
-    for (const oracle of [set1, set2]) expect(Math.abs((e.sunset ?? NaN) - at(d, oracle, off))).toBeLessThan(40 * SECOND_MS);
+    for (const oracle of [rise1, rise2])
+      expect(Math.abs((e.sunrise ?? NaN) - at(d, oracle, off))).toBeLessThan(40 * SECOND_MS);
+    for (const oracle of [set1, set2])
+      expect(Math.abs((e.sunset ?? NaN) - at(d, oracle, off))).toBeLessThan(40 * SECOND_MS);
     expect(e.wholeDay).toBeUndefined();
   });
 
@@ -86,7 +88,15 @@ describe('properties of the events', () => {
     lat: fc.double({ min: -85.05, max: 85.05, noNaN: true }),
     lon: fc.double({ min: -180, max: 180, noNaN: true }),
     days: fc.integer({ min: 0, max: 365 * 30 }),
-    zone: fc.constantFrom('Europe/Zurich', 'Asia/Tokyo', 'America/St_Johns', 'Pacific/Kiritimati', 'America/Anchorage', 'UTC', 'Australia/Lord_Howe'),
+    zone: fc.constantFrom(
+      'Europe/Zurich',
+      'Asia/Tokyo',
+      'America/St_Johns',
+      'Pacific/Kiritimati',
+      'America/Anchorage',
+      'UTC',
+      'Australia/Lord_Howe',
+    ),
   });
   const windowOf = (days: number, zone: string) => {
     const d = new Date(Date.UTC(2010, 0, 1) + days * 86_400_000);
@@ -165,7 +175,8 @@ describe('properties of the events', () => {
         const day = windowOf(days, zone);
         let above = 0;
         for (let t = day.start; t < day.end; t += MINUTE_MS) {
-          if (sunPosition(t + MINUTE_MS / 2, lat, lon).geometricElevationDeg >= HORIZON_GEOMETRIC_DEG) above += MINUTE_MS;
+          if (sunPosition(t + MINUTE_MS / 2, lat, lon).geometricElevationDeg >= HORIZON_GEOMETRIC_DEG)
+            above += MINUTE_MS;
         }
         expect(Math.abs(sunEvents(day, lat, lon).dayLengthMs - above)).toBeLessThanOrEqual(2 * MINUTE_MS);
       }),

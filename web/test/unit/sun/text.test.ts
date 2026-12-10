@@ -4,7 +4,8 @@ import { azimuthText, dayLengthText, elevationText, eventText, sunEvents, wholeD
 import { MINUTE_MS, dayWindow, parseIsoDate, type CalendarDate } from '../../../src/core/time';
 
 const ZH = 'Europe/Zurich';
-const at = (d: string, hms: string, offsetHours: number): number => Date.parse(`${d}T${hms}Z`) - offsetHours * 3_600_000;
+const at = (d: string, hms: string, offsetHours: number): number =>
+  Date.parse(`${d}T${hms}Z`) - offsetHours * 3_600_000;
 
 describe('SUN-8 detail texts', () => {
   it('azimuth: whole degrees half up, 360 as 0, and the direction of the rounded value', () => {
@@ -23,8 +24,15 @@ describe('SUN-8 detail texts', () => {
 
   it('the direction table of SUN-8 for every rounded azimuth', () => {
     const table: [number, number, string][] = [
-      [0, 22, 'N'], [23, 67, 'NE'], [68, 112, 'E'], [113, 157, 'SE'],
-      [158, 202, 'S'], [203, 247, 'SW'], [248, 292, 'W'], [293, 337, 'NW'], [338, 359, 'N'],
+      [0, 22, 'N'],
+      [23, 67, 'NE'],
+      [68, 112, 'E'],
+      [113, 157, 'SE'],
+      [158, 202, 'S'],
+      [203, 247, 'SW'],
+      [248, 292, 'W'],
+      [293, 337, 'NW'],
+      [338, 359, 'N'],
     ];
     for (const [from, to, d] of table) for (let a = from; a <= to; a++) expect(azimuthText(a)).toBe(`${a}° ${d}`);
   });

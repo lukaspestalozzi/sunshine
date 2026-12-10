@@ -52,9 +52,7 @@ export function offsetChangesOn(zone: string, date: CalendarDate): boolean {
 /** The time chip (TIME-2): `HH:mm`, and the offset in effect only on a day whose offset changes. */
 export function timeChipText(zone: string, selected: Instant): string {
   const text = clockText(zone, selected);
-  return offsetChangesOn(zone, dateAt(zone, selected))
-    ? `${text} ${formatUtcOffset(offsetAt(zone, selected))}`
-    : text;
+  return offsetChangesOn(zone, dateAt(zone, selected)) ? `${text} ${formatUtcOffset(offsetAt(zone, selected))}` : text;
 }
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const;

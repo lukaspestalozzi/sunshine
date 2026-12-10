@@ -2,3 +2,5 @@ node_modules/
 test-results/
 dist/
 dist-e2e/
+# playwright-bdd generates the test files of the scenarios here (npm run bdd:gen).
+.features-gen/

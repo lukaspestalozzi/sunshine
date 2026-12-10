@@ -162,7 +162,7 @@ const restrictedSyntax = [
 ];
 
 export default defineConfig(
-  { ignores: ['dist/', 'dist-e2e/', 'node_modules/', 'test-results/', 'reports/'] },
+  { ignores: ['dist/', 'dist-e2e/', 'node_modules/', 'test-results/', 'reports/', '.features-gen/'] },
   {
     files: ['**/*.{ts,tsx}'],
     extends: [tseslint.configs.recommendedTypeChecked],

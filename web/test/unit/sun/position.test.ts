@@ -105,10 +105,14 @@ describe('properties', () => {
 
   it('refraction falls as the sun rises and stays within 0.484° above 0°', () => {
     fc.assert(
-      fc.property(fc.double({ min: 1e-6, max: 89, noNaN: true }), fc.double({ min: 1e-6, max: 1, noNaN: true }), (h, dh) => {
-        expect(refractionDeg(h)).toBeLessThanOrEqual(0.4831);
-        expect(refractionDeg(h + dh)).toBeLessThanOrEqual(refractionDeg(h));
-      }),
+      fc.property(
+        fc.double({ min: 1e-6, max: 89, noNaN: true }),
+        fc.double({ min: 1e-6, max: 1, noNaN: true }),
+        (h, dh) => {
+          expect(refractionDeg(h)).toBeLessThanOrEqual(0.4831);
+          expect(refractionDeg(h + dh)).toBeLessThanOrEqual(refractionDeg(h));
+        },
+      ),
     );
   });
 
