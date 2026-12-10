@@ -50,27 +50,27 @@ at each step boundary.
 - **Scenarios final at b01fd42** (after the last check): 701 requirements, 1936 scenarios (1889 automated: android 1650, ios 1589, web 1544; 47 manual checks; 239 case scenarios). App code starts after this commit (9.3 point 2); from here the run changes no scenario of `openspec/specs/` and no step of STEPS.md 1.1, and may only add scenarios of its own.
 - Step 1: scaffold (OpenSpec 2.3.0, CI `specs` job, `scripts/verify-local.sh`, hook, CLAUDE.md, roadmap). OpenSpec 2.3.0 facts: strict validation rejects requirement text > 500 chars and a proposal "Why" > 1000 chars; `skip_specs: true` in a change's `.openspec.yaml` works.
 
-## In progress (state at 17:35 UTC)
+## In progress (state at 18:10 UTC)
 
-Running agents (each in /home/user/wt/<branch>, branch from web-generation-2; ids of this session in
-/tmp/claude-0/s/192040648349/scratchpad/agents.md):
+Running agents (each in /home/user/wt/<branch>; ids in /tmp/claude-0/s/192040648349/scratchpad/agents.md):
 
-- `web-step-definitions`: web step definitions (`web/test/bdd/`), Playwright + playwright-bdd config,
-  scenario report writer, stub page; contract `web/src/e2e/test-api.ts` (merged at e0cba9c; further
-  contract changes come as commits `feat(web): extend the test seam contract`, to hand to the infra).
-- `web-calc-terrain`: elevation, horizon, point sunshine, overlay core and 7 case kinds; told to merge
-  web-generation-2 for the sun core.
-- `web-app-infra` (ports 47100–47199): Vite prod and e2e builds, lint/format, clock S, idle, network
-  layer, storage, workers, ports, e2e simulation, `window.__sunshineTest`, app shell with UI-49 frame ids.
+- `web-step-definitions`: definitions, runner, reporter; told to build on the infra's e2e world
+  (`web/test/world/`, now owned by it with `web/test/bdd/`).
+- `web-calc-terrain`: elevation, horizon, point sunshine, overlay core and 7 case kinds.
+- Wave 1 of features: `web-map` (ports 47200–47299: renderer, camera, gestures, crosshair, layout of
+  4.2, attribution card), `web-time-panel` (47300–47399: chips, tape, dialogs, sun panel, altitude,
+  horizon and headline wiring, sun line), `web-search-settings` (47400–47499: Search, Settings, Custom
+  resolution, About, debug box, search pill). Each merges web-generation-2 when told that the step
+  definitions (and, for web-time-panel, the terrain core) are merged.
 
-Done in code: `web-calc-sun` merged (34/34 cases of its 9 kinds; PERF-3 0.13 ms). Harness self-test
-"every kind is a stub" rewritten with an explicit stub (d51cb48~1).
-
-Shared briefs (not in the repository): /home/user/wt/shared/{writer,checker,completion,implementer}-brief.md.
+Done in code: `web-calc-sun` (34/34 cases of its kinds), `web-app-infra` (merged 385cd7c: builds, lint,
+clock S, idle, network NET-5/6/10/11 and WEB-22, storage, workers, shell, e2e world, test API; 191 unit
+tests, 63 harness self-tests; decisions D16–D18 in docs/web-architecture.md section 11).
 
 ## Next
 
-1. Merge `web-calc-terrain` (all 96 cases should pass), `web-app-infra`, `web-step-definitions`.
+1. Merge `web-calc-terrain` (all 96 cases should pass) and `web-step-definitions`; tell the wave-1 agents to merge web-generation-2.
+   Wave 2 after them: overlay drawing, workers, strip and legend (3.7); my location (3.9); remaining states of 4.4–4.6.
 2. CI web jobs (one agent): lint, typecheck, unit, harness, cases + report check, e2e build, scenarios in
    4 shards + timing serial + report check over the merged reports, static-files artifact (9.4); extend
    `scripts/verify-local.sh` likewise; trust-critical list updated.
