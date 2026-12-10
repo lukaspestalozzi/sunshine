@@ -15,8 +15,6 @@ it without supervision: a static website first, then an Android app and an iOS a
 | Path | What |
 |------|------|
 | `spec/SPEC.md` | The specification, the single source of truth. Section 9 describes how a generation runs. |
-| `spec/DECISIONS.md` | The decisions behind the specification. For reference only; a generation does not read it. |
-| `spec/CHECKLIST.md` | The product owner's steps before, during and after a generation. Not read by a generation. |
 | `spec/cases/` | The approved test cases of the calculations, with their expected values (TEST-4). |
 | `spec/testdata/` | The elevation tiles that the tests read (Appendix B.11), with their `ATTRIBUTION.md`, and the tables of B.9 and B.11. |
 | `.claude/settings.json` | Lets the agents of a generation use every tool without asking (9.10). |
