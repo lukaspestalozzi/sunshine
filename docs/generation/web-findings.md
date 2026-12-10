@@ -141,3 +141,14 @@ rare gap). Findings are checked by an agent with a fresh context before the repo
 - D STORE-7: whether full storage counts as low on Android is not said; not tested.
 - D PRIV-3: backups are manual checks.
 - D NET-4: example done with a tap to centre at zoom 17.
+
+### screens-and-navigation, map-screen-layout, pages (UI-1 to UI-31, UI-50, UI-51)
+- C ABOUT-1 example vs UI-14/UI-50: the example says the card or the attribution button is always visible, but UI-14 lets the top card be not shown for lack of room and UI-50 shows the button only while the card is collapsed; in a very low compact window neither is visible during the first 5 s. Rare. Reading: UI-14 and UI-50 as written. Pinned: "An attribution card hidden for lack of room still collapses after its 5 s".
+- D UI-2: on a new map screen with nothing behind it (iOS, a new browser tab) the app stays on the map screen.
+- D UI-9: the website's "mid-range phone" is the Android reference phone's browser.
+- D MAP-14/ABOUT-1/UI-50: the 5 s count from the launch; not pinned.
+- D UI-14/UI-23: compact windows lower than about 340 pt may not fit every element 8 pt apart; only row 1, row 2 and the offline notice are asserted.
+- D UI-23/UI-24: 360 × 800 with insets only on the website; the apps use 440 × 956; iOS line fit by manual checks.
+- D UI-6: "offset" is the scroll offset in pt.
+- D UI-18: "The collapsed panel fits the default window" also runs on Android.
+- D UI-16: 25–35 % length written as a tolerance range; azimuths from REF-1 and REF-5.
