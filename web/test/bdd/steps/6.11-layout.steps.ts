@@ -9,7 +9,7 @@ import { backgroundAndForeground, contrast, hatchingHolds, hex, within, CLASS_TO
 import { then } from '../support/define';
 import type { Box } from '../support/dom';
 import { glyphCoverage, materialSymbolNames } from '../support/fonts';
-import type { Rgb, Side, Target, Tolerance } from '../support/params';
+import { absoluteTolerance, type Rgb, type Side, type Target, type Tolerance } from '../support/params';
 import { countedTest, insideRounded, pixelAt, readArea, square16, type PixelArea } from '../support/pixels';
 import type { ScenarioWorld, XY } from '../support/world';
 
@@ -46,13 +46,6 @@ function overlap(a: Box, b: Box): boolean {
   return w > EPS && h > EPS;
 }
 
-/** The pt tolerance of a `{tolerance}`, default ±0.5 pt. */
-function ptTolerance(tol: Tolerance | undefined): number {
-  if (!tol) return EPS;
-  if (tol.unit !== 'pt') throw new Error(`a size takes a tolerance in pt, not ${tol.text}`);
-  return tol.value;
-}
-
 then(124, '{target} lies {side} {target}( at least {n} pt apart)', async (w, { p: [a, side, b, n] }) => {
   const [ba, bb] = [await boundsOf(w, a as Target), await boundsOf(w, b as Target)];
   const need = (n as number | undefined) ?? 0;
@@ -80,10 +73,11 @@ then(125, '{target} and {target} share their left/right/top/bottom edge', async 
 
 then(126, '{target} is {n} × {n} pt( {tolerance})', async (w, { p: [t, wd, ht, tol] }) => {
   const b = await boundsOf(w, t as Target);
-  const e = ptTolerance(tol as Tolerance | undefined);
-  if (Math.abs(b.width - (wd as number)) > e || Math.abs(b.height - (ht as number)) > e) {
+  const ew = absoluteTolerance(tol as Tolerance | undefined, wd as number, 'pt', EPS, 'a size');
+  const eh = absoluteTolerance(tol as Tolerance | undefined, ht as number, 'pt', EPS, 'a size');
+  if (Math.abs(b.width - (wd as number)) > ew || Math.abs(b.height - (ht as number)) > eh) {
     throw new Error(
-      `${(t as Target).raw} is ${b.width.toFixed(2)} × ${b.height.toFixed(2)} pt, not ${wd} × ${ht} pt (±${e})`,
+      `${(t as Target).raw} is ${b.width.toFixed(2)} × ${b.height.toFixed(2)} pt, not ${wd} × ${ht} pt (±${ew} × ±${eh})`,
     );
   }
 });
@@ -224,7 +218,7 @@ then(250, '{target} can/cannot be scrolled', async (w, { p: [t], alt: [can] }) =
 then(134, '{target} is scrolled by {n} pt( {tolerance})', async (w, { p: [t, n, tol] }) => {
   const el = await shownElement(w, t as Target);
   const top = await el.evaluate((e) => (window.__sunshineBddHelpers!.scroller(e) ?? e).scrollTop);
-  const e = ptTolerance(tol as Tolerance | undefined);
+  const e = absoluteTolerance(tol as Tolerance | undefined, n as number, 'pt', EPS, 'a scroll offset');
   if (Math.abs(top - (n as number)) > e)
     throw new Error(`${(t as Target).raw} is scrolled by ${top} pt, not ${n} pt (±${e})`);
 });
@@ -253,7 +247,7 @@ async function colours(w: ScenarioWorld, t: Target): Promise<{ background: Rgb; 
   const el = await shownElement(w, t);
   const { b, radii } = await el.evaluate((e) => {
     const h = window.__sunshineBddHelpers!;
-    const marked = e.hasAttribute('data-visible-bounds') ? e : (e.querySelector('[data-visible-bounds]') ?? e);
+    const marked = h.marked(e, 'data-visible-bounds');
     return { b: h.visibleBounds(e), radii: h.cornerRadii(marked) };
   });
   const area = await readArea(w, b, (q) => insideRounded(q, b, radii));
@@ -469,11 +463,19 @@ then(226, '{target} has the bounds noted as {label}( {tolerance})', async (w, { 
   const note = w.notes.get(label as string);
   if (!note?.bounds) throw new Error(`no bounds are noted as ${label}`);
   const b = await boundsOf(w, t as Target);
-  const e = ptTolerance(tol as Tolerance | undefined);
   const n = note.bounds;
-  const edges = [b.x - n.x, b.y - n.y, right(b) - right(n), bottom(b) - bottom(n)];
-  if (edges.some((d) => Math.abs(d) > e))
-    throw new Error(`${(t as Target).raw} has the bounds ${fmt(b)}, the noted ${label} ${fmt(n)} (±${e})`);
+  const tl = tol as Tolerance | undefined;
+  // A relative tolerance is relative to each edge's noted value.
+  const pairs: [number, number][] = [
+    [b.x, n.x],
+    [b.y, n.y],
+    [right(b), right(n)],
+    [bottom(b), bottom(n)],
+  ];
+  if (pairs.some(([got, want]) => Math.abs(got - want) > absoluteTolerance(tl, want, 'pt', EPS, 'bounds')))
+    throw new Error(
+      `${(t as Target).raw} has the bounds ${fmt(b)}, the noted ${label} ${fmt(n)} (±${tl?.text ?? EPS})`,
+    );
 });
 
 then(227, '{target} is {n} pt wide/tall or more/less', async (w, { p: [t, n], alt: [dim, cmp] }) => {
@@ -521,9 +523,7 @@ then(
             return {
               id: sid,
               box: h.visibleBounds(e),
-              radii: h.cornerRadii(
-                e.hasAttribute('data-visible-bounds') ? e : (e.querySelector('[data-visible-bounds]') ?? e),
-              ),
+              radii: h.cornerRadii(h.marked(e, 'data-visible-bounds')),
             };
         }
         return { id: h.describeElement(hit), box: null, radii: null };
