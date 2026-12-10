@@ -71,7 +71,11 @@ describe('foreground of text drawn by Chromium', () => {
     await page.setContent(
       `<body style="margin:0;background:#fff"><span style="position:absolute;left:8px;top:8px;font:${size}px sans-serif;color:${color}">${text}</span>`,
     );
-    const png = decodePng(new Uint8Array(await page.screenshot()));
+    // Under load Chromium sometimes fails a capture; it is the same page, so draw it again.
+    let shot: Buffer | null = null;
+    for (let attempt = 0; attempt < 3 && !shot; attempt += 1) shot = await page.screenshot().catch(() => null);
+    if (!shot) throw new Error('Chromium captured no screenshot in three attempts');
+    const png = decodePng(new Uint8Array(shot));
     await browser.close();
     const px: Rgb[] = [];
     for (let i = 0; i < png.width * png.height; i += 1)
