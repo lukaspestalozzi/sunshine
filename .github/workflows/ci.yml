@@ -198,6 +198,13 @@ jobs:
         working-directory: web
         run: npm run test:cases
 
+      # The B.9 plausibility horizons (informative, spec 9.5): a miss never fails the step, only a
+      # run that cannot read its data does. It rewrites docs/generation/web-b9-smoke.md.
+      - name: B.9 smoke test of the horizons
+        if: ${{ !cancelled() }}
+        working-directory: web
+        run: npm run test:b9
+
       - name: Report check of the cases (TEST-7)
         if: ${{ !cancelled() }}
         run: node tools/report-check.mjs --kind case web web/test-results/cases-report.json

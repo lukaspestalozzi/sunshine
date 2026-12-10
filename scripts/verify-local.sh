@@ -13,7 +13,8 @@
 #                                           branch touches; it lists and never fails
 #   8. the website (CI job `web`, in web/): format:check, lint, typecheck, test:unit,
 #      test:harness, test:bdd-support, and the production build with its checks
-#   9. the cases (CI job `cases`): test:cases, then the report check of the cases (--kind case)
+#   9. the cases (CI job `cases`): test:cases, the B.9 smoke test (test:b9), then the report
+#      check of the cases (--kind case)
 #  10. the scenarios (CI job `scenarios`): build:e2e, then test:scenarios
 #  11. the timing scenarios (CI job `timing`): test:timing, serial on one worker (PERF-1)
 #  12. the app's headline at Interlaken shows REF-60 (CI job `timing`, spec 9.6): test:ref60,
@@ -88,6 +89,7 @@ WEB_STEPS=(
     "cd web && npm run test:bdd-support"
     "cd web && npm run build"
     "cd web && npm run test:cases"
+    "cd web && npm run test:b9"
     "node tools/report-check.mjs --kind case web web/test-results/cases-report.json"
 )
 # One run id for the parts of this run, so that the merge takes no part of an earlier run; the
