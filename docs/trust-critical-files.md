@@ -17,6 +17,8 @@ tools/**
 openspec/STEPS.md
 web/test/bdd/**
 web/test/cases/**
+web/test/world/**
+web/test/support/b6-terrain.ts
 .claude/settings.json
 .claude/hooks/**
 package.json
@@ -31,13 +33,16 @@ docs/trust-critical-files.md
 
 | Path | What it is |
 | --- | --- |
-| `.github/**` | The CI configuration: `.github/workflows/ci.yml` decides which checks run on every pull request. |
-| `scripts/verify-local.sh` | The local check script: runs every check of CI, in CI's order (PROJ-11). |
+| `.github/**` | The CI configuration: `.github/workflows/ci.yml` decides which checks run on every pull request, and with the jobs `cases`, `scenarios`, `timing` and `report` whether every case and scenario of the website ran as written (TEST-7); the job `web` makes the static files of 9.4. |
+| `scripts/verify-local.sh` | The local check script: runs every check of CI, in CI's order (PROJ-11), the website's tests and the complete report check included; its `--no-browser` option leaves out the browser scenarios. |
 | `tools/**` | Every check script with its self-tests: the generator of the runnable copies (`generate-features.mjs`), the scenario check (`scenario-check.mjs`, TEST-1), the rule check (`rule-check.mjs`, TEST-2, TEST-3), the lock (`lock-check.mjs`, TEST-5), the report check (`report-check.mjs`, TEST-7) with the report format (`report-format.md`), the manual-check list and its check (`write-manual-checks.mjs`, `manual-checks-check.mjs`, TEST-8), the pull-request listing (`pr-summary.mjs`), the readers they share (`tools/lib/`) and the self-tests (`tools/test/`). |
 | `openspec/STEPS.md` | The one step vocabulary of the scenarios (TEST-1). |
-| `web/test/bdd/**` | Planned: the website's step definitions and the code that writes its scenario report (TEST-7). |
+| `web/test/bdd/**` | The website's step definitions, their fixtures and the code that writes and merges its scenario report (`support/reporter.ts`, `support/merge-reports.mjs`, TEST-7): they decide what a scenario checks and whether it counts as passed. |
 | `web/test/cases/**` | The website's case runner (TEST-4) with its comparison of values and tolerances. |
 | `web/test/cases/engine/report.ts` | The code that writes the website's case report (TEST-7); inside `web/test/cases/**`. |
+| `web/test/cases/engine/**` | The case engine: reads a case, runs it on the adapters and compares values within the case's tolerances (TEST-4); inside `web/test/cases/**`. |
+| `web/test/world/**` | The simulated world of the e2e build (clock, device, geolocation, servers, tiles, storage): what the scenarios observe the app against, so a fault there changes what a scenario proves. |
+| `web/test/support/b6-terrain.ts` | B.6's synthetic terrain as the source of ground heights of the synthetic cases (spec/cases/README.md 2.5); a wrong terrain makes cases pass or fail wrongly. |
 | `.claude/settings.json` | The permissions of agents. |
 | `.claude/hooks/**` | The session start hook of web sessions. |
 | `package.json`, `package-lock.json` | Pin Node, npm and the OpenSpec CLI for CI, the local script and the hook. |
