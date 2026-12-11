@@ -10,6 +10,7 @@
  * marks are the position dot with its accuracy circle (ui/location), then the sun line (ui/sun-line).
  * The toggle and the status card are the overlay feature's (ui/overlay).
  */
+import type { RefObject } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { useApp } from '../context';
 import { DebugBox } from '../debug/DebugBox';
@@ -23,21 +24,23 @@ import './map-screen.css';
 import { OverlayToggle, StatusCard } from '../overlay/OverlayControls';
 import { SunPanel } from '../panel/SunPanel';
 import { SunLine } from '../sun-line/SunLine';
-import { MapNotice, SettingsButton } from './SearchPill';
+import { MapNotice } from './MapNotice';
+import { SettingsButton } from './SettingsButton';
 import { AttributionButton, AttributionCard, FirstRunHint } from './TopCard';
 
-function TopCard() {
+/** The top card; one that leaves while it holds the focus hands it to the attribution button. */
+function TopCard({ focusNext }: { focusNext: RefObject<HTMLElement | null> }) {
   const { topCard } = useApp();
-  if (topCard.hintShown.value) return <FirstRunHint />;
-  if (topCard.cardShown.value) return <AttributionCard />;
+  if (topCard.hintShown.value) return <FirstRunHint focusNext={focusNext} />;
+  if (topCard.cardShown.value) return <AttributionCard focusNext={focusNext} />;
   return null;
 }
 
-function Buttons() {
+function Buttons({ attributionButton }: { attributionButton: RefObject<HTMLButtonElement | null> }) {
   const { topCard } = useApp();
   return (
     <div class="buttons-row">
-      {topCard.buttonShown.value && <AttributionButton />}
+      {topCard.buttonShown.value && <AttributionButton buttonRef={attributionButton} />}
       <LocationButton />
     </div>
   );
@@ -48,12 +51,15 @@ export function MapScreen({ hidden }: { hidden: boolean }) {
   const screenRef = useRef<HTMLElement>(null);
   const safeRef = useRef<HTMLDivElement>(null);
   const floatingRef = useRef<HTMLDivElement>(null);
+  const attributionButton = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     const screen = screenRef.current;
     const safeArea = safeRef.current;
     const floating = floatingRef.current;
     if (screen === null || safeArea === null || floating === null) return;
-    const controller = new LayoutController({ screen, safeArea, floating }, app.ports.work);
+    const controller = new LayoutController({ screen, safeArea, floating }, app.ports.work, (hasRoom) =>
+      app.topCard.setHintRoom(hasRoom),
+    );
     controller.update();
     return () => controller.dispose();
   }, [app]);
@@ -84,13 +90,13 @@ export function MapScreen({ hidden }: { hidden: boolean }) {
           <MapNotice />
         </div>
         <div class="slot" data-slot="card">
-          <TopCard />
+          <TopCard focusNext={attributionButton} />
         </div>
         <div class="slot" data-slot="debug">
           <DebugBox />
         </div>
         <div class="panel-slot" data-slot="panel">
-          <Buttons />
+          <Buttons attributionButton={attributionButton} />
           <SunPanel />
           <div class="transient-notices" data-slot-part="transient-notices">
             <LocationNotice />
