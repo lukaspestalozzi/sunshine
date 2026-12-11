@@ -13,11 +13,11 @@ progress record of the run is `docs/generation/web-progress.md`, and the finding
 
 | Point of 9.6 | State | Evidence |
 | --- | --- | --- |
-| All scenarios and cases pass, apart from PROJ-2 conflicts | {{P1-STATE}} | {{P1-EVIDENCE}} |
+| All scenarios and cases pass, apart from PROJ-2 conflicts | Pass, apart from the 8 scenarios of the PROJ-2 conflicts | CI on the final code (section 9): 1536 of 1544 scenarios and 96 of 96 cases pass; the 8 failures are the three conflicts of section 5. |
 | Strict validation, scenario check (TEST-1), rule check, report check (TEST-7), lock (TEST-5) | Pass | CI jobs `specs` and `checks` in every run since 48676231521; `report` checks the complete report (it fails on the 8 conflicts, as it must). |
-| Stable in CI's configuration, timing tests serial (PERF-1) | {{P3-STATE}} | Section 9. |
+| Stable in CI's configuration, timing tests serial (PERF-1) | Shown; one failure that came and went (PERF-10) is reported | Section 9. |
 | REF-60 in the app's own headline at Interlaken, 21 December 2025, pinned T-INT | Pass | CI job `timing`, artifact `ref60-headline`: "Sunshine 10:09–14:51, 15:11–15:52", expected 10:09–14:51, 15:11–15:52 (±5 min per boundary). Exact. |
-| Fresh-context review; each finding fixed or listed | Done | Section 10: 43 findings; {{REVIEW-COUNT}} |
+| Fresh-context review; each finding fixed or listed | Done | Section 10: 43 findings; 42 fixed (B26 in the document), A10 not reproduced, with one edge listed. |
 | The build of 9.4 as a CI artifact | Pass | CI job `web`, artifact `sunshine-web-static` (the production build `web/dist/`). |
 | The documents of PROJ-12 match the implementation | Done | `docs/README.md` is the index: `implementation-overview.md`, `web-architecture.md` (decisions D1–D76, C1, C2, G3), `web-guide.md`, `manual-checks.md`, `trust-critical-files.md`. |
 | Pull request open, CI green apart from PROJ-2 conflicts | {{PR-STATE}} | {{PR-EVIDENCE}} |
@@ -343,13 +343,13 @@ to 3, 15 findings) and review B (sections 4 and 5, WEB and code quality, 28 find
 Each finding was first confirmed by a test or a probe that failed on the old code, then fixed, or
 is listed here.
 
-- Fixed: A1 to A9, A11 to A15, B1 to B15, B17 to B28. The fixes and their decisions (D58 to D76)
+- Fixed: A1 to A9, A11 to A15, B1 to B28. The fixes and their decisions (D58 to D76)
   are in `docs/generation/web-findings.md` and in section 11 of `docs/web-architecture.md`.
 - Not reproduced: A10 (the altitude of a held zoom-12 tile). A test with the real pinned tile
   shows that it resolves before the next frame. One edge remains open: a tile that worker F
   decoded and that the 48 MiB cache of `dem-bytes.ts` dropped still counts as held under DOM-10,
   but the altitude would request it.
-- {{B16}}
+- B16, the largest change of the round (D77): the pictures of the overlay are made on worker B, in the pauses of the running step, and the main thread only draws them. In Chromium on the VM, in a drag simulated as one new step per frame for 60 frames, the main thread's time per frame fell from 27, 92 and 166 ms to 0.0, 0.1 and 0.6 ms (400 × 850, 1280 × 720 and 1920 × 1080 pt), and the worst gap between frames from 100, 217 and 333 ms to 17, 50 and 100 ms.
 - B26 was fixed in the document, not in the code (D70).
 - A findings check by a third fresh agent found two places where the fixes of review B departed
   from a rule (a pause of ABOUT-1's 5 s while focus held the card; the date and time row unpinned
