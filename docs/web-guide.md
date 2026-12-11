@@ -69,6 +69,16 @@ The version line of the About section shows `Sunshine <version>+<commit>`, for e
 the checkout that was built. So two builds of different commits show different lines. A build
 outside a git checkout shows the version alone.
 
+## The published website
+
+On every push to `main`, CI publishes the same `web/dist/` on GitHub Pages, at
+`https://lukaspestalozzi.github.io/sunshine/`. The job `pages` deploys it only when every check of
+that run passed (`specs`, `checks`, `web` and `report`); otherwise the published website stays as
+it was. It needs the repository setting Settings, Pages, Source "GitHub Actions" (change
+`publish-web-pages`). GitHub Pages serves the website from a sub-folder, so the `robots.txt` there
+has no effect (see below); every page still carries `noindex, nofollow`. GitHub Pages cannot send
+the `frame-ancestors` header.
+
 ## Open the website
 
 Serve `web/dist/`, or the folder of the downloaded artifact, with any static web server. Then open
