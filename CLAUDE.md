@@ -6,7 +6,7 @@ account, for hikers planning trips in the Alps. AI agents generate its three imp
 
 **Status:** web generation 2 is done (spec 9.1) and waits for the product owner's merge: the
 website is in `web/`, the specs of every rule in `openspec/specs/`, and every change of
-`docs/roadmap.md` up to row 8 is archived. The generation report is
+`docs/roadmap.md` up to row 9 is archived. The generation report is
 `docs/generation/web-report.md`; the record of the run is `docs/generation/web-progress.md`.
 `README.md` is the human-facing overview.
 
@@ -35,7 +35,7 @@ website is in `web/`, the specs of every rule in `openspec/specs/`, and every ch
 | `spec/extra-cases/` | Cases a generation adds (TEST-4); a generation adds, nobody changes. Created by the first change that adds a case. |
 | `openspec/config.yaml` | Project context and the rules of every artifact. Read it before proposing a change. |
 | `openspec/specs/` | The requirements and scenarios of every rule (TEST-1 to TEST-3). |
-| `openspec/STEPS.md` | The one step vocabulary of the scenarios, for all three platforms (version 1.1). |
+| `openspec/STEPS.md` | The one step vocabulary of the scenarios, for all three platforms (version 1.2). |
 | `openspec/changes/` | Changes in progress; finished ones are under `openspec/changes/archive/`. |
 | `web/` | The website with its build, tests, case runner, step definitions and test report. |
 | `android/`, `ios/` | The apps. Created by the later generations; never read during another platform's generation. |
