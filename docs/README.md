@@ -25,12 +25,11 @@ The Android and iOS apps come with their own generations (spec 9.1).
 
 | Document | What it holds |
 | --- | --- |
+| [`generation/web-report.md`](generation/web-report.md) | The report of web generation 2 (spec 9.5): the state against each point of 9.6, the findings on the spec, the stability runs, the review, mutation testing, and what the product owner must still do. Start here. |
 | [`generation/web-progress.md`](generation/web-progress.md) | The state of web generation 2, kept so that a fresh context can resume the run. |
 | [`generation/web-findings.md`](generation/web-findings.md) | The findings of web generation 2 on the spec (PROJ-6): contradictions, everyday gaps, decisions of the agents, and the scenarios that disagree with the spec (PROJ-2). |
 | [`generation/web-b9-smoke.md`](generation/web-b9-smoke.md) | The results of the B.9 smoke test of the website's horizons. `npm run test:b9` writes it. |
-
-The agent writes the generation report of the website (spec 9.5) at the end of the generation, as
-`generation/web-report.md`.
+| [`generation/web-mutation.md`](generation/web-mutation.md) | Mutation testing of the website's calculations: how it ran and the mutants the tests did not catch. |
 
 ## Elsewhere in the repository
 
