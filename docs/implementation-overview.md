@@ -151,9 +151,9 @@ Map
   selected, the card shows if it is still expanded, and else the attribution button shows.
 - **D69** The overlay toggle is one stop of the Tab key. The arrow keys move to the other segment
   and select it.
-- **D44** While the map moves (a drag, fling, zoom or animation, also a zoom about the crosshair),
-  the state badge and the headline show `…` and the sun line is dotted. At rest at a place whose
-  profile the app keeps, the values show again at once.
+- **D44** As soon as the crosshair moves (a drag, fling, zoom or animation that moves the centre),
+  the state badge and the headline show `…` and the sun line is dotted. A zoom about the crosshair
+  keeps them. At rest at a place whose profile the app keeps, the values show again at once.
 
 Time
 
@@ -170,6 +170,14 @@ Time
 - **D50** `Now` has 10 pt rounded corners, not a pill shape.
 - **D12** A date that the time zone skips entirely (such as 2011-12-30 in Pacific/Apia) has no
   steps, and it can never become the selected date.
+- **D58** While the map moves, the strip and its progress stay as they were at the last rest. A new
+  date during the move shows night at once and every other step as not computed, with `0 %` while
+  `Sun & shade` is the source.
+- **D59** In the clock dialog, `OK` with the hour and minute the dialog opened with keeps the
+  selected time, also when typed as `2:30` for `02:30`. A text that is no time shows the inline
+  error `Enter a time from 00:00 to 23:59.` under the field.
+- **D62** On the focused tape, Up and Page Up act as `Later`, Down and Page Down as `Earlier`, like
+  Right and Left.
 
 Sun panel
 
@@ -209,7 +217,7 @@ Location
   next tap asks the browser again and waits up to 500 ms.
 - **D36** A location notice stays 10 s, unless another notice replaces it.
 - **D37** The position dot is 20 pt: a disc of 14 pt in a 3 pt Paper ring. The accuracy circle is
-  filled at 12 % and has a 1 pt outline at 40 %.
+  filled at 12 % and has a 1 pt outline at 40 %. It is an SVG circle that the map clips.
 - **D38** The website asks the browser for its last known position each time the map shows with
   access granted. It draws that position as old and never puts it in place of a newer position.
 - **D39** When the browser reports a change of the permission, the change applies at once.
@@ -244,6 +252,13 @@ Settings and pages
 - **D33** The switches on the Settings page have a touch box of 56 × 48 pt. When a control at the
   edge of a scrolling page gets the focus, the page scrolls it into view with 24 pt to spare, so
   that its focus ring shows.
+- **D60** The browser's forward button opens no page again. After a reload on a page, the browser's
+  back button on the map screen leaves the website at once, without stopping at entries of the
+  earlier page load.
+- **D61** A page that opens takes the keyboard focus on its title. The Search page focuses its
+  field. When a page closes, the focus goes back to the control that opened it.
+- **D63** The About section's version line is `Sunshine <version>+<commit>`, such as
+  `Sunshine 0.2.0+83d240b`: the version of the website and the commit it was built from.
 
 Debug box
 

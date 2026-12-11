@@ -67,6 +67,7 @@ const browserHistory: HistoryPort = {
   push: (state) => window.history.pushState(state, ''),
   replace: (state) => window.history.replaceState(state, ''),
   back: () => window.history.back(),
+  go: (delta) => window.history.go(delta),
   state: () => window.history.state as unknown,
   onPop(listener) {
     const handler = (event: PopStateEvent) => listener(event.state);

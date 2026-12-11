@@ -9,6 +9,7 @@ import type { App as AppState } from '../app/app';
 import type { Page } from '../app/navigation';
 import { AppContext, useApp } from './context';
 import { CustomResolutionPage, SearchPage, SettingsPage } from './pages/Pages';
+import { useScreenFocus } from './pages/screen-focus';
 import { MapScreen } from './shell/MapScreen';
 
 const PAGES: Readonly<Record<Page, (props: { hidden: boolean }) => preact.JSX.Element>> = {
@@ -17,8 +18,15 @@ const PAGES: Readonly<Record<Page, (props: { hidden: boolean }) => preact.JSX.El
   search: SearchPage,
 };
 
+/** The screen shown now: the top page, else the map screen. */
+function shownScreen(): Element | null {
+  const pages = [...document.querySelectorAll('#app .page:not([hidden])')];
+  return pages.at(-1) ?? document.querySelector('#app .map-screen');
+}
+
 function Screens() {
   const stack = useApp().navigation.stack.value;
+  useScreenFocus(stack.length, shownScreen);
   return (
     <>
       <MapScreen hidden={stack.length > 0} />

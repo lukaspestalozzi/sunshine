@@ -40,7 +40,8 @@ export function PageFrame(props: PageFrameProps) {
       <header class="top-bar">
         <BackArrow testId={props.backId} />
         {props.title !== undefined && (
-          <h1 class="page-title" data-testid={props.titleId}>
+          // Focused when the page opens (./screen-focus.ts); not a Tab stop.
+          <h1 class="page-title" data-testid={props.titleId} tabIndex={-1}>
             {props.title}
           </h1>
         )}

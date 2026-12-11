@@ -61,8 +61,10 @@ of the same commit.
 world of the tests replaces the browser's clock, network, storage and location. Only the tests use
 it, so never publish it. Its check fails when the test seam is missing.
 
-The version line of the About section shows `Sunshine <version>`, with the version of
-`web/package.json` (now `0.0.0`).
+The version line of the About section shows `Sunshine <version>+<commit>`, for example
+`Sunshine 0.2.0+83d240b`. The version comes from `web/package.json`, and the commit is the commit of
+the checkout that was built. So two builds of different commits show different lines. A build
+outside a git checkout shows the version alone.
 
 ## Open the website
 
@@ -79,8 +81,13 @@ With each of them, the website opened in Chromium 159 without an error. It showe
 with its map and computed the sun periods at its start view. To run the app from the source
 instead, run `npx vite` in `web/` and open `http://localhost:5173/`.
 
-- The website also runs from a sub-folder of a host, such as `https://example.org/sunshine/`. A
-  test served the artifact at `/sunshine-web-static/`.
+- Publish the website at the root of a host, for example on its own subdomain such as
+  `https://sunshine.example.org/`. WEB-2 requires the site's root to serve `robots.txt`, and
+  crawlers read `robots.txt` only at the root of a host. The website also runs from a sub-folder,
+  such as `https://example.org/sunshine/` (a test served the artifact at `/sunshine-web-static/`).
+  But then the `robots.txt` in that folder has no effect. Copy it to the root of the host, so that
+  `https://example.org/robots.txt` is `User-agent: *` followed by `Disallow: /`. This keeps
+  crawlers off the whole host. Publishing on a real host was not tested.
 - A `file://` address does not work. The browser blocks the scripts of a page that it opens from a
   file (tested).
 - Browsers give geolocation and the screen wake lock only to secure pages. These are `https://`
@@ -93,11 +100,22 @@ instead, run `npx vite` in `web/` and open `http://localhost:5173/`.
   `text/javascript` and `application/wasm`. The Content-Security-Policy is a `<meta>` element in
   `index.html`. It allows connections only to the site itself and to the three servers. If the
   host also sends a Content-Security-Policy header, the browser applies both, so the header must
-  allow at least the same. Publishing on a real host was not tested.
+  allow at least the same. A `<meta>` element cannot set `frame-ancestors`. If the host lets you
+  set headers, send `Content-Security-Policy: frame-ancestors 'none'`, so that no other site can
+  show the website in a frame. This header restricts nothing else. Publishing on a real host was not
+  tested.
 - To open the website on the Android phone for the manual checks, publish it. Another way: connect
   the phone by USB, open `chrome://inspect` in Chrome on the laptop and use Port forwarding. Chrome
   on the phone then opens the local server of the laptop as `http://localhost:<port>`, which counts
   as a secure page. This was not tested.
+
+## Known limitations
+
+- Safari on iPhone and iPad in Lockdown Mode turns off WebAssembly. The website decodes the
+  elevation tiles with WebAssembly, so there every elevation result is unknown: `Altitude unknown`,
+  `Sunshine unknown` and an unknown overlay. The website does not say why. To use it on such a
+  device, exclude the website's host from Lockdown Mode in Safari's settings for the site. This was
+  not tested here.
 
 ## Run the tests locally
 

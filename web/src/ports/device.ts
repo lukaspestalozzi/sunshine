@@ -51,6 +51,8 @@ export interface HistoryPort {
   replace(state: unknown): void;
   /** As the browser's back button. */
   back(): void;
+  /** Moves `delta` entries through the history, back when negative (as `history.go`). */
+  go(delta: number): void;
   state(): unknown;
   /** The browser moved to another entry of this page (back or forward). */
   onPop(listener: (state: unknown) => void): Unsubscribe;

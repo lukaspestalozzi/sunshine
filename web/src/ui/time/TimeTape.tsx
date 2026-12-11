@@ -13,6 +13,7 @@ import type { Instant } from '../../core/time';
 import { clockText } from '../../core/time';
 import { useApp } from '../context';
 import { paintTape } from './strip-paint';
+import { tapeAdjustment } from './tape-keys';
 import type { TapeDay } from './tape-geometry';
 import {
   clampToSteps,
@@ -294,10 +295,10 @@ export function TimeTape() {
   }
 
   function onKeyDown(event: KeyboardEvent) {
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
-    if (event.key === 'ArrowLeft') time.earlier();
-    else if (event.key === 'ArrowRight') time.later();
-    else return;
+    const adjustment = tapeAdjustment(event);
+    if (adjustment === undefined) return;
+    if (adjustment === 'earlier') time.earlier();
+    else time.later();
     event.preventDefault();
   }
 
