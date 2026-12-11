@@ -783,7 +783,7 @@ self-tests, step-definition self-tests, `vite build` with its checks, `web/dist`
   allows no inline style (`style-src 'self'`): the app sets styles only through the CSSOM (Preact's
   `style` objects, `style.cssText`), which a policy does not restrict, and the icons' SVGs carry no
   `style` attribute. The built scripts hold no other way to an inline style (no `<style>` element,
-  no `style` attribute set or parsed), and 278 web scenarios run on a build whose every
+  no `style` attribute set or parsed), and 270 web scenarios run on a build whose every
   `securitypolicyviolation` became a page error (the scenarios of the rules of review A's and B's
   fixes, every screen and dialog among them) found none. `frame-ancestors` cannot be set in a meta
   element; the guide names it as a header of the host. Test: `test/unit/build/version-name.test.ts`.
