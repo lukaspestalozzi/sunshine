@@ -118,63 +118,67 @@ export async function computeOverlayStep(
   const samplePoints = (): { lats: Float64Array; lons: Float64Array } =>
     (positions ??= samplePointsOf(layout, origins));
   // Per line, the cells to compute: kFrom … kTo (all of them unless `covered`).
-  const needed = neededCells(layout, origins, area, request.covered, zvOf(view.zoom), field.tileSize);
-  const kFrom = Int32Array.from(layout.kMin);
-  const kTo = Int32Array.from(layout.kMax);
-  if (needed !== undefined) narrowToNeeded(layout, needed, kFrom, kTo);
-
-  // 1. Sample points at z_v: exact every 32 cells, linear in between (C.2, C.3); first the
-  // anchors and the tiles they need, then the grounds.
+  // 1. Sample points at z_v: exact every 32 cells from each line's first cell, linear in between
+  // (C.2, C.3); first these anchors, then the cells to compute (SHADE-14), the tiles they need and
+  // the grounds.
   const pixelsV = field.tileSize * 2 ** zv;
   const anchorStart = new Int32Array(layout.lineCount + 1);
   for (let l = 0; l < layout.lineCount; l++) {
-    const cells = (kTo[l] as number) - (kFrom[l] as number);
+    const cells = (layout.kMax[l] as number) - (layout.kMin[l] as number);
     anchorStart[l + 1] = (anchorStart[l] as number) + (cells < 0 ? 0 : Math.ceil(cells / ANCHOR_EVERY) + 1);
   }
   const ax = new Float64Array(anchorStart[layout.lineCount] as number);
   const ay = new Float64Array(ax.length);
-  const zvTiles = new Set<number>();
   const pa = new Float64Array(2);
   const pb = new Float64Array(2);
   for (let l = 0; l < layout.lineCount; l++) {
-    const k0 = kFrom[l] as number;
-    const k1 = kTo[l] as number;
+    const kMin = layout.kMin[l] as number;
+    const kMax = layout.kMax[l] as number;
     const a = origins[l] as [number, number, number];
-    for (
-      let m = anchorStart[l] as number, k = k0;
-      m < (anchorStart[l + 1] as number);
-      m++, k = Math.min(k + ANCHOR_EVERY, k1)
-    ) {
+    for (let m = anchorStart[l] as number, k = kMin; m < (anchorStart[l + 1] as number); m++) {
       pixelOnLine(frame, a, k * cellM, pixelsV, pa);
       ax[m] = pa[0] as number;
       ay[m] = pa[1] as number;
-      if (field.tiled) {
-        const p = m > (anchorStart[l] as number) ? m - 1 : m;
-        addTilesOfPixelBox(
-          zvTiles,
-          zv,
-          field.tileSize,
-          ax[p] as number,
-          ax[m] as number,
-          ay[p] as number,
-          ay[m] as number,
-        );
-      }
+      k = Math.min(k + ANCHOR_EVERY, kMax);
     }
   }
-  if (field.tiled) await field.load(zv, zvTiles, signal);
+  const needed = neededCells(layout, anchorStart, ax, ay, area, request.covered, pixelsV);
+  const kFrom = Int32Array.from(layout.kMin);
+  const kTo = Int32Array.from(layout.kMax);
+  if (needed !== undefined) narrowToNeeded(layout, needed, kFrom, kTo);
+  if (field.tiled) {
+    const zvTiles = new TilePlan(zv, field.tileSize);
+    for (let l = 0; l < layout.lineCount; l++) {
+      const kMin = layout.kMin[l] as number;
+      const k0 = kFrom[l] as number;
+      const k1 = kTo[l] as number;
+      if (k1 < k0) continue;
+      const first = anchorStart[l] as number;
+      const last = (anchorStart[l + 1] as number) - 1;
+      // The segments that hold the cells k0 … k1: between anchors m and m + 1.
+      for (
+        let m = first + Math.floor((k0 - kMin) / ANCHOR_EVERY);
+        m <= first + Math.floor((k1 - kMin) / ANCHOR_EVERY);
+        m++
+      ) {
+        const m1 = Math.min(m + 1, last);
+        zvTiles.add(ax[m] as number, ax[m1] as number, ay[m] as number, ay[m1] as number);
+      }
+    }
+    await field.load(zv, zvTiles.tiles, signal);
+  }
   signal?.throwIfAborted();
   const groundSampler = field.sampler(zv);
   const grounds = new Float64Array(n).fill(NaN);
   for (let l = 0; l < layout.lineCount; l++) {
-    const k0 = kFrom[l] as number;
-    const k1 = kTo[l] as number;
-    const base = (layout.offset[l] as number) - (layout.kMin[l] as number);
+    const kMin = layout.kMin[l] as number;
+    const kMax = layout.kMax[l] as number;
+    const base = (layout.offset[l] as number) - kMin;
     const first = anchorStart[l] as number;
-    for (let k = k0; k <= k1; k++) {
-      const m = first + Math.floor((k - k0) / ANCHOR_EVERY);
-      const kA = k0 + (m - first) * ANCHOR_EVERY;
-      const kB = Math.min(kA + ANCHOR_EVERY, k1);
+    for (let k = kFrom[l] as number; k <= (kTo[l] as number); k++) {
+      const m = first + Math.floor((k - kMin) / ANCHOR_EVERY);
+      const kA = kMin + (m - first) * ANCHOR_EVERY;
+      const kB = Math.min(kA + ANCHOR_EVERY, kMax);
       const t = kB > kA ? (k - kA) / (kB - kA) : 0;
       const m1 = kB > kA ? m + 1 : m;
       const x = (ax[m] as number) + ((ax[m1] as number) - (ax[m] as number)) * t;
@@ -642,14 +646,14 @@ function samplePointsOf(
  */
 function neededCells(
   layout: CellLayout,
-  origins: readonly (readonly [number, number, number])[],
+  anchorStart: Int32Array,
+  ax: Float64Array,
+  ay: Float64Array,
   area: GeoRect,
   covered: readonly GeoRect[] | undefined,
-  zv: number,
-  tileSize: number,
+  pixels: number,
 ): Uint8Array | undefined {
   if (covered === undefined || covered.length === 0) return undefined;
-  const pixels = tileSize * 2 ** zv;
   const reach = (layout.cellM * Math.SQRT1_2) / EARTH_RADIUS_M / DEG;
   const boxes = covered
     .map((r) => {
@@ -669,46 +673,40 @@ function neededCells(
     })
     .filter((b) => !b.empty);
   const needed = new Uint8Array(layout.cellCount).fill(1);
-  const pa = new Float64Array(2);
-  const pb = new Float64Array(2);
   for (let l = 0; l < layout.lineCount; l++) {
     const k0 = layout.kMin[l] as number;
     const k1 = layout.kMax[l] as number;
     if (k1 < k0) continue;
     const base = (layout.offset[l] as number) - k0;
-    const a = origins[l] as [number, number, number];
-    pixelOnLine(layout.frame, a, k0 * layout.cellM, pixels, pa);
-    for (let kA = k0; kA <= k1;) {
+    for (let m = anchorStart[l] as number, kA = k0; kA <= k1; m++) {
       const kB = Math.min(kA + ANCHOR_EVERY, k1);
-      pixelOnLine(layout.frame, a, kB * layout.cellM, pixels, pb);
-      const ax = pa[0] as number;
-      const ay = pa[1] as number;
-      const bx = pb[0] as number;
-      const by = pb[1] as number;
+      const m1 = kB > kA ? m + 1 : m;
+      const xa = ax[m] as number;
+      const ya = ay[m] as number;
+      const xb = ax[m1] as number;
+      const yb = ay[m1] as number;
       for (const b of boxes) {
-        const inA = ax >= b.x0 && ax <= b.x1 && ay >= b.y0 && ay <= b.y1;
-        const inB = bx >= b.x0 && bx <= b.x1 && by >= b.y0 && by <= b.y1;
+        const inA = xa >= b.x0 && xa <= b.x1 && ya >= b.y0 && ya <= b.y1;
+        const inB = xb >= b.x0 && xb <= b.x1 && yb >= b.y0 && yb <= b.y1;
         if (inA && inB) {
           needed.fill(0, base + kA, base + kB + 1);
           break;
         }
         if (
-          (ax < b.x0 && bx < b.x0) ||
-          (ax > b.x1 && bx > b.x1) ||
-          (ay < b.y0 && by < b.y0) ||
-          (ay > b.y1 && by > b.y1)
+          (xa < b.x0 && xb < b.x0) ||
+          (xa > b.x1 && xb > b.x1) ||
+          (ya < b.y0 && yb < b.y0) ||
+          (ya > b.y1 && yb > b.y1)
         ) {
           continue;
         }
         for (let k = kA; k <= kB; k++) {
           const t = kB > kA ? (k - kA) / (kB - kA) : 0;
-          const x = ax + (bx - ax) * t;
-          const y = ay + (by - ay) * t;
+          const x = xa + (xb - xa) * t;
+          const y = ya + (yb - ya) * t;
           if (x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1) needed[base + k] = 0;
         }
       }
-      pa[0] = bx;
-      pa[1] = by;
       kA = kB === k1 ? k1 + 1 : kB;
     }
   }

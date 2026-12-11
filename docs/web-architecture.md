@@ -559,7 +559,7 @@ loaded it, load average 5–8; tiles from `spec/testdata/`, medians):
 | PERF-5 horizon, tiles held | Lauterbrunnen 126–158 ms, Interlaken 177–193 ms | ≤ 300 ms |
 | PERF-5 horizon, files read and decoded (stands in for stored) | 0.4 s, 0.6 s | ≤ 2 s |
 | PERF-5 offline / online (zoom 10, or zooms 10 and 11, unavailable) | 0.93–1.02 | ≤ 1.1 |
-| PERF-6 sun periods of a day from a profile | 1.5–6.3 ms | ≤ 50 ms |
+| PERF-6 sun periods of a day from a profile | 1.5–6.3 ms; with D19's exact changes, in Chromium, median of PERF-6's three dates at Lauterbrunnen and Interlaken, a 10° and a synthetic valley profile: 1.7–7.7 ms (the 20 s scan beside it: 1.9–9.0 ms) | ≤ 50 ms |
 | PERF-7 `Normal`, zoom 12, 4 instants per place (12:00, 15:00, 16:15 Dec 21; 7:30 Jun 21) | Lauterbrunnen 147–253 ms, Interlaken 157–267 ms | ≤ 500 ms |
 | PERF-7 `Normal`, zoom 11 (unpinned tiles count as unavailable) | 128–274 ms | ≤ 500 ms |
 | PERF-7 night step | 8–11 ms alone (10–32 ms beside the case suite) | ≤ 20 ms |
@@ -573,7 +573,10 @@ The horizon tracer loads tiles as rays reach them: all rays advance until each i
 needs a tile that is not loaded; those tiles are loaded together and the rays resume, and a
 segment of 32 points that crosses into an absent tile is walked point by point with the early
 termination checked first. So no ray reads a tile beyond the point where it stops (planning by
-C.2's sub-bands read 59 tiles at Interlaken in a first version of this code).
+C.2's sub-bands read 59 tiles at Interlaken in a first version of this code). The exact stop
+compares the running maximum with the reach of H evaluated by the points' own operations,
+(A − c·d·d) / d: rounding is monotone, so the stopped ray's maximum equals the full ray's to the bit
+for terrain up to H (as A / d − c·d it fell an ulp below a point at exactly H).
 
 **PERF-18 and HOR-5's early stop.** The exact tracer read 57 tiles at Rattenberg (T-RAT), over 53.
 None of them is read for the bilinear margin alone (every tile read holds the own pixel of some
@@ -808,10 +811,25 @@ self-tests, step-definition self-tests, `vite build` with its checks, `web/dist`
   lines; while `Sun & shade` hides the hint, the card is shown if it is still expanded, else the
   button (MAP-14's example: a pan, then `Sun & shade`, shows the button). `Got it` collapses it.
   Test: `test/unit/app/shell.test.ts`.
-- **D19 PSUN-6, PSUN-7.** The sunshine state is scanned every 20 s and each change bisected to
-  0.5 s: every period of 1 min or more is found and its boundaries lie within 1 s, but a shade or
-  unknown interval shorter than 20 s between two scans can be missed (a missed unknown leaves the
-  day known). Tests: `test/unit/terrain/periods.test.ts`.
+- **D19 PSUN-6, PSUN-7.** Every change of the sunshine state is found, however short the shade,
+  sun or unknown interval it bounds. Between two neighbouring grid azimuths the horizon is fixed
+  (DOM-25: a lower bound linear in the azimuth, one completeness, one upper bound U), so the state
+  changes only where e − lower, e − U or e changes sign (e the upper edge). The day is sampled
+  every minute with a midpoint; the parabola through the three samples bounds e and the azimuth,
+  and a minute whose sun lies clear above every bound of the bins it passes (sun) or at or below
+  every lower bound (shade) needs nothing more. In the other minutes the instants at which the
+  azimuth crosses a grid azimuth are solved for, and in each piece between them the sign changes
+  of the three functions, by false position (Illinois) to about 1 ms; where the parabola says a
+  function turns within a piece and comes within 0.001° of 0 (the sun grazing a slope of the
+  profile), it is evaluated at the turn and both halves are solved. Over 300 random rugged
+  profiles a day took 2 900–3 400 sun positions, fewer than the 4 333 of the earlier scan every
+  20 s, which missed an interval shorter than 20 s between two scans. Rejected: a finer scan (the
+  cost grows, and some interval is always shorter). On 40 random rugged profiles at 35–72° N, 30
+  at 25° S–25° N and 66–80° N and 8 near a zenith passage, the periods agree with a brute force
+  every 50 ms, except one day near the zenith where the brute force stepped over an unknown
+  interval that a 5 ms scan confirms. Tests: `test/unit/terrain/periods.test.ts` (a 15 s gap of
+  shade behind a narrow peak and where the sun only grazes the horizon between two grid azimuths,
+  and a 15 s window of unknown state, each wherever it falls against the samples).
 - **D20 SHADE-3, HOR-4.** Each cell's line gets one terrain point at exactly 5 m upwind of its
   sample point, the point tracer's first point; with only the line's regular points, steep ground
   at the sample point disagreed with the point state (§7). Test: `test/unit/terrain/overlay.test.ts`
@@ -999,6 +1017,11 @@ self-tests, step-definition self-tests, `vite build` with its checks, `web/dist`
   compute by segments of 32 cells in z_v's pixels, not cell by cell. Tests: `test/unit/terrain/overlay.test.ts` (the same states with and without
   `maxIn` from high sun to twilight, with a gap; the hull against a brute force on a plain),
   `elevation.test.ts` (`maxIn` bounds every sample).
+- **D57 UI-35, step 230.** The legend's swatches have square corners, not C.7's 4 pt ones (corner
+  radii are the agent's design, section 4). The browser paints a box snapped to device pixels, so on
+  a card at a fractional place a rounded corner's pixel was the card's Paper where step 230, which
+  cuts the rounded corners from the unsnapped box, expected Hatch or Fog. Test: the UI-35 scenarios
+  of visual-style.
 - **G3 STEPS.md 4.3, HOR-8, TIME-15.** An injected horizon "reads no terrain", yet the scenario
   "With the ground height unknown every step that is not night is unknown" injects one and expects
   unknown when every tile fails. Reading: the injected profile replaces the tracing; its ground is
