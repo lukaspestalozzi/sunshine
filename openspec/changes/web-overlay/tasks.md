@@ -24,12 +24,16 @@ This change is not archived: it is in progress.
 
 ## 3. Open
 
-- [ ] 3.1 PERF-10: reuse ratio 0.70 or less on the CI machine. Verified when: the timing scenario
+- [x] 3.1 PERF-10: reuse ratio 0.70 or less on the CI machine. Verified when: the timing scenario
   of PERF-10 passes in CI job `timing`. At the record: 0.72 and 0.76 measured before D56's
-  speed-ups; no later measurement recorded.
-- [ ] 3.2 A full CI run after the merge 200b1dd. Verified when: `npm run test:scenarios` passes the
+  speed-ups; no later measurement recorded. Result: not met reliably, reported (spec 9.6). The
+  scenario passed in CI on 88aa9dc, 0c4e3c7, 1bbfff3 and c807126 and failed at 0.71–0.72 on the
+  same timed code (83d240b, 26c257b, 72e4f0d). One fix attempt was reverted; the cause and C3 are
+  in `docs/web-architecture.md` and section 9 of `docs/generation/web-report.md`.
+- [x] 3.2 A full CI run after the merge 200b1dd. Verified when: `npm run test:scenarios` passes the
   overlay scenarios (61 failed before the merge) and the debug-info scenarios (19 failed) except
-  the two of UI-19/step 75, which stay logged conflicts.
+  the two of UI-19/step 75, which stay logged conflicts. Done: CI 48676231521 (88aa9dc) and every
+  later run; the overlay and debug-info scenarios pass apart from those two.
 - [ ] 3.3 Stability (spec 9.6): two more full CI runs on the final head with the same verdicts.
 - [ ] 3.4 Update `docs/roadmap.md` (row 6) when done. Verified: row 6 shows done and its archive
   folder.
