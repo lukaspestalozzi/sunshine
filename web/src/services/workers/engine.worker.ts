@@ -24,7 +24,14 @@ import type { DemTileSource } from '../../core/ports/dem-tile-source';
 import { createEngine } from '../../engine/engine';
 import { BusyTime, stopwatch } from '../../engine/timing';
 import type { JobContext, JobHandler, WorkerScope } from '../../engine/protocol';
-import { OVERLAY_CHECK_JOB, OVERLAY_STEP_JOB, overlayCheckHandler, overlayStepHandler } from '../../engine/overlay-job';
+import {
+  OVERLAY_CHECK_JOB,
+  OVERLAY_PICTURE_JOB,
+  OVERLAY_STEP_JOB,
+  overlayCheckHandler,
+  overlayPictureHandler,
+  overlayStepHandler,
+} from '../../engine/overlay-job';
 import { serveJobs } from '../../engine/worker-runtime';
 import { UNTRACKED_WORK } from '../../ports/work';
 import { packagedWebpDecoder } from '../tiles/webp-decoder';
@@ -115,6 +122,8 @@ function withTiles(handler: JobHandler): JobHandler {
 const cachedKeys = (): string[] => [...(firstReads ?? [])].filter(([, from]) => from === 'cache').map(([key]) => key);
 
 const clock = stopwatch();
+/** The step jobs that hear of the pictures made in their pauses (DEBUG-4). */
+const besideListeners = new Set<(ms: number) => void>();
 const overlayStep = withTiles(
   overlayStepHandler(
     (ctx) => {
@@ -123,7 +132,18 @@ const overlayStep = withTiles(
     },
     clock,
     cachedKeys,
+    (listener) => {
+      besideListeners.add(listener);
+      return () => besideListeners.delete(listener);
+    },
   ),
+);
+// A picture reads no tiles: it runs beside a step job (the host sends it `alongside`) without
+// touching that job's tile RPC or its record of first reads.
+const overlayPicture = overlayPictureHandler(
+  clock,
+  (image) => createImageBitmap(new ImageData(image.rgba, image.width, image.height)),
+  (ms) => besideListeners.forEach((listener) => listener(ms)),
 );
 const overlayCheck = withTiles(
   overlayCheckHandler((ctx) => {
@@ -136,6 +156,7 @@ const HANDLERS: Readonly<Record<string, JobHandler>> = {
   horizon,
   [OVERLAY_STEP_JOB]: overlayStep,
   [OVERLAY_CHECK_JOB]: overlayCheck,
+  [OVERLAY_PICTURE_JOB]: overlayPicture,
 };
 
 serveJobs(scope, HANDLERS);

@@ -6,6 +6,10 @@
  * A job holds a token from its start until its outcome, except while it waits for a tile batch: then
  * it waits for the network, which is not work. Queued, it holds none: it waits for the running job. A cancelled job keeps its token until the worker
  * acknowledges that it stopped, so the tests never read a state that the job may still change.
+ *
+ * A short job may run `alongside`: it is sent at once, beside the running job, and the worker runs
+ * it in that job's next pause (a job yields every few milliseconds), so that it never waits for a
+ * long one. It holds its own token from its start.
  */
 import type { DemTileKey, DemTileResult } from '../../core/ports/dem-tile-source';
 import type { FromWorker, WorkerEndpoint } from '../../engine/protocol';
@@ -24,6 +28,8 @@ export interface JobOptions {
   /** Aborting it cancels the job (dropped while queued, stopped while running). */
   readonly signal?: AbortSignal;
   readonly transfer?: Transferable[];
+  /** Sent at once and run in the running job's pauses, not after it (see above). */
+  readonly alongside?: boolean;
 }
 
 export interface JobHandle<T> {
@@ -70,6 +76,8 @@ export function createWorkerHost(
 ): WorkerHost {
   const queue: Job[] = [];
   let current: Job | null = null;
+  /** The jobs that run alongside, by id. */
+  const beside = new Map<number, Job>();
   let nextId = 1;
 
   const hold = (job: Job) => {
@@ -83,17 +91,14 @@ export function createWorkerHost(
   function finish(job: Job, outcome: JobOutcome<unknown>): void {
     release(job);
     job.resolve(outcome);
+    beside.delete(job.id);
     if (current === job) {
       current = null;
       next();
     }
   }
 
-  function next(): void {
-    if (current !== null) return;
-    const job = queue.shift();
-    if (job === undefined) return;
-    current = job;
+  function send(job: Job): void {
     job.state = 'running';
     // A job is work from its start: queued, it waits for the running job, which holds a token
     // while it computes and none while it waits for the network (then nothing would end the wait).
@@ -101,8 +106,16 @@ export function createWorkerHost(
     worker.postMessage({ type: 'job', id: job.id, kind: job.kind, args: job.args }, job.transfer);
   }
 
+  function next(): void {
+    if (current !== null) return;
+    const job = queue.shift();
+    if (job === undefined) return;
+    current = job;
+    send(job);
+  }
+
   function find(id: number): Job | null {
-    return current !== null && current.id === id ? current : null;
+    return current !== null && current.id === id ? current : (beside.get(id) ?? null);
   }
 
   worker.onmessage = (event: MessageEvent<FromWorker>) => {
@@ -186,22 +199,28 @@ export function createWorkerHost(
         return { outcome: outcome as Promise<JobOutcome<T>>, cancel: () => undefined };
       }
       options.signal?.addEventListener('abort', () => cancel(job), { once: true });
+      if (options.alongside === true) {
+        beside.set(job.id, job);
+        send(job);
+        return { outcome: outcome as Promise<JobOutcome<T>>, cancel: () => cancel(job) };
+      }
       let i = queue.length;
       while (i > 0 && (queue[i - 1] as Job).priority < job.priority) i--;
       queue.splice(i, 0, job);
       next();
       return { outcome: outcome as Promise<JobOutcome<T>>, cancel: () => cancel(job) };
     },
-    pending: () => queue.length + (current === null ? 0 : 1),
+    pending: () => queue.length + (current === null ? 0 : 1) + beside.size,
     terminate() {
       worker.terminate();
-      for (const job of [...queue, ...(current === null ? [] : [current])]) {
+      for (const job of [...queue, ...(current === null ? [] : [current]), ...beside.values()]) {
         job.controller.abort();
         release(job);
         job.resolve({ status: 'cancelled' });
       }
       queue.length = 0;
       current = null;
+      beside.clear();
     },
   };
 }

@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { createEngine } from '../../../src/engine/engine';
-import { overlayStepHandler, type OverlayStepValue } from '../../../src/engine/overlay-job';
+import {
+  overlayPictureHandler,
+  overlayStepHandler,
+  type OverlayPictureArgs,
+  type OverlayPictureValue,
+  type OverlayStepValue,
+} from '../../../src/engine/overlay-job';
+import { layerLayout } from '../../../src/core/overlay/day';
+import { LayoutCache, renderStep } from '../../../src/core/overlay/image';
 import type { JobContext } from '../../../src/engine/protocol';
 import { CELL_SHADE } from '../../../src/core/overlay/step';
 import { stateCounts, unpackStates } from '../../../src/core/overlay/packed';
@@ -109,5 +117,95 @@ describe('the overlay step job', () => {
     }
     answers = [];
     expect(((await out).value as OverlayStepValue).computeMs).toBe(10);
+  });
+
+  it('leaves out the time of a picture made in its pause, except within a wait for tiles (DEBUG-4)', async () => {
+    let clock = 0;
+    const real = createEngine({ heights: plain });
+    let picture: ((ms: number) => void) | undefined;
+    const handler = overlayStepHandler(
+      (job) => ({
+        ...real,
+        async overlayStep(request, signal, pause) {
+          clock += 5;
+          // A picture of 30 ms in a pause of the job's own work …
+          clock += 30;
+          picture?.(30);
+          // … and one of 20 ms while it awaits tiles, which the wait already leaves out.
+          await job.tiles([]);
+          clock += 5;
+          return real.overlayStep(request, signal, pause);
+        },
+      }),
+      () => clock,
+      () => [],
+      (listener) => {
+        picture = listener;
+        return () => (picture = undefined);
+      },
+    );
+    const waiting: JobContext = {
+      ...ctx({ n: 0 }),
+      tiles: () => {
+        clock += 100;
+        picture?.(20);
+        return Promise.resolve([]);
+      },
+    };
+    const view = { lat: 46.6863, lon: 7.8632, zoom: 12, widthPt: 100, heightPt: 100 };
+    const out = await handler({ view, cellPt: 4, sun: { azimuthDeg: 180, upperEdgeDeg: -10 }, covered: [] }, waiting);
+    expect((out.value as OverlayStepValue).computeMs).toBe(10);
+    expect(picture).toBeUndefined();
+  });
+});
+
+describe('the overlay picture job (SHADE-8, D58)', () => {
+  it("makes the step's picture as the main thread made it, its pixels transferred, and times it", async () => {
+    const view = { lat: 46.6863, lon: 7.8632, zoom: 12, widthPt: 120, heightPt: 90 };
+    const layout = layerLayout(view, 4, 200);
+    const packed = new Uint8Array(Math.ceil(layout.cellCount / 4)).map((_, i) => (i * 37) % 256);
+    const clip = { south: -90, north: 90, west: -180, east: 180 };
+    const layer = { view, cellPt: 4, sunAzimuthDeg: 200, packed, clip };
+    let clock = 0;
+    const times: number[] = [];
+    const handler = overlayPictureHandler(
+      () => (clock += 7),
+      undefined,
+      (ms) => times.push(ms),
+    );
+    const args: OverlayPictureArgs = { view, layers: [layer] };
+    const out = await handler(args, ctx({ n: 0 }));
+    const value = out.value as OverlayPictureValue;
+    const expected = renderStep(
+      view,
+      {
+        at: 0,
+        layers: [{ ...layer, cellCount: layout.cellCount }],
+        nightOnly: false,
+        unknown: false,
+        reusedShare: 0,
+      },
+      new LayoutCache(),
+    );
+    expect([value.width, value.height]).toEqual([expected.width, expected.height]);
+    expect(value.rgba).toEqual(expected.rgba);
+    expect(out.transfer).toEqual([value.rgba?.buffer]);
+    expect(value.ms).toBe(7);
+    expect(times).toEqual([7]);
+  });
+
+  it('is skipped when it was cancelled before it began', async () => {
+    const handler = overlayPictureHandler(() => 0);
+    const controller = new AbortController();
+    const cancelled: JobContext = {
+      ...ctx({ n: 0 }),
+      signal: controller.signal,
+      yield: () => {
+        controller.abort(new Error('cancelled'));
+        return Promise.reject(new Error('cancelled'));
+      },
+    };
+    const view = { lat: 46.6863, lon: 7.8632, zoom: 12, widthPt: 20, heightPt: 20 };
+    await expect(handler({ view, layers: [] }, cancelled)).rejects.toThrow('cancelled');
   });
 });

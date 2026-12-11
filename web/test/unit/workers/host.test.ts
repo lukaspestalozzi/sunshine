@@ -111,6 +111,45 @@ describe('the worker host', () => {
     expect(work.count()).toBe(0);
   });
 
+  it('runs a job alongside in the pauses of the running one, with its own token, and cancels it alone', async () => {
+    const { work, idle } = simTime();
+    const order: string[] = [];
+    const worker = pair({
+      long: async (_args, ctx) => {
+        for (let i = 0; i < 2000; i++) {
+          order.push('long');
+          await ctx.yield();
+        }
+        return { value: 'long' };
+      },
+      picture: async (args, ctx) => {
+        await ctx.yield();
+        order.push(String(args));
+        return { value: args };
+      },
+    });
+    const host = createWorkerHost('B', worker, work, () => Promise.resolve({ status: 404 }));
+    const long = host.run<string>('long', null);
+    const queued = host.run<string>('long', null);
+    while (order.length < 10) await new Promise((r) => setImmediate(r));
+    const picture = host.run<string>('picture', 'picture', { alongside: true, priority: -1 });
+    const stale = host.run<string>('picture', 'stale', { alongside: true });
+    expect(work.labels()).toEqual(['worker B: long', 'worker B: picture', 'worker B: picture']);
+    expect(host.pending()).toBe(4);
+    stale.cancel();
+    expect(await picture.outcome).toEqual({ status: 'done', value: 'picture' });
+    expect(await stale.outcome).toEqual({ status: 'cancelled' });
+    // It ended while the first long job still ran; the queued one still waits for that.
+    expect(order.filter((x) => x === 'long').length).toBeLessThan(2000);
+    expect(order).not.toContain('stale');
+    expect(work.labels()).toEqual(['worker B: long']);
+    expect(await long.outcome).toEqual({ status: 'done', value: 'long' });
+    expect(await queued.outcome).toEqual({ status: 'done', value: 'long' });
+    await idle();
+    expect(work.count()).toBe(0);
+    expect(host.pending()).toBe(0);
+  });
+
   it('drops a queued job at once and stops a running one at the worker acknowledgement', async () => {
     const { work, idle } = simTime();
     const steps: string[] = [];
