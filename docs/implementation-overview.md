@@ -149,6 +149,8 @@ Map
 - **D18** The attribution card is expanded at every launch. It collapses after 5 s, at the first
   map gesture or tap, or at `Got it`, also while the first-run hint shows. With `Sun & shade`
   selected, the card shows if it is still expanded, and else the attribution button shows.
+- **D62** The overlay toggle is one stop of the Tab key. The arrow keys move to the other segment
+  and select it.
 - **D44** While the map moves (a drag, fling, zoom or animation, also a zoom about the crosshair),
   the state badge and the headline show `…` and the sun line is dotted. At rest at a place whose
   profile the app keeps, the values show again at once.
@@ -234,6 +236,9 @@ Search
 
 Settings and pages
 
+- **D58** When the browser does not open the storage of saved places within 3 s, the website works
+  as if the browser refused storage: the search shows no saved places, and `Clear saved places`
+  shows `Saved places cleared`.
 - **D31** In a choice dialog, a tap applies at once. With the keyboard, the arrow keys move the
   mark, and Enter or Space applies.
 - **D33** The switches on the Settings page have a touch box of 56 × 48 pt. When a control at the
@@ -265,15 +270,23 @@ Network and storage
 - **D5** The website keeps the elevation tile files of a page load in memory only. It stores no
   tiles. After a reload it requests them again, and the browser's HTTP cache may answer.
 
-These two are readings of a gap and of a conflict until the product owner decides them (PROJ-6,
+These are readings of gaps and of a conflict until the product owner decides them (PROJ-6,
 PROJ-2). They are not delegated details.
 
 - **G1** The notice `Loading slowed to spare the free map servers.` shows only while the start
   windows of WEB-22 hold requests back. The limit of NET-5 on requests in progress never shows it.
+- **G4** The attribution card's 5 s stand still while the keyboard focus is in the card or the mouse
+  pointer rests on it. When the card or the first-run hint goes away while it has the focus, the
+  focus goes to the attribution button.
+- **G5** When the information panel has less than 96 pt of room below its date and time row (for
+  example at 400 % zoom), the whole panel scrolls, the date and time row included.
+- **G6** When the first-run hint is hidden for lack of room, the attribution button shows once the
+  attribution card's 5 s from the launch have ended.
 - **C1** When two positions come within one second, the website draws the second one 1 s later
   (LOC-15). Two scenarios expect it at once, and they fail.
 
-A user cannot see D3, D4, D9, D11, D17, D20, D21, D56 and G3, so they are not listed.
+A user cannot see D3, D4, D9, D11, D17, D20, D21, D56, D57, D59, D60, D61, D63 and G3, so they are
+not listed.
 
 ## Android
 
