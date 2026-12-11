@@ -93,6 +93,25 @@ folders). Resume agent `web-mutation` to turn the JSON files into the tables of
 Run `./scripts/verify-local.sh --no-browser` before every push; hold doc-only pushes while a CI run
 is in progress (a push cancels it).
 
+## For the report (collected during the run)
+
+- Process deviation: the OpenSpec changes were recorded after the work (agents worked from the
+  plan; web-openspec-records wrote the 8 changes later).
+- Process deviation: 7 commits of the agent web-bdd-fixes carry attribution and session-link lines
+  against the run prompt (764c090, ce738db, 2683587, aa8b225, 798eb03, a264193, 826df50; the brief
+  said "no attribution lines"). Not rewritten: a rewrite would change every hash after 19:25 that
+  the records cite and that the agents' branches build on. The product owner may squash-merge or ask
+  for a rewrite.
+- Three container restarts (19:19, 23:44, about 00:48 UTC); mutation runs lost each time until the
+  driver ran one folder per Stryker run.
+- Findings check (fresh agent, at 0c4e3c7): draft in `/home/user/wt/shared/report-findings-draft.md`
+  (outside the repository; copy into the report). 6 C, 0 G after reclassification, 3 PROJ-2
+  conflicts in 8 scenarios (all real), 2 departures from rules introduced by the review B fixes (G4
+  5 s pause against ABOUT-1, G5 unpinning below 96 pt against UI-18), sent back to web-fixes-b.
+  Step 136's definition (798eb03) reads the drawn colour, not STEPS.md's "colour of most of its
+  other pixels": a TEST-7 question for the product owner; D32's reason may be stale.
+- PERF-10 failed in CI on 26c257b (0.71) and 72e4f0d (0.72); passed on 88aa9dc. With web-calc-terrain.
+
 ## Findings log (PROJ-6)
 
 Each finding marked as contradiction (C), everyday gap (G) or decision of the agent (D), in
