@@ -18,8 +18,8 @@
 //   - when a scenario carries a platform outside its requirement's scope, or the scenarios of a
 //     rule leave out a platform of the rule's scope (TEST-3, STEPS.md 2.4). The scope of a rule:
 //     section 6 Android, 7 iOS, 8 the website, "(apps only)" in its title or its subsection's
-//     heading the apps, else all three; a requirement whose text starts with `Web:`, `Android:` or
-//     `iOS:` has that one platform;
+//     heading the apps, "(website only)" there the website (0.2), else all three; a requirement
+//     whose text starts with `Web:`, `Android:` or `iOS:` has that one platform;
 //   - when a case scenario names a case that is not a folder of `spec/cases/` or
 //     `spec/extra-cases/` (TEST-4, STEPS.md 2.5).
 // The format of the scenarios (steps, tables, keywords) is the scenario check's; strict validation

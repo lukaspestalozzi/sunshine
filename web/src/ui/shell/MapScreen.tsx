@@ -58,7 +58,7 @@ export function MapScreen({ hidden }: { hidden: boolean }) {
     const floating = floatingRef.current;
     if (screen === null || safeArea === null || floating === null) return;
     const controller = new LayoutController({ screen, safeArea, floating }, app.ports.work, (hasRoom) =>
-      app.topCard.setHintRoom(hasRoom),
+      app.topCard.setTopCardRoom(hasRoom),
     );
     controller.update();
     return () => controller.dispose();

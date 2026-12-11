@@ -112,8 +112,12 @@ export class LayoutController {
   constructor(
     private readonly slots: LayoutSlots,
     private readonly work: Work,
-    /** D72: told whether the first-run hint has room, at each layout while the top card holds it. */
-    private readonly onHintRoom?: (hasRoom: boolean) => void,
+    /**
+     * D72: told whether the top card (the first-run hint or the attribution card) has room, at each
+     * layout while the card slot holds one, so that the attribution button shows at once while it
+     * has none (UI-50).
+     */
+    private readonly onTopCardRoom?: (hasRoom: boolean) => void,
   ) {
     this.mutations = new MutationObserver(() => this.update());
     this.mutations.observe(slots.floating, {
@@ -245,8 +249,7 @@ export class LayoutController {
     this.place(status, layout.status);
     this.place(card, layout.card);
     this.place(debug, layout.debug);
-    const top = content(card);
-    if (top?.dataset.testid === 'first-run-hint') this.onHintRoom?.(layout.card?.shown ?? true);
+    if (shown(card) !== null) this.onTopCardRoom?.(layout.card?.shown ?? true);
 
     const p = layout.panel;
     this.write(panel, {

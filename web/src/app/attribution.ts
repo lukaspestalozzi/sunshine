@@ -5,9 +5,10 @@
  * tap or 5 s of S after it was expanded, time on pages included (UI-3). The card is shown while it
  * is expanded and the hint is not.
  *
- * The 5 s run whatever the user does in the card: ABOUT-1 fixes them (architecture D71). A hint
- * hidden for lack of room (UI-14) is not shown, so for UI-50 the attribution button shows once the
- * card has collapsed, as it does for a card hidden for lack of room (D72).
+ * The 5 s run whatever the user does in the card: ABOUT-1 fixes them (architecture D71). While the
+ * layout gives the top card, the hint or the card, no room (UI-14, UI-17), the attribution button
+ * shows at once (UI-50), so that the attribution is never off the screen (ABOUT-1's example); the
+ * card hidden meanwhile keeps its state and still collapses after its 5 s (D72).
  */
 import { computed, signal } from '@preact/signals';
 import type { ReadonlySignal, Signal } from '@preact/signals';
@@ -29,8 +30,11 @@ export interface TopCard {
   expand(): void;
   /** The first map gesture or tap (ABOUT-1); the map calls it for every one. */
   mapGesture(): void;
-  /** D72: whether the layout gives the hint room (UI-14); told while the hint is in the top card. */
-  setHintRoom(hasRoom: boolean): void;
+  /**
+   * D72: whether the layout gives the top card room (UI-14, UI-17); told at each layout while the
+   * hint or the card is in the top card. It holds until the next such layout.
+   */
+  setTopCardRoom(hasRoom: boolean): void;
 }
 
 export interface TopCardDeps {
@@ -45,10 +49,10 @@ export interface TopCardDeps {
 export function createTopCard(deps: TopCardDeps): TopCard {
   const { clock } = deps;
   const hintShown = computed(() => !deps.hintDismissed.value && !deps.sunShadeSelected.value);
-  const hintRoom = signal(true);
-  /** UI-50's "no first-run hint is shown": none, or one that the layout hides for lack of room. */
-  const noHintSeen = computed(() => !hintShown.value || !hintRoom.value);
+  const room = signal(true);
   const expanded: Signal<boolean> = signal(false);
+  /** The top card holds the hint or the expanded card, which the layout shows if it has room. */
+  const topCardHeld = computed(() => hintShown.value || expanded.value);
   let timer: TimerHandle | null = null;
 
   function collapse(): void {
@@ -75,7 +79,9 @@ export function createTopCard(deps: TopCardDeps): TopCard {
   return {
     hintShown,
     cardShown: computed(() => !hintShown.value && expanded.value),
-    buttonShown: computed(() => noHintSeen.value && !expanded.value),
+    // UI-50: while the card is collapsed and no hint is shown, and at once while the hint or the
+    // card is not shown for lack of room.
+    buttonShown: computed(() => !topCardHeld.value || !room.value),
     dismissHint() {
       deps.setHintDismissed();
       // UI-50: after `Got it` the attribution is collapsed.
@@ -85,8 +91,8 @@ export function createTopCard(deps: TopCardDeps): TopCard {
     mapGesture() {
       if (expanded.peek()) collapse();
     },
-    setHintRoom(hasRoom) {
-      hintRoom.value = hasRoom;
+    setTopCardRoom(hasRoom) {
+      room.value = hasRoom;
     },
   };
 }
