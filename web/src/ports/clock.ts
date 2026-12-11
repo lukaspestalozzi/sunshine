@@ -11,7 +11,7 @@ export interface Clock {
   now(): number;
   /**
    * Monotonic milliseconds on S's scale for the windows, pauses, back-offs and ages of one page
-   * load: unlike `now()`, they never step when the device's clock is set (architecture D58).
+   * load: unlike `now()`, they never step when the device's clock is set (architecture D64).
    * Absent where `now()` is monotonic itself, as the simulated clock is, which never moves back.
    */
   readonly monotonic?: () => number;

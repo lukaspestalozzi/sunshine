@@ -76,7 +76,7 @@ type Entry<T> =
 
 export function createMapTiles<T>(deps: MapTilesDeps<T>): MapTiles<T> {
   const { network } = deps;
-  // Back-offs are durations, on the network service's monotonic clock (`sentAt`, architecture D58).
+  // Back-offs are durations, on the network service's monotonic clock (`sentAt`, architecture D64).
   const clock = elapsedClock(deps.clock);
   const spare = deps.spare ?? 192;
   const entries = new Map<string, Entry<T>>();

@@ -1,5 +1,5 @@
 /**
- * Review B11 (SRCH-29, WEB-10, architecture D59): when the browser never settles the opening of the
+ * Review B11 (SRCH-29, WEB-10, architecture D65): when the browser never settles the opening of the
  * places database, the store counts storage as refused after OPEN_TIMEOUT_MS: `Clear saved places`
  * then reports `cleared` and the search loads no saved places, instead of waiting without end.
  */

@@ -1,5 +1,5 @@
 /**
- * Review B14 (UI-46, UI-38, WEB-11; architecture D63): the overlay toggle is a radio group whose
+ * Review B14 (UI-46, UI-38, WEB-11; architecture D69): the overlay toggle is a radio group whose
  * arrow keys move to the other segment, round, and select it.
  */
 import { describe, expect, it } from 'vitest';

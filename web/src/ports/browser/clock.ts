@@ -2,7 +2,7 @@
 import type { Clock } from '../clock';
 
 // The monotonic time starts at the wall clock of the page's start, so that both read alike until
-// the device's clock is set or the device sleeps (architecture D58).
+// the device's clock is set or the device sleeps (architecture D64).
 const origin = Date.now() - performance.now();
 
 export const browserClock: Clock = Object.freeze({
