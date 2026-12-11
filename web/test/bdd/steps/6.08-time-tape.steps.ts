@@ -4,6 +4,7 @@ import type { Box } from '../support/dom';
 import { when } from '../support/define';
 import { GESTURE } from '../support/limits';
 import type { TimeValue } from '../support/params';
+import { longestTapeDrag, planTapeDrags } from '../support/tape-drags';
 import type { ScenarioWorld, XY } from '../support/world';
 
 const STRIP = { kind: 'id', id: 'time-tape-strip', raw: '#time-tape-strip' } as const;
@@ -18,7 +19,8 @@ async function dragTape(w: ScenarioWorld, dx: number): Promise<void> {
   const s = await stripBox(w);
   const y = s.y + s.height / 2;
   const cx = s.x + s.width / 2;
-  if (Math.abs(dx) > s.width - 4) throw new Error(`a drag of ${dx} pt does not fit on the strip (${s.width} pt wide)`);
+  if (Math.abs(dx) > longestTapeDrag(s.width))
+    throw new Error(`a drag of ${dx} pt does not fit on the strip (${s.width} pt wide)`);
   await w.drag({ x: cx - dx / 2, y }, { x: cx + dx / 2, y });
 }
 
@@ -28,13 +30,29 @@ when(74, 'the user drags the time tape {n} pt left/right', async (w, { p: [n], a
 });
 
 when(75, 'the user drags the time tape until the needle is at {time}', async (w, { p: [time] }) => {
-  // One drag that ends with that time of the selected day exactly under the needle: the strip
-  // follows the finger, so the drag is the distance from where the time is drawn to the needle.
+  // As many drags as needed, each within the visible strip and without a fling; the last one ends
+  // with that time of the selected day exactly under the needle (STEPS.md 1.2). The strip follows
+  // the finger, so the drags add up to the distance from where the time is drawn to the needle.
+  // A drag ends with the needle on a step (TIME-10), so after each drag the rest is planned again
+  // from where the time is drawn then. S does not move between the drags; σ comes once, at the end.
   const t = await w.timeOf(time as TimeValue);
-  const at = await w.seam((api, x) => api.tape.pointAt(x), t);
-  if (!at) throw new Error(`${(time as TimeValue).text} is not on the selected day's tape`);
-  const needle = await w.bounds(NEEDLE);
-  await dragTape(w, needle.x + needle.width / 2 - at.x);
+  const s = await stripBox(w);
+  const distance = async (): Promise<number> => {
+    const at = await w.seam((api, x) => api.tape.pointAt(x), t);
+    if (!at) throw new Error(`${(time as TimeValue).text} is not on the selected day's tape`);
+    const needle = await w.bounds(NEEDLE);
+    return needle.x + needle.width / 2 - at.x;
+  };
+  let plan = planTapeDrags(await distance(), s.width);
+  const most = plan.length + 2;
+  for (let done = 0; plan.length > 0; done += 1) {
+    if (done === most)
+      throw new Error(`after ${done} drags ${(time as TimeValue).text} is still ${plan[0]! * plan.length} pt away`);
+    await dragTape(w, plan[0]!);
+    if (plan.length === 1) break;
+    await w.idle();
+    plan = planTapeDrags(await distance(), s.width);
+  }
   await w.sigma();
 });
 
