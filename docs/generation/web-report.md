@@ -40,7 +40,7 @@ Section 15 lists what the product owner must still do.
 | REF-60 in the app's own headline at Interlaken, 21 December 2025, pinned T-INT | Pass | CI job `timing`, artifact `ref60-headline`: "Sunshine 10:09–14:51, 15:11–15:52", expected 10:09–14:51, 15:11–15:52 (±5 min per boundary). Exact. |
 | Fresh-context review; each finding fixed or listed | Done | Section 10: 43 findings. 42 are fixed (B26 in the document), and A10 was not reproduced, with one edge listed. |
 | The build of 9.4 as a CI artifact | Pass | CI job `web`, artifact `sunshine-web-static` (the production build `web/dist/`). |
-| The documents of PROJ-12 match the implementation | Done | `docs/README.md` is the index: `implementation-overview.md`, `web-architecture.md` (decisions D1–D76, C1, C2, G3), `web-guide.md`, `manual-checks.md`, `trust-critical-files.md`. |
+| The documents of PROJ-12 match the implementation | Done | `docs/README.md` is the index: `implementation-overview.md`, `web-architecture.md` (decisions D1–D77, C1 to C3, G3), `web-guide.md`, `manual-checks.md`, `trust-critical-files.md`. |
 | Pull request open, CI green apart from PROJ-2 conflicts | {{PR-STATE}} | {{PR-EVIDENCE}} |
 | The generation report is written | Done | This file. |
 
@@ -219,7 +219,7 @@ Once these decisions are in `docs/implementation-overview.md`, they bind Android
 | Map gestures | D6, D7, D8, D24 | A tap centres 250 ms later. The map rests 150 ms after the last wheel event. One wheel notch is half a level, and keys act at once. A tap moves ≤ 6 pt, and a fling needs ≥ 300 pt/s. Two-finger gestures do not fling, and the secondary mouse button does nothing. | A double tap must stay possible. A whole level per notch would put two notches from zoom 12 exactly on 13, where the scenario's 12.505 ± 0.495 leaves no room for floating-point error. |
 | Failed map tiles | D16, D25, D67 | Retry after 1 s, doubling up to 64 s, and at once when the tile is needed again or the network returns. No second request for a 404. No stand-in tile. After 2048 failures, an enlarged parent may show. | NET-10 gives no schedule. Memory is bounded (B24). |
 | Last view | D23 | Stored at every rest of the map. | A closed tab need not fire a hidden event. |
-| Look | D26, D48, D57, D50, D32, D33 | Crosshair stroke 3 pt (C.7 says 2 pt). Badge fill 1 pt beyond its box. Square swatch corners. 10 pt corners on `Now`. Page text 20/18/17 pt on 24 pt lines. A native switch. | Stable pixels in Chromium, and reading outdoors. D32's reason is stale (7.2). |
+| Look | D26, D48, D57, D50, D32, D33 | Crosshair stroke 3 pt (C.7 says 2 pt). Badge fill 1 pt beyond its box. Square swatch corners. 10 pt corners on `Now`. Page text 20/18/17 pt on 24 pt lines. A native switch. | Stable pixels in Chromium, and reading outdoors. D32's reason may be stale (7.2). |
 | DMS glyphs | D2 | ′ and ″ drawn by the browser's fallback font. | Atkinson Hyperlegible has no such glyphs, and UI-36 allows the fallback. |
 | Elevation decoding | D4 | In iOS Lockdown Mode (no WebAssembly) every elevation result is unknown, and the guide says so. | WASM avoids noisy canvas readback. The overview calls D4 invisible. |
 | Offline in a page load | D5 | Tiles already loaded still serve results. | "Held" (DOM-10) read as bytes in memory. |
@@ -373,7 +373,7 @@ to 3, 15 findings) and review B (sections 4 and 5, WEB and code quality, 28 find
 Each finding was first confirmed by a test or a probe that failed on the old code and then fixed,
 or it is listed here.
 
-- Fixed: A1 to A9, A11 to A15, B1 to B28. The fixes and their decisions (D58 to D76)
+- Fixed: A1 to A9, A11 to A15, B1 to B28. The fixes and their decisions (D58 to D77)
   are in `docs/generation/web-findings.md` and in section 11 of `docs/web-architecture.md`.
 - Not reproduced: A10 (the altitude of a held zoom-12 tile). A test with the real pinned tile
   shows that it resolves before the next frame. One edge remains open: a tile that worker F
@@ -391,8 +391,9 @@ or it is listed here.
 
 Mutation testing (Stryker 10.1.1, the unit tests only) ran on the calculation folders of
 `web/src/core/`, late and in the background, from 00:57 to 04:38 UTC on 11 December. It **did not
-finish**. Six folders are complete, and `overlay` was stopped after 263 of its 1912 mutants so that
-the rest of 9.6 could close. By choice, `text`, `search`, `settings` and `location` were not run.
+finish**. Six folders are complete, and `overlay` was stopped after 263 of its 1912 mutants were tested, so
+that the rest of 9.6 could close. Its partial report holds 267 mutants: these 263 and 4 that Stryker
+did not count (static mutants or compile errors). By choice, `text`, `search`, `settings` and `location` were not run.
 The run mutated the core as it was at 10f9f96. Of the survivors, 26 lie in code that changed since
 then and are not counted below. `docs/generation/web-mutation.md` has the details, with every
 surviving mutant by file and line.
