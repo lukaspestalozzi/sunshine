@@ -429,6 +429,8 @@ export function createLocation(deps: LocationDeps): Location {
     const now = clock.now();
     const at = takeAt(lastTakenAt, now);
     if (at <= now) {
+      // A waiting position whose timer has not run yet is older than this one: never taken after it.
+      dropPending();
       take(p, now);
       return;
     }

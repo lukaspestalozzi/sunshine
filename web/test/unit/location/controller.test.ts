@@ -17,7 +17,7 @@ import {
 } from '../../../src/app/location';
 import type { Access } from '../../../src/e2e/test-api';
 import { FRESH_MS } from '../../../src/core/location';
-import type { GeoOptions } from '../../../src/ports/geolocation';
+import type { GeoOptions, GeoPosition } from '../../../src/ports/geolocation';
 import { SimGeolocation } from '../../world/sim-geolocation';
 import { START, simTime } from '../helpers';
 
@@ -35,13 +35,20 @@ interface Options {
 class RecordingGeolocation extends SimGeolocation {
   readonly singles: GeoOptions[] = [];
   readonly watchesStarted: GeoOptions[] = [];
+  private latestWatch: ((p: GeoPosition) => void) | null = null;
   override getCurrentPosition(...args: Parameters<SimGeolocation['getCurrentPosition']>): void {
     this.singles.push(args[0]);
     super.getCurrentPosition(...args);
   }
   override watchPosition(...args: Parameters<SimGeolocation['watchPosition']>): number {
     this.watchesStarted.push(args[0]);
+    this.latestWatch = args[1];
     return super.watchPosition(...args);
+  }
+  /** A position the latest watch receives in this very task, before any timer due now runs: a
+   *  browser runs its geolocation and timer tasks in either order. */
+  deliverNow(at: { lat: number; lon: number }, timestamp: number, accuracyM = 10): void {
+    this.latestWatch?.({ ...at, accuracyM, timestamp });
   }
 }
 
@@ -245,6 +252,25 @@ describe('positions (LOC-11, LOC-12, LOC-15, MAP-5)', () => {
       [46.7, START + 1000],
     ]);
     expect(s.location.fix.value).toMatchObject({ lat: 46.7, lon: 7.9, fresh: true });
+  });
+
+  it('a position taken at once drops the one that waited, so the dot never moves back', async () => {
+    // Review of pull request #39: the waiting position was taken after the newer one.
+    const s = await setup({ access: 'granted' });
+    await s.report(P1);
+    await s.advance(500);
+    await s.report(P2);
+    // The next position comes when the second has passed, before the waiting one's timer has run.
+    s.clock.setNow(START + 1000);
+    s.geo.deliverNow({ lat: 46.7, lon: 7.9 }, START + 1000);
+    await s.idle();
+    expect(s.taken.map((p) => [p.lat, p.at])).toEqual([
+      [P1.lat, START],
+      [46.7, START + 1000],
+    ]);
+    expect(s.location.fix.value).toMatchObject({ lat: 46.7, lon: 7.9, fresh: true });
+    await s.advance(2000);
+    expect(s.taken).toHaveLength(2);
   });
 
   it('a position turns old F after its arrival; a ready button turns idle, a waiting one waits', async () => {

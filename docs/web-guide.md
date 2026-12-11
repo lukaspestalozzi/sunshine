@@ -82,7 +82,9 @@ its address in a browser. These three servers work:
 
 With each of them, the website opened in Chromium 159 without an error. It showed the map screen
 with its map and computed the sun periods at its start view. To run the app from the source
-instead, run `npx vite` in `web/` and open `http://localhost:5173/`.
+instead, run `npx vite` in `web/` and open `http://localhost:5173/`. The dev server injects the
+style sheets as inline styles, so only its page allows them; the builds keep the strict policy
+(`docs/web-architecture.md` D78).
 
 - Publish the website at the root of a host, for example on its own subdomain such as
   `https://sunshine.example.org/`. WEB-2 requires the site's root to serve `robots.txt`, and

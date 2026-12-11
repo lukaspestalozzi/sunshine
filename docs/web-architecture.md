@@ -481,7 +481,8 @@ beside the running job, and the worker runs it in that job's next pause (≈ 8 m
 waits for a step. It comes back as a transferred `ImageBitmap`; the main thread only draws it, at
 its area's place, every frame (`ui/map/overlay-painter.ts`). One picture is made at a time; a step
 shown meanwhile is asked next, and until its picture is made the latest one stays (SHADE-11,
-`services/overlay/pictures.ts`, D77).
+`services/overlay/pictures.ts`, D77). An uncaught error in a worker names no job: the host fails the
+running job and every job alongside. A cancel of a job that has ended, or was dropped, does nothing.
 
 **Selected time on more workers.** The sweep splits by line ranges (each line is swept on its own;
 far-field bundles, if added, are fixed by line index, C.3), so splitting gives identical grids. The
@@ -819,7 +820,8 @@ self-tests, step-definition self-tests, `vite build` with its checks, `web/dist`
   no `style` attribute set or parsed), and 270 web scenarios run on a build whose every
   `securitypolicyviolation` became a page error (the scenarios of the rules of review A's and B's
   fixes, every screen and dialog among them) found none. `frame-ancestors` cannot be set in a meta
-  element; the guide names it as a header of the host. Test: `test/unit/build/version-name.test.ts`.
+  element; the guide names it as a header of the host. Only the dev server's page allows inline
+  styles (D78). Test: `test/unit/build/version-name.test.ts`.
 - **D10 LOC-12.** F = 30 s, measured on S from the position's arrival, not from the browser's
   `Position.timestamp`; time while the page is hidden (the background, the screen off) does not
   count, time on a page over the map does (it is not the background). A position held back by the
@@ -938,8 +940,9 @@ self-tests, step-definition self-tests, `vite build` with its checks, `web/dist`
   enough to show the element).
 - **D34 LOC-15.** At most one position per 1 s of S: a position is taken at once when the last one
   taken is at least 1 s old; one that comes sooner waits, and the latest of those is taken 1 s after
-  the last (the others are dropped unused, step 206). Browsers offer no rate for `watchPosition`.
-  Tests: `test/unit/location/core.test.ts`, `controller.test.ts`.
+  the last (the others are dropped unused, step 206). A position taken at once drops the one that
+  waits, whose timer may not have run yet (review of pull request #39). Browsers offer no rate for
+  `watchPosition`. Tests: `test/unit/location/core.test.ts`, `controller.test.ts`.
 - **D35 LOC-3, LOC-10, WEB-13.** A tap finds location switched off when the browser answers
   `POSITION_UNAVAILABLE`: a tap with access acts at once on what is known, and an "unavailable" of the
   running request within 500 ms of S after it (or after the prompt's grant) makes it the switched-off
@@ -1131,11 +1134,17 @@ self-tests, step-definition self-tests, `vite build` with its checks, `web/dist`
   load: the selected time and `Now`, the age of saved answers (SRCH-21), the launch. The e2e
   build's S never moves back and is its own monotonic clock, so the tests' world is unchanged.
   Tests: `test/unit/net/monotonic-clock.test.ts`.
-- **D65 WEB-10, SRCH-29 (review B11).** A places database that the browser has not opened within
-  3 s counts as refused storage: the search goes on without saved places and `Clear saved places`
-  shows `Saved places cleared`; an open that succeeds later is used from then on. Another tab can
-  hold the open back, and some browsers leave it pending. The e2e build's store has no such limit.
-  Test: `test/unit/search/places-open-timeout.test.ts`.
+- **D65 WEB-10, SRCH-29 (review B11; revised after the review of pull request #39).** The search and
+  `Clear saved places` wait at most 3 s for the browser to open the places database: another tab
+  can hold the open back, and some browsers leave it pending. Then the search goes on without saved
+  places and saves none, and `Clear saved places` shows `Saved places could not be cleared. Try
+  again.`, its button enabled. A slow open is not the refusal of WEB-10: the places may still be
+  there, and SRCH-29 shows `Saved places cleared` only once they are removed. An open that succeeds
+  later is used from then on, so the next tap clears them. A browser that refuses the open with an
+  error still shows `Saved places cleared` (WEB-10). *Withdrawn:* the first reading, a slow open as
+  refused storage; it showed `Saved places cleared` while the places stayed, and they came back
+  with the next open. The e2e build's store has no such limit. Test:
+  `test/unit/search/places-open-timeout.test.ts`.
 - **D66 NET-9, NET-10, ELEV-2 (reviews B8, B12).** A held elevation file that proves undecodable
   (the decoder reads it and it is no tile of ELEV-2) is a failed tile: the page drops it, does not
   request it again for the need that found it, and requests it at the next need. The workers report
@@ -1224,6 +1233,17 @@ self-tests, step-definition self-tests, `vite build` with its checks, `web/dist`
   Tests: `test/unit/workers/host.test.ts`, `test/unit/overlay/overlay-job.test.ts`,
   `test/unit/overlay/pictures.test.ts`, `test/unit/terrain/overlay.test.ts` (the layout to the
   bit), the SHADE-8 and SHADE-11 scenarios.
+- **D78 D9, WEB-6 (review of pull request #39).** Vite's dev server (`npx vite`, which the guide
+  names for running the app from the source) injects each imported style sheet as an inline
+  `<style>` element, and D9's `style-src 'self'` blocks them: from the source, the app ran
+  unstyled (Chromium 159: 12 blocked `<style>` elements, no style sheet applied, the body in Times
+  New Roman). A plugin of `vite.config.ts` that applies to the dev server alone (`apply: 'serve'`)
+  adds `'unsafe-inline'` to `style-src` in the page the dev server serves, and fails loudly when
+  `index.html` no longer has `style-src 'self';`. `index.html`, both builds and `vite preview` keep
+  the policy as written: the built policy is the source's, byte for byte. *Rejected:* a nonce
+  (`html.cspNonce` for the dev server, with the same transform of the policy to name it), more
+  parts for no gain on a local server; hashes, which change with every edited style. Tests:
+  `test/unit/build/dev-server-csp.test.ts`; `test/unit/build/version-name.test.ts` (D9).
 - **C3 PERF-10 against SHADE-3 with DOM-13.** PERF-10's 70 % rests on C.3's pan spike (the uncovered
   half: 43–63 % of a sweep). That spike computed the uncovered part as an area of its own, with z_v
   only within it and 1.5 km beyond. For new cells, DOM-13 makes the computed area the whole new
