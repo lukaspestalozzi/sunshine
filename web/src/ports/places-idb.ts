@@ -6,8 +6,10 @@
  * Database `sunshine`, version 1: `places` (key path `key`, e.g. `N31664302`) and `answers` (key
  * path `id`, the normalized text and the rounded crosshair). Failures never reach the caller as
  * exceptions: refused storage (private browsing, blocked site data) reads as empty and saves
- * nothing, so that the search works without saved data (WEB-10).
+ * nothing, so that the search works without saved data (WEB-10). Given a clock, a database that
+ * does not open within OPEN_TIMEOUT_MS counts as refused too (review B11, architecture D58).
  */
+import type { Clock, TimerHandle } from './clock';
 import type { PlacesStore, SavedAnswer, SavedPlace, SavedSearchData } from './storage';
 import { savedAnswerKey } from './storage';
 import type { Work } from './work';
@@ -23,18 +25,26 @@ interface AnswerRecord extends SavedAnswer {
 
 const EMPTY: SavedSearchData = Object.freeze({ places: [], answers: [] });
 
+/** D58: a browser that has not opened the database after this long refuses storage (WEB-10, SRCH-29). */
+export const OPEN_TIMEOUT_MS = 3000;
+
 /** Opening failed in a way that means the browser refuses storage for the site. */
 class StorageRefused extends Error {
   override readonly name = 'StorageRefused';
 }
 
-export function createIdbPlacesStore(factory: () => IDBFactory, work: Work): PlacesStore {
+export function createIdbPlacesStore(factory: () => IDBFactory, work: Work, clock?: Clock): PlacesStore {
   let db: IDBDatabase | null = null;
   let opening: Promise<IDBDatabase> | null = null;
 
   function open(): Promise<IDBDatabase> {
     if (db !== null) return Promise.resolve(db);
     opening ??= new Promise<IDBDatabase>((resolve, reject) => {
+      let timer: TimerHandle | null = null;
+      const settled = () => {
+        if (timer !== null) clock?.clearTimeout(timer);
+        timer = null;
+      };
       let request: IDBOpenDBRequest;
       try {
         request = factory().open(PLACES_DB_NAME, DB_VERSION);
@@ -42,12 +52,22 @@ export function createIdbPlacesStore(factory: () => IDBFactory, work: Work): Pla
         reject(new StorageRefused(String(error)));
         return;
       }
+      // An open that never settles (another tab blocking it, a browser that leaves it pending) must
+      // not leave the search and `Clear saved places` waiting without end. A late success still
+      // keeps the database for the next call.
+      if (clock !== undefined) {
+        timer = clock.setTimeout(() => {
+          timer = null;
+          reject(new StorageRefused('the database did not open in time'));
+        }, OPEN_TIMEOUT_MS);
+      }
       request.onupgradeneeded = () => {
         const upgrading = request.result;
         if (!upgrading.objectStoreNames.contains(PLACES)) upgrading.createObjectStore(PLACES, { keyPath: 'key' });
         if (!upgrading.objectStoreNames.contains(ANSWERS)) upgrading.createObjectStore(ANSWERS, { keyPath: 'id' });
       };
       request.onsuccess = () => {
+        settled();
         const opened = request.result;
         // Another tab deleting or upgrading the database must not be blocked by this one.
         opened.onversionchange = () => {
@@ -60,7 +80,10 @@ export function createIdbPlacesStore(factory: () => IDBFactory, work: Work): Pla
         db = opened;
         resolve(opened);
       };
-      request.onerror = () => reject(new StorageRefused(String(request.error)));
+      request.onerror = () => {
+        settled();
+        reject(new StorageRefused(String(request.error)));
+      };
     }).finally(() => {
       opening = null;
     });

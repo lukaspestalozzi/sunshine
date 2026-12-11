@@ -1,4 +1,4 @@
-/** The production geolocation port: `navigator.geolocation`, the Permissions API and the compass. */
+/** The production geolocation port: `navigator.geolocation` and the Permissions API (no compass: LOC-11). */
 import type { Unsubscribe } from '../device';
 import type { GeoErrorCode, GeoPermission, GeoPosition, GeolocationPort } from '../geolocation';
 
@@ -19,10 +19,6 @@ function status(): Promise<PermissionStatus | null> {
     ? navigator.permissions.query({ name: 'geolocation' }).catch(() => null)
     : Promise.resolve(null);
   return permissionStatus;
-}
-
-interface CompassEvent extends DeviceOrientationEvent {
-  readonly webkitCompassHeading?: number;
 }
 
 export const browserGeolocation: GeolocationPort = {
@@ -64,23 +60,5 @@ export const browserGeolocation: GeolocationPort = {
 
   clearWatch(id) {
     navigator.geolocation.clearWatch(id);
-  },
-
-  onHeading(listener): Unsubscribe {
-    // Absolute orientation where the browser has it; Safari gives webkitCompassHeading instead.
-    const absolute = (event: Event) => {
-      const alpha = (event as DeviceOrientationEvent).alpha;
-      if (alpha !== null) listener((360 - alpha) % 360);
-    };
-    const relative = (event: Event) => {
-      const heading = (event as CompassEvent).webkitCompassHeading;
-      if (heading !== undefined && heading >= 0) listener(heading % 360);
-    };
-    window.addEventListener('deviceorientationabsolute', absolute);
-    window.addEventListener('deviceorientation', relative);
-    return () => {
-      window.removeEventListener('deviceorientationabsolute', absolute);
-      window.removeEventListener('deviceorientation', relative);
-    };
   },
 };
