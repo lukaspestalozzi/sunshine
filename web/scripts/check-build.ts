@@ -12,6 +12,8 @@
  * - NET-2: no page suppresses the `Referer` with a referrer policy.
  * - The production build contains nothing of the e2e simulation (its globals, its bindings, its
  *   marker, its folder); the e2e build does contain them, which shows that the check can see them.
+ * - `third-party-licenses.txt` holds the licence of every third-party package the website ships
+ *   today, with libwebp's BSD notice and the fonts' Open Font License (review B20).
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -99,6 +101,43 @@ export function checkBuildFiles(files: ReadonlyMap<string, string>, kind: 'produ
   return problems;
 }
 
+/** The packages that the website ships, each named in the notice file with its licence. */
+export const SHIPPED_PACKAGES = [
+  '@fontsource/atkinson-hyperlegible-mono',
+  '@fontsource/atkinson-hyperlegible-next',
+  '@jsquash/webp',
+  '@material-symbols/svg-400',
+  '@preact/signals',
+  '@preact/signals-core',
+  'preact',
+];
+
+/** Texts of the notices that the packages' licences require besides their own names. */
+const REQUIRED_NOTICES = [
+  'Apache License',
+  'Permission is hereby granted, free of charge',
+  'SIL OPEN FONT LICENSE Version 1.1',
+  'contains libwebp (BSD-3-Clause)',
+  'Copyright (c) 2010, Google Inc. All rights reserved.',
+];
+
+/** Checks the notice file of the third-party software (review B20); returns the problems. */
+export function checkNotices(files: ReadonlyMap<string, string>): string[] {
+  const text = files.get('third-party-licenses.txt');
+  if (text === undefined) return ['third-party-licenses.txt is missing (the notices of the third-party software)'];
+  const problems: string[] = [];
+  const lines = text.split(/\r?\n/);
+  for (const name of SHIPPED_PACKAGES) {
+    if (!lines.some((line) => line.startsWith(`${name} `) && /^\d/.test(line.slice(name.length + 1)))) {
+      problems.push(`third-party-licenses.txt does not name ${name} with its version`);
+    }
+  }
+  for (const notice of REQUIRED_NOTICES) {
+    if (!text.includes(notice)) problems.push(`third-party-licenses.txt lacks "${notice}"`);
+  }
+  return problems;
+}
+
 function isExternal(url: string): boolean {
   return /^(?:[a-z][a-z0-9+.-]*:)?\/\//i.test(url) && !/^data:/i.test(url);
 }
@@ -121,12 +160,15 @@ function readTree(dir: string): Map<string, string> {
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const dir = process.argv[2] ?? 'dist';
   const kind = process.argv[3] === 'e2e' ? 'e2e' : 'production';
-  const problems = checkBuildFiles(readTree(dir), kind);
+  const files = readTree(dir);
+  const problems = [...checkBuildFiles(files, kind), ...checkNotices(files)];
   if (problems.length > 0) {
     console.error(
       `check-build: ${problems.length} problem(s) in ${dir}:\n${problems.map((p) => `  - ${p}`).join('\n')}`,
     );
     process.exit(1);
   }
-  console.log(`check-build: ${dir} (${kind}) passes: robots, CSP, own resources, no referrer policy, e2e code`);
+  console.log(
+    `check-build: ${dir} (${kind}) passes: robots, CSP, own resources, no referrer policy, e2e code, notices`,
+  );
 }
