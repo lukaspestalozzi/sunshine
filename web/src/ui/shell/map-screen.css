@@ -296,11 +296,14 @@
   line-height: 1.2858;
 }
 
+/*
+ * Square corners (D57): the browser paints a box snapped to device pixels, so on a card at a
+ * fractional place a rounded corner's pixel can be the card's Paper where step 230 expects the swatch.
+ */
 .legend-swatch {
   flex: none;
   width: 16px;
   height: 16px;
-  border-radius: 4px;
 }
 
 .legend-shade-swatch {
