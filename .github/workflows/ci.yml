@@ -2,6 +2,9 @@ name: CI
 
 # CI runs on every pull request, whatever its base, on main, and on the branches of a
 # generation (PROJ-11). scripts/verify-local.sh runs the same checks locally, in the same order.
+# A pull request and main run every job. A push to another branch runs only the fast jobs (specs,
+# checks, web, cases): the browser jobs (scenarios, timing, report) take the most time, and the
+# pull request of that branch runs them anyway (change speed-up-ci-scenarios).
 on:
   pull_request:
   push:
@@ -234,11 +237,14 @@ jobs:
           if-no-files-found: warn
 
   # The scenarios of the functional project, in 4 shards (every scenario runs; none is skipped or
-  # filtered, TEST-7). A failing scenario fails its shard and not the others. Each shard writes a
+  # filtered, TEST-7). The reporter test/bdd/support/shard.ts deals the scenarios out to the shards
+  # in turn, so that the slow features do not end up in one shard. A failing scenario fails its
+  # shard and not the others. Each shard writes a
   # part of the report; the job `report` merges them. SUNSHINE_RUN_ID ties the parts of this run
   # together, so that the merge takes no stale part. The pinned Chromium, Firefox and WebKit are
   # installed because step 216 runs scenarios in the last two (docs/web-architecture.md section 9).
   scenarios:
+    if: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -298,6 +304,7 @@ jobs:
   # The serial @timing scenarios (PERF-1) in a job of their own, on one worker; then the check that
   # the app shows REF-60 in its headline (spec 9.6), which needs the same e2e build and browser.
   timing:
+    if: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -370,7 +377,7 @@ jobs:
   # (a test did not run as written); 3: complete, with failed tests; 2: it could not run.
   report:
     needs: [cases, scenarios, timing]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
 
