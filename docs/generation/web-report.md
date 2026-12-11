@@ -41,7 +41,7 @@ Section 15 lists what the product owner must still do.
 | Fresh-context review; each finding fixed or listed | Done | Section 10: 43 findings. 42 are fixed (B26 in the document), and A10 was not reproduced, with one edge listed. |
 | The build of 9.4 as a CI artifact | Pass | CI job `web`, artifact `sunshine-web-static` (the production build `web/dist/`). |
 | The documents of PROJ-12 match the implementation | Done | `docs/README.md` is the index: `implementation-overview.md`, `web-architecture.md` (decisions D1–D77, C1 to C3, G3), `web-guide.md`, `manual-checks.md`, `trust-critical-files.md`. |
-| Pull request open, CI green apart from PROJ-2 conflicts | Open, ready for review | {{PR-EVIDENCE}} |
+| Pull request open, CI green apart from PROJ-2 conflicts | Open, ready for review | Pull request #39 from `web-generation-2` to `main`, opened as ready on 11 December 2026 at 05:40 UTC. CI runs on it with the same jobs; the code is that of S1 to S3 (section 9). |
 | The generation report is written | Done | This file. |
 
 ## 3 The run

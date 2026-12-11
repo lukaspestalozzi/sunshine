@@ -50,17 +50,15 @@ at each step boundary.
 - **Scenarios final at b01fd42** (after the last check): 701 requirements, 1936 scenarios (1889 automated: android 1650, ios 1589, web 1544; 47 manual checks; 239 case scenarios). App code starts after this commit (9.3 point 2); from here the run changes no scenario of `openspec/specs/` and no step of STEPS.md 1.1, and may only add scenarios of its own.
 - Step 1: scaffold (OpenSpec 2.3.0, CI `specs` job, `scripts/verify-local.sh`, hook, CLAUDE.md, roadmap). OpenSpec 2.3.0 facts: strict validation rejects requirement text > 500 chars and a proposal "Why" > 1000 chars; `skip_specs: true` in a change's `.openspec.yaml` works.
 
-## State at 05:15 UTC: done, pull request next
+## State at 05:40 UTC: done
 
 The final code is c807126. Stability runs S1 (48707550963, c807126), S2 (48711087860, 77f4475) and
 S3 (48714711694, 03d1de7): each 1536 of 1544 scenarios with the same 8 PROJ-2 failures, 96 of 96
-cases, timing green. Mutation testing stopped at 04:38 (6 of 7 folders, overlay partial). Every
-OpenSpec change of the roadmap up to row 8 is archived. The report is
-`docs/generation/web-report.md`. No agent and no background process is running.
-
-Left: run `./scripts/verify-local.sh --no-browser`, push, open the pull request to `main` as ready
-(`gh api`), put its number into the report's section 2, subscribe to its activity, and send the
-parent session one line.
+cases, timing green. `./scripts/verify-local.sh --no-browser` passed all 17 steps on 0755a1f.
+Mutation testing stopped at 04:38 (6 of 7 folders, overlay partial). Every OpenSpec change of the
+roadmap up to row 8 is archived. The report is `docs/generation/web-report.md`. Pull request #39
+(`web-generation-2` to `main`) is open as ready; the session watches its activity. No agent and no
+background process is running. What remains is the product owner's (report section 15).
 
 ## For the report (collected during the run)
 
