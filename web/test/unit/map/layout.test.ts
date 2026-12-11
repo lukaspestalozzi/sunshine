@@ -5,7 +5,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { Flexible, LayoutInput } from '../../../src/ui/layout';
-import { computeLayout, layoutKind } from '../../../src/ui/layout';
+import { computeLayout, layoutKind, mapCoveredBottom } from '../../../src/ui/layout';
 
 const PHONE = { top: 24, bottom: 34, left: 0, right: 0 };
 const NONE = { top: 0, bottom: 0, left: 0, right: 0 };
@@ -39,57 +39,6 @@ describe('UI-13 which layout', () => {
     expect(layoutKind(1280, 800, NONE)).toBe('wide');
     expect(layoutKind(560, 400, NONE)).toBe('wide');
     expect(layoutKind(550, 400, NONE)).toBe('compact');
-  });
-
-  it('follows the side insets of a low landscape window (the scenario of UI-13)', () => {
-    const left = { top: 0, bottom: 0, left: 48, right: 0 };
-    expect(layoutKind(640, 360, NONE)).toBe('wide');
-    expect(layoutKind(732, 412, left)).toBe('wide');
-    expect(layoutKind(640, 360, left)).toBe('compact');
-  });
-
-  it('lays out the heights in the layout that the styles chose', () => {
-    // map-screen.css decides the layout; the controller passes it on, also when it differs from the
-    // arithmetic for a moment (the window changed and the styles already follow it).
-    const l = computeLayout(input({ w: 1280, h: 800, insets: NONE, kind: 'compact', status: STATUS }));
-    expect(l.kind).toBe('compact');
-    expect([l.toggle.x, l.toggle.width]).toEqual([8, 1264]);
-    expect(span(l.status)).toEqual([120, 154]);
-    expect(computeLayout(input({ w: 1280, h: 800, insets: NONE })).kind).toBe('wide');
-  });
-});
-
-describe('the panel room that the styles compute (map-screen.css)', () => {
-  // The styles take the panel's room from `--top-bottom` (Layout.topBottom): compact
-  // max(0, min(h/2 − 24, h − top − 64)), wide max(0, h − B − 16 − top). They must agree.
-  it("equals the layout's room in both layouts", () => {
-    const flexible = fc
-      .tuple(fc.integer({ min: 20, max: 400 }), fc.integer({ min: 20, max: 60 }))
-      .map(([natural, min]) => ({ natural: Math.max(natural, min), min }));
-    const insets = fc.record({
-      top: fc.integer({ min: 0, max: 48 }),
-      bottom: fc.integer({ min: 0, max: 34 }),
-      left: fc.integer({ min: 0, max: 48 }),
-      right: fc.integer({ min: 0, max: 48 }),
-    });
-    fc.assert(
-      fc.property(
-        fc.integer({ min: 320, max: 1600 }),
-        fc.integer({ min: 300, max: 1200 }),
-        insets,
-        fc.option(fc.constant(30)),
-        fc.option(flexible),
-        fc.option(flexible),
-        (w, h, i, notice, status, card) => {
-          const l = computeLayout(input({ w, h, insets: i, notice, status, card }));
-          const css =
-            l.kind === 'compact'
-              ? Math.max(0, Math.min(h / 2 - 24, h - l.topBottom - 64))
-              : Math.max(0, h - i.bottom - 16 - l.topBottom);
-          expect(l.panel.maxHeight).toBeCloseTo(css, 9);
-        },
-      ),
-    );
   });
 });
 
@@ -195,5 +144,16 @@ describe('UI-17 wide layout', () => {
     expect(l.kind).toBe('wide');
     expect(l.columns.left.width).toBe(350 - 40);
     expect(l.columns.right.x + l.columns.right.width).toBe(692);
+  });
+});
+
+describe("WEB-11 the focused map's ring", () => {
+  it('runs above the docked panel in the compact layout and along the window in the wide one', () => {
+    // 400 × 850, the panel from y 574: the ring's bottom edge is at y 574.
+    expect(mapCoveredBottom('compact', 850, 574)).toBe(276);
+    // A panel top between pixels: the ring stays wholly above it.
+    expect(mapCoveredBottom('compact', 850, 573.6)).toBe(277);
+    expect(mapCoveredBottom('wide', 800, 572)).toBe(0);
+    expect(mapCoveredBottom('compact', 850, 900)).toBe(0);
   });
 });

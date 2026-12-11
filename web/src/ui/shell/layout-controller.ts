@@ -1,16 +1,10 @@
 /**
  * Places the map screen's floating elements (ui/layout.ts) in the DOM: it measures the window, its
- * safe-area insets and the elements' natural heights, computes the layout and writes the `top` of
- * the items below row 2, the heights of the elements that give way, and where the items above the
- * panel end (`--top-bottom`, from which the styles take the panel's room).
- *
- * Which layout is shown and the columns' edges and widths are the page's styles' (map-screen.css,
- * UI-13): the browser applies them as soon as the window changes, before any event reaches this
- * controller, so the frame never shows one layout's columns in another's window. The controller
- * reads the layout the styles chose (`--wide`) and lays out the heights in it.
+ * safe-area insets and the elements' natural heights, computes the layout and writes each slot's
+ * `left`, `top` and `width`, the heights of the elements that give way, and the panel's room.
  *
  * Protocol of the slots (`[data-slot]` children of `.floating`): a slot's first element child is the
- * floating element with its test id. The controller sets the slot's top; on a giving-way element
+ * floating element with its test id. The controller sets the slot's place; on a giving-way element
  * (`status`, `card`, `debug`) it sets `max-height` (the element scrolls, the debug box cuts lines
  * off) and hides the slot (`data-giveway="hidden"`, visibility only, so the element keeps its state
  * and its measure). The panel slot is a flex column whose `max-height` is the panel's room; the
@@ -23,7 +17,7 @@
  */
 import type { Work } from '../../ports/work';
 import type { Flexible, Layout, Place } from '../layout';
-import { computeLayout } from '../layout';
+import { GAP, columns, computeLayout, mapCoveredBottom } from '../layout';
 
 export interface LayoutSlots {
   readonly screen: HTMLElement;
@@ -153,9 +147,8 @@ export class LayoutController {
       left: Math.max(0, safe.left - box.left),
       right: Math.max(0, box.right - safe.right),
     };
-    // UI-13 as the styles decided it (map-screen.css), so that the heights fit the columns shown.
-    const kind = getComputedStyle(screen).getPropertyValue('--wide').trim() === '1' ? 'wide' : 'compact';
-    if (screen.dataset.layout !== kind) screen.dataset.layout = kind;
+    const cols = columns(w, h, insets);
+    if (screen.dataset.layout !== cols.kind) screen.dataset.layout = cols.kind;
 
     const el = (name: SlotName) => slot(floating, name);
     const row1 = el('row1');
@@ -169,6 +162,19 @@ export class LayoutController {
       return;
     }
     if (panel === null) return;
+    // Widths first: the natural heights depend on them.
+    const right = cols.right;
+    const left = cols.left;
+    for (const [s, column] of [
+      [row1, left],
+      [toggle, right],
+      [status, right],
+      [notice, left],
+      [card, left],
+      [debug, left],
+    ] as const) {
+      this.write(s, { width: `${column.width}px` });
+    }
     // The natural heights count what the last layout's heights scroll or cut off (naturalHeight), so
     // that measuring needs no style change.
     this.observe([row1, toggle, status, notice, card, debug, panel]);
@@ -189,14 +195,11 @@ export class LayoutController {
           );
 
     const noticeContent = content(notice);
-    const row1Height = row1.getBoundingClientRect().height;
-    this.writeProperty(screen, '--row1-height', `${row1Height}px`);
     const layout = computeLayout({
       w,
       h,
       insets,
-      kind,
-      row1: row1Height,
+      row1: row1.getBoundingClientRect().height,
       toggle: content(toggle)?.getBoundingClientRect().height ?? 0,
       notice: noticeContent === null ? null : noticeContent.getBoundingClientRect().height,
       status: flexible(status),
@@ -206,28 +209,48 @@ export class LayoutController {
     });
     this.layout = layout;
 
-    // Row 1 and the toggle: their places are the styles' (they keep their size, UI-14).
+    this.place(row1, layout.row1);
+    this.place(toggle, layout.toggle);
     this.place(notice, layout.notice);
     this.place(status, layout.status);
     this.place(card, layout.card);
     this.place(debug, layout.debug);
 
-    // The panel's edges and room are the styles'; they take the bottom of the items above it.
-    this.writeProperty(screen, '--top-bottom', `${layout.topBottom}px`);
+    const p = layout.panel;
+    this.write(panel, {
+      left: `${p.x}px`,
+      width: `${p.width}px`,
+      bottom: `${p.bottom}px`,
+      maxHeight: `${p.maxHeight}px`,
+    });
+    const buttons = panel.querySelector<HTMLElement>(':scope > .buttons-row');
+    const transient = panel.querySelector<HTMLElement>(':scope > .transient-notices');
+    if (cols.kind === 'wide') {
+      // The buttons at the bottom right of the safe area (UI-17), the notices centred in it (UI-22).
+      const gap = w - insets.right - GAP - (p.x + p.width);
+      if (buttons !== null) this.write(buttons, { right: `${-gap}px`, left: '' });
+      if (transient !== null)
+        this.write(transient, { left: '0px', width: `${w - insets.left - insets.right - 2 * GAP}px` });
+    } else {
+      if (buttons !== null) this.write(buttons, { right: '', left: '' });
+      if (transient !== null) this.write(transient, { left: '', width: '' });
+    }
     // WEB-11, UI-38: the focused map's ring runs around the part of the map that the docked panel
-    // leaves visible (map.css).
-    const sunPanelTop = sunPanel?.getBoundingClientRect().top ?? box.bottom;
-    const covered = kind === 'compact' ? Math.max(0, Math.ceil(box.bottom - sunPanelTop)) : 0;
-    this.writeProperty(screen, '--map-covered-bottom', `${covered}px`);
+    // leaves visible (map.css), so that it shows on all four sides.
+    const covered = mapCoveredBottom(cols.kind, box.bottom, sunPanel?.getBoundingClientRect().top ?? box.bottom);
+    const value = `${covered}px`;
+    if (screen.style.getPropertyValue('--map-covered-bottom') !== value) {
+      screen.style.setProperty('--map-covered-bottom', value);
+    }
   }
 
   private place(s: HTMLElement, place: Place | null): void {
     if (place === null) {
-      this.write(s, { top: '0px' });
+      this.write(s, { left: '0px', top: '0px' });
       this.hide(s, false);
       return;
     }
-    this.write(s, { top: `${place.y}px` });
+    this.write(s, { left: `${place.x}px`, top: `${place.y}px`, width: `${place.width}px` });
     const c = content(s);
     if (c !== null && (s.dataset.slot === 'status' || s.dataset.slot === 'card' || s.dataset.slot === 'debug')) {
       this.write(c, { maxHeight: place.cut && place.shown ? `${place.height}px` : '' });
@@ -241,16 +264,14 @@ export class LayoutController {
   }
 
   /** Writes inline styles, only where they change (so the mutation observer settles). */
-  private write(el: HTMLElement, styles: Partial<Record<'top' | 'maxHeight', string>>) {
+  private write(
+    el: HTMLElement,
+    styles: Partial<Record<'left' | 'top' | 'width' | 'bottom' | 'right' | 'maxHeight', string>>,
+  ) {
     const style = el.style;
     for (const [name, value] of Object.entries(styles) as [keyof typeof styles, string][]) {
       if (style[name] !== value) style[name] = value;
     }
-  }
-
-  /** Sets a custom property for the styles, only when it changes. */
-  private writeProperty(el: HTMLElement, name: string, value: string) {
-    if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value);
   }
 
   private observe(elements: readonly HTMLElement[]): void {

@@ -254,21 +254,14 @@ the user has not moved the map); `app.map.atRest` is DOM-12's rest. Canvases at 
 **Frame of the map screen (UI-10 to UI-25).** `ui/shell/MapScreen.tsx` holds the map and, in
 `.floating`, one absolutely placed slot per floating element (`[data-slot]` row1, toggle, status,
 notice, card, debug, and the panel slot with the buttons row, `#sun-panel` and the transient
-notices). Which layout is shown (UI-13), the columns' edges and widths, the places of row 1 and the
-toggle and the panel's edges and room are styles (`ui/shell/map-screen.css`): a registered
-`--wide` (0 or 1) computed with `sign()` from `100vw`, `100vh` and the safe area, and container
-style queries `@container style(--wide: 1)`. So the browser applies them as soon as the window
-changes, in the same layout pass that a reader of the page triggers, before any resize event
-or observer reaches the script (those come with the next frame, which a step's idle check need not
-wait for). `ui/layout.ts` computes the vertical layout from the window, the safe area (measured from a
-probe element at `var(--safe-*)`), the layout the styles chose and the measured heights;
-`ui/shell/layout-controller.ts` writes the tops of the items below row 2, the give-way heights
-(`max-height`; an item not shown for lack of room keeps its state with `visibility: hidden`) and
-`--top-bottom` (where the items above the panel end, from which the styles take the panel's room),
-re-running on DOM mutations, resizes and font loads. Features style their layout-dependent parts
-with the same style query; `#map-screen[data-layout]` mirrors it for scripts. Each feature puts its
-own element, with its test ids, in its slot; `#sun-panel` is a flex item of the panel slot
-(`min-height: 0`) that scrolls its content below its pinned first child. Elements whose visible bounds or touch box are not their own box use
+notices). `ui/layout.ts` computes the layout from the window, the safe area (measured from a probe
+element at `var(--safe-*)`) and the measured heights; `ui/shell/layout-controller.ts` writes the
+slots' places and the give-way heights (`max-height`; an item not shown for lack of room keeps its
+state with `visibility: hidden`), re-running on DOM mutations, resizes and font loads; it also
+sets `--map-covered-bottom` for the map's focus ring. `#map-screen[data-layout=compact|wide]` tells
+the panel which look to take. Each feature puts its own element, with its test ids, in its slot;
+`#sun-panel` is a flex item of the panel slot (`min-height: 0`) that scrolls its content below its
+pinned first child. Elements whose visible bounds or touch box are not their own box use
 `data-visible-bounds` / `data-touch-target` (the attribution button's circle, `Got it`'s face); a
 container with a test id that holds such a marked part marks itself (`#map-screen`,
 `#first-run-hint`), because the definitions take the first marked descendant-or-self.
@@ -276,8 +269,8 @@ container with a test id that holds such a marked part marks itself (`#map-scree
 **Input** (Pointer Events only; touch and mouse alike; a non-passive `touchmove` listener on the map
 makes Chromium hand each finger move to the page before it acknowledges it, instead of with the
 next frame, so the camera and the coordinates follow every move, MAP-9): drag pans; release velocity
-from the pointer samples of the last 80 ms of real time (event timestamps) → fling when ≥ 300 pt/s and the
-last move was ≤ 50 ms before release (exponential decay, real-time motion); two pointers pinch
+from the pointer samples of the last 80 ms of real time (event timestamps) → fling when ≥ 300 pt/s
+and the last move was ≤ 50 ms before release (exponential decay, real-time motion); two pointers pinch
 about their midpoint (no fling after a gesture that had two pointers); tap = down/up within 6 pt;
 double tap = second tap within 250 ms of S and 30 pt → +1 zoom about the tapped point, animated
 ≤ 250 ms; a single tap/click centres (MAP-8) when the 250 ms of S pass without a second tap,

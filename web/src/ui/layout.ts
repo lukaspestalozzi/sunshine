@@ -53,8 +53,9 @@ export interface Columns {
   readonly right: Column;
 }
 
-/** UI-14, UI-17: the columns of the window, in the layout `kind` (by default UI-13's). */
-export function columns(w: number, h: number, insets: Insets, kind = layoutKind(w, h, insets)): Columns {
+/** UI-14, UI-17: the columns of the window. */
+export function columns(w: number, h: number, insets: Insets): Columns {
+  const kind = layoutKind(w, h, insets);
   if (kind === 'compact') {
     const column = { x: insets.left + GAP, width: w - insets.left - insets.right - 2 * GAP };
     return { kind, left: column, right: column };
@@ -91,8 +92,6 @@ export interface LayoutInput {
   readonly debug: Flexible | null;
   /** The information panel; `min`: its pinned date/time row with a little content. */
   readonly panel: Flexible;
-  /** The layout as the page's styles decided it (map-screen.css); by default UI-13's. */
-  readonly kind?: LayoutKind;
 }
 
 /** Where an element of a column goes. */
@@ -178,7 +177,7 @@ function giveWay(
 
 export function computeLayout(input: LayoutInput): Layout {
   const { w, h, insets } = input;
-  const cols = columns(w, h, insets, input.kind);
+  const cols = columns(w, h, insets);
   const top = insets.top + GAP;
   const place = (column: Column, y: number, height: number, natural: number, shown = true): Place => ({
     x: column.x,
@@ -298,4 +297,13 @@ export function computeLayout(input: LayoutInput): Layout {
     panel: { x: left.x, width: left.width, bottom: insets.bottom + GAP, maxHeight: panelRoom },
     topBottom: y,
   };
+}
+
+/**
+ * WEB-11, UI-38: how much of the map's bottom the docked compact panel covers, in whole pt, so that
+ * the focused map's ring runs above the panel's top and shows on all four sides. The wide layout's
+ * panel floats in its column and leaves the map's bottom edge visible.
+ */
+export function mapCoveredBottom(kind: LayoutKind, mapBottom: number, panelTop: number): number {
+  return kind === 'compact' ? Math.max(0, Math.ceil(mapBottom - panelTop)) : 0;
 }
