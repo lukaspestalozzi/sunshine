@@ -159,8 +159,10 @@ Map
 - **D71** When the first-run hint or the attribution card goes away while it has the keyboard
   focus (after `Got it`, or at the end of the card's 5 s), the focus goes to the attribution button.
   The 5 s run also while the focus or the mouse pointer is in the card.
-- **D72** When the first-run hint is hidden for lack of room, the attribution button shows once the
-  attribution card's 5 s from the launch have ended.
+- **D72** When the first-run hint or the attribution card is hidden for lack of room, the
+  attribution button shows at once (UI-50, spec draft 0.11). The hidden card still collapses after
+  its 5 s. When the window gives the card room again, the hint or the still expanded card shows in
+  place of the button.
 
 Time
 
