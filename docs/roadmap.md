@@ -24,6 +24,10 @@ scenarios that conflicted with the spec.
 | 10 | `android-generation` | decided by that generation | The Android generation (spec 9.1, 9.2): the Android app in `android/`, with its step definitions, case runner, CI job and part of the local check script (9.3). Split into changes by that generation. | Its split into changes. | later generation |
 | 11 | `ios-generation` | decided by that generation | The iOS generation (spec 9.1, 9.2): the iOS app in `ios/`, with the same parts as row 10 (9.3). Split into changes by that generation. | Its split into changes. | later generation |
 
+Off-roadmap, after row 9: `publish-web-pages` (no spec change, `skip_specs: true`), the product
+owner's request of 2026-12-11 to publish the website of `main` on GitHub Pages from CI. Open under
+`openspec/changes/` until the first deploy from `main` is checked.
+
 Recorded after the work: the run did the work of rows 1–8 on agent branches, merged into
 `web-generation-2`, and recorded the changes at the end of the run, from the progress record, the
 findings log, the architecture and the merge commits (spec 9.3 point 4). Each proposal names the

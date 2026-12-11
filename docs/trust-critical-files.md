@@ -36,7 +36,7 @@ docs/trust-critical-files.md
 
 | Path | What it is |
 | --- | --- |
-| `.github/**` | The CI configuration. `.github/workflows/ci.yml` decides which checks run on every pull request (jobs `specs` and `checks`). With the jobs `cases`, `scenarios`, `timing` and `report`, it decides whether every case and scenario of the website ran as written (TEST-7). The job `web` runs the website's own checks and makes the static files of 9.4. |
+| `.github/**` | The CI configuration. `.github/workflows/ci.yml` decides which checks run on every pull request (jobs `specs` and `checks`). With the jobs `cases`, `scenarios`, `timing` and `report`, it decides whether every case and scenario of the website ran as written (TEST-7). The job `web` runs the website's own checks and makes the static files of 9.4. The job `pages` publishes them on GitHub Pages on a push to `main`. |
 | `scripts/verify-local.sh` | The local check script. It runs every check of CI in the order of CI (PROJ-11), with the website's tests and the complete report check. Its option `--no-browser` leaves out the browser scenarios. |
 | `tools/**` | Every check script with its self-tests: the generator of the runnable copies (`generate-features.mjs`), the scenario check (`scenario-check.mjs`, TEST-1), the rule check (`rule-check.mjs`, TEST-2, TEST-3), the lock (`lock-check.mjs`, TEST-5), the report check (`report-check.mjs`, TEST-7) with the report format (`report-format.md`), the manual-check list and its check (`write-manual-checks.mjs`, `manual-checks-check.mjs`, TEST-8), the pull-request listing (`pr-summary.mjs`), the readers that they share (`tools/lib/`) and the self-tests (`tools/test/`). |
 | `openspec/STEPS.md` | The one step vocabulary of the scenarios (TEST-1). |
