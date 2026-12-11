@@ -1,0 +1,413 @@
+# Web generation 2: report
+
+This is the report of the second full generation of the website of Sunshine (spec 9.1), from spec
+draft 0.10 (`main` at 4b3df51), on the branch `web-generation-2`. Spec 9.5 sets its core. The
+progress record of the run is `docs/generation/web-progress.md`, and the findings log is
+`docs/generation/web-findings.md`.
+
+## 1 Summary
+
+{{SUMMARY}}
+
+## 2 State against each point of 9.6
+
+| Point of 9.6 | State | Evidence |
+| --- | --- | --- |
+| All scenarios and cases pass, apart from PROJ-2 conflicts | {{P1-STATE}} | {{P1-EVIDENCE}} |
+| Strict validation, scenario check (TEST-1), rule check, report check (TEST-7), lock (TEST-5) | Pass | CI jobs `specs` and `checks` in every run since 48676231521; `report` checks the complete report (it fails on the 8 conflicts, as it must). |
+| Stable in CI's configuration, timing tests serial (PERF-1) | {{P3-STATE}} | Section 9. |
+| REF-60 in the app's own headline at Interlaken, 21 December 2025, pinned T-INT | Pass | CI job `timing`, artifact `ref60-headline`: "Sunshine 10:09–14:51, 15:11–15:52", expected 10:09–14:51, 15:11–15:52 (±5 min per boundary). Exact. |
+| Fresh-context review; each finding fixed or listed | Done | Section 10: 43 findings; {{REVIEW-COUNT}} |
+| The build of 9.4 as a CI artifact | Pass | CI job `web`, artifact `sunshine-web-static` (the production build `web/dist/`). |
+| The documents of PROJ-12 match the implementation | Done | `docs/README.md` is the index: `implementation-overview.md`, `web-architecture.md` (decisions D1–D76, C1, C2, G3), `web-guide.md`, `manual-checks.md`, `trust-critical-files.md`. |
+| Pull request open, CI green apart from PROJ-2 conflicts | {{PR-STATE}} | {{PR-EVIDENCE}} |
+| The generation report is written | Done | This file. |
+
+## 3 The run
+
+### 3.1 Phase 1: questions and answers
+
+1. How much of the budget may the run use? Answer: until 10 % of the weekly usage budget is left.
+   No separate limit on time or CI minutes.
+2. Which branch is the base for the lock of TEST-5? Answer: `main`.
+3. Which permission mode? Answer: the session's auto mode.
+
+The go came on 2026-12-10 at 14:38 UTC.
+
+### 3.2 Steps, time and usage
+
+Usage is the cost that the session reports for itself, agents included, read at the times in the
+table; the split between steps that overlap is approximate.
+
+| Step | Time (UTC) | Usage (USD) | Result |
+| --- | --- | --- | --- |
+| Phase 1: checks and questions | 10 Dec 13:47–14:38 | – | 3 questions, answered |
+| 1 Scaffold with OpenSpec 2.3.0, CI, verify script, hook | 14:40–15:02 | 24 (to 15:08) | merged 7178551 |
+| 2a Step vocabulary `openspec/STEPS.md` | 15:02–15:25 | 158 (15:08–16:11, with 2b) | merged 7330545 |
+| 2b Requirements and scenarios (13 writers), harness, architecture | 15:28–16:11 | (with 2a) | 31 files, 695 requirements, 1845 scenarios |
+| 2c Scenario check (7 checkers), STEPS.md 1.1 | 16:11–17:04 | 140 (16:11–17:26, with calc-sun) | about 200 defects fixed; 701 requirements, 1936 scenarios, 250 steps; final at b01fd42 |
+| 3–6 Code: calculations, step definitions, app, map, time panel, search, settings, location, overlay, acceptance | 17:05–23:41 | 285 (17:26–22:58) | every feature merged at 2683010 |
+| 7 CI fix rounds, review, documents, records, mutation, report | 22:58–{{END}} | {{LAST-COST}} | sections 9–11 |
+| Total | 10 Dec 13:47 – 11 Dec {{END}} | {{TOTAL-COST}} | |
+
+Readings of the session's cost: 24 at 15:08, 182 at 16:11, 322 at 17:26, 409 at 18:20, 509 at
+19:56, 607 at 22:58, 815 at 03:07 (11 December){{MORE-COST}}.
+
+The container restarted three times (19:19, 23:44 and about 00:48 UTC on 11 December), probably
+from memory pressure with several browser runs at once. Files stayed; running processes were lost,
+and the agents started their runs again. After the third restart each agent ran at most 2
+Playwright workers, one run at a time.
+
+### 3.3 Technology
+
+TypeScript 6.0.3, Vite 8.4.0, Preact 11.2.0 with @preact/signals, an own canvas map renderer, two
+engine web workers (F for the crosshair's horizon, B for the `Sun & shade` steps), libwebp in
+WebAssembly (@jsquash/webp 1.5.0) for the elevation tiles. Tests: Vitest 5.1.1 with fast-check
+4.10.3, Playwright 1.65.1 (Chromium build 1255) with playwright-bdd 9.2.1, Stryker 10.1.1. Node
+22.23.5 and npm 11.21.3. `docs/implementation-overview.md` says where each part is, and
+`docs/web-architecture.md` gives the design and the decisions.
+
+### 3.4 Budgets of section 5 measured
+
+Every timing scenario of CI passes, apart from PERF-10, which comes and goes (section 9). Figures
+measured during the run, on the shared VM or in CI:
+
+- PERF-3, the sun's position and events: 0.13 ms.
+- PERF-6, the sun periods of a day with the exact search of D19: 1.7–7.7 ms.
+- PERF-18, tiles read: every point set within its limit; for example Rattenberg 45 (limit 53),
+  Interlaken 39, Lauterbrunnen 11, Kleine Scheidegg 36; the overlays of T-INT-O and T-LAU-O at 13
+  instants 34–65 (limit 70).
+- A `Normal` overlay day on flat terrain: 4.4–5.0 s after D56 (47 s before).
+- PERF-10, the day after a pan against a fresh day: 0.61–0.68 locally in the browser; 0.71–0.72 in
+  the CI runs that failed it.
+- The night step of the overlay: within PERF-7's 20 ms in every CI run.
+
+## 4 Contradictions and everyday gaps (PROJ-6)
+
+### 4.1 Contradictions
+
+| # | Rules | Who meets it, how often | Reading | Tests that pin it |
+| --- | --- | --- | --- | --- |
+| C-1 | TIME-8 against TIME-10 and TIME-11 | Every user who drags the tape (the needle lies between steps during a drag), and anyone who presses `Now` after the day's last step. Often, but no user sees two behaviours, because the specific rules decide. | TIME-10 and TIME-11 apply. TIME-8 holds at rest on a step and for exact times between steps. | time-selection: "During a drag the selected time is the step nearest to the needle"; "A time after the day's last step is shown at the last step's place" |
+| C-2 | DOM-31 against SET-5, SET-15 and NET-7 | No user. DOM-31 lists durations in ms, s, min and h. `Reuse searches for` offers `1 hour`, `1 day`, `7 days`, `30 days`, `365 days`, and NET-7 says "7 days". Never met in use. | Texts in backticks are shown as written (0.2). DOM-31 applies where the spec gives no text. | None |
+| C-3 | ABOUT-1's example against UI-14, UI-17 and UI-50 | Users in low windows, where the top card gives way: phones in landscape (640 × 300 pt with L 48 pt is compact), low browser windows, large text. For the first 5 s after each launch neither the card nor the button is visible. Sometimes (an estimate). | UI-14 and UI-50 as written: the hidden card keeps its state and collapses after 5 s, then the button shows. G6 is merged here: a hint hidden for lack of room counts as not shown, so the button shows after the card's 5 s. | map-screen-layout "An attribution card hidden for lack of room still collapses after its 5 s" (`@web`). It checks only after 6 s, so both readings pass it. `web/test/unit/app/top-card.test.ts` (block "G6"). |
+| C-4 | UI-18 against UI-14 and UI-47 (logged as G5, review B6) | Website users at very large browser zoom in a small window, such as 400 % on 1280 × 800 (320 × 200 CSS px). Rare. | Only when the room is less than the row's own height does the whole panel scroll, date/time row included (`panelUnpinsRow` in `web/src/ui/layout.ts`; C2 in `docs/web-architecture.md`). | `web/test/unit/map/panel-unpin.test.ts`; probes at 320 × 256 and 320 × 200 |
+| C-5 | OFF-8 within itself (apps only; logged D) | App users who download a small region: an area at map zoom 13 or more is under 5 km wide (zoom 11 is 10.5 × 22.3 km). Sometimes. | ±1 % applies before rounding (scenario writer). | None. The zoom-17 scenario "The estimate counts the tiles of the region that are already stored" accepts any `<w>` and `<h>`. |
+| C-6 | SHADE-6 against SHADE-3 and SHADE-4 (logged D) | Practically no user. It needs a server that fails only the overlay's zoom. | SHADE-4 decides; scenarios avoid the case. | None |
+
+Why each one is a contradiction:
+- **C-1.** TIME-8 says "the selected time is the time under the needle". TIME-10 says "During the drag the selected time MUST always be the step nearest to the needle", and TIME-11 says a time "after the day's last step MUST be shown at the last step's position". These cannot all hold. A checker called it D ("nothing is left open"), but an obvious reading does not make the texts agree. The fix is one clause.
+- **C-2.** Section 2 opens with "where one seems to differ, this section applies, and the difference is a contradiction". The domain checker kept C and the search checker said D. By section 2's letter it is C. Following section 2's own precedence would turn `1 day` into hours, so the reading departs from it on purpose.
+- **C-3.** The example says "either the card or the attribution button is visible, except while the first-run hint holds the two lines". UI-14 lets the top card be "not shown" for lack of room. UI-50 shows the button "only while the card is collapsed".
+  - 0.1 says "Where a requirement's text and one of its examples disagree, the example applies". The reading follows the texts instead; under 0.1 the button would show at once. The product owner should say which applies.
+  - G6 is no gap. UI-14's "not shown" together with UI-50's "no first-run hint is shown" gives the answer, and it is rare. The code before the fix had a defect against UI-50.
+- **C-4.** Row 1 and row 2 "always keep their size" (UI-14), and the buttons sit between the top column and the panel. When the room left is shorter than the date/time row (24 pt for a 48 pt row at 320 × 200), three rules collide:
+  - UI-18: "The row MUST stay at the top of the panel while the rest of the content scrolls";
+  - UI-14: room for the buttons;
+  - UI-47: "No text is cut off".
+
+  The spec does not adopt WCAG 1.4.10. At 320 × 256 all three hold (48 of 80 pt, 3 pt to scroll), which is hard to use but conformant, and the app keeps the row pinned there.
+- **C-5.** "each in km with one decimal, within ±1 %": one decimal can be 0.05 km off, which is more than 1 % below 5 km. For 2.64 km, `2.6` is −1.5 %, and no one-decimal value is within ±1 %.
+- **C-6.** SHADE-6 requires 99.5 % (99 %) agreement "also when elevation tiles are unavailable". The overlay reads SHADE-3's zooms and the point reads those of HOR-2 and HOR-4. With only z_v unavailable, every cell is unknown while the point state is known; the checker found that "99 % agreement cannot hold". Low priority.
+
+### 4.2 Everyday gaps, and items reclassified
+
+No everyday gap remains. Every other item the log or the reviews marked C or G:
+
+| Item (source) | Now | Why, in one line |
+| --- | --- | --- |
+| C NET-2 against 0.2 (orchestrator) | D | Every sentence of NET-2 says "the website MUST". 0.2 defines only "(apps only)" and `Web:`, so the rule's own words give its scope. The rule check carries `SCOPE_BY_CONTENT = { 'NET-2': ['@web'] }` in `tools/lib/specs.mjs`. |
+| C1 LOC-15 against two scenarios (web-location) | PROJ-2 conflict (P-1) | The spec agrees with itself; the scenarios do not agree with LOC-15. |
+| C step 27 "without an accuracy" (step definitions) | STEPS.md item (7.2) | A defect of the step vocabulary; no web scenario uses the step. |
+| G1 MAP-12/WEB-22 "its own request limits" (architect) | D | WEB-22 applies "on top of NET-5", its bullet speaks of its own table, and MAP-12 cites WEB-22. |
+| G AND-9/UI-2 (writer) | D | UI-2: "the back arrow … and the platform's back navigation MUST do the same thing". |
+| G2 PERF-18 counts reference places only | Not a gap (withdrawn) | B.11: "The point and overlay sets also serve the tile counts of PERF-18". |
+| G3 STEPS 4.3, HOR-8, TIME-15 | STEPS.md item (7.2) | HOR-8 is clear; the issue is how a test's injected horizon meets it. No user meets it. |
+| G4 ABOUT-1/UI-50, 5 s for keyboard users (review B3) | No gap; the app departed, corrected (4.3) | ABOUT-1 fixes the 5 s; UI-50 names what does not collapse the card (taps) and what counts (pages). The spec cites WCAG 2.4.13, 2.5.1 and 1.4.12, not 2.2.1. |
+| G5 400 % zoom (review B6) | C-4 | When the row is taller than the room, the rules cannot all hold. |
+| G6 hint hidden for lack of room (review B13) | D, merged into C-3 | UI-14's "not shown" with UI-50 gives the reading, and it is rare. |
+| G step 51 while running; G step 239 across a relaunch | STEPS.md items (7.2) | Gaps of the step vocabulary; no user meets them. |
+| D OFF-8 (writer) | C-5 | Arithmetic: one decimal cannot meet ±1 % under 5 km. |
+| D SHADE-4 against SHADE-6 (checker) | C-6 | The two rules cannot both hold in a case that can occur. |
+
+### 4.3 Departures from a rule found by the check, corrected
+
+The check found two places where the fixes of review B departed from a rule. Both were corrected
+in 0ed4570:
+
+- The 5 s of ABOUT-1 stood still while keyboard focus or a pointer was on the card, against "MUST
+  collapse … 5 s after it was shown". The pause is removed; moving the focus to the attribution
+  button when the card leaves while holding it stays (D71). S-7 keeps the accessibility point for
+  the product owner.
+- The date and time row unpinned below 96 pt of room, also where it still fit, against UI-18. It
+  now scrolls with the panel only when the room is less than its own height (C-4).
+
+## 5 Conflicts of scenarios with the spec (PROJ-2)
+
+All three are real. They are the 8 functional failures of CI run 48689668068 (26c257b): 1519 functional scenarios passed and these 8 failed. The report check (TEST-7) passed with 1640 entries, listing these 8 as failed. Run 48681227076 (83d240b) also failed these 8, among others.
+
+**P-1 (2 scenarios, all `@android @ios @web`)**
+- Scenarios: my-location (LOC-3) "A fresh position turns a waiting button ready and keeps a ready button ready"; my-location (LOC-11) "The dot and its accuracy circle show the latest position".
+- Rule: LOC-15, "The app MUST receive position updates only while the map screen is visible, at most one per second".
+- Why no correct app passes:
+  - Step 27 takes no S, so both positions arrive at start + 2 s, and the scenarios expect the second one drawn at once. That means two positions taken within 1 s.
+  - LOC-15's own scenario, "The app takes at most one position per second", allows at most one. No app passes all three.
+- CI: "the position dot is at 46.69, 7.87, not 46.683, 7.858 (±0.0001°)". Computed 46.6900° N, 7.8700° E; expected 46.6830° N, 7.8580° E.
+
+**P-2 (4 scenarios)**
+- Scenarios: test-ids (UI-54) "The badge exposes the state that its text shows"; map-screen-layout (UI-51) "The headline stays beside the badge while the state changes from computing to sun" and "The badge keeps its bounds while the state changes from computing to sun"; accessibility-and-language (UI-46, `@android @web`) "The strip's progress and the state badge are not announced when they change".
+- Rules: NET-5 (elevation tiles "5 in progress per server"), HOR-4 (terrain "from 5 m to 150 km"), HOR-5.
+- Why no correct app passes:
+  - Each scenario holds every elevation tile (step 10), releases the held requests once (step 13) and expects `Sun`.
+  - STEPS 6.2 applies a rule "to the requests sent from then on", so later requests are held again. NET-5 means at most 5 are held when step 13 runs.
+  - On the default plain at 500 m (STEPS 4.1) the horizon needs dozens of tiles. Where the sun can stand near 0° (about 54°–126° and 234°–306° at Interlaken), HOR-5 lets no ray stop before 150 km.
+  - S does not move after step 13, so NET-6's 20 s timeouts never fire. TIME-15 and SUN-9 tie "not computed yet" to the horizon being computed.
+- CI: `#sun-state` computed `…`, expected `Sun`, in all 4 scenarios.
+
+**P-3 (2 scenarios, all `@android @ios @web`)**
+- Scenarios: sun-and-shade-overlay (SHADE-11) "After a drag of the time tape the overlay is that of its final position"; sun-and-shade-overlay (SHADE-12) "A night step is ready while daytime steps wait for terrain".
+- Rules: UI-19 ("The scale is 70 pt per hour (±1 pt)"); TIME-10 ("the scale follows the finger").
+- Why no correct app passes: step 75 is "one drag that ends with that time … exactly under the needle". Going from 12:00 to 02:00 takes 700 pt, and from 02:00 to 22:00 takes 1400 pt. The window is 400 pt wide and the strip 368 pt.
+- CI: the step fails before any check, with "a drag of 700 pt does not fit on the strip (368 pt wide)" and "-1400 pt". Expected: shade over the whole visible area, with no `#overlay-notice`.
+
+Doubts:
+- **P-1.** "Receive … at most one per second" could mean only the rate the app requests, which would make LOC-15's own scenario the one that is wrong. Step 206 and LOC-15's scenario read it as a cap on the positions taken, and "receive" fits that. Either way, some conflict exists.
+- **P-2.** In theory the badge alone could be decided from the tiles along the sun's azimuth. But TIME-15 ("every step is not computed yet while the horizon is being computed") and SUN-9 tie the state to the whole horizon, and the altitude alone takes up to 4 tiles (PERF-18).
+- **Cause of P-2 and P-3.** The scenario writers' use of STEPS step 13 and step 75. The scenarios are frozen after code (9.3 point 2).
+
+## 6 Decisions a user could notice (PROJ-14, 9.5)
+
+Once they are in `docs/implementation-overview.md`, these bind Android and iOS (PROJ-7). The ids are those of web-architecture section 11.
+
+### 6.1 Texts and accessible names the spec does not give
+
+| Text | Where | Source |
+| --- | --- | --- |
+| `Enter a time from 00:00 to 23:59.` | Clock dialog, after a text that is no time | D59 |
+| `Sunshine 0.2.0+83d240b` (`<package version>+<commit>`) | About, version line | D63 |
+| `1 result` / `<n> results` | Screen-reader announcement of the results count (UI-46, SRCH-3) | D76; `ui/search/SearchPage.tsx` |
+| Dialog names `Choose the date`, `Choose the time`; field names `Date`, `Time, 24-hour clock, HH:MM` | Date and clock dialogs | D74; `ui/time/DateTimeRow.tsx` |
+| `Results` (list), `First-run hint` (region), `Map` (region) | Names for assistive technology | D75; `SearchPage.tsx`, `TopCard.tsx`, `MapView.tsx` |
+| Debug formats beyond the labels: durations, `Cache <n> day(s)[, <m> MiB]`, `Horizon`/`tiles`, memory/network/unavailable counts, `Grid`, `image`, `Day`, `Reused`, `Agreement` over 64 cells | Debug box | D29, D49, D53, D54 |
+
+### 6.2 Behaviour
+
+| Area | Ids | What the user sees | Reason |
+| --- | --- | --- | --- |
+| Map gestures | D6, D7, D8, D24 | A tap centres 250 ms later. The map rests 150 ms after the last wheel event. One wheel notch is half a level, and keys act at once. A tap moves ≤ 6 pt; a fling needs ≥ 300 pt/s; two-finger gestures do not fling; the secondary mouse button does nothing. | A double tap must stay possible. A whole level per notch would put two notches from zoom 12 exactly on 13, where the scenario's 12.505 ± 0.495 leaves no room for floating-point error. |
+| Failed map tiles | D16, D25, D67 | Retry after 1 s, doubling up to 64 s; at once when needed again or when the network returns. No second request for a 404. No stand-in tile. After 2048 failures, an enlarged parent may show. | NET-10 gives no schedule; memory is bounded (B24). |
+| Last view | D23 | Stored at every rest of the map. | A closed tab need not fire a hidden event. |
+| Look | D26, D48, D57, D50, D32, D33 | Crosshair stroke 3 pt (C.7 says 2 pt). Badge fill 1 pt beyond its box. Square swatch corners. 10 pt corners on `Now`. Page text 20/18/17 pt on 24 pt lines. A native switch. | Stable pixels in Chromium, and reading outdoors. D32's reason is stale (7.2). |
+| DMS glyphs | D2 | ′ and ″ drawn by the browser's fallback font. | Atkinson Hyperlegible has no such glyphs; UI-36 allows the fallback. |
+| Elevation decoding | D4 | In iOS Lockdown Mode (no WebAssembly) every elevation result is unknown; the guide says so. | WASM avoids noisy canvas readback. The overview calls D4 invisible. |
+| Offline in a page load | D5 | Tiles already loaded still serve results. | "Held" (DOM-10) read as bytes in memory. |
+| Clock and date | D1, D12, D46, D59 | The clock dialog is a native `<dialog>` with a 24-hour `HH:MM` text field. A date that the zone skips entirely cannot be selected. Dates from 1900 to 2199. `OK` compares the parsed time. | `<input type="time">` shows 12-hour time in en-US, against TIME-7 and DOM-32. |
+| Tape | D42, D43, D58, D62 | Hour labels grow with the text size. Tap and fling feel are the agent's choice. During a move the strip keeps the last rest's states. Up, Down, PgUp and PgDn act as Later and Earlier; Home and End do nothing. | Screen readers send Up and Down to adjust a slider (A12, B15). |
+| Panel while moving | D44 | `…` at the first move; a zoom about the crosshair keeps the values. | PSUN-9 and PSUN-10 (A9). |
+| Screen readers, keyboard | D45, D47, D61, D69 | Each detail cell is a group. The tape is a read-only text field with role `slider`. A page focuses its title, and focus returns to the opener. The toggle is a radio group (one Tab stop, arrow keys). | Chromium reads a `div` slider as its number. Before this, focus landed on `<body>` (B1, B14). |
+| Attribution | D18 | The card is expanded at each launch and collapses by ABOUT-1 also under the hint. When `Sun & shade` hides the hint, the card shows if still expanded, else the button. | MAP-14's example. |
+| Overlay order | D51 | Night steps first, then the nearest steps. | SHADE-12: night is "ready at once". |
+| Location | D10, D34–D41 | F = 30 s, and hidden time does not count. At most 1 position/s, the latest taken after 1 s. "Location off" means the browser answers "unavailable" within 500 ms. Notices stay 10 s. The dot is 20 pt; the accuracy circle has a 12 % fill. The browser's last known position is drawn grey. Permission changes apply when they come. Without the Permissions API nothing starts at launch. `Start at` `My location` applies only at launch. | Browsers give no rate and no "location off" signal (WEB-13). LOC-8 asks for ≥ 8 s. |
+| Search | D15, D28 | Only the listed coordinate spellings are recognised. Results within 250 m merge. Results that SRCH-11 leaves out are not saved (see 6). | SRCH-22 "other spellings MAY"; C.5. |
+| Settings, storage | D30, D31, D65, D68 | The `Start at` note shows for `prompt`/`denied`, not for `unknown`; choosing `My location` asks once. In choice dialogs the arrows move the mark and Enter/Space applies. A database not open within 3 s counts as refused. The wake lock is asked for once more. | Browser limits (B11, B25). |
+| History | D60 | A forward move to a page of this launch goes straight back. Entries of an earlier launch are passed over. | UI-2: "only as listed". |
+| Robustness | D64, D66 | A device clock change neither holds requests nor ages positions. An undecodable tile becomes unavailable and is fetched again at the next need. | B10, B8, B12. |
+| Readings once logged as gaps | D73 (was G1), D72 (was G6) | The slowed notice shows only for WEB-22's windows. The button shows when the hint has no room. | Section 4. |
+
+### 6.3 Readings pinned by scenarios on every platform (scenario writers and checkers)
+- LOC-3: idle while the permission dialog is open.
+- LOC-8: the action is part of the notice (`<text> Settings` on the apps, the text alone on the web).
+- LOC-10/LOC-2: the dot stays fresh until F after a tap that finds location off.
+- LOC-12 (apps): an old position is shown on return from a page.
+- LOC-5/LOC-9 (apps): an approximate answer shows the approximate notice.
+- LOC-6/SET-8: `My location` after the launch does not move the map.
+- TIME-6/TIME-7: "shown" means selected, at any zoom.
+- SRCH-3: the attribution line ends the list only while the list shows an entry.
+- SRCH-16/SRCH-20: nameless entries never merge.
+- UI-2: a new tab with nothing behind it stays on the map screen.
+- OFF-14 (apps): waiting is not downloading.
+- AND-4: the permission names.
+- UI-30/UI-53: a native iOS alert keeps the system red.
+
+The other scenario-writer D's in the log are about test design, not app behaviour.
+
+### 6.4 Not noticeable by a user
+D3, D9 (the host must send `frame-ancestors` as a header, as the guide says), D11, D13, D14, D17, D19 (required by PSUN-6, not a choice), D20, D21, D22, D52, D55, D56, D70, G3.
+
+## 7 Defects of the harness, step definitions, STEPS.md and own tests
+
+### 7.1 Step definitions (`web/test/bdd`), all fixed
+1. Step 66's pinch put a finger on `#first-run-hint` or `#sun-panel`, so a correct app failed (UI-11). Fixed in 764c090.
+2. Step 240 rejected `(±1 %)`. Fixed in 764c090.
+3. The bounds-marker lookup took a marked child's bounds. Fixed in 764c090.
+4. Step 186 read Chromium's AX `valuetext` instead of `aria-valuetext`. Fixed in ce738db.
+5. Step 132 counted text below the fold of a scroller as cut off. Fixed in ce738db.
+6. Steps 136 and 137 did not scroll the element into view. Fixed in ce738db.
+7. The dot check (logged as step 27) threw when the dot lay outside the window (11 scenarios). Fixed in 2683587.
+8. the counted overlay pixels left out the crosshair's whole box, not the "within 2 pt" of STEPS 6.12, so a wrong overlay could pass there. Fixed in aa8b225.
+9. step 136 took the most common fringe colour (CI read `#FFF9E2` for Slate). Fixed in 798eb03; see 7.2.
+10. a failed Chromium capture is now retried. Fixed in a264193.
+11. Steps 44 and 45 let σ pass before the page had the new size. "After a rotation the overlay covers the new map size" and "Side insets decide the layout of a low landscape window" came and went in CI. Fixed in 826df50.
+12. Still watched: "The hint's attribution lines carry their links" (MAP-14) failed once under load, then passed 4 of 4.
+
+Rule check: a rule that is all `Web:` (STORE-6) was given the wrong scope; fixed in f997bb1. The special case for NET-2 remains (4.2).
+
+### 7.2 STEPS.md 1.1 (approved, frozen since b01fd42)
+- **Step 136.** Its foreground ("the colour of most of its other pixels") is not the colour of antialiased text. The definition now reads the drawn colour (798eb03), so the definition and the STEPS.md wording differ. The product owner should judge whether this is still "exactly as written" (TEST-7) and fix the wording. D32's 17 pt was chosen for the old definition (ec31750, 19:07, before 798eb03 at 21:40), so its stated reason may be stale.
+- **Step 13** (6.2: later requests are held again) and **step 75** ("one drag") cause P-2 and P-3.
+- **Step 27 `without an accuracy`** is marked available on all platforms, but browsers always report an accuracy. Only an `@android @ios` scenario uses it.
+- **Step 51 while the app runs:** STEPS does not say what happens to the running tab. The definition hides it and freezes its clock.
+- **Step 239 across a relaunch:** only the current launch's frames are checked.
+- **STEPS 4.3 (G3):** an injected horizon "reads no terrain", yet the scenario "With the ground height unknown every step that is not night is unknown" expects HOR-8. Reading: the profile replaces the tracing and its ground is the altitude's (`test/unit/app/terrain.test.ts` "takes an injected profile").
+- **Step 241** cannot tell days apart, so a SHADE-12 stop on another date, resolution or area is untested. The step for a granted notification permission would merge the Android and iOS twins.
+
+### 7.3 Own tests
+- `web/test/unit/geo/geo.test.ts` (triangle inequality): the margin was 0.1 m, too small near antipodes. It is now 3·R·√ε ≈ 0.28 m, with the failing draw pinned.
+- `web/test/unit/terrain/horizon.test.ts` "stops rays exactly" found a real 1-ulp difference against D22. The code was fixed (ae86f0d), and DOM-25's longitude wrap too (9532ecc).
+- `web/test/unit/app/point.test.ts` pinned the old D44 and was changed with it (review A9).
+
+### 7.4 Tests thought wrong, weak or missing
+- **Wrong:** the 8 scenarios of section 5.
+- **Weak** (per the checkers): the crosshair centre pixel at device pixel ratio 1, UI-17's short-right-column scenario, and UI-4's distance scenarios. The two tight margins were verified safe.
+- **No discriminating test:**
+  - Candidate extra cases, none added: ELEV-4's bilinear fallback, PSUN-6's omission of periods under 1 min, SRCH-24's 2 600 000 / 1 200 000 example.
+  - Also untested: DEBUG-7's 49-of-50 example, SHADE-14's seam, UI-40's disabled `Clear browsed tiles`, IOS-6's second rule, NET-7 "then without `If-Modified-Since`", UI-18's wrapped-headline rows, and LOC-5's "centring when ready" branch (no path found).
+  - SRCH-15's sub-kilometre distances would need a new case kind, which the report should propose (TEST-4).
+
+## 8 Spec improvement suggestions
+- **S-1 TIME-8:** "the needle marks the selected time, except during a drag (TIME-10) and after the last step (TIME-11)".
+- **S-2 DOM-31:** add days to the durations, or say that DOM-31 gives the units of the spec's quantities and that texts carry their own.
+- **S-3 ABOUT-1/UI-50:** say whether the button shows while the card or hint has no room. Say whether 0.1's "the example applies" covers an example that disagrees with another rule.
+- **S-4 UI-18:** let the date/time row scroll (or let the panel cover the crosshair) when the row does not fit.
+- **S-5 OFF-8:** "within ±1 % or ±0.05 km, whichever is larger".
+- **S-6 SHADE-6:** count only cells whose two computations read the same available data, or drop "also when elevation tiles are unavailable".
+- **S-7 ABOUT-1:** if wanted, pause the 5 s while the keyboard focus is in the card (WCAG 2.2.1).
+- **S-8 NET-2 and 0.2:** mark NET-2 as website-only, or say in 0.2 that a rule whose subject is one platform has that scope.
+- **S-9 LOC-15:** say whether "at most one per second" caps the positions taken or only the request.
+- **S-10 SRCH-20 with SRCH-11:** say whether left-out results are saved.
+- **S-11 PERF-10 with C.3, DOM-13 and SHADE-3:** C.3's pan spike (43–63 %) computed the uncovered part as its own area, with z_v only within it and 1.5 km beyond. DOM-13 with SHADE-3 make the computed area the whole new visible area, so this design reaches about 0.70 on the reference view (section 9). Either allow the spike's method for new cells, or set PERF-10's limit from a design that the rules allow.
+- **Scenario fixes, not spec** (a change the product owner approves):
+  - Step-13 scenarios: add `every elevation tile is answered normally again` before step 13, as the SHADE-11 scenario does.
+  - Tape scenarios: target a time within reach (±5 h needs 350 pt), or launch nearer the target.
+  - Location scenarios: let 1 s pass between the two positions.
+
+## 9 Stability (9.6) and the timing tests (PERF-1)
+
+CI runs every automated web scenario in 4 shards with Playwright's default parallelism, the
+timing scenarios one at a time in their own job `timing`, the cases and B.9 in `cases`, and the
+harness's self-tests in `web` and `checks`. Every run below ran all 1544 web scenarios and the 96
+cases.
+
+| CI run | Head | Scenarios passed | Failed besides the 8 PROJ-2 conflicts |
+| --- | --- | --- | --- |
+| 48676231521 | 88aa9dc (every feature merged) | 1533 | legend swatch corners (fixed, D57); `#map` focus ring (fixed, 411236e); "After a rotation the overlay covers the new map size" (came and went; fixed, 826df50) |
+| 48681227076 | 83d240b (docs only against 88aa9dc) | 1532 | PERF-10: 0.72; the legend swatch, the `#map` focus ring and the rotation scenario, as before |
+| 48689668068 | 26c257b | 1535 | PERF-10: 0.71 |
+| 48694585982 | 72e4f0d (review A fixes) | 1535 | PERF-10: 0.72 |
+| 48698398230 | 0c4e3c7 (review B fixes) | 1536 | none |
+{{CI-ROWS}}
+
+Failures that came and went, and what became of them:
+
+- "After a rotation the overlay covers the new map size" and "Side insets decide the layout of a
+  low landscape window": a defect of the step definitions. In Chromium `page.setViewportSize`
+  resolves before the page has the new size, so σ could pass before the app saw it. Fixed in
+  826df50 (one attempt).
+- "The coordinates follow the map while the finger still drags it" (MAP-9): Chromium handed a CDP
+  touch move to the page only with the next frame when the map had no cancelable `touchmove`
+  listener. Fixed in 411236e (one attempt).
+- Two property tests of our own failed on one random draw each: the triangle inequality of
+  `geo.test.ts` (the margin was too small near antipodes; fixed in ec54f0e) and "stops rays exactly"
+  of `horizon.test.ts` (a real 1-ulp difference; fixed in ae86f0d).
+- **PERF-10, reported and not fixed.** "The day after a pan takes at most 70 % of a fresh day on
+  flat terrain" passed on 88aa9dc and 0c4e3c7 and failed at 0.71 and 0.72 on code whose timed path
+  is the same (83d240b changes only a document against 88aa9dc). Locally the same code gives
+  0.61–0.68 in the browser and 0.68–0.76 in Node, depending on load. The design does about 0.70 of a
+  fresh day's work per reused step on this view: 0.50 of the cells, but 0.78 of the swept lines,
+  because the winter sun's lines run diagonally across the tall 400 × 850 view, and SHADE-3 with
+  DOM-13 makes the computed area the whole new visible area, so the uncovered half's lines are swept
+  through the covered half at z_v. One fix attempt (planning and skipping segments in exact groups
+  of 8 per tile) made both days about 24 % faster but left the ratio as it was, and was reverted.
+  The best that this design can reach is about 0.63, too thin a margin to settle the check in CI,
+  so no second attempt was made (9.6). See suggestion S-11 in section 8.
+- "The hint's attribution lines carry their links" (MAP-14) failed once locally under heavy load
+  (the new tab was not recorded in time) and then passed 4 of 4 locally and in every CI run.
+
+Every other timing scenario gave the same verdict, pass, in every run. The timing report keeps no
+measurements of a passed scenario, so the margin of a pass is not known from CI.
+
+## 10 The fresh-context review
+
+Two agents that wrote none of the code reviewed the result against the spec: review A (sections 1
+to 3, 15 findings) and review B (sections 4 and 5, WEB and code quality, 28 findings, B1 to B28).
+Each finding was first confirmed by a test or a probe that failed on the old code, then fixed, or
+is listed here.
+
+- Fixed: A1 to A9, A11 to A15, B1 to B15, B17 to B28. The fixes and their decisions (D58 to D76)
+  are in `docs/generation/web-findings.md` and in section 11 of `docs/web-architecture.md`.
+- Not reproduced: A10 (the altitude of a held zoom-12 tile). A test with the real pinned tile
+  shows that it resolves before the next frame. One edge remains open: a tile that worker F
+  decoded and that the 48 MiB cache of `dem-bytes.ts` dropped still counts as held under DOM-10,
+  but the altitude would request it.
+- {{B16}}
+- B26 was fixed in the document, not in the code (D70).
+- A findings check by a third fresh agent found two places where the fixes of review B departed
+  from a rule (a pause of ABOUT-1's 5 s while focus held the card; the date and time row unpinned
+  below 96 pt against UI-18). Both were corrected (0ed4570).
+- Left as it is: `core/horizon/height-bound.ts` has its own longitude wrap besides the shared
+  `wrapLongitude`.
+
+## 11 Mutation testing
+
+{{MUTATION}}
+
+## 12 B.9 smoke test and REF-60
+
+- B.9 (`docs/generation/web-b9-smoke.md`, CI artifact `b9-smoke`): 180 of 180 azimuths pass, 0
+  miss; the largest difference from the reference is +0.45°. The crosshair's profile holds the
+  same value at every azimuth whose ray it traced to the end.
+- REF-60 in the app's own headline: section 2.
+
+## 13 Checks not run, and builds
+
+- The 47 manual checks of `docs/manual-checks.md` (real devices, Safari, the reference laptop,
+  real servers, screen readers) were not run. PERF-10 on real terrain is one of them.
+- The review did not cover Safari, Firefox, phones, screen readers, real geolocation, the wake
+  lock or real servers.
+- The build of 9.4 exists as the CI artifact `sunshine-web-static`; no build was missing.
+
+## 14 Deviations from the process
+
+- The OpenSpec changes were written after the work, by an agent that recorded what each step had
+  done (8 changes; six were archived during the run, `web-overlay` and `web-review-and-docs` at the
+  end). The agents worked from the plan in the progress record, not from proposed changes.
+- 7 commits of one agent carry an attribution line and a session link, against the run prompt
+  (764c090, ce738db, 2683587, aa8b225, 798eb03, a264193, 826df50). The agent's brief forbade
+  them. They were not rewritten: a rewrite would change the hash of every later commit, which the
+  records cite and the agents' branches were built on. A squash merge removes them; a rewrite is
+  possible on request.
+- Mutation testing was lost at each of the three restarts, until it ran one folder per Stryker run.
+
+## 15 What the product owner must still do
+
+1. Decide the readings of the contradictions C-1 to C-6 (section 4) and the suggestions S-1 to
+   S-11 (section 8).
+2. Correct the 8 scenarios of the three PROJ-2 conflicts (section 5); section 8 proposes the
+   changes.
+3. Decide whether the definition of step 136 (the drawn colour of a text) still runs STEPS.md
+   "exactly as written" (TEST-7), and correct the wording of step 136 if it does (section 7.2).
+4. Decide on PERF-10 (section 9 and S-11).
+5. Run the 47 manual checks of `docs/manual-checks.md`.
+6. Decide on the 7 commits with attribution lines (section 14): squash merge, or a rewrite.
+7. Review the trust-critical files that this run changed (the pull request lists them in the job
+   summary of `checks`) and merge the pull request.
+
+## 16 Items not settled, and why
+- **C-1 and C-2:** the agents disagreed. I keep C by the letter; the product owner may treat them as wording.
+- **C-3:** how often phones in landscape meet it was not measured on devices. Whether 0.1's tie-break applies is for the product owner.
+- **C-6:** I did not re-derive the claim numerically. It rests on the different zooms of SHADE-3 and HOR-4.
+- **SRCH-20 against D28:**
+  - The search checker read "every result Photon returns" as saving the left-out results too; D28 does not save them.
+  - The literal text favours saving.
+  - It is rare, and nothing pins it.
+- **P-1:** which side is wrong depends on the reading of "receive". That a conflict exists does not.
