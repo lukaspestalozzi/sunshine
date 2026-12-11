@@ -28,6 +28,11 @@ Off-roadmap, after row 9: `publish-web-pages` (no spec change, `skip_specs: true
 owner's request of 2026-12-11 to publish the website of `main` on GitHub Pages from CI. Open under
 `openspec/changes/` until the first deploy from `main` is checked.
 
+Off-roadmap, after row 9: `speed-up-ci-scenarios` (no spec change, `skip_specs: true`), the product
+owner's request of 2026-12-11 to make CI faster: faster simulated tiles, scenarios dealt out evenly
+to the shards, and only the fast jobs on pushes outside `main`. Open under `openspec/changes/` until
+its pull request's CI run is checked.
+
 Recorded after the work: the run did the work of rows 1–8 on agent branches, merged into
 `web-generation-2`, and recorded the changes at the end of the run, from the progress record, the
 findings log, the architecture and the merge commits (spec 9.3 point 4). Each proposal names the

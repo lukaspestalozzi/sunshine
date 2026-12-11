@@ -25,9 +25,10 @@
 # Steps 8 to 13 need `npx -y npm@11.21.3 ci` in web/ and, for 10 to 12, the browsers that
 # Playwright 1.65.1 pins: `PLAYWRIGHT_BROWSERS_PATH=<dir> npx playwright install chromium firefox
 # webkit` in web/ once, and the same PLAYWRIGHT_BROWSERS_PATH exported when you run this script.
-# CI runs the scenarios in 4 shards (`--shard=i/4`), each with Playwright's default of 2 workers on
-# a 4-core runner; locally the 4 shards run as one run with `--workers=2` (SUNSHINE_E2E_WORKERS
-# changes it), so every scenario runs once, with CI's parallelism per run. The port of the
+# CI runs the scenarios in 4 shards (`--shard=i/4`, dealt out in turn by test/bdd/support/shard.ts),
+# each with Playwright's default of 2 workers on a 4-core runner; locally the 4 shards run as one
+# run with `--workers=2` (SUNSHINE_E2E_WORKERS changes it), so every scenario runs once, with CI's
+# parallelism per run. The port of the
 # scenarios' server is SUNSHINE_E2E_PORT (default 47000). The scenarios fail until the features
 # they test are built: that is expected. The report check's exit status says how (1 incomplete,
 # 3 failed tests), as in CI.

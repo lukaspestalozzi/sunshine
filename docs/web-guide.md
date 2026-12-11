@@ -262,8 +262,10 @@ npm run test:scenarios -- --grep "The version and credit lines open nothing"
 ## How CI runs the tests
 
 CI (`.github/workflows/ci.yml`) runs on every pull request, whatever its base, and on pushes to
-`main` and to `web-generation-*`. A new push to a branch cancels the running CI of that branch,
-except on `main`. In most jobs every step runs, also after a step that failed, so one run shows
+`main` and to `web-generation-*`. A pull request and `main` run every job. A push to another branch
+runs only the fast jobs `specs`, `checks`, `web` and `cases`; the browser jobs `scenarios`, `timing`
+and `report` run on the branch's pull request (change `speed-up-ci-scenarios`). A new push to a
+branch cancels the running CI of that branch, except on `main`. In most jobs every step runs, also after a step that failed, so one run shows
 every failure.
 
 | Job | Runs | Artifacts |
@@ -272,7 +274,7 @@ every failure.
 | `checks` | The self-tests of `tools/`, the lock against the base branch (TEST-5), the rule check (TEST-2), the runnable copies with the scenario check (TEST-1), the check of the manual-check list (TEST-8). Then, in the job summary, the trust-critical files and the scenarios that the change touches. | none |
 | `web` | Format check, lint, type check, unit tests, harness self-tests, the self-tests of the step definitions (in Chromium), the production build with its check | `sunshine-web-static` (`web/dist/`, 30 days) |
 | `cases` | `test:cases`, `test:b9`, the report check of the cases (`--kind case`) | `cases-report` |
-| `scenarios` (4 shards) | The e2e build, the pinned browsers, `test:scenarios -- --shard=<i>/4` | `scenarios-part-shard-<i>` |
+| `scenarios` (4 shards) | The e2e build, the pinned browsers, `test:scenarios -- --shard=<i>/4`; `test/bdd/support/shard.ts` deals the scenarios out to the shards in turn | `scenarios-part-shard-<i>` |
 | `timing` | The e2e build, the pinned browsers, `test:timing` (serial), then `test:ref60`, also when the timing scenarios failed | `scenarios-part-timing`, `ref60-headline` |
 | `report` | After `cases`, `scenarios` and `timing`, also when they failed: it downloads the reports, merges the scenario parts of this run and runs the complete report check | `scenarios-report` |
 
