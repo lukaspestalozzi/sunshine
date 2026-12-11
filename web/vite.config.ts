@@ -53,6 +53,23 @@ function thirdPartyNotices(): { page: Plugin; worker: Plugin } {
   };
 }
 
+/**
+ * The dev server (`npx vite`, docs/web-guide.md) injects each imported style sheet as an inline
+ * `<style>` element, which the page's `style-src 'self'` (architecture D9) blocks: there, and only
+ * there, the page allows inline styles (D78). The builds keep the policy of `index.html` as written.
+ */
+function devServerInlineStyles(): Plugin {
+  const strict = "style-src 'self';";
+  return {
+    name: 'sunshine-dev-inline-styles',
+    apply: 'serve',
+    transformIndexHtml(html) {
+      if (!html.includes(strict)) throw new Error(`index.html: the CSP has no "${strict}" to relax for the dev server`);
+      return html.replace(strict, "style-src 'self' 'unsafe-inline';");
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const e2e = mode === 'e2e';
   const notices = thirdPartyNotices();
@@ -72,7 +89,7 @@ export default defineConfig(({ mode }) => {
       // WEB-6: fonts, icons and the decoder's wasm as files of the site, never inlined or fetched elsewhere.
       assetsInlineLimit: 0,
     },
-    plugins: [notices.page],
+    plugins: [notices.page, devServerInlineStyles()],
     worker: { format: 'es', plugins: () => [notices.worker] },
     server: { port: port('SUNSHINE_DEV_PORT', 5173), strictPort: true },
     preview: { port: port('SUNSHINE_PREVIEW_PORT', 4173), strictPort: true },

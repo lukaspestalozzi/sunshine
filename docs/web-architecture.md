@@ -820,7 +820,8 @@ self-tests, step-definition self-tests, `vite build` with its checks, `web/dist`
   no `style` attribute set or parsed), and 270 web scenarios run on a build whose every
   `securitypolicyviolation` became a page error (the scenarios of the rules of review A's and B's
   fixes, every screen and dialog among them) found none. `frame-ancestors` cannot be set in a meta
-  element; the guide names it as a header of the host. Test: `test/unit/build/version-name.test.ts`.
+  element; the guide names it as a header of the host. Only the dev server's page allows inline
+  styles (D78). Test: `test/unit/build/version-name.test.ts`.
 - **D10 LOC-12.** F = 30 s, measured on S from the position's arrival, not from the browser's
   `Position.timestamp`; time while the page is hidden (the background, the screen off) does not
   count, time on a page over the map does (it is not the background). A position held back by the
@@ -1231,6 +1232,17 @@ self-tests, step-definition self-tests, `vite build` with its checks, `web/dist`
   Tests: `test/unit/workers/host.test.ts`, `test/unit/overlay/overlay-job.test.ts`,
   `test/unit/overlay/pictures.test.ts`, `test/unit/terrain/overlay.test.ts` (the layout to the
   bit), the SHADE-8 and SHADE-11 scenarios.
+- **D78 D9, WEB-6 (review of pull request #39).** Vite's dev server (`npx vite`, which the guide
+  names for running the app from the source) injects each imported style sheet as an inline
+  `<style>` element, and D9's `style-src 'self'` blocks them: from the source, the app ran
+  unstyled (Chromium 159: 12 blocked `<style>` elements, no style sheet applied, the body in Times
+  New Roman). A plugin of `vite.config.ts` that applies to the dev server alone (`apply: 'serve'`)
+  adds `'unsafe-inline'` to `style-src` in the page the dev server serves, and fails loudly when
+  `index.html` no longer has `style-src 'self';`. `index.html`, both builds and `vite preview` keep
+  the policy as written: the built policy is the source's, byte for byte. *Rejected:* a nonce
+  (`html.cspNonce` for the dev server, with the same transform of the policy to name it), more
+  parts for no gain on a local server; hashes, which change with every edited style. Tests:
+  `test/unit/build/dev-server-csp.test.ts`; `test/unit/build/version-name.test.ts` (D9).
 - **C3 PERF-10 against SHADE-3 with DOM-13.** PERF-10's 70 % rests on C.3's pan spike (the uncovered
   half: 43–63 % of a sweep). That spike computed the uncovered part as an area of its own, with z_v
   only within it and 1.5 km beyond. For new cells, DOM-13 makes the computed area the whole new
