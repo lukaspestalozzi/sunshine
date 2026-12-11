@@ -811,10 +811,25 @@ self-tests, step-definition self-tests, `vite build` with its checks, `web/dist`
   lines; while `Sun & shade` hides the hint, the card is shown if it is still expanded, else the
   button (MAP-14's example: a pan, then `Sun & shade`, shows the button). `Got it` collapses it.
   Test: `test/unit/app/shell.test.ts`.
-- **D19 PSUN-6, PSUN-7.** The sunshine state is scanned every 20 s and each change bisected to
-  0.5 s: every period of 1 min or more is found and its boundaries lie within 1 s, but a shade or
-  unknown interval shorter than 20 s between two scans can be missed (a missed unknown leaves the
-  day known). Tests: `test/unit/terrain/periods.test.ts`.
+- **D19 PSUN-6, PSUN-7.** Every change of the sunshine state is found, however short the shade,
+  sun or unknown interval it bounds. Between two neighbouring grid azimuths the horizon is fixed
+  (DOM-25: a lower bound linear in the azimuth, one completeness, one upper bound U), so the state
+  changes only where e − lower, e − U or e changes sign (e the upper edge). The day is sampled
+  every minute with a midpoint; the parabola through the three samples bounds e and the azimuth,
+  and a minute whose sun lies clear above every bound of the bins it passes (sun) or at or below
+  every lower bound (shade) needs nothing more. In the other minutes the instants at which the
+  azimuth crosses a grid azimuth are solved for, and in each piece between them the sign changes
+  of the three functions, by false position (Illinois) to about 1 ms; where the parabola says a
+  function turns within a piece and comes within 0.001° of 0 (the sun grazing a slope of the
+  profile), it is evaluated at the turn and both halves are solved. Over 300 random rugged
+  profiles a day took 2 900–3 400 sun positions, fewer than the 4 333 of the earlier scan every
+  20 s, which missed an interval shorter than 20 s between two scans. Rejected: a finer scan (the
+  cost grows, and some interval is always shorter). On 40 random rugged profiles at 35–72° N, 30
+  at 25° S–25° N and 66–80° N and 8 near a zenith passage, the periods agree with a brute force
+  every 50 ms, except one day near the zenith where the brute force stepped over an unknown
+  interval that a 5 ms scan confirms. Tests: `test/unit/terrain/periods.test.ts` (a 15 s gap of
+  shade behind a narrow peak and where the sun only grazes the horizon between two grid azimuths,
+  and a 15 s window of unknown state, each wherever it falls against the samples).
 - **D20 SHADE-3, HOR-4.** Each cell's line gets one terrain point at exactly 5 m upwind of its
   sample point, the point tracer's first point; with only the line's regular points, steep ground
   at the sample point disagreed with the point state (§7). Test: `test/unit/terrain/overlay.test.ts`
