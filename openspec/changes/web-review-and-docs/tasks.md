@@ -25,9 +25,10 @@ This change is not archived: it is in progress.
 - [x] 2.3 Findings check by a fresh agent (C, G, D). Verified when: each item of section 11 and the
   findings log has a class the checker agrees with. Done: the checker's classes are in sections 4
   to 8 of the report; its two departures from rules were corrected (0ed4570).
-- [ ] 2.4 Mutation testing of `web/src/core`; report the survivors. Verified when: the Stryker
+- [x] 2.4 Mutation testing of `web/src/core`; report the survivors. Verified when: the Stryker
   report is read and its survivors listed in the report; no test is changed to kill a mutant
-  without a spec reason.
+  without a spec reason. Done, not finished (spec 9.5 allows it): six of seven calculation folders,
+  overlay in part; `docs/generation/web-mutation.md` and section 11 of the report.
 - [ ] 2.5 Generation report `docs/generation/web-report.md` (9.5), then the pull request as ready,
   not merged (PROJ-5). Verified when: `./scripts/verify-local.sh` passes on the final head.
 - [ ] 2.6 Update `docs/roadmap.md` (row 8) when done.
