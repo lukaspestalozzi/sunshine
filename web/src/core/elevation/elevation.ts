@@ -49,8 +49,16 @@ export interface ElevationServiceOptions {
 /** Coarsest zoom that ELEV-4's fallback reaches; a 404 at it or coarser means no data. */
 const FALLBACK_FLOOR_ZOOM = 12;
 
-/** The decoding source over the port of raw tiles: 200 → decoded heights, 404, or unavailable. */
-export function decodingSource(source: DemTileSource, decode: WebpDecoder): DecodedTileSource {
+/**
+ * The decoding source over the port of raw tiles: 200 → decoded heights, 404, or unavailable.
+ * `onUndecodable` hears of each file that the decoder read and found undecodable (ELEV-2), so that
+ * its holder can drop it (NET-9); a decoder that fails itself (it rejects) is no fault of the file.
+ */
+export function decodingSource(
+  source: DemTileSource,
+  decode: WebpDecoder,
+  onUndecodable?: (key: DemTileKey) => void,
+): DecodedTileSource {
   return async (key, signal) => {
     const answer = await source(key, signal);
     if (answer.status === 404) return { kind: 'not-published' };
@@ -64,7 +72,10 @@ export function decodingSource(source: DemTileSource, decode: WebpDecoder): Deco
     }
     signal?.throwIfAborted();
     const heights = rgba === null ? undefined : heightsFromRgba(rgba.data, rgba.width, rgba.height);
-    if (heights === undefined) return { kind: 'unavailable', reason: 'undecodable tile (ELEV-2)' };
+    if (heights === undefined) {
+      onUndecodable?.(key);
+      return { kind: 'unavailable', reason: 'undecodable tile (ELEV-2)' };
+    }
     return { kind: 'heights', heights };
   };
 }

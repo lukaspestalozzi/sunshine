@@ -22,7 +22,9 @@ export type FromWorker =
   | { readonly type: 'cancelled'; readonly id: number }
   | { readonly type: 'tiles'; readonly id: number; readonly rid: number; readonly keys: readonly DemTileKey[] }
   /** The bytes of the decoded tiles the worker keeps now, sent when they change (DEBUG-5's `Memory`). */
-  | { readonly type: 'memory'; readonly bytes: number };
+  | { readonly type: 'memory'; readonly bytes: number }
+  /** A tile file that the job got could not be decoded (ELEV-2): its holder drops it (NET-9). */
+  | { readonly type: 'undecodable'; readonly id: number; readonly key: DemTileKey };
 
 /** The shape of a worker as the host uses it: a `Worker`, or a fake in the unit tests. */
 export interface WorkerEndpoint {
@@ -46,6 +48,8 @@ export interface JobContext {
   tiles(keys: readonly DemTileKey[]): Promise<DemTileResult[]>;
   /** Lets the worker's event loop run (≈ every 8 ms of compute), and stops the job if cancelled. */
   yield(): Promise<void>;
+  /** Tells the main thread that the file of `key` it sent could not be decoded (ELEV-2, NET-9). */
+  undecodable?(key: DemTileKey): void;
 }
 
 /** A job's value, with the buffers to transfer instead of copying. */

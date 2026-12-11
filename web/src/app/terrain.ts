@@ -80,6 +80,14 @@ export function hostTiles(dem: DemBytes, ledger?: TileLedger) {
   };
 }
 
+/** A worker host's report of an undecodable file, for the need of its job (as `hostTiles` reads it). */
+export function hostUndecodable(dem: DemBytes) {
+  return (key: DemTileKey, need: string): void => {
+    const [purpose, epoch] = need.split('#');
+    dem.undecodable?.(key, purpose === 'overlay' ? 'overlay' : 'horizon', Number(epoch ?? 0));
+  };
+}
+
 /** STEPS.md 4.3: an injected profile on HOR-1's grid; later rows override earlier ones. */
 export function profileFromRows(rows: readonly HorizonOverrideRow[], groundM: number): HorizonProfile {
   const profile = emptyProfile(groundM, NaN, NaN);
@@ -112,10 +120,13 @@ export function createTerrain(deps: TerrainDeps): PointTerrain<HorizonProfile> {
   // The altitude's need, read by its tile source when a load starts.
   let altitudeEpoch = 0;
   const elevation = new ElevationService({
-    source: decodingSource(
-      (key, signal) => deps.dem.source('altitude', altitudeEpoch, ALTITUDE_PRIORITY)(key, signal),
-      deps.decoder,
-    ),
+    source: (key, signal) => {
+      // The need that got the file is the one an undecodable file fails for (NET-10).
+      const epoch = altitudeEpoch;
+      return decodingSource(deps.dem.source('altitude', epoch, ALTITUDE_PRIORITY), deps.decoder, (k) =>
+        deps.dem.undecodable?.(k, 'altitude', epoch),
+      )(key, signal);
+    },
     capacity: ALTITUDE_CAPACITY,
     ...(deps.memory === undefined ? {} : { onHeldBytes: (bytes: number) => deps.memory?.set('altitude', bytes) }),
   });

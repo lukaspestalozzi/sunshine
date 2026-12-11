@@ -59,6 +59,8 @@ interface Job {
 export interface WorkerHostOptions {
   /** The bytes of the decoded tiles the worker keeps, at each change it reports (DEBUG-5). */
   readonly onMemory?: (bytes: number) => void;
+  /** A job found the file of `key` undecodable (ELEV-2); `purpose` is the job's, as for `tiles`. */
+  readonly onUndecodable?: (key: DemTileKey, purpose: string) => void;
 }
 
 export function createWorkerHost(
@@ -125,6 +127,9 @@ export function createWorkerHost(
         break;
       case 'cancelled':
         finish(job, { status: 'cancelled' });
+        break;
+      case 'undecodable':
+        options.onUndecodable?.(message.key, job.purpose);
         break;
       case 'tiles':
         job.batchesOut++;

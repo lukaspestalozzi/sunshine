@@ -9,7 +9,10 @@
  *   not requested again while it is held. Nothing is persisted (architecture D5).
  * - NET-9, NET-10: any answer but 200 and 404, a timeout and a network error make the tile
  *   unavailable; it is not requested again for the same need (purpose and epoch) until the need
- *   changes or the network returns.
+ *   changes or the network returns. A held file that proves undecodable (ELEV-2) is a failed tile
+ *   too: it is dropped and requested again at its next need (`undecodable`).
+ * - The files and 404s held are bounded in bytes and in number, the 404 records' failure memory in
+ *   needs and in number (review B24).
  */
 import type { DemTileKey, DemTileResult, DemTileSource } from '../../core/ports/dem-tile-source';
 import type { NetworkService } from '../net/network';
@@ -38,18 +41,28 @@ export interface DemBytes {
   networkReturned(): void;
   /** Rises with every file or 404 held from now on: what is held with a mark ≤ it was held before. */
   mark(): number;
+  /**
+   * ELEV-2, NET-9: the file of `tile` that a need got could not be decoded. The file is no longer
+   * held, and the tile is not requested again for that need (NET-10); its next need asks anew.
+   * Optional for sources that hold no files (the tests' fakes).
+   */
+  undecodable?(tile: DemTileKey, purpose: DemPurpose, epoch: number): void;
 }
 
 export interface DemBytesDeps {
   readonly network: Pick<NetworkService, 'request'>;
   /** The most bytes of files held at once; the least recently used leave first. */
   readonly maxHeldBytes?: number;
+  /** The most files and 404s held at once (a 404 takes no bytes); the least recently used leave first. */
+  readonly maxHeldEntries?: number;
   /** The bytes of the files held now, after every change (the debug box's `Memory`, DEBUG-5). */
   readonly onHeldBytes?: (bytes: number) => void;
 }
 
 /** About 150 zoom-12 to zoom-14 tiles of the Alps. */
 const DEFAULT_MAX_HELD_BYTES = 48 * 1024 * 1024;
+/** 404 records of a long page load: a few hundred kB of keys at most. */
+const DEFAULT_MAX_HELD_ENTRIES = 4096;
 
 type Held = { readonly status: 200; readonly bytes: Uint8Array } | { readonly status: 404 };
 
@@ -65,6 +78,7 @@ const keyOf = (k: DemTileKey): string => `${k.z}/${k.x}/${k.y}`;
 
 export function createDemBytes(deps: DemBytesDeps): DemBytes {
   const maxHeld = deps.maxHeldBytes ?? DEFAULT_MAX_HELD_BYTES;
+  const maxEntries = deps.maxHeldEntries ?? DEFAULT_MAX_HELD_ENTRIES;
   const held = new Map<string, Held>();
   const marks = new Map<string, number>();
   let lastMark = 0;
@@ -79,13 +93,19 @@ export function createDemBytes(deps: DemBytesDeps): DemBytes {
     held.set(key, value);
     marks.set(key, ++lastMark);
     if (value.status === 200) heldBytes += value.bytes.byteLength;
-    for (const [k, v] of held) {
-      if (heldBytes <= maxHeld || k === key) break;
-      held.delete(k);
-      marks.delete(k);
-      if (v.status === 200) heldBytes -= v.bytes.byteLength;
+    for (const k of held.keys()) {
+      if ((heldBytes <= maxHeld && held.size <= maxEntries) || k === key) break;
+      unhold(k);
     }
     deps.onHeldBytes?.(heldBytes);
+  }
+
+  function unhold(key: string): void {
+    const h = held.get(key);
+    if (h === undefined) return;
+    held.delete(key);
+    marks.delete(key);
+    if (h.status === 200) heldBytes -= h.bytes.byteLength;
   }
 
   function heldResult(key: string): DemTileResult | undefined {
@@ -180,5 +200,12 @@ export function createDemBytes(deps: DemBytesDeps): DemBytes {
     held: (tile) => heldResult(keyOf(tile)),
     networkReturned: () => failures.clear(),
     mark: () => lastMark,
+    undecodable(tile, purpose, epoch) {
+      const key = keyOf(tile);
+      failures.record(key, purpose, epoch);
+      if (held.get(key)?.status !== 200) return;
+      unhold(key);
+      deps.onHeldBytes?.(heldBytes);
+    },
   };
 }
