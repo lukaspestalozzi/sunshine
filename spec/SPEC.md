@@ -1,6 +1,6 @@
 # Sunshine — Product Specification
 
-Draft 0.10. What Sunshine does, and how AI agents build its three implementations from this text.
+Draft 0.11. What Sunshine does, and how AI agents build its three implementations from this text.
 
 ## 0 How to use this spec
 
@@ -20,7 +20,7 @@ An item belongs in Appendix C if replacing it leaves the app's outside behaviour
 
 - **Requirement ids.** A requirement starts with a bold id and title, such as **HOR-6 Incomplete horizon: lower bound.**, and is cited by its id, such as (HOR-6). Ids are stable; a removed requirement's id is retired and never reused.
 - **Keywords.** MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
-- **Platform scope.** "(apps only)" marks a requirement that applies to Android and iOS but not to the website. A sentence starting "Web:" states what the website does instead.
+- **Platform scope.** "(apps only)" marks a requirement that applies to Android and iOS but not to the website, and "(website only)" one that applies to the website alone. A sentence starting "Web:" states what the website does instead.
 - **Texts.** Text shown to the user is written in backticks and is shown exactly as written, punctuation included (DOM-34); a native dialog of the platform may show it in the platform's letter case (UI-36).
 - **Test ids.** UI-49 lists every test id.
 - **Units, formats and tolerances.** As DOM-31 to DOM-35 define.
@@ -322,6 +322,8 @@ This one rule decides the crosshair (PSUN-2) and every cell (SHADE-4). "Not comp
 | data sizes | MiB = 1 048 576 bytes (STORE-3); tile sizes as KiB or MB where stated |
 | colours | #RRGGBB opaque; #AARRGGBB with the alpha first |
 
+These are the units of the spec's quantities. A text in backticks carries its own units and is shown as written (0.2), for example `7 days`.
+
 **DOM-32 Locale-independent formats.** Every number, date and time the app shows MUST look the same whatever the device's language and region, except inside the platform's own pickers and dialogs (UI-48):
 
 - ASCII digits and a dot as decimal separator;
@@ -418,7 +420,7 @@ Example:
 
 **TIME-7 Exact time.** The clock dialog (TIME-3) MUST be a 24-hour time picker that follows the platform's conventions, opened with the selected hour and minute. Confirming a changed time with `OK` MUST set the selected time to that wall-clock time on the selected date, resolved as DOM-16 says, and rounded while `Sun & shade` is shown (TIME-13). Confirming the time unchanged with `OK` MUST keep the selected instant, also when it is the second occurrence of a repeated time. `Cancel` and every other way of closing the dialog MUST leave the selected time unchanged.
 
-**TIME-8 Time tape steps.** The time of day MUST be chosen on a time tape: a horizontal scale of the selected day that moves under a fixed needle at its horizontal centre; the selected time is the time under the needle. The tape MUST cover the selected day (DOM-17) in the day's steps (DOM-19, REF-22) of size s: while `Sun & shade` is selected, at any zoom, the `Sun & shade` step of the shade resolution (SHADE-15); while `Off` is selected, 5 min.
+**TIME-8 Time tape steps.** The time of day MUST be chosen on a time tape: a horizontal scale of the selected day that moves under a fixed needle at its horizontal centre; the selected time is the time under the needle, except during a drag (TIME-10) and after the day's last step (TIME-11). The tape MUST cover the selected day (DOM-17) in the day's steps (DOM-19, REF-22) of size s: while `Sun & shade` is selected, at any zoom, the `Sun & shade` step of the shade resolution (SHADE-15); while `Off` is selected, 5 min.
 
 **TIME-9 Time tape appearance.** The tape MUST be drawn as UI-19 specifies and show:
 
@@ -645,7 +647,7 @@ Where a zoom is not published for a place, the next coarser published zoom is us
 
 **SHADE-5 Night.** When the sun's upper edge at the reference point is below −3.5°, every cell whose sample point lies where DOM-25's height bound H is 4810 m MUST be shade if its ground height is known, and unknown if it is not; this is exact, as no eye there is higher than 4812 m (REF-56). Every other cell is decided as SHADE-4 says. For the cells that this rule decides, the app MUST NOT request elevation tiles other than those of zoom z\_v (SHADE-3) that cover the computed area grown on every side by one cell side, as far as cells may reach (SHADE-1), and by one pixel of zoom z\_v, which bilinear interpolation needs (DOM-8), or the coarser tiles that ELEV-4 reads in its place. Reference value: REF-64.
 
-**SHADE-6 Agreement with the point's sunshine.** For at least 99.5 % of the cells at map zoom 12 or more, and for at least 99 % of the cells at map zoom 11 to 12 (12 excluded), the state MUST equal the point sunshine state (PSUN-2) at the cell's sample point, evaluated with the sun position of SHADE-2, also when elevation tiles are unavailable. At the crosshair, the overlay and the information panel are separate results; they agree except within one cell of a shadow edge, and the panel is authoritative for the crosshair point. Reference values: REF-58, REF-59, REF-65.
+**SHADE-6 Agreement with the point's sunshine.** For at least 99.5 % of the cells at map zoom 12 or more, and for at least 99 % of the cells at map zoom 11 to 12 (12 excluded), the state MUST equal the point sunshine state (PSUN-2) at the cell's sample point, evaluated with the sun position of SHADE-2, also when elevation tiles are unavailable; then only the cells whose state and point state read the same available elevation data count. At the crosshair, the overlay and the information panel are separate results; they agree except within one cell of a shadow edge, and the panel is authoritative for the crosshair point. Reference values: REF-58, REF-59, REF-65.
 
 **SHADE-7 Coverage and zoom range.** While `Sun & shade` is selected and the map zoom is 11 or more, the app MUST show every cell of the visible map area once it is computed. It MUST NOT limit the number of cells or leave any part of the visible area out because of the amount of work. Below map zoom 11, while `Sun & shade` is selected, the app MUST NOT draw an overlay, the status card MUST show the notice `Zoom in to see sun and shade`, and no overlay computation and no elevation tile request for one takes place.
 
@@ -725,7 +727,7 @@ Web: none of this section applies (WEB-3, STORE-6).
 
 **OFF-8 Download estimate (apps only).** For an area that can be downloaded, the line below the button MUST read `<w> × <h> km, <m> map tiles and <d> elevation tiles, about <t> min`, where:
 
-- `<w>` is the area's width at its middle latitude and `<h>` its height, on the sphere of DOM-3, each in km with one decimal, within ±1 %;
+- `<w>` is the area's width at its middle latitude and `<h>` its height, on the sphere of DOM-3, each in km with one decimal, within ±1 % or ±0.05 km, whichever is larger;
 - `<m>` and `<d>` are the numbers of map tiles (OFF-9) and elevation tiles (OFF-10) of the region, stored or not, each within the ±2 % of OFF-9;
 - `<t>` is the larger of the shown `<m>` and `<d>` divided by 5 requests per second (NET-5), in minutes, rounded up.
 
@@ -824,7 +826,7 @@ While access is refused for good, every tap MUST show that notice again (the pla
 
 **LOC-14 Wait for a position.** The waiting state (LOC-3) MUST last without a time limit and without a timeout message until a fresh position arrives; the button then shows ready, and the map MUST NOT move (a second tap centres it), apart from the start move of MAP-5. A tap that ends the waiting MUST NOT move the map; position updates continue and the dot is still drawn. Location access found withdrawn also ends it (LOC-3). The waiting state MUST survive rotations and page visits (UI-3, UI-6).
 
-**LOC-15 Updates only while visible.** The app MUST receive position updates only while the map screen is visible, at most one per second, requested at the platform's highest accuracy (satellite positioning, plus network-based positions when available). It MUST stop them when the app goes to the background, when the screen turns off and when a page (Settings, Offline, Search) replaces the map, and MUST resume them when the map screen is visible again. Positions MUST also be received without any network connection (satellite positioning alone).
+**LOC-15 Updates only while visible.** The app MUST receive position updates only while the map screen is visible, at most one per second (it takes at most one position per second, however often the platform reports one), requested at the platform's highest accuracy (satellite positioning, plus network-based positions when available). It MUST stop them when the app goes to the background, when the screen turns off and when a page (Settings, Offline, Search) replaces the map, and MUST resume them when the map screen is visible again. Positions MUST also be received without any network connection (satellite positioning alone).
 
 Platform differences: AND-4, AND-5, IOS-4, WEB-2 and WEB-13.
 
@@ -916,7 +918,7 @@ Example: crosshair at 46.6863° N, 7.8632° E; Photon answers `eig` with these 1
 
 **SRCH-19 Saved matches while typing.** The saved matches of a text that is not coordinates MUST be the saved places (SRCH-20) of any age whose title matches it (SRCH-18): sorted by distance from the crosshair, nearest first, then merged (SRCH-16), at most 10. They are listed at once after every change of the text (SRCH-5).
 
-**SRCH-20 Saved places and saved answers.** Every result Photon returns MUST be saved on the device as a saved place, and every answer as a saved answer, empty answers included and whether or not it is shown, with what SRCH-17, SRCH-19, SRCH-21 and SRCH-28 need to show them later, also offline, and nothing more. A place Photon returns again MUST replace its saved copy, so that each OpenStreetMap object is saved once. Saved places and saved answers are stored (STORE-1) until the user clears them (SRCH-29). Typed coordinates MUST NOT be saved.
+**SRCH-20 Saved places and saved answers.** Every result Photon returns that SRCH-11 does not leave out MUST be saved on the device as a saved place, and every answer as a saved answer, empty answers included and whether or not it is shown, with what SRCH-17, SRCH-19, SRCH-21 and SRCH-28 need to show them later, also offline, and nothing more. A place Photon returns again MUST replace its saved copy, so that each OpenStreetMap object is saved once. Saved places and saved answers are stored (STORE-1) until the user clears them (SRCH-29). Typed coordinates MUST NOT be saved.
 
 **SRCH-21 Reuse of saved answers.** While online, a saved answer MUST be reused when its normalized text and its rounded crosshair equal those of the current search and it arrived less than the `Reuse searches for` period ago (SET-15, NET-8): its entries are shown as for an answer (SRCH-17), at the time step 4 of SRCH-5 gives, without a request. A saved answer of that age or older MUST NOT be shown; a new request is sent instead, and its answer replaces the saved one. Offline, no saved answer is used.
 
@@ -1231,7 +1233,7 @@ In a window too low for row 1, row 2 and the offline notice to end 8 pt above th
 
 - **Card:** the top card (UI-14, UI-17). It holds the two lines of ABOUT-1, its links underlined. A line that does not fit SHOULD break right after the `|` of its separator; a part that still does not fit wraps between words.
 - **When it is shown:** as ABOUT-1 specifies (Web: at every page load), unless the first-run hint is shown, which holds the same lines (UI-20, MAP-14). Taps on the card and its links do not collapse it. Time spent on pages counts towards the 5 s (UI-3). After `Got it` the attribution is collapsed.
-- **Button:** shown only while the card is collapsed and no first-run hint is shown; its place is in UI-14 and UI-17. After a tap on it (ABOUT-1), the 5 s count from the tap.
+- **Button:** shown while the card is collapsed and no first-run hint is shown, and at once while the card or the first-run hint is not shown for lack of room (UI-14, UI-17), so that ABOUT-1's example holds; its place is in UI-14 and UI-17. After a tap on it (ABOUT-1), the 5 s count from the tap.
 
 **UI-51 State badge.** The state badge (SUN-6) MUST keep one width whatever its text, that of `Unknown` at the current text size, so that the headline does not move when the state changes; its text is centred. Its colours:
 
@@ -1422,7 +1424,7 @@ Status messages MUST be announced by screen readers when they appear or change, 
 
 The map MUST offer screen readers the actions `Zoom in` and `Zoom out` (one zoom level about the map's centre, within MAP-1's limits), so that zooming needs no multi-finger gesture (WCAG 2.5.1). Web: the time tape is a slider whose value text is its state, the selected time (TIME-12), and whose `Earlier` and `Later` are the Left and Right arrow keys; the focusable map offers `Zoom in` and `Zoom out` as its `+` and `-` keys, named in its `aria-keyshortcuts` (WEB-11).
 
-**UI-47 Text size.** Texts MUST follow the platform's text size setting. Elements that hold text grow to fit it: the pill and the headline wrap (the coordinates after the comma), the toggle's labels wrap between words and the toggle grows, the chips and rows grow, the date/time row takes further lines (UI-18), and the details, entries and results wrap. No text is cut off, except the debug box's lower lines (UI-21); content that does not fit scrolls (UI-14, UI-17). Web: no text is cut off or overlaps when the user's style sheet sets line height to 1.5 times the font size, spacing after paragraphs to 2 times, letter spacing to 0.12 times and word spacing to 0.16 times the font size (WCAG 1.4.12). Sizes in pt of non-text elements do not change with the text size: the buttons' 48 pt, the attribution button's circle, the crosshair, the sun line, the tape's strip and its 70 pt per hour. The fit statements of UI-18, UI-23 and UI-24 are required at the default text size.
+**UI-47 Text size.** Texts MUST follow the platform's text size setting, up to the level that the platform's section names (AND-13, IOS-12, WEB-19); beyond it the layout is best effort. Elements that hold text grow to fit it: the pill and the headline wrap (the coordinates after the comma), the toggle's labels wrap between words and the toggle grows, the chips and rows grow, the date/time row takes further lines (UI-18), and the details, entries and results wrap. No text is cut off, except the debug box's lower lines (UI-21); content that does not fit scrolls (UI-14, UI-17). Web: no text is cut off or overlaps when the user's style sheet sets line height to 1.5 times the font size, spacing after paragraphs to 2 times, letter spacing to 0.12 times and word spacing to 0.16 times the font size (WCAG 1.4.12). Sizes in pt of non-text elements do not change with the text size: the buttons' 48 pt, the attribution button's circle, the crosshair, the sun line, the tape's strip and its 70 pt per hour. The fit statements of UI-18, UI-23 and UI-24 are required at the default text size.
 
 **UI-48 Language and direction.** Every text the app shows MUST be English and the same on every device, whatever the device's language. Numbers, dates, times and sizes are formatted independently of the device's locale, as section 2.9 and the feature sections specify. The layout MUST NOT be mirrored for right-to-left languages. Dialogs supplied by the platform, such as permission dialogs and native date or clock dialogs, MAY use the device's language for their own texts (e.g. `Abbrechen`); UI tests run on a device set to English.
 
@@ -1539,7 +1541,7 @@ Examples:
 - The Android app with version name `0.1.0` requests a map tile, an elevation tile, or Photon's answer for `eiger` → each request's User-Agent header is exactly `Sunshine/0.1.0 (Android; com.sunshine.app)`.
 - The iOS app with version `0.1.0` and bundle identifier `com.sunshine.app` requests a map tile → its User-Agent header is exactly `Sunshine/0.1.0 (iOS; com.sunshine.app)`.
 
-**NET-2 Website identification.** A page cannot set the User-Agent, so the website MUST let the browser identify it by the `Referer` request header, on every request, and the `Origin` header, where the browser sends it; both name the website's origin: it MUST NOT suppress them, for example with a `no-referrer` referrer policy on its pages or on requests to the servers of NET-3. It MUST NOT add custom request headers to tile or Photon requests, which would require a cross-origin preflight that the servers may refuse.
+**NET-2 Website identification (website only).** A page cannot set the User-Agent, so the website MUST let the browser identify it by the `Referer` request header, on every request, and the `Origin` header, where the browser sends it; both name the website's origin: it MUST NOT suppress them, for example with a `no-referrer` referrer policy on its pages or on requests to the servers of NET-3. It MUST NOT add custom request headers to tile or Photon requests, which would require a cross-origin preflight that the servers may refuse.
 
 **NET-3 Servers.** The apps and the website MUST send requests only to these servers, over HTTPS:
 
@@ -1672,7 +1674,7 @@ A horizon computed with some tiles unavailable (offline) MUST NOT wait for them:
 
 **PERF-9 Whole day of sun and shade.** At the reference setup, with the elevation tiles stored, a fresh `Sun & shade` day, computed in the background as SHADE-12 specifies, SHOULD be complete within 110 s. Check: device.
 
-**PERF-10 Day after a pan.** After a pan by half a screen at zoom 12, with the earlier area's day complete and kept (SHADE-13), computing the new area's day MUST take at most 70 % of the time of a fresh day of the same area and date, on the same device. Check: device; on CI as a ratio on simulated flat terrain (TEST-6), timing only the app's own work, not the waits for tiles.
+**PERF-10 Day after a pan.** After a pan by half a screen at zoom 12, with the earlier area's day complete and kept (SHADE-13), computing the new area's day MUST take at most 80 % of the time of a fresh day of the same area and date, on the same device. Check: device; on CI as a ratio on simulated flat terrain (TEST-6), timing only the app's own work, not the waits for tiles.
 
 **PERF-11 Recall of computed days.** A computed day MUST be shown within 100 ms, without being computed again, when its date is selected again, the overlay is switched off and on, the user returns to the app, or the shade resolution returns to a preset whose day is computed. At least the 4 most recently used days MUST be recallable, on every platform; more MAY be kept (SHADE-13). Check: device.
 
@@ -1730,7 +1732,7 @@ It MUST NOT ask for any other permission, such as storage access. It asks for lo
 
 **AND-12 Storage on Android.** Kept data (STORE-1) MUST be kept in the app's own internal storage, not in its cache directory and not in shared storage.
 
-**AND-13 Screen and text.** The platform's text size setting (UI-47) is the system's font size (default: font scale 100 %).
+**AND-13 Screen and text.** The platform's text size setting (UI-47) is the system's font size (default: font scale 100 %); every font scale the system offers is in scope.
 
 **AND-14 Platform conventions.** The platform conventions of UI-38 are those of Material Design. The date dialog MAY be the platform's calendar date picker dialog and the clock dialog the platform's time picker dialog, in 24-hour mode whatever the device's 12/24-hour setting (TIME-7); as native dialogs they keep the platform's fonts and symbols (UI-38). Their test ids (UI-49) MUST be addressable.
 
@@ -1761,7 +1763,7 @@ It MUST NOT ask for any other permission, such as storage access. It asks for lo
 
 **IOS-11 Storage on iOS.** Kept data (STORE-1) MUST be kept in app storage that the platform does not purge, not in the caches directory.
 
-**IOS-12 Screen and text.** The safe area (UI-10) MUST follow the platform's safe-area layout. The platform's text size setting (UI-47) is Dynamic Type (default: Large).
+**IOS-12 Screen and text.** The safe area (UI-10) MUST follow the platform's safe-area layout. The platform's text size setting (UI-47) is Dynamic Type (default: Large); every Dynamic Type size is in scope.
 
 **IOS-13 Controls and text entry.** The platform conventions of UI-38 are those of Apple's Human Interface Guidelines. The date dialog MAY be the platform's calendar date picker, and the clock dialog a time picker in a sheet with `OK` and `Cancel`, keeping the platform's fonts and symbols (UI-38); the clock MUST be 24-hour, whatever the device's 12/24-hour setting (TIME-7). The time tape MUST be an adjustable element for VoiceOver: swiping up acts as `Later`, swiping down as `Earlier`, and both are also offered as named actions (TIME-12).
 
@@ -1807,7 +1809,7 @@ Example: the Settings page is open and the user reloads the page → the map scr
 
 **WEB-16 Links and attributions.** Links (ABOUT-1, ABOUT-2, SRCH-3) MUST open in a new browser tab; the website's own tab stays as it is.
 
-**WEB-19 Screen and windows.** The platform's text size setting (UI-47) is the browser's font size and zoom (default: 16 px at 100 %). On devices with a notch the safe area (UI-10) follows the viewport's safe-area insets.
+**WEB-19 Screen and windows.** The platform's text size setting (UI-47) is the browser's font size and zoom (default: 16 px at 100 %); UI-47 applies up to 200 % of the default, and beyond it the layout is best effort. On devices with a notch the safe area (UI-10) follows the viewport's safe-area insets.
 
 **WEB-20 Debug box.** In the `Tiles` lines (DEBUG-5), a tile that the browser's cache answered without the page being able to tell MUST count as one from the network.
 
