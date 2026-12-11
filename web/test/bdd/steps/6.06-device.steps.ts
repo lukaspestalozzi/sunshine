@@ -2,6 +2,7 @@
  * STEPS.md 6.6 Device, window and lifecycle: steps 44–57, 210, 216 and 217 (58–61, 209, 211–215,
  * 218 and 219 are not on the web).
  */
+import { pageHasDelivered } from '../support/delivered';
 import { given, unavailable, when } from '../support/define';
 import { ENGINE_OF_NAME } from '../support/browsers';
 import { languageTag } from '../support/language';
@@ -17,8 +18,13 @@ function beforeContext(w: ScenarioWorld, step: number, what: string): void {
 /** Applies the window to the running page: its viewport and the insets through the seam. */
 async function applyWindow(w: ScenarioWorld): Promise<void> {
   if (w.running) {
-    await w.requirePage().setViewportSize({ width: w.dev.width, height: w.dev.height });
+    const page = w.requirePage();
+    await page.setViewportSize({ width: w.dev.width, height: w.dev.height });
+    // The page gets the new size at its next frame, not when setViewportSize resolves, and σ's
+    // idle must not pass before the app has seen it; the same for the insets.
+    await pageHasDelivered(page);
     await w.seam((api, i) => api.world.setInsets(i), w.dev.insets);
+    await pageHasDelivered(page);
   }
 }
 
