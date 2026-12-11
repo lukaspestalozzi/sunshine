@@ -234,7 +234,9 @@ output is range-checked; a later change may rebuild the decoder from a current l
    element's CSS `opacity` (SET-9). Images are opaque Shade/Hatch on transparent, nearest (SHADE-8).
 3. marks (`MapView`'s `marks` prop, `div.map-marks`), in this order: accuracy circle
    `#position-accuracy`, dot `#position-dot`, sun line `#sun-line`, then the crosshair `#crosshair`
-   (SVG 32 × 32, Ink 3 pt on a 6 pt Paper edge, D26). A focus ring (UI-38) is drawn inside the map.
+   (SVG 32 × 32, Ink 3 pt on a 6 pt Paper edge, D26). A focus ring (UI-38) is drawn inside the edges of
+   the map's visible part: in the compact layout its bottom runs along the docked panel's top
+   (`--map-covered-bottom`), so it shows on all four sides (WEB-11).
    The sun line is `ui/sun-line/SunLine.tsx`, given as a mark by the map screen: 30 % of the map's
    shorter side, shortened to end before the visible bounds of the floating elements
    (`data-visible-bounds` where given), never below 40 pt.
@@ -251,11 +253,19 @@ the user has not moved the map); `app.map.atRest` is DOM-12's rest. Canvases at 
 **Frame of the map screen (UI-10 to UI-25).** `ui/shell/MapScreen.tsx` holds the map and, in
 `.floating`, one absolutely placed slot per floating element (`[data-slot]` row1, toggle, status,
 notice, card, debug, and the panel slot with the buttons row, `#sun-panel` and the transient
-notices). `ui/layout.ts` computes the layout from the window, the safe area (measured from a probe
-element at `var(--safe-*)`) and the measured heights; `ui/shell/layout-controller.ts` writes the
-slots' places and the give-way heights (`max-height`; an item not shown for lack of room keeps its
-state with `visibility: hidden`), re-running on DOM mutations, resizes and font loads.
-`#map-screen[data-layout=compact|wide]` tells the panel which look to take. Parts of other features
+notices). Which layout is shown (UI-13), the columns' edges and widths, the places of row 1 and the
+toggle and the panel's edges and room are styles (`ui/shell/map-screen.css`): a registered
+`--wide` (0 or 1) computed with `sign()` from `100vw`, `100vh` and the safe area, and container
+style queries `@container style(--wide: 1)`. So the browser applies them as soon as the window
+changes, in the same layout pass that a reader of the page triggers, before any resize event
+or observer reaches the script (those come with the next frame, which a step's idle check need not
+wait for). `ui/layout.ts` computes the vertical layout from the window, the safe area (measured from a
+probe element at `var(--safe-*)`), the layout the styles chose and the measured heights;
+`ui/shell/layout-controller.ts` writes the tops of the items below row 2, the give-way heights
+(`max-height`; an item not shown for lack of room keeps its state with `visibility: hidden`) and
+`--top-bottom` (where the items above the panel end, from which the styles take the panel's room),
+re-running on DOM mutations, resizes and font loads. Features style their layout-dependent parts
+with the same style query; `#map-screen[data-layout]` mirrors it for scripts. Parts of other features
 are placeholders in `ui/shell/placeholders.tsx` with their test ids: each feature replaces its own in
 its slot; `#sun-panel` is a flex item of the panel slot (`min-height: 0`) that scrolls its content
 below its pinned first child. Elements whose visible bounds or touch box are not their own box use
@@ -263,7 +273,9 @@ below its pinned first child. Elements whose visible bounds or touch box are not
 container with a test id that holds such a marked part marks itself (`#map-screen`,
 `#first-run-hint`), because the definitions take the first marked descendant-or-self.
 
-**Input** (Pointer Events only; touch and mouse alike): drag pans; release velocity from the
+**Input** (Pointer Events only; touch and mouse alike; a non-passive `touchmove` listener on the map
+makes Chromium hand each finger move to the page before it acknowledges it, instead of with the
+next frame, so the camera and the coordinates follow every move, MAP-9): drag pans; release velocity from the
 pointer samples of the last 80 ms of real time (event timestamps) → fling when ≥ 300 pt/s and the
 last move was ≤ 50 ms before release (exponential decay, real-time motion); two pointers pinch
 about their midpoint (no fling after a gesture that had two pointers); tap = down/up within 6 pt;

@@ -1,14 +1,35 @@
 /*
- * The map screen's frame (UI-10 to UI-25, UI-44, UI-50): the floating elements over the map. The
- * layout controller (layout-controller.ts) places every slot by `left`, `top` and `width` and sets
- * the heights of the elements that give way; these rules give them their look (UI-12, UI-33, C.7's
- * reference layout). Sizes in px = pt.
+ * The map screen's frame (UI-10 to UI-25, UI-44, UI-50): the floating elements over the map. These
+ * rules decide the layout (UI-13) and the columns' edges (UI-14, UI-17), so that they follow the
+ * window as soon as it changes; the layout controller (layout-controller.ts) sets the tops of the
+ * items below row 2 and the heights of the elements that give way. They also give the elements
+ * their look (UI-12, UI-33, C.7's reference layout). Sizes in px = pt.
  */
+
+/* UI-13: 1 in the wide layout, 0 in the compact one (registered, so that it computes to a number
+   that style queries compare). */
+@property --wide {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
 
 .map-screen {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  /* UI-13, UI-17: compact in portrait narrower than 600 pt, and wherever a column would have less
+     than 240 pt between the safe area and the crosshair's clearance of 40 pt; the map screen fills
+     the window, so its width and height are 100vw and 100vh. */
+  --room-left: calc(50vw - var(--safe-left) - 40px);
+  --room-right: calc(50vw - var(--safe-right) - 40px);
+  --wide: min(
+    max(clamp(0, sign(100vw - 100vh), 1), clamp(0, sign(100vw - 600px) + 1, 1)),
+    clamp(0, sign(var(--room-left) - 240px) + 1, 1),
+    clamp(0, sign(var(--room-right) - 240px) + 1, 1)
+  );
+  --column-left: min(360px, var(--room-left));
+  --column-right: min(360px, var(--room-right));
   --floating-shadow: 0 2px 8px rgb(20 32 43 / 0.2);
   /* The browser's grey tap highlight lingers after the tap and would tint a control's fill; the
      controls show their own pressed feedback below (UI-38, C.7: Mist at 50 % over the fill). */
@@ -45,7 +66,37 @@
 .slot {
   position: absolute;
   top: 0;
-  left: 0;
+  /* UI-14: the compact top column across the safe area. */
+  left: calc(var(--safe-left) + 8px);
+  width: calc(100% - var(--safe-left) - var(--safe-right) - 16px);
+}
+
+.slot[data-slot='row1'] {
+  top: calc(var(--safe-top) + 8px);
+}
+
+/* Row 2 below row 1 (whose height the layout controller measures). */
+.slot[data-slot='toggle'] {
+  top: calc(var(--safe-top) + 16px + var(--row1-height, 48px));
+}
+
+/* UI-17: the left column holds row 1, the notice, the top card and the debug box; the right one the
+   toggle and the status card, at the top of the safe area. */
+@container style(--wide: 1) {
+  .slot {
+    width: var(--column-left);
+  }
+
+  .slot[data-slot='toggle'],
+  .slot[data-slot='status'] {
+    left: auto;
+    right: calc(var(--safe-right) + 8px);
+    width: var(--column-right);
+  }
+
+  .slot[data-slot='toggle'] {
+    top: calc(var(--safe-top) + 8px);
+  }
 }
 
 .slot > *,
@@ -297,6 +348,22 @@
   position: absolute;
   display: flex;
   flex-direction: column;
+  /* UI-14: docked across the window's bottom, its top at least 24 pt below the window's centre (8 pt
+     below the crosshair's box) and 64 pt below the top column, which leaves the buttons their row. */
+  left: 0;
+  width: 100%;
+  bottom: 0;
+  max-height: max(0px, min(50vh - 24px, 100vh - var(--top-bottom, 0px) - 64px));
+}
+
+/* UI-17: the left column's width, 8 pt above the safe area's bottom and 8 pt below the items above. */
+@container style(--wide: 1) {
+  .panel-slot {
+    left: calc(var(--safe-left) + 8px);
+    width: var(--column-left);
+    bottom: calc(var(--safe-bottom) + 8px);
+    max-height: max(0px, 100vh - var(--safe-bottom) - 16px - var(--top-bottom, 0px));
+  }
 }
 
 .panel-slot > [data-testid='sun-panel'] {
@@ -312,18 +379,24 @@
   pointer-events: none;
 }
 
-.map-screen[data-layout='compact'] .buttons-row {
+/* Compact: above the panel, the attribution button at the left, the location button at the right. */
+.buttons-row {
   bottom: calc(100% + 8px);
   left: calc(var(--safe-left) + 8px);
   right: calc(var(--safe-right) + 8px);
 }
 
-.map-screen[data-layout='compact'] .buttons-row [data-testid='location-button'] {
+.buttons-row [data-testid='location-button'] {
   margin-left: auto;
 }
 
-.map-screen[data-layout='wide'] .buttons-row {
-  bottom: 0;
+/* Wide: at the bottom right of the safe area (UI-17), level with the panel's bottom. */
+@container style(--wide: 1) {
+  .buttons-row {
+    bottom: 0;
+    left: auto;
+    right: calc(var(--column-left) + var(--safe-left) + var(--safe-right) + 16px - 100vw);
+  }
 }
 
 /* UI-12: the attribution button is a 32 pt circle in a 48 × 48 pt touch box. */
@@ -361,12 +434,18 @@
   pointer-events: none;
 }
 
-.map-screen[data-layout='compact'] .transient-notices {
+.transient-notices {
   bottom: calc(100% + 8px);
   left: calc(var(--safe-left) + 8px);
   right: calc(var(--safe-right) + 8px);
 }
 
-.map-screen[data-layout='wide'] .transient-notices {
-  bottom: 0;
+/* Wide: centred in the safe area at its bottom (UI-22). */
+@container style(--wide: 1) {
+  .transient-notices {
+    bottom: 0;
+    left: 0;
+    right: auto;
+    width: calc(100vw - var(--safe-left) - var(--safe-right) - 16px);
+  }
 }
