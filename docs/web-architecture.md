@@ -940,8 +940,9 @@ self-tests, step-definition self-tests, `vite build` with its checks, `web/dist`
   enough to show the element).
 - **D34 LOC-15.** At most one position per 1 s of S: a position is taken at once when the last one
   taken is at least 1 s old; one that comes sooner waits, and the latest of those is taken 1 s after
-  the last (the others are dropped unused, step 206). Browsers offer no rate for `watchPosition`.
-  Tests: `test/unit/location/core.test.ts`, `controller.test.ts`.
+  the last (the others are dropped unused, step 206). A position taken at once drops the one that
+  waits, whose timer may not have run yet (review of pull request #39). Browsers offer no rate for
+  `watchPosition`. Tests: `test/unit/location/core.test.ts`, `controller.test.ts`.
 - **D35 LOC-3, LOC-10, WEB-13.** A tap finds location switched off when the browser answers
   `POSITION_UNAVAILABLE`: a tap with access acts at once on what is known, and an "unavailable" of the
   running request within 500 ms of S after it (or after the prompt's grant) makes it the switched-off
