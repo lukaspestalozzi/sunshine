@@ -190,8 +190,8 @@ Every step runs, also after a step that failed. At the end, the script prints
   in 4 to 5.5 minutes (two runs).
 - The browser steps run the functional scenarios as one run with 2 workers, which is the
   parallelism of CI for each shard. `SUNSHINE_E2E_WORKERS` changes the number of workers. The
-  browser steps did not run here as a whole. In CI, each of the 4 shards took 14 to 26 minutes (run
-  48646472818). So expect more than one hour on one machine.
+  functional scenarios took 33 minutes as one run with 2 workers on a 4-core machine (change
+  `speed-up-ci-scenarios`, 2026-12-11).
 - The B.9 step writes `docs/generation/web-b9-smoke.md` again. If its results changed, git shows
   the file as modified.
 
@@ -274,7 +274,7 @@ every failure.
 | `checks` | The self-tests of `tools/`, the lock against the base branch (TEST-5), the rule check (TEST-2), the runnable copies with the scenario check (TEST-1), the check of the manual-check list (TEST-8). Then, in the job summary, the trust-critical files and the scenarios that the change touches. | none |
 | `web` | Format check, lint, type check, unit tests, harness self-tests, the self-tests of the step definitions (in Chromium), the production build with its check | `sunshine-web-static` (`web/dist/`, 30 days) |
 | `cases` | `test:cases`, `test:b9`, the report check of the cases (`--kind case`) | `cases-report` |
-| `scenarios` (4 shards) | The e2e build, the pinned browsers, `test:scenarios -- --shard=<i>/4`; `test/bdd/support/shard.ts` deals the scenarios out to the shards in turn | `scenarios-part-shard-<i>` |
+| `scenarios` (6 shards) | The e2e build, the pinned browsers, `test:scenarios -- --shard=<i>/6`; `test/bdd/support/shard.ts` deals the scenarios out to the shards in turn | `scenarios-part-shard-<i>` |
 | `timing` | The e2e build, the pinned browsers, `test:timing` (serial), then `test:ref60`, also when the timing scenarios failed | `scenarios-part-timing`, `ref60-headline` |
 | `report` | After `cases`, `scenarios` and `timing`, also when they failed: it downloads the reports, merges the scenario parts of this run and runs the complete report check | `scenarios-report` |
 
