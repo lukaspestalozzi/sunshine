@@ -367,7 +367,43 @@ is listed here.
 
 ## 11 Mutation testing
 
-{{MUTATION}}
+Mutation testing (Stryker 10.1.1, the unit tests only) ran on the calculation folders of
+`web/src/core/`, late and in the background, from 00:57 to 04:38 UTC on 11 December. It **did not
+finish**: six folders are complete, and `overlay` was stopped after 263 of its 1912 mutants so that
+the rest of 9.6 could close. `text`, `search`, `settings` and `location` were not run, by choice.
+The run mutated the core as it was at 10f9f96; 26 survivors lie in code that changed since and are
+not counted below. The details, with every surviving mutant by file and line, are in
+`docs/generation/web-mutation.md`.
+
+Score = (killed + timed out) / (killed + timed out + survived + no coverage):
+
+| Folder | Mutants | Killed | Timed out | Survived | No coverage | Score |
+| --- | --- | --- | --- | --- | --- | --- |
+| sun | 436 | 280 | 14 | 127 | 7 | 68.7 % |
+| time | 244 | 207 | 1 | 30 | 3 | 86.3 % |
+| geo | 444 | 397 | 0 | 28 | 4 | 92.5 % |
+| sunshine | 101 | 80 | 4 | 16 | 1 | 83.2 % |
+| elevation | 629 | 452 | 28 | 130 | 14 | 76.9 % |
+| horizon | 666 | 319 | 25 | 156 | 161 | 52.0 % |
+| overlay (partial) | 267 of 1912 | 148 | 21 | 54 | 40 | 64.3 % |
+| Total | 2787 | 1883 | 93 | 541 | 230 | 71.4 % |
+
+The mutants that the tests did not catch (745 in code that still exists):
+
+- The cases were not run under Stryker: one case took longer than the case runner's fixed 300 s on
+  instrumented code. Mutants that only a case kills therefore count as survivors. This explains
+  most of `horizon` (161 mutants no unit test reaches, 143 of them in `trace.ts`) and the small
+  series terms of `sun/noaa.ts` (all 20 of its arithmetic survivors lie below the unit tests'
+  tolerance and within reach of the cases' tighter one).
+- Probably a missing unit test: the ray and box geometry of `horizon/trace.ts`; the two-azimuth
+  case and the percent formula of `overlay/agreement.ts`; the error texts and parent-index
+  arithmetic of `elevation/elevation.ts`; the edges and the wrap of `elevation/tile-grid.ts` and
+  `elevation/dem-heights.ts`; the gap and repeat search of `time/zone.ts`.
+- Probably equivalent: the ties of the extrema and the loop bounds of `sun/crossings.ts`; the
+  early-stop and re-trace branches of `horizon/horizon.ts`, which change only how often an
+  azimuth is traced, not its result.
+- These verdicts come from the mutators and sampled lines, not from a proof. No test was changed to
+  kill a mutant. Mutation testing found no gap in the spec.
 
 ## 12 B.9 smoke test and REF-60
 
