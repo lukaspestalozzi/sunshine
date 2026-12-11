@@ -298,3 +298,12 @@ export function computeLayout(input: LayoutInput): Layout {
     topBottom: y,
   };
 }
+
+/**
+ * WEB-11, UI-38: how much of the map's bottom the docked compact panel covers, in whole pt, so that
+ * the focused map's ring runs above the panel's top and shows on all four sides. The wide layout's
+ * panel floats in its column and leaves the map's bottom edge visible.
+ */
+export function mapCoveredBottom(kind: LayoutKind, mapBottom: number, panelTop: number): number {
+  return kind === 'compact' ? Math.max(0, Math.ceil(mapBottom - panelTop)) : 0;
+}
