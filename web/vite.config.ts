@@ -7,16 +7,55 @@
  * - `vite build --mode e2e`: the e2e build in `dist-e2e/`: the same app with `#ports` resolved to
  *   the simulated world (`test/world/install.ts`). Only this alias differs, so the production build
  *   cannot contain the simulation; `scripts/check-build.ts` proves it on the built files.
+ * - Both builds write `third-party-licenses.txt`: the licences and notices of every package whose
+ *   modules the page or a worker bundles (scripts/third-party-licenses.ts).
  */
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
+import type { Plugin } from 'vite';
+import { NOTICE_FILE, packageOfModule, thirdPartyLicenses } from './scripts/third-party-licenses';
 import { versionName } from './scripts/version-name';
 
 const version = versionName(new URL('./', import.meta.url));
 const fromHere = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
+/**
+ * The notice file of the shipped packages: the workers' bundles note their packages first (they are
+ * built while the page's modules are transformed), the page's bundle adds its own and writes the file.
+ */
+function thirdPartyNotices(): { page: Plugin; worker: Plugin } {
+  const shipped = new Set<string>();
+  const note = (ids: Iterable<string>) => {
+    for (const id of ids) {
+      const name = packageOfModule(id);
+      if (name !== null) shipped.add(name);
+    }
+  };
+  return {
+    worker: {
+      name: 'sunshine-third-party-notices-worker',
+      generateBundle() {
+        note(this.getModuleIds());
+      },
+    },
+    page: {
+      name: 'sunshine-third-party-notices',
+      apply: 'build',
+      generateBundle() {
+        note(this.getModuleIds());
+        this.emitFile({
+          type: 'asset',
+          fileName: NOTICE_FILE,
+          source: thirdPartyLicenses(shipped, fromHere('./node_modules')),
+        });
+      },
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const e2e = mode === 'e2e';
+  const notices = thirdPartyNotices();
   const port = (name: string, fallback: number) => Number(process.env[name] ?? fallback);
   return {
     base: './',
@@ -33,7 +72,8 @@ export default defineConfig(({ mode }) => {
       // WEB-6: fonts, icons and the decoder's wasm as files of the site, never inlined or fetched elsewhere.
       assetsInlineLimit: 0,
     },
-    worker: { format: 'es' },
+    plugins: [notices.page],
+    worker: { format: 'es', plugins: () => [notices.worker] },
     server: { port: port('SUNSHINE_DEV_PORT', 5173), strictPort: true },
     preview: { port: port('SUNSHINE_PREVIEW_PORT', 4173), strictPort: true },
   };

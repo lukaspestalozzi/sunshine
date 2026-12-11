@@ -10,6 +10,9 @@
  * - NET-5: at most the server's number of requests in progress.
  * - NET-6: a request fails once no data has arrived for the server's time (map and elevation tiles),
  *   or when its answer is not complete in time (Photon), on S.
+ * - Windows, pauses and the times given to the callers (`sentAt`) are on the monotonic clock
+ *   (`elapsedClock`), so that setting the device's clock neither holds requests back nor shortens a
+ *   pause (architecture D64); only a `Retry-After` date is read against the wall clock.
  * - A request whose signal aborts while it waits is dropped unsent; while in progress, it is
  *   cancelled. Waiting requests start by priority (higher first), then in the order asked.
  * - MAP-12: `slowed()` is true while a start window has held a needed request back for 2 s or
@@ -19,6 +22,7 @@
  * body is not work (STEPS.md 5.2), and a body that has arrived is read in microtasks.
  */
 import type { Clock, TimerHandle } from '../../ports/clock';
+import { elapsedClock } from '../../ports/clock';
 import type { Unsubscribe } from '../../ports/device';
 import type { HttpTransport } from '../../ports/transport';
 import { isTimeoutReason, timeoutReason } from '../../ports/transport';
@@ -60,7 +64,7 @@ export interface NetworkService {
   /** MAP-12, WEB-22: a start window has held a needed request back for 2 s or longer. */
   slowed(): boolean;
   onSlowedChange(listener: (slowed: boolean) => void): Unsubscribe;
-  /** NET-11: the end of the server's pause, or null when it is not paused. */
+  /** NET-11: the end of the server's pause (monotonic clock), or null when it is not paused. */
   pausedUntil(host: ServerHost): number | null;
   /** Requests of the server that wait to be sent. */
   waiting(host: ServerHost): number;
@@ -98,7 +102,9 @@ interface HostState {
 }
 
 export function createNetworkService(deps: NetworkDeps): NetworkService {
-  const { clock, transport } = deps;
+  const { transport } = deps;
+  const wall = deps.clock;
+  const clock = elapsedClock(wall);
   const policies = deps.policies ?? SERVER_POLICIES;
   const hosts = new Map<ServerHost, HostState>();
   for (const host of SERVER_HOSTS) {
@@ -213,7 +219,10 @@ export function createNetworkService(deps: NetworkDeps): NetworkService {
     try {
       const answer = await transport.send({ url: entry.url }, controller.signal);
       if (timeout.kind === 'inactivity') arm();
-      const pause = pauseEnd(answer.status, answer.headers, clock.now());
+      // A `Retry-After` date names an instant of the wall clock: the pause lasts until then.
+      const wallNow = wall.now();
+      const end = pauseEnd(answer.status, answer.headers, wallNow);
+      const pause = end === null ? null : clock.now() + (end - wallNow);
       if (pause !== null && pause > s.pausedUntil) s.pausedUntil = pause;
       const body = await readAll(answer.body, controller.signal, () => {
         if (timeout.kind === 'inactivity') arm();

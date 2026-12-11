@@ -42,12 +42,25 @@
 .panel-body {
   flex: 1 1 auto;
   min-height: 0;
-  /* The scrolling box clips at its padding: 8 pt to each side keep the focus rings of the tape and
-     the full-width controls in view (UI-38), with the content where it was. */
-  margin: 0 -8px;
-  padding: 0 8px;
+  /* The scrolling box clips at its padding: 8 pt to each side and below keep the focus rings of the
+     tape, the full-width controls and the details toggle at the bottom in view (UI-38), with the
+     content where it was; the panel's own bottom padding takes the 8 pt below. */
+  margin: 0 -8px -8px;
+  padding: 0 8px 8px;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* G5: a panel squeezed by a large text size scrolls as a whole, its date/time row included
+   (ui/shell/layout-controller.ts sets the attribute). */
+.sun-panel[data-unpinned] {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.sun-panel[data-unpinned] .panel-body {
+  flex: none;
+  overflow: visible;
 }
 
 /* --- date/time row (TIME-3, UI-18) -------------------------------------------------------------------- */
@@ -174,8 +187,12 @@
   overflow-wrap: anywhere;
 }
 
+/* UI-18: a period moves to the next line whole; one wider than the line breaks within it, at its dash
+   or anywhere, and is never cut off (review B9). */
 .nobreak {
-  white-space: nowrap;
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 /* --- time tape (UI-19) ------------------------------------------------------------------------------------ */
@@ -262,6 +279,8 @@
 }
 
 .details-toggle {
+  /* Focused at the scroller's edge, it scrolls into view with its focus ring (UI-38). */
+  scroll-margin: 8px;
   display: inline-flex;
   align-items: center;
   gap: 2px;

@@ -70,6 +70,9 @@ export function serveJobs(scope: WorkerScope, handlers: Readonly<Record<string, 
         await nextTask();
         if (signal.aborted) throw signal.reason as Error;
       },
+      undecodable(key) {
+        scope.postMessage({ type: 'undecodable', id, key });
+      },
     };
     try {
       const handler = handlers[kind];

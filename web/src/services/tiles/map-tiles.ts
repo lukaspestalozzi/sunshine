@@ -16,6 +16,7 @@
  * Environment-free given its ports: the image decoder is the caller's.
  */
 import type { Clock, TimerHandle } from '../../ports/clock';
+import { elapsedClock } from '../../ports/clock';
 import type { NetworkService } from '../net/network';
 import { RetryBackoff } from '../net/retry';
 
@@ -51,6 +52,8 @@ export interface MapTilesDeps<T> {
   onChange(): void;
   /** Decoded images kept besides the needed ones. */
   readonly spare?: number;
+  /** Failed tiles remembered as failed (blank until they load, MAP-11); the oldest leave first. */
+  readonly maxFailedKeys?: number;
 }
 
 export interface MapTiles<T> {
@@ -72,12 +75,26 @@ type Entry<T> =
   | { state: 'failed'; timer: TimerHandle | null };
 
 export function createMapTiles<T>(deps: MapTilesDeps<T>): MapTiles<T> {
-  const { network, clock } = deps;
+  const { network } = deps;
+  // Back-offs are durations, on the network service's monotonic clock (`sentAt`, architecture D64).
+  const clock = elapsedClock(deps.clock);
   const spare = deps.spare ?? 192;
   const entries = new Map<string, Entry<T>>();
   const backoff = new RetryBackoff<string>();
-  /** Tiles whose last request in this page load failed: blank until one succeeds (MAP-11). */
+  /**
+   * Tiles whose last request in this page load failed: blank until one succeeds (MAP-11). Bounded
+   * (review B24): the tiles that failed longest ago leave first, and may then show a stand-in.
+   */
   const failedKeys = new Set<string>();
+  const maxFailedKeys = deps.maxFailedKeys ?? 2048;
+  const noteFailed = (key: string) => {
+    failedKeys.delete(key);
+    failedKeys.add(key);
+    for (const k of failedKeys) {
+      if (failedKeys.size <= maxFailedKeys) break;
+      failedKeys.delete(k);
+    }
+  };
   let needed = new Map<string, NeededTile>();
 
   function forget(key: string): void {
@@ -135,7 +152,7 @@ export function createMapTiles<T>(deps: MapTilesDeps<T>): MapTiles<T> {
   function fail(key: string, sentAt: number): void {
     const now = clock.now();
     const retryAt = backoff.failed(key, sentAt, now);
-    failedKeys.add(key);
+    noteFailed(key);
     const entry: Entry<T> = { state: 'failed', timer: null };
     entries.set(key, entry);
     if (needed.has(key)) {

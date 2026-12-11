@@ -1,5 +1,5 @@
 /**
- * The browser's geolocation and compass, as WEB-13 and architecture section 8 use them. The shape
+ * The browser's geolocation, as WEB-13 and architecture section 8 use them; no compass (LOC-11). The shape
  * follows the browser's own API, so that the production port is a thin wrapper and the e2e port can
  * behave exactly as a browser would (prompt, remembered refusal, errors).
  */
@@ -40,6 +40,4 @@ export interface GeolocationPort {
     onError: (code: GeoErrorCode) => void,
   ): number;
   clearWatch(id: number): void;
-  /** The device's compass heading, 0° = north, clockwise, whenever the device reports it. */
-  onHeading(listener: (headingDeg: number) => void): Unsubscribe;
 }

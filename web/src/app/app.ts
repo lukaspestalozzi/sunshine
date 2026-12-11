@@ -27,7 +27,7 @@ import type { PointView, SunShadeDayView } from './point';
 import { createPoint } from './point';
 import type { SunState } from './sun';
 import { createSunState } from './sun';
-import { createTerrain, hostTiles } from './terrain';
+import { createTerrain, hostTiles, hostUndecodable } from './terrain';
 import { createTileLedger } from './tile-ledger';
 import type { TileMemory } from './tile-memory';
 import { createTileMemory } from './tile-memory';
@@ -153,6 +153,7 @@ export function createApp(ports: Ports): App {
     hintDismissed: computed(() => settings.value.hintDismissed),
     setHintDismissed: () => changeSettings({ hintDismissed: true }),
     sunShadeSelected: computed(() => overlay.value === 'sun-shade'),
+    mapOnTop: computed(() => navigation.stack.value.length === 0),
   });
 
   const map = createMapState({
@@ -187,6 +188,7 @@ export function createApp(ports: Ports): App {
   const horizonTiles = createTileLedger();
   const engineF = createWorkerHost('F', startEngineWorker('engine F'), ports.work, hostTiles(dem, horizonTiles), {
     onMemory: (bytes) => tileMemory.set('worker F', bytes),
+    onUndecodable: hostUndecodable(dem),
   });
   const terrain = createTerrain({
     ledger: horizonTiles,
@@ -202,6 +204,7 @@ export function createApp(ports: Ports): App {
   const gridTiles = createTileLedger();
   const engineB = createWorkerHost('B', startEngineWorker('engine B'), ports.work, hostTiles(dem, gridTiles), {
     onMemory: (bytes) => tileMemory.set('worker B', bytes),
+    onUndecodable: hostUndecodable(dem),
   });
   const realTime = stopwatch();
   const needs = new OverlayNeeds();

@@ -3,6 +3,7 @@
  * an address is a link, underlined, that opens in a new tab (WEB-16) and keeps the `Referer`
  * (NET-2: `noopener` only); the others are plain text.
  */
+import { ELEVATION_ATTRIBUTION, MAP_ATTRIBUTION, lineText } from '../../core/text/attribution';
 import { useApp } from '../context';
 import { SectionHeading } from './entries';
 
@@ -12,10 +13,9 @@ interface AboutLine {
   readonly href?: string;
 }
 
-/** ABOUT-1's two lines, as the About section writes them. */
-export const MAP_ATTRIBUTION_LINE =
-  'Map data: © OpenStreetMap contributors, SRTM | Map style: © OpenTopoMap (CC-BY-SA)';
-export const ELEVATION_ATTRIBUTION_LINE = 'Elevation: © Mapterhorn and its sources';
+/** ABOUT-1's two lines, as the About section writes them: each line one link (ABOUT-2). */
+export const MAP_ATTRIBUTION_LINE = lineText(MAP_ATTRIBUTION);
+export const ELEVATION_ATTRIBUTION_LINE = lineText(ELEVATION_ATTRIBUTION);
 export const SEARCH_ATTRIBUTION_LINE = 'Search: Photon by komoot, © OpenStreetMap contributors';
 
 export function aboutLines(versionName: string): readonly AboutLine[] {

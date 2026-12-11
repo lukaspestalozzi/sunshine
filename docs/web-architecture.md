@@ -59,7 +59,8 @@ src/core/        pure: imports only core/; no globals but Math, Intl (explicit z
   location/      button (LOC-2/3: the button's states and the table of a tap), freshness (LOC-12, D10: age
                  on S, standing still while hidden), throttle (LOC-15, D34)
   text/          numbers (DOM-32/33: exact rounding of the decimal a number stands for, in BigInt; SRCH-15
-                 distances), panel and debug texts
+                 distances), panel and debug texts, attribution (ABOUT-1's lines with their links, the one
+                 source of the card, the hint and the About section)
 src/engine/      engine.ts createEngine({ elevation } or { heights }): horizon, overlay steps, agreement cells;
                  webp.ts (jsquash); protocol.ts (jobs, tile RPC); overlay-job.ts (the `overlay-step` job: packed
                  states, transferred). In a worker in the app, in-process in tests and the case runner
@@ -74,7 +75,8 @@ src/services/    main thread, environment-free given Ports (unit-tested in Node 
                  retry-after (NET-11), retry (NET-10 back-off and failure memory)
   tiles/         dem-bytes (DemTileSource for main and workers: in-flight sharing NET-4, held bytes, 404 records,
                  NET-10 failure memory per need epoch), map-tiles (needed set, back-off NET-10, MAP-11),
-                 webp-decoder (the package's libwebp, its wasm a file of the site, decoding held as work)
+                 webp-decoder (the package's libwebp, its wasm a file of the site, decoding held as work;
+                 a failed load of the module is not kept, D66)
   workers/       host (one engine worker: jobs by priority, cancellation, tile RPC; F and B are two hosts),
                  engine.worker.ts (the engine on RPC tiles; job `horizon`, with HOR-5's early stop for the
                  app's own sun and without it while a test sun is active), jobs (the job kinds and
@@ -120,7 +122,8 @@ src/ui/          App.tsx (map screen and page stack), scheduling (Preact effects
                  styles.css (UI-33 tokens, safe-area insets)
 src/main.ts      imports fonts and styles, `startApp(await createPorts())`: reads settings synchronously, builds
                  services from `#ports`, mounts the map screen
-scripts/         check-build.ts (the build check of §9)
+scripts/         check-build.ts (the build check of §9), third-party-licenses.ts and notices/ (the notice
+                 file of the shipped packages, §9)
 test/cases/      the case engine (exists) and kinds/ adapters calling core/ and engine/
 test/unit/       Vitest unit and property tests (fast-check; fake-indexeddb for the places store)
 src/e2e/         test-api.ts: the test seam contract (§5), types and constants only
@@ -187,10 +190,12 @@ declares `WebpDecoder = (bytes: Uint8Array) => Promise<Rgba | null>`, which `Ele
 by injection; `engine/webp.ts` `createWebpDecoder(module: WebAssembly.Module)` wraps jsquash's
 `init(module)` + `decode`, for the page, the workers and Node alike. libwebp's RGBA output is the
 stored samples: no colour management (it applies no ICC profile), no premultiplication (the tiles
-are opaque), no resampling (the tile's own 512 px). Only the compilation differs by environment:
-the page compiles `webp_dec.wasm?url` once with `WebAssembly.compile(await (await fetch(url))
-.arrayBuffer())` (robust to hosts without `application/wasm`) and posts the `WebAssembly.Module` to
-the workers; Node compiles `readFileSync(require.resolve(...))` (`test/support/webp-node.ts`).
+are opaque), no resampling (the tile's own 512 px). Only the loading differs by environment:
+in the browser the page and each worker load `webp_dec.wasm` (a file of the site, emitted beside the
+scripts) through the package's own loader, each once (the browser's HTTP cache usually answers all
+but the first; an earlier text here said the page compiled it once for the workers, which no code
+does); a load that failed is not kept, so the next tile loads the module again (D66); Node compiles
+`readFileSync(require.resolve(...))` (`test/support/webp-node.ts`).
 RGBA → heights in `core/elevation/terrarium.ts`: exact colour values, alpha ignored, undecodable
 when not 512 × 512 or any height outside −1000 … 15 383.5 m (ELEV-2).
 
@@ -261,13 +266,19 @@ notice, card, debug, and the panel slot with the buttons row, `#sun-panel` and t
 notices). `ui/layout.ts` computes the layout from the window, the safe area (measured from a probe
 element at `var(--safe-*)`) and the measured heights; `ui/shell/layout-controller.ts` writes the
 slots' places and the give-way heights (`max-height`; an item not shown for lack of room keeps its
-state with `visibility: hidden`), re-running on DOM mutations, resizes and font loads; it also
-sets `--map-covered-bottom` for the map's focus ring. `#map-screen[data-layout=compact|wide]` tells
-the panel which look to take. Each feature puts its own element, with its test ids, in its slot;
-`#sun-panel` is a flex item of the panel slot (`min-height: 0`) that scrolls its content below its
-pinned first child. Elements whose visible bounds or touch box are not their own box use
-`data-visible-bounds` / `data-touch-target` (the attribution button's circle, `Got it`'s face); a
-container with a test id that holds such a marked part marks itself (`#map-screen`,
+state with `visibility: hidden`), re-running at once when an element of a slot comes or goes or
+changes its class or `hidden` (a mutation observer; text and other attributes, such as the
+coordinates at every frame of a pan, lay out nothing by themselves: review B17), on a task of its
+own at resizes (which catch the sizes that a text changes) and when fonts load. It also tells the
+top card whether the first-run hint has room (G6) and sets `--map-covered-bottom` for the map's
+focus ring. `#map-screen[data-layout=compact|wide]` tells the panel which look to take. Each feature
+puts its own element, with its test ids, in its slot; the notice and status slots keep an empty
+polite live region while nothing shows (UI-46, review B5: a region that arrives with its text is
+often not announced), which the layout counts as no element; `#sun-panel` is a flex item of the
+panel slot (`min-height: 0`) that scrolls its content below its pinned first child, or as a whole
+when the room below that row is short (G5). Elements whose visible bounds or touch box are not their
+own box use `data-visible-bounds` / `data-touch-target` (the attribution button's circle, `Got it`'s
+face); a container with a test id that holds such a marked part marks itself (`#map-screen`,
 `#first-run-hint`), because the definitions take the first marked descendant-or-self.
 
 **Input** (Pointer Events only; touch and mouse alike; a non-passive `touchmove` listener on the map
@@ -309,13 +320,13 @@ the app is identical in both builds.
 ```ts
 export interface Ports {
   readonly mode: 'app' | 'works';        // `works`: only the timing works run (e2e, STEPS 6.16)
-  readonly clock: Clock;                 // S: now(): epoch ms; setTimeout(fn, ms); clearTimeout(h)
+  readonly clock: Clock;                 // S: now(): epoch ms; monotonic?() (D64); setTimeout(fn, ms); clearTimeout(h)
   readonly work: Work;                   // begin(label) → end(); track(label, promise)
   readonly transport: HttpTransport;     // send(req, signal) → { status, headers, body stream } | TransportError
   readonly connectivity: Connectivity;   // online(): boolean; onChange(cb)  (DOM-29)
   readonly visibility: Visibility;       // visible(): boolean; onChange(cb)  (DOM-30, WEB-8)
   readonly geolocation: GeolocationPort; // permission(); onPermissionChange; getCurrentPosition; watchPosition;
-                                         // clearWatch; onHeading
+                                         // clearWatch (no compass: LOC-11)
   readonly storage: { kv: KeyValueStore; places: PlacesStore };   // places: load, saveAnswer, clear
   readonly wakeLock: WakeLockPort;       // available(); request() → handle (release, onRelease)
   readonly platform: Platform;           // timeZone (read once at launch), reducedMotion, versionName
@@ -328,7 +339,7 @@ export interface Ports {
 
 | Seam (STEPS 4.6 item 5) | Production | e2e build |
 | --- | --- | --- |
-| S | `Date.now`, `setTimeout` | `SimClock`: S stands still; a heap of timers by (due, seq) |
+| S | `Date.now`, `setTimeout`; for durations the page's start plus `performance.now` (D64) | `SimClock`: S stands still; a heap of timers by (due, seq); it never moves back, so it is its own monotonic clock |
 | Network, terrain | `fetch(url, FETCH_INIT)`, streamed body | `SimServers` in the page: rules of 6.2 on S, the browser's HTTP cache on S, request log, places; tile bodies from the definitions through the binding `__sunshineTileBody` (§5: synthetic tiles encoded as lossless WebP, pinned files of `spec/testdata/`) |
 | Horizon profiles, sun | none | `horizonOverride` from the world (within 0.00015°, STEPS 4.3); the synthetic sun of step 202 |
 | Location, permissions | `navigator.geolocation`, `navigator.permissions` | `SimGeolocation`: access, switch, positions, last known, prompt state |
@@ -455,10 +466,11 @@ needed"); a newer trigger replaces a running job (SHADE-11); switching `Off`, an
 resolution, or rest on another area stops the day (SHADE-12) and keeps its finished steps; a camera
 move pauses B (no tile requests while moving) and rest on the same area resumes it. The need epoch
 increments on rest at another location/area and on "the network returns"; `dem-bytes` refuses to
-re-request a tile that failed for the same purpose and epoch (NET-10, ELEV-11). A crosshair horizon
-that ends incomplete or without ground, and that started before the network returned (while it was
-computed, or the camera moved), is computed once more with a new epoch as soon as the camera rests
-at its location (HOR-10). Leaving the app
+re-request a tile that failed for the same purpose and epoch (NET-10, ELEV-11). A worker that finds
+a file undecodable tells its host (`undecodable`, with the job's need), and `dem-bytes` drops the
+file (D66). A crosshair horizon that ends incomplete or without ground, and that started before the
+network returned (while it was computed, or the camera moved), is computed once more with a new
+epoch as soon as the camera rests at its location (HOR-10). Leaving the app
 (page hidden) neither stops nor discards anything; browsers may slow it (WEB-8).
 
 **Overlay pictures on the main thread.** A shown step's picture (`core/overlay/image.ts`) is made
@@ -690,7 +702,14 @@ with `scripts/check-build.ts`, which reads every built file: the robots meta on 
 directives below, no referrer policy (NET-2), no script, style, font or image from another origin
 (WEB-6), `robots.txt`; a production build must hold none of the e2e markers (`__sunshineTest`,
 `__sunshineWorldAtLaunch`, `__sunshineTileBody`, `sunshine-e2e-world`, `test/world/`), an e2e build
-must hold the seam.
+must hold the seam. Both builds write `third-party-licenses.txt` into the build's root: a plugin of
+`vite.config.ts` collects the packages whose modules the page and the workers bundle and
+`scripts/third-party-licenses.ts` writes each one's licence file, with libwebp's BSD-3-Clause notice
+for the decoder's WASM (`scripts/notices/`; the package does not carry it); a package without a
+licence file fails the build, and `check-build.ts` requires the file with every shipped package
+(Preact, @preact/signals and -core, @jsquash/webp with libwebp, Material Symbols, both fonts with the
+OFL). `wasm-feature-detect`, a dependency of @jsquash/webp, is not listed: only its encoder imports
+it, and the build bundles no module of it.
 
 **Lint and format.** ESLint with typescript-eslint's type-checked rules and the layer rules of §1;
 the trust-critical harness folders `test/cases/` and `test/bdd/` get the rules without type
@@ -748,7 +767,7 @@ self-tests, step-definition self-tests, `vite build` with its checks, `web/dist`
 | Modelled wire headers (NET-2) diverge from Chromium | the transport model self-test of §4 |
 | Gesture recognition on real-time timestamps | the input contract of §5; recogniser unit tests |
 | PERF-10's CI ratio (C.3: 43–63 % against 70 %) | reuse computes only uncovered lines; interleaved repetitions in the timing job |
-| Memory (PERF-19): two decoded caches + bytes + kept days ≈ 200 MiB worst case | byte budgets per cache, halved when `navigator.deviceMemory` ≤ 4; manual check |
+| Memory (PERF-19): two decoded caches + bytes + kept days ≈ 200 MiB worst case | fixed budgets per cache (D67, D70); manual check |
 | libwebp 1.1.0 (CVE-2023-4863) | WASM sandbox, single trusted host, range check; rebuild later |
 
 **Order** (rows of `docs/roadmap.md`; each step ends testable):
@@ -1097,3 +1116,70 @@ self-tests, step-definition self-tests, `vite build` with its checks, `web/dist`
   differently. The package version is 0.2.0 for web generation 2; version 1.0.0 is the product
   owner's (as on Android, AND-2). Outside a git checkout the build writes the version alone. Test:
   `test/unit/build/version-name.test.ts`.
+- **D64 WEB-22, NET-10, NET-11, LOC-12 (review B10).** The windows of WEB-22, the pauses of NET-11,
+  the back-offs of NET-10 and the ages of positions (D10) run on a monotonic clock: in production
+  the page's start on the device's clock plus `performance.now()` (`Clock.monotonic`,
+  `elapsedClock` in `ports/clock.ts`), so that setting the device's clock neither holds requests
+  back, nor shortens a pause, nor ages a position. A `Retry-After` date is read against the device's
+  clock and becomes a duration. The device's clock stays for what names a time or outlasts the page
+  load: the selected time and `Now`, the age of saved answers (SRCH-21), the launch. The e2e
+  build's S never moves back and is its own monotonic clock, so the tests' world is unchanged.
+  Tests: `test/unit/net/monotonic-clock.test.ts`.
+- **D65 WEB-10, SRCH-29 (review B11).** A places database that the browser has not opened within
+  3 s counts as refused storage: the search goes on without saved places and `Clear saved places`
+  shows `Saved places cleared`; an open that succeeds later is used from then on. Another tab can
+  hold the open back, and some browsers leave it pending. The e2e build's store has no such limit.
+  Test: `test/unit/search/places-open-timeout.test.ts`.
+- **D66 NET-9, NET-10, ELEV-2 (reviews B8, B12).** A held elevation file that proves undecodable
+  (the decoder reads it and it is no tile of ELEV-2) is a failed tile: the page drops it, does not
+  request it again for the need that found it, and requests it at the next need. The workers report
+  it to the page (`undecodable` in `engine/protocol.ts`), the altitude reports it itself. A decoder
+  whose module failed to load is no fault of the file: the tile is unavailable, the file stays held,
+  and the next tile loads the module again. Tests: `test/unit/net/tile-memory-bounds.test.ts`.
+- **D67 DOM-10, NET-10, MAP-11 (review B24).** What a page load remembers is bounded: at most 4096
+  held elevation files and 404s besides the 48 MiB of files (the least recently used leave first,
+  and a forgotten 404 is requested again at its next need); the failed elevation tiles of the latest
+  4 epochs of each need, 4096 at most; 2048 failed map tiles (a tile that failed longer ago than
+  that may show an enlarged parent while it loads again, unlike D25). Tests:
+  `test/unit/net/tile-memory-bounds.test.ts`.
+- **D68 SET-7 (review B25).** A wake lock that the browser releases while it is still wanted is asked
+  for once more, and then not again until it is wanted anew (the page visible again, the map screen
+  back, the switch on again), so a browser that releases at once is not asked in a loop. A release
+  that fails is ignored. Test: `test/unit/app/keep-screen-on.test.ts`.
+- **D69 UI-46, UI-38, WEB-11 (review B14).** The overlay toggle is WAI-ARIA's radio group: one stop
+  of the Tab key, the selected segment; the arrow keys (right and down, left and up) move to the
+  other segment, round, and select it; Enter and Space select the focused segment. A segment's focus
+  ring lies inside the segment, as the toggle clips what lies outside it (review B4). Tests:
+  `test/unit/overlay/toggle-keys.test.ts`; the WEB-11 and UI-38 scenarios.
+- **D70 PERF-19 (review B26).** The cache budgets are fixed, not halved by `navigator.deviceMemory`
+  as §10 once said: held files 48 MiB (and D67), the altitude's 16 decoded tiles, worker F's 64 and
+  worker B's 96 (512 KiB to 1 MiB each), the kept days at least 4 within 64 MiB (PERF-11): about
+  200 MiB in the worst case. PERF-19's web check runs on the reference laptop (PERF-1);
+  `deviceMemory` exists in Chromium only, not in Safari, the other reference browser; and decoded
+  caches smaller than a horizon's 18–53 tiles would decode tiles again within one horizon, and fewer
+  kept days would break PERF-11's recall.
+- **G4 ABOUT-1, UI-50, WCAG 2.2.1 (review B3).** ABOUT-1 collapses the card 5 s after it was shown,
+  also under a user who reads it with the keyboard, a screen reader or the mouse. Met in normal use
+  by keyboard users. Reading: on the map screen the 5 s stand still while the keyboard focus is in
+  the card (`:focus-visible`; the focus that a tap or click on a link gives does not count) or a
+  hovering pointer (mouse, pen) rests on it, and go on with what is left when it leaves; on pages
+  they run (UI-50: time on pages counts). A card or hint that leaves while it holds the focus hands it
+  to the attribution button. Tests: `test/unit/app/top-card.test.ts`; the ABOUT-1 and UI-50
+  scenarios.
+- **G5 UI-18, UI-14, UI-47, WCAG 1.4.10 (review B6).** At 400 % zoom (320 × 256 CSS px) the compact
+  panel gets the 80 pt between the buttons and the window's bottom; with the date/time row pinned
+  (UI-18, at every text size), its scrolling part was 3 pt tall. UI-23's fit and crosshair clearance
+  bind at the default text size only, but the room is taken by row 1, row 2 and the buttons, not by
+  the clearance. Met by users of large zoom levels. Reading: when less than 96 pt remain below the
+  pinned row, the panel scrolls as a whole, its date/time row included (`data-unpinned`, set by the
+  layout controller). In windows lower still (320 × 200) the panel's room stays too small to use
+  well; row 1, row 2 and the buttons keep their places (UI-14). Checked in the e2e build at
+  320 × 256 (the tape and the details toggle scroll into full view).
+- **G6 UI-50, UI-14, MAP-14, ABOUT-1 (review B13).** A first-run hint that is not shown for lack of
+  room (UI-14) left no attribution on the screen, as UI-50 shows the button only "while … no
+  first-run hint is shown" and ABOUT-1's example wants the card or the button. Met in low windows.
+  Reading: a hint hidden for lack of room counts as not shown for the button: the attribution button
+  shows once the card's count from the launch has ended (5 s or the first map gesture), as it does
+  for a card hidden for lack of room, and leaves when the hint has room again; a tap on it then shows
+  nothing more while the hint holds the top card. Tests: `test/unit/app/top-card.test.ts`; UI-14's
+  scenarios of low windows.

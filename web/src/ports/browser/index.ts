@@ -22,7 +22,10 @@ export const createPorts: CreatePorts = () => {
     connectivity: browserConnectivity,
     visibility: browserVisibility,
     geolocation: browserGeolocation,
-    storage: { kv: browserKeyValueStore, places: createIdbPlacesStore(browserIndexedDb, UNTRACKED_WORK) },
+    storage: {
+      kv: browserKeyValueStore,
+      places: createIdbPlacesStore(browserIndexedDb, UNTRACKED_WORK, browserClock),
+    },
     wakeLock: browserWakeLock,
     platform: browserPlatform(__SUNSHINE_VERSION__),
     window: browserWindow,

@@ -50,20 +50,59 @@ export class RetryBackoff<K> {
  * need changes or the network connection returns (NET-10, ELEV-11, HOR-10). A need is a purpose
  * (altitude, horizon, overlay) and its epoch, which the caller increments when the camera rests on
  * another location or area, or when the network returns.
+ *
+ * Epochs only grow, and a need's computations are abandoned when the next one starts, so only the
+ * failures of the latest `keptEpochs` epochs of each purpose are kept, and at most `maxFailures` in
+ * all (the oldest needs leave first): the memory stays bounded in a long page load (review B24).
  */
 export class FailureMemory {
-  private readonly failed = new Set<string>();
+  /** The failed tiles of each need (`purpose#epoch`), the oldest need first. */
+  private readonly byNeed = new Map<string, { readonly purpose: string; readonly epoch: number; keys: Set<string> }>();
+  private count = 0;
+
+  constructor(
+    private readonly keptEpochs = 4,
+    private readonly maxFailures = 4096,
+  ) {}
 
   record(key: string, purpose: string, epoch: number): void {
-    this.failed.add(`${purpose}#${epoch}#${key}`);
+    const need = `${purpose}#${epoch}`;
+    let entry = this.byNeed.get(need);
+    if (entry === undefined) {
+      entry = { purpose, epoch, keys: new Set() };
+      this.byNeed.set(need, entry);
+    }
+    if (entry.keys.has(key)) return;
+    entry.keys.add(key);
+    this.count++;
+    for (const [n, other] of this.byNeed) {
+      if (other.purpose === purpose && other.epoch <= epoch - this.keptEpochs) this.drop(n);
+    }
+    for (const n of this.byNeed.keys()) {
+      if (this.count <= this.maxFailures) break;
+      if (n !== need) this.drop(n);
+    }
   }
 
   hasFailed(key: string, purpose: string, epoch: number): boolean {
-    return this.failed.has(`${purpose}#${epoch}#${key}`);
+    return this.byNeed.get(`${purpose}#${epoch}`)?.keys.has(key) ?? false;
+  }
+
+  /** The failures kept now. */
+  size(): number {
+    return this.count;
   }
 
   /** The network returned: every tile may be requested again. */
   clear(): void {
-    this.failed.clear();
+    this.byNeed.clear();
+    this.count = 0;
+  }
+
+  private drop(need: string): void {
+    const entry = this.byNeed.get(need);
+    if (entry === undefined) return;
+    this.count -= entry.keys.size;
+    this.byNeed.delete(need);
   }
 }
