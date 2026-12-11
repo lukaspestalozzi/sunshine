@@ -252,8 +252,9 @@ Search
 
 Settings and pages
 
-- **D65** When the browser does not open the storage of saved places within 3 s, the website works
-  as if the browser refused storage: the search shows no saved places, and `Clear saved places`
+- **D65** When the browser does not open the storage of saved places within 3 s, the search shows
+  no saved places, and `Clear saved places` shows `Saved places could not be cleared. Try again.`,
+  as the places may still be there. When the browser refuses the storage, `Clear saved places`
   shows `Saved places cleared`.
 - **D31** In a choice dialog, a tap applies at once. With the keyboard, the arrow keys move the
   mark, and Enter or Space applies.

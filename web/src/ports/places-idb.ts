@@ -7,7 +7,8 @@
  * path `id`, the normalized text and the rounded crosshair). Failures never reach the caller as
  * exceptions: refused storage (private browsing, blocked site data) reads as empty and saves
  * nothing, so that the search works without saved data (WEB-10). Given a clock, a database that
- * does not open within OPEN_TIMEOUT_MS counts as refused too (review B11, architecture D65).
+ * does not open within OPEN_TIMEOUT_MS reads as empty and saves nothing too, but its removal fails
+ * (SRCH-29): a slow open is no refusal, the places may still be there (architecture D65).
  */
 import type { Clock, TimerHandle } from './clock';
 import type { PlacesStore, SavedAnswer, SavedPlace, SavedSearchData } from './storage';
@@ -25,7 +26,7 @@ interface AnswerRecord extends SavedAnswer {
 
 const EMPTY: SavedSearchData = Object.freeze({ places: [], answers: [] });
 
-/** D65: a browser that has not opened the database after this long refuses storage (WEB-10, SRCH-29). */
+/** D65: the search and `Clear saved places` wait this long at most for the database to open. */
 export const OPEN_TIMEOUT_MS = 3000;
 
 /** Opening failed in a way that means the browser refuses storage for the site. */
@@ -53,12 +54,12 @@ export function createIdbPlacesStore(factory: () => IDBFactory, work: Work, cloc
         return;
       }
       // An open that never settles (another tab blocking it, a browser that leaves it pending) must
-      // not leave the search and `Clear saved places` waiting without end. A late success still
-      // keeps the database for the next call.
+      // not leave the search and `Clear saved places` waiting without end. It is no refusal: the
+      // saved data may be there, so a removal fails. A late success keeps the database for the next call.
       if (clock !== undefined) {
         timer = clock.setTimeout(() => {
           timer = null;
-          reject(new StorageRefused('the database did not open in time'));
+          reject(new Error('the database did not open in time'));
         }, OPEN_TIMEOUT_MS);
       }
       request.onupgradeneeded = () => {

@@ -1131,11 +1131,17 @@ self-tests, step-definition self-tests, `vite build` with its checks, `web/dist`
   load: the selected time and `Now`, the age of saved answers (SRCH-21), the launch. The e2e
   build's S never moves back and is its own monotonic clock, so the tests' world is unchanged.
   Tests: `test/unit/net/monotonic-clock.test.ts`.
-- **D65 WEB-10, SRCH-29 (review B11).** A places database that the browser has not opened within
-  3 s counts as refused storage: the search goes on without saved places and `Clear saved places`
-  shows `Saved places cleared`; an open that succeeds later is used from then on. Another tab can
-  hold the open back, and some browsers leave it pending. The e2e build's store has no such limit.
-  Test: `test/unit/search/places-open-timeout.test.ts`.
+- **D65 WEB-10, SRCH-29 (review B11; revised after the review of pull request #39).** The search and
+  `Clear saved places` wait at most 3 s for the browser to open the places database: another tab
+  can hold the open back, and some browsers leave it pending. Then the search goes on without saved
+  places and saves none, and `Clear saved places` shows `Saved places could not be cleared. Try
+  again.`, its button enabled. A slow open is not the refusal of WEB-10: the places may still be
+  there, and SRCH-29 shows `Saved places cleared` only once they are removed. An open that succeeds
+  later is used from then on, so the next tap clears them. A browser that refuses the open with an
+  error still shows `Saved places cleared` (WEB-10). *Withdrawn:* the first reading, a slow open as
+  refused storage; it showed `Saved places cleared` while the places stayed, and they came back
+  with the next open. The e2e build's store has no such limit. Test:
+  `test/unit/search/places-open-timeout.test.ts`.
 - **D66 NET-9, NET-10, ELEV-2 (reviews B8, B12).** A held elevation file that proves undecodable
   (the decoder reads it and it is no tile of ELEV-2) is a failed tile: the page drops it, does not
   request it again for the need that found it, and requests it at the next need. The workers report
