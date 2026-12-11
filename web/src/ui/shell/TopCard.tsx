@@ -4,7 +4,8 @@
  * referrer (NET-2 is about requests; `noopener` alone keeps the opener out).
  *
  * A card that leaves while it holds the focus hands it to the attribution button that takes its
- * place (WEB-11, UI-38), so that the keyboard does not start over at the page's top (review B3).
+ * place (WEB-11, UI-38), so that the keyboard does not start over at the page's top (review B3,
+ * architecture D71).
  */
 import type { RefObject } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
@@ -99,41 +100,11 @@ export function FirstRunHint({ focusNext }: { focusNext: RefObject<HTMLElement |
   );
 }
 
-/**
- * The card, expanded. While the keyboard focus is in it or a hovering pointer rests on it, its 5 s
- * stand still (architecture G4, WCAG 2.2.1): a focus that a tap or a click gives is no keyboard
- * focus (`:focus-visible`), and a touch does not hover.
- */
+/** The card, expanded. Its 5 s run also while the focus or a pointer is in it (ABOUT-1, D71). */
 export function AttributionCard({ focusNext }: { focusNext: RefObject<HTMLElement | null> }) {
-  const { topCard } = useApp();
   const ref = useFocusHandover<HTMLElement>(focusNext);
-  const hold = useRef({ focus: false, pointer: false });
-  const report = () => topCard.holdCard(hold.current.focus || hold.current.pointer);
-  useLayoutEffect(() => () => topCard.holdCard(false), [topCard]);
   return (
-    <section
-      class="top-card attribution-card"
-      data-testid="attribution"
-      aria-label="Map attribution"
-      ref={ref}
-      onFocusIn={(event) => {
-        hold.current.focus = event.target instanceof Element && event.target.matches(':focus-visible');
-        report();
-      }}
-      onFocusOut={(event) => {
-        if (event.relatedTarget instanceof Node && ref.current?.contains(event.relatedTarget)) return;
-        hold.current.focus = false;
-        report();
-      }}
-      onPointerEnter={(event) => {
-        hold.current.pointer = event.pointerType !== 'touch';
-        report();
-      }}
-      onPointerLeave={() => {
-        hold.current.pointer = false;
-        report();
-      }}
-    >
+    <section class="top-card attribution-card" data-testid="attribution" aria-label="Map attribution" ref={ref}>
       <AttributionLines />
     </section>
   );

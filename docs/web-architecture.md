@@ -270,13 +270,13 @@ state with `visibility: hidden`), re-running at once when an element of a slot c
 changes its class or `hidden` (a mutation observer; text and other attributes, such as the
 coordinates at every frame of a pan, lay out nothing by themselves: review B17), on a task of its
 own at resizes (which catch the sizes that a text changes) and when fonts load. It also tells the
-top card whether the first-run hint has room (G6) and sets `--map-covered-bottom` for the map's
+top card whether the first-run hint has room (D72) and sets `--map-covered-bottom` for the map's
 focus ring. `#map-screen[data-layout=compact|wide]` tells the panel which look to take. Each feature
 puts its own element, with its test ids, in its slot; the notice and status slots keep an empty
 polite live region while nothing shows (UI-46, review B5: a region that arrives with its text is
 often not announced), which the layout counts as no element; `#sun-panel` is a flex item of the
 panel slot (`min-height: 0`) that scrolls its content below its pinned first child, or as a whole
-when the room below that row is short (G5). Elements whose visible bounds or touch box are not their
+when the panel is lower than that row (C2). Elements whose visible bounds or touch box are not their
 own box use `data-visible-bounds` / `data-touch-target` (the attribution button's circle, `Got it`'s
 face); a container with a test id that holds such a marked part marks itself (`#map-screen`,
 `#first-run-hint`), because the definitions take the first marked descendant-or-self.
@@ -822,10 +822,12 @@ self-tests, step-definition self-tests, `vite build` with its checks, `web/dist`
   rate (D34) ages from its arrival. Tests: `test/unit/location/core.test.ts`, `controller.test.ts`.
 - **D11 PERF-4, PERF-1.** Sub-millisecond works are timed in batches of 1000 runs (coarsened
   `performance.now`).
-- **G1 MAP-12, WEB-22.** "Its own request limits" can include NET-5's in-progress limits, under
-  which a slow server alone would show `Loading slowed to spare the free map servers.` whenever 5
-  elevation requests are in progress for 2 s. Met by users on slow connections in normal use.
-  Reading: only WEB-22's start windows count; NET-5 queueing never shows the notice.
+- **D73 MAP-12, WEB-22 (was G1).** MAP-12's web notice `Loading slowed to spare the free map
+  servers.` shows while "its own request limits" have held a needed request back for 2 s, citing
+  WEB-22. WEB-22 applies "on top of NET-5" and its limits are those of its own table, so only
+  WEB-22's start windows count; NET-5's limit on requests in progress (5 elevation requests for 2 s
+  on a slow connection) and a server's pause never show the notice. Logged as a gap at first; the
+  rules' own words settle it. Test: `test/unit/net/network.test.ts` ("… not for NET-5 or a pause").
 - **D12 DOM-17, DOM-16, TIME-5.** A date that the zone skips entirely (Pacific/Apia 2011-12-30) has an
   empty selected day (start = end, no step); a selected time on it moves forward by the gap (DOM-16),
   so it never becomes the selected date. Rare, no contradiction in normal use. Test:
@@ -1158,28 +1160,39 @@ self-tests, step-definition self-tests, `vite build` with its checks, `web/dist`
   `deviceMemory` exists in Chromium only, not in Safari, the other reference browser; and decoded
   caches smaller than a horizon's 18–53 tiles would decode tiles again within one horizon, and fewer
   kept days would break PERF-11's recall.
-- **G4 ABOUT-1, UI-50, WCAG 2.2.1 (review B3).** ABOUT-1 collapses the card 5 s after it was shown,
-  also under a user who reads it with the keyboard, a screen reader or the mouse. Met in normal use
-  by keyboard users. Reading: on the map screen the 5 s stand still while the keyboard focus is in
-  the card (`:focus-visible`; the focus that a tap or click on a link gives does not count) or a
-  hovering pointer (mouse, pen) rests on it, and go on with what is left when it leaves; on pages
-  they run (UI-50: time on pages counts). A card or hint that leaves while it holds the focus hands it
-  to the attribution button. Tests: `test/unit/app/top-card.test.ts`; the ABOUT-1 and UI-50
-  scenarios.
-- **G5 UI-18, UI-14, UI-47, WCAG 1.4.10 (review B6).** At 400 % zoom (320 × 256 CSS px) the compact
-  panel gets the 80 pt between the buttons and the window's bottom; with the date/time row pinned
-  (UI-18, at every text size), its scrolling part was 3 pt tall. UI-23's fit and crosshair clearance
-  bind at the default text size only, but the room is taken by row 1, row 2 and the buttons, not by
-  the clearance. Met by users of large zoom levels. Reading: when less than 96 pt remain below the
-  pinned row, the panel scrolls as a whole, its date/time row included (`data-unpinned`, set by the
-  layout controller). In windows lower still (320 × 200) the panel's room stays too small to use
-  well; row 1, row 2 and the buttons keep their places (UI-14). Checked in the e2e build at
-  320 × 256 (the tape and the details toggle scroll into full view).
-- **G6 UI-50, UI-14, MAP-14, ABOUT-1 (review B13).** A first-run hint that is not shown for lack of
-  room (UI-14) left no attribution on the screen, as UI-50 shows the button only "while … no
-  first-run hint is shown" and ABOUT-1's example wants the card or the button. Met in low windows.
-  Reading: a hint hidden for lack of room counts as not shown for the button: the attribution button
-  shows once the card's count from the launch has ended (5 s or the first map gesture), as it does
-  for a card hidden for lack of room, and leaves when the hint has room again; a tap on it then shows
-  nothing more while the hint holds the top card. Tests: `test/unit/app/top-card.test.ts`; UI-14's
+- **D71 ABOUT-1, UI-50, WEB-11, UI-38 (review B3).** A first-run hint or an attribution card that
+  leaves the screen while it holds the keyboard focus (after `Got it`, or at the end of the 5 s)
+  hands the focus to the attribution button that takes its place, so that the keyboard does not
+  start over at the page's top. The 5 s of ABOUT-1 run as written, also while the focus or a pointer
+  is in the card. Suggestion for the product owner: WCAG 2.2.1 (Timing Adjustable), which the spec
+  does not adopt, would have the 5 s stand still while a keyboard, screen-reader or mouse user is in
+  the card; ABOUT-1 would need a sentence for it. Tests: `test/unit/app/top-card.test.ts` (D71); the
+  focus move checked in the e2e build (`Got it` and the 5 s with the focus in the card).
+- **C2 UI-18 against UI-14 and UI-47 (was G5, review B6).** At very large text sizes in a low
+  window, such as 400 % zoom on 1280 × 800 (320 × 200 CSS px), row 1, row 2 and the buttons keep
+  their size (UI-14) and leave the compact panel 24 pt, less than its 48 pt date/time row. Then
+  UI-18 ("The row MUST stay at the top of the panel while the rest of the content scrolls"), UI-14
+  (room for the buttons) and UI-47 ("No text is cut off") cannot all hold. Met rarely: by users of
+  large zoom levels in small windows. Reading: only while the room inside the panel is lower than
+  the row, the panel scrolls as a whole, the row included (`data-unpinned`, set by the layout
+  controller with `panelUnpinsRow` of `ui/layout.ts`); whenever the row fits it stays pinned, also
+  with almost no room below it (320 × 256: 3 pt to scroll, as UI-18 has it). The spec does not adopt
+  WCAG 1.4.10 (Reflow). Test: `test/unit/map/panel-unpin.test.ts`.
+- **D72 UI-50, UI-14, MAP-14, ABOUT-1 (review B13).** A first-run hint that the layout hides for
+  lack of room (UI-14) is "not shown", so UI-50's "no first-run hint is shown" holds and the
+  attribution button shows once the card's count from the launch has ended (5 s or the first map
+  gesture), as it does for a card hidden for lack of room; it leaves when the hint has room again,
+  and a tap on it then shows nothing more while the hint holds the top card. Before, no attribution
+  was on the screen in low windows. Tests: `test/unit/app/top-card.test.ts` (D72); UI-14's
   scenarios of low windows.
+- **D74 TIME-5, TIME-7, UI-46.** Names the spec does not give, for assistive technology: the date
+  dialog is named `Choose the date` (TIME-5's title) and its field `Date`; the clock dialog is named
+  `Choose the time` and its field `Time, 24-hour clock, HH:MM`, so that a screen reader says which
+  form the text takes (D1). In `ui/time/DateTimeRow.tsx`.
+- **D75 UI-46, SRCH-3, MAP-14.** Region names for assistive technology: the search results list is
+  `Results` (`ui/search/SearchPage.tsx`), the first-run hint `First-run hint` (MAP-14's and UI-20's
+  title, `ui/shell/TopCard.tsx`), and the map `Map` (role `application`, described as `map`,
+  `ui/map/MapView.tsx`).
+- **D76 UI-46, SRCH-3.** The count of the search results is announced for screen readers as
+  `1 result` or `<n> results` when it changes (`ui/search/SearchPage.tsx`); nothing is announced for
+  no result, which shows its own text.
