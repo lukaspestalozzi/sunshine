@@ -16,6 +16,8 @@
 
 ## 3. After the merge (the product owner)
 
-- [ ] 3.1 Settings, Pages, Source: "GitHub Actions". Verify: the CI run of the merge commit on
+- [x] 3.1 Settings, Pages, Source: "GitHub Actions". Verify: the CI run of the merge commit on
   `main` ends with the job `pages` green, and `https://lukaspestalozzi.github.io/sunshine/` shows
   the map screen.
+  Done 2026-12-11: CI run 48799102158 of 7b302ee, every job green, deployment `success` at
+  `https://lukaspestalozzi.github.io/sunshine/`.
