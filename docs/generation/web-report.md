@@ -305,7 +305,15 @@ cases.
 | 48689668068 | 26c257b | 1535 | PERF-10: 0.71 |
 | 48694585982 | 72e4f0d (review A fixes) | 1535 | PERF-10: 0.72 |
 | 48698398230 | 0c4e3c7 (review B fixes) | 1536 | none |
-{{CI-ROWS}}
+| 48703435946 | 1bbfff3 (corrections after the findings check) | 1536 | none |
+| 48707550963 | c807126, the final code (with B16): S1 | 1536 | none |
+| 48711087860 | 77f4475 (documents only against c807126): S2 | 1536 | none, the same 8 failures as S1 |
+{{S3-ROW}}
+
+The stability of 9.6 rests on S1 to S3: three full runs of the final code in CI's configuration,
+with the same verdict for every scenario, case and self-test in each. The two runs before them
+(0c4e3c7, 1bbfff3) gave the same verdicts on code that differed only by the corrections of the
+findings check and B16.
 
 Failures that came and went, and what became of them:
 
