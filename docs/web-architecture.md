@@ -1176,8 +1176,11 @@ self-tests, step-definition self-tests, `vite build` with its checks, `web/dist`
   large zoom levels in small windows. Reading: only while the room inside the panel is lower than
   the row, the panel scrolls as a whole, the row included (`data-unpinned`, set by the layout
   controller with `panelUnpinsRow` of `ui/layout.ts`); whenever the row fits it stays pinned, also
-  with almost no room below it (320 × 256: 3 pt to scroll, as UI-18 has it). The spec does not adopt
-  WCAG 1.4.10 (Reflow). Test: `test/unit/map/panel-unpin.test.ts`.
+  with almost no room below it, as UI-18 has it. At 320 × 256 the panel holds 60 pt inside its
+  padding: a one-line row (57 pt, `11:00`) stays pinned with 3 pt to scroll below it; a row whose
+  chips wrap to two lines (113 pt, `12:00` is wider) scrolls with the panel. The spec does not adopt
+  WCAG 1.4.10 (Reflow). Tests: `test/unit/map/panel-unpin.test.ts`; both cases measured in the
+  production build.
 - **D72 UI-50, UI-14, MAP-14, ABOUT-1 (review B13).** A first-run hint that the layout hides for
   lack of room (UI-14) is "not shown", so UI-50's "no first-run hint is shown" holds and the
   attribution button shows once the card's count from the launch has ended (5 s or the first map
