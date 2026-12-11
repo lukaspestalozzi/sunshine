@@ -96,13 +96,20 @@ browsers, and `--workers=2` (the timing scenarios `--workers=1`, as their projec
 
 - Archive with `npx openspec archive follow-spec-0-11 --yes`. Verify: `git diff --stat 0fb9b3f --
   openspec/specs` names only the specs of this change, and `git diff` shows only the edits above.
+  Done (371df23): 14 specs, 50 lines added and 36 removed; PERF-10's block moved to the end of
+  `performance/spec.md` (design 9).
 - `node tools/write-manual-checks.mjs --write`. Verify: `docs/manual-checks.md` names PERF-10's
-  manual check at 80 %, and `node tools/manual-checks-check.mjs` passes.
+  manual check at 80 %, and `node tools/manual-checks-check.mjs` passes. Done: one line changed;
+  the check passes.
 - On a fresh clone of the branch: `./scripts/verify-local.sh --no-browser`. Verify: every step
   passes, the scenario check, the rule check, the manual-checks check and the generator among
   them, except the lock (TEST-5), which fails on 0fb9b3f's change of `spec/SPEC.md` as the product
-  owner expects.
+  owner expects. Done on 371df23: 16 of 17 steps pass; the lock fails only on `spec/SPEC.md`. The
+  rule check passes with 701 requirements and 1937 scenarios (web 1545).
 - On the e2e build: the 8 scenarios of P-1 to P-3, the scenarios of step 75 and of step 136, LOC-15's
   cap scenario, and the scenarios tagged `@UI-50`, `@ABOUT-1` and `@MAP-14`; the `@PERF-10` timing
   scenario in the timing project. Verify: all pass, except the new UI-50 scenario until the app
-  change for UI-50 is merged.
+  change for UI-50 is merged. Done on 371df23 (98 functional scenarios, 2 workers): the 8 of P-1 to
+  P-3 pass; step 75 9 of 9; step 136 42 of 42 and step 137 6 of 6; LOC-15's cap 1 of 1; `@UI-50`
+  11 of 12 (the new scenario fails: `#attribution-button is not shown`, as expected before the app
+  change); `@ABOUT-1` 15 of 15; `@MAP-14` 7 of 7. `@PERF-10` (timing, 1 worker) 1 of 1.
