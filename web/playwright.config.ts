@@ -11,9 +11,11 @@
  *   worker (PERF-1).
  * - The e2e build (`dist-e2e/`, or `SUNSHINE_E2E_ROOT`) served on 127.0.0.1 at `SUNSHINE_E2E_PORT`
  *   (default 47000).
- * - The reporter test/bdd/support/reporter.ts writes the report of tools/report-format.md. A
- *   `--reporter` option on the command line replaces the reporters below, and with them the
- *   report: add `--reporter=list,./test/bdd/support/reporter.ts` to keep it.
+ * - The reporter test/bdd/support/reporter.ts writes the report of tools/report-format.md; the
+ *   reporter test/bdd/support/shard.ts deals the tests of a `--shard=i/n` run out in turn, so that
+ *   the shards take about equally long. A `--reporter` option on the command line replaces the
+ *   reporters below, and with them the report: add `--reporter=list,./test/bdd/support/reporter.ts`
+ *   to keep it (and `,./test/bdd/support/shard.ts` for the dealt shards).
  * - Browsers: the pinned builds that Playwright 1.65.1 installs (test/bdd/support/browsers.ts);
  *   run with PLAYWRIGHT_BROWSERS_PATH set to where they are installed.
  */
@@ -48,7 +50,7 @@ export default defineConfig({
   expect: { timeout: 0 },
   retries: 0,
   forbidOnly: true,
-  reporter: [['list'], ['./test/bdd/support/reporter.ts']],
+  reporter: [['list'], ['./test/bdd/support/reporter.ts'], ['./test/bdd/support/shard.ts']],
   use: { trace: 'off', screenshot: 'off', video: 'off' },
   webServer: {
     command: `node test/bdd/support/serve.mjs ${servedRoot} ${port}`,
