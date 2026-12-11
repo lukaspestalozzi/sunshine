@@ -169,13 +169,13 @@ describe('the horizon at rest (HOR-10, DOM-12)', () => {
     expect(terrain.lastHorizon().epoch).toBeGreaterThan(first.epoch);
   });
 
-  it('shows … while the camera moves, and after a zoom alone the kept state without computing', async () => {
+  it('keeps the state through a zoom about the crosshair, without computing (architecture D44)', async () => {
     const { terrain, point, moving, camera } = setup();
     terrain.lastHorizon().answer.resolve({ ground: 'known', profile: { angleDeg: 0 }, complete: true });
     await settle();
     moving.value = true;
-    expect(point.state.value).toBe('not computed');
-    expect(point.headline.value).toBe('computing');
+    expect(point.state.value).toBe('sun');
+    expect(point.headline.value).toEqual({ periods: terrain.periodsAnswer });
     camera.value = { ...INTERLAKEN, zoom: 14 };
     moving.value = false;
     expect(point.state.value).toBe('sun');

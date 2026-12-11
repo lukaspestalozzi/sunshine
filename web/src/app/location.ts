@@ -16,6 +16,7 @@
  * within that time counts as the tap finding location switched off (LOC-3, LOC-10).
  *
  * Environment-free given the ports: S is the clock port, and the browser is the geolocation port.
+ * The ages, waits and the rate are durations, on the clock's monotonic time (architecture D64).
  */
 import { batch, computed, effect, signal } from '@preact/signals';
 import type { ReadonlySignal } from '@preact/signals';
@@ -33,6 +34,7 @@ import {
   tap as tapTransition,
   takeAt,
 } from '../core/location';
+import { elapsedClock } from '../ports/clock';
 import type { Clock, TimerHandle } from '../ports/clock';
 import type { GeoErrorCode, GeoOptions, GeoPermission, GeoPosition, GeolocationPort } from '../ports/geolocation';
 import type { Probe } from '../ports/probe';
@@ -115,7 +117,8 @@ interface Current {
 }
 
 export function createLocation(deps: LocationDeps): Location {
-  const { geolocation, clock, work } = deps;
+  const { geolocation, work } = deps;
+  const clock = elapsedClock(deps.clock);
 
   const permission = signal<GeoPermission>('unknown');
   const grantedSeen = signal(false);

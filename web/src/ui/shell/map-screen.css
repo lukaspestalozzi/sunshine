@@ -118,6 +118,12 @@
 
 /* --- notices (UI-44, MAP-12) --------------------------------------------------------------------- */
 
+/* The notice's live region stays while no notice shows (UI-46), as large as the notice. */
+.map-notice-region {
+  width: fit-content;
+  max-width: 100%;
+}
+
 .map-notice {
   width: fit-content;
   max-width: 100%;
@@ -249,6 +255,11 @@
   background: var(--sun);
 }
 
+/* UI-38: the toggle clips what lies outside it, so a segment's focus ring lies inside the segment. */
+.overlay-toggle button:focus-visible {
+  outline-offset: -6px;
+}
+
 .status-card {
   width: fit-content;
   max-width: 100%;
@@ -258,6 +269,16 @@
   background: var(--paper);
   color: var(--ink);
   box-shadow: var(--floating-shadow);
+}
+
+/* While `Off` is selected the card is only its empty status region, kept for screen readers (UI-46). */
+.status-card-idle {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  pointer-events: none;
 }
 
 .overlay-legend {

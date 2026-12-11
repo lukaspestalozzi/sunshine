@@ -22,11 +22,10 @@ export function decimalText(latDeg: number, lonDeg: number): string {
 const pad2 = (n: bigint): string => n.toString().padStart(2, '0');
 
 /**
- * `46°41′10.7″ N`: rounded half away from zero to whole tenths of an arcsecond, in integer
- * arithmetic, so that 59.96″ carries into the minutes and 60′ into the degrees exactly.
+ * `46°41′10.7″ N` from a signed count of tenths of an arcsecond, in integer arithmetic, so that
+ * 59.96″ carries into the minutes and 60′ into the degrees exactly.
  */
-function dmsPart(value: number, positive: string, negative: string): string {
-  const tenths = roundRatio(value, 36_000n, 1n, 'half away from zero');
+function dmsPart(tenths: bigint, positive: string, negative: string): string {
   const abs = tenths < 0n ? -tenths : tenths;
   const degrees = abs / 36_000n;
   const minutes = (abs % 36_000n) / 600n;
@@ -35,9 +34,22 @@ function dmsPart(value: number, positive: string, negative: string): string {
   return `${text} ${tenths < 0n ? negative : positive}`;
 }
 
+/** Degrees rounded half away from zero to whole tenths of an arcsecond (MAP-10). */
+export function dmsTenths(valueDeg: number): bigint {
+  return roundRatio(valueDeg, 36_000n, 1n, 'half away from zero');
+}
+
+/**
+ * `Degrees, minutes, seconds` from latitude and longitude in signed tenths of an arcsecond: for
+ * values that are already rounded, such as typed seconds (SRCH-25).
+ */
+export function dmsTextOfTenths(latTenths: bigint, lonTenths: bigint): string {
+  return `${dmsPart(latTenths, 'N', 'S')}, ${dmsPart(lonTenths, 'E', 'W')}`;
+}
+
 /** `Degrees, minutes, seconds`: `46°41′10.7″ N, 7°51′47.5″ E` (MAP-10, REF-77). */
 export function dmsText(latDeg: number, lonDeg: number): string {
-  return `${dmsPart(latDeg, 'N', 'S')}, ${dmsPart(lonDeg, 'E', 'W')}`;
+  return dmsTextOfTenths(dmsTenths(latDeg), dmsTenths(lonDeg));
 }
 
 /**

@@ -6,6 +6,7 @@
  */
 import { computed } from '@preact/signals';
 import type { ReadonlySignal } from '@preact/signals';
+import { wrapLongitude } from '../core/geo';
 import type { SunEvents, SunPosition } from '../core/sun';
 import { apparentElevationDeg, sunEvents, sunPosition, upperEdgeDeg } from '../core/sun';
 import type { DayWindow, Instant } from '../core/time';
@@ -30,11 +31,6 @@ export interface SunDeps {
   readonly day: ReadonlySignal<DayWindow>;
   /** STEPS.md step 202: a synthetic sun of the tests; production: none. */
   readonly override: SunOverride;
-}
-
-/** A longitude within −180° to 180° (the camera's is continuous across the 180° meridian). */
-export function wrapLongitude(lon: number): number {
-  return lon >= -180 && lon < 180 ? lon : ((((lon + 180) % 360) + 360) % 360) - 180;
 }
 
 export function createSunState(deps: SunDeps): SunState {

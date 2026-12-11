@@ -41,8 +41,11 @@ built file. The build fails when one of these checks fails:
 - No page loads a script, style, font or icon from another origin (WEB-6).
 - No page sets a referrer policy (NET-2).
 - The production build holds no code of the test seam.
+- The build holds `third-party-licenses.txt`, the licence notices of every bundled package and of
+  libwebp.
 
-`web/dist/` is the whole website, about 560 kB. It holds `index.html`, `robots.txt` and `assets/`
+`web/dist/` is the whole website, about 560 kB. It holds `index.html`, `robots.txt`,
+`third-party-licenses.txt` and `assets/`
 with the script, the engine worker, the WebP decoder (`.wasm`), the style sheet and the fonts. The
 build takes less than a second.
 
@@ -61,8 +64,10 @@ of the same commit.
 world of the tests replaces the browser's clock, network, storage and location. Only the tests use
 it, so never publish it. Its check fails when the test seam is missing.
 
-The version line of the About section shows `Sunshine <version>`, with the version of
-`web/package.json` (now `0.0.0`).
+The version line of the About section shows `Sunshine <version>+<commit>`, for example
+`Sunshine 0.2.0+83d240b`. The version comes from `web/package.json`, and the commit is the commit of
+the checkout that was built. So two builds of different commits show different lines. A build
+outside a git checkout shows the version alone.
 
 ## Open the website
 
@@ -79,8 +84,13 @@ With each of them, the website opened in Chromium 159 without an error. It showe
 with its map and computed the sun periods at its start view. To run the app from the source
 instead, run `npx vite` in `web/` and open `http://localhost:5173/`.
 
-- The website also runs from a sub-folder of a host, such as `https://example.org/sunshine/`. A
-  test served the artifact at `/sunshine-web-static/`.
+- Publish the website at the root of a host, for example on its own subdomain such as
+  `https://sunshine.example.org/`. WEB-2 requires the site's root to serve `robots.txt`, and
+  crawlers read `robots.txt` only at the root of a host. The website also runs from a sub-folder,
+  such as `https://example.org/sunshine/` (a test served the artifact at `/sunshine-web-static/`).
+  But then the `robots.txt` in that folder has no effect. Copy it to the root of the host, so that
+  `https://example.org/robots.txt` is `User-agent: *` followed by `Disallow: /`. This keeps
+  crawlers off the whole host. Publishing on a real host was not tested.
 - A `file://` address does not work. The browser blocks the scripts of a page that it opens from a
   file (tested).
 - Browsers give geolocation and the screen wake lock only to secure pages. These are `https://`
@@ -93,11 +103,22 @@ instead, run `npx vite` in `web/` and open `http://localhost:5173/`.
   `text/javascript` and `application/wasm`. The Content-Security-Policy is a `<meta>` element in
   `index.html`. It allows connections only to the site itself and to the three servers. If the
   host also sends a Content-Security-Policy header, the browser applies both, so the header must
-  allow at least the same. Publishing on a real host was not tested.
+  allow at least the same. A `<meta>` element cannot set `frame-ancestors`. If the host lets you
+  set headers, send `Content-Security-Policy: frame-ancestors 'none'`, so that no other site can
+  show the website in a frame. This header restricts nothing else. Publishing on a real host was not
+  tested.
 - To open the website on the Android phone for the manual checks, publish it. Another way: connect
   the phone by USB, open `chrome://inspect` in Chrome on the laptop and use Port forwarding. Chrome
   on the phone then opens the local server of the laptop as `http://localhost:<port>`, which counts
   as a secure page. This was not tested.
+
+## Known limitations
+
+- Safari on iPhone and iPad in Lockdown Mode turns off WebAssembly. The website decodes the
+  elevation tiles with WebAssembly, so there every elevation result is unknown: `Altitude unknown`,
+  `Sunshine unknown` and an unknown overlay. The website does not say why. To use it on such a
+  device, exclude the website's host from Lockdown Mode in Safari's settings for the site. This was
+  not tested here.
 
 ## Run the tests locally
 
@@ -182,6 +203,7 @@ Run them in `web/`. The browser tests need the e2e build first: `npm run build:e
 | `test:scenarios` | `bdd:gen`, then every `@web` scenario that is not `@timing` (Playwright project `functional`) | `test-results/scenarios/functional-<shard>.json`, `test-results/scenarios-report.json` |
 | `test:timing` | `bdd:gen`, then the `@timing` scenarios, one at a time (project `timing`, PERF-1) | `test-results/scenarios/timing-all.json`, `test-results/scenarios-report.json` |
 | `test:ref60` | The check that the headline of the app shows REF-60 at Interlaken on 2025-12-21 (spec 9.6). It is no scenario, so it is not in the report. | `test-results/ref60-headline.png`, `test-results/ref60-headline.txt` |
+| `test:mutation` | Stryker on `src/core/` with the unit tests (`MUTATE_DIR=<folder>` for one folder). It rewrites the sources in place, so run it only in a throw-away clone; `scripts/mutation-by-folder.sh` runs the calculation folders one after the other. Neither CI nor the local check script runs it. | `reports/mutation/` |
 | `test:scenarios:list` | The list of the scenarios from Playwright, for `node tools/scenario-check.mjs --platform web --list build/playwright-list.json build/features` (run from the root). Neither CI nor the local check script runs it. | `../build/playwright-list.json` |
 
 The checks of `tools/` need only Node, and they run from the repository root. Examples are

@@ -298,3 +298,23 @@ export function computeLayout(input: LayoutInput): Layout {
     topBottom: y,
   };
 }
+
+/**
+ * WEB-11, UI-38: how much of the map's bottom the docked compact panel covers, in whole pt, so that
+ * the focused map's ring runs above the panel's top and shows on all four sides. The wide layout's
+ * panel floats in its column and leaves the map's bottom edge visible.
+ */
+export function mapCoveredBottom(kind: LayoutKind, mapBottom: number, panelTop: number): number {
+  return kind === 'compact' ? Math.max(0, Math.ceil(mapBottom - panelTop)) : 0;
+}
+
+/**
+ * C2 (UI-18 against UI-14 and UI-47): whether the panel's date/time row scrolls with the rest of the
+ * panel. Only when the room inside the panel is lower than the row itself: then the row cannot stay
+ * pinned without being cut off, and the three rules cannot all hold. Whenever the row fits, it stays
+ * pinned (UI-18), however little room is left below it. Half a pixel absorbs the fractional sizes
+ * of the layout.
+ */
+export function panelUnpinsRow(contentRoom: number, rowHeight: number): boolean {
+  return contentRoom + 0.5 < rowHeight;
+}

@@ -56,11 +56,13 @@ const rpc: DemTileSource = async (key, signal) => {
 let loads: BusyTime | null = null;
 let firstReads: Map<string, 'source' | 'cache' | 'shared'> | null = null;
 
-const decoding = decodingSource(rpc, packagedWebpDecoder(UNTRACKED_WORK, 'decode'));
+const decoder = packagedWebpDecoder(UNTRACKED_WORK, 'decode');
 const timedSource: DecodedTileSource = async (key, signal) => {
   const end = loads?.begin();
+  // The job that asks for the tile is told of an undecodable file, also if it ends meanwhile.
+  const ctx = running;
   try {
-    return await decoding(key, signal);
+    return await decodingSource(rpc, decoder, (k) => ctx?.undecodable?.(k))(key, signal);
   } finally {
     end?.();
   }

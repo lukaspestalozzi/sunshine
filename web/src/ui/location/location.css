@@ -22,31 +22,37 @@
   }
 }
 
-/* LOC-11, UI-34: placed from the map's centre by a transform; drawn under the crosshair (UI-11). */
-.position-accuracy,
-.position-dot {
+/* LOC-11, UI-34: the accuracy circle in a layer of the map's size that clips it (D37); the dot
+   placed from the map's centre by a transform; both drawn under the crosshair (UI-11). */
+.position-accuracy-layer {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  border-radius: 50%;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
   pointer-events: none;
 }
 
 .position-accuracy {
-  background: #d42a201f;
-  border: 1px solid #d42a2066;
+  fill: #d42a201f;
+  stroke: #d42a2066;
 }
 
 .position-accuracy[data-fresh='old'] {
-  background: #8a949e1f;
-  border-color: #8a949e66;
+  fill: #8a949e1f;
+  stroke: #8a949e66;
 }
 
 .position-dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
   width: 20px;
   height: 20px;
+  border-radius: 50%;
   background: var(--here);
   border: 3px solid var(--paper);
+  pointer-events: none;
 }
 
 .position-dot[data-fresh='old'] {

@@ -5,7 +5,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { Flexible, LayoutInput } from '../../../src/ui/layout';
-import { computeLayout, layoutKind } from '../../../src/ui/layout';
+import { computeLayout, layoutKind, mapCoveredBottom } from '../../../src/ui/layout';
 
 const PHONE = { top: 24, bottom: 34, left: 0, right: 0 };
 const NONE = { top: 0, bottom: 0, left: 0, right: 0 };
@@ -144,5 +144,16 @@ describe('UI-17 wide layout', () => {
     expect(l.kind).toBe('wide');
     expect(l.columns.left.width).toBe(350 - 40);
     expect(l.columns.right.x + l.columns.right.width).toBe(692);
+  });
+});
+
+describe("WEB-11 the focused map's ring", () => {
+  it('runs above the docked panel in the compact layout and along the window in the wide one', () => {
+    // 400 × 850, the panel from y 574: the ring's bottom edge is at y 574.
+    expect(mapCoveredBottom('compact', 850, 574)).toBe(276);
+    // A panel top between pixels: the ring stays wholly above it.
+    expect(mapCoveredBottom('compact', 850, 573.6)).toBe(277);
+    expect(mapCoveredBottom('wide', 800, 572)).toBe(0);
+    expect(mapCoveredBottom('compact', 850, 900)).toBe(0);
   });
 });

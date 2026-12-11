@@ -149,9 +149,16 @@ Map
 - **D18** The attribution card is expanded at every launch. It collapses after 5 s, at the first
   map gesture or tap, or at `Got it`, also while the first-run hint shows. With `Sun & shade`
   selected, the card shows if it is still expanded, and else the attribution button shows.
-- **D44** While the map moves (a drag, fling, zoom or animation, also a zoom about the crosshair),
-  the state badge and the headline show `…` and the sun line is dotted. At rest at a place whose
-  profile the app keeps, the values show again at once.
+- **D69** The overlay toggle is one stop of the Tab key. The arrow keys move to the other segment
+  and select it.
+- **D44** As soon as the crosshair moves (a drag, fling, zoom or animation that moves the centre),
+  the state badge and the headline show `…` and the sun line is dotted. A zoom about the crosshair
+  keeps them. At rest at a place whose profile the app keeps, the values show again at once.
+- **D71** When the first-run hint or the attribution card goes away while it has the keyboard
+  focus (after `Got it`, or at the end of the card's 5 s), the focus goes to the attribution button.
+  The 5 s run also while the focus or the mouse pointer is in the card.
+- **D72** When the first-run hint is hidden for lack of room, the attribution button shows once the
+  attribution card's 5 s from the launch have ended.
 
 Time
 
@@ -168,6 +175,14 @@ Time
 - **D50** `Now` has 10 pt rounded corners, not a pill shape.
 - **D12** A date that the time zone skips entirely (such as 2011-12-30 in Pacific/Apia) has no
   steps, and it can never become the selected date.
+- **D58** While the map moves, the strip and its progress stay as they were at the last rest. A new
+  date during the move shows night at once and every other step as not computed, with `0 %` while
+  `Sun & shade` is the source.
+- **D59** In the clock dialog, `OK` with the hour and minute the dialog opened with keeps the
+  selected time, also when typed as `2:30` for `02:30`. A text that is no time shows the inline
+  error `Enter a time from 00:00 to 23:59.` under the field.
+- **D62** On the focused tape, Up and Page Up act as `Later`, Down and Page Down as `Earlier`, like
+  Right and Left.
 
 Sun panel
 
@@ -189,6 +204,7 @@ Sun panel
 - **D55** Every `Sun & shade` job runs on worker B, the step of the selected time first. It never
   waits for the crosshair's horizon on worker F. So the night step of the selected time shows at
   once, also while terrain is still loading.
+- **D57** The legend's swatches have square corners, not 4 pt rounded ones.
 - **D51** Once the step of the selected time shows, the rest of the day follows in this order. The
   night steps come first, nearest the selected time first. Then the other steps follow, nearest
   the selected time first. Of two steps that are equally near, the later one comes first.
@@ -207,7 +223,7 @@ Location
   next tap asks the browser again and waits up to 500 ms.
 - **D36** A location notice stays 10 s, unless another notice replaces it.
 - **D37** The position dot is 20 pt: a disc of 14 pt in a 3 pt Paper ring. The accuracy circle is
-  filled at 12 % and has a 1 pt outline at 40 %.
+  filled at 12 % and has a 1 pt outline at 40 %. It is an SVG circle that the map clips.
 - **D38** The website asks the browser for its last known position each time the map shows with
   access granted. It draws that position as old and never puts it in place of a newer position.
 - **D39** When the browser reports a change of the permission, the change applies at once.
@@ -234,11 +250,21 @@ Search
 
 Settings and pages
 
+- **D65** When the browser does not open the storage of saved places within 3 s, the website works
+  as if the browser refused storage: the search shows no saved places, and `Clear saved places`
+  shows `Saved places cleared`.
 - **D31** In a choice dialog, a tap applies at once. With the keyboard, the arrow keys move the
   mark, and Enter or Space applies.
 - **D33** The switches on the Settings page have a touch box of 56 × 48 pt. When a control at the
   edge of a scrolling page gets the focus, the page scrolls it into view with 24 pt to spare, so
   that its focus ring shows.
+- **D60** The browser's forward button opens no page again. After a reload on a page, the browser's
+  back button on the map screen leaves the website at once, without stopping at entries of the
+  earlier page load.
+- **D61** A page that opens takes the keyboard focus on its title. The Search page focuses its
+  field. When a page closes, the focus goes back to the control that opened it.
+- **D63** The About section's version line is `Sunshine <version>+<commit>`, such as
+  `Sunshine 0.2.0+83d240b`: the version of the website and the commit it was built from.
 
 Debug box
 
@@ -264,16 +290,32 @@ Network and storage
 
 - **D5** The website keeps the elevation tile files of a page load in memory only. It stores no
   tiles. After a reload it requests them again, and the browser's HTTP cache may answer.
+- **D4** The website decodes the elevation tiles with WebAssembly, not with a canvas, which some
+  browsers' fingerprinting protection alters. Where a browser turns WebAssembly off, as Safari does
+  in iOS Lockdown Mode, every elevation result is unknown.
+- **D73** The notice `Loading slowed to spare the free map servers.` shows only while the start
+  windows of WEB-22 hold requests back. The limit of NET-5 on requests in progress and a server's
+  pause never show it.
 
-These two are readings of a gap and of a conflict until the product owner decides them (PROJ-6,
-PROJ-2). They are not delegated details.
+Names for screen readers
 
-- **G1** The notice `Loading slowed to spare the free map servers.` shows only while the start
-  windows of WEB-22 hold requests back. The limit of NET-5 on requests in progress never shows it.
+- **D74** The date dialog is named `Choose the date` and its field `Date`. The clock dialog is named
+  `Choose the time` and its field `Time, 24-hour clock, HH:MM`.
+- **D75** The search results list is named `Results`, the first-run hint `First-run hint`, and the
+  map `Map`.
+- **D76** The number of search results is announced as `1 result` or `<n> results` when it changes.
+
+These are readings of a contradiction and of a conflict until the product owner decides them
+(PROJ-6, PROJ-2). They are not delegated details.
+
+- **C2** When the information panel is lower than its date and time row (for example at 400 %
+  zoom in a low window), the whole panel scrolls, the date and time row included. Whenever the row
+  fits, it stays at the top of the panel.
 - **C1** When two positions come within one second, the website draws the second one 1 s later
   (LOC-15). Two scenarios expect it at once, and they fail.
 
-A user cannot see D3, D4, D9, D11, D17, D20, D21, D56 and G3, so they are not listed.
+A user cannot see D3, D9, D11, D17, D20, D21, D56, D64, D66, D67, D68, D70 and G3, so they are not
+listed.
 
 ## Android
 

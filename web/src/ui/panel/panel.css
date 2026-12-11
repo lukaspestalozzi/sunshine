@@ -42,12 +42,25 @@
 .panel-body {
   flex: 1 1 auto;
   min-height: 0;
-  /* The scrolling box clips at its padding: 8 pt to each side keep the focus rings of the tape and
-     the full-width controls in view (UI-38), with the content where it was. */
-  margin: 0 -8px;
-  padding: 0 8px;
+  /* The scrolling box clips at its padding: 8 pt to each side and below keep the focus rings of the
+     tape, the full-width controls and the details toggle at the bottom in view (UI-38), with the
+     content where it was; the panel's own bottom padding takes the 8 pt below. */
+  margin: 0 -8px -8px;
+  padding: 0 8px 8px;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* C2: a panel lower than its date/time row scrolls as a whole, the row included, so that no text of
+   it is cut off (ui/shell/layout-controller.ts sets the attribute). */
+.sun-panel[data-unpinned] {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.sun-panel[data-unpinned] .panel-body {
+  flex: none;
+  overflow: visible;
 }
 
 /* --- date/time row (TIME-3, UI-18) -------------------------------------------------------------------- */
@@ -174,8 +187,12 @@
   overflow-wrap: anywhere;
 }
 
+/* UI-18: a period moves to the next line whole; one wider than the line breaks within it, at its dash
+   or anywhere, and is never cut off (review B9). */
 .nobreak {
-  white-space: nowrap;
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 /* --- time tape (UI-19) ------------------------------------------------------------------------------------ */
@@ -223,6 +240,13 @@
   appearance: none;
 }
 
+/* The field's value is for screen readers only: focusing it selects its text, which would paint a
+   selection highlight over the tape. */
+.tape-control::selection {
+  background: transparent;
+  color: transparent;
+}
+
 /* The needle: Ink over the strip and the ticks, not over the labels, a Sun marker at its top. */
 .tape-needle {
   position: absolute;
@@ -255,6 +279,8 @@
 }
 
 .details-toggle {
+  /* Focused at the scroller's edge, it scrolls into view with its focus ring (UI-38). */
+  scroll-margin: 8px;
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -339,6 +365,15 @@
 
 .dialog-field[aria-invalid='true'] {
   border-color: var(--ink);
+}
+
+/* UI-43: the inline error under the clock dialog's field (D59), a notice's size (D32) in Ink. */
+.dialog-error {
+  max-width: 18rem;
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.5rem;
+  color: var(--ink);
 }
 
 .dialog-actions {

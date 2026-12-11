@@ -10,14 +10,24 @@
  * and its measure). The panel slot is a flex column whose `max-height` is the panel's room; the
  * panel (`#sun-panel`) shrinks into it and scrolls its own content below its pinned first child.
  *
- * It runs again at once after any change of the floating elements' DOM (a mutation observer: within
- * the same task as the render), at a resize of the window and of the elements (on a task of its
- * own, holding a work token, so that a size change made here never re-enters a resize observer's
- * delivery), and when fonts finish loading.
+ * It runs again at once after an element of a slot comes or goes or changes its class or `hidden`
+ * (a mutation observer: within the same task as the render), at a resize of the window and of the
+ * elements (on a task of its own, holding a work token, so that a size change made here never
+ * re-enters a resize observer's delivery), and when fonts finish loading. A change of text or of
+ * another attribute (the coordinates at every frame of a pan, the strip's steps) lays out nothing by
+ * itself: when it changes a size, the resize observer sees it (review B17).
+ *
+ * Two parts of slots hold an element that may be empty: the notice slot holds the notice's live
+ * region, with the notice inside it while one shows; the status slot holds the status card, marked
+ * `data-idle` while it is only its empty live region (UI-46). Neither counts as an element then.
+ *
+ * When the room inside the panel is lower than its date/time row, the row scrolls with the rest
+ * (`data-unpinned` on the panel), so that no text of it is cut off (architecture C2,
+ * `panelUnpinsRow`).
  */
 import type { Work } from '../../ports/work';
 import type { Flexible, Layout, Place } from '../layout';
-import { GAP, columns, computeLayout } from '../layout';
+import { GAP, columns, computeLayout, mapCoveredBottom, panelUnpinsRow } from '../layout';
 
 export interface LayoutSlots {
   readonly screen: HTMLElement;
@@ -37,6 +47,12 @@ function slot(floating: HTMLElement, name: SlotName): HTMLElement | null {
 function content(el: HTMLElement | null): HTMLElement | null {
   const child = el?.firstElementChild;
   return child instanceof HTMLElement ? child : null;
+}
+
+/** The element a slot shows: none while its content is an idle placeholder (`data-idle`). */
+function shown(el: HTMLElement | null): HTMLElement | null {
+  const c = content(el);
+  return c === null || c.dataset.idle !== undefined ? null : c;
 }
 
 /** The height of an element with every scrolling part of it unrolled. */
@@ -76,6 +92,12 @@ export function oneLineHeight(el: HTMLElement): number {
   return Math.min(natural, Math.ceil(lineBottom - box.top + el.scrollTop + bottomInset));
 }
 
+/** The vertical padding of an element. */
+function paddingOf(el: HTMLElement): number {
+  const style = getComputedStyle(el);
+  return (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
+}
+
 export class LayoutController {
   private readonly mutations: MutationObserver;
   private readonly resizes: ResizeObserver;
@@ -90,9 +112,16 @@ export class LayoutController {
   constructor(
     private readonly slots: LayoutSlots,
     private readonly work: Work,
+    /** D72: told whether the first-run hint has room, at each layout while the top card holds it. */
+    private readonly onHintRoom?: (hasRoom: boolean) => void,
   ) {
     this.mutations = new MutationObserver(() => this.update());
-    this.mutations.observe(slots.floating, { subtree: true, childList: true, characterData: true, attributes: true });
+    this.mutations.observe(slots.floating, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['class', 'hidden'],
+    });
     // The e2e build sets the insets as inline custom properties of the root (step 44).
     this.mutations.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
     this.resizes = new ResizeObserver(() => this.schedule());
@@ -180,7 +209,7 @@ export class LayoutController {
     this.observe([row1, toggle, status, notice, card, debug, panel]);
 
     const flexible = (s: HTMLElement): Flexible | null => {
-      const c = content(s);
+      const c = shown(s);
       return c === null ? null : { natural: naturalHeight(c), min: oneLineHeight(c) };
     };
     const sunPanel = panel.querySelector<HTMLElement>(':scope > [data-testid="sun-panel"]');
@@ -194,7 +223,8 @@ export class LayoutController {
             pinned.getBoundingClientRect().bottom - sunPanel.getBoundingClientRect().top + PANEL_MIN_CONTENT,
           );
 
-    const noticeContent = content(notice);
+    // The notice inside its live region, while one shows.
+    const noticeContent = content(content(notice));
     const layout = computeLayout({
       w,
       h,
@@ -215,6 +245,8 @@ export class LayoutController {
     this.place(status, layout.status);
     this.place(card, layout.card);
     this.place(debug, layout.debug);
+    const top = content(card);
+    if (top?.dataset.testid === 'first-run-hint') this.onHintRoom?.(layout.card?.shown ?? true);
 
     const p = layout.panel;
     this.write(panel, {
@@ -223,6 +255,15 @@ export class LayoutController {
       bottom: `${p.bottom}px`,
       maxHeight: `${p.maxHeight}px`,
     });
+    if (sunPanel !== null && pinned instanceof HTMLElement) {
+      // C2: the room inside the panel, as its own frame (border and padding) leaves it.
+      const frame = sunPanel.getBoundingClientRect().height - sunPanel.clientHeight + paddingOf(sunPanel);
+      const unpin = panelUnpinsRow(p.maxHeight - frame, pinned.getBoundingClientRect().height);
+      if (unpin !== (sunPanel.dataset.unpinned !== undefined)) {
+        if (unpin) sunPanel.dataset.unpinned = '';
+        else delete sunPanel.dataset.unpinned;
+      }
+    }
     const buttons = panel.querySelector<HTMLElement>(':scope > .buttons-row');
     const transient = panel.querySelector<HTMLElement>(':scope > .transient-notices');
     if (cols.kind === 'wide') {
@@ -235,16 +276,24 @@ export class LayoutController {
       if (buttons !== null) this.write(buttons, { right: '', left: '' });
       if (transient !== null) this.write(transient, { left: '', width: '' });
     }
+    // WEB-11, UI-38: the focused map's ring runs around the part of the map that the docked panel
+    // leaves visible (map.css), so that it shows on all four sides.
+    const covered = mapCoveredBottom(cols.kind, box.bottom, sunPanel?.getBoundingClientRect().top ?? box.bottom);
+    const value = `${covered}px`;
+    if (screen.style.getPropertyValue('--map-covered-bottom') !== value) {
+      screen.style.setProperty('--map-covered-bottom', value);
+    }
   }
 
   private place(s: HTMLElement, place: Place | null): void {
+    // A slot the layout gives no place (nothing shown in it, or idle content) rests at the corner.
     if (place === null) {
       this.write(s, { left: '0px', top: '0px' });
       this.hide(s, false);
       return;
     }
     this.write(s, { left: `${place.x}px`, top: `${place.y}px`, width: `${place.width}px` });
-    const c = content(s);
+    const c = shown(s);
     if (c !== null && (s.dataset.slot === 'status' || s.dataset.slot === 'card' || s.dataset.slot === 'debug')) {
       this.write(c, { maxHeight: place.cut && place.shown ? `${place.height}px` : '' });
     }

@@ -15,6 +15,16 @@ export interface LatLon {
   readonly lon: number;
 }
 
+/**
+ * A longitude within [−180°, 180°) (DOM-1), for a camera whose longitude runs on across the 180°
+ * meridian (MAP-1). One within the range is returned unchanged: the arithmetic would move it by a
+ * rounding error (7.86325 → 7.863249999999994), and a coordinate text rounds the decimal it gets
+ * (DOM-33).
+ */
+export function wrapLongitude(lon: number): number {
+  return lon >= -180 && lon < 180 ? lon : ((((lon + 180) % 360) + 360) % 360) - 180;
+}
+
 /** The great-circle distance in metres, by the haversine formula (DOM-3, SRCH-15, REF-80). */
 export function distanceM(a: LatLon, b: LatLon): number {
   const dLat = (b.lat - a.lat) * DEG;

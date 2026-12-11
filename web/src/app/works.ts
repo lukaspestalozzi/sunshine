@@ -12,6 +12,7 @@
 import { ElevationService, decodingSource } from '../core/elevation/elevation';
 import type { WebpDecoder } from '../core/ports/webp-decoder';
 import { sunEvents, sunPosition } from '../core/sun';
+import { wrapLongitude } from '../core/geo';
 import { sunPeriods } from '../core/sunshine/periods';
 import { dateAt, dayWindow } from '../core/time';
 import type { WorkMeasurement, WorkRequest } from '../e2e/test-api';
@@ -21,7 +22,6 @@ import { overlayWork } from '../services/overlay/works';
 import type { NetworkService } from '../services/net/network';
 import { createDemBytes } from '../services/tiles/dem-bytes';
 import { ALTITUDE_ZOOM } from './terrain';
-import { wrapLongitude } from './sun';
 
 export interface WorksDeps {
   readonly network: Pick<NetworkService, 'request'>;
