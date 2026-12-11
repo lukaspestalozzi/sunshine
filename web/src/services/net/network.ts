@@ -12,7 +12,7 @@
  *   or when its answer is not complete in time (Photon), on S.
  * - Windows, pauses and the times given to the callers (`sentAt`) are on the monotonic clock
  *   (`elapsedClock`), so that setting the device's clock neither holds requests back nor shortens a
- *   pause (architecture D57); only a `Retry-After` date is read against the wall clock.
+ *   pause (architecture D58); only a `Retry-After` date is read against the wall clock.
  * - A request whose signal aborts while it waits is dropped unsent; while in progress, it is
  *   cancelled. Waiting requests start by priority (higher first), then in the order asked.
  * - MAP-12: `slowed()` is true while a start window has held a needed request back for 2 s or

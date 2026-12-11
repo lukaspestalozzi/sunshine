@@ -7,7 +7,7 @@
  * path `id`, the normalized text and the rounded crosshair). Failures never reach the caller as
  * exceptions: refused storage (private browsing, blocked site data) reads as empty and saves
  * nothing, so that the search works without saved data (WEB-10). Given a clock, a database that
- * does not open within OPEN_TIMEOUT_MS counts as refused too (review B11, architecture D58).
+ * does not open within OPEN_TIMEOUT_MS counts as refused too (review B11, architecture D59).
  */
 import type { Clock, TimerHandle } from './clock';
 import type { PlacesStore, SavedAnswer, SavedPlace, SavedSearchData } from './storage';
@@ -25,7 +25,7 @@ interface AnswerRecord extends SavedAnswer {
 
 const EMPTY: SavedSearchData = Object.freeze({ places: [], answers: [] });
 
-/** D58: a browser that has not opened the database after this long refuses storage (WEB-10, SRCH-29). */
+/** D59: a browser that has not opened the database after this long refuses storage (WEB-10, SRCH-29). */
 export const OPEN_TIMEOUT_MS = 3000;
 
 /** Opening failed in a way that means the browser refuses storage for the site. */

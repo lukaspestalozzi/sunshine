@@ -1,5 +1,5 @@
 /**
- * Review B10 (WEB-22, NET-10, NET-11, LOC-12; architecture D57): the windows, pauses, back-offs and
+ * Review B10 (WEB-22, NET-10, NET-11, LOC-12; architecture D58): the windows, pauses, back-offs and
  * ages of a page load run on the clock's monotonic time, so that setting the device's clock neither
  * holds requests back nor shortens a server's pause. The device's clock is the simulated clock plus
  * an offset that the tests change; the monotonic time is the simulated clock itself.

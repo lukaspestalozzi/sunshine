@@ -76,7 +76,7 @@ src/services/    main thread, environment-free given Ports (unit-tested in Node 
   tiles/         dem-bytes (DemTileSource for main and workers: in-flight sharing NET-4, held bytes, 404 records,
                  NET-10 failure memory per need epoch), map-tiles (needed set, back-off NET-10, MAP-11),
                  webp-decoder (the package's libwebp, its wasm a file of the site, decoding held as work;
-                 a failed load of the module is not kept, D59)
+                 a failed load of the module is not kept, D60)
   workers/       host (one engine worker: jobs by priority, cancellation, tile RPC; F and B are two hosts),
                  engine.worker.ts (the engine on RPC tiles; job `horizon`, with HOR-5's early stop for the
                  app's own sun and without it while a test sun is active), jobs (the job kinds and
@@ -191,7 +191,7 @@ are opaque), no resampling (the tile's own 512 px). Only the loading differs by 
 in the browser the page and each worker load `webp_dec.wasm` (a file of the site, emitted beside the
 scripts) through the package's own loader, each once (the browser's HTTP cache usually answers all
 but the first; an earlier text here said the page compiled it once for the workers, which no code
-does); a load that failed is not kept, so the next tile loads the module again (D59); Node compiles
+does); a load that failed is not kept, so the next tile loads the module again (D60); Node compiles
 `readFileSync(require.resolve(...))` (`test/support/webp-node.ts`).
 RGBA → heights in `core/elevation/terrarium.ts`: exact colour values, alpha ignored, undecodable
 when not 512 × 512 or any height outside −1000 … 15 383.5 m (ELEV-2).
@@ -311,7 +311,7 @@ the app is identical in both builds.
 ```ts
 export interface Ports {
   readonly mode: 'app' | 'works';        // `works`: only the timing works run (e2e, STEPS 6.16)
-  readonly clock: Clock;                 // S: now(): epoch ms; monotonic?() (D57); setTimeout(fn, ms); clearTimeout(h)
+  readonly clock: Clock;                 // S: now(): epoch ms; monotonic?() (D58); setTimeout(fn, ms); clearTimeout(h)
   readonly work: Work;                   // begin(label) → end(); track(label, promise)
   readonly transport: HttpTransport;     // send(req, signal) → { status, headers, body stream } | TransportError
   readonly connectivity: Connectivity;   // online(): boolean; onChange(cb)  (DOM-29)
@@ -330,7 +330,7 @@ export interface Ports {
 
 | Seam (STEPS 4.6 item 5) | Production | e2e build |
 | --- | --- | --- |
-| S | `Date.now`, `setTimeout`; for durations the page's start plus `performance.now` (D57) | `SimClock`: S stands still; a heap of timers by (due, seq); it never moves back, so it is its own monotonic clock |
+| S | `Date.now`, `setTimeout`; for durations the page's start plus `performance.now` (D58) | `SimClock`: S stands still; a heap of timers by (due, seq); it never moves back, so it is its own monotonic clock |
 | Network, terrain | `fetch(url, FETCH_INIT)`, streamed body | `SimServers` in the page: rules of 6.2 on S, the browser's HTTP cache on S, request log, places; tile bodies from the definitions through the binding `__sunshineTileBody` (§5: synthetic tiles encoded as lossless WebP, pinned files of `spec/testdata/`) |
 | Horizon profiles, sun | none | `horizonOverride` from the world (within 0.00015°, STEPS 4.3); the synthetic sun of step 202 |
 | Location, permissions | `navigator.geolocation`, `navigator.permissions` | `SimGeolocation`: access, switch, positions, last known, prompt state |
@@ -459,7 +459,7 @@ move pauses B (no tile requests while moving) and rest on the same area resumes 
 increments on rest at another location/area and on "the network returns"; `dem-bytes` refuses to
 re-request a tile that failed for the same purpose and epoch (NET-10, ELEV-11). A worker that finds
 a file undecodable tells its host (`undecodable`, with the job's need), and `dem-bytes` drops the
-file (D59). Leaving the app
+file (D60). Leaving the app
 (page hidden) neither stops nor discards anything; browsers may slow it (WEB-8).
 
 **Overlay pictures on the main thread.** A shown step's picture (`core/overlay/image.ts`) is made
@@ -753,7 +753,7 @@ self-tests, step-definition self-tests, `vite build` with its checks, `web/dist`
 | Modelled wire headers (NET-2) diverge from Chromium | the transport model self-test of §4 |
 | Gesture recognition on real-time timestamps | the input contract of §5; recogniser unit tests |
 | PERF-10's CI ratio (C.3: 43–63 % against 70 %) | reuse computes only uncovered lines; interleaved repetitions in the timing job |
-| Memory (PERF-19): two decoded caches + bytes + kept days ≈ 200 MiB worst case | fixed budgets per cache (D60, D63); manual check |
+| Memory (PERF-19): two decoded caches + bytes + kept days ≈ 200 MiB worst case | fixed budgets per cache (D61, D64); manual check |
 | libwebp 1.1.0 (CVE-2023-4863) | WASM sandbox, single trusted host, range check; rebuild later |
 
 **Order** (rows of `docs/roadmap.md`; each step ends testable):
@@ -1047,7 +1047,7 @@ self-tests, step-definition self-tests, `vite build` with its checks, `web/dist`
   unknown when every tile fails. Reading: the injected profile replaces the tracing; its ground is
   the altitude's (zoom 12, which the altitude reads anyway), so HOR-8 still applies and no tile is
   read for that horizon. Test: `test/unit/app/terrain.test.ts` "takes an injected profile".
-- **D57 WEB-22, NET-10, NET-11, LOC-12 (review B10).** The windows of WEB-22, the pauses of NET-11,
+- **D58 WEB-22, NET-10, NET-11, LOC-12 (review B10).** The windows of WEB-22, the pauses of NET-11,
   the back-offs of NET-10 and the ages of positions (D10) run on a monotonic clock: in production
   the page's start on the device's clock plus `performance.now()` (`Clock.monotonic`,
   `elapsedClock` in `ports/clock.ts`), so that setting the device's clock neither holds requests
@@ -1056,34 +1056,34 @@ self-tests, step-definition self-tests, `vite build` with its checks, `web/dist`
   load: the selected time and `Now`, the age of saved answers (SRCH-21), the launch. The e2e
   build's S never moves back and is its own monotonic clock, so the tests' world is unchanged.
   Tests: `test/unit/net/monotonic-clock.test.ts`.
-- **D58 WEB-10, SRCH-29 (review B11).** A places database that the browser has not opened within
+- **D59 WEB-10, SRCH-29 (review B11).** A places database that the browser has not opened within
   3 s counts as refused storage: the search goes on without saved places and `Clear saved places`
   shows `Saved places cleared`; an open that succeeds later is used from then on. Another tab can
   hold the open back, and some browsers leave it pending. The e2e build's store has no such limit.
   Test: `test/unit/search/places-open-timeout.test.ts`.
-- **D59 NET-9, NET-10, ELEV-2 (reviews B8, B12).** A held elevation file that proves undecodable
+- **D60 NET-9, NET-10, ELEV-2 (reviews B8, B12).** A held elevation file that proves undecodable
   (the decoder reads it and it is no tile of ELEV-2) is a failed tile: the page drops it, does not
   request it again for the need that found it, and requests it at the next need. The workers report
   it to the page (`undecodable` in `engine/protocol.ts`), the altitude reports it itself. A decoder
   whose module failed to load is no fault of the file: the tile is unavailable, the file stays held,
   and the next tile loads the module again. Tests: `test/unit/net/tile-memory-bounds.test.ts`.
-- **D60 DOM-10, NET-10, MAP-11 (review B24).** What a page load remembers is bounded: at most 4096
+- **D61 DOM-10, NET-10, MAP-11 (review B24).** What a page load remembers is bounded: at most 4096
   held elevation files and 404s besides the 48 MiB of files (the least recently used leave first,
   and a forgotten 404 is requested again at its next need); the failed elevation tiles of the latest
   4 epochs of each need, 4096 at most; 2048 failed map tiles (a tile that failed longer ago than
   that may show an enlarged parent while it loads again, unlike D25). Tests:
   `test/unit/net/tile-memory-bounds.test.ts`.
-- **D61 SET-7 (review B25).** A wake lock that the browser releases while it is still wanted is asked
+- **D62 SET-7 (review B25).** A wake lock that the browser releases while it is still wanted is asked
   for once more, and then not again until it is wanted anew (the page visible again, the map screen
   back, the switch on again), so a browser that releases at once is not asked in a loop. A release
   that fails is ignored. Test: `test/unit/app/keep-screen-on.test.ts`.
-- **D62 UI-46, UI-38, WEB-11 (review B14).** The overlay toggle is WAI-ARIA's radio group: one stop
+- **D63 UI-46, UI-38, WEB-11 (review B14).** The overlay toggle is WAI-ARIA's radio group: one stop
   of the Tab key, the selected segment; the arrow keys (right and down, left and up) move to the
   other segment, round, and select it; Enter and Space select the focused segment. A segment's focus
   ring lies inside the segment, as the toggle clips what lies outside it (review B4). Tests:
   `test/unit/overlay/toggle-keys.test.ts`; the WEB-11 and UI-38 scenarios.
-- **D63 PERF-19 (review B26).** The cache budgets are fixed, not halved by `navigator.deviceMemory`
-  as §10 once said: held files 48 MiB (and D60), the altitude's 16 decoded tiles, worker F's 64 and
+- **D64 PERF-19 (review B26).** The cache budgets are fixed, not halved by `navigator.deviceMemory`
+  as §10 once said: held files 48 MiB (and D61), the altitude's 16 decoded tiles, worker F's 64 and
   worker B's 96 (512 KiB to 1 MiB each), the kept days at least 4 within 64 MiB (PERF-11): about
   200 MiB in the worst case. PERF-19's web check runs on the reference laptop (PERF-1);
   `deviceMemory` exists in Chromium only, not in Safari, the other reference browser; and decoded

@@ -281,7 +281,7 @@ export class LayoutController {
   }
 
   private place(s: HTMLElement, place: Place | null): void {
-    // A slot whose content is idle is placed like an empty one.
+    // A slot the layout gives no place (nothing shown in it, or idle content) rests at the corner.
     if (place === null) {
       this.write(s, { left: '0px', top: '0px' });
       this.hide(s, false);

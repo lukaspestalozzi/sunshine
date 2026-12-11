@@ -149,7 +149,7 @@ Map
 - **D18** The attribution card is expanded at every launch. It collapses after 5 s, at the first
   map gesture or tap, or at `Got it`, also while the first-run hint shows. With `Sun & shade`
   selected, the card shows if it is still expanded, and else the attribution button shows.
-- **D62** The overlay toggle is one stop of the Tab key. The arrow keys move to the other segment
+- **D63** The overlay toggle is one stop of the Tab key. The arrow keys move to the other segment
   and select it.
 - **D44** While the map moves (a drag, fling, zoom or animation, also a zoom about the crosshair),
   the state badge and the headline show `…` and the sun line is dotted. At rest at a place whose
@@ -236,7 +236,7 @@ Search
 
 Settings and pages
 
-- **D58** When the browser does not open the storage of saved places within 3 s, the website works
+- **D59** When the browser does not open the storage of saved places within 3 s, the website works
   as if the browser refused storage: the search shows no saved places, and `Clear saved places`
   shows `Saved places cleared`.
 - **D31** In a choice dialog, a tap applies at once. With the keyboard, the arrow keys move the
@@ -285,7 +285,7 @@ PROJ-2). They are not delegated details.
 - **C1** When two positions come within one second, the website draws the second one 1 s later
   (LOC-15). Two scenarios expect it at once, and they fail.
 
-A user cannot see D3, D4, D9, D11, D17, D20, D21, D56, D57, D59, D60, D61, D63 and G3, so they are
+A user cannot see D3, D4, D9, D11, D17, D20, D21, D56, D58, D60, D61, D62, D64 and G3, so they are
 not listed.
 
 ## Android
