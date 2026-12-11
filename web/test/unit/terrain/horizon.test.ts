@@ -197,6 +197,10 @@ describe('horizon tracer (HOR-1 to HOR-7)', () => {
     expect(heightBound(72, 35)).toBe(4810);
     expect(heightBound(34.999, 0)).toBe(8849);
     expect(heightBound(50, 35.001)).toBe(8849);
+    // Longitudes counted continuously (the camera's, after pans over the world's width) are wrapped.
+    expect(heightBound(46.6, 7.9 + 360)).toBe(4810);
+    expect(heightBound(46.6, 7.9 - 720)).toBe(4810);
+    expect(heightBound(46.6, 100 + 360)).toBe(8849);
   });
 });
 
