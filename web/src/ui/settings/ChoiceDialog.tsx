@@ -6,6 +6,7 @@
  * (the browser fires clicks for them), and Enter or Space applies the marked option.
  */
 import { useLayoutEffect, useRef } from 'preact/hooks';
+import { closeOnBackdropClick } from '../dialogs/backdrop';
 import type { Choice } from './choices';
 import { optionTestId } from './choices';
 
@@ -46,15 +47,7 @@ export function ChoiceDialog({ choice, selected, onChoose, onClosed }: ChoiceDia
       data-testid="choice-dialog"
       aria-labelledby={TITLE_ID}
       onClose={onClosed}
-      onClick={(event) => {
-        // A click on the dialog element itself outside its box is a click on the backdrop.
-        const dialog = ref.current;
-        if (dialog === null || event.target !== dialog) return;
-        const r = dialog.getBoundingClientRect();
-        const inside =
-          event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom;
-        if (!inside) close();
-      }}
+      onClick={closeOnBackdropClick}
     >
       <h2 id={TITLE_ID} class="choice-dialog-title">
         {choice.label}

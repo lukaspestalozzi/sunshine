@@ -2,7 +2,8 @@
  * Search texts recognised as coordinates (SRCH-22), only with values in range (SRCH-23), and
  * the title of their entry (SRCH-25). A text that is not recognised is searched as a name.
  */
-import { decimalText, dmsText, lv95Text } from './coord-format';
+import { roundRatio } from '../text/numbers';
+import { decimalText, dmsTextOfTenths, lv95Text } from './coord-format';
 import { inLv95Area, lv95ToWgs84 } from './lv95';
 
 /** DOM-2: the Web-Mercator latitude limit. */
@@ -66,18 +67,27 @@ function parseLv95(text: string): RecognisedCoordinates | undefined {
 function parseDms(text: string): RecognisedCoordinates | undefined {
   const m = DMS.exec(text);
   if (m === null) return undefined;
-  const value = (i: number): { value: number; letter: string } | undefined => {
+  const value = (i: number): { value: number; letter: string; tenths: bigint } | undefined => {
     const minutes = Number(m[i + 1]);
-    const seconds = Number(m[i + 2]);
+    const secondsText = m[i + 2] as string;
+    const seconds = Number(secondsText);
     if (minutes >= 60 || seconds >= 60) return undefined;
-    return { value: Number(m[i]) + minutes / 60 + seconds / 3600, letter: m[i + 3] as string };
+    // SRCH-25: the title writes the typed values, their seconds rounded as the decimal typed
+    // (DOM-33), not the sum in binary degrees, which can fall just below a tie (10.75″ → 10.7″).
+    const tenths =
+      BigInt(m[i] as string) * 36_000n +
+      BigInt(minutes) * 600n +
+      roundRatio(secondsText, 10n, 1n, 'half away from zero');
+    return { value: Number(m[i]) + minutes / 60 + seconds / 3600, letter: m[i + 3] as string, tenths };
   };
   const a = value(1);
   const b = value(5);
   if (a === undefined || b === undefined) return undefined;
   const p = byLetters(a, b);
   if (p === undefined || !inRange(p.lat, p.lon)) return undefined;
-  return { kind: 'dms', lat: p.lat, lon: p.lon, title: dmsText(p.lat, p.lon) };
+  const [latPart, lonPart] = isLatLetter(a.letter) ? [a, b] : [b, a];
+  const signed = (v: { letter: string; tenths: bigint }) => (negativeLetter(v.letter) ? -v.tenths : v.tenths);
+  return { kind: 'dms', lat: p.lat, lon: p.lon, title: dmsTextOfTenths(signed(latPart), signed(lonPart)) };
 }
 
 function parseDecimal(text: string): RecognisedCoordinates | undefined {

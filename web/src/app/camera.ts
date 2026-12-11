@@ -4,7 +4,10 @@
  * of DOM-5 with which gestures move it and the seam projects positions onto the map element. Points
  * on the map are pt from the map's centre, x to the right and y downwards.
  */
+import { wrapLongitude } from '../core/geo';
 import type { LastView, StartAt } from '../core/settings/schema';
+
+export { wrapLongitude };
 
 export interface CameraView {
   readonly lat: number;
@@ -36,11 +39,6 @@ export function startView(startAt: StartAt, lastView: LastView | null): CameraVi
 /** The view as DOM-14 stores it: longitude within −180° to 180°. */
 export function storedView(view: CameraView): LastView {
   return { lat: view.lat, lon: wrapLongitude(view.lon), zoom: view.zoom };
-}
-
-/** A longitude within [−180°, 180°); one in range is returned unchanged (the arithmetic would round it). */
-export function wrapLongitude(lon: number): number {
-  return lon >= -180 && lon < 180 ? lon : ((((lon + 180) % 360) + 360) % 360) - 180;
 }
 
 /** DOM-2: the centre stays within the latitude limit. */

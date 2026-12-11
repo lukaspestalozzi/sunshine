@@ -223,6 +223,13 @@
   appearance: none;
 }
 
+/* The field's value is for screen readers only: focusing it selects its text, which would paint a
+   selection highlight over the tape. */
+.tape-control::selection {
+  background: transparent;
+  color: transparent;
+}
+
 /* The needle: Ink over the strip and the ticks, not over the labels, a Sun marker at its top. */
 .tape-needle {
   position: absolute;
@@ -339,6 +346,15 @@
 
 .dialog-field[aria-invalid='true'] {
   border-color: var(--ink);
+}
+
+/* UI-43: the inline error under the clock dialog's field (D58), a notice's size (D32) in Ink. */
+.dialog-error {
+  max-width: 18rem;
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.5rem;
+  color: var(--ink);
 }
 
 .dialog-actions {
