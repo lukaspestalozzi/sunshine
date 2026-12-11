@@ -73,20 +73,55 @@ describe('horizon tracer (HOR-1 to HOR-7)', () => {
   });
 
   it('stops rays exactly: the result equals the full ray without early termination', async () => {
+    // The early stop is exact for terrain up to the height bound H (DOM-25), so the bound must hold
+    // for the field: bumps on a 500 m plain reach at most 500 m plus their rises, which can exceed
+    // 4810 m. Seed −789134276 found two bumps summing to 4810.8 m with H = 4810 m: a point at
+    // 27 514 m stood 2e-12 m above H, beyond where the ray had stopped (pinned below).
+    const stopsExactly = async (list: readonly Bump[], az: number): Promise<void> => {
+      const f = field(bumps(list));
+      const rays = [{ observer: 0, azimuthDeg: az }];
+      const bound = Math.max(
+        4810,
+        list.reduce((h, k) => h + k.rise, 500),
+      );
+      const early = await traceRays(f, [observer(bound)], rays);
+      // An unreachable height bound: no terrain can be excluded, so every ray runs to 150 km.
+      const full = await traceRays(f, [observer(1e9)], rays);
+      expect(early.maxSlope[0]).toBe(full.maxSlope[0]);
+    };
+    await stopsExactly(
+      [
+        { d: 27489.367306296186, bearing: 0, rise: 2094.111708233949, width: 384.0662959867976 },
+        { d: 30248.410176668436, bearing: 0, rise: 2999.9999999999973, width: 4999.999999999985 },
+        { d: 50, bearing: 0, rise: 0, width: 200 },
+      ],
+      0,
+    );
     await fc.assert(
       fc.asyncProperty(
         fc.array(bump, { minLength: 1, maxLength: 4 }),
         fc.double({ min: 0, max: 360, noNaN: true, maxExcluded: true }),
-        async (list, az) => {
-          const f = field(bumps(list));
-          const rays = [{ observer: 0, azimuthDeg: az }];
-          const early = await traceRays(f, [observer(4810)], rays);
-          // An unreachable height bound: no terrain can be excluded, so every ray runs to 150 km.
-          const full = await traceRays(f, [observer(1e9)], rays);
-          expect(early.maxSlope[0]).toBe(full.maxSlope[0]);
-        },
+        stopsExactly,
       ),
       { numRuns: 25 },
+    );
+  });
+
+  it('never computes a point of terrain up to the bound above the reach of the bound (the stop is exact to the bit)', () => {
+    fc.assert(
+      fc.property(
+        fc.double({ min: -500, max: 4810, noNaN: true }),
+        fc.double({ min: -500, max: 4810, noNaN: true }),
+        fc.double({ min: 5, max: 150_000, noNaN: true }),
+        (eye, below, d) => {
+          const H = 4810;
+          const h = Math.min(H, below);
+          // A point's tangent exactly as the tracers compute it, and the reach of H at its distance.
+          const s = (h - eye - CURVATURE_PER_M * d * d) / d;
+          expect(s).toBeLessThanOrEqual(maxReachSlope(H - eye, d, d));
+          if (h === H) expect(s).toBe(maxReachSlope(H - eye, d, d));
+        },
+      ),
     );
   });
 

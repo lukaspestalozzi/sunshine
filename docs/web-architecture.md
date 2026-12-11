@@ -573,7 +573,10 @@ The horizon tracer loads tiles as rays reach them: all rays advance until each i
 needs a tile that is not loaded; those tiles are loaded together and the rays resume, and a
 segment of 32 points that crosses into an absent tile is walked point by point with the early
 termination checked first. So no ray reads a tile beyond the point where it stops (planning by
-C.2's sub-bands read 59 tiles at Interlaken in a first version of this code).
+C.2's sub-bands read 59 tiles at Interlaken in a first version of this code). The exact stop
+compares the running maximum with the reach of H evaluated by the points' own operations,
+(A − c·d·d) / d: rounding is monotone, so the stopped ray's maximum equals the full ray's to the bit
+for terrain up to H (as A / d − c·d it fell an ulp below a point at exactly H).
 
 **PERF-18 and HOR-5's early stop.** The exact tracer read 57 tiles at Rattenberg (T-RAT), over 53.
 None of them is read for the bilinear margin alone (every tile read holds the own pixel of some
