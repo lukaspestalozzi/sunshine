@@ -452,7 +452,7 @@ The safe area (UI-10) MUST follow the platform's safe-area layout.
 - AND `#map` is 874 × 402 pt
 
 ### Requirement: IOS-12 Screen and text – text size
-The platform's text size setting (UI-47) MUST be Dynamic Type (default: Large).
+The platform's text size setting (UI-47) MUST be Dynamic Type (default: Large); every Dynamic Type size is in scope.
 
 #### Scenario: At the default Dynamic Type size the collapsed panel fits without scrolling
 @ios

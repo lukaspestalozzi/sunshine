@@ -53,7 +53,7 @@ iOS: the User-Agent header MUST be `Sunshine/<version> (iOS; <bundle identifier>
 - AND at least 1 elevation tile request has been sent
 - AND at least 1 search request has been sent
 
-### Requirement: NET-2 Website identification
+### Requirement: NET-2 Website identification (website only)
 Web: the website MUST let the browser identify it by the `Referer` request header, on every
 request, and the `Origin` header, where the browser sends it; both name the website's origin. It
 MUST NOT suppress them, for example with a `no-referrer` referrer policy on its pages or on requests

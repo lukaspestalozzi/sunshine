@@ -358,7 +358,8 @@ Status messages MUST be announced by screen readers when they appear or change, 
 - THEN `#sun-state` shows `…`
 - AND `#sun-state` is not announced when it changes
 - AND `#tape-progress` is not announced when it changes
-- WHEN the held requests to `tiles.mapterhorn.com` are answered
+- WHEN every elevation tile is answered normally again
+- AND the held requests to `tiles.mapterhorn.com` are answered
 - THEN `#sun-state` shows `Sun`
 - AND `#sun-state` is not announced when it changes
 - AND `#tape-progress` is not announced when it changes
@@ -449,7 +450,7 @@ In the apps, the region delete button MUST carry the description `Delete region`
 - THEN VoiceOver announces `Added to the list below.` and `Browsed tiles cleared` each after the current speech, without moving the VoiceOver focus
 
 ### Requirement: UI-47 Text size
-Texts MUST follow the platform's text size setting. Elements that hold text grow to fit it: the pill and the headline wrap (the coordinates after the comma), the toggle's labels wrap between words and the toggle grows, the chips and rows grow, the date/time row takes further lines (UI-18), and the details, entries and results wrap. No text MUST be cut off, except the debug box's lower lines (UI-21); content that does not fit scrolls (UI-14, UI-17).
+Texts MUST follow the platform's text size setting, up to the level in scope. Elements that hold text grow to fit it: the pill and the headline wrap (the coordinates after the comma), the toggle's labels wrap between words and the toggle grows, the chips and rows grow, the date/time row takes further lines (UI-18), and the details, entries and results wrap. No text MUST be cut off, except the debug box's lower lines (UI-21); content that does not fit scrolls (UI-14, UI-17).
 
 #### Scenario: At 200 % text size the texts stay whole and the panel's content scrolls
 @android @ios @web
@@ -486,8 +487,8 @@ Texts MUST follow the platform's text size setting. Elements that hold text grow
 - THEN `#search-result-1-line` shows `peak · Grindelwald, Bern/Berne, CH`
 - AND no text on the screen is truncated or cut off
 
-### Requirement: UI-47 Text size – sizes that do not change
-Sizes in pt of non-text elements MUST NOT change with the text size: the buttons' 48 pt, the attribution button's circle, the crosshair, the sun line, the tape's strip and its 70 pt per hour. The fit statements of UI-18, UI-23 and UI-24 are required at the default text size.
+### Requirement: UI-47 Text size – level in scope and sizes that do not change
+The level in scope is the one that the platform's section names (AND-13, IOS-12, WEB-19); beyond it the layout is best effort. Sizes in pt of non-text elements MUST NOT change with the text size: the buttons' 48 pt, the attribution button's circle, the crosshair, the sun line, the tape's strip and its 70 pt per hour. The fit statements of UI-18, UI-23 and UI-24 are required at the default text size.
 
 #### Scenario: At 200 % text size the buttons stay 48 pt and the tape keeps 70 pt per hour
 @android @ios @web

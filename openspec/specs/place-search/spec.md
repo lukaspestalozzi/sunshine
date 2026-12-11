@@ -964,7 +964,7 @@ The saved matches of a text that is not coordinates MUST be the saved places (SR
   | Hütte 10 |
 
 ### Requirement: SRCH-20 Saved places and saved answers
-Every result Photon returns MUST be saved on the device as a saved place, and every answer as a saved answer, empty answers included and whether or not it is shown, with what SRCH-17, SRCH-19, SRCH-21 and SRCH-28 need to show them later, also offline, and nothing more. Saved places and saved answers MUST be stored (STORE-1) until the user clears them (SRCH-29).
+Every result Photon returns that SRCH-11 does not leave out MUST be saved on the device as a saved place, and every answer as a saved answer, empty answers included and whether or not it is shown, with what SRCH-17, SRCH-19, SRCH-21 and SRCH-28 need to show them later, also offline, and nothing more. Saved places and saved answers MUST be stored (STORE-1) until the user clears them (SRCH-29).
 
 #### Scenario: Places and answers are saved and shown after a relaunch while offline
 @android @ios @web

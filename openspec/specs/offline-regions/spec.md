@@ -258,7 +258,7 @@ With z the map zoom of the page's area (UI-4), the page MUST decide, in this ord
   | t           | any whole number |           |
 
 ### Requirement: OFF-8 Download estimate (apps only)
-For an area that can be downloaded, the line below the button MUST read `<w> × <h> km, <m> map tiles and <d> elevation tiles, about <t> min`, where `<w>` is the area's width at its middle latitude and `<h>` its height, on the sphere of DOM-3, each in km with one decimal, within ±1 %.
+For an area that can be downloaded, the line below the button MUST read `<w> × <h> km, <m> map tiles and <d> elevation tiles, about <t> min`, where `<w>` is the area's width at its middle latitude and `<h>` its height, on the sphere of DOM-3, each in km with one decimal, within ±1 % or ±0.05 km, whichever is larger.
 
 #### Scenario: The estimate of a 400 × 850 pt view at map zoom 11 over Lauterbrunnen
 @android

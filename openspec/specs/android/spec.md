@@ -516,7 +516,7 @@ Kept data (STORE-1) MUST be kept in the app's own internal storage, not in its c
 - THEN `#setting-coordinates` shows `Coordinates Degrees, minutes, seconds`
 
 ### Requirement: AND-13 Screen and text
-The platform's text size setting (UI-47) MUST be the system's font size (default: font scale 100 %).
+The platform's text size setting (UI-47) MUST be the system's font size (default: font scale 100 %); every font scale the system offers is in scope.
 
 #### Scenario: At font scale 100 % body text has its default size
 @android

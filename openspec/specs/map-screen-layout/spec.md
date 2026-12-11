@@ -1393,7 +1393,7 @@ Web: the attribution card MUST be shown expanded at every page load.
 - AND `#attribution-button` is not shown
 
 ### Requirement: UI-50 Map attribution – button
-The attribution button MUST be shown only while the card is collapsed and no first-run hint is shown; its place is in UI-14 and UI-17. After a tap on it (ABOUT-1), the 5 s MUST count from the tap.
+The attribution button MUST be shown while the card is collapsed and no first-run hint is shown, and at once while the card or the first-run hint is not shown for lack of room (UI-14, UI-17), so that ABOUT-1's example holds; its place is in UI-14 and UI-17. After a tap on it (ABOUT-1), the 5 s MUST count from the tap.
 
 #### Scenario: The attribution button is not shown while the card is expanded
 @android @ios @web
@@ -1425,6 +1425,14 @@ The attribution button MUST be shown only while the card is collapsed and no fir
 - THEN `#attribution` is not shown
 - AND `#attribution-button` is shown
 
+#### Scenario: In a window too low for the attribution card the button is shown at once
+@web
+- GIVEN the first-run hint has been dismissed
+- AND the window is 640 × 300 pt with the insets L 48 pt
+- AND the app is launched
+- THEN `#attribution` is not shown
+- AND `#attribution-button` is shown
+
 ### Requirement: UI-51 State badge
 The state badge (SUN-6) MUST keep one width whatever its text, that of `Unknown` at the current text size, so that the headline does not move when the state changes; its text is centred.
 
@@ -1434,7 +1442,8 @@ The state badge (SUN-6) MUST keep one width whatever its text, that of `Unknown`
 - AND the app is launched showing Interlaken at map zoom 12
 - THEN `#sun-state` shows `…`
 - AND `#sun-state` lies left of `#sunshine-headline`
-- WHEN the held requests to `tiles.mapterhorn.com` are answered
+- WHEN every elevation tile is answered normally again
+- AND the held requests to `tiles.mapterhorn.com` are answered
 - THEN `#sun-state` shows `Sun`
 - AND `#sun-state` lies left of `#sunshine-headline`
 
@@ -1444,6 +1453,7 @@ The state badge (SUN-6) MUST keep one width whatever its text, that of `Unknown`
 - AND the app is launched showing Interlaken at map zoom 12
 - THEN `#sun-state` shows `…`
 - WHEN the bounds of `#sun-state` are noted as `computing`
+- AND every elevation tile is answered normally again
 - AND the held requests to `tiles.mapterhorn.com` are answered
 - THEN `#sun-state` shows `Sun`
 - AND `#sun-state` has the bounds noted as `computing`

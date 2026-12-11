@@ -210,6 +210,7 @@ When a fresh position arrives, the button MUST turn ready, whether it was idle, 
 - WHEN the device reports the position 46.6900° N, 7.8700° E
 - THEN the location button is ready
 - WHEN the device reports the position 46.6830° N, 7.8580° E
+- AND 1 s passes
 - THEN the location button is ready
 - AND the position dot is fresh at 46.6830° N, 7.8580° E
 
@@ -797,6 +798,7 @@ Before any position is known, no dot MUST be drawn.
 - THEN the position dot is fresh at 46.6900° N, 7.8700° E
 - AND the accuracy circle has a radius of 200 m
 - WHEN the device reports the position 46.6830° N, 7.8580° E with an accuracy of 500 m
+- AND 1 s passes
 - THEN the position dot is fresh at 46.6830° N, 7.8580° E
 - AND the accuracy circle has a radius of 500 m
 
@@ -1085,7 +1087,7 @@ The waiting state MUST survive rotations and page visits (UI-3, UI-6).
 - THEN the location button is ready
 
 ### Requirement: LOC-15 Updates only while visible
-The app MUST receive position updates only while the map screen is visible, at most one per second, requested at the platform's highest accuracy (satellite positioning, plus network-based positions when available).
+The app MUST receive position updates only while the map screen is visible, at most one per second (it takes at most one position per second, however often the platform reports one), requested at the platform's highest accuracy (satellite positioning, plus network-based positions when available).
 It MUST stop them when the app goes to the background, when the screen turns off and when a page (Settings, Offline, Search) replaces the map, and MUST resume them when the map screen is visible again.
 
 #### Scenario: Position updates stop in the background and resume in the foreground

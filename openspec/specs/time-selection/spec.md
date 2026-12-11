@@ -326,7 +326,7 @@ Confirming the time unchanged with `OK` MUST keep the selected instant, also whe
 - THEN `#selected-time` shows `02:30 UTC+1`
 
 ### Requirement: TIME-8 Time tape steps
-The time of day MUST be chosen on a time tape: a horizontal scale of the selected day that moves under a fixed needle at its horizontal centre; the selected time is the time under the needle. The tape MUST cover the selected day (DOM-17) in the day's steps (DOM-19, REF-22) of size s: while `Sun & shade` is selected, at any zoom, the `Sun & shade` step of the shade resolution (SHADE-15); while `Off` is selected, 5 min.
+The time of day MUST be chosen on a time tape: a horizontal scale of the selected day that moves under a fixed needle at its horizontal centre; the selected time is the time under the needle, except during a drag (TIME-10) and after the day's last step (TIME-11). The tape MUST cover the selected day (DOM-17) in the day's steps (DOM-19, REF-22) of size s: while `Sun & shade` is selected, at any zoom, the `Sun & shade` step of the shade resolution (SHADE-15); while `Off` is selected, 5 min.
 
 #### Scenario: With Off the tape has 5-minute steps over the selected day
 @android @ios @web

@@ -324,7 +324,7 @@ For the cells that this rule decides, the app MUST NOT request elevation tiles o
 - THEN the result of the case is as expected
 
 ### Requirement: SHADE-6 Agreement with the point's sunshine
-For at least 99.5 % of the cells at map zoom 12 or more, and for at least 99 % of the cells at map zoom 11 to 12 (12 excluded), the state MUST equal the point sunshine state (PSUN-2) at the cell's sample point, evaluated with the sun position of SHADE-2, also when elevation tiles are unavailable.
+For at least 99.5 % of the cells at map zoom 12 or more, and for at least 99 % of the cells at map zoom 11 to 12 (12 excluded), the state MUST equal the point sunshine state (PSUN-2) at the cell's sample point, evaluated with the sun position of SHADE-2, also when elevation tiles are unavailable; then only the cells whose state and point state read the same available elevation data count.
 
 #### Scenario: The cell at the map centre of Interlaken agrees with the point's shade at 15:00
 @android @ios @web

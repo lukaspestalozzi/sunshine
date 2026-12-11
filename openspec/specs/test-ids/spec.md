@@ -539,7 +539,8 @@ Each implementation MUST also expose, for UI tests only and without showing them
 - AND the app is launched showing Interlaken at map zoom 12
 - THEN `#sun-state` shows `…`
 - AND the state badge is not computed
-- WHEN the held requests to `tiles.mapterhorn.com` are answered
+- WHEN every elevation tile is answered normally again
+- AND the held requests to `tiles.mapterhorn.com` are answered
 - THEN `#sun-state` shows `Sun`
 - AND the state badge is sun
 - WHEN the user selects the time 02:00

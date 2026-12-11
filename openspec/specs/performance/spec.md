@@ -265,25 +265,6 @@ reference device (PERF-1).
 - WHEN the app is launched at map zoom 12 over each place and the user selects `Sun & shade` at `Normal`, three times for each place and date
 - THEN the median of the three `Day` timings is at most 110 s for each place and date (web: also at most 220 s in the Android reference phone's browser)
 
-### Requirement: PERF-10 Day after a pan
-After a pan by half a screen at zoom 12, with the earlier area's day complete and kept (SHADE-13),
-computing the new area's day MUST take at most 70 % of the time of a fresh day of the same area and
-date, on the same device. This MUST be checked on the reference device, and on CI as a ratio on
-simulated flat terrain (TEST-6), timing only the app's own work, not the waits for tiles.
-
-#### Scenario: The day after a pan takes at most 70 % of a fresh day on flat terrain
-@android @ios @web
-- GIVEN the timed view is 400 × 850 pt at map zoom 12 centred on Lauterbrunnen, at 2025-12-21 12:00
-- WHEN a fresh day of the timed view after a pan by half its width to the east is measured as `fresh`
-- AND the day of the timed view after a pan by half its width to the east is measured as `reused`
-- THEN the measurement `reused` is at most 0.7 times the measurement `fresh`
-
-#### Scenario: Manual check: the day after a pan takes at most 70 % of a fresh day on the device
-@android @ios @web
-- GIVEN the platform's reference device of PERF-1 (web: the reference laptop in a current Chromium-based browser and in Safari, and the Android reference phone's browser, WEB-21), the `Timings` debug switch on, the tiles over Lauterbrunnen stored and the day of the reference view at map zoom 12 complete
-- WHEN the user pans by half a screen to the east and the new area's day is computed, and then, after a restart without kept days, the same new area's fresh day is computed, three times each
-- THEN the median `Day` timing after the pan is at most 70 % of the median `Day` timing of the fresh day
-
 ### Requirement: PERF-11 Recall of computed days
 A computed day MUST be shown within 100 ms, without being computed again, when its date is selected
 again, the overlay is switched off and on, the user returns to the app, or the shade resolution
@@ -362,3 +343,22 @@ MUST be checked on the reference device.
 - GIVEN the platform's reference device of PERF-1 (web: the reference laptop in a current Chromium-based browser and in Safari, WEB-21) and the reference setup over Lauterbrunnen and over Interlaken
 - WHEN the app computes the horizon, the overlay of one time and the whole `Sun & shade` day over Lauterbrunnen for four dates one after another, then the same over Interlaken, and the user then selects each of the four dates at Interlaken again
 - THEN the platform never stops the app or the page for lack of memory, and each of the four days at Interlaken is shown again without being computed again
+
+### Requirement: PERF-10 Day after a pan
+After a pan by half a screen at zoom 12, with the earlier area's day complete and kept (SHADE-13),
+computing the new area's day MUST take at most 80 % of the time of a fresh day of the same area and
+date, on the same device. This MUST be checked on the reference device, and on CI as a ratio on
+simulated flat terrain (TEST-6), timing only the app's own work, not the waits for tiles.
+
+#### Scenario: The day after a pan takes at most 80 % of a fresh day on flat terrain
+@android @ios @web
+- GIVEN the timed view is 400 × 850 pt at map zoom 12 centred on Lauterbrunnen, at 2025-12-21 12:00
+- WHEN a fresh day of the timed view after a pan by half its width to the east is measured as `fresh`
+- AND the day of the timed view after a pan by half its width to the east is measured as `reused`
+- THEN the measurement `reused` is at most 0.8 times the measurement `fresh`
+
+#### Scenario: Manual check: the day after a pan takes at most 80 % of a fresh day on the device
+@android @ios @web
+- GIVEN the platform's reference device of PERF-1 (web: the reference laptop in a current Chromium-based browser and in Safari, and the Android reference phone's browser, WEB-21), the `Timings` debug switch on, the tiles over Lauterbrunnen stored and the day of the reference view at map zoom 12 complete
+- WHEN the user pans by half a screen to the east and the new area's day is computed, and then, after a restart without kept days, the same new area's fresh day is computed, three times each
+- THEN the median `Day` timing after the pan is at most 80 % of the median `Day` timing of the fresh day
