@@ -41,8 +41,11 @@ built file. The build fails when one of these checks fails:
 - No page loads a script, style, font or icon from another origin (WEB-6).
 - No page sets a referrer policy (NET-2).
 - The production build holds no code of the test seam.
+- The build holds `third-party-licenses.txt`, the licence notices of every bundled package and of
+  libwebp.
 
-`web/dist/` is the whole website, about 560 kB. It holds `index.html`, `robots.txt` and `assets/`
+`web/dist/` is the whole website, about 560 kB. It holds `index.html`, `robots.txt`,
+`third-party-licenses.txt` and `assets/`
 with the script, the engine worker, the WebP decoder (`.wasm`), the style sheet and the fonts. The
 build takes less than a second.
 
@@ -200,6 +203,7 @@ Run them in `web/`. The browser tests need the e2e build first: `npm run build:e
 | `test:scenarios` | `bdd:gen`, then every `@web` scenario that is not `@timing` (Playwright project `functional`) | `test-results/scenarios/functional-<shard>.json`, `test-results/scenarios-report.json` |
 | `test:timing` | `bdd:gen`, then the `@timing` scenarios, one at a time (project `timing`, PERF-1) | `test-results/scenarios/timing-all.json`, `test-results/scenarios-report.json` |
 | `test:ref60` | The check that the headline of the app shows REF-60 at Interlaken on 2025-12-21 (spec 9.6). It is no scenario, so it is not in the report. | `test-results/ref60-headline.png`, `test-results/ref60-headline.txt` |
+| `test:mutation` | Stryker on `src/core/` with the unit tests (`MUTATE_DIR=<folder>` for one folder). It rewrites the sources in place, so run it only in a throw-away clone; `scripts/mutation-by-folder.sh` runs the calculation folders one after the other. Neither CI nor the local check script runs it. | `reports/mutation/` |
 | `test:scenarios:list` | The list of the scenarios from Playwright, for `node tools/scenario-check.mjs --platform web --list build/playwright-list.json build/features` (run from the root). Neither CI nor the local check script runs it. | `../build/playwright-list.json` |
 
 The checks of `tools/` need only Node, and they run from the repository root. Examples are

@@ -48,12 +48,12 @@ docs/trust-critical-files.md
 | `web/test/support/b6-terrain.ts` | The synthetic terrain of B.6, the source of the ground heights of the synthetic cases (spec/cases/README.md 2.5). A wrong terrain makes cases pass or fail wrongly. |
 | `web/test/acceptance/**` | The checks of spec 9.6 beyond the scenarios: REF-60 in the app's own headline (`test:ref60`, CI job `timing`) and the B.9 smoke test (`test:b9`, CI job `cases`). They decide what the generation report states about them. |
 | `web/src/e2e/test-api.ts` | The contract of the test seam, with types and constants only. Apart from the DOM, it is the one way by which the step definitions read and drive the app in the e2e build (`docs/web-architecture.md` section 5). A change to it changes what the scenarios can observe. |
-| `web/scripts/check-build.ts` | The check of every build (`npm run build`, `npm run build:e2e`): the robots directive and `robots.txt` (WEB-2), the Content-Security-Policy, own resources (WEB-6) and no referrer policy (NET-2). It also makes sure that the production build holds no code of the test seam and that the e2e build holds it. |
+| `web/scripts/check-build.ts` | The check of every build (`npm run build`, `npm run build:e2e`): the robots directive and `robots.txt` (WEB-2), the Content-Security-Policy, own resources (WEB-6), no referrer policy (NET-2) and the notices of the bundled packages (`third-party-licenses.txt`). It also makes sure that the production build holds no code of the test seam and that the e2e build holds it. |
 | `.claude/settings.json` | The permissions of agents. |
 | `.claude/hooks/**` | The session start hook of web sessions. |
 | `package.json`, `package-lock.json` | They pin Node, npm and the OpenSpec CLI for CI, the local script and the hook. |
 | `.nvmrc` | It pins the Node version that CI installs. |
 | `web/package.json`, `web/package-lock.json` | They pin the website's tools and dependencies, with its test runners. |
 | `web/tsconfig*.json` | The website's TypeScript configuration, which the type check and the build use. |
-| `web/*.config.*` | The website's configurations of the build, the lint and the test runners: `vite.config.ts` (the two builds), `playwright.config.ts` and `playwright.ref60.config.ts`, the `vitest.*.config.ts` files of the unit tests, the cases, the harness, the self-tests of the step definitions and B.9, and `eslint.config.js`. |
+| `web/*.config.*` | The website's configurations of the build, the lint and the test runners: `vite.config.ts` (the two builds), `playwright.config.ts` and `playwright.ref60.config.ts`, the `vitest.*.config.ts` files of the unit tests, the cases, the harness, the self-tests of the step definitions and B.9, and the mutation runs (`vitest.mutation.config.ts`, `stryker.config.mjs`), and `eslint.config.js`. |
 | `docs/trust-critical-files.md` | This list, which the pull-request listing reads. |
