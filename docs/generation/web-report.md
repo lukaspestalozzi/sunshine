@@ -8,11 +8,17 @@ the findings log is `docs/generation/web-findings.md`.
 ## 1 Summary
 
 The website is generated. Every rule of the spec has its requirements and scenarios (701
-requirements, 1936 scenarios, 1544 of them automated for the web), and every feature is built. On
-the final code, CI passes 1536 of the 1544 web scenarios and all 96 cases in each of three runs (S1 to S3, section 9). The 8
-failing scenarios disagree with the spec. They form three PROJ-2 conflicts, and no correct app
-passes them (section 5). The app's own headline shows REF-60 exactly, and the B.9 smoke test
-passes 180 of 180 azimuths.
+requirements, 1937 scenarios, 1545 of them automated for the web), and every feature is built.
+When pull request #39 opened, CI passed 1536 of the 1544 web scenarios and all 96 cases in each of
+three runs (S1 to S3, section 9). The 8 failing scenarios disagreed with the spec. They formed
+three PROJ-2 conflicts, and no correct app passed them (section 5). The app's own headline shows
+REF-60 exactly, and the B.9 smoke test passes 180 of 180 azimuths.
+
+After the pull request opened, the product owner decided the open items and approved spec draft
+0.11 (pull request #40, merged into `main` as f46d443). The change `follow-spec-0-11` corrected the
+8 scenarios and took in the new requirement texts. The app now shows the attribution button at
+once when the top card has no room. Draft 0.11 also raised PERF-10's limit from 70 % to 80 %.
+On 309ad52, two CI runs pass all 1545 web scenarios and all 96 cases. Section 17 covers this work.
 
 Two reviewers with a fresh context found 43 issues. Of these, 42 are fixed and one was not
 reproduced (section 10). A third fresh agent checked the classes of all findings. The spec has 6
@@ -20,13 +26,11 @@ contradictions, and after that check no everyday gap remains (section 4).
 
 Not done or not settled:
 
-- PERF-10 (the day after a pan, at most 70 % of a fresh day) comes and goes in CI, at 0.71–0.72
-  against 0.70. One fix attempt failed, so the failure is reported (section 9), with a question
-  about the spec's own measurement (S-11).
 - Mutation testing did not finish. Six of seven calculation folders are done, and the overlay only
-  in part (section 11).
+  in part (section 11). The product owner leaves it as reported.
 - The 47 manual checks are for the product owner (section 13).
-- Seven commits of one agent carry attribution lines, contrary to the run prompt (section 14).
+- Seven commits of one agent carry attribution lines, contrary to the run prompt. The product owner
+  chose a squash merge (section 14).
 
 Section 15 lists what the product owner must still do.
 
@@ -34,14 +38,14 @@ Section 15 lists what the product owner must still do.
 
 | Point of 9.6 | State | Evidence |
 | --- | --- | --- |
-| All scenarios and cases pass, apart from PROJ-2 conflicts | Pass, apart from the 8 scenarios of the PROJ-2 conflicts | CI on the final code (section 9): 1536 of 1544 scenarios and 96 of 96 cases pass. The 8 failures are the three conflicts of section 5. |
-| Strict validation, scenario check (TEST-1), rule check, report check (TEST-7), lock (TEST-5) | Pass | CI jobs `specs` and `checks` in every run since 48676231521. `report` checks the complete report (it fails on the 8 conflicts, as it must). |
-| Stable in CI's configuration, timing tests serial (PERF-1) | Shown. One failure that came and went (PERF-10) is reported | Section 9. |
+| All scenarios and cases pass, apart from PROJ-2 conflicts | Pass | CI on 309ad52 (section 17.4): 1545 of 1545 scenarios and 96 of 96 cases pass, in two runs. When the pull request opened, the 8 scenarios of the three conflicts of section 5 failed. The product owner's fixes are in (section 17). |
+| Strict validation, scenario check (TEST-1), rule check, report check (TEST-7), lock (TEST-5) | Pass | CI jobs `specs` and `checks` in every run from 48676231521 to 48733130455, and again since 309ad52. While draft 0.11 was on this branch alone (0fb9b3f to ff4ee20), the lock failed on `spec/SPEC.md` and the rule check on the NET-2 name (section 17). `report` checks the complete report. |
+| Stable in CI's configuration, timing tests serial (PERF-1) | Shown | Section 9 for the code of S1 to S3, section 17 for the final code. PERF-10 came and went against its old limit of 70 %. |
 | REF-60 in the app's own headline at Interlaken, 21 December 2025, pinned T-INT | Pass | CI job `timing`, artifact `ref60-headline`: "Sunshine 10:09–14:51, 15:11–15:52", expected 10:09–14:51, 15:11–15:52 (±5 min per boundary). Exact. |
 | Fresh-context review; each finding fixed or listed | Done | Section 10: 43 findings. 42 are fixed (B26 in the document), and A10 was not reproduced, with one edge listed. |
 | The build of 9.4 as a CI artifact | Pass | CI job `web`, artifact `sunshine-web-static` (the production build `web/dist/`). |
 | The documents of PROJ-12 match the implementation | Done | `docs/README.md` is the index: `implementation-overview.md`, `web-architecture.md` (decisions D1–D78, C1 to C3, G3), `web-guide.md`, `manual-checks.md`, `trust-critical-files.md`. |
-| Pull request open, CI green apart from PROJ-2 conflicts | Open, ready for review | Pull request #39 from `web-generation-2` to `main`, opened as ready on 11 December 2026 at 05:40 UTC. CI runs on it with the same jobs; the code is that of S1 to S3 (section 9). |
+| Pull request open, CI green apart from PROJ-2 conflicts | Open, CI green | Pull request #39 from `web-generation-2` to `main`, opened as ready on 11 December 2026 at 05:40 UTC. CI runs on it with the same jobs (sections 9 and 17). |
 | The generation report is written | Done | This file. |
 
 ## 3 The run
@@ -110,6 +114,9 @@ measured these figures on the shared VM or in CI:
 
 ### 4.1 Contradictions
 
+Draft 0.11 settles all six (section 17). The readings below are those the run took under draft
+0.10. Only C-3 changed the app: under draft 0.11 the button shows at once.
+
 | # | Rules | Who meets it, how often | Reading | Tests that pin it |
 | --- | --- | --- | --- | --- |
 | C-1 | TIME-8 against TIME-10 and TIME-11 | Every user who drags the tape (the needle lies between steps during a drag), and anyone who presses `Now` after the day's last step. Often, but no user sees two behaviours, because the specific rules decide. | TIME-10 and TIME-11 apply. TIME-8 holds at rest on a step and for exact times between steps. | time-selection: "During a drag the selected time is the step nearest to the needle" and "A time after the day's last step is shown at the last step's place" |
@@ -140,7 +147,7 @@ No everyday gap remains. Every other item that the log or the reviews marked C o
 
 | Item (source) | Now | Why, in one line |
 | --- | --- | --- |
-| C NET-2 against 0.2 (orchestrator) | D | Every sentence of NET-2 says "the website MUST". 0.2 defines only "(apps only)" and `Web:`, so the rule's own words give its scope. The rule check carries `SCOPE_BY_CONTENT = { 'NET-2': ['@web'] }` in `tools/lib/specs.mjs`. |
+| C NET-2 against 0.2 (orchestrator) | D, settled by draft 0.11 | Every sentence of NET-2 says "the website MUST". 0.2 defined only "(apps only)" and `Web:`, so the rule's own words gave its scope, through a special case in the rule check. Draft 0.11 marks NET-2 "(website only)". The rule check reads that mark, and the special case is removed (c056d95). |
 | C1 LOC-15 against two scenarios (web-location) | PROJ-2 conflict (P-1) | The spec agrees with itself. The scenarios do not agree with LOC-15. |
 | C step 27 "without an accuracy" (step definitions) | STEPS.md item (7.2) | A defect of the step vocabulary. No web scenario uses the step. |
 | G1 MAP-12/WEB-22 "its own request limits" (architect) | D | WEB-22 applies "on top of NET-5", its bullet speaks of its own table, and MAP-12 cites WEB-22. |
@@ -167,6 +174,12 @@ in 0ed4570:
   now scrolls with the panel only when the room is less than its own height (C-4).
 
 ## 5 Conflicts of scenarios with the spec (PROJ-2)
+
+The product owner decided the fixes after the pull request opened, and `follow-spec-0-11` made
+them. In P-1, 1 s passes between the two positions. In P-2, every elevation tile is answered
+normally again before step 13. In P-3, step 75 allows as many drags as needed (STEPS.md 1.2). The
+8 scenarios pass since 309ad52 (section 17). The rest of this section is the state when the pull
+request opened.
 
 All three conflicts are real. They are the 8 functional failures of CI run 48689668068 (26c257b): 1519 functional scenarios passed and these 8 failed. The report check (TEST-7) passed with 1640 entries and listed these 8 as failed. Run 48681227076 (83d240b) also failed these 8, among others.
 
@@ -274,11 +287,15 @@ D3, D9 (the host must send `frame-ancestors` as a header, as the guide says), D1
 11. Steps 44 and 45 let σ pass before the page had the new size. "After a rotation the overlay covers the new map size" and "Side insets decide the layout of a low landscape window" came and went in CI. Fixed in 826df50.
 12. Still watched: "The hint's attribution lines carry their links" (MAP-14) failed once under load, then passed 4 of 4.
 
-Rule check: it gave a rule that is all `Web:` (STORE-6) the wrong scope. Fixed in f997bb1. The special case for NET-2 remains (4.2).
+Rule check: it gave a rule that is all `Web:` (STORE-6) the wrong scope. Fixed in f997bb1. The special case for NET-2 was removed after draft 0.11 (c056d95, 4.2).
 
 ### 7.2 STEPS.md 1.1 (approved, frozen since b01fd42)
-- **Step 136.** Its foreground ("the colour of most of its other pixels") is not the colour of antialiased text. The definition now reads the drawn colour (798eb03), so the definition and the STEPS.md wording differ. The product owner should judge whether the definition is still "exactly as written" (TEST-7) and fix the wording. D32's 17 pt was chosen for the old definition (ec31750, 19:07, before 798eb03 at 21:40), so its stated reason may be stale.
-- **Step 13** (6.2: later requests are held again) and **step 75** ("one drag") cause P-2 and P-3.
+
+STEPS.md 1.2 (`follow-spec-0-11`, section 17) settles step 136 and step 75. Step 13 is unchanged:
+its four scenarios now release the hold first.
+
+- **Step 136.** Its foreground ("the colour of most of its other pixels") is not the colour of antialiased text. The definition now reads the drawn colour (798eb03), so the definition and the STEPS.md wording differed. The product owner had the wording changed: STEPS.md 1.2 states what the definition does. D32's 17 pt was chosen for the old definition (ec31750, 19:07, before 798eb03 at 21:40), so its stated reason may be stale.
+- **Step 13** (6.2: later requests are held again) and **step 75** ("one drag") caused P-2 and P-3.
 - **Step 27 `without an accuracy`** is marked available on all platforms, but browsers always report an accuracy. Only an `@android @ios` scenario uses it.
 - **Step 51 while the app runs:** STEPS does not say what happens to the running tab. The definition hides it and freezes its clock.
 - **Step 239 across a relaunch:** the definition checks only the frames of the current launch.
@@ -299,6 +316,9 @@ Rule check: it gave a rule that is all `Web:` (STORE-6) the wrong scope. Fixed i
   - SRCH-15's sub-kilometre distances would need a new case kind, which the report should propose (TEST-4).
 
 ## 8 Spec improvement suggestions
+
+The product owner decided each suggestion after the pull request opened (section 17.2).
+
 - **S-1 TIME-8:** "the needle marks the selected time, except during a drag (TIME-10) and after the last step (TIME-11)".
 - **S-2 DOM-31:** add days to the durations, or say that DOM-31 gives the units of the spec's quantities and that texts carry their own.
 - **S-3 ABOUT-1/UI-50:** say whether the button shows while the card or hint has no room. Say whether 0.1's "the example applies" covers an example that disagrees with another rule.
@@ -335,6 +355,13 @@ the harness's self-tests in `web` and `checks`. Every run below ran all 1544 web
 | 48714711694 | 03d1de7 (documents only against c807126): S3 | 1536 | none, the same 8 failures as S1 |
 | 48719937156 | 18224f7, push to the branch of pull request #39 (documents only) | 1536 | none, the same 8 failures as S1 |
 | 48719945184 | 18224f7, the run of pull request #39 | 1535 | PERF-10: 0.71 |
+| 48724563448 | 78b9682 (documents only), push | 1535 | PERF-10: 0.704 |
+| 48724569344 | 78b9682, pull request | 1535 | PERF-10: 0.72 |
+| 48733123952 | ca9518a (fixes of the Copilot review, section 17), push | 1536 | none |
+| 48733130455 | ca9518a, pull request | 1536 | none |
+
+The runs on 0fb9b3f, b2a5d60 and ff4ee20 (draft 0.11 on its way in) were cancelled by the next
+push, and section 17 gives the runs of the final code.
 
 The stability of 9.6 rests on S1 to S3: three full runs of the final code in CI's configuration.
 Every scenario, case and self-test got the same verdict in each of them. The two runs before them
@@ -353,11 +380,13 @@ Failures that came and went, and what became of them:
 - Two property tests of our own failed on one random draw each: the triangle inequality of
   `geo.test.ts` (the margin was too small near antipodes, fixed in ec54f0e) and "stops rays
   exactly" of `horizon.test.ts` (a real 1-ulp difference, fixed in ae86f0d).
-- **PERF-10, reported and not fixed.** "The day after a pan takes at most 70 % of a fresh day on
-  flat terrain" passed in 7 runs (88aa9dc, 0c4e3c7, 1bbfff3, S1 to S3, and the push run of
-  18224f7) and failed in 4 at 0.71 to 0.72 (83d240b, 26c257b, 72e4f0d, and the pull request's run
-  of 18224f7), on code whose timed path is the same (83d240b changes only a document against
-  88aa9dc). Locally the same code gives
+- **PERF-10, settled by draft 0.11 (limit 80 %).** Against the old limit, "The day after a pan
+  takes at most 70 % of a fresh day on flat terrain" passed in 13 CI runs and failed in 8, at 0.704
+  to 0.72. Up to the pull request it passed in 7 runs (88aa9dc, 0c4e3c7, 1bbfff3, S1 to S3, and the
+  push run of 18224f7) and failed in 4 (83d240b, 26c257b, 72e4f0d, and the pull request's run of
+  18224f7), on code whose timed path is the same (83d240b changes only a document against
+  88aa9dc). Later it failed in both runs of 78b9682 and in the pull request's runs of b2a5d60 and
+  ff4ee20, and passed in the other 6 runs up to ff4ee20. Locally the same code gives
   0.61–0.68 in the browser and 0.68–0.76 in Node, depending on load. On this view the design does
   about 0.70 of a fresh day's work per reused step: 0.50 of the cells, but 0.78 of the swept lines.
   One cause is that the winter sun's lines run diagonally across the tall 400 × 850 view. The other
@@ -366,6 +395,7 @@ Failures that came and went, and what became of them:
   segments in exact groups of 8 per tile. It made both days about 24 % faster but left the ratio as
   it was, and it was reverted. This design can reach about 0.63 at best. That margin is too thin to
   settle the check in CI, so no second attempt was made (9.6). See suggestion S-11 in section 8.
+  The product owner raised the limit to 80 % in draft 0.11.
 - "The hint's attribution lines carry their links" (MAP-14) failed once locally under heavy load
   (the new tab was not recorded in time) and then passed 4 of 4 locally and in every CI run.
 
@@ -459,29 +489,114 @@ The mutants that the tests did not catch (745 in code that still exists):
   (764c090, ce738db, 2683587, aa8b225, 798eb03, a264193, 826df50). The agent's brief forbade
   these lines. The commits were not rewritten, because a rewrite would change the hash of every
   later commit. The records cite those later commits, and the agents' branches were built on
-  them. A squash merge removes the 7 commits, and a rewrite is possible on request.
+  them. A squash merge removes the 7 commits. The product owner chose a squash merge.
 - Mutation testing was lost at each of the three restarts, until it ran one folder per Stryker run.
+- After the pull request opened, the product owner asked me to write draft 0.11 into
+  `spec/SPEC.md` (0fb9b3f). PROJ-6 and the run prompt forbid an agent to change the spec. The
+  product owner gave this instruction explicitly and approved the commit by merging pull request
+  #40.
+- The fixes of the 8 scenarios and STEPS.md 1.2 change scenarios and steps after code started,
+  against 9.3 point 2. The product owner decided them.
 
 ## 15 What the product owner must still do
 
-1. Decide the readings of the contradictions C-1 to C-6 (section 4) and the suggestions S-1 to
-   S-11 (section 8).
-2. Correct the 8 scenarios of the three PROJ-2 conflicts (section 5). Section 8 proposes the
-   changes.
-3. Decide whether the definition of step 136 (the drawn colour of a text) still runs STEPS.md
-   "exactly as written" (TEST-7), and correct the wording of step 136 if it does (section 7.2).
-4. Decide on PERF-10 (section 9 and S-11).
-5. Run the 47 manual checks of `docs/manual-checks.md`.
-6. Decide on the 7 commits with attribution lines (section 14): squash merge, or a rewrite.
-7. Review the trust-critical files that this run changed (the pull request lists them in the job
-   summary of `checks`) and merge the pull request.
+When the pull request opened, this list had seven items. The product owner has since decided the
+contradictions and suggestions, the 8 scenarios, step 136, PERF-10 and the attribution commits
+(section 17). What remains:
+
+1. Run the 47 manual checks of `docs/manual-checks.md`.
+2. Review the trust-critical files that this run changed (the pull request lists them in the job
+   summary of `checks`) and squash-merge the pull request.
+3. Delete the branch `spec-draft-0-11` of pull request #40, which GitHub kept after the merge.
 
 ## 16 Items not settled, and why
-- **C-1 and C-2:** the agents disagreed. I keep C by the letter. The product owner may treat them as wording.
-- **C-3:** the run did not measure on devices how often phones in landscape meet it. The product owner decides whether 0.1's tie-break applies.
-- **C-6:** I did not re-derive the claim numerically. It rests on the different zooms of SHADE-3 and HOR-4.
-- **SRCH-20 against D28:**
-  - The search checker read "every result Photon returns" as saving the left-out results too. D28 does not save them.
-  - The literal text favours saving.
-  - It is rare, and nothing pins it.
-- **P-1:** which side is wrong depends on the reading of "receive", but a conflict exists under either reading.
+
+When the pull request opened, this section listed C-1, C-2, C-3, C-6, SRCH-20 against D28, and
+P-1. Draft 0.11 settles all of them (section 17). SRCH-20 now saves only the results that SRCH-11
+keeps, which is what D28 already did. These items remain:
+
+- **The attribution button and keyboard focus.** If the attribution button has the keyboard focus
+  when the window grows and the card gets room again, the button leaves and the focus is lost. The
+  agent of the UI-50 change found this. It existed before draft 0.11, and no test covers it.
+- **DOM-31's example `7 days`.** Only the settings scenarios show it. No DOM-31 scenario does.
+- **D32's 17 pt** may rest on a stale reason (7.2).
+
+## 17 After the pull request
+
+### 17.1 The Copilot review
+
+GitHub Copilot reviewed pull request #39 and made 5 findings. All 5 were real, and an agent fixed
+them in the branch `web-review-copilot` (merged as ca9518a):
+
+- LOC-15 (D34): a position taken at once now drops the position that waits, so the dot never
+  moves back.
+- SRCH-29 (D65, revised): when the places database opens too slowly, `Clear saved places` now
+  fails instead of reporting the places as cleared.
+- Worker jobs end once: a late cancel is ignored, and the jobs that run alongside fail when a
+  worker fails (two findings).
+- The development server's page allows the inline styles that the server injects (D78). The
+  builds keep the policy as written.
+
+The 5 review threads are answered and resolved. The agent's fresh clone passed all 17 steps of
+`./scripts/verify-local.sh --no-browser`, with 663 of 663 unit tests.
+
+### 17.2 The product owner's decisions
+
+The product owner decided the open items in an interview after the pull request opened.
+
+| Item | Decision | Where |
+| --- | --- | --- |
+| C-1, S-1 (TIME-8) | TIME-8 names its exceptions: a drag (TIME-10) and the time after the day's last step (TIME-11). | Draft 0.11 |
+| C-2, S-2 (DOM-31) | DOM-31 gives the units of the spec's quantities. A text in backticks carries its own units, for example `7 days`. | Draft 0.11 |
+| C-3, S-3 (UI-50) | The attribution button shows at once while the card or the first-run hint has no room. | Draft 0.11. App change 1b16916, D72 revised. |
+| C-4, S-4 (UI-47) | Each platform names the text size up to which UI-47 applies. The website applies it up to 200 % (WEB-19). Beyond that the layout is best effort. The apps keep every system size (AND-13, IOS-12). The 14 `@web` scenarios at 200 % stay as they are. | Draft 0.11 |
+| C-5, S-5 (OFF-8) | Within ±1 % or ±0.05 km, whichever is larger. | Draft 0.11 |
+| C-6, S-6 (SHADE-6) | Only the cells whose state and point state read the same available elevation data count. | Draft 0.11 |
+| S-7 (ABOUT-1) | The 5 s stay. The card does not pause while it has the keyboard focus. | No change |
+| S-8 (NET-2) | NET-2 is marked "(website only)", and 0.2 defines that mark. | Draft 0.11. Rule check c056d95. |
+| S-9, P-1 (LOC-15) | The app takes at most one position per second. The two scenarios let 1 s pass between the positions. | Draft 0.11, `follow-spec-0-11` |
+| S-10 (SRCH-20) | The app saves only the Photon results that SRCH-11 keeps (as D28 did). | Draft 0.11 |
+| S-11 (PERF-10) | The limit is 80 % of a fresh day, up from 70 %. | Draft 0.11 |
+| P-2 (step 13) | The four scenarios answer every elevation tile normally again before step 13. | `follow-spec-0-11` |
+| P-3 (step 75) | Step 75 allows as many drags as needed, each within the strip and without a fling. | STEPS.md 1.2 |
+| Step 136 | The wording states the definition: the drawn colour of the text. | STEPS.md 1.2 |
+| Attribution commits | Squash merge. | Section 14 |
+| Mutation testing | Left as reported. | Section 11 |
+
+### 17.3 How the changes came in
+
+- **Draft 0.11.** At the product owner's request I wrote it on this branch (0fb9b3f). The lock of
+  TEST-5 has no way to accept a spec change, so the same commit went to `main` as pull request #40
+  (merged as f46d443). Then `main` was merged into this branch (b2a5d60). The lock passes since.
+- **App and tools** (branch `web-spec-0-11`, merged as ff4ee20):
+  - The UI-50 change. Its tests failed first on the old code (`web/test/unit/app/top-card.test.ts`,
+    block "UI-50 (draft 0.11), D72").
+  - The rule check reads "(website only)" and has no special case for NET-2 any more
+    (`tools/test/rule-check.test.mjs`).
+- **Requirements and scenarios** (change `follow-spec-0-11`, roadmap row 9, archived, merged as
+  309ad52):
+  - 14 capability specs take in draft 0.11 and the scenario fixes.
+  - STEPS.md 1.2 rewords steps 75 and 136.
+  - A new step definition for step 75 plans the drags (`web/test/bdd/support/tape-drags.ts`, with
+    a unit test).
+  - One new `@web` scenario pins UI-50 in a 640 × 300 pt window with an inset L of 48 pt. It
+    failed on the old code.
+  - The specs now hold 701 requirements and 1937 scenarios, 1545 of them automated for the web.
+- **Decisions of the agents**, recorded in the change's design:
+  - UI-47's requirement would exceed OpenSpec's 500 characters. It is split, and the second part
+    is called "UI-47 Text size – level in scope and sizes that do not change".
+  - OpenSpec 2.3.0 cannot rename a scenario inside a modified requirement. So PERF-10's
+    requirement was removed and added again, and it now stands at the end of
+    `openspec/specs/performance/spec.md`.
+
+### 17.4 CI on the final code
+
+| CI run | Event | Head | Web scenarios passed | Cases passed | Report check |
+| --- | --- | --- | --- | --- | --- |
+| 48741973255 | push | 309ad52 | 1545 of 1545 (4 shards of 382, and 17 timing) | 96 of 96 | 1641 of 1641 entries |
+| 48741979479 | pull request | 309ad52 | 1545 of 1545 (4 shards of 382, and 17 timing) | 96 of 96 | 1641 of 1641 entries |
+
+Every job of both runs passed: `specs`, `checks` (with the lock and the rule check), `web`, `cases`
+(with B.9), the four scenario shards, `timing` and `report`. PERF-10 passed at its new limit of
+80 % in both runs. The timing report keeps no measurement of a pass, so the margin is not known.
+Later commits that change only documents run CI again on the pull request.

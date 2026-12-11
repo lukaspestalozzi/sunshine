@@ -43,6 +43,7 @@ at each step boundary.
 | 5 | Step definitions against test ids | test author | done (217 definitions; fixes in five rounds) |
 | 6 | Map, time, sun panel; overlay; location, search, settings, About, debug | implementers | done, every feature merged at 2683010 |
 | 7 | Stability in CI, fresh-context review, documents, report, pull request | orchestrator, reviewers, fix agents | done: S1–S3 the same verdicts; report written |
+| 8 | After the pull request: Copilot review fixes; the product owner's decisions (spec draft 0.11 through pull request #40, `follow-spec-0-11`, UI-50 app change, rule check) | orchestrator, 3 agents | done: see the state below and report section 17 |
 
 ## Done
 
@@ -59,6 +60,26 @@ Mutation testing stopped at 04:38 (6 of 7 folders, overlay partial). Every OpenS
 roadmap up to row 8 is archived. The report is `docs/generation/web-report.md`. Pull request #39
 (`web-generation-2` to `main`) is open as ready; the session watches its activity. No agent and no
 background process is running. What remains is the product owner's (report section 15).
+
+## State after the product owner's decisions: done
+
+- Copilot reviewed pull request #39 (5 findings). The agent web-review-copilot fixed all 5 (merged
+  as ca9518a), and the 5 threads are resolved.
+- The product owner decided the open items in an interview (report 17.2). At the product owner's
+  explicit request the orchestrator wrote spec draft 0.11 (0fb9b3f). The same commit went to `main`
+  as pull request #40 (merged as f46d443), so that the lock of TEST-5 passes. `main` was merged
+  into this branch at b2a5d60.
+- Agent web-spec-0-11 (merged as ff4ee20): UI-50 shows the button at once while the card or the
+  hint has no room (1b16916, D72 revised), and the rule check reads "(website only)" (c056d95).
+- Agent web-scenario-fixes (merged as 309ad52): the change `follow-spec-0-11` (roadmap row 9,
+  archived) with draft 0.11's requirement texts, the 8 scenario fixes, PERF-10 at 80 %, STEPS.md
+  1.2 (steps 75 and 136), and one new `@web` scenario for UI-50. The specs hold 701 requirements
+  and 1937 scenarios (1545 for the web).
+- CI on 309ad52 is green in every job of both runs (48741973255 push, 48741979479 pull
+  request): 1545 of 1545 web scenarios, 96 of 96 cases, and the report check with 1641 of 1641
+  entries.
+- No agent and no background process is running. What remains is the product owner's (report
+  section 15).
 
 ## For the report (collected during the run)
 
