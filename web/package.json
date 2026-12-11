@@ -19,10 +19,13 @@
     "test:ref60": "playwright test --config playwright.ref60.config.ts",
     "test:b9": "vitest run --config vitest.b9.config.ts",
     "test:scenarios:list": "npm run bdd:gen && playwright test --list --reporter=json > ../build/playwright-list.json",
-    "test:bdd-support": "vitest run --config vitest.bdd.config.ts"
+    "test:bdd-support": "vitest run --config vitest.bdd.config.ts",
+    "test:mutation": "stryker run"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
     "@types/node": "22.20.7",
     "eslint": "10.15.0",
     "fake-indexeddb": "6.2.8",

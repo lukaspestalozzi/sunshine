@@ -154,6 +154,18 @@ function startMap(app: App, element: HTMLDivElement, tileCanvas: HTMLCanvasEleme
     interaction.gestures.down(input(event));
   });
   listen('pointermove', (event) => interaction.gestures.move(input(event)));
+  // MAP-9: the map follows each move of a finger at once. Without a listener that may cancel the
+  // touch moves, Chromium acknowledges a move before the page sees it and hands it over with the
+  // next frame, so the map, its frame and the coordinates would show the previous move meanwhile;
+  // with one, each move reaches the page before the browser takes the next. The map handles every
+  // touch itself (`touch-action: none`), so cancelling the browser's own handling changes nothing.
+  listen(
+    'touchmove',
+    (event) => {
+      if (event.cancelable) event.preventDefault();
+    },
+    { passive: false },
+  );
   listen('pointerup', (event) => interaction.gestures.up(input(event)));
   listen('pointercancel', (event) => interaction.gestures.cancel(event.pointerId));
   listen('lostpointercapture', (event) => interaction.gestures.cancel(event.pointerId));

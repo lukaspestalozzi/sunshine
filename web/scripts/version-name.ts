@@ -1,5 +1,5 @@
 /**
- * The website's version name (ABOUT-2, WEB-2; architecture §11 D62), set by each build: the version
+ * The website's version name (ABOUT-2, WEB-2; architecture §11 D63), set by each build: the version
  * of `web/package.json` and the commit the build was made from, as semantic versioning's build
  * metadata, e.g. `0.2.0+83d240b`. The About line then tells builds apart. Outside a git checkout
  * (a source archive), the version alone.

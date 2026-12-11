@@ -168,13 +168,13 @@ Time
 - **D50** `Now` has 10 pt rounded corners, not a pill shape.
 - **D12** A date that the time zone skips entirely (such as 2011-12-30 in Pacific/Apia) has no
   steps, and it can never become the selected date.
-- **D57** While the map moves, the strip and its progress stay as they were at the last rest. A new
+- **D58** While the map moves, the strip and its progress stay as they were at the last rest. A new
   date during the move shows night at once and every other step as not computed, with `0 %` while
   `Sun & shade` is the source.
-- **D58** In the clock dialog, `OK` with the hour and minute the dialog opened with keeps the
+- **D59** In the clock dialog, `OK` with the hour and minute the dialog opened with keeps the
   selected time, also when typed as `2:30` for `02:30`. A text that is no time shows the inline
   error `Enter a time from 00:00 to 23:59.` under the field.
-- **D61** On the focused tape, Up and Page Up act as `Later`, Down and Page Down as `Earlier`, like
+- **D62** On the focused tape, Up and Page Up act as `Later`, Down and Page Down as `Earlier`, like
   Right and Left.
 
 Sun panel
@@ -247,12 +247,12 @@ Settings and pages
 - **D33** The switches on the Settings page have a touch box of 56 × 48 pt. When a control at the
   edge of a scrolling page gets the focus, the page scrolls it into view with 24 pt to spare, so
   that its focus ring shows.
-- **D59** The browser's forward button opens no page again. After a reload on a page, the browser's
+- **D60** The browser's forward button opens no page again. After a reload on a page, the browser's
   back button on the map screen leaves the website at once, without stopping at entries of the
   earlier page load.
-- **D60** A page that opens takes the keyboard focus on its title. The Search page focuses its
+- **D61** A page that opens takes the keyboard focus on its title. The Search page focuses its
   field. When a page closes, the focus goes back to the control that opened it.
-- **D62** The About section's version line is `Sunshine <version>+<commit>`, such as
+- **D63** The About section's version line is `Sunshine <version>+<commit>`, such as
   `Sunshine 0.2.0+83d240b`: the version of the website and the commit it was built from.
 
 Debug box

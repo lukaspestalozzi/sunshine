@@ -1,9 +1,9 @@
 /**
  * The clock dialog's field (TIME-7, UI-43): a 24-hour `HH:MM` text field (architecture §11 D1), what
- * `OK` does with its text, and the inline error of a text that is no time (D58).
+ * `OK` does with its text, and the inline error of a text that is no time (D59).
  */
 
-/** UI-43: the inline error under the field when `OK` finds no time in it (D58). */
+/** UI-43: the inline error under the field when `OK` finds no time in it (D59). */
 export const CLOCK_ERROR_TEXT = 'Enter a time from 00:00 to 23:59.';
 
 /** `HH:MM` of the 24-hour clock, the hour also with one digit, or undefined. */

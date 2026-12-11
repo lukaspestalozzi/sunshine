@@ -348,7 +348,7 @@
   border-color: var(--ink);
 }
 
-/* UI-43: the inline error under the clock dialog's field (D58), a notice's size (D32) in Ink. */
+/* UI-43: the inline error under the clock dialog's field (D59), a notice's size (D32) in Ink. */
 .dialog-error {
   max-width: 18rem;
   margin: 0;

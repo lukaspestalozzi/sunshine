@@ -1,5 +1,5 @@
 /**
- * The keys of the focused tape (TIME-12, WEB-11, UI-46; architecture §11 D61): Left and Right are
+ * The keys of the focused tape (TIME-12, WEB-11, UI-46; architecture §11 D62): Left and Right are
  * `Earlier` and `Later` as WEB-11 says. Up and Down, and Page Up and Page Down, are the keys that a
  * slider takes in the browser's own controls and that screen readers send for its adjustments
  * (decrease, increase): they act as `Earlier` and `Later` too.

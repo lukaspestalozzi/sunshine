@@ -153,9 +153,9 @@ opened (`Settings` and `Search` from the map screen, `Custom resolution` from `S
 the page's arrow and the platform's back alike, is `history.back()`; the page closes on `popstate`,
 and the arrow holds the work token `navigation: back` until then. An entry of an earlier page load
 (another launch id) counts as the map screen; reached while the map screen is shown, the history
-goes on back past it, and a forward move to a page is undone (D59). Escape closes the top page
+goes on back past it, and a forward move to a page is undone (D60). Escape closes the top page
 unless a dialog is open. A page that opens takes the focus on its title, and a screen shown again
-gives it back to the element that last had it (`ui/pages/screen-focus.ts`, D60). The map screen
+gives it back to the element that last had it (`ui/pages/screen-focus.ts`, D61). The map screen
 stays mounted under the pages (`hidden`), so its state survives a page. Leaving the map screen for
 a page, the page becoming hidden and every rest of the camera after a move store the last view
 (MAP-6, D23).
@@ -237,8 +237,11 @@ output is range-checked; a later change may rebuild the decoder from a current l
    and sized to the map) and calls `app.map.invalidate()` when its content changes; opacity is the
    element's CSS `opacity` (SET-9). Images are opaque Shade/Hatch on transparent, nearest (SHADE-8).
 3. marks (`MapView`'s `marks` prop, `div.map-marks`), in this order: accuracy circle
-   `#position-accuracy` (an SVG circle in a layer of the map's size, D37), dot `#position-dot`, sun line `#sun-line`, then the crosshair `#crosshair`
-   (SVG 32 × 32, Ink 3 pt on a 6 pt Paper edge, D26). A focus ring (UI-38) is drawn inside the map.
+   `#position-accuracy` (an SVG circle in a layer of the map's size, D37), dot `#position-dot`, sun
+   line `#sun-line`, then the crosshair `#crosshair` (SVG 32 × 32, Ink 3 pt on a 6 pt Paper edge, D26).
+   A focus ring (UI-38) is drawn inside the edges of the map's visible part: in the compact layout its
+   bottom runs along the docked panel's top (`--map-covered-bottom`), so it shows on all four sides
+   (WEB-11).
    The sun line is `ui/sun-line/SunLine.tsx`, given as a mark by the map screen: 30 % of the map's
    shorter side, shortened to end before the visible bounds of the floating elements
    (`data-visible-bounds` where given), never below 40 pt.
@@ -258,17 +261,20 @@ notice, card, debug, and the panel slot with the buttons row, `#sun-panel` and t
 notices). `ui/layout.ts` computes the layout from the window, the safe area (measured from a probe
 element at `var(--safe-*)`) and the measured heights; `ui/shell/layout-controller.ts` writes the
 slots' places and the give-way heights (`max-height`; an item not shown for lack of room keeps its
-state with `visibility: hidden`), re-running on DOM mutations, resizes and font loads.
-`#map-screen[data-layout=compact|wide]` tells the panel which look to take. Each feature puts its
-own element, with its test ids, in its slot; `#sun-panel` is a flex item of the panel slot (`min-height: 0`) that scrolls its content
-below its pinned first child. Elements whose visible bounds or touch box are not their own box use
+state with `visibility: hidden`), re-running on DOM mutations, resizes and font loads; it also
+sets `--map-covered-bottom` for the map's focus ring. `#map-screen[data-layout=compact|wide]` tells
+the panel which look to take. Each feature puts its own element, with its test ids, in its slot;
+`#sun-panel` is a flex item of the panel slot (`min-height: 0`) that scrolls its content below its
+pinned first child. Elements whose visible bounds or touch box are not their own box use
 `data-visible-bounds` / `data-touch-target` (the attribution button's circle, `Got it`'s face); a
 container with a test id that holds such a marked part marks itself (`#map-screen`,
 `#first-run-hint`), because the definitions take the first marked descendant-or-self.
 
-**Input** (Pointer Events only; touch and mouse alike): drag pans; release velocity from the
-pointer samples of the last 80 ms of real time (event timestamps) → fling when ≥ 300 pt/s and the
-last move was ≤ 50 ms before release (exponential decay, real-time motion); two pointers pinch
+**Input** (Pointer Events only; touch and mouse alike; a non-passive `touchmove` listener on the map
+makes Chromium hand each finger move to the page before it acknowledges it, instead of with the
+next frame, so the camera and the coordinates follow every move, MAP-9): drag pans; release velocity
+from the pointer samples of the last 80 ms of real time (event timestamps) → fling when ≥ 300 pt/s
+and the last move was ≤ 50 ms before release (exponential decay, real-time motion); two pointers pinch
 about their midpoint (no fling after a gesture that had two pointers); tap = down/up within 6 pt;
 double tap = second tap within 250 ms of S and 30 pt → +1 zoom about the tapped point, animated
 ≤ 250 ms; a single tap/click centres (MAP-8) when the 250 ms of S pass without a second tap,
@@ -565,7 +571,7 @@ loaded it, load average 5–8; tiles from `spec/testdata/`, medians):
 | PERF-5 horizon, tiles held | Lauterbrunnen 126–158 ms, Interlaken 177–193 ms | ≤ 300 ms |
 | PERF-5 horizon, files read and decoded (stands in for stored) | 0.4 s, 0.6 s | ≤ 2 s |
 | PERF-5 offline / online (zoom 10, or zooms 10 and 11, unavailable) | 0.93–1.02 | ≤ 1.1 |
-| PERF-6 sun periods of a day from a profile | 1.5–6.3 ms | ≤ 50 ms |
+| PERF-6 sun periods of a day from a profile | 1.5–6.3 ms; with D19's exact changes, in Chromium, median of PERF-6's three dates at Lauterbrunnen and Interlaken, a 10° and a synthetic valley profile: 1.7–7.7 ms (the 20 s scan beside it: 1.9–9.0 ms) | ≤ 50 ms |
 | PERF-7 `Normal`, zoom 12, 4 instants per place (12:00, 15:00, 16:15 Dec 21; 7:30 Jun 21) | Lauterbrunnen 147–253 ms, Interlaken 157–267 ms | ≤ 500 ms |
 | PERF-7 `Normal`, zoom 11 (unpinned tiles count as unavailable) | 128–274 ms | ≤ 500 ms |
 | PERF-7 night step | 8–11 ms alone (10–32 ms beside the case suite) | ≤ 20 ms |
@@ -579,7 +585,10 @@ The horizon tracer loads tiles as rays reach them: all rays advance until each i
 needs a tile that is not loaded; those tiles are loaded together and the rays resume, and a
 segment of 32 points that crosses into an absent tile is walked point by point with the early
 termination checked first. So no ray reads a tile beyond the point where it stops (planning by
-C.2's sub-bands read 59 tiles at Interlaken in a first version of this code).
+C.2's sub-bands read 59 tiles at Interlaken in a first version of this code). The exact stop
+compares the running maximum with the reach of H evaluated by the points' own operations,
+(A − c·d·d) / d: rounding is monotone, so the stopped ray's maximum equals the full ray's to the bit
+for terrain up to H (as A / d − c·d it fell an ulp below a point at exactly H).
 
 **PERF-18 and HOR-5's early stop.** The exact tracer read 57 tiles at Rattenberg (T-RAT), over 53.
 None of them is read for the bilinear margin alone (every tile read holds the own pixel of some
@@ -673,7 +682,8 @@ code for pages and lists), Lit (shadow DOM in the way of test ids and focus), Re
 `robots.txt`, WEB-2, docs/web-guide.md); `build.target: 'es2023'`;
 `worker.format: 'es'`; `assetsInlineLimit: 0` (fonts, wasm and icons as files from the own origin,
 WEB-6); `define: { __SUNSHINE_VERSION__ }`, the version name `<version of web/package.json>+<commit>`
-of `scripts/version-name.ts` (ABOUT-2 `Sunshine <version>`, D62);
+of `scripts/version-name.ts` (ABOUT-2 `Sunshine <version>`, D63; the unit and mutation configs
+define the same);
 `resolve.alias['#ports']` = `src/ports/browser/index.ts`, or `test/world/install.ts` when
 `mode === 'e2e'` (`outDir: 'dist-e2e'`, source maps). `npm run build` and `npm run build:e2e` end
 with `scripts/check-build.ts`, which reads every built file: the robots meta on every page, the CSP
@@ -823,10 +833,25 @@ self-tests, step-definition self-tests, `vite build` with its checks, `web/dist`
   lines; while `Sun & shade` hides the hint, the card is shown if it is still expanded, else the
   button (MAP-14's example: a pan, then `Sun & shade`, shows the button). `Got it` collapses it.
   Test: `test/unit/app/shell.test.ts`.
-- **D19 PSUN-6, PSUN-7.** The sunshine state is scanned every 20 s and each change bisected to
-  0.5 s: every period of 1 min or more is found and its boundaries lie within 1 s, but a shade or
-  unknown interval shorter than 20 s between two scans can be missed (a missed unknown leaves the
-  day known). Tests: `test/unit/terrain/periods.test.ts`.
+- **D19 PSUN-6, PSUN-7.** Every change of the sunshine state is found, however short the shade,
+  sun or unknown interval it bounds. Between two neighbouring grid azimuths the horizon is fixed
+  (DOM-25: a lower bound linear in the azimuth, one completeness, one upper bound U), so the state
+  changes only where e − lower, e − U or e changes sign (e the upper edge). The day is sampled
+  every minute with a midpoint; the parabola through the three samples bounds e and the azimuth,
+  and a minute whose sun lies clear above every bound of the bins it passes (sun) or at or below
+  every lower bound (shade) needs nothing more. In the other minutes the instants at which the
+  azimuth crosses a grid azimuth are solved for, and in each piece between them the sign changes
+  of the three functions, by false position (Illinois) to about 1 ms; where the parabola says a
+  function turns within a piece and comes within 0.001° of 0 (the sun grazing a slope of the
+  profile), it is evaluated at the turn and both halves are solved. Over 300 random rugged
+  profiles a day took 2 900–3 400 sun positions, fewer than the 4 333 of the earlier scan every
+  20 s, which missed an interval shorter than 20 s between two scans. Rejected: a finer scan (the
+  cost grows, and some interval is always shorter). On 40 random rugged profiles at 35–72° N, 30
+  at 25° S–25° N and 66–80° N and 8 near a zenith passage, the periods agree with a brute force
+  every 50 ms, except one day near the zenith where the brute force stepped over an unknown
+  interval that a 5 ms scan confirms. Tests: `test/unit/terrain/periods.test.ts` (a 15 s gap of
+  shade behind a narrow peak and where the sun only grazes the horizon between two grid azimuths,
+  and a 15 s window of unknown state, each wherever it falls against the samples).
 - **D20 SHADE-3, HOR-4.** Each cell's line gets one terrain point at exactly 5 m upwind of its
   sample point, the point tracer's first point; with only the line's regular points, steep ground
   at the sample point disagreed with the point state (§7). Test: `test/unit/terrain/overlay.test.ts`
@@ -1022,27 +1047,32 @@ self-tests, step-definition self-tests, `vite build` with its checks, `web/dist`
   compute by segments of 32 cells in z_v's pixels, not cell by cell. Tests: `test/unit/terrain/overlay.test.ts` (the same states with and without
   `maxIn` from high sun to twilight, with a gap; the hull against a brute force on a plain),
   `elevation.test.ts` (`maxIn` bounds every sample).
+- **D57 UI-35, step 230.** The legend's swatches have square corners, not C.7's 4 pt ones (corner
+  radii are the agent's design, section 4). The browser paints a box snapped to device pixels, so on
+  a card at a fractional place a rounded corner's pixel was the card's Paper where step 230, which
+  cuts the rounded corners from the unsnapped box, expected Hatch or Fog. Test: the UI-35 scenarios
+  of visual-style.
 - **G3 STEPS.md 4.3, HOR-8, TIME-15.** An injected horizon "reads no terrain", yet the scenario
   "With the ground height unknown every step that is not night is unknown" injects one and expects
   unknown when every tile fails. Reading: the injected profile replaces the tracing; its ground is
   the altitude's (zoom 12, which the altitude reads anyway), so HOR-8 still applies and no tile is
   read for that horizon. Test: `test/unit/app/terrain.test.ts` "takes an injected profile".
 
-- **D57 TIME-15, TIME-16, TIME-17.** While the camera moves, the strip keeps the states and the
+- **D58 TIME-15, TIME-16, TIME-17.** While the camera moves, the strip keeps the states and the
   progress it showed when the camera last rested, whatever the overlay's day does meanwhile (below
   zoom 11 the day manager drops its day at once, SHADE-7). A new date or step during the move shows
   the new day's steps at once: night where it is night, every other step not computed yet, and
   `0 %` while the strip's source is a `Sun & shade` day (it has computed none of them). At rest
   the overlay's day always belongs to the selected date and step. Tests:
   `test/unit/app/point-moving.test.ts`.
-- **D58 TIME-7, UI-43.** `OK` in the clock dialog keeps the selected instant when the field holds
+- **D59 TIME-7, UI-43.** `OK` in the clock dialog keeps the selected instant when the field holds
   the hour and minute it opened with, however written (`2:30` for `02:30`), so the second
   occurrence of a repeated time stays. A text that is no time keeps the dialog open, marks the field
   invalid and shows under it the inline error `Enter a time from 00:00 to 23:59.` (linked with
   `aria-describedby`; the field keeps the focus). The spec gives no text for it. The dialogs close
   with the native `close()`, which gives the focus back to the chip that opened them, and unmount
   after their `close` event. Tests: `test/unit/time/clock-dialog.test.ts`.
-- **D59 UI-2, WEB-9.** The browser moves through the history in two ways UI-2 does not list. (1)
+- **D60 UI-2, WEB-9.** The browser moves through the history in two ways UI-2 does not list. (1)
   Forward to an entry of this launch would open a page again without its opening (the Search page
   without its area or keyboard): the history goes straight back by as many entries. (2) An entry of
   an earlier launch (after a reload on a page) shows the map screen; reached while the map screen is
@@ -1050,18 +1080,18 @@ self-tests, step-definition self-tests, `vite build` with its checks, `web/dist`
   page of the browser. The browser's back on the map screen thus always leaves the website or shows
   a change. The browser's forward button stays enabled and does nothing visible. Test:
   `test/unit/app/navigation-history.test.ts`.
-- **D60 WEB-11, UI-38, UI-2.** A page that opens takes the keyboard focus on its title (an `h1` with
+- **D61 WEB-11, UI-38, UI-2.** A page that opens takes the keyboard focus on its title (an `h1` with
   `tabindex=-1`, so a screen reader names the page and the next Tab goes into the page); the Search
   page focuses its field (SRCH-4). A screen shown again gives the focus back to the element of it
   that last had it, without scrolling (the Settings button, the search pill, the `Custom` entry),
   else a page's title. Without this the focus fell on the page's body, as the screen that gave way
   is hidden.
-- **D61 TIME-12, WEB-11, UI-46.** On the focused tape, Left and Right act as `Earlier` and `Later`
+- **D62 TIME-12, WEB-11, UI-46.** On the focused tape, Left and Right act as `Earlier` and `Later`
   (WEB-11), and so do Down and Up, Page Down and Page Up, the keys of a browser's own slider, which
   screen readers send for a slider's adjustments. Home and End do nothing (TIME-12 has no such
   adjustment). The field's text is selected when it takes the focus; its selection is transparent.
   Test: `test/unit/time/tape-keys.test.ts`.
-- **D62 ABOUT-2, WEB-2.** The version name is `<version of web/package.json>+<commit>`, semantic
+- **D63 ABOUT-2, WEB-2.** The version name is `<version of web/package.json>+<commit>`, semantic
   versioning's build metadata, e.g. `Sunshine 0.2.0+83d240b`: the build reads the checkout's
   abbreviated commit (`git rev-parse --short=7 HEAD`), so each build of another commit reads
   differently. The package version is 0.2.0 for web generation 2; version 1.0.0 is the product

@@ -1,5 +1,5 @@
 /**
- * The keyboard focus when a page opens or closes (WEB-11, UI-38, UI-2; architecture §11 D60). The
+ * The keyboard focus when a page opens or closes (WEB-11, UI-38, UI-2; architecture §11 D61). The
  * screen that gives way is hidden, and the browser would drop the focus on the page's body:
  *
  * - a page that opens takes the focus on its title, so that a screen reader names the page and the

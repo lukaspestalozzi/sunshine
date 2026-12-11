@@ -267,6 +267,14 @@ describe('the overlay of one instant (SHADE-2 to SHADE-6)', () => {
     }
   });
 
+  it('SHADE-5 with a longitude counted past the world: the area still lies where H is 4810 m', async () => {
+    const f = hills(view.lat, view.lon + 360);
+    const night = { azimuthDeg: 30, upperEdgeDeg: -3.6 };
+    const grid = await computeOverlayStep(f, { view: { ...view, lon: view.lon + 360 }, cellPt: 4, sun: night });
+    expect(grid.nightOnly).toBe(true);
+    expect(grid.states.every((s) => s === CELL_SHADE)).toBe(true);
+  });
+
   it("C.3's upwind cut: no terrain beyond it reaches the sun's upper edge", () => {
     fc.assert(
       fc.property(

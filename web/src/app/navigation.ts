@@ -5,7 +5,7 @@
  * that both do the same thing (UI-2). Every page load is a launch on the map screen: an entry of an
  * earlier page load (a reload, history state kept by the browser) counts as the map screen.
  *
- * The browser moves through the history in ways UI-2 does not list (architecture §11 D59):
+ * The browser moves through the history in ways UI-2 does not list (architecture §11 D60):
  * - Forward to an entry of this launch would open a page again without its opening (UI-2 lists no
  *   such way; the Search page would lack its area and keyboard): the history goes straight back to
  *   the entry that was shown.

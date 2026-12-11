@@ -1,5 +1,5 @@
 /**
- * The browser's history moves that UI-2 does not list (UI-2, WEB-9, architecture §11 D59): after a
+ * The browser's history moves that UI-2 does not list (UI-2, WEB-9, architecture §11 D60): after a
  * reload on a page, the first back on the map screen leaves the map screen's entries of the earlier
  * launch behind; a forward move never opens a page again.
  */

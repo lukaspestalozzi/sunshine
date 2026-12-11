@@ -7,7 +7,7 @@
  *
  * The clock dialog's field is a 24-hour text field `HH:MM`, not `<input type="time">`, which shows a
  * 12-hour clock in 12-hour locales (architecture §11 D1); a text that is no time shows an inline
- * error under it (UI-43, D58).
+ * error under it (UI-43, D59).
  */
 import { useSignal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';

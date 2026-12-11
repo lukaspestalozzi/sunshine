@@ -21,6 +21,22 @@ function crossings(peak: number, amplitude: number, angle: number): [number, num
   return [START + (0.5 - c) * 86_400_000, START + (0.5 + c) * 86_400_000];
 }
 
+/** A sun running `shift` ms later. */
+function shifted(at: (t: number) => { azimuthDeg: number; upperEdgeDeg: number }, shift: number) {
+  return (t: number) => at(t - shift);
+}
+/** The instant between `inside` (where `holds` is true) and `outside` (where false) at which it changes, to 1 ms. */
+function boundary(holds: (t: number) => boolean, inside: number, outside: number): number {
+  let a = inside;
+  let b = outside;
+  while (Math.abs(b - a) > 1) {
+    const m = (a + b) / 2;
+    if (holds(m)) a = m;
+    else b = m;
+  }
+  return (a + b) / 2;
+}
+
 describe('sun periods (PSUN-6, PSUN-7)', () => {
   it('finds each period with boundaries within a second of the change of state', () => {
     fc.assert(
@@ -71,6 +87,76 @@ describe('sun periods (PSUN-6, PSUN-7)', () => {
       ),
     ).toEqual([]);
     expect(sunPeriods(undefined, sun(20, 30), START, END)).toBe('unknown');
+  });
+
+  it('finds a 15 s gap of shade behind a narrow peak of the profile, wherever it falls in time', () => {
+    // A peak at 180° (noon) of 44.29° in a horizon of 10°: the sun at 40° passes behind it for 15 s.
+    const p = uniformProfile(10);
+    setAzimuth(p, 720, { angleDeg: 44.2857, lowerDeg: 44.2857, upperDeg: 44.2857, complete: true });
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 59_999 }), (shift) => {
+        const at = shifted(sun(40, 30), shift);
+        const noon = START + 12 * HOUR + shift;
+        const shade = (t: number) => pointSunshine(p, at(t)) === 'shade';
+        const [left, right] = [boundary(shade, noon, noon - 60_000), boundary(shade, noon, noon + 60_000)];
+        expect(right - left).toBeGreaterThan(14_000);
+        expect(right - left).toBeLessThan(16_000);
+        const list = sunPeriods(p, at, START, END) as [number, number][];
+        expect(list.length).toBe(2);
+        expect(Math.abs((list[0] as [number, number])[1] - left)).toBeLessThan(1000);
+        expect(Math.abs((list[1] as [number, number])[0] - right)).toBeLessThan(1000);
+      }),
+    );
+  });
+
+  it('finds a 15 s gap of shade where the sun only grazes the horizon between two grid azimuths', () => {
+    // Between 302 and 303 (75.5° to 75.75°) the horizon runs 1.1e-6° above the tangent of the sun's
+    // path at x = 0.21; elsewhere it lies at −5°. The sun dips behind it for 15 s around that instant.
+    const day = 86_400_000;
+    const theta = 2 * Math.PI * (0.21 - 0.5);
+    const e0 = 40 - 30 * (1 - Math.cos(theta));
+    const e1 = -30 * Math.sin(theta) * ((2 * Math.PI) / day);
+    const e2 = -30 * Math.cos(theta) * ((2 * Math.PI) / day) ** 2;
+    const depth = (e2 * 7_500 ** 2) / 2;
+    const t0 = START + 0.21 * day;
+    const p = uniformProfile(-5);
+    for (const j of [302, 303]) {
+      const angle = e0 + e1 * ((j - 0.21 * 1440) * 60_000) + depth;
+      setAzimuth(p, j, { angleDeg: angle, lowerDeg: angle, upperDeg: angle, complete: true });
+    }
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 59_999 }), (shift) => {
+        const at = shifted(sun(40, 30), shift);
+        const middle = t0 + shift;
+        const shade = (t: number) => pointSunshine(p, at(t)) === 'shade';
+        const [left, right] = [boundary(shade, middle, middle - 30_000), boundary(shade, middle, middle + 30_000)];
+        expect(right - left).toBeGreaterThan(14_000);
+        expect(right - left).toBeLessThan(16_000);
+        const list = sunPeriods(p, at, START, END) as [number, number][];
+        expect(list.length).toBe(2);
+        expect(Math.abs((list[0] as [number, number])[1] - left)).toBeLessThan(1000);
+        expect(Math.abs((list[1] as [number, number])[0] - right)).toBeLessThan(1000);
+      }),
+    );
+  });
+
+  it('is unknown for a 15 s window of unknown state with the upper edge above 0°, wherever it falls', () => {
+    // A ridge of 50° hides the sun at 40° all day, except at a notch at 180° (noon) whose far side
+    // is not known (incomplete, lower bound 38.57°, upper 60°): for 15 s the state is unknown.
+    const p = uniformProfile(50);
+    setAzimuth(p, 720, { angleDeg: 38.5714, lowerDeg: 38.5714, upperDeg: 60, complete: false });
+    expect(sunPeriods(p, sun(40, 30), START, START + 6 * HOUR)).toEqual([]);
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 59_999 }), (shift) => {
+        const at = shifted(sun(40, 30), shift);
+        const noon = START + 12 * HOUR + shift;
+        const unknown = (t: number) => pointSunshine(p, at(t)) === 'unknown';
+        const span = boundary(unknown, noon, noon + 60_000) - boundary(unknown, noon, noon - 60_000);
+        expect(span).toBeGreaterThan(14_000);
+        expect(span).toBeLessThan(16_000);
+        expect(sunPeriods(p, at, START, END)).toBe('unknown');
+      }),
+    );
   });
 
   it('DOM-26: sun above a complete horizon, shade at or below; unknown between the bounds', () => {
