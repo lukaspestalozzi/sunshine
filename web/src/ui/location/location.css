@@ -1,0 +1,79 @@
+/*
+ * My location's parts (LOC-2, LOC-8, LOC-11, UI-12, UI-22, UI-34, UI-37, UI-52): the waiting pulse of
+ * the location button, the position dot with its accuracy circle, and the location notice.
+ */
+
+/* UI-52: the waiting pulse; under the reduce-motion setting the icon is steady and dimmed. */
+.location-button[data-icon='pulsing'] .icon {
+  animation: location-pulse 1.6s ease-in-out infinite;
+}
+
+.location-button[data-icon='dimmed'] .icon {
+  opacity: 0.4;
+}
+
+@keyframes location-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* LOC-11, UI-34: the accuracy circle in a layer of the map's size that clips it (D37); the dot
+   placed from the map's centre by a transform; both drawn under the crosshair (UI-11). */
+.position-accuracy-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.position-accuracy {
+  fill: #d42a201f;
+  stroke: #d42a2066;
+}
+
+.position-accuracy[data-fresh='old'] {
+  fill: #8a949e1f;
+  stroke: #8a949e66;
+}
+
+.position-dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--here);
+  border: 3px solid var(--paper);
+  pointer-events: none;
+}
+
+.position-dot[data-fresh='old'] {
+  background: var(--stale);
+}
+
+/* UI-22: the region is as large as the notice it holds, so that it blocks nothing else. */
+.location-notice-region {
+  display: flex;
+  justify-content: center;
+  max-width: 100%;
+}
+
+.location-notice {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 1rem;
+  box-shadow: var(--floating-shadow);
+}

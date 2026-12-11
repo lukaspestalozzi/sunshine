@@ -22,6 +22,20 @@ it without supervision: a static website first, then an Android app and an iOS a
 The first Android app, built change by change before the specification existed, stays in git's
 history under the tag `v1-final`.
 
+## Spec-first workflow
+
+The implementations are developed spec-first with [OpenSpec](https://github.com/Fission-AI/OpenSpec):
+no code is written without a change. `CLAUDE.md` describes the workflow step by step for the agents.
+
+| Path | What |
+|------|------|
+| `openspec/specs/` | The requirements and scenarios of every rule of the specification. |
+| `openspec/changes/` | Changes in progress; finished ones are under `archive/`, with their proposal, design decisions and tasks. |
+| `openspec/config.yaml` | Project context and the rules every proposal, spec, design and task list is written under. |
+| `docs/roadmap.md` | The planned changes of the current generation and their status. |
+| `docs/README.md` | The index of the documents: how to build, open and test the website, the implementation overview, the manual checks and the trust-critical files. |
+| `scripts/verify-local.sh` | Runs every check of CI locally (`.github/workflows/ci.yml`). |
+
 ## Data sources
 
 - Map: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, SRTM | Map style:

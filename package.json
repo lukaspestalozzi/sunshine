@@ -1,0 +1,13 @@
+{
+  "name": "sunshine",
+  "private": true,
+  "description": "Sunshine: where and when the sun actually shines, with terrain taken into account. Root package: pins Node, npm and the OpenSpec CLI.",
+  "license": "Apache-2.0",
+  "packageManager": "npm@11.21.3",
+  "engines": {
+    "node": "22.23.5"
+  },
+  "devDependencies": {
+    "@fission-ai/openspec": "2.3.0"
+  }
+}

@@ -1,0 +1,70 @@
+/*
+ * The map (UI-10, UI-11, UI-15, UI-34): Fog where no tile is drawn, the tile canvas, the overlay
+ * canvas, the marks and the crosshair at the centre of the whole map, and the focus ring of the
+ * focused map (UI-38, WEB-11), drawn inside the edges of its visible part because the map fills the
+ * window.
+ */
+
+.map {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--fog);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  outline: none;
+}
+
+.map-canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.map-canvas[hidden] {
+  display: none;
+}
+
+/* SHADE-8: the overlay's cells are drawn without smoothing. */
+.map-overlay {
+  image-rendering: pixelated;
+}
+
+.map-marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* UI-15: 32 × 32 pt at the centre of the whole map; taps reach the map. */
+.crosshair {
+  position: absolute;
+  left: calc(50% - 16px);
+  top: calc(50% - 16px);
+  width: 32px;
+  height: 32px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* UI-38: at least 2 pt, Ink with a Paper ring inside, so one of them contrasts with any map. It runs
+   around the part of the map that the docked panel leaves visible (the layout controller sets
+   `--map-covered-bottom`), so that it shows on all four sides (WEB-11). */
+.map-focus-ring {
+  display: none;
+  position: absolute;
+  inset: 0 0 var(--map-covered-bottom, 0px);
+  border: 3px solid var(--ink);
+  box-shadow: inset 0 0 0 3px var(--paper);
+  pointer-events: none;
+}
+
+.map:focus-visible .map-focus-ring,
+.map[data-key-focus]:focus .map-focus-ring {
+  display: block;
+}

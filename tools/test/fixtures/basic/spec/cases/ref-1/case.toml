@@ -1,0 +1,15 @@
+ref = "REF-1"
+description = "Sun position at Interlaken at noon on 21 December"
+rules = ["DOM-4"]
+kind = "sun-position"
+dem = []
+
+[input]
+lat = 46.6863
+lon = 7.8632
+
+[expected]
+azimuth_deg = 173.5
+
+[tolerance]
+azimuth_deg = 0.2
