@@ -559,7 +559,7 @@ loaded it, load average 5–8; tiles from `spec/testdata/`, medians):
 | PERF-5 horizon, tiles held | Lauterbrunnen 126–158 ms, Interlaken 177–193 ms | ≤ 300 ms |
 | PERF-5 horizon, files read and decoded (stands in for stored) | 0.4 s, 0.6 s | ≤ 2 s |
 | PERF-5 offline / online (zoom 10, or zooms 10 and 11, unavailable) | 0.93–1.02 | ≤ 1.1 |
-| PERF-6 sun periods of a day from a profile | 1.5–6.3 ms | ≤ 50 ms |
+| PERF-6 sun periods of a day from a profile | 1.5–6.3 ms; with D19's exact changes, in Chromium, median of PERF-6's three dates at Lauterbrunnen and Interlaken, a 10° and a synthetic valley profile: 1.7–7.7 ms (the 20 s scan beside it: 1.9–9.0 ms) | ≤ 50 ms |
 | PERF-7 `Normal`, zoom 12, 4 instants per place (12:00, 15:00, 16:15 Dec 21; 7:30 Jun 21) | Lauterbrunnen 147–253 ms, Interlaken 157–267 ms | ≤ 500 ms |
 | PERF-7 `Normal`, zoom 11 (unpinned tiles count as unavailable) | 128–274 ms | ≤ 500 ms |
 | PERF-7 night step | 8–11 ms alone (10–32 ms beside the case suite) | ≤ 20 ms |
