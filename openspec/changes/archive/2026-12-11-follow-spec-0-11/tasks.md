@@ -113,3 +113,8 @@ browsers, and `--workers=2` (the timing scenarios `--workers=1`, as their projec
   P-3 pass; step 75 9 of 9; step 136 42 of 42 and step 137 6 of 6; LOC-15's cap 1 of 1; `@UI-50`
   11 of 12 (the new scenario fails: `#attribution-button is not shown`, as expected before the app
   change); `@ABOUT-1` 15 of 15; `@MAP-14` 7 of 7. `@PERF-10` (timing, 1 worker) 1 of 1.
+- After web-generation-2 took in the app's UI-50 change (1b16916) and the rule check's "(website
+  only)" mark (c056d95), merged at 3ae455f: the same checks again. Fresh clone: 16 of 17 steps
+  pass. The lock fails there only because that clone's `origin/main` is the local `main` at
+  4b3df51; against GitHub's `main` at f46d443 (draft 0.11) it passes. The 98 functional scenarios
+  all pass, the new UI-50 scenario among them (`@UI-50` 12 of 12). `@PERF-10` 1 of 1.
