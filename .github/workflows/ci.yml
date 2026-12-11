@@ -236,7 +236,7 @@ jobs:
           path: web/test-results/cases-report.json
           if-no-files-found: warn
 
-  # The scenarios of the functional project, in 4 shards (every scenario runs; none is skipped or
+  # The scenarios of the functional project, in 6 shards (every scenario runs; none is skipped or
   # filtered, TEST-7). The reporter test/bdd/support/shard.ts deals the scenarios out to the shards
   # in turn, so that the slow features do not end up in one shard. A failing scenario fails its
   # shard and not the others. Each shard writes a
@@ -250,7 +250,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     env:
       SUNSHINE_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
     defaults:
@@ -290,8 +290,8 @@ jobs:
       - name: Install the pinned browsers
         run: npx playwright install --with-deps chromium firefox webkit
 
-      - name: Scenarios, shard ${{ matrix.shard }} of 4
-        run: npm run test:scenarios -- --shard=${{ matrix.shard }}/4
+      - name: Scenarios, shard ${{ matrix.shard }} of 6
+        run: npm run test:scenarios -- --shard=${{ matrix.shard }}/6
 
       - name: Upload this shard's report part
         if: ${{ !cancelled() }}

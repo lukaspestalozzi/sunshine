@@ -14,6 +14,9 @@
 
 ## 2. CI
 
+- [x] 2.0 6 shards instead of 4 (D2). Verify: `npx playwright test --project=functional
+  --shard=i/6 --list` for i = 1 to 6 lists 254 or 255 tests each, whose union is the 1528.
+
 - [x] 2.1 The jobs `scenarios`, `timing` and `report` run on pull requests and `main` only (D3).
   Verify: the YAML parses and lists those conditions; `npx openspec validate --all --strict
   --no-interactive` passes.

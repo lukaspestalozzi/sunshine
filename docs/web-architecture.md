@@ -762,7 +762,7 @@ helpers and the check that they cover STEPS.md section 6: `npm run test:bdd-supp
 **CI.** As built, the website's jobs are `web` (format, lint, typecheck, unit and harness
 self-tests, step-definition self-tests, `vite build` with its checks, `web/dist` as the artifact
 `sunshine-web-static`, 9.4), `cases` (case runner, B.9, report check of the cases), `scenarios`
-(`vite build --mode e2e`, `playwright test --project=functional --shard=i/4`, 4 jobs), `timing`
+(`vite build --mode e2e`, `playwright test --project=functional --shard=i/6`, 6 jobs), `timing`
 (serial, PERF-1, then REF-60 in the headline) and `report` (the complete report check); the last
 three run on pull requests and on `main`, not on pushes to other branches;
 [`web-guide.md`](web-guide.md) describes them.

@@ -39,9 +39,15 @@ every scenario ran once (TEST-7).
 With the per-scenario times of run 48754718833, the dealt shards hold 3144 to 3707 s instead of
 2441 to 4441 s.
 
+The first CI run with D1 and dealt shards (48801798348) took 17.3 minutes: the 4 shards held 676 to
+1288 s of scenario time (3941 s in all, median scenario 1.5 s), uneven because a few scenarios take
+30 to 100 s. CI now runs 6 shards (the product owner's choice): dealt with the times of that run, they hold
+566 to 759 s each (the same model gives the measured 676 to 1288 s for 4 shards), about 6.5
+minutes with 2 workers, for 2 more jobs of about 1.5 minutes of setup each.
+
 Alternatives considered:
-- More shards (6 to 8): each costs about 1.5 minutes of setup, and the slow features still fall
-  together.
+- A committed table of the slow scenarios' times, dealt longest first: better balance with 4
+  shards, but the table goes stale as scenarios change.
 - Shard weights (`PWTEST_SHARD_WEIGHTS`): moves the cuts, but needs times kept up to date by hand.
 
 ## D3 Fast jobs on pushes

@@ -19,7 +19,8 @@ The product owner asked for the three fixes below on 2026-12-11.
 - Harness: `drawTile` computes each column's longitude and each row's latitude once and writes the
   bytes directly (same pixels); each worker keeps the tile answers it made by their request.
 - Sharding: a reporter `test/bdd/support/shard.ts` deals the scenarios of a `--shard=i/n` run out
-  in turn (test k to shard k mod n + 1) instead of in consecutive pieces.
+  in turn (test k to shard k mod n + 1) instead of in consecutive pieces, and CI runs 6 shards
+  instead of 4.
 - CI: a push to a branch other than `main` runs only the fast jobs (`specs`, `checks`, `web`,
   `cases`); pull requests and `main` run every job.
 

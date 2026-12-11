@@ -7,7 +7,7 @@
  *   elsewhere (e.g. throwaway features). Only `@web` scenarios are generated (`npm run bdd:gen`).
  * - Step definitions: test/bdd/steps/, with the fixtures of test/bdd/support/.
  * - Projects: `functional`, every `@web` scenario that is not `@timing`, fully parallel and run in
- *   4 shards in CI (`--shard=i/4`); `timing`, the `@web` and `@timing` scenarios, serial on one
+ *   6 shards in CI (`--shard=i/6`); `timing`, the `@web` and `@timing` scenarios, serial on one
  *   worker (PERF-1).
  * - The e2e build (`dist-e2e/`, or `SUNSHINE_E2E_ROOT`) served on 127.0.0.1 at `SUNSHINE_E2E_PORT`
  *   (default 47000).
