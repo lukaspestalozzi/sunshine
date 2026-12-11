@@ -34,6 +34,8 @@ This change is not archived: it is in progress.
   overlay scenarios (61 failed before the merge) and the debug-info scenarios (19 failed) except
   the two of UI-19/step 75, which stay logged conflicts. Done: CI 48676231521 (88aa9dc) and every
   later run; the overlay and debug-info scenarios pass apart from those two.
-- [ ] 3.3 Stability (spec 9.6): two more full CI runs on the final head with the same verdicts.
-- [ ] 3.4 Update `docs/roadmap.md` (row 6) when done. Verified: row 6 shows done and its archive
+- [x] 3.3 Stability (spec 9.6): two more full CI runs on the final head with the same verdicts.
+  Done: S1 48707550963 (c807126), S2 48711087860 and S3 48714711694 (documents only), each 1536 of
+  1544 with the same 8 PROJ-2 failures; timing green in all three.
+- [x] 3.4 Update `docs/roadmap.md` (row 6) when done. Verified: row 6 shows done and its archive
   folder.

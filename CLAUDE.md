@@ -4,10 +4,11 @@ Sunshine shows where and when the sun actually shines, with mountains and valley
 account, for hikers planning trips in the Alps. AI agents generate its three implementations
 (website, Android, iOS) from one product spec, one platform per generation.
 
-**Status:** web generation 2 is running (spec 9.1). The spec-driven workflow is set up; there are
-no OpenSpec specs and no product code yet. The state of the run is in
-`docs/generation/web-progress.md`; the next change is row 1 of `docs/roadmap.md`. `README.md` is
-the human-facing overview.
+**Status:** web generation 2 is done (spec 9.1) and waits for the product owner's merge: the
+website is in `web/`, the specs of every rule in `openspec/specs/`, and every change of
+`docs/roadmap.md` up to row 8 is archived. The generation report is
+`docs/generation/web-report.md`; the record of the run is `docs/generation/web-progress.md`.
+`README.md` is the human-facing overview.
 
 ## Spec first
 
@@ -33,22 +34,22 @@ the human-facing overview.
 | `spec/cases/` | The approved cases with their `spec/cases/README.md` (TEST-4). The product owner's, by merge. |
 | `spec/extra-cases/` | Cases a generation adds (TEST-4); a generation adds, nobody changes. Created by the first change that adds a case. |
 | `openspec/config.yaml` | Project context and the rules of every artifact. Read it before proposing a change. |
-| `openspec/specs/` | The requirements and scenarios of every rule (TEST-1 to TEST-3). Empty until change `add-specs` is archived. |
-| `openspec/STEPS.md` | The one step vocabulary of the scenarios, for all three platforms. Created by change `add-specs`. |
+| `openspec/specs/` | The requirements and scenarios of every rule (TEST-1 to TEST-3). |
+| `openspec/STEPS.md` | The one step vocabulary of the scenarios, for all three platforms (version 1.1). |
 | `openspec/changes/` | Changes in progress; finished ones are under `openspec/changes/archive/`. |
-| `web/` | The website with its build, tests, case runner, step definitions and test report. Created by change `add-test-harness` (the web case runner). |
+| `web/` | The website with its build, tests, case runner, step definitions and test report. |
 | `android/`, `ios/` | The apps. Created by the later generations; never read during another platform's generation. |
-| `tools/` | Platform-neutral checks in Node ESM, with node:test self-tests. Created by change `add-test-harness`. |
+| `tools/` | Platform-neutral checks in Node ESM, with node:test self-tests. |
 | `scripts/verify-local.sh` | The one script that runs every check of CI locally (PROJ-11). |
 | `.github/workflows/ci.yml` | CI. |
 | `package.json`, `package-lock.json`, `.nvmrc` | The pinned toolchain: Node 22.23.5, npm 11.21.3, `@fission-ai/openspec@2.3.0`. |
 | `.claude/settings.json`, `.claude/hooks/session-start.sh` | The agents' permissions and the session start hook of web sessions (trust-critical, PROJ-3). |
 | `docs/roadmap.md` | The changes of the current generation, in order, with their status. |
 | `docs/generation/` | The progress record of a run (`docs/generation/web-progress.md`) and the generation reports. |
-| `docs/` | The documents of PROJ-12, linked from one index. Of the three with fixed names, `docs/trust-critical-files.md` and `docs/manual-checks.md` are created by change `add-test-harness`, `docs/implementation-overview.md` by change `web-calculations`. |
+| `docs/` | The documents of PROJ-12, linked from one index, `docs/README.md`: among them `docs/implementation-overview.md`, `docs/trust-critical-files.md` and `docs/manual-checks.md`. |
 
-There is no product code yet, so there is no code map here: `docs/implementation-overview.md`
-will say where each part of an implementation is (PROJ-12).
+`docs/implementation-overview.md` says where each part of an implementation is (PROJ-12); there is
+no code map here.
 
 ## Workflow: no code without a change
 

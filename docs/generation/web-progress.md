@@ -39,10 +39,10 @@ at each step boundary.
 | 2b | Requirements and scenarios of every rule (TEST-3) | 13 writers by section | done: 31 files, 695 requirements, 1845 scenarios |
 | 2c | Scenario check by agents that did not write them; STEPS.md extension with the writers' missing steps | 7 checkers, completion agent | done: about 200 defects fixed; STEPS.md 1.1 (250 steps); 701 requirements, 1936 scenarios; all checks pass |
 | 3 | Harness: lock, case engine, generator, scenario check, rule check, report check, manual-check list check, CI lists | harness | done (web step definitions and case adapters come with the code) |
-| 4 | Web calculations, cases | implementer | – |
-| 5 | Step definitions against test ids | test author | – |
-| 6 | Map, time, sun panel; overlay; location, search, settings, About, debug | implementers | – |
-| 7 | Stability in CI, fresh-context review, documents, report, pull request | – | – |
+| 4 | Web calculations, cases | implementer | done: 96 of 96 cases |
+| 5 | Step definitions against test ids | test author | done (217 definitions; fixes in five rounds) |
+| 6 | Map, time, sun panel; overlay; location, search, settings, About, debug | implementers | done, every feature merged at 2683010 |
+| 7 | Stability in CI, fresh-context review, documents, report, pull request | orchestrator, reviewers, fix agents | done: S1–S3 the same verdicts; report written |
 
 ## Done
 
@@ -50,32 +50,17 @@ at each step boundary.
 - **Scenarios final at b01fd42** (after the last check): 701 requirements, 1936 scenarios (1889 automated: android 1650, ios 1589, web 1544; 47 manual checks; 239 case scenarios). App code starts after this commit (9.3 point 2); from here the run changes no scenario of `openspec/specs/` and no step of STEPS.md 1.1, and may only add scenarios of its own.
 - Step 1: scaffold (OpenSpec 2.3.0, CI `specs` job, `scripts/verify-local.sh`, hook, CLAUDE.md, roadmap). OpenSpec 2.3.0 facts: strict validation rejects requirement text > 500 chars and a proposal "Why" > 1000 chars; `skip_specs: true` in a change's `.openspec.yaml` works.
 
-## In progress (state at 03:45 UTC)
+## State at 05:15 UTC: done, pull request next
 
-The final code head is c807126 (every feature, both review fix rounds, the findings-check
-corrections, B16). CI on 0c4e3c7 (48698398230) and 1bbfff3 (48703435946): 1536 of 1544 scenarios,
-the 8 failures exactly the PROJ-2 conflicts; timing, cases, checks, specs, web green. PERF-10 came
-and went before (0.71, 0.72): reported, not fixed (9.6), C3 in docs/web-architecture.md.
+The final code is c807126. Stability runs S1 (48707550963, c807126), S2 (48711087860, 77f4475) and
+S3 (48714711694, 03d1de7): each 1536 of 1544 scenarios with the same 8 PROJ-2 failures, 96 of 96
+cases, timing green. Mutation testing stopped at 04:38 (6 of 7 folders, overlay partial). Every
+OpenSpec change of the roadmap up to row 8 is archived. The report is
+`docs/generation/web-report.md`. No agent and no background process is running.
 
-Stability runs on the final code: S1 = CI on c807126 (running); S2 and S3 = CI on doc-only pushes
-after it (the same code). No agent is running.
-
-Mutation testing runs detached, without an agent: driver `web/scripts/mutation-by-folder.sh` in the
-throw-away clone /home/user/wt/web-mutation-run (pid 23937, log `web/reports/driver.log`), folders
-sun, time, geo, sunshine, elevation, horizon done; overlay running (1912 mutants, about 5.5 h from
-03:25). When the rest of 9.6 holds: stop it (SIGINT to the Stryker child for a partial report, then
-the driver), resume agent `web-mutation` (a9b81d2bc7118f837) to fill docs/generation/web-mutation.md
-and give the survivors for the report.
-
-## Next
-
-1. S1, S2, S3 with the same verdicts (doc-only pushes in between; wait for each run to end).
-2. Mutation results (partial overlay) into docs/generation/web-mutation.md and the report.
-3. Finish and archive the OpenSpec changes `web-overlay` and `web-review-and-docs`
-   (`npx openspec archive <name> --yes`), update docs/roadmap.md rows 6 and 8.
-4. Fill the placeholders of docs/generation/web-report.md, humanize it, link it from docs/README.md.
-5. `./scripts/verify-local.sh --no-browser` on the final head; push; open the pull request as ready
-   (`gh api`, base `main`), subscribe to it; send the parent session one line.
+Left: run `./scripts/verify-local.sh --no-browser`, push, open the pull request to `main` as ready
+(`gh api`), put its number into the report's section 2, subscribe to its activity, and send the
+parent session one line.
 
 ## For the report (collected during the run)
 

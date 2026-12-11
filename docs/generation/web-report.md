@@ -9,7 +9,7 @@ the findings log is `docs/generation/web-findings.md`.
 
 The website is generated. Every rule of the spec has its requirements and scenarios (701
 requirements, 1936 scenarios, 1544 of them automated for the web), and every feature is built. On
-the final code, CI passes 1536 of the 1544 web scenarios and all 96 cases {{S3-SUMMARY}}. The 8
+the final code, CI passes 1536 of the 1544 web scenarios and all 96 cases in each of three runs (S1 to S3, section 9). The 8
 failing scenarios disagree with the spec. They form three PROJ-2 conflicts, and no correct app
 passes them (section 5). The app's own headline shows REF-60 exactly, and the B.9 smoke test
 passes 180 of 180 azimuths.
@@ -41,7 +41,7 @@ Section 15 lists what the product owner must still do.
 | Fresh-context review; each finding fixed or listed | Done | Section 10: 43 findings. 42 are fixed (B26 in the document), and A10 was not reproduced, with one edge listed. |
 | The build of 9.4 as a CI artifact | Pass | CI job `web`, artifact `sunshine-web-static` (the production build `web/dist/`). |
 | The documents of PROJ-12 match the implementation | Done | `docs/README.md` is the index: `implementation-overview.md`, `web-architecture.md` (decisions D1–D77, C1 to C3, G3), `web-guide.md`, `manual-checks.md`, `trust-critical-files.md`. |
-| Pull request open, CI green apart from PROJ-2 conflicts | {{PR-STATE}} | {{PR-EVIDENCE}} |
+| Pull request open, CI green apart from PROJ-2 conflicts | Open, ready for review | {{PR-EVIDENCE}} |
 | The generation report is written | Done | This file. |
 
 ## 3 The run
@@ -57,8 +57,10 @@ The go came on 2026-12-10 at 14:38 UTC.
 
 ### 3.2 Steps, time and usage
 
-Usage is the cost that the session reports for itself, agents included, read at the times in the
-table. The split between steps that overlap is approximate.
+Usage is the cost in USD that the session reports for itself, read at the times in the table. The
+split between steps that overlap is approximate. Whether the figure includes the agents' usage could
+not be checked: it rose by only 15 USD from 03:07 to 04:56 while four agents worked, so it likely
+leaves out part of it.
 
 | Step | Time (UTC) | Usage (USD) | Result |
 | --- | --- | --- | --- |
@@ -68,11 +70,11 @@ table. The split between steps that overlap is approximate.
 | 2b Requirements and scenarios (13 writers), harness, architecture | 15:28–16:11 | (with 2a) | 31 files, 695 requirements, 1845 scenarios |
 | 2c Scenario check (7 checkers), STEPS.md 1.1 | 16:11–17:04 | 140 (16:11–17:26, with calc-sun) | about 200 defects fixed; 701 requirements, 1936 scenarios, 250 steps; final at b01fd42 |
 | 3–6 Code: calculations, step definitions, app, map, time panel, search, settings, location, overlay, acceptance | 17:05–23:41 | 285 (17:26–22:58) | every feature merged at 2683010 |
-| 7 CI fix rounds, review, documents, records, mutation, report | 22:58–{{END}} | {{LAST-COST}} | sections 9–11 |
-| Total | 10 Dec 13:47 – 11 Dec {{END}} | {{TOTAL-COST}} | |
+| 7 CI fix rounds, review, documents, records, mutation, report | 22:58–05:30 | 224 (22:58–04:56) | sections 9–11 |
+| Total | 10 Dec 13:47 – 11 Dec 05:30 | 831 (at 04:56) | |
 
 Readings of the session's cost: 24 at 15:08, 182 at 16:11, 322 at 17:26, 409 at 18:20, 509 at
-19:56, 607 at 22:58, 815 at 03:07 (11 December){{MORE-COST}}.
+19:56, 607 at 22:58, 815 at 03:07 (11 December), 831 at 04:56.
 
 The container restarted three times (19:19, 23:44 and about 00:48 UTC on 11 December), probably
 from memory pressure with several browser runs at once. Files stayed. Running processes were lost,
@@ -330,7 +332,7 @@ the harness's self-tests in `web` and `checks`. Every run below ran all 1544 web
 | 48703435946 | 1bbfff3 (corrections after the findings check) | 1536 | none |
 | 48707550963 | c807126, the final code (with B16): S1 | 1536 | none |
 | 48711087860 | 77f4475 (documents only against c807126): S2 | 1536 | none, the same 8 failures as S1 |
-{{S3-ROW}}
+| 48714711694 | 03d1de7 (documents only against c807126): S3 | 1536 | none, the same 8 failures as S1 |
 
 The stability of 9.6 rests on S1 to S3: three full runs of the final code in CI's configuration.
 Every scenario, case and self-test got the same verdict in each of them. The two runs before them
