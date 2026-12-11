@@ -33,9 +33,9 @@ OpenTopoMap for the map tiles, Mapterhorn for the elevation tiles and Photon for
 
 | Thread | Runs |
 | --- | --- |
-| Main | The UI, the camera, every timer and every request, the elevation tile files, the altitude, the sun position and events, the sun periods and the strip from a horizon profile, the `Sun & shade` day manager with its kept days, the overlay picture of the shown step, search and storage. |
+| Main | The UI, the camera, every timer and every request, the elevation tile files, the altitude, the sun position and events, the sun periods and the strip from a horizon profile, the `Sun & shade` day manager with its kept days, the drawing of the overlay picture of the shown step, search and storage. |
 | Worker F | The horizon of the crosshair. |
-| Worker B | The `Sun & shade` steps and the agreement check. |
+| Worker B | The `Sun & shade` steps, the pictures of the shown steps (made in the pauses of the running step, D77) and the agreement check. |
 
 ### How data flows
 
@@ -81,9 +81,11 @@ fling or animation moves it and no wheel event came in the last 150 ms (DOM-12).
    The elevation tiles reach the worker in the same way as for the horizon.
 4. The worker sends the states of the cells back, packed in 2 bits per cell. The day manager keeps
    them. It keeps at least the 4 most recently used days.
-5. The overlay painter (`ui/map/overlay-painter.ts`) makes one picture of the shown step
-   (`core/overlay/image.ts`). It places the picture on the map at every frame, in the canvas
-   `#overlay-layer`. The map applies the `Overlay opacity`.
+5. `services/overlay/pictures.ts` asks worker B for the picture of the shown step
+   (`core/overlay/image.ts`); the worker makes it in the pauses of the running step and sends it
+   back as an `ImageBitmap` (D77). The overlay painter (`ui/map/overlay-painter.ts`) places the
+   picture on the map at every frame, in the canvas `#overlay-layer`. The map applies the
+   `Overlay opacity`.
 6. Worker B then computes the rest of the day: the night steps first, then the steps nearest the
    selected time. At each step, the strip shows the state of the cell under the crosshair as soon
    as it is known (TIME-15). A camera move stops the jobs. The shown step stays and moves with the
@@ -314,7 +316,7 @@ These are readings of a contradiction and of a conflict until the product owner 
 - **C1** When two positions come within one second, the website draws the second one 1 s later
   (LOC-15). Two scenarios expect it at once, and they fail.
 
-A user cannot see D3, D9, D11, D17, D20, D21, D56, D64, D66, D67, D68, D70 and G3, so they are not
+A user cannot see D3, D9, D11, D17, D20, D21, D56, D64, D66, D67, D68, D70, D77 and G3, so they are not
 listed.
 
 ## Android
