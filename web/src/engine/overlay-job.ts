@@ -2,7 +2,7 @@
  * The engine workers' `Sun & shade` jobs (architecture section 6): one step of a day over its
  * visible area, without the cells that reused layers cover, as packed states (C.3) transferred to
  * the main thread's day manager (SHADE-1 to SHADE-5, SHADE-14); the picture of a step to show
- * (SHADE-8), made here so that the main thread only draws it (PERF-2, D58); and the agreement check
+ * (SHADE-8), made here so that the main thread only draws it (PERF-2, D77); and the agreement check
  * of chosen cells of a shown step (DEBUG-7).
  */
 import type { GeoRect, MapView } from '../core/geo';

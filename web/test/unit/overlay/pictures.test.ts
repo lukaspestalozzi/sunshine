@@ -1,5 +1,5 @@
 /**
- * The pictures of the shown steps, made on worker B (SHADE-8, SHADE-11, D58): asked once per step,
+ * The pictures of the shown steps, made on worker B (SHADE-8, SHADE-11, D77): asked once per step,
  * one at a time, the latest made stays until the shown step's is made, a step shown meanwhile is
  * asked next, the last few are kept, and nothing of before comes back once nothing is shown.
  */
@@ -59,7 +59,7 @@ function setup(keep?: number) {
   return { work, idle, worker, ready, pictures, pixel };
 }
 
-describe('the pictures of the shown steps (D58)', () => {
+describe('the pictures of the shown steps (D77)', () => {
   it("asks worker B once for a step's picture, beside its running job, and draws it once made", async () => {
     const { idle, worker, ready, pictures, pixel } = setup();
     const a = result(1);

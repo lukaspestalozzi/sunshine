@@ -1,7 +1,7 @@
 /**
  * The pictures of the shown `Sun & shade` steps (SHADE-8): made on engine worker B, in the pauses
  * of the job it runs (`alongside`, services/workers/host.ts), and handed over as bitmaps, so that
- * the main thread only draws them (PERF-2, D58). A step's picture is asked for when the map first
+ * the main thread only draws them (PERF-2, D77). A step's picture is asked for when the map first
  * draws the step; until it is made, the latest picture made stays where it was (SHADE-11).
  *
  * One picture is made at a time. A step shown while one is being made waits for it and is asked

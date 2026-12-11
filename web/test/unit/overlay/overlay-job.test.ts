@@ -159,7 +159,7 @@ describe('the overlay step job', () => {
   });
 });
 
-describe('the overlay picture job (SHADE-8, D58)', () => {
+describe('the overlay picture job (SHADE-8, D77)', () => {
   it("makes the step's picture as the main thread made it, its pixels transferred, and times it", async () => {
     const view = { lat: 46.6863, lon: 7.8632, zoom: 12, widthPt: 120, heightPt: 90 };
     const layout = layerLayout(view, 4, 200);

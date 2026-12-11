@@ -71,7 +71,7 @@ export interface App {
   readonly overlay: Signal<OverlaySelection>;
   /** The `Sun & shade` day, what the overlay shows and the status card's notice (3.7). */
   readonly sunShade: SunShade;
-  /** The pictures of the shown steps, made on worker B (SHADE-8, D58). */
+  /** The pictures of the shown steps, made on worker B (SHADE-8, D77). */
   readonly overlayPictures: OverlayPictures;
   readonly navigation: Navigation;
   readonly topCard: TopCard;
