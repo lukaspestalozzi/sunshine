@@ -742,7 +742,9 @@ Projects `functional` (`grepInvert: /@timing/`, fully parallel, shardable) and `
 `node tools/scenario-check.mjs --platform web --list build/playwright-list.json build/features`.
 `webServer`: `node test/bdd/support/serve.mjs` serving `dist-e2e/` (`SUNSHINE_E2E_ROOT`) read-only
 on 127.0.0.1 at `SUNSHINE_E2E_PORT` (default 47000), `no-store`, `reuseExistingServer: false`; it
-holds no test data: tile bodies come from the definitions through `__sunshineTileBody` (§5).
+holds no test data: tile bodies come from the definitions through `__sunshineTileBody` (§5); each
+worker keeps the bodies it made by their request (up to 64 MiB), since most scenarios ask for the
+same tiles of the same plain.
 Browsers: the builds that Playwright 1.65.1 pins, installed with `PLAYWRIGHT_BROWSERS_PATH=
 /root/.cache/ms-playwright npx playwright install chromium firefox webkit` (Chromium headless shell
 159.0.8154.6, Firefox 159.0, WebKit 27.2; `npx playwright install-deps webkit` for WebKit's system
@@ -750,6 +752,8 @@ libraries), never `/opt/pw-browsers`. Chromium is the default (4.1); step 216 ru
 Firefox or WebKit, where touch, text size, accessibility and listener checks that need the Chromium
 debugger are not available (the definitions say so when a step needs them). `@case` scenarios call
 `runCase` of `test/cases/engine` with the same adapters in the worker's Node process (no page). The
+reporter `test/bdd/support/shard.ts` deals the tests of a `--shard=i/n` run out in turn (test k of the
+full list runs in shard k mod n + 1), so that slow features spread over the shards. The
 reporter `test/bdd/support/reporter.ts` writes `test-results/scenarios/<projects>-<shard>.json` per
 run part and merges the parts of one run (`SUNSHINE_RUN_ID`) into `test-results/scenarios-report.json`
 (`tools/report-format.md`; skipped, fixme or not run is never passed). Unit tests of the definitions'
@@ -759,7 +763,8 @@ helpers and the check that they cover STEPS.md section 6: `npm run test:bdd-supp
 self-tests, step-definition self-tests, `vite build` with its checks, `web/dist` as the artifact
 `sunshine-web-static`, 9.4), `cases` (case runner, B.9, report check of the cases), `scenarios`
 (`vite build --mode e2e`, `playwright test --project=functional --shard=i/4`, 4 jobs), `timing`
-(serial, PERF-1, then REF-60 in the headline) and `report` (the complete report check);
+(serial, PERF-1, then REF-60 in the headline) and `report` (the complete report check); the last
+three run on pull requests and on `main`, not on pushes to other branches;
 [`web-guide.md`](web-guide.md) describes them.
 
 ## 10 Risks and order of implementation

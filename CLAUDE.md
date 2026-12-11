@@ -93,7 +93,9 @@ Useful CLI: `openspec list`, `openspec show <name>`, `openspec status --change <
   is not the version `package.json` pins. `./scripts/verify-local.sh --quick` runs the fastest
   step (today the same OpenSpec validation).
 - CI (`.github/workflows/ci.yml`) runs on every pull request, whatever its base, and on pushes to
-  `main` and to `web-generation-*`. Its one job today, `specs`, validates the specs and changes.
+  `main` and to `web-generation-*`; a push to a branch other than `main` runs only the fast jobs,
+  without the browser scenarios (`docs/web-guide.md`). Its one job today, `specs`, validates the
+  specs and changes.
   Each later change that adds a check adds its CI job and the same step to the verify script.
 - Pins: OpenSpec in `package.json` and `package-lock.json` (CI, the verify script and the hook
   read them); npm 11.21.3 in `packageManager` and in the CI step that installs it; Node in
