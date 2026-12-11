@@ -121,17 +121,30 @@ export function touchesMissing(t: TerrainSpec, fn: HeightFn, z: number, x: numbe
 }
 
 /** The RGBA pixels of a tile drawn from the terrain at `size` px, or null when the tile is
- *  unavailable (it touches a position without a height). */
+ *  unavailable (it touches a position without a height). A pixel's longitude depends on its column
+ *  alone and its latitude on its row alone (`positionOfPixel`), so each is computed once; equal
+ *  heights in a row share their encoding. */
 export function drawTile(t: TerrainSpec, z: number, x: number, y: number, size = DEM_TILE_PX): Uint8Array | null {
   const fn = heightFunction(t);
   if (touchesMissing(t, fn, z, x, y, size)) return null;
   const out = new Uint8Array(size * size * 4);
+  const lons = Array.from({ length: size }, (_, i) => positionOfPixel(x * size + i, y * size, z, size).lon);
   for (let j = 0; j < size; j += 1) {
+    const lat = positionOfPixel(x * size, y * size + j, z, size).lat;
+    let last = NaN;
+    let rgb: [number, number, number] = [0, 0, 0];
     for (let i = 0; i < size; i += 1) {
-      const h = fn(positionOfPixel(x * size + i, y * size + j, z, size));
+      const h = fn({ lat, lon: lons[i]! });
       if (h === null) return null;
-      const [r, g, b] = terrarium(h);
-      out.set([r, g, b, 255], (j * size + i) * 4);
+      if (h !== last) {
+        rgb = terrarium(h);
+        last = h;
+      }
+      const at = (j * size + i) * 4;
+      out[at] = rgb[0];
+      out[at + 1] = rgb[1];
+      out[at + 2] = rgb[2];
+      out[at + 3] = 255;
     }
   }
   return out;
