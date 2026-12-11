@@ -39,12 +39,21 @@ the incremental file is written only when a run ends, so a restart loses a whole
 
 ## To resume
 
-1. In a clean clone of this branch, `npm ci` in the root and in `web/`.
-2. Run Stryker once per folder of `src/core/` so that each run ends and writes its own results
-   (a command-line `--jsonReporter.fileName` does not exist in 10.1.1: use one small config file
-   per folder), then merge the JSON files, compute the score per folder
-   ((killed + timeout) / (killed + timeout + survived + no coverage)) and fill the tables here.
-3. Stop by pid with SIGINT after 4 hours of wall time and say so.
+The run goes by folder: `MUTATE_DIR=sun npx stryker run` mutates `src/core/sun/` only and writes
+`reports/mutation/sun.json` and `sun.html`; concurrency is 1. `web/scripts/mutation-by-folder.sh`
+runs sun, time, geo, sunshine, elevation, horizon and overlay one after the other and skips a folder
+whose JSON exists, so rerunning it after a restart resumes (a folder in progress starts again).
+text, search, settings and location are not run.
+
+- Throw-away clone (Stryker rewrites its sources): /home/user/wt/web-mutation-run, in `web/`.
+- Started 2026-12-11 00:57 UTC with `setsid nohup ./scripts/mutation-by-folder.sh > reports/driver.log 2>&1 &`,
+  pid 23937 (the driver; gone after a restart, then start it again the same way).
+- Log: /home/user/wt/web-mutation-run/web/reports/driver.log (the run of each folder:
+  `reports/mutation/<folder>.log` is not kept; Stryker's own output is in the driver log).
+- Results: /home/user/wt/web-mutation-run/web/reports/mutation/<folder>.json. Stop by pid with
+  `kill -INT` (Stryker then writes the partial report), then `git checkout -- .` in the clone.
+- Then compute the score per folder ((killed + timeout) / (killed + timeout + survived + no
+  coverage)) and fill the tables below.
 
 ## Results
 
