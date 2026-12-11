@@ -333,6 +333,8 @@ the harness's self-tests in `web` and `checks`. Every run below ran all 1544 web
 | 48707550963 | c807126, the final code (with B16): S1 | 1536 | none |
 | 48711087860 | 77f4475 (documents only against c807126): S2 | 1536 | none, the same 8 failures as S1 |
 | 48714711694 | 03d1de7 (documents only against c807126): S3 | 1536 | none, the same 8 failures as S1 |
+| 48719937156 | 18224f7, push to the branch of pull request #39 (documents only) | 1536 | none, the same 8 failures as S1 |
+| 48719945184 | 18224f7, the run of pull request #39 | 1535 | PERF-10: 0.71 |
 
 The stability of 9.6 rests on S1 to S3: three full runs of the final code in CI's configuration.
 Every scenario, case and self-test got the same verdict in each of them. The two runs before them
@@ -352,8 +354,10 @@ Failures that came and went, and what became of them:
   `geo.test.ts` (the margin was too small near antipodes, fixed in ec54f0e) and "stops rays
   exactly" of `horizon.test.ts` (a real 1-ulp difference, fixed in ae86f0d).
 - **PERF-10, reported and not fixed.** "The day after a pan takes at most 70 % of a fresh day on
-  flat terrain" passed on 88aa9dc and 0c4e3c7. It failed at 0.71 and 0.72 on code whose timed path
-  is the same (83d240b changes only a document against 88aa9dc). Locally the same code gives
+  flat terrain" passed in 7 runs (88aa9dc, 0c4e3c7, 1bbfff3, S1 to S3, and the push run of
+  18224f7) and failed in 4 at 0.71 to 0.72 (83d240b, 26c257b, 72e4f0d, and the pull request's run
+  of 18224f7), on code whose timed path is the same (83d240b changes only a document against
+  88aa9dc). Locally the same code gives
   0.61–0.68 in the browser and 0.68–0.76 in Node, depending on load. On this view the design does
   about 0.70 of a fresh day's work per reused step: 0.50 of the cells, but 0.78 of the swept lines.
   One cause is that the winter sun's lines run diagonally across the tall 400 × 850 view. The other
