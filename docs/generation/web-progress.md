@@ -50,37 +50,48 @@ at each step boundary.
 - **Scenarios final at b01fd42** (after the last check): 701 requirements, 1936 scenarios (1889 automated: android 1650, ios 1589, web 1544; 47 manual checks; 239 case scenarios). App code starts after this commit (9.3 point 2); from here the run changes no scenario of `openspec/specs/` and no step of STEPS.md 1.1, and may only add scenarios of its own.
 - Step 1: scaffold (OpenSpec 2.3.0, CI `specs` job, `scripts/verify-local.sh`, hook, CLAUDE.md, roadmap). OpenSpec 2.3.0 facts: strict validation rejects requirement text > 500 chars and a proposal "Why" > 1000 chars; `skip_specs: true` in a change's `.openspec.yaml` works.
 
-## In progress (state at 23:55 UTC)
+## In progress (state at 01:05 UTC)
 
-The container restarted at 19:19 and at 23:44 UTC (files kept, processes lost; agents told to restart
-their runs).
+The container restarted at 19:19, 23:44 and about 00:48 UTC (files kept, processes lost; agents
+told to restart their runs). Since then: at most 2 Playwright workers per agent, one run at a time.
 
-Every feature is merged (88aa9dc). CI run 48667722882 (10f9f96, the overlay's interim): 1531 of 1544
-scenarios pass; of the 13 failures 8 are logged PROJ-2 conflicts (4 step-13, 2 LOC-15, 2 tape drags).
+Every feature is merged. CI run 48676231521 (88aa9dc): 1533 of 1544 scenarios pass; 8 of the 11
+failures are logged PROJ-2 conflicts (4 step-13, 2 LOC-15, 2 tape drags). Merged since: the terrain
+fixes (74bd5fd: legend swatch D57, horizon ulp, exact sun periods D19) and `web-mutation` (Stryker
+config and driver). The fresh-context review has run: findings in
+`/home/user/wt/shared/review-a-findings.md` (15) and `review-b-findings.md` (B1–B28), split between
+two fix agents.
 
 Running agents (ids in /tmp/claude-0/s/192040648349/scratchpad/agents.md):
 
-- `web-calc-terrain`: the legend swatch hatching, D52's numbers, the rare 1-ulp horizon property failure.
-- `web-map` fix round (`web-map-fixes`): `#map` focus ring under the panel, compact layout of a low
-  landscape window with insets, the coordinates lagging a drag.
-- `review-a` (sections 1–3) and `review-b` (sections 4–5, WEB, quality): fresh-context review (9.6).
-- `web-mutation`: Stryker on web/src/core, background, 4 h cap; docs/generation/web-mutation.md.
+- `web-fixes-a` (ports 48300–48349): review A 1–15, B1, B2, B7, B15, B19, B21, B22, B27, B28.
+- `web-fixes-b` (ports 48350–48399): B3–B6, B8–B14, B17, B18, B20, B23 (part), B24–B26.
+- `web-calc-terrain`: B16 (overlay pictures on worker B, crosshair lookups cached).
+- `web-map` fix round (`web-map-fixes`): `#map` focus ring under the docked panel; the coordinates
+  lagging a drag.
+- `web-bdd-fixes` (`web-bdd-fixes-5`): window steps 44/45 wait until the page has the new size.
 
-Merged since 22:50: web-acceptance, web-docs (PROJ-12 documents and docs/README.md),
-web-openspec-records (8 changes; 6 archived, web-overlay and web-review-and-docs open), the overlay.
+Mutation testing runs detached, without an agent: driver `web/scripts/mutation-by-folder.sh` in the
+throw-away clone /home/user/wt/web-mutation-run (pid 23937 from 00:57 UTC, log
+`web/reports/driver.log` there), folders sun, time, geo, sunshine, elevation, horizon, overlay; one
+JSON per folder in `web/reports/mutation/`. After a restart start it again (it skips finished
+folders). Resume agent `web-mutation` to turn the JSON files into the tables of
+`docs/generation/web-mutation.md`; stop the driver when the rest of 9.6 holds.
 
 ## Next
 
-1. Merge the overlay (web-calc-terrain Part B); full CI run; a fix round for whatever fails that is not
-   a logged PROJ-2 conflict (the `#map` focus ring among it).
-2. Stability (9.6): two more full CI runs on the final head with the same verdicts; timing serial.
-3. Fresh-context review against the spec (an agent that wrote none of it); fix or list findings.
-4. PROJ-12 documents: docs index, implementation-overview.md, trust-critical-files.md (current),
-   manual-checks.md (how to run them); humanize the human-facing ones.
-5. Mutation testing (Stryker) in the background on web/src/core; report the survivors.
-6. Findings check by a fresh agent (C/G/D classification of web-findings.md).
-7. Report docs/generation/web-report.md (9.5), humanized; pull request as ready; subscribe to it.
-Run `./scripts/verify-local.sh --no-browser` before every push.
+1. Merge the fix agents' branches as each delivers (verify `--no-browser` first); full CI run on the
+   head with every fix.
+2. Stability (9.6): two more full CI runs on the final head with the same verdicts; a failure that
+   comes and goes gets at most 2 fix attempts, then it is reported.
+3. Findings check by a fresh agent (C/G/D classification of web-findings.md and the review findings).
+4. Open changes `web-overlay` and `web-review-and-docs`: finish their tasks (docs for the overlay in
+   implementation-overview.md and web-guide.md), archive, update docs/roadmap.md.
+5. Mutation results into docs/generation/web-mutation.md (found so far, if not finished).
+6. Report docs/generation/web-report.md (9.5), humanized, linked from docs/README.md; pull request
+   as ready (no draft), subscribe to it.
+Run `./scripts/verify-local.sh --no-browser` before every push; hold doc-only pushes while a CI run
+is in progress (a push cancels it).
 
 ## Findings log (PROJ-6)
 
