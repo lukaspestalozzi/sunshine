@@ -5,6 +5,10 @@
  * ring, both in Stale for an old position. The dot shows no direction (LOC-11). Neither is announced
  * (UI-46: the marks are hidden from screen readers). A dot outside the window is still placed at its
  * position, out of view (STEPS.md step 100: shown, though not in view).
+ *
+ * The circle is an SVG circle in a layer the size of the map, which clips it: at zoom 17 a coarse
+ * accuracy is tens of thousands of pt wide, beyond what a browser draws as one element of its own
+ * (architecture §11 D37). Its 1 pt outline lies inside the radius, as a box's border does.
  */
 import { metresPerPt, offsetFromCentre } from '../../app/camera';
 import { useApp } from '../context';
@@ -12,6 +16,8 @@ import './location.css';
 
 /** The dot's diameter with its ring, pt. */
 export const DOT_SIZE_PT = 20;
+/** The accuracy circle's outline, pt (D37). */
+const OUTLINE_PT = 1;
 
 export function PositionMarks() {
   const { location, camera } = useApp();
@@ -25,12 +31,20 @@ export function PositionMarks() {
   return (
     <>
       {r > 0 && (
-        <div
-          class="position-accuracy"
-          data-testid="position-accuracy"
-          data-fresh={fresh}
-          style={{ width: `${2 * r}px`, height: `${2 * r}px`, transform: `translate(${x - r}px, ${y - r}px)` }}
-        />
+        <svg class="position-accuracy-layer">
+          {/* The inner viewport's origin is the map's centre; the outer one clips. */}
+          <svg x="50%" y="50%" overflow="visible">
+            <circle
+              class="position-accuracy"
+              data-testid="position-accuracy"
+              data-fresh={fresh}
+              cx={x}
+              cy={y}
+              r={Math.max(r - OUTLINE_PT / 2, 0)}
+              stroke-width={OUTLINE_PT}
+            />
+          </svg>
+        </svg>
       )}
       <div
         class="position-dot"

@@ -2,7 +2,7 @@
  * The geo core's public API (sphere, line of sight, Web Mercator, map scale, visible area, LV95,
  * coordinate texts and search texts): import from `core/geo`, not from its files.
  */
-export { EARTH_RADIUS_M, destination, distanceM, initialBearingDeg, type LatLon } from './sphere';
+export { EARTH_RADIUS_M, destination, distanceM, initialBearingDeg, wrapLongitude, type LatLon } from './sphere';
 export { CURVATURE_PER_M, DEG, TERRAIN_REFRACTION_K } from './line-of-sight';
 export {
   MAX_LATITUDE,

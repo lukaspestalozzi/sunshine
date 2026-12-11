@@ -12,7 +12,7 @@
  */
 import { computed, effect, signal } from '@preact/signals';
 import type { ReadonlySignal } from '@preact/signals';
-import { recogniseCoordinates } from '../../core/geo';
+import { recogniseCoordinates, wrapLongitude } from '../../core/geo';
 import type { Entry, Place, RoundedCrosshair } from '../../core/search';
 import {
   answerEntries,
@@ -88,7 +88,10 @@ export interface SearchSession {
 }
 
 export function createSearchSession(deps: SearchSessionDeps): SearchSession {
-  const { clock, network, saved, online, area } = deps;
+  const { clock, network, saved, online } = deps;
+  // DOM-1: the camera's longitude runs on across the 180° meridian (MAP-1); what is sent, saved and
+  // measured from is within −180° to 180° (SRCH-8, SRCH-21).
+  const area: SearchArea = { ...deps.area, lon: wrapLongitude(deps.area.lon) };
   const crosshair = { lat: area.lat, lon: area.lon };
   const rounded: RoundedCrosshair = roundedCrosshair(area.lat, area.lon);
   const text = signal('');

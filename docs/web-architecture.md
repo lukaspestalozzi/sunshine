@@ -152,10 +152,13 @@ the current history entry with `{ sunshine: <launch id>, stack: [] }` and pushes
 opened (`Settings` and `Search` from the map screen, `Custom resolution` from `Settings`). Back,
 the page's arrow and the platform's back alike, is `history.back()`; the page closes on `popstate`,
 and the arrow holds the work token `navigation: back` until then. An entry of an earlier page load
-(another launch id) counts as the map screen. Escape closes the top page unless a dialog is open.
-The map screen stays mounted under the pages (`hidden`), so its state survives a page. Leaving the
-map screen for a page, the page becoming hidden and every rest of the camera after a move store the
-last view (MAP-6, D23).
+(another launch id) counts as the map screen; reached while the map screen is shown, the history
+goes on back past it, and a forward move to a page is undone (D60). Escape closes the top page
+unless a dialog is open. A page that opens takes the focus on its title, and a screen shown again
+gives it back to the element that last had it (`ui/pages/screen-focus.ts`, D61). The map screen
+stays mounted under the pages (`hidden`), so its state survives a page. Leaving the map screen for
+a page, the page becoming hidden and every rest of the camera after a move store the last view
+(MAP-6, D23).
 
 **What the case runner calls** (README section 3; "the same code the app uses"). Each adapter
 builds a fresh `ElevationService` or `createEngine` per case with `ctx.tiles.source` (README 2.4),
@@ -234,10 +237,11 @@ output is range-checked; a later change may rebuild the decoder from a current l
    and sized to the map) and calls `app.map.invalidate()` when its content changes; opacity is the
    element's CSS `opacity` (SET-9). Images are opaque Shade/Hatch on transparent, nearest (SHADE-8).
 3. marks (`MapView`'s `marks` prop, `div.map-marks`), in this order: accuracy circle
-   `#position-accuracy`, dot `#position-dot`, sun line `#sun-line`, then the crosshair `#crosshair`
-   (SVG 32 × 32, Ink 3 pt on a 6 pt Paper edge, D26). A focus ring (UI-38) is drawn inside the edges of
-   the map's visible part: in the compact layout its bottom runs along the docked panel's top
-   (`--map-covered-bottom`), so it shows on all four sides (WEB-11).
+   `#position-accuracy` (an SVG circle in a layer of the map's size, D37), dot `#position-dot`, sun
+   line `#sun-line`, then the crosshair `#crosshair` (SVG 32 × 32, Ink 3 pt on a 6 pt Paper edge, D26).
+   A focus ring (UI-38) is drawn inside the edges of the map's visible part: in the compact layout its
+   bottom runs along the docked panel's top (`--map-covered-bottom`), so it shows on all four sides
+   (WEB-11).
    The sun line is `ui/sun-line/SunLine.tsx`, given as a mark by the map screen: 30 % of the map's
    shorter side, shortened to end before the visible bounds of the floating elements
    (`data-visible-bounds` where given), never below 40 pt.
@@ -315,7 +319,7 @@ export interface Ports {
   readonly storage: { kv: KeyValueStore; places: PlacesStore };   // places: load, saveAnswer, clear
   readonly wakeLock: WakeLockPort;       // available(); request() → handle (release, onRelease)
   readonly platform: Platform;           // timeZone (read once at launch), reducedMotion, versionName
-  readonly window: WindowPort;           // history: push, replace, back, state, onPop
+  readonly window: WindowPort;           // history: push, replace, back, go, state, onPop
   readonly horizonOverride: HorizonOverride; // production: none
   readonly sunOverride: SunOverride;     // step 202; production: none
   readonly probe: Probe;                 // the e2e records (frames, computations, …); production: inactive
@@ -451,7 +455,10 @@ needed"); a newer trigger replaces a running job (SHADE-11); switching `Off`, an
 resolution, or rest on another area stops the day (SHADE-12) and keeps its finished steps; a camera
 move pauses B (no tile requests while moving) and rest on the same area resumes it. The need epoch
 increments on rest at another location/area and on "the network returns"; `dem-bytes` refuses to
-re-request a tile that failed for the same purpose and epoch (NET-10, ELEV-11). Leaving the app
+re-request a tile that failed for the same purpose and epoch (NET-10, ELEV-11). A crosshair horizon
+that ends incomplete or without ground, and that started before the network returned (while it was
+computed, or the camera moved), is computed once more with a new epoch as soon as the camera rests
+at its location (HOR-10). Leaving the app
 (page hidden) neither stops nor discards anything; browsers may slow it (WEB-8).
 
 **Overlay pictures on the main thread.** A shown step's picture (`core/overlay/image.ts`) is made
@@ -671,9 +678,12 @@ pinned (JSX by `jsxImportSource`), fake-indexeddb 6.2.8 (Apache-2.0, unit tests)
 ESLint 10.15.0, typescript-eslint 8.74.0, Prettier 3.10.1. *Rejected for the UI:* plain DOM (more
 code for pages and lists), Lit (shadow DOM in the way of test ids and focus), React (size).
 
-**Vite.** `base: './'` (any static host and sub-path, WEB-2); `build.target: 'es2023'`;
+**Vite.** `base: './'` (any static host and sub-path; in a sub-folder, the host's root must serve
+`robots.txt`, WEB-2, docs/web-guide.md); `build.target: 'es2023'`;
 `worker.format: 'es'`; `assetsInlineLimit: 0` (fonts, wasm and icons as files from the own origin,
-WEB-6); `define: { __SUNSHINE_VERSION__ }` from `web/package.json` (ABOUT-2 `Sunshine <version>`);
+WEB-6); `define: { __SUNSHINE_VERSION__ }`, the version name `<version of web/package.json>+<commit>`
+of `scripts/version-name.ts` (ABOUT-2 `Sunshine <version>`, D63; the unit and mutation configs
+define the same);
 `resolve.alias['#ports']` = `src/ports/browser/index.ts`, or `test/world/install.ts` when
 `mode === 'e2e'` (`outDir: 'dist-e2e'`, source maps). `npm run build` and `npm run build:e2e` end
 with `scripts/check-build.ts`, which reads every built file: the robots meta on every page, the CSP
@@ -690,8 +700,8 @@ information (their owners decide their code). Prettier: `printWidth` 120, single
 `<meta name="color-scheme" content="light">`, `viewport-fit=cover`, and a CSP meta
 (`default-src 'self'; connect-src 'self' https://tile.opentopomap.org https://tiles.mapterhorn.com
 https://photon.komoot.io; img-src 'self' blob: data:; script-src 'self' 'wasm-unsafe-eval';
-worker-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri
-'self'; form-action 'none'`) that enforces NET-3 and PRIV-1 in the browser; `<link rel="icon"
+worker-src 'self'; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self';
+form-action 'none'`) that enforces NET-3 and PRIV-1 in the browser (D9); `<link rel="icon"
 href="data:,">`, so the browser asks for no `favicon.ico`; `public/robots.txt` = `User-agent: *` / `Disallow: /` (WEB-2); hashed JS,
 CSS, the wasm, the fonts (fontsource `latin` + `latin-ext` woff2 of the weights used; the latin file
 holds − … · © ° ’ – ×, §11 D2) and the ≈ 12 icons inlined as SVG from
@@ -779,7 +789,14 @@ self-tests, step-definition self-tests, `vite build` with its checks, `web/dist`
   at most one; a whole level per notch would put two notches from 12 at exactly 13, where the
   scenario's 12.505 ± 0.495 leaves no room for floating-point error); keyboard pans and zooms
   happen at once (UI-52 lists no keyboard motion). Test: `test/unit/map/map-state.test.ts`.
-- **D9 NET-3, PRIV-1.** A Content-Security-Policy meta limits `connect-src` to the three servers.
+- **D9 NET-3, PRIV-1.** A Content-Security-Policy meta limits `connect-src` to the three servers. It
+  allows no inline style (`style-src 'self'`): the app sets styles only through the CSSOM (Preact's
+  `style` objects, `style.cssText`), which a policy does not restrict, and the icons' SVGs carry no
+  `style` attribute. The built scripts hold no other way to an inline style (no `<style>` element,
+  no `style` attribute set or parsed), and 270 web scenarios run on a build whose every
+  `securitypolicyviolation` became a page error (the scenarios of the rules of review A's and B's
+  fixes, every screen and dialog among them) found none. `frame-ancestors` cannot be set in a meta
+  element; the guide names it as a header of the host. Test: `test/unit/build/version-name.test.ts`.
 - **D10 LOC-12.** F = 30 s, measured on S from the position's arrival, not from the browser's
   `Position.timestamp`; time while the page is hidden (the background, the screen off) does not
   count, time on a page over the map does (it is not the background). A position held back by the
@@ -911,6 +928,10 @@ self-tests, step-definition self-tests, `vite build` with its checks, `web/dist`
 - **D37 LOC-11, UI-34.** The dot is 20 pt: a 14 pt Here (Stale) disc in a 3 pt Paper ring; the
   accuracy circle is filled at 12 % with a 1 pt outline at 40 %, its outer edge the accuracy's
   radius. Marks outside the window stay placed at their positions, out of view (step 100's "shown").
+  The circle is an SVG `<circle>` in an SVG layer of the map's size that clips it: as an element of
+  its own (a CSS box of 2r), a coarse accuracy at zoom 17 made a box of tens of thousands of pt,
+  beyond the largest layer some browsers draw (WebKit). The circle element keeps its whole geometry
+  for the tests' bounds (`#position-accuracy`).
 - **D38 LOC-12, WEB-13.** The browser's last known position (`maximumAge: Infinity, timeout: 0`) is
   asked for each time the map is shown with access granted; it is drawn old, never in place of a
   fresh position, and only when newer than the position the app holds. Test: `controller.test.ts`.
@@ -944,10 +965,14 @@ self-tests, step-definition self-tests, `vite build` with its checks, `web/dist`
   a touch on a flinging tape stops it. The tape cancels the browser's own touch gestures
   (`touchstart` default prevented): Chromium otherwise makes a scroll fling of a fast release, and
   the next tap anywhere only stops that fling and makes no click.
-- **D44 PSUN-10, SUN-6, SUN-9.** While any gesture, fling or animation moves the camera (DOM-12),
-  the state, the headline and the line show `…` and dotted, also for a zoom about the crosshair (the
-  scenario "The badge shows … while the map moves" expects it at the first touch). Once the camera
-  rests at a location whose complete profile is kept, it shows again without a computation.
+- **D44 PSUN-9, PSUN-10, SUN-6, SUN-9.** As soon as a gesture, fling or animation moves the
+  crosshair (DOM-11), the state, the headline and the line show `…` and dotted (the scenario "The
+  badge shows … while the map moves" expects it at the first touch, whose first move is 10 pt). A
+  zoom about the crosshair (keys, a pinch or wheel that leaves the centre in place) keeps them: the
+  crosshair has not moved, and no horizon is being computed (HOR-10, PSUN-9: `…` only while it is).
+  An earlier reading here showed `…` for any moving camera; review A found it against PSUN-9. Once
+  the camera rests at a location whose complete profile is kept, the values show again without a
+  computation. Tests: `test/unit/app/point-moving.test.ts`, `point.test.ts`.
 - **D45 UI-18, UI-46.** Each detail cell is one element for assistive technology (`role=group`,
   named `<label> <value>`); the details toggle is a button named `Show details`/`Hide details` with
   the visible text `Details`.
@@ -1032,3 +1057,43 @@ self-tests, step-definition self-tests, `vite build` with its checks, `web/dist`
   unknown when every tile fails. Reading: the injected profile replaces the tracing; its ground is
   the altitude's (zoom 12, which the altitude reads anyway), so HOR-8 still applies and no tile is
   read for that horizon. Test: `test/unit/app/terrain.test.ts` "takes an injected profile".
+
+- **D58 TIME-15, TIME-16, TIME-17.** While the camera moves, the strip keeps the states and the
+  progress it showed when the camera last rested, whatever the overlay's day does meanwhile (below
+  zoom 11 the day manager drops its day at once, SHADE-7). A new date or step during the move shows
+  the new day's steps at once: night where it is night, every other step not computed yet, and
+  `0 %` while the strip's source is a `Sun & shade` day (it has computed none of them). At rest
+  the overlay's day always belongs to the selected date and step. Tests:
+  `test/unit/app/point-moving.test.ts`.
+- **D59 TIME-7, UI-43.** `OK` in the clock dialog keeps the selected instant when the field holds
+  the hour and minute it opened with, however written (`2:30` for `02:30`), so the second
+  occurrence of a repeated time stays. A text that is no time keeps the dialog open, marks the field
+  invalid and shows under it the inline error `Enter a time from 00:00 to 23:59.` (linked with
+  `aria-describedby`; the field keeps the focus). The spec gives no text for it. The dialogs close
+  with the native `close()`, which gives the focus back to the chip that opened them, and unmount
+  after their `close` event. Tests: `test/unit/time/clock-dialog.test.ts`.
+- **D60 UI-2, WEB-9.** The browser moves through the history in two ways UI-2 does not list. (1)
+  Forward to an entry of this launch would open a page again without its opening (the Search page
+  without its area or keyboard): the history goes straight back by as many entries. (2) An entry of
+  an earlier launch (after a reload on a page) shows the map screen; reached while the map screen is
+  shown it changes nothing, so the history moves on back, until an entry of this launch or another
+  page of the browser. The browser's back on the map screen thus always leaves the website or shows
+  a change. The browser's forward button stays enabled and does nothing visible. Test:
+  `test/unit/app/navigation-history.test.ts`.
+- **D61 WEB-11, UI-38, UI-2.** A page that opens takes the keyboard focus on its title (an `h1` with
+  `tabindex=-1`, so a screen reader names the page and the next Tab goes into the page); the Search
+  page focuses its field (SRCH-4). A screen shown again gives the focus back to the element of it
+  that last had it, without scrolling (the Settings button, the search pill, the `Custom` entry),
+  else a page's title. Without this the focus fell on the page's body, as the screen that gave way
+  is hidden.
+- **D62 TIME-12, WEB-11, UI-46.** On the focused tape, Left and Right act as `Earlier` and `Later`
+  (WEB-11), and so do Down and Up, Page Down and Page Up, the keys of a browser's own slider, which
+  screen readers send for a slider's adjustments. Home and End do nothing (TIME-12 has no such
+  adjustment). The field's text is selected when it takes the focus; its selection is transparent.
+  Test: `test/unit/time/tape-keys.test.ts`.
+- **D63 ABOUT-2, WEB-2.** The version name is `<version of web/package.json>+<commit>`, semantic
+  versioning's build metadata, e.g. `Sunshine 0.2.0+83d240b`: the build reads the checkout's
+  abbreviated commit (`git rev-parse --short=7 HEAD`), so each build of another commit reads
+  differently. The package version is 0.2.0 for web generation 2; version 1.0.0 is the product
+  owner's (as on Android, AND-2). Outside a git checkout the build writes the version alone. Test:
+  `test/unit/build/version-name.test.ts`.

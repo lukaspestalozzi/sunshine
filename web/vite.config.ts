@@ -1,17 +1,18 @@
 /**
  * The website's builds (architecture section 9):
  *
- * - `vite build`: the production build in `dist/`: static files for any static host and sub-path
- *   (WEB-2), every font, icon, script and style a file of the site itself (WEB-6).
+ * - `vite build`: the production build in `dist/`: static files for any static host (WEB-2), also
+ *   in a sub-folder, whose host must then serve `robots.txt` at its root (docs/web-guide.md); every
+ *   font, icon, script and style a file of the site itself (WEB-6).
  * - `vite build --mode e2e`: the e2e build in `dist-e2e/`: the same app with `#ports` resolved to
  *   the simulated world (`test/world/install.ts`). Only this alias differs, so the production build
  *   cannot contain the simulation; `scripts/check-build.ts` proves it on the built files.
  */
-import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
+import { versionName } from './scripts/version-name';
 
-const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
+const version = versionName(new URL('./', import.meta.url));
 const fromHere = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
 export default defineConfig(({ mode }) => {
@@ -19,7 +20,7 @@ export default defineConfig(({ mode }) => {
   const port = (name: string, fallback: number) => Number(process.env[name] ?? fallback);
   return {
     base: './',
-    define: { __SUNSHINE_VERSION__: JSON.stringify(pkg.version) },
+    define: { __SUNSHINE_VERSION__: JSON.stringify(version) },
     resolve: {
       alias: { '#ports': fromHere(e2e ? './test/world/install.ts' : './src/ports/browser/index.ts') },
     },

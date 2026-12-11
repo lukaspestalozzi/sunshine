@@ -4,6 +4,16 @@
  * browser's back button is the platform back; the back arrow goes back through the history too, so
  * that both do the same thing (UI-2). Every page load is a launch on the map screen: an entry of an
  * earlier page load (a reload, history state kept by the browser) counts as the map screen.
+ *
+ * The browser moves through the history in ways UI-2 does not list (architecture §11 D60):
+ * - Forward to an entry of this launch would open a page again without its opening (UI-2 lists no
+ *   such way; the Search page would lack its area and keyboard): the history goes straight back to
+ *   the entry that was shown.
+ * - An entry of an earlier launch shows the map screen. Reached while the map screen is shown, it
+ *   would change nothing, and the browser's back would seem to do nothing: the history moves on
+ *   back, until an entry of this launch or another page of the browser. Reached by a forward from
+ *   this launch's first entry (the only own entry with entries of an earlier launch after it), going
+ *   back returns to that entry, as for a forward of this launch.
  */
 import { signal } from '@preact/signals';
 import type { ReadonlySignal } from '@preact/signals';
@@ -69,7 +79,26 @@ export function createNavigation(history: HistoryPort, work: Work, launchId: str
   history.onPop((state) => {
     endBack?.();
     endBack = null;
-    apply(isEntry(state) && state.sunshine === launchId ? state.stack : []);
+    const current = stack.value;
+    if (!isEntry(state) || state.sunshine !== launchId) {
+      if (current.length === 0) {
+        // The map screen stays: move on to where the browser's back would have shown a change. No
+        // work is held for it: at the tab's first entry the browser does not move.
+        history.back();
+        return;
+      }
+      apply([]);
+      return;
+    }
+    // Within a launch every entry holds one page more than the entry before it (a page is opened
+    // only from the screen shown, and opening one drops the entries after it): a longer stack is
+    // a forward move.
+    if (state.stack.length > current.length) {
+      endBack = work.begin('navigation: undo a forward move');
+      history.go(current.length - state.stack.length);
+      return;
+    }
+    apply(state.stack);
   });
 
   return {
