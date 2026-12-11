@@ -390,7 +390,8 @@ delay and idle check crosses processes and races, and the browser cache would an
 ## 5 The test seam contract
 
 The contract is `web/src/e2e/test-api.ts`: types and constants only, the single source of what
-follows (contract 1, for STEPS.md 1.1, steps 1–250). `test/world/install.ts` implements it in the
+follows (contract 1, for STEPS.md 1.1, steps 1–250; unchanged by STEPS.md 1.2, which changes
+the meanings of steps 75 and 136 only). `test/world/install.ts` implements it in the
 e2e build; the step definitions in `web/test/bdd/` use nothing else of the app than it and the DOM.
 Unused, it changes nothing: it adds no listener and no timer, and only answers calls. Instants are
 epoch ms of S, durations ms, positions decimal degrees, points page CSS px (= pt).
@@ -571,7 +572,7 @@ sample (min–median, 7 runs of 3.15 M samples) on the VM; ≈ 50 ns planned wit
 | PERF-7 `Fast` ≤ 250 ms (≤ 500 ms) | ≈ ½ `Normal` | 100–170 ms | 65–115 ms | 200–350 ms |
 | PERF-7 night ≤ 20 ms (also CI) | 85 000 bilinear samples + image | ≈ 8–12 ms | ≈ 6–8 ms | ≈ 20 ms |
 | PERF-9 day ≤ 110 s (≤ 220 s), SHOULD | ≈ 140 swept + 148 night steps | ≈ 40 s | ≈ 28 s | ≈ 85 s |
-| PERF-10 pan day ≤ 70 % of fresh (ratio, CI on flat terrain) | uncovered half: 43–63 % of a sweep (C.3) | — | — | — |
+| PERF-10 pan day ≤ 80 % of fresh (draft 0.11; 70 % before), ratio, CI on flat terrain | uncovered half: 43–63 % of a sweep (C.3) | — | — | — |
 | PERF-8 show a computed step ≤ 100 ms | picture of 340 000 px made on B beside its running job (above), ≈ 15–20 ns per pixel; on the main thread only the drawing | 17–50 ms (loaded VM) | | |
 
 The cost columns are estimates from the measured inner loop and C.3's sample counts; the manual
@@ -592,7 +593,7 @@ loaded it, load average 5–8; tiles from `spec/testdata/`, medians):
 | PERF-7 `Normal`, zoom 12, 4 instants per place (12:00, 15:00, 16:15 Dec 21; 7:30 Jun 21) | Lauterbrunnen 147–253 ms, Interlaken 157–267 ms | ≤ 500 ms |
 | PERF-7 `Normal`, zoom 11 (unpinned tiles count as unavailable) | 128–274 ms | ≤ 500 ms |
 | PERF-7 night step | 8–11 ms alone (10–32 ms beside the case suite) | ≤ 20 ms |
-| PERF-10 day after a half-screen pan east / fresh day, Lauterbrunnen Dec 21, through the day manager | flat terrain 0.39–0.62 (0.71 of the samples); real terrain 0.66–0.79; later, PERF-10's works serially on flat terrain: Node 0.68–0.76, Chromium 0.61–0.68, CI 0.71–0.72 or a pass (risks, §10) | ≤ 0.70 |
+| PERF-10 day after a half-screen pan east / fresh day, Lauterbrunnen Dec 21, through the day manager | flat terrain 0.39–0.62 (0.71 of the samples); real terrain 0.66–0.79; later, PERF-10's works serially on flat terrain: Node 0.68–0.76, Chromium 0.61–0.68, CI 0.71–0.72 or a pass (risks, §10) | ≤ 0.80 (draft 0.11; ≤ 0.70 before) |
 | PERF-9 `Normal` day, tiles read and decoded on first use | Lauterbrunnen Dec 21 25 s (111 swept steps of 210 ms, 177 night steps), Interlaken Dec 21 28 s, Lauterbrunnen Jun 21 44 s (199 swept) | ≤ 110 s |
 | PERF-18 altitude and horizon tiles, with HOR-5's early stop | Interlaken 39, Lauterbrunnen 11; every Alpine point set 11–45 (Rattenberg 45, Kleine Scheidegg 36); Rjukan 40 | ≤ 53 |
 | PERF-18 overlay tiles, zoom 12, every step of both reference days | 34–65, the most in twilight | ≤ 70 |
@@ -771,7 +772,7 @@ self-tests, step-definition self-tests, `vite build` with its checks, `web/dist`
 | Synthetic terrain on a plain needs ≈ 150 tiles per horizon (no early stop) | the sim servers encode tiles with jsquash's lossless encoder (e2e only) in a test worker, cached by pixel content (a plain is one encoding) |
 | Modelled wire headers (NET-2) diverge from Chromium | the transport model self-test of §4 |
 | Gesture recognition on real-time timestamps | the input contract of §5; recogniser unit tests |
-| PERF-10's CI ratio (C.3: 43–63 % against 70 %). Measured: it comes and goes on the same timed code (CI 0.71–0.72 or a pass; locally 0.68–0.76 in Node, 0.61–0.68 in Chromium), as a reused step does about 0.70 of a fresh step's work on the timed view: its cells 0.50, but 0.78 of its lines and 0.70 of their zoom-14 samples, as the afternoon's lines cross the covered half at z_v (SHADE-3 for the computed area, DOM-13). C.3's 43–63 % computed the uncovered part as an area of its own, which these rules exclude for new cells (web-findings.md, web-calc-terrain Part B) | reuse computes only uncovered lines; interleaved repetitions in the timing job; for the product owner (PROJ-6): the method C.3's figure assumes, or the check on this view |
+| PERF-10's CI ratio (C.3: 43–63 % against 70 %; draft 0.11 sets 80 %). Measured: it comes and goes on the same timed code (CI 0.71–0.72 or a pass; locally 0.68–0.76 in Node, 0.61–0.68 in Chromium), as a reused step does about 0.70 of a fresh step's work on the timed view: its cells 0.50, but 0.78 of its lines and 0.70 of their zoom-14 samples, as the afternoon's lines cross the covered half at z_v (SHADE-3 for the computed area, DOM-13). C.3's 43–63 % computed the uncovered part as an area of its own, which these rules exclude for new cells (web-findings.md, web-calc-terrain Part B) | reuse computes only uncovered lines; interleaved repetitions in the timing job; for the product owner (PROJ-6): the method C.3's figure assumes, or the check on this view |
 | Memory (PERF-19): two decoded caches + bytes + kept days ≈ 200 MiB worst case | fixed budgets per cache (D67, D70); manual check |
 | libwebp 1.1.0 (CVE-2023-4863) | WASM sandbox, single trusted host, range check; rebuild later |
 
@@ -932,6 +933,8 @@ self-tests, step-definition self-tests, `vite build` with its checks, `web/dist`
   lost), and from 17 pt it won for every text measured. Whole-pt line heights keep glyphs on whole
   pixels vertically. Other secondary texts of the website (the panel's values, the progress) need
   17 pt too for step 136, and keep each role one size (UI-36).
+  Since 798eb03 the definition of step 136 reads the colour in which the text is drawn, not the
+  most frequent one, and STEPS.md 1.2 words step 136 so; the sizes were kept.
 - **D33 UI-38, UI-45.** The settings switch is the native checkbox with the role `switch`, drawn by
   its own `appearance: none` box in a 56 × 48 pt touch box: an input made transparent over drawn
   parts has no rendered control for the definitions to operate. The pages' controls have a
@@ -1260,3 +1263,5 @@ self-tests, step-definition self-tests, `vite build` with its checks, `web/dist`
   - For the product owner (PROJ-6): allow a reused day's new cells the bands of the uncovered part,
     as C.3 measured, or set PERF-10's ratio or its CI view by what the rules allow. The test is
     unchanged (TEST-7).
+  - Decided in draft 0.11 (0fb9b3f): PERF-10 is at most 80 %, and its scenarios check 0.8
+    (change `follow-spec-0-11`). The measured 0.61–0.76 is within it.

@@ -5,8 +5,10 @@ Ordered list of planned OpenSpec changes. Each row becomes one change under `ope
 so nothing waits for a review between the steps (spec 9.3). The capability names and the
 questions under "Open decisions" are drafts until the change is proposed.
 
-Generation: the website, web generation 2 (spec 9.1), from `spec/SPEC.md` draft 0.10. Every
-change after `add-specs` changes no spec: its `.openspec.yaml` sets `skip_specs: true`.
+Generation: the website, web generation 2 (spec 9.1), from `spec/SPEC.md` draft 0.10; row 9 takes
+in draft 0.11. The changes of rows 2 to 8 change no spec: their `.openspec.yaml` sets
+`skip_specs: true`. Row 9 changes the specs of the rules that draft 0.11 changed and of the
+scenarios that conflicted with the spec.
 
 | # | Change | Capabilities | Scope | Open decisions | Status |
 |---|--------|--------------|-------|----------------|--------|
@@ -18,8 +20,9 @@ change after `add-specs` changes no spec: its `.openspec.yaml` sets `skip_specs:
 | 6 | `web-overlay` | none (`skip_specs: true`) | Spec 3.7: the sun and shade overlay. | none named | done, archived as `openspec/changes/archive/2026-12-11-web-overlay` (PERF-10 reported, not met reliably) |
 | 7 | `web-location-search-settings` | none (`skip_specs: true`) | Spec 3.9–3.11: my location, place search, settings, About and debug info. | none named | done, archived as `openspec/changes/archive/2026-12-10-web-location-search-settings` |
 | 8 | `web-review-and-docs` | none (`skip_specs: true`) | A review of the website, and the documents of PROJ-12 for it. | none named | done, archived as `openspec/changes/archive/2026-12-11-web-review-and-docs` |
-| 9 | `android-generation` | decided by that generation | The Android generation (spec 9.1, 9.2): the Android app in `android/`, with its step definitions, case runner, CI job and part of the local check script (9.3). Split into changes by that generation. | Its split into changes. | later generation |
-| 10 | `ios-generation` | decided by that generation | The iOS generation (spec 9.1, 9.2): the iOS app in `ios/`, with the same parts as row 9 (9.3). Split into changes by that generation. | Its split into changes. | later generation |
+| 9 | `follow-spec-0-11` | `my-location`, `test-ids`, `map-screen-layout`, `accessibility-and-language`, `time-selection`, `domain-sun-and-formats`, `android`, `ios`, `web`, `offline-regions`, `sun-and-shade-overlay`, `place-search`, `performance`, `network-etiquette` | The product owner's decisions after the generation report, 2026-12-11. Draft 0.11 of `spec/SPEC.md` (0fb9b3f, PROJ-9): the requirements of the 12 changed rules, NET-2 renamed "(website only)", PERF-10's scenarios at 80 %, one scenario of UI-50's button. The fixes of the 8 approved scenarios that conflicted with the spec (PROJ-2; report section 5: P-1 LOC-15, P-2 step 13, P-3 step 75): 6 scenarios edited, step 75 of `openspec/STEPS.md` as several drags with its web definition, step 136 worded as its definition reads it, STEPS.md 1.2. Proposed as `fix-conflicting-scenarios`. | none | done, archived as `openspec/changes/archive/2026-12-11-follow-spec-0-11` |
+| 10 | `android-generation` | decided by that generation | The Android generation (spec 9.1, 9.2): the Android app in `android/`, with its step definitions, case runner, CI job and part of the local check script (9.3). Split into changes by that generation. | Its split into changes. | later generation |
+| 11 | `ios-generation` | decided by that generation | The iOS generation (spec 9.1, 9.2): the iOS app in `ios/`, with the same parts as row 10 (9.3). Split into changes by that generation. | Its split into changes. | later generation |
 
 Recorded after the work: the run did the work of rows 1–8 on agent branches, merged into
 `web-generation-2`, and recorded the changes at the end of the run, from the progress record, the
@@ -28,7 +31,8 @@ merge commits that hold its work. The archive folders carry the date of the reco
 work took the same day. Rows 6 and 8 were still open then and stay under `openspec/changes/`.
 
 v1 is not decided in the brief. The website's generation is done when spec 9.6 holds; rows 1–8
-are its changes. Rows 9 and 10 are later generations (spec 9.1).
+are its changes, and row 9 brings its requirements and scenarios to draft 0.11 after the
+generation report. Rows 10 and 11 are later generations (spec 9.1).
 
 Decided while drafting (given in the orchestrator's brief for this run, 2026-12-10):
 - **The rows 1–8, their names, scope and order, and the Android and iOS generations as later

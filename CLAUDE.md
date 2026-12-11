@@ -76,7 +76,8 @@ them; elsewhere run, once per machine, the two `openspec config set` commands be
 A change that changes no spec, such as tooling or code under approved specs, sets
 `skip_specs: true` in `openspec/changes/<change-name>/.openspec.yaml`; without it strict
 validation fails a change that has no spec deltas. Every change after `add-specs` in this
-generation is such a change.
+generation is such a change, except `follow-spec-0-11`, which takes in spec draft 0.11 and the
+product owner's fixes of conflicting scenarios.
 
 Useful CLI: `openspec list`, `openspec show <name>`, `openspec status --change <name>`,
 `openspec validate --all --strict` (also run by CI), `openspec instructions <artifact> --change
