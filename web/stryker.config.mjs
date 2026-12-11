@@ -13,8 +13,8 @@ export default {
   checkers: [],
   concurrency: 2, // the machine is shared
   dryRunTimeoutMinutes: 30,
-  timeoutMS: 120_000,
-  timeoutFactor: 4,
+  timeoutMS: 20_000,
+  timeoutFactor: 3,
   incremental: true,
   incrementalFile: 'reports/stryker-incremental.json',
   reporters: ['clear-text', 'progress', 'html', 'json'],
