@@ -51,8 +51,8 @@
   overscroll-behavior: contain;
 }
 
-/* G5: a panel squeezed by a large text size scrolls as a whole, its date/time row included
-   (ui/shell/layout-controller.ts sets the attribute). */
+/* C2: a panel lower than its date/time row scrolls as a whole, the row included, so that no text of
+   it is cut off (ui/shell/layout-controller.ts sets the attribute). */
 .sun-panel[data-unpinned] {
   overflow-y: auto;
   overscroll-behavior: contain;

@@ -153,7 +153,6 @@ export function createApp(ports: Ports): App {
     hintDismissed: computed(() => settings.value.hintDismissed),
     setHintDismissed: () => changeSettings({ hintDismissed: true }),
     sunShadeSelected: computed(() => overlay.value === 'sun-shade'),
-    mapOnTop: computed(() => navigation.stack.value.length === 0),
   });
 
   const map = createMapState({

@@ -21,13 +21,13 @@
  * region, with the notice inside it while one shows; the status slot holds the status card, marked
  * `data-idle` while it is only its empty live region (UI-46). Neither counts as an element then.
  *
- * Below PANEL_UNPIN_BELOW of room for its body, the panel's date/time row scrolls with the rest
- * (`data-unpinned` on the panel), so that a panel squeezed by a large text size stays usable
- * (WCAG 1.4.10; architecture G5).
+ * When the room inside the panel is lower than its date/time row, the row scrolls with the rest
+ * (`data-unpinned` on the panel), so that no text of it is cut off (architecture C2,
+ * `panelUnpinsRow`).
  */
 import type { Work } from '../../ports/work';
 import type { Flexible, Layout, Place } from '../layout';
-import { GAP, columns, computeLayout, mapCoveredBottom } from '../layout';
+import { GAP, columns, computeLayout, mapCoveredBottom, panelUnpinsRow } from '../layout';
 
 export interface LayoutSlots {
   readonly screen: HTMLElement;
@@ -39,8 +39,6 @@ type SlotName = 'row1' | 'toggle' | 'status' | 'notice' | 'card' | 'debug' | 'pa
 
 /** UI-18: the panel keeps at least its pinned row and this much of the rest when it gives way. */
 const PANEL_MIN_CONTENT = 24;
-/** G5: with less room than this below its pinned row, the panel scrolls as a whole. */
-export const PANEL_UNPIN_BELOW = 96;
 
 function slot(floating: HTMLElement, name: SlotName): HTMLElement | null {
   return floating.querySelector<HTMLElement>(`[data-slot="${name}"]`);
@@ -114,7 +112,7 @@ export class LayoutController {
   constructor(
     private readonly slots: LayoutSlots,
     private readonly work: Work,
-    /** G6: told whether the first-run hint has room, at each layout while the top card holds it. */
+    /** D72: told whether the first-run hint has room, at each layout while the top card holds it. */
     private readonly onHintRoom?: (hasRoom: boolean) => void,
   ) {
     this.mutations = new MutationObserver(() => this.update());
@@ -258,9 +256,9 @@ export class LayoutController {
       maxHeight: `${p.maxHeight}px`,
     });
     if (sunPanel !== null && pinned instanceof HTMLElement) {
-      // G5: the room below the pinned row, as the panel's own frame leaves it.
+      // C2: the room inside the panel, as its own frame (border and padding) leaves it.
       const frame = sunPanel.getBoundingClientRect().height - sunPanel.clientHeight + paddingOf(sunPanel);
-      const unpin = p.maxHeight - frame - pinned.getBoundingClientRect().height < PANEL_UNPIN_BELOW;
+      const unpin = panelUnpinsRow(p.maxHeight - frame, pinned.getBoundingClientRect().height);
       if (unpin !== (sunPanel.dataset.unpinned !== undefined)) {
         if (unpin) sunPanel.dataset.unpinned = '';
         else delete sunPanel.dataset.unpinned;

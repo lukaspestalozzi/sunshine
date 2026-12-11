@@ -16,7 +16,7 @@
  * - A request whose signal aborts while it waits is dropped unsent; while in progress, it is
  *   cancelled. Waiting requests start by priority (higher first), then in the order asked.
  * - MAP-12: `slowed()` is true while a start window has held a needed request back for 2 s or
- *   longer. Only the windows count, not NET-5 or a server's pause (architecture §11 G1).
+ *   longer. Only the windows count, not NET-5 or a server's pause (architecture D73, once G1).
  *
  * The service holds no work token: waiting for S, for a window, for a server or for the rest of a
  * body is not work (STEPS.md 5.2), and a body that has arrived is read in microtasks.

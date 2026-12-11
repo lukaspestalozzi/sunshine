@@ -154,6 +154,11 @@ Map
 - **D44** As soon as the crosshair moves (a drag, fling, zoom or animation that moves the centre),
   the state badge and the headline show `…` and the sun line is dotted. A zoom about the crosshair
   keeps them. At rest at a place whose profile the app keeps, the values show again at once.
+- **D71** When the first-run hint or the attribution card goes away while it has the keyboard
+  focus (after `Got it`, or at the end of the card's 5 s), the focus goes to the attribution button.
+  The 5 s run also while the focus or the mouse pointer is in the card.
+- **D72** When the first-run hint is hidden for lack of room, the attribution button shows once the
+  attribution card's 5 s from the launch have ended.
 
 Time
 
@@ -199,6 +204,7 @@ Sun panel
 - **D55** Every `Sun & shade` job runs on worker B, the step of the selected time first. It never
   waits for the crosshair's horizon on worker F. So the night step of the selected time shows at
   once, also while terrain is still loading.
+- **D57** The legend's swatches have square corners, not 4 pt rounded ones.
 - **D51** Once the step of the selected time shows, the rest of the day follows in this order. The
   night steps come first, nearest the selected time first. Then the other steps follow, nearest
   the selected time first. Of two steps that are equally near, the later one comes first.
@@ -284,24 +290,32 @@ Network and storage
 
 - **D5** The website keeps the elevation tile files of a page load in memory only. It stores no
   tiles. After a reload it requests them again, and the browser's HTTP cache may answer.
+- **D4** The website decodes the elevation tiles with WebAssembly, not with a canvas, which some
+  browsers' fingerprinting protection alters. Where a browser turns WebAssembly off, as Safari does
+  in iOS Lockdown Mode, every elevation result is unknown.
+- **D73** The notice `Loading slowed to spare the free map servers.` shows only while the start
+  windows of WEB-22 hold requests back. The limit of NET-5 on requests in progress and a server's
+  pause never show it.
 
-These are readings of gaps and of a conflict until the product owner decides them (PROJ-6,
-PROJ-2). They are not delegated details.
+Names for screen readers
 
-- **G1** The notice `Loading slowed to spare the free map servers.` shows only while the start
-  windows of WEB-22 hold requests back. The limit of NET-5 on requests in progress never shows it.
-- **G4** The attribution card's 5 s stand still while the keyboard focus is in the card or the mouse
-  pointer rests on it. When the card or the first-run hint goes away while it has the focus, the
-  focus goes to the attribution button.
-- **G5** When the information panel has less than 96 pt of room below its date and time row (for
-  example at 400 % zoom), the whole panel scrolls, the date and time row included.
-- **G6** When the first-run hint is hidden for lack of room, the attribution button shows once the
-  attribution card's 5 s from the launch have ended.
+- **D74** The date dialog is named `Choose the date` and its field `Date`. The clock dialog is named
+  `Choose the time` and its field `Time, 24-hour clock, HH:MM`.
+- **D75** The search results list is named `Results`, the first-run hint `First-run hint`, and the
+  map `Map`.
+- **D76** The number of search results is announced as `1 result` or `<n> results` when it changes.
+
+These are readings of a contradiction and of a conflict until the product owner decides them
+(PROJ-6, PROJ-2). They are not delegated details.
+
+- **C2** When the information panel is lower than its date and time row (for example at 400 %
+  zoom in a low window), the whole panel scrolls, the date and time row included. Whenever the row
+  fits, it stays at the top of the panel.
 - **C1** When two positions come within one second, the website draws the second one 1 s later
   (LOC-15). Two scenarios expect it at once, and they fail.
 
-A user cannot see D3, D4, D9, D11, D17, D20, D21, D56, D64, D66, D67, D68, D70 and G3, so they are
-not listed.
+A user cannot see D3, D9, D11, D17, D20, D21, D56, D64, D66, D67, D68, D70 and G3, so they are not
+listed.
 
 ## Android
 
