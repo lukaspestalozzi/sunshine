@@ -102,7 +102,8 @@ src/app/         state (signals) and controllers: app.ts (the launch's state, UI
                  works (the timing works; the overlay's from services/overlay/works), sun-shade (the
                  day manager fed by the app's signals: toggle, camera at rest, map size, selected time,
                  resolution, network; its debug values and the day under the crosshair, TIME-15),
-                 agreement-check (DEBUG-7: when a shown step is checked, abandoned, reported), notices, search (the launch's saved places, sessions, choosing SRCH-27/28 by
+                 agreement-check (DEBUG-7: when a shown step is checked, abandoned, reported), search (the
+                 launch's saved places, sessions, choosing SRCH-27/28 by
                  `map.jumpTo`, a move by the user for MAP-5), keep-screen-on (SET-7), coordinates (SET-6
                  format of the pill), location (3.9, WEB-13: access, asking, the request for positions, the
                  fix, the notices; section 8)
@@ -114,7 +115,7 @@ src/ui/          App.tsx (map screen and page stack), scheduling (Preact effects
                  sun-line/ (SunLine, a mark of the map after the position marks, and its length, UI-16),
                  pages/ (frame; re-exports the pages), search/ (pill, Search page), settings/ (Settings and
                  Custom resolution pages, choice dialog, About), debug/ (debug box), location/ (location
-                 button, position marks, location notice), dialogs/, layout (UI-13/14/17 arithmetic), motion
+                 button, position marks, location notice), layout (UI-13/14/17 arithmetic), motion
                  (real-time motions on rAF), icons/,
                  styles.css (UI-33 tokens, safe-area insets)
 src/main.ts      imports fonts and styles, `startApp(await createPorts())`: reads settings synchronously, builds
@@ -265,18 +266,17 @@ probe element at `var(--safe-*)`), the layout the styles chose and the measured 
 (`max-height`; an item not shown for lack of room keeps its state with `visibility: hidden`) and
 `--top-bottom` (where the items above the panel end, from which the styles take the panel's room),
 re-running on DOM mutations, resizes and font loads. Features style their layout-dependent parts
-with the same style query; `#map-screen[data-layout]` mirrors it for scripts. Parts of other features
-are placeholders in `ui/shell/placeholders.tsx` with their test ids: each feature replaces its own in
-its slot; `#sun-panel` is a flex item of the panel slot (`min-height: 0`) that scrolls its content
-below its pinned first child. Elements whose visible bounds or touch box are not their own box use
+with the same style query; `#map-screen[data-layout]` mirrors it for scripts. Each feature puts its
+own element, with its test ids, in its slot; `#sun-panel` is a flex item of the panel slot
+(`min-height: 0`) that scrolls its content below its pinned first child. Elements whose visible bounds or touch box are not their own box use
 `data-visible-bounds` / `data-touch-target` (the attribution button's circle, `Got it`'s face); a
 container with a test id that holds such a marked part marks itself (`#map-screen`,
 `#first-run-hint`), because the definitions take the first marked descendant-or-self.
 
 **Input** (Pointer Events only; touch and mouse alike; a non-passive `touchmove` listener on the map
 makes Chromium hand each finger move to the page before it acknowledges it, instead of with the
-next frame, so the camera and the coordinates follow every move, MAP-9): drag pans; release velocity from the
-pointer samples of the last 80 ms of real time (event timestamps) → fling when ≥ 300 pt/s and the
+next frame, so the camera and the coordinates follow every move, MAP-9): drag pans; release velocity
+from the pointer samples of the last 80 ms of real time (event timestamps) → fling when ≥ 300 pt/s and the
 last move was ≤ 50 ms before release (exponential decay, real-time motion); two pointers pinch
 about their midpoint (no fling after a gesture that had two pointers); tap = down/up within 6 pt;
 double tap = second tap within 250 ms of S and 30 pt → +1 zoom about the tapped point, animated
@@ -555,7 +555,7 @@ sample (min–median, 7 runs of 3.15 M samples) on the VM; ≈ 50 ns planned wit
 | PERF-7 night ≤ 20 ms (also CI) | 85 000 bilinear samples + image | ≈ 8–12 ms | ≈ 6–8 ms | ≈ 20 ms |
 | PERF-9 day ≤ 110 s (≤ 220 s), SHOULD | ≈ 140 swept + 148 night steps | ≈ 40 s | ≈ 28 s | ≈ 85 s |
 | PERF-10 pan day ≤ 70 % of fresh (ratio, CI on flat terrain) | uncovered half: 43–63 % of a sweep (C.3) | — | — | — |
-| PERF-8 show a computed step ≤ 100 ms | image of 340 000 px in F, ≈ 5–15 ms, transferred as `ImageBitmap` | | | |
+| PERF-8 show a computed step ≤ 100 ms | picture of 340 000 px made on the main thread when the step is shown (above), ≈ 15–20 ns per pixel | 17–50 ms (loaded VM) | | |
 
 The cost columns are estimates from the measured inner loop and C.3's sample counts; the manual
 check of PERF-7 on the phone decides whether the two-worker split is switched on. *Rejected:*
@@ -974,13 +974,15 @@ self-tests, step-definition self-tests, `vite build` with its checks, `web/dist`
   rectangles of the uncovered part (C.3's shipped version): the new cells stay cells of the new area
   with its own sun and data zooms (SHADE-2, SHADE-3 "for the new area"). Through the timing works
   (`services/overlay/works.ts`), the day after a half-screen pan east at Lauterbrunnen on 21 Dec
-  takes 0.72 of a fresh day in Node and 0.76 in the browser on flat terrain (PERF-10's CI ratio,
-  not met yet), on the VM: lines whose new cells lie downwind of reused ones still sweep the reused
-  part's terrain (0.74 of a fresh day's points over the day), and each step's layout and night
-  steps cost the same in both. Far-field bundling (C.3) would lower both days alike. Tests:
+  takes 0.61 of a fresh day in the browser on flat terrain (PERF-10's CI scenario: 3.05 s of 5.02 s
+  and 2.71 s of 4.43 s, medians of 15 runs, on the VM) and 0.74 in Node: lines whose new cells lie
+  downwind of reused ones still sweep the reused part's terrain (0.74 of a fresh day's points over
+  the day), and each step's layout costs the same in both. Far-field bundling (C.3) would lower
+  both days alike. Tests:
   `test/unit/terrain/overlay-day.test.ts`, `day-manager.test.ts`.
 - **D53 DEBUG-4, DEBUG-6.** `Grid` is the selected time's step job's own work in the worker without
-  the waits for tile batches, `image` the time to make its picture; `Day` the real time during which
+  the time during which it awaits tile batches (batches awaited side by side count once; summed,
+  they once made a night step's `Grid` read 0.0 ms), `image` the time to make its picture; `Day` the real time during which
   some step of the day was being computed (not while it was stopped); `Reused` the mean, over the
   day's ready steps, of the share of the area that reused layers cover. Tests:
   `day-manager.test.ts`, `sun-shade.test.ts`, `overlay-job.test.ts`.
@@ -1004,8 +1006,9 @@ self-tests, step-definition self-tests, `vite build` with its checks, `web/dist`
   edge from the lowest eye still to be decided at the least demanding distance: SHADE-4 compares
   the horizon only with the upper edge, so no state changes (a box with a possible gap is read).
   (3) A line stops once its nearest point reaches the upper edge from the highest eye left at both
-  ends of their distances: nearer terrain only raises horizons. A `Normal` day on flat terrain now
-  takes about 4–7 s. Tests: `test/unit/terrain/overlay.test.ts` (the same states with and without
+  ends of their distances: nearer terrain only raises horizons. A `Normal` day of 400 × 850 pt on
+  flat terrain now takes 4.4–5.0 s in the browser on the VM. A reused day finds the cells it must
+  compute by segments of 32 cells in z_v's pixels, not cell by cell. Tests: `test/unit/terrain/overlay.test.ts` (the same states with and without
   `maxIn` from high sun to twilight, with a gap; the hull against a brute force on a plain),
   `elevation.test.ts` (`maxIn` bounds every sample).
 - **G3 STEPS.md 4.3, HOR-8, TIME-15.** An injected horizon "reads no terrain", yet the scenario

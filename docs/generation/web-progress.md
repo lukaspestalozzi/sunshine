@@ -50,22 +50,24 @@ at each step boundary.
 - **Scenarios final at b01fd42** (after the last check): 701 requirements, 1936 scenarios (1889 automated: android 1650, ios 1589, web 1544; 47 manual checks; 239 case scenarios). App code starts after this commit (9.3 point 2); from here the run changes no scenario of `openspec/specs/` and no step of STEPS.md 1.1, and may only add scenarios of its own.
 - Step 1: scaffold (OpenSpec 2.3.0, CI `specs` job, `scripts/verify-local.sh`, hook, CLAUDE.md, roadmap). OpenSpec 2.3.0 facts: strict validation rejects requirement text > 500 chars and a proposal "Why" > 1000 chars; `skip_specs: true` in a change's `.openspec.yaml` works.
 
-## In progress (state at 22:50 UTC)
+## In progress (state at 23:55 UTC)
 
-Running agents (each in /home/user/wt/<branch>; ids in /tmp/claude-0/s/192040648349/scratchpad/agents.md):
+The container restarted at 19:19 and at 23:44 UTC (files kept, processes lost; agents told to restart
+their runs).
 
-- `web-calc-terrain` Part B (47600–47699): the overlay feature (3.7) on web-time-panel's worker; the
-  last feature. Its CI failures (61 overlay scenarios, 19 debug-info, and overlay parts of others) wait
-  for it.
+Every feature is merged (88aa9dc). CI run 48667722882 (10f9f96, the overlay's interim): 1531 of 1544
+scenarios pass; of the 13 failures 8 are logged PROJ-2 conflicts (4 step-13, 2 LOC-15, 2 tape drags).
 
-Merged: web-calc-sun, web-app-infra, web-step-definitions, web-calc-terrain core and PERF-18, web-ci,
-web-map, web-bdd-fixes (×4), web-search-settings, web-location, web-time-panel (final and Memory line),
-web-acceptance (REF-60 in the app's headline: `Sunshine 10:09–14:51, 15:11–15:52`; B.9 180 of 180).
-Decisions D1–D50, G3 in docs/web-architecture.md section 11.
+Running agents (ids in /tmp/claude-0/s/192040648349/scratchpad/agents.md):
 
-CI (run 48646472818, b276b79): 1411 of 1544 scenarios pass; jobs specs, checks, web, cases green.
-Non-overlay failures left: the 4 step-13 scenarios and 2 LOC-15 scenarios (PROJ-2 conflicts, logged),
-the `#map` focus ring under the docked panel (WEB-11 scenario; web-map's, unassigned).
+- `web-calc-terrain`: the legend swatch hatching, D52's numbers, the rare 1-ulp horizon property failure.
+- `web-map` fix round (`web-map-fixes`): `#map` focus ring under the panel, compact layout of a low
+  landscape window with insets, the coordinates lagging a drag.
+- `review-a` (sections 1–3) and `review-b` (sections 4–5, WEB, quality): fresh-context review (9.6).
+- `web-mutation`: Stryker on web/src/core, background, 4 h cap; docs/generation/web-mutation.md.
+
+Merged since 22:50: web-acceptance, web-docs (PROJ-12 documents and docs/README.md),
+web-openspec-records (8 changes; 6 archived, web-overlay and web-review-and-docs open), the overlay.
 
 ## Next
 
