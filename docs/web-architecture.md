@@ -271,7 +271,7 @@ state with `visibility: hidden`), re-running at once when an element of a slot c
 changes its class or `hidden` (a mutation observer; text and other attributes, such as the
 coordinates at every frame of a pan, lay out nothing by themselves: review B17), on a task of its
 own at resizes (which catch the sizes that a text changes) and when fonts load. It also tells the
-top card whether the first-run hint has room (D72) and sets `--map-covered-bottom` for the map's
+top card whether the layout gives it room (D72) and sets `--map-covered-bottom` for the map's
 focus ring. `#map-screen[data-layout=compact|wide]` tells the panel which look to take. Each feature
 puts its own element, with its test ids, in its slot; the notice and status slots keep an empty
 polite live region while nothing shows (UI-46, review B5: a region that arrives with its text is
@@ -1194,13 +1194,19 @@ self-tests, step-definition self-tests, `vite build` with its checks, `web/dist`
   chips wrap to two lines (113 pt, `12:00` is wider) scrolls with the panel. The spec does not adopt
   WCAG 1.4.10 (Reflow). Tests: `test/unit/map/panel-unpin.test.ts`; both cases measured in the
   production build.
-- **D72 UI-50, UI-14, MAP-14, ABOUT-1 (review B13).** A first-run hint that the layout hides for
-  lack of room (UI-14) is "not shown", so UI-50's "no first-run hint is shown" holds and the
-  attribution button shows once the card's count from the launch has ended (5 s or the first map
-  gesture), as it does for a card hidden for lack of room; it leaves when the hint has room again,
-  and a tap on it then shows nothing more while the hint holds the top card. Before, no attribution
-  was on the screen in low windows. Tests: `test/unit/app/top-card.test.ts` (D72); UI-14's
-  scenarios of low windows.
+- **D72 UI-50, UI-14, UI-17, MAP-14, ABOUT-1 (review B13; spec draft 0.11).** While the layout
+  does not show the top card, the first-run hint or the attribution card, for lack of room (UI-14,
+  UI-17), the attribution button shows at once, as UI-50 says since draft 0.11, so that ABOUT-1's
+  example holds: the attribution is never off the screen. The layout controller tells the top card
+  at each layout whether it has room (`setTopCardRoom`). The hidden card keeps its state: it still
+  collapses after its 5 s or at the first map gesture or tap, and the button stays. When the top
+  card has room again, the hint or the still expanded card shows and the button leaves. A tap on
+  the button while the top card has no room expands the card, which stays hidden, and its 5 s count
+  from the tap; while the hint holds the top card, it shows nothing more. Before draft 0.11 the
+  button showed only after the hidden card's 5 s, and for a hidden hint only after the card's 5 s
+  from the launch (G6 of the generation); in those 5 s no attribution was on the screen. Tests:
+  `test/unit/app/top-card.test.ts` (block "UI-50 (draft 0.11), D72", with a property test that
+  exactly one of the hint, the card and the button is visible); UI-14's scenarios of low windows.
 - **D74 TIME-5, TIME-7, UI-46.** Names the spec does not give, for assistive technology: the date
   dialog is named `Choose the date` (TIME-5's title) and its field `Date`; the clock dialog is named
   `Choose the time` and its field `Time, 24-hour clock, HH:MM`, so that a screen reader says which
