@@ -45,6 +45,7 @@ import { createSearchFeature } from './search';
 import type { SunShade } from './sun-shade';
 import { createSunShade, recordSunShadeDebug, sunShadeDayView } from './sun-shade';
 import { stopwatch } from '../engine/timing';
+import { OverlayPictures } from '../services/overlay/pictures';
 import { OverlayNeeds, workerCheck, workerOverlayEnv } from '../services/overlay/worker-env';
 
 export type OverlaySelection = 'off' | 'sun-shade';
@@ -70,6 +71,8 @@ export interface App {
   readonly overlay: Signal<OverlaySelection>;
   /** The `Sun & shade` day, what the overlay shows and the status card's notice (3.7). */
   readonly sunShade: SunShade;
+  /** The pictures of the shown steps, made on worker B (SHADE-8, D77). */
+  readonly overlayPictures: OverlayPictures;
   readonly navigation: Navigation;
   readonly topCard: TopCard;
   readonly network: NetworkService;
@@ -229,6 +232,19 @@ export function createApp(ports: Ports): App {
     check: workerCheck(engineB, needs),
   });
   sunShade.state.subscribe(() => map.invalidate());
+  const overlayPictures = new OverlayPictures({
+    worker: engineB,
+    work: ports.work,
+    toImage: (v) => createImageBitmap(new ImageData(v.rgba as Uint8ClampedArray<ArrayBuffer>, v.width, v.height)),
+    ready: (result, ms) => {
+      sunShade.pictureMade(result, ms);
+      map.invalidate();
+    },
+  });
+  // Nothing shown (off, zoomed out): no picture of before may come back (SHADE-11).
+  sunShade.state.subscribe((state) => {
+    if (state.shown === undefined) overlayPictures.clear();
+  });
   recordSunShadeDebug(sunShade, debug);
   sunShadeDay.value = sunShadeDayView(sunShade);
 
@@ -278,6 +294,7 @@ export function createApp(ports: Ports): App {
     cameraMoving,
     overlay,
     sunShade,
+    overlayPictures,
     navigation,
     topCard,
     network,

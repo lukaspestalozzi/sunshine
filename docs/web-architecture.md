@@ -83,8 +83,9 @@ src/services/    main thread, environment-free given Ports (unit-tested in Node 
                  their arguments), start (`new Worker` of it)
   storage/       settings-store (SET-17..19)
   overlay/       day-manager (SHADE-7, SHADE-11..15: which day, which step next on which worker, what is shown,
-                 the notice), worker-env (its steps as `overlay-step` jobs on B), works (the timing works
-                 of the overlay, STEPS 6.16)
+                 the notice), worker-env (its steps as `overlay-step` jobs on B), pictures (the shown steps'
+                 pictures as `overlay-picture` jobs on B, beside its running job, D77), works (the timing
+                 works of the overlay, STEPS 6.16)
   search/        saved-search (SRCH-20/21/29, WEB-10: the places store and the index in memory), search-session
                  (SRCH-5/6/17/21: one opening of the Search page, its pause, request and notices)
   debug/         records (DEBUG-3: one signal per debug value; each part records its own, the debug box reads)
@@ -112,7 +113,7 @@ src/app/         state (signals) and controllers: app.ts (the launch's state, UI
 src/ui/          App.tsx (map screen and page stack), scheduling (Preact effects as work), shell/ (map screen and
                  its slots, layout-controller, Settings button and map notice, top card), map/ (MapView,
                  tile-grid, renderer, gestures, interaction: wheel and keys, overlay-painter: the shown step's
-                 picture placed on the terrain), overlay/ (toggle, status card), panel/ (SunPanel: badge, headline, footer, details; panel.css), time/ (the date/time row and
+                 picture, made on B, placed on the terrain), overlay/ (toggle, status card), panel/ (SunPanel: badge, headline, footer, details; panel.css), time/ (the date/time row and
                  its two dialogs; the tape: geometry, motion of the fling, strip-paint on a canvas, TimeTape),
                  sun-line/ (SunLine, a mark of the map after the position marks, and its length, UI-16),
                  pages/ (frame; re-exports the pages), search/ (pill, Search page), settings/ (Settings and
@@ -445,9 +446,9 @@ type="date">` (fill `YYYY-MM-DD`); the time field `#time-dialog-field` is a 24-h
 
 | Thread | Runs |
 | --- | --- |
-| Main | UI, camera, S and every timer, all HTTP, `dem-bytes`, the picture of a shown overlay step (below), altitude (zoom-12 tiles decoded here, ≤ 4 per location, ≈ 7 ms each; the value is then synchronous, ELEV-7, PERF-4), sun position and events, sun periods and strip from a profile (HOR-10: no tile read on date change), the `Sun & shade` day manager and kept days (packed grids), search, storage |
+| Main | UI, camera, S and every timer, all HTTP, `dem-bytes`, drawing the overlay pictures (made on B, below), altitude (zoom-12 tiles decoded here, ≤ 4 per location, ≈ 7 ms each; the value is then synchronous, ELEV-7, PERF-4), sun position and events, sun periods and strip from a profile (HOR-10: no tile read on date change), the `Sun & shade` day manager and kept days (packed grids), search, storage |
 | Engine worker F (foreground) | crosshair horizon (HOR-10) |
-| Engine worker B (background) | the `Sun & shade` day (D55): the selected time's step first (it stops a background step in its way), then the agreement check (DEBUG-7, 2-azimuth tracer), then the other steps, night steps first, then nearest to the selected time, later of two equal first |
+| Engine worker B (background) | the `Sun & shade` day (D55): the selected time's step first (it stops a background step in its way), then the agreement check (DEBUG-7, 2-azimuth tracer), then the other steps, night steps first, then nearest to the selected time, later of two equal first; the pictures of shown steps, in the pauses of the running job (D77) |
 
 Both workers run `engine.worker.ts` → `createEngine({ tiles: rpcSource, decode })`: the same code that
 the case runner calls in-process. Each keeps its own decoded-tile LRU (F 64, B 96 tiles; u16 ≈ 512
@@ -473,11 +474,14 @@ network returned (while it was computed, or the camera moved), is computed once 
 epoch as soon as the camera rests at its location (HOR-10). Leaving the app
 (page hidden) neither stops nor discards anything; browsers may slow it (WEB-8).
 
-**Overlay pictures on the main thread.** A shown step's picture (`core/overlay/image.ts`) is made
-where it is drawn, once per shown step, and placed on the terrain at every frame
-(`ui/map/overlay-painter.ts`). Made in F, it would wait behind a running step (a job is never
-preempted), up to PERF-7's 500 ms, which PERF-8's 100 ms cannot. It costs ≈ 15–20 ns per pixel
-(17 ms for 400 × 850 pt on the loaded VM): frame positions exact every 8 px, linear in between.
+**Overlay pictures on B, alongside.** A shown step's picture (`core/overlay/image.ts`, ≈ 15–20 ns
+per pixel: frame positions exact every 8 px, linear in between) is made on worker B as an
+`overlay-picture` job sent `alongside` (`services/workers/host.ts`): the host sends it at once,
+beside the running job, and the worker runs it in that job's next pause (≈ 8 ms), so it never
+waits for a step. It comes back as a transferred `ImageBitmap`; the main thread only draws it, at
+its area's place, every frame (`ui/map/overlay-painter.ts`). One picture is made at a time; a step
+shown meanwhile is asked next, and until its picture is made the latest one stays (SHADE-11,
+`services/overlay/pictures.ts`, D77).
 
 **Selected time on more workers.** The sweep splits by line ranges (each line is swept on its own;
 far-field bundles, if added, are fixed by line index, C.3), so splitting gives identical grids. The
@@ -567,7 +571,7 @@ sample (min–median, 7 runs of 3.15 M samples) on the VM; ≈ 50 ns planned wit
 | PERF-7 night ≤ 20 ms (also CI) | 85 000 bilinear samples + image | ≈ 8–12 ms | ≈ 6–8 ms | ≈ 20 ms |
 | PERF-9 day ≤ 110 s (≤ 220 s), SHOULD | ≈ 140 swept + 148 night steps | ≈ 40 s | ≈ 28 s | ≈ 85 s |
 | PERF-10 pan day ≤ 70 % of fresh (ratio, CI on flat terrain) | uncovered half: 43–63 % of a sweep (C.3) | — | — | — |
-| PERF-8 show a computed step ≤ 100 ms | picture of 340 000 px made on the main thread when the step is shown (above), ≈ 15–20 ns per pixel | 17–50 ms (loaded VM) | | |
+| PERF-8 show a computed step ≤ 100 ms | picture of 340 000 px made on B beside its running job (above), ≈ 15–20 ns per pixel; on the main thread only the drawing | 17–50 ms (loaded VM) | | |
 
 The cost columns are estimates from the measured inner loop and C.3's sample counts; the manual
 check of PERF-7 on the phone decides whether the two-worker split is switched on. *Rejected:*
@@ -587,7 +591,7 @@ loaded it, load average 5–8; tiles from `spec/testdata/`, medians):
 | PERF-7 `Normal`, zoom 12, 4 instants per place (12:00, 15:00, 16:15 Dec 21; 7:30 Jun 21) | Lauterbrunnen 147–253 ms, Interlaken 157–267 ms | ≤ 500 ms |
 | PERF-7 `Normal`, zoom 11 (unpinned tiles count as unavailable) | 128–274 ms | ≤ 500 ms |
 | PERF-7 night step | 8–11 ms alone (10–32 ms beside the case suite) | ≤ 20 ms |
-| PERF-10 day after a half-screen pan east / fresh day, Lauterbrunnen Dec 21, through the day manager | flat terrain 0.39–0.62 (0.71 of the samples); real terrain 0.66–0.79 | ≤ 0.70 |
+| PERF-10 day after a half-screen pan east / fresh day, Lauterbrunnen Dec 21, through the day manager | flat terrain 0.39–0.62 (0.71 of the samples); real terrain 0.66–0.79; later, PERF-10's works serially on flat terrain: Node 0.68–0.76, Chromium 0.61–0.68, CI 0.71–0.72 or a pass (risks, §10) | ≤ 0.70 |
 | PERF-9 `Normal` day, tiles read and decoded on first use | Lauterbrunnen Dec 21 25 s (111 swept steps of 210 ms, 177 night steps), Interlaken Dec 21 28 s, Lauterbrunnen Jun 21 44 s (199 swept) | ≤ 110 s |
 | PERF-18 altitude and horizon tiles, with HOR-5's early stop | Interlaken 39, Lauterbrunnen 11; every Alpine point set 11–45 (Rattenberg 45, Kleine Scheidegg 36); Rjukan 40 | ≤ 53 |
 | PERF-18 overlay tiles, zoom 12, every step of both reference days | 34–65, the most in twilight | ≤ 70 |
@@ -766,7 +770,7 @@ self-tests, step-definition self-tests, `vite build` with its checks, `web/dist`
 | Synthetic terrain on a plain needs ≈ 150 tiles per horizon (no early stop) | the sim servers encode tiles with jsquash's lossless encoder (e2e only) in a test worker, cached by pixel content (a plain is one encoding) |
 | Modelled wire headers (NET-2) diverge from Chromium | the transport model self-test of §4 |
 | Gesture recognition on real-time timestamps | the input contract of §5; recogniser unit tests |
-| PERF-10's CI ratio (C.3: 43–63 % against 70 %) | reuse computes only uncovered lines; interleaved repetitions in the timing job |
+| PERF-10's CI ratio (C.3: 43–63 % against 70 %). Measured: it comes and goes on the same timed code (CI 0.71–0.72 or a pass; locally 0.68–0.76 in Node, 0.61–0.68 in Chromium), as a reused step does about 0.70 of a fresh step's work on the timed view: its cells 0.50, but 0.78 of its lines and 0.70 of their zoom-14 samples, as the afternoon's lines cross the covered half at z_v (SHADE-3 for the computed area, DOM-13). C.3's 43–63 % computed the uncovered part as an area of its own, which these rules exclude for new cells (web-findings.md, web-calc-terrain Part B) | reuse computes only uncovered lines; interleaved repetitions in the timing job; for the product owner (PROJ-6): the method C.3's figure assumes, or the check on this view |
 | Memory (PERF-19): two decoded caches + bytes + kept days ≈ 200 MiB worst case | fixed budgets per cache (D67, D70); manual check |
 | libwebp 1.1.0 (CVE-2023-4863) | WASM sandbox, single trusted host, range check; rebuild later |
 
@@ -1199,3 +1203,40 @@ self-tests, step-definition self-tests, `vite build` with its checks, `web/dist`
 - **D76 UI-46, SRCH-3.** The count of the search results is announced for screen readers as
   `1 result` or `<n> results` when it changes (`ui/search/SearchPage.tsx`); nothing is announced for
   no result, which shows its own text.
+- **D77 PERF-2, PERF-8, SHADE-8 (review B16).** The pictures of shown steps are made on worker B and the main
+  thread only draws them. Made on the main thread, a picture took one long task per shown step
+  (review B16: 155–213 ms at the first rest, 58–98 ms per step while the tape was dragged over a
+  computed `Fast` day, worst frame gap 83 ms). A job sent `alongside` runs in the running job's
+  pauses, so a picture does not wait for a step (the reason the pictures were on the main thread);
+  it first takes the worker's messages, so a cancelled one is skipped, and a step job leaves the
+  time of pictures made in its pauses out of its own (DEBUG-4 `Grid`; `image` is now the worker's
+  time to make the picture). One picture at a time, the step shown last asked next, three kept.
+  Measured in Chromium, a drag simulated as one new step per frame for 60 frames, on the 4-core VM
+  at load 24: main-thread time per frame 27 / 92 / 166 ms before and 0.0 / 0.1 / 0.6 ms after for
+  400 × 850, 1280 × 720 and 1920 × 1080 pt; long tasks 4 / 60 / 60 before and 0 / 1 / 4 after; worst
+  frame gap 100 / 217 / 333 ms before and 17 / 50 / 100 ms after. The strip's lookup of the
+  crosshair's cell (TIME-15, once per step result, cached) built the whole cell layout of the
+  step, one pass over the area's outline (256 points) per line: `layoutCells` now gathers every
+  line's range in one pass over the outline, to the same values (`stripRanges`), and 144 lookups
+  take 7.6 ms instead of 81 ms (Node); the worker's steps and the pictures lay out faster too.
+  *Rejected:* a third worker for pictures (more memory and start-up for what B's pauses give);
+  cancelling a picture half made for a newer step (during a drag none was ever finished).
+  Tests: `test/unit/workers/host.test.ts`, `test/unit/overlay/overlay-job.test.ts`,
+  `test/unit/overlay/pictures.test.ts`, `test/unit/terrain/overlay.test.ts` (the layout to the
+  bit), the SHADE-8 and SHADE-11 scenarios.
+- **C3 PERF-10 against SHADE-3 with DOM-13.** PERF-10's 70 % rests on C.3's pan spike (the uncovered
+  half: 43–63 % of a sweep). That spike computed the uncovered part as an area of its own, with z_v
+  only within it and 1.5 km beyond. For new cells, DOM-13 makes the computed area the whole new
+  visible area, and SHADE-3 then asks for z_v across it, the covered part included. Built that way,
+  a reused step does about 0.70 of a fresh step's work on PERF-10's view: its cells 0.50, but 0.78
+  of its lines and 0.70 of their zoom-14 samples, as the afternoon's lines cross the covered half;
+  far bands about 0.9, the per-step work around the cells about 1, night steps 0.71.
+  - So the CI check comes and goes on the same code: 0.71–0.72 or a pass. Locally: 0.68–0.76 in
+    Node and 0.61–0.68 in Chromium (web-findings.md).
+  - No change within the rules gives the check a margin. Without far bands at all it would be 0.66;
+    with every per-step cost proportional to the cells, about 0.63.
+  - Classified C: the requirement's figure was measured with a method that the rules binding the
+    method exclude.
+  - For the product owner (PROJ-6): allow a reused day's new cells the bands of the uncovered part,
+    as C.3 measured, or set PERF-10's ratio or its CI view by what the rules allow. The test is
+    unchanged (TEST-7).

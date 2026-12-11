@@ -107,21 +107,77 @@ export function layoutCells(frame: SunFrame, area: GeoRect, cellM: number): Cell
   const kMax = new Int32Array(lineCount);
   const offset = new Int32Array(lineCount);
   const exitS = new Float64Array(lineCount);
+  const { min, max } = stripRanges(poly, firstLine, lineCount, cellM);
   let cells = 0;
   for (let l = 0; l < lineCount; l++) {
-    const v = (firstLine + l) * cellM;
-    const range = stripRange(poly, v - h, v + h);
     offset[l] = cells;
-    if (range === undefined) {
+    const lo = min[l] as number;
+    const hi = max[l] as number;
+    if (!(lo <= hi)) {
       kMin[l] = 0;
       kMax[l] = -1;
       exitS[l] = NaN;
       continue;
     }
-    kMin[l] = Math.floor((range[0] - h) / cellM) + 1;
-    kMax[l] = Math.ceil((range[1] + h) / cellM) - 1;
-    exitS[l] = range[1];
+    kMin[l] = Math.floor((lo - h) / cellM) + 1;
+    kMax[l] = Math.ceil((hi + h) / cellM) - 1;
+    exitS[l] = hi;
     cells += Math.max(0, (kMax[l] as number) - (kMin[l] as number) + 1);
   }
   return { frame, cellM, firstLine, lineCount, kMin, kMax, offset, exitS, cellCount: cells };
+}
+
+/**
+ * stripRange of every line's strip [v − c/2, v + c/2] at once, to the same values: each vertex and
+ * each edge visits only the lines whose strip or strip bound it can lie across, found from its v,
+ * and adds what stripRange adds there, by the same comparisons and the same arithmetic (min and
+ * max do not depend on the order). Lines × vertices became lines + vertices: laying out an area
+ * no longer costs a pass over the outline per line.
+ */
+export function stripRanges(
+  poly: Float64Array,
+  firstLine: number,
+  lineCount: number,
+  cellM: number,
+): { readonly min: Float64Array; readonly max: Float64Array } {
+  const h = cellM / 2;
+  const lo = new Float64Array(lineCount);
+  const hi = new Float64Array(lineCount);
+  for (let l = 0; l < lineCount; l++) {
+    const v = (firstLine + l) * cellM;
+    lo[l] = v - h;
+    hi[l] = v + h;
+  }
+  const min = new Float64Array(lineCount).fill(Infinity);
+  const max = new Float64Array(lineCount).fill(-Infinity);
+  const add = (l: number, s: number): void => {
+    if (s < (min[l] as number)) min[l] = s;
+    if (s > (max[l] as number)) max[l] = s;
+  };
+  // Below this line every strip lies more than a cell under v, by the lines' spacing.
+  const below = (v: number): number => Math.max(0, Math.floor(v / cellM) - firstLine - 1);
+  const n = poly.length / 2;
+  for (let i = 0; i < n; i++) {
+    const s1 = poly[2 * i] as number;
+    const v1 = poly[2 * i + 1] as number;
+    const j = i + 1 === n ? 0 : i + 1;
+    const s2 = poly[2 * j] as number;
+    const v2 = poly[2 * j + 1] as number;
+    const vMin = Math.min(v1, v2);
+    const vMax = Math.max(v1, v2);
+    // The vertex, in each strip that holds it.
+    for (let l = below(v1 - h); l < lineCount && (lo[l] as number) <= v1; l++) {
+      if (v1 >= (lo[l] as number) && v1 <= (hi[l] as number)) add(l, s1);
+    }
+    // The edge where it crosses a strip's lower bound, then an upper one.
+    for (let l = below(vMin + h); l < lineCount && (lo[l] as number) <= vMax; l++) {
+      const b = lo[l] as number;
+      if (v1 < b !== v2 < b) add(l, s1 + ((s2 - s1) * (b - v1)) / (v2 - v1));
+    }
+    for (let l = below(vMin - h); l < lineCount && (hi[l] as number) <= vMax; l++) {
+      const b = hi[l] as number;
+      if (v1 > b !== v2 > b) add(l, s1 + ((s2 - s1) * (b - v1)) / (v2 - v1));
+    }
+  }
+  return { min, max };
 }

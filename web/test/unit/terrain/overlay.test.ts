@@ -132,6 +132,41 @@ describe('cells of an area (SHADE-1)', () => {
     );
   });
 
+  it("lays every line out as stripRange of the line's strip gives it, to the bit", () => {
+    fc.assert(
+      fc.property(
+        fc.double({ min: 0, max: 360, noNaN: true }),
+        fc.double({ min: -80, max: 80, noNaN: true }),
+        fc.double({ min: -180, max: 180, noNaN: true }),
+        fc.integer({ min: 11, max: 17 }),
+        fc.integer({ min: 50, max: 2000 }),
+        fc.integer({ min: 50, max: 2000 }),
+        fc.double({ min: 0.5, max: 64, noNaN: true }),
+        (az, lat, lon, zoom, widthPt, heightPt, cellPt) => {
+          const v = { lat, lon, zoom, widthPt, heightPt };
+          const area = visibleArea(v);
+          const cellM = cellPt * metresPerPt(lat, zoom);
+          const frame = sunFrame(lat, lon, az);
+          const layout = layoutCells(frame, area, cellM);
+          const poly = outline(frame, area);
+          const h = cellM / 2;
+          for (let l = 0; l < layout.lineCount; l++) {
+            const line = (layout.firstLine + l) * cellM;
+            const range = stripRange(poly, line - h, line + h);
+            if (range === undefined) {
+              expect([layout.kMin[l], layout.kMax[l]]).toEqual([0, -1]);
+              expect(layout.exitS[l]).toBeNaN();
+            } else {
+              expect(layout.kMin[l]).toBe(Math.floor((range[0] - h) / cellM) + 1);
+              expect(layout.kMax[l]).toBe(Math.ceil((range[1] + h) / cellM) - 1);
+              expect(layout.exitS[l]).toBe(range[1]);
+            }
+          }
+        },
+      ),
+    );
+  });
+
   it('cover every point of the visible area and reach at most one cell beyond it', () => {
     fc.assert(
       fc.property(
