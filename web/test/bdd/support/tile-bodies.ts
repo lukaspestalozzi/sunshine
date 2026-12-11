@@ -11,7 +11,9 @@
  *  - defects (step 15), padded sizes (step 17) and changed tiles (step 19, an extra chunk that
  *    decoders skip, so the pixels stay those of the terrain).
  * Encodings are cached by their input in memory and on disk (`web/node_modules/.cache/`), so a tile
- * is encoded once per content and run.
+ * is encoded once per content and run. Each worker process also keeps the answers it gave, by their
+ * request, up to `KEPT_ANSWERS_MAX_CHARS`: an answer is a function of its request alone, and most
+ * scenarios ask for the same tiles of the same plain (change speed-up-ci-scenarios).
  */
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
@@ -166,7 +168,37 @@ export interface TileBodyContext {
   violation(message: string): void;
 }
 
+/** The answers kept in this process, oldest first, and their size; past the limit the oldest go. */
+const KEPT_ANSWERS_MAX_CHARS = 64 * 1024 * 1024;
+const keptAnswers = new Map<string, TileBody>();
+let keptChars = 0;
+
+/** The answer to a tile request. An answer that recorded a violation is not kept, so that each
+ *  request of such a tile records it again. */
 export async function tileBody(req: TileBodyRequest, ctx: TileBodyContext): Promise<TileBody> {
+  const key = JSON.stringify(req);
+  const kept = keptAnswers.get(key);
+  if (kept) return kept;
+  let violated = false;
+  const body = await makeTileBody(req, {
+    violation: (m) => {
+      violated = true;
+      ctx.violation(m);
+    },
+  });
+  if (!violated && body.bodyBase64.length <= KEPT_ANSWERS_MAX_CHARS) {
+    keptAnswers.set(key, body);
+    keptChars += body.bodyBase64.length;
+    for (const [k, b] of keptAnswers) {
+      if (keptChars <= KEPT_ANSWERS_MAX_CHARS) break;
+      keptAnswers.delete(k);
+      keptChars -= b.bodyBase64.length;
+    }
+  }
+  return body;
+}
+
+async function makeTileBody(req: TileBodyRequest, ctx: TileBodyContext): Promise<TileBody> {
   const [z, x, y] = parseKey(req.key);
   if (req.kind === 'map') return mapTileBody(req);
   const d = req.defect;
