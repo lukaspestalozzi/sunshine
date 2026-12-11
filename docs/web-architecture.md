@@ -235,7 +235,9 @@ output is range-checked; a later change may rebuild the decoder from a current l
    element's CSS `opacity` (SET-9). Images are opaque Shade/Hatch on transparent, nearest (SHADE-8).
 3. marks (`MapView`'s `marks` prop, `div.map-marks`), in this order: accuracy circle
    `#position-accuracy`, dot `#position-dot`, sun line `#sun-line`, then the crosshair `#crosshair`
-   (SVG 32 × 32, Ink 3 pt on a 6 pt Paper edge, D26). A focus ring (UI-38) is drawn inside the map.
+   (SVG 32 × 32, Ink 3 pt on a 6 pt Paper edge, D26). A focus ring (UI-38) is drawn inside the edges of
+   the map's visible part: in the compact layout its bottom runs along the docked panel's top
+   (`--map-covered-bottom`), so it shows on all four sides (WEB-11).
    The sun line is `ui/sun-line/SunLine.tsx`, given as a mark by the map screen: 30 % of the map's
    shorter side, shortened to end before the visible bounds of the floating elements
    (`data-visible-bounds` where given), never below 40 pt.
@@ -255,17 +257,20 @@ notice, card, debug, and the panel slot with the buttons row, `#sun-panel` and t
 notices). `ui/layout.ts` computes the layout from the window, the safe area (measured from a probe
 element at `var(--safe-*)`) and the measured heights; `ui/shell/layout-controller.ts` writes the
 slots' places and the give-way heights (`max-height`; an item not shown for lack of room keeps its
-state with `visibility: hidden`), re-running on DOM mutations, resizes and font loads.
-`#map-screen[data-layout=compact|wide]` tells the panel which look to take. Each feature puts its
-own element, with its test ids, in its slot; `#sun-panel` is a flex item of the panel slot (`min-height: 0`) that scrolls its content
-below its pinned first child. Elements whose visible bounds or touch box are not their own box use
+state with `visibility: hidden`), re-running on DOM mutations, resizes and font loads; it also
+sets `--map-covered-bottom` for the map's focus ring. `#map-screen[data-layout=compact|wide]` tells
+the panel which look to take. Each feature puts its own element, with its test ids, in its slot;
+`#sun-panel` is a flex item of the panel slot (`min-height: 0`) that scrolls its content below its
+pinned first child. Elements whose visible bounds or touch box are not their own box use
 `data-visible-bounds` / `data-touch-target` (the attribution button's circle, `Got it`'s face); a
 container with a test id that holds such a marked part marks itself (`#map-screen`,
 `#first-run-hint`), because the definitions take the first marked descendant-or-self.
 
-**Input** (Pointer Events only; touch and mouse alike): drag pans; release velocity from the
-pointer samples of the last 80 ms of real time (event timestamps) → fling when ≥ 300 pt/s and the
-last move was ≤ 50 ms before release (exponential decay, real-time motion); two pointers pinch
+**Input** (Pointer Events only; touch and mouse alike; a non-passive `touchmove` listener on the map
+makes Chromium hand each finger move to the page before it acknowledges it, instead of with the
+next frame, so the camera and the coordinates follow every move, MAP-9): drag pans; release velocity
+from the pointer samples of the last 80 ms of real time (event timestamps) → fling when ≥ 300 pt/s
+and the last move was ≤ 50 ms before release (exponential decay, real-time motion); two pointers pinch
 about their midpoint (no fling after a gesture that had two pointers); tap = down/up within 6 pt;
 double tap = second tap within 250 ms of S and 30 pt → +1 zoom about the tapped point, animated
 ≤ 250 ms; a single tap/click centres (MAP-8) when the 250 ms of S pass without a second tap,

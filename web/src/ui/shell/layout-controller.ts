@@ -17,7 +17,7 @@
  */
 import type { Work } from '../../ports/work';
 import type { Flexible, Layout, Place } from '../layout';
-import { GAP, columns, computeLayout } from '../layout';
+import { GAP, columns, computeLayout, mapCoveredBottom } from '../layout';
 
 export interface LayoutSlots {
   readonly screen: HTMLElement;
@@ -234,6 +234,13 @@ export class LayoutController {
     } else {
       if (buttons !== null) this.write(buttons, { right: '', left: '' });
       if (transient !== null) this.write(transient, { left: '', width: '' });
+    }
+    // WEB-11, UI-38: the focused map's ring runs around the part of the map that the docked panel
+    // leaves visible (map.css), so that it shows on all four sides.
+    const covered = mapCoveredBottom(cols.kind, box.bottom, sunPanel?.getBoundingClientRect().top ?? box.bottom);
+    const value = `${covered}px`;
+    if (screen.style.getPropertyValue('--map-covered-bottom') !== value) {
+      screen.style.setProperty('--map-covered-bottom', value);
     }
   }
 
