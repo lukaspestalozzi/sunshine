@@ -7,7 +7,28 @@ progress record of the run is `docs/generation/web-progress.md`, and the finding
 
 ## 1 Summary
 
-{{SUMMARY}}
+The website is generated. Every rule of the spec has its requirements and scenarios (701
+requirements, 1936 scenarios, 1544 of them automated for the web), and every feature is built. On
+the final code CI passes 1536 of the 1544 web scenarios and all 96 cases {{S3-SUMMARY}}. The 8
+scenarios that fail disagree with the spec: they form three PROJ-2 conflicts, and no correct app
+passes them (section 5). The app's own headline shows REF-60 exactly, and the B.9 smoke test passes
+180 of 180 azimuths.
+
+Two reviewers with a fresh context found 43 issues; 42 are fixed and one was not reproduced
+(section 10). A third fresh agent checked the classes of all findings: the spec has 6 contradictions
+and, after its check, no everyday gap (section 4).
+
+Not done or not settled:
+
+- PERF-10 (the day after a pan, at most 70 % of a fresh day) comes and goes in CI at 0.71–0.72
+  against 0.70. One fix attempt failed, so it is reported (section 9), with a question about the
+  spec's own measurement (S-11).
+- Mutation testing did not finish: six of seven calculation folders are done, the overlay only in
+  part (section 11).
+- The 47 manual checks are for the product owner (section 13).
+- Seven commits of one agent carry attribution lines against the run prompt (section 14).
+
+Section 15 lists what the product owner must still do.
 
 ## 2 State against each point of 9.6
 
@@ -403,7 +424,7 @@ The mutants that the tests did not catch (745 in code that still exists):
   early-stop and re-trace branches of `horizon/horizon.ts`, which change only how often an
   azimuth is traced, not its result.
 - These verdicts come from the mutators and sampled lines, not from a proof. No test was changed to
-  kill a mutant. Mutation testing found no gap in the spec.
+  kill a mutant. None of the survivors points to a gap in the spec.
 
 ## 12 B.9 smoke test and REF-60
 
