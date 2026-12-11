@@ -204,6 +204,79 @@ describe('the worker host', () => {
     await idle();
   });
 
+  it('ignores a cancel of a job that has ended: it holds no token again', async () => {
+    // Review of pull request #39: the cancel took a token that nothing released.
+    const { work, idle } = simTime();
+    const worker = pair({
+      log: async (args, ctx) => {
+        await ctx.yield();
+        return { value: args };
+      },
+    });
+    const host = createWorkerHost('B', worker, work, () => Promise.resolve({ status: 404 }));
+    const controller = new AbortController();
+    const ended = host.run<string>('log', 'ended', { signal: controller.signal });
+    expect(await ended.outcome).toEqual({ status: 'done', value: 'ended' });
+    ended.cancel();
+    controller.abort();
+    expect(work.count()).toBe(0);
+    await idle();
+    expect(host.pending()).toBe(0);
+  });
+
+  it('a queued job cancelled twice drops itself alone', async () => {
+    // Review of pull request #39: the second cancel removed the last queued job, never to end.
+    const { work, idle } = simTime();
+    const worker = pair({
+      log: async (args, ctx) => {
+        await ctx.yield();
+        return { value: args };
+      },
+    });
+    const host = createWorkerHost('B', worker, work, () => Promise.resolve({ status: 404 }));
+    const running = host.run<string>('log', 'running');
+    const controller = new AbortController();
+    const dropped = host.run<string>('log', 'dropped', { signal: controller.signal });
+    const last = host.run<string>('log', 'last');
+    dropped.cancel();
+    controller.abort();
+    expect(await dropped.outcome).toEqual({ status: 'cancelled' });
+    expect(host.pending()).toBe(2);
+    expect(await running.outcome).toEqual({ status: 'done', value: 'running' });
+    expect(await last.outcome).toEqual({ status: 'done', value: 'last' });
+    await idle();
+    expect(work.count()).toBe(0);
+  });
+
+  it('a worker error fails the jobs alongside too, with or without a running job', async () => {
+    // Review of pull request #39: only the running job ended; the jobs alongside kept their tokens.
+    const { work } = simTime();
+    const worker = pair({ hang: () => new Promise(() => undefined) });
+    const host = createWorkerHost('B', worker, work, () => Promise.resolve({ status: 404 }));
+    const settled = (handle: { outcome: Promise<unknown> }) => {
+      const seen: { outcome: unknown } = { outcome: null };
+      void handle.outcome.then((o) => (seen.outcome = o));
+      return seen;
+    };
+    const error = { message: 'worker broke' } as ErrorEvent;
+    const failed = { status: 'failed', message: 'worker broke' };
+
+    const alone = settled(host.run('hang', null, { alongside: true }));
+    worker.onerror?.(error);
+    await new Promise((r) => setImmediate(r));
+    expect(alone.outcome).toEqual(failed);
+    expect(work.count()).toBe(0);
+
+    const running = settled(host.run('hang', null));
+    const beside = settled(host.run('hang', null, { alongside: true }));
+    worker.onerror?.(error);
+    await new Promise((r) => setImmediate(r));
+    expect(running.outcome).toEqual(failed);
+    expect(beside.outcome).toEqual(failed);
+    expect(work.count()).toBe(0);
+    expect(host.pending()).toBe(0);
+  });
+
   it('reports a job that fails', async () => {
     const { work } = simTime();
     const worker = pair({

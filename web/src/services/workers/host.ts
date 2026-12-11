@@ -164,12 +164,17 @@ export function createWorkerHost(
   };
 
   worker.onerror = (event: ErrorEvent) => {
-    // An uncaught error in the worker: its job cannot end normally.
-    if (current !== null) finish(current, { status: 'failed', message: event.message });
+    // An uncaught error in the worker names no job: none of the jobs in it can end normally. The
+    // running job's end sends the next queued one, which is not among them.
+    for (const job of [...beside.values(), ...(current === null ? [] : [current])]) {
+      finish(job, { status: 'failed', message: event.message });
+    }
   };
 
   function cancel(job: Job): void {
     if (job.state === 'cancelling') return;
+    // A job that has ended (or was dropped) has nothing left to stop.
+    if (job.state === 'queued' ? !queue.includes(job) : find(job.id) !== job) return;
     job.controller.abort();
     if (job.state === 'queued') {
       queue.splice(queue.indexOf(job), 1);

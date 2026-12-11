@@ -481,7 +481,8 @@ beside the running job, and the worker runs it in that job's next pause (≈ 8 m
 waits for a step. It comes back as a transferred `ImageBitmap`; the main thread only draws it, at
 its area's place, every frame (`ui/map/overlay-painter.ts`). One picture is made at a time; a step
 shown meanwhile is asked next, and until its picture is made the latest one stays (SHADE-11,
-`services/overlay/pictures.ts`, D77).
+`services/overlay/pictures.ts`, D77). An uncaught error in a worker names no job: the host fails the
+running job and every job alongside. A cancel of a job that has ended, or was dropped, does nothing.
 
 **Selected time on more workers.** The sweep splits by line ranges (each line is swept on its own;
 far-field bundles, if added, are fixed by line index, C.3), so splitting gives identical grids. The
