@@ -1,0 +1,41 @@
+# CI of Sunshine (GEN-9, DX-3 to DX-6). Trust-critical (QA-8).
+#
+# Every job's command is also a step of scripts/verify-local.sh, in the same order, so that one
+# local run checks what CI checks. A job added here adds its step there in the same commit.
+#
+# How to add a job: copy the `specs` job, give it its own id and name, keep its first two steps
+# (checkout and the pinned tools of .github/actions/setup-tools), and replace the last step.
+# - A fast job (DX-3: spec validation, checks, unit tests, cases) runs on every push: no `if:`.
+# - A full job (the scenario suites in shards, the timing tests in their own serial job) runs
+#   only for pull requests and `main` (DX-4): add
+#     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+#
+# Actions are pinned by commit SHA, read from the release tag named in the comment beside each.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  OPENSPEC_TELEMETRY: '0'
+
+jobs:
+  specs:
+    name: OpenSpec strict validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up the pinned tools
+        uses: ./.github/actions/setup-tools
+      - name: Validate the OpenSpec specs and changes (strict)
+        run: pnpm exec openspec validate --all --strict --no-interactive
