@@ -46,3 +46,17 @@ Sunshine is licensed under the Apache License, Version 2.0 (SPDX: `Apache-2.0`).
 License, version 3 or later.
 
 The map and elevation data and the icons keep their own licences (see "Data sources").
+
+## Spec-first workflow
+
+Sunshine is developed spec-first with [OpenSpec](https://github.com/Fission-AI/OpenSpec): no code
+is written without a change. [`CLAUDE.md`](CLAUDE.md) describes the workflow step by step, and
+[`docs/README.md`](docs/README.md) indexes every document.
+
+| Path | What |
+|------|------|
+| `openspec/specs/` | The requirements and scenarios, one spec per capability. Empty until the first change is archived. |
+| `openspec/changes/` | Changes in progress; finished ones are under `archive/`, with their proposal, design decisions and tasks. |
+| `openspec/config.yaml` | Project context and rules: product, hard constraints, stack, modules, quality bar and glossary. |
+| `docs/roadmap.md` | The planned work and its status. |
+| `scripts/verify-local.sh` | Every check that CI runs, run locally (`--quick` for the quick one). |
