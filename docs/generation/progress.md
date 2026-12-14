@@ -12,12 +12,21 @@ A new context resumes from this file (GEN-13). The orchestrator updates it with 
 
 - Phase 1: access and tools checked (2026-12-14).
 
+- Wave A merged: OpenSpec 2.4.1 setup (CI job `specs`, `scripts/verify-local.sh`, `CLAUDE.md`,
+  session hook) and the spec tooling in `tools/spec/` (lint, rule check, generator, scenario check,
+  manual checks, listing; 302 tests).
+- Q answered phase 1 on 2026-12-14: all recommended answers (two runs in order, two pull requests
+  with Android on `claude/android-generation`, no cap, Fable helpers with Sonnet for mechanical
+  work, no attribution, website 0.2.0 and Android 0.1.0, no further probe), and gave the go.
+
 ## In progress
 
-- Wave A: OpenSpec setup; spec tooling (scenario lint, generator, rule and scenario check); report
-  check and lock.
+- Wave B: writers w1 to w10 (worktrees `/home/user/wt/w<n>`, branches `helper/w<n>`) write the
+  requirements and scenarios: w1 PRIN, STATE, LOOK; w2 EARTH, TERR, SKY, LIGHT, CLOCK; w3 VIEW;
+  w4 INFO; w5 OVL; w6 POS, FIND; w7 REG, KEEP, PRIVACY; w8 CFG, BUDGET; w9 SRC, NETW;
+  w10 ANDROID, APPLE, SITE.
 
 ## Next
 
-- Wave B: requirements and scenarios of every rule, by 10 writers, then fresh checkers.
+- Fresh checkers for wave B; report check and lock (`tools/checks/`).
 - Harness proof (GEN-13 point 2), then the website, then Android.
