@@ -2,16 +2,17 @@
 
 Interlaken, 2025-06-21, Europe/Zurich (UTC+2), on the pinned tiles of T-INT.
 
-**Expected values.** B.7: one period, 06:04–20:09 UTC+2. Oracle (B.7): reference computation
-(PSUN-8) with this specification's sun model (B.1), on the reference data of 2026-12-08 listed in
-`spec/testdata/reference-tiles.csv`. The case runs on the app-resolution tiles of B.11; by PSUN-8
-the app's result differs from the reference only in the data resolution, the azimuth grid and,
-within the tolerance of DOM-20, the sun position, so the case tests that these differences stay
-within PSUN-8's tolerance. Appendix C.2 ("Not usable as oracles") notes that this contradicts an older
-prediction of sunshine within about 15 min of the 05:34 sunrise.
+**Expected values.** One period, 06:04–20:09 UTC+2. Oracle: reference computation (README 1) with
+the sun model of SKY-2, on the reference data of 2026-12-08 listed in
+`spec/testdata/reference-tiles.csv`. The case runs on the tiles that the app reads (T-INT). The
+app's result differs from the reference in the data resolution, the azimuth grid, the height from
+which the horizon is seen (the reference computation used an eye 1.7 m above the ground, the app
+sees it from the ground, TERR-4) and, within the tolerance of SKY-1, the sun position. The case
+tests that these differences stay within the tolerance of LIGHT-3. An older prediction of sunshine
+within about 15 min of the 05:34 sunrise contradicts this value; it is no oracle.
 
-Tolerance (B.7, PSUN-8): each boundary within ±5 min; a period or a gap of shade shorter than 5 min
-in either result may be absent from the other (README, kind `sun-periods`).
+Tolerance (LIGHT-3): each boundary within ±5 min; a period or a gap shorter than 5 min may be
+missing on either side (README, kind `sun-periods`).
 
 **Catches.**
 

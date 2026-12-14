@@ -1,6 +1,6 @@
 ref = "REF-14"
 description = "Sunrise and sunset in Tokyo, in the device zone Asia/Tokyo"
-rules = ["DOM-15", "DOM-17", "DOM-23", "SUN-4"]
+rules = ["SKY-3", "CLOCK-1", "CLOCK-3"]
 kind = "sun-events"
 dem = []
 

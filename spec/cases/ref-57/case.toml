@@ -1,6 +1,6 @@
 ref = "REF-57"
 description = "Ground width of a 400 pt wide map at zoom 12 at Lauterbrunnen"
-rules = ["DOM-5", "SHADE-1"]
+rules = ["EARTH-4"]
 kind = "map-scale"
 dem = []
 
@@ -12,7 +12,7 @@ width_pt = 400
 height_pt = 850
 
 [expected]
-width_km = 5.25  # B.6: 5.25 km (5.2466)
+width_km = 5.25  # unrounded: 5.2466
 m_per_pt = 13.1
 
 [tolerance]

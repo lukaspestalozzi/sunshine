@@ -1,6 +1,6 @@
 ref = "REF-44"
-description = "Horizon of a peak 4000 m above the eye at 100 km, with curvature and refraction"
-rules = ["DOM-3", "DOM-24", "HOR-3"]
+description = "Horizon of a peak 4000 m above the observer at 100 km, with curvature and refraction"
+rules = ["EARTH-3", "TERR-4"]
 kind = "horizon"
 dem = []
 

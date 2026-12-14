@@ -1,6 +1,6 @@
 ref = "REF-54"
 description = "Overlay cell under a peak 100 km towards the sun, upper edge 1.80°: shade"
-rules = ["SHADE-3", "SHADE-4"]
+rules = ["TERR-4", "LIGHT-1", "OVL-3"]
 kind = "overlay"
 dem = []
 

@@ -1,9 +1,8 @@
 # ref-57
 
-**Expected values.** B.6 (analytic): at map zoom 12 the world is 512 × 2¹² pt wide (DOM-5); at
-46.5935° N, 1 pt is 2π × 6 371 000 m × cos 46.5935° / (512 × 4096) = 13.12 m, so 400 pt
-are 5.25 km. B.6 states 5.25 km (5.2466) and 13.1 m per pt with ±1 %; the bracketed number is the
-unrounded oracle value and 5.25 the expected value (Appendix B).
+**Expected values.** Analytic: at map zoom 12 the world is 512 × 2¹² pt wide (EARTH-4); at 46.5935°
+N, 1 pt is 2π × 6 371 000 m × cos 46.5935° / (512 × 4096) = 13.12 m, so 400 pt are 5.25 km
+(unrounded 5.2466 km). The case expects 5.25 km and 13.1 m per pt, each within ±1 %.
 
 **Catches.**
 

@@ -1,6 +1,6 @@
 ref = "REF-4"
 description = "No refraction below 0°: apparent equals geometric elevation"
-rules = ["DOM-20", "DOM-21"]
+rules = ["SKY-1", "SKY-2"]
 kind = "sun-position"
 dem = []
 
@@ -17,4 +17,4 @@ refraction_deg = 0.0
 
 [tolerance]
 elevation_deg = 0.1
-# refraction_deg: exact (DOM-21: "exactly h while h is at or below 0°")
+# refraction_deg: exact (SKY-2: for h ≤ 0 the apparent elevation is h)

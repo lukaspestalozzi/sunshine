@@ -1,6 +1,6 @@
 ref = "REF-79"
 description = "LV95 typed as search text, with separators and in either order"
-rules = ["SRCH-22", "SRCH-24"]
+rules = ["EARTH-5", "FIND-6"]
 kind = "coordinate-search"
 dem = []
 

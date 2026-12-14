@@ -1,6 +1,6 @@
 ref = "REF-58"
 description = "Point state at Interlaken on 21 December at 15:00: shade behind a peak"
-rules = ["DOM-22", "DOM-26", "PSUN-2"]
+rules = ["SKY-2", "LIGHT-1"]
 kind = "point-state"
 dem = ["T-INT"]
 

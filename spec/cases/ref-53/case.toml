@@ -1,11 +1,11 @@
 ref = "REF-53"
 description = "Shadow of an east-west ridge 1000 m high on a plain with the upper edge at 20°"
-rules = ["SHADE-3", "SHADE-4"]
+rules = ["TERR-4", "LIGHT-1", "OVL-3"]
 kind = "overlay"
 dem = []
 
 [input]
-lat = 60.0  # B.6: map centre at 60.0° N, where the sun at azimuth 180° reaches 20°
+lat = 60.0  # map centre at 60.0° N, where the sun at azimuth 180° reaches 20°
 lon = 7.8632
 zoom = 12.0
 width_pt = 400

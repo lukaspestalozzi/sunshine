@@ -1,6 +1,6 @@
 ref = "REF-17"
 description = "Midnight sun at Longyearbyen: no events, above the horizon all day"
-rules = ["SUN-4", "SUN-5"]
+rules = ["SKY-3"]
 kind = "sun-events"
 dem = []
 
@@ -19,4 +19,4 @@ whole_day = "above"
 day_length_minutes = 1440  # 24 h
 
 [tolerance]
-day_length_minutes = 2  # B.2: the tolerance of SUN-5
+day_length_minutes = 2  # the tolerance of SKY-3

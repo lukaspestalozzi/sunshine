@@ -1,6 +1,6 @@
 ref = "REF-78"
 description = "Degrees, minutes and seconds typed as search text"
-rules = ["SRCH-22"]
+rules = ["FIND-6"]
 kind = "coordinate-search"
 dem = []
 

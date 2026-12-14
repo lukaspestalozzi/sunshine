@@ -1,6 +1,6 @@
 ref = "REF-75"
 description = "LV95 to WGS84 at Interlaken"
-rules = ["SRCH-24"]
+rules = ["EARTH-5", "FIND-6"]
 kind = "lv95-to-wgs84"
 dem = []
 

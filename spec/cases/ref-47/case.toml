@@ -1,6 +1,6 @@
 ref = "REF-47"
 description = "A near ridge at 30° makes the horizon complete despite unavailable data at 40 km"
-rules = ["DOM-25", "HOR-6", "HOR-7"]
+rules = ["TERR-4", "TERR-5"]
 kind = "horizon"
 dem = []
 

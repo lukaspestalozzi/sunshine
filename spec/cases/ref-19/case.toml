@@ -1,6 +1,6 @@
 ref = "REF-19"
 description = "Tromsø on 16 May: a sunrise but no sunset"
-rules = ["SUN-4"]
+rules = ["SKY-3"]
 kind = "sun-events"
 dem = []
 

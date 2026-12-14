@@ -1,11 +1,11 @@
 ref = "REF-43"
-description = "Horizon of a ridge 1000 m above the eye at 5 km, with curvature and refraction"
-rules = ["DOM-3", "DOM-24", "HOR-3"]
+description = "Horizon of a ridge 1000 m above the observer at 5 km, with curvature and refraction"
+rules = ["EARTH-3", "TERR-4"]
 kind = "horizon"
 dem = []
 
 [input]
-lat = 60.0  # B.6: observer at 60.0° N, where the sun at azimuth 180° reaches 11.29°
+lat = 60.0  # observer at 60.0° N, where the sun at azimuth 180° reaches 11.29°
 lon = 7.8632
 azimuth_deg = 180.0
 

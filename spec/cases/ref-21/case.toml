@@ -1,6 +1,6 @@
 ref = "REF-21"
 description = "One sun period above a constant 10° horizon at Interlaken on 21 December"
-rules = ["DOM-21", "DOM-22", "PSUN-2", "PSUN-6"]
+rules = ["SKY-2", "LIGHT-1", "LIGHT-2"]
 kind = "sun-periods"
 dem = []
 

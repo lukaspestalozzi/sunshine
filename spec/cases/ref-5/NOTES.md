@@ -2,10 +2,10 @@
 
 Interlaken, 2025-12-21 02:00 UTC+1: the sun is far below the horizon.
 
-**Expected values.** B.1: azimuth 46.9°, elevation −60.1° (apparent equals geometric below 0°,
-DOM-21). Oracle (B.1): two implementations, commons-suncalc 3.11 and astral 3.2 (NOAA), which agree
-within 0.02°. Tolerances are B.1's: azimuth ±0.2°, elevation ±0.1° (the same as DOM-20 and DOM-21).
-Oracle values: 46.941° / −60.131° (suncalc), 46.951° / −60.127° (astral).
+**Expected values.** Azimuth 46.9°, elevation −60.1° (apparent equals geometric below 0°, SKY-2).
+Oracle: two implementations, commons-suncalc 3.11 and astral 3.2 (NOAA), which agree within 0.02°:
+46.941° / −60.131° (suncalc), 46.951° / −60.127° (astral). Tolerances: azimuth ±0.2°, elevation
+±0.1°, those of SKY-1.
 
 **Catches.**
 

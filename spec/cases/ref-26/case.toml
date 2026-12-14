@@ -1,6 +1,6 @@
 ref = "REF-26"
 description = "Bilinear interpolation at pixel centres on a synthetic 2 × 2 tile"
-rules = ["DOM-8", "ELEV-5"]
+rules = ["TERR-1"]
 kind = "elevation"
 dem = []
 

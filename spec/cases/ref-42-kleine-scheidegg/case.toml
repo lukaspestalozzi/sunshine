@@ -1,6 +1,6 @@
 ref = "REF-42"
 description = "Decoding, sample indexing and bilinear interpolation from four pinned pixels: Kleine Scheidegg"
-rules = ["DOM-8", "ELEV-2", "ELEV-5"]
+rules = ["TERR-1", "TERR-3"]
 kind = "elevation"
 dem = []
 
@@ -25,4 +25,4 @@ fraction_south = 0.448
 elevation_m = 0.01
 fraction_east = 0.001
 fraction_south = 0.001
-# sample_heights_m: exact (decoding is exact, ELEV-2)
+# sample_heights_m: exact (decoding is exact, TERR-1)

@@ -1,6 +1,6 @@
 ref = "REF-38"
 description = "Zoom-12 elevation: Sample point, slope 12°"
-rules = ["DOM-8", "ELEV-5"]
+rules = ["TERR-1", "TERR-3"]
 kind = "elevation"
 dem = ["T-ELE"]
 
