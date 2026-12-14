@@ -29,7 +29,7 @@ env:
 
 jobs:
   specs:
-    name: OpenSpec strict validation
+    name: Specs and spec tooling
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -39,3 +39,7 @@ jobs:
         uses: ./.github/actions/setup-tools
       - name: Validate the OpenSpec specs and changes (strict)
         run: pnpm exec openspec validate --all --strict --no-interactive
+      - name: Test the spec tooling
+        run: node --test tools/spec/test/
+      - name: Lint the scenarios against the step vocabulary
+        run: node tools/spec/lint.mjs

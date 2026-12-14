@@ -3,6 +3,8 @@
 # with the same pinned tools (GEN-9). Trust-critical (QA-8).
 #
 #   1. openspec validate --all --strict   - OpenSpec specs and changes (CI job `specs`)
+#   2. node --test tools/spec/test/       - the spec tooling's own tests (CI job `specs`)
+#   3. node tools/spec/lint.mjs           - format and steps of every scenario (CI job `specs`)
 #
 # Usage:
 #   ./scripts/verify-local.sh          # all steps; run before a pull request is opened or pushed
@@ -34,10 +36,14 @@ fi
 # single quotes, so that it is expanded when the step runs and not when this script starts.
 STEPS=(
     "openspec validate --all --strict --no-interactive"
+    "node --test tools/spec/test/"
+    "node tools/spec/lint.mjs"
 )
 # The steps of --quick: the fastest checks, together at most 1 min (DX-3).
 QUICK_STEPS=(
     "openspec validate --all --strict --no-interactive"
+    "node --test tools/spec/test/"
+    "node tools/spec/lint.mjs"
 )
 
 case "${1:-}" in
