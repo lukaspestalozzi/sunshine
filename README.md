@@ -9,32 +9,24 @@ when the sun clears it.
 
 ## What is here
 
-This repository holds the product specification. AI agents generate three implementations from
-it without supervision: a static website first, then an Android app and an iOS app.
+This repository holds what a generation starts from (GEN-11 of the specification). AI agents
+generate three implementations from it without supervision: a static website first, then an
+Android app and an iOS app.
 
 | Path | What |
 |------|------|
-| `spec/SPEC.md` | The specification, the single source of truth. Section 9 describes how a generation runs. |
-| `spec/cases/` | The approved test cases of the calculations, with their expected values (TEST-4). |
-| `spec/testdata/` | The elevation tiles that the tests read (Appendix B.11), with their `ATTRIBUTION.md`, and the tables of B.9 and B.11. |
-| `.claude/settings.json` | Lets the agents of a generation use every tool without asking (9.10). |
+| `spec/SPEC.md` | The specification, draft 0.12, the single source of truth. Section 7 describes how a generation runs; GEN-20 holds the prompt that starts one. |
+| `spec/cases/` | The approved test cases of the calculations, with their expected values. `spec/cases/README.md` defines their format (QA-4). |
+| `spec/testdata/` | The elevation tiles that the tests read, with their `ATTRIBUTION.md`; `SETS.md` defines the tile sets. |
+| `spec/notes.md` | Notes from earlier runs: approaches that worked and what they cost. They bind nothing (GEN-1). |
+| `openspec/STEPS.md` | The step vocabulary that every scenario of the three platforms is written in (QA-1). |
 
-The first Android app, built change by change before the specification existed, stays in git's
-history under the tag `v1-final`.
+Everything else is written by a generation: the requirements and scenarios, the checks, CI, the
+documents and the code.
 
-## Spec-first workflow
-
-The implementations are developed spec-first with [OpenSpec](https://github.com/Fission-AI/OpenSpec):
-no code is written without a change. `CLAUDE.md` describes the workflow step by step for the agents.
-
-| Path | What |
-|------|------|
-| `openspec/specs/` | The requirements and scenarios of every rule of the specification. |
-| `openspec/changes/` | Changes in progress; finished ones are under `archive/`, with their proposal, design decisions and tasks. |
-| `openspec/config.yaml` | Project context and the rules every proposal, spec, design and task list is written under. |
-| `docs/roadmap.md` | The planned changes of the current generation and their status. |
-| `docs/README.md` | The index of the documents: how to build, open and test the website, the implementation overview, the manual checks and the trust-critical files. |
-| `scripts/verify-local.sh` | Runs every check of CI locally (`.github/workflows/ci.yml`). |
+Two earlier implementations stay in git's history, and no generation reads them (GEN-7): the first
+Android app, built before the specification existed, under the tag `v1-final`, and the website
+generated from draft 0.11, under the tag `v2-final`.
 
 ## Data sources
 
@@ -44,7 +36,7 @@ no code is written without a change. `CLAUDE.md` describes the workflow step by 
 - Search: [Photon](https://photon.komoot.io/) by komoot, on © OpenStreetMap contributors' data.
 - Icons: Material Symbols (Apache License 2.0).
 
-Appendix A of the specification gives the exact attribution texts.
+SRC-2 of the specification gives the exact attribution texts.
 
 ## Licence
 
