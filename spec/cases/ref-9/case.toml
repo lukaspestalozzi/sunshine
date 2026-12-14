@@ -1,6 +1,6 @@
 ref = "REF-9"
 description = "Civil dawn, sunrise, sunset and civil dusk at Interlaken on 21 December"
-rules = ["DOM-17", "DOM-23", "SUN-4"]
+rules = ["SKY-3", "CLOCK-3"]
 kind = "sun-events"
 dem = []
 

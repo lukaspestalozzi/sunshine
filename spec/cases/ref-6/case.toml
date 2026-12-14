@@ -1,6 +1,6 @@
 ref = "REF-6"
 description = "Sun above the horizon although its shown elevation is negative"
-rules = ["DOM-23", "SUN-5"]
+rules = ["SKY-3"]
 kind = "sun-position"
 dem = []
 

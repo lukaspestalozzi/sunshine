@@ -1,6 +1,6 @@
 ref = "REF-76"
 description = "LV95 is defined only inside its area of use, bounds included"
-rules = ["DOM-1", "MAP-10", "SRCH-23"]
+rules = ["EARTH-5", "FIND-6"]
 kind = "wgs84-to-lv95"
 dem = []
 

@@ -1,16 +1,16 @@
 ref = "REF-56"
-description = "The lowest possible horizon: eye at 4812 m above ground at -1000 m"
-rules = ["HOR-3", "HOR-4", "SHADE-5"]
+description = "A horizon far below 0°: from ground at 4810.3 m over a plain at -1000 m, out to 150 km"
+rules = ["EARTH-3", "TERR-4"]
 kind = "horizon"
 dem = []
 
 [input]
 lat = 46.6863
 lon = 7.8632
-azimuth_deg = 90.0  # B.6: azimuth 90°, where the sun reaches -2.80°
+azimuth_deg = 90.0  # the sun crosses azimuth 90° at -2.80°, at night
 
 [input.terrain]
-ground_m = 4810.3  # eye at 4812 m
+ground_m = 4810.3  # the horizon is seen from this height (TERR-4)
 plain_m = -1000.0
 
 [expected]

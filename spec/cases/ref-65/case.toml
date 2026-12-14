@@ -1,6 +1,6 @@
 ref = "REF-65"
 description = "Overlay cells agree with point sunshine at their sample points at Lauterbrunnen"
-rules = ["SHADE-6"]
+rules = ["OVL-4"]
 kind = "overlay"
 dem = ["T-LAU-O"]
 

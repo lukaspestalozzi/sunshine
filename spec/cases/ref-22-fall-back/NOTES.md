@@ -2,9 +2,9 @@
 
 Europe/Zurich, 2025-10-26: the day the clocks go back.
 
-**Expected values.** B.3, REF-22 (analytic): the day window from local midnight to the next local
-midnight (DOM-17) is 25 h; with 5-min steps that is 300 steps and with 10-min steps 150 steps
-(DOM-19: k · s below the day's length). Exact (B.3). REF-22 gives three dates; each is one case:
+**Expected values.** Analytic: the selected day, from local midnight to the next local midnight
+(CLOCK-3), is 25 h; with 5-min steps that is 300 steps and with 10-min steps 150 steps (CLOCK-4:
+every k · s shorter than the day). Exact. REF-22 has three dates; each is one case:
 ref-22-spring-forward, ref-22-fall-back, ref-22-winter.
 
 **Catches.**

@@ -1,6 +1,6 @@
 ref = "REF-46"
-description = "The eye is 1.7 m above the ground"
-rules = ["HOR-2"]
+description = "The horizon is seen from the ground height itself"
+rules = ["TERR-4"]
 kind = "horizon"
 dem = []
 
@@ -12,7 +12,7 @@ lon = 7.8632
 ground_m = 100.0
 
 [expected]
-eye_m = 101.7
+eye_m = 100.0
 
 [tolerance]
-# eye_m: exact (B.6)
+# eye_m: exact

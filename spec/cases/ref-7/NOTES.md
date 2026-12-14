@@ -2,9 +2,8 @@
 
 Interlaken, 2025-12-21 08:05 UTC+1.
 
-**Expected values.** B.1: the sun is below the horizon (DOM-23). Oracle: geometric −1.578°
-(suncalc), −1.577° (astral), below −0.833°. B.1 states only the threshold result, so only it is
-checked.
+**Expected values.** The sun is below the horizon (SKY-3). Oracle: two implementations: geometric
+−1.578° (suncalc), −1.577° (astral), below −0.833°. Only the threshold result is checked.
 
 **Catches.** With ref-6, the threshold must lie between about −1.58° and −0.73° geometric:
 

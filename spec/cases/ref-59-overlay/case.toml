@@ -1,6 +1,6 @@
 ref = "REF-59"
 description = "Overlay cell at the map centre at Interlaken on 21 December at 12:00: sun"
-rules = ["SHADE-2", "SHADE-4", "SHADE-6"]
+rules = ["LIGHT-1", "OVL-3", "OVL-4"]
 kind = "overlay"
 dem = ["T-INT-O"]
 

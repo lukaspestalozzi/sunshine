@@ -1,14 +1,14 @@
 # ref-42-tile-corner
 
-Tile corner in the Lauterbrunnen valley: the point of REF-30, 46.55886° N, 7.91016° E, with only its
-four nearest zoom-12 samples supplied; every other pixel holds the sentinel 15 383.5 m (README
-3.6), so reading a wrong pixel fails the case.
+Tile corner in the Lauterbrunnen valley: the point of ref-30, 46.55886° N, 7.91016° E, with only its
+four nearest zoom-12 samples supplied; every other pixel holds the sentinel 15 383.5 m (README 3.6),
+so reading a wrong pixel fails the case.
 
-**Expected values.** B.5, REF-42 (analytic, from the pinned values): the samples' heights follow
-from their colours by DOM-8 (1124.0, 1134.0, 1130.5, 1140.0 m, exact, ELEV-2), and the expected
-result is their bilinear interpolation, 1132.35 m (±0.01 m). B.5 gives the fractions east and south,
-(0.522, 0.503), ±0.001; they are the weights of the interpolation (DOM-8: the fractional parts of x
-and y) and are checked as `fraction_east` and `fraction_south`.
+**Expected values.** Analytic, from the pinned values: the samples' heights follow from their
+colours by TERR-1 (1124.0, 1134.0, 1130.5, 1140.0 m, exact), and the expected result is their
+bilinear interpolation, 1132.35 m (±0.01 m). The fractions east and south, (0.522, 0.503), ±0.001,
+are the weights of the interpolation (the fractional parts of x and y of TERR-1) and are checked as
+`fraction_east` and `fraction_south`.
 
 **Catches.**
 

@@ -1,6 +1,6 @@
 ref = "REF-67"
 description = "Viganella church has no sun period on 21 December, inside its sunless season"
-rules = ["PSUN-6", "PSUN-8"]
+rules = ["LIGHT-2", "LIGHT-3"]
 kind = "sun-periods"
 dem = ["T-VIG"]
 
@@ -14,4 +14,4 @@ zone = "Europe/Rome"
 periods = []
 
 [tolerance]
-# none: exact, as REF-63 (B.8)
+# none: exact, as ref-63

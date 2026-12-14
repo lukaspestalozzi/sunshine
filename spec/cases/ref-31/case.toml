@@ -1,6 +1,6 @@
 ref = "REF-31"
 description = "Zoom-12 elevation: Jungfrau summit"
-rules = ["DOM-8", "ELEV-5"]
+rules = ["TERR-1", "TERR-3"]
 kind = "elevation"
 dem = ["T-ELE"]
 

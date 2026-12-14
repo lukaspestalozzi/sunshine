@@ -1,19 +1,19 @@
 ref = "REF-45"
-description = "Horizon of flat terrain seen from 1.7 m: the highest sample is about 5 km away"
-rules = ["DOM-3", "DOM-24", "HOR-2", "HOR-3", "HOR-4"]
+description = "Horizon of flat terrain seen from the ground: 0°"
+rules = ["EARTH-3", "TERR-4"]
 kind = "horizon"
 dem = []
 
 [input]
 lat = 46.6863
 lon = 7.8632
-azimuth_deg = [90.0, 270.0]  # B.6: azimuths 90° and 270°, where the sun reaches -0.04°
+azimuth_deg = [90.0, 270.0]  # azimuths at which the sun's upper edge crosses 0°
 
 [input.terrain]
 ground_m = 500.0
 
 [expected]
-angle_deg = [-0.039, -0.039]
+angle_deg = [0.0, 0.0]  # -0.00002° at the first sample, 5 m away
 
 [tolerance]
 angle_deg = 0.01

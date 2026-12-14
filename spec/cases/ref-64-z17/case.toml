@@ -1,6 +1,6 @@
 ref = "REF-64"
-description = "Overlay at night: every known cell is shade, only the tiles SHADE-5 allows read (map zoom 17)"
-rules = ["DOM-23", "SHADE-5"]
+description = "Overlay at night: every cell is shade and no elevation tile is read (map zoom 17)"
+rules = ["SKY-4", "LIGHT-1"]
 kind = "overlay"
 dem = ["T-INT-O"]
 

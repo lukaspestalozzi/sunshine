@@ -1,6 +1,6 @@
 ref = "REF-72"
 description = "WGS84 to LV95: swisstopo's worked example"
-rules = ["DOM-1", "MAP-10"]
+rules = ["EARTH-5"]
 kind = "wgs84-to-lv95"
 dem = []
 

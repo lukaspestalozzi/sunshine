@@ -1,7 +1,7 @@
 # ref-52
 
-**Expected values.** B.6 (analytic, exact): H = 4810 m for latitudes 35° N to 72° N and longitudes
-25° W to 35° E, bounds included, and 8849 m elsewhere (DOM-25, HOR-7):
+**Expected values.** Analytic, exact: H is 4810 m for positions within 35–72° N and 25° W–35° E, and
+8849 m elsewhere (TERR-5):
 
 - 46.7° N, 7.9° E (Bernese Oberland): 4810 m;
 - 59.9° N, 8.6° E (Rjukan): 4810 m;

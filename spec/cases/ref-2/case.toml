@@ -1,6 +1,6 @@
 ref = "REF-2"
 description = "Sun position at Interlaken on a summer afternoon in summer time"
-rules = ["DOM-20", "DOM-21", "SUN-1"]
+rules = ["SKY-1", "SKY-2"]
 kind = "sun-position"
 dem = []
 

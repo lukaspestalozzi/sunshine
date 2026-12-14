@@ -1,26 +1,23 @@
 # ref-64-z17
 
 The `Sun & shade` overlay at Interlaken, 2025-12-21 02:00 UTC+1 (the sun's upper edge about −60°),
-map zoom 17, 400 × 850 pt, on the pinned tiles of T-INT-O.
+map zoom 17, 400 × 850 pt, `Normal`. `dem` names T-INT-O, the set of this place's overlay, but a
+correct implementation reads none of its tiles.
 
-**Expected values.** B.7 (analytic, from REF-56; exact): "Every cell with known ground is shade. No
-elevation tile is read other than those that SHADE-5 allows." The upper edge at the reference point
-is below −3.5° and Interlaken lies where H is 4810 m, so SHADE-5 decides every cell. The tiles
-SHADE-5 allows are those of zoom z_v (SHADE-3) that cover the computed area grown on every side by
-one cell side and by one pixel of zoom z_v, or the coarser tile that replaces such a tile (ELEV-4);
-at map zoom 17, z_v = min(14, ⌊zoom⌋ + 2) = 14. The case checks this as `shade5_tiles_only` (README,
-kind `overlay`).
+**Expected values.** Analytic, exact: the upper edge at the centre of the map view is far below 0°,
+so it is night (SKY-4): every point is in shade (LIGHT-1) and no terrain is read.
+`known_cells = "shade"` checks every cell here: no terrain is read, so no cell has a ground height
+that was read and found unknown (README, kind `overlay`). `shade5_tiles_only = true` fails the case
+if the app requests any elevation tile.
 
-**View (B.7).** "Overlay of the view of REF-58 at map zooms 12 and 17": a 400 × 850 pt map view,
-`Normal`, centred on Interlaken, here at map zoom 17. B.7's DEM column says "the zoom-14 tiles of
-T-INT-O"; `dem` lists whole sets (TEST-4), so it names T-INT-O, and `shade5_tiles_only` enforces the
-zoom-14 restriction.
+**View.** A 400 × 850 pt map view, `Normal`, centred on Interlaken, here at map zoom 17; ref-64-z12
+is the same at map zoom 12.
 
 **Catches.**
 
-- A night step computed like a day step: upwind tiles of zooms 12, 11 and 10 (or zoom-14 tiles
-  beyond the area) are read.
+- A night step computed like a day step: elevation tiles are read.
+- The ground heights of the cells read at night, although nothing needs them.
 - Night cells marked unknown, or the overlay left empty, instead of shade.
 
-Not caught here: a wrong night threshold (any threshold between −60° and 0° passes at 02:00); ref-56
-checks the analytic basis of −3.5°.
+Not caught here: a wrong night threshold (any threshold between −60° and 0° passes at 02:00). ref-83
+catches a threshold below −3.3°.

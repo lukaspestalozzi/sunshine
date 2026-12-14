@@ -1,6 +1,6 @@
 ref = "REF-82"
 description = "Viganella has sun on 23 February, after its sunless season"
-rules = ["PSUN-6", "PSUN-8"]
+rules = ["LIGHT-2", "LIGHT-3"]
 kind = "sun-periods"
 dem = ["T-VIG"]
 
@@ -14,4 +14,4 @@ zone = "Europe/Rome"
 min_period_count = 1
 
 [tolerance]
-# none: exact (B.8): at least one period
+# none: exact: at least one period

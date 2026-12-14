@@ -1,6 +1,6 @@
 ref = "REF-62"
 description = "Interlaken has one long sun period on 21 June"
-rules = ["DOM-22", "PSUN-6", "PSUN-8"]
+rules = ["SKY-2", "LIGHT-2", "LIGHT-3"]
 kind = "sun-periods"
 dem = ["T-INT"]
 

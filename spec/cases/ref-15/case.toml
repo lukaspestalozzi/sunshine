@@ -1,6 +1,6 @@
 ref = "REF-15"
 description = "Day length at Interlaken on 21 June"
-rules = ["DOM-23", "SUN-5"]
+rules = ["SKY-3"]
 kind = "sun-events"
 dem = []
 

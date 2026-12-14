@@ -1,6 +1,6 @@
 ref = "REF-27"
 description = "Zoom-12 tiles that the elevation at a point needs"
-rules = ["DOM-6", "DOM-8", "ELEV-5"]
+rules = ["TERR-1", "TERR-3"]
 kind = "elevation"
 dem = []
 

@@ -1,6 +1,6 @@
 ref = "REF-80"
 description = "Great-circle distances from Interlaken to the Eiger and to Eigerstrasse"
-rules = ["DOM-3", "SRCH-15"]
+rules = ["EARTH-3", "EARTH-6"]
 kind = "distance"
 dem = []
 

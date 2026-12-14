@@ -1,9 +1,10 @@
 # ref-27-antimeridian
 
-**Expected values.** B.4 (analytic, exact): at 46.6863° N, 180.0° E the elevation needs the tiles
-12/4095/1445 and 12/0/1445 (x = 4096 · 512 − 0.5: column 511 of tile 4095 and column 0 of tile 0,
-wrapping around the 180° meridian, DOM-6, DOM-8). At 179.9999° E, 0.58 px west of the antimeridian,
-only 12/4095/1445. The row 1445 is that of ref-27-tiles' first point, at the same latitude.
+**Expected values.** Analytic, exact: at 46.6863° N, 180.0° E the elevation needs the tiles
+12/4095/1445 and 12/0/1445 (x = 4096 · 512 − 0.5: column 511 of tile 4095 and column 0 of tile 0;
+TERR-1 interpolates across the 180° meridian, and README 2.4 defines the tile keys). At 179.9999° E,
+0.58 px west of the meridian, only 12/4095/1445. The row 1445 is that of ref-27-tiles' first point,
+at the same latitude.
 
 **Catches.**
 

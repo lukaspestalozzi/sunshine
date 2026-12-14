@@ -1,6 +1,6 @@
 ref = "REF-12"
 description = "Sunrise and sunset on the day the clocks go forward"
-rules = ["DOM-17", "DOM-23", "SUN-4"]
+rules = ["SKY-3", "CLOCK-3"]
 kind = "sun-events"
 dem = []
 

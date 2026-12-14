@@ -1,6 +1,6 @@
 ref = "REF-73"
 description = "LV95 text with apostrophes as thousands separators"
-rules = ["DOM-32", "MAP-10"]
+rules = ["EARTH-5"]
 kind = "coordinate-text"
 dem = []
 

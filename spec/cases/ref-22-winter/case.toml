@@ -1,6 +1,6 @@
 ref = "REF-22"
 description = "Day window and its steps on an ordinary winter day"
-rules = ["DOM-17", "DOM-19", "TIME-8"]
+rules = ["CLOCK-3", "CLOCK-4"]
 kind = "day-steps"
 dem = []
 

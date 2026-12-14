@@ -1,6 +1,6 @@
 ref = "REF-61"
 description = "Lauterbrunnen has one short sun period on 21 December"
-rules = ["DOM-22", "PSUN-6", "PSUN-8"]
+rules = ["SKY-2", "LIGHT-2", "LIGHT-3"]
 kind = "sun-periods"
 dem = ["T-LAU"]
 

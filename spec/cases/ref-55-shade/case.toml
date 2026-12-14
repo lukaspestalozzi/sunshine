@@ -1,6 +1,6 @@
 ref = "REF-55"
 description = "Every cell of a flat plain is shade with the upper edge at -10.0°"
-rules = ["SHADE-4", "SHADE-5"]
+rules = ["SKY-4", "LIGHT-1", "OVL-3"]
 kind = "overlay"
 dem = []
 

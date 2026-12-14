@@ -1,6 +1,6 @@
 ref = "REF-7"
 description = "Sun below the horizon six minutes earlier"
-rules = ["DOM-23", "SUN-5"]
+rules = ["SKY-3"]
 kind = "sun-position"
 dem = []
 

@@ -1,8 +1,8 @@
 # ref-80
 
-**Expected values.** B.10 (analytic, haversine on a sphere of radius 6371 km, DOM-3): Interlaken →
-Eiger (46.57763° N, 8.00547° E) 16 249 m, → Eigerstrasse (46.68377° N, 7.84393° E) 1497 m (±1 m).
-Unrounded: about 16 248.7 m and 1496.6 m.
+**Expected values.** Analytic (haversine on the sphere of radius 6371 km, EARTH-3, EARTH-6):
+Interlaken to the Eiger (46.57763° N, 8.00547° E) 16 249 m, to Eigerstrasse (46.68377° N, 7.84393°
+E) 1497 m (±1 m). Unrounded: about 16 248.7 m and 1496.6 m.
 
 **Catches.**
 
