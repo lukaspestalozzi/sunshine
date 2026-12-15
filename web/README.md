@@ -81,7 +81,7 @@ older than its sources. A failed scenario leaves its screenshot and its trace un
 | `tests/stub/`                  | The stub page of the self-test: every test id of the vocabulary on a page with the real platform and hook.    |
 | `tests/harness/`               | The scenario harness: the runner, the world, the report writer (below).                                       |
 | `tests/steps/`                 | The step definitions, one file per group of steps; the runner loads every file of the folder.                 |
-| `tests/selftest/`              | The self-test's features, written by hand, and under `stage/` the scripts that stage the stub page.           |
+| `tests/selftest/`              | The self-test's features, by hand; `stage/`: the scripts that stage the stub; `cases/`: its own cases.        |
 | `tests/weights.json`           | The measured durations of the scenarios, by which the shards are dealt.                                       |
 | `scripts/scenarios.mjs`        | Starts the scenarios and the self-test; `timing.mjs` the timing scenarios; `shards.mjs` deals the shards.     |
 | `scripts/verify-report.mjs`    | The report check of the local check, with the one case of browsers that only CI installs.                     |
