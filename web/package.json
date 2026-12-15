@@ -1,0 +1,45 @@
+{
+  "name": "sunshine-web",
+  "version": "0.2.0",
+  "private": true,
+  "description": "The website of Sunshine.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.20.0"
+  },
+  "scripts": {
+    "setup": "playwright install --with-deps chromium firefox webkit",
+    "build": "node scripts/notices.mjs && vite build",
+    "build:stub": "vite build --config vite.stub.config.ts",
+    "dev": "vite",
+    "preview": "vite preview",
+    "lint": "biome ci . && node scripts/check-boundaries.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test:unit": "node --test \"src/**/*.test.ts\" \"tests/**/*.test.ts\" \"scripts/**/*.test.mjs\"",
+    "test:cases": "node scripts/cases.mjs",
+    "test:scenarios": "node scripts/scenarios.mjs",
+    "test:selftest": "node scripts/scenarios.mjs --selftest",
+    "test:timing": "node scripts/timing.mjs",
+    "test": "pnpm run test:unit && pnpm run test:cases && pnpm run test:selftest && pnpm run test:scenarios && pnpm run test:timing"
+  },
+  "dependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-mono": "5.3.1",
+    "@fontsource-variable/atkinson-hyperlegible-next": "5.3.1",
+    "@fontsource/noto-sans": "5.3.1",
+    "@jsquash/webp": "1.5.0",
+    "@material-symbols/svg-500": "0.51.0",
+    "@preact/signals": "2.12.0",
+    "preact": "11.3.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@playwright/test": "1.63.0",
+    "@types/node": "22.20.8",
+    "fast-check": "4.11.0",
+    "smol-toml": "1.9.1",
+    "typescript": "7.0.2",
+    "vite": "8.4.3"
+  }
+}
