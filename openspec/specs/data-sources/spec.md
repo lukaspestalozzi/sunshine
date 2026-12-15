@@ -83,7 +83,7 @@ Mapterhorn answers 404 where no data is published; at zoom 12 and coarser that i
 - AND the state badge is sun
 
 ### Requirement: SRC-1 Fixed sources – what the servers allow to the website
-Web: the website MUST depend only on what the servers allow. All three allow requests from any web origin (CORS), which the website depends on. OpenTopoMap's cross-origin preflight allows only standard headers.
+Web: all three servers allow requests from any web origin (CORS), which the website MUST depend on. OpenTopoMap's cross-origin preflight allows only standard headers.
 
 #### Scenario: The website reads all three servers across origins without a preflight to OpenTopoMap
 @web
@@ -97,11 +97,13 @@ Web: the website MUST depend only on what the servers allow. All three allow req
 - THEN `#details-altitude` shows `Altitude 500 m`
 - AND the map shows no pixel of the colour #E1E6EB
 - AND at least 1 map tile request has been sent
+- AND at least 1 elevation tile request has been sent
 - AND no request to `tile.opentopomap.org` needed a CORS preflight
 - WHEN the user searches for `eiger`
 - THEN the search results are:
   | title |
   | Eiger |
+- AND exactly 1 search request has been sent
 
 ### Requirement: SRC-2 Attribution
 The map screen's attribution card MUST show exactly two lines.
