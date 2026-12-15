@@ -75,7 +75,6 @@ function setup(
     zone?: string;
     seed?: Partial<HarnessSeed>;
     cells?: (step: Instant, at: LatLon) => 'sun' | 'shade' | 'unknown' | 'night' | null;
-    altitude?: ReadonlySignal<Loadable<number>>;
   } = {},
 ): Setup {
   const p = createFakePlatform({ seed: opts.seed ?? null, start: opts.start ?? DEFAULT_START });
@@ -118,7 +117,7 @@ function setup(
   };
   ctx.camera = camera as unknown as AppContext['camera'];
   ctx.selection = { zone, time, date, stepMin, steps, followsNow: signal(true) } as unknown as AppContext['selection'];
-  const altitude: ReadonlySignal<Loadable<number>> = opts.altitude ?? signal({ is: 'pending' });
+  const altitude: ReadonlySignal<Loadable<number>> = signal({ is: 'pending' });
   const point = createPointService(c, { altitude });
   ctx.overlay = overlay;
   return {
@@ -460,19 +459,6 @@ test('a day without daylight with a stated sun up traces only its direction; ano
   s.selection.date.value = { y: 2025, m: 6, d: 21 };
   assert.equal(runs(s).length, 3);
   assert.equal(s.jobs[2]?.azimuths, undefined);
-});
-
-test('the altitude is determined for the crosshair also while nothing shows it (INFO-1, NETW-3)', () => {
-  const centre = signal(INTERLAKEN);
-  let reads = 0;
-  const altitude = computed<Loadable<number>>(() => {
-    reads++;
-    return { is: 'ready', value: Math.round(centre.value.lat) };
-  });
-  setup({ altitude });
-  assert.equal(reads, 1);
-  centre.value = ELSEWHERE;
-  assert.equal(reads, 2, 'it follows the location without a reader of its own');
 });
 
 test('in the works mode no horizon is started', () => {

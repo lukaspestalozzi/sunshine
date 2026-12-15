@@ -164,14 +164,10 @@ test('a failed tile is asked for again when the camera rests at another location
 });
 
 test('a request of the place before that waits for a pause is dropped when the crosshair moves on (NETW-9)', async () => {
-  let first = true;
-  const f = setup(() => {
-    if (!first) return { bytes: plain(500) };
-    first = false;
-    return { status: 429 };
-  });
+  const f = setup({ status: 429 });
   await f.p.settle();
   assert.deepEqual(elevationRequests(f.p), ['12/2137/1445']);
+  f.p.net.on(ELEVATION, { bytes: plain(500) });
   const grindelwald = { lat: 46.6242, lon: 8.0414 };
   move(f, grindelwald);
   await f.p.settle();
