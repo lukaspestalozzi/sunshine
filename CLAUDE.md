@@ -4,9 +4,12 @@ Sunshine shows where and when the sun actually shines in the Alps, with the terr
 account. AI agents generate its three implementations (a website, then an Android app, then an
 iOS app) from `spec/SPEC.md`, without supervision; Q is the product owner.
 
-**Status:** the spec-driven workflow is set up; there is no product code and no requirement in
-`openspec/specs/` yet. `docs/roadmap.md` lists the planned work; `docs/generation/progress.md`
-says what the running generation has done, is doing and does next. Resume from that file.
+**Status:** the requirements and scenarios are in `openspec/specs/`; the website is being built
+by the change `web-app` (`openspec/changes/web-app/`), in work packages. `web/` has its pinned
+toolchain, the platform seam with both clocks, the test hook, the boundary check and the stub page
+of the self-test; it has no feature yet. There is no Android and no iOS code. `docs/roadmap.md`
+lists the planned work; `docs/generation/progress.md` says what the running generation has done,
+is doing and does next. Resume from that file.
 
 ## Rules that always hold
 
@@ -50,10 +53,17 @@ says what the running generation has done, is doing and does next. Resume from t
 | `docs/trust-critical-files.md` | The files the product owner reviews (QA-8); `node tools/checks/trust.mjs --check` holds it complete. |
 | `package.json`, `pnpm-lock.yaml` | The pinned root tools, among them the OpenSpec CLI. |
 | `.claude/hooks/session-start.sh` | Cloud sessions only: installs the pinned tools. Registered in `.claude/settings.json`. |
+| `web/` | The website, a pnpm project of its own. `web/README.md` says how to install, build, run and test it (DX-1) and what is where. |
+| `web/package.json`, `web/pnpm-lock.yaml` | The website's pinned toolchain and its commands (`lint`, `typecheck`, `test:unit`, `build`, `build:stub`, ...). |
+| `web/src/platform/` | The seam: the only code that touches the browser; `types.ts` is its interface, `testing.ts` the fake platform for unit tests. |
+| `web/src/testhook/` | The hook `window.__sunshine` that the scenario harness reads; it exists only when the harness opened the page. |
+| `web/src/core/types.ts` | The types that every layer of the website shares. |
+| `web/scripts/` | The website's own check scripts: the boundary check (`check-boundaries.mjs`) and the licence notices (`notices.mjs`). |
+| `web/tests/stub/` | The stub page of the self-test: every test id of the vocabulary, with the real platform and hook. |
 
-There is no product code yet. Each platform's first change creates its folder (web/, android/,
-ios/) and adds its parts to this table; a change that adds, moves or removes a top-level folder
-updates it.
+`android/` and `ios/` do not exist yet. Each platform's first change creates its folder and adds
+its parts to this table; a change that adds, moves or removes a top-level folder updates it. A
+package of `web-app` that adds a folder under `web/` adds its row here or in `web/README.md`.
 
 ## Workflow: no code without a change
 
@@ -84,6 +94,11 @@ question). Useful CLI: `openspec list`, `openspec show <name>`,
   `BASE_REF` must be the base as the remote has it now; a stale `origin/main` compares with the
   wrong commit.
 - `./scripts/verify-local.sh --quick`: the quick check, at most 1 min (DX-3).
+- The website: `pnpm --dir web install --frozen-lockfile` once, then `pnpm --dir web lint`
+  (Biome and the boundary check), `pnpm --dir web typecheck`, `pnpm --dir web test:unit` and
+  `pnpm --dir web build`; all are steps of the verify script and of the CI job `web-checks`,
+  lint and type check also of the quick check. Never run `pnpm --dir web run setup` or
+  `playwright install` in the generation's container: its browsers are installed.
 - Strict validation alone: `pnpm exec openspec validate --all --strict --no-interactive`.
 - CI runs on every push and pull request. Its file names how to add a job; every job's command
   is also a step of the verify script.
@@ -100,5 +115,6 @@ question). Useful CLI: `openspec list`, `openspec show <name>`,
 
 - Conventional commits: `type(scope): description`. Stage files by name, never `git add .`.
 - English for code, comments, specs, documents and commits.
-- No linter is chosen yet; each platform's first change chooses its own.
+- The website's linter and formatter is Biome (`web/biome.json`); Android's and iOS's first
+  changes choose their own.
 - Calculations are tested by the cases within the case's tolerance and no other (QA-4).

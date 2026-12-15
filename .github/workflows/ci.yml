@@ -56,6 +56,34 @@ jobs:
       - name: Check the list of trust-critical files (QA-8)
         run: node tools/checks/trust.mjs --check
 
+  # The website's fast job (DX-3, DX-4): lint with the boundary check, the type check, the unit
+  # tests and the build. The built files are the artifact to try a change with (DX-6).
+  web-checks:
+    name: "Web: lint, types, unit tests, build"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up the pinned tools
+        uses: ./.github/actions/setup-tools
+      - name: Install the website's pinned dependencies
+        run: pnpm --dir web install --frozen-lockfile
+      - name: Lint, and check the boundaries of the modules and of the seam
+        run: pnpm --dir web lint
+      - name: Check the types
+        run: pnpm --dir web typecheck
+      - name: Run the unit tests
+        run: pnpm --dir web test:unit
+      - name: Build the website
+        run: pnpm --dir web build
+      - name: Upload the static files (DX-6)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-dist
+          path: web/dist
+          if-no-files-found: error
+
   # QA-5. Do not make this job a required check: it has no way to accept a change, and the
   # product owner merges a change of the spec, the test data, a case or STEPS.md knowing that it
   # fails.

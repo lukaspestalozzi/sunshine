@@ -25,6 +25,7 @@ the same commit.
 | [`../openspec/config.yaml`](../openspec/config.yaml) | The project context and rules for every OpenSpec artifact. |
 | [`../tools/spec/README.md`](../tools/spec/README.md) | The spec tooling: lint, rule check, generator of the runnable scenarios, scenario check, list of manual checks, listing. |
 | [`../tools/checks/README.md`](../tools/checks/README.md) | The shared checks: report check and merge, the lock (QA-5), the check and the listing of the trust-critical files. |
+| [`../web/README.md`](../web/README.md) | The website: how to install, build, run and test it (DX-1), its seam, its boundary check and its fake platform for unit tests. |
 
 ## The generation
 
@@ -37,6 +38,7 @@ the same commit.
 ## Still to be written
 
 Each generation writes these as its work needs them (GEN-10): `implementation-overview.md`, how
-to build, install, run and test each implementation, and the generation's report under
-`generation/`. Each platform's generation adds its paths to `trust-critical-files.md` and, where
-its report differs in more than its paths, its part to `test-report.md`.
+to build, install, run and test the Android and the iOS app (the website's is `web/README.md`),
+and the generation's report under `generation/`. Each platform's generation adds its paths to
+`trust-critical-files.md` and, where its report differs in more than its paths, its part to
+`test-report.md`.
