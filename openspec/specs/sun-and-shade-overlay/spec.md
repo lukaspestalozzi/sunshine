@@ -621,6 +621,20 @@ While the tape is dragged, intermediate steps may be skipped, but the final one 
 - AND the overlay shows sun in the whole visible area
 - AND `#overlay-notice` is not shown
 
+#### Scenario: The final step of a tape drag is shown while the steps passed on the way are not ready
+@android @ios @web
+- GIVEN every elevation tile is not answered
+- AND the stored settings are:
+  | setting          | value |
+  | Shade resolution | Fast  |
+- AND the app is launched showing Interlaken at map zoom 14
+- WHEN the user taps `#overlay-option-sun-shade`
+- THEN `#overlay-notice` shows `Computing sun and shade …`
+- WHEN the user drags the time tape until the needle is at 02:00
+- THEN the time under the needle is 02:00
+- AND the overlay shows shade in the whole visible area
+- AND `#overlay-notice` is not shown
+
 ### Requirement: OVL-7 The whole day
 Once the selected time is shown, the app MUST compute the other steps of the selected day in the background, nearer steps first, without slowing the map or the selected time.
 Scrubbing to a ready step MUST show it at once, without a notice.
@@ -871,6 +885,22 @@ The day being shown MUST never be dropped. Kept days need not survive a restart.
 - THEN the overlay shows shade in the whole visible area
 - AND `#overlay-notice` is not shown
 - AND no Sun & shade computations have started between 2 s and 2 s
+
+#### Scenario: A kept day of another area is shown again without a new computation
+@android @ios @web
+- GIVEN the current time is 2025-12-21 02:00
+- AND the stored settings are:
+  | setting          | value |
+  | Shade resolution | Fast  |
+- AND the app is launched showing Interlaken at map zoom 14
+- AND the user taps `#overlay-option-sun-shade`
+- AND the device is rotated to landscape
+- AND 1 s passes
+- WHEN the device is rotated to portrait
+- THEN the overlay shows shade in the whole visible area
+- AND `#overlay-notice` is not shown
+- AND no strip step is not computed
+- AND no Sun & shade computations have started between 3 s and 4 s
 
 #### Scenario: A partial day is kept and only its missing steps are computed when it is selected again
 @android @ios @web
