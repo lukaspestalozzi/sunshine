@@ -297,6 +297,9 @@ async function selftest(options) {
   const { readFeatures } = await import('../tests/harness/gherkin.ts');
   const { completeness, readRecords } = await import('../tests/harness/selftest.ts');
   const { webStepNumbers } = await import('../tests/harness/vocabulary.ts');
+  if (options.feature !== null && !existsSync(path.join(WEB, 'tests', 'selftest', `${options.feature}.feature`))) {
+    throw new UsageError(`there is no feature file tests/selftest/${options.feature}.feature`);
+  }
   ensureBuilt(true);
   const records = path.join(CACHE, 'selftest');
   rmSync(records, { recursive: true, force: true });
