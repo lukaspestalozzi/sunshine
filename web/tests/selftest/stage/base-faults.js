@@ -16,10 +16,13 @@ onTap('now-button', () => {
 onTap('coordinates-label', () => {
   Promise.reject(new Error('the stage rejects'));
 });
-// An error that a worker does not catch.
+// An error that a worker does not catch. The worker's work is the app's work, as a job of the app's
+// workers is (D5.1): busy from its start until its error has reached the page. Without that, the step
+// could end before a slow machine has started the worker, and the error would come after it.
 onTap('attribution-button', () => {
   const source = new Blob(['throw new Error("the worker of the stage throws");'], { type: 'text/javascript' });
-  new Worker(URL.createObjectURL(source));
+  const done = platform.busy.begin('the worker of the stage');
+  new Worker(URL.createObjectURL(source)).addEventListener('error', () => setTimeout(done, 0));
 });
 // Work that never ends.
 onTap('date-button', () => {
