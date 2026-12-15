@@ -669,7 +669,8 @@ export function createServers(world: World): Servers {
       if (outcome.kind === 'network-error') {
         await route.abort(x.offline ? 'internetdisconnected' : 'failed');
       } else {
-        const answer = world.cache.received(x.cache, outcome.answer);
+        // An answer of the cache is given as it is; one of a server passes the cache, which may keep it.
+        const answer = x.request.fromCache ? outcome.answer : world.cache.received(x.cache, outcome.answer);
         await route.fulfill({
           status: answer.status,
           headers: { ...answer.headers, 'Access-Control-Allow-Origin': '*' },
