@@ -844,7 +844,9 @@ export function createMap(world: World): MapPart {
         typeof notesInPage
       >;
       if (at === null || at.dot === null) return null;
-      return drawingAround(at.dot);
+      const drawing = await drawingAround(at.dot);
+      if (drawing === null) throw new Error('the position dot lies outside the window');
+      return drawing;
     },
 
     async strip() {
@@ -899,14 +901,15 @@ export function createMap(world: World): MapPart {
         at.lastTaken === null ||
         at.lastTaken.lat !== n.lastTaken.lat ||
         at.lastTaken.lon !== n.lastTaken.lon;
+      // A position off the screen leaves no drawing to compare with (step 235); it fails no step here.
       if (at.taken > n.taken && moved && at.dot !== null) n.dot = await drawingAround(at.dot);
       n.taken = at.taken;
       n.lastTaken = at.lastTaken;
     },
   };
 
-  /** The square of the window within 48 pt of a centre, as a screenshot. */
-  async function drawingAround(centre: ScreenPoint): Promise<DotDrawing> {
+  /** The square of the window within 48 pt of a centre, as a screenshot; null when it lies outside the window. */
+  async function drawingAround(centre: ScreenPoint): Promise<DotDrawing | null> {
     const size = await page().evaluate(() => ({ w: window.innerWidth, h: window.innerHeight }));
     const square = {
       x: centre.x - DOT_RADIUS_PT,
@@ -915,7 +918,7 @@ export function createMap(world: World): MapPart {
       h: 2 * DOT_RADIUS_PT,
     };
     const box = intersect(square, { x: 0, y: 0, w: size.w, h: size.h });
-    if (box === null) throw new Error('the position dot lies outside the window');
+    if (box === null) return null;
     return { centre, box, image: await part.screen(box) };
   }
 
