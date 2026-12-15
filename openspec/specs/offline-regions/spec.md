@@ -264,6 +264,20 @@ Otherwise the line MUST show `<w> × <h> km, <m> map tiles and <d> elevation til
   | d           | any whole number |           |
   | t           | 1                |           |
 
+#### Scenario: The line gives the ground size of a larger area and the minutes of its larger tile count
+@android @ios
+- GIVEN the app is launched showing Interlaken at map zoom 12
+- WHEN the user taps `#settings-button`
+- AND the user taps `#settings-offline-maps`
+- THEN `#download-button` is enabled
+- AND `#download-info` shows `<w> × <h> km, <m> map tiles and <d> elevation tiles, about <t> min` where:
+  | placeholder | value            | tolerance |
+  | w           | 5.25             | ±0.5      |
+  | h           | 11.3             | ±0.5      |
+  | m           | 1937             | ±2 %      |
+  | d           | any whole number |           |
+  | t           | 7                |           |
+
 ### Requirement: REG-4 What a region holds
 A region MUST hold the map tiles of tile zooms 6 to 17 over its area, and the elevation tiles that the horizon (TERR-4) and the overlay need anywhere in it: its area plus a margin of the table's distance for each zoom.
 Offline, inside a complete region, the app MUST work as it does online: no blank map tile at map zooms 5 to 17, and the same altitude, horizons and overlay.
@@ -489,7 +503,7 @@ An interruption (offline, low storage, the app ended, a restart) MUST resume by 
 - THEN exactly 1 request for the map tile `17/68398/46268` has been sent
 - AND exactly 1 request for the elevation tile `14/8549/5783` has been sent
 - AND exactly 1 request for the elevation tile `12/2137/1445` has been sent
-- AND exactly 1 request for the elevation tile `10/534/361` has been sent
+- AND exactly 1 request for the elevation tile `10/534/357` has been sent
 
 #### Scenario: A download goes on by itself after the app's process ended
 @android
@@ -804,7 +818,7 @@ A deleted region MUST disappear at once and its download MUST stop; tiles that a
 - THEN the device has not stored the map tile `17/68398/46268`
 - AND the device has stored the map tile `17/68415/46317`
 - AND the device has stored the map tile `6/33/22`
-- AND the device has stored the elevation tile `10/534/361`
+- AND the device has stored the elevation tile `10/534/357`
 
 #### Scenario: The other region still works offline after a region was deleted
 @android @ios
@@ -921,6 +935,18 @@ While a download only waits for the network or for storage, it MUST stay availab
 - AND the device has not stored the elevation tile `12/2137/1445`
 - AND the device has stored the map tile `17/68415/46317`
 - AND the device has stored the elevation tile `14/8551/5789`
+
+#### Scenario: A browsed tile that a region takes over is no longer a browsed tile
+@android @ios
+- GIVEN the device has stored the map tile `17/68398/46268`, received 30 days ago
+- AND the device has stored the offline region of Interlaken at map zoom 17, incomplete at 0 %
+- AND the app is launched showing Rjukan at map zoom 10
+- WHEN 5 min pass
+- AND the user taps `#settings-button`
+- AND the user taps `#clear-browsed-button`
+- THEN `#clear-browsed-message` shows `Browsed tiles cleared`
+- AND the device has stored the map tile `17/68398/46268`
+- AND no requests for the map tile `17/68398/46268` have been sent
 
 #### Scenario: A failed clearing says that the browsed tiles could not be cleared
 @android @ios
