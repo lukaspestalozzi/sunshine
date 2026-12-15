@@ -48,14 +48,13 @@ A new context resumes from this file (GEN-13). The orchestrator updates it with 
 
 ## In progress
 
-- Web PR: push, CI, fresh review (7.2), web report.
+- Web PR: the fresh review (7.2) is done and its fixes are merged (p38, p39, `3b1dcb3`); the web
+  report `docs/generation/web-report.md` is written, with placeholders for CI's three runs on one
+  commit, which the orchestrator fills in.
 
 ## Next
 
-- The fixes of the findings R1 to R12 of the fresh-context review (task 7.2), merged into the
-  generation branch.
 - CI three times on one commit of the pull request, all green, to show the suite stable in CI's
-  configuration (GEN-15).
-- The website's generation report, `docs/generation/web-report.md`, linked from `docs/README.md`.
+  configuration (GEN-15); their results into the web report's placeholders.
 - The pull request marked ready for review, with CI green.
 - Then the Android generation on `claude/android-generation`, stacked on the website's branch.
