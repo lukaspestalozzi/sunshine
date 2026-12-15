@@ -2,7 +2,7 @@
 // hemisphere letters, degrees-minutes-seconds with hemisphere letters, and Swiss LV95. A text that is
 // none of them, or whose values are out of range, is searched as a name: `parseCoordinates` gives null.
 
-import { MAX_LATITUDE } from './earth.ts';
+import { lv95ToWgs84, MAX_LATITUDE } from './earth.ts';
 import type { LatLon } from './types.ts';
 
 /**
@@ -142,18 +142,4 @@ function* splits(text: string): Generator<readonly [string, string]> {
   for (const space of text.matchAll(/\s+/gu)) {
     yield [text.slice(0, space.index), text.slice(space.index + space[0].length)];
   }
-}
-
-// --- swisstopo's approximate formulas ------------------------------------------------------------
-
-/**
- * LV95 to WGS84 with swisstopo's approximate formulas (EARTH-5), as `lv95ToWgs84` of `earth.ts` defines it.
- * A private copy until package 14's `earth.ts` is merged; then this module imports that function.
- */
-function lv95ToWgs84(e: number, n: number): LatLon {
-  const y = (e - 2_600_000) / 1_000_000;
-  const x = (n - 1_200_000) / 1_000_000;
-  const lon = 2.6779094 + 4.728982 * y + 0.791484 * y * x + 0.1306 * y * x * x - 0.0436 * y * y * y;
-  const lat = 16.9023892 + 3.238272 * x - 0.270978 * y * y - 0.002528 * x * x - 0.0447 * y * y * x - 0.014 * x * x * x;
-  return { lat: (lat * 100) / 36, lon: (lon * 100) / 36 };
 }

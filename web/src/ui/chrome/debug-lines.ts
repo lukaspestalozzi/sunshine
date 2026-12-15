@@ -61,3 +61,10 @@ export function debugLines(
 export function lineText(line: Pick<DebugLine, 'label' | 'value'>): string {
   return `${line.label}: ${line.value}`;
 }
+
+/** The place of a line in the box (its flex order): in CFG-4's order while the box holds every line; while
+ *  the layout cuts the box (VIEW-11: the debug lines give way first), the lines that no producer has set yet
+ *  go to the end, so that they give way before the lines that hold a value. */
+export function cutOrder(set: boolean, cut: boolean): 0 | 1 {
+  return cut && !set ? 1 : 0;
+}

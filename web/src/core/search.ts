@@ -1,7 +1,7 @@
 // The search's query, results, merging, saved matches and distance text (FIND-4, FIND-5, NETW-7;
 // D4.4). Pure: the request, the saved places and the page use these functions (packages 17, 24).
 
-import { MAX_LATITUDE } from './earth.ts';
+import { distanceMetres, MAX_LATITUDE } from './earth.ts';
 import type { LatLon } from './types.ts';
 
 export interface Place {
@@ -169,7 +169,7 @@ export function mergeEntries(places: readonly Place[]): Place[] {
   for (const place of places) {
     const name = fold(place.title).trim().replace(/\s+/gu, ' ');
     const same = kept.some(
-      (k) => k.name === name && greatCircleMetres(k.place.position, place.position) <= MERGE_DISTANCE_M,
+      (k) => k.name === name && distanceMetres(k.place.position, place.position) <= MERGE_DISTANCE_M,
     );
     if (!same) kept.push({ place, name });
   }
@@ -234,17 +234,3 @@ function halfUp(x: number): number {
 
 /** FIND-2: a request needs 3 or more characters. */
 export const MIN_SEARCH_CHARS = 3;
-
-/**
- * EARTH-6: the great-circle distance on the sphere of EARTH-3 (haversine, R = 6371 km), as
- * `distanceMetres` of `earth.ts` defines it. A private copy until package 14's `earth.ts` is merged; then
- * this module imports that function.
- */
-function greatCircleMetres(a: LatLon, b: LatLon): number {
-  const R = 6_371_000;
-  const rad = Math.PI / 180;
-  const dLat = (b.lat - a.lat) * rad;
-  const dLon = (b.lon - a.lon) * rad;
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2;
-  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
-}
