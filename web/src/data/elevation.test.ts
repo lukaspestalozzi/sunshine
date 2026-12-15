@@ -5,7 +5,7 @@ import type { RawTile } from '../core/terrain.ts';
 import type { TileKey } from '../core/types.ts';
 import { createFakePlatform, DEFAULT_START, type FakePlatform } from '../platform/testing.ts';
 import { createConnectivity } from './connectivity.ts';
-import { createElevationStore, type ElevationStore } from './elevation.ts';
+import { createElevationStore, type ElevationStore, memoryText } from './elevation.ts';
 import { createRequestScheduler } from './scheduler.ts';
 
 const S0 = DEFAULT_START;
@@ -203,4 +203,24 @@ test('the altitude goes before the horizon, the horizon before the overlay', asy
     [url(k(3)), url(k(2)), url(k(1))],
   );
   assert.ok(p.net.log.every((e) => e.sentAt === S0));
+});
+
+test('CFG-4: the debug line Memory gives the bytes and the tiles held, from the launch on', async () => {
+  const p = createFakePlatform();
+  const lines = new Map<string, string>();
+  const ctx = {
+    platform: p,
+    stats: { setLine: (group: string, label: string, value: string) => lines.set(`${group} ${label}`, value) },
+  } as Record<string, unknown>;
+  ctx.connectivity = createConnectivity(ctx as unknown as AppContext);
+  ctx.scheduler = createRequestScheduler(ctx as unknown as AppContext);
+  const store = createElevationStore(ctx as unknown as AppContext, { maxBytes: 3 * 1024 * 1024 });
+  assert.equal(lines.get('tiles Memory'), '0.0 MiB in 0 elevation tiles');
+  p.net.on(() => true, { bytes: new Uint8Array(1024 * 1024) });
+  await store.get([k(1)], 'horizon');
+  assert.equal(lines.get('tiles Memory'), '1.0 MiB in 1 elevation tile');
+  await store.get([k(2), k(3), k(4)], 'horizon');
+  // The bound keeps 3 of the 4 tiles.
+  assert.equal(lines.get('tiles Memory'), '3.0 MiB in 3 elevation tiles');
+  assert.equal(memoryText(1572864, 2), '1.5 MiB in 2 elevation tiles');
 });

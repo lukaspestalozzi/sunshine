@@ -7,7 +7,8 @@
 //   when the camera rests at another location or area, and which the store calls itself when the
 //   network returns (NETW-8): a failed tile is never requested again in a loop.
 // - Raw bytes stay in memory, least recently used first out, within a bound (D9 gap 5). Each caller
-//   gets its own copy, so that it may transfer the bytes to a worker.
+//   gets its own copy, so that it may transfer the bytes to a worker. The debug line `Memory` (CFG-4)
+//   gives what they use.
 // - `cancel(purpose)` withdraws the purpose from every request that waits; a request that nobody needs
 //   any more is dropped unsent by the scheduler (NETW-4, NETW-9). A request in progress goes on: its
 //   answer is kept for the next need.
@@ -28,6 +29,12 @@ export interface ElevationStore {
   renew(): void;
   /** Requests still waiting for `purpose` that nobody needs any more are dropped (VIEW-8, NETW-9). */
   cancel(purpose: Purpose): void;
+}
+
+/** The value of the debug line `Memory` of the `Tiles` group (CFG-4): the bytes of the elevation tiles that
+ *  the page holds in memory, in MiB to a tenth, and how many tiles they are. */
+export function memoryText(bytes: number, tiles: number): string {
+  return `${(Math.max(0, bytes) / (1024 * 1024)).toFixed(1)} MiB in ${tiles} elevation ${tiles === 1 ? 'tile' : 'tiles'}`;
 }
 
 /** The bound of the raw bytes kept in memory. */
@@ -55,6 +62,10 @@ export function createElevationStore(ctx: AppContext, opts: { maxBytes?: number 
   const failed = new Set<string>();
   const loading = new Map<string, Loading>();
 
+  /** CFG-4 `Tiles`: the memory used, the latest value since the launch. */
+  const showMemory = (): void => ctx.stats?.setLine('tiles', 'Memory', memoryText(used, memory.size));
+  showMemory();
+
   const keep = (id: string, bytes: Uint8Array): void => {
     const old = memory.get(id);
     if (old) {
@@ -69,6 +80,7 @@ export function createElevationStore(ctx: AppContext, opts: { maxBytes?: number 
       memory.delete(oldest);
       used -= b.byteLength;
     }
+    showMemory();
   };
 
   const load = (id: string, key: TileKey, purposes: Set<Purpose>): Loading => {
