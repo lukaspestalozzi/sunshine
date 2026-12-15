@@ -5,7 +5,8 @@
 //   edge so that it shows on every map colour; its centre is the position on the map. There is no heading.
 // - The accuracy circle is a translucent disc of the same colour, centred on the position, whose radius is
 //   the reported accuracy in metres at the map's scale there (EARTH-4); none without an accuracy.
-// - Both follow the camera every frame; they take no input: a tap on them is a tap on the map.
+// - Both follow the camera every frame; they take no input: a tap on them is a tap on the map. Only what
+//   lies in the view is drawn: the dot while its centre is in the view, the circle while it reaches it.
 
 import type { JSX } from 'preact';
 import { metresPerPt } from '../../core/earth.ts';
@@ -30,16 +31,19 @@ export function PositionDot(): JSX.Element | null {
   const fix = location.fix.value;
   const c = camera.camera.value;
   // The view's size places the camera's centre: read so that a change of the window moves the dot.
-  void camera.viewSize.value;
+  const view = camera.viewSize.value;
   const states = testStates({ age: fix === null ? null : fix.fresh ? 'fresh' : 'old' });
   if (fix === null) return null;
   const at = camera.latLonToScreen(fix.position);
   const colour = fix.fresh ? 'var(--c-here)' : 'var(--c-stale)';
   const r = accuracyRadiusPt(fix.accuracyM, fix.position.lat, c.zoom);
   const half = DOT_PT / 2;
+  // Only what lies in the view is drawn: the dot where its centre is in it, the circle where it reaches it.
+  const dotShown = at.x >= 0 && at.y >= 0 && at.x <= view.widthPt && at.y <= view.heightPt;
+  const circleShown = r > 0 && at.x + r >= 0 && at.y + r >= 0 && at.x - r <= view.widthPt && at.y - r <= view.heightPt;
   return (
     <>
-      {r > 0 && (
+      {circleShown && (
         <div
           data-testid="position-accuracy"
           aria-hidden="true"
@@ -56,23 +60,25 @@ export function PositionDot(): JSX.Element | null {
           }}
         />
       )}
-      <div
-        data-testid="position-dot"
-        aria-hidden="true"
-        {...states}
-        style={{
-          position: 'absolute',
-          left: `${at.x - half}px`,
-          top: `${at.y - half}px`,
-          width: `${DOT_PT}px`,
-          height: `${DOT_PT}px`,
-          boxSizing: 'border-box',
-          borderRadius: '50%',
-          border: `${DOT_EDGE_PT}px solid var(--c-paper)`,
-          background: colour,
-          pointerEvents: 'none',
-        }}
-      />
+      {dotShown && (
+        <div
+          data-testid="position-dot"
+          aria-hidden="true"
+          {...states}
+          style={{
+            position: 'absolute',
+            left: `${at.x - half}px`,
+            top: `${at.y - half}px`,
+            width: `${DOT_PT}px`,
+            height: `${DOT_PT}px`,
+            boxSizing: 'border-box',
+            borderRadius: '50%',
+            border: `${DOT_EDGE_PT}px solid var(--c-paper)`,
+            background: colour,
+            pointerEvents: 'none',
+          }}
+        />
+      )}
     </>
   );
 }
