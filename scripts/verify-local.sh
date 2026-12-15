@@ -9,23 +9,30 @@
 #   5. node tools/spec/manual-checks.mjs --check - docs/manual-checks.md (CI job `specs`)
 #   6. node --test tools/checks/test/         - the tests of the checks (CI job `specs`)
 #   7. node tools/checks/trust.mjs --check    - docs/trust-critical-files.md (CI job `specs`)
+#   8. pnpm --dir web install --frozen-lockfile - the website's pinned dependencies (CI job `web-checks`)
+#   9. pnpm --dir web lint                    - Biome and the boundary check (CI job `web-checks`)
+#  10. pnpm --dir web typecheck               - the website's types (CI job `web-checks`)
+#  11. pnpm --dir web test:unit               - the website's unit tests (CI job `web-checks`)
+#  12. pnpm --dir web build                   - the website's static files (CI job `web-checks`)
 #   and, as CI does for a pull request only, when BASE_REF names the pull request's base:
-#   8. node tools/checks/lock.mjs --base      - the lock of QA-5 (CI job `lock`)
-#   9. node tools/checks/trust.mjs --changed  - the listing of QA-8 (CI job `review-list`)
+#   - node tools/checks/lock.mjs --base       - the lock of QA-5 (CI job `lock`)
+#   - node tools/checks/trust.mjs --changed   - the listing of QA-8 (CI job `review-list`)
 #
 # Usage:
 #   ./scripts/verify-local.sh          # the steps that CI runs on every push
 #   BASE_REF=origin/main ./scripts/verify-local.sh
 #                                      # all steps, as CI runs them for a pull request into main:
 #                                      # run this before a pull request is opened or pushed (GEN-9)
-#   ./scripts/verify-local.sh --quick  # the quick local check (DX-3: at most 1 min)
+#   ./scripts/verify-local.sh --quick  # the quick local check (DX-3: at most 1 min); the website's
+#                                      # dependencies must be installed (step 8) once before it
 #
 # BASE_REF must be the base branch as the remote has it now (git fetch origin main): the lock and
 # the listing compare HEAD with its merge base with that commit.
 #
 # Requirements: Node 22.20 or newer and pnpm, then `pnpm install --frozen-lockfile` in the
 # repository root. The OpenSpec CLI is taken from node_modules/.bin; its version must be the one
-# pnpm-lock.yaml records, which is what CI installs.
+# pnpm-lock.yaml records, which is what CI installs. The website's tools are installed by step 8
+# from web/pnpm-lock.yaml.
 #
 # Adding a step: one line in STEPS below (and in QUICK_STEPS if it belongs to the quick check),
 # or in PR_STEPS for a job that CI runs for pull requests only, in the same commit as its CI job.
@@ -55,6 +62,11 @@ STEPS=(
     "node tools/spec/manual-checks.mjs --check"
     "node --test tools/checks/test/"
     "node tools/checks/trust.mjs --check"
+    "pnpm --dir web install --frozen-lockfile"
+    "pnpm --dir web lint"
+    "pnpm --dir web typecheck"
+    "pnpm --dir web test:unit"
+    "pnpm --dir web build"
 )
 # The steps of the jobs that CI runs for a pull request only. They need the pull request's base,
 # so they run when BASE_REF names it. The listing goes to the job summary on CI; here only its
@@ -72,6 +84,8 @@ QUICK_STEPS=(
     "node tools/spec/manual-checks.mjs --check"
     "node --test tools/checks/test/"
     "node tools/checks/trust.mjs --check"
+    "pnpm --dir web lint"
+    "pnpm --dir web typecheck"
 )
 
 PR_STEPS_LEFT_OUT=0
