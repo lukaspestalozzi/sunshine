@@ -4,9 +4,9 @@
 // state across launches (INFO-9, STATE-4). The panel hosts the dialogs of the chips while the router has
 // one of them open.
 //
-// The map screen's layout (package 25) gives the panel its box: `#sun-panel` is at most as high as that box
-// (a definite height or max-height of its parent), and the part below the row scrolls when the rest does
-// not fit.
+// The map screen's layout (package 25) gives the panel its box: `#sun-panel` is as wide as its parent and at
+// most as high (a definite height or max-height of the parent), and the part below the row scrolls when the
+// rest does not fit. Its width never follows its content, so that the needle stays where it is.
 
 import type { JSX } from 'preact';
 import { useApp } from '../look/context.ts';
@@ -35,6 +35,7 @@ export function SunPanel(): JSX.Element {
         display: 'flex',
         flexDirection: 'column',
         boxSizing: 'border-box',
+        width: '100%',
         maxHeight: '100%',
         minHeight: 0,
         overflow: 'hidden',
