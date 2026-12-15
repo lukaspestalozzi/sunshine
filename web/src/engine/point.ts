@@ -451,6 +451,11 @@ export function createPointService(
       if (typeof cellStateAt === 'function') {
         return stripOf(steps, r.at, r.horizon, (step) => cellStateAt.call(o, step, r.at));
       }
+      // The engine's states of the cell under the resting crosshair for every computed step (package 27).
+      const states = o.crosshairStates?.value;
+      if (states != null) {
+        return stripOf(steps, r.at, r.horizon, (step) => states.states.get(step) ?? null);
+      }
       const image = o.image.value;
       return stripOf(steps, r.at, r.horizon, (step) =>
         image !== null && image.step === step && Math.abs(image.grid.zoom - r.zoom) < 1e-9
