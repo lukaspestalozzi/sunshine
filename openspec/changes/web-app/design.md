@@ -1347,8 +1347,9 @@ code on, with the one case of D9 gap 2.
 The one command each of DX-1, documented in `web/README.md`: install
 `pnpm --dir web install --frozen-lockfile && pnpm --dir web run setup`; build
 `pnpm --dir web build`; run `pnpm --dir web dev`; tests `pnpm --dir web test`; every CI check
-`BASE_REF=origin/main ./scripts/verify-local.sh`. Prerequisites: Node 22.20 or newer, pnpm
-10.28.0, and the root `pnpm install --frozen-lockfile`.
+`BASE_REF=origin/main ./scripts/verify-local.sh`. Prerequisites: Node 22.23.5 as `.node-version`
+pins it for CI and the local check (the tools run on 22.20 or newer), pnpm 10.28.0, and the root
+`pnpm install --frozen-lockfile`.
 
 **Pages.** The site is deployed by GitHub Actions (the repository's Pages source is "GitHub
 Actions"), from the artifact that `web-checks` built on `main`: the files that the tests of

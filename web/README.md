@@ -6,7 +6,10 @@ own; the repository root holds the shared tools. The decisions behind it are in
 
 ## Prerequisites
 
-- Node 22.20 or newer and pnpm 10.28.0 (`packageManager` in `package.json` says so).
+- Node 22.23.5, as `.node-version` at the repository root pins it: CI installs that version and
+  `./scripts/verify-local.sh` refuses another (GEN-9). The tools run on Node 22.20 or newer
+  (`engines` in `package.json`).
+- pnpm 10.28.0 (`packageManager` in `package.json` says so).
 - The root tools, once, from the repository root: `pnpm install --frozen-lockfile`.
 
 ## One command each (DX-1)

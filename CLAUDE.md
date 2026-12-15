@@ -89,8 +89,9 @@ question). Useful CLI: `openspec list`, `openspec show <name>`,
 
 ## Checks
 
-- Install the pinned tools once: `pnpm install --frozen-lockfile` (Node 22.20 or newer, pnpm
-  10.28.0 as `packageManager` in `package.json` says).
+- Install the pinned tools once: `pnpm install --frozen-lockfile` (Node 22.23.5 as
+  `.node-version` pins it for CI and the local check, which refuses another; pnpm 10.28.0 as
+  `packageManager` in `package.json` says).
 - `./scripts/verify-local.sh`: every check that CI runs on a push, in CI's order.
   `BASE_REF=origin/main ./scripts/verify-local.sh` also runs what CI runs for a pull request only:
   the lock (QA-5) and the listing of changed trust-critical files and scenarios (QA-8). It must
