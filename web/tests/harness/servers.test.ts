@@ -4,6 +4,7 @@ import { inflateSync } from 'node:zlib';
 import { defect } from './params.ts';
 import {
   type Answer,
+  addressAsSent,
   changedValidator,
   decodeWebp,
   defectAnswer,
@@ -198,4 +199,18 @@ test('4.2: If-None-Match equal to the ETag, or If-Modified-Since not before Last
   assert.equal(notModified({}, answer), false);
   assert.equal(notModified(null, answer), false);
   assert.equal(notModified({ 'if-none-match': '"v1"' }, { status: 200, headers: {}, body: '' }), false);
+});
+
+test('4.2: the address as sent percent-encodes what the page left as it was, and only that', () => {
+  assert.equal(
+    addressAsSent("https://photon.komoot.io/api/?q=2'700'000%2C%201'400'000&lat=46.8&lon=8.2&limit=10"),
+    'https://photon.komoot.io/api/?q=2%27700%27000%2C%201%27400%27000&lat=46.8&lon=8.2&limit=10',
+  );
+  const sent = 'https://photon.komoot.io/api/?q=l%27aiguille&lat=0.0&lon=0.0&limit=10';
+  assert.equal(addressAsSent(sent), sent);
+  assert.equal(
+    addressAsSent('https://tile.opentopomap.org/12/2138/1447.png'),
+    'https://tile.opentopomap.org/12/2138/1447.png',
+  );
+  assert.equal(addressAsSent('not an address'), 'not an address');
 });

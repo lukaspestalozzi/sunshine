@@ -557,12 +557,13 @@ export function createServers(world: World): Servers {
   const open = (entry: NetLogEntry, index: number): Live | null => {
     const kind = classify(entry.url);
     if (kind === null) return null;
+    const url = addressAsSent(entry.url);
     const request: LoggedRequest = {
       load: world.load,
       order: entry.order,
       index,
       ...kind,
-      url: entry.url,
+      url,
       method: entry.method,
       sentAt: entry.sentAt,
       cacheMode: entry.cache,
@@ -579,7 +580,7 @@ export function createServers(world: World): Servers {
       dueAt: entry.sentAt,
       arrival: null,
       outcome: null,
-      cache: { url: entry.url, mode: entry.cache, now: entry.sentAt },
+      cache: { url, mode: entry.cache, now: entry.sentAt },
       offline: false,
     };
   };
@@ -598,7 +599,7 @@ export function createServers(world: World): Servers {
   };
 
   const freeArrival = (url: string): Arrival | null => {
-    for (const arrival of arrivals.get(url) ?? []) if (!arrival.taken && !arrival.failed) return arrival;
+    for (const arrival of arrivals.get(addressAsSent(url)) ?? []) if (!arrival.taken && !arrival.failed) return arrival;
     return null;
   };
 
@@ -614,6 +615,8 @@ export function createServers(world: World): Servers {
       }
       arrival.taken = true;
       x.arrival = arrival;
+      // The log keeps the address exactly as the browser sent it (4.2).
+      (x.request as { url: string }).url = arrival.request.url();
       x.request.headers = lowerCase(await arrival.request.allHeaders());
       await decide(x);
     }
@@ -786,9 +789,10 @@ export function createServers(world: World): Servers {
         });
         return true;
       }
-      const list = arrivals.get(request.url()) ?? [];
+      const key = addressAsSent(request.url());
+      const list = arrivals.get(key) ?? [];
       list.push({ route, request, taken: false, failed: false });
-      arrivals.set(request.url(), list);
+      arrivals.set(key, list);
       arrivalSeen?.();
       return true;
     },
@@ -816,7 +820,8 @@ export function createServers(world: World): Servers {
     },
     contextMade(context) {
       context.on('requestfailed', (request) => {
-        for (const arrival of arrivals.get(request.url()) ?? []) if (arrival.request === request) arrival.failed = true;
+        for (const arrival of arrivals.get(addressAsSent(request.url())) ?? [])
+          if (arrival.request === request) arrival.failed = true;
         arrivalSeen?.();
       });
     },
@@ -835,6 +840,17 @@ export function createServers(world: World): Servers {
     },
   };
   return servers;
+}
+
+/** The address as a browser sends it: parsed and written out by the URL standard (WHATWG), which
+ *  percent-encodes what the page's text left as it was, such as `'` in a query (`%27`). The page's log holds
+ *  the text that the app passed to `fetch`; the browser's request holds the address it sent. */
+export function addressAsSent(url: string): string {
+  try {
+    return new URL(url).href;
+  } catch {
+    return url;
+  }
 }
 
 function lowerCase(headers: Readonly<Record<string, string>>): Record<string, string> {
