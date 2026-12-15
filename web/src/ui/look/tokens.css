@@ -1,5 +1,8 @@
-/* The colours of LOOK-1 as custom properties (D4.11). `tokens.ts` holds the same values. */
-:root {
+/* The colours of LOOK-1 as custom properties (D4.11), the only colour values of the style sheets.
+ * `tokens.ts` holds the same values for the code. A light appearance only: no other set of values.
+ * `::backdrop` gets them too, for the backdrop of a modal dialog. */
+:root,
+::backdrop {
   --c-paper: #ffffff;
   --c-ink: #14202b;
   --c-slate: #4a5866;

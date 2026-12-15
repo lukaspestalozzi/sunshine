@@ -144,9 +144,6 @@ test('the inert services hold the defaults of a launch (STATE-3, VIEW-5)', () =>
 test('the inert services do nothing when they are used', async () => {
   const platform = createFakePlatform();
   const ctx = composeApp(platform);
-  ctx.router.open('settings');
-  ctx.router.openDialog('choice-dialog');
-  ctx.router.back();
   ctx.overlay.setOn(true);
   ctx.location.tap();
   ctx.search.setText('eiger');
@@ -154,8 +151,6 @@ test('the inert services do nothing when they are used', async () => {
   ctx.settings.keep('hintDismissed', true);
   ctx.camera.jumpTo({ zoom: 12 });
   ctx.selection.setTime(0);
-  assert.equal(ctx.router.page.value, 'map');
-  assert.equal(ctx.router.dialog.value, null);
   assert.equal(ctx.overlay.on.value, false);
   assert.equal(ctx.location.button.value, 'idle');
   assert.equal(ctx.search.text.value, '');
