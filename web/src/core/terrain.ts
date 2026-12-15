@@ -32,6 +32,10 @@ export interface Terrain {
   heightAt(z: number, px: number, py: number): number;
   /** The ids of the different tiles read so far (BUDGET-5, step 198). */
   readonly tilesRead: ReadonlySet<string>;
+  /** Added by package 32: true where the tile was ensured and every height in it is unknown (an
+   *  unavailable tile, TERR-1, TERR-2), so that a computation may pass over it without reading each
+   *  height. False where the terrain does not know; optional, a terrain without it is read height by height. */
+  unavailable?(z: number, x: number, y: number): boolean;
 }
 
 /** What `heightAt` of a `TileTerrain` throws for a tile that is not in memory: never ensured, or
@@ -470,6 +474,11 @@ export class TileTerrain implements Terrain {
       );
     }
     return bilinearHeight((x, y) => this.#pixel(z, x, y), worldPx, px, py);
+  }
+
+  unavailable(z: number, x: number, y: number): boolean {
+    const entry = this.#entries.get(codeOf(z, x, y));
+    return entry !== undefined && entry.heights === null;
   }
 
   /** Forgets failed tiles so that they are asked for again (NETW-8: the need changed or the network returned). */
