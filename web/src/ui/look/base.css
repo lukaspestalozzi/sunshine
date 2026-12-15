@@ -1,0 +1,28 @@
+/* The skeleton's page: a readable stack and nothing more. Package 18 writes the look. */
+:root {
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+  background: var(--c-paper);
+  color: var(--c-ink);
+  font-family: sans-serif;
+  font-size: 1rem;
+}
+
+[data-testid="map"] {
+  position: relative;
+  min-height: 8rem;
+  background: var(--c-fog);
+}
+
+.icon {
+  display: inline-block;
+  width: 1.5rem;
+  height: 1.5rem;
+  vertical-align: middle;
+  border: 0.125rem solid currentcolor;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
