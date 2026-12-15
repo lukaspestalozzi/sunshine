@@ -73,7 +73,7 @@ This simple model starts sunshine 3 to 5 minutes late, and ends it as early, whe
   | setting | value    |
   | Details | expanded |
 - AND the app is launched showing Interlaken at map zoom 12
-- THEN `#details-elevation` shows `Elevation 0.9°` with each number ±0.1
+- THEN `#details-elevation` shows `Elevation 0.9°`
 
 #### Scenario: At or below 0° the apparent elevation is the geometric elevation
 @android @ios @web
@@ -87,14 +87,14 @@ This simple model starts sunshine 3 to 5 minutes late, and ends it as early, whe
 #### Scenario: The upper edge 0.266° above the centre clears a horizon that hides the centre
 @android @ios @web
 - GIVEN the horizon at Interlaken is complete at 0.1° in every direction
-- AND the sun at the crosshair is at the azimuth 180° and the geometric elevation -0.1°
+- AND the sun at the crosshair is at the azimuth 125° and the geometric elevation -0.1°
 - AND the app is launched showing Interlaken at map zoom 12
 - THEN the state badge is sun
 
 #### Scenario: The upper edge 0.066° above 0° is hidden by a horizon at 0.1°
 @android @ios @web
 - GIVEN the horizon at Interlaken is complete at 0.1° in every direction
-- AND the sun at the crosshair is at the azimuth 180° and the geometric elevation -0.2°
+- AND the sun at the crosshair is at the azimuth 125° and the geometric elevation -0.2°
 - AND the app is launched showing Interlaken at map zoom 12
 - THEN the state badge is shade
 
@@ -390,13 +390,13 @@ At an instant, a position MUST be in sun when the sun's upper edge is above 0° 
 - GIVEN the horizon at Interlaken is:
   | azimuths   | angle | upper |
   | 0°–359.75° | 5°    | 15°   |
-- AND the sun at the crosshair is at the azimuth 180° and the geometric elevation 30°
+- AND the sun at the crosshair is at the azimuth 90° and the geometric elevation 30°
 - AND the app is launched showing Interlaken at map zoom 12
 - THEN the state badge is sun
-- WHEN the sun at the crosshair is at the azimuth 180° and the geometric elevation 10°
+- WHEN the sun at the crosshair is at the azimuth 90° and the geometric elevation 10°
 - AND the user selects the time 12:05
 - THEN the state badge is unknown
-- WHEN the sun at the crosshair is at the azimuth 180° and the geometric elevation 1°
+- WHEN the sun at the crosshair is at the azimuth 90° and the geometric elevation 1°
 - AND the user selects the time 12:10
 - THEN the state badge is shade
 
@@ -580,6 +580,32 @@ The periods MUST be unknown if there is no horizon, or if the state is unknown a
   | 330°–359.75° | 10°   | 60°   |
 - AND the app is launched showing Interlaken at map zoom 12
 - THEN `#sunshine-headline` shows `Sunshine 09:33–15:21` with each time ±1 min
+
+#### Scenario: A gap of more than 1 min behind a narrow peak splits the sun period
+@android @ios @web
+- GIVEN the horizon at Interlaken is:
+  | azimuths     | angle | upper |
+  | 0°–359.75°   | 10°   |       |
+  | 174°–174.25° | 60°   |       |
+- AND the app is launched showing Interlaken at map zoom 12
+- THEN `#sunshine-headline` shows `Sunshine <s1>–<e1>, <s2>–<e2>` where:
+  | placeholder | value    | tolerance |
+  | s1          | 09:33    | ±1 min    |
+  | e1          | any time |           |
+  | s2          | any time |           |
+  | e2          | 15:21    | ±1 min    |
+
+#### Scenario: A sun period of more than 1 min through a narrow notch is found
+@android @ios @web
+- GIVEN the horizon at Interlaken is:
+  | azimuths    | angle | upper |
+  | 0°–359.75°  | 60°   |       |
+  | 174°–174.5° | 10°   |       |
+- AND the app is launched showing Interlaken at map zoom 12
+- THEN `#sunshine-headline` shows `Sunshine <s>–<e>` where:
+  | placeholder | value    |
+  | s           | any time |
+  | e           | any time |
 
 #### Scenario: One sun period above a constant 10° horizon, with its boundaries within 20 s
 @android @ios @web
