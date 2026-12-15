@@ -8,7 +8,7 @@
 // - The map wants the tiles of where the camera is going: during a gesture the camera itself, during a
 //   motion its end. So a zoom step does not ask for the tiles of the zooms it passes (NETW-3, NETW-4).
 // - A frame is drawn on `frames.request` only when something changed: the camera, the view's size, a
-//   wanted tile's status or the overlay. Each frame is recorded through `stats.recordFrame` (4.6 item 9),
+//   wanted tile's status, the overlay, or the page shown (the map's return from a page draws it again). Each frame is recorded through `stats.recordFrame` (4.6 item 9),
 //   with the overlay canvas's colours when the seed asks for them (D5.3): each pixel of `#overlay-layer`
 //   drawn over white at full strength, as it stands when the map's frame is drawn.
 // - Tile edges are drawn on whole device pixels, so that two tiles meet without a seam of Fog.
@@ -164,6 +164,8 @@ export function startTilesCanvas(ctx: AppContext, canvas: HTMLCanvasElement, hos
     void camera.viewSize.value;
     void mapTiles.version.value;
     void ctx.overlay.image.value;
+    // The map screen shown again after a page: a frame of it as it was left (VIEW-3, VIEW-4).
+    void ctx.router.page.value;
     frames.request(draw);
   });
   return () => {
