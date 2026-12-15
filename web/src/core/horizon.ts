@@ -1,14 +1,42 @@
-// The horizon of a point (TERR-4, TERR-5; D4.2). A typed stub: package 15 writes the bodies.
-// biome-ignore-all lint/correctness/noUnusedFunctionParameters: a stub names its parameters as D4 does
+// The horizon of a point (TERR-4, TERR-5; D4.2).
+//
+// For each traced azimuth a ray follows the great circle from the observer (EARTH-3) and samples the
+// terrain at the zooms of TERR-4's table: 14 below 1.5 km, 12 to 6 km, 11 to 25 km, 10 to 150 km. The
+// samples are one pixel of their zoom apart, measured at the observer's latitude, from 5 m out; the
+// last one lies at 150 km. Each keeps the largest slope (h − h_eye − d²(1 − k)/(2R)) / d of the terrain
+// that is available (the angle, or TERR-5's lower bound), and the largest slope that terrain rising to
+// the height bound H could reach where data is missing (TERR-5's upper bound).
+//
+// A ray stops once no terrain up to H at any farther distance could rise above its largest angle:
+// nothing it could still find would change its angle, its upper bound or its completeness, so the
+// result is the full profile's (TERR-4).
+//
+// Tiles: a ray pauses at the first sample that needs a tile it has not been given. When every ray
+// has paused or stopped, the tiles they wait for are ensured in one batch, in the order in which the
+// rays (by azimuth) met them, and the rays go on. So a horizon asks for no tile it does not read,
+// yields to its caller only at `terrain.ensure`, and can be aborted between batches. One azimuth is
+// traced by the same code whether alone or among 1440 (D6.1).
 
-import type { Terrain } from './terrain.ts';
-import type { LatLon } from './types.ts';
+import { MAX_LATITUDE } from './earth.ts';
+import { demPixel, elevationTiles, type Terrain, TileNotEnsuredError } from './terrain.ts';
+import type { LatLon, TileKey } from './types.ts';
 
 export const HORIZON_AZIMUTHS = 1440;
 
-/** angles[i] is the horizon at azimuth i * 0.25 degrees; NaN where TERR-5 leaves it unknown. */
+/**
+ * angles[i] is the horizon at azimuth i * 0.25 degrees; NaN where TERR-5 leaves it unknown.
+ *
+ * Where a direction is incomplete (TERR-5), angles[i] is its lower bound, the largest angle of the
+ * terrain that is available (−90 where none is), and `upper[i]` its upper bound; a direction is
+ * complete where `upper` is absent or upper[i] <= angles[i]. Every angle is NaN where there is no
+ * horizon (the ground at the position is unknown) and at azimuths that were not traced.
+ */
 export interface Horizon {
   readonly angles: Float32Array;
+  /** TERR-5's upper bounds, where some direction is incomplete; equal to the angle where complete. */
+  readonly upper?: Float32Array;
+  /** h_eye: the ground height at the position, read at zoom 14 (TERR-4); NaN where it is unknown. */
+  readonly eye?: number;
 }
 
 export interface HorizonOptions {
@@ -17,21 +45,436 @@ export interface HorizonOptions {
   readonly signal?: AbortSignal;
 }
 
-export function computeHorizon(terrain: Terrain, p: LatLon, opts?: HorizonOptions): Promise<Horizon> {
-  throw new Error('not implemented: computeHorizon');
+/** The horizon in one direction, by TERR-4 and TERR-5. */
+export interface HorizonBounds {
+  /** The angle where complete; else the lower bound. NaN without a horizon. */
+  readonly lower: number;
+  /** The upper bound; equal to `lower` where complete. */
+  readonly upper: number;
+  readonly complete: boolean;
 }
 
-/** TERR-4 between grid azimuths. */
+const RAD = Math.PI / 180;
+/** EARTH-3. */
+const EARTH_RADIUS_M = 6_371_000;
+const REFRACTION_K = 0.13;
+/** The drop of the line of sight over d is CURVE · d² (EARTH-3). */
+const CURVE = (1 - REFRACTION_K) / (2 * EARTH_RADIUS_M);
+const GRID_DEG = 360 / HORIZON_AZIMUTHS;
+/** TERR-4: distances and zooms. */
+const NEAREST_M = 5;
+const FARTHEST_M = 150_000;
+const BANDS = [
+  { zoom: 14, from: NEAREST_M, to: 1_500 },
+  { zoom: 12, from: 1_500, to: 6_000 },
+  { zoom: 11, from: 6_000, to: 25_000 },
+  { zoom: 10, from: 25_000, to: FARTHEST_M },
+] as const;
+const EYE_ZOOM = 14;
+/** Samples per pixel of the band's zoom. */
+const SAMPLES_PER_PX = 1;
+/** Exact positions every this many samples; between them the pixel coordinates are linear. */
+const ANCHOR_EVERY = 32;
+/** TERR-5's height bounds. */
+const H_EUROPE_M = 4810;
+const H_ELSEWHERE_M = 8849;
+const TILE_PX = 512;
+
+/** TERR-5: the height bound H at a position: 4810 m within 35–72° N and 25° W–35° E (bounds included), else 8849 m. */
+export function heightBound(p: LatLon): number {
+  const lon = ((((p.lon + 180) % 360) + 360) % 360) - 180;
+  return p.lat >= 35 && p.lat <= 72 && lon >= -25 && lon <= 35 ? H_EUROPE_M : H_ELSEWHERE_M;
+}
+
+/** The distances of a ray's samples and their zooms, shared by every ray of an observer. */
+interface Plan {
+  readonly d: Float64Array;
+  readonly zoom: Uint8Array;
+  /** The index of the next exact position at or after each sample. */
+  readonly anchors: readonly number[];
+}
+
+function planFor(lat: number): Plan {
+  const d: number[] = [];
+  const zoom: number[] = [];
+  const anchors: number[] = [];
+  const metresPerRadian = EARTH_RADIUS_M * Math.max(Math.cos(lat * RAD), 1e-3);
+  for (const band of BANDS) {
+    const pixel = (2 * Math.PI * metresPerRadian) / (TILE_PX * 2 ** band.zoom);
+    const step = pixel / SAMPLES_PER_PX;
+    const start = d.length;
+    for (let k = 0; ; k++) {
+      const at = band.from + k * step;
+      if (at >= band.to) break;
+      if (k % ANCHOR_EVERY === 0) anchors.push(d.length);
+      d.push(at);
+      zoom.push(band.zoom);
+    }
+    // The last sample lies at 150 km itself.
+    if (band.to === FARTHEST_M) {
+      d.push(FARTHEST_M);
+      zoom.push(band.zoom);
+    }
+    if (d.length > start && anchors[anchors.length - 1] !== d.length - 1) anchors.push(d.length - 1);
+  }
+  return { d: Float64Array.from(d), zoom: Uint8Array.from(zoom), anchors };
+}
+
+/** The state of one ray between batches. */
+interface Ray {
+  readonly index: number;
+  readonly sinAz: number;
+  readonly cosAz: number;
+  /** The next sample. */
+  i: number;
+  /** The segment between two exact positions that holds sample i: its first index, u and v at it, and their change per sample. */
+  segment: number;
+  segStart: number;
+  u0: number;
+  v0: number;
+  du: number;
+  dv: number;
+  /** The tile that the last read sample's pixels lay in, all four, once it was known ready. */
+  okCode: number;
+  lower: number;
+  upper: number;
+  done: boolean;
+}
+
+const codeOf = (z: number, x: number, y: number): number => (z * 16384 + y) * 16384 + x;
+
+/** Collects the tiles that paused rays wait for, in the order in which they were met. */
+class Needs {
+  readonly keys: TileKey[] = [];
+  readonly codes = new Set<number>();
+  add(z: number, x: number, y: number): void {
+    const c = codeOf(z, x, y);
+    if (this.codes.has(c)) return;
+    this.codes.add(c);
+    this.keys.push({ z, x, y });
+  }
+}
+
+class Tracer {
+  readonly #terrain: Terrain;
+  readonly #plan: Plan;
+  readonly #sinLat: number;
+  readonly #cosLat: number;
+  readonly #lonRad: number;
+  readonly #eye: number;
+  /** H − h_eye. */
+  readonly #rise: number;
+  readonly #ready = new Set<number>();
+  /** Samples read in the current batch, to tell progress from a terrain that keeps dropping tiles. */
+  progress = 0;
+
+  constructor(terrain: Terrain, p: LatLon, eye: number, ready: Iterable<number>) {
+    this.#terrain = terrain;
+    this.#plan = planFor(p.lat);
+    this.#sinLat = Math.sin(p.lat * RAD);
+    this.#cosLat = Math.cos(p.lat * RAD);
+    this.#lonRad = p.lon * RAD;
+    this.#eye = eye;
+    this.#rise = heightBound(p) - eye;
+    for (const c of ready) this.#ready.add(c);
+  }
+
+  ready(keys: readonly TileKey[]): void {
+    for (const k of keys) this.#ready.add(codeOf(k.z, k.x, k.y));
+  }
+
+  ray(index: number): Ray {
+    const az = index * GRID_DEG * RAD;
+    return {
+      index,
+      sinAz: Math.sin(az),
+      cosAz: Math.cos(az),
+      i: 0,
+      segment: -1,
+      segStart: 0,
+      u0: 0,
+      v0: 0,
+      du: 0,
+      dv: 0,
+      okCode: -1,
+      lower: Number.NEGATIVE_INFINITY,
+      upper: Number.NEGATIVE_INFINITY,
+      done: false,
+    };
+  }
+
+  /** u and v (the Web Mercator position as a fraction of the world, u unwrapped) at distance d along the ray. */
+  #at(ray: Ray, d: number): { u: number; v: number } {
+    const delta = d / EARTH_RADIUS_M;
+    const sinDelta = Math.sin(delta);
+    const cosDelta = Math.cos(delta);
+    const sinPhi = this.#sinLat * cosDelta + this.#cosLat * sinDelta * ray.cosAz;
+    const phi = Math.asin(Math.max(-1, Math.min(1, sinPhi)));
+    const lon = this.#lonRad + Math.atan2(ray.sinAz * sinDelta * this.#cosLat, cosDelta - this.#sinLat * sinPhi);
+    if (Math.abs(phi) > MAX_LATITUDE * RAD) return { u: Number.NaN, v: Number.NaN };
+    const p = demPixel({ lat: phi / RAD, lon: lon / RAD }, 1);
+    return { u: p.x + 0.5, v: p.y + 0.5 };
+  }
+
+  #enterSegment(ray: Ray, segment: number): void {
+    const anchors = this.#plan.anchors;
+    const start = anchors[segment] as number;
+    const end = anchors[segment + 1];
+    const a = this.#at(ray, this.#plan.d[start] as number);
+    ray.segment = segment;
+    ray.segStart = start;
+    ray.u0 = a.u;
+    ray.v0 = a.v;
+    if (end === undefined || end === start) {
+      ray.du = 0;
+      ray.dv = 0;
+    } else {
+      const b = this.#at(ray, this.#plan.d[end] as number);
+      ray.du = (b.u - a.u) / (end - start);
+      ray.dv = (b.v - a.v) / (end - start);
+    }
+  }
+
+  /** The largest slope that terrain up to H could reach at a distance of d or more (TERR-5). */
+  #reachBeyond(d: number): number {
+    const rise = this.#rise;
+    if (rise >= 0) return rise / d - CURVE * d;
+    // Above H: the slope (rise / d − CURVE · d) is largest at sqrt(−rise / CURVE).
+    const peak = Math.min(Math.max(Math.sqrt(-rise / CURVE), d), FARTHEST_M);
+    return rise / peak - CURVE * peak;
+  }
+
+  /** Traces the ray until it ends or needs a tile it was not given; adds that tile to `needs`. */
+  trace(ray: Ray, needs: Needs): void {
+    const plan = this.#plan;
+    const ds = plan.d;
+    const zooms = plan.zoom;
+    const anchors = plan.anchors;
+    const count = ds.length;
+    const terrain = this.#terrain;
+    const ready = this.#ready;
+    const eye = this.#eye;
+    const rise = this.#rise;
+    let lower = ray.lower;
+    let upper = ray.upper;
+    let i = ray.i;
+    while (i < count) {
+      if (ray.segment < 0 || (anchors[ray.segment + 1] !== undefined && i >= (anchors[ray.segment + 1] as number))) {
+        // At an exact position: the ray ends where nothing farther can rise above its angle.
+        let segment = ray.segment < 0 ? 0 : ray.segment + 1;
+        while (anchors[segment + 1] !== undefined && i >= (anchors[segment + 1] as number)) segment++;
+        if (i > 0 && this.#reachBeyond(ds[i] as number) <= lower) {
+          i = count;
+          break;
+        }
+        this.#enterSegment(ray, segment);
+      }
+      const t = i - ray.segStart;
+      const u = ray.u0 + t * ray.du;
+      const v = ray.v0 + t * ray.dv;
+      const d = ds[i] as number;
+      let h: number;
+      if (Number.isNaN(u)) h = Number.NaN;
+      else {
+        const z = zooms[i] as number;
+        const worldPx = TILE_PX << z;
+        const x = u * worldPx - 0.5;
+        const y = v * worldPx - 0.5;
+        // The tiles of the pixels that the interpolation reads (TERR-1), as the terrain reads them.
+        let x0 = Math.floor(x);
+        const fx = x - x0;
+        let y0 = Math.floor(y);
+        let fy = y - y0;
+        if (y0 < 0) {
+          y0 = 0;
+          fy = 0;
+        } else if (y0 >= worldPx - 1) {
+          y0 = worldPx - 1;
+          fy = 0;
+        }
+        if (x0 < 0 || x0 >= worldPx) x0 = ((x0 % worldPx) + worldPx) % worldPx;
+        const tx = x0 >> 9;
+        const ty = y0 >> 9;
+        if (((x0 & 511) !== 511 || fx === 0) && ((y0 & 511) !== 511 || fy === 0)) {
+          const c = codeOf(z, tx, ty);
+          if (c !== ray.okCode) {
+            if (!ready.has(c)) {
+              needs.add(z, tx, ty);
+              break;
+            }
+            ray.okCode = c;
+          }
+        } else {
+          const tx1 = fx === 0 ? tx : (x0 + 1 === worldPx ? 0 : x0 + 1) >> 9;
+          const ty1 = fy === 0 ? ty : (y0 + 1) >> 9;
+          let missing = false;
+          for (const [cx, cy] of [
+            [tx, ty],
+            [tx1, ty],
+            [tx, ty1],
+            [tx1, ty1],
+          ] as const) {
+            if (!ready.has(codeOf(z, cx, cy))) {
+              needs.add(z, cx, cy);
+              missing = true;
+            }
+          }
+          if (missing) break;
+          ray.okCode = -1;
+        }
+        try {
+          h = terrain.heightAt(z, x, y);
+        } catch (error) {
+          if (!(error instanceof TileNotEnsuredError)) throw error;
+          // Dropped since it was ensured: asked for again.
+          const k = error.key;
+          ready.delete(codeOf(k.z, k.x, k.y));
+          needs.add(k.z, k.x, k.y);
+          ray.okCode = -1;
+          break;
+        }
+      }
+      if (Number.isNaN(h)) {
+        // TERR-5: terrain rising to H here could reach this slope.
+        const reach = rise / d - CURVE * d;
+        if (reach > upper) upper = reach;
+      } else {
+        const slope = (h - eye - CURVE * d * d) / d;
+        if (slope > lower) lower = slope;
+      }
+      i++;
+      this.progress++;
+    }
+    ray.i = i;
+    ray.lower = lower;
+    ray.upper = upper;
+    ray.done = i >= count;
+  }
+}
+
+const toAngle = (slope: number): number => (slope === Number.NEGATIVE_INFINITY ? -90 : Math.atan(slope) / RAD);
+
+/** Reads the ground height at the position from zoom 14, ensuring what it needs. */
+async function eyeHeight(terrain: Terrain, p: LatLon, signal: AbortSignal | undefined): Promise<number> {
+  const keys = elevationTiles(p, EYE_ZOOM);
+  if (keys.length === 0) return Number.NaN;
+  for (let attempt = 0; ; attempt++) {
+    await terrain.ensure(keys);
+    signal?.throwIfAborted();
+    try {
+      const { x, y } = demPixel(p, TILE_PX * 2 ** EYE_ZOOM);
+      return terrain.heightAt(EYE_ZOOM, x, y);
+    } catch (error) {
+      if (!(error instanceof TileNotEnsuredError) || attempt >= 3) throw error;
+    }
+  }
+}
+
+/**
+ * TERR-4, TERR-5: the horizon of a position. Rejects with the signal's reason when aborted, which it
+ * checks before and after each batch of tiles. Without a ground height at the position every angle
+ * is NaN ("there is no horizon").
+ */
+export async function computeHorizon(terrain: Terrain, p: LatLon, opts?: HorizonOptions): Promise<Horizon> {
+  const signal = opts?.signal;
+  signal?.throwIfAborted();
+  const indices = opts?.azimuthIndices ?? Array.from({ length: HORIZON_AZIMUTHS }, (_, i) => i);
+  for (const i of indices)
+    if (!Number.isInteger(i) || i < 0 || i >= HORIZON_AZIMUTHS)
+      throw new RangeError(`an azimuth index is a whole number from 0 to ${HORIZON_AZIMUTHS - 1}, not ${i}`);
+  const angles = new Float32Array(HORIZON_AZIMUTHS).fill(Number.NaN);
+  const eye = await eyeHeight(terrain, p, signal);
+  if (Number.isNaN(eye)) return { angles, eye };
+
+  const eyeKeys = elevationTiles(p, EYE_ZOOM);
+  const tracer = new Tracer(
+    terrain,
+    p,
+    eye,
+    eyeKeys.map((k) => codeOf(k.z, k.x, k.y)),
+  );
+  let active = [...new Set(indices)].map((i) => tracer.ray(i));
+  const rays = active;
+  let stalled = 0;
+  for (;;) {
+    const needs = new Needs();
+    tracer.progress = 0;
+    for (const ray of active) tracer.trace(ray, needs);
+    active = active.filter((ray) => !ray.done);
+    if (active.length === 0) break;
+    stalled = tracer.progress === 0 ? stalled + 1 : 0;
+    if (stalled > 3)
+      throw new Error('the terrain drops the tiles of a horizon before it reads them: too few tiles kept');
+    signal?.throwIfAborted();
+    await terrain.ensure(needs.keys);
+    signal?.throwIfAborted();
+    tracer.ready(needs.keys);
+  }
+
+  for (const ray of rays) angles[ray.index] = toAngle(ray.lower);
+  if (!rays.some((ray) => ray.upper > ray.lower)) return { angles, eye };
+  const upper = Float32Array.from(angles);
+  for (const ray of rays) if (ray.upper > ray.lower) upper[ray.index] = toAngle(ray.upper);
+  return { angles, upper, eye };
+}
+
+/** TERR-4 and TERR-5 in any direction: between grid azimuths the angle (or lower bound) is linear, the
+ *  direction is complete only if both neighbours are, and its upper bound is the larger of theirs. */
+export function horizonBounds(h: Horizon, azimuth: number): HorizonBounds {
+  const position = ((((azimuth / GRID_DEG) % HORIZON_AZIMUTHS) + HORIZON_AZIMUTHS) % HORIZON_AZIMUTHS) as number;
+  let i = Math.floor(position);
+  let f = position - i;
+  if (i >= HORIZON_AZIMUTHS) {
+    i = 0;
+    f = 0;
+  }
+  const j = (i + 1) % HORIZON_AZIMUTHS;
+  const ai = h.angles[i] as number;
+  const ui = h.upper === undefined ? ai : (h.upper[i] as number);
+  if (f === 0) {
+    const complete = !(ui > ai);
+    return Number.isNaN(ai) || Number.isNaN(ui)
+      ? { lower: Number.NaN, upper: Number.NaN, complete: false }
+      : { lower: ai, upper: complete ? ai : ui, complete };
+  }
+  const aj = h.angles[j] as number;
+  const uj = h.upper === undefined ? aj : (h.upper[j] as number);
+  if ([ai, aj, ui, uj].some(Number.isNaN)) return { lower: Number.NaN, upper: Number.NaN, complete: false };
+  const lower = ai + (aj - ai) * f;
+  const complete = !(ui > ai) && !(uj > aj);
+  return { lower, upper: complete ? lower : Math.max(ui, uj), complete };
+}
+
+/** TERR-4 between grid azimuths: the angle, or the lower bound where incomplete; NaN without a horizon. */
 export function horizonAt(h: Horizon, azimuth: number): number {
-  throw new Error('not implemented: horizonAt');
+  return horizonBounds(h, azimuth).lower;
 }
 
-/** Step 23. */
+/** Step 23: complete, with this angle at every grid azimuth. */
 export function completeHorizon(angle: number): Horizon {
-  throw new Error('not implemented: completeHorizon');
+  return { angles: new Float32Array(HORIZON_AZIMUTHS).fill(angle) };
 }
 
-/** Step 24, case inputs. */
-export function horizonFromTable(rows: readonly { azimuth: number; angle: number }[]): Horizon {
-  throw new Error('not implemented: horizonFromTable');
+/**
+ * Step 24, case inputs: one row per grid azimuth, later rows overriding earlier ones. `upper` makes
+ * the azimuth incomplete with that upper bound (TERR-5) and `angle` its lower bound. A grid azimuth
+ * that no row gives is unknown (NaN). Throws for an azimuth off the grid of 0.25°.
+ */
+export function horizonFromTable(rows: readonly { azimuth: number; angle: number; upper?: number }[]): Horizon {
+  const angles = new Float32Array(HORIZON_AZIMUTHS).fill(Number.NaN);
+  let upper: Float32Array | undefined;
+  const given = new Map<number, number | undefined>();
+  for (const row of rows) {
+    const position = row.azimuth / GRID_DEG;
+    const i = Math.round(position);
+    if (Math.abs(position - i) > 1e-6 || !Number.isFinite(position))
+      throw new RangeError(`${row.azimuth}° is no grid azimuth of TERR-4 (every 0.25°)`);
+    const index = ((i % HORIZON_AZIMUTHS) + HORIZON_AZIMUTHS) % HORIZON_AZIMUTHS;
+    angles[index] = row.angle;
+    given.set(index, row.upper);
+    if (row.upper !== undefined) upper ??= new Float32Array(HORIZON_AZIMUTHS).fill(Number.NaN);
+  }
+  if (upper === undefined) return { angles };
+  for (const [index, bound] of given) upper[index] = bound ?? (angles[index] as number);
+  return { angles, upper };
 }
