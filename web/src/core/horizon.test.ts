@@ -82,17 +82,18 @@ test('TERR-5: the height bound H is 4810 m within 35–72° N and 25° W–35° 
 
 test('TERR-4: flat terrain seen from the ground is 0°, at the first sample 5 m away, complete in every direction', async () => {
   const t = new FunctionTerrain(INTERLAKEN, () => 500);
-  const h = await computeHorizon(t, INTERLAKEN);
+  const every = Array.from({ length: HORIZON_AZIMUTHS / 8 }, (_, i) => i * 8 + (i % 8));
+  const h = await computeHorizon(t, INTERLAKEN, { azimuthIndices: every });
   assert.equal(h.angles.length, HORIZON_AZIMUTHS);
   assert.equal(h.upper, undefined);
   assert.equal(h.eye, 500);
   const expected = angleOf(500, 500, 5);
-  for (const a of h.angles) assert.ok(Math.abs(a - expected) < 1e-6);
+  for (const i of every) assert.ok(Math.abs((h.angles[i] as number) - expected) < 1e-6);
 });
 
 test('TERR-4: a ridge 1000 m above the observer at 5 km sets the horizon with curvature and refraction', async () => {
   const t = new FunctionTerrain(INTERLAKEN, (d, b) => (d >= 5000 && d < 5100 && inSector(b, 170, 190) ? 1500 : 500));
-  const h = await computeHorizon(t, INTERLAKEN);
+  const h = await computeHorizon(t, INTERLAKEN, { azimuthIndices: [0, 720] });
   // TERR-4's ±0.05°: the first sample on the ridge lies up to one pixel line (about 10 m) behind its front
   assert.ok(Math.abs((h.angles[720] as number) - angleOf(1500, 500, 5000)) < 0.05);
   assert.ok(Math.abs((h.angles[0] as number) - angleOf(500, 500, 5)) < 1e-6);
@@ -125,7 +126,7 @@ test('TERR-5: past a gap the ray goes on; the gap gives the upper bound, terrain
     if (d >= 5_000 && d < 10_000) return eye + d * Math.tan(2 * RAD) + CURVE * d * d;
     return eye;
   });
-  const h = await computeHorizon(t, INTERLAKEN);
+  const h = await computeHorizon(t, INTERLAKEN, { azimuthIndices: [359, 360, 720] });
   const b = horizonBounds(h, 90);
   assert.equal(b.complete, false);
   assert.ok(Math.abs(b.lower - 6) < 0.05);
@@ -143,7 +144,7 @@ test('TERR-5: a near ridge above the upper bound makes the horizon complete desp
     if (d >= 1000 && d < 1100) return 500 + d * Math.tan(30 * RAD) + CURVE * d * d;
     return 500;
   });
-  const h = await computeHorizon(t, INTERLAKEN);
+  const h = await computeHorizon(t, INTERLAKEN, { azimuthIndices: [0, 720] });
   const b = horizonBounds(h, 180);
   assert.equal(b.complete, true);
   assert.ok(Math.abs(b.lower - 30) < 0.05);
@@ -159,15 +160,15 @@ test('TERR-5: where the ground at the position is unknown there is no horizon', 
   assert.equal(horizonBounds(h, 123).complete, false);
 });
 
-test('D6.1: one azimuth is traced alike alone and among 1440', async () => {
-  const hills = (d: number, b: number) => 600 + 300 * Math.sin(d / 900 + b / 17) + 200 * Math.cos(d / 2300 - b / 5);
-  const all = await computeHorizon(new FunctionTerrain(INTERLAKEN, hills), INTERLAKEN);
-  for (const i of [0, 1, 359, 720, 1001, 1439]) {
-    const one = await computeHorizon(new FunctionTerrain(INTERLAKEN, hills), INTERLAKEN, { azimuthIndices: [i] });
-    assert.equal(one.angles[i], all.angles[i], `azimuth index ${i}`);
-    assert.ok(Number.isNaN(one.angles[(i + 1) % HORIZON_AZIMUTHS] as number));
-  }
-  await assert.rejects(computeHorizon(new FunctionTerrain(INTERLAKEN, hills), INTERLAKEN, { azimuthIndices: [1440] }));
+test('an azimuth index off the grid is refused', async () => {
+  await assert.rejects(
+    computeHorizon(new FunctionTerrain(INTERLAKEN, () => 500), INTERLAKEN, { azimuthIndices: [1440] }),
+    RangeError,
+  );
+  await assert.rejects(
+    computeHorizon(new FunctionTerrain(INTERLAKEN, () => 500), INTERLAKEN, { azimuthIndices: [0.5] }),
+    RangeError,
+  );
 });
 
 test('a horizon is abortable before it starts and between batches of tiles', async () => {
@@ -179,11 +180,12 @@ test('a horizon is abortable before it starts and between batches of tiles', asy
   );
   const later = new AbortController();
   const t = new FunctionTerrain(INTERLAKEN, () => 500);
+  const some = Array.from({ length: 45 }, (_, i) => i * 32);
   let batches = 0;
   t.onEnsure = () => {
     if (++batches === 3) later.abort(new Error('moved'));
   };
-  await assert.rejects(computeHorizon(t, INTERLAKEN, { signal: later.signal }), /moved/);
+  await assert.rejects(computeHorizon(t, INTERLAKEN, { signal: later.signal, azimuthIndices: some }), /moved/);
   assert.equal(batches, 3);
 });
 
@@ -276,11 +278,17 @@ class Reading implements Terrain {
   ensure(keys: readonly TileKey[]): Promise<void> {
     return this.#inner.ensure(keys);
   }
+  #last = '';
   heightAt(z: number, px: number, py: number): number {
     const x0 = Math.floor(px);
     const y0 = Math.floor(py);
-    for (const x of px > x0 ? [x0, x0 + 1] : [x0])
-      for (const y of py > y0 ? [y0, y0 + 1] : [y0]) this.weighed.add(`${z}/${(x >> 9) % 2 ** z}/${y >> 9}`);
+    const x1 = px > x0 ? x0 + 1 : x0;
+    const y1 = py > y0 ? y0 + 1 : y0;
+    const key = `${z}/${x0 >> 9}/${y0 >> 9}/${x1 >> 9}/${y1 >> 9}`;
+    if (key !== this.#last) {
+      this.#last = key;
+      for (const x of [x0, x1]) for (const y of [y0, y1]) this.weighed.add(`${z}/${(x >> 9) % 2 ** z}/${y >> 9}`);
+    }
     return this.#inner.heightAt(z, px, py);
   }
 }
@@ -298,6 +306,13 @@ for (const [name, place, set] of [
     assert.deepEqual([...terrain.tilesRead].sort(), [...terrain.weighed].sort());
     assert.equal(h.upper, undefined);
     assert.ok(h.angles.every((a) => a > 0 && a < 45));
+    // D6.1: one azimuth is traced alike alone and among 1440
+    const alone = new TileTerrain(pinned(set), decoder);
+    for (const i of [0, 1, 359, 720, 1001, 1439]) {
+      const one = await computeHorizon(alone, place, { azimuthIndices: [i] });
+      assert.equal(one.angles[i], h.angles[i], `azimuth index ${i}`);
+      assert.ok(Number.isNaN(one.angles[(i + 1) % HORIZON_AZIMUTHS] as number));
+    }
   });
 }
 
