@@ -58,7 +58,10 @@ function features(): Feature[] {
 function inMode(tags: readonly string[]): boolean {
   if (selftest) return tags.includes('@report-probe') === (run.mode === 'probe');
   if (tags.includes('@case')) return false; // The case runner reports the case scenarios.
-  return tags.includes('@timing') === (run.mode === 'timing');
+  // A targeted run takes along the timing scenarios it names (scripts/scenarios.mjs); its project
+  // `timing` runs them one after another.
+  if (tags.includes('@timing')) return run.mode === 'timing' || run.part === 'targeted';
+  return run.mode !== 'timing';
 }
 
 const messageOf = (error: unknown): string => plain(error instanceof Error ? error.message : String(error));
