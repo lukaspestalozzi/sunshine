@@ -39,10 +39,11 @@ A new context resumes from this file (GEN-13). The orchestrator updates it with 
 
 ## Website packages merged
 - Wave 1: 01 toolchain-seam (the web project, Platform with both clocks, the hook, the stub page, CI job web-checks). Gate passed: verify-local 12 of 12.
+- Wave 2: 02 scenario-harness, 03 case-runner (with the harness proof tests/proof/wrong-calculation.test.ts), 04 app-skeleton. Gate: verify-local passes but for the expected red of test:cases; ref-25 passes; the self-test gives the same results 3 times; a scenario runs and fails at step 216 (no definition yet). One integration fix: a case-runner test assumed no TileTerrain.
 
 ## In progress
 
-- Wave 2: packages 02 scenario-harness, 03 case-runner, 04 app-skeleton.
+- Wave 3: packages 05 to 18 (step definitions, core calculations, data and network, shell and look), on Opus from here on (Q, 2026-12-15: Fable only for design work and the final review).
 
 ## Next
 
