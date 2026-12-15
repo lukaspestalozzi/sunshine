@@ -7,14 +7,13 @@
 //   tiles from the terrain; a tile that the terrain does not hold is asked for with `need`, and the
 //   main thread answers each `need` with `tiles`, in the order of the needs. Between two of its
 //   messages the worker works; after `need` it waits.
-// - At the start of a job the terrain forgets its failed tiles, so that they are asked for again:
-//   the elevation store on the main thread remembers which tiles failed and answers them at once
-//   until its need changes or the network returns (NETW-8). So a tile that failed only because
-//   an earlier job was cancelled is never taken for unavailable.
+// - A tile that failed stays unavailable in the worker until `renew` (NETW-8: the need changed or the
+//   network returned; TileTerrain.forgetFailures), so that a job reads it without asking again.
 // - `cancel` aborts the job at its next batch of tiles: a need that waits is answered at once with
-//   failed tiles (the job does not read them; the next job asks again), and the job ends with
-//   `failed`. A job computes between its batches without yielding: one with every tile in memory
-//   ends before the cancel is read.
+//   failed tiles, and the job ends with `failed`. The worker then forgets its failed tiles, so that
+//   none that failed only because of the cancel is taken for unavailable: the elevation store on the
+//   main thread remembers which tiles really failed and answers those at once. A job computes between
+//   its batches without yielding: one with every tile in memory ends before the cancel is read.
 // - `done` gives the output, the ids of the different tiles that the job read (BUDGET-5), and the
 //   real milliseconds of its work: from the `run` to the `done`, without the time spent waiting for
 //   `tiles` (CFG-4 `Timings`, 6.16).
@@ -109,6 +108,8 @@ export function createComputeWorker(host: ComputeWorkerHost): (message: ToWorker
   /** The terrain once it exists. */
   let held: TileTerrain | null = null;
   let current: Running | null = null;
+  /** A `renew` came while a job ran. */
+  let renewAfter = false;
   const queue: Extract<ToWorker, { type: 'run' }>[] = [];
 
   const source = {
@@ -160,7 +161,6 @@ export function createComputeWorker(host: ComputeWorkerHost): (message: ToWorker
     const read = new Set<string>();
     try {
       const t = await terrain();
-      t.forgetFailures();
       const before = t.tilesRead.size;
       const fn = JOBS[message.job] as JobFn<JobName>;
       const output = await fn(noting(t, read), message.input, job.controller.signal);
@@ -182,6 +182,8 @@ export function createComputeWorker(host: ComputeWorkerHost): (message: ToWorker
     } finally {
       // a need still waiting has nobody to read it any more
       for (const need of job.waiting.splice(0)) need.resolve(failedTiles(need.n));
+      if (job.controller.signal.aborted || renewAfter) held?.forgetFailures();
+      renewAfter = false;
       next();
     }
   };
@@ -219,8 +221,9 @@ export function createComputeWorker(host: ComputeWorkerHost): (message: ToWorker
         return;
       }
       case 'renew':
-        // Failed tiles are forgotten at the start of every job; between jobs at once.
+        // Between jobs at once; during a job when it has ended, so that the job reads what it has ensured.
         if (current === null) held?.forgetFailures();
+        else renewAfter = true;
         return;
     }
   };
