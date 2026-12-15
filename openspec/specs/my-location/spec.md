@@ -121,6 +121,18 @@ The map MUST move to the user's position only on such a tap, and once after laun
 - THEN the map centre is Grindelwald
 - AND the map zoom is 12
 
+#### Scenario: A tap on the idle button with an old position starts waiting and does not move the map
+@android @ios @web
+- GIVEN the app's location access is precise
+- AND the app is launched showing Interlaken at map zoom 12
+- WHEN the device reports the position 46.6963° N, 7.8632° E
+- AND 61 s pass
+- THEN the location button is idle
+- AND the position dot is old at 46.6963° N, 7.8632° E
+- WHEN the user taps `#location-button`
+- THEN the location button is waiting
+- AND the map centre is Interlaken
+
 #### Scenario: With Start at My location the map moves to the user's position once after launch
 @android @ios @web
 - GIVEN the app's location access is precise
