@@ -30,14 +30,22 @@ A new context resumes from this file (GEN-13). The orchestrator updates it with 
   proofs in `tools/checks/test/harness-proof.test.mjs`); CI has the jobs `specs`, `lock` and
   `review-list`. GEN-13 point 1 is done; of point 2 the shared part is done.
 
+- Website design merged (2026-12-15): the OpenSpec change `openspec/changes/web-app/` (`design.md`
+  D1 to D10, `tasks.md` with 7 waves, 35 package briefs in `packages/`, common rules in
+  `packages/00-common.md`). Each package: one helper, worktree `/home/user/wt/p<nn>`, branch
+  `helper/p<nn>` from the generation branch's current commit; its task message names that commit.
+  Reading confirmed by the orchestrator: Firefox and WebKit scenarios fail locally (the session has
+  Chromium only) and run in CI; reported in the generation report.
+
+## Website packages merged
+
+(none yet)
+
 ## In progress
 
-- The website, step 1: the architect writes the OpenSpec change `web-app` (design, modules,
-  interfaces, work packages) in worktree `/home/user/wt/web-arch`, branch `helper/web-arch`.
+- Wave 1: package 01 `toolchain-seam`.
 
 ## Next
 
-- Website harness (case runner, report parts, runnable scenarios, step definitions against a stub)
-  and its proof (GEN-13 point 2); then the website's features in parallel work packages; the fix
-  loop until every web scenario and case passes; fresh review; documents; report; pull request.
+- Waves 2 to 7 as `openspec/changes/web-app/tasks.md` says, with each wave's gate.
 - Then Android on `claude/android-generation`, stacked on the website's branch.
