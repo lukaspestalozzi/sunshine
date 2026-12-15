@@ -97,14 +97,34 @@ defineStep(142, async (world, call) => {
 // 143: the map is north-up and flat
 // Read three ways (D5.3 item 3): the hook's bearing and tilt are 0; neither `#map` nor anything inside it is
 // rotated or skewed by a CSS transform; and every map tile of the last frame is drawn as a square, as a
-// tilted map cannot draw it.
+// tilted map cannot draw it. An SVG paint server or other resource (a pattern, a gradient, a clip path, a mask,
+// a marker, a symbol, a filter) is not drawn where it stands: its transform turns the paint it lends, such as
+// the 45° stripes of LOOK-3, not the map.
 defineStep(143, async (world) => {
   const { bearing, tilt } = await world.map.camera();
   if (bearing !== 0 || tilt !== 0) throw new Error(`the camera has the bearing ${bearing}° and the tilt ${tilt}°`);
   const map = await world.one({ kind: 'id', id: 'map' });
   const turned = await map.evaluate((root) => {
+    const RESOURCES = new Set([
+      'defs',
+      'pattern',
+      'lineargradient',
+      'radialgradient',
+      'clippath',
+      'mask',
+      'marker',
+      'symbol',
+      'filter',
+    ]);
+    const inResource = (element: Element): boolean => {
+      for (let at: Element | null = element; at !== null && at !== root; at = at.parentElement) {
+        if (at.namespaceURI === 'http://www.w3.org/2000/svg' && RESOURCES.has(at.localName.toLowerCase())) return true;
+      }
+      return false;
+    };
     const out: string[] = [];
     for (const element of [root, ...root.querySelectorAll('*')]) {
+      if (inResource(element)) continue;
       const transform = getComputedStyle(element).transform;
       if (transform === 'none' || transform === '') continue;
       const m = new DOMMatrixReadOnly(transform);
