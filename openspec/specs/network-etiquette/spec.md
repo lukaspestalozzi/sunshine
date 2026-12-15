@@ -64,7 +64,7 @@ Android: every request MUST carry the User-Agent `Sunshine/<version> (Android; c
 @android
 - GIVEN the device has stored the offline region of Interlaken at map zoom 17, incomplete at 0 %
 - AND the app is launched showing Interlaken at map zoom 12
-- WHEN 1 min passes
+- WHEN 2 min pass
 - THEN at least 1 map tile request of zoom 15 to 17 has been sent
 - AND every request to `tile.opentopomap.org` carried the header `User-Agent: Sunshine/<version> (Android; com.sunshine.app)`
 - AND every request to `tiles.mapterhorn.com` carried the header `User-Agent: Sunshine/<version> (Android; com.sunshine.app)`
@@ -87,7 +87,7 @@ iOS: every request MUST carry the User-Agent `Sunshine/<version> (iOS; <bundle i
 @ios
 - GIVEN the device has stored the offline region of Interlaken at map zoom 17, incomplete at 0 %
 - AND the app is launched showing Interlaken at map zoom 12
-- WHEN 1 min passes
+- WHEN 2 min pass
 - THEN at least 1 map tile request of zoom 15 to 17 has been sent
 - AND every request to `tile.opentopomap.org` carried the header `User-Agent: Sunshine/<version> (iOS; <bundle id>)`
 - AND every request to `tiles.mapterhorn.com` carried the header `User-Agent: Sunshine/<version> (iOS; <bundle id>)`
@@ -120,6 +120,17 @@ Elevation tiles MUST be requested only for a location the app evaluates, and map
 - AND the app is launched showing Interlaken at map zoom 12
 - THEN at least 1 elevation tile request has been sent
 - AND at most 9 different elevation tiles of zoom 14 have been sent
+
+#### Scenario: With Sun & shade on, elevation tiles are requested only for the crosshair and the visible area
+@android @ios @web
+- GIVEN the terrain is the pinned tile sets `T-INT` and `T-INT-O`
+- AND the stored settings are:
+  | setting          | value |
+  | Shade resolution | Fast  |
+- AND the app is launched showing Interlaken at map zoom 12
+- WHEN the user taps `#overlay-option-sun-shade`
+- THEN at least 10 different elevation tiles of zoom 14 have been sent
+- AND at most 54 different elevation tiles of zoom 14 have been sent
 
 #### Scenario: No elevation tile is requested for the user's position
 @android @ios @web
@@ -167,6 +178,13 @@ Apps: map and elevation tiles MUST also be requested for a region download. A st
 - AND the app is launched showing Interlaken at map zoom 12
 - WHEN 2 min pass
 - THEN at least 1 map tile request of zoom 15 to 17 has been sent
+
+#### Scenario: A region download requests elevation tiles that no location on the map needs
+@android @ios
+- GIVEN the device has stored the offline region of Interlaken at map zoom 17, incomplete at 0 %
+- AND the app is launched showing Rjukan at map zoom 12
+- WHEN 5 min pass
+- THEN exactly 1 request for the elevation tile `14/8549/5783` has been sent
 
 #### Scenario: Stored tiles that are fresh are used without a request
 @android @ios
@@ -260,7 +278,8 @@ Apps: region downloads MUST have at most 2 requests in progress and 5 started in
 - AND the device has stored the offline region of Grindelwald at map zoom 17, incomplete at 0 %
 - AND the app is launched showing Interlaken at map zoom 12
 - THEN at least 3 map tile requests have been sent
-- AND at least 3 elevation tile requests have been sent
+- AND exactly 1 request for the map tile `13/4274/2891` has been sent
+- AND exactly 1 request for the elevation tile `12/2137/1445` has been sent
 - AND at most 22 requests to `tile.opentopomap.org` were in progress at the same time
 - AND at most 7 requests to `tiles.mapterhorn.com` were in progress at the same time
 
@@ -310,6 +329,29 @@ A request over a limit waits until it may be sent; a waiting request that is no 
 - AND 15 s pass
 - THEN at most 400 requests to `tiles.mapterhorn.com` were sent in any 10 s window
 - AND the overlay shows sun in the whole visible area
+
+#### Scenario: The website starts at most 2000 elevation tile requests in any 60 min, and the overlay waits for the rest
+@web
+- GIVEN the window is 1600 × 1200 pt
+- AND the stored settings are:
+  | setting          | value  |
+  | Shade resolution | Custom |
+  | Sun & shade cell | 8 pt   |
+  | Sun & shade step | 30 min |
+- AND the app is launched showing Interlaken at map zoom 11
+- WHEN the user taps `#overlay-option-sun-shade`
+- AND 30 s pass
+- AND the user drags the map from 550 pt below the crosshair to 550 pt above the crosshair
+- AND 30 s pass
+- AND the user drags the map from 550 pt below the crosshair to 550 pt above the crosshair
+- AND 30 s pass
+- AND the user drags the map from 550 pt below the crosshair to 550 pt above the crosshair
+- AND 30 s pass
+- AND the user drags the map from 550 pt below the crosshair to 550 pt above the crosshair
+- AND 30 s pass
+- THEN at most 2000 requests to `tiles.mapterhorn.com` were sent in any 60 min window
+- AND at most 400 requests to `tiles.mapterhorn.com` were sent in any 10 s window
+- AND `#overlay-notice` shows `Computing sun and shade …`
 
 #### Scenario: A second search request waits until 1 s after the first
 @web
@@ -618,6 +660,14 @@ A map tile request MUST fail when no data, headers included, has arrived for 10 
 - THEN at least 2 requests for the map tile `13/4274/2891` have been sent
 - AND the requests for the map tile `13/4274/2891` were sent at least 11 s apart, each gap longer than the one before
 
+#### Scenario: A map tile whose answer takes 9 s is shown without a second request
+@android @ios @web
+- GIVEN every map tile is answered after 9 s
+- AND the app is launched showing Interlaken at map zoom 12
+- WHEN the clock reaches 9.5 s after the first request for the map tile `13/4274/2891`
+- THEN the pixel at (-12, -12) pt from the crosshair is #FFFFFF
+- AND exactly 1 request for the map tile `13/4274/2891` has been sent
+
 #### Scenario: A search whose answer is not complete within 10 s fails
 @android @ios @web
 - GIVEN every search is not answered
@@ -655,6 +705,16 @@ Apps: a tile request MUST also fail when no connection is made within 10 s. The 
 - THEN `#details-altitude` shows `Altitude …`
 - WHEN 2.2 s pass
 - THEN `#details-altitude` shows `Altitude unknown`
+
+#### Scenario: A map tile request without a connection fails after 10 s and is asked for again later
+@android @ios
+- GIVEN every map tile is not accepted
+- AND the app is launched showing Interlaken at map zoom 12
+- WHEN the clock reaches 10.9 s after the first request for the map tile `13/4274/2891`
+- THEN exactly 1 request for the map tile `13/4274/2891` has been sent
+- WHEN 2 min pass
+- THEN at least 2 requests for the map tile `13/4274/2891` have been sent
+- AND the requests for the map tile `13/4274/2891` were sent at least 11 s apart, each gap longer than the one before
 
 ### Requirement: NETW-7 Search requests
 A search request MUST send the text, trimmed, with its whitespace collapsed and in lower case; the map centre as bias, rounded half up to 0.1°; a limit of 10 results; and no language. Photon sends no validators, so no conditional request is sent; a saved answer is reused as FIND-5 says, also beyond Photon's own `max-age` of 1 hour.
@@ -747,6 +807,19 @@ A search request is not retried; the current text is handled again when the netw
 - AND the device goes online
 - AND 5 s pass
 - THEN exactly 3 requests for the elevation tile `12/2137/1445` have been sent
+
+#### Scenario: A failed elevation tile of the overlay is requested again when the camera rests at another area
+@android @ios @web
+- GIVEN the elevation tile `14/8549/5781` is answered with HTTP 500
+- AND the stored settings are:
+  | setting          | value |
+  | Shade resolution | Fast  |
+- AND the app is launched showing Interlaken at map zoom 12
+- WHEN the user taps `#overlay-option-sun-shade`
+- AND 5 min pass
+- THEN exactly 1 request for the elevation tile `14/8549/5781` has been sent
+- WHEN the user pinches the map to zoom in by 1 level
+- THEN exactly 2 requests for the elevation tile `14/8549/5781` have been sent
 
 #### Scenario: A failed map tile that is still needed is requested again after growing waits of at least 1 s
 @android @ios @web
@@ -844,8 +917,13 @@ When a server answers 429, or 503 with `Retry-After`, no request SHALL go to tha
 #### Scenario: A 503 without Retry-After starts no pause
 @android @ios @web
 - GIVEN the next request to `tiles.mapterhorn.com` is answered with HTTP 503
+- AND the stored settings are:
+  | setting | value    |
+  | Details | expanded |
 - AND the app is launched showing Interlaken at map zoom 12
-- THEN at least 6 elevation tile requests have been sent
+- WHEN the user pans the map to Grindelwald
+- THEN `#details-altitude` shows `Altitude 500 m`
+- AND at least 1 elevation tile request has been sent between 1 s and 2 s
 
 #### Scenario: A request that is no longer needed when the pause ends is dropped
 @android @ios @web
@@ -896,19 +974,42 @@ Apps: region downloads MUST still wait as NETW-8 says.
 - WHEN the clock reaches 2 min after the first request for the elevation tile `14/8549/5783`
 - THEN at least 2 requests for the elevation tile `14/8549/5783` have been sent
 
+#### Scenario: A region download sends nothing to its server during the pause that a 429 starts
+@android @ios
+- GIVEN the elevation tile `14/8549/5783` is answered with HTTP 429 and the header `Retry-After: 30`
+- AND the device has stored the offline region of Interlaken at map zoom 17, incomplete at 0 %
+- AND the app is launched showing Rjukan at map zoom 12
+- WHEN the clock reaches 29.9 s after the first request for the elevation tile `14/8549/5783`
+- THEN exactly 1 request for the elevation tile `14/8549/5783` has been sent
+- AND no requests to `tiles.mapterhorn.com` have been sent between 0.5 s after the first request for the elevation tile `14/8549/5783` and 29.9 s after the first request for the elevation tile `14/8549/5783`
+- WHEN the clock reaches 5 min after the first request for the elevation tile `14/8549/5783`
+- THEN at least 2 requests for the elevation tile `14/8549/5783` have been sent
+
 ### Requirement: NETW-9 Server pause – a Retry-After that the page cannot read
 Web: a `Retry-After` that the browser does not let the page read MUST count as absent.
 
 #### Scenario: A 429 whose Retry-After the page cannot read pauses its server for 5 s
 @web
 - GIVEN the next request to `tiles.mapterhorn.com` is answered with HTTP 429 and the header `Retry-After: 30`
+- AND the stored settings are:
+  | setting | value    |
+  | Details | expanded |
 - AND the app is launched showing Interlaken at map zoom 12
+- WHEN the user pans the map to Grindelwald
+- AND the clock reaches 4.9 s
+- THEN `#details-altitude` shows `Altitude …`
+- AND no requests to `tiles.mapterhorn.com` have been sent between 0.5 s and 4.9 s
 - WHEN the clock reaches 6 s
-- THEN no requests to `tiles.mapterhorn.com` have been sent between 0.5 s and 4.9 s
+- THEN `#details-altitude` shows `Altitude 500 m`
 - AND at least 1 request to `tiles.mapterhorn.com` has been sent between 4.9 s and 6 s
 
 #### Scenario: A 503 whose Retry-After the page cannot read starts no pause
 @web
 - GIVEN the next request to `tiles.mapterhorn.com` is answered with HTTP 503 and the header `Retry-After: 30`
+- AND the stored settings are:
+  | setting | value    |
+  | Details | expanded |
 - AND the app is launched showing Interlaken at map zoom 12
-- THEN at least 6 elevation tile requests have been sent
+- WHEN the user pans the map to Grindelwald
+- THEN `#details-altitude` shows `Altitude 500 m`
+- AND at least 1 elevation tile request has been sent between 1 s and 2 s
