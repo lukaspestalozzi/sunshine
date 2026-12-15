@@ -377,6 +377,38 @@ test('the selected time does not wait for the day: the farthest running step giv
   assert.equal(open.length, 2);
 });
 
+test('the selected time does not wait for the day: where every worker is taken, every running step gives way', async () => {
+  const r = rig();
+  // beside the day's steps, the crosshair's horizon holds a worker while it waits for its tiles
+  let free = 1;
+  (r.ctx.compute as { freeWorkers?: () => number }).freeWorkers = () => free;
+  r.engine.setOn(true);
+  await tick();
+  answer(r.run.open()[0] as Call, CELL_SUN);
+  await tick();
+  const [a, b] = r.run.open();
+  assert.ok(a !== undefined && b !== undefined);
+  // a free worker: the farthest gives way, as the pool of the day's steps is full
+  r.time.value = at(18);
+  await tick();
+  assert.equal(a.signal.aborted, true);
+  assert.equal(b.signal.aborted, false);
+  // no free worker: the step of 18:00 and the day's step that runs give way to 2:00
+  free = 0;
+  r.time.value = at(2);
+  await tick();
+  assert.equal(b.signal.aborted, true);
+  const open = r.run.open();
+  assert.deepEqual(
+    open.map((c) => c.t),
+    [at(2)],
+  );
+  answer(open[0] as Call, CELL_NIGHT);
+  await tick();
+  assert.equal(r.engine.image.value?.step, at(2));
+  assert.equal(r.engine.notice.value, null);
+});
+
 test('a change of date stops the day, keeps its steps and shows the old overlay until the new one is ready', async () => {
   const r = rig({ time: at(2) });
   r.engine.setOn(true);

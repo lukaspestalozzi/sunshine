@@ -92,6 +92,7 @@ function noting(terrain: TileTerrain, read: Set<string>): Terrain {
       return terrain.ensure(keys);
     },
     heightAt: (z, px, py) => terrain.heightAt(z, px, py),
+    unavailable: (z, x, y) => terrain.unavailable(z, x, y),
     get tilesRead() {
       return terrain.tilesRead;
     },

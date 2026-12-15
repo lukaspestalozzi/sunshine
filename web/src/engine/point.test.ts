@@ -6,9 +6,9 @@ import { project } from '../core/earth.ts';
 import { completeHorizon, HORIZON_AZIMUTHS, type Horizon } from '../core/horizon.ts';
 import { CELL_SHADE, CELL_SUN, type OverlayGrid } from '../core/overlay.ts';
 import { daySteps, dayWindow, toLocal, type ZoneRules, zoneRules } from '../core/time.ts';
-import type { Instant, LatLon, LocalDate } from '../core/types.ts';
+import type { Instant, LatLon, LocalDate, SunState } from '../core/types.ts';
 import { createFakePlatform, DEFAULT_START, type FakePlatform } from '../platform/testing.ts';
-import type { OverlayEngine, OverlayImage } from './overlay-engine.ts';
+import type { CrosshairStates, OverlayEngine, OverlayImage } from './overlay-engine.ts';
 import {
   createPointService,
   headlineText,
@@ -63,6 +63,21 @@ interface Setup {
   move(centre: LatLon, opts?: { zoom?: number; rest?: boolean }): void;
 }
 
+/** The engine's `crosshairStates` for the day's steps, from the state of each step (null: not computed). */
+function crosshairStatesOf(
+  steps: ReadonlySignal<readonly Instant[]>,
+  of: (step: Instant) => SunState | null,
+): ReadonlySignal<CrosshairStates | null> {
+  return computed(() => {
+    const states = new Map<Instant, SunState>();
+    for (const t of steps.value) {
+      const st = of(t);
+      if (st !== null) states.set(t, st);
+    }
+    return { steps: steps.value, states };
+  });
+}
+
 function setup(
   opts: {
     at?: LatLon;
@@ -70,7 +85,8 @@ function setup(
     start?: Instant;
     zone?: string;
     seed?: Partial<HarnessSeed>;
-    cells?: (step: Instant, at: LatLon) => 'sun' | 'shade' | 'unknown' | 'night' | null;
+    /** The overlay engine's state of the cell under the resting crosshair at each step (`crosshairStates`). */
+    cells?: (step: Instant) => 'sun' | 'shade' | 'unknown' | 'night' | null;
   } = {},
 ): Setup {
   const p = createFakePlatform({ seed: opts.seed ?? null, start: opts.start ?? DEFAULT_START });
@@ -89,7 +105,7 @@ function setup(
   const overlay = {
     on: signal(false),
     image: signal<OverlayImage | null>(null),
-    ...(opts.cells ? { cellStateAt: opts.cells } : {}),
+    ...(opts.cells ? { crosshairStates: crosshairStatesOf(steps, opts.cells) } : {}),
   };
   const ctx = { platform: p } as Record<string, unknown>;
   const c = ctx as unknown as AppContext;

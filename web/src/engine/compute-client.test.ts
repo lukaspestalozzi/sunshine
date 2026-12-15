@@ -139,6 +139,24 @@ test('jobs wait by priority, then in the order of their calls; a job goes to the
   assert.equal(runs(p.workers.spawned[0]!).length, 5);
 });
 
+test('freeWorkers: the workers that would take a job at once, started or not, less the jobs that wait', async () => {
+  const { p, ctx } = engineFixture({ cores: 4 });
+  assert.equal(ctx.compute.freeWorkers?.(), 2, 'none started yet');
+  const first = ctx.compute.run('altitude', { p: INTERLAKEN }, { purpose: 'altitude' });
+  await p.settle(); // waits for its held tile
+  assert.equal(ctx.compute.freeWorkers?.(), 1);
+  const second = ctx.compute.run('altitude', { p: { lat: 46.1, lon: 7.8632 } }, { purpose: 'altitude' });
+  await p.settle();
+  assert.equal(ctx.compute.freeWorkers?.(), 0);
+  const third = ctx.compute.run('altitude', { p: { lat: 46.2, lon: 7.8632 } }, { purpose: 'altitude' });
+  assert.equal(ctx.compute.freeWorkers?.(), 0, 'a job waits for a worker');
+  p.net.on(ELEVATION, { bytes: plain(500) });
+  for (const r of p.net.inProgress()) r.answer({ bytes: plain(500) });
+  assert.deepEqual(await Promise.all([first, second, third]), [500, 500, 500]);
+  await p.settle();
+  assert.equal(ctx.compute.freeWorkers?.(), 2);
+});
+
 test('cancel: the job rejects at once with the reason; its worker ends it and takes the next; the tile is asked for again', async () => {
   const { p, ctx } = engineFixture({ cores: 1 });
   const controller = new AbortController();

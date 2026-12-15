@@ -326,3 +326,70 @@ test('a horizon is the same when the terrain keeps few tiles and drops them whil
   await other.catch(() => {}); // Interlaken's tiles are not all in T-LAU
   assert.deepEqual([...h.angles], [...big.angles]);
 });
+
+/** A terrain over a TileTerrain that hides `unavailable`, so that every height is read; counts the heights read. */
+class EveryHeight implements Terrain {
+  heights = 0;
+  readonly #inner: Terrain;
+  constructor(inner: Terrain, passOver: boolean) {
+    this.#inner = inner;
+    if (passOver) this.unavailable = (z, x, y) => inner.unavailable?.(z, x, y) === true;
+  }
+  unavailable?: (z: number, x: number, y: number) => boolean;
+  get tilesRead(): ReadonlySet<string> {
+    return this.#inner.tilesRead;
+  }
+  ensure(keys: readonly TileKey[]): Promise<void> {
+    return this.#inner.ensure(keys);
+  }
+  heightAt(z: number, px: number, py: number): number {
+    this.heights++;
+    return this.#inner.heightAt(z, px, py);
+  }
+}
+
+/** The pinned tiles of a set, with the tiles that `fails` picks answered as failed (NETW-6). */
+function failing(set: string, fails: (k: TileKey) => boolean): RawTileSource {
+  const inner = pinned(set);
+  return {
+    async get(keys) {
+      const tiles = await inner.get(keys);
+      return tiles.map((t, i) => (fails(keys[i] as TileKey) ? { kind: 'failed' } : t));
+    },
+  };
+}
+
+test('TERR-5, BUDGET-4: a horizon passes over unavailable tiles with the same bounds as reading each of their heights', async () => {
+  for (const [name, fails] of [
+    ['zoom 10 and 11 unavailable', (k: TileKey) => k.z === 10 || k.z === 11],
+    [
+      'zoom 10, 11 and two tiles of zoom 12 unavailable',
+      (k: TileKey) => k.z <= 11 || id(k) === '12/2136/1445' || id(k) === '12/2138/1444',
+    ],
+    ['zoom 10 unavailable', (k: TileKey) => k.z === 10],
+  ] as const) {
+    const each = new EveryHeight(new TileTerrain(failing('T-INT', fails), decoder), false);
+    const over = new EveryHeight(new TileTerrain(failing('T-INT', fails), decoder), true);
+    const a = await computeHorizon(each, INTERLAKEN);
+    const b = await computeHorizon(over, INTERLAKEN);
+    assert.ok(a.upper !== undefined, `${name}: some direction is incomplete`);
+    assert.deepEqual([...b.angles], [...a.angles], name);
+    assert.deepEqual([...(b.upper ?? [])], [...a.upper], name);
+    assert.deepEqual([...over.tilesRead].sort(), [...each.tilesRead].sort(), name);
+    assert.ok(over.heights < each.heights, `${name}: ${over.heights} heights read against ${each.heights}`);
+  }
+});
+
+test('BUDGET-4: a horizon with its far tiles unavailable reads fewer heights than the complete one', async () => {
+  const complete = new EveryHeight(new TileTerrain(pinned('T-INT'), decoder), true);
+  const partial = new EveryHeight(
+    new TileTerrain(
+      failing('T-INT', (k) => k.z === 10 || k.z === 11),
+      decoder,
+    ),
+    true,
+  );
+  await computeHorizon(complete, INTERLAKEN);
+  await computeHorizon(partial, INTERLAKEN);
+  assert.ok(partial.heights < complete.heights, `${partial.heights} heights read against ${complete.heights}`);
+});

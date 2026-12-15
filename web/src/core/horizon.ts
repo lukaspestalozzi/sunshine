@@ -11,6 +11,11 @@
 // nothing it could still find would change its angle, its upper bound or its completeness, so the
 // result is the full profile's (TERR-4).
 //
+// In a tile that is unavailable (Terrain.unavailable) every sample is unknown and can only raise the
+// upper bound, which falls with the distance: once nothing farther can reach above the ray's upper
+// bound, the ray passes over the rest of that tile at once. The bounds are those of reading each
+// sample, and a horizon with tiles unavailable takes no longer than the complete one (BUDGET-4).
+//
 // Tiles: a ray pauses at the first sample that needs a tile it has not been given. When every ray
 // has paused or stopped, the tiles they wait for are ensured in one batch, in the order in which the
 // rays (by azimuth) met them, and the rays go on. So a horizon asks for no tile it does not read,
@@ -83,6 +88,9 @@ const H_EUROPE_M = 4810;
 const H_ELSEWHERE_M = 8849;
 const TILE_PX = 512;
 const SIN_MAX_LATITUDE = Math.sin(MAX_LATITUDE * RAD);
+/** How far inside an unavailable tile's border, in pixels, a ray stops passing over its samples: far more
+ *  than the rounding of a sample's position, so that no sample it passes over lies outside the tile. */
+const PASS_MARGIN_PX = 1e-6;
 
 /** TERR-5: the height bound H at a position: 4810 m within 35–72° N and 25° W–35° E (bounds included), else 8849 m. */
 export function heightBound(p: LatLon): number {
@@ -157,6 +165,8 @@ interface Ray {
   endV: number;
   /** The tile that the last read sample's four pixels lay in, once it was known ready. */
   okCode: number;
+  /** That tile is unavailable: every height in it is unknown (Terrain.unavailable). */
+  okNone: boolean;
   lower: number;
   upper: number;
   done: boolean;
@@ -227,6 +237,7 @@ class Tracer {
       endU: 0,
       endV: 0,
       okCode: -1,
+      okNone: false,
       lower: Number.NEGATIVE_INFINITY,
       upper: Number.NEGATIVE_INFINITY,
       done: false,
@@ -299,6 +310,22 @@ class Tracer {
     return rise / peak - CURVE * peak;
   }
 
+  /**
+   * Passes over the samples of the current segment that lie in the tile whose pixels start at column
+   * loX and row loY (in the ray's own, unwrapped pixel coordinates): the ray leaves the tile's box, less
+   * a margin for rounding, at `leave`, and every crossing before it reads only that tile. The crossings
+   * advance as they would one sample at a time, so the samples after the tile lie where they would.
+   */
+  #passTile(ray: Ray, loX: number, loY: number): void {
+    let leave = ray.dB;
+    if (ray.ax > 0) leave = Math.min(leave, ray.dA + (loX + TILE_PX - 1 - PASS_MARGIN_PX - ray.xA) / ray.ax);
+    else if (ray.ax < 0) leave = Math.min(leave, ray.dA + (loX + PASS_MARGIN_PX - ray.xA) / ray.ax);
+    if (ray.ay > 0) leave = Math.min(leave, ray.dA + (loY + TILE_PX - 1 - PASS_MARGIN_PX - ray.yA) / ray.ay);
+    else if (ray.ay < 0) leave = Math.min(leave, ray.dA + (loY + PASS_MARGIN_PX - ray.yA) / ray.ay);
+    while (ray.nextX < leave) ray.nextX += ray.stepX;
+    while (ray.nextY < leave) ray.nextY += ray.stepY;
+  }
+
   /** Traces the ray until it ends or needs a tile it was not given; adds that tile to `needs`. */
   trace(ray: Ray, needs: Needs): void {
     const plan = this.#plan;
@@ -337,19 +364,27 @@ class Tracer {
       const x = ray.xA + ray.ax * (d - ray.dA);
       const y = ray.yA + ray.ay * (d - ray.dA);
       let h: number;
+      /** The sample lies in an unavailable tile, which starts at column passX and row passY. */
+      let pass = false;
+      let passX = 0;
+      let passY = 0;
       if (Number.isNaN(x) || Number.isNaN(y)) h = Number.NaN;
       else {
         // The tiles of the pixels that the interpolation reads (TERR-1), as the terrain reads them.
-        let x0 = Math.floor(x);
+        const rawX0 = Math.floor(x);
+        let x0 = rawX0;
         const fx = x - x0;
         let y0 = Math.floor(y);
         let fy = y - y0;
+        let clamped = false;
         if (y0 < 0) {
           y0 = 0;
           fy = 0;
+          clamped = true;
         } else if (y0 >= worldPx - 1) {
           y0 = worldPx - 1;
           fy = 0;
+          clamped = true;
         }
         if (x0 < 0 || x0 >= worldPx) x0 = ((x0 % worldPx) + worldPx) % worldPx;
         const tx = x0 >> 9;
@@ -364,6 +399,12 @@ class Tracer {
               break;
             }
             ray.okCode = c;
+            ray.okNone = terrain.unavailable?.(z, tx, ty) === true;
+          }
+          if (ray.okNone && !clamped) {
+            pass = true;
+            passX = rawX0 - (x0 & 511);
+            passY = y0 - (y0 & 511);
           }
         } else {
           const tx1 = fx === 0 ? tx : (x0 + 1 === worldPx ? 0 : x0 + 1) >> 9;
@@ -410,6 +451,9 @@ class Tracer {
         if (ray.nextX === crossed) ray.nextX += ray.stepX;
         if (ray.nextY === crossed) ray.nextY += ray.stepY;
       }
+      // TERR-5 in an unavailable tile: the samples farther on in it are unknown too, and none of them can
+      // raise the upper bound once nothing farther can reach above it; the ray passes over them.
+      if (pass && this.#reachBeyond(d) <= upper) this.#passTile(ray, passX, passY);
     }
     ray.lower = lower;
     ray.upper = upper;
