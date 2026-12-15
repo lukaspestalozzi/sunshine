@@ -163,6 +163,29 @@ test('a failed tile is asked for again when the camera rests at another location
   assert.equal(f.p.net.log.length, 2);
 });
 
+test('a request of the place before that waits for a pause is dropped when the crosshair moves on (NETW-9)', async () => {
+  let first = true;
+  const f = setup(() => {
+    if (!first) return { bytes: plain(500) };
+    first = false;
+    return { status: 429 };
+  });
+  await f.p.settle();
+  assert.deepEqual(elevationRequests(f.p), ['12/2137/1445']);
+  const grindelwald = { lat: 46.6242, lon: 8.0414 };
+  move(f, grindelwald);
+  await f.p.settle();
+  move(f, INTERLAKEN);
+  await f.p.run(8000);
+  assert.deepEqual(f.altitude.value, { is: 'ready', value: 500 });
+  assert.ok(!elevationRequests(f.p).includes('12/2139/1446'), elevationRequests(f.p).join(' '));
+  // the place is asked for again where it is needed: the drop was no failure
+  move(f, grindelwald, { rest: false });
+  await f.p.run(1000);
+  assert.deepEqual(f.altitude.value, { is: 'ready', value: 500 });
+  assert.ok(elevationRequests(f.p).includes('12/2139/1446'));
+});
+
 test("beyond the map's latitude limit the altitude is unknown and no tile is requested (EARTH-2)", async () => {
   const f = setup({ bytes: plain(500) }, { camera: { centre: { lat: 86, lon: 8 }, zoom: 5 } });
   await f.p.settle();

@@ -11,6 +11,8 @@
 // - Where a tile it needs is not in memory, it is `pending` (`Altitude …`) until the tile has arrived and
 //   is decoded; never the altitude of the place before (PRIN-2). Where a tile is unavailable, or the
 //   position lies beyond the map (EARTH-2), it is `unknown`.
+// - Moving on withdraws the need for the tiles of the place before: a request for them that still waits
+//   is dropped unsent (NETW-4, NETW-9).
 // - Failed tiles are asked for again when the camera rests at another location and when the network
 //   returns (NETW-8): an unknown altitude then becomes known as soon as its tile arrives (INFO-1's 5 s).
 // - The value is in whole metres, rounded half away from zero (INFO-1, SPEC 0.2).
@@ -78,10 +80,16 @@ export function createAltitudeSignal(ctx: AppContext): ReadonlySignal<Loadable<n
     const keys = altitudeTiles(p);
     const ids = keys.map(tileId).join(' ');
     if (loading === ids) return;
+    // NETW-4, NETW-9: the tiles of the place before are no longer needed; a request for them that still waits
+    // (for a request limit or a server's pause) is dropped unsent. Those that this place needs too stay needed.
+    if (loading !== null) ctx.elevation.cancel('altitude');
     loading = ids;
     // TileTerrain.ensure never rejects.
     void terrain.ensure(keys).then(() => {
       if (loading === ids) loading = null;
+      // A tile dropped because the crosshair moved on has not failed (NETW-9): the terrain forgets it, so that
+      // it is asked for again where it is needed. The store answers the tiles that really failed at once.
+      else terrain.forgetFailures();
       version.value = version.peek() + 1;
     });
   };
