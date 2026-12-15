@@ -19,14 +19,19 @@ A new context resumes from this file (GEN-13). The orchestrator updates it with 
   with Android on `claude/android-generation`, no cap, Fable helpers with Sonnet for mechanical
   work, no attribution, website 0.2.0 and Android 0.1.0, no further probe), and gave the go.
 
+- Wave B merged (2026-12-15): 24 capability files in `openspec/specs/`, 339 requirements, 1355
+  scenarios (50 manual checks, listed in `docs/manual-checks.md`); lint, strict validation and rule
+  check pass. Five writers were cut off by the usage limit; their drafts were merged as they were.
+  Gaps and missing steps so far: `docs/generation/findings.md`.
+
 ## In progress
 
-- Wave B: writers w1 to w10 (worktrees `/home/user/wt/w<n>`, branches `helper/w<n>`) write the
-  requirements and scenarios: w1 PRIN, STATE, LOOK; w2 EARTH, TERR, SKY, LIGHT, CLOCK; w3 VIEW;
-  w4 INFO; w5 OVL; w6 POS, FIND; w7 REG, KEEP, PRIVACY; w8 CFG, BUDGET; w9 SRC, NETW;
-  w10 ANDROID, APPLE, SITE.
+- Wave C: checkers c1 to c10 (worktrees `/home/user/wt/c<n>`, branches `helper/c<n>`), each checks
+  the files of another writer; `helper/checks` builds the report check, the lock and the
+  trust-critical listing in `tools/checks/`.
 
 ## Next
 
-- Fresh checkers for wave B; report check and lock (`tools/checks/`).
-- Harness proof (GEN-13 point 2), then the website, then Android.
+- Harness proof on the website (GEN-13 point 2): case runner, report writer, step definitions
+  against a stub; then the website's implementation as OpenSpec changes; then Android on
+  `claude/android-generation`.
