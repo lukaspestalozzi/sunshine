@@ -8,7 +8,8 @@ import type { Instant, LatLon, TileKey } from '../core/types.ts';
 
 export interface Jobs {
   altitude: { in: { p: LatLon }; out: number };
-  horizon: { in: { p: LatLon }; out: Horizon };
+  /** `azimuthIndices`: only these grid azimuths are traced (TERR-4's grid; every other angle is NaN). */
+  horizon: { in: { p: LatLon; azimuthIndices?: readonly number[] }; out: Horizon };
   overlayStep: { in: { grid: OverlayGrid; t: Instant; sun?: SunPosition }; out: Uint8Array };
 }
 

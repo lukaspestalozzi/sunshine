@@ -64,7 +64,8 @@ const JOBS: { [J in JobName]: JobFn<J> } = {
       }
     }
   },
-  horizon: (terrain, { p }, signal) => computeHorizon(terrain, p, { signal }),
+  horizon: (terrain, { p, azimuthIndices }, signal) =>
+    computeHorizon(terrain, p, azimuthIndices === undefined ? { signal } : { signal, azimuthIndices }),
   overlayStep: async (terrain, { grid, t, sun }, signal) =>
     computeOverlayStep(terrain, grid, t, sun === undefined ? { signal } : { sun, signal }),
 };

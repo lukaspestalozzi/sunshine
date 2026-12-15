@@ -20,8 +20,12 @@
 //   its horizon (BUDGET-4: 50 ms): pending while the camera moves and while the horizon is computed
 //   (INFO-8 `Sunshine …`), unknown without a horizon or where the state is unknown by day.
 // - The state at the selected time (INFO-7): night first (SKY-4, known at once, also while the camera
-//   moves), else not computed while the camera moves or the horizon is pending, else LIGHT-1 against
-//   the horizon with the stated sun where there is one.
+//   moves), else not computed while the camera moves, else LIGHT-1 against the horizon with the stated
+//   sun where there is one. While the horizon is pending, LIGHT-1 needs it only in the sun's direction:
+//   the two grid azimuths beside the sun's are traced alone in a job of their own (purpose `state`, whose
+//   tiles go before the horizon's), and the state is LIGHT-1 against them once they are in. One azimuth is
+//   traced by the same code alone or among 1440 (D6.1), so the state is the one the whole horizon gives;
+//   it shows before the far tiles of the other directions have come (PRIN-4: slow answers, few at a time).
 // - The strip (INFO-6): one state per step of the selected day for the resting crosshair, computed sun
 //   (step 202: the strip is computed as usual). Night first; then, with `Sun & shade` at zoom 11 or more,
 //   the overlay's cell under the crosshair in that step; else the crosshair's own state. It keeps its
@@ -93,6 +97,17 @@ export const HORIZONS_KEPT = 64;
 
 const LOADING: Loadable<never> = { is: 'pending' };
 const UNKNOWN: Loadable<never> = { is: 'unknown' };
+
+/** The job queue's priority of the state's own job: before the overlay's steps, which wait for a worker. */
+export const STATE_JOB_PRIORITY = 10;
+
+/** The two grid azimuths that LIGHT-1 reads for a sun at this azimuth (`horizonBounds`), in grid indices. */
+export function sunAzimuthIndices(azimuth: number): readonly [number, number] {
+  const grid = 360 / HORIZON_AZIMUTHS;
+  let i = Math.floor((((azimuth / grid) % HORIZON_AZIMUTHS) + HORIZON_AZIMUTHS) % HORIZON_AZIMUTHS);
+  if (i >= HORIZON_AZIMUTHS) i = 0;
+  return [i, (i + 1) % HORIZON_AZIMUTHS];
+}
 
 export const samePlace = (a: LatLon, b: LatLon): boolean =>
   Math.abs(a.lat - b.lat) < SAME_PLACE_DEG && Math.abs(a.lon - b.lon) < SAME_PLACE_DEG;
@@ -288,7 +303,27 @@ export function createPointService(
   };
 
   let job: { readonly at: LatLon; readonly abort: AbortController } | null = null;
+
+  // The state in the sun's direction while the horizon is pending (see the head of this file).
+  const glimpse = signal<{
+    readonly at: LatLon;
+    readonly indices: readonly [number, number];
+    readonly horizon: Horizon;
+  } | null>(null);
+  let glimpseJob: {
+    readonly at: LatLon;
+    readonly indices: readonly [number, number];
+    readonly abort: AbortController;
+  } | null = null;
+  const cancelGlimpse = (): void => {
+    if (glimpseJob === null) return;
+    glimpseJob.abort.abort(new Error('the state is no longer needed'));
+    glimpseJob = null;
+    ctx.elevation.cancel('state');
+  };
+
   const cancelJob = (): void => {
+    cancelGlimpse();
     if (job === null) return;
     job.abort.abort(new Error('the camera moved'));
     job = null;
@@ -297,6 +332,7 @@ export function createPointService(
 
   const compute = (at: LatLon, zoom: number): void => {
     cancelJob();
+    glimpse.value = null;
     const abort = new AbortController();
     const mine = { at, abort };
     job = mine;
@@ -309,6 +345,7 @@ export function createPointService(
         end();
         if (job !== mine) return;
         job = null;
+        cancelGlimpse();
         const now = rest.peek();
         const z = now !== null && samePlace(now.at, at) ? now.zoom : zoom;
         if (noHorizon(h)) {
@@ -323,6 +360,7 @@ export function createPointService(
         end();
         if (job !== mine) return; // cancelled
         job = null;
+        cancelGlimpse();
         const now = rest.peek();
         const z = now !== null && samePlace(now.at, at) ? now.zoom : zoom;
         rest.value = { at, zoom: z, horizon: UNKNOWN, source: 'terrain', renewable: true };
@@ -387,6 +425,43 @@ export function createPointService(
       compute(at, r.zoom);
     });
 
+    // The state in the sun's direction while the horizon of the resting crosshair is computed.
+    effect(() => {
+      const r = rest.value;
+      if (moving.value || r === null || r.source !== 'terrain' || r.horizon.is !== 'pending' || job === null) {
+        cancelGlimpse();
+        return;
+      }
+      // The sun of the resting place, which the state reads there.
+      const s = statedSun.value ?? sunPosition(selection.time.value, r.at);
+      if (isNight(sunUpperEdge(s))) return; // SKY-4: no terrain is read at night
+      const at = r.at;
+      const indices = sunAzimuthIndices(s.azimuth);
+      const covers = (g: { at: LatLon; indices: readonly [number, number] } | null): boolean =>
+        g !== null && samePlace(g.at, at) && g.indices[0] === indices[0] && g.indices[1] === indices[1];
+      if (covers(glimpse.peek()) || covers(glimpseJob)) return;
+      cancelGlimpse();
+      const abort = new AbortController();
+      const mine = { at, indices, abort };
+      glimpseJob = mine;
+      ctx.compute
+        .run(
+          'horizon',
+          { p: at, azimuthIndices: [...indices] },
+          { purpose: 'state', signal: abort.signal, priority: STATE_JOB_PRIORITY, onReport: () => {} },
+        )
+        .then(
+          (h) => {
+            if (glimpseJob !== mine) return;
+            glimpseJob = null;
+            glimpse.value = { at, indices, horizon: h };
+          },
+          () => {
+            if (glimpseJob === mine) glimpseJob = null;
+          },
+        );
+    });
+
     // INFO-2: on the network's return, a horizon that is incomplete or has no ground height is computed again.
     let returned = ctx.connectivity.returned.peek();
     ctx.connectivity.returned.subscribe((n) => {
@@ -437,7 +512,15 @@ export function createPointService(
     if (moving.value) return 'not computed';
     const r = rest.value;
     if (r === null || !samePlace(r.at, p)) return 'not computed';
-    if (r.horizon.is === 'pending') return 'not computed';
+    if (r.horizon.is === 'pending') {
+      // LIGHT-1 in the sun's direction alone, once that is in (see the head of this file).
+      const g = glimpse.value;
+      const indices = sunAzimuthIndices(s.azimuth);
+      if (g === null || !samePlace(g.at, p) || g.indices[0] !== indices[0] || g.indices[1] !== indices[1]) {
+        return 'not computed';
+      }
+      return pointState(t, p, g.horizon, s);
+    }
     return pointState(t, p, r.horizon.is === 'ready' ? r.horizon.value : null, s);
   });
 
