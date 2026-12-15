@@ -1,0 +1,169 @@
+/*
+ * The map screen's floating elements (VIEW-10, VIEW-11, STATE-2, LOOK-1, LOOK-5; D4.11), imported by
+ * `MapScreen.tsx`. Colours only from `tokens.css`; sizes in rem (SITE-6). `MapScreen` sets each slot's box
+ * from `layout.ts`; these rules say how an element fills its slot, and how this package's own elements
+ * look. Rules about other packages' elements are written with :where() where their owners may differ.
+ */
+
+.map-screen {
+  position: absolute;
+  inset: 0;
+}
+
+/* The map fills the window, under the floating elements (VIEW-6); its owner's own rules win. */
+:where(.map-screen > [data-testid="map"]) {
+  position: absolute;
+  inset: 0;
+}
+
+/* The safe area, as the page reads it (VIEW-10): MapScreen measures this box. */
+.chrome-safe {
+  position: absolute;
+  top: env(safe-area-inset-top, 0px);
+  right: env(safe-area-inset-right, 0px);
+  bottom: env(safe-area-inset-bottom, 0px);
+  left: env(safe-area-inset-left, 0px);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* The floating elements lie above the map; only the elements themselves take taps, so the map works
+   everywhere else (STATE-2: the notices block nothing). */
+.chrome {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.chrome-slot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+
+.chrome-slot[hidden],
+.chrome-dock-fill[hidden] {
+  display: none;
+}
+
+/* The panel may scroll a part of itself (INFO-3); where its owner says nothing, the whole scrolls. */
+:where(.chrome-slot[data-fit="scroll"][data-slot="sun-panel"]) > * {
+  overflow-y: auto;
+}
+
+/* The docked panel reaches the bottom edge (VIEW-11); the strip below it covers the system's inset. */
+:where(.chrome-slot[data-docked]) > * {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.chrome-slot > * {
+  margin: 0;
+  pointer-events: auto;
+}
+
+/* Round buttons over the map: Paper with a shadow, so that they stand out from the map. */
+.chrome-slot > .icon-btn {
+  box-shadow: var(--shadow);
+}
+
+/* The debug box gives way line by line: cut to its slot, and it cannot be scrolled (VIEW-11, CFG-4). */
+.chrome-slot[data-fit="clip"] > * {
+  max-height: 100%;
+  overflow: hidden;
+}
+
+/* A card that scrolls (VIEW-11): as tall as its slot at most, its content scrolls inside it. */
+.chrome-slot[data-fit="scroll"] > * {
+  max-height: 100%;
+}
+
+.chrome-slot[data-fit="scroll"]:not([data-slot="sun-panel"]) > * {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.chrome-dock-fill {
+  position: absolute;
+  background: var(--c-paper);
+}
+
+/* --- this package's cards ------------------------------------------------------------------------- */
+
+.chrome-card {
+  display: block;
+  width: 100%;
+  padding: 0.75rem;
+  overflow-wrap: break-word;
+}
+
+/* STATE-2: plain text on Paper, Ink at more than 7:1; not the red of an error. */
+.chrome-notice {
+  font-size: var(--text-body);
+  color: var(--c-ink);
+}
+
+.first-run-hint {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.first-run-hint-text {
+  margin: 0;
+  font-size: var(--text-body);
+}
+
+.first-run-hint-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.attribution-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: var(--text-small);
+  color: var(--c-slate);
+}
+
+.attribution-lines p {
+  margin: 0;
+}
+
+.attribution-lines .link {
+  color: var(--c-slate);
+}
+
+/* --- the search pill ------------------------------------------------------------------------------ */
+
+/* As wide as its slot; the coordinates wrap at their spaces where it is narrow, and are never cut. */
+.search-pill {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: var(--target);
+  margin: 0;
+  padding: 0.5rem 1rem 0.5rem 0.75rem;
+  border: 0;
+  border-radius: calc(var(--target) / 2);
+  background: var(--c-paper);
+  color: var(--c-ink);
+  box-shadow: var(--shadow);
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.search-pill-text {
+  min-width: 0;
+  font-size: var(--text-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.search-pill-part {
+  white-space: nowrap;
+}

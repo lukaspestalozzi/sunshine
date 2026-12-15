@@ -1,5 +1,5 @@
-// The Settings button beside the search pill (VIEW-2, VIEW-10; D4.11). A stub of package 04;
-// package 25 writes it.
+// The Settings button beside the search pill (VIEW-2, VIEW-10; D4.11): it opens `Settings`. A round icon
+// button with the fixed accessible name `Settings` (LOOK-5) and a touch target of 48 × 48 pt.
 
 import type { JSX } from 'preact';
 import { useApp } from '../look/context.ts';
