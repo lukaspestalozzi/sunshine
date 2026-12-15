@@ -203,12 +203,17 @@ a scenario that ran once and passed is written as `passed`.
 
 **Shards.** `tests/weights.json` holds durations in ms as
 `{ "<capability>": { "<scenario name>": 4200 } }`; a scenario without one counts as the median.
-The scenarios that need Firefox or WebKit are in shard 1.
+The scenarios that need Firefox or WebKit are in shard 1. The weights are the medians of measured
+full runs (`pnpm --dir web test:scenarios` on 4 cores); `node web/scripts/shards.mjs --shards 6`
+prints the six shards' sums.
 
 **Browsers that only CI installs.** Where Firefox or WebKit is not installed, the two scenarios
 that name them fail with `browser not installed`; they are never skipped. Outside CI,
 `scripts/verify-report.mjs` lets a complete report pass whose only failures are exactly these,
-and prints a `[NOTE]` that names them. In CI nothing is tolerated.
+and prints a `[NOTE]` that names them. In CI nothing is tolerated. `pnpm --dir web test:scenarios`
+itself exits 1 on them, so `pnpm --dir web test` stops there and leaves out `test:timing` on such a
+machine (run it alone); in `./scripts/verify-local.sh` the scenario step passes with a `[NOTE]`
+when these are its only failures, and the report check of its last web step decides.
 
 ## The boundary check
 
