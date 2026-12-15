@@ -12,6 +12,7 @@ the same commit.
 | [`spec/testdata/SETS.md`](../spec/testdata/SETS.md) | The tile sets of the test data. |
 | [`spec/notes.md`](../spec/notes.md) | Notes from earlier runs; they bind nothing. |
 | [`openspec/STEPS.md`](../openspec/STEPS.md) | The step vocabulary and the scenario format (QA-1). |
+| [`implementation-overview.md`](implementation-overview.md) | The parts of each implementation and where they are, the website's stack, module map and seam, and the decisions a user could notice (GEN-3). |
 | [`manual-checks.md`](manual-checks.md) | The manual checks that the product owner runs on a device (QA-7). Generated from the specs. |
 | [`test-report.md`](test-report.md) | The test report: how to read it, its format, the merge of partial reports, the report check, and what each platform does to produce and check its report (QA-3). |
 | [`trust-critical-files.md`](trust-critical-files.md) | The files that the product owner reviews, and how the list is kept (QA-8). |
@@ -25,7 +26,8 @@ the same commit.
 | [`../openspec/config.yaml`](../openspec/config.yaml) | The project context and rules for every OpenSpec artifact. |
 | [`../tools/spec/README.md`](../tools/spec/README.md) | The spec tooling: lint, rule check, generator of the runnable scenarios, scenario check, list of manual checks, listing. |
 | [`../tools/checks/README.md`](../tools/checks/README.md) | The shared checks: report check and merge, the lock (QA-5), the check and the listing of the trust-critical files. |
-| [`../web/README.md`](../web/README.md) | The website: how to install, build, run and test it (DX-1), its seam, its boundary check and its fake platform for unit tests. |
+| [`../web/README.md`](../web/README.md) | The website: how to install, build, run and test it (DX-1), its published site on GitHub Pages (DX-6), its scenario harness, its seam, its boundary check and its fake platform for unit tests. |
+| [`../web/tests/cases/README.md`](../web/tests/cases/README.md) | The website's case runner (QA-4): its command, what fails a case, how a case kind is written. |
 
 ## The generation
 
@@ -33,12 +35,14 @@ the same commit.
 |----------|------|
 | [`generation/progress.md`](generation/progress.md) | The progress record: done, in progress, next (GEN-13). |
 | [`generation/helper-rules.md`](generation/helper-rules.md) | The rules for helper agents. |
+| [`generation/findings.md`](generation/findings.md) | The gaps, readings and missing steps that the helpers delivered; the checkers' findings are in [`generation/checks/`](generation/checks/). |
 | [`generation/openspec-2.4.1-validation.md`](generation/openspec-2.4.1-validation.md) | What strict validation checks in OpenSpec 2.4.1, against `openspec/STEPS.md` 2.8. |
 
 ## Still to be written
 
-Each generation writes these as its work needs them (GEN-10): `implementation-overview.md`, how
-to build, install, run and test the Android and the iOS app (the website's is `web/README.md`),
-and the generation's report under `generation/`. Each platform's generation adds its paths to
+Each generation writes these as its work needs them (GEN-10): how to build, install, run and test
+the Android and the iOS app (the website's is `web/README.md`), their parts in
+`implementation-overview.md`, and the generation's report under `generation/`
+(`generation/web-report.md` for the website). Each platform's generation adds its paths to
 `trust-critical-files.md` and, where its report differs in more than its paths, its part to
 `test-report.md`.
