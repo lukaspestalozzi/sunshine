@@ -149,6 +149,9 @@ jobs:
       - name: Run the scenarios of the shard
         if: ${{ !cancelled() }}
         run: pnpm --dir web test:scenarios --shard ${{ matrix.shard }}/6
+      - name: The runnable copies that ran are the specs' scenarios (QA-1)
+        if: ${{ matrix.shard == 1 && !cancelled() }}
+        run: node tools/spec/scenario-check.mjs --platform web --dir web/tests/.features
       - name: Upload the report part
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

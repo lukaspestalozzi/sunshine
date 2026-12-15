@@ -20,6 +20,8 @@
 #   - pnpm --dir web test:selftest            - the self-test of the scenario harness (CI job `web-scenarios`)
 #   - pnpm --dir web test:scenarios           - every scenario, as one shard (CI job `web-scenarios`);
 #                                               about 40 min on 4 cores
+#   - node tools/spec/scenario-check.mjs --platform web --dir web/tests/.features - the copies
+#                                               that ran are the specs' scenarios (QA-1; CI job `web-scenarios`, shard 1)
 #   - pnpm --dir web test:timing              - the timing scenarios (CI job `web-timing`)
 #   - node tools/checks/merge-reports.mjs     - the three parts as one report (CI job `report-web`)
 #   - node web/scripts/verify-report.mjs      - the report check on it (CI job `report-web`); the
@@ -86,6 +88,7 @@ STEPS=(
 PR_STEPS=(
     "pnpm --dir web test:selftest"
     "pnpm --dir web test:scenarios"
+    "node tools/spec/scenario-check.mjs --platform web --dir web/tests/.features"
     "pnpm --dir web test:timing"
     "node tools/checks/merge-reports.mjs --out web/reports/web-test-report.json web/reports/cases.json web/reports/shard-1.json web/reports/timing.json"
     "node web/scripts/verify-report.mjs"
