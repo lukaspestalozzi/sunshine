@@ -1423,8 +1423,10 @@ names those that touch it. Gaps found while designing:
    The website keeps raw and decoded tiles in memory while the page lives.
 6. **The slowed notice** shows while a request has been held back by a 10 s or 60 min window of
    NETW-4 for 2 s or longer; the concurrency limits and a server's pause do not show it.
-7. **A server's pause on the web.** A 429 pauses the server for 5 s. `Retry-After` of a
-   cross-origin answer is not readable, so a 503 never pauses (NETW-9 "Web").
+7. **A server's pause on the web.** A 429 or a 503 with a `Retry-After` that the page can read
+   pauses the server until the time it gives; a 429 without one pauses it for 5 s, a 503 without
+   one does not pause it. The `Retry-After` of a cross-origin answer is readable only where the
+   server exposes it, so on the web it mostly counts as absent (NETW-9 "Web").
 8. **Text size.** SITE-6's "browser's font size" is tested with the browser's font size setting
    (`Page.setFontSizes`), its "zoom" as a window of half the size at 2 pixels per pt.
 9. **Location switched off** (step 25) reaches a website only as `POSITION_UNAVAILABLE`.
