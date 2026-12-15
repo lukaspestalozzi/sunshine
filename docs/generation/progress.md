@@ -38,12 +38,11 @@ A new context resumes from this file (GEN-13). The orchestrator updates it with 
   Chromium only) and run in CI; reported in the generation report.
 
 ## Website packages merged
-
-(none yet)
+- Wave 1: 01 toolchain-seam (the web project, Platform with both clocks, the hook, the stub page, CI job web-checks). Gate passed: verify-local 12 of 12.
 
 ## In progress
 
-- Wave 1: package 01 `toolchain-seam`.
+- Wave 2: packages 02 scenario-harness, 03 case-runner, 04 app-skeleton.
 
 ## Next
 
