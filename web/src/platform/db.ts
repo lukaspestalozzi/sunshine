@@ -139,5 +139,33 @@ function wrap(busy: Busy, host: DbHost, db: IDBDatabase): Db {
         request.onsuccess = () => result(request.result);
       });
     },
+    all<T>(store: string): Promise<T[]> {
+      return inTransaction<T[]>('all', [store], 'readonly', [], (tx, result) => {
+        const request = tx.objectStore(store).getAll();
+        request.onsuccess = () => result(request.result as T[]);
+      });
+    },
+    trim(store: string, index: string, keep: number): Promise<string[] | null> {
+      return inTransaction<string[] | null>('trim', [store], 'readwrite', null, (tx, result) => {
+        const s = tx.objectStore(store);
+        const removed: string[] = [];
+        result(removed);
+        const counting = s.count();
+        counting.onsuccess = () => {
+          let excess = counting.result - Math.max(0, keep);
+          if (excess <= 0) return;
+          // The index's order: the oldest first; records with the same key by their primary key.
+          const request = s.index(index).openCursor();
+          request.onsuccess = () => {
+            const cursor = request.result;
+            if (!cursor) return;
+            removed.push(String(cursor.primaryKey));
+            cursor.delete();
+            excess--;
+            if (excess > 0) cursor.continue();
+          };
+        };
+      });
+    },
   };
 }
