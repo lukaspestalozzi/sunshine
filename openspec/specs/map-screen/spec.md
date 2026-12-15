@@ -153,6 +153,18 @@ While a map tile loads, an enlarged tile of a lower zoom MAY stand in. A map til
 - THEN the pixel at 60 pt left of the crosshair is #E1E6EB
 - AND the pixel at 60 pt right of the crosshair is #E1E6EB
 
+#### Scenario: A map tile whose request fails stays blank in Fog, also where a tile of a lower zoom is loaded
+@android @ios @web
+- GIVEN every map tile of zoom 14 fails with a network error
+- AND the sun at the crosshair is at the azimuth 180° and the geometric elevation 20°
+- AND the first-run hint has been dismissed
+- AND the app is launched showing Interlaken at map zoom 12
+- THEN the map shows no pixel of the colour #E1E6EB
+- WHEN the user pinches the map to zoom in by 1 level
+- THEN the map zoom is 13
+- AND the pixel at 60 pt left of the crosshair is #E1E6EB
+- AND the pixel at 60 pt right of the crosshair is #E1E6EB
+
 ### Requirement: VIEW-6 Map – without network
 Everything that needs no network MUST keep working without it.
 
@@ -438,7 +450,8 @@ The setting `Start at` MUST choose the view at launch. `Last view` (default): th
 @android @ios
 - GIVEN the app is launched showing Interlaken at map zoom 12
 - AND the user pans the map to Lauterbrunnen
-- WHEN the app is closed
+- WHEN the app goes to the background
+- AND the app is closed
 - AND the app is updated to a newer version
 - AND the app is launched
 - THEN the map centre is Lauterbrunnen
@@ -503,7 +516,8 @@ The setting `Start at` MUST choose the view at launch. `Last view` (default): th
 - WHEN the device reports the position Lauterbrunnen
 - THEN the map centre is Lauterbrunnen
 - AND the map zoom is 14
-- WHEN the device reports the position Grindelwald
+- WHEN 2 s pass
+- AND the device reports the position Grindelwald
 - THEN the map centre is Lauterbrunnen
 - AND the map zoom is 14
 
