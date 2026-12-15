@@ -175,7 +175,11 @@ test('ctx.terrainOver gives a terrain of the app over tiles that the kind suppli
 });
 
 test('without a terrain class in the app, ctx.terrain says so', () => {
-  assert.throws(() => createContext(real).terrain(['T-ELE']), /the app has no calculation named TileTerrain/);
+  const { TileTerrain: _absent, ...withoutTerrain } = real as Record<string, unknown>;
+  assert.throws(
+    () => createContext(withoutTerrain as typeof real).terrain(['T-ELE']),
+    /the app has no calculation named TileTerrain/,
+  );
   assert.throws(
     () => createContext({ ...real, TileTerrain: 3 }).terrain(['T-ELE']),
     /the app has no class TileTerrain/,
