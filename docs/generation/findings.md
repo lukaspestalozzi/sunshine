@@ -115,3 +115,50 @@ w1 (PRIN, STATE, LOOK), w2 (EARTH, TERR, SKY, LIGHT, CLOCK), w4 (INFO), w7 (REG,
 w9 (SRC, NETW) were stopped before their delivery. Their drafts passed the lint, the strict
 validation and the rule check (one lint finding in NETW-9, `2 min` written for an instant, corrected
 to `120 s`). Their gaps, missing steps and uncovered sentences are collected by the checkers.
+
+## Checkers (wave C, 2026-12-15)
+
+Each checker's full findings are in `docs/generation/checks/c<n>.md`: its changes, doubtful
+scenarios, uncovered sentences, missing steps and gaps with line numbers. After the checks the specs
+hold 340 requirements and 1399 scenarios. The points that most affect a build or the spec:
+
+- BUDGET-4 offline horizon ratio proves nothing with nothing stored (TERR-5: no horizon); a scenario
+  with HTTP 500 and known ground was added (c8).
+- BUDGET-1/BUDGET-5 against TERR-4: at zoom 11 at least 98 zoom-14 tiles lie under the reference
+  view; the 70-tile limit is read as holding at zoom 12 only (c8).
+- NETW-4's website limit of 400 elevation requests per 10 s against horizons on synthetic terrain
+  (207 tiles at Interlaken by the box rule of SETS.md): scenarios got a stated horizon or a wait (c4).
+- Two positions at the same instant of S give one taken position (POS-5); STEPS 7.6 does not warn (c3).
+- VIEW-2 on Android: one system back leaves `Search` although the keyboard is shown (c3).
+- VIEW-6 against NETW-8: a failed map tile waiting for its retry is Fog, no stand-in (c3).
+- FIND-7: "largest zoom at which it fits" is read as a fractional zoom without padding (c6).
+- FIND-6: the `°` of the app's own `Decimal` text is recognised (c6).
+- PRIN-5/PRIVACY-2: the rounded search bias after centring on the position is not "the position" (c1, c7).
+- LOOK-1/LOOK-5: destructive red as text or fill, which text is Slate, which control is primary: open (c1).
+- LOOK-4's 300 ms against INFO-5's tape fling (c1).
+- REG-4 does not define a region's elevation tiles exactly; REG-3's ±2 % cannot be checked for them (c7).
+- Android's notification permission has no default and no Given step (STEPS 4.1, step 257) (c7, c10).
+- Synthetic suns where the real sun never stands could fail a correct implementation (TERR-4 allows
+  a method that keeps no horizon there); five scenarios corrected; STEPS step 202 does not state it (c2).
+- EARTH-2's limit literal sits 6.6e-12° below atan(sinh π) while step 247 compares exactly (c2).
+- A tile request answered 429 has failed and is not resent when the pause ends (reading, c9).
+- LIGHT-2 against SKY-4 for the polar-night headline; `T-INT` headline scenarios cannot allow
+  LIGHT-3's short periods (c4).
+
+## Shared checks (`tools/checks/`)
+
+- QA-5 is silent on other files under `spec/`: the lock fails on them, on loose files in
+  `spec/extra-cases/` and on a new extra case with an approved name.
+- A moved STEPS.md line counts as changed: the base's lines must be a subsequence of HEAD's.
+- QA-3: a retried test fails the report check; the report must be of HEAD.
+- QA-8 "agents' settings": `.claude/**` without the generated skills; `CLAUDE.md` is not listed.
+- Defect of `tools/spec`, open: `caseNames` lets an extra case replace an approved one of the same
+  name (the lock refuses such a case).
+
+## GEN-7 incident
+
+The session's clone held a stale local `main` at `e38178f` (the commit of `v2-final`). The helper
+that built the lock ran it once against that ref before noticing; the run printed about 45 lines of
+the old `openspec/STEPS.md` and some old scenario and file names. The helper reports that it used
+none of it. The local ref was then moved to `origin/main` (`39c980c`). To report to the product
+owner (GEN-7).

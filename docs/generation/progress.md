@@ -24,14 +24,20 @@ A new context resumes from this file (GEN-13). The orchestrator updates it with 
   check pass. Five writers were cut off by the usage limit; their drafts were merged as they were.
   Gaps and missing steps so far: `docs/generation/findings.md`.
 
+- Wave C merged (2026-12-15): ten checkers checked every capability (findings in
+  `docs/generation/checks/`); the specs hold 340 requirements and 1399 scenarios. The shared checks
+  are in `tools/checks/` (report check, report merge, lock, trust list; 231 tests, with the harness
+  proofs in `tools/checks/test/harness-proof.test.mjs`); CI has the jobs `specs`, `lock` and
+  `review-list`. GEN-13 point 1 is done; of point 2 the shared part is done.
+
 ## In progress
 
-- Wave C: checkers c1 to c10 (worktrees `/home/user/wt/c<n>`, branches `helper/c<n>`), each checks
-  the files of another writer; `helper/checks` builds the report check, the lock and the
-  trust-critical listing in `tools/checks/`.
+- The website, step 1: the architect writes the OpenSpec change `web-app` (design, modules,
+  interfaces, work packages) in worktree `/home/user/wt/web-arch`, branch `helper/web-arch`.
 
 ## Next
 
-- Harness proof on the website (GEN-13 point 2): case runner, report writer, step definitions
-  against a stub; then the website's implementation as OpenSpec changes; then Android on
-  `claude/android-generation`.
+- Website harness (case runner, report parts, runnable scenarios, step definitions against a stub)
+  and its proof (GEN-13 point 2); then the website's features in parallel work packages; the fix
+  loop until every web scenario and case passes; fresh review; documents; report; pull request.
+- Then Android on `claude/android-generation`, stacked on the website's branch.
