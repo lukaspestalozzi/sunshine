@@ -48,10 +48,10 @@ is `shared`, `web`, `android` or `ios`. The kinds `Step definitions`, `Case runn
 
 | Paths | Kind | Platform |
 | --- | --- | --- |
-| added by the platform's generation | Step definitions, and the harness code they use (the simulated world of `openspec/STEPS.md` section 4 and 5) | web |
-| added by the platform's generation | Case runner, with its comparison of values (QA-4) | web |
-| added by the platform's generation | Report writer: the code that writes the test report (`docs/test-report.md`) | web |
-| added by the platform's generation | Test configuration: what decides which tests run, in which shards, with which retries and time limits, and the platform's own check scripts | web |
+| `web/tests/**`, `web/src/platform/**`, `web/src/testhook/**` | Step definitions, and the harness code they use (the simulated world of `openspec/STEPS.md` section 4 and 5): everything under `web/tests/`, the seam with its simulated clock and its fake platform, and the hook that the harness reads | web |
+| `web/tests/**` | Case runner, with its comparison of values (QA-4): under `web/tests/cases/` | web |
+| `web/tests/**` | Report writer: the code that writes the test report (`docs/test-report.md`), under `web/tests/` | web |
+| `web/scripts/**`, `web/package.json`, `web/pnpm-lock.yaml`, `web/tsconfig.json`, `web/biome.json`, `web/vite.config.ts`, `web/vite.stub.config.ts` | Test configuration: what decides which tests run, in which shards, with which retries and time limits, and the platform's own check scripts (the boundary check among them), with the files that pin the website's tools and configure its lint, type check and builds | web |
 | added by the platform's generation | Step definitions, and the harness code they use, for the JVM and for the emulator (`openspec/STEPS.md` 4.8) | android |
 | added by the platform's generation | Case runner, with its comparison of values (QA-4) | android |
 | added by the platform's generation | Report writer: the code that writes the test report | android |
