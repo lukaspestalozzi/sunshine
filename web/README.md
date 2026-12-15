@@ -6,7 +6,10 @@ own; the repository root holds the shared tools. The decisions behind it are in
 
 ## Prerequisites
 
-- Node 22.20 or newer and pnpm 10.28.0 (`packageManager` in `package.json` says so).
+- Node 22.23.5, as `.node-version` at the repository root pins it: CI installs that version and
+  `./scripts/verify-local.sh` refuses another (GEN-9). The tools run on Node 22.20 or newer
+  (`engines` in `package.json`).
+- pnpm 10.28.0 (`packageManager` in `package.json` says so).
 - The root tools, once, from the repository root: `pnpm install --frozen-lockfile`.
 
 ## One command each (DX-1)
@@ -38,6 +41,104 @@ Once, in the repository's settings, the product owner sets **Settings > Pages > 
 deployment > Source** to **GitHub Actions**. Until then the deployment step fails. The job uses
 the environment `github-pages`, which GitHub creates with that setting; its deployment branch
 rule must let `main` deploy (the default).
+
+## The manual checks (QA-7)
+
+[`docs/manual-checks.md`](../docs/manual-checks.md) lists every manual check, generated from the
+specs; 37 of the 50 name the web. The product owner runs them on the devices of BUDGET-1; CI runs
+none of them. This is how to run them for the website.
+
+**The build.** Always the production build, never `pnpm --dir web dev` (a development server:
+neither bundled nor minified). Either the published site of `main` (above), or the build of the
+commit under review: `pnpm --dir web build && pnpm --dir web preview`, then
+`http://localhost:4173/` (the artifact `web-dist` of that commit's CI run is the same files:
+unpacked into `web/dist/`, `preview` serves it). The phone opens the published site, or the
+laptop's preview through Chrome's port forwarding (`chrome://inspect` > **Port forwarding**,
+`4173` to `localhost:4173`), so that the page has a secure origin, which the location and the
+wake lock need.
+
+**The devices and the view (BUDGET-1).** The laptop has 4 cores; each check of the laptop runs in
+a current Chromium-based browser and in Safari. The phone is a mid-range Android phone with 8
+cores, released in the last 3 years, in its Chrome (BUDGET-7). The map view is 400 × 850 pt,
+portrait: on the laptop, the page at 400 × 850 CSS px (Chromium: DevTools' device toolbar,
+**Responsive**, 400 × 850; Safari: **Develop > Enter Responsive Design Mode**); in a view within
+±15 % of 340 000 pt² the budgets of work over the view scale with its area. The places are
+Lauterbrunnen, `46.5935, 7.9091`, and Interlaken, `46.6863, 7.8632`: type them into `Search`;
+the map then stands at zoom 13 or more (FIND-7), and `-` on the focused map steps one zoom down to
+12 or 11. The `Day state` debug line `Area and zoom` shows the zoom. The dates are 2025-12-21 and
+2025-06-21 in the zone Europe/Zurich: the site takes the browser's zone, so a laptop elsewhere
+sets it in Chromium's DevTools (**More tools > Sensors > Location**, `Timezone ID`
+`Europe/Zurich`) or in the system's settings for Safari. The resolution is `Normal` unless a
+check names another: `Settings` > `Calculation` > `Shade resolution`.
+
+**The debug timings (CFG-4).** `Settings` > `Debug` has the switches `Timings`, `Tiles`,
+`Day state` and `Agreement check`, in every build, the published one included. While one is on,
+the map screen shows the debug box with that group's lines, each the latest value since the page
+was loaded: in `Timings`, `Horizon` (with the part spent on tiles), `Sun periods`, `Overlay` and
+`Whole day` (decision 15 of `docs/implementation-overview.md`).
+
+**The timing records.** The website writes no timing records of its own beyond the debug box
+(decision 36 of `docs/implementation-overview.md`). The timing records that the checks read are
+the browser's own performance recording:
+
+- Chromium: DevTools > **Performance**, with **Screenshots** on: record, act, stop. The recording
+  holds each input event, each task of the page and of its workers with its duration and its
+  calls, and each frame with its screenshot. The built files carry source maps (`sourcemap: true`
+  in `vite.config.ts`), so the calls are named as in `src/` (`sunPosition`, `sunEvents`,
+  `sunPeriods`, ...).
+- Safari: Web Inspector > **Timelines**, with `JavaScript & Events`, `Rendering Frames` and
+  `Screenshots`.
+- The phone: its Chrome, recorded from the laptop's DevTools through `chrome://inspect` (USB
+  debugging on).
+
+A time "from a change until it is shown" runs from the input event (a pointer, click or key
+event) to the first frame whose screenshot shows the result; the duration of a computation (the
+sun's position, events and day length) is its task's or its call's time in the recording; the
+frames of BUDGET-3 are the frames track, and a gap of more than 100 ms between two frames fails
+it. Each check takes the median of three runs, as it says.
+
+**20 000 saved places**, for the check "saved places match a changed text within 50 ms": open the
+site once, open the console of its tab (Chrome asks to type `allow pasting` before the first
+paste), run the script below, then load the page again: the site reads its saved places once per
+page load. It writes 20 000 places into the site's own database in the format of
+`src/data/places-format.ts`: 100 names (`Alpbach`, `Berghorn`, ...) with 200 places each, so that
+`alp`, `ber` or `hor` starts a word of some of them; then change, for example, `ber` to `berg`.
+`Settings` > `Clear saved places` removes them again.
+
+```js
+await new Promise((resolve, reject) => {
+  const open = indexedDB.open('sunshine', 1); // the site's database (src/data/places-format.ts)
+  open.onupgradeneeded = () => {
+    const places = open.result.createObjectStore('places', { keyPath: 'id' });
+    places.createIndex('words', 'words', { multiEntry: true });
+    places.createIndex('savedAt', 'savedAt');
+    open.result.createObjectStore('answers', { keyPath: 'key' }).createIndex('receivedAt', 'receivedAt');
+  };
+  open.onerror = () => reject(open.error);
+  open.onsuccess = () => {
+    const tx = open.result.transaction('places', 'readwrite');
+    const start = ['Alp', 'Berg', 'Chalm', 'Dorf', 'Egg', 'Fluh', 'Grat', 'Horn', 'Joch', 'Kulm'];
+    const end = ['bach', 'boden', 'matt', 'see', 'stock', 'wald', 'weid', 'egg', 'alp', 'horn'];
+    for (let i = 0; i < 20000; i++) {
+      const word = start[i % 10] + end[Math.floor(i / 10) % 10]; // 100 names, 200 places each
+      tx.objectStore('places').put({
+        id: `N${9100000000 + i}`,
+        title: `${word} ${i + 1}`,
+        line: '',
+        position: { lat: 46.5 + (i % 100) / 500, lon: 7.8 + Math.floor(i / 100) / 1000 },
+        extent: null,
+        savedAt: Date.now() - (20000 - i) * 1000,
+        words: [word.toLowerCase(), String(i + 1)],
+      });
+    }
+    tx.oncomplete = () => {
+      open.result.close();
+      resolve();
+    };
+    tx.onerror = () => reject(tx.error);
+  };
+});
+```
 
 ## The other commands
 
@@ -75,6 +176,29 @@ The case runner, its kinds and what fails a case are in `tests/cases/README.md`.
 | `pnpm --dir web test:timing`                            | The timing scenarios, one after another; writes `reports/timing.json`.                            |
 | `node web/scripts/shards.mjs --shards 6`                | Prints how many scenarios and how much weight each shard holds.                                   |
 | `node web/scripts/verify-report.mjs`                    | The report check on `reports/web-test-report.json`, as the local check ends (see below).          |
+
+**The same on CI (DX-2).** The job `web-targeted` of `.github/workflows/ci.yml` runs one of
+these on GitHub, by hand, on any branch: **Actions > CI > Run workflow**, or
+
+```sh
+gh workflow run ci.yml --ref <branch> -f select=rule -f value=VIEW-11
+```
+
+| `select`           | `value`                                       | Runs                                          |
+| ------------------ | --------------------------------------------- | --------------------------------------------- |
+| `rule`             | a rule id, `VIEW-11`                          | `test:scenarios --rule <value>`               |
+| `name`             | a scenario's exact name                       | `test:scenarios --name <value>`               |
+| `capability`       | a capability, `map-screen`                    | `test:scenarios --capability <value>`         |
+| `case`             | a case's id, its folder name, `ref-60`        | `test:cases --case <value>`                   |
+| `failed-scenarios` | the id of an earlier run of the workflow `CI` | `test:scenarios --failed` on that run's parts |
+| `failed-cases`     | the id of an earlier run of the workflow `CI` | `test:cases --failed` on that run's parts     |
+
+A run's id is the number in its address (`.../actions/runs/<id>`). For the two `failed-` choices
+the job first downloads the report parts (`web-report-part-*`) of that run into `reports/`; with
+no scenario that failed there, `test:scenarios --failed` stops with exit 2 and says so. A
+targeted run runs only this job, with the same pinned tools and browsers as the other jobs, and
+uploads its report part (`web-report-part-targeted`, not complete and not checked) and the
+screenshots and traces of its failed scenarios (`web-test-results-targeted`).
 
 `--workers <n>` sets Playwright's workers; what follows `--` goes to Playwright Test, for example
 `-- --headed`. A run builds the website (or the stub page) first when the build is missing or

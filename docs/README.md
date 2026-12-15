@@ -13,7 +13,7 @@ the same commit.
 | [`spec/notes.md`](../spec/notes.md) | Notes from earlier runs; they bind nothing. |
 | [`openspec/STEPS.md`](../openspec/STEPS.md) | The step vocabulary and the scenario format (QA-1). |
 | [`implementation-overview.md`](implementation-overview.md) | The parts of each implementation and where they are, the website's stack, module map and seam, and the decisions a user could notice (GEN-3). |
-| [`manual-checks.md`](manual-checks.md) | The manual checks that the product owner runs on a device (QA-7). Generated from the specs. |
+| [`manual-checks.md`](manual-checks.md) | The manual checks that the product owner runs on a device (QA-7). Generated from the specs. How to run the website's: [`../web/README.md`](../web/README.md), "The manual checks". |
 | [`test-report.md`](test-report.md) | The test report: how to read it, its format, the merge of partial reports, the report check, and what each platform does to produce and check its report (QA-3). |
 | [`trust-critical-files.md`](trust-critical-files.md) | The files that the product owner reviews, and how the list is kept (QA-8). |
 
@@ -26,7 +26,7 @@ the same commit.
 | [`../openspec/config.yaml`](../openspec/config.yaml) | The project context and rules for every OpenSpec artifact. |
 | [`../tools/spec/README.md`](../tools/spec/README.md) | The spec tooling: lint, rule check, generator of the runnable scenarios, scenario check, list of manual checks, listing. |
 | [`../tools/checks/README.md`](../tools/checks/README.md) | The shared checks: report check and merge, the lock (QA-5), the check and the listing of the trust-critical files. |
-| [`../web/README.md`](../web/README.md) | The website: how to install, build, run and test it (DX-1), its published site on GitHub Pages (DX-6), its scenario harness, its seam, its boundary check and its fake platform for unit tests. |
+| [`../web/README.md`](../web/README.md) | The website: how to install, build, run and test it (DX-1), its targeted runs locally and on CI (DX-2), its published site on GitHub Pages (DX-6), how to run its manual checks (QA-7: build, devices, debug timings, timing records), its scenario harness, its seam, its boundary check and its fake platform for unit tests. |
 | [`../web/tests/cases/README.md`](../web/tests/cases/README.md) | The website's case runner (QA-4): its command, what fails a case, how a case kind is written. |
 
 ## The generation

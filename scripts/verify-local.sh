@@ -44,10 +44,11 @@
 # BASE_REF must be the base branch as the remote has it now (git fetch origin main): the lock and
 # the listing compare HEAD with its merge base with that commit.
 #
-# Requirements: Node 22.20 or newer and pnpm, then `pnpm install --frozen-lockfile` in the
-# repository root. The OpenSpec CLI is taken from node_modules/.bin; its version must be the one
-# pnpm-lock.yaml records, which is what CI installs. The website's tools are installed by step 8
-# from web/pnpm-lock.yaml.
+# Requirements: Node in the version of .node-version, which CI installs (the tools run on Node
+# 22.20 or newer, but the local check runs on CI's Node, so this script refuses another), and
+# pnpm, then `pnpm install --frozen-lockfile` in the repository root. The OpenSpec CLI is taken
+# from node_modules/.bin; its version must be the one pnpm-lock.yaml records, which is what CI
+# installs. The website's tools are installed by step 8 from web/pnpm-lock.yaml.
 #
 # Adding a step: one line in STEPS below (and in QUICK_STEPS if it belongs to the quick check),
 # or in PR_STEPS for a job that CI runs for pull requests only, in the same commit as its CI job.
@@ -58,6 +59,9 @@ cd "$PROJECT_DIR"
 
 # The file that pins the OpenSpec version. CI installs that version, so this script refuses another.
 PIN_FILE="pnpm-lock.yaml"
+# The file that pins Node (GEN-9). CI installs that version (.github/actions/setup-tools), so this
+# script refuses another.
+NODE_PIN_FILE=".node-version"
 # The root devDependencies come first, as with `pnpm exec` on CI.
 export PATH="$PROJECT_DIR/node_modules/.bin:$PATH"
 
@@ -132,6 +136,19 @@ case "${1:-}" in
         exit 1
         ;;
 esac
+
+# Every step runs Node: it must be the version CI installs, so that both run the same tools (GEN-9).
+NODE_VERSION="$(tr -d '[:space:]' < "$NODE_PIN_FILE" 2> /dev/null || true)"
+if [ -z "$NODE_VERSION" ]; then
+    echo "${RED}[FAIL]${NC} no pinned Node version found in $NODE_PIN_FILE"
+    exit 1
+fi
+installed="$(node --version 2> /dev/null || true)"
+if [ "$installed" != "v$NODE_VERSION" ]; then
+    echo "${RED}[FAIL]${NC} node ${installed:-not found}, CI uses v$NODE_VERSION:" \
+        "install that version (it is pinned in $NODE_PIN_FILE) and put it first on the PATH"
+    exit 1
+fi
 
 # Only where a step runs the OpenSpec CLI: it must be the version CI installs, so that both
 # validate by the same rules.

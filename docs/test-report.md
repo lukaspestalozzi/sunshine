@@ -198,7 +198,7 @@ file. The check has no option that accepts a finding.
    ```yaml
    report-web:
      name: Web test report (QA-3)
-     if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main') }}
+     if: ${{ !cancelled() && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
      needs: [web-cases, web-scenarios, web-timing]
      runs-on: ubuntu-latest
      timeout-minutes: 5

@@ -41,7 +41,7 @@ is `shared`, `web`, `android` or `ios`. The kinds `Step definitions`, `Case runn
 | `tools/spec/**` | Checks (lint, rule check, scenario check, manual checks) and what produces the runnable scenarios (generator, listing), with their tests | shared |
 | `openspec/STEPS.md` | The step vocabulary and the scenario format (QA-1) | shared |
 | `.claude/settings.json`, `.claude/hooks/**` | The agents' settings and session hook | shared |
-| `package.json`, `pnpm-lock.yaml` | The files that pin the root tools (pnpm, Node, the OpenSpec CLI) | shared |
+| `package.json`, `pnpm-lock.yaml`, `.node-version` | The files that pin the root tools (pnpm, Node, the OpenSpec CLI) | shared |
 | `docs/trust-critical-files.md` | This list | shared |
 
 ### Each platform

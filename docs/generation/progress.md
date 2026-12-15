@@ -52,5 +52,10 @@ A new context resumes from this file (GEN-13). The orchestrator updates it with 
 
 ## Next
 
-- Waves 2 to 7 as `openspec/changes/web-app/tasks.md` says, with each wave's gate.
-- Then Android on `claude/android-generation`, stacked on the website's branch.
+- The fixes of the findings R1 to R12 of the fresh-context review (task 7.2), merged into the
+  generation branch.
+- CI three times on one commit of the pull request, all green, to show the suite stable in CI's
+  configuration (GEN-15).
+- The website's generation report, `docs/generation/web-report.md`, linked from `docs/README.md`.
+- The pull request marked ready for review, with CI green.
+- Then the Android generation on `claude/android-generation`, stacked on the website's branch.

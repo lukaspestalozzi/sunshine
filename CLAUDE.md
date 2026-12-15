@@ -89,8 +89,9 @@ question). Useful CLI: `openspec list`, `openspec show <name>`,
 
 ## Checks
 
-- Install the pinned tools once: `pnpm install --frozen-lockfile` (Node 22.20 or newer, pnpm
-  10.28.0 as `packageManager` in `package.json` says).
+- Install the pinned tools once: `pnpm install --frozen-lockfile` (Node 22.23.5 as
+  `.node-version` pins it for CI and the local check, which refuses another; pnpm 10.28.0 as
+  `packageManager` in `package.json` says).
 - `./scripts/verify-local.sh`: every check that CI runs on a push, in CI's order.
   `BASE_REF=origin/main ./scripts/verify-local.sh` also runs what CI runs for a pull request only:
   the lock (QA-5) and the listing of changed trust-critical files and scenarios (QA-8). It must
@@ -107,7 +108,8 @@ question). Useful CLI: `openspec list`, `openspec show <name>`,
   `playwright install` in the generation's container: its browsers are installed.
 - Strict validation alone: `pnpm exec openspec validate --all --strict --no-interactive`.
 - CI runs on every push and pull request. Its file names how to add a job; every job's command
-  is also a step of the verify script.
+  is also a step of the verify script. By hand, its job `web-targeted` runs one rule, scenario,
+  capability or case, or what failed in an earlier run, on GitHub (DX-2, `web/README.md`).
 - The OpenSpec CLI is pinned to 2.4.1 in `package.json` and `pnpm-lock.yaml`
   (`@fission-ai/openspec@2.4.1`). To change it: change both with pnpm, run
   `pnpm exec openspec update` with the global configuration below, and commit what it writes;

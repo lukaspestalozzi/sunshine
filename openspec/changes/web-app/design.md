@@ -1333,8 +1333,11 @@ Jobs added to `.github/workflows/ci.yml` (job id, name, when). Each uses checkou
 | `web-timing` "Web: timing (BUDGET-2)" | pull requests and `main` | setup, `build`, `test:timing` | `web-report-part-timing` (always) |
 | `report-web` "Web test report (QA-3)" | as `docs/test-report.md` section 6 writes it, `needs: [web-cases, web-scenarios, web-timing]` | merge, report check, "Every test passed" | `web-test-report` |
 | `web-pages` "Web: publish main (DX-6)" | push to `main`, `needs: [web-checks, report-web]` | `actions/configure-pages`, `actions/upload-pages-artifact` of `web-dist`, `actions/deploy-pages`; `permissions: { pages: write, id-token: write }`, `environment: github-pages` | the published site |
+| `web-targeted` "Web: targeted run (DX-2)" | `workflow_dispatch` only, the one job of such a run; inputs `select` (`rule`, `name`, `capability`, `case`, `failed-scenarios`, `failed-cases`) and `value`, passed through the environment | `test:scenarios --rule`, `--name` or `--capability`, `test:cases --case`, or `--failed` of either on the parts of the run named (downloaded with `actions: read`); setup and `build` for scenarios | `web-report-part-targeted` and `web-test-results-targeted` (always) |
 
-A push to a branch without a pull request runs `web-checks` and `web-cases` only (DX-4).
+A push to a branch without a pull request runs `web-checks` and `web-cases` only (DX-4). A
+targeted run (`workflow_dispatch`) runs `web-targeted` only; it checks nothing of a push, so it
+has no step in `scripts/verify-local.sh`: its commands are the runners' options of D6.
 
 Steps of `scripts/verify-local.sh`, the same commands in the same order:
 
@@ -1350,8 +1353,9 @@ code on, with the one case of D9 gap 2.
 The one command each of DX-1, documented in `web/README.md`: install
 `pnpm --dir web install --frozen-lockfile && pnpm --dir web run setup`; build
 `pnpm --dir web build`; run `pnpm --dir web dev`; tests `pnpm --dir web test`; every CI check
-`BASE_REF=origin/main ./scripts/verify-local.sh`. Prerequisites: Node 22.20 or newer, pnpm
-10.28.0, and the root `pnpm install --frozen-lockfile`.
+`BASE_REF=origin/main ./scripts/verify-local.sh`. Prerequisites: Node 22.23.5 as `.node-version`
+pins it for CI and the local check (the tools run on 22.20 or newer), pnpm 10.28.0, and the root
+`pnpm install --frozen-lockfile`.
 
 **Pages.** The site is deployed by GitHub Actions (the repository's Pages source is "GitHub
 Actions"), from the artifact that `web-checks` built on `main`: the files that the tests of
@@ -1422,8 +1426,10 @@ names those that touch it. Gaps found while designing:
    The website keeps raw and decoded tiles in memory while the page lives.
 6. **The slowed notice** shows while a request has been held back by a 10 s or 60 min window of
    NETW-4 for 2 s or longer; the concurrency limits and a server's pause do not show it.
-7. **A server's pause on the web.** A 429 pauses the server for 5 s. `Retry-After` of a
-   cross-origin answer is not readable, so a 503 never pauses (NETW-9 "Web").
+7. **A server's pause on the web.** A 429 or a 503 with a `Retry-After` that the page can read
+   pauses the server until the time it gives; a 429 without one pauses it for 5 s, a 503 without
+   one does not pause it. The `Retry-After` of a cross-origin answer is readable only where the
+   server exposes it, so on the web it mostly counts as absent (NETW-9 "Web").
 8. **Text size.** SITE-6's "browser's font size" is tested with the browser's font size setting
    (`Page.setFontSizes`), its "zoom" as a window of half the size at 2 pixels per pt.
 9. **Location switched off** (step 25) reaches a website only as `POSITION_UNAVAILABLE`.
