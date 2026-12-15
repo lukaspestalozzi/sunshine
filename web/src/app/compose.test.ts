@@ -154,8 +154,10 @@ test('the inert services do nothing when they are used', async () => {
   assert.equal(ctx.overlay.on.value, false);
   assert.equal(ctx.location.button.value, 'idle');
   assert.equal(ctx.search.text.value, '');
-  assert.equal(ctx.settings.values.value.coordinates, 'decimal');
-  assert.equal(ctx.settings.kept.value.hintDismissed, false);
+  // The settings store is real since package 22: a change takes effect at once and is saved.
+  assert.equal(ctx.settings.values.value.coordinates, 'lv95');
+  assert.equal(ctx.settings.kept.value.hintDismissed, true);
+  assert.equal(platform.storage.kv.get('sunshine.coordinates'), 'lv95');
   assert.equal(ctx.camera.camera.value.zoom, 10);
   // The network services are real since package 17: renewing or cancelling asks for nothing, and a request
   // that is not needed is dropped unsent.
@@ -177,7 +179,8 @@ test('the inert services do nothing when they are used', async () => {
   );
   await platform.settle();
   assert.deepEqual(platform.net.requests, []);
-  assert.equal(platform.storage.kv.size, 0);
+  // Only the two values that the settings store was given are stored.
+  assert.deepEqual([...platform.storage.kv.keys()].sort(), ['sunshine.coordinates', 'sunshine.hintDismissed']);
 });
 
 test('in use there is no hook', () => {
