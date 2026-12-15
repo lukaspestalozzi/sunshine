@@ -87,7 +87,10 @@ test('the work horizon with its tiles unavailable ends without a horizon; after 
 });
 
 test('the other works are passed on to their modules', async () => {
-  const { works } = setup();
-  await assert.rejects(works.run('periods', view()), /the work periods/);
+  const { p, works } = setup();
+  // The work periods is package 26's (works-periods.ts): the horizon first, then the periods alone.
+  p.net.on(ELEVATION, { bytes: plain(500) });
+  const periods = await works.run('periods', view());
+  assert.ok(periods.ms >= 0 && periods.tilesRead.length >= 1, `${periods.ms} ms, ${periods.tilesRead.length} tiles`);
   await assert.rejects(works.run('overlay', view()), /the work overlay/);
 });

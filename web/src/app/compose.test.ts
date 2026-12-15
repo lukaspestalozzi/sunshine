@@ -135,10 +135,20 @@ test('the inert services hold the defaults of a launch (STATE-3, VIEW-5)', () =>
   assert.deepEqual(ctx.camera.camera.value, { centre: { lat: 46.8182, lon: 8.2275 }, zoom: 10 });
   assert.deepEqual(ctx.point.altitude.value, { is: 'pending' });
   assert.equal(ctx.point.state.value, 'not computed');
-  assert.deepEqual(ctx.point.strip.value, []);
+  // The point service is real since package 26: the strip has the selected day's steps, night or not yet
+  // computed while the horizon of the launch is awaited.
+  assert.deepEqual(
+    ctx.point.strip.value.map((s) => s.start),
+    ctx.selection.steps.value,
+  );
+  assert.ok(ctx.point.strip.value.every((s) => s.state === 'night' || s.state === 'not computed'));
   assert.equal(ctx.connectivity.online.value, true);
   assert.equal(ctx.scheduler.slowed.value, false);
-  assert.deepEqual(ctx.stats.computations, []);
+  // Package 26: the only computation of a launch is the crosshair's horizon (INFO-2).
+  assert.deepEqual(
+    ctx.stats.computations.map((c) => c.kind),
+    ['horizon'],
+  );
 });
 
 test('the inert services do nothing when they are used', async () => {
@@ -195,7 +205,11 @@ test("with the harness's seed the hook reads the services", async () => {
   assert.ok(hook);
   assert.deepEqual(hook.camera(), { centre: { lat: 46.8182, lon: 8.2275 }, zoom: 10, bearing: 0, tilt: 0 });
   assert.deepEqual(hook.frames(0), []);
-  assert.deepEqual(hook.computations(), []);
+  // The point service is real since package 26: the launch starts the crosshair's horizon (INFO-2).
+  assert.deepEqual(
+    hook.computations().map((c) => c.kind),
+    ['horizon'],
+  );
   assert.deepEqual(hook.positions(), { options: null, taken: [] });
   hook.setHorizons([]);
   hook.setSun({ azimuth: 180, elevation: 20 });
@@ -268,7 +282,9 @@ test("the works of the hook are the app's, and each is passed on to its module",
   assert.deepEqual(sun.tilesRead, []);
   assert.deepEqual((await hook.works.run('altitude', view)).tilesRead, ['12/2137/1445']);
   await assert.rejects(hook.works.run('horizon', view), /the job horizon failed: .*without a worker/);
-  for (const work of ['periods', 'overlay', 'fresh-day', 'day-after-pan', 'fresh-day-after-pan'] as const) {
+  // The work periods is package 26's: it computes the horizon first.
+  await assert.rejects(hook.works.run('periods', view), /the job horizon failed: .*without a worker/);
+  for (const work of ['overlay', 'fresh-day', 'day-after-pan', 'fresh-day-after-pan'] as const) {
     await assert.rejects(hook.works.run(work, view), new RegExp(`not implemented: the work ${work}$`), work);
   }
 });
