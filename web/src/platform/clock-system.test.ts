@@ -33,6 +33,41 @@ function host() {
   return h satisfies SystemClockHost;
 }
 
+test('a delay longer than the browser allows waits in parts and fires once at its end', () => {
+  // Browsers run a timer of more than 2^31 - 1 ms at once (the date chip's timer to the new year).
+  const h = host();
+  const clock = createSystemClock(h);
+  const max = 2_147_483_647;
+  let fired = 0;
+  clock.setTimeout(() => fired++, 2 * max + 10);
+  const next = (): { fn: () => void; ms: number } => {
+    assert.equal(h.timers.size, 1);
+    return [...h.timers.values()][0] as { fn: () => void; ms: number };
+  };
+  const run = (t: { fn: () => void }): void => {
+    h.timers.clear();
+    t.fn();
+  };
+  let t = next();
+  assert.equal(t.ms, max);
+  run(t);
+  t = next();
+  assert.equal(t.ms, max);
+  run(t);
+  t = next();
+  assert.equal(t.ms, 10);
+  assert.equal(fired, 0);
+  run(t);
+  assert.equal(fired, 1);
+  assert.equal(h.timers.size, 0);
+  // Cleared between two parts, it does not fire.
+  const other = clock.setTimeout(() => fired++, max + 1);
+  run(next());
+  clock.clearTimeout(other);
+  assert.equal(h.timers.size, 0);
+  assert.equal(fired, 1);
+});
+
 test('now is the device time', () => {
   const h = host();
   const clock = createSystemClock(h);
