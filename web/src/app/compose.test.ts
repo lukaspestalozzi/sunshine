@@ -150,7 +150,9 @@ test('the inert services do nothing when they are used', async () => {
   ctx.settings.set('coordinates', 'lv95');
   ctx.settings.keep('hintDismissed', true);
   ctx.selection.setTime(0);
-  assert.equal(ctx.overlay.on.value, false);
+  // The overlay engine is real since package 27: it is on, and without a map view it computes nothing.
+  assert.equal(ctx.overlay.on.value, true);
+  assert.equal(ctx.overlay.image.value, null);
   assert.equal(ctx.location.button.value, 'idle');
   assert.equal(ctx.search.text.value, '');
   // The settings store is real since package 22: a change takes effect at once and is saved.
@@ -268,8 +270,10 @@ test("the works of the hook are the app's, and each is passed on to its module",
   assert.deepEqual(sun.tilesRead, []);
   assert.deepEqual((await hook.works.run('altitude', view)).tilesRead, ['12/2137/1445']);
   await assert.rejects(hook.works.run('horizon', view), /the job horizon failed: .*without a worker/);
-  for (const work of ['periods', 'overlay', 'fresh-day', 'day-after-pan', 'fresh-day-after-pan'] as const) {
-    await assert.rejects(hook.works.run(work, view), new RegExp(`not implemented: the work ${work}$`), work);
+  await assert.rejects(hook.works.run('periods', view), /not implemented: the work periods$/);
+  // The overlay's works are package 27's: their steps go to the workers, which this platform does not have.
+  for (const work of ['overlay', 'fresh-day', 'day-after-pan', 'fresh-day-after-pan'] as const) {
+    await assert.rejects(hook.works.run(work, view), /the job overlayStep failed: .*without a worker/, work);
   }
 });
 

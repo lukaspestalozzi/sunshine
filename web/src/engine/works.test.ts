@@ -87,7 +87,10 @@ test('the work horizon with its tiles unavailable ends without a horizon; after 
 });
 
 test('the other works are passed on to their modules', async () => {
-  const { works } = setup();
+  const { p, works } = setup();
   await assert.rejects(works.run('periods', view()), /the work periods/);
-  await assert.rejects(works.run('overlay', view()), /the work overlay/);
+  // the overlay's works are works-overlay.ts's (package 27): one step at night reads no tile
+  const night = await works.run('overlay', view(INTERLAKEN, Date.UTC(2025, 11, 21, 1, 0)));
+  assert.deepEqual(night.tilesRead, []);
+  assert.equal(p.net.log.length, 0);
 });
