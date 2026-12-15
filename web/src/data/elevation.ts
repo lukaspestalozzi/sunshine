@@ -1,10 +1,22 @@
-// Raw elevation tiles by need, each requested once (NETW-3, NETW-8, TERR-2; D4.7). A typed stub:
-// package 17 writes it.
-// biome-ignore-all lint/correctness/noUnusedFunctionParameters: a stub names its parameters as D4 does
+// Raw elevation tiles by need, each requested once (NETW-3, NETW-6, NETW-8, TERR-2; D4.7).
+//
+// - A tile that several needs ask for at the same time is requested once (NETW-3); one that is in
+//   memory is not requested at all.
+// - A 404 is "not published" (TERR-2) and is remembered for the page's life: it is an answer, not a
+//   failure. Every other failure (NETW-6) is remembered until `renew()`, which the need's owner calls
+//   when the camera rests at another location or area, and which the store calls itself when the
+//   network returns (NETW-8): a failed tile is never requested again in a loop.
+// - Raw bytes stay in memory, least recently used first out, within a bound (D9 gap 5). Each caller
+//   gets its own copy, so that it may transfer the bytes to a worker.
+// - `cancel(purpose)` withdraws the purpose from every request that waits; a request that nobody needs
+//   any more is dropped unsent by the scheduler (NETW-4, NETW-9). A request in progress goes on: its
+//   answer is kept for the next need.
 
 import type { AppContext } from '../app/context.ts';
 import type { RawTile } from '../core/terrain.ts';
-import type { TileKey } from '../core/types.ts';
+import { type TileKey, tileId } from '../core/types.ts';
+import type { RequestScheduler } from './scheduler.ts';
+import { elevationTileUrl } from './tile-url.ts';
 
 export type Purpose = 'altitude' | 'horizon' | 'overlay';
 
@@ -18,11 +30,124 @@ export interface ElevationStore {
   cancel(purpose: Purpose): void;
 }
 
-/** Inert: no tile is requested; each one asked for has failed. */
-export function createElevationStore(ctx: AppContext): ElevationStore {
+/** The bound of the raw bytes kept in memory. */
+export const ELEVATION_MEMORY_BYTES = 128 * 1024 * 1024;
+
+/** Of the waiting requests, the crosshair's altitude goes first, then its horizon, then the overlay. A tile
+ *  keeps the priority of the need that asked for it first. */
+export const PURPOSE_PRIORITY: Record<Purpose, number> = { altitude: 3, horizon: 2, overlay: 1 };
+
+interface Loading {
+  readonly purposes: Set<Purpose>;
+  readonly result: Promise<RawTile>;
+}
+
+const FAILED: RawTile = { kind: 'failed' };
+const NOT_PUBLISHED: RawTile = { kind: 'not-published' };
+
+export function createElevationStore(ctx: AppContext, opts: { maxBytes?: number } = {}): ElevationStore {
+  const scheduler: RequestScheduler = ctx.scheduler;
+  const maxBytes = opts.maxBytes ?? ELEVATION_MEMORY_BYTES;
+  /** In the order of their last use, the least recent first. */
+  const memory = new Map<string, Uint8Array>();
+  let used = 0;
+  const notPublished = new Set<string>();
+  const failed = new Set<string>();
+  const loading = new Map<string, Loading>();
+
+  const keep = (id: string, bytes: Uint8Array): void => {
+    const old = memory.get(id);
+    if (old) {
+      used -= old.byteLength;
+      memory.delete(id);
+    }
+    if (bytes.byteLength > maxBytes) return;
+    memory.set(id, bytes);
+    used += bytes.byteLength;
+    for (const [oldest, b] of memory) {
+      if (used <= maxBytes) break;
+      memory.delete(oldest);
+      used -= b.byteLength;
+    }
+  };
+
+  const load = (id: string, key: TileKey, purposes: Set<Purpose>): Loading => {
+    let priority = 0;
+    for (const p of purposes) priority = Math.max(priority, PURPOSE_PRIORITY[p]);
+    const ticket = scheduler.request({
+      server: 'elevation',
+      url: elevationTileUrl(key),
+      needed: () => purposes.size > 0,
+      priority,
+    });
+    const entry: Loading = {
+      purposes,
+      result: ticket.outcome.then((o): RawTile | Promise<RawTile> => {
+        loading.delete(id);
+        switch (o.kind) {
+          case 'ok':
+            keep(id, o.bytes);
+            return { kind: 'bytes', bytes: o.bytes };
+          case 'not-published':
+            notPublished.add(id);
+            return NOT_PUBLISHED;
+          case 'failed':
+            failed.add(id);
+            return FAILED;
+          case 'dropped':
+            // A need that joined after the request was dropped asks again; for the others it never failed.
+            if (purposes.size > 0) {
+              const again = load(id, key, purposes);
+              loading.set(id, again);
+              return again.result;
+            }
+            return FAILED;
+        }
+      }),
+    };
+    return entry;
+  };
+
+  const one = (key: TileKey, purpose: Purpose): RawTile | Promise<RawTile> => {
+    const id = tileId(key);
+    const bytes = memory.get(id);
+    if (bytes) {
+      memory.delete(id);
+      memory.set(id, bytes);
+      return { kind: 'bytes', bytes };
+    }
+    if (notPublished.has(id)) return NOT_PUBLISHED;
+    if (failed.has(id)) return FAILED;
+    let entry = loading.get(id);
+    if (entry) entry.purposes.add(purpose);
+    else {
+      entry = load(id, key, new Set([purpose]));
+      loading.set(id, entry);
+    }
+    return entry.result;
+  };
+
+  const copy = (t: RawTile): RawTile => (t.kind === 'bytes' ? { kind: 'bytes', bytes: t.bytes.slice() } : t);
+
+  const renew = (): void => {
+    failed.clear();
+  };
+
+  // NETW-8: the network's return lets failed tiles be asked again.
+  let returned = ctx.connectivity.returned.peek();
+  ctx.connectivity.returned.subscribe((n) => {
+    if (n === returned) return;
+    returned = n;
+    renew();
+  });
+
   return {
-    get: (keys) => Promise.resolve(keys.map((): RawTile => ({ kind: 'failed' }))),
-    renew(): void {},
-    cancel(): void {},
+    get(keys, purpose): Promise<RawTile[]> {
+      return Promise.all(keys.map((k) => one(k, purpose))).then((tiles) => tiles.map(copy));
+    },
+    renew,
+    cancel(purpose): void {
+      for (const entry of loading.values()) entry.purposes.delete(purpose);
+    },
   };
 }
