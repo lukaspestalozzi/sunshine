@@ -11,6 +11,9 @@
 //   engine has; every other touch gesture needs the CDP session and fails in Firefox and WebKit
 //   (D5.5), naming the engine. After step 47 the same gestures use the mouse (left button):
 //   a tap is a click, a double tap a double click, a drag a mouse drag, a pinch a trackpad pinch.
+// - Each event has reached the page before the harness sends the next one, moves S or reads the
+//   page (`world.inputArrived`): so no two moves arrive as one, and none arrives late, whatever
+//   the machine's load.
 // - S: between the events of one gesture S does not move. So a drag ends with no speed: an app
 //   that measures speed in S sees none at the release, and a drag never flings. A fling is the one
 //   gesture that moves S while the finger is down: its first move of 20 pt comes at the instant
@@ -410,11 +413,14 @@ interface Pointer {
 
 /** The fingers, by CDP (Chromium only, D5.5). */
 function touchPointer(world: World): Pointer {
-  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: readonly ScreenPoint[]): Promise<unknown> =>
-    world.cdp.session('a touch gesture with CDP').send('Input.dispatchTouchEvent', {
+  // Each event has reached the page before the next is sent, before S moves and before a read (inputArrived).
+  const send = async (type: 'touchStart' | 'touchMove' | 'touchEnd', points: readonly ScreenPoint[]): Promise<void> => {
+    await world.cdp.session('a touch gesture with CDP').send('Input.dispatchTouchEvent', {
       type,
       touchPoints: points.map((p, i) => ({ x: p.x, y: p.y, id: i + 1, radiusX: 1, radiusY: 1, force: 1 })),
     });
+    await world.inputArrived();
+  };
   return {
     down: async (points) => {
       await send('touchStart', points);
@@ -428,21 +434,25 @@ function touchPointer(world: World): Pointer {
   };
 }
 
-/** The mouse with a button and, where asked, Ctrl held. */
-function mousePointer(page: Page, button: 'left' | 'right' = 'left', ctrl = false): Pointer {
+/** The mouse with a button and, where asked, Ctrl held; each event has reached the page before the next. */
+function mousePointer(world: World, button: 'left' | 'right' = 'left', ctrl = false): Pointer {
+  const page = world.page;
   return {
     async down(points) {
       if (points.length !== 1) throw new Error('the mouse has one pointer: a gesture of two fingers needs a touch');
       await page.mouse.move(points[0]!.x, points[0]!.y);
       if (ctrl) await page.keyboard.down('Control');
       await page.mouse.down({ button });
+      await world.inputArrived();
     },
     async move(points) {
       await page.mouse.move(points[0]!.x, points[0]!.y);
+      await world.inputArrived();
     },
     async up() {
       await page.mouse.up({ button });
       if (ctrl) await page.keyboard.up('Control');
+      await world.inputArrived();
     },
   };
 }
@@ -473,7 +483,7 @@ export function createGestures(world: World): Gestures {
     stale = null;
     if (gone !== null) await gone.up().catch(() => {});
   };
-  const pointer = (): Pointer => (world.device.pointer === 'mouse' ? mousePointer(page()) : touchPointer(world));
+  const pointer = (): Pointer => (world.device.pointer === 'mouse' ? mousePointer(world) : touchPointer(world));
 
   const box = async (id: string): Promise<Box> => {
     const found = await page().evaluate((testId) => {
@@ -640,6 +650,7 @@ export function createGestures(world: World): Gestures {
         await page().touchscreen.tap(at.x, at.y);
         await page().touchscreen.tap(at.x, at.y);
       }
+      await world.inputArrived();
     },
 
     async tap(at) {
@@ -659,7 +670,7 @@ export function createGestures(world: World): Gestures {
 
     async mouseDrag(path, options) {
       await free();
-      await run(mousePointer(page(), options.button, options.ctrl), path, true);
+      await run(mousePointer(world, options.button, options.ctrl), path, true);
     },
 
     async wheel(at, deltas, options = {}) {
@@ -669,7 +680,11 @@ export function createGestures(world: World): Gestures {
       await mouse.move(at.x, at.y);
       if (options.ctrl) await page().keyboard.down('Control');
       try {
-        for (const deltaY of deltas) await mouse.wheel(0, deltaY);
+        // One event at a time: the page would take two that wait for one frame as one.
+        for (const deltaY of deltas) {
+          await mouse.wheel(0, deltaY);
+          await world.inputArrived();
+        }
       } finally {
         if (options.ctrl) await page().keyboard.up('Control');
       }

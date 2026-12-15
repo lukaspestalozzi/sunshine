@@ -76,11 +76,15 @@ test('a task that does not end in time is stopped and has failed; the others go 
     { name: 'hangs', act: 'hang' },
     { name: 'fine', act: 'answer', ms: 10 },
   ];
+  // The limit counts from the worker's start, which loads the worker's file: on a busy machine that alone
+  // can take a second. 5 s is far above it, and far below the 20 s by which the hanging task must be over.
   const begun = Date.now();
-  const results = await runPool(tasks, options({ timeoutMs: 400 }));
-  assert.match((results[0] as { failed: string }).failed, /did not end within 0\.4 s and was stopped/);
+  const results = await runPool(tasks, options({ timeoutMs: 5_000 }));
+  const took = Date.now() - begun;
+  assert.match((results[0] as { failed: string }).failed, /did not end within 5 s and was stopped/);
   assert.equal(typeof (results[1] as { started: number }).started, 'number');
-  assert.ok(Date.now() - begun < 20_000);
+  // Not before its limit (a timer may fire a millisecond early by Date.now), and not much later.
+  assert.ok(took >= 4_990 && took < 20_000, `the pool took ${took} ms`);
 });
 
 test('no task is no work; a pool has at least one worker', async () => {

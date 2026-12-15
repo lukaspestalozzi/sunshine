@@ -273,11 +273,13 @@ export function createControls(world: World): Controls {
         await world.page.mouse.move(x, y);
         await world.page.mouse.down();
       } else await touch(what, 'touchStart', x, y);
+      await world.inputArrived();
       held = { x, y };
     },
     async move(what: string, x: number, y: number): Promise<void> {
       if (world.device.pointer === 'mouse') await world.page.mouse.move(x, y);
       else await touch(what, 'touchMove', x, y);
+      await world.inputArrived();
       held = { x, y };
     },
     async up(what: string): Promise<void> {
@@ -286,6 +288,7 @@ export function createControls(world: World): Controls {
       held = null;
       if (world.device.pointer === 'mouse') await world.page.mouse.up();
       else await touch(what, 'touchEnd', at.x, at.y);
+      await world.inputArrived();
     },
   };
 
@@ -301,6 +304,7 @@ export function createControls(world: World): Controls {
       sent.push(touch('a tap', 'touchStart', x, y), touch('a tap', 'touchEnd', x, y));
     }
     await Promise.all(sent);
+    await world.inputArrived();
   };
 
   // --- elements ---

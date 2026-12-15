@@ -564,6 +564,26 @@ export class World {
   async tapAt(x: number, y: number): Promise<void> {
     if (this.device.pointer === 'mouse') await this.page.mouse.click(x, y);
     else await this.page.touchscreen.tap(x, y);
+    await this.inputArrived();
+  }
+
+  /** Waits until the page has taken every input event sent to it so far. The browser confirms a touch, a
+   *  pointer move or a wheel event that no listener blocks before the page's main thread runs it: it runs at
+   *  the page's next frame, before that frame's animation callbacks, or in a task of its own. Without this
+   *  wait, an event could reach the page after a later read (the needle of the tape read before the last
+   *  move) or after S moved on (a fling's move at the wrong instant), as the machine's load decides. So
+   *  every gesture waits for it after each event it sends: one frame of the page and a task after it.
+   *  A page that went away in the meantime has nothing left to take. */
+  async inputArrived(): Promise<void> {
+    const page = this.page;
+    try {
+      await page.evaluate(
+        () => new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(() => resolve(), 0))),
+      );
+    } catch (error) {
+      if (page.isClosed() || /Execution context was destroyed|Target .*closed|navigat/i.test(String(error))) return;
+      throw error;
+    }
   }
 
   // --- the runner's side ---------------------------------------------------------------------------
