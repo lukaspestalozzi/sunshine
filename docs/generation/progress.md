@@ -45,12 +45,11 @@ A new context resumes from this file (GEN-13). The orchestrator updates it with 
 - Wave 5: packages 26–29 merged, strip glued to the overlay's crosshair states (6c75fee). First full run: 852 of 896 web scenarios pass (43.5 min, 2 workers); timing 24 of 25 (horizon with far tiles unavailable over 1.1). The 44 failures went to the closers by capability.
 - Wave 6: closers 30–34 merged (34's state glimpse kept, 30's d388ae2 dropped), fixes p36 (polar night state) and p37 (glimpse cancelled at night). Second full run 892 of 896 before those fixes; the 2 left are Firefox and WebKit, which run only in CI.
 - Wave 7: package 35 release merged: Pages job, implementation overview, shard weights (6 shards 829–830 s), four full runs on fresh clones gave the same result (894 of 896, the 2 left are Firefox and WebKit), BASE_REF verify 22 of 22 with D9 gap 2's notes.
+- Web PR 45: review fixes merged (p38, p39, 3b1dcb3), automated-review fix 8a120c9 (long timers); BASE_REF verify 22 of 22 on 8a120c9; CI three times on 8a120c9 all green (1106 scenarios, 96 cases, 8–11 min); web report filled in; tasks 6.5 ticked, 2.5 left (self-test runs in Chromium only).
 
 ## In progress
 
-- Web PR: the fresh review (7.2) is done and its fixes are merged (p38, p39, `3b1dcb3`); the web
-  report `docs/generation/web-report.md` is written, with placeholders for CI's three runs on one
-  commit, which the orchestrator fills in.
+- Web PR 45 ready for review; then the Android generation.
 
 ## Next
 
