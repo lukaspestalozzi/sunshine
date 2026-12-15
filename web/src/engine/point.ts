@@ -14,14 +14,19 @@
 //   when a computation starts at another place, and when the network returns (NETW-8); on the
 //   network's return a horizon that is incomplete or has no ground height is computed again (INFO-2).
 // - Night needs no terrain (SKY-4): a horizon is computed only where the selected day has an instant
-//   with the sun's upper edge above 0° (or the stated sun is there). So in the polar night no terrain
-//   is read; the day's periods are `none this day` at once (reading of LIGHT-2 against SKY-4, c4 gap 1).
+//   with the sun's upper edge above 0°. So in the polar night no terrain is read; the day's periods are
+//   `none this day` at once (reading of LIGHT-2 against SKY-4, c4 gap 1). A stated sun up on such a day
+//   (step 202) needs terrain for the state alone, which follows it; the strip and the periods follow the
+//   computed sun, which is down all day. So only its direction is traced, by the glimpse below, never the
+//   whole horizon: near the Web Mercator limit that would take thousands of elevation tiles, more than
+//   NETW-4 lets start in 10 s (400) or in an hour (2000), and would hold back the glimpse's own tiles.
 // - The sun periods (LIGHT-2) of the selected day at the resting crosshair, on the main thread from
 //   its horizon (BUDGET-4: 50 ms): pending while the camera moves and while the horizon is computed
 //   (INFO-8 `Sunshine …`), unknown without a horizon or where the state is unknown by day.
 // - The state at the selected time (INFO-7): night first (SKY-4, known at once, also while the camera
 //   moves), else not computed while the camera moves, else LIGHT-1 against the horizon with the stated
-//   sun where there is one. While the horizon is pending, LIGHT-1 needs it only in the sun's direction:
+//   sun where there is one. While the horizon is pending (computed, or not computed on a day without
+//   daylight), LIGHT-1 needs it only in the sun's direction:
 //   the two grid azimuths beside the sun's are traced alone in a job of their own (purpose `state`, whose
 //   tiles go before the horizon's), and the state is LIGHT-1 against them once they are in. One azimuth is
 //   traced by the same code alone or among 1440 (D6.1), so the state is the one the whole horizon gives;
@@ -311,12 +316,17 @@ export function createPointService(
     ctx.elevation.cancel('state');
   };
 
-  const cancelJob = (): void => {
-    cancelGlimpse();
+  /** The whole horizon's job alone; the glimpse is left to its own effect. */
+  const cancelHorizon = (): void => {
     if (job === null) return;
     job.abort.abort(new Error('the camera moved'));
     job = null;
     ctx.elevation.cancel('horizon');
+  };
+
+  const cancelJob = (): void => {
+    cancelGlimpse();
+    cancelHorizon();
   };
 
   const compute = (at: LatLon, zoom: number): void => {
@@ -357,12 +367,9 @@ export function createPointService(
     );
   };
 
-  /** Whether a place needs its horizon on the selected day: daylight, or a stated sun above the horizon. */
-  const needs = (at: LatLon): boolean => {
-    const s = statedSun.value;
-    if (s !== null && !isNight(sunUpperEdge(s))) return true;
-    return hasDaylight(selection.date.value, at, selection.zone.value);
-  };
+  /** Whether a place needs its whole horizon on the selected day: daylight. A stated sun up on a day without
+   *  daylight needs its own direction alone, which the glimpse traces (see the head of this file). */
+  const needs = (at: LatLon): boolean => hasDaylight(selection.date.value, at, selection.zone.value);
 
   if (!works) {
     effect(() => {
@@ -404,8 +411,9 @@ export function createPointService(
         return;
       }
       if (!need) {
-        // SKY-4: no terrain is read for a day without daylight; the horizon waits until a day needs it.
-        cancelJob();
+        // SKY-4: no terrain is read for a day without daylight; the horizon waits until a day needs it. The
+        // glimpse of a stated sun that is up there is left to its effect, which keeps it while it covers the sun.
+        cancelHorizon();
         if (!(here && now.source === 'none' && now.zoom === r.zoom)) {
           rest.value = { at, zoom: r.zoom, horizon: LOADING, source: 'none', renewable: false };
         }
@@ -414,10 +422,13 @@ export function createPointService(
       compute(at, r.zoom);
     });
 
-    // The state in the sun's direction while the horizon of the resting crosshair is computed.
+    // The state in the sun's direction while the horizon of the resting crosshair is computed, or, on a day
+    // without daylight, is not computed at all (a stated sun up there).
     effect(() => {
       const r = rest.value;
-      if (moving.value || r === null || r.source !== 'terrain' || r.horizon.is !== 'pending' || job === null) {
+      const waits =
+        r !== null && r.horizon.is === 'pending' && (r.source === 'none' || (r.source === 'terrain' && job !== null));
+      if (moving.value || r === null || !waits) {
         cancelGlimpse();
         return;
       }

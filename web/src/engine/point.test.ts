@@ -470,6 +470,41 @@ test('in the polar night no terrain is read: every step night, none this day, 10
   assert.deepEqual(runs(s), ['run horizon horizon']);
 });
 
+test("in the polar night a stated sun's state comes from its direction alone, no whole horizon (SKY-4, NETW-4)", async () => {
+  const s = setup({ at: LONGYEARBYEN, zone: 'Europe/Oslo', seed: { sun: { azimuth: 0, elevation: 10 } } });
+  assert.deepEqual(runs(s), [], 'the strip and the periods follow the computed sun, which is down all day');
+  assert.equal(s.stateJobs.length, 1);
+  assert.deepEqual(s.stateJobs[0]?.p, LONGYEARBYEN);
+  assert.deepEqual(s.stateJobs[0]?.indices, [...sunAzimuthIndices(0)]);
+  assert.equal(s.point.state.value, 'not computed');
+  const traced = (indices: readonly number[] | undefined, angle: number): Horizon => {
+    const angles = new Float32Array(HORIZON_AZIMUTHS).fill(Number.NaN);
+    for (const i of indices ?? []) angles[i] = angle;
+    return { angles, eye: 500 };
+  };
+  s.stateJobs[0]?.resolve(traced(s.stateJobs[0].indices, 20));
+  await flush();
+  assert.equal(s.point.state.value, 'shade');
+  assert.deepEqual(states(s), new Set(['night']));
+  // The stated sun moves to another direction: that one is traced, and decides once it is in.
+  s.point.setStatedSun({ azimuth: 180, elevation: 10 });
+  await flush();
+  assert.equal(s.stateJobs.length, 2);
+  assert.deepEqual(s.stateJobs[1]?.indices, [...sunAzimuthIndices(180)]);
+  assert.equal(s.point.state.value, 'not computed');
+  // Another day without daylight keeps the job that is running.
+  s.selection.date.value = { y: 2025, m: 12, d: 22 };
+  await flush();
+  assert.equal(s.stateJobs[1]?.signal?.aborted, false);
+  s.stateJobs[1]?.resolve(traced(s.stateJobs[1].indices, 0));
+  await flush();
+  assert.equal(s.point.state.value, 'sun');
+  assert.deepEqual(runs(s), []);
+  // A day with daylight needs the whole horizon again.
+  s.selection.date.value = { y: 2025, m: 6, d: 21 };
+  assert.deepEqual(runs(s), ['run horizon horizon']);
+});
+
 test('the stated sun gives the sun and the state at the selected time, not the strip (step 202)', async () => {
   const s = setup({
     seed: {
