@@ -670,7 +670,7 @@ export function createA11y(world: World): A11y {
       if (reached) return null;
       return path.length === 0
         ? 'Tab reaches no element of the page'
-        : `Tab goes through ${path.join(', ')} and then back to the start`;
+        : `Tab goes through ${path.slice(0, 40).join(', ')}${path.length > 40 ? `, … (${path.length} elements)` : ''} and then back to the start`;
     },
 
     async strayControls(targets) {
