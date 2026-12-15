@@ -204,7 +204,8 @@ test('a job whose computation throws fails with its message, and the worker goes
   await assert.rejects(
     ctx.compute.run(
       'overlayStep',
-      { grid: { zoom: 12, cellPt: 4, c0: 0, r0: 0, cols: 1, rows: 1 }, t: 0 },
+      // A grid that is not one: the computation itself throws (the overlay is no stub any more).
+      { grid: null as never, t: 0 },
       { purpose: 'overlay' },
     ),
     /the job overlayStep failed: .+/,
