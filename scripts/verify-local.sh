@@ -19,7 +19,12 @@
 #   and, as CI does for a pull request only, when BASE_REF names the pull request's base:
 #   - pnpm --dir web test:selftest            - the self-test of the scenario harness (CI job `web-scenarios`)
 #   - pnpm --dir web test:scenarios           - every scenario, as one shard (CI job `web-scenarios`);
-#                                               about 40 min on 4 cores
+#                                               about 40 min on 4 cores. Outside CI, a run whose only
+#                                               failures are scenarios of a browser engine that is not
+#                                               installed here passes this step with a [NOTE]; the
+#                                               report check at the end decides on them (D9 gap 2)
+#   - node tools/spec/scenario-check.mjs --platform web --dir web/tests/.features - the copies
+#                                               that ran are the specs' scenarios (QA-1; CI job `web-scenarios`, shard 1)
 #   - pnpm --dir web test:timing              - the timing scenarios (CI job `web-timing`)
 #   - node tools/checks/merge-reports.mjs     - the three parts as one report (CI job `report-web`)
 #   - node web/scripts/verify-report.mjs      - the report check on it (CI job `report-web`); the
@@ -85,7 +90,8 @@ STEPS=(
 # The listing goes to the job summary on CI; here only its exit code counts.
 PR_STEPS=(
     "pnpm --dir web test:selftest"
-    "pnpm --dir web test:scenarios"
+    'rm -f web/reports/shard-1.json; pnpm --dir web test:scenarios; rc=$?; if [ "$rc" -eq 1 ] && [ -z "${CI:-}" ] && node -e "$ENGINES_ONLY" web/reports/shard-1.json; then rc=0; fi; exit "$rc"'
+    "node tools/spec/scenario-check.mjs --platform web --dir web/tests/.features"
     "pnpm --dir web test:timing"
     "node tools/checks/merge-reports.mjs --out web/reports/web-test-report.json web/reports/cases.json web/reports/shard-1.json web/reports/timing.json"
     "node web/scripts/verify-report.mjs"
@@ -143,6 +149,21 @@ if printf '%s\n' "${STEPS[@]}" | grep -q '^openspec '; then
     fi
 fi
 export OPENSPEC_TELEMETRY=0
+
+# D9 gap 2: Firefox and WebKit are installed in CI only, and the local run never skips their
+# scenarios; where an engine is missing they fail with "browser not installed". The scenario step
+# passes outside CI when these are its only failures, so that the report check of the last web
+# step (web/scripts/verify-report.mjs) decides on them as it does in CI's job `report-web`: it
+# tolerates exactly these failures with its own [NOTE], and nothing else. Reads the part
+# web/reports/shard-1.json; exits 1 for any other failure, or when no part was written.
+export ENGINES_ONLY='
+const part = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
+const failed = (part.scenarios ?? []).filter((s) => s.result !== "passed");
+const missingEngine = (s) => s.result === "failed" && (s.failedStep?.message ?? "").startsWith("browser not installed");
+if (failed.length === 0 || !failed.every(missingEngine)) process.exit(1);
+for (const s of failed)
+  console.log(`[NOTE] ${s.capability}: ${s.name}: browser not installed here; CI runs it, the report check below decides (D9 gap 2)`);
+'
 
 # Every step runs, so that one run shows all failures.
 failed=0

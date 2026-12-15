@@ -25,6 +25,20 @@ All commands run from the repository root.
 and a developer's machine; the generation's container has its browsers already and never runs
 it. `BASE_REF` must be the base as the remote has it now.
 
+## The published site (DX-6)
+
+CI publishes the website of `main` to GitHub Pages: the job `web-pages` of
+`.github/workflows/ci.yml` runs on a push to `main` once `web-checks` and the test report
+(`report-web`) have passed, and deploys the artifact `web-dist`, the static files that
+`web-checks` built from that commit. Every other push and pull request keeps `web-dist` as an
+artifact to try (DX-6). The site is served under `https://<owner>.github.io/<repository>/`;
+`base: './'` in `vite.config.ts` makes the files work under any path.
+
+Once, in the repository's settings, the product owner sets **Settings > Pages > Build and
+deployment > Source** to **GitHub Actions**. Until then the deployment step fails. The job uses
+the environment `github-pages`, which GitHub creates with that setting; its deployment branch
+rule must let `main` deploy (the default).
+
 ## The other commands
 
 | Command                             | What                                                            |
@@ -36,8 +50,16 @@ it. `BASE_REF` must be the base as the remote has it now.
 | `pnpm --dir web build:stub`         | Builds the stub page of the self-test into `tests/stub/dist/`.  |
 | `./scripts/verify-local.sh --quick` | The quick check: the shared checks, lint and type check.        |
 
-`test:cases`, `test:scenarios`, `test:selftest` and `test:timing` are the parts of `test`. The
-scenario commands are below; the package that adds the case runner describes `test:cases` here.
+`test:cases`, `test:scenarios`, `test:selftest` and `test:timing` are the parts of `test`:
+
+| Command                                   | What                                                                                          |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `pnpm --dir web test:cases`               | Every case of `spec/cases/` and `spec/extra-cases/` for the web; writes `reports/cases.json`. |
+| `pnpm --dir web test:cases --case ref-60` | One case, by its folder name (DX-2).                                                          |
+| `pnpm --dir web test:cases --failed`      | The cases that failed in the last `reports/cases.json` (DX-2).                                |
+| `pnpm --dir web test:cases --weights`     | Also writes the measured durations to `tests/cases/weights.json`.                             |
+
+The case runner, its kinds and what fails a case are in `tests/cases/README.md`.
 
 | Command                                                 | What                                                                                              |
 | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
@@ -69,7 +91,7 @@ older than its sources. A failed scenario leaves its screenshot and its trace un
 | `src/platform/testing.ts`      | The fake platform for unit tests.                                                                             |
 | `src/testhook/`                | The hook `window.__sunshine` that the scenario harness reads: `contract.ts` its types, `install.ts` its code. |
 | `src/worker.ts`                | The entry of the calculation workers.                                                                         |
-| `src/core/`                    | The calculations, pure: no browser and no clock. A function not yet written throws `not implemented`.         |
+| `src/core/`                    | The calculations, pure: no browser and no clock.                                                              |
 | `src/app/`                     | `context.ts` names the app's services; `compose.ts` builds them in order and gives the hook its sources.      |
 | `src/data/`                    | Requests, tiles, saved places, settings; `settings-format.ts` and `places-format.ts` are what is stored.      |
 | `src/engine/`                  | The workers' protocol, the crosshair's values, the overlay's days, the works of the timing tests.             |
@@ -81,6 +103,8 @@ older than its sources. A failed scenario leaves its screenshot and its trace un
 | `tests/stub/`                  | The stub page of the self-test: every test id of the vocabulary on a page with the real platform and hook.    |
 | `tests/harness/`               | The scenario harness: the runner, the world, the report writer (below).                                       |
 | `tests/steps/`                 | The step definitions, one file per group of steps; the runner loads every file of the folder.                 |
+| `tests/cases/`                 | The case runner (QA-4) and one file per case kind (`kinds/`); `tests/cases/README.md`.                        |
+| `tests/proof/`                 | The harness proof: a wrong calculation, sun or decoder fails its case (GEN-13 point 2).                       |
 | `tests/selftest/`              | The self-test's features, by hand; `stage/`: the scripts that stage the stub; `cases/`: its own cases.        |
 | `tests/weights.json`           | The measured durations of the scenarios, by which the shards are dealt.                                       |
 | `scripts/scenarios.mjs`        | Starts the scenarios and the self-test; `timing.mjs` the timing scenarios; `shards.mjs` deals the shards.     |
@@ -179,12 +203,17 @@ a scenario that ran once and passed is written as `passed`.
 
 **Shards.** `tests/weights.json` holds durations in ms as
 `{ "<capability>": { "<scenario name>": 4200 } }`; a scenario without one counts as the median.
-The scenarios that need Firefox or WebKit are in shard 1.
+The scenarios that need Firefox or WebKit are in shard 1. The weights are the medians of measured
+full runs (`pnpm --dir web test:scenarios` on 4 cores); `node web/scripts/shards.mjs --shards 6`
+prints the six shards' sums.
 
 **Browsers that only CI installs.** Where Firefox or WebKit is not installed, the two scenarios
 that name them fail with `browser not installed`; they are never skipped. Outside CI,
 `scripts/verify-report.mjs` lets a complete report pass whose only failures are exactly these,
-and prints a `[NOTE]` that names them. In CI nothing is tolerated.
+and prints a `[NOTE]` that names them. In CI nothing is tolerated. `pnpm --dir web test:scenarios`
+itself exits 1 on them, so `pnpm --dir web test` stops there and leaves out `test:timing` on such a
+machine (run it alone); in `./scripts/verify-local.sh` the scenario step passes with a `[NOTE]`
+when these are its only failures, and the report check of its last web step decides.
 
 ## The boundary check
 
