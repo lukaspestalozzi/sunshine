@@ -534,12 +534,43 @@ function fakeDatabase(
               return true;
             }),
           count: (store: string) => later('count', () => (database.failReads ? 0 : records(store).size)),
+          all: <T>(store: string) =>
+            later('all', () => {
+              if (database.failReads) return [];
+              const entries = [...records(store)].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+              return entries.map(([, value]) => structuredClone(value) as T);
+            }),
+          trim: (store: string, index: string, keep: number) =>
+            later('trim', () => {
+              const idx = definition(store).indexes.find((i) => i.name === index);
+              if (!idx) throw new Error(`the store ${store} has no index ${index}`);
+              if (database.failWrites) return null;
+              const map = records(store);
+              const excess = map.size - Math.max(0, keep);
+              if (excess <= 0) return [];
+              // The index's order: by its key, then by the primary key; a record without the key is not in it.
+              const keyed: { key: number | string; id: string }[] = [];
+              for (const [id, value] of map) {
+                const key = (value as Record<string, unknown>)[idx.keyPath];
+                if (typeof key === 'number' || typeof key === 'string') keyed.push({ key, id });
+              }
+              keyed.sort((a, b) => compareKeys(a.key, b.key) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+              const removed = keyed.slice(0, excess).map((k) => k.id);
+              for (const id of removed) map.delete(id);
+              return removed;
+            }),
         };
         return db;
       });
     },
   };
   return database;
+}
+
+/** IndexedDB's order of keys: numbers before strings, each in its own order. */
+function compareKeys(a: number | string, b: number | string): number {
+  if (typeof a !== typeof b) return typeof a === 'number' ? -1 : 1;
+  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 function fakeWorkers(cores: number, script: FakeWorkerScript | undefined, task: (fn: () => void) => void): FakeWorkers {

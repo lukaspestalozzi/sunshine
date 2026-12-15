@@ -19,7 +19,9 @@ interface StoreData {
   indexes: Map<string, { keyPath: string; multiEntry: boolean }>;
 }
 
-function fakeIndexedDb(faults: { open?: 'throws' | 'error' | 'blocked'; clear?: boolean; put?: boolean } = {}) {
+function fakeIndexedDb(
+  faults: { open?: 'throws' | 'error' | 'blocked'; clear?: boolean; put?: boolean; delete?: boolean } = {},
+) {
   const databases = new Map<string, { version: number; stores: Map<string, StoreData> }>();
   const counts = { transactions: 0, upgrades: 0 };
 
@@ -58,20 +60,32 @@ function fakeIndexedDb(faults: { open?: 'throws' | 'error' | 'blocked'; clear?: 
               data.records.clear();
             }),
           count: () => request(() => data.records.size),
+          getAll: () =>
+            request(() =>
+              [...data.records]
+                .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+                .map(([, value]) => structuredClone(value)),
+            ),
           index(n: string) {
             const index = data.indexes.get(n);
             if (!index) throw new DOMException('no index', 'NotFoundError');
             return {
-              openCursor(range: { lower: string; upper: string }) {
-                const hits: { key: string; primaryKey: string; value: unknown }[] = [];
+              openCursor(range?: { lower: string; upper: string }) {
+                const hits: { key: string | number; primaryKey: string; value: unknown }[] = [];
                 for (const [primaryKey, value] of data.records) {
                   const raw = (value as Record<string, unknown>)[index.keyPath];
                   for (const key of index.multiEntry && Array.isArray(raw) ? raw : [raw]) {
-                    if (typeof key === 'string' && key >= range.lower && key <= range.upper)
+                    if (
+                      range === undefined
+                        ? typeof key === 'number' || typeof key === 'string'
+                        : typeof key === 'string' && key >= range.lower && key <= range.upper
+                    )
                       hits.push({ key, primaryKey, value });
                   }
                 }
-                hits.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : a.primaryKey < b.primaryKey ? -1 : 1));
+                const order = (a: string | number, b: string | number): number =>
+                  typeof a !== typeof b ? (typeof a === 'number' ? -1 : 1) : a < b ? -1 : a > b ? 1 : 0;
+                hits.sort((a, b) => order(a.key, b.key) || (a.primaryKey < b.primaryKey ? -1 : 1));
                 let at = 0;
                 const req: Req<unknown> = request(() => cursor());
                 const cursor = (): unknown => {
@@ -80,6 +94,10 @@ function fakeIndexedDb(faults: { open?: 'throws' | 'error' | 'blocked'; clear?: 
                   return {
                     value: structuredClone(hit.value),
                     primaryKey: hit.primaryKey,
+                    delete(): void {
+                      if (faults.delete) throw new DOMException('no', 'UnknownError');
+                      data.records.delete(hit.primaryKey);
+                    },
                     continue(): void {
                       at++;
                       again(req, cursor);
@@ -323,4 +341,65 @@ test('a call on a store that does not exist fails safely', async () => {
   assert.equal(await db.clear(['places', 'nowhere']), false);
   assert.equal(await db.count('nowhere'), 0);
   assert.equal(busy.count(), 0);
+});
+
+test('all gives every record of a store in key order', async () => {
+  const { database, busy } = make();
+  const db = (await database.open(SCHEMA))!;
+  assert.deepEqual(await db.all!('places'), []);
+  await db.put('places', [
+    { id: 'N2', words: ['biel'] },
+    { id: 'N1', words: ['bern'] },
+  ]);
+  const reading = db.all!<{ id: string }>('places');
+  assert.deepEqual(busy.labels(), ['storage: all']);
+  assert.deepEqual(
+    (await reading).map((p) => p.id),
+    ['N1', 'N2'],
+  );
+  assert.deepEqual(await db.all!('nowhere'), []);
+});
+
+const AGED: DbSchema = {
+  name: 'aged',
+  version: 1,
+  stores: [{ name: 'answers', keyPath: 'key', indexes: [{ name: 'receivedAt', keyPath: 'receivedAt' }] }],
+};
+
+test('trim removes the records first in the index order until at most keep remain, in one transaction', async () => {
+  const { database, counts } = make();
+  const db = (await database.open(AGED))!;
+  await db.put('answers', [
+    { key: 'c', receivedAt: 30 },
+    { key: 'a', receivedAt: 10 },
+    { key: 'b2', receivedAt: 20 },
+    { key: 'b1', receivedAt: 20 },
+  ]);
+  assert.deepEqual(await db.trim!('answers', 'receivedAt', 5), []);
+  assert.deepEqual(await db.trim!('answers', 'receivedAt', 4), []);
+  const before = counts.transactions;
+  assert.deepEqual(await db.trim!('answers', 'receivedAt', 2), ['a', 'b1']);
+  assert.equal(counts.transactions - before, 1);
+  assert.deepEqual(
+    (await db.all!<{ key: string }>('answers')).map((a) => a.key),
+    ['b2', 'c'],
+  );
+  assert.deepEqual(await db.trim!('answers', 'receivedAt', 0), ['b2', 'c']);
+  assert.equal(await db.count('answers'), 0);
+});
+
+test('a trim that fails removes nothing and gives null', async () => {
+  const { database, faults, busy } = make({});
+  const db = (await database.open(AGED))!;
+  await db.put('answers', [
+    { key: 'a', receivedAt: 10 },
+    { key: 'b', receivedAt: 20 },
+    { key: 'c', receivedAt: 30 },
+  ]);
+  faults.delete = true;
+  assert.equal(await db.trim!('answers', 'receivedAt', 1), null);
+  assert.equal(busy.count(), 0);
+  faults.delete = false;
+  assert.equal(await db.count('answers'), 3);
+  assert.equal(await db.trim!('answers', 'nowhere', 1), null);
 });

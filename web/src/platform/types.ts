@@ -99,6 +99,12 @@ export interface Db {
   /** One transaction: all or nothing. */
   clear(stores: readonly string[]): Promise<boolean>;
   count(store: string): Promise<number>;
+  /** Added by package 24: every record of the store, in key order; none where reading fails. */
+  all?<T>(store: string): Promise<T[]>;
+  /** Added by package 24 (FIND-5's limits): removes the records that come first in the index's order, so that
+   *  at most `keep` remain, in one transaction. Gives the primary keys removed, as strings, in that order;
+   *  null when the transaction fails, and then nothing is removed. */
+  trim?(store: string, index: string, keep: number): Promise<string[] | null>;
 }
 
 export interface PositionWatch {
