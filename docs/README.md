@@ -37,12 +37,13 @@ the same commit.
 | [`generation/helper-rules.md`](generation/helper-rules.md) | The rules for helper agents. |
 | [`generation/findings.md`](generation/findings.md) | The gaps, readings and missing steps that the helpers delivered; the checkers' findings are in [`generation/checks/`](generation/checks/). |
 | [`generation/openspec-2.4.1-validation.md`](generation/openspec-2.4.1-validation.md) | What strict validation checks in OpenSpec 2.4.1, against `openspec/STEPS.md` 2.8. |
+| [`generation/web-report.md`](generation/web-report.md) | The website's generation report (GEN-16): the state against GEN-15, time and usage, the phase 1 answers, the gaps and contradictions for the product owner, stability, and what the product owner must still do. |
 
 ## Still to be written
 
 Each generation writes these as its work needs them (GEN-10): how to build, install, run and test
 the Android and the iOS app (the website's is `web/README.md`), their parts in
 `implementation-overview.md`, and the generation's report under `generation/`
-(`generation/web-report.md` for the website). Each platform's generation adds its paths to
+(`generation/<platform>-report.md`; the website's is written). Each platform's generation adds its paths to
 `trust-critical-files.md` and, where its report differs in more than its paths, its part to
 `test-report.md`.
