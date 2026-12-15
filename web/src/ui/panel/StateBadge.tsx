@@ -38,7 +38,7 @@ export function StateBadge(): JSX.Element {
         flex: '0 0 auto',
         display: 'inline-block',
         boxSizing: 'border-box',
-        width: '6.5em',
+        width: '5.5em',
         padding: '0.125rem 0.25rem',
         borderRadius: '0.375rem',
         boxShadow: 'inset 0 0 0 0.0625rem var(--c-ink)',

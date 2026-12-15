@@ -11,24 +11,7 @@
 import type { JSX } from 'preact';
 import type { Instant, StepState } from '../../core/types.ts';
 import { isoInstant, testStates, useApp } from '../look/context.ts';
-
-/** One run of steps of the same state: from step `from` to before step `to`. */
-export interface Run {
-  readonly from: number;
-  readonly to: number;
-  readonly state: StepState;
-}
-
-/** The steps' states as runs of equal states, in order. */
-export function runsOf(states: readonly StepState[]): Run[] {
-  const runs: Run[] = [];
-  states.forEach((state, i) => {
-    const last = runs[runs.length - 1];
-    if (last !== undefined && last.state === state && last.to === i) runs[runs.length - 1] = { ...last, to: i + 1 };
-    else runs.push({ from: i, to: i + 1, state });
-  });
-  return runs;
-}
+import { runsOf } from './strip-format.ts';
 
 const FILL: Readonly<Record<StepState, string>> = {
   sun: 'var(--c-sun)',

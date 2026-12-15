@@ -3,12 +3,7 @@
 
 import type { JSX } from 'preact';
 import { useApp } from '../look/context.ts';
-
-/** INFO-6: whole percent, rounded down. */
-export function progressText(progress: { done: number; total: number } | null): string {
-  if (progress === null || progress.total <= 0) return '';
-  return `${Math.floor((100 * progress.done) / progress.total)} %`;
-}
+import { progressText } from './strip-format.ts';
 
 export function TapeProgress(): JSX.Element {
   const { point } = useApp();
