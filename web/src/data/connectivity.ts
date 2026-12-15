@@ -1,4 +1,6 @@
-// Online and offline as the app sees it (STATE-2; D4.7). A typed stub: package 17 writes it.
+// Online and offline as the app sees it (STATE-2; D4.7). On the web, offline is what the browser
+// reports (STATE-2 "web: what the browser reports"): `navigator.onLine` and its events, through
+// Platform.env.
 
 import { type ReadonlySignal, signal } from '@preact/signals';
 import type { AppContext } from '../app/context.ts';
@@ -10,10 +12,15 @@ export interface Connectivity {
   readonly returned: ReadonlySignal<number>;
 }
 
-/** Inert: what the browser reported when the app was composed; it follows nothing. */
 export function createConnectivity(ctx: AppContext): Connectivity {
-  return {
-    online: signal(ctx.platform.env.online()),
-    returned: signal(0),
-  };
+  const env = ctx.platform.env;
+  const online = signal(env.online());
+  const returned = signal(0);
+  env.onOnline((on) => {
+    // A repeated event of the same state changes nothing: the network returns once per offline spell.
+    if (on === online.peek()) return;
+    online.value = on;
+    if (on) returned.value = returned.peek() + 1;
+  });
+  return { online, returned };
 }

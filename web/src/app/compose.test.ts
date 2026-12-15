@@ -162,9 +162,14 @@ test('the inert services do nothing when they are used', async () => {
   assert.equal(ctx.settings.values.value.coordinates, 'decimal');
   assert.equal(ctx.settings.kept.value.hintDismissed, false);
   assert.equal(ctx.camera.camera.value.zoom, 10);
-  assert.deepEqual(await ctx.elevation.get([{ z: 12, x: 1, y: 2 }], 'altitude'), [{ kind: 'failed' }]);
+  // The network services are real since package 17: renewing or cancelling asks for nothing, and a request
+  // that is not needed is dropped unsent.
+  ctx.elevation.renew();
+  ctx.elevation.cancel('altitude');
+  ctx.mapTiles.want([]);
   assert.deepEqual(
-    await ctx.scheduler.request({ server: 'map', url: 'https://tile.opentopomap.org/1/0/0.png' }).outcome,
+    await ctx.scheduler.request({ server: 'map', url: 'https://tile.opentopomap.org/1/0/0.png', needed: () => false })
+      .outcome,
     {
       kind: 'dropped',
     },
