@@ -92,5 +92,9 @@ test('the other works are passed on to their modules', async () => {
   p.net.on(ELEVATION, { bytes: plain(500) });
   const periods = await works.run('periods', view());
   assert.ok(periods.ms >= 0 && periods.tilesRead.length >= 1, `${periods.ms} ms, ${periods.tilesRead.length} tiles`);
-  await assert.rejects(works.run('overlay', view()), /the work overlay/);
+  // the overlay's works are works-overlay.ts's (package 27): one step at night reads no tile
+  const before = p.net.log.length;
+  const night = await works.run('overlay', view(INTERLAKEN, Date.UTC(2025, 11, 21, 1, 0)));
+  assert.deepEqual(night.tilesRead, []);
+  assert.equal(p.net.log.length, before);
 });
