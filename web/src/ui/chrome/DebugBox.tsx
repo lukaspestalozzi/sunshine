@@ -6,7 +6,8 @@
 //
 // Giving way (VIEW-11): the layout cuts the box to its slot when room runs short and hides it below one
 // line (package 25); the box never scrolls (its overflow is hidden, CFG-4). It cuts line by line: a line
-// that its box does not hold whole is not drawn, so no half line shows.
+// that its box does not hold whole is not drawn, so no half line shows. The lines that hold no value yet
+// give way before those that do.
 //
 // While `Agreement check` is on, the box runs the check (`engine/agreement.ts`): it starts when the
 // switch turns on, or when the box appears with the switch on, and stops when either ends.
@@ -15,11 +16,18 @@ import type { JSX } from 'preact';
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { startAgreementCheck } from '../../engine/agreement.ts';
 import { useApp } from '../look/context.ts';
-import { debugLines, lineText } from './debug-lines.ts';
+import { cutOrder, debugLines, lineText } from './debug-lines.ts';
 
 /** Hides the lines that the box does not hold whole: those that end below the edge where it cuts its
- *  content (its padding box). */
+ *  content (its padding box). While the box is cut, the lines that hold no value yet move to its end, so
+ *  that they give way before those that do (`cutOrder`); their order does not change the box's height. */
 function cutLines(box: HTMLElement): void {
+  const cut = box.scrollHeight > box.clientHeight + 0.5;
+  for (const line of box.children) {
+    const el = line as HTMLElement;
+    const order = String(cutOrder(el.dataset.unset === undefined, cut));
+    if (el.style.order !== order) el.style.order = order;
+  }
   const frame = box.getBoundingClientRect();
   const bottom = frame.top + box.clientTop + box.clientHeight;
   for (const line of box.children) {
@@ -65,10 +73,14 @@ export function DebugBox(): JSX.Element {
         fontSize: 'var(--text-min)',
         lineHeight: 'var(--line)',
         overflowWrap: 'anywhere',
+        display: 'flex',
+        flexDirection: 'column',
       }}
     >
       {lines.map((line) => (
-        <div key={`${line.group} ${line.label}`}>{lineText(line)}</div>
+        <div key={`${line.group} ${line.label}`} data-unset={line.set ? undefined : ''} style={{ flexShrink: 0 }}>
+          {lineText(line)}
+        </div>
       ))}
     </section>
   );

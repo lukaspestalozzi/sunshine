@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { DebugGroup } from '../../engine/stats.ts';
-import { anyDebugSwitch, debugLines, lineText, NOT_YET } from './debug-lines.ts';
+import { anyDebugSwitch, cutOrder, debugLines, lineText, NOT_YET } from './debug-lines.ts';
 
 const off = { debugTimings: false, debugTiles: false, debugDayState: false, debugAgreement: false };
 const none = (): DebugGroup | undefined => undefined;
@@ -78,4 +78,11 @@ test('every line has the form `<label>: <value>` (step 225 reads it)', () => {
   for (const l of debugLines(all, new Map([['Agreement', '98 % of 50 cells']]), none)) {
     assert.match(lineText(l), /^[A-Z][A-Za-z ]*: \S/);
   }
+});
+
+test('while the box is cut, the lines without a value give way first; else CFG-4 order holds (VIEW-11)', () => {
+  assert.equal(cutOrder(false, false), 0);
+  assert.equal(cutOrder(true, false), 0);
+  assert.equal(cutOrder(true, true), 0);
+  assert.equal(cutOrder(false, true), 1);
 });
