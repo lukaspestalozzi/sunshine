@@ -12,6 +12,9 @@ the same commit.
 | [`spec/testdata/SETS.md`](../spec/testdata/SETS.md) | The tile sets of the test data. |
 | [`spec/notes.md`](../spec/notes.md) | Notes from earlier runs; they bind nothing. |
 | [`openspec/STEPS.md`](../openspec/STEPS.md) | The step vocabulary and the scenario format (QA-1). |
+| [`manual-checks.md`](manual-checks.md) | The manual checks that the product owner runs on a device (QA-7). Generated from the specs. |
+| [`test-report.md`](test-report.md) | The test report: how to read it, its format, the merge of partial reports, the report check, and what each platform does to produce and check its report (QA-3). |
+| [`trust-critical-files.md`](trust-critical-files.md) | The files that the product owner reviews, and how the list is kept (QA-8). |
 
 ## Working on Sunshine
 
@@ -20,6 +23,8 @@ the same commit.
 | [`CLAUDE.md`](../CLAUDE.md) | What an agent without context must know: the rules, the workflow, the checks. |
 | [`roadmap.md`](roadmap.md) | The planned work, in order. |
 | [`../openspec/config.yaml`](../openspec/config.yaml) | The project context and rules for every OpenSpec artifact. |
+| [`../tools/spec/README.md`](../tools/spec/README.md) | The spec tooling: lint, rule check, generator of the runnable scenarios, scenario check, list of manual checks, listing. |
+| [`../tools/checks/README.md`](../tools/checks/README.md) | The shared checks: report check and merge, the lock (QA-5), the check and the listing of the trust-critical files. |
 
 ## The generation
 
@@ -31,6 +36,7 @@ the same commit.
 
 ## Still to be written
 
-Each generation writes these as its work needs them (GEN-10): `implementation-overview.md`,
-`trust-critical-files.md`, `manual-checks.md`, how to build, install, run and test each
-implementation and read its test report, and the generation's report under `generation/`.
+Each generation writes these as its work needs them (GEN-10): `implementation-overview.md`, how
+to build, install, run and test each implementation, and the generation's report under
+`generation/`. Each platform's generation adds its paths to `trust-critical-files.md` and, where
+its report differs in more than its paths, its part to `test-report.md`.
