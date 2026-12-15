@@ -25,9 +25,9 @@
 //   `Location is switched off.`. A notice stays 8 s, by a timer; a new one replaces the old one. The
 //   answer that the user gives at the prompt that a tap opened shows nothing.
 // - A withdrawn access (the permission leaves `granted`, a request ends with PERMISSION_DENIED, or the
-//   return to the front finds it gone) removes the dot without a notice; a tap that finds the dot shown
-//   while access is refused for good removes it without a notice too (POS-2). A later tap shows the
-//   notice of a refusal for good.
+//   return to the front finds it gone) removes the dot without a notice (POS-2): the browser tells the
+//   page of the change when it happens, so it is found before the next tap. A later tap shows the notice
+//   of a refusal for good.
 // - `Start at` `My location` (VIEW-9): where access is granted at the launch, the first fresh position
 //   after the launch moves the map there once, at once and keeping the zoom, unless the camera has moved
 //   before (a gesture, a key, a chosen search result: anything but this controller). Otherwise the map
@@ -402,10 +402,8 @@ export function createLocationController(ctx: AppContext): LocationController {
         return;
       }
       if (access.peek() === 'denied') {
-        // Refused for good. A dot that is still shown means that this tap found the access withdrawn: the dot
-        // goes without a notice (POS-2).
-        if (fix.peek() !== null) removeFix();
-        else showNotice('access-off');
+        // Refused for good (a withdrawal to it has already removed the dot, without a notice).
+        showNotice('access-off');
         return;
       }
       blocked = false;

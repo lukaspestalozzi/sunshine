@@ -151,7 +151,8 @@ test('the inert services do nothing when they are used', async () => {
   ctx.settings.keep('hintDismissed', true);
   ctx.selection.setTime(0);
   assert.equal(ctx.overlay.on.value, false);
-  assert.equal(ctx.location.button.value, 'idle');
+  // The location controller is real since package 28: a tap on the idle button makes it wait.
+  assert.equal(ctx.location.button.value, 'waiting');
   assert.equal(ctx.search.text.value, '');
   // The settings store is real since package 22: a change takes effect at once and is saved.
   assert.equal(ctx.settings.values.value.coordinates, 'lv95');
