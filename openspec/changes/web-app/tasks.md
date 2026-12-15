@@ -75,7 +75,7 @@ If fewer than 14 helpers run at once, start 05 to 13 first: wave 4 needs them to
 
 ## 7. Wave 7: release (alone)
 
-- [ ] 7.1 Package 35 `release`: measured shard weights, the whole local check, stability, GEN-15's evidence, `docs/implementation-overview.md`, the documents, the Pages job. Verify: `BASE_REF=<base> ./scripts/verify-local.sh` passes on a fresh clone (with D9 gap 2's note where the engines are missing); the suite gave the same results in 3 runs.
+- [x] 7.1 Package 35 `release`: measured shard weights, the whole local check, stability, GEN-15's evidence, `docs/implementation-overview.md`, the documents, the Pages job. Verify: `BASE_REF=<base> ./scripts/verify-local.sh` passes on a fresh clone (with D9 gap 2's note where the engines are missing); the suite gave the same results in 3 runs.
 - [ ] 7.2 A reviewer with a fresh context checks the result against the spec (GEN-15); each finding is fixed or reported. Verify: the review's findings are listed with their state in `docs/generation/web-report.md`.
 
 ## Workflow follow-up
