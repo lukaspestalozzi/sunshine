@@ -757,8 +757,9 @@ export interface WakeLockController { readonly supported: boolean; readonly held
 Every component file exports one component of the same name without props, unless said here; it
 reads the context with `useApp()`. `#overlay-layer` is a `<canvas>` over the map: its backing
 pixels hold the colours of OVL-5 at full strength, one canvas pixel per pt of its box times the
-pixel ratio, and the layer's CSS `opacity` is the setting `Overlay opacity`; step 144 reads the
-canvas's own pixels, steps 135 and 230 the screenshot. `#map` contains the tile canvas and has
+pixel ratio, and the layer's CSS `opacity` is the setting `Overlay opacity`; steps 135, 144, 145
+and 230 read the screenshot (144 and 145 first read the canvas's own pixels, which a covered or
+hidden overlay passed: review finding R3). `#map` contains the tile canvas and has
 no CSS transition or animation. A component renders its elements with the test ids of 10.2
 (`data-testid`) and the readable states of 10.3 (`data-<state>`).
 
@@ -929,8 +930,10 @@ when, the seed exists. Nothing else of the app differs between a test and use.
 
 The harness adds one init script to the browser context. It runs before any script of the page
 and does two things: it installs the stand-ins of D5.5 for the browser's interfaces, and it
-reads the seed with a synchronous request to `/__harness/seed.json`, which only the harness's
-route answers, and stores it as `window.__sunshineHarness`. In use that global does not exist:
+stores the seed as `window.__sunshineHarness`. The stand-ins' states and the seed are written
+into the script's text: the harness replaces the script before every page load of the app.
+(First built as a synchronous request to `/__harness/seed.json`, which Playwright's WebKit does
+not route: review finding R1.) In use that global does not exist:
 `Platform.seed` is null, `testhook/install.ts` does nothing, `window.__sunshine` is undefined,
 and no readable state is rendered. A visitor who defines the global by hand changes his own tab
 only.
@@ -1098,7 +1101,7 @@ script; they are not part of the build.
 
 | Part of the world | Mechanism | Engines |
 | --- | --- | --- |
-| The app's files | `context.route('https://sunshine.test/**')` from `web/dist`; `/__harness/seed.json` and `/__harness/blank` (an empty page of the origin, for storage work before a launch) | all |
+| The app's files | `context.route('https://sunshine.test/**')` from `web/dist`; `/__harness/blank` (an empty page of the origin, for storage work before a launch); the seed in the init script's text (D5.3) | all |
 | Three servers, held, failed, slow answers, 404, headers, defects (steps 5 to 19) | `context.route` per host, answered by the world (D5.4). Map tiles: a white PNG made once. Elevation tiles: D6.2 "terrain". | all |
 | Offline (step 5) | Stand-in for `navigator.onLine` plus the `online` and `offline` events; routes abort. `context.setOffline` is not used: it would also cut the app's own files. | all |
 | No internet access (step 7) | `navigator.onLine` stays true; every request to the three servers fails with a network error | all |

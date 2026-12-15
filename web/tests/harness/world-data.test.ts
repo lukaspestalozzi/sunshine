@@ -27,7 +27,7 @@ test('a seed carries S at the load and the defaults of 4.1', () => {
 });
 
 test('the init script is one script that installs every stand-in and then the seed', () => {
-  const script = initScript('https://sunshine.test');
+  const script = initScript('https://sunshine.test', { world: DEFAULT_STATES, seed: makeSeed({ start: 1 }) });
   // It parses as a script.
   new Function(script);
   for (const name of Object.keys(DEFAULT_STATES)) assert.ok(script.includes(`read.world["${name}"]`), name);

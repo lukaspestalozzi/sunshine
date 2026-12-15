@@ -4,8 +4,8 @@
 // The world keeps the device's side here, across the scenario's page loads: the location switch,
 // the last known position, the heading, and the access that the browser remembers for the site
 // (SITE-5: a refusal that it remembers, an access granted in an earlier visit). Every page load
-// gets them through `/__harness/world.json`; while the app runs, a change goes to its stand-ins
-// at once. The prompt belongs to the page: it opens at the page's first request while access is
+// gets them in the text of its init script (`page/index.ts`); while the app runs, a change goes to
+// its stand-ins at once. The prompt belongs to the page: it opens at the page's first request while access is
 // not decided, and a new page load has none.
 
 import type { LatLon } from '../../src/core/types.ts';

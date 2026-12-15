@@ -24,7 +24,7 @@ import {
   zooms,
 } from '../harness/params.ts';
 import { defineStep } from '../harness/registry.ts';
-import { differentTiles } from '../harness/timing.ts';
+import { differentTiles, unreportedTiles } from '../harness/timing.ts';
 
 /** 3.3 `{work}`, in the order of 6.16, and the names of the hook's works (D4.8). */
 export const WORKS: Readonly<Record<string, Work>> = {
@@ -116,12 +116,23 @@ defineStep(197, async (world, call) => {
 });
 
 // 198: the work measured as {label} read {count} different elevation tiles( of zoom {zooms})
-// The different tiles that the cold run read (BUDGET-5), of those zooms where given.
+// The different tiles that the cold run read (BUDGET-5), of those zooms where given, as the work reports them;
+// and every elevation tile that the harness's request log holds for the cold run is among them, so that the
+// count is never less than the tiles that the work asked the elevation server for (4.2: the log leaves out what
+// the HTTP cache answered). A work may read more than it asked for: tiles that it held already.
 defineStep(198, async (world, call) => {
   const name = label(arg(call, 'label'));
   const m = world.timing.get(name);
   const c = count(arg(call, 'count'));
   const only = optionals(call)[0] === true ? zooms(arg(call, 'zooms')) : null;
+  const unreported = unreportedTiles(m.tilesRead, m.tilesRequested);
+  if (unreported.length > 0) {
+    throw new Error(
+      `the cold run of \`${name}\` asked for ${unreported.length} elevation tiles that the work does not report as read: ` +
+        `${unreported.slice(0, 20).join(', ')}${unreported.length > 20 ? ', …' : ''} ` +
+        `(it reports ${differentTiles(m.tilesRead, null).length}, the request log holds ${differentTiles(m.tilesRequested, null).length})`,
+    );
+  }
   const tiles = differentTiles(m.tilesRead, only);
   if (!countHolds(c, tiles.length)) {
     throw new Error(

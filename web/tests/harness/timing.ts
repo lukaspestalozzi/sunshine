@@ -3,12 +3,13 @@
 // wrote the interface; package 13 owns the file.
 //
 // A measurement runs the work 7 times in the same page load: the first run is cold and records the
-// tiles that the work reads (step 198), the second warms up, and the median of the other 5 is the
-// measurement. The tiles are served by the world's servers while a run waits for them; the time
+// tiles that the work reads (step 198), both as the work reports them and as the request log has
+// them, the second warms up, and the median of the other 5 is the measurement. The tiles are served by the world's servers while a run waits for them; the time
 // that a run reports is the app's own stopwatch over its work, without waits for tiles (6.16).
 // Measurements that a ratio compares come from the same page load (BUDGET-2).
 
 import type { TimedView, Work, WorkResult } from '../../src/testhook/contract.ts';
+import type { LoggedRequest } from './requests.ts';
 import type { World, WorldPart } from './world.ts';
 
 /** D6.3: the runs that do not count, the first of them cold, and the runs whose median is the measurement. */
@@ -20,8 +21,11 @@ export interface Measurement {
   readonly work: Work;
   readonly medianMs: number;
   readonly runsMs: readonly number[];
-  /** The tiles that the cold run read (step 198), as `z/x/y`. */
+  /** The tiles that the cold run read (step 198), as `z/x/y`, as the work reports them. */
   readonly tilesRead: readonly string[];
+  /** The elevation tiles that the cold run asked the elevation server for, as `z/x/y` in the order sent: the
+   *  harness's own request log (4.2), which leaves out what the HTTP cache answered. */
+  readonly tilesRequested: readonly string[];
   /** The page load in which it was measured. */
   readonly load: number;
 }
@@ -55,6 +59,22 @@ export function zoomOfTile(id: string): number {
 /** The different tiles among those read, of the zooms given (all when null). */
 export function differentTiles(tiles: readonly string[], zooms: readonly number[] | null): string[] {
   return [...new Set(tiles)].filter((id) => zooms === null || zooms.includes(zoomOfTile(id)));
+}
+
+/** The elevation tiles that requests ask for, as `z/x/y`, in their order. */
+export function elevationTilesOf(requests: readonly Pick<LoggedRequest, 'tile'>[]): string[] {
+  const out: string[] = [];
+  for (const r of requests) {
+    if (r.tile?.tiles === 'elevation') out.push(`${r.tile.key.z}/${r.tile.key.x}/${r.tile.key.y}`);
+  }
+  return out;
+}
+
+/** Step 198: the different elevation tiles that the cold run asked for and that the work does not report as read,
+ *  in the order sent. A work reads every tile that it asks for; it may also read tiles that it holds already. */
+export function unreportedTiles(reported: readonly string[], requested: readonly string[]): string[] {
+  const read = new Set(reported);
+  return [...new Set(requested)].filter((id) => !read.has(id));
 }
 
 export function createTiming(world: World): Timing {
@@ -111,11 +131,21 @@ export function createTiming(world: World): Timing {
         worksLoad = world.load;
         await world.idle();
       }
+      // The requests of the cold run: those that the log holds after it and did not hold before it (4.2).
+      const before = new Set(world.requests.all());
       const cold = await runOnce(work, view);
+      const tilesRequested = elevationTilesOf(world.requests.all().filter((r) => !before.has(r)));
       for (let i = 1; i < UNCOUNTED_RUNS; i++) await runOnce(work, view);
       const runsMs: number[] = [];
       for (let i = 0; i < COUNTED_RUNS; i++) runsMs.push((await runOnce(work, view)).ms);
-      return { work, medianMs: median(runsMs), runsMs, tilesRead: [...cold.tilesRead], load: worksLoad };
+      return {
+        work,
+        medianMs: median(runsMs),
+        runsMs,
+        tilesRead: [...cold.tilesRead],
+        tilesRequested,
+        load: worksLoad,
+      };
     },
 
     keep(label, measurement) {

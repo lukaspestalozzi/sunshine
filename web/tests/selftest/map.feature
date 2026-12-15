@@ -142,6 +142,28 @@ Scenario: A square of which no pixel counts fails
 Given the app is launched
 Then the overlay shows shade around the crosshair
 
+@web @stage-map-overlay @stage-map-overlay-covered @fails-at-2
+Scenario: An overlay that the map covers is not shade
+Given the app is launched
+Then the overlay shows shade around 100 pt left of the crosshair
+
+@web @stage-map-overlay @stage-map-overlay-covered @fails-at-2
+Scenario: An overlay that the map covers is not unknown
+Given the app is launched
+Then the overlay shows unknown around (100, 200) pt from the crosshair
+
+@web @stage-map-overlay @stage-map-overlay-covered
+Scenario: An overlay that the map covers leaves the map clear, as sun is
+Given the app is launched
+Then the overlay shows sun around 100 pt left of the crosshair
+And the overlay shows sun around (100, 200) pt from the crosshair
+And the overlay shows sun in the whole visible area
+
+@web @stage-map-overlay @stage-map-overlay-transparent @fails-at-2
+Scenario: An overlay layer at an opacity that CFG-1 does not offer fails
+Given the app is launched
+Then the overlay shows sun around (100, -200) pt from the crosshair
+
 @web @stage-map-overlay-shade @stage-map-overlay
 Scenario: The overlay shows shade in the whole visible area, and the screen has no Fog
 Given the app is launched

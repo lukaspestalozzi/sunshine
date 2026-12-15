@@ -22,6 +22,30 @@ test('6.12: the colours of the overlay over white at the opacity', () => {
   );
 });
 
+test('6.12: the overlay is classified at the opacity chosen, so that a hidden or covered overlay is not shade', () => {
+  assert.equal(m.chosenOpacity(0.6), 0.6);
+  assert.equal(m.chosenOpacity(0.2), 0.2);
+  assert.equal(m.chosenOpacity(0.9), 0.9);
+  // A computed opacity as a float of the engine.
+  assert.equal(m.chosenOpacity(0.699999988079071), 0.7);
+  for (const css of [0, 1, 0.35, 0.1, 0.95]) {
+    assert.match(String(m.chosenOpacity(css)), /no `Overlay opacity` of CFG-1/, `opacity ${css}`);
+  }
+  // At an opacity of 0 every class would be white: the screen of a hidden overlay would pass as shade.
+  assert.deepEqual(m.overlayPalette(0).shade, m.WHITE);
+  // At the opacity chosen, the white tiles that a covered or hidden overlay leaves on the screen are sun, not shade.
+  const white = [px(10.5, 10.5, '#FFFFFF'), px(11.5, 10.5, '#FFFFFF')];
+  assert.equal(m.overlayVerdict(white, 'sun', m.overlayPalette(0.6)), null);
+  assert.match(m.overlayVerdict(white, 'shade', m.overlayPalette(0.6)) ?? '', /2 of 2 counted pixels are not shade/);
+  assert.match(m.overlayVerdict(white, 'unknown', m.overlayPalette(0.6)) ?? '', /not unknown/);
+});
+
+test('a box widened to whole pt for a screenshot', () => {
+  assert.deepEqual(m.wholePt({ x: 152.5, y: 417, w: 16, h: 16 }), { x: 152, y: 417, w: 17, h: 16 });
+  assert.deepEqual(m.wholePt({ x: 0, y: 0, w: 400, h: 850 }), { x: 0, y: 0, w: 400, h: 850 });
+  assert.deepEqual(m.wholePt({ x: -0.25, y: 3.75, w: 1, h: 0.5 }), { x: -1, y: 3, w: 2, h: 2 });
+});
+
 test('3.8: ±8 per channel, both ends included, and mixes of two colours', () => {
   assert.ok(m.near(colour('#808080'), colour('#888888')));
   assert.ok(!m.near(colour('#808080'), colour('#898080')));
