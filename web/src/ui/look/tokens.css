@@ -1,0 +1,13 @@
+/* The colours of LOOK-1 as custom properties (D4.11). `tokens.ts` holds the same values. */
+:root {
+  --c-paper: #ffffff;
+  --c-ink: #14202b;
+  --c-slate: #4a5866;
+  --c-sun: #ffc400;
+  --c-shade: #3a6496;
+  --c-night: #0e1b2c;
+  --c-fog: #e1e6eb;
+  --c-hatch: #66717d;
+  --c-here: #d42a20;
+  --c-stale: #8a949e;
+}
