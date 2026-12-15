@@ -19,7 +19,9 @@ import { type TileKey, tileId } from '../core/types.ts';
 import type { RequestScheduler } from './scheduler.ts';
 import { elevationTileUrl } from './tile-url.ts';
 
-export type Purpose = 'altitude' | 'horizon' | 'overlay';
+/** `state`: the crosshair's state at the selected time, traced alone in the sun's direction while its
+ *  horizon is computed (`engine/point.ts`). */
+export type Purpose = 'altitude' | 'state' | 'horizon' | 'overlay';
 
 export interface ElevationStore {
   /** Raw tiles for a need. A tile is requested once however many needs ask (NETW-3). A tile that failed is
@@ -40,9 +42,9 @@ export function memoryText(bytes: number, tiles: number): string {
 /** The bound of the raw bytes kept in memory. */
 export const ELEVATION_MEMORY_BYTES = 128 * 1024 * 1024;
 
-/** Of the waiting requests, the crosshair's altitude goes first, then its horizon, then the overlay. A tile
- *  keeps the priority of the need that asked for it first. */
-export const PURPOSE_PRIORITY: Record<Purpose, number> = { altitude: 3, horizon: 2, overlay: 1 };
+/** Of the waiting requests, the crosshair's altitude goes first, then its state in the sun's direction, then
+ *  its horizon, then the overlay. A tile keeps the priority of the need that asked for it first. */
+export const PURPOSE_PRIORITY: Record<Purpose, number> = { altitude: 4, state: 3, horizon: 2, overlay: 1 };
 
 interface Loading {
   readonly purposes: Set<Purpose>;

@@ -23,6 +23,7 @@ import {
   statedHorizon,
   statedHorizonAt,
   stripOf,
+  sunAzimuthIndices,
 } from './point.ts';
 import { createEngineStats } from './stats.ts';
 
@@ -56,7 +57,11 @@ interface Setup {
     stepMin: Signal<number>;
   };
   readonly jobs: Job[];
+  /** The jobs of the state in the sun's direction (purpose `state`), apart from the horizon's. */
+  readonly stateJobs: (Job & { readonly indices: readonly number[] | undefined })[];
   readonly calls: string[];
+  /** The purposes whose waiting elevation requests were withdrawn, `state` among them. */
+  readonly cancels: string[];
   readonly returned: Signal<number>;
   readonly overlay: { on: Signal<boolean>; image: Signal<OverlayImage | null> } & Partial<OverlayEngine>;
   /** Moves the camera and lets it rest there, or not. */
@@ -100,7 +105,9 @@ function setup(
   const first: Camera = { centre: opts.at ?? INTERLAKEN, zoom: opts.zoom ?? 12 };
   const camera = { camera: signal(first), resting: signal<Camera | null>(first) };
   const jobs: Job[] = [];
+  const stateJobs: Setup['stateJobs'] = [];
   const calls: string[] = [];
+  const cancels: string[] = [];
   const returned = signal(0);
   const overlay = {
     on: signal(false),
@@ -114,10 +121,23 @@ function setup(
   ctx.elevation = {
     get: () => Promise.reject(new Error('no tiles here')),
     renew: () => calls.push('elevation renew'),
-    cancel: (purpose: string) => calls.push(`cancel ${purpose}`),
+    cancel: (purpose: string) => {
+      cancels.push(purpose);
+      if (purpose !== 'state') calls.push(`cancel ${purpose}`);
+    },
   };
   ctx.compute = {
-    run(job: string, input: { p: LatLon }, o: { purpose: string; signal?: AbortSignal }) {
+    run(
+      job: string,
+      input: { p: LatLon; azimuthIndices?: readonly number[] },
+      o: { purpose: string; signal?: AbortSignal },
+    ) {
+      if (o.purpose === 'state') {
+        return new Promise((resolve, reject) => {
+          o.signal?.addEventListener('abort', () => reject(o.signal?.reason));
+          stateJobs.push({ p: input.p, indices: input.azimuthIndices, signal: o.signal, resolve, reject });
+        });
+      }
       calls.push(`run ${job} ${o.purpose}`);
       return new Promise((resolve, reject) => {
         o.signal?.addEventListener('abort', () => reject(o.signal?.reason));
@@ -138,7 +158,9 @@ function setup(
     camera,
     selection: { time, date, zone, stepMin },
     jobs,
+    stateJobs,
     calls,
+    cancels,
     returned,
     overlay,
     move(centre, o = {}) {
@@ -291,6 +313,56 @@ test('at launch: night at once, … until the horizon, then the periods, the sta
   assert.deepEqual(s.point.progress.value, { done: 288, total: 288 });
   assert.notEqual(s.ctx.stats.computations[0]?.endedAt, null);
   assert.ok(s.ctx.stats.lines.value.has('Sun periods'));
+});
+
+test('the grid azimuths that LIGHT-1 reads for a sun: the one at or before it and the next, round the north', () => {
+  assert.deepEqual(sunAzimuthIndices(180), [720, 721]);
+  assert.deepEqual(sunAzimuthIndices(172.3), [689, 690]);
+  assert.deepEqual(sunAzimuthIndices(359.9), [1439, 0]);
+  assert.deepEqual(sunAzimuthIndices(-0.1), [1439, 0]);
+  assert.deepEqual(sunAzimuthIndices(360), [0, 1]);
+});
+
+test("while the horizon is computed, the state comes from the sun's direction alone (LIGHT-1, PRIN-4)", async () => {
+  const s = setup();
+  assert.equal(s.stateJobs.length, 1);
+  const job = s.stateJobs[0]!;
+  const azimuth = s.point.sun.value.azimuth;
+  assert.deepEqual(job.p, INTERLAKEN);
+  assert.deepEqual(job.indices, [...sunAzimuthIndices(azimuth)]);
+  assert.equal(s.point.state.value, 'not computed');
+  // Only the two azimuths traced; every other angle is NaN, as the worker gives it.
+  const angles = new Float32Array(HORIZON_AZIMUTHS).fill(Number.NaN);
+  for (const i of job.indices ?? []) angles[i] = 0;
+  job.resolve({ angles, eye: 500 });
+  await flush();
+  assert.equal(s.point.state.value, 'sun');
+  assert.deepEqual(s.point.periods.value, { is: 'pending' }, 'the periods wait for the whole horizon');
+  assert.equal(stepAt(s, NOON), 'not computed');
+  // A time whose sun stands in another direction asks for that one; until it is in, the state is not computed.
+  s.selection.time.value = NOON + HOUR;
+  await flush();
+  assert.equal(s.stateJobs.length, 2);
+  assert.deepEqual(s.stateJobs[1]?.indices, [...sunAzimuthIndices(s.point.sun.value.azimuth)]);
+  assert.equal(s.point.state.value, 'not computed');
+  // The whole horizon ends the state's job and decides from then on.
+  s.jobs[0]?.resolve(computedHorizon(80));
+  await flush();
+  assert.equal(s.stateJobs[1]?.signal?.aborted, true);
+  assert.ok(s.cancels.includes('state'));
+  assert.equal(s.point.state.value, 'shade');
+});
+
+test("the state's own job ends with a move of the camera, its waiting requests withdrawn (VIEW-8)", async () => {
+  const s = setup();
+  assert.equal(s.stateJobs.length, 1);
+  s.move(ELSEWHERE, { rest: false });
+  assert.equal(s.stateJobs[0]?.signal?.aborted, true);
+  assert.ok(s.cancels.includes('state'));
+  assert.equal(s.point.state.value, 'not computed');
+  s.move(ELSEWHERE);
+  assert.equal(s.stateJobs.length, 2);
+  assert.deepEqual(s.stateJobs[1]?.p, ELSEWHERE);
 });
 
 test('a zoom, a date or a time alone computes no horizon again (INFO-2); a date changes the periods', async () => {

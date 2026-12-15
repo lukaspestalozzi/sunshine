@@ -110,9 +110,18 @@ body {
   outline-offset: 0.125rem;
 }
 
-/* The map fills the window: its ring is drawn inside it. */
+/* The map fills the window: its ring is drawn inside it, above the map's own layers (canvas, overlay,
+   crosshair), which are positioned and would paint over an outline of the map itself. */
 :where([data-testid="map"]):focus-visible {
-  outline-offset: -0.375rem;
+  outline: none;
+}
+
+:where([data-testid="map"]):focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: 0.375rem;
+  border: 0.1875rem solid var(--c-ink);
+  pointer-events: none;
 }
 
 /* --- icons --------------------------------------------------------------------------------------- */

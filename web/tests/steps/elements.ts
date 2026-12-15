@@ -123,7 +123,8 @@ function fullyVisible(element: Element): string | null {
   };
   const sheet = new (view as unknown as { CSSStyleSheet: typeof CSSStyleSheet }).CSSStyleSheet();
   sheet.replaceSync('*, *::before, *::after { pointer-events: auto !important; }');
-  const before = doc.adoptedStyleSheets;
+  // A copy: `adoptedStyleSheets` is a live array, which would hold the added sheet too when it is set back.
+  const before = [...doc.adoptedStyleSheets];
   doc.adoptedStyleSheets = [...before, sheet];
   try {
     const N = 9;

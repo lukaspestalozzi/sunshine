@@ -534,17 +534,20 @@ export function createServers(world: World): Servers {
   /** Decides what happens to a request that has reached the harness (D5.4, steps 1 to 3 of its life). */
   const decide = async (x: Live): Promise<void> => {
     const { request } = x;
-    if (connection !== 'online') {
-      failNow(x, connection === 'offline');
-      x.dueAt = request.sentAt;
-      return;
-    }
+    // The browser's cache lies below the website's requests and above the network (4.6 item 14): a fresh
+    // entry answers without a connection, as a browser's cache does offline; only what goes on to a server
+    // fails without one.
     const lookup = world.cache.lookup(x.cache);
     if (lookup.kind === 'hit' || lookup.kind === 'failure') {
       request.fromCache = lookup.kind === 'hit';
       x.outcome = lookup.kind === 'hit' ? { kind: 'answer', answer: lookup.answer } : { kind: 'network-error' };
       x.dueAt = request.sentAt;
       x.state = 'due';
+      return;
+    }
+    if (connection !== 'online') {
+      failNow(x, connection === 'offline');
+      x.dueAt = request.sentAt;
       return;
     }
     if (lookup.kind === 'conditional') request.headers = { ...request.headers, ...lowerCase(lookup.headers) };
