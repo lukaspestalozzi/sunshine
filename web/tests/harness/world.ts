@@ -228,7 +228,8 @@ export class World {
   private context: BrowserContext | null = null;
   private appPage: Page | null = null;
   private blankPage: Page | null = null;
-  private seed: HarnessSeed | null = null;
+  /** The init script of the latest page load of the app; the next load replaces it. */
+  private loadScript: { dispose(): Promise<void> } | null = null;
   private loadCount = 0;
   private settle = false;
   private deadline = Number.POSITIVE_INFINITY;
@@ -351,13 +352,28 @@ export class World {
   private async prepareLoad(): Promise<void> {
     for (const part of this.parts) await part.beforeLoad?.();
     this.loadCount++;
-    this.seed = makeSeed({
+    const seed = makeSeed({
       start: this.clock.now(),
       mode: this.mode,
       horizons: this.horizons.seedHorizons(),
       sun: this.horizons.seedSun(),
       recordOverlayColours: this.map.recordOverlayColours,
     });
+    await this.armLoad(seed);
+  }
+
+  /** The init script of the page load being prepared (D5.3), with the stand-ins' states as the parts give them
+   *  now and the load's seed written into its text, in place of the previous load's. The page reads them without
+   *  a request: Playwright's WebKit does not route an init script's synchronous request. */
+  private async armLoad(seed: HarnessSeed): Promise<void> {
+    let states: StandInStates = DEFAULT_STATES;
+    for (const part of this.parts) states = { ...states, ...part.pageState?.() };
+    const content = initScript(ORIGIN, { world: states, seed });
+    const context = await this.browserContext();
+    const previous = this.loadScript;
+    this.loadScript = null;
+    await previous?.dispose();
+    this.loadScript = await context.addInitScript({ content });
   }
 
   private async loaded(page: Page): Promise<void> {
@@ -410,7 +426,6 @@ export class World {
     const context = await this.browser.newContext(options);
     context.setDefaultTimeout(ACTION_LIMIT_MS);
     context.setDefaultNavigationTimeout(ACTION_LIMIT_MS);
-    await context.addInitScript({ content: initScript(ORIGIN) });
     await context.route('**/*', (route, request) => this.routed(route, request));
     this.context = context;
     for (const part of this.parts) await part.contextMade?.(context);
@@ -444,17 +459,6 @@ export class World {
   }
 
   private async own(route: Route, request: Request, url: URL): Promise<void> {
-    const json = (value: unknown): Promise<void> =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(value) });
-    if (url.pathname === '/__harness/seed.json') {
-      if (this.seed === null) return route.fulfill({ status: 404, body: 'no page load is prepared' });
-      return json(this.seed);
-    }
-    if (url.pathname === '/__harness/world.json') {
-      let states: StandInStates = DEFAULT_STATES;
-      for (const part of this.parts) states = { ...states, ...part.pageState?.() };
-      return json(states);
-    }
     if (url.pathname === '/__harness/blank')
       return route.fulfill({ status: 200, contentType: 'text/html', body: BLANK });
     const file = this.builtFile(url.pathname);

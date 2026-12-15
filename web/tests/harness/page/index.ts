@@ -1,8 +1,10 @@
 // The init script (D5.3, D5.5): one script that the browser context runs in every page before the
 // page's own scripts. It installs the stand-ins for the browser's interfaces with their state at
-// this load, and stores the seed as `window.__sunshineHarness`. The stand-ins are harness code:
+// this load, and stores the seed as `window.__sunshineHarness`. Both are written into its text: the
+// harness makes the script anew for every page load of the app. The stand-ins are harness code:
 // they are not part of the build.
 
+import type { HarnessSeed } from '../../../src/testhook/contract.ts';
 import type { GeolocationState } from './geolocation.ts';
 import { installGeolocation } from './geolocation.ts';
 import type { OnlineState } from './online.ts';
@@ -17,7 +19,7 @@ import { installVisibility } from './visibility.ts';
 import type { WakeLockState } from './wake-lock.ts';
 import { installWakeLock } from './wake-lock.ts';
 
-/** The state of every stand-in at a page load; `/__harness/world.json` answers with it. */
+/** The state of every stand-in at a page load; the init script of the load holds it. */
 export interface StandInStates {
   readonly online: OnlineState;
   readonly geolocation: GeolocationState;
@@ -66,14 +68,21 @@ export function watchWorkers(): void {
   };
 }
 
-/** The source of the init script for pages of `origin`. On any other page, and on the harness's own pages
- *  under `/__harness/`, it does nothing. */
-export function initScript(origin: string): string {
+/** What one page load of the app starts with (D5.3). */
+export interface LoadState {
+  readonly world: StandInStates;
+  readonly seed: HarnessSeed;
+}
+
+/** The source of the init script of one page load of `origin`: the stand-ins' states and the seed are written
+ *  into it as JSON, so the page reads them without a request. On any other page, and on the harness's own
+ *  pages under `/__harness/`, it does nothing. */
+export function initScript(origin: string, load: LoadState): string {
   const installs = STAND_INS.map(
     ([name, install]) => `(${install.toString()})(world, read.world[${JSON.stringify(name)}]);`,
   );
   return `(() => {
-  const read = (${readHarness.toString()})(${JSON.stringify(origin)});
+  const read = (${readHarness.toString()})(${JSON.stringify(origin)}, ${JSON.stringify(load)});
   if (read === null) return;
   const world = {};
   window.__sunshineWorld = world;
