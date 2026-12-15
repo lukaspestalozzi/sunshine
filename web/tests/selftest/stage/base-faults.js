@@ -12,6 +12,10 @@ onTap('settings-button', () => {
 onTap('now-button', () => {
   throw new Error('the stage throws');
 });
+// A rejection that nothing handles.
+onTap('coordinates-label', () => {
+  Promise.reject(new Error('the stage rejects'));
+});
 // An error that a worker does not catch.
 onTap('attribution-button', () => {
   const source = new Blob(['throw new Error("the worker of the stage throws");'], { type: 'text/javascript' });

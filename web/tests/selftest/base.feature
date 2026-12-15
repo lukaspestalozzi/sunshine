@@ -9,6 +9,8 @@ Given the app is launched
 Then `#map-screen` is shown
 And `#selected-time` shows `2025-12-21T11:00:00.000Z`
 And `#sun-state` shows `load 1 of this tab`
+And `#details-time-zone` shows `Europe/Zurich`
+And `#debug-box` shows `400 × 850 pt, 1 px per pt, en-US, touch, online`
 
 @web @stage-base-broken @fails-at-1
 Scenario: A launch that fails fails its step
@@ -92,6 +94,7 @@ When 5 s pass
 And the user reloads the page
 Then `#selected-time` shows `2025-12-21T11:00:06.000Z`
 And `#sun-state` shows `load 2 of this tab`
+And `#details-time-zone` shows `Europe/Zurich`
 
 @web @fails-at-1
 Scenario: A reload needs a running app
@@ -273,6 +276,17 @@ Then `#search-notice` shows `waiting`
 When the user taps `#search-clear`
 Then `#search-notice` shows `answered 200`
 
+@web @stage-base-cancel
+Scenario: A request that the app cancels gets no answer, and the next one to the same address gets its own
+Given the app is launched
+Then `#search-notice` shows `the first ended: aborted`
+And `#search-none-found` shows `the second was answered 200`
+And `#search-attribution` shows `the held one is in progress`
+When the user taps `#search-clear`
+Then `#search-attribution` shows `the held one ended: aborted`
+When 30 s pass
+Then `#search-attribution` shows `the held one ended: aborted`
+
 @web @stage-base-order
 Scenario: Answers and timers that are due at one instant happen in the order in which they were scheduled
 Given the app is launched
@@ -298,6 +312,11 @@ When the user taps `#settings-button`
 Scenario: An error that nothing catches fails the scenario
 Given the app is launched
 When the user taps `#now-button`
+
+@web @stage-base-faults @fails-at-2
+Scenario: A rejection that nothing handles fails the scenario
+Given the app is launched
+When the user taps `#coordinates-label`
 
 @web @stage-base-faults @fails-at-2
 Scenario: An error that a worker does not catch fails the scenario

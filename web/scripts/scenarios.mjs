@@ -310,10 +310,12 @@ async function selftest(options) {
     options.feature === null ? all : all.filter((f) => path.basename(f.file, '.feature') === options.feature);
   if (features.some((f) => f.scenarios.some((s) => s.tags.includes('@report-probe')))) {
     const report = path.join(records, 'probe.json');
-    console.log('\nselftest: the probe; its scenarios fail as written, and their report part is read');
+    console.log(
+      '\nselftest: the probe; its scenarios fail as written, and their report part is read (no failure is printed)',
+    );
     const probe = playwright({ ...base, mode: 'probe', part: 'probe', report }, ['selftest'], {
       ...options,
-      passOn: ['--reporter', `dot,${path.join(WEB, 'tests', 'harness', 'reporter.ts')}`, ...options.passOn],
+      passOn: ['--reporter', path.join(WEB, 'tests', 'harness', 'reporter.ts'), ...options.passOn],
     });
     let part = null;
     try {

@@ -218,7 +218,9 @@ export default class PartReporter implements Reporter {
     );
   }
 
+  /** In the self-test's probe this reporter is the only one, so that the failures that the probe expects are
+   *  not printed as if they were faults; in every other run a reporter beside it prints the results. */
   printsToStdio(): boolean {
-    return false;
+    return this.run.mode === 'probe';
   }
 }
