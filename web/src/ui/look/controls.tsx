@@ -137,6 +137,8 @@ export function Dialog(props: {
   children: ComponentChildren;
   ok?: { testId: string; onClick(): void };
   cancel?: { testId: string };
+  /** Readable states of the dialog (D8 decision 8: the date dialog's `value`, `min` and `max`). */
+  states?: Readonly<Record<string, string | null | undefined>>;
 }): JSX.Element {
   const { router } = useApp();
   const element = useRef<HTMLDialogElement>(null);
@@ -167,6 +169,7 @@ export function Dialog(props: {
       class="dialog"
       data-testid={testId}
       aria-label={props.title}
+      {...testStates(props.states ?? {})}
       onCancel={(event) => {
         // Escape and the platform's close request: the router closes the dialog, with its history entry.
         event.preventDefault();

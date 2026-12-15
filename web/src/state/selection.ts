@@ -16,7 +16,7 @@
 
 import { batch, computed, effect, type ReadonlySignal, signal } from '@preact/signals';
 import type { AppContext } from '../app/context.ts';
-import { dayWindow, daySteps, fromLocal, nearestStep, toLocal, type ZoneRules, zoneRules } from '../core/time.ts';
+import { daySteps, dayWindow, fromLocal, nearestStep, toLocal, type ZoneRules, zoneRules } from '../core/time.ts';
 import type { Instant, LocalDate } from '../core/types.ts';
 import type { Settings } from '../data/settings-format.ts';
 
@@ -69,20 +69,20 @@ export function snapToStep(t: Instant, steps: readonly Instant[], stepMin: numbe
   return i < 0 ? t : (steps[i] as Instant);
 }
 
-/** `Earlier` (INFO-5): the last step before t; the first step where there is none. */
+/** `Earlier` (INFO-5): the last step before t; null at the day's first step. */
 export function earlierStep(t: Instant, steps: readonly Instant[]): Instant | null {
   let found: Instant | null = null;
   for (const s of steps) {
     if (s >= t) break;
     found = s;
   }
-  return found ?? steps[0] ?? null;
+  return found;
 }
 
-/** `Later` (INFO-5): the first step after t; the last step where there is none. */
+/** `Later` (INFO-5): the first step after t; null at the day's last step and after it. */
 export function laterStep(t: Instant, steps: readonly Instant[]): Instant | null {
   for (const s of steps) if (s > t) return s;
-  return steps[steps.length - 1] ?? null;
+  return null;
 }
 
 /** INFO-4: the wall-clock time `h:min` on a date, as CLOCK-2 resolves a skipped or repeated one. */
@@ -163,8 +163,8 @@ export function createTimeSelection(ctx: AppContext): TimeSelection {
     setTime(t: Instant): void {
       const minute = toMinute(t);
       batch(() => {
-        const window = dayWindow(date.peek(), zone.peek());
-        if (minute < window.start || minute >= window.end) date.value = dateOf(minute, zone.peek());
+        const day = dayWindow(date.peek(), zone.peek());
+        if (minute < day.start || minute >= day.end) date.value = dateOf(minute, zone.peek());
         chosen.value = minute;
         followsNow.value = false;
       });
@@ -173,11 +173,11 @@ export function createTimeSelection(ctx: AppContext): TimeSelection {
       const z = zone.peek();
       // INFO-4: the date changes and the wall-clock time stays (CLOCK-2 resolves it on the new date).
       const wall = toLocal(time.peek(), z);
-      const window = dayWindow(d, z);
+      const day = dayWindow(d, z);
       const t = wallTimeOn(d, wall.h, wall.min, z);
       batch(() => {
         date.value = { y: d.y, m: d.m, d: d.d };
-        chosen.value = Math.min(Math.max(t, window.start), window.end - MINUTE_MS);
+        chosen.value = Math.min(Math.max(t, day.start), day.end - MINUTE_MS);
         followsNow.value = false;
       });
     },

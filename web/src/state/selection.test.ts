@@ -111,7 +111,7 @@ test('Sun & shade moves the time to the nearest step of the resolution, and the 
   selection.setTime(at('2025-12-21T11:03:00Z'));
   overlayOn.value = true;
   assert.equal(selection.time.value, at('2025-12-21T11:05:00Z'));
-  settings.value = { ...settings.value, shadeResolution: 'fast' };
+  settings.value = { ...settings.value, shadeResolution: 'fast' } as Settings;
   assert.equal(selection.stepMin.value, 10);
   assert.equal(selection.steps.value.length, 144);
   assert.equal(selection.time.value, at('2025-12-21T11:10:00Z'), 'a half goes to the later step');
@@ -161,9 +161,10 @@ test('Earlier and Later go one step, also from a time between steps, and stop at
   assert.equal(earlierStep(5 * MIN, steps), 0);
   assert.equal(laterStep(7 * MIN, steps), 10 * MIN);
   assert.equal(earlierStep(7 * MIN, steps), 5 * MIN);
-  assert.equal(earlierStep(0, steps), 0);
-  assert.equal(laterStep(15 * MIN, steps), 15 * MIN);
-  assert.equal(laterStep(18 * MIN, steps), 15 * MIN);
+  assert.equal(earlierStep(0, steps), null);
+  assert.equal(laterStep(15 * MIN, steps), null);
+  assert.equal(laterStep(18 * MIN, steps), null);
+  assert.equal(earlierStep(18 * MIN, steps), 15 * MIN);
   assert.equal(laterStep(0, []), null);
   assert.equal(snapToStep(7.5 * MIN, steps, 5), 10 * MIN);
 });
