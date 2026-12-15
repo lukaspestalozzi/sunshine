@@ -219,10 +219,30 @@ test('a failed tile is unknown; it is not requested again until renew, then it i
   assert.ok(Number.isNaN(await ctx.compute.run('altitude', { p: INTERLAKEN }, { purpose: 'altitude' })));
   assert.ok(Number.isNaN(await ctx.compute.run('altitude', { p: INTERLAKEN }, { purpose: 'altitude' })));
   assert.equal(elevationRequests(p).length, 1);
+  // the worker holds the failed tile: the second job did not ask for it
+  const tilesMessages = (): number =>
+    (p.workers.spawned[0]!.received as ToWorker[]).filter((m) => m.type === 'tiles').length;
+  assert.equal(tilesMessages(), 1);
   p.net.on(ELEVATION, { bytes: plain(900) });
   ctx.compute.renew();
   assert.equal(await ctx.compute.run('altitude', { p: INTERLAKEN }, { purpose: 'altitude' }), 900);
   assert.equal(elevationRequests(p).length, 2);
+  assert.equal(tilesMessages(), 2);
+});
+
+test('a renew that comes while a job runs takes effect when the job has ended', async () => {
+  const { p, ctx } = engineFixture({ cores: 1 });
+  p.net.on(ELEVATION, { status: 500 });
+  assert.ok(Number.isNaN(await ctx.compute.run('altitude', { p: INTERLAKEN }, { purpose: 'altitude' })));
+  // a job on another tile waits for its answer; meanwhile the need changes
+  const other = ctx.compute.run('altitude', { p: { lat: 46.2, lon: 7.1 } }, { purpose: 'altitude' });
+  p.net.on(ELEVATION, { bytes: plain(77), afterMs: 100 });
+  await p.settle();
+  ctx.compute.renew();
+  await p.run(100);
+  assert.equal(await other, 77);
+  p.net.on(ELEVATION, { bytes: plain(78) });
+  assert.equal(await ctx.compute.run('altitude', { p: INTERLAKEN }, { purpose: 'altitude' }), 78);
 });
 
 test("the network's return lets failed tiles be asked for again (NETW-8)", async () => {
