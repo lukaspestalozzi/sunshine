@@ -8,8 +8,6 @@ import { CELL_SHADE, CELL_SUN, type OverlayGrid } from '../core/overlay.ts';
 import { daySteps, dayWindow, toLocal, type ZoneRules, zoneRules } from '../core/time.ts';
 import type { Instant, LatLon, LocalDate } from '../core/types.ts';
 import { createFakePlatform, DEFAULT_START, type FakePlatform } from '../platform/testing.ts';
-import type { Camera, CameraController } from '../state/camera.ts';
-import type { TimeSelection } from '../state/selection.ts';
 import type { OverlayEngine, OverlayImage } from './overlay-engine.ts';
 import {
   createPointService,
@@ -27,6 +25,8 @@ import {
   stripOf,
 } from './point.ts';
 import { createEngineStats } from './stats.ts';
+
+type Camera = AppContext['camera']['camera']['value'];
 
 const INTERLAKEN: LatLon = { lat: 46.6863, lon: 7.8632 };
 const ELSEWHERE: LatLon = { lat: 46.8863, lon: 7.8632 };
@@ -110,8 +110,8 @@ function setup(
     },
     renew: () => calls.push('renew'),
   };
-  ctx.camera = camera as unknown as CameraController;
-  ctx.selection = { zone, time, date, stepMin, steps, followsNow: signal(true) } as unknown as TimeSelection;
+  ctx.camera = camera as unknown as AppContext['camera'];
+  ctx.selection = { zone, time, date, stepMin, steps, followsNow: signal(true) } as unknown as AppContext['selection'];
   const altitude: ReadonlySignal<Loadable<number>> = signal({ is: 'pending' });
   const point = createPointService(c, { altitude });
   ctx.overlay = overlay;
