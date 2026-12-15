@@ -68,14 +68,23 @@ function measure(slot: HTMLElement, offered: number): { w: number; h: number } |
   const style = slot.style;
   style.left = '0px';
   style.top = '0px';
-  style.bottom = '';
+  style.bottom = 'auto';
   style.width = `${Math.max(0, offered)}px`;
   style.height = '';
   const r = element.getBoundingClientRect();
+  // The height is the slot's, which holds the margins of the element's content that collapse through it.
+  const h = slot.getBoundingClientRect().height;
   // Content that runs past the element's own box (its own limits, or a text that cannot wrap) counts too.
   const extraW = element.clientWidth > 0 ? Math.max(0, element.scrollWidth - element.clientWidth) : 0;
   const extraH = element.clientHeight > 0 ? Math.max(0, element.scrollHeight - element.clientHeight) : 0;
-  return { w: r.width + extraW, h: r.height + extraH };
+  if (extraW > 0.5) {
+    // Content that cannot wrap within the width offered: the width it needs is its smallest whole width.
+    style.width = 'min-content';
+    const least = slot.getBoundingClientRect().width;
+    style.width = `${Math.max(0, offered)}px`;
+    return { w: Math.max(least, r.width), h: Math.max(h, r.height) + extraH };
+  }
+  return { w: r.width, h: Math.max(h, r.height) + extraH };
 }
 
 /** Writes a style only when it changes, so that nothing is laid out again for nothing. */
@@ -286,10 +295,10 @@ function apply(
     // the height of its box, which is the element's largest.
     set(style, 'height', fit === null ? '' : px(box.h));
     if (BOTTOM.has(id)) {
-      set(style, 'top', '');
+      set(style, 'top', 'auto');
       set(style, 'bottom', px(win.h - box.y - box.h));
     } else {
-      set(style, 'bottom', '');
+      set(style, 'bottom', 'auto');
       set(style, 'top', px(box.y));
     }
   }

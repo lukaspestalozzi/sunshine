@@ -162,5 +162,8 @@
   min-width: 0;
   font-size: var(--text-body);
   font-variant-numeric: tabular-nums;
-  overflow-wrap: break-word;
+}
+
+.search-pill-part {
+  white-space: nowrap;
 }
