@@ -4,7 +4,8 @@
 // step; a release snaps to the nearest step, and one faster than 1000 pt/s first goes 6 steps on;
 // a tap (less than 5 pt of moves) selects the step nearest the tapped point. `#selected-time`
 // shows the needle's time and `#sunshine-headline` the needle's time at the last release, as
-// HH:MM:SS in Zurich.
+// HH:MM:SS in Zurich. With `window.__gestureTapeSlop` set (gestures-tape-slop.js), a drag loses
+// that many pt before the strip follows it; with `window.__gestureTapeStill`, the strip does not move.
 const stub = window.__stub;
 const clock = stub.platform.clock;
 const DAY = Date.UTC(2025, 11, 20, 23, 0, 0);
@@ -57,7 +58,10 @@ tape.addEventListener('pointermove', (e) => {
   drag.v = clock.now() > drag.s ? (dx / (clock.now() - drag.s)) * 1000 : 0;
   drag.s = clock.now();
   drag.x = e.clientX;
-  needleTime = clamp(drag.t0 + (drag.x0 - drag.x) / PT);
+  if (window.__gestureTapeStill) return;
+  const slop = window.__gestureTapeSlop ?? 0;
+  const pulled = drag.x0 - drag.x;
+  needleTime = clamp(drag.t0 + (Math.sign(pulled) * Math.max(0, Math.abs(pulled) - slop)) / PT);
   render();
 });
 const up = (e) => {

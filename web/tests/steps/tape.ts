@@ -103,7 +103,15 @@ defineStep(75, async (world, call) => {
           `the needle reads ${isoOf(now.needleTime)} after ${fix} corrections of the drag, not ${isoOf(target)}`,
         );
       }
-      await gestures.moveHeld(-(target - now.needleTime) * now.scale, 0);
+      const dx = -(target - now.needleTime) * now.scale;
+      const x = (gestures.held?.at.x ?? 0) + dx;
+      if (x < 0 || x > now.window.width) {
+        await gestures.lift();
+        throw new Error(
+          `the needle reads ${isoOf(now.needleTime)}, not ${isoOf(target)}, and the drag that would bring it there leaves the window`,
+        );
+      }
+      await gestures.moveHeld(dx, 0);
     }
   }
   state = await gestures.tape();
