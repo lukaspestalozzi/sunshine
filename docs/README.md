@@ -26,7 +26,7 @@ the same commit.
 | [`../openspec/config.yaml`](../openspec/config.yaml) | The project context and rules for every OpenSpec artifact. |
 | [`../tools/spec/README.md`](../tools/spec/README.md) | The spec tooling: lint, rule check, generator of the runnable scenarios, scenario check, list of manual checks, listing. |
 | [`../tools/checks/README.md`](../tools/checks/README.md) | The shared checks: report check and merge, the lock (QA-5), the check and the listing of the trust-critical files. |
-| [`../web/README.md`](../web/README.md) | The website: how to install, build, run and test it (DX-1), its published site on GitHub Pages (DX-6), its scenario harness, its seam, its boundary check and its fake platform for unit tests. |
+| [`../web/README.md`](../web/README.md) | The website: how to install, build, run and test it (DX-1), its targeted runs locally and on CI (DX-2), its published site on GitHub Pages (DX-6), its scenario harness, its seam, its boundary check and its fake platform for unit tests. |
 | [`../web/tests/cases/README.md`](../web/tests/cases/README.md) | The website's case runner (QA-4): its command, what fails a case, how a case kind is written. |
 
 ## The generation

@@ -108,7 +108,8 @@ question). Useful CLI: `openspec list`, `openspec show <name>`,
   `playwright install` in the generation's container: its browsers are installed.
 - Strict validation alone: `pnpm exec openspec validate --all --strict --no-interactive`.
 - CI runs on every push and pull request. Its file names how to add a job; every job's command
-  is also a step of the verify script.
+  is also a step of the verify script. By hand, its job `web-targeted` runs one rule, scenario,
+  capability or case, or what failed in an earlier run, on GitHub (DX-2, `web/README.md`).
 - The OpenSpec CLI is pinned to 2.4.1 in `package.json` and `pnpm-lock.yaml`
   (`@fission-ai/openspec@2.4.1`). To change it: change both with pnpm, run
   `pnpm exec openspec update` with the global configuration below, and commit what it writes;

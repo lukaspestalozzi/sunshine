@@ -1330,8 +1330,11 @@ Jobs added to `.github/workflows/ci.yml` (job id, name, when). Each uses checkou
 | `web-timing` "Web: timing (BUDGET-2)" | pull requests and `main` | setup, `build`, `test:timing` | `web-report-part-timing` (always) |
 | `report-web` "Web test report (QA-3)" | as `docs/test-report.md` section 6 writes it, `needs: [web-cases, web-scenarios, web-timing]` | merge, report check, "Every test passed" | `web-test-report` |
 | `web-pages` "Web: publish main (DX-6)" | push to `main`, `needs: [web-checks, report-web]` | `actions/configure-pages`, `actions/upload-pages-artifact` of `web-dist`, `actions/deploy-pages`; `permissions: { pages: write, id-token: write }`, `environment: github-pages` | the published site |
+| `web-targeted` "Web: targeted run (DX-2)" | `workflow_dispatch` only, the one job of such a run; inputs `select` (`rule`, `name`, `capability`, `case`, `failed-scenarios`, `failed-cases`) and `value`, passed through the environment | `test:scenarios --rule`, `--name` or `--capability`, `test:cases --case`, or `--failed` of either on the parts of the run named (downloaded with `actions: read`); setup and `build` for scenarios | `web-report-part-targeted` and `web-test-results-targeted` (always) |
 
-A push to a branch without a pull request runs `web-checks` and `web-cases` only (DX-4).
+A push to a branch without a pull request runs `web-checks` and `web-cases` only (DX-4). A
+targeted run (`workflow_dispatch`) runs `web-targeted` only; it checks nothing of a push, so it
+has no step in `scripts/verify-local.sh`: its commands are the runners' options of D6.
 
 Steps of `scripts/verify-local.sh`, the same commands in the same order:
 

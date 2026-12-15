@@ -79,6 +79,29 @@ The case runner, its kinds and what fails a case are in `tests/cases/README.md`.
 | `node web/scripts/shards.mjs --shards 6`                | Prints how many scenarios and how much weight each shard holds.                                   |
 | `node web/scripts/verify-report.mjs`                    | The report check on `reports/web-test-report.json`, as the local check ends (see below).          |
 
+**The same on CI (DX-2).** The job `web-targeted` of `.github/workflows/ci.yml` runs one of
+these on GitHub, by hand, on any branch: **Actions > CI > Run workflow**, or
+
+```sh
+gh workflow run ci.yml --ref <branch> -f select=rule -f value=VIEW-11
+```
+
+| `select`           | `value`                                       | Runs                                          |
+| ------------------ | --------------------------------------------- | --------------------------------------------- |
+| `rule`             | a rule id, `VIEW-11`                          | `test:scenarios --rule <value>`               |
+| `name`             | a scenario's exact name                       | `test:scenarios --name <value>`               |
+| `capability`       | a capability, `map-screen`                    | `test:scenarios --capability <value>`         |
+| `case`             | a case's id, its folder name, `ref-60`        | `test:cases --case <value>`                   |
+| `failed-scenarios` | the id of an earlier run of the workflow `CI` | `test:scenarios --failed` on that run's parts |
+| `failed-cases`     | the id of an earlier run of the workflow `CI` | `test:cases --failed` on that run's parts     |
+
+A run's id is the number in its address (`.../actions/runs/<id>`). For the two `failed-` choices
+the job first downloads the report parts (`web-report-part-*`) of that run into `reports/`; with
+no scenario that failed there, `test:scenarios --failed` stops with exit 2 and says so. A
+targeted run runs only this job, with the same pinned tools and browsers as the other jobs, and
+uploads its report part (`web-report-part-targeted`, not complete and not checked) and the
+screenshots and traces of its failed scenarios (`web-test-results-targeted`).
+
 `--workers <n>` sets Playwright's workers; what follows `--` goes to Playwright Test, for example
 `-- --headed`. A run builds the website (or the stub page) first when the build is missing or
 older than its sources. A failed scenario leaves its screenshot and its trace under
