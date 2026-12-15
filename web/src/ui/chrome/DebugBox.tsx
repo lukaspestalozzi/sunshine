@@ -17,11 +17,11 @@ import { startAgreementCheck } from '../../engine/agreement.ts';
 import { useApp } from '../look/context.ts';
 import { debugLines, lineText } from './debug-lines.ts';
 
-/** Hides the lines that the box does not hold whole: those that end below its content box. */
+/** Hides the lines that the box does not hold whole: those that end below the edge where it cuts its
+ *  content (its padding box). */
 function cutLines(box: HTMLElement): void {
   const frame = box.getBoundingClientRect();
-  const style = getComputedStyle(box);
-  const bottom = frame.top + box.clientTop + box.clientHeight - (Number.parseFloat(style.paddingBottom) || 0);
+  const bottom = frame.top + box.clientTop + box.clientHeight;
   for (const line of box.children) {
     const el = line as HTMLElement;
     const whole = el.getBoundingClientRect().bottom <= bottom + 0.5;
