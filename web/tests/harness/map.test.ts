@@ -75,6 +75,24 @@ test('6.12: the crosshair, the sun line and the floating elements leave pixels o
   assert.equal(m.segmentDistance(0, 0, { x1: 3, y1: 4, x2: 3, y2: 4, r: 0 }), 5);
 });
 
+test('6.12: a floating element covers the map out to where its shadows fade', () => {
+  assert.deepEqual(m.shadowReach('none'), { left: 0, top: 0, right: 0, bottom: 0 });
+  assert.deepEqual(m.shadowReach(''), { left: 0, top: 0, right: 0, bottom: 0 });
+  // The website's own: 0 1px 4px of Ink at 30 %, as Chromium computes it.
+  assert.deepEqual(m.shadowReach('color(srgb 0.12 0.16 0.2 / 0.3) 0px 1px 4px 0px'), {
+    left: 6,
+    top: 5,
+    right: 6,
+    bottom: 7,
+  });
+  assert.deepEqual(m.shadowReach('rgba(0, 0, 0, 0.5) -2px 3px 0px 1px'), { left: 3, top: 0, right: 0, bottom: 4 });
+  assert.deepEqual(
+    m.shadowReach('rgb(0, 0, 0) 0px 0px 2px 0px inset, rgba(0, 0, 0, 0.2) 0px 0px 0px 2px'),
+    { left: 2, top: 2, right: 2, bottom: 2 },
+    'an inset shadow stays inside; the largest outer one counts',
+  );
+});
+
 test('6.12: counted pixels of an image map pixel centres to pt, inside the area and the square', () => {
   // 4 × 2 pixels over a box of 2 × 1 pt: 2 pixels per pt.
   const image: m.Pixmap = { width: 4, height: 2, rgba: new Uint8Array(32).fill(255) };
