@@ -83,6 +83,10 @@ export interface WorldPart {
   pageGone?(): void;
   /** A request of the context, before the world handles it: true when the part has answered it. */
   route?(route: Route, request: Request): Promise<boolean>;
+  /** At the end of every step, after its wait for idle and its settle second: what the part notes of the state
+   *  at a step's end, for a check of a later step (steps 235, 238 and 241 read the state at earlier step ends,
+   *  and the records of a page load before it goes away). */
+  stepEnded?(): Promise<void>;
   /** At the scenario's end. */
   dispose?(): Promise<void>;
 }
@@ -94,6 +98,9 @@ export interface ScenarioInfo {
   readonly tags: readonly string[];
   /** A scenario of the self-test: it runs against the stub, outside the report. */
   readonly selftest: boolean;
+  /** The texts of the scenario's steps, without their keywords, in order: a part that must prepare a page
+   *  load for a later check reads them (step 239 asks for the overlay's colours before the launch). */
+  readonly steps?: readonly string[];
 }
 
 export interface WorldOptions {
@@ -578,6 +585,11 @@ export class World {
    *  it does nothing. A definition never calls it for its own action: the runner does, after every step. */
   idle(): Promise<void> {
     return this.clock.idle();
+  }
+
+  /** For the runner: the step has ended, after its wait for idle and its settle second (section 5). */
+  async stepEnded(): Promise<void> {
+    for (const part of this.parts) await part.stepEnded?.();
   }
 
   /** For the runner: the real-time limit of the step that starts now (5.5). */

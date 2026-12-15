@@ -82,6 +82,7 @@ async function runStep(world: World, step: FeatureStep): Promise<void> {
       if (world.running && (entry.s.settle === 'always' || (entry.s.settle === 'conditional' && asked))) {
         await world.clock.advance(1000);
       }
+      await world.stepEnded();
     } catch (error) {
       failure = error;
     }
@@ -130,7 +131,13 @@ async function runScenario(
   const world = new World({
     browser,
     engine,
-    scenario: { capability: feature.name, name: scenario.name, tags: scenario.tags, selftest },
+    scenario: {
+      capability: feature.name,
+      name: scenario.name,
+      tags: scenario.tags,
+      selftest,
+      steps: scenario.steps.map((step) => step.text),
+    },
     dist,
     version,
     stepLimitMs,
