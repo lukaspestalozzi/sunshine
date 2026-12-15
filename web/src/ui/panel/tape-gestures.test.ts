@@ -9,6 +9,7 @@ import {
   flingAt,
   flingTarget,
   hourTicks,
+  labelShown,
   MS_PER_PT,
   needleFor,
   releaseVelocity,
@@ -51,6 +52,17 @@ test('hour ticks every 60 real minutes carry the wall-clock hour (INFO-5)', () =
   assert.equal(labels(2025, 3, 30), '0 1 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23');
   assert.equal(labels(2025, 10, 26), '0 1 2 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23');
   assert.equal(labels(2025, 3, 30, 'Asia/Beirut'), '1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23');
+});
+
+test('an hour label is shown only while it lies wholly inside the tape (LOOK-5)', () => {
+  const tape = { left: 24, right: 376 };
+  assert.equal(labelShown({ left: 100, right: 108 }, tape), true);
+  assert.equal(labelShown({ left: 24, right: 32 }, tape), true);
+  assert.equal(labelShown({ left: 368, right: 376 }, tape), true);
+  // The label `0` at the day's start, half of it left of the tape: hidden.
+  assert.equal(labelShown({ left: 20, right: 28 }, tape), false);
+  assert.equal(labelShown({ left: 372, right: 384 }, tape), false);
+  assert.equal(labelShown({ left: 400, right: 408 }, tape), false);
 });
 
 test('the speed at release is measured on S; moves at one instant have none', () => {

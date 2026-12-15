@@ -13,7 +13,7 @@
 
 import { useComputed } from '@preact/signals';
 import type { JSX } from 'preact';
-import { useEffect, useMemo, useRef } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { dayWindow, formatClock } from '../../core/time.ts';
 import type { Instant } from '../../core/types.ts';
 import { isoInstant, testStates, useApp } from '../look/context.ts';
@@ -21,6 +21,7 @@ import { TapeStrip } from './TapeStrip.tsx';
 import {
   createTapeController,
   hourTicks,
+  labelShown,
   needleFor,
   stepNear,
   stripWidth,
@@ -90,10 +91,37 @@ export function TimeTape(): JSX.Element {
     event.preventDefault();
   };
 
+  // LOOK-5, VIEW-11: an hour label that reaches past an edge of the tape is hidden, not cut off; its tick
+  // stays. Checked after every render (the strip moves under the needle) and when the tape or a label
+  // changes size (the window, the text size, the fonts).
+  const tapeRef = useRef<HTMLDivElement>(null);
+  const fitLabels = useRef((): void => {});
+  fitLabels.current = (): void => {
+    const element = tapeRef.current;
+    if (element === null) return;
+    const own = element.getBoundingClientRect();
+    const left = own.left + element.clientLeft;
+    const span = { left, right: left + element.clientWidth };
+    for (const label of element.querySelectorAll<HTMLElement>('[data-tape-label]')) {
+      const r = label.getBoundingClientRect();
+      label.style.visibility = labelShown({ left: r.left, right: r.right }, span) ? '' : 'hidden';
+    }
+  };
+  useLayoutEffect(() => fitLabels.current());
+  useLayoutEffect(() => {
+    const element = tapeRef.current;
+    if (element === null || typeof ResizeObserver === 'undefined') return;
+    const resized = new ResizeObserver(() => fitLabels.current());
+    resized.observe(element);
+    for (const label of element.querySelectorAll('[data-tape-label]')) resized.observe(label);
+    return () => resized.disconnect();
+  }, [ticks]);
+
   const offset = xOf(needle, d);
   const description = { 'aria-description': ACTIONS };
   return (
     <div
+      ref={tapeRef}
       data-testid="time-tape"
       role="slider"
       aria-label="Timeline"
@@ -154,6 +182,7 @@ export function TimeTape(): JSX.Element {
                 }}
               />
               <span
+                data-tape-label=""
                 style={{
                   position: 'absolute',
                   left: `${x}px`,
