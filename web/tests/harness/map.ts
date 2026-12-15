@@ -590,11 +590,39 @@ export interface MapPart extends WorldPart {
 /** Step 239 names a check that reads every frame's overlay colours: the world asks for them before the launch. */
 const NEEDS_OVERLAY_COLOURS = /^every map frame drawn since .+ shows only sun, shade and unknown overlay pixels$/;
 
+/** How far an element's outer shadows reach past its border box on each side, in px, from the computed
+ *  `box-shadow`. 6.12 leaves out the pixels under a floating element: its shadow is drawn by it and lies under it,
+ *  out to where the blur fades (three standard deviations, 1.5 × the blur radius, CSS Backgrounds 3) grown by the
+ *  spread and moved by the offset. Inset shadows stay inside the box. Self-contained: sent into the page. */
+export function shadowReach(boxShadow: string): { left: number; top: number; right: number; bottom: number } {
+  const reach = { left: 0, top: 0, right: 0, bottom: 0 };
+  if (boxShadow === '' || boxShadow === 'none') return reach;
+  let flat = boxShadow;
+  for (let before = ''; before !== flat; ) {
+    before = flat;
+    flat = flat.replace(/[\w-]*\([^()]*\)/g, ' ');
+  }
+  for (const shadow of flat.split(',')) {
+    if (/\binset\b/.test(shadow)) continue;
+    const lengths = [...shadow.matchAll(/(-?\d*\.?\d+(?:e-?\d+)?)px/g)].map((m) => Number(m[1]));
+    if (lengths.length < 2) continue;
+    const [x = 0, y = 0, blur = 0, spread = 0] = lengths;
+    const out = Math.ceil(1.5 * Math.max(0, blur)) + spread;
+    reach.left = Math.max(reach.left, out - x);
+    reach.right = Math.max(reach.right, out + x);
+    reach.top = Math.max(reach.top, out - y);
+    reach.bottom = Math.max(reach.bottom, out + y);
+  }
+  return reach;
+}
+
 /** In the page: the readable states and geometry that the map's steps read, in one round trip. The function is
- *  sent as its source with the harness's DOM library, so it uses nothing from outside its own body. */
+ *  sent as its source with the harness's DOM library, so it uses nothing from outside its own body but
+ *  `shadowReach`, which is sent with it. */
 function sceneInPage(
   dom: { shown(element: Element): boolean },
   args: { floating: readonly string[]; margin: number },
+  reachOf: typeof shadowReach,
 ): {
   window: { x: number; y: number; w: number; h: number };
   map: { x: number; y: number; w: number; h: number } | null;
@@ -614,8 +642,24 @@ function sceneInPage(
     for (const e of document.querySelectorAll(`[data-testid="${id}"]`))
       if (dom.shown(e)) rects.push(box(e, args.margin));
   }
+  // A floating element and its shadows, and those of what it holds (6.12: the pixels under it).
+  const covered = (e: Element): void => {
+    rects.push(box(e, 0));
+    for (const part of [e, ...e.querySelectorAll('*')]) {
+      const reach = reachOf(getComputedStyle(part).boxShadow);
+      if (reach.left + reach.top + reach.right + reach.bottom <= 0) continue;
+      const r = part.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) continue;
+      rects.push({
+        x: r.left - reach.left,
+        y: r.top - reach.top,
+        w: r.width + reach.left + reach.right,
+        h: r.height + reach.top + reach.bottom,
+      });
+    }
+  };
   for (const id of args.floating) {
-    for (const e of document.querySelectorAll(`[data-testid="${id}"]`)) if (dom.shown(e)) rects.push(box(e, 0));
+    for (const e of document.querySelectorAll(`[data-testid="${id}"]`)) if (dom.shown(e)) covered(e);
   }
   const map = one('map');
   let line: { x: number; y: number; w: number; h: number; azimuth: number; length: number; thickness: number } | null =
@@ -775,7 +819,7 @@ export function createMap(world: World): MapPart {
 
     async scene() {
       const found = (await page().evaluate(
-        withDom(sceneInPage as never, { floating: FLOATING_IDS, margin: MARGIN_PT }),
+        `(${sceneInPage.toString()})((${domLibrary.toString()})(), ${JSON.stringify({ floating: FLOATING_IDS, margin: MARGIN_PT })}, (${shadowReach.toString()}))`,
       )) as ReturnType<typeof sceneInPage>;
       if (found.map === null) throw new Error('`#map` is not shown once on the screen');
       const map = intersect(found.map, found.window);
