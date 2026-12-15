@@ -179,7 +179,7 @@ test('overlap and outside split a grid around the cells that another grid of the
   const seen = new Uint8Array(80);
   for (const r of [...parts, inner]) {
     for (let row = r.r; row < r.r + r.rows; row++)
-      for (let col = r.c; col < r.c + r.cols; col++) seen[row * 10 + col]++;
+      for (let col = r.c; col < r.c + r.cols; col++) seen[row * 10 + col] = (seen[row * 10 + col] ?? 0) + 1;
   }
   assert.ok(seen.every((n) => n === 1));
   assert.deepEqual(outside(g, null), [{ c: 0, r: 0, cols: 10, rows: 8 }]);
@@ -433,6 +433,20 @@ test('a change of resolution computes the day again, the selected time first', a
   assert.equal(r.engine.dayProgress.value?.done, 144);
 });
 
+test('the two values of Custom resolution written one after the other start one day, not two', async () => {
+  const r = rig({ time: at(2) });
+  r.settings.value = { ...r.settings.value, shadeResolution: 'custom', customCellPt: 8, customStepMin: 30 };
+  r.engine.setOn(true);
+  await finishDay(r, () => CELL_NIGHT);
+  const before = sunAndShade(r).started;
+  // CustomResolutionPage writes the cell, then the step, each on its own (CFG-1)
+  r.settings.value = { ...r.settings.value, customCellPt: 4 };
+  r.settings.value = { ...r.settings.value, customStepMin: 20 };
+  await finishDay(r, () => CELL_NIGHT);
+  assert.equal(sunAndShade(r).started - before, 72);
+  assert.equal(r.engine.dayProgress.value?.total, 72);
+});
+
 test('while the camera moves nothing runs; at rest at another area the need is renewed', async () => {
   const r = rig({ time: at(2) });
   r.engine.setOn(true);
@@ -483,7 +497,7 @@ test('off and on again shows the kept day at once', async () => {
   assert.equal(r.run.open().length, 0);
   r.engine.setOn(true);
   await tick();
-  assert.equal(r.engine.image.value?.step, at(2));
+  assert.equal(r.engine.image.peek()?.step, at(2));
   assert.equal(r.engine.notice.value, null);
   await finishDay(r, () => CELL_NIGHT);
   const steps = sunAndShade(r).steps;

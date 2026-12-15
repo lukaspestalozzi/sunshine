@@ -745,6 +745,7 @@ export function createOverlayEngine(ctx: AppContext, opts: { run?: GridRunner; k
     });
   });
 
+  let pending: Inputs | null = null;
   effect(() => {
     const s = settings.values.value;
     const size = camera.viewSize.value;
@@ -761,7 +762,16 @@ export function createOverlayEngine(ctx: AppContext, opts: { run?: GridRunner; k
       res: resolutionOf(s),
       online: connectivity.online.value,
     };
-    untracked(() => apply(next));
+    // Changes that come together (the two values of `Custom resolution`, CFG-1, or a date and a time) are
+    // applied once, at the end of the current task's work, so that no step starts for a state in between.
+    const queued = pending !== null;
+    pending = next;
+    if (queued) return;
+    void Promise.resolve().then(() => {
+      const latest = pending;
+      pending = null;
+      if (latest !== null) untracked(() => apply(latest));
+    });
   });
 
   return {

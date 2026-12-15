@@ -19,6 +19,7 @@ import { project, unproject, wrapLongitude } from '../core/earth.ts';
 import { overlayGrid } from '../core/overlay.ts';
 import { daySteps, nearestStep, toLocal, zoneRules } from '../core/time.ts';
 import type { Instant, ViewArea } from '../core/types.ts';
+import { DEFAULT_SETTINGS } from '../data/settings-format.ts';
 import { poolSize } from './compute-client.ts';
 import {
   computeStep,
@@ -36,9 +37,10 @@ import type { TimedView, Work, WorkResult } from './works.ts';
 
 const MINE: readonly Work[] = ['overlay', 'fresh-day', 'day-after-pan', 'fresh-day-after-pan'];
 
-/** The resolution of a timed view; `Custom` is the one the settings hold. */
+/** The resolution of a timed view; `Custom` is the one the settings hold (their defaults where the context
+ *  has no settings, as in a test of the works alone). */
 function resolutionOfView(ctx: AppContext, view: TimedView): Resolution {
-  const s = ctx.settings.values.peek();
+  const s = (ctx.settings as AppContext['settings'] | undefined)?.values.peek() ?? DEFAULT_SETTINGS;
   return resolutionOf({
     shadeResolution: view.resolution,
     customCellPt: s.customCellPt,
