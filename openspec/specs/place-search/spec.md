@@ -288,6 +288,19 @@ A failed request MUST NOT be retried.
 - THEN exactly 1 search request has been sent
 - AND exactly 1 request for the search `eiger` has been sent
 
+#### Scenario: A change of text during the pause sends no request for the earlier text
+@android @ios @web
+- GIVEN the app is launched
+- AND the user taps `#coordinates-label`
+- WHEN the user types `eig`
+- AND 0.2 s pass
+- AND the user types `er`
+- AND 0.24 s pass
+- THEN no search requests have been sent
+- WHEN 0.76 s pass
+- THEN exactly 1 search request has been sent
+- AND exactly 1 request for the search `eiger` has been sent
+
 #### Scenario: A change of text cancels the running request
 @android @ios @web
 - GIVEN every search is not answered
@@ -978,6 +991,17 @@ Minutes may be marked with `′`, `'` or `’`, seconds with `″`, `"` or `”`
 - WHEN the user taps `#search-result-1`
 - THEN the map centre is 40.7128° N, 74.0060° W
 
+#### Scenario: Decimal degrees typed as the app writes them are recognised
+@android @ios @web
+- GIVEN the app is launched
+- WHEN the user searches for `46.6863° N, 7.8632° E`
+- THEN the search results are:
+  | title                 | line        |
+  | 46.6863° N, 7.8632° E | coordinates |
+- AND no search requests have been sent
+- WHEN the user taps `#search-result-1`
+- THEN the map centre is 46.6863° N, 7.8632° E
+
 #### Scenario: Decimal degrees with hemisphere letters may give the longitude first
 @android @ios @web
 - GIVEN the app is launched
@@ -1189,6 +1213,26 @@ The choice MUST cancel a pending move to the user's position (VIEW-9).
 - WHEN the user searches for `eiger`
 - AND the user taps `#search-result-1`
 - THEN the map centre is Eiger
+- AND the map zoom is 13
+
+#### Scenario: An entry whose extent fits at zoom 13 keeps a current zoom between 13 and 17
+@android @ios @web
+- GIVEN every search is answered with these places:
+  | osm | lat      | lon     | key     | value | name  | extent                           |
+  | N1  | 46.57763 | 8.00547 | natural | peak  | Eiger | 8.0050, 46.5780, 8.0060, 46.5772 |
+- AND the app is launched showing Interlaken at map zoom 15
+- WHEN the user searches for `eiger`
+- AND the user taps `#search-result-1`
+- THEN the map centre is Eiger
+- AND the map zoom is 15
+
+#### Scenario: Chosen coordinates get the current zoom, kept within 13 to 17
+@android @ios @web
+- GIVEN the app is launched showing Interlaken at map zoom 10
+- WHEN the user searches for `46.5935, 7.9091`
+- AND the user taps `#search-result-1`
+- THEN `#search-page` is not shown
+- AND the map centre is Lauterbrunnen
 - AND the map zoom is 13
 
 #### Scenario: An entry whose extent does not fit at zoom 13 gets the largest zoom at which it fits
