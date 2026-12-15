@@ -232,8 +232,10 @@ test('main.ts imports anything of src; worker.ts only core and the compute worke
   one('src/worker.ts', "import type { Jobs } from './engine/compute-api.ts';", '1 layer');
 });
 
-test('only main.ts names the worker entry', () => {
+test('only main.ts names the worker entry; a folder or an asset as an address is free', () => {
   one('src/engine/compute-client.ts', "const w = new URL('../worker.ts', import.meta.url);", '1 layer');
+  clean('src/ui/look/fonts.ts', "const font = new URL('./atkinson.woff2', import.meta.url);");
+  clean('tests/stub/stub.test.ts', "const web = fileURLToPath(new URL('../..', import.meta.url));");
 });
 
 test('a file under src/ outside the layers is a finding', () => {

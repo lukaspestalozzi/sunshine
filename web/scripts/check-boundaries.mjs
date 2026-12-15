@@ -389,6 +389,8 @@ function checkImports(file, layer, tokens, production, findings) {
       continue;
     }
     const address = imp.address.replace(/[?#].*$/, '');
+    // `new URL(...)` is held to the layers where it names code (a worker's entry); a folder or an asset is free.
+    if (imp.how === 'url' && !CODE_FILE.test(address)) continue;
     if (address.startsWith('.')) {
       if (path.posix.extname(address) === '') {
         findings.push(`${at}: [extension] "${imp.address}": a relative address names its file with its extension`);
@@ -408,7 +410,6 @@ function checkImports(file, layer, tokens, production, findings) {
       findings.push(`${at}: [import] "${imp.address}": an import is relative or names a package`);
       continue;
     }
-    if (imp.how === 'url') continue;
     if (layer === 'tests' || test) continue;
     if (address.startsWith('node:')) {
       findings.push(`${at}: [package] ${describe(file, layer)} must not import ${address}: the page has no Node`);
