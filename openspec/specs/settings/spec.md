@@ -92,6 +92,10 @@ Each MUST show its current value.
 - AND `#debug-switch-tiles` is on
 - AND `#debug-switch-timings` is off
 
+### Requirement: CFG-1 Settings – custom resolution
+While `Custom` is selected for `Shade resolution`, the section `Calculation` MUST hold the entry `Custom resolution`, a page, after `Shade resolution`.
+Its default MUST be the values of `Normal`.
+
 #### Scenario: Custom resolution is listed only while Custom is selected
 @android @ios @web
 - GIVEN the app is launched
@@ -99,10 +103,23 @@ Each MUST show its current value.
 - THEN `#setting-custom-resolution` is not shown
 - WHEN the user chooses `Custom` for `Shade resolution`
 - THEN `#setting-custom-resolution` is shown
+- AND `#setting-shade-resolution` shows `Shade resolution Custom`
 - AND `#setting-custom-resolution` lies below `#setting-shade-resolution`
 - AND `#settings-section-storage` lies below `#setting-custom-resolution`
 - WHEN the user chooses `Normal` for `Shade resolution`
 - THEN `#setting-custom-resolution` is not shown
+
+#### Scenario: The Custom resolution entry shows its label and its current values
+@android @ios @web
+- GIVEN the stored settings are:
+  | setting          | value  |
+  | Shade resolution | Custom |
+- AND the app is launched
+- WHEN the user taps `#settings-button`
+- THEN `#setting-shade-resolution` shows `Shade resolution Custom`
+- AND `#setting-custom-resolution` shows `Custom resolution <values>` where:
+  | placeholder | value    |
+  | values      | any text |
 
 #### Scenario: The custom resolution starts at the values of Normal
 @android @ios @web
@@ -205,6 +222,16 @@ The defaults MUST be `Decimal`, `Last view`, `Normal` and 30 days.
 - AND `#setting-reuse-searches` shows `Reuse searches for 7 days`
 - WHEN the user taps `#setting-reuse-searches`
 - THEN the choice dialog `Reuse searches for` lists the options `1 hour`, `1 day`, `7 days`, `30 days` and `365 days`, with `7 days` marked
+
+#### Scenario: A chosen Start at becomes the entry's value and is marked in the dialog
+@android @ios @web
+- GIVEN the app is launched
+- AND the user taps `#settings-button`
+- WHEN the user chooses `Alps overview` for `Start at`
+- THEN no dialog is shown
+- AND `#setting-start-at` shows `Start at Alps overview`
+- WHEN the user taps `#setting-start-at`
+- THEN the choice dialog `Start at` lists the options `Last view`, `My location` and `Alps overview`, with `Alps overview` marked
 
 ### Requirement: CFG-1 Settings – choices of the apps
 Apps: `Browsed tiles limit` MUST offer 128, 256, 512, 1024 and 2048 MiB, each for map and for elevation, in a single-choice dialog whose `Cancel` changes nothing.
@@ -335,6 +362,21 @@ Every change MUST take effect at once, without a restart: `Overlay opacity` at t
 - AND the user taps `#custom-resolution-back`
 - AND the user taps `#settings-back`
 - THEN the strip has 48 steps of 30 min
+
+#### Scenario: A shorter Reuse searches for applies to the next search without a restart
+@android @ios @web
+- GIVEN the app has saved the answer to `eiger` for the rounded crosshair 46.7, 7.9, received 2 h ago, with these places:
+  | osm       | lat      | lon     | name  |
+  | N31664302 | 46.57763 | 8.00547 | Eiger |
+- AND the app is launched showing Interlaken at map zoom 12
+- WHEN the user searches for `eiger`
+- THEN no search requests have been sent
+- WHEN the user taps `#search-back`
+- AND the user taps `#settings-button`
+- AND the user chooses `1 hour` for `Reuse searches for`
+- AND the user taps `#settings-back`
+- AND the user searches for `eiger`
+- THEN exactly 1 search request has been sent
 
 ### Requirement: CFG-2 Effects
 `Coordinates` MUST set the format of every position shown.
