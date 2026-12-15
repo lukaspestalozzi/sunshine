@@ -126,6 +126,34 @@ The date chip MUST show `<Weekday> <d> <Mon>`, with the full English weekday and
 - AND the app is launched
 - THEN `#date-button` shows `Sunday 21 Dec`
 
+#### Scenario: The date chip writes the months January to May with three letters
+@android @ios @web
+- GIVEN the app is launched
+- WHEN the user selects the date 2025-01-13
+- THEN `#date-button` shows `Monday 13 Jan`
+- WHEN the user selects the date 2025-02-11
+- THEN `#date-button` shows `Tuesday 11 Feb`
+- WHEN the user selects the date 2025-03-13
+- THEN `#date-button` shows `Thursday 13 Mar`
+- WHEN the user selects the date 2025-04-15
+- THEN `#date-button` shows `Tuesday 15 Apr`
+- WHEN the user selects the date 2025-05-02
+- THEN `#date-button` shows `Friday 2 May`
+
+#### Scenario: The date chip writes the months July to November with three letters
+@android @ios @web
+- GIVEN the app is launched
+- WHEN the user selects the date 2025-07-03
+- THEN `#date-button` shows `Thursday 3 Jul`
+- WHEN the user selects the date 2025-08-04
+- THEN `#date-button` shows `Monday 4 Aug`
+- WHEN the user selects the date 2025-09-09
+- THEN `#date-button` shows `Tuesday 9 Sep`
+- WHEN the user selects the date 2025-10-10
+- THEN `#date-button` shows `Friday 10 Oct`
+- WHEN the user selects the date 2025-11-13
+- THEN `#date-button` shows `Thursday 13 Nov`
+
 ### Requirement: INFO-4 Date and time – time chip
 The time chip MUST show `HH:mm`, followed by the UTC offset (`UTC`, `UTC+1`, `UTC+5:30`) on a day whose offset changes.
 
@@ -406,6 +434,16 @@ A fling MUST slow down like the platform's lists and stop on a step; a tap MUST 
 - WHEN the user drags the time tape until the needle is at 15:20
 - THEN `#selected-time` shows `15:20`
 - AND the time under the needle is 15:20
+
+#### Scenario: A drag that ends between two steps selects the nearer step
+@android @ios @web
+- GIVEN the app is launched
+- WHEN the user drags the time tape until the needle is at 15:22
+- THEN `#selected-time` shows `15:20`
+- AND the needle is on a step
+- WHEN the user drags the time tape until the needle is at 15:38
+- THEN `#selected-time` shows `15:40`
+- AND the needle is on a step
 
 #### Scenario: The selected time changes while the finger is still on the tape
 @android @web
@@ -748,10 +786,31 @@ The footer MUST show the progress, `<p> %`, rounded down: the share of the day's
 - AND the app is launched showing 78.2232° N, 15.6267° E at map zoom 12
 - THEN every strip step is not computed
 - AND `#tape-progress` shows `0 %`
-- WHEN every elevation tile is answered normally again
-- AND the held requests to `tiles.mapterhorn.com` are answered
+
+#### Scenario: The progress is 100 % in the midnight sun once every step is sun
+@android @ios @web
+- GIVEN the device's time zone is `Europe/Oslo`
+- AND the current time is 2025-06-21 12:00
+- AND the horizon at 78.2232° N, 15.6267° E is complete at 0° in every direction
+- AND the app is launched showing 78.2232° N, 15.6267° E at map zoom 12
 - THEN every strip step is sun
 - AND `#tape-progress` shows `100 %`
+
+#### Scenario: The progress is rounded down to whole percent
+@android @ios @web
+- GIVEN every elevation tile is not answered
+- AND the stored settings are:
+  | setting          | value  |
+  | Shade resolution | Custom |
+  | Sun & shade cell | 8 pt   |
+  | Sun & shade step | 30 min |
+- AND the app is launched showing Interlaken at map zoom 10
+- WHEN the user taps `#overlay-option-sun-shade`
+- THEN the strip has 48 steps of 30 min
+- AND the strip steps from 00:00 to 08:00 are night
+- AND the strip steps from 08:30 to 16:30 are not computed
+- AND the strip steps from 17:00 to 23:30 are night
+- AND `#tape-progress` shows `64 %`
 
 #### Scenario: The progress is 100 % at once in the polar night
 @android @ios @web
@@ -845,6 +904,25 @@ Beside the headline, a badge of fixed width MUST show the sunshine state at the 
 - THEN `#sun-state` shows `Night`
 - AND `#sun-state` has the bounds noted as `badge`
 
+#### Scenario: The badge keeps its bounds from Shade to Night
+@android @ios @web
+- GIVEN the horizon at Interlaken is complete at 80° in every direction
+- AND the app is launched showing Interlaken at map zoom 12
+- AND the bounds of `#sun-state` are noted as `badge`
+- WHEN the user selects the time 02:00
+- THEN `#sun-state` shows `Night`
+- AND `#sun-state` has the bounds noted as `badge`
+
+#### Scenario: The badge keeps its bounds from … to Sun
+@android @ios @web
+- GIVEN every elevation tile is not answered
+- AND the app is launched showing Interlaken at map zoom 12
+- AND the bounds of `#sun-state` are noted as `badge`
+- WHEN every elevation tile is answered normally again
+- AND the held requests to `tiles.mapterhorn.com` are answered
+- THEN `#sun-state` shows `Sun`
+- AND `#sun-state` has the bounds noted as `badge`
+
 ### Requirement: INFO-8 Headline
 The headline MUST give the day's sun periods at the crosshair: `Sunshine 10:09–14:51, 15:11–15:52`, `Sunshine none this day`, `Sunshine …` while computing, or `Sunshine unknown`.
 A period that runs to the end of the day MUST end at `00:00`.
@@ -871,6 +949,7 @@ A period that runs to the end of the day MUST end at `00:00`.
 #### Scenario: The headline reads none this day in the polar night
 @android @ios @web
 - GIVEN the device's time zone is `Europe/Oslo`
+- AND the horizon at 78.2232° N, 15.6267° E is complete at -30° in every direction
 - AND the app is launched showing 78.2232° N, 15.6267° E at map zoom 12
 - THEN `#sunshine-headline` shows `Sunshine none this day`
 
@@ -899,6 +978,7 @@ A period that runs to the end of the day MUST end at `00:00`.
 @android @ios @web
 - GIVEN the device's time zone is `Europe/Oslo`
 - AND the current time is 2025-06-21 12:00
+- AND the horizon at 78.2232° N, 15.6267° E is complete at 0° in every direction
 - AND the app is launched showing 78.2232° N, 15.6267° E at map zoom 12
 - THEN `#sunshine-headline` shows `Sunshine 00:00–00:00`
 
@@ -1022,7 +1102,7 @@ A change of date or time alone MUST never show `…`.
 - AND the app is launched showing Interlaken at map zoom 12
 - THEN `#sunshine-headline` shows `Sunshine unknown`
 - WHEN the device goes online
-- AND 5 s pass
+- AND 10 s pass
 - THEN `#sunshine-headline` shows `Sunshine <from>–<to>` where:
   | placeholder | value    |
   | from        | any time |
@@ -1155,6 +1235,7 @@ All of them MUST be astronomical (SKY-3), for the crosshair and the selected day
 - AND the stored settings are:
   | setting | value    |
   | Details | expanded |
+- AND the horizon at 78.2232° N, 15.6267° E is complete at 0° in every direction
 - AND the app is launched showing 78.2232° N, 15.6267° E at map zoom 12
 - THEN `#details-whole-day` shows `Sun above the horizon all day`
 - AND `#details` shows `Altitude 500 m Day length <h> h <m> min Azimuth <azimuth>° <direction> Elevation <elevation>° Sunrise none this day Sunset none this day Civil dawn none this day Civil dusk none this day Sun above the horizon all day Time zone Europe/Oslo` where:
@@ -1171,6 +1252,7 @@ All of them MUST be astronomical (SKY-3), for the crosshair and the selected day
 - AND the stored settings are:
   | setting | value    |
   | Details | expanded |
+- AND the horizon at 78.2232° N, 15.6267° E is complete at 0° in every direction
 - AND the app is launched showing 78.2232° N, 15.6267° E at map zoom 12
 - THEN `#details-whole-day` shows `Sun below the horizon all day`
 - AND `#details-sunrise` shows `Sunrise none this day`
@@ -1189,6 +1271,7 @@ All of them MUST be astronomical (SKY-3), for the crosshair and the selected day
 - AND the stored settings are:
   | setting | value    |
   | Details | expanded |
+- AND the horizon at 69.6492° N, 18.9553° E is complete at 0° in every direction
 - AND the app is launched showing 69.6492° N, 18.9553° E at map zoom 12
 - THEN `#details-sunrise` shows `Sunrise <time>` where:
   | placeholder | value    |
@@ -1212,6 +1295,24 @@ All of them MUST be astronomical (SKY-3), for the crosshair and the selected day
 - AND the app is launched showing Interlaken at map zoom 12
 - THEN `#details-azimuth` shows `Azimuth 127° SE`
 - AND `#details-elevation` shows `Elevation 23.4°`
+
+#### Scenario: The azimuth and the elevation are those of the sun at the selected time
+@android @ios @web
+- GIVEN the stored settings are:
+  | setting | value    |
+  | Details | expanded |
+- AND the app is launched showing Interlaken at map zoom 12
+- THEN `#details-azimuth` shows `Azimuth <azimuth>° S` where:
+  | placeholder | value | tolerance |
+  | azimuth     | 173.5 | ±0.5      |
+- AND `#details-elevation` shows `Elevation <elevation>°` where:
+  | placeholder | value | tolerance |
+  | elevation   | 19.7  | ±0.1      |
+- WHEN the user selects the time 02:00
+- THEN `#details-azimuth` shows `Azimuth 47° NE`
+- AND `#details-elevation` shows `Elevation <elevation>°` where:
+  | placeholder | value | tolerance |
+  | elevation   | -60.1 | ±0.1      |
 
 #### Scenario: An azimuth that rounds to 360 reads 0, and a negative elevation has a minus sign
 @android @ios @web
@@ -1310,6 +1411,7 @@ All of them MUST be astronomical (SKY-3), for the crosshair and the selected day
 - AND the stored settings are:
   | setting | value    |
   | Details | expanded |
+- AND the horizon at 78.2232° N, 15.6267° E is complete at 0° in every direction
 - AND the app is launched showing 78.2232° N, 15.6267° E at map zoom 12
 - THEN `#details-sunrise` shows `Sunrise none this day`
 - AND `#details-sunset` shows `Sunset none this day`
@@ -1519,6 +1621,13 @@ Intermediate inputs MAY be skipped; the final values MUST always belong to the l
   | placeholder | value      |
   | elevation   | at least 0 |
 
+#### Scenario: The sun line follows the selected time to the sun's azimuth
+@android @ios @web
+- GIVEN the app is launched showing Interlaken at map zoom 12
+- THEN the sun line points to the azimuth 173.5°
+- WHEN the user selects the time 02:00
+- THEN the sun line points to the azimuth 46.9°
+
 #### Scenario: The details follow the time while the tape is dragged
 @android @web
 - GIVEN the stored settings are:
@@ -1528,9 +1637,9 @@ Intermediate inputs MAY be skipped; the final values MUST always belong to the l
 - AND the user selects the time 23:55
 - AND the text of `#details-azimuth` is noted as `azimuth at 23:55`
 - AND the text of `#details-elevation` is noted as `elevation at 23:55`
-- AND the user selects the time 23:40
+- AND the user selects the time 23:50
 - WHEN the user starts dragging the time tape
-- AND the user moves the finger 300 pt left
+- AND the user moves the finger 100 pt left
 - THEN `#selected-time` shows `23:55`
 - AND `#details-azimuth` shows the text noted as `azimuth at 23:55`
 - AND `#details-elevation` shows the text noted as `elevation at 23:55`
@@ -1541,6 +1650,7 @@ Intermediate inputs MAY be skipped; the final values MUST always belong to the l
 - AND the stored settings are:
   | setting | value    |
   | Details | expanded |
+- AND the horizon at 78.2232° N, 15.6267° E is complete at 0° in every direction
 - AND the app is launched showing Interlaken at map zoom 5
 - THEN `#details-sunrise` shows `Sunrise 05:34` with each time ±2 min
 - AND `#details-whole-day` is not shown
