@@ -1,6 +1,6 @@
 # A case of the self-test only (tests/selftest/cases/, package 06): it expects a wrong height, so
 # that step 201 is shown to fail. It is no case of Sunshine: the case runner never lists it.
-ref = "SELFTEST-1"
+ref = ""
 description = "Terrarium decoding with a wrong expected height"
 rules = ["TERR-1"]
 kind = "terrarium-decode"

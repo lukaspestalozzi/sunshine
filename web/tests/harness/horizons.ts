@@ -98,7 +98,7 @@ export function statedSun(azimuth: number, elevation: number): SunPosition {
   if (!Number.isFinite(azimuth)) throw new Error(`step 202: ${azimuth}° is no azimuth`);
   if (!(elevation >= -90 && elevation <= 90))
     throw new Error(`step 202: a geometric elevation lies from -90° to 90°, not ${elevation}°`);
-  return { azimuth: ((azimuth % 360) + 360) % 360, elevation };
+  return { azimuth: azimuth >= 0 && azimuth < 360 ? azimuth : ((azimuth % 360) + 360) % 360, elevation };
 }
 
 export interface Horizons extends WorldPart {

@@ -83,6 +83,7 @@ test('step 24: rows that leave a grid azimuth out, or are no profile, fail', () 
 test('step 202: the azimuth around the circle, the elevation from -90° to 90°', () => {
   assert.deepEqual(statedSun(125, -0.2), { azimuth: 125, elevation: -0.2 });
   assert.deepEqual(statedSun(360, 3), { azimuth: 0, elevation: 3 });
+  assert.deepEqual(statedSun(90.1, 30), { azimuth: 90.1, elevation: 30 }, 'as written');
   assert.throws(() => statedSun(90, 91));
 });
 
