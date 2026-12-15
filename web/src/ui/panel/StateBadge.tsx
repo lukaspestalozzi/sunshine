@@ -35,8 +35,9 @@ export function StateBadge(): JSX.Element {
     <span
       data-testid="sun-state"
       style={{
-        flex: '0 0 auto',
         display: 'inline-block',
+        marginInlineEnd: '0.5rem',
+        verticalAlign: 'baseline',
         boxSizing: 'border-box',
         width: '5.5em',
         padding: '0.125rem 0.25rem',

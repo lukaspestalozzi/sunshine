@@ -1,7 +1,8 @@
 // The headline: the day's sun periods at the crosshair (INFO-8; D4.11). `Sunshine 10:09–14:51,
 // 15:11–15:52`, `Sunshine none this day`, `Sunshine …` while computing, `Sunshine unknown`. A time carries
 // its UTC offset where it differs from the selected time's. It wraps only between periods: each period
-// is kept on one line, the `, ` between two is where a line may break; it is never cut off.
+// is kept on one line, the `, ` between two is where a line may break; it is never cut off. It runs inline
+// after the state badge (`SunPanel.tsx`), so that its later lines have the panel's whole width.
 
 import type { JSX } from 'preact';
 import { headlinePeriods } from '../../engine/point.ts';
@@ -31,7 +32,7 @@ export function Headline(): JSX.Element {
     <p
       data-testid="sunshine-headline"
       aria-live="polite"
-      style={{ flex: '1 1 auto', minWidth: 0, margin: 0, overflowWrap: 'normal', fontWeight: 600 }}
+      style={{ display: 'inline', margin: 0, overflowWrap: 'normal', fontWeight: 600 }}
     >
       {'Sunshine '}
       {body}
