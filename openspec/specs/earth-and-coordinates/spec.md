@@ -50,6 +50,15 @@ Past the limit a tile MUST NOT be requested and elevation MUST be unknown.
 - AND the user drags the map 300 pt down
 - THEN the map centre's latitude is between 85.044° and 85.0511287798°
 
+#### Scenario: Past the limit the elevation is unknown, so the horizon towards the pole is incomplete
+@android @ios @web
+- GIVEN the sun at the crosshair is at the azimuth 0° and the geometric elevation 10°
+- AND the app is launched showing 85.04° N, 10° E at map zoom 12
+- THEN the state badge is unknown
+- WHEN the sun at the crosshair is at the azimuth 180° and the geometric elevation 10°
+- AND the user selects the time 12:05
+- THEN the state badge is sun
+
 #### Scenario: Beyond the Web Mercator limit no tile is needed and the elevation is unknown
 @android @ios @web
 - GIVEN the case `ref-27-beyond-limit`
@@ -62,7 +71,7 @@ Distances and rays MUST follow great circles.
 Over a distance d, the line of sight to terrain MUST drop by d²·(1 − k)/(2R), with the terrain refraction coefficient k = 0.13, the standard value of geodetic surveying since Gauss; the real value varies with the weather.
 This k MUST apply to terrain only, not to the sun.
 
-#### Scenario: A ridge 1000 m above the observer at 5 km is seen with curvature and refraction
+#### Scenario: A ridge 1000 m above the observer, 5 km away at azimuth 180°, is seen at 11.29°
 @android @ios @web
 - GIVEN the case `ref-43`
 - WHEN the case runs
@@ -74,13 +83,13 @@ This k MUST apply to terrain only, not to the sun.
 - WHEN the case runs
 - THEN the result of the case is as expected
 
-#### Scenario: Flat terrain drops away below the line of sight
+#### Scenario: Flat terrain is not seen above 0° at any distance
 @android @ios @web
 - GIVEN the case `ref-45`
 - WHEN the case runs
 - THEN the result of the case is as expected
 
-#### Scenario: A plain far below the observer is seen highest at 150 km
+#### Scenario: A plain far below the observer is seen at −2.80° out to 150 km, not at the −2.22° of an earth without curvature
 @android @ios @web
 - GIVEN the case `ref-56`
 - WHEN the case runs
