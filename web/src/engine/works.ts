@@ -18,7 +18,8 @@
 // - Each run of a terrain work starts as a new need (NETW-8): tiles that failed in an earlier run are
 //   asked for again, so that a run after the servers have recovered reads them.
 // - The works `sun` and `altitude` take far less than the stopwatch's resolution (a browser may give
-//   100 µs steps): their time is the mean over repetitions of at least 20 ms in all, so that one pause of the engine (a collection, a compilation) weighs little.
+//   100 µs steps): their time is the mean over repetitions of at least 20 ms in all, so that one
+//   pause of the engine (a collection, a compilation) weighs little.
 
 import type { AppContext } from '../app/context.ts';
 import { sunEvents, sunPosition } from '../core/sun.ts';
