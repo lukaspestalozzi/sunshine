@@ -66,12 +66,12 @@ If fewer than 14 helpers run at once, start 05 to 13 first: wave 4 needs them to
 
 ## 6. Wave 6: closing by capability (5 in parallel)
 
-- [ ] 6.1 Package 30 `close-map-net`: `map-screen`, `earth-and-coordinates`, `selected-location`, `network-etiquette`, `data-sources`, `common-states`. Verify: every scenario of these capabilities passes.
+- [x] 6.1 Package 30 `close-map-net`: `map-screen`, `earth-and-coordinates`, `selected-location`, `network-etiquette`, `data-sources`, `common-states`. Verify: every scenario of these capabilities passes.
 - [x] 6.2 Package 31 `close-time-info`: `time`, `time-and-sun-information`, `sun-and-sunshine`, `terrain`. Verify: every scenario of these capabilities passes.
 - [x] 6.3 Package 32 `close-overlay-performance`: `sun-and-shade-overlay`, `performance` (the timing job). Verify: every scenario of these capabilities passes; `test:timing` gives the same verdict 3 times.
 - [x] 6.4 Package 33 `close-search-location-settings`: `place-search`, `my-location`, `settings`, `storage`, `privacy`. Verify: every scenario of these capabilities passes.
 - [ ] 6.5 Package 34 `close-look-platform`: `look-and-accessibility`, `platform-web`, `screens-and-navigation`, `principles`. Verify: every scenario of these capabilities passes (the two of Firefox and WebKit in CI).
-- [ ] 6.6 Gate: merge 30 to 34 one after another, each rebased on the one before. Verify: lint, type check, unit tests and build pass after each merge.
+- [x] 6.6 Gate: merge 30 to 34 one after another, each rebased on the one before. Verify: lint, type check, unit tests and build pass after each merge.
 
 ## 7. Wave 7: release (alone)
 
