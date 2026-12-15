@@ -247,9 +247,11 @@ Region downloads MUST run while the app is in front and, in the background, for 
 - AND the app is launched showing Interlaken at map zoom 17
 - WHEN the app goes to the background
 - AND the platform stops the app's region download in the background
-- AND the app is closed
-- AND 10 min pass
 - THEN the offline region 1 has the status `Paused · open Sunshine to continue`
+- WHEN the app is closed
+- AND 10 min pass
+- THEN no requests to `tile.opentopomap.org` have been sent between 2 s and 601 s
+- AND no requests to `tiles.mapterhorn.com` have been sent between 2 s and 601 s
 - WHEN the app is launched
 - AND 10 min pass
 - AND the user taps `#settings-button`
@@ -273,6 +275,8 @@ Region downloads MUST run while the app is in front and, in the background, for 
   | placeholder | value            |
   | size        | any whole number |
 - AND exactly 1 request for the elevation tile `12/2137/1445` has been sent
+- AND exactly 1 request for the map tile `6/33/22` has been sent
+- AND exactly 1 request for the elevation tile `10/534/357` has been sent
 
 #### Scenario: A download shows no notification of the app and asks for no permission to notify
 @ios
