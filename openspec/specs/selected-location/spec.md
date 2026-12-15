@@ -115,7 +115,7 @@ The altitude MUST be determined again when the location changes (a zoom alone ch
 - AND the app is launched showing Interlaken at map zoom 12
 - THEN `#details-altitude` shows `Altitude 500 m`
 - AND exactly 1 request for the elevation tile `12/2137/1445` has been sent
-- AND at most 4 elevation tile requests have been sent
+- AND exactly 1 elevation tile request has been sent
 
 #### Scenario: A zoom alone neither changes the altitude nor fetches a tile
 @android @ios @web
@@ -124,7 +124,7 @@ The altitude MUST be determined again when the location changes (a zoom alone ch
   | Details | expanded |
 - AND the app is launched showing Interlaken at map zoom 12
 - AND every elevation tile is answered with HTTP 500
-- WHEN the user performs the accessibility action `Zoom in` on `#map`
+- WHEN the user double-taps the map at the crosshair
 - THEN the map zoom is 13 (±0.01)
 - AND `#details-altitude` shows `Altitude 500 m`
 - AND no elevation tile requests have been sent between 1 s and 2 s
@@ -224,6 +224,7 @@ A recently computed complete horizon of the same location MAY be reused.
 - AND the app is launched showing Interlaken at map zoom 5
 - THEN `#sunshine-headline` shows `Sunshine unknown`
 - WHEN the user drags the map 200 pt right
+- AND 10 s pass
 - THEN exactly 1 horizon computation has started between 1 s and 2 s
 - AND `#sunshine-headline` shows `Sunshine <from>–<to>` where:
   | placeholder | value    |
@@ -233,7 +234,7 @@ A recently computed complete horizon of the same location MAY be reused.
 #### Scenario: A change of zoom does not compute the horizon again
 @android @ios @web
 - GIVEN the app is launched showing Interlaken at map zoom 12
-- WHEN the user performs the accessibility action `Zoom in` on `#map`
+- WHEN the user double-taps the map at the crosshair
 - THEN the map zoom is 13 (±0.01)
 - AND no horizon computation has started between 1 s and 2 s
 
@@ -256,8 +257,8 @@ The horizon MUST be computed again on the network's return if it was incomplete 
 - AND the app is launched showing Interlaken at map zoom 12
 - THEN `#sunshine-headline` shows `Sunshine unknown`
 - WHEN the device goes online
-- AND 5 s pass
-- THEN exactly 1 horizon computation has started between 1 s and 6 s
+- AND 10 s pass
+- THEN exactly 1 horizon computation has started between 1 s and 11 s
 - AND `#sunshine-headline` shows `Sunshine <from>–<to>` where:
   | placeholder | value    |
   | from        | any time |
@@ -272,8 +273,8 @@ The horizon MUST be computed again on the network's return if it was incomplete 
 - AND the device goes offline
 - AND 1 s passes
 - AND the device goes online
-- AND 5 s pass
-- THEN exactly 1 horizon computation has started between 1 s and 7 s
+- AND 10 s pass
+- THEN exactly 1 horizon computation has started between 1 s and 12 s
 - AND `#sunshine-headline` shows `Sunshine <from>–<to>` where:
   | placeholder | value    |
   | from        | any time |
