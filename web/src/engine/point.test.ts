@@ -365,6 +365,24 @@ test("the state's own job ends with a move of the camera, its waiting requests w
   assert.deepEqual(s.stateJobs[1]?.p, ELSEWHERE);
 });
 
+test("the state's own job ends when the selected time is night, its waiting requests withdrawn (SKY-4, OVL-6)", async () => {
+  // Elevation tiles never answered: the job would hold its worker for good, and the overlay's step at the
+  // selected time would wait behind it and the whole horizon.
+  const s = setup();
+  assert.equal(s.stateJobs.length, 1);
+  s.selection.time.value = TWO;
+  await flush();
+  assert.equal(s.stateJobs[0]?.signal?.aborted, true);
+  assert.ok(s.cancels.includes('state'));
+  assert.equal(s.stateJobs.length, 1, 'no job of the state at night');
+  assert.equal(s.point.state.value, 'night');
+  assert.equal(s.jobs[0]?.signal?.aborted, false, 'the whole horizon goes on');
+  // Back by day the state asks for the sun's direction again.
+  s.selection.time.value = NOON;
+  await flush();
+  assert.equal(s.stateJobs.length, 2);
+});
+
 test('a zoom, a date or a time alone computes no horizon again (INFO-2); a date changes the periods', async () => {
   const s = setup();
   s.jobs[0]?.resolve(computedHorizon(0));

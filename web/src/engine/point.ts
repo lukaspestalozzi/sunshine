@@ -434,7 +434,12 @@ export function createPointService(
       }
       // The sun of the resting place, which the state reads there.
       const s = statedSun.value ?? sunPosition(selection.time.value, r.at);
-      if (isNight(sunUpperEdge(s))) return; // SKY-4: no terrain is read at night
+      if (isNight(sunUpperEdge(s))) {
+        // SKY-4: no terrain is read at night. A job of a time by day ends: with tiles that do not come it
+        // would hold its worker, and the overlay's step at the selected time would wait for it (OVL-6).
+        cancelGlimpse();
+        return;
+      }
       const at = r.at;
       const indices = sunAzimuthIndices(s.azimuth);
       const covers = (g: { at: LatLon; indices: readonly [number, number] } | null): boolean =>
