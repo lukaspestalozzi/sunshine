@@ -491,10 +491,14 @@ export function boxLibrary(): BoxLibrary {
         const style = styleOf(at);
         if (at !== element || style.display !== 'contents') {
           const own = at.getBoundingClientRect();
-          const px0 = own.left + at.clientLeft;
-          const py0 = own.top + at.clientTop;
-          const px1 = px0 + at.clientWidth;
-          const py1 = py0 + at.clientHeight;
+          // The inside of the element's borders, less a scroll bar. clientWidth and clientHeight are whole
+          // pixels between snapped edges and may reach up to a pixel past the box that is drawn: the
+          // fractional box of the element and its borders bounds them.
+          const border = (side: string): number => Number.parseFloat(style.getPropertyValue(side)) || 0;
+          const px0 = Math.max(own.left + at.clientLeft, own.left + border('border-left-width'));
+          const py0 = Math.max(own.top + at.clientTop, own.top + border('border-top-width'));
+          const px1 = Math.min(own.left + at.clientLeft + at.clientWidth, own.right - border('border-right-width'));
+          const py1 = Math.min(own.top + at.clientTop + at.clientHeight, own.bottom - border('border-bottom-width'));
           if (style.overflowX !== 'visible') {
             if (scrolls(style.overflowX)) {
               x0 = Math.max(px0, Math.min(x0, px1));

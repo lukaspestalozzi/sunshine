@@ -76,6 +76,11 @@ export function hourTicks(span: { start: Instant; end: Instant }, z: ZoneRules):
   return ticks;
 }
 
+/** LOOK-5, VIEW-11: an hour label is shown only while it lies wholly inside the tape, which clips the moving
+ *  strip; one that reaches past an edge is hidden, its tick stays. Boxes in pt of the window. */
+export const labelShown = (label: { left: number; right: number }, tape: { left: number; right: number }): boolean =>
+  label.left >= tape.left && label.right <= tape.right;
+
 /** A position of the finger at an instant of S. */
 export interface Sample {
   readonly t: Instant;

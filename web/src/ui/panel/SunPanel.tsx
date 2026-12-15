@@ -21,6 +21,7 @@ import { TapeProgress } from './TapeProgress.tsx';
 import { TimeChip } from './TimeChip.tsx';
 import { TimeDialog } from './TimeDialog.tsx';
 import { TimeTape } from './TimeTape.tsx';
+import './panel.css';
 
 export function SunPanel(): JSX.Element {
   const { router, settings } = useApp();
@@ -42,12 +43,11 @@ export function SunPanel(): JSX.Element {
       }}
     >
       <div
+        class="panel-chips"
         style={{
           display: 'flex',
           flexWrap: 'wrap',
           alignItems: 'center',
-          gap: '0.25rem',
-          padding: '0.5rem 0.5rem 0.25rem',
           flex: '0 0 auto',
         }}
       >
@@ -61,10 +61,14 @@ export function SunPanel(): JSX.Element {
           minHeight: 0,
           overflowY: 'auto',
           overscrollBehavior: 'contain',
-          padding: '0.25rem 0.75rem 0.75rem',
+          // The side margins shrink as the text grows (12 pt at 100 %, 8 pt at 200 %), so that a period with two
+          // UTC offsets still fits on one line of the headline (INFO-8).
+          padding: '0.25rem clamp(4px, calc(16px - 0.25rem), 0.75rem) 0.75rem',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', paddingBottom: '0.5rem' }}>
+        {/* The badge, then the headline flowing beside and below it: a line of the headline may use the whole
+            width under the badge, so that no period is wider than its line at a large text size (INFO-8). */}
+        <div style={{ paddingBottom: '0.5rem' }}>
           <StateBadge />
           <Headline />
         </div>

@@ -25,6 +25,9 @@ export function LocationButton(): JSX.Element {
       aria-label="My location"
       title="My location"
       onClick={() => location.tap()}
+      // A touch target of 48 pt (LOOK-5) that grows with the text only as far as its icon needs: at a large
+      // text size the row above the docked panel leaves the panel room for its headline (INFO-8, VIEW-11).
+      style={{ '--target': 'max(48px, 2rem)' }}
       {...testStates({ symbol, icon })}
     >
       <Icon name={symbol} />

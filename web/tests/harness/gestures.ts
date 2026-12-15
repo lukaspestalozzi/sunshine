@@ -248,19 +248,32 @@ export function panDrag(crosshair: ScreenPoint, offset: ScreenPoint, maxLength: 
 }
 
 /** Where a drag of the finger by `amount` pt to the left (to the right where negative) starts on the tape:
- *  as near as it can to centred on the needle, with the whole path within the visible strip where it fits;
- *  where it does not, it starts at the strip's edge and ends beyond the other. */
-export function tapeDragStart(needleX: number, amount: number, visible: { left: number; right: number }): number {
-  const left = visible.left + TAPE_MARGIN_PT;
-  const right = visible.right - TAPE_MARGIN_PT;
+ *  as near as it can to centred on the needle, with the whole path within the visible strip where it fits.
+ *  Where it does not, the drag is still one on the tape (step 74): the whole path lies within `tape`, the box of
+ *  `#time-tape` within the window, where it fits there; else it starts at the strip's edge and ends beyond the
+ *  other. */
+export function tapeDragStart(
+  needleX: number,
+  amount: number,
+  visible: { left: number; right: number },
+  tape?: { left: number; right: number },
+): number {
   // A drag shorter than SHORT_DRAG_PT goes that far first: it needs the room of one that long.
   const reach = Math.sign(amount) * Math.max(Math.abs(amount), SHORT_DRAG_PT);
-  // The finger moves from s to s - reach: s in [left + max(reach, 0), right + min(reach, 0)].
-  const low = left + Math.max(reach, 0);
-  const high = right + Math.min(reach, 0);
-  const wanted = needleX + reach / 2;
-  if (low > high) return reach > 0 ? right : left;
-  return Math.min(high, Math.max(low, wanted));
+  const within = (span: { left: number; right: number }): number | null => {
+    const left = span.left + TAPE_MARGIN_PT;
+    const right = span.right - TAPE_MARGIN_PT;
+    // The finger moves from s to s - reach: s in [left + max(reach, 0), right + min(reach, 0)].
+    const low = left + Math.max(reach, 0);
+    const high = right + Math.min(reach, 0);
+    if (low > high) return null;
+    return Math.min(high, Math.max(low, needleX + reach / 2));
+  };
+  const inStrip = within(visible);
+  if (inStrip !== null) return inStrip;
+  const inTape = tape === undefined ? null : within(tape);
+  if (inTape !== null) return inTape;
+  return reach > 0 ? visible.right - TAPE_MARGIN_PT : visible.left + TAPE_MARGIN_PT;
 }
 
 // --- the tape -----------------------------------------------------------------------------------------
@@ -296,6 +309,8 @@ export interface TapeState {
   readonly scale: number;
   /** The visible span of the strip, in pt of the window. */
   readonly visible: { readonly left: number; readonly right: number };
+  /** The span of `#time-tape` within the window, in pt of the window. */
+  readonly tape: { readonly left: number; readonly right: number };
   /** The height of the strip's middle. */
   readonly y: number;
   readonly needleX: number;
@@ -367,6 +382,7 @@ export function tapeState(read: TapeRead): TapeState {
     stripLeft: strip.x,
     scale: strip.width / (dayEnd - dayStart),
     visible: { left, right },
+    tape: { left: Math.max(tape.x, 0), right: Math.min(tape.x + tape.width, read.window.width) },
     y: strip.y + strip.height / 2,
     needleX: needle.x + needle.width / 2,
     needleTime,

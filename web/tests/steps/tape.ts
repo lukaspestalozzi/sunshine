@@ -27,7 +27,7 @@ const isoOf = (t: number): string => new Date(t).toISOString().replace('.000Z', 
 
 /** A drag on the tape by `amount` pt to the left (right where negative): where it starts and ends. */
 function tapeDrag(state: TapeState, amount: number): { from: ScreenPoint; to: ScreenPoint } {
-  const x = tapeDragStart(state.needleX, amount, state.visible);
+  const x = tapeDragStart(state.needleX, amount, state.visible, state.tape);
   return { from: { x, y: state.y }, to: { x: x - amount, y: state.y } };
 }
 
@@ -40,9 +40,10 @@ function tapePath(from: ScreenPoint, to: ScreenPoint): ScreenPoint[] {
 }
 
 // 74: the user drags the time tape {n} pt left/right
-// One drag, as near as the visible strip allows to centred on the needle: it lies wholly within the visible
-// strip where it fits; a longer one starts at the strip's edge and must end inside the window. Released at
-// the instant of its last move: without a fling.
+// One drag on the tape, as near as the visible strip allows to centred on the needle: it lies wholly within
+// the visible strip where it fits; a longer one lies wholly within the tape's box in the window (near the day's
+// first or last step the strip leaves part of the tape empty), and one longer than that starts at the strip's
+// edge and must end inside the window. Released at the instant of its last move: without a fling.
 defineStep(74, async (world, call) => {
   const n = num(arg(call, 'n'));
   const amount = alternatives(call)[0] === 'left' ? n : -n;

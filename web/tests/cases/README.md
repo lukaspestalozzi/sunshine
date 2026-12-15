@@ -175,8 +175,9 @@ runner's copy of those interfaces until that module exists.
 
 They are passed as arguments of the app's functions and replace nothing else (design D6.1):
 
-- a sun that the case gives (`sun_azimuth_deg`, `sun_elevation_deg`): the `sun` argument of
-  `ctx.calc.pointState` and `ctx.calc.stepStates`, a `SunPosition`;
+- a sun that the case gives (`sun_azimuth_deg` and `upper_edge_deg`, README 2.6): the `sun`
+  argument of `ctx.calc.pointState` and `ctx.calc.stepStates`, a `StatedSun` of azimuth, upper
+  edge and the centre's elevation (the upper edge less `SUN_SEMI_DIAMETER`);
 - a horizon that the case gives as a table: `ctx.calc.horizonFromTable(rows)`;
 - a horizon of one angle all around: `ctx.calc.completeHorizon(angle)`.
 
