@@ -12,7 +12,7 @@
 //   screen off and on every page (POS-5). The app never asks at launch: a request while access is not
 //   decided opens the prompt, so it starts only from a tap or from that choice.
 // - A position is taken only while the map screen is visible, at most one per second of S: a position
-//   that comes less than 1 s after the last one taken is dropped (POS-5). Each taken position is recorded
+//   that comes less than 1 s after the last one taken is dropped (POS-5), unless the last one is old. Each taken position is recorded
 //   for the hook (4.6 item 8). It is fresh for F = 30 s (D8 decision 3), by a timer; when the page is
 //   hidden it is old at once, so that after the return it is old until a new one arrives (POS-4).
 // - The button (POS-1): idle at launch (STATE-3); a tap moves it from idle to waiting and from waiting
@@ -226,7 +226,10 @@ export function createLocationController(ctx: AppContext): LocationController {
   const onPosition = (p: GeolocationPosition): void => {
     if (!mapShown()) return; // POS-5: only while the map screen is visible
     const now = clock.now();
-    if (lastTakenAt !== null && now - lastTakenAt < MIN_INTERVAL_MS) return; // POS-5: at most one per second
+    // POS-5: at most one per second. An old position gives way to the next at once: after a return it is old
+    // only until a new one arrives (POS-4), even within a second of the one before the background.
+    const old = fix.peek()?.fresh === false;
+    if (!old && lastTakenAt !== null && now - lastTakenAt < MIN_INTERVAL_MS) return;
     const lat = p.coords.latitude;
     const lon = p.coords.longitude;
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;

@@ -255,6 +255,22 @@ test('updates stop in the background; the position is old after the return until
   assert.equal(m.location.button.value, 'ready');
 });
 
+test('after the return the first position is taken at once, also within a second of the last one', async () => {
+  const m = await make({ permission: 'granted' });
+  report(m, INTERLAKEN);
+  m.platform.env.set({ visible: false });
+  m.platform.env.set({ visible: true });
+  await m.platform.settle();
+  assert.equal(m.location.fix.value?.fresh, false);
+  report(m, INTERLAKEN);
+  assert.equal(m.location.fix.value?.fresh, true);
+  assert.equal(m.location.button.value, 'ready');
+  assert.equal(m.ctx.stats.positions.taken.length, 2);
+  // The limit holds again for the positions that follow.
+  report(m, GRINDELWALD);
+  assert.deepEqual(m.location.fix.value?.position, INTERLAKEN);
+});
+
 test('a waiting tap ends when the map screen is left', async () => {
   const m = await make();
   m.location.tap();
