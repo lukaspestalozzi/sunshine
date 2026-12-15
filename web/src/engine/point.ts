@@ -519,11 +519,16 @@ export function createPointService(
 
   const progress = computed(() => progressOf(strip.value));
 
+  // INFO-1: the panel's altitude is determined for every location of the crosshair, also while the details that
+  // show it are collapsed (NETW-3: the crosshair is a location the app evaluates). Package 30.
+  const altitude = opts.altitude ?? createAltitudeSignal(ctx);
+  if (!works) effect(() => void altitude.value);
+
   return {
     location,
     sun,
     events,
-    altitude: opts.altitude ?? createAltitudeSignal(ctx),
+    altitude,
     horizon,
     periods,
     state,
