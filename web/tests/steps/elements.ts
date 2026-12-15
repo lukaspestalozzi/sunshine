@@ -54,7 +54,7 @@ async function shownOne(world: World, target: Target) {
  * In the page: null when the element lies entirely inside the window and inside the visible part of every
  * element around it that clips it (an `overflow` other than `visible`, by the rules of containing blocks for
  * `absolute` and `fixed`), and no other element covers any part of it; else why not. Edges are compared
- * with ±0.5 pt (3.8). Covering is sampled on a grid of 9 × 9 points of its box: at each point where the
+ * with ±0.5 pt (3.8). Covering is sampled on a grid of 9 × 9 points of its box, 1 pt inside its edges: at each point where the
  * element itself is hit, an element above it that is not around it and paints something there (a
  * background, a border, a shadow, text, an image, a drawing or a form control) covers it. For the sampling
  * every element takes pointer events for a moment, so that an overlay that lets taps through still counts
@@ -129,8 +129,9 @@ function fullyVisible(element: Element): string | null {
     const N = 9;
     for (let i = 0; i < N; i++) {
       for (let j = 0; j < N; j++) {
-        const x = box.left + 0.5 + ((box.width - 1) * i) / (N - 1);
-        const y = box.top + 0.5 + ((box.height - 1) * j) / (N - 1);
+        // 1 pt inside the edges: a hit test at an edge may land on the neighbour.
+        const x = box.width > 2 ? box.left + 1 + ((box.width - 2) * i) / (N - 1) : box.left + box.width / 2;
+        const y = box.height > 2 ? box.top + 1 + ((box.height - 2) * j) / (N - 1) : box.top + box.height / 2;
         const stack = doc.elementsFromPoint(x, y);
         const at = stack.findIndex((e) => e === element || element.contains(e));
         if (at < 0) continue;
