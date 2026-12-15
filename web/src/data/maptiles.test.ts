@@ -264,3 +264,27 @@ test('no request is made while nothing is wanted', async () => {
   assert.equal(p.net.log.length, 0);
   assert.equal(tiles.get(k(1)).status, 'loading');
 });
+
+test('a tile whose answer is being decoded is not asked again when the network returns', async () => {
+  const { p, tiles } = setup();
+  let finish: (image: ImageBitmap) => void = () => {};
+  p.env.decodeImage = () =>
+    new Promise<ImageBitmap>((resolve) => {
+      finish = resolve;
+    });
+  let n = 0;
+  p.net.on(
+    () => true,
+    () => (n++ === 0 ? { status: 500 } : { bytes: PNG }),
+  );
+  tiles.want([k(1)]);
+  await p.run(1000);
+  assert.deepEqual(sent(p, k(1)), [0, 1000]);
+  p.env.set({ online: false });
+  p.env.set({ online: true });
+  await p.settle();
+  assert.deepEqual(sent(p, k(1)), [0, 1000]);
+  finish({ width: 256, height: 256, close(): void {} } as ImageBitmap);
+  await p.settle();
+  assert.equal(tiles.get(k(1)).status, 'ready');
+});

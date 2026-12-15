@@ -55,6 +55,8 @@ interface Entry {
   /** Failures since the tile was last wanted anew or the network returned. */
   failures: number;
   retry: TimerId | null;
+  /** An answer is being decoded. */
+  decoding: boolean;
 }
 
 export function createMapTileLoader(ctx: AppContext): MapTileLoader {
@@ -118,12 +120,15 @@ export function createMapTileLoader(ctx: AppContext): MapTileLoader {
     switch (o.kind) {
       case 'ok': {
         const type = o.header('Content-Type') ?? '';
+        e.decoding = true;
         env.decodeImage(o.bytes, type.startsWith('image/') ? type : 'image/png').then(
           (image) => {
+            e.decoding = false;
             if (image.width === MAP_TILE_PX && image.height === MAP_TILE_PX) decoded(e, image);
             else if (wanted.get(e.id) === e) fail(e);
           },
           () => {
+            e.decoding = false;
             if (wanted.get(e.id) === e) fail(e);
           },
         );
@@ -173,7 +178,7 @@ export function createMapTileLoader(ctx: AppContext): MapTileLoader {
     if (n === returned) return;
     returned = n;
     for (const e of wanted.values()) {
-      if (e.tile.status !== 'blank' || unpublished.has(e.id) || e.ticket !== null) continue;
+      if (e.tile.status !== 'blank' || unpublished.has(e.id) || e.ticket !== null || e.decoding) continue;
       if (e.retry !== null) clock.clearTimeout(e.retry);
       e.retry = null;
       e.failures = 0;
@@ -197,6 +202,7 @@ export function createMapTileLoader(ctx: AppContext): MapTileLoader {
           ticket: null,
           failures: 0,
           retry: null,
+          decoding: false,
         };
         kept.delete(id);
         wanted.set(id, e);
