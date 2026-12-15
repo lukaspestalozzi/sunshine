@@ -175,6 +175,14 @@ The app MUST ask for location and notifications only as POS-2 and REG-5 say.
 - THEN the location permission dialog is not shown
 - AND the notification permission dialog is not shown
 
+#### Scenario: A launch that goes on with an unfinished download asks for no permission
+@android
+- GIVEN the device runs Android 13
+- AND the device has stored the offline region of Interlaken at map zoom 17, incomplete at 40 %
+- AND the app is launched showing Rjukan at map zoom 10
+- THEN the notification permission dialog is not shown
+- AND the location permission dialog is not shown
+
 #### Scenario: A tap on the location button asks for location and not for notifications
 @android
 - GIVEN the device runs Android 13
