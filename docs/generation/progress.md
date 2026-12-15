@@ -44,10 +44,11 @@ A new context resumes from this file (GEN-13). The orchestrator updates it with 
 - Wave 4: 19 to 25 merged (sunshine and overlay core with all four case kinds, engine and workers, map view, settings, time panel, search, map chrome). Gate passed: verify-local 14 of 14; all 96 cases pass in 21 s (ref-65 24 s). Fixes at merge: compose.test.ts conflict (22 vs 21), an engine test that relied on the overlay stub. Open for closers: searchUrl leaves ' unencoded (package 16 file; FIND-6 LV95 scenario hangs), private copies lv95ToWgs84/greatCircleMetres in core/coords-parse.ts and core/search.ts, horizon ratio with far tiles unavailable 1.11 to 1.21 against 1.1, Rattenberg horizon 57 tiles against 53, tape step 74 keeps a drag inside the visible strip.
 - Wave 5: packages 26–29 merged, strip glued to the overlay's crosshair states (6c75fee). First full run: 852 of 896 web scenarios pass (43.5 min, 2 workers); timing 24 of 25 (horizon with far tiles unavailable over 1.1). The 44 failures went to the closers by capability.
 - Wave 6: closers 30–34 merged (34's state glimpse kept, 30's d388ae2 dropped), fixes p36 (polar night state) and p37 (glimpse cancelled at night). Second full run 892 of 896 before those fixes; the 2 left are Firefox and WebKit, which run only in CI.
+- Wave 7: package 35 release merged: Pages job, implementation overview, shard weights (6 shards 829–830 s), four full runs on fresh clones gave the same result (894 of 896, the 2 left are Firefox and WebKit), BASE_REF verify 22 of 22 with D9 gap 2's notes.
 
 ## In progress
 
-- Wave 7: package 35 release.
+- Web PR: push, CI, fresh review (7.2), web report.
 
 ## Next
 
