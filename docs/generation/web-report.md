@@ -27,14 +27,14 @@ which were not known when this report was written; the orchestrator fills them i
 
 | Point of GEN-15 | What the local runs and the review showed | CI, three runs on one commit |
 | --- | --- | --- |
-| Every scenario and case passes, apart from conflicts (QA-2) | 894 of 896 scenarios, 25 of 25 timing scenarios, 96 of 96 cases with their 185 scenarios, in each of four full runs on fresh clones (section 7) and in the review's own run. The two left are `The website works in Firefox` and `… in WebKit`: the container has Chromium only (section 6). No conflict of QA-2. CI on `73d3e8b` (run 49615257215): 1105 of 1106 and 96 of 96; the WebKit scenario failed through a defect of the harness (R1), fixed in `4689daa`. | <!-- CI: filled in by the orchestrator --> |
-| Strict validation, scenario check, rule check, report check, lock | `BASE_REF=origin/main ./scripts/verify-local.sh` passed 22 of 22 steps on a fresh clone of `e5624a3`, the report check with the note of design D9 gap 2 for the two engines. In CI on `73d3e8b` all passed; the report check said "complete, red" because of R1. | <!-- CI: filled in by the orchestrator --> |
-| The tests are shown stable in CI's configuration | Locally: four full runs, the same results by name (section 7). CI: one pull-request run before the review, too few (review finding R2). | <!-- CI: filled in by the orchestrator --> |
-| The app shows the two sun periods of `ref-60` at Interlaken on 21 December 2025, on the pinned tiles | The scenario `The headline shows the two sun periods of Interlaken on 21 December` passes (3.8 to 4.4 s). The reviewer opened the production build without the harness, with the pinned tiles served by a route of its own: `Sunshine 10:09–14:51, 15:11–15:52`. | <!-- CI: filled in by the orchestrator --> |
+| Every scenario and case passes, apart from conflicts (QA-2) | 894 of 896 scenarios, 25 of 25 timing scenarios, 96 of 96 cases with their 185 scenarios, in each of four full runs on fresh clones (section 7) and in the review's own run. The two left are `The website works in Firefox` and `… in WebKit`: the container has Chromium only (section 6). No conflict of QA-2. CI on `73d3e8b` (run 49615257215): 1105 of 1106 and 96 of 96; the WebKit scenario failed through a defect of the harness (R1), fixed in `4689daa`. | All three runs: 1106 of 1106 scenarios (896 behaviour, Firefox and WebKit included, 185 case scenarios, 25 timing) and 96 of 96 cases (run 49665560857 on `8a120c9`, attempts 1 to 3). |
+| Strict validation, scenario check, rule check, report check, lock | `BASE_REF=origin/main ./scripts/verify-local.sh` passed 22 of 22 steps on a fresh clone of `e5624a3`, the report check with the note of design D9 gap 2 for the two engines. In CI on `73d3e8b` all passed; the report check said "complete, red" because of R1. | All pass in each of the three runs; the report check says complete and green. |
+| The tests are shown stable in CI's configuration | Locally: four full runs, the same results by name (section 7). CI: one pull-request run before the review, too few (review finding R2). | Three runs on `8a120c9` (attempt 1 22:40–22:48, attempt 2 22:48–22:59, attempt 3 22:59–23:07 UTC): the same result, every test passed. One more green run on `1dfb7c2` before the last fix. |
+| The app shows the two sun periods of `ref-60` at Interlaken on 21 December 2025, on the pinned tiles | The scenario `The headline shows the two sun periods of Interlaken on 21 December` passes (3.8 to 4.4 s). The reviewer opened the production build without the harness, with the pinned tiles served by a route of its own: `Sunshine 10:09–14:51, 15:11–15:52`. | Passes in all three runs. |
 | A fresh-context review, each finding fixed or reported | Done on `73d3e8b` (Fable, 58 min): R1 to R12, each with its state in section 6. | — |
-| CI has built the deliverable (the static files) | Artifact `web-dist` (639 KiB) of run 49615257215. | <!-- CI: filled in by the orchestrator --> |
+| CI has built the deliverable (the static files) | Artifact `web-dist` (639 KiB) of run 49615257215. | Artifact `web-dist` (639 KiB) of each run. |
 | The documents match the implementation | The review's five points (R7) fixed in `1b331ee`; this report cites only what it checked against the repository. | — |
-| The pull request is open, ready for review, CI green | Pull request 45 is open as a draft since 15 December 18:30, at `73d3e8b`. | <!-- CI: filled in by the orchestrator --> |
+| The pull request is open, ready for review, CI green | Pull request 45 is open as a draft since 15 December 18:30, at `73d3e8b`. | Green on `8a120c9` three times; marked ready for review after this report. |
 | The generation report is written | This file. | — |
 
 ## 2 Time and usage
@@ -63,12 +63,12 @@ is not recorded, so a wave runs from the merge before it to its own last merge.
 | Wave 7: release (p35), with a worker restart | 14:01–18:27 | 4 h 26 min | 1 | 184 k, 140, 221 min for the resumed run; the first run unknown |
 | Draft pull request; fresh review (Fable) | 18:30–19:35 | 1 h 5 min | 1 | 380 k, 129, 58 min |
 | Review fixes p38, p39; `3b1dcb3` | 19:35–21:02 | 1 h 27 min | 2 | 668 k, 335, 95 and 23 min |
-| Final local check, this report, CI three times | from 21:03 | <!-- CI: filled in by the orchestrator --> | 1 | not recorded |
+| Final local check, this report, CI three times | from 21:03 | about 2 h 10 min (to 23:10) | 1 | not recorded |
 
 Recorded: 2.6 M tokens and 1354 tool uses of 11 helper runs. Not recorded: the orchestrator's
 own usage, the helpers of waves A to 5 (about 54 runs; the orchestrator's context of them was
 summarised), the first run of package 35, CI minutes. Known CI durations: the fast jobs take about
-1 min per push; the full pull-request run on `73d3e8b` took about 8 min wall clock (DX-3: 20 min).
+1 min per push; the full pull-request run on `73d3e8b` took about 8 min wall clock, and the three runs on `8a120c9` 8 to 11 min (DX-3: at most 20 min). You asked on 15 December to measure this and to speed up the harness only above 20 min: no speed-up was needed. Shards 2 to 6 finish within about 1.5 min of each other (about 6 to 7 min each); shard 1 takes about 3 min longer because it also runs the self-test.
 The session's worker process restarted four times; each time the work resumed from the worktrees
 and `docs/generation/progress.md`.
 
@@ -221,8 +221,8 @@ README (GEN-11), and no `implementation-overview.md`.
 
 | Id | Finding | State |
 | --- | --- | --- |
-| R1 | The WebKit scenario fails in CI: the harness seeded the page with a synchronous request that Playwright's WebKit does not route | Fixed in `4689daa` (the seed is written into the init script). CI result: <!-- CI: filled in by the orchestrator --> |
-| R2 | Stability in CI's configuration not shown | CI three times on one commit: <!-- CI: filled in by the orchestrator --> |
+| R1 | The WebKit scenario fails in CI: the harness seeded the page with a synchronous request that Playwright's WebKit does not route | Fixed in `4689daa` (the seed is written into the init script). CI result: the WebKit scenario passes in every CI run since `1dfb7c2`; task 6.5 ticked. |
+| R2 | Stability in CI's configuration not shown | CI three times on one commit: three green runs on `8a120c9`, the same result each time (section 7). |
 | R3 | Steps 144 and 145 read the overlay canvas, not the screen: with the canvas hidden under the map, 61 of 66 overlay scenarios still passed | Fixed in `fb99d3a`: they classify a screenshot; the same mutation now fails 40 of the 66 scenarios. The sun line's halo is now left out at its real width. |
 | R4 | Step 198 counted the tiles that the app reported | Fixed in `482b23b`: the cold run's elevation requests in the harness's log must all be in the work's report. The reviewer's own count from the requests, before the fix, found the horizon within 53 tiles at Interlaken (45) and Lauterbrunnen (21). |
 | R5 | The pull request's body carries attribution | Not fixable by the run: section 9. |
@@ -231,6 +231,7 @@ README (GEN-11), and no `implementation-overview.md`.
 | R8 | Weak spots no scenario exploits: step 239 passes with no frame drawn; step 188 checks only that the actions are named; the self-test runs without `--complete` in CI | Left. Step 239's one scenario draws frames; step 188 is design D8 10, and step 87 checks the keys; a step without a definition still fails every scenario that uses it. The first two are STEPS rows (4.3). |
 | R9, R10, R11 | NETW-4 for exploring users, the memory bounds, a 320 × 568 phone | Notes for you: E1, E14, E13. |
 | R12 | CI took any Node 22 | Fixed in `133e45b`: `.node-version` pins 22.23.5; `verify-local.sh` refuses another. |
+| Automated PR review | A timer longer than 2^31 − 1 ms (the date chip's timer to the next new year) ran at once in browsers and never rearmed, so a tab kept open across the new year went on hiding the year | Fixed at the root in `8a120c9`: the system clock waits in parts (`web/src/platform/clock-system.ts`, unit test). No scenario covers it: the harness's simulated clock has no such limit. |
 
 **Tests the run thinks weak or wrong** (none is wrong against the spec; all stay as written)
 
@@ -261,9 +262,9 @@ README (GEN-11), and no `implementation-overview.md`.
 | Fresh clone C, verify script | `7c7b84a` | 894 of 896 | 25 of 25 | 96 of 96 (185) |
 | Fresh clone D, verify script, 22 of 22 | `e5624a3` | 894 of 896 | 25 of 25 | 96 of 96 (185) |
 | The reviewer's own run | `73d3e8b` | 894 of 896, 40.3 min | 25 of 25 | 96 of 96 |
-| CI, run 1 | <!-- CI: filled in by the orchestrator --> | <!-- CI: filled in by the orchestrator --> | <!-- CI: filled in by the orchestrator --> | <!-- CI: filled in by the orchestrator --> |
-| CI, run 2 | <!-- CI: filled in by the orchestrator --> | <!-- CI: filled in by the orchestrator --> | <!-- CI: filled in by the orchestrator --> | <!-- CI: filled in by the orchestrator --> |
-| CI, run 3 | <!-- CI: filled in by the orchestrator --> | <!-- CI: filled in by the orchestrator --> | <!-- CI: filled in by the orchestrator --> | <!-- CI: filled in by the orchestrator --> |
+| CI, run 1 | `8a120c9` (attempt 1, 22:40–22:48 UTC) | 896 of 896 | 25 of 25 | 96 of 96 (185) |
+| CI, run 2 | `8a120c9` (attempt 2, 22:48–22:59 UTC) | 896 of 896 | 25 of 25 | 96 of 96 (185) |
+| CI, run 3 | `8a120c9` (attempt 3, 22:59–23:07 UTC) | 896 of 896 | 25 of 25 | 96 of 96 (185) |
 
 The local runs were on 15 December between 14:46 and 18:25, with 2 workers; the scenarios took
 about 40 to 45 min each (summed durations 4782 to 5162 s). The two failures were the same
@@ -359,6 +360,7 @@ reference laptop it is for you to measure.
 - **GEN-12:** wave A (the OpenSpec setup and the spec tooling) started at 21:11 on the recommended
   answers, while the questions were open; the go came at 21:18 with the same answers.
 - **GEN-9:** the local check cannot run Firefox and WebKit (section 6); it passes with a note.
+- Task 2.5 of `web-app` (the self-test in Firefox and WebKit in CI) stays open: the self-test's project runs in Chromium only (`web/tests/harness/playwright.config.ts`); the two engines are shown by the scenarios `The website works in Firefox` and `… in WebKit`, which pass in CI.
 
 ## 10 Suggestions for the spec and the first prompt (GEN-20)
 
