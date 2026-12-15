@@ -58,11 +58,11 @@ If fewer than 14 helpers run at once, start 05 to 13 first: wave 4 needs them to
 
 ## 5. Wave 5: sunshine on the map (4 in parallel)
 
-- [ ] 5.1 Package 26 `point-sunshine`: horizon, periods, state, strip of the crosshair; badge, headline, strip, sun line. Verify: its brief's checks.
-- [ ] 5.2 Package 27 `overlay`: overlay engine, drawing, toggle, status card. Verify: its brief's checks.
-- [ ] 5.3 Package 28 `location`: location button, permission, positions, dot, notices. Verify: its brief's checks.
-- [ ] 5.4 Package 29 `debug-box`: the debug box and its four groups. Verify: its brief's checks.
-- [ ] 5.5 Gate: merge 26 to 29. Run the whole suite once in the background (`pnpm --dir web test:scenarios`, about 40 min) and `pnpm --dir web test:timing`; keep the parts of `web/reports/` and give each closing package, in its task message, the names of its capabilities' failed scenarios with their failed steps (the parts are not committed). Verify: the parts exist and name every scenario.
+- [x] 5.1 Package 26 `point-sunshine`: horizon, periods, state, strip of the crosshair; badge, headline, strip, sun line. Verify: its brief's checks.
+- [x] 5.2 Package 27 `overlay`: overlay engine, drawing, toggle, status card. Verify: its brief's checks.
+- [x] 5.3 Package 28 `location`: location button, permission, positions, dot, notices. Verify: its brief's checks.
+- [x] 5.4 Package 29 `debug-box`: the debug box and its four groups. Verify: its brief's checks.
+- [x] 5.5 Gate: merge 26 to 29. Run the whole suite once in the background (`pnpm --dir web test:scenarios`, about 40 min) and `pnpm --dir web test:timing`; keep the parts of `web/reports/` and give each closing package, in its task message, the names of its capabilities' failed scenarios with their failed steps (the parts are not committed). Verify: the parts exist and name every scenario.
 
 ## 6. Wave 6: closing by capability (5 in parallel)
 

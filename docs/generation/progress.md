@@ -42,10 +42,11 @@ A new context resumes from this file (GEN-13). The orchestrator updates it with 
 - Wave 2: 02 scenario-harness, 03 case-runner (with the harness proof tests/proof/wrong-calculation.test.ts), 04 app-skeleton. Gate: verify-local passes but for the expected red of test:cases; ref-25 passes; the self-test gives the same results 3 times; a scenario runs and fails at step 216 (no definition yet). One integration fix: a case-runner test assumed no TileTerrain.
 - Wave 3: 05 to 18 merged; all 212 web steps defined and run in the self-test; core earth/time/sun, terrain/horizon, search, data/net, shell/look. Gate fix (helper/fix3): input events now wait one page frame (World.inputArrived), pool test limit 5 s; self-test --complete and unit tests pass 3 times under load. 64 of 96 cases pass; the other 32 wait for package 19's kinds.
 - Wave 4: 19 to 25 merged (sunshine and overlay core with all four case kinds, engine and workers, map view, settings, time panel, search, map chrome). Gate passed: verify-local 14 of 14; all 96 cases pass in 21 s (ref-65 24 s). Fixes at merge: compose.test.ts conflict (22 vs 21), an engine test that relied on the overlay stub. Open for closers: searchUrl leaves ' unencoded (package 16 file; FIND-6 LV95 scenario hangs), private copies lv95ToWgs84/greatCircleMetres in core/coords-parse.ts and core/search.ts, horizon ratio with far tiles unavailable 1.11 to 1.21 against 1.1, Rattenberg horizon 57 tiles against 53, tape step 74 keeps a drag inside the visible strip.
+- Wave 5: packages 26–29 merged, strip glued to the overlay's crosshair states (6c75fee). First full run: 852 of 896 web scenarios pass (43.5 min, 2 workers); timing 24 of 25 (horizon with far tiles unavailable over 1.1). The 44 failures went to the closers by capability.
 
 ## In progress
 
-- Wave 5: packages 26 point-sunshine, 27 overlay, 28 location, 29 debug-box.
+- Wave 6: closing packages 30–34, in parallel.
 
 ## Next
 
