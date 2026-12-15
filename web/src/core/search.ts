@@ -44,10 +44,12 @@ function halfUpTenth(degrees: number): number {
 
 /**
  * The whole address, NETW-7: `q` the text as given (normalise it first), `lat` and `lon` the bias with one
- * decimal, `limit` 10, and no language. The text is percent-encoded as UTF-8, a space as `%20`.
+ * decimal, `limit` 10, and no language. The text is percent-encoded as UTF-8, a space as `%20`; never throws.
  */
 export function searchUrl(query: string, bias: LatLon): string {
-  return `${PHOTON_API}?q=${encodeURIComponent(query)}&lat=${tenth(bias.lat)}&lon=${tenth(bias.lon)}&limit=${LIMIT}`;
+  // A lone surrogate has no UTF-8: it is sent as U+FFFD, as a browser's own encoder does.
+  const text = query.replace(/\p{Cs}/gu, '\uFFFD');
+  return `${PHOTON_API}?q=${encodeURIComponent(text)}&lat=${tenth(bias.lat)}&lon=${tenth(bias.lon)}&limit=${LIMIT}`;
 }
 
 function tenth(degrees: number): string {
