@@ -757,8 +757,9 @@ export interface WakeLockController { readonly supported: boolean; readonly held
 Every component file exports one component of the same name without props, unless said here; it
 reads the context with `useApp()`. `#overlay-layer` is a `<canvas>` over the map: its backing
 pixels hold the colours of OVL-5 at full strength, one canvas pixel per pt of its box times the
-pixel ratio, and the layer's CSS `opacity` is the setting `Overlay opacity`; step 144 reads the
-canvas's own pixels, steps 135 and 230 the screenshot. `#map` contains the tile canvas and has
+pixel ratio, and the layer's CSS `opacity` is the setting `Overlay opacity`; steps 135, 144, 145
+and 230 read the screenshot (144 and 145 first read the canvas's own pixels, which a covered or
+hidden overlay passed: review finding R3). `#map` contains the tile canvas and has
 no CSS transition or animation. A component renders its elements with the test ids of 10.2
 (`data-testid`) and the readable states of 10.3 (`data-<state>`).
 

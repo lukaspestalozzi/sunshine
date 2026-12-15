@@ -158,9 +158,10 @@ defineStep(247, async (world, call) => {
 // --- the overlay (6.12, D4.11) -----------------------------------------------------------------------------
 
 // 144: the overlay shows sun/shade/unknown around {point}
-// The backing pixels of the `#overlay-layer` canvas (D4.11), each drawn over white at the layer's opacity (its
-// CSS opacity times that of the elements around it): the pixels whose centres lie in the 16 × 16 pt square
-// centred on the point, inside the map and the window, without those that 6.12 leaves out. The crosshair is
+// The map's pixels as the screen shows them (a screenshot at the device's pixels), classified at the `Overlay
+// opacity` chosen, which is the CSS opacity of `#overlay-layer` (D4.11) and must be a value of CFG-1: the pixels
+// whose centres lie in the 16 × 16 pt square centred on the point, inside the map and the window, without those
+// that 6.12 leaves out. An overlay that is hidden or covered shows as the white tiles below it. The crosshair is
 // the centre of `#map` (VIEW-7); a point on the tape is resolved by the gestures part. No counted pixel fails.
 defineStep(144, async (world, call) => {
   const cls = alternatives(call)[0] as OverlayClass;
@@ -572,8 +573,9 @@ defineStep(238, async (world, call) => {
 // 239: every map frame drawn since {instant} shows only sun, shade and unknown overlay pixels
 // The frames of the current page load with an instant at or after the given one, and the overlay colours that
 // each recorded (the world asks for them before the launch of a scenario that has this step). A recorded
-// colour is a pixel of the overlay canvas drawn over white at full strength; drawn at the layer's opacity
-// now, each must be within ±8 of white, Shade, Fog or Hatch over white. No frame since: nothing to fail.
+// colour is a pixel of the overlay canvas drawn over white at full strength; drawn at the `Overlay opacity`
+// chosen now (step 144), each must be within ±8 of white, Shade, Fog or Hatch over white. No frame since:
+// nothing to fail.
 defineStep(239, async (world, call) => {
   const from = world.map.instantOf(arg(call, 'instant'));
   const palette = overlayPalette(await world.map.overlayOpacity());

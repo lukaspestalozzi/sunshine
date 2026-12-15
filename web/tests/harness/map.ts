@@ -1,6 +1,6 @@
 // The map as the steps of openspec/STEPS.md 6.12 read it (4.6 items 3, 4, 9 and 11): the camera
-// and the frames from the hook, the overlay from the backing pixels of the `#overlay-layer` canvas
-// (D4.11), the map's pixels from a screenshot (D5.5), the sun line, the strip, the needle, the
+// and the frames from the hook, the overlay and the map's other pixels from a screenshot (D5.5) with
+// the opacity of `#overlay-layer` (D4.11), the sun line, the strip, the needle, the
 // badge, the position dot and the location button from the readable states of 10.3, and the
 // computations from the hook. Package 02 wrote the interface and the seed's switch; package 13
 // owns the file.
@@ -33,8 +33,8 @@ export function overWhite(c: Colour, opacity: number): Colour {
   return { r: 255 + (c.r - 255) * opacity, g: 255 + (c.g - 255) * opacity, b: 255 + (c.b - 255) * opacity };
 }
 
-/** A pixel of the overlay canvas, unpremultiplied RGBA at full strength (D4.11), as the screen shows it over a
- *  white map tile with the layer at an opacity. */
+/** A pixel of the overlay canvas, unpremultiplied RGBA at full strength (D4.11), as the screen would show it over
+ *  a white map tile with the layer at an opacity. */
 export function canvasOverWhite(r: number, g: number, b: number, a: number, opacity: number): Colour {
   return overWhite({ r, g, b }, (a / 255) * opacity);
 }
@@ -156,6 +156,20 @@ function summary(colours: readonly Colour[], most = 5): string {
 
 const round = (v: number, digits: number): number => Math.round(v * 10 ** digits) / 10 ** digits;
 
+/** CFG-1: the values of `Overlay opacity`, 20 % to 90 % in steps of 10 %, as fractions. */
+export const OVERLAY_OPACITIES: readonly number[] = [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9];
+
+/** The `Overlay opacity` chosen, as the CSS opacity of `#overlay-layer` gives it (D4.11), or why that opacity is
+ *  none of CFG-1's values. A layer hidden by an opacity of 0 is not one: the checks of 6.12 need the opacity
+ *  that the user chose, not the one at which the layer happens to be drawn. */
+export function chosenOpacity(css: number): number | string {
+  const found = OVERLAY_OPACITIES.find((v) => Math.abs(v - css) < 1e-6);
+  return (
+    found ??
+    `\`#overlay-layer\` has the CSS opacity ${css}, which is no \`Overlay opacity\` of CFG-1 (20 % to 90 % in steps of 10 %, D4.11)`
+  );
+}
+
 // --- which pixels count (6.12) --------------------------------------------------------------------------
 
 export interface Rect {
@@ -195,6 +209,13 @@ export function segmentDistance(x: number, y: number, s: Segment): number {
 
 export function excluded(x: number, y: number, ex: Exclusions): boolean {
   return ex.rects.some((r) => insideRect(x, y, r)) || ex.segments.some((s) => segmentDistance(x, y, s) <= s.r);
+}
+
+/** A box widened to whole pt, so that a screenshot of it starts and ends on whole pixels. */
+export function wholePt(r: Rect): Rect {
+  const x = Math.floor(r.x);
+  const y = Math.floor(r.y);
+  return { x, y, w: Math.ceil(r.x + r.w) - x, h: Math.ceil(r.y + r.h) - y };
 }
 
 /** The pixels of an image of a box that count: inside `area` (the map, inside the window), not left out, and
@@ -566,10 +587,10 @@ export interface MapPart extends WorldPart {
   state(id: string, name: string): Promise<string>;
   /** The map as laid out now (6.12). */
   scene(): Promise<Scene>;
-  /** The overlay's counted pixels as the screen shows them over white (6.12), from the backing pixels of the
-   *  `#overlay-layer` canvas (D4.11), with its palette at the layer's opacity; inside `square` where one is given. */
+  /** The map's counted pixels as the screen shows them (6.12, a screenshot: what covers or hides the overlay
+   *  counts), with the palette at the `Overlay opacity` chosen; inside `square` where one is given. */
   overlay(square: Rect | null): Promise<{ readonly pixels: CountedPixel[]; readonly palette: OverlayPalette }>;
-  /** The opacity at which the overlay layer is drawn: its CSS opacity and that of the elements around it. */
+  /** The `Overlay opacity` chosen: the CSS opacity of `#overlay-layer` (D4.11), which must be a value of CFG-1. */
   overlayOpacity(): Promise<number>;
   /** The pixels of a box of the window as the screen shows them now (D5.5: a screenshot). */
   screen(box: Rect): Promise<Pixmap>;
@@ -670,13 +691,19 @@ function sceneInPage(
     const azimuth = Number(e.getAttribute('data-azimuth'));
     const length = Number(e.getAttribute('data-length'));
     const html = e as HTMLElement;
-    const stroke = Number.parseFloat(getComputedStyle(e).strokeWidth);
+    // An SVG line is as wide as the widest stroke that it or a part of it draws: a halo under the line is part of
+    // the line's drawing (6.12 leaves out what lies within 2 pt of it).
+    let stroke = 0;
+    for (const part of [e, ...e.querySelectorAll('*')]) {
+      const style = getComputedStyle(part);
+      if (style.stroke === 'none' || style.display === 'none' || style.visibility === 'hidden') continue;
+      const width = Number.parseFloat(style.strokeWidth);
+      if (Number.isFinite(width)) stroke = Math.max(stroke, width);
+    }
     const thickness =
       typeof html.offsetWidth === 'number' && html.offsetWidth > 0
         ? Math.min(html.offsetWidth, html.offsetHeight)
-        : Number.isFinite(stroke)
-          ? stroke
-          : 0;
+        : stroke;
     if (
       e.hasAttribute('data-azimuth') &&
       e.hasAttribute('data-length') &&
@@ -725,38 +752,13 @@ function notesInPage(
   };
 }
 
-/** In the page: the backing pixels of the overlay canvas as base64, its box and the opacity at which it is drawn. */
-function overlayInPage(): {
-  error?: string;
-  box?: { x: number; y: number; w: number; h: number };
-  width?: number;
-  height?: number;
-  base64?: string;
-  opacity?: number;
-} {
+/** In the page: the CSS opacity of `#overlay-layer` (D4.11), the canvas over the map. */
+function overlayInPage(): { error?: string; opacity?: number } {
   const found = document.querySelectorAll('[data-testid="overlay-layer"]');
   if (found.length !== 1) return { error: `\`#overlay-layer\` is on the screen ${found.length} times` };
   const canvas = found[0]!;
   if (!(canvas instanceof HTMLCanvasElement)) return { error: '`#overlay-layer` is no canvas (D4.11)' };
-  let opacity = 1;
-  for (let at: Element | null = canvas; at !== null; at = at.parentElement) {
-    const style = getComputedStyle(at);
-    if (style.display === 'none' || style.visibility === 'hidden') opacity = 0;
-    opacity *= Number(style.opacity);
-  }
-  const r = canvas.getBoundingClientRect();
-  const box = { x: r.left, y: r.top, w: r.width, h: r.height };
-  if (canvas.width === 0 || canvas.height === 0 || r.width === 0 || r.height === 0) {
-    return { box, width: canvas.width, height: canvas.height, base64: '', opacity };
-  }
-  const context = canvas.getContext('2d');
-  if (context === null) return { error: '`#overlay-layer` has no 2D context (D4.11)' };
-  const data = context.getImageData(0, 0, canvas.width, canvas.height).data;
-  let binary = '';
-  for (let i = 0; i < data.length; i += 0x8000) {
-    binary += String.fromCharCode.apply(null, data.subarray(i, i + 0x8000) as unknown as number[]);
-  }
-  return { box, width: canvas.width, height: canvas.height, base64: btoa(binary), opacity };
+  return { opacity: Number(getComputedStyle(canvas).opacity) };
 }
 
 const withDom = (fn: (...args: never[]) => unknown, args: unknown): string =>
@@ -842,21 +844,22 @@ export function createMap(world: World): MapPart {
     async overlayOpacity() {
       const read = (await page().evaluate(overlayInPage)) as ReturnType<typeof overlayInPage>;
       if (read.error !== undefined) throw new Error(read.error);
-      return read.opacity ?? 1;
+      const opacity = chosenOpacity(read.opacity!);
+      if (typeof opacity === 'string') throw new Error(opacity);
+      return opacity;
     },
 
     async overlay(square) {
       const scene = await part.scene();
-      const read = (await page().evaluate(overlayInPage)) as ReturnType<typeof overlayInPage>;
-      if (read.error !== undefined) throw new Error(read.error);
-      const palette = overlayPalette(read.opacity!);
-      const box = read.box!;
-      if (read.base64 === '' || read.width === 0) return { pixels: [], palette };
-      const bytes = Buffer.from(read.base64!, 'base64');
-      const image: Pixmap = { width: read.width!, height: read.height!, rgba: new Uint8Array(bytes) };
-      const pixels = countedPixels(image, box, scene.map, scene.exclusions, square, (i) =>
-        canvasOverWhite(bytes[i * 4]!, bytes[i * 4 + 1]!, bytes[i * 4 + 2]!, bytes[i * 4 + 3]!, palette.opacity),
-      );
+      const palette = overlayPalette(await part.overlayOpacity());
+      // 6.12 classifies the map's pixels as the screen shows them: the overlay as drawn between the map tiles and
+      // what lies above it, hidden or covered as it may be. The screenshot holds the square, or the map's box, in
+      // whole pt.
+      const wanted = square === null ? scene.map : intersect(square, scene.map);
+      const box = wanted === null ? null : intersect(wholePt(wanted), scene.window);
+      if (box === null) return { pixels: [], palette };
+      const image = await part.screen(box);
+      const pixels = countedPixels(image, box, scene.map, scene.exclusions, square, (i) => rgbAt(image, i));
       return { pixels, palette };
     },
 
