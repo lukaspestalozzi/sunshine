@@ -71,17 +71,6 @@ export interface PointService {
   setStatedSun(sun: SunPosition | null): void;
 }
 
-/**
- * Added by package 26: what the strip asks of the overlay engine, where the engine has it (INFO-6: with
- * `Sun & shade` at zoom 11 or more a step's state is that of the overlay cell under the crosshair in the
- * overlay's day). The state of the cell that holds `at` in the step that starts at `step` of the shown
- * day, or null where that step is not computed. It reads signals, so that the strip follows the day. Where
- * the engine lacks it, the strip reads the cell from `image` for the step that the image shows.
- */
-export interface OverlayCells {
-  cellStateAt(step: Instant, at: LatLon): SunState | null;
-}
-
 // --- pure parts --------------------------------------------------------------------------------------
 
 /** STEPS 4.3: a stated horizon applies within this of its location, in latitude and in longitude. */
@@ -261,9 +250,9 @@ export function createPointService(
   const moving = computed(() => camera.resting.value === null);
 
   /** The overlay engine, built after this service (D4.5); null before and where there is none. */
-  const overlay = (): (OverlayEngine & Partial<OverlayCells>) | null => {
+  const overlay = (): OverlayEngine | null => {
     try {
-      return (ctx.overlay as (OverlayEngine & Partial<OverlayCells>) | undefined) ?? null;
+      return (ctx.overlay as OverlayEngine | undefined) ?? null;
     } catch {
       return null;
     }
@@ -447,11 +436,7 @@ export function createPointService(
     if (r === null) return stripOf(steps, location.peek(), LOADING);
     const o = overlay();
     if (o?.on.value && r.zoom >= 11) {
-      const cellStateAt = o.cellStateAt;
-      if (typeof cellStateAt === 'function') {
-        return stripOf(steps, r.at, r.horizon, (step) => cellStateAt.call(o, step, r.at));
-      }
-      // The engine's states of the cell under the resting crosshair for every computed step (package 27).
+      // INFO-6: the engine's states of the cell under the resting crosshair for every computed step of its day.
       const states = o.crosshairStates?.value;
       if (states != null) {
         return stripOf(steps, r.at, r.horizon, (step) => states.states.get(step) ?? null);
