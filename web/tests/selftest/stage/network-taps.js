@@ -1,6 +1,7 @@
 // The network as the page sees it, after a tap (tests/selftest/network.feature). Needs network-tools.
 //   #offline-notice      navigator.onLine and how many `online` and `offline` events the page heard
-//   #search-back         a search for `tap`                           -> #search-notice
+//   #search-back         a search for `tap`; while offline in the mode no-cache, so that it passes the
+//                        browser's cache, which answers a fresh entry without a network -> #search-notice
 //   #search-clear        the map tile 13/4274/2891                    -> #search-none-found
 //   #now-button          the elevation tile 12/2137/1445, its top-left height -> #sun-state
 //   #settings-button     the map tile 13/4274/2891 in the mode no-store -> #search-none-found
@@ -21,6 +22,7 @@ const ELEVATION = 'https://tiles.mapterhorn.com/12/2137/1445.webp';
 const MAP_HEADERS = ['cache-control', 'last-modified'];
 window.__onTap('search-back', () =>
   window.__ask('search-notice', SEARCH, {
+    ...(navigator.onLine ? {} : { cache: 'no-cache' }),
     headers: ['cache-control', 'content-language', 'retry-after'],
     body: 'json',
   }),
