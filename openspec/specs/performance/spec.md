@@ -209,6 +209,16 @@ The horizon with tiles unavailable (offline) MUST take at most 1.1 times the sam
 - AND the horizon at the timed view's centre is measured as `online`
 - THEN the measurement `offline` is at most 1.1 times the measurement `online`
 
+#### Scenario: The horizon at Interlaken with its far tiles unavailable takes at most 1.1 times the complete one
+@android @ios @web
+- GIVEN the terrain is the pinned tile set `T-INT`
+- AND every elevation tile of zoom 10 and 11 is answered with HTTP 500
+- AND the timed view is 400 × 850 pt at map zoom 12 centred on Interlaken, at 2025-12-21 12:00
+- WHEN the horizon at the timed view's centre is measured as `partial`
+- AND every elevation tile of zoom 10 and 11 is answered normally again
+- AND the horizon at the timed view's centre is measured as `complete`
+- THEN the measurement `partial` is at most 1.1 times the measurement `complete`
+
 ### Requirement: BUDGET-4 Work – sun periods
 The sun periods of a day, from a computed horizon, MUST be ready within 50 ms, checked on the reference device.
 
