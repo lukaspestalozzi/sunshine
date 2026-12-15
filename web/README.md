@@ -91,7 +91,7 @@ older than its sources. A failed scenario leaves its screenshot and its trace un
 | `src/platform/testing.ts`      | The fake platform for unit tests.                                                                             |
 | `src/testhook/`                | The hook `window.__sunshine` that the scenario harness reads: `contract.ts` its types, `install.ts` its code. |
 | `src/worker.ts`                | The entry of the calculation workers.                                                                         |
-| `src/core/`                    | The calculations, pure: no browser and no clock. A function not yet written throws `not implemented`.         |
+| `src/core/`                    | The calculations, pure: no browser and no clock.                                                              |
 | `src/app/`                     | `context.ts` names the app's services; `compose.ts` builds them in order and gives the hook its sources.      |
 | `src/data/`                    | Requests, tiles, saved places, settings; `settings-format.ts` and `places-format.ts` are what is stored.      |
 | `src/engine/`                  | The workers' protocol, the crosshair's values, the overlay's days, the works of the timing tests.             |

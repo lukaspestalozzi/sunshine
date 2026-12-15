@@ -138,3 +138,5 @@ took the decision. The gaps that go to the product owner are also in the generat
 | 31 | `Keep screen on` holds only while the map screen is shown and visible: not while a page that replaces it (Settings, Search, Custom resolution) is open. | CFG-2 | findings (writers) |
 | 32 | Each attribution line in About is one link. | CFG-3 | findings (writers) |
 | 33 | The map's focus ring is drawn above the map's layers. | SITE-4 | pkg 34 |
+| 34 | A search result's area is shown at the largest zoom, fractional, at which it fits the whole map view, without padding. A decimal coordinate typed with `°` is recognised. | FIND-7, FIND-6 | findings (checkers c6) |
+| 35 | A stored last view at a zoom the map does not have (such as 25) is invalid: the app starts at the Alps overview. A last known position of the device from before the launch shows no dot. | VIEW-9, POS-4 | findings (writers) |
