@@ -58,6 +58,9 @@ export interface ComputeClient {
     },
   ): Promise<Jobs[J]['out']>;
   renew(): void;
+  /** Added by package 32: the workers that would take a job at once, started or not, less the jobs that
+   *  wait for one. 0 when a new job would wait behind the jobs that hold every worker (OVL-7). */
+  freeWorkers?(): number;
 }
 
 /** D8 decision 14: half the cores the browser reports, 1 to 3. */
@@ -420,6 +423,11 @@ export function createComputeClient(
     renew(): void {
       ctx.elevation.renew();
       renewWorkers();
+    },
+    freeWorkers(): number {
+      let n = 0;
+      for (const slot of slots) if (slot === null || (slot.job === null && !slot.dead)) n++;
+      return Math.max(0, n - queue.length);
     },
   };
 }

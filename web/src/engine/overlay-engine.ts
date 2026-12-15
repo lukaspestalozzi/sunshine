@@ -643,7 +643,11 @@ export function createOverlayEngine(ctx: AppContext, opts: { run?: GridRunner; k
     const selJob = running.get(sel);
     if (selJob !== undefined) selJob.selected = true;
     else if (needs(day, sel)) {
-      if (running.size >= pool) {
+      if (ctx.compute.freeWorkers?.() === 0) {
+        // The selected time is not slowed by the day's other steps (OVL-7): where every worker is taken (by
+        // the day's steps, or beside them by the crosshair's horizon waiting for its tiles), they all give way.
+        for (const job of [...running.values()]) abortJob(job);
+      } else if (running.size >= pool) {
         // The selected time is not slowed by the day's other steps (OVL-7): the farthest gives way.
         let farthest: Job | null = null;
         for (const job of running.values()) {
