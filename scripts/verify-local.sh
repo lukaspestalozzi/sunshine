@@ -14,7 +14,17 @@
 #  10. pnpm --dir web typecheck               - the website's types (CI job `web-checks`)
 #  11. pnpm --dir web test:unit               - the website's unit tests (CI job `web-checks`)
 #  12. pnpm --dir web build                   - the website's static files (CI job `web-checks`)
+#  13. pnpm --dir web test:cases              - the website's cases (CI job `web-cases`)
+#  14. node tools/checks/report-check.mjs --only cases - the part of the cases (CI job `web-cases`)
 #   and, as CI does for a pull request only, when BASE_REF names the pull request's base:
+#   - pnpm --dir web test:selftest            - the self-test of the scenario harness (CI job `web-scenarios`)
+#   - pnpm --dir web test:scenarios           - every scenario, as one shard (CI job `web-scenarios`);
+#                                               about 40 min on 4 cores
+#   - pnpm --dir web test:timing              - the timing scenarios (CI job `web-timing`)
+#   - node tools/checks/merge-reports.mjs     - the three parts as one report (CI job `report-web`)
+#   - node web/scripts/verify-report.mjs      - the report check on it (CI job `report-web`); the
+#                                               scenarios of a browser engine that is installed in
+#                                               CI only may fail here, and are named in a [NOTE]
 #   - node tools/checks/lock.mjs --base       - the lock of QA-5 (CI job `lock`)
 #   - node tools/checks/trust.mjs --changed   - the listing of QA-8 (CI job `review-list`)
 #
@@ -67,11 +77,18 @@ STEPS=(
     "pnpm --dir web typecheck"
     "pnpm --dir web test:unit"
     "pnpm --dir web build"
+    "pnpm --dir web test:cases"
+    "node tools/checks/report-check.mjs --platform web --report web/reports/cases.json --only cases"
 )
-# The steps of the jobs that CI runs for a pull request only. They need the pull request's base,
-# so they run when BASE_REF names it. The listing goes to the job summary on CI; here only its
-# exit code counts.
+# The steps of the jobs that CI runs for a pull request only: the scenario suites, the report,
+# and the two jobs that need the pull request's base. They run when BASE_REF names that base.
+# The listing goes to the job summary on CI; here only its exit code counts.
 PR_STEPS=(
+    "pnpm --dir web test:selftest"
+    "pnpm --dir web test:scenarios"
+    "pnpm --dir web test:timing"
+    "node tools/checks/merge-reports.mjs --out web/reports/web-test-report.json web/reports/cases.json web/reports/shard-1.json web/reports/timing.json"
+    "node web/scripts/verify-report.mjs"
     'node tools/checks/lock.mjs --base "$BASE_REF"'
     'node tools/checks/trust.mjs --changed --base "$BASE_REF" > /dev/null'
 )
@@ -147,7 +164,7 @@ if [ "$failed" -gt 0 ]; then
 fi
 echo "${GREEN}[PASS]${NC} All ${#STEPS[@]} steps passed"
 if [ "$PR_STEPS_LEFT_OUT" -gt 0 ]; then
-    echo "${YELLOW}[NOTE]${NC} The $PR_STEPS_LEFT_OUT steps that CI runs for a pull request only (the lock of QA-5, the" \
-        "listing of QA-8) did not run: no BASE_REF. Before a pull request is opened or pushed, run" \
+    echo "${YELLOW}[NOTE]${NC} The $PR_STEPS_LEFT_OUT steps that CI runs for a pull request only (the website's scenarios," \
+        "its timing scenarios and its test report, the lock of QA-5, the listing of QA-8) did not run: no BASE_REF. Before a pull request is opened or pushed, run" \
         "BASE_REF=origin/main $0 (GEN-9)."
 fi

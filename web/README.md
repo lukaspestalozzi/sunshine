@@ -36,8 +36,28 @@ it. `BASE_REF` must be the base as the remote has it now.
 | `pnpm --dir web build:stub`         | Builds the stub page of the self-test into `tests/stub/dist/`.  |
 | `./scripts/verify-local.sh --quick` | The quick check: the shared checks, lint and type check.        |
 
-`test:cases`, `test:scenarios`, `test:selftest` and `test:timing` are the parts of `test`; the
-packages that add the case runner and the scenario harness describe them here.
+`test:cases`, `test:scenarios`, `test:selftest` and `test:timing` are the parts of `test`. The
+scenario commands are below; the package that adds the case runner describes `test:cases` here.
+
+| Command                                                 | What                                                                                              |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `pnpm --dir web test:scenarios`                         | Every scenario of the specs but the case and the timing scenarios; writes `reports/shard-1.json`. |
+| `pnpm --dir web test:scenarios --shard 2/6`             | Shard 2 of 6 (DX-4); writes `reports/shard-2.json`.                                               |
+| `pnpm --dir web test:scenarios --name "<scenario>"`     | The scenarios of exactly this name (DX-2).                                                        |
+| `pnpm --dir web test:scenarios --rule VIEW-11`          | The scenarios of a rule.                                                                          |
+| `pnpm --dir web test:scenarios --capability map-screen` | The scenarios of a capability.                                                                    |
+| `pnpm --dir web test:scenarios --failed`                | The scenarios that the parts in `reports/` hold as not passed.                                    |
+| `pnpm --dir web test:scenarios --case ...`              | The case runner, with the arguments after `--case`.                                               |
+| `pnpm --dir web test:selftest`                          | The self-test of the harness against the stub page; `--feature base` runs one feature file.       |
+| `pnpm --dir web test:selftest --complete`               | Also fails unless every web step of the vocabulary has a definition and ran in the self-test.     |
+| `pnpm --dir web test:timing`                            | The timing scenarios, one after another; writes `reports/timing.json`.                            |
+| `node web/scripts/shards.mjs --shards 6`                | Prints how many scenarios and how much weight each shard holds.                                   |
+| `node web/scripts/verify-report.mjs`                    | The report check on `reports/web-test-report.json`, as the local check ends (see below).          |
+
+`--workers <n>` sets Playwright's workers; what follows `--` goes to Playwright Test, for example
+`-- --headed`. A run builds the website (or the stub page) first when the build is missing or
+older than its sources. A failed scenario leaves its screenshot and its trace under
+`test-results/` (DX-5): `pnpm --dir web exec playwright show-trace <trace.zip>`.
 
 ## What is where
 
@@ -59,6 +79,13 @@ packages that add the case runner and the scenario harness describe them here.
 | `scripts/check-boundaries.mjs` | The boundary check.                                                                                           |
 | `scripts/notices.mjs`          | Writes the licence notices of the production packages.                                                        |
 | `tests/stub/`                  | The stub page of the self-test: every test id of the vocabulary on a page with the real platform and hook.    |
+| `tests/harness/`               | The scenario harness: the runner, the world, the report writer (below).                                       |
+| `tests/steps/`                 | The step definitions, one file per group of steps; the runner loads every file of the folder.                 |
+| `tests/selftest/`              | The self-test's features, written by hand, and under `stage/` the scripts that stage the stub page.           |
+| `tests/weights.json`           | The measured durations of the scenarios, by which the shards are dealt.                                       |
+| `scripts/scenarios.mjs`        | Starts the scenarios and the self-test; `timing.mjs` the timing scenarios; `shards.mjs` deals the shards.     |
+| `scripts/verify-report.mjs`    | The report check of the local check, with the one case of browsers that only CI installs.                     |
+| `reports/`, `test-results/`    | Written by a run: the report parts, and what failed scenarios leave. Not committed.                           |
 | `public/robots.txt`            | Keeps crawlers away (SITE-1).                                                                                 |
 
 ## The seam
@@ -96,6 +123,68 @@ unit tests, with a simulated clock that the test moves:
 - `env.set(...)` changes the window's size, the language, the theme and the rest; `env.geo` and
   `env.wake` play the position and the wake lock; `env.browserBack()` plays the back button.
 - `hook` is the installed hook, the same code as in the browser.
+
+## The scenario harness
+
+`scripts/scenarios.mjs` writes the runnable copies of the specs' scenarios to `tests/.features/`
+(`tools/spec/generate.mjs`), lists the step files in `tests/.cache/steps.ts`, and starts
+Playwright Test with `tests/harness/playwright.config.ts`. One spec file, `runner.spec.ts`,
+declares a test per scenario. Each step's text is matched with the matcher of the lint
+(`tools/spec/lib/steps-doc.mjs`), so the step that runs is the step of `openspec/STEPS.md`; its
+definition is the one registered for its number with `defineStep` (`registry.ts`). A step without
+a definition fails with `step <n> has no web definition`. There are no retries, and no skipped or
+pending test.
+
+Around each step the runner does what section 5 of `openspec/STEPS.md` says: the definition's
+action, the wait until the app is idle, and for a step with σ, while the app runs, an advance of
+S by 1 s. A definition never waits and never sleeps. A definition of a step whose row gives σ
+only in some cases (79, 86, 87) calls `world.requestSettle()` in those cases.
+
+**Real-time limits (5.5).** A step has 60 s of real time; in the capabilities
+`sun-and-shade-overlay` and `performance` it has 300 s. A step that reaches its limit fails and
+names what the app was still doing. A call that drives the browser has 15 s.
+
+**The world** (`world.ts`) is new for every scenario: a new browser context, the built files
+served at `https://sunshine.test` by routes, the three servers behind routes (`servers.ts`), the
+clock S (`idle.ts`), and one part per kind of thing that steps set or read. A part lives in its
+own file and belongs to the package that its file names; it takes part in the world's life
+through the hooks of `WorldPart`, so that a step package changes its own files only. A request
+to a host other than the three servers and the origin, an uncaught error in the page or in a
+worker, a crash, and an action without a target fail the step during which they are found (4.7).
+
+**Adding steps.** Put a file into `tests/steps/` that calls `defineStep(<number>, ...)` for each
+of its steps and reads the step's parameters with the readers of `params.ts`. Write the steps'
+self-test into `tests/selftest/<group>.feature`.
+
+**The self-test** runs hand-written scenarios, in the generator's format, against the stub page
+and outside the report. Its tags:
+
+| Tag                | Meaning                                                                                                         |
+| ------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `@fails-at-<n>`    | The n-th step must fail and the steps before it pass; the scenario then counts as passed.                       |
+| `@stage-<name>`    | Runs `tests/selftest/stage/<name>.js` in the page after each launch, to put the stub into a state.              |
+| `@step-limit-<n>s` | The real-time limit of a step is n seconds, for a scenario about the limit itself.                              |
+| `@report-probe`    | The scenario runs apart and fails as written; the self-test checks that its report part names the failing step. |
+
+A stage script reaches the stub through `window.__stub` and the world through
+`await window.__stage(command)`: `{ op: 'rule', search, outcome | status | body | delayMs }`,
+`{ op: 'release', search }` and `{ op: 'online', online }` (`selftest.ts`). After a run,
+`tests/.cache/selftest/expected-failures.txt` holds the message of every failure that a
+`@fails-at-<n>` expected: read it to see that each step failed for its scenario's reason.
+
+**The report.** `reporter.ts` writes the part of a run in the format of `docs/test-report.md`:
+`reports/shard-<n>.json`, `reports/timing.json`, and `reports/targeted.json` for a run of
+`--name`, `--rule`, `--capability` or `--failed`, which is not complete and is not checked. Only
+a scenario that ran once and passed is written as `passed`.
+
+**Shards.** `tests/weights.json` holds durations in ms as
+`{ "<capability>": { "<scenario name>": 4200 } }`; a scenario without one counts as the median.
+The scenarios that need Firefox or WebKit are in shard 1.
+
+**Browsers that only CI installs.** Where Firefox or WebKit is not installed, the two scenarios
+that name them fail with `browser not installed`; they are never skipped. Outside CI,
+`scripts/verify-report.mjs` lets a complete report pass whose only failures are exactly these,
+and prints a `[NOTE]` that names them. In CI nothing is tolerated.
 
 ## The boundary check
 
