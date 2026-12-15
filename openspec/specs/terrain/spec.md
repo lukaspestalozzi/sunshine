@@ -250,6 +250,7 @@ This MUST be the only case in which a missing tile stands for a value.
 - AND the app is launched showing Interlaken at map zoom 12
 - THEN the state badge is sun
 - AND no strip step is unknown
+- AND the strip steps from 09:35 to 15:20 are sun
 
 #### Scenario: A 404 at zoom 12 is open sea at 0 m
 @android @ios @web
@@ -622,7 +623,7 @@ A direction MUST be complete when its upper bound is at or below its lower bound
 - WHEN the sun at the crosshair is at the azimuth 90° and the geometric elevation 10°
 - AND the user selects the time 12:05
 - THEN the state badge is unknown
-- WHEN the sun at the crosshair is at the azimuth 90° and the geometric elevation 70°
+- WHEN the sun at the crosshair is at the azimuth 180° and the geometric elevation 30°
 - AND the user selects the time 12:10
 - THEN the state badge is sun
 
@@ -717,10 +718,10 @@ Between grid azimuths, a direction MUST be complete only if both neighbours are;
   | azimuths   | angle | upper |
   | 0°–359.75° | 0°    |       |
   | 90.25°     | 0°    | 60°   |
-- AND the sun at the crosshair is at the azimuth 90.1° and the geometric elevation 40°
+- AND the sun at the crosshair is at the azimuth 90.1° and the geometric elevation 30°
 - AND the app is launched showing Interlaken at map zoom 12
 - THEN the state badge is unknown
-- WHEN the sun at the crosshair is at the azimuth 89.9° and the geometric elevation 40°
+- WHEN the sun at the crosshair is at the azimuth 89.9° and the geometric elevation 30°
 - AND the user selects the time 12:05
 - THEN the state badge is sun
 
