@@ -186,11 +186,20 @@ Apps: `Settings` MUST lead to `Offline maps`. Back MUST go up one level from it;
 - AND `#map-screen` is not shown
 
 ### Requirement: VIEW-2 Navigation – back on the map
-Back on the map MUST leave the app as the platform does.
+Back on the map MUST leave the app as the platform does (Android: ANDROID-3).
 
 #### Scenario: Back on the map screen leaves the app
 @android @web
 - GIVEN the app is launched
+- WHEN the user goes back
+- THEN the app is not in the foreground
+
+#### Scenario: Back on the map screen leaves the app after a page was left with its back arrow
+@android @web
+- GIVEN the app is launched
+- AND the user taps `#settings-button`
+- AND the user taps `#settings-back`
+- THEN `#map-screen` is shown
 - WHEN the user goes back
 - THEN the app is not in the foreground
 
