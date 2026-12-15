@@ -16,6 +16,10 @@
 // - Night needs no terrain (SKY-4): a horizon is computed only where the selected day has an instant
 //   with the sun's upper edge above 0° (or the stated sun is there). So in the polar night no terrain
 //   is read; the day's periods are `none this day` at once (reading of LIGHT-2 against SKY-4, c4 gap 1).
+//   On a day without daylight a stated sun above the horizon (step 202) needs only its own direction: the
+//   two grid azimuths around it are traced (TERR-4: any method with the full profile's sunshine), as the
+//   strip and the periods follow the computed sun, which is down all day. Near the poles a full horizon
+//   needs thousands of tiles, more than NETW-4 lets the website start in an hour (package 30).
 // - The sun periods (LIGHT-2) of the selected day at the resting crosshair, on the main thread from
 //   its horizon (BUDGET-4: 50 ms): pending while the camera moves and while the horizon is computed
 //   (INFO-8 `Sunshine …`), unknown without a horizon or where the state is unknown by day.
@@ -149,6 +153,31 @@ export function hasDaylight(date: LocalDate, p: LatLon, z: ZoneRules): boolean {
   return sunEvents(date, p, z).wholeDay !== 'below';
 }
 
+/** TERR-4: the two grid azimuths between which an azimuth lies (the first is the azimuth itself on the grid). */
+export function directionAzimuths(azimuth: number): number[] {
+  const position = (((azimuth / (360 / HORIZON_AZIMUTHS)) % HORIZON_AZIMUTHS) + HORIZON_AZIMUTHS) % HORIZON_AZIMUTHS;
+  const i = Math.floor(position) % HORIZON_AZIMUTHS;
+  return [i, (i + 1) % HORIZON_AZIMUTHS];
+}
+
+/** Whether a horizon traced at `have` (absent: all of it) holds what is needed at `need` (absent: all of it). */
+export function covers(have: readonly number[] | undefined, need: readonly number[] | undefined): boolean {
+  if (have === undefined) return true;
+  if (need === undefined) return false;
+  return need.every((i) => have.includes(i));
+}
+
+/** TERR-5 at the traced grid azimuths only: one of them is incomplete or unknown. */
+export function incompleteAt(h: Horizon, azimuths: readonly number[]): boolean {
+  for (const i of azimuths) {
+    const a = h.angles[i] as number;
+    if (Number.isNaN(a)) return true;
+    const u = h.upper?.[i];
+    if (u !== undefined && (Number.isNaN(u) || u > a)) return true;
+  }
+  return false;
+}
+
 /** LIGHT-2, INFO-8: the day's sun periods from the horizon's state; a day without daylight has none, whatever
  *  is known of the horizon (SKY-4). Unknown where `sunPeriods` finds them incomplete. */
 export function periodsOf(
@@ -236,6 +265,9 @@ interface Rest {
   readonly source: 'stated' | 'terrain' | 'none';
   /** INFO-2: computed again on the network's return. */
   readonly renewable: boolean;
+  /** Only these grid azimuths were traced (the stated sun's direction on a day without daylight); absent for a
+   *  whole horizon. */
+  readonly azimuths?: readonly number[];
 }
 
 export function createPointService(
@@ -287,7 +319,8 @@ export function createPointService(
     return k.horizon;
   };
 
-  let job: { readonly at: LatLon; readonly abort: AbortController } | null = null;
+  let job: { readonly at: LatLon; readonly abort: AbortController; readonly azimuths?: readonly number[] } | null =
+    null;
   const cancelJob = (): void => {
     if (job === null) return;
     job.abort.abort(new Error('the camera moved'));
@@ -295,16 +328,19 @@ export function createPointService(
     ctx.elevation.cancel('horizon');
   };
 
-  const compute = (at: LatLon, zoom: number): void => {
+  /** A whole horizon, or with `azimuths` only those grid azimuths (a direction of a stated sun). */
+  const compute = (at: LatLon, zoom: number, azimuths?: readonly number[]): void => {
     cancelJob();
     const abort = new AbortController();
-    const mine = { at, abort };
+    const mine = azimuths === undefined ? { at, abort } : { at, abort, azimuths };
     job = mine;
-    rest.value = { at, zoom, horizon: LOADING, source: 'terrain', renewable: false };
+    const traced = azimuths === undefined ? {} : { azimuths };
+    rest.value = { at, zoom, horizon: LOADING, source: 'terrain', renewable: false, ...traced };
     // NETW-8: the need has changed, or the network has returned: failed tiles may be asked for again.
     ctx.compute.renew();
     const end = ctx.stats.begin('horizon');
-    ctx.compute.run('horizon', { p: at }, { purpose: 'horizon', signal: abort.signal }).then(
+    const input = azimuths === undefined ? { p: at } : { p: at, azimuths: [...azimuths] };
+    ctx.compute.run('horizon', input, { purpose: 'horizon', signal: abort.signal }).then(
       (h) => {
         end();
         if (job !== mine) return;
@@ -312,12 +348,19 @@ export function createPointService(
         const now = rest.peek();
         const z = now !== null && samePlace(now.at, at) ? now.zoom : zoom;
         if (noHorizon(h)) {
-          rest.value = { at, zoom: z, horizon: UNKNOWN, source: 'terrain', renewable: true };
+          rest.value = { at, zoom: z, horizon: UNKNOWN, source: 'terrain', renewable: true, ...traced };
           return;
         }
-        const partial = incomplete(h);
-        if (!partial) keep(at, h);
-        rest.value = { at, zoom: z, horizon: { is: 'ready', value: h }, source: 'terrain', renewable: partial };
+        const partial = azimuths === undefined ? incomplete(h) : incompleteAt(h, azimuths);
+        if (!partial && azimuths === undefined) keep(at, h);
+        rest.value = {
+          at,
+          zoom: z,
+          horizon: { is: 'ready', value: h },
+          source: 'terrain',
+          renewable: partial,
+          ...traced,
+        };
       },
       () => {
         end();
@@ -325,16 +368,18 @@ export function createPointService(
         job = null;
         const now = rest.peek();
         const z = now !== null && samePlace(now.at, at) ? now.zoom : zoom;
-        rest.value = { at, zoom: z, horizon: UNKNOWN, source: 'terrain', renewable: true };
+        rest.value = { at, zoom: z, horizon: UNKNOWN, source: 'terrain', renewable: true, ...traced };
       },
     );
   };
 
-  /** Whether a place needs its horizon on the selected day: daylight, or a stated sun above the horizon. */
-  const needs = (at: LatLon): boolean => {
+  /** What a place needs of its horizon on the selected day: all of it by daylight; on a day without daylight
+   *  the direction of a stated sun above the horizon; else nothing (SKY-4). */
+  const needs = (at: LatLon): { readonly azimuths?: readonly number[] } | null => {
+    if (hasDaylight(selection.date.value, at, selection.zone.value)) return {};
     const s = statedSun.value;
-    if (s !== null && !isNight(sunUpperEdge(s))) return true;
-    return hasDaylight(selection.date.value, at, selection.zone.value);
+    if (s !== null && !isNight(sunUpperEdge(s))) return { azimuths: directionAzimuths(s.azimuth) };
+    return null;
   };
 
   if (!works) {
@@ -361,12 +406,18 @@ export function createPointService(
         };
         return;
       }
-      // INFO-2: a zoom, a date or a time alone computes nothing again.
-      if (here && job !== null && samePlace(job.at, at)) {
+      // INFO-2: a zoom, a date or a time alone computes nothing again; a horizon traced only in a stated sun's
+      // direction is traced again where another direction or the whole horizon is needed.
+      if (here && job !== null && samePlace(job.at, at) && (need === null || covers(job.azimuths, need.azimuths))) {
         if (now.zoom !== r.zoom) rest.value = { ...now, zoom: r.zoom };
         return;
       }
-      if (here && now.source === 'terrain' && now.horizon.is !== 'pending') {
+      if (
+        here &&
+        now.source === 'terrain' &&
+        now.horizon.is !== 'pending' &&
+        (need === null || covers(now.azimuths, need.azimuths))
+      ) {
         if (now.zoom !== r.zoom) rest.value = { ...now, zoom: r.zoom };
         return;
       }
@@ -376,7 +427,7 @@ export function createPointService(
         rest.value = { at, zoom: r.zoom, horizon: { is: 'ready', value: known }, source: 'terrain', renewable: false };
         return;
       }
-      if (!need) {
+      if (need === null) {
         // SKY-4: no terrain is read for a day without daylight; the horizon waits until a day needs it.
         cancelJob();
         if (!(here && now.source === 'none' && now.zoom === r.zoom)) {
@@ -384,7 +435,7 @@ export function createPointService(
         }
         return;
       }
-      compute(at, r.zoom);
+      compute(at, r.zoom, need.azimuths);
     });
 
     // INFO-2: on the network's return, a horizon that is incomplete or has no ground height is computed again.
@@ -395,7 +446,7 @@ export function createPointService(
       const now = rest.peek();
       const r = camera.resting.peek();
       if (now === null || r === null || !samePlace(now.at, r.centre) || !now.renewable || job !== null) return;
-      compute(now.at, r.zoom);
+      compute(now.at, r.zoom, now.azimuths);
     });
   }
 

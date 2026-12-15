@@ -10,10 +10,13 @@ import type { Instant, LatLon, LocalDate } from '../core/types.ts';
 import { createFakePlatform, DEFAULT_START, type FakePlatform } from '../platform/testing.ts';
 import type { OverlayEngine, OverlayImage } from './overlay-engine.ts';
 import {
+  covers,
   createPointService,
+  directionAzimuths,
   headlineText,
   imageCellAt,
   incomplete,
+  incompleteAt,
   type Loadable,
   noHorizon,
   type PointService,
@@ -39,6 +42,7 @@ const computedHorizon = (angle: number): Horizon => ({ ...completeHorizon(angle)
 
 interface Job {
   readonly p: LatLon;
+  readonly azimuths?: readonly number[];
   readonly signal: AbortSignal | undefined;
   resolve(h: Horizon): void;
   reject(e: unknown): void;
@@ -101,11 +105,12 @@ function setup(
     cancel: (purpose: string) => calls.push(`cancel ${purpose}`),
   };
   ctx.compute = {
-    run(job: string, input: { p: LatLon }, o: { purpose: string; signal?: AbortSignal }) {
+    run(job: string, input: { p: LatLon; azimuths?: number[] }, o: { purpose: string; signal?: AbortSignal }) {
       calls.push(`run ${job} ${o.purpose}`);
       return new Promise((resolve, reject) => {
         o.signal?.addEventListener('abort', () => reject(o.signal?.reason));
-        jobs.push({ p: input.p, signal: o.signal, resolve, reject });
+        const traced = input.azimuths === undefined ? {} : { azimuths: input.azimuths };
+        jobs.push({ p: input.p, signal: o.signal, resolve, reject, ...traced });
       });
     },
     renew: () => calls.push('renew'),
@@ -400,6 +405,60 @@ test('the stated sun gives the sun and the state at the selected time, not the s
   assert.equal(stepAt(s, NOON), 'sun', 'the strip is computed as usual (5° below the noon sun)');
   s.point.setStatedHorizons([]);
   assert.deepEqual(runs(s), ['run horizon horizon'], 'without the stated horizon the terrain gives it');
+});
+
+test('the direction of an azimuth: the grid azimuth at or before it and the next, round the circle (TERR-4)', () => {
+  assert.deepEqual(directionAzimuths(0), [0, 1]);
+  assert.deepEqual(directionAzimuths(180), [720, 721]);
+  assert.deepEqual(directionAzimuths(10.1), [40, 41]);
+  assert.deepEqual(directionAzimuths(359.9), [1439, 0]);
+  assert.deepEqual(directionAzimuths(-90), [1080, 1081]);
+  assert.ok(covers(undefined, [3, 4]) && covers(undefined, undefined), 'a whole horizon holds every direction');
+  assert.ok(covers([3, 4], [4]) && !covers([3, 4], [5]) && !covers([3, 4], undefined));
+  const h = { angles: new Float32Array(HORIZON_AZIMUTHS).fill(Number.NaN), eye: 0 };
+  h.angles[3] = 1;
+  h.angles[4] = 2;
+  assert.ok(!incompleteAt(h, [3, 4]) && incompleteAt(h, [4, 5]) && incomplete(h));
+  assert.ok(incompleteAt({ ...h, upper: Float32Array.from(h.angles, (a, i) => (i === 4 ? 9 : a)) }, [3, 4]));
+});
+
+test('a day without daylight with a stated sun up traces only its direction; another one or daylight computes again', async () => {
+  const s = setup({
+    at: LONGYEARBYEN,
+    zone: 'Europe/Oslo',
+    seed: { sun: { azimuth: 0, elevation: 10 }, horizons: [] },
+  });
+  assert.deepEqual(runs(s), ['run horizon horizon']);
+  assert.deepEqual(s.jobs[0]?.azimuths, [0, 1]);
+  assert.equal(s.point.state.value, 'not computed');
+  // north beyond the data: the bounds straddle the stated sun
+  const angles = new Float32Array(HORIZON_AZIMUTHS).fill(Number.NaN);
+  angles[0] = 0;
+  angles[1] = 0;
+  const upper = Float32Array.from(angles, (a, i) => (i <= 1 ? 80 : a));
+  s.jobs[0]?.resolve({ angles, upper, eye: 0 });
+  await flush();
+  assert.equal(s.point.state.value, 'unknown');
+  assert.deepEqual(states(s), new Set(['night']), 'the strip follows the computed sun, down all day');
+  assert.equal(headlineText(s.point.periods.value, NOON, s.selection.zone.value), 'Sunshine none this day');
+  // a time alone computes nothing again
+  s.selection.time.value = NOON + 5 * 60_000;
+  assert.equal(runs(s).length, 1);
+  // the stated sun in another direction: that direction is traced
+  s.point.setStatedSun({ azimuth: 180, elevation: 10 });
+  assert.equal(runs(s).length, 2);
+  assert.deepEqual(s.jobs[1]?.azimuths, [720, 721]);
+  assert.equal(s.point.state.value, 'not computed');
+  const south = new Float32Array(HORIZON_AZIMUTHS).fill(Number.NaN);
+  south[720] = 1;
+  south[721] = 1;
+  s.jobs[1]?.resolve({ angles: south, eye: 0 });
+  await flush();
+  assert.equal(s.point.state.value, 'sun');
+  // a day with daylight needs the whole horizon
+  s.selection.date.value = { y: 2025, m: 6, d: 21 };
+  assert.equal(runs(s).length, 3);
+  assert.equal(s.jobs[2]?.azimuths, undefined);
 });
 
 test('in the works mode no horizon is started', () => {

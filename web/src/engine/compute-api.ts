@@ -8,7 +8,9 @@ import type { Instant, LatLon, TileKey } from '../core/types.ts';
 
 export interface Jobs {
   altitude: { in: { p: LatLon }; out: number };
-  horizon: { in: { p: LatLon }; out: Horizon };
+  /** `azimuths`: only these grid indices are traced (every other angle NaN); by default all (added by
+   *  package 30, for the stated sun's direction on a day without daylight). */
+  horizon: { in: { p: LatLon; azimuths?: readonly number[] }; out: Horizon };
   overlayStep: { in: { grid: OverlayGrid; t: Instant; sun?: SunPosition }; out: Uint8Array };
 }
 
