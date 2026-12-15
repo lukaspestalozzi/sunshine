@@ -2,20 +2,33 @@
 # Local verification: every check that CI runs (.github/workflows/ci.yml), in the same order and
 # with the same pinned tools (GEN-9). Trust-critical (QA-8).
 #
-#   1. openspec validate --all --strict   - OpenSpec specs and changes (CI job `specs`)
-#   2. node --test tools/spec/test/       - the spec tooling's own tests (CI job `specs`)
-#   3. node tools/spec/lint.mjs           - format and steps of every scenario (CI job `specs`)
+#   1. openspec validate --all --strict       - OpenSpec specs and changes (CI job `specs`)
+#   2. node --test tools/spec/test/           - the spec tooling's own tests (CI job `specs`)
+#   3. node tools/spec/lint.mjs               - format and steps of every scenario (CI job `specs`)
+#   4. node tools/spec/rule-check.mjs         - every rule has its requirements (CI job `specs`)
+#   5. node tools/spec/manual-checks.mjs --check - docs/manual-checks.md (CI job `specs`)
+#   6. node --test tools/checks/test/         - the tests of the checks (CI job `specs`)
+#   7. node tools/checks/trust.mjs --check    - docs/trust-critical-files.md (CI job `specs`)
+#   and, as CI does for a pull request only, when BASE_REF names the pull request's base:
+#   8. node tools/checks/lock.mjs --base      - the lock of QA-5 (CI job `lock`)
+#   9. node tools/checks/trust.mjs --changed  - the listing of QA-8 (CI job `review-list`)
 #
 # Usage:
-#   ./scripts/verify-local.sh          # all steps; run before a pull request is opened or pushed
+#   ./scripts/verify-local.sh          # the steps that CI runs on every push
+#   BASE_REF=origin/main ./scripts/verify-local.sh
+#                                      # all steps, as CI runs them for a pull request into main:
+#                                      # run this before a pull request is opened or pushed (GEN-9)
 #   ./scripts/verify-local.sh --quick  # the quick local check (DX-3: at most 1 min)
+#
+# BASE_REF must be the base branch as the remote has it now (git fetch origin main): the lock and
+# the listing compare HEAD with its merge base with that commit.
 #
 # Requirements: Node 22.20 or newer and pnpm, then `pnpm install --frozen-lockfile` in the
 # repository root. The OpenSpec CLI is taken from node_modules/.bin; its version must be the one
 # pnpm-lock.yaml records, which is what CI installs.
 #
 # Adding a step: one line in STEPS below (and in QUICK_STEPS if it belongs to the quick check),
-# in the same commit as its CI job.
+# or in PR_STEPS for a job that CI runs for pull requests only, in the same commit as its CI job.
 
 set -u
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -38,16 +51,39 @@ STEPS=(
     "openspec validate --all --strict --no-interactive"
     "node --test tools/spec/test/"
     "node tools/spec/lint.mjs"
+    "node tools/spec/rule-check.mjs"
+    "node tools/spec/manual-checks.mjs --check"
+    "node --test tools/checks/test/"
+    "node tools/checks/trust.mjs --check"
+)
+# The steps of the jobs that CI runs for a pull request only. They need the pull request's base,
+# so they run when BASE_REF names it. The listing goes to the job summary on CI; here only its
+# exit code counts.
+PR_STEPS=(
+    'node tools/checks/lock.mjs --base "$BASE_REF"'
+    'node tools/checks/trust.mjs --changed --base "$BASE_REF" > /dev/null'
 )
 # The steps of --quick: the fastest checks, together at most 1 min (DX-3).
 QUICK_STEPS=(
     "openspec validate --all --strict --no-interactive"
     "node --test tools/spec/test/"
     "node tools/spec/lint.mjs"
+    "node tools/spec/rule-check.mjs"
+    "node tools/spec/manual-checks.mjs --check"
+    "node --test tools/checks/test/"
+    "node tools/checks/trust.mjs --check"
 )
 
+PR_STEPS_LEFT_OUT=0
 case "${1:-}" in
-    "") ;;
+    "")
+        if [ -n "${BASE_REF:-}" ]; then
+            export BASE_REF
+            STEPS+=("${PR_STEPS[@]}")
+        else
+            PR_STEPS_LEFT_OUT=${#PR_STEPS[@]}
+        fi
+        ;;
     --quick) STEPS=("${QUICK_STEPS[@]}") ;;
     --help | -h)
         # The comment block above, without the shebang line.
@@ -96,3 +132,8 @@ if [ "$failed" -gt 0 ]; then
     exit 1
 fi
 echo "${GREEN}[PASS]${NC} All ${#STEPS[@]} steps passed"
+if [ "$PR_STEPS_LEFT_OUT" -gt 0 ]; then
+    echo "${YELLOW}[NOTE]${NC} The $PR_STEPS_LEFT_OUT steps that CI runs for a pull request only (the lock of QA-5, the" \
+        "listing of QA-8) did not run: no BASE_REF. Before a pull request is opened or pushed, run" \
+        "BASE_REF=origin/main $0 (GEN-9)."
+fi

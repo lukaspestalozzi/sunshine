@@ -9,6 +9,10 @@
 # - A full job (the scenario suites in shards, the timing tests in their own serial job) runs
 #   only for pull requests and `main` (DX-4): add
 #     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+# - A job that compares a pull request with its base branch (`lock`, `review-list`) runs only
+#   for pull requests, checks out the whole history and takes the base from `github.base_ref`
+#   through the environment, never inside the script's text.
+# - A platform's test report is merged and checked as docs/test-report.md section 6 says.
 #
 # Actions are pinned by commit SHA, read from the release tag named in the comment beside each.
 name: CI
@@ -43,3 +47,49 @@ jobs:
         run: node --test tools/spec/test/
       - name: Lint the scenarios against the step vocabulary
         run: node tools/spec/lint.mjs
+      - name: Check that every rule has its requirements and scenarios (QA-1)
+        run: node tools/spec/rule-check.mjs
+      - name: Check the list of manual checks against the specs (QA-7)
+        run: node tools/spec/manual-checks.mjs --check
+      - name: Test the checks (report check, lock, trust-critical list)
+        run: node --test tools/checks/test/
+      - name: Check the list of trust-critical files (QA-8)
+        run: node tools/checks/trust.mjs --check
+
+  # QA-5. Do not make this job a required check: it has no way to accept a change, and the
+  # product owner merges a change of the spec, the test data, a case or STEPS.md knowing that it
+  # fails.
+  lock:
+    name: Locked expectations (not a required check)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out, with the history that the merge base needs
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Set up the pinned tools
+        uses: ./.github/actions/setup-tools
+      - name: Compare the spec, the test data, the cases and STEPS.md with the base branch (QA-5)
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: node tools/checks/lock.mjs --base "origin/$BASE_REF"
+
+  # QA-8: what the product owner reviews in this pull request, in the job's summary.
+  review-list:
+    name: Trust-critical files and scenarios changed
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out, with the history that the merge base needs
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Set up the pinned tools
+        uses: ./.github/actions/setup-tools
+      - name: List the trust-critical files and the scenarios that the pull request changes (QA-8)
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: node tools/checks/trust.mjs --changed --base "origin/$BASE_REF" --max-bytes 900000 >> "$GITHUB_STEP_SUMMARY"
