@@ -20,6 +20,15 @@ The app MUST have a light appearance only. Its colours MUST carry meaning and MU
 - WHEN the user taps `#settings-button`
 - THEN the background of `#settings-page` is #FFFFFF
 
+#### Scenario: Text is Ink
+@android @ios @web
+- GIVEN the app is launched
+- THEN the foreground of `#sunshine-headline` is #14202B
+- AND the foreground of `#coordinates-text` is #14202B
+- AND the foreground of `#date-button` is #14202B
+- WHEN the user taps `#settings-button`
+- THEN the foreground of `#settings-title` is #14202B
+
 #### Scenario: The appearance stays light when the device's dark mode is on
 @android @ios @web
 - GIVEN the device's dark mode is on
@@ -407,6 +416,26 @@ Touch targets MUST be at least 48 × 48 pt; links inside text at least 24 × 24 
 - THEN `#search-back` is at least 48 × 48 pt to touch
 - AND `#search-clear` is at least 48 × 48 pt to touch
 
+#### Scenario: The attribution button and the time tape are at least 48 × 48 pt to touch
+@android @ios @web
+- GIVEN the first-run hint has been dismissed
+- AND the app is launched
+- AND 6 s pass
+- THEN `#attribution` is not shown
+- AND `#attribution-button` is at least 48 × 48 pt to touch
+- AND `#time-tape` is at least 48 × 48 pt to touch
+
+#### Scenario: The controls of the Offline maps page are at least 48 × 48 pt to touch
+@android @ios
+- GIVEN the device has stored the offline region of Interlaken at map zoom 17, complete, downloaded 1 day ago
+- AND the app is launched
+- WHEN the user taps `#settings-button`
+- THEN `#settings-offline-maps` is at least 48 × 48 pt to touch
+- WHEN the user taps `#settings-offline-maps`
+- THEN `#offline-back` is at least 48 × 48 pt to touch
+- AND `#download-button` is at least 48 × 48 pt to touch
+- AND `#region-1-delete` is at least 48 × 48 pt to touch
+
 #### Scenario: The links of the attribution lines are at least 24 × 24 pt to touch
 @android @ios @web
 - GIVEN the first-run hint has been dismissed
@@ -448,6 +477,19 @@ Text contrast MUST be at least 7:1, except the destructive red, placeholders and
 - AND the contrast of the foreground of `#setting-overlay-opacity-value` against its background is at least 7:1
 - WHEN the user scrolls `#settings-page` until `#about-version` is in view
 - THEN the contrast of the foreground of `#about-version` against its background is at least 7:1
+
+#### Scenario: Text of the Search page has a contrast of at least 7:1
+@android @ios @web
+- GIVEN every search is answered with these places:
+  | osm | lat      | lon     | key     | value | name  | city        | state | countrycode |
+  | N1  | 46.57763 | 8.00547 | natural | peak  | Eiger | Grindelwald | Bern  | CH          |
+- AND the app is launched showing Interlaken at map zoom 12
+- WHEN the user searches for `eiger`
+- THEN `#search-result-1-title` shows `Eiger`
+- AND the contrast of the foreground of `#search-result-1-title` against its background is at least 7:1
+- AND the contrast of the foreground of `#search-result-1-line` against its background is at least 7:1
+- AND the contrast of the foreground of `#search-result-1-distance` against its background is at least 7:1
+- AND the contrast of the foreground of `#search-attribution` against its background is at least 7:1
 
 #### Scenario: The placeholder of the search field has a contrast of at least 5:1
 @android @ios @web

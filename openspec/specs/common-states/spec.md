@@ -125,6 +125,14 @@ An empty list or an absent value MUST be said in words.
 - THEN `#search-none-found` shows `No places found`
 - AND `#search-result-1` is not shown
 
+#### Scenario: An empty list of offline regions says No offline regions yet
+@android @ios
+- GIVEN the app is launched
+- WHEN the user taps `#settings-button`
+- AND the user taps `#settings-offline-maps`
+- THEN `#no-regions` shows `No offline regions yet`
+- AND `#region-1` is not shown
+
 #### Scenario: Sun events and sun periods that do not occur are said in words
 @android @ios @web
 - GIVEN the stored settings are:
@@ -281,6 +289,7 @@ Web: `Loading slowed to spare the free map servers.` MUST show while the website
 - AND the user drags the map 1200 pt left
 - AND the user drags the map 1200 pt left
 - AND 2 s pass
+- THEN `#slowed-notice` shows `Loading slowed to spare the free map servers.`
 - WHEN the device goes offline
 - THEN `#offline-notice` shows `You are offline. Map tiles may be missing.`
 - AND `#slowed-notice` is not shown
