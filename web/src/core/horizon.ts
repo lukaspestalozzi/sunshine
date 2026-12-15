@@ -70,15 +70,19 @@ const BANDS = [
   { zoom: 11, from: 6_000, to: 25_000 },
   { zoom: 10, from: 25_000, to: FARTHEST_M },
 ] as const;
+/** Lines of samples per pixel: a ray samples where it crosses a column or row of pixel centres and,
+ *  at zoom 14, also halfway between them, where ground close to the observer can peak inside a pixel.
+ *  Measured at ten places of spec/testdata against lines every 1/8 px: within 0.05° at every azimuth. */
+const LINES_PER_PX: Readonly<Record<number, number>> = { 14: 2, 12: 1, 11: 1, 10: 1 };
 const EYE_ZOOM = 14;
-/** Samples per pixel of the band's zoom. */
-const SAMPLES_PER_PX = 1;
-/** Exact positions every this many samples; between them the pixel coordinates are linear. */
-const ANCHOR_EVERY = 32;
+/** Exact positions on the great circle every this many pixels of the band's zoom; between them the
+ *  ray is straight in pixel coordinates (it deviates from the great circle by far less than a pixel). */
+const ANCHOR_PX = 32;
 /** TERR-5's height bounds. */
 const H_EUROPE_M = 4810;
 const H_ELSEWHERE_M = 8849;
 const TILE_PX = 512;
+const SIN_MAX_LATITUDE = Math.sin(MAX_LATITUDE * RAD);
 
 /** TERR-5: the height bound H at a position: 4810 m within 35–72° N and 25° W–35° E (bounds included), else 8849 m. */
 export function heightBound(p: LatLon): number {
@@ -86,55 +90,72 @@ export function heightBound(p: LatLon): number {
   return p.lat >= 35 && p.lat <= 72 && lon >= -25 && lon <= 35 ? H_EUROPE_M : H_ELSEWHERE_M;
 }
 
-/** The distances of a ray's samples and their zooms, shared by every ray of an observer. */
+/**
+ * The segments of a ray, shared by every ray of an observer: segment s runs from distance at[s] up to,
+ * not including, at[s + 1], on DEM zoom zoom[s]. The last one is the single point at 150 km.
+ */
 interface Plan {
-  readonly d: Float64Array;
+  readonly at: Float64Array;
   readonly zoom: Uint8Array;
-  /** The index of the next exact position at or after each sample. */
-  readonly anchors: readonly number[];
+  /** sin and cos of d / R, the angle at the earth's centre, at each segment's start (EARTH-3). */
+  readonly sinDelta: Float64Array;
+  readonly cosDelta: Float64Array;
 }
 
 function planFor(lat: number): Plan {
-  const d: number[] = [];
+  const at: number[] = [];
   const zoom: number[] = [];
-  const anchors: number[] = [];
   const metresPerRadian = EARTH_RADIUS_M * Math.max(Math.cos(lat * RAD), 1e-3);
   for (const band of BANDS) {
-    const pixel = (2 * Math.PI * metresPerRadian) / (TILE_PX * 2 ** band.zoom);
-    const step = pixel / SAMPLES_PER_PX;
-    const start = d.length;
-    for (let k = 0; ; k++) {
-      const at = band.from + k * step;
-      if (at >= band.to) break;
-      if (k % ANCHOR_EVERY === 0) anchors.push(d.length);
-      d.push(at);
+    const step = (ANCHOR_PX * 2 * Math.PI * metresPerRadian) / (TILE_PX * 2 ** band.zoom);
+    for (let k = 0; band.from + k * step < band.to; k++) {
+      at.push(band.from + k * step);
       zoom.push(band.zoom);
     }
-    // The last sample lies at 150 km itself.
-    if (band.to === FARTHEST_M) {
-      d.push(FARTHEST_M);
-      zoom.push(band.zoom);
-    }
-    if (d.length > start && anchors[anchors.length - 1] !== d.length - 1) anchors.push(d.length - 1);
   }
-  return { d: Float64Array.from(d), zoom: Uint8Array.from(zoom), anchors };
+  at.push(FARTHEST_M);
+  zoom.push(BANDS[3].zoom);
+  return {
+    at: Float64Array.from(at),
+    zoom: Uint8Array.from(zoom),
+    sinDelta: Float64Array.from(at, (d) => Math.sin(d / EARTH_RADIUS_M)),
+    cosDelta: Float64Array.from(at, (d) => Math.cos(d / EARTH_RADIUS_M)),
+  };
 }
 
-/** The state of one ray between batches. */
+/**
+ * The state of one ray between batches. Within a segment the ray samples at the segment's start and
+ * wherever it crosses a line of pixel centres (a whole column or row of TERR-1's global pixel
+ * coordinates): the bilinear terrain has its creases there, so its largest angles lie there or close
+ * to them.
+ */
 interface Ray {
   readonly index: number;
   readonly sinAz: number;
   readonly cosAz: number;
-  /** The next sample. */
-  i: number;
-  /** The segment between two exact positions that holds sample i: its first index, u and v at it, and their change per sample. */
+  /** The current segment, −1 before the first. */
   segment: number;
-  segStart: number;
-  u0: number;
-  v0: number;
-  du: number;
-  dv: number;
-  /** The tile that the last read sample's pixels lay in, all four, once it was known ready. */
+  /** Its start and end distance, and the end's exact position (u, v: Web Mercator as a fraction of the world). */
+  dA: number;
+  dB: number;
+  /** The pixel position at the segment's start and its change per metre, on the segment's zoom. */
+  xA: number;
+  yA: number;
+  ax: number;
+  ay: number;
+  /** The next sample: the segment's start, or the nearer of the next column and the next row crossing. */
+  atStart: boolean;
+  nextX: number;
+  nextY: number;
+  /** Metres between two column or two row crossings. */
+  stepX: number;
+  stepY: number;
+  /** Scratch: the last exact position computed, and the exact position at the current segment's end. */
+  atU: number;
+  atV: number;
+  endU: number;
+  endV: number;
+  /** The tile that the last read sample's four pixels lay in, once it was known ready. */
   okCode: number;
   lower: number;
   upper: number;
@@ -189,13 +210,22 @@ class Tracer {
       index,
       sinAz: Math.sin(az),
       cosAz: Math.cos(az),
-      i: 0,
       segment: -1,
-      segStart: 0,
-      u0: 0,
-      v0: 0,
-      du: 0,
-      dv: 0,
+      dA: 0,
+      dB: 0,
+      xA: 0,
+      yA: 0,
+      ax: 0,
+      ay: 0,
+      atStart: true,
+      nextX: 0,
+      nextY: 0,
+      stepX: 0,
+      stepY: 0,
+      atU: 0,
+      atV: 0,
+      endU: 0,
+      endV: 0,
       okCode: -1,
       lower: Number.NEGATIVE_INFINITY,
       upper: Number.NEGATIVE_INFINITY,
@@ -203,36 +233,61 @@ class Tracer {
     };
   }
 
-  /** u and v (the Web Mercator position as a fraction of the world, u unwrapped) at distance d along the ray. */
-  #at(ray: Ray, d: number): { u: number; v: number } {
-    const delta = d / EARTH_RADIUS_M;
-    const sinDelta = Math.sin(delta);
-    const cosDelta = Math.cos(delta);
+  /** Sets the ray's `atU` and `atV` to the exact position at the start of segment s, on the great
+   *  circle (EARTH-3); NaN past the map's limit (EARTH-2). */
+  #at(ray: Ray, s: number): void {
+    const sinDelta = this.#plan.sinDelta[s] as number;
+    const cosDelta = this.#plan.cosDelta[s] as number;
     const sinPhi = this.#sinLat * cosDelta + this.#cosLat * sinDelta * ray.cosAz;
-    const phi = Math.asin(Math.max(-1, Math.min(1, sinPhi)));
+    if (Math.abs(sinPhi) > SIN_MAX_LATITUDE) {
+      ray.atU = Number.NaN;
+      ray.atV = Number.NaN;
+      return;
+    }
     const lon = this.#lonRad + Math.atan2(ray.sinAz * sinDelta * this.#cosLat, cosDelta - this.#sinLat * sinPhi);
-    if (Math.abs(phi) > MAX_LATITUDE * RAD) return { u: Number.NaN, v: Number.NaN };
-    const p = demPixel({ lat: phi / RAD, lon: lon / RAD }, 1);
-    return { u: p.x + 0.5, v: p.y + 0.5 };
+    ray.atU = lon / (2 * Math.PI) + 0.5;
+    // TERR-1's y: ln(tan φ + 1 / cos φ) = atanh(sin φ).
+    ray.atV = 0.5 - Math.log((1 + sinPhi) / (1 - sinPhi)) / (4 * Math.PI);
   }
 
-  #enterSegment(ray: Ray, segment: number): void {
-    const anchors = this.#plan.anchors;
-    const start = anchors[segment] as number;
-    const end = anchors[segment + 1];
-    const a = this.#at(ray, this.#plan.d[start] as number);
-    ray.segment = segment;
-    ray.segStart = start;
-    ray.u0 = a.u;
-    ray.v0 = a.v;
-    if (end === undefined || end === start) {
-      ray.du = 0;
-      ray.dv = 0;
-    } else {
-      const b = this.#at(ray, this.#plan.d[end] as number);
-      ray.du = (b.u - a.u) / (end - start);
-      ray.dv = (b.v - a.v) / (end - start);
+  #enterSegment(ray: Ray, s: number): void {
+    const plan = this.#plan;
+    if (ray.segment === s - 1 && ray.segment >= 0) {
+      ray.atU = ray.endU;
+      ray.atV = ray.endV;
+    } else this.#at(ray, s);
+    const worldPx = TILE_PX << (plan.zoom[s] as number);
+    const uA = ray.atU;
+    const vA = ray.atV;
+    ray.segment = s;
+    ray.dA = plan.at[s] as number;
+    ray.xA = uA * worldPx - 0.5;
+    ray.yA = vA * worldPx - 0.5;
+    ray.atStart = true;
+    if (s + 1 >= plan.at.length) {
+      // The point at 150 km.
+      ray.dB = ray.dA;
+      ray.ax = 0;
+      ray.ay = 0;
+      ray.nextX = Number.POSITIVE_INFINITY;
+      ray.nextY = Number.POSITIVE_INFINITY;
+      return;
     }
+    ray.dB = plan.at[s + 1] as number;
+    this.#at(ray, s + 1);
+    ray.endU = ray.atU;
+    ray.endV = ray.atV;
+    const length = ray.dB - ray.dA;
+    ray.ax = ((ray.endU - uA) * worldPx) / length;
+    ray.ay = ((ray.endV - vA) * worldPx) / length;
+    const lines = LINES_PER_PX[plan.zoom[s] as number] ?? 1;
+    ray.stepX = 1 / (lines * Math.abs(ray.ax));
+    ray.stepY = 1 / (lines * Math.abs(ray.ay));
+    // The first line of samples after the start, in the ray's direction, across and along the columns.
+    const columnX = (ray.ax > 0 ? Math.floor(ray.xA * lines) + 1 : Math.ceil(ray.xA * lines) - 1) / lines;
+    const rowY = (ray.ay > 0 ? Math.floor(ray.yA * lines) + 1 : Math.ceil(ray.yA * lines) - 1) / lines;
+    ray.nextX = ray.ax === 0 || Number.isNaN(ray.ax) ? Number.POSITIVE_INFINITY : ray.dA + (columnX - ray.xA) / ray.ax;
+    ray.nextY = ray.ay === 0 || Number.isNaN(ray.ay) ? Number.POSITIVE_INFINITY : ray.dA + (rowY - ray.yA) / ray.ay;
   }
 
   /** The largest slope that terrain up to H could reach at a distance of d or more (TERR-5). */
@@ -247,39 +302,43 @@ class Tracer {
   /** Traces the ray until it ends or needs a tile it was not given; adds that tile to `needs`. */
   trace(ray: Ray, needs: Needs): void {
     const plan = this.#plan;
-    const ds = plan.d;
-    const zooms = plan.zoom;
-    const anchors = plan.anchors;
-    const count = ds.length;
+    const segments = plan.at.length;
     const terrain = this.#terrain;
     const ready = this.#ready;
     const eye = this.#eye;
     const rise = this.#rise;
     let lower = ray.lower;
     let upper = ray.upper;
-    let i = ray.i;
-    while (i < count) {
-      if (ray.segment < 0 || (anchors[ray.segment + 1] !== undefined && i >= (anchors[ray.segment + 1] as number))) {
-        // At an exact position: the ray ends where nothing farther can rise above its angle.
-        let segment = ray.segment < 0 ? 0 : ray.segment + 1;
-        while (anchors[segment + 1] !== undefined && i >= (anchors[segment + 1] as number)) segment++;
-        if (i > 0 && this.#reachBeyond(ds[i] as number) <= lower) {
-          i = count;
-          break;
-        }
-        this.#enterSegment(ray, segment);
-      }
-      const t = i - ray.segStart;
-      const u = ray.u0 + t * ray.du;
-      const v = ray.v0 + t * ray.dv;
-      const d = ds[i] as number;
-      let h: number;
-      if (Number.isNaN(u)) h = Number.NaN;
+    let done = false;
+    if (ray.segment < 0) this.#enterSegment(ray, 0);
+    for (;;) {
+      // The next sample's distance, or the next segment.
+      let d: number;
+      if (ray.atStart) d = ray.dA;
       else {
-        const z = zooms[i] as number;
-        const worldPx = TILE_PX << z;
-        const x = u * worldPx - 0.5;
-        const y = v * worldPx - 0.5;
+        d = Math.min(ray.nextX, ray.nextY);
+        if (!(d < ray.dB)) {
+          const s = ray.segment + 1;
+          if (s >= segments) {
+            done = true;
+            break;
+          }
+          // At an exact position: the ray ends where nothing farther can rise above its angle.
+          if (this.#reachBeyond(plan.at[s] as number) <= lower) {
+            done = true;
+            break;
+          }
+          this.#enterSegment(ray, s);
+          continue;
+        }
+      }
+      const z = plan.zoom[ray.segment] as number;
+      const worldPx = TILE_PX << z;
+      const x = ray.xA + ray.ax * (d - ray.dA);
+      const y = ray.yA + ray.ay * (d - ray.dA);
+      let h: number;
+      if (Number.isNaN(x) || Number.isNaN(y)) h = Number.NaN;
+      else {
         // The tiles of the pixels that the interpolation reads (TERR-1), as the terrain reads them.
         let x0 = Math.floor(x);
         const fx = x - x0;
@@ -299,7 +358,9 @@ class Tracer {
           const c = codeOf(z, tx, ty);
           if (c !== ray.okCode) {
             if (!ready.has(c)) {
-              needs.add(z, tx, ty);
+              // A new tile: not asked for if nothing farther can rise above the ray's angle.
+              if (this.#reachBeyond(d) <= lower) done = true;
+              else needs.add(z, tx, ty);
               break;
             }
             ray.okCode = c;
@@ -307,19 +368,17 @@ class Tracer {
         } else {
           const tx1 = fx === 0 ? tx : (x0 + 1 === worldPx ? 0 : x0 + 1) >> 9;
           const ty1 = fy === 0 ? ty : (y0 + 1) >> 9;
-          let missing = false;
-          for (const [cx, cy] of [
+          const quad = [
             [tx, ty],
             [tx1, ty],
             [tx, ty1],
             [tx1, ty1],
-          ] as const) {
-            if (!ready.has(codeOf(z, cx, cy))) {
-              needs.add(z, cx, cy);
-              missing = true;
-            }
+          ] as const;
+          if (quad.some(([cx, cy]) => !ready.has(codeOf(z, cx, cy)))) {
+            if (this.#reachBeyond(d) <= lower) done = true;
+            else for (const [cx, cy] of quad) if (!ready.has(codeOf(z, cx, cy))) needs.add(z, cx, cy);
+            break;
           }
-          if (missing) break;
           ray.okCode = -1;
         }
         try {
@@ -329,8 +388,9 @@ class Tracer {
           // Dropped since it was ensured: asked for again.
           const k = error.key;
           ready.delete(codeOf(k.z, k.x, k.y));
-          needs.add(k.z, k.x, k.y);
           ray.okCode = -1;
+          if (this.#reachBeyond(d) <= lower) done = true;
+          else needs.add(k.z, k.x, k.y);
           break;
         }
       }
@@ -342,13 +402,18 @@ class Tracer {
         const slope = (h - eye - CURVE * d * d) / d;
         if (slope > lower) lower = slope;
       }
-      i++;
       this.progress++;
+      // The sample is read: on to the next.
+      if (ray.atStart) ray.atStart = false;
+      else {
+        const crossed = d;
+        if (ray.nextX === crossed) ray.nextX += ray.stepX;
+        if (ray.nextY === crossed) ray.nextY += ray.stepY;
+      }
     }
-    ray.i = i;
     ray.lower = lower;
     ray.upper = upper;
-    ray.done = i >= count;
+    ray.done = done;
   }
 }
 
