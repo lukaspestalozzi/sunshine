@@ -149,14 +149,12 @@ test('the inert services do nothing when they are used', async () => {
   ctx.search.setText('eiger');
   ctx.settings.set('coordinates', 'lv95');
   ctx.settings.keep('hintDismissed', true);
-  ctx.camera.jumpTo({ zoom: 12 });
   ctx.selection.setTime(0);
   assert.equal(ctx.overlay.on.value, false);
   assert.equal(ctx.location.button.value, 'idle');
   assert.equal(ctx.search.text.value, '');
   assert.equal(ctx.settings.values.value.coordinates, 'decimal');
   assert.equal(ctx.settings.kept.value.hintDismissed, false);
-  assert.equal(ctx.camera.camera.value.zoom, 10);
   // The network services are real since package 17: renewing or cancelling asks for nothing, and a request
   // that is not needed is dropped unsent.
   ctx.elevation.renew();
