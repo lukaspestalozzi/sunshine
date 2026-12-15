@@ -161,6 +161,20 @@ test('a drag on the tape is centred on the needle where the visible strip allows
   assert.equal(g.tapeDragStart(200, -400, visible), 30);
 });
 
+test('a drag longer than the visible strip lies within the tape where it fits there', () => {
+  // At 00:05 the day's strip starts 8 pt left of the needle: it is visible from 192 to 372.
+  const visible = { left: 192, right: 372 };
+  const tape = { left: 28, right: 372 };
+  // 300 pt to the right: from 50 to 350, centred on the needle, within the tape and the window.
+  assert.equal(g.tapeDragStart(200, -300, visible, tape), 50);
+  // 330 pt to the left: centred on the needle where the tape allows, from 365 to 35.
+  assert.equal(g.tapeDragStart(200, 330, visible, tape), 365);
+  // A drag that fits in the strip stays there.
+  assert.equal(g.tapeDragStart(200, -100, visible, tape), 194);
+  // Longer than the tape too: from the strip's edge, as before.
+  assert.equal(g.tapeDragStart(200, -400, visible, tape), 194);
+});
+
 // The tape of 2025-12-21 in Zurich: 288 steps of 5 min, 8 pt each, the needle at 12:00 on x 200.
 const DAY = Date.UTC(2025, 11, 20, 23, 0, 0);
 const STEP = 300_000;
@@ -182,6 +196,7 @@ test('the tape is read from its boxes and its readable states', () => {
   assert.equal(state.stepMs, STEP);
   near(state.scale, 8 / STEP, 1e-15);
   assert.deepEqual(state.visible, { left: 28, right: 372 });
+  assert.deepEqual(state.tape, { left: 28, right: 372 });
   assert.equal(state.y, 624);
   assert.equal(state.needleX, 200);
   assert.equal(state.needleTime, Date.UTC(2025, 11, 21, 11, 0, 0));
