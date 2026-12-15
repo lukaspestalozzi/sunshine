@@ -334,7 +334,14 @@ export function createComputeClient(
       if (slot === null) {
         const free = slots.indexOf(null);
         if (free < 0) return;
-        slot = spawn(free);
+        try {
+          slot = spawn(free);
+        } catch (error) {
+          // No worker can be started: no job can run now; a later job tries again.
+          const why = error instanceof Error ? error.message : String(error);
+          for (const job of queue.splice(0)) settle(job, { error: new Error(`the job ${job.job} failed: ${why}`) });
+          return;
+        }
       }
       const job = queue.shift() as Job;
       slot.job = job;

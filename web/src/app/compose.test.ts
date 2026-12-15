@@ -171,9 +171,10 @@ test('the inert services do nothing when they are used', async () => {
   );
   assert.deepEqual(await ctx.places.matching('eig', 10), []);
   assert.deepEqual(await ctx.places.counts(), { places: 0, answers: 0 });
+  // The compute client is real since package 20: this platform has no worker, so a job fails without a request.
   await assert.rejects(
     ctx.compute.run('altitude', { p: { lat: 46, lon: 8 } }, { purpose: 'altitude' }),
-    /not implemented/,
+    /without a worker/,
   );
   await platform.settle();
   assert.deepEqual(platform.net.requests, []);
@@ -258,16 +259,15 @@ test("the works of the hook are the app's, and each is passed on to its module",
     resolution: 'normal',
     offline: false,
   } as const;
-  for (const work of [
-    'sun',
-    'altitude',
-    'horizon',
-    'periods',
-    'overlay',
-    'fresh-day',
-    'day-after-pan',
-    'fresh-day-after-pan',
-  ] as const) {
+  // The works sun, altitude and horizon are package 20's: this platform has no worker and its elevation
+  // server fails every tile.
+  platform.net.on(/^https:\/\/tiles\.mapterhorn\.com\//, { status: 500 });
+  const sun = await hook.works.run('sun', view);
+  assert.ok(sun.ms > 0);
+  assert.deepEqual(sun.tilesRead, []);
+  assert.deepEqual((await hook.works.run('altitude', view)).tilesRead, ['12/2137/1445']);
+  await assert.rejects(hook.works.run('horizon', view), /the job horizon failed: .*without a worker/);
+  for (const work of ['periods', 'overlay', 'fresh-day', 'day-after-pan', 'fresh-day-after-pan'] as const) {
     await assert.rejects(hook.works.run(work, view), new RegExp(`not implemented: the work ${work}$`), work);
   }
 });
