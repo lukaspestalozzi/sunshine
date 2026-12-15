@@ -9,12 +9,14 @@
 //   - a file in spec/testdata/ or spec/cases/ is added, changed or removed;
 //   - a file in spec/extra-cases/ is changed, removed, added to a case that the merge base
 //     already holds, or added outside a case folder;
+//   - a new case in spec/extra-cases/ has the name of a case in spec/cases/ (QA-4: names that
+//     cannot clash with approved ones; a runner that finds a case by its name would find two);
 //   - any other file under spec/ is added, changed or removed (GEN-5: agents never change spec/
 //     apart from adding new cases in spec/extra-cases/);
 //   - a line that the merge base's openspec/STEPS.md holds is changed, deleted or moved.
 // It passes:
 //   - a new case in spec/extra-cases/: a folder spec/extra-cases/<name>/ of which the merge base
-//     holds no file;
+//     holds no file, with a name that spec/cases/ does not hold;
 //   - a case that moves unchanged from spec/extra-cases/<name>/ to spec/cases/<name>/: the merge
 //     base holds no spec/cases/<name>/, HEAD holds no spec/extra-cases/<name>/, and
 //     spec/cases/<name>/ in HEAD holds exactly the files of spec/extra-cases/<name>/ in the merge
@@ -188,7 +190,10 @@ export function lockedFileFindings(base, head) {
     } else if (file.startsWith(EXTRA)) {
       const name = caseOf(file, EXTRA);
       if (name === null) add(file, `${change}: a file of ${EXTRA} outside a case folder; a generation adds whole new cases only`);
-      else if (under(base, `${EXTRA}${name}/`).size === 0) continue; // a new case
+      else if (under(base, `${EXTRA}${name}/`).size === 0) {
+        // a new case passes, unless it takes the name of an approved one
+        if (under(head, `${CASES}${name}/`).size) add(file, `added: a new case with the name of the approved case ${CASES}${name}/; a new case's name cannot clash with an approved one (QA-4)`);
+      }
       else if (change === 'removed' && whyNotMoved(name) === null) continue; // moved unchanged to spec/cases/
       else if (change === 'added') add(file, `added to the existing case ${name}`);
       else if (change === 'removed') add(file, `removed from the existing case ${name}; no unchanged move to ${CASES}${name}/: ${whyNotMoved(name)}`);

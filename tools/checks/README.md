@@ -54,9 +54,10 @@ them, if there are several). The working tree is not read.
 | A file in `spec/testdata/` or `spec/cases/` added, changed or removed (also `spec/cases/README.md`) | fails |
 | A file in `spec/extra-cases/<name>/` changed or removed, or added while the merge base already holds the case | fails |
 | A file in `spec/extra-cases/` outside a case folder | fails |
+| A new case in `spec/extra-cases/` with the name of a case in `spec/cases/` | fails (QA-4) |
 | Any other file under `spec/` added, changed or removed, such as `spec/notes.md` | fails (GEN-5) |
 | A line that the merge base's `openspec/STEPS.md` holds changed, deleted or moved | fails |
-| A new case: a folder `spec/extra-cases/<name>/` of which the merge base holds no file | passes |
+| A new case: a folder `spec/extra-cases/<name>/` of which the merge base holds no file, with a name that `spec/cases/` does not hold | passes |
 | A case moved unchanged from `spec/extra-cases/<name>/` to `spec/cases/<name>/` | passes |
 | Lines added to `openspec/STEPS.md` | passes |
 | Anything outside `spec/` and `openspec/STEPS.md` | passes |

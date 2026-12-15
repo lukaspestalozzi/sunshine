@@ -131,6 +131,7 @@ fails('a new case beside a changed one: only the changed one is named', (root) =
   put(root, 'spec/extra-cases/gen-web-2/case.toml', 'ref = ""\n');
   put(root, 'spec/extra-cases/gen-web-1/NOTES.md', 'Oracle: none.\n');
 }, ['spec/extra-cases/gen-web-1/NOTES.md: changed']);
+fails('a new case in spec/extra-cases/ takes the name of an approved case', (root) => put(root, 'spec/extra-cases/ref-1/case.toml', BASE['spec/cases/ref-1/case.toml'].replace('azimuth_deg = 0.2', 'azimuth_deg = 20')), ['spec/extra-cases/ref-1/case.toml: added: a new case with the name of the approved case spec/cases/ref-1/; a new case\'s name cannot clash with an approved one (QA-4)']);
 fails('a file in spec/extra-cases/ outside a case folder', (root) => put(root, 'spec/extra-cases/README.md', '# Extra cases\n'), ['spec/extra-cases/README.md: added: a file of spec/extra-cases/ outside a case folder']);
 
 // --- a case that moves from spec/extra-cases/ to spec/cases/ ----------------------------------------
