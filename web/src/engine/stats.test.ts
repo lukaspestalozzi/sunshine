@@ -87,7 +87,10 @@ test('tile counts are the Tiles lines in the form that step 225 reads', () => {
   stats.countTiles('horizon', { network: 3, storage: 0, memory: 2, unavailable: 1 });
   stats.countTiles('overlay', { network: 0, storage: 0, memory: 0, unavailable: 0 });
   assert.equal(stats.lines.value.get('Horizon tiles'), 'network 3, storage 0, memory 2, unavailable 1');
-  assert.equal(stats.lines.value.get('Overlay tiles'), tileCountsText({ network: 0, storage: 0, memory: 0, unavailable: 0 }));
+  assert.equal(
+    stats.lines.value.get('Overlay tiles'),
+    tileCountsText({ network: 0, storage: 0, memory: 0, unavailable: 0 }),
+  );
   assert.equal(stats.groupOf?.('Overlay tiles'), 'tiles');
   // the regular expression of the step definition (tests/harness/text.ts) finds the counts after `<label>:`
   const shown = [...stats.lines.value].map(([l, v]) => `${l}: ${v}`).join('\n');
