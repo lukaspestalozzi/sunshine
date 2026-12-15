@@ -880,7 +880,7 @@ When a server answers 429, or 503 with `Retry-After`, no request SHALL go to tha
 - AND the app is launched showing Interlaken at map zoom 12
 - WHEN the clock reaches 19.9 s
 - THEN no map tile requests have been sent between 0.5 s and 19.9 s
-- WHEN the clock reaches 2 min
+- WHEN the clock reaches 120 s
 - THEN at least 1 map tile request has been sent between 19.9 s and 120 s
 
 ### Requirement: NETW-9 Server pause – region downloads
