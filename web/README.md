@@ -43,11 +43,18 @@ packages that add the case runner and the scenario harness describe them here.
 
 | Path                           | What                                                                                                          |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| `index.html`, `src/main.ts`    | The page and its entry: the one place that creates the platform and installs the hook.                        |
+| `index.html`, `src/main.ts`    | The page and its entry: the one place that creates the platform; it composes the app and mounts it.           |
 | `src/core/types.ts`            | The types that every layer shares.                                                                            |
 | `src/platform/`                | The seam: the one place that touches the browser. `types.ts` is its interface.                                |
 | `src/platform/testing.ts`      | The fake platform for unit tests.                                                                             |
 | `src/testhook/`                | The hook `window.__sunshine` that the scenario harness reads: `contract.ts` its types, `install.ts` its code. |
+| `src/worker.ts`                | The entry of the calculation workers.                                                                         |
+| `src/core/`                    | The calculations, pure: no browser and no clock. A function not yet written throws `not implemented`.         |
+| `src/app/`                     | `context.ts` names the app's services; `compose.ts` builds them in order and gives the hook its sources.      |
+| `src/data/`                    | Requests, tiles, saved places, settings; `settings-format.ts` and `places-format.ts` are what is stored.      |
+| `src/engine/`                  | The workers' protocol, the crosshair's values, the overlay's days, the works of the timing tests.             |
+| `src/state/`                   | The app's state: router, camera, selected time, location, search, wake lock.                                  |
+| `src/ui/`                      | One component per element, each with its test id (`testids.test.ts`); `look/` has tokens and primitives.      |
 | `src/generated/`               | Written by the build (`notices.json`); not committed.                                                         |
 | `scripts/check-boundaries.mjs` | The boundary check.                                                                                           |
 | `scripts/notices.mjs`          | Writes the licence notices of the production packages.                                                        |
