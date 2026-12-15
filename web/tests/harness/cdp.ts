@@ -25,11 +25,8 @@ export function createCdp(world: World): Cdp {
     },
     async pageMade(page: Page) {
       if (world.engine !== 'chromium') return;
-      session = await page.context().newCDPSession(page);
-    },
-    pageGone() {
       // The session is the page's: it stays over a reload and ends with the tab.
-      if (!world.running) session = null;
+      session = await page.context().newCDPSession(page);
     },
   };
 }

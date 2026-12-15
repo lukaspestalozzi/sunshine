@@ -3,7 +3,7 @@
 // package 11 owns the file.
 
 import { textDifference } from './compare.ts';
-import type { Target, TextTolerance } from './params.ts';
+import { type Target, type TextTolerance, targetText } from './params.ts';
 import type { World, WorldPart } from './world.ts';
 
 export interface TextPart extends WorldPart {
@@ -18,6 +18,7 @@ export interface TextPart extends WorldPart {
 export function createText(world: World): TextPart {
   const of = async (target: Target, within?: Target): Promise<string> => {
     const locator = await world.one(target, within);
+    if (!(await world.dom(locator, 'shown'))) throw new Error(`${targetText(target)} is hidden`);
     return world.dom(locator, 'visibleText');
   };
   return {

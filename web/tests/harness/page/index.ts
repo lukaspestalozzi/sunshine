@@ -47,6 +47,25 @@ const STAND_INS: readonly (readonly [keyof StandInStates, (world: Record<string,
   ['wakeLock', installWakeLock],
 ];
 
+/** 4.7: an error that a worker does not catch fails the scenario. The page learns of it as an `error` event
+ *  of its `Worker` object; this makes it an uncaught error of the page, which the harness hears. The function
+ *  is sent into the page as its source. */
+export function watchWorkers(): void {
+  const Native = window.Worker;
+  if (typeof Native !== 'function') return;
+  window.Worker = class extends Native {
+    constructor(url: string | URL, options?: WorkerOptions) {
+      super(url, options);
+      this.addEventListener('error', (event) => {
+        const message = event.message || 'the worker could not start';
+        queueMicrotask(() => {
+          throw new Error(`in a worker: ${message}`);
+        });
+      });
+    }
+  };
+}
+
 /** The source of the init script for pages of `origin`. On any other page, and on the harness's own pages
  *  under `/__harness/`, it does nothing. */
 export function initScript(origin: string): string {
@@ -58,6 +77,7 @@ export function initScript(origin: string): string {
   if (read === null) return;
   const world = {};
   window.__sunshineWorld = world;
+  (${watchWorkers.toString()})();
   ${installs.join('\n  ')}
   window.__sunshineHarness = read.seed;
 })();`;

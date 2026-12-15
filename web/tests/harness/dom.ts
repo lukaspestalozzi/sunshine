@@ -192,7 +192,20 @@ export function targetSelector(spec: { id: string } | { text: string }): string 
   return `${TARGET_ENGINE}=${encodeURIComponent(JSON.stringify(spec))}`;
 }
 
-/** An expression for `locator.evaluate`: calls a function of the library with the element and one argument. */
-export function domCall(method: keyof DomLibrary): string {
-  return `(element, arg) => (${domLibrary.toString()})().${method}(element, arg)`;
+const calls = new Map<string, (element: Element) => unknown>();
+
+/**
+ * A function for `locator.evaluate` that calls a function of the library with the element. Playwright sends
+ * a function into the page as its source, so this one is made from source and carries the library in its
+ * own body.
+ */
+export function domCall<K extends keyof DomLibrary>(method: K): (element: Element) => ReturnType<DomLibrary[K]> {
+  let call = calls.get(method);
+  if (call === undefined) {
+    call = new Function('element', `return (${domLibrary.toString()})().${method}(element);`) as (
+      element: Element,
+    ) => unknown;
+    calls.set(method, call);
+  }
+  return call as (element: Element) => ReturnType<DomLibrary[K]>;
 }

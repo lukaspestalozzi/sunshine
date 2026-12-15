@@ -39,7 +39,7 @@ import { createLocation, type Location } from './location.ts';
 import { createMap, type MapPart } from './map.ts';
 import { createNotes, type Notes } from './notes.ts';
 import { DEFAULT_STATES, initScript, type StandInStates } from './page/index.ts';
-import { type Target, targetText } from './params.ts';
+import { target as readTarget, text as readText, type Target, targetText, withPlaceholders } from './params.ts';
 import { createPixels, type Pixels } from './pixels.ts';
 import type { Engine } from './registry.ts';
 import { createRequestLog, type RequestLog } from './requests.ts';
@@ -258,8 +258,8 @@ export class World {
     this.map = createMap(this);
     this.timing = createTiming(this);
     this.parts = [
-      this.device,
       this.cdp,
+      this.device,
       this.cache,
       this.requests,
       this.terrain,
@@ -503,6 +503,20 @@ export class World {
 
   // --- elements ------------------------------------------------------------------------------------
 
+  /** A `{text}` or `{label}` as a step writes it, backticks included, with the placeholders of 3.2 replaced:
+   *  `<version>` and `<origin>`. */
+  written(raw: string): string {
+    return withPlaceholders(readText(raw), { version: this.version, origin: this.origin });
+  }
+
+  /** A `{target}` as a step writes it, backticks included; a text target with its placeholders replaced. */
+  target(raw: string): Target {
+    const read = readTarget(raw);
+    return read.kind === 'id'
+      ? read
+      : { kind: 'text', text: withPlaceholders(read.text, { version: this.version, origin: this.origin }) };
+  }
+
   /** The element or elements of a target (3.2): by test id, or the innermost elements on the screen whose
    *  whole visible text is the text. `within` narrows where it is looked for; that element itself counts. */
   el(target: Target, within?: Target): Locator {
@@ -536,7 +550,7 @@ export class World {
 
   /** Calls a function of the harness's DOM library (`dom.ts`) with the locator's one element. */
   dom<K extends keyof DomLibrary>(locator: Locator, method: K): Promise<ReturnType<DomLibrary[K]>> {
-    return locator.evaluate(domCall(method)) as Promise<ReturnType<DomLibrary[K]>>;
+    return locator.evaluate(domCall(method));
   }
 
   /** A tap at a point of the window, in pt: with a touch, or with the mouse after step 47 (D5.5). */
