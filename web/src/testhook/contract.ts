@@ -66,8 +66,14 @@ export interface HarnessSeed {
   readonly start: Instant;
   /** 'app': the website. 'works': no user interface; only `TestHook.works` (D6.3). */
   readonly mode: 'app' | 'works';
-  /** 4.3: 1440 angles each. */
-  readonly horizons: readonly { readonly at: LatLon; readonly angles: readonly number[] }[];
+  /** 4.3: 1440 angles each, angles[i] at the azimuth i * 0.25°. `upper` (added by package 06 for step 24's
+   *  column `upper`) is there only where a row gives an upper bound: then angles[i] is the lower bound and
+   *  upper[i] the upper bound of TERR-5, and a direction is complete where upper[i] <= angles[i]. */
+  readonly horizons: readonly {
+    readonly at: LatLon;
+    readonly angles: readonly number[];
+    readonly upper?: readonly number[];
+  }[];
   /** Step 202. */
   readonly sun: SunPosition | null;
   /** Record the overlay's colours of every frame (step 239); off by default because it costs time. */
