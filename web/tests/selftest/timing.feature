@@ -52,6 +52,12 @@ And the work measured as `h` read no different elevation tiles of zoom 14
 And the work measured as `s` read exactly 3 different elevation tiles of zoom 11 to 13
 
 @web @stage-map-works @fails-at-3
+Scenario: A tile that the cold run asked for and the work does not report fails
+Given the timed view is 400 × 850 pt at map zoom 12 centred on Interlaken, at 2025-12-21 12:00
+When the altitude at the timed view's centre is measured as `a`
+Then the work measured as `a` read at most 4 different elevation tiles
+
+@web @stage-map-works @fails-at-3
 Scenario: More tiles than the count fail
 Given the timed view is 400 × 850 pt at map zoom 12 centred on Interlaken, at 2025-12-21 12:00
 When the horizon at the timed view's centre is measured as `h`
