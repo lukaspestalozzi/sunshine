@@ -22,6 +22,14 @@ import { TimeChip } from './TimeChip.tsx';
 import { TimeDialog } from './TimeDialog.tsx';
 import { TimeTape } from './TimeTape.tsx';
 
+/** INFO-1: the panel determines the crosshair's altitude while it is shown, also with the details that show it
+ *  collapsed; it draws nothing. A component of its own, so that only it follows the altitude (package 30). */
+function AltitudeNeed(): null {
+  const { point } = useApp();
+  void point.altitude.value;
+  return null;
+}
+
 export function SunPanel(): JSX.Element {
   const { router, settings } = useApp();
   const expanded = settings.kept.value.detailsExpanded;
@@ -92,7 +100,7 @@ export function SunPanel(): JSX.Element {
           </button>
           <TapeProgress />
         </div>
-        {expanded && <Details />}
+        {expanded ? <Details /> : <AltitudeNeed />}
       </div>
       {dialog === 'date-dialog' && <DateDialog />}
       {dialog === 'time-dialog' && <TimeDialog />}

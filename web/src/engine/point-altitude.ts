@@ -6,8 +6,8 @@
 // the elevation store with the purpose `altitude`, the first of the waiting requests.
 //
 // - The signal is computed from the camera's centre: a zoom alone changes nothing. While nothing reads
-//   it, nothing is computed and no tile is requested (NETW-3: only what is needed); the point service
-//   reads it always, so that the altitude is determined also while the details are collapsed (INFO-1).
+//   it, nothing is computed and no tile is requested (NETW-3: only what is needed); the information
+//   panel reads it while it is shown, also with the details collapsed (INFO-1).
 // - Where a tile it needs is not in memory, it is `pending` (`Altitude …`) until the tile has arrived and
 //   is decoded; never the altitude of the place before (PRIN-2). Where a tile is unavailable, or the
 //   position lies beyond the map (EARTH-2), it is `unknown`.
