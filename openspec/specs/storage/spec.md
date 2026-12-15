@@ -327,6 +327,17 @@ Apps: sizes MUST be shown in whole MiB, rounded half up, and MUST count the tile
 - THEN `#storage-map` shows `Map tiles: 1 MiB`
 - AND `#storage-elevation` shows `Elevation tiles: 1 MiB`
 
+#### Scenario: A complete region's size counts the data of its tiles, rounded half up
+@android @ios
+- GIVEN the device is offline
+- AND every map tile is answered with files of 1051 KiB
+- AND the device has stored the offline region of Interlaken at map zoom 17, complete, downloaded 1 day ago
+- AND the app is launched
+- WHEN the user taps `#settings-button`
+- AND the user taps `#settings-offline-maps`
+- THEN `#storage-map` shows `Map tiles: 20 MiB`
+- AND `#region-1-status` shows `2025-12-20 · 20 MiB`
+
 #### Scenario: Without a stored tile the storage used reads 0 MiB
 @android @ios
 - GIVEN the device is offline
