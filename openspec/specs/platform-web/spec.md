@@ -516,6 +516,50 @@ With a keyboard, every control MUST be reachable with Tab; on the focused tape, 
 - AND `#debug-switch-agreement` can be reached with the Tab key
 - AND `#about-open-source-licences` can be reached with the Tab key
 
+#### Scenario: Every control of the Search page and of the Custom resolution page is reachable with Tab
+@web
+- GIVEN the user uses a mouse and keyboard
+- AND the stored settings are:
+  | setting          | value  |
+  | Shade resolution | Custom |
+- AND the app is launched
+- WHEN the user taps `#coordinates-label`
+- AND the user types `ei`
+- THEN `#search-back` can be reached with the Tab key
+- AND `#search-field` can be reached with the Tab key
+- AND `#search-clear` can be reached with the Tab key
+- WHEN the user taps `#search-back`
+- AND the user taps `#settings-button`
+- AND the user taps `#setting-custom-resolution`
+- THEN `#custom-resolution-back` can be reached with the Tab key
+- AND `#custom-sun-shade-cell` can be reached with the Tab key
+- AND `#custom-sun-shade-step` can be reached with the Tab key
+
+#### Scenario: The buttons of the dialogs are reachable with Tab
+@web
+- GIVEN the user uses a mouse and keyboard
+- AND the app is launched
+- WHEN the user taps `#date-button`
+- THEN `#date-dialog-ok` can be reached with the Tab key
+- AND `#date-dialog-cancel` can be reached with the Tab key
+- WHEN the user taps `#date-dialog-cancel`
+- AND the user taps `#selected-time`
+- THEN `#time-dialog-ok` can be reached with the Tab key
+- AND `#time-dialog-cancel` can be reached with the Tab key
+- WHEN the user taps `#time-dialog-cancel`
+- AND the user taps `#settings-button`
+- AND the user taps `#setting-coordinates`
+- THEN `#choice-dialog-cancel` can be reached with the Tab key
+
+#### Scenario: The attribution button is reachable with Tab once the attribution card has collapsed
+@web
+- GIVEN the user uses a mouse and keyboard
+- AND the first-run hint has been dismissed
+- AND the app is launched
+- WHEN 5 s pass
+- THEN `#attribution` is not shown
+- AND `#attribution-button` can be reached with the Tab key
+
 #### Scenario: Left and Right on the focused tape act as Earlier and Later
 @web
 - GIVEN the user uses a mouse and keyboard
