@@ -144,8 +144,11 @@ const ANCHOR_PX = 32;
  *  Lauterbrunnen (`ref-65`), the cells agreeing with their points: 99.87 % at 50 m, 99.91 % at 100 m,
  *  99.93 % at 200 m. */
 export const NEAR_M = 100;
-/** The largest distance between the lines of the sweep, in metres; the cell's size where that is smaller. */
-export const LINE_SPACING_M = 26;
+/** The largest distance between the lines of the sweep, in metres; the cell's size where that is smaller.
+ *  Measured at Lauterbrunnen with 52 m cells (`Fast` at map zoom 12, `Normal` at 11), the cells agreeing
+ *  with their points: 99.94 % and 99.91 % with lines 26 m apart, 99.87 % and 99.81 % at 40 m, 99.81 % and
+ *  99.74 % at 52 m; 40 m takes a third less time than 26 m. */
+export const LINE_SPACING_M = 40;
 /** Lines whose tiles are asked for together. */
 const LINES_PER_BATCH = 48;
 /** A tile that is missing again right after it was asked for is asked for at most this often. */
