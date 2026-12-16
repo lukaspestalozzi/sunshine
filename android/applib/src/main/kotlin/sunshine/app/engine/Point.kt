@@ -388,6 +388,10 @@ class Point(
 
     private fun startHorizon(r: LatLon) {
         phase = Phase.RUNNING
+        // The trace in the sun's direction is handed to Compute first: on a device with one compute
+        // thread (two cores) the jobs run one after the other, and queued behind the whole horizon
+        // the badge would wait for all of it (decision 17).
+        currentSun.value?.let { ensureDirection(r, sunEdge(it)) }
         val loader = elevation.loader(ElevationPriority.HORIZON)
         horizonJob = compute.run(
             "point: horizon",

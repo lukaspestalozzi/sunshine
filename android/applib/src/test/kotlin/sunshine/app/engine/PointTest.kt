@@ -227,6 +227,21 @@ class PointTest {
     }
 
     @Test
+    fun withOneComputeThreadTheSunsDirectionIsTracedBeforeTheWholeHorizon() {
+        // Two cores: one compute thread, so the jobs run one after the other (the emulator's
+        // profile). Queued behind the whole horizon, the badge would wait for all of its tiles.
+        build(cores = 2)
+        assertEquals(1, compute.threads)
+        point.onForeground()
+        runMainUntil { http.sent.isNotEmpty() }
+        assertEquals(listOf("point: sun direction"), compute.running())
+        assertEquals(listOf("point: horizon"), compute.waiting())
+        answerAll(200, 50)
+        assertEquals(StepState.SUN, point.state.value)
+        assertTrue(point.horizon.value!!.complete)
+    }
+
+    @Test
     fun onFlatTerrainTheHorizonComesFromTheTilesAndTheStateIsSun() {
         build()
         point.onForeground()
