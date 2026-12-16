@@ -82,6 +82,9 @@ class StubApp(private val world: World, private val context: Context, stageName:
         }
     }
 
+    /** The stage's controls (package 10: `StubControls`), or null. */
+    val controls: StubControls? = stage?.takeIf { it.has("controls") }?.let { StubControls(this, it) }
+
     /** The activity was created: the launch's actions run. */
     fun launched(platform: HarnessPlatform) {
         this.platform = platform
@@ -214,6 +217,9 @@ class StubApp(private val world: World, private val context: Context, stageName:
 
             // Location and storage (package 07): StubDevice.kt.
             StubDevice.act(this, a, p, context) -> Unit
+
+            // The controls' dialogs (package 10): StubControls.kt.
+            controls?.act(a) == true -> Unit
 
             else -> throw IllegalArgumentException("the stub has no action ${a.keys()}")
         }
