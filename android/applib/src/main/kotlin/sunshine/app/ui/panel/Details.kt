@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import sunshine.app.AppGraph
+import sunshine.app.engine.altitudeValue
 import sunshine.app.testhook.TestIds
 
 /** The `Details` toggle in the panel's footer (INFO-3, INFO-9): expands and collapses the details, remembered. Package 23 writes it. */
@@ -53,7 +54,7 @@ fun Details(graph: AppGraph, modifier: Modifier = Modifier) {
 /** `Altitude` (INFO-1). */
 @Composable
 fun AltitudeDetail(graph: AppGraph, modifier: Modifier = Modifier) {
-    Detail("Altitude", "…", modifier.testTag(TestIds.DETAILS_ALTITUDE))
+    Detail("Altitude", altitudeValue(graph.altitude.metres.value), modifier.testTag(TestIds.DETAILS_ALTITUDE))
 }
 
 /** `Day length` (`<h> h <m> min`). */

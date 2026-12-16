@@ -154,10 +154,13 @@ fun altitudeInMemory(elevation: ElevationStore, p: LatLon): Double? {
 }
 
 /** INFO-1's text: `Altitude <m> m` in whole metres, `Altitude …` while it loads (null), `Altitude unknown` (NaN). */
-fun altitudeText(metres: Double?): String = when {
-    metres == null -> "Altitude …"
-    metres.isNaN() -> "Altitude unknown"
-    else -> "Altitude ${Math.round(metres)} m"
+fun altitudeText(metres: Double?): String = "Altitude ${altitudeValue(metres)}"
+
+/** The value of INFO-1's text, for the details' `Altitude` row: `<m> m` in whole metres, `…` while it loads (null), `unknown` (NaN). */
+fun altitudeValue(metres: Double?): String = when {
+    metres == null -> "…"
+    metres.isNaN() -> "unknown"
+    else -> "${Math.round(metres)} m"
 }
 
 private val NEVER = Cancel { false }

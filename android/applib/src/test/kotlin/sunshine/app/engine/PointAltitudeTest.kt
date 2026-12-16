@@ -299,6 +299,9 @@ class PointAltitudeTest {
         assertEquals("Altitude 1235 m", altitudeText(1234.5))
         assertEquals("Altitude 0 m", altitudeText(-0.4))
         assertEquals("Altitude 4810 m", altitudeText(4809.99))
+        assertEquals("…", altitudeValue(null))
+        assertEquals("unknown", altitudeValue(Double.NaN))
+        assertEquals("568 m", altitudeValue(567.9))
     }
 
     private companion object {
