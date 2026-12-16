@@ -31,4 +31,12 @@ open class HarnessApplication : SunshineApplication() {
         dropGraph()
         return graph
     }
+
+    /**
+     * The process ends (design D5.2, D9 gap 1; package 02's `JvmAppProcess`): the graph is closed and
+     * dropped, and none is built until the app next uses it, at its next start.
+     */
+    fun endProcess() {
+        dropGraph()
+    }
 }
