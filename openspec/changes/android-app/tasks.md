@@ -78,7 +78,7 @@ at once, start 33 and 05 to 13 first.
 ## 6. Wave 6: closing by capability on the JVM (6 in parallel)
 
 - [x] 6.1 Package 34 `close-overlay-performance`: `sun-and-shade-overlay`, `performance`. Verify: every non-emulator scenario of these capabilities passes on the JVM.
-- [ ] 6.2 Package 35 `close-map-net`: `map-screen`, `earth-and-coordinates`, `selected-location`, `network-etiquette`, `data-sources`, `common-states`. Verify: as 6.1.
+- [x] 6.2 Package 35 `close-map-net`: `map-screen`, `earth-and-coordinates`, `selected-location`, `network-etiquette`, `data-sources`, `common-states`. Verify: as 6.1.
 - [ ] 6.3 Package 36 `close-time-info`: `time`, `time-and-sun-information`, `sun-and-sunshine`, `terrain`. Verify: as 6.1.
 - [x] 6.4 Package 37 `close-search-location-settings`: `place-search`, `my-location`, `settings`. Verify: as 6.1.
 - [x] 6.5 Package 38 `close-offline-platform`: `offline-regions`, `storage`, `privacy`, `platform-android`. Verify: as 6.1.
