@@ -33,6 +33,15 @@ import sunshine.harness.run.StepFailed
  * outline the harness holds, each at its own best place near the same square: the shapes of
  * `my_location` and `location_searching` differ only in their middle dot, and the comparison tells
  * them apart.
+ *
+ * **Which colour is the ground.** Step 136 takes the colour of most of the middle's pixels as the
+ * background. Where the node is the icon's own square and the symbol is dense, such as the
+ * `settings` gear (its ink covers more than half of the middle of its 24 pt square), that colour is
+ * the symbol's own, and the coverage comes out inverted: a correct gear then correlates negatively
+ * with its outline. So both readings are compared, the coverage as step 136 reads it and the same
+ * with the two colours swapped (each pixel's place counted from the other end), and the one in
+ * which the named symbol correlates best is taken; the other symbols are compared in that same
+ * reading.
  */
 class Symbols(private val run: ScenarioRun) {
     /** What the pixel comparison found: the named symbol's best place and correlation, and the best other symbol. */
@@ -65,11 +74,14 @@ class Symbols(private val run: ScenarioRun) {
     fun match(node: Node, name: String, shot: Shot = Pixels(run).shot()): Match {
         if (name !in OUTLINES) throw StepFailed("the harness holds no outline of the symbol $name to compare $node's pixels with")
         val box = Pixels(run).onScreen(node.visiblePx, shot) ?: throw StepFailed("$node shows no pixel on the screen")
-        val coverage = coverageOf(node, box, shot)
+        val read = coverageOf(node, box, shot)
         val min = max(MIN_SIZE_PT * run.tree.density, min(box.width, box.height) / 3f).toInt()
         val sizes = min..min(box.width, box.height)
         if (sizes.isEmpty()) throw StepFailed("$node is too small for an icon: ${box.width} × ${box.height} px")
-        val best = search(coverage, name, sizes, null)
+        val asRead = search(read, name, sizes, null)
+        val swapped = swapped(read)
+        val asSwapped = search(swapped, name, sizes, null)
+        val (coverage, best) = if (asSwapped.c > asRead.c) swapped to asSwapped else read to asRead
         var runnerUp: String? = null
         var runnerUpC = -1.0
         for (other in OUTLINES.keys) {
@@ -204,6 +216,10 @@ class Symbols(private val run: ScenarioRun) {
                 FloatArray(size * size) { (argb[it] ushr 24) / 255f }
             }
         }
+
+        /** [coverage] with its ground and its ink swapped: each pixel's place counted from the other end. */
+        fun swapped(coverage: Fonts.Coverage): Fonts.Coverage =
+            Fonts.Coverage(coverage.width, coverage.height, FloatArray(coverage.values.size) { 1f - coverage.values[it] })
 
         /** The middle square of [box] whose side is [MIDDLE] of its smaller side (at least 1 px). */
         fun middle(box: IntBox): IntBox {

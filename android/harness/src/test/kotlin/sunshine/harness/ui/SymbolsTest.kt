@@ -77,6 +77,23 @@ class SymbolsTest {
     }
 
     @Test
+    fun aDenseSymbolOnItsOwnSquareIsReadWithItsGroundSwapped() {
+        // The gear of `settings` at 24 pt (48 px) on its own square: its ink covers more than half
+        // of the square's middle, so step 136's background there is the ink, and the coverage read
+        // with those colours is the gear's negative.
+        val d = Symbols.OUTLINES.getValue("settings").getValue("fill0")
+        val t = Symbols.template(d, 48)
+        val mid = Symbols.middle(IntBox(0, 0, 48, 48))
+        var inked = 0
+        for (y in mid.top until mid.bottom) for (x in mid.left until mid.right) if (t[y * 48 + x] > 0.5f) inked++
+        assertTrue("ink $inked of ${mid.width * mid.height}", inked * 2 > mid.width * mid.height)
+        val drawn = placed(d, 48, 48, 48, 0, 0)
+        val misread = Symbols.swapped(drawn)
+        assertTrue(Symbols.correlation(misread, t, 48, 0, 0) < -0.9)
+        assertEquals(1.0, Symbols.correlation(Symbols.swapped(misread), t, 48, 0, 0), 1e-6)
+    }
+
+    @Test
     fun theMiddleOfABoxIsItsCentredSquare() {
         assertEquals(IntBox(17, 7, 50, 40), Symbols.middle(IntBox(10, 0, 58, 48)))
         assertEquals(IntBox(5, 5, 6, 6), Symbols.middle(IntBox(5, 5, 6, 6)))
