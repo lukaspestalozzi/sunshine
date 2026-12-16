@@ -243,6 +243,66 @@ class SunTest {
     }
 
     @Test
+    fun theEventsAgreeWithASampledDayAllYear() {
+        // Every 5th day of 2025 at places from the equator to the polar circles: the events and the
+        // day length against the sun's position sampled every 30 s (sunPosition, not the search).
+        val places = listOf(
+            interlaken to zurich,
+            LatLon(0.5, -78.5) to ZoneId.of("America/Guayaquil"),
+            LatLon(-33.9, 151.2) to ZoneId.of("Australia/Sydney"),
+            tromso to oslo,
+            LatLon(66.5, 25.7) to ZoneId.of("Europe/Helsinki"),
+            longyearbyen to oslo,
+            LatLon(-77.8, 166.7) to ZoneId.of("Antarctica/McMurdo")
+        )
+        val sample = 30_000L
+        for ((p, zone) in places) {
+            var date = LocalDate.parse("2025-01-01")
+            while (date.year == 2025) {
+                val d = dayOf(date, zone)
+                val e = sunEvents(d, p)
+                val rises = ArrayList<Long>()
+                val sets = ArrayList<Long>()
+                val dawns = ArrayList<Long>()
+                val dusks = ArrayList<Long>()
+                var above = 0L
+                var t = d.startMs
+                var h = sunPosition(t, p).elevationDeg
+                while (t < d.endMs) {
+                    val next = minOf(t + sample, d.endMs)
+                    val hn = sunPosition(next, p).elevationDeg
+                    if (h >= HORIZON_DEG) above += next - t
+                    if (next < d.endMs) {
+                        if (h < HORIZON_DEG && hn >= HORIZON_DEG) rises += next
+                        if (h >= HORIZON_DEG && hn < HORIZON_DEG) sets += next
+                        if (h < CIVIL_DEG && hn >= CIVIL_DEG) dawns += next
+                        if (h >= CIVIL_DEG && hn < CIVIL_DEG) dusks += next
+                    }
+                    t = next
+                    h = hn
+                }
+                val where = "$p on $date"
+                val pairs = listOf(e.sunriseMs to rises, e.sunsetMs to sets, e.civilDawnMs to dawns, e.civilDuskMs to dusks)
+                for ((found, sampled) in pairs) {
+                    if (sampled.isEmpty()) {
+                        assertNull(where, found)
+                    } else {
+                        assertNotNull(where, found)
+                        assertTrue("$where: ${found!! - sampled[0]} ms", found <= sampled[0] + 100 && found > sampled[0] - sample - 100)
+                    }
+                }
+                assertEquals(where, above.toDouble(), e.dayLengthMs.toDouble(), 2.0 * sample + 1_000.0)
+                if (e.sunriseMs == null && e.sunsetMs == null) {
+                    assertEquals(where, if (above > 0L) SunAllDay.ABOVE else SunAllDay.BELOW, e.allDay)
+                } else {
+                    assertNull(where, e.allDay)
+                }
+                date = date.plusDays(5)
+            }
+        }
+    }
+
+    @Test
     fun aDayWithoutLengthHasNoEvents() {
         val apia = day("2011-12-30", ZoneId.of("Pacific/Apia"))
         val e = sunEvents(apia, LatLon(-13.8, -171.8))
