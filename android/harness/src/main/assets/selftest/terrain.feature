@@ -137,7 +137,7 @@ Feature: selftest-terrain
     When the case runs
     Then the result of the case is as expected
 
-  # fails with: ref-25 failed:
+  # fails with: heights_m[0]: expected 0, actual 0.5, tolerance "exact"
   @android @calc-harness-terrarium-off @fails-at-3
   Scenario: Step 201 fails with the case runner's sentence, naming each value
     Given the case `ref-25`
