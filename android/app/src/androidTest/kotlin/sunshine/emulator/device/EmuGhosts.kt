@@ -30,8 +30,11 @@ import java.util.WeakHashMap
 object EmuGhosts {
     private const val TAG = "SunshineGhosts"
 
-    /** The class of the app's activity, whose creation the kept state is for. */
-    private const val APP_ACTIVITY = "sunshine.app.ui.MainActivity"
+    /**
+     * The classes whose creation the kept state is for: the app's activity, and the self-test's
+     * stub that the runner makes of it (`HarnessRunner.newActivity`).
+     */
+    private val APP_ACTIVITIES = setOf("sunshine.app.ui.MainActivity", "sunshine.harness.stub.StubActivity")
 
     private val ghosts: MutableSet<Activity> = Collections.synchronizedSet(Collections.newSetFromMap(WeakHashMap()))
 
@@ -77,7 +80,7 @@ object EmuGhosts {
      * the state kept across the end of the process, once, for the app's activity.
      */
     fun icicle(activity: Activity, icicle: Bundle?): Bundle? {
-        if (icicle != null || activity.javaClass.name != APP_ACTIVITY) return icicle
+        if (icicle != null || activity.javaClass.name !in APP_ACTIVITIES) return icicle
         val kept = restore ?: return null
         restore = null
         kept.classLoader = activity.classLoader

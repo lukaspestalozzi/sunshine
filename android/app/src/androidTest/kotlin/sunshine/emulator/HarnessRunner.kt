@@ -3,6 +3,7 @@ package sunshine.emulator
 import android.app.Activity
 import android.app.Application
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.os.PersistableBundle
 import android.util.Base64
@@ -12,6 +13,8 @@ import androidx.test.runner.lifecycle.Stage
 import java.io.File
 import sunshine.emulator.device.EmuGhosts
 import sunshine.harness.run.Json
+import sunshine.harness.stub.StubActivity
+import sunshine.harness.stub.StubApp
 
 /**
  * The emulator run's instrumentation (design D5.1, D6.3; spike S4): AndroidJUnit's runner, which
@@ -49,6 +52,20 @@ class HarnessRunner : AndroidJUnitRunner() {
     override fun newApplication(cl: ClassLoader, className: String, context: Context): Application =
         super.newApplication(cl, EmuApplication::class.java.name, context)
 
+    /**
+     * The self-test's stub in the app's process: the stub is no activity of the app's APK, so the
+     * platform starts the app's `MainActivity` and the runner makes it a [StubActivity] while a
+     * self-test runs ([StubApp.current]). No code of the app's activity runs, as on the JVM, where
+     * the self-test starts `StubActivity` itself: the app's graph would else start its own work and
+     * send its own requests beside the stub's (emulator round 3: steps 22, 167, 170, 175, 178).
+     */
+    override fun newActivity(cl: ClassLoader, className: String, intent: Intent?): Activity =
+        if (className == APP_ACTIVITY && StubApp.current != null) {
+            StubActivity()
+        } else {
+            super.newActivity(cl, className, intent)
+        }
+
     // --- the end of the process (EmuGhosts) ---
 
     override fun callActivityOnCreate(activity: Activity, icicle: Bundle?) =
@@ -78,6 +95,9 @@ class HarnessRunner : AndroidJUnitRunner() {
     }
 
     companion object {
+        /** The app's activity, which the launcher starts. */
+        const val APP_ACTIVITY = "sunshine.app.ui.MainActivity"
+
         /** The prefix of the arguments that become system properties. */
         const val PREFIX = "sunshine."
 

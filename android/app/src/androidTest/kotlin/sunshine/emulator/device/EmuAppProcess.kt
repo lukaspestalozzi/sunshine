@@ -47,10 +47,10 @@ import sunshine.harness.stub.hostStubScreen
  *   waited for only when it was in front when the screen went off.
  *
  * Self-test: the stub is not an activity of the app's APK, and the test APK's activities run in
- * another process, so on the emulator the stub's screen ([StubScreen]) is hosted in the app's
- * `MainActivity`: right after its `onCreate` the activity's content is replaced by the stub's,
- * before its first composition. The app's `onCreate` and `onStart` still run, and with them the
- * building of the app's graph (reported with the package).
+ * another process, so on the emulator the platform starts the app's `MainActivity`, which the
+ * runner instantiates as a [StubActivity] (`HarnessRunner.newActivity`): no code of the app's
+ * activity runs and its graph is not built, as on the JVM. Should the substitution not happen,
+ * the stub's screen ([StubScreen]) is hosted in the app's activity right after its `onCreate`.
  *
  * Every call that waits for the platform runs under [EmuDevice.watch], so that an exception of the
  * app on the main thread ends the step at once as the app's end (STEPS.md 4.7).
@@ -270,7 +270,9 @@ class EmuAppProcess(private val device: EmuDevice) : Device.AppProcess {
         }
 
         override fun onActivityPostCreated(activity: Activity, savedInstanceState: Bundle?) {
-            if (activityClass == StubActivity::class.java && activity is ComponentActivity) hostStub(activity)
+            // The runner makes the app's activity a StubActivity in the self-test (HarnessRunner.newActivity),
+            // which shows the stub itself; else the stub is hosted in the app's activity.
+            if (activityClass == StubActivity::class.java && activity is ComponentActivity && activity !is StubActivity) hostStub(activity)
         }
 
         override fun onActivityStarted(activity: Activity) {
