@@ -1,5 +1,6 @@
 package sunshine.app.ui
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -8,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import sunshine.app.AppGraph
 import sunshine.app.SunshineApplication
+import sunshine.app.state.Page
 import sunshine.app.state.Saved
 
 /**
@@ -24,6 +26,8 @@ import sunshine.app.state.Saved
  *   the first frame and is no launch. Every other start is a launch (VIEW-5, ANDROID-3).
  * - **Back on the map** closes the activity (`finish`), so that the next start is a launch on
  *   every Android version (ANDROID-3); the shell decides when ([App]).
+ * - **A tap on the download's notification** (design D8 8, package 30) starts or brings it with
+ *   [EXTRA_PAGE]: it opens `Offline maps`.
  */
 class MainActivity : ComponentActivity() {
     private val graph: AppGraph get() = (application as SunshineApplication).graph
@@ -39,6 +43,18 @@ class MainActivity : ComponentActivity() {
         savedStateRegistry.consumeRestoredStateForKey(Saved.KEY)?.let { saved.restore(it) }
         savedStateRegistry.registerSavedStateProvider(Saved.KEY) { saved.save() }
         setContent { App(graph, onLeave = { finish() }) }
+        if (savedInstanceState == null) route(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        route(intent)
+    }
+
+    /** Opens the page that the intent names ([EXTRA_PAGE]), if any. */
+    private fun route(intent: Intent?) {
+        if (intent?.getStringExtra(EXTRA_PAGE) == PAGE_OFFLINE_MAPS) graph.router.open(Page.OFFLINE_MAPS)
     }
 
     override fun onStart() {
@@ -51,5 +67,13 @@ class MainActivity : ComponentActivity() {
         graph.keepScreenOn.detach(this)
         graph.onBackground()
         super.onStop()
+    }
+
+    companion object {
+        /** The page that a start opens (the download's notification, D8 8). */
+        const val EXTRA_PAGE = "sunshine.page"
+
+        /** [EXTRA_PAGE]'s value for `Offline maps`. */
+        const val PAGE_OFFLINE_MAPS = "offline-maps"
     }
 }
