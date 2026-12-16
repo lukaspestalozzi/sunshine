@@ -15,7 +15,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -91,27 +90,27 @@ class SettingsPageTest {
     }
 
     /**
-     * Drags the slider [id] to its right end: presses its thumb, then moves along the track a few
-     * px at a time, each move a frame of its own, as the harness's step 89 does; lets go only when
-     * [letGo]. Material's slider reports bounds [SLIDER_OVERHANG] wider on each side than the
-     * track that takes the touches, so the thumb is found within them.
+     * Drags the slider [id] across what it shows, as the harness's step 89 does: presses it where
+     * its visible bounds put its value, between 1 px inside each end, then moves a few px at a
+     * time towards [toRight]'s end, each move a frame of its own; lets go only when [letGo].
      */
-    private fun dragToTheEnd(id: String, letGo: Boolean) {
+    private fun drag(id: String, toRight: Boolean = true, letGo: Boolean = true) {
         val slider = node(id).performScrollTo()
         compose.waitForIdle()
         val sn = slider.fetchSemanticsNode()
         val range = sn.config[SemanticsProperties.ProgressBarRangeInfo]
         val span = range.range.endInclusive - range.range.start
         val fraction = ((range.current - range.range.start) / span).coerceIn(0f, 1f)
-        val overhang = with(compose.density) { SLIDER_OVERHANG.toPx() }
-        val y = sn.size.height / 2f
-        val first = overhang + 4f
-        val end = sn.size.width - overhang - 4f
-        var x = first + fraction * (end - first)
+        val visible = sn.boundsInWindow
+        val origin = sn.boundsInRoot.topLeft
+        val y = visible.center.y - origin.y
+        val first = visible.left + 1f - origin.x
+        val last = visible.right - 1f - origin.x
+        var x = first + fraction * (last - first)
         slider.performTouchInput { down(Offset(x, y)) }
         compose.waitForIdle()
-        while (x < end) {
-            x = minOf(end, x + 6f)
+        while (if (toRight) x < last else x > first) {
+            x = if (toRight) minOf(last, x + 6f) else maxOf(first, x - 6f)
             slider.performTouchInput { moveTo(Offset(x, y)) }
             compose.waitForIdle()
         }
@@ -178,13 +177,24 @@ class SettingsPageTest {
     @Test
     fun theOpacityTakesEffectWhenTheSliderIsLetGo() {
         openSettings()
-        dragToTheEnd(TestIds.SETTING_OVERLAY_OPACITY, letGo = false)
+        drag(TestIds.SETTING_OVERLAY_OPACITY, letGo = false)
         assertEquals("the slider shows its value", listOf("90 %"), texts(TestIds.SETTING_OVERLAY_OPACITY_VALUE))
         assertEquals("not yet in effect", 60, graph.settings.values.value.overlayOpacityPercent)
         node(TestIds.SETTING_OVERLAY_OPACITY).performTouchInput { up() }
         compose.waitForIdle()
         assertEquals(90, graph.settings.values.value.overlayOpacityPercent)
         assertEquals(listOf("90 %"), texts(TestIds.SETTING_OVERLAY_OPACITY_VALUE))
+    }
+
+    @Test
+    fun aSliderIsGrabbedAtItsFirstAndItsLastStop() {
+        openSettings()
+        drag(TestIds.SETTING_OVERLAY_OPACITY)
+        assertEquals(90, graph.settings.values.value.overlayOpacityPercent)
+        drag(TestIds.SETTING_OVERLAY_OPACITY, toRight = false)
+        assertEquals(20, graph.settings.values.value.overlayOpacityPercent)
+        drag(TestIds.SETTING_OVERLAY_OPACITY)
+        assertEquals(90, graph.settings.values.value.overlayOpacityPercent)
     }
 
     @Test
@@ -204,8 +214,8 @@ class SettingsPageTest {
         graph.settings.update { it.copy(shadeResolution = ShadeResolution.CUSTOM) }
         openSettings()
         tapEntry(TestIds.SETTING_CUSTOM_RESOLUTION)
-        dragToTheEnd(TestIds.CUSTOM_SUN_SHADE_CELL, letGo = true)
-        dragToTheEnd(TestIds.CUSTOM_SUN_SHADE_STEP, letGo = true)
+        drag(TestIds.CUSTOM_SUN_SHADE_CELL)
+        drag(TestIds.CUSTOM_SUN_SHADE_STEP)
         assertEquals(listOf("8 pt"), texts(TestIds.CUSTOM_SUN_SHADE_CELL_VALUE))
         assertEquals(listOf("30 min"), texts(TestIds.CUSTOM_SUN_SHADE_STEP_VALUE))
         assertEquals("not while the page is open", Resolution.NORMAL, graph.settings.values.value.customResolution)
@@ -220,7 +230,7 @@ class SettingsPageTest {
         graph.settings.update { it.copy(shadeResolution = ShadeResolution.CUSTOM) }
         val activity = openSettings().get()
         tapEntry(TestIds.SETTING_CUSTOM_RESOLUTION)
-        dragToTheEnd(TestIds.CUSTOM_SUN_SHADE_CELL, letGo = true)
+        drag(TestIds.CUSTOM_SUN_SHADE_CELL)
         SystemBack.press(activity)
         compose.waitForIdle()
         assertEquals(Page.SETTINGS, graph.router.page.value)
@@ -232,7 +242,7 @@ class SettingsPageTest {
         graph.settings.update { it.copy(shadeResolution = ShadeResolution.CUSTOM) }
         val controller = openSettings()
         tapEntry(TestIds.SETTING_CUSTOM_RESOLUTION)
-        dragToTheEnd(TestIds.CUSTOM_SUN_SHADE_CELL, letGo = true)
+        drag(TestIds.CUSTOM_SUN_SHADE_CELL)
         controller.pause().stop().destroy()
         compose.waitForIdle()
         assertEquals(Resolution.NORMAL, graph.settings.values.value.customResolution)
@@ -337,10 +347,5 @@ class SettingsPageTest {
         compose.onNode(hasText(LicenceTexts.CLOSE), useUnmergedTree = true).performClick()
         compose.waitForIdle()
         assertNull(graph.router.dialog.value)
-    }
-
-    private companion object {
-        /** How far Material's slider reports its bounds beyond its track on each side (measured: 20 px at xhdpi). */
-        val SLIDER_OVERHANG = 10.dp
     }
 }

@@ -237,24 +237,26 @@ fun OverlayOpacitySetting(graph: AppGraph, modifier: Modifier = Modifier) {
             Text(SettingsFormat.LABEL_OVERLAY_OPACITY, Modifier.weight(1f), style = TypeScale.bodyLarge)
             OverlayOpacityValue(graph, percent = shown)
         }
-        SunSlider(
-            value = shown.toFloat(),
-            onChange = { dragged = opacityStop(it) },
-            range = OPACITY_RANGE,
-            steps = SettingsFormat.OPACITIES.size - 2,
-            onDone = {
-                val chosen = dragged
-                dragged = null
-                if (chosen != null) graph.settings.update { it.copy(overlayOpacityPercent = chosen) }
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag(TestIds.SETTING_OVERLAY_OPACITY)
-                .semantics {
-                    contentDescription = SettingsFormat.LABEL_OVERLAY_OPACITY
-                    stateDescription = SettingsFormat.percent(shown)
-                }
-        )
+        SliderFrame {
+            SunSlider(
+                value = shown.toFloat(),
+                onChange = { dragged = opacityStop(it) },
+                range = OPACITY_RANGE,
+                steps = SettingsFormat.OPACITIES.size - 2,
+                onDone = {
+                    val chosen = dragged
+                    dragged = null
+                    if (chosen != null) graph.settings.update { it.copy(overlayOpacityPercent = chosen) }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag(TestIds.SETTING_OVERLAY_OPACITY)
+                    .semantics {
+                        contentDescription = SettingsFormat.LABEL_OVERLAY_OPACITY
+                        stateDescription = SettingsFormat.percent(shown)
+                    }
+            )
+        }
     }
 }
 
