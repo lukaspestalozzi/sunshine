@@ -834,15 +834,16 @@ durations; every scenario in exactly one shard, tested).
 | Job | When | What | Budget |
 | --- | --- | --- | --- |
 | `android-checks` | every push | `run.mjs style`, `run.mjs unit`, `node --test android/scripts/` | ≤ 5 min |
-| `android-build` | every push | `run.mjs build` (both APKs, Android Lint, Licensee and the notices); uploads `sunshine-android-0.1.0.apk` (DX-6) and the test APK | ≤ 5 min warm, ≤ 10 min clean |
+| `android-build` | every push | `run.mjs apks` (both APKs and the APK's checks); uploads `sunshine-android-0.1.0.apk` (DX-6) and the test APK | ≤ 5 min |
+| `android-lint` | every push | `run.mjs lint` (Android Lint, Licensee and the notices); its reports when it fails | ≤ 7 min |
 | `android-cases` | every push | `run.mjs cases`; report check `--only cases`; uploads the part | ≤ 5 min |
 | `android-jvm` | full | `run.mjs selftest`, then `run.mjs scenarios --shard n/2` in 2 jobs, `verify-jvm-report.mjs` on the two parts | ≤ 12 min |
-| `android-emulator` | full | matrix of 10 shards on `default`: the APKs from `android-build`, `emulator.sh`, `emulator-run.mjs --shard n/10` | ≤ 15 min each |
-| `android-emulator-selftest` | full | the self-test on `default` in parts (`emulator-run.mjs --selftest --shard n/k`; k from `--plan`, 8 today), each part's checks after the suite on the device, its record uploaded | ≤ 15 min each |
+| `android-emulator` | full | matrix of 13 shards on `default`: the APKs from `android-build`, `emulator.sh`, `emulator-run.mjs --shard n/13` | about 14 min each, ≤ 17 |
+| `android-emulator-selftest` | full | the self-test on `default` in parts (`emulator-run.mjs --selftest --shard n/k`; k from `--plan`, 4 today), each part's checks after the suite on the device, its record uploaded | about 15 min each, ≤ 17 |
 | `android-emulator-selftest-complete` | full, also after failures | `emulator-run.mjs --selftest-union --complete` over the parts' records: every self-test scenario once and as expected, `selftest --complete` on the emulator; the job's summary | ≤ 2 min |
-| `android-devices` | full | the profiles `android-10`, `android-12`, `android-13`, `no-play` one after another with their 9 scenarios | ≤ 15 min |
-| `android-device-cases` | full | `CasesOnDevice` (D6.1) | ≤ 10 min |
-| `android-timing` | full, serial (`concurrency`) | the 25 timing scenarios on the emulator | ≤ 15 min |
+| `android-devices` | full, after `android-lint` | the profiles `android-10`, `android-12`, `android-13`, `no-play` one after another with their 9 scenarios | ≤ 15 min |
+| `android-device-cases` | full, after `android-lint` | `CasesOnDevice` (D6.1) | ≤ 10 min |
+| `android-timing` | full, serial (`concurrency`), after `android-lint` | the 25 timing scenarios on the emulator | ≤ 15 min |
 | `report-android` | full, also after failures | merge, report check, "Every test passed" (`docs/test-report.md` 6.3) | ≤ 2 min |
 | `android-targeted` | by hand (`workflow_dispatch`) | one rule, scenario, capability, case or the last failures, on a profile (DX-2) | – |
 
@@ -867,6 +868,58 @@ on the critical path) or the JVM's `SelfTest.afterAll` with Gradle in the union 
 were rejected. Locally `emulator-run.mjs --selftest --complete` stays the whole self-test followed
 by the same union over its one record.
 
+**Changed for DX-3 (2026-12-16).** Rounds 4 and 5 (runs 49846856347 and 49899392274) took 35.7
+and 35.1 min of wall clock against DX-3's 20. Round 5's critical path: `android-build` 8.0 min
+(setup 1.3 min with an empty Gradle cache, since a pull request's runs cannot read the cache of
+the generation's branch; a first offline build that failed after 33 s for want of aapt2 and ran
+again online; 4.7 min of Gradle, Lint and Licensee about 2.3 of them), then 5.7 min that the last
+shards waited for a runner, then a shard of 21.2 min (2.4 min of image, boot and install, 18.3 min
+of scenarios, one of them 290 s, on a runner about 20 % slower than the mean), then 0.3 min of
+`report-android`. GitHub runs at most 20 jobs of a run at once on the Free plan
+(docs.github.com/en/actions/reference/limits: 20 standard runners, Pro 40, Team 60); both runs held
+20 at their peak, and round 5 had 22 emulator jobs ready at once beside the web's shards and the
+JVM's. Round 5 measured on `default` 153 min of scenarios (median 7.8 s), 51 min of self-test
+(mean 5.1 s, median 4.4 s) and 5.4 min of timing scenarios; 0.9 s a scenario is the host's
+(`pm clear`, resets, `am instrument`, logcat). Four changes, none of which runs anything less
+often or judges it otherwise:
+
+1. `android-build` builds the two APKs alone (`run.mjs apks`), which the emulator's jobs wait
+   for; Lint, Licensee and the notices run beside it in `android-lint` (`run.mjs lint`; locally
+   `run.mjs build` is both in one Gradle run). About −3.5 min on the critical path.
+2. `run.mjs setup` also runs the task that fetches aapt2 (`--no-build-cache`
+   `:applib:compileReleaseLibraryResources`), so that the first offline build of an empty cache
+   no longer fails: about −0.5 min in every Gradle job.
+3. 13 shards and the self-test in parts of at most 900 s at 5 s a scenario (4 parts) instead of
+   10 and 600 s at 8 s (9 parts): 20 emulator jobs instead of 22. `android/scripts/weights.mjs`
+   writes `android/harness/weights.json` from the measured rounds (the mean of the rounds in which
+   a scenario passed; rounds 4 and 5 today), so the shards are balanced by two rounds, not one.
+4. `android-devices`, `android-device-cases` and `android-timing` also wait for `android-lint`
+   (they run when it fails, not when the APKs fail), so that the shards and the parts, the longest
+   jobs, take the free runners first; round 5 gave a runner to `android-timing` while three
+   shards waited.
+
+A simulation of the run from round 5's jobs (20 runners, each runner's speed drawn from round 5's
+spread, 0.88 to 1.15 of the mean) gives about 23 min (90 % of runs within 24) for this layout,
+against 33 for the old one; 12 shards gave 23.8 and 14 shards 25.5 (more jobs wait longer for a
+runner). 20 min is out of reach on the Free plan without running something less often: about
+215 min of emulator time and 2.5 min a job on 20 runners shared with the web's 8 jobs and the
+JVM's 2 have a floor of about 19.4 min with perfect packing, which runners of uneven speed do not
+reach. What would reach it, for the product owner: a plan with 40 jobs at once (GitHub Pro or
+Team; the simulation gives about 17 min with 20 shards and 9 parts), or a harness that runs
+several scenarios in one instrumentation and process (the app's first launch in a fresh process
+takes 0.7 to 2.5 s against 0.2 to 0.6 s later; estimated −25 to −40 % of the emulator's time,
+but the harness must then build the application and its graph again for each scenario, STEPS
+4.8). Rejected: writing Gradle's cache in a pull request's scope (it shares the repository's
+10 GB with the emulator's images, and an earlier APK gains nothing while the runner limit
+binds); booting the emulator before the APKs exist (the jobs hold runners while they wait: no gain
+in the simulation, a worse 90th percentile); compiling the app ahead of time on the device
+(`cmd package compile -m speed`: the instrumented process loads the app and the test APK in one
+class loader, whose context does not match the compiled code); 4 emulator cores instead of 2
+(not measured; it may change the threads' interleaving while package 40 fixes failures: an
+experiment for a later round, `hw.cpu.ncore` in `emulator.sh`); a snapshot boot, two emulators on
+one runner, and the cases on the emulator inside another job (little or no gain, a new layout of
+artifacts that other tasks read).
+
 "Full" is a pull request or `main` (DX-4). The generation's pull request is opened as a draft
 at the gate of wave 1, with base `claude/project-thread-peazud` (the website's branch), so every
 push of the lead to `claude/android-generation` runs the full jobs (D9 gap 3). Every job pins its actions by commit, uses
@@ -876,7 +929,7 @@ package that writes the jobs resolves each action's tag to its commit
 (`git ls-remote <repo> 'refs/tags/<tag>^{}'`).
 
 `scripts/verify-local.sh` gets the Android steps in CI's order: `STEPS` gets setup, style,
-unit, build, cases with its report check, self-test, the JVM scenarios, `verify-jvm-report`;
+unit, apks, lint, cases with its report check, self-test, the JVM scenarios, `verify-jvm-report`;
 `QUICK_STEPS` gets `check-boundaries.mjs`, `node --test android/scripts/` and ktlint (11 s
 cold); with KVM the emulator steps run too, without it the script prints `[NOTE] no KVM: the
 emulator run, which is the Android test report, runs in CI only` and does not fail (the same
