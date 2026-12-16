@@ -22,6 +22,20 @@ import sunshine.harness.world.World
  * `Device` of the run, so that the JVM's models (`JvmWindow`, `JvmLifecycle`, `JvmJobs`) and the
  * emulator's platform serve the same definition. Checks read the state at idle and never wait.
  *
+ * **The JVM's models** (STEPS.md 4.8), documented in full in their files under
+ * `app/src/test/kotlin/sunshine/jvm/device/`:
+ * - steps 44 and 45: the default profile's system bars (status bar 24 dp at the top; three-button
+ *   navigation bar 48 dp at the bottom, on the right of a phone in landscape), a rotation and a
+ *   change of the window as a configuration change (`JvmWindow`, `JvmLifecycle`);
+ * - steps 58, 59, 61 and 254: the end of the process without callbacks, with the saved state of
+ *   the last stop or none, a force stop (`JvmAppProcess`); the job scheduler, which starts the
+ *   work that a process end stopped again and holds it after a force stop until the next launch
+ *   (`JvmJobs`);
+ * - step 57: the screen off stops the activity, on resumes it if it was in front (`JvmLifecycle`);
+ * - step 209: the same app with a higher version code (`JvmLifecycle`).
+ * Steps 2, 46, 48, 49 and 210 set the platform's own configuration and settings (Robolectric's
+ * qualifiers, font scale, `Settings`, accessibility manager, default zone): no model.
+ *
  * The steps that need the emulator (STEPS.md 4.8: 60, 211, 212, 213, 219, 252, 253) are
  * registered here as emulator only, so that the registry is complete; the JVM run never reaches
  * them, and package 32 replaces their registration.
