@@ -1027,6 +1027,21 @@ async function selftestRun(o, ctx) {
   const commit = compiled.commit;
   if (!o.dryRun && !COMMIT.test(commit ?? '')) throw new UsageError(`android/build/selftest.json names no commit ("${commit}")`);
   log(`self-test on the emulator: ${selected.length} scenarios${o.shard ? `, part ${o.shard.n} of ${o.shard.m}` : ''} into the part ${name}`);
+  // The record grows with each scenario, so that a run that ends early (a job's limit, a dead
+  // emulator) still shows the union what it ran.
+  const record = {
+    format: 1,
+    part: name,
+    commit,
+    runId: compiled.runId,
+    vocabulary: compiled.vocabulary?.version ?? null,
+    feature: feature ?? null,
+    shard: o.shard ?? null,
+    scenarios: [],
+    afterAll: { error: 'the run ended before the checks after the suite' },
+  };
+  if (!o.dryRun) rmSync(recordFile(root, name), { force: true });
+  const ranOf = (r) => r.events.find((e) => e.event === 'selftest' && !e.error)?.value.ran ?? [];
   const verdicts = new Map();
   const judge = (scenario, r) => {
     const verdict = verdicts.get(scenario.id);
@@ -1044,11 +1059,14 @@ async function selftestRun(o, ctx) {
       const verdict = scenario ? selftestVerdict(scenario, { entry, events }, compiled.runId) : 'unknown';
       return verdict !== null;
     },
-    onResult: (scenario, r) => verdicts.set(scenario.id, selftestVerdict(scenario, r, compiled.runId)),
+    onResult: (scenario, r) => {
+      verdicts.set(scenario.id, selftestVerdict(scenario, r, compiled.runId));
+      record.scenarios.push({ id: scenario.id, verdict: verdicts.get(scenario.id), ran: ranOf(r) });
+      writeJson(recordFile(root, name), record);
+    },
     judge,
   });
   if (adb.dryRun) return 0;
-  const ranOf = (r) => r.events.find((e) => e.event === 'selftest' && !e.error)?.value.ran ?? [];
   const ran = new Set(results.flatMap(ranOf));
 
   // The checks after the suite, on the device, over this run's part and scenarios.
@@ -1074,18 +1092,7 @@ async function selftestRun(o, ctx) {
     !after || after.error
       ? { error: after?.error ?? (r.timedOut ? `did not end within ${o.limitS ?? ctx.config.scenarioLimitS} s` : deathReason(parsedAfter, null)) }
       : { problems: after.value.problems ?? [], defined: after.value.defined ?? null };
-
-  const record = {
-    format: 1,
-    part: name,
-    commit,
-    runId: compiled.runId,
-    vocabulary: compiled.vocabulary?.version ?? null,
-    feature: feature ?? null,
-    shard: o.shard ?? null,
-    scenarios: results.map((x, i) => ({ id: selected[i].id, verdict: verdicts.get(selected[i].id) ?? null, ran: ranOf(x) })),
-    afterAll,
-  };
+  record.afterAll = afterAll;
   writeJson(recordFile(root, name), record);
   log(`record: ${path.relative(root, recordFile(root, name))}`);
 
@@ -1116,7 +1123,7 @@ async function selftestRun(o, ctx) {
 export function selftestUnion(compiled, records, { complete = false } = {}) {
   const problems = [];
   const steps = compiled.vocabulary?.steps ?? [];
-  const counts = { parts: records.length, scenarios: 0, ran: 0, asExpected: 0, steps: steps.length, defined: null, stepsRan: null };
+  const counts = { parts: records.length, scenarios: compiled.scenarios.length, ran: 0, asExpected: 0, steps: steps.length, defined: null, stepsRan: null };
   if (!records.length) {
     problems.push('no run of the self-test on the emulator left a record (android/reports/emulator/emulator-selftest*.record.json): none of its scenarios ran');
     return { problems, counts };

@@ -933,6 +933,19 @@ describe('a run against a fake adb', { concurrency: true }, () => {
     assert.match(missing.out, /part 2 of 2 left no record: its scenarios did not run/);
     for (const s of selftestSelection(SELFTEST, { shard: { n: 2, m: 2 } })) assert.match(missing.out, new RegExp(`${s.id}: ran in no part`));
     assert.match(readFileSync(summaryFile, 'utf8'), /\*\*\d+ problems:\*\*\n\n- part 2 of 2 left no record/);
+
+    // A part that ends early leaves the record of what it ran.
+    const [first, second] = selftestSelection(SELFTEST, { shard: { n: 1, m: 1 } });
+    const early = [...rules];
+    early.splice(early.findIndex((x) => x.match === instrumentOf(second)), 0, { match: instrumentOf(second), stdoutFile: path.join(RECORDED, 'instrument-not-found.txt') });
+    const cut = await runWithFakeAdb(root, ['--selftest', '--shard', '1/1'], early);
+    assert.equal(cut.code, 1);
+    const partial = JSON.parse(readFileSync(recordFile(root, 'emulator-selftest-1'), 'utf8'));
+    assert.deepEqual(
+      partial.scenarios.map((x) => x.id),
+      [first.id],
+    );
+    assert.deepEqual(partial.afterAll, { error: 'the run ended before the checks after the suite' });
   });
 
   it('runs the cases in one instrumentation and fails the case during which the process died', async () => {
