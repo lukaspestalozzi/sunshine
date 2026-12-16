@@ -32,7 +32,7 @@ import sunshine.app.ui.look.Motion
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(application = SunshineApplication::class, qualifiers = "w400dp-h850dp-xhdpi")
+@Config(application = EndableApplication::class, qualifiers = "w400dp-h850dp-xhdpi")
 class ShellLookTest {
     @get:Rule
     val compose: ComposeTestRule = createEmptyComposeRule()

@@ -69,7 +69,7 @@ import sunshine.core.ViewArea
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(application = SunshineApplication::class, qualifiers = "w400dp-h850dp-xhdpi")
+@Config(application = EndableApplication::class, qualifiers = "w400dp-h850dp-xhdpi")
 class ShellTest {
     @get:Rule
     val compose: ComposeTestRule = createEmptyComposeRule()
