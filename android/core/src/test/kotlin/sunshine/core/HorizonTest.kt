@@ -280,6 +280,55 @@ class HorizonTest {
         assertEquals(loaded.toSet(), terrain.tilesRead())
     }
 
+    /** A terrain that counts the heights read, by zoom, and passes on whether a tile holds no data only when [tell]. */
+    private class Counting(val terrain: Terrain, val tell: Boolean) : Terrain by terrain {
+        val reads = LongArray(15)
+
+        override fun heightAtPixel(x: Double, y: Double, demZoom: Int): Double {
+            reads[demZoom]++
+            return terrain.heightAtPixel(x, y, demZoom)
+        }
+
+        override fun withoutData(key: TileKey): Boolean = tell && terrain.withoutData(key)
+    }
+
+    @Test
+    fun samplesInTilesWithoutDataAreNotReadAndTheHorizonIsTheSame() {
+        // Low hills, over which every ray goes on to 150 km, at zooms 12 and 14; every tile of zooms 10
+        // and 11 unavailable (BUDGET-4's partial horizon).
+        val probe = FunctionTerrain(interlaken) { d, t -> 500.0 + 5.0 * sin(d / 230.0 + t / 20.0) }
+        val made = HashMap<TileKey, TileAnswer>()
+        val loader = TileLoader { keys, _ ->
+            keys.associateWith { key ->
+                made.getOrPut(key) {
+                    if (key.z <= 11) return@getOrPut TileAnswer.Unavailable
+                    val n = 512.0 * (1 shl key.z)
+                    val heights = DoubleArray(512 * 512) { i ->
+                        val lat = Math.toDegrees(atan(sinh(PI * (1 - 2 * (key.y * 512 + i / 512 + 0.5) / n))))
+                        val lon = (key.x * 512 + i % 512 + 0.5) / n * 360.0 - 180.0
+                        Math.round(probe.at(LatLon(lat, lon)) * 256.0) / 256.0
+                    }
+                    TileAnswer.Data(DemTile.ofHeights(key, heights, 512))
+                }
+            }
+        }
+        val azimuths = HorizonOptions(IntArray(90) { it * 16 })
+        val skipping = Counting(TileTerrain(loader), tell = true)
+        val reading = Counting(TileTerrain(loader), tell = false)
+        val a = traceHorizon(skipping, interlaken, azimuths, never)!!
+        val b = traceHorizon(reading, interlaken, azimuths, never)!!
+        assertArrayEquals(b.lowerDeg, a.lowerDeg, 0f)
+        assertArrayEquals(b.upperDeg, a.upperDeg, 0f)
+        assertTrue("the far data is missing", (0 until 90).any { a.upperDeg[it * 16] > a.lowerDeg[it * 16] })
+        assertEquals(reading.tilesRead(), skipping.tilesRead())
+        // No height of zoom 10 or 11 is read where the trace knows those tiles hold no data; the rest alike.
+        assertEquals(0L, skipping.reads[10] + skipping.reads[11])
+        assertTrue(reading.reads[10] > 0 && reading.reads[11] > 0)
+        assertArrayEquals(reading.reads.copyOf(10), skipping.reads.copyOf(10))
+        assertEquals(reading.reads[12], skipping.reads[12])
+        assertEquals(reading.reads[14], skipping.reads[14])
+    }
+
     @Test
     fun betweenGridAzimuthsAnglesAreLinearAndCompletenessNeedsBothNeighbours() {
         val lower = FloatArray(AZIMUTHS) { 1f }

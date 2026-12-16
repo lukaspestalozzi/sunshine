@@ -192,6 +192,37 @@ class HorizonOnPinnedTilesTest {
     }
 
     @Test
+    fun withItsFarTilesUnavailableTheHorizonBoundsTheCompleteOne() {
+        // BUDGET-4's partial horizon: every tile of zoom 10 and 11 unavailable at Interlaken. TERR-5:
+        // the complete horizon lies between the bounds. Times with the tiles in memory are printed.
+        val p = places.getValue("T-INT")
+        val complete = measure("T-INT")
+        val answers = loader("T-INT").load(complete.tiles, never)
+        fun trace(partial: Boolean): Pair<Horizon, Double> {
+            val terrain = TileTerrain(
+                TileLoader { keys, _ -> keys.associateWith { if (partial && it.z <= 11) TileAnswer.Unavailable else answers.getValue(it) } }
+            )
+            val t0 = System.nanoTime()
+            val h = traceHorizon(terrain, p, HorizonOptions(), never)!!
+            return h to (System.nanoTime() - t0) / 1e6
+        }
+        val runs = (0 until 5).map { trace(false).second to trace(true) }
+        val partial = runs.last().second.first
+        val full = complete.horizon
+        for (i in 0 until 1440) {
+            assertTrue("at ${i * 0.25}°", partial.lowerDeg[i] <= full.lowerDeg[i] && full.lowerDeg[i] <= partial.upperDeg[i])
+        }
+        assertTrue(!partial.complete)
+        val completeMs = runs.map { it.first }.sorted()[2]
+        val partialMs = runs.map { it.second.second }.sorted()[2]
+        println(
+            "HORIZON T-INT with zoom 10 and 11 unavailable: ${"%.0f".format(partialMs)} ms against ${"%.0f".format(completeMs)} ms " +
+                "complete (tiles in memory, medians of 5), ${(0 until 1440).count { partial.upperDeg[it] > partial.lowerDeg[it] }} " +
+                "azimuths incomplete"
+        )
+    }
+
+    @Test
     fun theHorizonsPassThePlausibilityHorizonsOfSets() {
         val table = plausibility()
         val names = listOf("T-INT", "T-LAU", "T-GRI", "T-MUE", "T-KS")

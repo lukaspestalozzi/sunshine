@@ -29,6 +29,13 @@ interface Terrain {
 
     /** Every tile that this terrain has read since it was made. */
     fun tilesRead(): Set<TileKey>
+
+    /**
+     * Whether every height that reads a pixel of [key] is unknown, because the tile is decided and
+     * holds no data (TERR-2's unavailable), so that a reader may skip such heights; false where that
+     * is not known.
+     */
+    fun withoutData(key: TileKey): Boolean = false
 }
 
 /** Loads elevation tiles: blocks until each key has its answer (the app's `ElevationStore`, a case's tiles). */
@@ -239,6 +246,8 @@ class TileTerrain(private val loader: TileLoader, val tileSizePx: Int = DEM_TILE
         }
         return keys
     }
+
+    override fun withoutData(key: TileKey): Boolean = decided[pack(key)] === TileAnswer.Unavailable
 
     override fun height(p: LatLon, demZoom: Int): Double {
         if (!withinMap(p)) return Double.NaN

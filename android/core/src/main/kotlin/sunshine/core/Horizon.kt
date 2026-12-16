@@ -224,7 +224,8 @@ private fun bandSamples(startM: Double, endM: Double, stepM: Double): DoubleArra
  * the observer), and each local maximum of the sampled angles that could exceed the ray's largest is
  * refined between its neighbours, so that a ridge between two samples is not lost. Where a sample
  * has no height (an unavailable tile, missing data), the ray goes on past the gap: the gap's angles
- * at the height bound H raise the upper bound (TERR-5), from the last sample with a height on.
+ * at the height bound H raise the upper bound (TERR-5), from the last sample with a height on. A
+ * sample that reads a tile which the terrain knows to hold no data is not read at all.
  */
 class HorizonTrace(private val terrain: Terrain, val position: LatLon, options: HorizonOptions = HorizonOptions()) {
     private val grid: IntArray = (options.azimuthIndices ?: IntArray(AZIMUTHS) { it }).let { given ->
@@ -410,9 +411,13 @@ class HorizonTrace(private val terrain: Terrain, val position: LatLon, options: 
         return (tx0.toLong() shl 32) or (ty0.toLong() shl 2) or east or south
     }
 
-    /** Whether every tile of [tiles] (from [tilesOf]) is prepared; adds those that are not to [missing]. */
-    private fun ready(zoom: Int, tiles: Long, missing: MutableSet<TileKey>): Boolean {
-        if (tiles == NO_TILES) return true
+    /**
+     * What the samples that read [tiles] (from [tilesOf]) find: [READY] where every tile is prepared,
+     * [BLANK] where one of them is also without data (so that every such height is unknown and is
+     * not read), [WAITING] where some are not prepared yet, which it adds to [missing].
+     */
+    private fun ready(zoom: Int, tiles: Long, missing: MutableSet<TileKey>): Int {
+        if (tiles == NO_TILES) return READY
         val tx0 = (tiles ushr 32).toInt()
         val ty0 = ((tiles ushr 2) and 0x3FFFFFFF).toInt()
         val tx1 = if (tiles and 2L != 0L) (tx0 + 1) % (1 shl zoom) else tx0
@@ -426,7 +431,13 @@ class HorizonTrace(private val terrain: Terrain, val position: LatLon, options: 
                 }
             }
         }
-        return all
+        if (!all) return WAITING
+        for (tx in if (tx1 == tx0) intArrayOf(tx0) else intArrayOf(tx0, tx1)) {
+            for (ty in if (ty1 == ty0) intArrayOf(ty0) else intArrayOf(ty0, ty1)) {
+                if (terrain.withoutData(TileKey(zoom, tx, ty))) return BLANK
+            }
+        }
+        return READY
     }
 
     /** A coordinate of sample [k] between knots [j] and [j] + 1, linear in distance. */
@@ -462,6 +473,7 @@ class HorizonTrace(private val terrain: Terrain, val position: LatLon, options: 
         var x2 = ray.x2
         var y2 = ray.y2
         var tiles = ray.tiles
+        var blank = ray.blank
         var j = ray.j
         var k = ray.k
         var count = 0L
@@ -476,11 +488,13 @@ class HorizonTrace(private val terrain: Terrain, val position: LatLon, options: 
             if (!stopping || (t1 > Double.NEGATIVE_INFINITY && t1 >= t2)) {
                 val need = tilesOf(b, x, y)
                 if (need != tiles) {
-                    if (!ready(zoom, need, missing)) {
+                    val found = ready(zoom, need, missing)
+                    if (found == WAITING) {
                         blocked = true
                         break
                     }
                     tiles = need
+                    blank = found == BLANK
                 }
             }
             if (stopping) {
@@ -490,7 +504,7 @@ class HorizonTrace(private val terrain: Terrain, val position: LatLon, options: 
                 t1 = Double.NEGATIVE_INFINITY
                 break
             }
-            val h = terrain.heightAtPixel(x, y, zoom)
+            val h = if (blank) Double.NaN else terrain.heightAtPixel(x, y, zoom)
             count++
             val t: Double
             if (h.isNaN()) {
@@ -545,6 +559,7 @@ class HorizonTrace(private val terrain: Terrain, val position: LatLon, options: 
         ray.x2 = x2
         ray.y2 = y2
         ray.tiles = tiles
+        ray.blank = blank
         ray.j = j
         ray.k = k
         return !blocked
@@ -640,6 +655,11 @@ class HorizonTrace(private val terrain: Terrain, val position: LatLon, options: 
         /** [tilesOf] outside the world: no tile. */
         const val NO_TILES = -1L
 
+        /** What [ready] finds. */
+        const val READY = 0
+        const val BLANK = 1
+        const val WAITING = 2
+
         /** A tile as one number, for the set of prepared tiles. */
         fun pack(zoom: Int, x: Int, y: Int): Long = (zoom.toLong() shl 58) or (x.toLong() shl 29) or y.toLong()
     }
@@ -649,7 +669,8 @@ class HorizonTrace(private val terrain: Terrain, val position: LatLon, options: 
  * Where one ray of a [HorizonTrace] stands: the tangents of its largest angle so far (the lower
  * bound) and of the largest angle that the height bound reaches in its gaps; whether its last sample
  * had a height and that sample's distance (where a gap begins); the band it goes on with; and within
- * the band in work, its next sample, the two samples before it and the tiles last found prepared.
+ * the band in work, its next sample, the two samples before it, and the tiles last found prepared
+ * and whether one of them holds no data.
  */
 private class Ray {
     var top = Double.NEGATIVE_INFINITY
@@ -669,6 +690,7 @@ private class Ray {
     var x2 = 0.0
     var y2 = 0.0
     var tiles = Long.MIN_VALUE
+    var blank = false
 
     fun startBand() {
         ended = false
@@ -683,5 +705,6 @@ private class Ray {
         x2 = 0.0
         y2 = 0.0
         tiles = Long.MIN_VALUE
+        blank = false
     }
 }
