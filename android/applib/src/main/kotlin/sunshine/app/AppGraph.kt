@@ -71,6 +71,12 @@ class AppGraph(val platform: Platform) {
     val keepScreenOn: KeepScreenOn = KeepScreenOn(platform, settings, router)
     val works: Works = Works(platform, elevation, compute, point, overlay, overrides)
 
+    init {
+        // The strip follows the overlay where the overlay decides it (INFO-6): the overlay's states
+        // of the same steps as the tape's.
+        point.followOverlay { _, starts -> overlay.strip.value?.takeIf { it.starts.contentEquals(starts) }?.states }
+    }
+
     /** Every service, in the order in which it was built. */
     val services: List<AppService> =
         listOf(

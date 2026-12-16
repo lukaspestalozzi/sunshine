@@ -70,7 +70,7 @@ class ShownOverlay(val cells: CellStates, val stepMs: Long, val resolution: Reso
  * below 0° at the crosshair, else the state of the overlay cell under the crosshair, or not computed
  * yet; and the progress, the share of the day's steps that are ready to show, rounded down.
  */
-class OverlayStrip(val starts: LongArray, val states: List<StepState>, val percent: Int)
+class OverlayStripState(val starts: LongArray, val states: List<StepState>, val percent: Int)
 
 /**
  * CFG-4's `Day state` (the website's decision 15): the steps of the shown day that are ready, the
@@ -138,7 +138,7 @@ class OverlayEngine(
     private val current = mutableStateOf(false)
     private val shownState = mutableStateOf<ShownOverlay?>(null)
     private val noticeState = mutableStateOf<String?>(null)
-    private val stripState = mutableStateOf<OverlayStrip?>(null)
+    private val stripState = mutableStateOf<OverlayStripState?>(null)
     private val dayStateValue = mutableStateOf<OverlayDayState?>(null)
 
     /** The toggle's choice (OVL-1): true for `Sun & shade`, false for `Off`, which every launch starts with. */
@@ -151,7 +151,7 @@ class OverlayEngine(
     val notice: State<String?> = noticeState
 
     /** The strip's states and progress from the overlay (INFO-6); null where the strip follows the crosshair's own states. */
-    val strip: State<OverlayStrip?> = stripState
+    val strip: State<OverlayStripState?> = stripState
 
     /** CFG-4's `Day state`; null while no day is shown. */
     val dayState: State<OverlayDayState?> = dayStateValue
@@ -370,7 +370,7 @@ class OverlayEngine(
         val percent = if (day.size == 0) 100 else day.ready() * 100 / day.size
         val before = stripState.value
         if (before == null || before.starts !== day.steps || before.percent != percent || before.states != states) {
-            stripState.value = OverlayStrip(day.steps, states, percent)
+            stripState.value = OverlayStripState(day.steps, states, percent)
         }
         val reused = if (day.decidedCells == 0L) null else day.reusedCells * 100.0 / day.decidedCells
         dayStateValue.value = OverlayDayState(day.ready(), day.size, day.key.resolution, day.key.area, reused, days.size)
