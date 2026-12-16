@@ -28,7 +28,6 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
@@ -165,14 +164,13 @@ fun TimeTape(graph: AppGraph, modifier: Modifier = Modifier) {
     }
 }
 
-/** The tape's needle, fixed in its middle (INFO-5); the tape speaks for it. */
+/** The tape's needle, fixed in its middle (INFO-5): it has no text, and the tape speaks for it. */
 @Composable
 fun TapeNeedle(graph: AppGraph, modifier: Modifier = Modifier) {
     Box(
         modifier
             .background(Palette.Ink)
             .testTag(TestIds.TIME_TAPE_NEEDLE)
-            .semantics { hideFromAccessibility() }
     )
 }
 

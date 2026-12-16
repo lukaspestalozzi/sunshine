@@ -13,7 +13,12 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyChild
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -21,6 +26,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import java.time.LocalDateTime
@@ -177,6 +183,32 @@ class PanelTest {
         text(TestIds.DATE_BUTTON).assertTextEquals("Saturday 20 Dec")
         text(TestIds.SELECTED_TIME).assertTextEquals("12:00")
         assertEquals(at("2025-12-20T12:00"), needleTime())
+    }
+
+    @Test
+    fun theDateDialogOffersTheYears2000To2100() {
+        launch()
+        tap(TestIds.DATE_BUTTON)
+        compose.onNode(hasClickAction() and hasAnyChild(hasText("December 2025")), useUnmergedTree = true).performClick()
+        compose.waitForIdle()
+        val years = compose.onNode(
+            hasScrollToIndexAction() and hasAnyDescendant(hasText("Navigate to year", substring = true)),
+            useUnmergedTree = true
+        )
+        years.performSemanticsAction(SemanticsActions.ScrollToIndex) { it(0) }
+        compose.waitForIdle()
+        compose.onNodeWithText("Navigate to year 2000").assertExists()
+        assertEquals("no year before 2000", 0, compose.onAllNodesWithText("Navigate to year 1999").fetchSemanticsNodes().size)
+        years.performSemanticsAction(SemanticsActions.ScrollToIndex) { it(2100 - 2000) }
+        compose.waitForIdle()
+        compose.onNodeWithText("Navigate to year 2100").assertExists()
+        assertEquals("no year after 2100", 0, compose.onAllNodesWithText("Navigate to year 2101").fetchSemanticsNodes().size)
+        compose.onNodeWithText("Navigate to year 2100").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("December 31, 2100", substring = true).performClick()
+        tap(TestIds.DATE_DIALOG_OK)
+        text(TestIds.DATE_BUTTON).assertTextEquals("Friday 31 Dec 2100")
+        text(TestIds.SELECTED_TIME).assertTextEquals("12:00")
     }
 
     @Test
