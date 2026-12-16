@@ -1,46 +1,398 @@
 package sunshine.emulator.device
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Criteria
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Build
+import android.os.Looper
+import android.os.Process
+import android.os.SystemClock
+import android.os.UserHandle
+import android.util.Log
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.math.abs
 import sunshine.harness.device.Device
-import sunshine.harness.device.NotYet
 import sunshine.harness.geo.Position
 import sunshine.harness.run.AccessWord
-import sunshine.harness.run.AnswerWord
+import sunshine.harness.run.StepFailed
+import sunshine.harness.steps.PlatformRequest
+import sunshine.harness.steps.PositionsPlatform
 
 /**
- * Location on the emulator (design D5.2, D6.2, STEPS.md 4.4): the platform's test providers, the
- * location switch and the access by shell commands (`appops`, `pm grant`, `pm revoke`), the real
- * permission dialog by UI Automator. Package 32 writes it; until then the device is as STEPS.md 4.1
- * says (location switched on, access not decided, no position), which `emulator-run.mjs` and
- * `pm clear` restore before every scenario.
+ * Location on the emulator (design D5.2, D6.2; STEPS.md 4.4, 4.8): the platform's own location
+ * service, switch and permissions, and its real dialogs ([EmuDialog]).
+ *
+ * - **The positions.** At the scenario's start the providers `gps`, `network` and (where the
+ *   platform has it) `fused` are replaced by test providers (the app op `android:mock_location`
+ *   for the app, `LocationManager.addTestProvider`), so that the emulator's own satellite position
+ *   reaches nothing: no position until a step gives one (STEPS.md 4.1). A position (step 27) is
+ *   set on each of them with S as its time; the platform delivers it to the app's requests as its
+ *   own (and withholds it within a request's shortest interval, POS-5); the step waits until the
+ *   platform has delivered it. The platform takes no test position without an accuracy. The last
+ *   known position (step 28) is set the same way, that long before S. The scenario's end removes
+ *   the test providers and sets the app op back.
+ * - **The switch** (step 25): `cmd location set-location-enabled` (Android 11 and newer),
+ *   `settings put secure location_mode` (Android 10).
+ * - **The access** (step 26): granted by the shell (`UiAutomation.grantRuntimePermission`); a
+ *   refusal and a remembered refusal are the platform's own flags of the permissions
+ *   (`FLAG_PERMISSION_USER_SET`, `FLAG_PERMISSION_USER_FIXED`), set with the shell's permission.
+ *   Withdrawing a granted access cannot be modelled: the platform ends the app's process when a
+ *   runtime permission is revoked, and with it the instrumentation; the step fails and says so.
+ * - **The requests** (steps 32, 205): `dumpsys location`, the platform's registrations of the app
+ *   (`Request[@+1s0ms HIGH_ACCURACY, minUpdateInterval=…]` from Android 12, `Request[ACCURACY_FINE
+ *   gps requested=+1s0ms fastest=…]` before); the permissions that the app asked for
+ *   ([EmuOpened]) and those its manifest declares (`PackageManager`).
+ * - **The heading** (step 203): the emulator's sensors are set only from its console on the host
+ *   (`adb emu sensor set`), which the instrumentation cannot reach; the step fails and says so.
  */
-class EmuPositions(private val device: EmuDevice) : Device.Positions {
-    override fun switch(on: Boolean): Unit = throw NotYet("the location switch on the emulator", "32")
+class EmuPositions(private val device: EmuDevice) :
+    Device.Positions,
+    PositionsPlatform {
+    private val app: Context get() = device.process.app
+    private val manager: LocationManager get() = app.getSystemService(LocationManager::class.java)
+    private val testProviders = ArrayList<String>()
+    private var mockOp = false
 
-    override fun give(position: Position, accuracyM: Double?): Unit = throw NotYet("a position on the emulator", "32")
+    override val dialog: Device.PermissionDialog = EmuDialog(device, DialogKind.LOCATION)
 
-    override fun lastKnown(position: Position, ageMs: Long): Unit = throw NotYet("a last known position on the emulator", "32")
+    override val notificationDialog: Device.PermissionDialog = EmuDialog(device, DialogKind.NOTIFICATIONS)
 
-    override fun none(): Unit = throw NotYet("no position on the emulator", "32")
+    /** The scenario begins: the test providers replace the platform's own. */
+    fun start() {
+        try {
+            device.shell.run("appops", "set", app.packageName, "android:mock_location", "allow")
+            mockOp = true
+            for (name in PROVIDERS) {
+                if (name == FUSED && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) continue
+                try {
+                    addProvider(name)
+                    testProviders.add(name)
+                } catch (e: Throwable) {
+                    Log.w(TAG, "the test provider $name could not be added: $e")
+                }
+            }
+        } catch (e: Throwable) {
+            Log.w(TAG, "the test providers could not replace the platform's: $e")
+        }
+    }
 
-    override fun heading(degrees: Double): Unit = throw NotYet("a heading on the emulator", "32")
+    /** The scenario has ended: the platform's providers come back. */
+    fun finish() {
+        for (name in testProviders) {
+            try {
+                manager.removeTestProvider(name)
+            } catch (e: Throwable) {
+                Log.w(TAG, "the test provider $name could not be removed: $e")
+            }
+        }
+        testProviders.clear()
+        if (mockOp) {
+            mockOp = false
+            device.shell.run("appops", "set", app.packageName, "android:mock_location", "default")
+        }
+    }
+
+    override fun switch(on: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            device.shell.run("cmd", "location", "set-location-enabled", "$on")
+        } else {
+            device.shell.run("settings", "put", "secure", "location_mode", if (on) "3" else "0")
+        }
+        device.watch("the location switch") {
+            while (manager.isLocationEnabled != on) Thread.sleep(POLL_MS)
+            device.main.drain()
+        }
+    }
+
+    override fun give(position: Position, accuracyM: Double?) {
+        if (accuracyM == null) {
+            throw StepFailed(
+                "the platform takes no position without an accuracy from its test providers (Location.isComplete), so the emulator cannot report one"
+            )
+        }
+        if (testProviders.isEmpty()) {
+            throw StepFailed(
+                "the platform's test providers could not be added, so the emulator reports no position"
+            )
+        }
+        val nowMs = device.world?.clock?.s?.nowMs() ?: System.currentTimeMillis()
+        val heard = listen(position)
+        for (name in testProviders) {
+            manager.setTestProviderLocation(
+                name,
+                location(name, position, accuracyM, nowMs, SystemClock.elapsedRealtimeNanos())
+            )
+        }
+        if (heard != null) {
+            heard.first.await(DELIVERY_MS, TimeUnit.MILLISECONDS)
+            device.main.run { manager.removeUpdates(heard.second) }
+        }
+        device.main.drain()
+    }
+
+    override fun lastKnown(position: Position, ageMs: Long) {
+        if (testProviders.isEmpty()) {
+            throw StepFailed(
+                "the platform's test providers could not be added, so the emulator has no last known position"
+            )
+        }
+        val nowMs = device.world?.clock?.s?.nowMs() ?: System.currentTimeMillis()
+        val elapsed = (SystemClock.elapsedRealtimeNanos() - ageMs * 1_000_000).coerceAtLeast(1)
+        for (name in testProviders) {
+            manager.setTestProviderLocation(
+                name,
+                location(name, position, DEFAULT_ACCURACY_M, nowMs - ageMs, elapsed)
+            )
+        }
+    }
+
+    override fun none() = Unit
+
+    override fun heading(degrees: Double): Unit = throw StepFailed(
+        "the emulator's compass is set only from its console on the host (`adb emu sensor set`), which the instrumentation cannot reach: " +
+            "a heading of $degrees° cannot be reported on the emulator"
+    )
 
     override var access: AccessWord
-        get() = throw NotYet("the location access on the emulator", "32")
-        set(value) = throw NotYet("the location access ${value.words} on the emulator", "32")
+        get() {
+            val fine = granted(FINE)
+            val coarse = granted(COARSE)
+            val flags = flags(FINE) or flags(COARSE)
+            return when {
+                fine && coarse && flags and FLAG_ONE_TIME != 0 -> AccessWord.PRECISE_THIS_SESSION
+                fine && coarse -> AccessWord.PRECISE
+                coarse -> AccessWord.APPROXIMATE
+                flags and FLAG_USER_FIXED != 0 -> AccessWord.REFUSED_FOR_GOOD
+                flags and FLAG_USER_SET != 0 -> AccessWord.REFUSED
+                else -> AccessWord.NOT_DECIDED
+            }
+        }
+        set(value) {
+            val grant = when (value) {
+                AccessWord.PRECISE, AccessWord.PRECISE_THIS_SESSION -> listOf(FINE, COARSE)
+                AccessWord.APPROXIMATE -> listOf(COARSE)
+                else -> emptyList()
+            }
+            withdrawable(LOCATION - grant.toSet(), "the location access ${value.words}")
+            for (p in LOCATION) {
+                val flags = when {
+                    p in grant -> 0
+                    value == AccessWord.REFUSED_FOR_GOOD -> FLAG_USER_SET or FLAG_USER_FIXED
+                    value == AccessWord.REFUSED || value == AccessWord.APPROXIMATE -> FLAG_USER_SET
+                    else -> 0
+                }
+                updateFlags(p, FLAG_USER_SET or FLAG_USER_FIXED or FLAG_ONE_TIME, flags)
+            }
+            for (p in grant) grant(p)
+        }
 
-    override val dialog: Device.PermissionDialog = Pending("the location permission dialog")
+    /** The app's data were cleared (step 42): its runtime permissions are not decided again, as `pm clear` resets them. */
+    fun reset() {
+        withdrawable(LOCATION + NOTIFY, "clearing the app's data")
+        for (p in LOCATION + NOTIFY) updateFlags(p, FLAG_USER_SET or FLAG_USER_FIXED or FLAG_ONE_TIME, 0)
+    }
+
+    /** The platform remembers the refusal of location access ([EmuDialog]'s `refuses for good` in a first dialog). */
+    fun rememberRefusal() {
+        for (p in LOCATION) updateFlags(p, FLAG_USER_SET or FLAG_USER_FIXED, FLAG_USER_SET or FLAG_USER_FIXED)
+    }
+
+    // --- PositionsPlatform ------------------------------------------------------------------------
+
+    override fun requests(): List<PlatformRequest> = parseRequests(device.shell.run("dumpsys", "location").out, app.packageName)
+
+    override fun askedPermissions(): List<List<String>> = device.opened.askedPermissions()
+
+    override fun declaredPermissions(): List<String> {
+        @Suppress("DEPRECATION")
+        val info = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS)
+        return info.requestedPermissions?.toList() ?: emptyList()
+    }
 
     /** The device this part belongs to. */
     val owner: EmuDevice get() = device
 
-    /** A dialog of the platform whose definition package 32 writes. */
-    class Pending(private val what: String) : Device.PermissionDialog {
-        override fun shown(): Boolean = throw NotYet("$what on the emulator", "32")
+    // --- helpers ---------------------------------------------------------------------------------
 
-        override fun text(): String? = throw NotYet("$what on the emulator", "32")
+    @Suppress("DEPRECATION")
+    private fun addProvider(name: String) {
+        manager.addTestProvider(
+            name,
+            false,
+            name == LocationManager.GPS_PROVIDER,
+            false,
+            false,
+            true,
+            true,
+            true,
+            Criteria.POWER_LOW,
+            Criteria.ACCURACY_FINE
+        )
+        manager.setTestProviderEnabled(name, true)
+    }
 
-        override fun choose(answer: AnswerWord): Unit = throw NotYet("$what on the emulator", "32")
+    private fun location(provider: String, position: Position, accuracyM: Double, timeMs: Long, elapsedNs: Long): Location =
+        Location(provider).apply {
+            latitude = position.lat
+            longitude = position.lon
+            accuracy = accuracyM.toFloat()
+            time = timeMs
+            elapsedRealtimeNanos = elapsedNs
+        }
 
-        override fun offersBothPrecisions(): Boolean = throw NotYet("$what on the emulator", "32")
+    /** A listener of this process for the position, when the app may receive positions: the platform's delivery is awaited. */
+    private fun listen(position: Position): Pair<CountDownLatch, LocationListener>? {
+        if (!granted(COARSE)) return null
+        val provider = testProviders.firstOrNull { it == LocationManager.GPS_PROVIDER } ?: testProviders.first()
+        val latch = CountDownLatch(1)
+        val listener = LocationListener { l ->
+            if (abs(l.latitude - position.lat) < 1e-7 &&
+                abs(l.longitude - position.lon) < 1e-7
+            ) {
+                latch.countDown()
+            }
+        }
+        return try {
+            device.main.run { manager.requestLocationUpdates(provider, 0L, 0f, listener, Looper.getMainLooper()) }
+            latch to listener
+        } catch (e: SecurityException) {
+            null
+        }
+    }
+
+    private fun granted(permission: String): Boolean = app.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+
+    private fun grant(permission: String) {
+        if (granted(permission)) return
+        device.instrumentation.uiAutomation.grantRuntimePermission(app.packageName, permission)
+        device.watch("the grant of $permission") { while (!granted(permission)) Thread.sleep(POLL_MS) }
+    }
+
+    /** Fails when one of [permissions] is granted: the platform would end the app's process to withdraw it. */
+    private fun withdrawable(permissions: Collection<String>, what: String) {
+        val held = permissions.filter { granted(it) }
+        if (held.isNotEmpty()) {
+            throw StepFailed(
+                "$what withdraws ${held.joinToString(", ")}, which the app holds: the platform ends the app's process when it revokes a " +
+                    "runtime permission, and with it the emulator's run, so the emulator cannot do it while the scenario runs"
+            )
+        }
+    }
+
+    /** The platform's flags of [permission] for the app (`PackageManager.getPermissionFlags`, a system API, with the shell's permission). */
+    private fun flags(permission: String): Int = asShell {
+        val pm = app.packageManager
+        pm.javaClass.getMethod("getPermissionFlags", String::class.java, String::class.java, UserHandle::class.java)
+            .invoke(pm, permission, app.packageName, Process.myUserHandle()) as Int
+    }
+
+    private fun updateFlags(permission: String, mask: Int, values: Int) = asShell {
+        val pm = app.packageManager
+        pm.javaClass
+            .getMethod(
+                "updatePermissionFlags",
+                String::class.java,
+                String::class.java,
+                Int::class.javaPrimitiveType,
+                Int::class.javaPrimitiveType,
+                UserHandle::class.java
+            ).invoke(pm, permission, app.packageName, mask, values, Process.myUserHandle())
+        Unit
+    }
+
+    private fun <T> asShell(block: () -> T): T {
+        val automation = device.instrumentation.uiAutomation
+        automation.adoptShellPermissionIdentity(GRANT, REVOKE, GET)
+        try {
+            return block()
+        } catch (e: java.lang.reflect.InvocationTargetException) {
+            throw e.cause ?: e
+        } finally {
+            automation.dropShellPermissionIdentity()
+        }
+    }
+
+    companion object {
+        private const val TAG = "EmuPositions"
+        private const val POLL_MS = 20L
+        private const val DELIVERY_MS = 5_000L
+        private const val DEFAULT_ACCURACY_M = 10.0
+        private const val FUSED = "fused"
+        private val PROVIDERS = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, FUSED)
+
+        private const val FINE = Manifest.permission.ACCESS_FINE_LOCATION
+        private const val COARSE = Manifest.permission.ACCESS_COARSE_LOCATION
+        private const val NOTIFY = "android.permission.POST_NOTIFICATIONS"
+        private val LOCATION = listOf(FINE, COARSE)
+
+        private const val GRANT = "android.permission.GRANT_RUNTIME_PERMISSIONS"
+        private const val REVOKE = "android.permission.REVOKE_RUNTIME_PERMISSIONS"
+        private const val GET = "android.permission.GET_RUNTIME_PERMISSIONS"
+
+        /** `PackageManager.FLAG_PERMISSION_USER_SET`, `FLAG_PERMISSION_USER_FIXED`, `FLAG_PERMISSION_ONE_TIME` (system API). */
+        const val FLAG_USER_SET = 1
+        const val FLAG_USER_FIXED = 2
+        const val FLAG_ONE_TIME = 1 shl 16
+
+        private val QUALITIES = linkedMapOf(
+            "HIGH_ACCURACY" to PlatformRequest.QUALITY_HIGH_ACCURACY,
+            "BALANCED" to PlatformRequest.QUALITY_BALANCED,
+            "LOW_POWER" to PlatformRequest.QUALITY_LOW_POWER,
+            "ACCURACY_FINE" to PlatformRequest.QUALITY_HIGH_ACCURACY,
+            "POWER_HIGH" to PlatformRequest.QUALITY_HIGH_ACCURACY,
+            "ACCURACY_BLOCK" to PlatformRequest.QUALITY_BALANCED,
+            "ACCURACY_CITY" to PlatformRequest.QUALITY_LOW_POWER,
+            "POWER_LOW" to PlatformRequest.QUALITY_LOW_POWER,
+            "POWER_NONE" to PlatformRequest.QUALITY_LOW_POWER
+        )
+
+        /**
+         * The app's requests in the text of `dumpsys location`: each line that names [pkg] and holds
+         * a `Request[…]`, with the provider of the section it stands in (Android 12 and newer) or
+         * of the request itself (Android 10 and 11).
+         */
+        fun parseRequests(dump: String, pkg: String): List<PlatformRequest> {
+            val header = Regex("^\\s*([a-z_]+) provider:")
+            var section: String? = null
+            val found = LinkedHashSet<PlatformRequest>()
+            for (line in dump.lines()) {
+                header.find(line)?.let { section = it.groupValues[1] }
+                if (!line.contains(pkg) || !line.contains("Request[")) continue
+                val body = line.substringAfter("Request[").substringBefore("]")
+                val quality = QUALITIES.entries.firstOrNull { body.contains(it.key) }?.value ?: PlatformRequest.QUALITY_BALANCED
+                val own = Regex("(?:ACCURACY|POWER)_[A-Z]+ ([a-z_]+) requested=").find(body)?.groupValues?.get(1)
+                val interval =
+                    Regex("@(\\+[0-9a-z]+)").find(body)?.groupValues?.get(1)
+                        ?: Regex("requested=(\\+[0-9a-z]+)").find(body)?.groupValues?.get(1)
+                val shortest =
+                    Regex("minUpdateInterval=(\\+[0-9a-z]+)").find(body)?.groupValues?.get(1)
+                        ?: Regex("fastest=(\\+[0-9a-z]+)").find(body)?.groupValues?.get(1)
+                        ?: interval
+                val intervalMs = interval?.let { duration(it) } ?: Long.MAX_VALUE
+                found.add(PlatformRequest(own ?: section ?: "unknown", quality, intervalMs, shortest?.let { duration(it) } ?: intervalMs))
+            }
+            return found.toList()
+        }
+
+        /** A duration as the platform prints it (`TimeUtils.formatDuration`: `+1m0s500ms`), in ms. */
+        fun duration(text: String): Long {
+            var ms = 0L
+            for (m in Regex("(\\d+)(ms|d|h|m|s)").findAll(text)) {
+                val n = m.groupValues[1].toLong()
+                ms += when (m.groupValues[2]) {
+                    "d" -> n * 86_400_000
+                    "h" -> n * 3_600_000
+                    "m" -> n * 60_000
+                    "s" -> n * 1_000
+                    else -> n
+                }
+            }
+            return ms
+        }
     }
 }

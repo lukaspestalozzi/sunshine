@@ -234,6 +234,9 @@ class StubApp(private val world: World, private val context: Context, stageName:
             // Dialogs and addresses outside the app (package 11): StubElements.kt.
             StubElements.act(this, a, p) -> Unit
 
+            // Notifications, foreground jobs and the stored settings (package 32): StubPlatform.kt.
+            StubPlatform.act(a, p, context) -> Unit
+
             else -> throw IllegalArgumentException("the stub has no action ${a.keys()}")
         }
     }

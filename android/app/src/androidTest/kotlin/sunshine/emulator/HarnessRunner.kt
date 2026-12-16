@@ -1,14 +1,20 @@
 package sunshine.emulator
 
+import android.app.Activity
 import android.app.Application
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
+import android.os.PersistableBundle
 import android.util.Base64
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.AndroidJUnitRunner
+import androidx.test.runner.lifecycle.Stage
 import java.io.File
-import sunshine.harness.app.HarnessApplication
+import sunshine.emulator.device.EmuGhosts
 import sunshine.harness.run.Json
+import sunshine.harness.stub.StubActivity
+import sunshine.harness.stub.StubApp
 
 /**
  * The emulator run's instrumentation (design D5.1, D6.3; spike S4): AndroidJUnit's runner, which
@@ -26,6 +32,10 @@ import sunshine.harness.run.Json
  * Every argument whose name begins with `sunshine.` becomes a system property of the process, as
  * the JVM's suites get theirs from Gradle, so that the harness reads them in the same way
  * (`sunshine.root` is the folder on the device that holds the pushed files of the repository).
+ *
+ * The end of the app's process (D9 gap 1, [EmuGhosts]): the activity of an ended process is finished
+ * by the platform, but its lifecycle calls do not reach the app, as none reaches a killed process;
+ * the next creation of the app's activity gets the state that the platform kept for the task.
  */
 class HarnessRunner : AndroidJUnitRunner() {
     override fun onCreate(arguments: Bundle?) {
@@ -38,11 +48,56 @@ class HarnessRunner : AndroidJUnitRunner() {
         super.onCreate(arguments)
     }
 
-    /** The app's process starts with the harness's application (design D5.1). */
+    /** The app's process starts with the harness's application (design D5.1), as [EmuApplication]. */
     override fun newApplication(cl: ClassLoader, className: String, context: Context): Application =
-        super.newApplication(cl, HarnessApplication::class.java.name, context)
+        super.newApplication(cl, EmuApplication::class.java.name, context)
+
+    /**
+     * The self-test's stub in the app's process: the stub is no activity of the app's APK, so the
+     * platform starts the app's `MainActivity` and the runner makes it a [StubActivity] while a
+     * self-test runs ([StubApp.current]). No code of the app's activity runs, as on the JVM, where
+     * the self-test starts `StubActivity` itself: the app's graph would else start its own work and
+     * send its own requests beside the stub's (emulator round 3: steps 22, 167, 170, 175, 178).
+     */
+    override fun newActivity(cl: ClassLoader, className: String, intent: Intent?): Activity =
+        if (className == APP_ACTIVITY && StubApp.current != null) {
+            StubActivity()
+        } else {
+            super.newActivity(cl, className, intent)
+        }
+
+    // --- the end of the process (EmuGhosts) ---
+
+    override fun callActivityOnCreate(activity: Activity, icicle: Bundle?) =
+        super.callActivityOnCreate(activity, EmuGhosts.icicle(activity, icicle))
+
+    override fun callActivityOnCreate(activity: Activity, icicle: Bundle?, persistentState: PersistableBundle?) =
+        super.callActivityOnCreate(activity, EmuGhosts.icicle(activity, icicle), persistentState)
+
+    override fun callActivityOnPause(activity: Activity) {
+        if (!EmuGhosts.skip(activity, Stage.PAUSED)) super.callActivityOnPause(activity)
+    }
+
+    override fun callActivityOnStop(activity: Activity) {
+        if (!EmuGhosts.skip(activity, Stage.STOPPED)) super.callActivityOnStop(activity)
+    }
+
+    override fun callActivityOnDestroy(activity: Activity) {
+        if (!EmuGhosts.skip(activity, Stage.DESTROYED)) super.callActivityOnDestroy(activity)
+    }
+
+    override fun callActivityOnSaveInstanceState(activity: Activity, outState: Bundle) {
+        if (!EmuGhosts.skip(activity, null)) super.callActivityOnSaveInstanceState(activity, outState)
+    }
+
+    override fun callActivityOnSaveInstanceState(activity: Activity, outState: Bundle, outPersistentState: PersistableBundle) {
+        if (!EmuGhosts.skip(activity, null)) super.callActivityOnSaveInstanceState(activity, outState, outPersistentState)
+    }
 
     companion object {
+        /** The app's activity, which the launcher starts. */
+        const val APP_ACTIVITY = "sunshine.app.ui.MainActivity"
+
         /** The prefix of the arguments that become system properties. */
         const val PREFIX = "sunshine."
 

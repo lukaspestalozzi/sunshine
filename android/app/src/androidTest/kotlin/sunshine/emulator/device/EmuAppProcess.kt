@@ -2,19 +2,16 @@ package sunshine.emulator.device
 
 import android.app.Activity
 import android.app.Application
-import android.content.Intent
 import android.os.Bundle
+import android.os.Looper
 import android.os.Process
 import androidx.activity.ComponentActivity
-import androidx.lifecycle.Lifecycle
-import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.uiautomator.UiDevice
 import sunshine.app.ui.MainActivity
 import sunshine.harness.app.HarnessApplication
 import sunshine.harness.app.HarnessPlatform
 import sunshine.harness.device.Device
-import sunshine.harness.device.NotYet
 import sunshine.harness.run.StepFailed
 import sunshine.harness.stub.StubActivity
 import sunshine.harness.stub.StubApp
@@ -22,38 +19,38 @@ import sunshine.harness.stub.hostStubScreen
 
 /**
  * The app's process and its activity on the emulator (design D6.2, D9 gap 1): the platform's own
- * activity lifecycle through AndroidX Test's `ActivityScenario`, inside the one process that the
- * instrumentation runs in. A real end of the process cannot be driven under instrumentation (it
- * would end the harness with it), so the process's end is modelled as on the JVM: the app's object
- * graph is dropped and built again (design D3's first rule makes it the whole of the app's memory),
- * while the platform, the world and S stay.
+ * activity lifecycle, driven as the user and the platform drive it, inside the one process that
+ * the instrumentation runs in. A real end of the process cannot be driven under instrumentation (it
+ * would end the harness with it), so the process's end is modelled as a killed process looks to
+ * the app ([EmuGhosts]): the app's object graph is dropped (design D3's first rule makes it the whole
+ * of the app's memory), and its activity is finished by the platform without any of its lifecycle
+ * calls reaching the app; the platform, the world and S stay.
  *
- * - A launch (step 51) starts the app's `MainActivity` with the launcher's intent and waits until
- *   it is resumed; on an app in the background it brings the activity back; after a process end
- *   with kept state it recreates the activity (below) and brings it back.
- * - The background (step 55) and the return (step 56): `ActivityScenario.moveToState`, which puts
- *   an empty activity of the test APK, in a task of its own, over the app's task: the app's
- *   activity is paused, stopped and its state saved by the platform, as after the home key, and
- *   comes back when the empty activity finishes. (The home key itself would leave the activity
- *   where `ActivityScenario` cannot bring it back.)
- * - The platform's end of the process (steps 58, 59): the app goes to the background first; with
- *   [Device.AppProcess.endProcess]`(keepState = true)` its stopped activity stays, with the state
- *   that the platform saved, and the next launch has the platform recreate it from that state
- *   (`Activity.recreate`): the old activity is destroyed, the graph is dropped again between that
- *   destroy and the new activity's creation (an activity lifecycle callback of the application),
- *   and the new activity is created with the platform's own saved state. Without kept state the
- *   activity is finished (`ActivityScenario.close`) and the next launch is a fresh one. Unlike a
- *   real end, the destroyed activity gets its `onDestroy`.
- * - The close from the recent apps (step 54), a force stop (step 254) and an update while closed
- *   (step 209): the activity is finished and the graph dropped; nothing is kept.
- * - The screen off and on (step 57): the platform's own sleep and wake keys.
- * - A restart of the device (step 60): package 32, by D9 gap 1.
+ * - A launch (step 51) is the launcher's start of the app's `MainActivity` (`am start` with the
+ *   launcher's intent and flags, from the shell): a new task, or the app's task brought back to
+ *   the front with its activity, as the launcher does. After a process end with kept state the new
+ *   activity is created with the state that the platform kept ([EmuGhosts.icicle]); after the app
+ *   finished its activity itself (Back on the map, ANDROID-3) the start is a launch.
+ * - The background (step 55) is the home key; the activity is paused, stopped and its state saved
+ *   by the platform. The return (step 56) is the launcher's start again.
+ * - The platform's end of the process (steps 58, 59, 61): nothing reaches the app; the platform
+ *   keeps the state saved at the activity's last stop, and none of an activity in front. It may
+ *   come from the main thread (step 61 posts it there from the writing thread), so it waits for
+ *   nothing; the next member waits until the platform has destroyed the ended activity.
+ * - The close from the recent apps (step 54): the activity goes to the background and is finished
+ *   (as the JVM's model: onPause, onStop, the saved state, onDestroy); the graph is dropped.
+ * - A force stop (step 254), an update while closed (step 209) and a restart of the device (step
+ *   60, D9 gap 1: the platform keeps no state and goes on with the app's background work): the end
+ *   of the process without kept state. An update cannot raise the installed version code on the
+ *   emulator (installing a build over the instrumented app ends the instrumentation).
+ * - The screen off and on (step 57): the platform's own sleep and wake keys; on, the activity is
+ *   waited for only when it was in front when the screen went off.
  *
  * Self-test: the stub is not an activity of the app's APK, and the test APK's activities run in
- * another process, so on the emulator the stub's screen ([StubScreen]) is hosted in the app's
- * `MainActivity`: right after its `onCreate` the activity's content is replaced by the stub's,
- * before its first composition. The app's `onCreate` and `onStart` still run, and with them the
- * building of the app's graph (reported with the package).
+ * another process, so on the emulator the platform starts the app's `MainActivity`, which the
+ * runner instantiates as a [StubActivity] (`HarnessRunner.newActivity`): no code of the app's
+ * activity runs and its graph is not built, as on the JVM. Should the substitution not happen,
+ * the stub's screen ([StubScreen]) is hosted in the app's activity right after its `onCreate`.
  *
  * Every call that waits for the platform runs under [EmuDevice.watch], so that an exception of the
  * app on the main thread ends the step at once as the app's end (STEPS.md 4.7).
@@ -63,14 +60,9 @@ class EmuAppProcess(private val device: EmuDevice) : Device.AppProcess {
 
     override val app: HarnessApplication get() = ApplicationProvider.getApplicationContext()
 
-    private var scenario: ActivityScenario<ComponentActivity>? = null
-    private var processRunning = false
+    private val ui: UiDevice by lazy { UiDevice.getInstance(device.instrumentation) }
 
-    /** The process ended with kept state: the next launch recreates the activity from it. */
-    private var recreateAtLaunch = false
-
-    /** The graph is dropped before the next activity's `onCreate` (the process end of a recreation). */
-    @Volatile private var dropGraphOnCreate = false
+    @Volatile private var processRunning = false
 
     @Volatile private var current: ComponentActivity? = null
 
@@ -78,100 +70,103 @@ class EmuAppProcess(private val device: EmuDevice) : Device.AppProcess {
 
     @Volatile private var stopped = true
 
+    /** The state that the platform holds for the current activity: saved at its last stop, gone at its resume. */
+    @Volatile private var saved: Bundle? = null
+
+    /** The activity was in front when the screen turned off (step 57). */
+    private var frontAtScreenOff = false
+
     private val callbacks = Callbacks()
 
     override val running: Boolean get() = processRunning
 
-    override val inFront: Boolean get() = resumed
+    override val inFront: Boolean get() = resumed && current != null
 
     override val activity: ComponentActivity? get() = current
 
-    /** The scenario begins: the activity lifecycle callbacks are registered. */
+    /** True while the current activity is visible (started, not stopped): a dialog of the platform may cover it. */
+    val visible: Boolean get() = current != null && !stopped
+
+    /** The scenario begins: nothing is kept from an earlier one, and the activity lifecycle callbacks are registered. */
     fun start() {
+        EmuGhosts.reset()
         app.registerActivityLifecycleCallbacks(callbacks)
     }
 
     override fun launch() {
+        settle()
         if (!processRunning) {
             processRunning = true
             // The process starts: its platform is built from the world (HarnessApplication.platformFactory).
             device.main.run { app.platform }
+            device.jobs.launched()
         }
-        val s = scenario
         when {
-            s == null -> {
-                val intent =
-                    Intent(Intent.ACTION_MAIN)
-                        .addCategory(Intent.CATEGORY_LAUNCHER)
-                        .setClassName(app.packageName, MainActivity::class.java.name)
-                scenario = device.watch("the launch of the app's activity") { ActivityScenario.launch<ComponentActivity>(intent) }
-            }
-
-            recreateAtLaunch -> {
-                recreateAtLaunch = false
-                val old =
-                    current ?: throw StepFailed("the app's stopped activity, which the platform keeps across the process end, is gone")
-                dropGraphOnCreate = true
-                device.watch("the recreation of the app's activity from its saved state") {
-                    device.main.run { old.recreate() }
-                    waitFor("a new activity") { current != null && current !== old && !dropGraphOnCreate }
-                }
-                device.watch("the return of the app's activity to the front") { s.moveToState(Lifecycle.State.RESUMED) }
-            }
-
-            !resumed -> toForeground()
-
-            else -> Unit // already in front: the icon changes nothing
+            current == null -> start("the launch of the app's activity")
+            !visible -> start("the app's return to the front")
+            else -> Unit // in front: the icon changes nothing
         }
     }
 
     override fun close() {
-        finishActivity()
-        recreateAtLaunch = false
+        settle()
+        val a = current
+        if (a != null) {
+            if (inFront) toBackground()
+            device.watch("the end of the app's activity") {
+                device.main.run { if (!a.isFinishing) a.finish() }
+                waitFor("the app's activity to be destroyed") { a.isDestroyed }
+            }
+        }
+        EmuGhosts.restore = null
         endGraph()
     }
 
     override fun toBackground() {
-        val s = scenario ?: return
-        if (!resumed) return
-        device.watch("the app's move to the background") { s.moveToState(Lifecycle.State.CREATED) }
+        settle()
+        val a = current ?: return
+        if (!inFront) return
+        device.watch("the app's move to the background") {
+            ui.pressHome()
+            waitFor("the app's activity to stop and its state to be saved") { current !== a || (stopped && saved != null) }
+        }
     }
 
     override fun toForeground() {
-        val s = scenario ?: return
-        if (resumed) return
-        device.watch("the app's return to the front") { s.moveToState(Lifecycle.State.RESUMED) }
+        settle()
+        if (current == null || visible) return
+        start("the app's return to the front")
     }
 
-    override fun endProcess(keepState: Boolean) {
-        if (scenario != null) {
-            toBackground()
-            if (keepState) recreateAtLaunch = true else finishActivity()
-        }
-        if (!keepState) recreateAtLaunch = false
-        endGraph()
-    }
+    override fun endProcess(keepState: Boolean) = end(keepState, forced = false)
 
-    override fun forceStop() = endProcess(keepState = false)
+    override fun forceStop() = end(keepState = false, forced = true)
 
-    override fun restartDevice(): Unit = throw NotYet("a restart of the device (D9 gap 1)", "32")
+    /** D9 gap 1: a restart is the end of the process without kept state; the platform goes on with the work it owes the app. */
+    override fun restartDevice() = end(keepState = false, forced = false)
 
     override fun update() {
-        if (scenario != null || processRunning) endProcess(keepState = false)
+        if (current != null || processRunning) end(keepState = false, forced = false)
+        EmuGhosts.restore = null
     }
 
     override fun screenOff() {
-        if (current == null) return
+        settle()
+        frontAtScreenOff = inFront
         device.watch("the screen's turning off") {
-            UiDevice.getInstance(device.instrumentation).sleep()
-            waitFor("the app's activity to stop") { stopped }
+            ui.sleep()
+            if (visible) waitFor("the app's activity to stop and its state to be saved") { !visible && (current == null || saved != null) }
         }
     }
 
     override fun screenOn() {
+        val back = frontAtScreenOff
+        frontAtScreenOff = false
         device.watch("the screen's turning on") {
-            UiDevice.getInstance(device.instrumentation).wakeUp()
-            if (current != null) waitFor("the app's activity to resume") { resumed }
+            ui.wakeUp()
+            // No lock screen (STEPS.md 4.1, emulator.sh): the activity that was in front comes back.
+            device.shell.run("wm", "dismiss-keyguard")
+            if (back && current != null) waitFor("the app's activity to resume") { inFront }
         }
     }
 
@@ -185,9 +180,15 @@ class EmuAppProcess(private val device: EmuDevice) : Device.AppProcess {
     /** The scenario ends: the activity is finished and the graph dropped; nothing is kept. */
     fun end() {
         try {
-            finishActivity()
+            EmuGhosts.awaitGone(END_MS)
+            val a = current
+            if (a != null) {
+                device.main.run { if (!a.isFinishing) a.finish() }
+                val until = System.nanoTime() + END_MS * 1_000_000
+                while (!a.isDestroyed && System.nanoTime() - until < 0) Thread.sleep(POLL_MS)
+            }
         } finally {
-            recreateAtLaunch = false
+            EmuGhosts.restore = null
             try {
                 if (processRunning) endGraph()
             } finally {
@@ -196,15 +197,57 @@ class EmuAppProcess(private val device: EmuDevice) : Device.AppProcess {
         }
     }
 
-    private fun finishActivity() {
-        val s = scenario ?: return
-        scenario = null
-        device.watch("the end of the app's activity") { s.close() }
+    /**
+     * The end of the process: the activity becomes a ghost ([EmuGhosts]) and the graph is dropped. The
+     * platform keeps the state saved at the activity's last stop when [keepState], none of an
+     * activity in front. Waits for nothing, so that it may run on the main thread.
+     */
+    private fun end(keepState: Boolean, forced: Boolean) {
+        device.main.run {
+            val a = current
+            val kept = if (keepState && a != null && stopped) saved else null
+            EmuGhosts.restore = kept
+            current = null
+            resumed = false
+            stopped = true
+            saved = null
+            if (a != null) EmuGhosts.haunt(a)
+            frontAtScreenOff = false
+            processRunning = false
+            app.endProcess()
+            device.jobs.processEnded(forced)
+        }
+    }
+
+    /** Starts the app's activity as the launcher does and waits until it is in front. */
+    private fun start(what: String) {
+        device.watch(what) {
+            val out = device.shell.run(*LAUNCHER_START, "${app.packageName}/${MainActivity::class.java.name}")
+            if (out.out.contains("Error", ignoreCase = false) || out.err.contains("Error")) {
+                throw StepFailed("$what failed: am start answered ${out.toString().trim()}")
+            }
+            waitFor("the app's activity to resume") { inFront }
+            // The input goes to the focused window: wait a little for the activity's window to have it.
+            val until = System.nanoTime() + FOCUS_MS * 1_000_000
+            while (System.nanoTime() - until < 0) {
+                val a = current ?: break
+                if (device.main.run { a.hasWindowFocus() }) break
+                Thread.sleep(POLL_MS)
+            }
+        }
+    }
+
+    /** Before a move of the user or the platform: the activity of an ended process is gone (on the harness's thread only). */
+    private fun settle() {
+        if (Looper.myLooper() == Looper.getMainLooper()) return
+        EmuGhosts.awaitGone()
     }
 
     private fun endGraph() {
-        processRunning = false
-        device.main.run { app.endProcess() }
+        device.main.run {
+            processRunning = false
+            app.endProcess()
+        }
     }
 
     /** Waits until [condition] holds, polling; [EmuDevice.watch] bounds the time. */
@@ -217,20 +260,19 @@ class EmuAppProcess(private val device: EmuDevice) : Device.AppProcess {
 
     /** The app's activities as the platform moves them (only the app's own run in this process). */
     private inner class Callbacks : Application.ActivityLifecycleCallbacks {
-        override fun onActivityPreCreated(activity: Activity, savedInstanceState: Bundle?) {
-            if (dropGraphOnCreate) {
-                app.endProcess()
-                dropGraphOnCreate = false
+        override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
+            if (activity is ComponentActivity && !EmuGhosts.isGhost(activity)) {
+                current = activity
+                resumed = false
+                stopped = true
+                saved = null
             }
         }
 
-        override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
-            if (activity is ComponentActivity) current = activity
-            stopped = true
-        }
-
         override fun onActivityPostCreated(activity: Activity, savedInstanceState: Bundle?) {
-            if (activityClass == StubActivity::class.java && activity is ComponentActivity) hostStub(activity)
+            // The runner makes the app's activity a StubActivity in the self-test (HarnessRunner.newActivity),
+            // which shows the stub itself; else the stub is hosted in the app's activity.
+            if (activityClass == StubActivity::class.java && activity is ComponentActivity && activity !is StubActivity) hostStub(activity)
         }
 
         override fun onActivityStarted(activity: Activity) {
@@ -238,7 +280,10 @@ class EmuAppProcess(private val device: EmuDevice) : Device.AppProcess {
         }
 
         override fun onActivityResumed(activity: Activity) {
-            if (activity === current) resumed = true
+            if (activity === current) {
+                resumed = true
+                saved = null
+            }
         }
 
         override fun onActivityPaused(activity: Activity) {
@@ -251,11 +296,16 @@ class EmuAppProcess(private val device: EmuDevice) : Device.AppProcess {
 
         override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
 
+        override fun onActivityPostSaveInstanceState(activity: Activity, outState: Bundle) {
+            if (activity === current) saved = EmuGhosts.parcelled(outState, app.classLoader)
+        }
+
         override fun onActivityDestroyed(activity: Activity) {
             if (activity === current) {
                 current = null
                 resumed = false
                 stopped = true
+                saved = null
             }
         }
     }
@@ -269,5 +319,27 @@ class EmuAppProcess(private val device: EmuDevice) : Device.AppProcess {
 
     private companion object {
         const val POLL_MS = 10L
+
+        /** How long a start waits for the activity's window to have the focus (no failure after it). */
+        const val FOCUS_MS = 3_000L
+
+        /** How long the scenario's end waits for the activity's end. */
+        const val END_MS = 10_000L
+
+        /**
+         * The launcher's start: the main action and the launcher category, a new task or the
+         * app's task brought to the front (`FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_RESET_TASK_IF_NEEDED`).
+         */
+        val LAUNCHER_START = arrayOf(
+            "am",
+            "start",
+            "-a",
+            "android.intent.action.MAIN",
+            "-c",
+            "android.intent.category.LAUNCHER",
+            "-f",
+            "0x10200000",
+            "-n"
+        )
     }
 }
