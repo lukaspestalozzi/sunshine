@@ -165,7 +165,7 @@ class Servers(private val world: World) {
 
     /**
      * The answer of the defaults of STEPS.md 4.1: a map tile, a white PNG of 256 × 256 px without
-     * caching headers; an elevation tile from the terrain (404 where it publishes none); a search,
+     * caching headers; an elevation tile from the terrain (`Terrain.answer`: 404, or 500 where unavailable); a search,
      * no places with `Cache-Control: max-age=3600`. Every answer carries
      * `Access-Control-Allow-Origin: *` and its content type. An address that names nothing that
      * the server publishes gets 404.
@@ -173,8 +173,7 @@ class Servers(private val world: World) {
     fun defaultAnswer(request: LoggedRequest): Outcome.Answer = when (request.server) {
         MAP -> request.tile?.let { Outcome.Answer(200, headers("image/png"), whiteTile) } ?: notFound()
 
-        ELEVATION -> request.tile?.let { key -> world.terrain.tile(key)?.let { Outcome.Answer(200, headers("image/webp"), it) } }
-            ?: notFound()
+        ELEVATION -> request.tile?.let { world.terrain.answer(it) } ?: notFound()
 
         SEARCH ->
             if (request.url.substringBefore('?').removePrefix("https://$SEARCH").trimEnd('/') == "/api") {
