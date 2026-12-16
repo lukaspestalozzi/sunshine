@@ -82,7 +82,7 @@ class JvmScreenTest {
         assertEquals(800, shot.width)
         assertEquals(1700, shot.height)
         assertEquals(2f, screen.density)
-        assertEquals(Device.InsetsPx(top = 48, bottom = 96, left = 0, right = 0), screen.insets)
+        assertEquals(Device.InsetsPx(top = 48, bottom = 48, left = 0, right = 0), screen.insets)
         for ((i, colour) in STRIPES.withIndex()) assertEquals(colour and 0xFFFFFF, rgb(shot, i * 200 + 100, 850))
         // The status bar is transparent over the window, which draws edge to edge under it.
         assertEquals(STRIPES[0] and 0xFFFFFF, rgb(shot, 100, 10))
@@ -109,7 +109,7 @@ class JvmScreenTest {
         val w = top.view.width
         val h = top.view.height
         assertEquals((800 - w) / 2, top.left)
-        assertEquals(48 + (1700 - 48 - 96 - h) / 2, top.top)
+        assertEquals(48 + (1700 - 48 - 48 - h) / 2, top.top)
         val shot = device.screen.shot()
         assertEquals(Color.GREEN and 0xFFFFFF, rgb(shot, top.left + w / 2, top.top + h / 2))
         // Outside the dialog every stripe is darkened by the dim amount, nothing else changes.

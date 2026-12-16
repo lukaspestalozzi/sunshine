@@ -372,10 +372,11 @@ Feature: selftest-controls
     Then `#choice-dialog` is not shown
 
   @android @stage-controls-back-early
-  Scenario: Step 81 goes to the app first when it takes the back before the keyboard
+  Scenario: Step 81 with predictive back hides the keyboard before the app's pre-IME key handling
     Given the app is launched
     When the user goes back
-    Then `#sunshine-headline` shows `log preime-back`
+    Then the on-screen keyboard is not shown
+    And `#sunshine-headline` shows `log`
 
   @android @stage-controls-back-overlay
   Scenario: Step 81 goes to the app's back callback of overlay priority before the keyboard

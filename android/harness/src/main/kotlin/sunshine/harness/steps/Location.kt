@@ -86,8 +86,11 @@ object PermissionTexts {
     /** The location dialog that offers access (both precisions when the app asks for both). */
     const val LOCATION = "Allow Sunshine to access this device’s location?"
 
-    /** The location dialog for an app that holds approximate access and asks for precise access. */
-    const val LOCATION_UPGRADE = "Allow Sunshine to access this device’s precise location?"
+    /**
+     * The location dialog for an app that holds approximate access and asks for precise access,
+     * as the emulator shows it (round 4 of its self-test; the platform decides, risk R3).
+     */
+    const val LOCATION_UPGRADE = "Change Sunshine’s location access from approximate to precise?"
     const val PRECISE = "Precise"
     const val APPROXIMATE = "Approximate"
     const val WHILE_USING = "While using the app"
@@ -168,11 +171,12 @@ private object LocationSteps {
                 fail("the app is receiving position updates, expected it not to be: the platform holds ${requests.joinToString("; ")}")
             }
             if (!not && !receiving) {
+                // Without access the platform takes no request at all (a SecurityException): the access is the cause.
                 fail(
-                    if (requests.isEmpty()) {
-                        "the app is not receiving position updates, expected it to be: the platform holds no request for positions"
-                    } else {
+                    if (!access.grants()) {
                         "the app is not receiving position updates, expected it to be: its location access is ${access.words}"
+                    } else {
+                        "the app is not receiving position updates, expected it to be: the platform holds no request for positions"
                     }
                 )
             }

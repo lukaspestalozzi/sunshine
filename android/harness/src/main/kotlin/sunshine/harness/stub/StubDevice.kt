@@ -2,6 +2,7 @@ package sunshine.harness.stub
 
 import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -34,6 +35,7 @@ import sunshine.harness.world.StoredFormats
  * - `{"location": "start", "provider": "gps"|"fused"|"network"|"passive", "quality": "high"|"balanced"|"low",
  *   "intervalMs": n, "into": id}`: a request for positions (at most one per `intervalMs`); each
  *   position is taken and appended as `pos:<lat>,<lon>±<accuracy>`, and reported to the hook;
+ *   without location access nothing is asked and `denied` is appended (also for `last`);
  * - `{"location": "stop"}`: removes the requests; `{"location": "switch", "into": id}`: appends
  *   `on` or `off`; `{"location": "last", "provider": p, "into": id}`: the last known position;
  * - `{"location": "heading", "into": id}`: listens to the heading sensor; appends `heading:<deg>`;
@@ -53,6 +55,15 @@ internal object StubDevice {
     }
 
     private val listeners = ArrayList<LocationListener>()
+
+    /**
+     * Whether the app holds location access, which the platform's `LocationManager` demands of a
+     * request and of the last known position (it throws a `SecurityException` without it;
+     * Robolectric's does not): the stub, as an app must, asks the platform only with it.
+     */
+    private fun allowed(context: Context): Boolean =
+        listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+            .any { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
 
     private fun location(stub: StubApp, a: JsonObject, platform: HarnessPlatform, context: Context) {
         val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
@@ -75,6 +86,7 @@ internal object StubDevice {
             }
 
             "start" -> {
+                if (!allowed(context)) return append(stub, into!!, "denied")
                 val provider = if (a.has("provider")) a.string("provider") else LocationManager.GPS_PROVIDER
                 val interval = if (a.has("intervalMs")) a.long("intervalMs") else 1000L
                 val quality = when (if (a.has("quality")) a.string("quality") else "high") {
@@ -107,6 +119,7 @@ internal object StubDevice {
             "switch" -> append(stub, into!!, if (manager.isLocationEnabled) "on" else "off")
 
             "last" -> {
+                if (!allowed(context)) return append(stub, into!!, "denied")
                 @Suppress("MissingPermission")
                 val l = manager.getLastKnownLocation(if (a.has("provider")) a.string("provider") else LocationManager.GPS_PROVIDER)
                 val ageS = l?.let { (platform.clock.nowMs() - it.time) / 1000 }

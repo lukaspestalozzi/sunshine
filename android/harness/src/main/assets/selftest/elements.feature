@@ -11,13 +11,13 @@ Feature: selftest-elements
     And `#location-button` is fully visible
 
   # fails with: `#settings-button` is not fully visible: it is covered by `#location-button`
-  @android @stage-elements @fails-at-2
+  @android @stage-elements-layout @fails-at-2
   Scenario: Step 101 fails on an element that a later element covers
     Given the app is launched
     Then `#settings-button` is fully visible
 
   # fails with: `#search-attribution` is not fully visible: of its bounds
-  @android @stage-elements @fails-at-2
+  @android @stage-elements-layout @fails-at-2
   Scenario: Step 101 fails on an element that lies partly outside its scrolling element
     Given the app is launched
     Then `#search-attribution` is fully visible

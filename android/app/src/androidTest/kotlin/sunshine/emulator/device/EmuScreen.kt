@@ -17,12 +17,36 @@ import sunshine.harness.run.StepFailed
  * density are the display's as the platform reports them now, after `wm size` and `wm density`
  * (risk R5: whether a shot then has the window's size is seen in CI first); the insets are those
  * of the app's window, as the platform dispatches them to it.
+ *
+ * A shot is of a still screen (STEPS.md 5.2: the platform's drawing, its window transitions and
+ * the fade of the splash screen run on real time, and a step waits for them): shots are taken
+ * until two in a row are equal, for at most [STILL_MS]; then the last one is read. The app's own
+ * motions run on the test clock and stand still between frames, so a screen that never stands
+ * still is one of the platform's (round 4: the splash screen's fade still veiled the app's first
+ * frame, `docs/generation/android-emulator-rounds.md`, group A).
  */
 class EmuScreen(private val device: EmuDevice) : Device.Screen {
     private val display: Display
         get() = device.process.app.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
 
     override fun shot(): Bitmap {
+        val until = System.nanoTime() + STILL_MS * 1_000_000
+        var last = take()
+        while (System.nanoTime() - until < 0) {
+            Thread.sleep(GAP_MS)
+            val next = take()
+            if (next.sameAs(last)) {
+                next.recycle()
+                return last
+            }
+            last.recycle()
+            last = next
+        }
+        return last
+    }
+
+    /** One shot of the whole display, readable pixel by pixel. */
+    private fun take(): Bitmap {
         // The main thread's frame is drawn before the platform composes the screen.
         device.main.drain()
         val shot =
@@ -64,4 +88,12 @@ class EmuScreen(private val device: EmuDevice) : Device.Screen {
                 }
             }
         }
+
+    private companion object {
+        /** How long a shot waits for a still screen. */
+        const val STILL_MS = 4_000L
+
+        /** The pause between two shots that are compared. */
+        const val GAP_MS = 50L
+    }
 }

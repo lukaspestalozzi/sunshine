@@ -39,6 +39,7 @@ the same commit.
 | [`generation/findings.md`](generation/findings.md) | The gaps, readings and missing steps that the helpers delivered; the checkers' findings are in [`generation/checks/`](generation/checks/). |
 | [`generation/openspec-2.4.1-validation.md`](generation/openspec-2.4.1-validation.md) | What strict validation checks in OpenSpec 2.4.1, against `openspec/STEPS.md` 2.8. |
 | [`generation/android-failures-wave-5.md`](generation/android-failures-wave-5.md) | Android's failed scenarios after wave 5, on the JVM and on the emulator, by closing package, and the emulator self-test's problems. |
+| [`generation/android-emulator-rounds.md`](generation/android-emulator-rounds.md) | The harness's self-test on the emulator, round by round: its problems grouped by cause, the fix and the result expected in the next round. |
 | [`generation/web-report.md`](generation/web-report.md) | The website's generation report (GEN-16): the state against GEN-15, time and usage, the phase 1 answers, the gaps and contradictions for the product owner, stability, and what the product owner must still do. |
 
 ## Still to be written

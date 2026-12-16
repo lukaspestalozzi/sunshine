@@ -34,7 +34,7 @@ Feature: selftest-location
     Given the app is launched
     When the app's location access is approximate
     And the user taps `#location-button`
-    Then the location permission dialog is shown with the text `Allow Sunshine to access this device’s precise location?`
+    Then the location permission dialog is shown with the text `Change Sunshine’s location access from approximate to precise?`
     When the user allows precise access in the location permission dialog
     Then `#sunshine-headline` shows `log granted:coarse,fine`
 
@@ -93,7 +93,8 @@ Feature: selftest-location
 
   @android @stage-location
   Scenario: Step 28 sets the last known position with its age
-    Given the device's last known position is Interlaken, received 1 h ago
+    Given the app's location access is precise
+    And the device's last known position is Interlaken, received 1 h ago
     And the app is launched
     When the user taps `#coordinates-label`
     Then `#sunshine-headline` shows `log last:46.6863,7.8632,3601s`

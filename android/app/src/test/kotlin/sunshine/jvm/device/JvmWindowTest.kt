@@ -95,8 +95,8 @@ class JvmWindowTest {
         assertEquals(Configuration.ORIENTATION_PORTRAIT, config.orientation)
         assertEquals(1f, config.fontScale)
         assertEquals(Locale.US, config.locales[0])
-        // Status bar 24 dp, three-button navigation bar 48 dp, at 2 px a dp.
-        assertEquals(Device.InsetsPx(top = 48, bottom = 96, left = 0, right = 0), window.insetsPx())
+        // Status bar 24 dp, gesture navigation's bar 24 dp, at 2 px a dp (as the emulator shows them).
+        assertEquals(Device.InsetsPx(top = 48, bottom = 48, left = 0, right = 0), window.insetsPx())
         assertEquals(window.insetsPx(), insets(c))
         assertEquals(800, c.get().window.decorView.width)
         assertEquals(1700, c.get().window.decorView.height)
@@ -104,7 +104,7 @@ class JvmWindowTest {
     }
 
     @Test
-    fun aRotationSwapsTheSidesAndTurnsTheNavigationBarToTheRight() {
+    fun aRotationSwapsTheSidesAndKeepsTheGestureBarAtTheBottom() {
         window.prepare()
         val c = activity()
         window.rotate(landscape = true)
@@ -113,29 +113,29 @@ class JvmWindowTest {
         assertEquals(850, config.screenWidthDp)
         assertEquals(400, config.screenHeightDp)
         assertEquals(Configuration.ORIENTATION_LANDSCAPE, config.orientation)
-        assertEquals(JvmWindow.Side.RIGHT, window.navigationSide())
-        assertEquals(Device.InsetsPx(top = 48, bottom = 0, left = 0, right = 96), insets(c))
+        assertEquals(JvmWindow.Side.BOTTOM, window.navigationSide())
+        assertEquals(Device.InsetsPx(top = 48, bottom = 48, left = 0, right = 0), insets(c))
         assertEquals(1700, c.get().window.decorView.width)
         assertEquals(800, c.get().window.decorView.height)
         window.rotate(landscape = false)
         change(c)
-        assertEquals(Device.InsetsPx(top = 48, bottom = 96, left = 0, right = 0), insets(c))
+        assertEquals(Device.InsetsPx(top = 48, bottom = 48, left = 0, right = 0), insets(c))
         // A second rotation to the same orientation changes nothing.
         window.rotate(landscape = false)
         assertEquals(400, window.widthDp)
     }
 
     @Test
-    fun aLargeScreenKeepsTheNavigationBarAtTheBottom() {
+    fun aLargeScreenShowsTheStashedTaskbarAtTheBottom() {
         window.size(1280, 800)
         assertEquals(JvmWindow.Side.BOTTOM, window.navigationSide())
         val c = activity()
-        assertEquals(Device.InsetsPx(top = 48, bottom = 96, left = 0, right = 0), insets(c))
+        assertEquals(Device.InsetsPx(top = 48, bottom = 64, left = 0, right = 0), insets(c))
         assertEquals(2560, c.get().window.decorView.width)
         window.size(700, 500)
         change(c)
-        assertEquals(JvmWindow.Side.RIGHT, window.navigationSide())
-        assertEquals(Device.InsetsPx(top = 48, bottom = 0, left = 0, right = 96), insets(c))
+        assertEquals(JvmWindow.Side.BOTTOM, window.navigationSide())
+        assertEquals(Device.InsetsPx(top = 48, bottom = 48, left = 0, right = 0), insets(c))
     }
 
     @Test
@@ -145,7 +145,7 @@ class JvmWindowTest {
         val config = c.get().resources.configuration
         assertEquals(420, config.densityDpi)
         assertEquals(400, config.screenWidthDp)
-        assertEquals(Device.InsetsPx(top = 63, bottom = 126, left = 0, right = 0), insets(c))
+        assertEquals(Device.InsetsPx(top = 63, bottom = 63, left = 0, right = 0), insets(c))
         assertEquals(1050, c.get().window.decorView.width)
     }
 

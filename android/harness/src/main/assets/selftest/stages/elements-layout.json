@@ -1,0 +1,64 @@
+{
+  "only": [
+    "settings-button", "location-button", "attribution-button", "overlay-toggle", "overlay-option-off",
+    "overlay-option-sun-shade", "overlay-notice", "overlay-legend", "offline-notice", "first-run-hint-got-it",
+    "debug-box", "location-notice-action", "date-button", "selected-time", "now-button", "sun-state",
+    "sunshine-headline", "time-tape", "tape-progress", "details-day-length", "setting-start-at", "about-licence",
+    "search-field", "search-attribution",
+    "search-result-1", "search-result-1-title", "search-result-1-line", "search-result-1-distance",
+    "search-result-2", "search-result-2-title", "search-result-2-line", "search-result-2-distance"
+  ],
+  "elements": {
+    "settings-button": { "kind": "button", "description": "Settings" },
+    "location-button": { "kind": "button", "enabled": false, "offset": -12, "description": "My location" },
+    "attribution-button": { "text": "Map data" },
+    "overlay-toggle": { "kind": "switch", "on": true, "text": "Overlay" },
+    "overlay-option-off": { "kind": "segment", "selected": false, "text": "Off" },
+    "overlay-option-sun-shade": { "kind": "segment", "selected": true, "text": "Sun and shade" },
+    "overlay-notice": { "kind": "plain", "live": "polite", "text": "Overlay paused" },
+    "overlay-legend": { "kind": "group", "text": "Legend" },
+    "offline-notice": { "kind": "plain", "live": "assertive", "text": "Offline" },
+    "first-run-hint-got-it": { "text": "Got it" },
+    "debug-box": {
+      "kind": "plain",
+      "lines": [
+        "Horizon 12 ms",
+        "Overlay tiles network 3, storage 0, memory 5, unavailable 0",
+        "Horizon tiles: network 1, storage 2, memory 0"
+      ]
+    },
+    "location-notice-action": { "text": "Location settings" },
+    "date-button": { "text": "Sunday 21 Dec" },
+    "selected-time": { "text": "15:30" },
+    "now-button": { "text": "Now" },
+    "sun-state": { "kind": "plain", "text": "Sun for 2 h 15 min until 16:42" },
+    "sunshine-headline": { "kind": "heading", "text": "Sunshine today" },
+    "time-tape": { "kind": "slider", "description": "Selected time", "value": "12:00", "actions": ["Earlier", "Later"] },
+    "tape-progress": { "text": "Short range" },
+    "details-day-length": { "kind": "plain", "width": 120, "text": "Day length 8 h 46 min of which 6 h 2 min in the sun" },
+    "setting-start-at": { "text": "Start at" },
+    "about-licence": { "kind": "link", "text": "Licence" },
+    "search-field": { "kind": "field", "text": "" },
+    "search-attribution": { "kind": "plain", "height": 500, "text": "Search by Photon" },
+    "search-result-1": { "text": "" },
+    "search-result-1-title": { "text": "Zermatt" },
+    "search-result-1-line": { "text": "Valais, Switzerland" },
+    "search-result-1-distance": { "text": "12 km" },
+    "search-result-2": { "text": "" },
+    "search-result-2-title": { "text": "Zinal" },
+    "search-result-2-line": { "text": "Valais, Switzerland" },
+    "search-result-2-distance": { "text": "25 km" }
+  },
+  "taps": {
+    "attribution-button": [{ "open": "https://opentopomap.org" }],
+    "location-notice-action": [{ "open-settings": "location" }],
+    "first-run-hint-got-it": [{ "open-settings": "app" }],
+    "date-button": [{ "dialog": "date", "date": "2025-12-21" }],
+    "tape-progress": [{ "dialog": "date", "date": "2025-12-21", "from": 2020, "to": 2030 }],
+    "selected-time": [{ "dialog": "time", "clock": "15:30" }],
+    "now-button": [{ "dialog": "time", "clock": "02:30", "is24": false }],
+    "setting-start-at": [
+      { "dialog": "choice", "title": "Start at", "options": ["Last position", "Current location"], "marked": "Last position" }
+    ]
+  }
+}

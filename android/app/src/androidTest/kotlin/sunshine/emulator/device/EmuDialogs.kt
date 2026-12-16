@@ -1,6 +1,7 @@
 package sunshine.emulator.device
 
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import java.util.regex.Pattern
@@ -63,12 +64,34 @@ class EmuDialog(private val device: EmuDevice, private val kind: DialogKind) :
     }
 
     override fun choose(answer: AnswerWord) {
+        // The dialog lays itself out again after a choice of precision (its picture changes), so a
+        // button found a moment before may be stale (round 4: `StaleObjectException`): try again.
         notOffered(answer)?.let { throw StepFailed(it) }
         val text = message(wait = false) ?: throw StepFailed("the ${kind.word} permission dialog is not shown")
+        var tries = 0
+        while (true) {
+            try {
+                press(answer, text)
+                break
+            } catch (e: StaleObjectException) {
+                if (++tries >= STALE_TRIES) throw StepFailed("the ${kind.word} permission dialog kept changing while it was answered")
+                ui.waitForIdle()
+            }
+        }
+        device.opened.answered()
+        awaitGone(text)
+    }
+
+    /** Presses what gives [answer] in the dialog that shows [text]. */
+    private fun press(answer: AnswerWord, text: String) {
         val upgrade = kind == DialogKind.LOCATION && upgrade(text)
         when (answer) {
             AnswerWord.ALLOWS_PRECISE -> {
-                if (kind == DialogKind.LOCATION && !upgrade) find("permission_location_accuracy_radio_fine")?.click()
+                if (kind == DialogKind.LOCATION && !upgrade) {
+                    find("permission_location_accuracy_radio_fine")?.click()
+                    // The dialog lays itself out again for the chosen precision.
+                    ui.waitForIdle()
+                }
                 tap(if (kind == DialogKind.NOTIFICATIONS) ALLOW_IDS else FOREGROUND_IDS, PermissionTexts.ALLOW)
             }
 
@@ -98,8 +121,6 @@ class EmuDialog(private val device: EmuDevice, private val kind: DialogKind) :
 
             AnswerWord.CLOSES -> ui.pressBack()
         }
-        device.opened.answered()
-        awaitGone(text)
     }
 
     /** The dialog's message, or null when no permission dialog is shown; waits for one while a request is open and [wait]. */
@@ -165,6 +186,8 @@ class EmuDialog(private val device: EmuDevice, private val kind: DialogKind) :
     }
 
     private companion object {
+        /** How often an answer is tried again while the dialog lays itself out. */
+        const val STALE_TRIES = 3
         const val APPEAR_MS = 5_000L
         const val GONE_MS = 5_000L
         const val POLL_MS = 50L

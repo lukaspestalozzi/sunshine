@@ -10,8 +10,8 @@ import sunshine.harness.world.Seed
 /**
  * What a failed scenario keeps (DX-5, design D6.2), under `android/reports/artifacts/<scenario>/`:
  * the screenshot of the whole screen (`screenshot.png`), the semantics tree (`tree.txt`), the
- * request log (`requests.txt`), the app's log (`log.txt`) and the failure with the steps that ran
- * (`failure.txt`). The report names them by their paths below `android/reports/`.
+ * request log (`requests.txt`), the app's log (`log.txt`), the failure with the steps that ran
+ * (`failure.txt`) and, on the emulator, what the platform holds for the app (`platform.txt`). The report names them by their paths below `android/reports/`.
  */
 object Artifacts {
     /** Keeps the artifacts of [run], which failed at [failed]; returns their paths below [reports]. */
@@ -56,6 +56,7 @@ object Artifacts {
         keep("tree.txt") { it.writeText(run.tree.describe()) }
         keep("requests.txt") { it.writeText(run.world.log.describe().joinToString("\n", postfix = "\n")) }
         keep("log.txt") { it.writeText(run.device.process.log().joinToString("\n", postfix = "\n")) }
+        run.device.evidence()?.let { text -> keep("platform.txt") { it.writeText(text) } }
         return kept
     }
 

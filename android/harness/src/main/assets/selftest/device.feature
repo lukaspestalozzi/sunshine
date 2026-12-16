@@ -50,11 +50,11 @@ Feature: selftest-device
     And the app is launched
     When the user taps `#now-button`
     And the user taps `#date-button`
-    Then `#sunshine-headline` shows `log config=820x1180dp,320dpi,font=1.0,day,en-US,port insets=T48,B96,L0,R0`
+    Then `#sunshine-headline` shows `log config=820x1180dp,320dpi,font=1.0,day,en-US,port insets=T48,B64,L0,R0`
     When the window is 700 × 500 pt
     And the user taps `#now-button`
     And the user taps `#date-button`
-    Then `#sunshine-headline` shows `log config=820x1180dp,320dpi,font=1.0,day,en-US,port insets=T48,B96,L0,R0 config=700x500dp,320dpi,font=1.0,day,en-US,land insets=T48,B0,L0,R96`
+    Then `#sunshine-headline` shows `log config=820x1180dp,320dpi,font=1.0,day,en-US,port insets=T48,B64,L0,R0 config=700x500dp,320dpi,font=1.0,day,en-US,land insets=T48,B48,L0,R0`
 
   # fails with: a window's size on Android is a whole number of dp above 0, not 400.5 pt
   @android @stage-device @fails-at-1
@@ -67,7 +67,7 @@ Feature: selftest-device
     Given the window is 400 × 850 pt with the insets T 47 pt and B 34 pt
 
   @android @stage-device
-  Scenario: Step 45 rotates the device: width and height swap, the insets turn with it
+  Scenario: Step 45 rotates the device: width and height swap, the gesture bar stays at the bottom
     Given the app is launched
     When the user taps `#now-button`
     And the user taps `#date-button`
@@ -76,7 +76,7 @@ Feature: selftest-device
     And the user taps `#date-button`
     And the device is rotated to portrait
     And the user taps `#date-button`
-    Then `#sunshine-headline` shows `log config=400x850dp,320dpi,font=1.0,day,en-US,port insets=T48,B96,L0,R0 config=850x400dp,320dpi,font=1.0,day,en-US,land insets=T48,B0,L0,R96 insets=T48,B96,L0,R0`
+    Then `#sunshine-headline` shows `log config=400x850dp,320dpi,font=1.0,day,en-US,port insets=T48,B48,L0,R0 config=850x400dp,320dpi,font=1.0,day,en-US,land insets=T48,B48,L0,R0 insets=T48,B48,L0,R0`
 
   @android @stage-device
   Scenario: Step 45 in the background reaches the app when it returns
@@ -99,7 +99,7 @@ Feature: selftest-device
     And the app is launched
     When the user taps `#now-button`
     And the user taps `#date-button`
-    Then `#sunshine-headline` shows `log config=400x850dp,420dpi,font=1.0,day,en-US,port insets=T63,B126,L0,R0`
+    Then `#sunshine-headline` shows `log config=400x850dp,420dpi,font=1.0,day,en-US,port insets=T63,B63,L0,R0`
 
   # fails with: the display's density is set before the launch
   @android @stage-device @fails-at-2
