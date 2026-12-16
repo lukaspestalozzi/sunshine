@@ -72,9 +72,9 @@ class PointTest {
     private lateinit var selection: FakeSelection
     private lateinit var point: Point
 
-    private fun build(at: LatLon = INTERLAKEN, instantMs: Long = NOON, zone: ZoneId = ZURICH, online: Boolean = true) {
+    private fun build(at: LatLon = INTERLAKEN, instantMs: Long = NOON, zone: ZoneId = ZURICH, online: Boolean = true, cores: Int = 4) {
         network = FakeConnectivity(online)
-        val platform = EnginePlatform(tasks, 4, clock, http, network, AndroidStorage(context), heightDecoder, hook)
+        val platform = EnginePlatform(tasks, cores, clock, http, network, AndroidStorage(context), heightDecoder, hook)
         connectivity = Connectivity(platform)
         scheduler = Scheduler(platform, connectivity)
         tiles = TileStore(platform)
@@ -224,6 +224,21 @@ class PointTest {
         assertEquals(StepState.NIGHT, point.state.value)
         val percent = progressPercent(point.steps.value)
         assertTrue("$percent", percent in 1..99)
+    }
+
+    @Test
+    fun withOneComputeThreadTheSunsDirectionIsTracedBeforeTheWholeHorizon() {
+        // Two cores: one compute thread, so the jobs run one after the other (the emulator's
+        // profile). Queued behind the whole horizon, the badge would wait for all of its tiles.
+        build(cores = 2)
+        assertEquals(1, compute.threads)
+        point.onForeground()
+        runMainUntil { http.sent.isNotEmpty() }
+        assertEquals(listOf("point: sun direction"), compute.running())
+        assertEquals(listOf("point: horizon"), compute.waiting())
+        answerAll(200, 50)
+        assertEquals(StepState.SUN, point.state.value)
+        assertTrue(point.horizon.value!!.complete)
     }
 
     @Test

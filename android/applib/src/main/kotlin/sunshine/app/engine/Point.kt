@@ -122,6 +122,8 @@ fun stepStateOf(state: SunState): StepState = when (state) {
  * - **The state before the periods** (the website's decision 17): while the whole horizon is
  *   computed, a trace of the grid azimuths around the sun's alone, with a higher priority among the
  *   elevation tiles, gives the badge its state first. It is not a horizon computation of the hook.
+ *   It is handed to [Compute] before the whole horizon, so that it comes first also where the jobs
+ *   run one after the other (one compute thread).
  * - **The day** (LIGHT-2, INFO-6): from the horizon, a job gives the periods and the steps' states
  *   ([pointDay]); a change of date starts it again with the same horizon, and the headline keeps
  *   the periods it shows until the new ones are ready (INFO-8: a change of date never shows `…`).
@@ -385,6 +387,10 @@ class Point(
 
     private fun startHorizon(r: LatLon) {
         phase = Phase.RUNNING
+        // The trace in the sun's direction is handed to Compute first: on a device with one compute
+        // thread (two cores) the jobs run one after the other, and queued behind the whole horizon
+        // the badge would wait for all of it (decision 17).
+        currentSun.value?.let { ensureDirection(r, sunEdge(it)) }
         val loader = elevation.loader(ElevationPriority.HORIZON)
         horizonJob = compute.run(
             "point: horizon",
