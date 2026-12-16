@@ -261,7 +261,8 @@ class RegionsStateTest {
             own.prepare(small)
             tasks.runAll()
             val b = viewBounds(small)
-            assertEquals(DownloadLine(true, estimateLine(b, regionMapTiles(b).count(), regionElevationTiles(b).count())), own.downloadLine(small, false))
+            val expected = estimateLine(b, regionMapTiles(b).count(), regionElevationTiles(b).count())
+            assertEquals(DownloadLine(true, expected), own.downloadLine(small, false))
             assertEquals("nothing handed to the compute pool", 0, held.computeAsked)
         } finally {
             own.close()
