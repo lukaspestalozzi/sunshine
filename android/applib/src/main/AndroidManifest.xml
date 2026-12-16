@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's library (design D2). The application, the activity, the permissions and the
+     identity are declared in :app's manifest (design D3). -->
+<manifest />

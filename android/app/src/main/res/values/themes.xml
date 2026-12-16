@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The window's theme (D8 11): the start window is the Fog colour, light bars, no action bar.
+         Everything inside the window is drawn by Compose. -->
+    <style name="Theme.Sunshine" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/fog</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>

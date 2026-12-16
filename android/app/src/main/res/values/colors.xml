@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The colours of LOOK-1 that the launcher icon and the start window use. -->
+<resources>
+    <color name="fog">#FFE1E6EB</color>
+    <color name="ink">#FF14202B</color>
+    <color name="sun">#FFFFC400</color>
+    <color name="shade">#FF3A6496</color>
+</resources>
