@@ -85,6 +85,7 @@ class StubApp(private val world: World, private val context: Context, stageName:
 
     /** The stand-in for the map and the time tape, when the stage has `"gestures"` (package 09: `StubGestures`). */
     val gestures: StubGestures? = stage?.takeIf { it.has("gestures") }?.let { StubGestures(context, it.obj("gestures")) }
+
     /** The stage's controls (package 10: `StubControls`), or null. */
     val controls: StubControls? = stage?.takeIf { it.has("controls") }?.let { StubControls(this, it) }
 
@@ -223,8 +224,10 @@ class StubApp(private val world: World, private val context: Context, stageName:
 
             // The device's window, settings, lifecycle and background work (package 08): StubLifecycle.kt.
             StubLifecycle.act(this, a, p, context) -> Unit
+
             // The controls' dialogs (package 10): StubControls.kt.
             controls?.act(a) == true -> Unit
+
             // Dialogs and addresses outside the app (package 11): StubElements.kt.
             StubElements.act(this, a, p) -> Unit
 
