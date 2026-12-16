@@ -14,8 +14,10 @@ import sunshine.jvm.device.JvmDevice
 
 /**
  * The suite `timing` on the JVM (design D2, D6.3): the timing scenarios (`@timing`), one after
- * another in one JVM, into the part `jvm-timing`. Package 13 adds what the timing steps need; the
- * emulator's timing run is the one whose budgets count (BUDGET-2).
+ * another in one JVM, into the part `jvm-timing`. Steps 194 to 198 (`harness/steps/Timing.kt`)
+ * start each work through the app's `Works` and time it with the app's stopwatch: 2 uncounted
+ * and 5 counted runs, the median (STEPS.md 6.16). The emulator's timing run is the one whose
+ * budgets count (BUDGET-2).
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(qualifiers = Scenarios.QUALIFIERS, application = HarnessApplication::class)
