@@ -6,6 +6,7 @@ import android.os.Looper
 import java.time.Duration
 import java.util.TimeZone
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowApplication
 import sunshine.harness.device.Device
 import sunshine.harness.device.EmulatorOnly
 import sunshine.harness.run.AnswerWord
@@ -22,7 +23,7 @@ import sunshine.harness.world.World
  */
 class JvmDevice : Device {
     override val kind = Device.Kind.JVM
-    override val main = JvmMainThread()
+    override val main = JvmMainThread { process.settleFinish() }
     override val process = JvmAppProcess(this)
     override val screen = JvmScreen(this)
     override val window = JvmWindow(this)
@@ -46,6 +47,10 @@ class JvmDevice : Device {
         // directly (it reads S's zone), set so that the platform's own formats agree.
         zoneBefore = TimeZone.getDefault()
         TimeZone.setDefault(TimeZone.getTimeZone(world.clock.deviceZone))
+        // The app's manifest opts in to the platform's back callbacks (`enableOnBackInvokedCallback`,
+        // design D8 4), which Robolectric does not read from it; without it the platform ignores
+        // the callbacks that the app registers (step 81).
+        ShadowApplication.setEnableOnBackInvokedCallback(true)
     }
 
     override fun finish() {
@@ -93,8 +98,10 @@ class JvmDevice : Device {
 /**
  * The main thread on the JVM: the test's own thread, with Robolectric's paused main looper, whose
  * messages run only when the harness runs them. Its uptime clock moves with T (design D5.3).
+ * After each drain it runs [afterDrain]: what the platform would go on with, such as the end of an
+ * activity that finished itself.
  */
-class JvmMainThread : Device.MainThread {
+class JvmMainThread(private val afterDrain: () -> Unit = {}) : Device.MainThread {
     private val looper get() = shadowOf(Looper.getMainLooper())
 
     override fun <T> run(block: () -> T): T {
@@ -102,7 +109,10 @@ class JvmMainThread : Device.MainThread {
         return block()
     }
 
-    override fun drain() = looper.idle()
+    override fun drain() {
+        looper.idle()
+        afterDrain()
+    }
 
     override fun idle(): Boolean = looper.isIdle
 

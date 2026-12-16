@@ -38,6 +38,9 @@ import sunshine.harness.device.EmulatorOnly
  *   the activity was in front.
  * - [lifecycle] (package 08, `JvmLifecycle.kt`) models the rest: configuration changes, the job
  *   scheduler at a process end, the screen, the update's version.
+ * - The activity finishes itself (`finish()`, as the app does for Back on the map, ANDROID-3):
+ *   the platform destroys it at once ([settleFinish], from the main thread's drain); the process
+ *   and its graph stay, nothing is kept, and the next start is a launch.
  */
 class JvmAppProcess(private val device: JvmDevice) : Device.AppProcess {
     override var activityClass: Class<out ComponentActivity> = MainActivity::class.java
@@ -160,6 +163,29 @@ class JvmAppProcess(private val device: JvmDevice) : Device.AppProcess {
     override fun log(): List<String> = ShadowLog.getLogs().map {
         val level = "??VDIWEA".getOrElse(it.type) { '?' }
         "${it.timeString?.let { t -> "$t " } ?: ""}$level ${it.tag}: ${it.msg}${it.throwable?.let { t -> " $t" } ?: ""}"
+    }
+
+    /**
+     * Completes a finish that the activity asked for itself: Robolectric only marks it as
+     * finishing, where the platform goes on to pause, stop and destroy it. Called after every
+     * drain of the main looper ([JvmMainThread]).
+     */
+    fun settleFinish() {
+        val c = controller ?: return
+        val activity = c.get()
+        if (!activity.isFinishing || activity.isDestroyed) return
+        controller = null
+        try {
+            if (resumed) {
+                c.pause()
+                c.stop()
+            }
+            c.destroy()
+        } finally {
+            resumed = false
+            keptState = null
+            restoreState = null
+        }
     }
 
     /** The scenario ends: the activity and the process end, nothing is kept. */

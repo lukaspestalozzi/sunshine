@@ -56,6 +56,8 @@ fun StubScreen(stub: StubApp) {
         return
     }
     Column(Modifier.fillMaxSize().background(Color.White).verticalScroll(rememberScrollState())) {
+        // The stage's controls (package 10), above the table.
+        stub.controls?.Content()
         for (id in stub.ids) {
             val e = stub.elements[id] ?: continue
             if (e.absent) continue

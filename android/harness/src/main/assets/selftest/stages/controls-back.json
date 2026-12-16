@@ -1,0 +1,10 @@
+{
+  "elements": {
+    "sunshine-headline": { "text": "log" }
+  },
+  "launch": [{ "append": "sunshine-headline", "text": "launched" }],
+  "controls": [
+    { "kind": "field", "id": "search-field", "into": "sunshine-headline", "focus": true },
+    { "kind": "back", "into": "sunshine-headline" }
+  ]
+}
