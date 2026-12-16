@@ -72,9 +72,9 @@ class PointTest {
     private lateinit var selection: FakeSelection
     private lateinit var point: Point
 
-    private fun build(at: LatLon = INTERLAKEN, instantMs: Long = NOON, zone: ZoneId = ZURICH, online: Boolean = true) {
+    private fun build(at: LatLon = INTERLAKEN, instantMs: Long = NOON, zone: ZoneId = ZURICH, online: Boolean = true, cores: Int = 4) {
         network = FakeConnectivity(online)
-        val platform = EnginePlatform(tasks, 4, clock, http, network, AndroidStorage(context), heightDecoder, hook)
+        val platform = EnginePlatform(tasks, cores, clock, http, network, AndroidStorage(context), heightDecoder, hook)
         connectivity = Connectivity(platform)
         scheduler = Scheduler(platform, connectivity)
         tiles = TileStore(platform)
@@ -326,6 +326,28 @@ class PointTest {
         assertEquals(periods, point.periods.value)
         assertSame(steps, point.steps.value)
         assertEquals(1, horizonsStarted())
+    }
+
+    @Test
+    fun onOneComputeThreadTheSunsDirectionGivesTheBadgeBeforeTheWholeHorizon() {
+        // Two cores: one compute thread, which a job holds while it waits for its tiles. The trace in
+        // the sun's direction is queued first, so the badge does not wait for the whole horizon (decision 17).
+        build(cores = 2)
+        assertEquals(1, compute.threads)
+        point.onForeground()
+        var stateBeforeHorizon = false
+        runMainUntil {
+            for (exchange in http.open()) {
+                if (exchange in answered) continue
+                answered += exchange
+                exchange.answer(200, emptyMap(), demBody(50))
+            }
+            if (point.state.value != StepState.NOT_COMPUTED && point.horizon.value == null) stateBeforeHorizon = true
+            point.horizon.value != null
+        }
+        settle()
+        assertTrue("the badge's state came before the whole horizon", stateBeforeHorizon)
+        assertEquals(StepState.SUN, point.state.value)
     }
 
     // --- a day without daylight (decision 18) ---------------------------------------------------------------
