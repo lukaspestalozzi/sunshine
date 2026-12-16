@@ -61,6 +61,7 @@ import sunshine.app.ui.pages.SearchResult
 import sunshine.app.ui.panel.Details
 import sunshine.app.ui.panel.WholeDayDetail
 import sunshine.core.Bounds
+import sunshine.core.Camera
 import sunshine.core.LatLon
 import sunshine.core.Place
 import sunshine.core.ViewArea
@@ -238,6 +239,11 @@ class ShellTest {
             note()
             graph.router.closeDialog()
         }
+
+        // The overlay's notice shows only while there is one (OVL-2): `Sun & shade` below zoom 11.
+        graph.camera.moveTo(Camera(LatLon(46.6863, 7.8632), 10.0))
+        graph.overlay.onForeground()
+        graph.overlay.setEnabled(true)
 
         // The elements that the inert services never show: each component drawn on its own.
         val region = Region(1, ViewArea(LatLon(46.6863, 7.8632), 12.0, 400.0, 600.0), Bounds(46.6, 7.8, 46.7, 7.9), 0, 10, 0, 0, null)
