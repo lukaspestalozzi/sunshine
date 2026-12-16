@@ -1,0 +1,30 @@
+{
+  "elements": {
+    "sunshine-headline": { "text": "log" },
+    "selected-time": { "text": "12:00" }
+  },
+  "launch": [{ "plan": "tile.opentopomap.org", "outcome": "held" }, { "plan": "tiles.mapterhorn.com", "outcome": "answer", "delayMs": 500 }],
+  "taps": {
+    "now-button": [{ "request": "https://tile.opentopomap.org/12/2137/1445.png", "into": "sunshine-headline", "as": "held" }],
+    "date-button": [{ "release": "tile.opentopomap.org" }],
+    "details-toggle": [
+      { "request": "https://photon.komoot.io/api/?q=a", "into": "sunshine-headline", "as": "A", "then": [{ "compute": "the stub's work after A", "do": [{ "append": "sunshine-headline", "text": "A-work" }] }] },
+      { "request": "https://photon.komoot.io/api/?q=b", "into": "sunshine-headline", "as": "B" }
+    ],
+    "settings-button": [
+      { "timer": 500, "do": [{ "append": "sunshine-headline", "text": "timer" }] },
+      { "request": "https://tiles.mapterhorn.com/12/2137/1445.webp", "into": "sunshine-headline", "as": "answer" }
+    ],
+    "attribution-button": [
+      { "request": "https://tiles.mapterhorn.com/12/2137/1445.webp", "into": "sunshine-headline", "as": "answer" },
+      { "timer": 500, "do": [{ "append": "sunshine-headline", "text": "timer" }] }
+    ],
+    "overlay-toggle": [{ "request": "https://example.org/tile.png", "into": "sunshine-headline", "as": "foreign" }],
+    "debug-box": [{ "crash": "work" }],
+    "crosshair": [{ "busy": "stub: work that never ends" }],
+    "sun-line": [{ "repeat": 1 }],
+    "location-button": [{ "timer": 3000, "do": [{ "request": "https://photon.komoot.io/api/?q=late", "into": "sunshine-headline", "as": "late" }] }],
+    "coordinates-label": [{ "request": "https://photon.komoot.io/api/?q=now", "into": "sunshine-headline", "as": "now" }],
+    "settings-back": [{ "time": "selected-time" }]
+  }
+}

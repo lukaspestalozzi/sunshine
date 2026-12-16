@@ -1,0 +1,155 @@
+package sunshine.harness.world
+
+import java.net.URI
+import java.net.URLDecoder
+import java.nio.charset.StandardCharsets
+import sunshine.harness.geo.TileKeyH
+import sunshine.harness.run.RequestKind
+import sunshine.harness.run.RequestRef
+
+/**
+ * The request log of a scenario (STEPS.md 4.2 and 5.4, design D5.4): every request that the app
+ * sends, in the order in which it sent them, with the instant of S, the server, the address as
+ * sent (percent-encoding included), the method, the headers, how it ended and when. A request to
+ * another host is logged too, without a server. Checks read the log, never what the app says it
+ * requested (web report R4).
+ *
+ * Thread-safe: the app may send from any thread.
+ */
+class RequestLog {
+    private val entries = ArrayList<LoggedRequest>()
+
+    /** Adds a request at [sentMs]; it is in progress until [LoggedRequest.end] is set. */
+    fun add(sentMs: Long, url: String, method: String, headers: Map<String, String>): LoggedRequest = synchronized(entries) {
+        LoggedRequest(entries.size + 1, sentMs, url, method, headers).also { entries.add(it) }
+    }
+
+    /** Every request so far, in the order of sending. */
+    fun all(): List<LoggedRequest> = synchronized(entries) { entries.toList() }
+
+    /** The requests of a `{request-kind}` (STEPS.md 3.6), in the order of sending. */
+    fun of(kind: RequestKind): List<LoggedRequest> = all().filter { matches(kind, it) }
+
+    /** The request that a `{request}` names (3.6), or null when no such request has been sent. */
+    fun find(ref: RequestRef): LoggedRequest? = of(ref.kind).let { if (ref.first) it.firstOrNull() else it.lastOrNull() }
+
+    /** The log as lines, for the artifacts of a failed scenario (DX-5). */
+    fun describe(): List<String> = all().map { it.toString() }
+
+    companion object {
+        /** Whether [request] is one of the requests that [kind] counts (3.6). */
+        fun matches(kind: RequestKind, request: LoggedRequest): Boolean = when (kind) {
+            is RequestKind.ToServer -> request.server == kind.server
+
+            is RequestKind.Tiles ->
+                request.server == kind.server && request.tile != null &&
+                    (kind.zooms == null || request.tile.z in kind.zooms)
+
+            is RequestKind.DifferentTiles ->
+                request.server == kind.server && request.tile != null &&
+                    (kind.zooms == null || request.tile.z in kind.zooms)
+
+            is RequestKind.ForTile -> request.server == kind.server && request.tile == kind.key
+
+            RequestKind.Searches -> request.server == Servers.SEARCH
+
+            is RequestKind.ForSearch -> request.server == Servers.SEARCH && request.query("q") == kind.text
+        }
+    }
+}
+
+/** How a request ended (STEPS.md 4.2). */
+sealed interface RequestEnd {
+    /** An answer with this status arrived whole. */
+    data class Answer(val status: Int) : RequestEnd
+
+    /** It failed without an answer: a network error, no connection made, a refused host. */
+    data class Failure(val reason: String) : RequestEnd
+
+    /** The app cancelled it. */
+    data object Cancelled : RequestEnd
+
+    /** The device was offline: it failed at once and reached no server. */
+    data object Offline : RequestEnd
+}
+
+/** One request of the log. */
+class LoggedRequest internal constructor(
+    /** Its place in the log, from 1. */
+    val number: Int,
+    /** The instant of S at which the app sent it. */
+    val sentMs: Long,
+    /** The address as sent. */
+    val url: String,
+    val method: String,
+    /** The headers as the app set them. */
+    val headers: Map<String, String>
+) {
+    private val uri: URI? = try {
+        URI(url)
+    } catch (e: java.net.URISyntaxException) {
+        null
+    }
+
+    /** The host of the address, lower case, or null when the address cannot be read. */
+    val host: String? = uri?.host?.lowercase()
+
+    /** The server of SRC-1 that the address names, or null for any other host. */
+    val server: String? = host?.takeIf { it in Servers.ALL && uri?.scheme == "https" }
+
+    /** The tile that a tile request asks for, read from its path (`/{z}/{x}/{y}.png` or `.webp`). */
+    val tile: TileKeyH? = run {
+        val path = uri?.rawPath ?: return@run null
+        val suffix = when (server) {
+            Servers.MAP -> ".png"
+            Servers.ELEVATION -> ".webp"
+            else -> return@run null
+        }
+        val m = Regex("^/(\\d+)/(\\d+)/(\\d+)${Regex.escape(suffix)}$").find(path) ?: return@run null
+        TileKeyH(m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt())
+    }
+
+    @Volatile private var endState: RequestEnd? = null
+
+    @Volatile private var endAt: Long? = null
+
+    /** How it ended, or null while it is in progress. */
+    val end: RequestEnd? get() = endState
+
+    /** The instant of S at which it ended. */
+    val endMs: Long? get() = endAt
+
+    /** Ends it once; a later end is ignored (a cancellation after the answer). */
+    fun finish(end: RequestEnd, atMs: Long) {
+        synchronized(this) {
+            if (endState != null) return
+            endState = end
+            endAt = atMs
+        }
+    }
+
+    /** The decoded value of a query parameter, or null when it is absent. */
+    fun query(name: String): String? {
+        val raw = uri?.rawQuery ?: return null
+        for (pair in raw.split('&')) {
+            val eq = pair.indexOf('=')
+            val key = if (eq < 0) pair else pair.substring(0, eq)
+            if (decode(key) == name) return if (eq < 0) "" else decode(pair.substring(eq + 1))
+        }
+        return null
+    }
+
+    /** A header's value by its name, in any letter case. */
+    fun header(name: String): String? = headers.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
+
+    override fun toString(): String =
+        "#$number at S=$sentMs ms: $method $url ${headers.entries.joinToString(", ", "{", "}") { "${it.key}: ${it.value}" }}" +
+            " -> ${end ?: "in progress"}${endMs?.let { " at S=$it ms" } ?: ""}"
+
+    /** Percent-decoding as a query string has it: `+` is a space, `%2B` a plus. */
+    private fun decode(s: String): String = try {
+        URLDecoder.decode(s, StandardCharsets.UTF_8)
+    } catch (e: IllegalArgumentException) {
+        s
+    }
+}
