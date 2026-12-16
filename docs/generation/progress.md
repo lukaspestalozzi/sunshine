@@ -56,4 +56,29 @@ A new context resumes from this file (GEN-13). The orchestrator updates it with 
 - CI three times on one commit of the pull request, all green, to show the suite stable in CI's
   configuration (GEN-15); their results into the web report's placeholders.
 - The pull request marked ready for review, with CI green.
-- Then the Android generation on `claude/android-generation`, stacked on the website's branch.
+- Then the Android generation on `claude/android-generation`, stacked on the website's branch,
+  by the change `openspec/changes/android-app/` (designed by helper a00 on 2026-12-15:
+  `design.md` D1 to D10 with six spikes, `tasks.md`, 41 package briefs in `packages/`,
+  common rules in `packages/00-common.md`). Each package: one helper, worktree
+  `/home/user/wt/a<nn>`, branch `helper/a<nn>` from the generation branch's current commit; its
+  task message names that commit. The waves, each with its gate in `tasks.md`:
+  1. 01 toolchain and seam (alone).
+  2. 02 scenario harness, 03 case runner, 04 app skeleton.
+  3. 05 to 13 step definitions, 14 to 16 calculations, 17 network and kept tiles, 18 shell
+     and look, 33 the emulator run. Gate: the self-test complete on the JVM, then emulator
+     round 1: push to `android-trial/wave-3` and read CI (the emulator exists in CI only;
+     design D9 gap 3, risk R1). Record the measured seconds per scenario and per boot here.
+  4. 19 sunshine and overlay cells, 20 engine, 21 map, 22 settings, 23 time panel, 24 search,
+     25 floating elements, 32 the emulator's device parts and steps. Gate: every case passes;
+     push to `android-trial/wave-4` for the self-test of all 232 steps on the emulator.
+  5. 26 sunshine at the crosshair, 27 overlay, 28 location, 29 debug box, 30 region
+     download, 31 Offline maps page. Gate: the first whole JVM run and the first whole
+     emulator run; failures to `docs/generation/android-failures-wave-5.md`.
+  6. 34 to 39 closing by capability on the JVM, failures assigned by cause.
+  7. 40 closing on the emulator, in rounds from CI's artifacts.
+  8. 41 release, then the review with a fresh context (GEN-15).
+- Machine state the Android run relies on (set up by a00, outside the repository): the SDK
+  platforms `android-37.0` and `android-37.2` in `/opt/android-sdk/platforms`, Gradle 9.9.4 and
+  about 3 GB of dependencies in `~/.gradle`. A new machine gets them from
+  `node android/scripts/run.mjs setup` and the first build (package 01); Maven Central limited
+  this address with `429`, so the build uses Google's mirror first (design D1).
