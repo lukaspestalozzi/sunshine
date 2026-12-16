@@ -1,8 +1,6 @@
 package sunshine.harness.steps
 
-import android.content.pm.PackageManager
 import android.content.res.Configuration
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import java.time.ZoneId
@@ -36,9 +34,8 @@ import sunshine.harness.world.World
  * Steps 2, 46, 48, 49 and 210 set the platform's own configuration and settings (Robolectric's
  * qualifiers, font scale, `Settings`, accessibility manager, default zone): no model.
  *
- * The steps that need the emulator (STEPS.md 4.8: 60, 211, 212, 213, 219, 252, 253) are
- * registered here as emulator only, so that the registry is complete; the JVM run never reaches
- * them, and package 32 replaces their registration.
+ * The steps of the device that need the emulator (STEPS.md 4.8: 60, 211, 212, 213, 219, 252,
+ * 253) are package 32's, in `steps/Platform.kt`.
  */
 fun deviceSteps(r: Registry) = DeviceSteps.register(r)
 
@@ -221,66 +218,7 @@ private object DeviceSteps {
             }
         }
 
-        // The steps that need the emulator (STEPS.md 4.8); package 32 replaces these registrations.
-        emulatorSteps(r)
-    }
-
-    private fun emulatorSteps(r: Registry) {
-        // 60 `the device restarts`.
-        r.step(60, emulatorOnly = true) { run.appCode { device.process.restartDevice() } }
-
-        // 211 `the device runs Android {n}`: the runner picked the system image by the device tag.
-        r.step(211, emulatorOnly = true) {
-            val n = param<Double>(0)
-            if (n < ANDROID_10 || n != Math.rint(n)) fail("Android ${arg(0).text} is no whole major version from 10 on (ANDROID-1)")
-            val major = Build.VERSION.RELEASE.substringBefore('.').toIntOrNull()
-            if (major !=
-                n.toInt()
-            ) {
-                fail("the device runs Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), expected Android ${n.toInt()}")
-            }
-        }
-
-        // 212 `the device has no Google Play services`.
-        r.step(212, emulatorOnly = true) {
-            val installed =
-                try {
-                    device.process.app.packageManager.getPackageInfo(PLAY_SERVICES, 0)
-                    true
-                } catch (e: PackageManager.NameNotFoundException) {
-                    false
-                }
-            if (installed) fail("the device has Google Play services ($PLAY_SERVICES), expected a system image without them")
-        }
-
-        // 213 `the platform refuses the app's data-sync foreground jobs`.
-        r.step(213, emulatorOnly = true) { run.appCode { device.jobs.refuseForeground() } }
-
-        // 219 `the device loses power while the app stores the map/elevation tile {key}`: as step 61, then a restart.
-        r.step(219, emulatorOnly = true) {
-            val kind = if (alt(0) == "map") StoredFormats.MAP else StoredFormats.ELEVATION
-            val process = device.process
-            world.storage.armTileEnd(kind, param<TileKeyH>(0), powerLoss = true) {
-                Handler(Looper.getMainLooper()).postAtFrontOfQueue { process.restartDevice() }
-            }
-        }
-
-        // 252 `the app is shown in split screen with about one-third/half/two-thirds of the screen` (σ).
-        r.step(252, emulatorOnly = true) {
-            val share = when (alt(0)) {
-                "one-third" -> 1.0 / 3
-                "half" -> 0.5
-                else -> 2.0 / 3
-            }
-            run.appCode { device.window.split(share) }
-        }
-
-        // 253 `the app is shown in a free window of {n} × {n} pt` (σ).
-        r.step(253, emulatorOnly = true) {
-            val width = wholePt(this, 0)
-            val height = wholePt(this, 1)
-            run.appCode { device.window.free(width, height) }
-        }
+        // The steps that need the emulator (STEPS.md 4.8) are package 32's, in steps/Platform.kt.
     }
 
     /** Parameter [i] as a whole, positive number of pt (Android's sizes are whole dp). */
@@ -293,7 +231,4 @@ private object DeviceSteps {
     /** The BCP 47 tag of the language whose English name is [name], such as `German (Switzerland)`. */
     fun languageTag(name: String): String? =
         Locale.getAvailableLocales().firstOrNull { it.getDisplayName(Locale.US) == name }?.toLanguageTag()
-
-    private const val ANDROID_10 = 10.0
-    private const val PLAY_SERVICES = "com.google.android.gms"
 }
