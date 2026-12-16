@@ -2,7 +2,7 @@ package sunshine.app.engine
 
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
-import java.util.Collections
+import java.util.concurrent.CopyOnWriteArrayList
 import sunshine.app.data.FakeClock
 import sunshine.app.data.FakeConnectivity
 import sunshine.app.data.FakeHttp
@@ -50,9 +50,11 @@ class EnginePlatform(
 class EngineHook : TestHook {
     data class Event(val computation: Computation, val atMs: Long, val started: Boolean, val finished: Boolean?, val thread: String)
 
-    val events: MutableList<Event> = Collections.synchronizedList(ArrayList())
-    val measured: MutableList<Pair<String, Long>> = Collections.synchronizedList(ArrayList())
-    val keptReads: MutableList<TileKey> = Collections.synchronizedList(ArrayList())
+    // Copy-on-write: the tests read these lists while compute threads add to them; a synchronized
+    // list's iterator is not safe without holding its lock (ConcurrentModificationException).
+    val events: MutableList<Event> = CopyOnWriteArrayList()
+    val measured: MutableList<Pair<String, Long>> = CopyOnWriteArrayList()
+    val keptReads: MutableList<TileKey> = CopyOnWriteArrayList()
 
     override fun computationStarted(computation: Computation, atMs: Long) {
         events.add(Event(computation, atMs, true, null, Thread.currentThread().name))
