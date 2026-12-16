@@ -518,6 +518,63 @@ class HorizonTest {
     }
 
     @Test
+    fun samplesInTilesWithoutDataAreSteppedOverToTheSameHorizon() {
+        // BUDGET-4's horizon with its far tiles unavailable: the bands of zooms 10 and 11 hold no
+        // data, a few tiles of zoom 12 neither, a high tile of zoom 12 stops some rays; most samples
+        // lie in tiles without data and are stepped over, to the same horizon as sample by sample,
+        // also in release mode cancelled within a band.
+        val interlaken = LatLon(46.6863, 7.8632)
+        val home = tilesAt(interlaken, 12).first()
+        val tiles = HashMap<TileKey, TileAnswer>()
+        val heights = { key: TileKey ->
+            DoubleArray(512 * 512) { i ->
+                val high = key.z == 12 && key.x == home.x - 1
+                val h = if (high) 2600.0 + i % 512 else 560.0 + 40.0 * sin((i % 512 + key.x) / 60.0)
+                Math.round(h * 256.0) / 256.0
+            }
+        }
+        val answer = { key: TileKey ->
+            tiles.getOrPut(key) {
+                val gap = key.z <= 11 || (key.z == 12 && (key.x * 3 + key.y) % 4 == 0 && key != home)
+                if (gap) TileAnswer.Unavailable else TileAnswer.Data(DemTile.ofHeights(key, heights(key), 512))
+            }
+        }
+        val single = HorizonTrace(Holding(answer), interlaken).apply { stepOverBlank = false }
+        assertTrue(single.advance(never))
+        val expected = single.result()!!
+        assertFalse("gaps", expected.complete)
+        assertEquals(0L, single.steppedOver)
+        val stepping = HorizonTrace(Holding(answer), interlaken)
+        assertTrue(stepping.advance(never))
+        assertSameHorizon(expected, stepping.result()!!)
+        assertEquals(single.samples, stepping.samples)
+        assertTrue("${stepping.steppedOver} of ${stepping.samples} samples stepped over", stepping.steppedOver * 5 > stepping.samples * 2)
+        var reads = 0L
+        val releasing = Holding(answer)
+        val counting = object : Terrain by releasing {
+            override fun heightAtPixel(x: Double, y: Double, demZoom: Int): Double {
+                reads++
+                return releasing.heightAtPixel(x, y, demZoom)
+            }
+        }
+        val released = HorizonTrace(counting, interlaken, HorizonOptions(releaseTiles = true))
+        assertFalse(released.advance { reads > 50_000 })
+        assertTrue(released.advance(never))
+        assertSameHorizon(expected, released.result()!!)
+        assertEquals(emptySet<TileKey>(), releasing.held)
+        // With the eye above the height bound the bound's angle does not fall with distance: no sample is stepped over.
+        val summit = { key: TileKey ->
+            if (key.z <= 11) TileAnswer.Unavailable else TileAnswer.Data(DemTile.ofHeights(key, DoubleArray(512 * 512) { 4900.0 }, 512))
+        }
+        val high = HorizonTrace(Holding(summit), interlaken)
+        assertTrue(high.advance(never))
+        val highSingle = HorizonTrace(Holding(summit), interlaken).apply { stepOverBlank = false }
+        assertTrue(highSingle.advance(never))
+        assertSameHorizon(highSingle.result()!!, high.result()!!)
+        assertEquals(0L, high.steppedOver)
+    }
+
+    @Test
     fun aStatedHorizonIsInterpolatedAroundTheCircle() {
         val flat = horizonOf(listOf(0.0 to 5.0))
         assertTrue(flat.complete)

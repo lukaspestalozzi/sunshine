@@ -307,6 +307,13 @@ class HorizonTrace(private val terrain: Terrain, val position: LatLon, options: 
     var samples: Long = 0
         private set
 
+    /** Whether a run of samples in a tile without data is stepped over at once (tests turn it off to show that the result is the same). */
+    internal var stepOverBlank = true
+
+    /** Of [samples], those stepped over in tiles without data: the work saved. */
+    internal var steppedOver: Long = 0
+        private set
+
     init {
         require(options.samplesPerPixel >= 1) { "samples per pixel ${options.samplesPerPixel}" }
         val latitude = abs(position.lat)
@@ -646,6 +653,31 @@ class HorizonTrace(private val terrain: Terrain, val position: LatLon, options: 
                 y2 = y1
             }
             k++
+            if (stepOverBlank && blank && !known && t1 == Double.NEGATIVE_INFINITY && t2 == Double.NEGATIVE_INFINITY && k < d.size) {
+                // Within a tile without data each sample only moves the gap on: the samples up to
+                // where the ray leaves the tile or stops are stepped over at once, to the same end.
+                val last = blankRunEnd(b, at, j, k, tiles, top)
+                if (last >= k) {
+                    // The bound's tangent falls with distance (blankRunEnd holds to that).
+                    if (b.boundT[k] > gap) gap = b.boundT[k]
+                    count += last - k + 1
+                    steppedOver += last - k + 1
+                    gapFrom = d[last]
+                    if (last > k) {
+                        d2 = d[last - 1]
+                        x2 = position(b, knotsX, at, j, last - 1)
+                        y2 = position(b, knotsY, at, j, last - 1)
+                    } else {
+                        d2 = d1
+                        x2 = x1
+                        y2 = y1
+                    }
+                    d1 = d[last]
+                    x1 = position(b, knotsX, at, j, last)
+                    y1 = position(b, knotsY, at, j, last)
+                    k = last + 1
+                }
+            }
         }
         if (!blocked && k == d.size && t1 > Double.NEGATIVE_INFINITY && t1 >= t2) {
             // The band's last sample, a maximum towards the band before.
@@ -669,6 +701,53 @@ class HorizonTrace(private val terrain: Terrain, val position: LatLon, options: 
         ray.j = j
         ray.k = k
         return !blocked
+    }
+
+    /**
+     * The last sample from [from] on that reads only the tile of [tiles] (from [tilesOf], a tile
+     * without data) and at which a ray with the largest tangent [top] goes on, while the samples lie
+     * between knots [j] and [j] + 1 of [b] (its knots in this band's arrays from [at]); [from] − 1
+     * where sample [from] is not such a sample. Between two knots a sample's position is linear in
+     * its distance, so the samples within the tile are one run, found by halving; so is the run
+     * before the ray stops, as the stopping tangent falls with distance. Only where the height bound
+     * is above the eye, so that the bound's tangent falls with distance too, and every sample of the
+     * run widens the gap less than its first.
+     */
+    private fun blankRunEnd(b: Band, at: Int, j: Int, from: Int, tiles: Long, top: Double): Int {
+        if (tiles == NO_TILES || tiles and 3L != 0L || heightBoundM < eyeM) return from - 1
+        var end = if (j + 1 < b.knots.size - 1) b.knots[j + 1] - 1 else b.d.size - 1
+        if (from > end) return from - 1
+        if (stopEarly) {
+            if (top >= b.stopT[from]) return from - 1
+            if (top >= b.stopT[end]) {
+                var lo = from
+                var hi = end
+                while (hi - lo > 1) {
+                    val mid = (lo + hi) ushr 1
+                    if (top >= b.stopT[mid]) hi = mid else lo = mid
+                }
+                end = lo
+            }
+        }
+        // The samples whose four pixels all lie in the tile: its columns and rows but the last.
+        val left = ((tiles ushr 32).toInt() shl tileShift).toDouble()
+        val upper = (((tiles ushr 2) and 0x3FFFFFFF).toInt() shl tileShift).toDouble()
+        val right = left + (tileSizePx - 1)
+        val lower = upper + (tileSizePx - 1)
+        val inside = { k: Int ->
+            val x = position(b, knotsX, at, j, k)
+            val y = position(b, knotsY, at, j, k)
+            x >= left && x < right && y >= upper && y < lower
+        }
+        if (!inside(from)) return from - 1
+        if (inside(end)) return end
+        var lo = from
+        var hi = end
+        while (hi - lo > 1) {
+            val mid = (lo + hi) ushr 1
+            if (inside(mid)) lo = mid else hi = mid
+        }
+        return lo
     }
 
     /**
