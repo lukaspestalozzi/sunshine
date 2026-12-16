@@ -50,6 +50,11 @@ class StubActivity : ComponentActivity() {
  */
 @Composable
 fun StubScreen(stub: StubApp) {
+    // The map and the time tape of the gestures' stage (package 09).
+    stub.gestures?.let {
+        StubGestureScreen(it)
+        return
+    }
     Column(Modifier.fillMaxSize().background(Color.White).verticalScroll(rememberScrollState())) {
         for (id in stub.ids) {
             val e = stub.elements[id] ?: continue
