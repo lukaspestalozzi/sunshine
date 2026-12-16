@@ -197,6 +197,15 @@ class JvmPositions(private val device: JvmDevice) :
 
     override val dialog: Device.PermissionDialog = DialogOf(location)
 
+    /** The app's data were cleared (step 42): its runtime permissions are not decided again, as `pm clear` resets them. */
+    fun reset() {
+        access = AccessWord.NOT_DECIDED
+        notifications.oneTime = false
+        notifications.set(granted = emptyList(), refusals = 0)
+        while (pending.isNotEmpty()) pending.removeFirst()
+        closeWindow()
+    }
+
     // --- PositionsPlatform ------------------------------------------------------------------------
 
     override fun requests(): List<PlatformRequest> = locationManager.allProviders.flatMap { provider ->
