@@ -1,13 +1,16 @@
 package sunshine.emulator
 
+import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.os.Bundle
+import android.os.PersistableBundle
 import android.util.Base64
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.AndroidJUnitRunner
+import androidx.test.runner.lifecycle.Stage
 import java.io.File
-import sunshine.harness.app.HarnessApplication
+import sunshine.emulator.device.EmuGhosts
 import sunshine.harness.run.Json
 
 /**
@@ -26,6 +29,10 @@ import sunshine.harness.run.Json
  * Every argument whose name begins with `sunshine.` becomes a system property of the process, as
  * the JVM's suites get theirs from Gradle, so that the harness reads them in the same way
  * (`sunshine.root` is the folder on the device that holds the pushed files of the repository).
+ *
+ * The end of the app's process (D9 gap 1, [EmuGhosts]): the activity of an ended process is finished
+ * by the platform, but its lifecycle calls do not reach the app, as none reaches a killed process;
+ * the next creation of the app's activity gets the state that the platform kept for the task.
  */
 class HarnessRunner : AndroidJUnitRunner() {
     override fun onCreate(arguments: Bundle?) {
@@ -38,9 +45,37 @@ class HarnessRunner : AndroidJUnitRunner() {
         super.onCreate(arguments)
     }
 
-    /** The app's process starts with the harness's application (design D5.1). */
+    /** The app's process starts with the harness's application (design D5.1), as [EmuApplication]. */
     override fun newApplication(cl: ClassLoader, className: String, context: Context): Application =
-        super.newApplication(cl, HarnessApplication::class.java.name, context)
+        super.newApplication(cl, EmuApplication::class.java.name, context)
+
+    // --- the end of the process (EmuGhosts) ---
+
+    override fun callActivityOnCreate(activity: Activity, icicle: Bundle?) =
+        super.callActivityOnCreate(activity, EmuGhosts.icicle(activity, icicle))
+
+    override fun callActivityOnCreate(activity: Activity, icicle: Bundle?, persistentState: PersistableBundle?) =
+        super.callActivityOnCreate(activity, EmuGhosts.icicle(activity, icicle), persistentState)
+
+    override fun callActivityOnPause(activity: Activity) {
+        if (!EmuGhosts.skip(activity, Stage.PAUSED)) super.callActivityOnPause(activity)
+    }
+
+    override fun callActivityOnStop(activity: Activity) {
+        if (!EmuGhosts.skip(activity, Stage.STOPPED)) super.callActivityOnStop(activity)
+    }
+
+    override fun callActivityOnDestroy(activity: Activity) {
+        if (!EmuGhosts.skip(activity, Stage.DESTROYED)) super.callActivityOnDestroy(activity)
+    }
+
+    override fun callActivityOnSaveInstanceState(activity: Activity, outState: Bundle) {
+        if (!EmuGhosts.skip(activity, null)) super.callActivityOnSaveInstanceState(activity, outState)
+    }
+
+    override fun callActivityOnSaveInstanceState(activity: Activity, outState: Bundle, outPersistentState: PersistableBundle) {
+        if (!EmuGhosts.skip(activity, null)) super.callActivityOnSaveInstanceState(activity, outState, outPersistentState)
+    }
 
     companion object {
         /** The prefix of the arguments that become system properties. */

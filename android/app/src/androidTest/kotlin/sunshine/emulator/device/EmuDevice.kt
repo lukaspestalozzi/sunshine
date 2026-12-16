@@ -22,9 +22,12 @@ import sunshine.harness.world.World
  * process: `emulator-run.mjs` starts an instrumentation per scenario after `pm clear`.
  *
  * Package 33 writes the base: the main thread, the app's process and activity ([EmuAppProcess],
- * D9 gap 1), the screen ([EmuScreen]) and the shell ([EmuShell]). The other parts are package 32's
- * (their members throw "comes with package 32" until then), except the connectivity that a launch
- * needs ([EmuRadio.connectivity], D9 gap 2).
+ * D9 gap 1), the screen ([EmuScreen]) and the shell ([EmuShell]); package 32 the other parts: the
+ * window and the settings ([EmuWindow]), the network ([EmuRadio], D9 gap 2), location and the
+ * permission dialogs ([EmuPositions], [EmuDialog]), the job scheduler ([EmuJobs]), the
+ * notifications ([EmuNotices]), the installed app ([EmuInstalled]), what the app opened
+ * ([EmuOpened]) and the files ([EmuFiles]). [start] readies them; [finish] sets back what the
+ * scenario changed on the device, since `emulator-run.mjs` resets only part of it.
  *
  * The harness runs on the instrumentation's thread, not on the main thread, which runs by itself
  * ([EmuMainThread]). An exception of the app's code on the main thread would end the main thread's
@@ -67,18 +70,34 @@ class EmuDevice : Device {
         // The process's zone (STEPS.md 4.1), as on the JVM: nothing of the app reads it directly
         // (it reads S's zone); set so that the platform's own formats agree. The device's own zone
         // is the emulator's (emulator.sh starts it in Europe/Zurich); step 2 changes it (EmuWindow).
+        window.start()
         zoneBefore = TimeZone.getDefault()
         TimeZone.setDefault(TimeZone.getTimeZone(world.clock.deviceZone))
         process.start()
+        opened.start()
+        positions.start()
     }
 
     override fun finish() {
-        try {
-            process.end()
-        } finally {
-            zoneBefore?.let { TimeZone.setDefault(it) }
-            world = null
+        val undo = listOf<() -> Unit>(
+            { process.end() },
+            { jobs.finish() },
+            { files.finish() },
+            { positions.finish() },
+            { opened.finish() },
+            { window.finish() }
+        )
+        var first: Throwable? = null
+        for (step in undo) {
+            try {
+                step()
+            } catch (e: Throwable) {
+                if (first == null) first = e else first.addSuppressed(e)
+            }
         }
+        zoneBefore?.let { TimeZone.setDefault(it) }
+        world = null
+        first?.let { throw it }
     }
 
     /**

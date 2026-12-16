@@ -1,36 +1,566 @@
 package sunshine.emulator.device
 
+import android.Manifest
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.AlarmManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.res.Configuration
+import android.content.res.Resources
+import android.graphics.Point
+import android.hardware.display.DisplayManager
+import android.os.Build
+import android.os.LocaleList
+import android.provider.Settings
+import android.view.Display
+import android.view.accessibility.AccessibilityManager
+import android.view.accessibility.AccessibilityWindowInfo
+import androidx.test.uiautomator.UiDevice
+import java.math.BigDecimal
 import java.time.ZoneId
+import java.util.Locale
+import java.util.TimeZone
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.roundToInt
 import sunshine.harness.device.Device
-import sunshine.harness.device.NotYet
 import sunshine.harness.run.DeviceSetting
+import sunshine.harness.run.StepFailed
+import sunshine.harness.steps.DisplayDensity
 
 /**
- * The window and the display settings on the emulator (design D5.2, D6.2): `wm size`, `wm density`,
- * the rotation, `settings put`, `cmd uimode`, the locale, the split screen and free windows, the
- * time zone. Package 32 writes it; until then the window is the profile's default (STEPS.md 4.1),
- * which `emulator-run.mjs` restores before every scenario, and a `@window-…` scenario's size is set
- * by `emulator-run.mjs` from its tag before the launch (D9 gap 9).
+ * The window and the display settings on the emulator (design D5.2, D6.2; STEPS.md 4.1, 4.8), set
+ * on the platform itself by its shell commands and read back from it:
+ *
+ * - **The window's size** (step 44): `wm size` in px at the display's density, at the rotation 0
+ *   (as on the JVM a size resets the rotation); **the rotation** (step 45): the platform's fixed
+ *   user rotation (`settings put system accelerometer_rotation 0`, `user_rotation` 0 or 1), which
+ *   swaps width and height and turns the system bars; **the density** (step 210, before the
+ *   launch): `wm density`, with the size in px set again so that the size in dp stays (SPEC 0.2).
+ * - **The text size** (step 46): `settings put system font_scale`; **dark mode**: `cmd uimode
+ *   night yes|no`; **reduce motion**: the three animation scales of `Settings.Global` at 0 (1 when
+ *   off), which the platform also hands to the app's animators; **the screen reader**: touch
+ *   exploration, requested by the instrumentation's own accessibility connection (`UiAutomation`,
+ *   which is an enabled accessibility service), so that the app's `AccessibilityManager` reports
+ *   it enabled with touch exploration on, as with TalkBack; the harness's taps go to the app's
+ *   views directly and are not explored; **the 12-hour clock**: `settings put system time_12_24`
+ *   (the platform's `ACTION_TIME_CHANGED` is a protected broadcast that the shell cannot send; the
+ *   app reads the setting when it formats).
+ * - **The language** (step 49): the platform's own locale list, set as the system's settings set
+ *   it (`LocalePicker.updateLocales` with the shell's permission to change the configuration),
+ *   else, on Android 13 and newer, as the app's own language (`cmd locale set-app-locales`).
+ * - **The time zone** (step 2): the platform's zone (`AlarmManager.setTimeZone` with the shell's
+ *   permission, else `cmd alarm set-timezone`), whose change the platform broadcasts to the app;
+ *   the step waits until the broadcast has reached the process.
+ * - **Split screen** (step 252) and **free windows** (step 253): the platform's own window
+ *   management (below), which the emulator's image may not offer: then the step fails and says so.
+ *
+ * A change reaches the app as the platform delivers it (VIEW-4): to an activity in front at once,
+ * to one in the background when it returns. A step waits until the platform reports the change in
+ * the display or the application's configuration, and while the activity is visible until the
+ * activity has it too. Everything is set back at the scenario's end ([finish]), since
+ * `emulator-run.mjs` resets only the window, the density, the font scale, the rotation, dark mode
+ * and the location switch before the next scenario.
  */
-class EmuWindow(private val device: EmuDevice) : Device.Window {
-    override fun size(widthPt: Int, heightPt: Int): Unit = throw NotYet("a window of $widthPt × $heightPt pt on the emulator", "32")
+class EmuWindow(private val device: EmuDevice) :
+    Device.Window,
+    DisplayDensity {
+    private val app: Context get() = device.process.app
+    private val shell: EmuShell get() = device.shell
 
-    override fun rotate(landscape: Boolean): Unit = throw NotYet("a rotation on the emulator", "32")
+    /** The window's size in dp at the rotation 0, and the display's density, as the scenario began or a step set them. */
+    private var widthDp = 0
+    private var heightDp = 0
+    private var dpi = 0
+    private var rotated = false
 
-    override fun split(share: Double): Unit = throw NotYet("split screen", "32")
+    private var before: Before? = null
 
-    override fun free(widthPt: Int, heightPt: Int): Unit = throw NotYet("a free window", "32")
+    /** What [finish] sets back. */
+    private class Before(
+        val sizeOverride: String?,
+        val densityOverride: Int?,
+        val locales: LocaleList,
+        val zone: String,
+        val autoZone: String?,
+        val scales: Map<String, String?>,
+        val twelve: String?,
+        var localeChanged: Boolean = false,
+        var appLocaleChanged: Boolean = false,
+        var zoneChanged: Boolean = false,
+        var scalesChanged: Boolean = false,
+        var twelveChanged: Boolean = false,
+        var reader: Boolean = false,
+        var freeform: Map<String, String?>? = null
+    )
 
-    override fun textScale(percent: Double): Unit = throw NotYet("the text size on the emulator", "32")
+    /** The scenario begins: the window's state as the platform has it (emulator-run.mjs set its size from the profile or the tag). */
+    fun start() {
+        val size = shell.run("wm", "size").out
+        val density = shell.run("wm", "density").out
+        val physical = parseSize(size, "Physical size") ?: throw IllegalStateException("`wm size` gave no physical size: $size")
+        val override = parseSize(size, "Override size")
+        val physicalDpi = parseInt(density, "Physical density") ?: throw IllegalStateException("`wm density` gave no density: $density")
+        val overrideDpi = parseInt(density, "Override density")
+        dpi = overrideDpi ?: physicalDpi
+        val (w, h) = override ?: physical
+        widthDp = (w * BASE_DPI / dpi).roundToInt()
+        heightDp = (h * BASE_DPI / dpi).roundToInt()
+        rotated = false
+        before = Before(
+            sizeOverride = override?.let { "${it.first}x${it.second}" },
+            densityOverride = overrideDpi,
+            locales = Resources.getSystem().configuration.locales,
+            zone = TimeZone.getDefault().id.let { shell.run("getprop", "persist.sys.timezone").out.trim().ifEmpty { it } },
+            autoZone = Settings.Global.getString(app.contentResolver, Settings.Global.AUTO_TIME_ZONE),
+            scales = ANIMATION_SCALES.associateWith { Settings.Global.getString(app.contentResolver, it) },
+            twelve = Settings.System.getString(app.contentResolver, Settings.System.TIME_12_24)
+        )
+    }
 
-    override fun dark(on: Boolean): Unit = throw NotYet("dark mode on the emulator", "32")
+    /** The scenario has ended: what the steps changed is set back. */
+    fun finish() {
+        val b = before ?: return
+        before = null
+        val problems = ArrayList<String>()
 
-    override fun language(tag: String): Unit = throw NotYet("the language $tag on the emulator", "32")
+        fun undo(what: String, block: () -> Unit) {
+            try {
+                block()
+            } catch (e: Throwable) {
+                problems.add("$what: $e")
+            }
+        }
+        undo("the screen reader") { if (b.reader) screenReader(false) }
+        undo("the animation scales") {
+            if (b.scalesChanged) for ((name, value) in b.scales) shell.run("settings", "put", "global", name, value ?: "1")
+        }
+        undo("the clock") { if (b.twelveChanged) shell.run("settings", "put", "system", "time_12_24", b.twelve ?: "24") }
+        undo("the language") {
+            if (b.localeChanged) setSystemLocales(b.locales)
+            if (b.appLocaleChanged) shell.run("cmd", "locale", "set-app-locales", app.packageName, "--locales", "")
+        }
+        undo("the time zone") {
+            if (b.zoneChanged) {
+                setZone(b.zone)
+                b.autoZone?.let { shell.run("settings", "put", "global", Settings.Global.AUTO_TIME_ZONE, it) }
+            }
+        }
+        undo("the free windows") {
+            b.freeform?.forEach { (name, value) ->
+                if (value == null) shell.run("settings", "delete", "global", name) else shell.run("settings", "put", "global", name, value)
+            }
+        }
+        undo("the display") {
+            shell.run("settings", "put", "system", "user_rotation", "0")
+            if (b.densityOverride != null) shell.run("wm", "density", "${b.densityOverride}") else shell.run("wm", "density", "reset")
+            if (b.sizeOverride != null) shell.run("wm", "size", b.sizeOverride) else shell.run("wm", "size", "reset")
+            shell.run("settings", "put", "system", "font_scale", "1.0")
+            shell.run("cmd", "uimode", "night", "no")
+        }
+        if (problems.isNotEmpty()) android.util.Log.w(TAG, "the window's state was not set back: ${problems.joinToString("; ")}")
+    }
 
-    override fun setting(setting: DeviceSetting, on: Boolean): Unit = throw NotYet("the setting ${setting.words} on the emulator", "32")
+    override fun size(widthPt: Int, heightPt: Int) {
+        require(widthPt > 0 && heightPt > 0) { "a window of $widthPt × $heightPt pt has no area" }
+        widthDp = widthPt
+        heightDp = heightPt
+        rotated = false
+        shell.run("settings", "put", "system", "accelerometer_rotation", "0")
+        shell.run("settings", "put", "system", "user_rotation", "0")
+        applySize()
+        awaitDisplay("the window of $widthPt × $heightPt pt")
+    }
 
-    override fun zone(zone: ZoneId): Unit = throw NotYet("the device's time zone $zone on the emulator", "32")
+    override fun rotate(landscape: Boolean) {
+        rotated = !rotated
+        shell.run("settings", "put", "system", "accelerometer_rotation", "0")
+        shell.run("settings", "put", "system", "user_rotation", if (rotated) "1" else "0")
+        awaitDisplay("the rotation to ${if (landscape) "landscape" else "portrait"}")
+        awaitConfiguration("the rotation") {
+            it.orientation ==
+                if (landscape) Configuration.ORIENTATION_LANDSCAPE else Configuration.ORIENTATION_PORTRAIT
+        }
+    }
+
+    /** Step 210: the display's density, before the launch; the size in dp stays (SPEC 0.2). */
+    override fun density(dpi: Int) {
+        require(dpi > 0) { "a density of $dpi dpi" }
+        this.dpi = dpi
+        shell.run("wm", "density", "$dpi")
+        applySize()
+        awaitDisplay("the density of $dpi dpi")
+    }
+
+    override fun textScale(percent: Double) {
+        require(percent > 0) { "a text size of $percent %" }
+        val scale = BigDecimal.valueOf(percent).divide(BigDecimal(100)).stripTrailingZeros().toPlainString()
+        shell.run("settings", "put", "system", "font_scale", scale)
+        awaitConfiguration("the text size of $percent %") { abs(it.fontScale - percent / 100.0) < 0.001 }
+    }
+
+    override fun dark(on: Boolean) {
+        shell.run("cmd", "uimode", "night", if (on) "yes" else "no")
+        awaitConfiguration("dark mode ${if (on) "on" else "off"}") {
+            (it.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES) == on
+        }
+    }
+
+    override fun language(tag: String) {
+        val locale = Locale.forLanguageTag(tag)
+        require(locale.language.isNotEmpty()) { "no language $tag" }
+        val b = before ?: throw IllegalStateException("the scenario has not begun")
+        val wanted = LocaleList(locale)
+        val way =
+            try {
+                setSystemLocales(wanted)
+                b.localeChanged = true
+                null
+            } catch (e: Throwable) {
+                e
+            }
+        if (way != null) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                throw StepFailed("the device's language could not be set to $tag: $way")
+            }
+            shell.run("cmd", "locale", "set-app-locales", app.packageName, "--locales", tag)
+            b.appLocaleChanged = true
+        }
+        awaitConfiguration("the language $tag") { it.locales[0]?.toLanguageTag() == locale.toLanguageTag() }
+    }
+
+    override fun setting(setting: DeviceSetting, on: Boolean) {
+        when (setting) {
+            DeviceSetting.DARK_MODE -> dark(on)
+            DeviceSetting.REDUCE_MOTION -> reduceMotion(on)
+            DeviceSetting.SCREEN_READER -> screenReader(on)
+            DeviceSetting.TWELVE_HOUR -> twelveHour(on)
+        }
+    }
+
+    override fun zone(zone: ZoneId) {
+        val b = before ?: throw IllegalStateException("the scenario has not begun")
+        if (!b.zoneChanged) {
+            b.zoneChanged = true
+            shell.run("settings", "put", "global", Settings.Global.AUTO_TIME_ZONE, "0")
+        }
+        TimeZone.setDefault(TimeZone.getTimeZone(zone))
+        setZone(zone.id)
+    }
+
+    // --- 252, 253: split screen and free windows -------------------------------------------------
+
+    /**
+     * Step 252: the app shares the screen with the system's Settings in the platform's split screen
+     * (Android 12L and newer: the window manager shell's `moveToSideStage`), at the side that
+     * holds the bottom in portrait and the right in landscape; then the divider is dragged so that
+     * the app has about [share] of the screen, and the platform snaps it to its nearest target.
+     */
+    override fun split(share: Double) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S_V2) {
+            throw StepFailed(
+                "split screen by the platform's window manager shell needs Android 12L and newer; this device runs API ${Build.VERSION.SDK_INT}"
+            )
+        }
+        val process = device.process
+        val activity = process.activity ?: throw StepFailed("the app has no activity to show in split screen: launch it first")
+        val task = activity.taskId
+        // The other app: the system's Settings, in front, then the app again on top of it.
+        shell.run("am", "start", "-W", "-a", Settings.ACTION_SETTINGS)
+        process.toForeground()
+        val out = shell.run("dumpsys", "activity", "service", "SystemUIService", "WMShell", "moveToSideStage", "$task", "1")
+        device.watch("the split screen") {
+            val until = System.nanoTime() + SETTLE_MS * 1_000_000
+            while (!inSplit() && System.nanoTime() - until < 0) Thread.sleep(POLL_MS)
+        }
+        if (!inSplit()) {
+            throw StepFailed(
+                "the platform did not show the app in split screen (`WMShell moveToSideStage $task 1` answered `${out.toString().trim()}`)"
+            )
+        }
+        dragDivider(share)
+    }
+
+    /**
+     * Step 253: a free window of that size in dp (the platform's freeform windowing mode, which the
+     * image must support: `enable_freeform_support` and resizable activities are switched on for
+     * the scenario), started with the launcher's intent in that mode and resized by `am task resize`.
+     */
+    override fun free(widthPt: Int, heightPt: Int) {
+        val b = before ?: throw IllegalStateException("the scenario has not begun")
+        if (b.freeform == null) {
+            val names = listOf("enable_freeform_support", "force_resizable_activities")
+            b.freeform = names.associateWith { Settings.Global.getString(app.contentResolver, it) }
+            for (name in names) shell.run("settings", "put", "global", name, "1")
+        }
+        val process = device.process
+        val activity = process.activity ?: throw StepFailed("the app has no activity to show in a free window: launch it first")
+        val task = activity.taskId
+        val component = "${app.packageName}/${activity.javaClass.name}"
+        val started = shell.run("am", "start", "--windowingMode", "$WINDOWING_MODE_FREEFORM", "-n", component)
+        val w = ceil(widthPt * dpi / BASE_DPI).toInt()
+        val h = ceil(heightPt * dpi / BASE_DPI).toInt()
+        val left = 0
+        val top = statusBarPx()
+        val resized = shell.run("am", "task", "resize", "$task", "$left", "$top", "${left + w}", "${top + h}")
+        awaitConfiguration("the free window of $widthPt × $heightPt pt", soft = true) {
+            abs(it.screenWidthDp - widthPt) <= 1 && abs(it.screenHeightDp - heightPt) <= 1
+        }
+        val c = device.main.run { process.activity?.resources?.configuration }
+        if (c == null || abs(c.screenWidthDp - widthPt) > 1 || abs(c.screenHeightDp - heightPt) > 1) {
+            throw StepFailed(
+                "the platform did not give the app a free window of $widthPt × $heightPt pt: its window is " +
+                    "${c?.screenWidthDp} × ${c?.screenHeightDp} dp " +
+                    "(`am start --windowingMode 5` answered `${started.toString().trim()}`, " +
+                    "`am task resize` answered `${resized.toString().trim()}`; the image needs freeform windows)"
+            )
+        }
+    }
 
     /** The device this part belongs to. */
     val owner: EmuDevice get() = device
+
+    // --- helpers ---------------------------------------------------------------------------------
+
+    private fun applySize() {
+        val w = ceil(widthDp * dpi / BASE_DPI).toInt()
+        val h = ceil(heightDp * dpi / BASE_DPI).toInt()
+        shell.run("wm", "size", "${w}x$h")
+    }
+
+    /** The display's size in px and its density, as the platform reports them now. */
+    @Suppress("DEPRECATION")
+    private fun display(): Triple<Int, Int, Int> {
+        val d = app.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
+        val p = Point().also { d.getRealSize(it) }
+        val m = android.util.DisplayMetrics().also { d.getRealMetrics(it) }
+        return Triple(p.x, p.y, m.densityDpi)
+    }
+
+    /** Waits until the display has the size and density of the state; fails when it does not within the limit. */
+    private fun awaitDisplay(what: String) {
+        val w = ceil(widthDp * dpi / BASE_DPI).toInt()
+        val h = ceil(heightDp * dpi / BASE_DPI).toInt()
+        val (ew, eh) = if (rotated) h to w else w to h
+        var last = display()
+        device.watch(what) {
+            val until = System.nanoTime() + SETTLE_MS * 1_000_000
+            while (System.nanoTime() - until < 0) {
+                last = display()
+                if (last.first == ew && last.second == eh && last.third == dpi) break
+                Thread.sleep(POLL_MS)
+            }
+        }
+        if (last.first != ew || last.second != eh || last.third != dpi) {
+            throw StepFailed(
+                "the platform did not take $what: the display is ${last.first} × ${last.second} px at ${last.third} dpi, " +
+                    "expected $ew × $eh px at $dpi dpi"
+            )
+        }
+        awaitConfiguration(what, soft = true) { it.densityDpi == dpi && (it.screenWidthDp > it.screenHeightDp) == (ew > eh) }
+    }
+
+    /**
+     * Waits until the application's configuration, and while the app's activity is visible the
+     * activity's, satisfy [holds]; then the main thread has handled what the change posted. With
+     * [soft] it gives up quietly after the limit (the step that reads it says what differs).
+     */
+    private fun awaitConfiguration(what: String, soft: Boolean = false, holds: (Configuration) -> Boolean) {
+        var ok = false
+        device.watch(what) {
+            val until = System.nanoTime() + SETTLE_MS * 1_000_000
+            while (System.nanoTime() - until < 0) {
+                ok = device.main.run {
+                    val process = device.process
+                    val activity = process.activity
+                    holds(app.resources.configuration) && (activity == null || !process.visible || holds(activity.resources.configuration))
+                }
+                if (ok) break
+                Thread.sleep(POLL_MS)
+            }
+            device.main.drain()
+        }
+        if (!ok && !soft) {
+            val c = device.main.run { (device.process.activity?.resources ?: app.resources).configuration }
+            throw StepFailed("the platform did not take $what within ${SETTLE_MS / 1000} s of real time: the app's configuration is $c")
+        }
+    }
+
+    private fun reduceMotion(on: Boolean) {
+        before?.scalesChanged = true
+        val value = if (on) "0" else "1"
+        for (name in ANIMATION_SCALES) shell.run("settings", "put", "global", name, value)
+        device.watch("the animation scales") {
+            while (ANIMATION_SCALES.any { Settings.Global.getFloat(app.contentResolver, it, 1f) != value.toFloat() }) Thread.sleep(POLL_MS)
+        }
+    }
+
+    private fun screenReader(on: Boolean) {
+        val automation = device.instrumentation.uiAutomation
+        val info = automation.serviceInfo ?: throw StepFailed("the instrumentation's accessibility connection gives no service info")
+        info.flags =
+            if (on) {
+                info.flags or AccessibilityServiceInfo.FLAG_REQUEST_TOUCH_EXPLORATION_MODE
+            } else {
+                info.flags and AccessibilityServiceInfo.FLAG_REQUEST_TOUCH_EXPLORATION_MODE.inv()
+            }
+        automation.serviceInfo = info
+        before?.reader = on
+        val manager = app.getSystemService(AccessibilityManager::class.java)
+        var reported = false
+        device.watch("the screen reader") {
+            val until = System.nanoTime() + SETTLE_MS * 1_000_000
+            while (System.nanoTime() - until < 0) {
+                reported = manager.isEnabled && manager.isTouchExplorationEnabled
+                if (reported == on) break
+                Thread.sleep(POLL_MS)
+            }
+        }
+        if (reported != on) {
+            throw StepFailed(
+                "the platform did not switch the screen reader ${if (on) "on" else "off"}: the accessibility manager reports " +
+                    "enabled=${manager.isEnabled}, touch exploration=${manager.isTouchExplorationEnabled}"
+            )
+        }
+    }
+
+    private fun twelveHour(on: Boolean) {
+        before?.twelveChanged = true
+        val value = if (on) "12" else "24"
+        shell.run("settings", "put", "system", "time_12_24", value)
+        device.watch("the clock's setting") {
+            while (Settings.System.getString(app.contentResolver, Settings.System.TIME_12_24) != value) Thread.sleep(POLL_MS)
+        }
+    }
+
+    /** The platform's locale list, as the system's settings set it (hidden `LocalePicker.updateLocales`, with the shell's permission). */
+    private fun setSystemLocales(locales: LocaleList) {
+        val automation = device.instrumentation.uiAutomation
+        automation.adoptShellPermissionIdentity(Manifest.permission.CHANGE_CONFIGURATION)
+        try {
+            val picker = Class.forName("com.android.internal.app.LocalePicker")
+            picker.getMethod("updateLocales", LocaleList::class.java).invoke(null, locales)
+        } catch (e: java.lang.reflect.InvocationTargetException) {
+            throw e.cause ?: e
+        } finally {
+            automation.dropShellPermissionIdentity()
+        }
+    }
+
+    /** The platform's time zone, with the shell's permission; waits until its broadcast has reached the process. */
+    private fun setZone(id: String) {
+        val current = shell.run("getprop", "persist.sys.timezone").out.trim()
+        if (current == id) return
+        val heard = CountDownLatch(1)
+        val receiver =
+            object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    if (intent.getStringExtra(EXTRA_TIME_ZONE) == id) heard.countDown()
+                }
+            }
+        app.registerReceiver(receiver, IntentFilter(Intent.ACTION_TIMEZONE_CHANGED), Context.RECEIVER_NOT_EXPORTED)
+        try {
+            val automation = device.instrumentation.uiAutomation
+            val direct =
+                try {
+                    automation.adoptShellPermissionIdentity(Manifest.permission.SET_TIME_ZONE)
+                    app.getSystemService(AlarmManager::class.java).setTimeZone(id)
+                    null
+                } catch (e: Throwable) {
+                    e
+                } finally {
+                    automation.dropShellPermissionIdentity()
+                }
+            if (direct != null) {
+                val out = shell.run("cmd", "alarm", "set-timezone", id)
+                if (shell.run("getprop", "persist.sys.timezone").out.trim() != id) {
+                    throw StepFailed(
+                        "the device's time zone could not be set to $id: $direct; `cmd alarm set-timezone` answered `${out.toString().trim()}`"
+                    )
+                }
+            }
+            if (!heard.await(SETTLE_MS, TimeUnit.MILLISECONDS)) {
+                throw StepFailed("the platform did not broadcast the time zone $id to the app within ${SETTLE_MS / 1000} s of real time")
+            }
+            // The app's receivers, registered before this one, have had theirs; the main thread runs what they posted.
+            device.main.run { Unit }
+            device.main.drain()
+        } finally {
+            app.unregisterReceiver(receiver)
+        }
+    }
+
+    /** True while the app's activity is in a split screen: the platform shows a divider window. */
+    private fun inSplit(): Boolean = device.instrumentation.uiAutomation.windows.any {
+        it.type ==
+            AccessibilityWindowInfo.TYPE_SPLIT_SCREEN_DIVIDER
+    }
+
+    /** Drags the split screen's divider so that the app (at the bottom or the right) has about [share] of the screen. */
+    private fun dragDivider(share: Double) {
+        val divider =
+            device.instrumentation.uiAutomation.windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_SPLIT_SCREEN_DIVIDER }
+                ?: throw StepFailed("the split screen shows no divider to drag")
+        val bounds = android.graphics.Rect().also { divider.getBoundsInScreen(it) }
+        val (sw, sh, _) = display()
+        val landscape = sw > sh
+        val ui = UiDevice.getInstance(device.instrumentation)
+        if (landscape) {
+            val x = (sw * (1 - share)).roundToInt()
+            ui.drag(bounds.centerX(), bounds.centerY(), x, bounds.centerY(), DRAG_STEPS)
+        } else {
+            val y = (sh * (1 - share)).roundToInt()
+            ui.drag(bounds.centerX(), bounds.centerY(), bounds.centerX(), y, DRAG_STEPS)
+        }
+        awaitConfiguration("the split screen's divider", soft = true) { true }
+        Thread.sleep(SNAP_MS)
+        device.main.drain()
+        // The platform snaps the divider to its own targets (the size that it gives the app): the
+        // app's part of the screen is about the share, else the drag missed.
+        val window = device.main.run { device.process.activity?.windowManager?.currentWindowMetrics?.bounds }
+            ?: throw StepFailed("the app has no window in split screen after the divider's drag")
+        val part = if (landscape) window.width().toDouble() / sw else window.height().toDouble() / sh
+        if (abs(part - share) > SPLIT_SLACK) {
+            throw StepFailed(
+                "the platform gave the app ${"%.2f".format(part)} of the screen in split screen (window $window on a display of " +
+                    "${sw}x$sh px), expected about ${"%.2f".format(share)}"
+            )
+        }
+    }
+
+    private fun statusBarPx(): Int = ceil(STATUS_BAR_DP * dpi / BASE_DPI).toInt()
+
+    private fun parseSize(text: String, label: String): Pair<Int, Int>? {
+        val m = Regex("$label: (\\d+)x(\\d+)").find(text) ?: return null
+        return m.groupValues[1].toInt() to m.groupValues[2].toInt()
+    }
+
+    private fun parseInt(text: String, label: String): Int? = Regex("$label: (\\d+)").find(text)?.groupValues?.get(1)?.toInt()
+
+    companion object {
+        private const val TAG = "EmuWindow"
+        private const val BASE_DPI = 160.0
+        private const val STATUS_BAR_DP = 24
+        private const val SETTLE_MS = 10_000L
+        private const val POLL_MS = 20L
+        private const val SNAP_MS = 1_000L
+        private const val DRAG_STEPS = 40
+
+        /** How far the app's part of the screen in split screen may lie from the share (the divider's width, the snap). */
+        private const val SPLIT_SLACK = 0.12
+        private const val EXTRA_TIME_ZONE = "time-zone"
+
+        /** `WindowConfiguration.WINDOWING_MODE_FREEFORM`. */
+        private const val WINDOWING_MODE_FREEFORM = 5
+
+        private val ANIMATION_SCALES = listOf(
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            Settings.Global.TRANSITION_ANIMATION_SCALE,
+            Settings.Global.WINDOW_ANIMATION_SCALE
+        )
+    }
 }
