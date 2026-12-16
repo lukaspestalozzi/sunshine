@@ -212,6 +212,9 @@ class StubApp(private val world: World, private val context: Context, stageName:
 
             a.has("repeat") -> repeat(p, a.long("repeat"))
 
+            // Location and storage (package 07): StubDevice.kt.
+            StubDevice.act(this, a, p, context) -> Unit
+
             else -> throw IllegalArgumentException("the stub has no action ${a.keys()}")
         }
     }

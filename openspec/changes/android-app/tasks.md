@@ -33,7 +33,7 @@ at once, start 33 and 05 to 13 first.
 
 - [x] 3.1 Package 05 `steps-network`: steps of 6.2 and 6.13, the servers' rules, the HTTP cache model, the request log, connectivity. Verify: its brief's checks.
 - [x] 3.2 Package 06 `steps-terrain-cases`: steps of 6.3 and 6.17, synthetic and pinned terrain as tiles, the WebP writer, horizon profiles, the stated sun. Verify: its brief's checks.
-- [ ] 3.3 Package 07 `steps-location-storage`: steps of 6.4 (but 30), 6.5 and the JVM steps of 6.14, the location and permission models, stored data, storage faults. Verify: its brief's checks.
+- [x] 3.3 Package 07 `steps-location-storage`: steps of 6.4 (but 30), 6.5 and the JVM steps of 6.14, the location and permission models, stored data, storage faults. Verify: its brief's checks.
 - [ ] 3.4 Package 08 `steps-device`: step 2 and the JVM steps of 6.6 apart from 51, 52, 54: window, rotation, settings, background, process end, update. Verify: its brief's checks.
 - [ ] 3.5 Package 09 `steps-gestures`: steps of 6.7 and 6.8. Verify: its brief's checks.
 - [ ] 3.6 Package 10 `steps-controls`: steps of 6.9 apart from 79. Verify: its brief's checks.
