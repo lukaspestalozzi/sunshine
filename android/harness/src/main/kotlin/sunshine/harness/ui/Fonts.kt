@@ -52,7 +52,12 @@ import sunshine.harness.stub.StubLayout
  * text's layout box: there each pixel's coverage is its place between the background and the
  * foreground that step 136 reads. The two inks agree when the weighted overlap
  * Σ min / Σ max of the coverages, at the best shift of up to [SHIFT_PX] px, is at least
- * [MIN_MATCH]; the same letters in another typeface differ in their shapes and advances.
+ * [MIN_MATCH]; the same letters in another typeface differ in their shapes and advances. A text
+ * that lies partly outside the visible part of its scrolling element or of the window (step 100:
+ * it is still shown; step 132 lets a scrolling element hide part of a text) is compared over its
+ * visible part only, on the screen and in the rendering alike: what is not drawn cannot be
+ * compared, and counting the rendering's ink there would fail a text for where it lies, not for
+ * its typeface.
  *
  * **Step 232** reads the cmaps of the family's bundled files: every code point of the text must be
  * mapped to a glyph by one of them.
@@ -173,7 +178,11 @@ class Fonts(private val run: ScenarioRun) {
         val origin = textOrigin(node)
         val w = layout.size.width
         val h = layout.size.height
-        val box = Pixels(run).onScreen(androidx.compose.ui.geometry.Rect(origin.x, origin.y, origin.x + w, origin.y + h), shot)
+        val laidOut = androidx.compose.ui.geometry.Rect(origin.x, origin.y, origin.x + w, origin.y + h)
+        val visible = laidOut.intersect(node.visiblePx)
+        // Partly scrolled out or outside the window: only the visible part is compared (see the class).
+        val partly = visible.width < laidOut.width - 0.5f || visible.height < laidOut.height - 0.5f
+        val box = Pixels(run).onScreen(if (partly) visible else laidOut, shot)
             ?: throw StepFailed("the text \"${short(layout)}\" shows no pixel on the screen")
         val ink = Ink.read(shot.pixels(box))
         val fg =
@@ -189,7 +198,7 @@ class Fonts(private val run: ScenarioRun) {
         var best = 0.0
         for (dy in -SHIFT_PX..SHIFT_PX) {
             for (dx in -SHIFT_PX..SHIFT_PX) {
-                best = max(best, overlap(actual, box, expected, ox + dx, oy + dy))
+                best = max(best, overlap(actual, box, expected, ox + dx, oy + dy, within = partly))
             }
         }
         return best
@@ -294,13 +303,13 @@ class Fonts(private val run: ScenarioRun) {
         /**
          * Σ min / Σ max of two coverages: [actual] over the screen's [box], [expected] with its
          * pixel (0, 0) at the screen's (ox, oy); pixels outside either count as 0. 0 when neither
-         * has ink.
+         * has ink. [within]: only the pixels of [box] count (the visible part of a text).
          */
-        fun overlap(actual: Coverage, box: IntBox, expected: Coverage, ox: Int, oy: Int): Double {
-            val left = min(box.left, ox)
-            val top = min(box.top, oy)
-            val right = max(box.right, ox + expected.width)
-            val bottom = max(box.bottom, oy + expected.height)
+        fun overlap(actual: Coverage, box: IntBox, expected: Coverage, ox: Int, oy: Int, within: Boolean = false): Double {
+            val left = if (within) box.left else min(box.left, ox)
+            val top = if (within) box.top else min(box.top, oy)
+            val right = if (within) box.right else max(box.right, ox + expected.width)
+            val bottom = if (within) box.bottom else max(box.bottom, oy + expected.height)
             var lo = 0.0
             var hi = 0.0
             for (y in top until bottom) {

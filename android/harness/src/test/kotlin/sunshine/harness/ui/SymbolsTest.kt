@@ -113,6 +113,20 @@ class SymbolsTest {
     }
 
     @Test
+    fun aTextCutOffAtItsScrollingElementIsComparedOverItsVisiblePart() {
+        // A text laid out 4 × 4 px, all ink; only its top half is shown (rows 0 and 1).
+        val expected = Fonts.Coverage(4, 4, FloatArray(16) { 1f })
+        val visible = IntBox(10, 20, 14, 22)
+        val shown = Fonts.Coverage(4, 2, FloatArray(8) { 1f })
+        // Counted over the whole rendering, the hidden half counts against the text.
+        assertEquals(0.5, Fonts.overlap(shown, visible, expected, 10, 20), 1e-9)
+        // Over the visible part, the shown half agrees whole.
+        assertEquals(1.0, Fonts.overlap(shown, visible, expected, 10, 20, within = true), 1e-9)
+        // Shifted, the rendering's ink still counts only where it meets the visible part.
+        assertEquals(0.75, Fonts.overlap(shown, visible, expected, 11, 20, within = true), 1e-9)
+    }
+
+    @Test
     fun aCoverageIsThePlaceOfEachPixelBetweenBackgroundAndForeground() {
         val shot = Shot(3, 1, intArrayOf(0xFFFFFFFF.toInt(), 0xFF808080.toInt(), 0xFF000000.toInt()))
         val c = Fonts.coverage(shot, IntBox(0, 0, 3, 1), 0xFFFFFF, 0x000000)
