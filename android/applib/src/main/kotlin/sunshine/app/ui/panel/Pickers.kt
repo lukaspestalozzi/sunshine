@@ -1,6 +1,7 @@
 package sunshine.app.ui.panel
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -21,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -99,19 +101,76 @@ fun TimeDialog(graph: AppGraph, modifier: Modifier = Modifier) {
     val selected = Instant.ofEpochMilli(graph.selection.instant.value).atZone(graph.selection.day.value.zone)
     val state = rememberTimePickerState(initialHour = selected.hour, initialMinute = selected.minute, is24Hour = true)
     var dial by rememberSaveable { mutableStateOf(true) }
+    // The three buttons are one slot of Material's dialog, whose own row of buttons does not wrap:
+    // at large font scales `OK` was pushed out of the dialog (LOOK-5, ANDROID-3: every font scale).
     TimePickerDialog(
         onDismissRequest = { graph.router.closeDialog() },
-        confirmButton = { TimeDialogOk(graph, state) },
+        confirmButton = {},
         title = { Text("Select time") },
         modifier = modifier.semantics { testTagsAsResourceId = true }.testTag(TestIds.TIME_DIALOG),
         modeToggleButton = {
-            TextButton(onClick = { dial = !dial }) { Text(if (dial) "Keyboard" else "Dial") }
-        },
-        dismissButton = { TimeDialogCancel(graph) }
+            DialogButtonRows(
+                start = { TextButton(onClick = { dial = !dial }) { Text(if (dial) "Keyboard" else "Dial") } },
+                dismiss = { TimeDialogCancel(graph) },
+                confirm = { TimeDialogOk(graph, state) }
+            )
+        }
     ) {
         if (dial) TimePicker(state) else TimeInput(state)
     }
 }
+
+/**
+ * A dialog's buttons that wrap (LOOK-5: every font scale): [start] at the start, [dismiss] and
+ * [confirm] at the end, on one line where the three fit; else [start] on a line of its own above
+ * the other two; else each on a line of its own, the last two at the end. `OK` stays last, at the
+ * end, and is never pushed out of the dialog.
+ */
+@Composable
+fun DialogButtonRows(
+    start: @Composable () -> Unit,
+    dismiss: @Composable () -> Unit,
+    confirm: @Composable () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Layout(content = { start(); dismiss(); confirm() }, modifier = modifier.fillMaxWidth()) { measurables, constraints ->
+        val gap = BUTTON_GAP.roundToPx()
+        val placeables = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else placeables.sumOf { it.width } + 2 * gap
+        val lines = buttonLines(placeables.map { it.width }, width, gap)
+        val heights = lines.map { line -> line.maxOf { placeables[it].height } }
+        layout(width, heights.sum().coerceIn(constraints.minHeight, constraints.maxHeight)) {
+            var y = 0
+            for ((k, line) in lines.withIndex()) {
+                // The end of the line holds the dismiss and confirm buttons; the start button keeps the start.
+                var x = width
+                for (i in line.reversed()) {
+                    val p = placeables[i]
+                    val left = if (i == 0) 0 else x - p.width
+                    p.place(left, y + (heights[k] - p.height) / 2)
+                    x = left - gap
+                }
+                y += heights[k]
+            }
+        }
+    }
+}
+
+/**
+ * The lines of [DialogButtonRows] for buttons [widths] wide (start, dismiss, confirm) in [width]
+ * with [gap] between neighbours: each line the buttons' indices, in order.
+ */
+fun buttonLines(widths: List<Int>, width: Int, gap: Int): List<List<Int>> {
+    val (s, d, c) = widths
+    return when {
+        s + gap + d + gap + c <= width -> listOf(listOf(0, 1, 2))
+        d + gap + c <= width -> listOf(listOf(0), listOf(1, 2))
+        else -> listOf(listOf(0), listOf(1), listOf(2))
+    }
+}
+
+/** The room between two buttons of a dialog. */
+private val BUTTON_GAP = 8.dp
 
 /** The clock dialog's `OK`: the picked wall-clock time on the selected date (INFO-4, CLOCK-2). */
 @OptIn(ExperimentalMaterial3Api::class)
