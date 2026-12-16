@@ -79,8 +79,8 @@ fun MapChrome(graph: AppGraph, modifier: Modifier = Modifier, insets: WindowInse
                         AttributionButton(graph, onOpen = { attribution.open(graph.platform.clock.nowMs(), graph.camera.gestures.value) })
                     }
                 },
-                // The short notices of the location button (POS-2, POS-3) are package 28's.
-                {}
+                // The short notices of the location button (POS-2, POS-3).
+                { if (graph.location.notice.value != null) Slot { LocationNotice(graph) } }
             ),
         modifier = modifier.fillMaxSize().consumeWindowInsets(insets),
         measurePolicy = policy
