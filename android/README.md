@@ -32,7 +32,9 @@ lock files again with `node android/scripts/run.mjs locks` and commit them.
 ## Build
 
 ```
-node android/scripts/run.mjs build
+node android/scripts/run.mjs build         # apks and lint in one Gradle run
+node android/scripts/run.mjs apks          # both APKs and the APK's checks (CI: android-build)
+node android/scripts/run.mjs lint          # Android Lint, Licensee, the notices (CI: android-lint)
 ```
 
 Builds the APK `android/app/build/outputs/apk/release/app-release.apk` (the release build type,
@@ -43,7 +45,7 @@ BSD-3-Clause), checks that `applib/src/main/assets/licences.json` matches the li
 checks the APK with `android/scripts/apk.mjs`: the application id `com.sunshine.app`, the name,
 the version, Android 10 and newer, the permissions of ANDROID-2 and nothing else, no class of the
 harness. After a change of a library, `node android/scripts/run.mjs licences` writes the notices
-again.
+again. CI runs the two halves in two jobs (design D7): the emulator's jobs wait only for the APKs.
 
 CI's job `android-build` uploads the APK of each push as the artifact
 `sunshine-android-<version>.apk` (DX-6). Each CI run signs it with its runner's own debug key, so
@@ -105,8 +107,8 @@ without a device. `run.mjs emulator` passes its options to `emulator-run.mjs`.
   Google Play services). A scenario runs on the profile whose device tags are exactly its own
   (`@android-10`, `@no-play-services`, …), on `default` without one; a `@window-<w>x<h>` scenario
   gets that size by `wm size` at the profile's density. The file also holds the number of
-  shards of `android-emulator` (10), the real limit of a scenario (300 s) and of the cases (900 s),
-  the seconds that size the self-test's parts (`selftest`: 8 s a scenario, at most 600 s of
+  shards of `android-emulator` (13), the real limit of a scenario (300 s) and of the cases (900 s),
+  the seconds that size the self-test's parts (`selftest`: 5 s a scenario, at most 900 s of
   scenarios a part), and the images' and the emulator's revisions: null until the first CI run
   prints them as notices; a pinned revision that differs fails `emulator.sh`.
 - **A run**: the scenarios are compiled (`features.mjs`; `--compiled` takes `build/` as it is),
@@ -138,7 +140,8 @@ without a device. `run.mjs emulator` passes its options to `emulator-run.mjs`.
   record. The self-test's runs push the tiles of the sets and the case folders (with their `dem`
   sets' tiles) that its scenarios name (steps 22 and 199).
 - **Parts** (`reports/`): `shard-<n>.json`, `timing.json`, `device-<profile>.json` (CI writes the
-  four other profiles into `shard-11.json` with `--part shard-11 --append`), `targeted.json` (a
+  four other profiles into `shard-<shards + 1>.json`, today `shard-14.json`, with `--part
+  shard-14 --append`), `targeted.json` (a
   selection), `emulator.json` (a whole profile without a shard), `emulator-selftest.json` (the
   whole self-test, or the union of its parts `emulator-selftest-<n>.json`; never in the report),
   `device-cases.json` (checked with `report-check.mjs --only cases`, not part of the report).
@@ -147,7 +150,8 @@ without a device. `run.mjs emulator` passes its options to `emulator-run.mjs`.
   `logcat.txt` and `instrumentation.txt`, and a screenshot by `screencap` when the process died
   (in the self-test, for each scenario that is not as expected);
   `reports/emulator/<part>.log` (every instrumentation's output), `<part>.timings.json` (each
-  scenario's real time, for the shards' weights) and `emulator-<profile>.log` (the emulator's
+  scenario's real time, for the shards' weights: `node android/scripts/weights.mjs <round>…`
+  writes `harness/weights.json` again from the downloaded artifacts of CI runs) and `emulator-<profile>.log` (the emulator's
   output). CI uploads them as `android-emulator-*` artifacts, also when tests fail.
 - **The device's side** (`app/src/androidTest/`): `HarnessRunner` (the instrumentation's runner:
   the harness's application, the arguments as system properties, the statuses),
@@ -183,8 +187,8 @@ without a device. `run.mjs emulator` passes its options to `emulator-run.mjs`.
 | `harness/src/main/kotlin/sunshine/harness/steps/` | The step definitions, one file per package: `<Name>.kt` declares `fun <name>Steps(r: Registry)`, which registers its steps by number; the registry finds the files by name. |
 | `harness/src/main/kotlin/sunshine/harness/report/` | The report writer (QA-3): one part per run, and the artifacts of a failed scenario. |
 | `harness/src/main/kotlin/sunshine/harness/stub/`, `harness/src/main/assets/selftest/` | The self-test's stub (an activity with every test id, driven by a stage in `selftest/stages/`) and its scenarios. |
-| `harness/weights.json` | The measured seconds per scenario by which `shards.mjs` balances the shards; empty until measured. |
+| `harness/weights.json` | The measured milliseconds per scenario on the emulator (`scripts/weights.mjs`, from CI's rounds) by which `shards.mjs` balances the shards of the emulator and of the JVM. |
 | `app/src/androidTest/kotlin/sunshine/emulator/` | The emulator's runner and its device (design D6.3, [The emulator](#the-emulator)). |
 | `app/src/test/kotlin/sunshine/jvm/` | The JVM's suites (`suites/`: `SelfTest`, `Scenarios`, `Timing`, one test per scenario) and its device (`device/`). |
-| `scripts/` | Node, no dependencies: `run.mjs` (every command), `check-boundaries.mjs` (design D5.6), `apk.mjs` (the APK's checks), `features.mjs` (the scenarios compiled into `build/scenarios.json` and `build/selftest.json` before every suite), `shards.mjs` (the shards), `verify-jvm-report.mjs` (the JVM's parts), `emulator.sh`, `emulator-run.mjs` and `emulator-images.json` (the emulator), their tests under `scripts/test/` (`node --test android/scripts/`; the emulator's against a fake `adb` and SDK, `test/fixtures/`). |
+| `scripts/` | Node, no dependencies: `run.mjs` (every command), `check-boundaries.mjs` (design D5.6), `apk.mjs` (the APK's checks), `features.mjs` (the scenarios compiled into `build/scenarios.json` and `build/selftest.json` before every suite), `shards.mjs` (the shards), `weights.mjs` (the shards' weights from measured runs), `verify-jvm-report.mjs` (the JVM's parts), `emulator.sh`, `emulator-run.mjs` and `emulator-images.json` (the emulator), their tests under `scripts/test/` (`node --test android/scripts/`; the emulator's against a fake `adb` and SDK, `test/fixtures/`). |
 | `build/`, `*/build/`, `reports/` | What builds and test runs write; not in Git. |

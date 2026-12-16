@@ -325,12 +325,13 @@ jobs:
           path: android/*/build/reports/tests/
           if-no-files-found: ignore
 
-  # The Android app's build (design D7, DX-6): the APK and the test APK, Android Lint, Licensee
-  # and the notices, then the APK's checks (identity, version, the permissions of ANDROID-2). The
-  # APK is a debug-signed build of the release type (ANDROID-1); each runner signs with its own
-  # debug key.
+  # The Android app's APKs (design D7, DX-6): the APK and the test APK, then the APK's checks
+  # (identity, version, the permissions of ANDROID-2). The APK is a debug-signed build of the
+  # release type (ANDROID-1); each runner signs with its own debug key. The emulator's jobs wait
+  # for this job alone, so Android Lint and Licensee run beside it in `android-lint` (DX-3:
+  # together they took 8 min of the critical path, the APKs alone take about 4.5).
   android-build:
-    name: "Android: APKs, lint, licences"
+    name: "Android: APKs"
     if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -350,8 +351,8 @@ jobs:
           cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/claude/android-generation' }}
       - name: Check the toolchain and fetch the pinned dependencies
         run: node android/scripts/run.mjs setup
-      - name: Build both APKs, run Android Lint and Licensee, check the APK
-        run: node android/scripts/run.mjs build
+      - name: Build both APKs and check the APK
+        run: node android/scripts/run.mjs apks
       - name: Name the APK by its version
         id: apk
         run: |
@@ -372,6 +373,32 @@ jobs:
           name: sunshine-android-test-apk
           path: android/app/build/outputs/apk/androidTest/release/app-release-androidTest.apk
           if-no-files-found: error
+
+  # The rest of the app's build (design D7, D8 14): Android Lint and Licensee, and the notices
+  # checked against Licensee's report, on every push; `run.mjs build` locally is `apks` and this.
+  android-lint:
+    name: "Android: lint, licences"
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up the pinned tools
+        uses: ./.github/actions/setup-tools
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Set up Gradle and its cache
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/claude/android-generation' }}
+      - name: Check the toolchain and fetch the pinned dependencies
+        run: node android/scripts/run.mjs setup
+      - name: Run Android Lint and Licensee, check the notices
+        run: node android/scripts/run.mjs lint
       - name: Upload the reports of Android Lint and Licensee
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -490,7 +517,9 @@ jobs:
   # The Android test report's runs on the emulator (design D6.3, D7, docs/test-report.md 6.5), for
   # pull requests and `main` (DX-4). The plan reads android/scripts/emulator-images.json, the one
   # place for the number of shards and for the seconds that size the self-test's parts, and fails
-  # when a scenario would run in no job or in two.
+  # when a scenario would run in no job or in two. GitHub runs at most 20 jobs of a run at once
+  # (Free plan): the shards and the parts are sized so that the run, these jobs with the others,
+  # ends soonest within that limit (D7, changed for DX-3); a job beyond it waits for a runner.
   android-emulator-plan:
     name: "Android: plan of the emulator's jobs"
     if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
@@ -512,10 +541,10 @@ jobs:
         id: plan
         run: node android/scripts/emulator-run.mjs --plan >> "$GITHUB_OUTPUT"
 
-  # The scenarios of the profile `default` in shards (D7: at most 15 min each), every scenario in
-  # an instrumentation of its own on the APKs of `android-build`. The self-test of the harness runs
-  # in jobs of its own (`android-emulator-selftest`). Each shard uploads its part, and for a
-  # failure the artifacts (screenshot, tree, request log, the app's log, logcat, the
+  # The scenarios of the profile `default` in shards (D7: about 12 min of scenarios each), every
+  # scenario in an instrumentation of its own on the APKs of `android-build`. The self-test of the
+  # harness runs in jobs of its own (`android-emulator-selftest`). Each shard uploads its part,
+  # and for a failure the artifacts (screenshot, tree, request log, the app's log, logcat, the
   # instrumentation's output) and the emulator's log, also when scenarios fail (DX-5). KVM comes
   # from a udev rule; the system image is cached by its pinned revision.
   android-emulator:
@@ -602,8 +631,8 @@ jobs:
           if-no-files-found: ignore
 
   # The self-test of the harness on the emulator (design D6.2, D7, GEN-13), in parts that run in
-  # parallel: the plan sizes them from the self-test's seconds so that each job stays within D7's
-  # 15 min (in round 1 the whole self-test did not fit one job). Each part runs its scenarios, each
+  # parallel: the plan sizes them from the self-test's seconds (D7: about 13 min of scenarios a
+  # part; in round 1 the whole self-test did not fit one job). Each part runs its scenarios, each
   # judged by its @fails-at tag, and the checks after the suite over them on the device; it uploads
   # its part and its record for the union below, and the artifacts of the scenarios that are not as
   # expected with the logs (DX-5), also when the part fails.
@@ -720,10 +749,13 @@ jobs:
 
   # The scenarios of the other profiles (D6.3: Android 10, 12 and 13, no Google Play services),
   # one emulator after another, into one part named after the shards (`shard-<count + 1>`).
+  # It waits also for `android-lint` (DX-3): the shards and the self-test's parts, which take
+  # longest, get the free runners first; it runs also when the lint fails, and not when the APKs
+  # or the plan failed.
   android-devices:
     name: "Android: the other profiles (part ${{ needs.android-emulator-plan.outputs.devices-part }})"
-    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-    needs: [android-build, android-emulator-plan]
+    if: ${{ !cancelled() && needs.android-build.result == 'success' && needs.android-emulator-plan.result == 'success' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
+    needs: [android-build, android-emulator-plan, android-lint]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
@@ -818,10 +850,13 @@ jobs:
   # The cases on the emulator (design D6.1): the same case runner on ART with the platform's own
   # WebP decoder. Its part `device-cases` is checked complete with `--only cases`; it is a check
   # of CI, not a part of the platform's report, which takes the cases of `android-cases`.
+  # It waits also for `android-lint` (DX-3): the shards and the self-test's parts, which take
+  # longest, get the free runners first; it runs also when the lint fails, and not when the APKs
+  # failed.
   android-device-cases:
     name: "Android: cases on the emulator"
-    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-    needs: [android-build]
+    if: ${{ !cancelled() && needs.android-build.result == 'success' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
+    needs: [android-build, android-lint]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -882,10 +917,13 @@ jobs:
 
   # The timing scenarios on the emulator (BUDGET-2, D6.3), one after another in a job of their own,
   # one such job at a time.
+  # It waits also for `android-lint` (DX-3): the shards and the self-test's parts, which take
+  # longest, get the free runners first; it runs also when the lint fails, and not when the APKs
+  # failed.
   android-timing:
     name: "Android: timing on the emulator (BUDGET-2)"
-    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-    needs: [android-build]
+    if: ${{ !cancelled() && needs.android-build.result == 'success' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
+    needs: [android-build, android-lint]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     concurrency:
@@ -1052,7 +1090,7 @@ jobs:
           github-token: ${{ github.token }}
       - name: Build both APKs
         if: env.SCENARIOS == 'true'
-        run: node android/scripts/run.mjs build
+        run: node android/scripts/run.mjs apks
       - name: Give the runner KVM
         if: env.SCENARIOS == 'true'
         run: |

@@ -10,6 +10,10 @@
 //                                                        node --test android/scripts/
 //   node android/scripts/run.mjs build                   both APKs, Android Lint, Licensee and the
 //                                                        notices, then the APK's checks (apk.mjs)
+//   node android/scripts/run.mjs apks                    both APKs and the APK's checks: the part of
+//                                                        build that the emulator's jobs wait for
+//   node android/scripts/run.mjs lint                    Android Lint, Licensee and the notices: the
+//                                                        rest of build (CI runs the two in parallel)
 //   node android/scripts/run.mjs cases [--case <name>] [--failed]
 //   node android/scripts/run.mjs selftest [--complete] [--feature <name>]
 //   node android/scripts/run.mjs scenarios [--rule <ID>] [--name "<scenario>"] [--capability <c>]
@@ -58,6 +62,8 @@ const OPTIONS = {
   style: { fix: false },
   unit: {},
   build: {},
+  apks: {},
+  lint: {},
   cases: { case: true, failed: false },
   selftest: { complete: false, feature: true },
   scenarios: { rule: true, name: true, capability: true, failed: false, shard: true, forks: true },
@@ -69,7 +75,18 @@ const OPTIONS = {
 };
 
 export const UNIT_TASKS = [':core:test', ':applib:testReleaseUnitTest', ':harness:testReleaseUnitTest', ':app:testReleaseUnitTest'];
-export const BUILD_TASKS = [':app:assembleRelease', ':app:assembleReleaseAndroidTest', ':app:lintRelease', ':app:checkLicences'];
+/** `build` is `apks` and `lint` in one Gradle run; CI runs them in two jobs (design D7). */
+export const APK_TASKS = [':app:assembleRelease', ':app:assembleReleaseAndroidTest'];
+export const LINT_TASKS = [':app:lintRelease', ':app:checkLicences'];
+export const BUILD_TASKS = [...APK_TASKS, ...LINT_TASKS];
+/**
+ * What `setup` runs online before it marks Gradle's cache complete: every locked dependency, and
+ * aapt2, which the Android plugin fetches from Google's Maven only when a task needs it (a detached
+ * configuration that resolveDependencies does not see). Without aapt2 the first offline build of
+ * a fresh cache failed and ran again online (CI round 5: 22 to 33 s lost in every Gradle job). The
+ * task that needs aapt2 runs without the build cache, which would else skip it and its download.
+ */
+export const SETUP_ARGS = ['--no-build-cache', 'help', 'resolveDependencies', ':applib:compileReleaseLibraryResources'];
 // The tasks whose configurations the lock files hold, beside every module's resolveDependencies.
 const LOCK_TASKS = ['resolveDependencies', ':app:assembleRelease', ':app:assembleReleaseAndroidTest', ':app:lintRelease', ':app:licenseeAndroidRelease'];
 
@@ -81,6 +98,8 @@ commands:
   style [--fix]                           the boundary check and ktlint (--fix formats)
   unit                                    the unit tests of every module and of android/scripts/
   build                                   the APKs, Android Lint, Licensee and the APK's checks
+  apks                                    the APKs and the APK's checks (CI: android-build)
+  lint                                    Android Lint, Licensee and the notices (CI: android-lint)
   cases [--case <name>] [--failed]        the cases of spec/cases/ on the JVM
   selftest [--complete] [--feature <f>]   the harness against its stub
   scenarios [--rule <ID>] [--name "<scenario>"] [--capability <c>] [--failed] [--shard n/m] [--forks n]
@@ -371,8 +390,8 @@ async function setup() {
       return 1;
     }
   }
-  // The wrapper's Gradle, the plugins and every locked dependency, online.
-  const code = await exec('./gradlew', ['help', 'resolveDependencies'], { cwd: ANDROID });
+  // The wrapper's Gradle, the plugins, every locked dependency and aapt2, online.
+  const code = await exec('./gradlew', SETUP_ARGS, { cwd: ANDROID });
   if (code.code !== 0) return code.code;
   setMark(ANDROID);
   console.log(`\nGradle's cache holds every locked dependency: later commands run Gradle with --offline (${markFile(cacheKey(ANDROID))}).`);
@@ -423,8 +442,8 @@ async function style(options) {
   return boundaries || ktlint;
 }
 
-async function build() {
-  const code = await gradle(BUILD_TASKS);
+async function build(tasks = BUILD_TASKS) {
+  const code = await gradle(tasks);
   if (code !== 0) return code;
   return (await exec(process.execPath, ['android/scripts/apk.mjs'])).code;
 }
@@ -485,6 +504,10 @@ async function runCommand(command, options) {
       return unit();
     case 'build':
       return build();
+    case 'apks':
+      return build(APK_TASKS);
+    case 'lint':
+      return gradle(LINT_TASKS);
     case 'cases':
     case 'selftest':
     case 'scenarios':

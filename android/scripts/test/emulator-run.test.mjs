@@ -163,8 +163,8 @@ describe('the options', () => {
 });
 
 describe('the profiles', () => {
-  it('pins the images of design D6.3 and ten shards in one place', () => {
-    assert.equal(config.shards, 10);
+  it('pins the images of design D6.3 and thirteen shards in one place', () => {
+    assert.equal(config.shards, 13);
     assert.equal(config.scenarioLimitS, 300);
     assert.equal(config.profiles.default.image, 'system-images;android-37.0;google_apis;x86_64');
     assert.deepEqual(config.profiles.default.screen, { widthPx: 800, heightPx: 1700, dpi: 320 });
@@ -174,7 +174,7 @@ describe('the profiles', () => {
     assert.equal(config.profiles['android-13'].image, 'system-images;android-33;google_apis;x86_64');
     assert.equal(config.profiles['no-play'].image, 'system-images;android-37.0;default;x86_64');
     assert.equal(config.profiles['no-play'].playServices, false);
-    assert.deepEqual(config.selftest, { scenarioS: 8, partS: 600 });
+    assert.deepEqual(config.selftest, { scenarioS: 5, partS: 900 });
   });
 
   it('refuses a configuration that is not one', () => {
@@ -251,9 +251,10 @@ describe('the selection', () => {
   });
 
   it('plans the jobs of CI from the number of shards, and finds a scenario that no job runs', () => {
-    const p = plan(SCENARIOS, config);
+    const p = plan(SCENARIOS, { ...config, shards: 10 });
     assert.deepEqual(p.shards, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     assert.equal(p.devicesPart, 'shard-11');
+    assert.deepEqual(plan(SCENARIOS, config).shards.length, config.shards);
     assert.deepEqual(p.deviceProfiles, ['android-10', 'no-play']);
     assert.deepEqual(p.jobs, { shards: 4, timing: 1, devices: 2, cases: 1 });
     assert.deepEqual(p.problems, []);
@@ -321,10 +322,15 @@ describe('the self-test in parts', () => {
 
   it('plans as many parts as the seconds of its scenarios need', () => {
     const many = (n) => Array.from({ length: n }, (_, i) => scenario('selftest-x', `s${i}`));
-    assert.deepEqual(selftestPlan(many(558), config), { count: 8, parts: [1, 2, 3, 4, 5, 6, 7, 8], seconds: 4464 });
-    assert.equal(selftestPlan(many(75), config).count, 1);
-    assert.equal(selftestPlan(many(76), config).count, 2);
-    assert.equal(selftestPlan([], config).count, 1);
+    const eight = { ...config, selftest: { scenarioS: 8, partS: 600 } };
+    assert.deepEqual(selftestPlan(many(558), eight), { count: 8, parts: [1, 2, 3, 4, 5, 6, 7, 8], seconds: 4464 });
+    assert.equal(selftestPlan(many(75), eight).count, 1);
+    assert.equal(selftestPlan(many(76), eight).count, 2);
+    assert.equal(selftestPlan([], eight).count, 1);
+    // The configuration of today: 601 self-test scenarios of 5 s in parts of 900 s make 4 parts.
+    assert.deepEqual(selftestPlan(many(601), config), { count: 4, parts: [1, 2, 3, 4], seconds: 3005 });
+    assert.equal(selftestPlan(many(180), config).count, 1);
+    assert.equal(selftestPlan(many(181), config).count, 2);
   });
 
   it('names the cases that the steps use, and the tile sets of a case', () => {
@@ -999,12 +1005,12 @@ describe('a run against a fake adb', { concurrency: true }, () => {
     const root = repository();
     const r = await runWithFakeAdb(root, ['--plan'], []);
     assert.equal(r.code, 0, r.err);
-    assert.equal(r.out, 'count=10\nshards=[1,2,3,4,5,6,7,8,9,10]\ndevices-part=shard-11\ndevice-profiles=android-10 no-play\nselftest-count=1\nselftest-parts=[1]\n');
-    assert.match(r.err, /plan: 4 scenarios in 10 shards on default/);
-    const many = Array.from({ length: 151 }, (_, i) => scenario('selftest-x', `s${i}`));
+    assert.equal(r.out, 'count=13\nshards=[1,2,3,4,5,6,7,8,9,10,11,12,13]\ndevices-part=shard-14\ndevice-profiles=android-10 no-play\nselftest-count=1\nselftest-parts=[1]\n');
+    assert.match(r.err, /plan: 4 scenarios in 13 shards on default/);
+    const many = Array.from({ length: 400 }, (_, i) => scenario('selftest-x', `s${i}`));
     const big = await runWithFakeAdb(repository({ selftest: many }), ['--plan'], []);
     assert.match(big.out, /selftest-count=3\nselftest-parts=\[1,2,3\]\n$/);
-    assert.match(big.err, /the self-test's 151 scenarios at 8 s each, about 21 min, in 3 parts of at most 600 s \(about 51 scenarios each\)/);
+    assert.match(big.err, /the self-test's 400 scenarios at 5 s each, about 34 min, in 3 parts of at most 900 s \(about 134 scenarios each\)/);
     assert.deepEqual(r.calls, []);
   });
 });

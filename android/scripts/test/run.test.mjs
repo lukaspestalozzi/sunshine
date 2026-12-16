@@ -12,16 +12,19 @@ import { fileURLToPath } from 'node:url';
 
 import {
   acquireLock,
+  APK_TASKS,
   BUILD_TASKS,
   cacheKey,
   childEnv,
   clearMark,
   isMarked,
   javaMajor,
+  LINT_TASKS,
   missedOffline,
   parseArgs,
   pinFiles,
   proxyArgs,
+  SETUP_ARGS,
   SUITES,
   setMark,
   suiteFile,
@@ -82,7 +85,7 @@ describe('the commands and their options', () => {
       options: { rule: 'LOOK-1', name: 'The map shows Fog', shard: '2/3', forks: '2' },
     });
     assert.deepEqual(parseArgs(['emulator', '--profile', 'android-10', '--timing']), { command: 'emulator', options: { profile: 'android-10', timing: true } });
-    for (const command of ['setup', 'build', 'timing', 'app', 'licences', 'locks']) assert.equal(parseArgs([command]).command, command);
+    for (const command of ['setup', 'build', 'apks', 'lint', 'timing', 'app', 'licences', 'locks']) assert.equal(parseArgs([command]).command, command);
     assert.equal(parseArgs([]).command, 'help');
   });
 
@@ -118,6 +121,17 @@ describe('the commands and their options', () => {
   it("runs D2's tasks for unit and build", () => {
     assert.deepEqual(UNIT_TASKS, [':core:test', ':applib:testReleaseUnitTest', ':harness:testReleaseUnitTest', ':app:testReleaseUnitTest']);
     assert.deepEqual(BUILD_TASKS.slice(0, 3), [':app:assembleRelease', ':app:assembleReleaseAndroidTest', ':app:lintRelease']);
+  });
+
+  it('splits build into the APKs and the lint, which together are build (design D7)', () => {
+    assert.deepEqual(APK_TASKS, [':app:assembleRelease', ':app:assembleReleaseAndroidTest']);
+    assert.deepEqual(LINT_TASKS, [':app:lintRelease', ':app:checkLicences']);
+    assert.deepEqual([...APK_TASKS, ...LINT_TASKS], BUILD_TASKS);
+    for (const argv of [['apks', '--shard', '1/2'], ['lint', '--fix']]) assert.throws(() => parseArgs(argv), UsageError, argv.join(' '));
+  });
+
+  it('fetches aapt2 in setup, so that the first offline build does not miss it', () => {
+    assert.deepEqual(SETUP_ARGS, ['--no-build-cache', 'help', 'resolveDependencies', ':applib:compileReleaseLibraryResources']);
   });
 
   it('knows which package brings each suite and where its class lives', () => {
