@@ -53,16 +53,18 @@ allprojects {
 
 // --- ktlint (design D1: the command line in a JavaExec task, spike S5) ----------------------------
 
-val ktlint: Configuration by configurations.creating {
-    isCanBeConsumed = false
-}
+val ktlint: Configuration =
+    configurations.create("ktlint") {
+        isCanBeConsumed = false
+    }
 
 // --- Robolectric offline (design D1, QA-6): no test downloads anything --------------------------
 
-val robolectricRuntime: Configuration by configurations.creating {
-    isCanBeConsumed = false
-    isTransitive = false
-}
+val robolectricRuntime: Configuration =
+    configurations.create("robolectricRuntime") {
+        isCanBeConsumed = false
+        isTransitive = false
+    }
 
 dependencies {
     ktlint(libs.ktlint.cli) {

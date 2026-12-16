@@ -66,6 +66,8 @@ licensee {
     allow("MIT")
     allow("BSD-2-Clause")
     allow("BSD-3-Clause")
+    // A licence allowed and not used today is no finding: later packages may add such a library.
+    unusedAction(app.cash.licensee.UnusedAction.IGNORE)
 }
 
 // Licensee's report of the libraries in the APK becomes the app's notices (package 22 shows
