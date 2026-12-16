@@ -50,10 +50,11 @@ A new context resumes from this file (GEN-13). The orchestrator updates it with 
 - Android wave 2: packages 02 scenario-harness, 03 case-runner, 04 app-skeleton merged. Gate: run.mjs unit passes (harness proofs included), self-test passed 3 times (25–26 s), a JVM scenario launches and fails at its first undefined step, ref-25 fails only with no calculation; verify-local 18 of 20 (the expected red of the cases until wave 4). Open: the JVM suite runs in one fork (D6.2 wants 3, forkEvery counts classes).
 - Wave 3 batch 2 merged (08 steps-device, 09 steps-gestures, 10 steps-controls, 11 steps-elements); after the merge step 119 reads the keyboard model and step 102 fills in placeholders; style, unit, build and self-test (396 scenarios) pass; tasks 3.4–3.7 ticked.
 - Wave 3 batch 3 merged (12 steps-layout, 13 steps-map, 14 core-earth-time-sun, 15 core-terrain-horizon); run.mjs gives Gradle a UTF-8 locale; style, unit, build and self-test (559 scenarios) pass; cases 65 of 96 (the rest are kinds of packages 16 and 19); tasks 3.8–3.11 ticked.
+- Wave 3 batch 4 merged (16 core-search-regions, 17 data-net, 18 shell-look); gate 3.16: style, unit, build pass, selftest --complete has 559 scenarios as expected and only nine emulator steps of package 32 undefined; cases 67 of 96. Pushed for gate 3.17 (emulator round 1).
 
 ## In progress
 
-- Wave 3 batch 4: packages 16 core-search-regions, 17 data-net, 18 shell-look.
+- Gate 3.17: PR 46's CI on the emulator (android-emulator shard 1 self-test, android-devices profiles, android-device-cases).
 
 ## Next
 
