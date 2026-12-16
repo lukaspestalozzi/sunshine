@@ -29,6 +29,19 @@ const val MAX_LATITUDE = 85.0511287798
 /** The size of a map tile in pt at its own zoom (EARTH-4: the world is 512 · 2^z pt wide). */
 const val TILE_SIZE_PT = 512.0
 
+/** The smallest map zoom (EARTH-4). */
+const val MIN_MAP_ZOOM = 5.0
+
+/** The largest map zoom (EARTH-4). */
+const val MAX_MAP_ZOOM = 17.0
+
+/** The map zoom held within [MIN_MAP_ZOOM] to [MAX_MAP_ZOOM], fractions kept (EARTH-4). NaN stays NaN. */
+fun clampZoom(zoom: Double): Double = when {
+    zoom < MIN_MAP_ZOOM -> MIN_MAP_ZOOM
+    zoom > MAX_MAP_ZOOM -> MAX_MAP_ZOOM
+    else -> zoom
+}
+
 /** The latitude held within ±[MAX_LATITUDE] (EARTH-2). NaN stays NaN. */
 fun clampLatitude(lat: Double): Double = when {
     lat > MAX_LATITUDE -> MAX_LATITUDE
@@ -180,10 +193,16 @@ fun lv95ToWgs84(east: Double, north: Double): LatLon {
     return LatLon(phi * 100.0 / 36.0, lambda * 100.0 / 36.0)
 }
 
-/** The south, north, west and east bounds of LV95's area of use in degrees, all included (EARTH-5). */
+/** The southern bound of LV95's area of use in degrees, included (EARTH-5). */
 const val LV95_SOUTH = 45.81
+
+/** The northern bound of LV95's area of use in degrees, included (EARTH-5). */
 const val LV95_NORTH = 47.81
+
+/** The western bound of LV95's area of use in degrees, included (EARTH-5). */
 const val LV95_WEST = 5.95
+
+/** The eastern bound of LV95's area of use in degrees, included (EARTH-5). */
 const val LV95_EAST = 10.50
 
 /** Whether LV95 is shown for a position: within 45.81–47.81° N and 5.95–10.50° E, bounds included (EARTH-5). */

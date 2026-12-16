@@ -76,6 +76,17 @@ class EarthTest {
     }
 
     @Test
+    fun theMapZoomRunsFrom5To17() {
+        // EARTH-4: fractional zooms are kept.
+        assertEquals(5.0, clampZoom(4.2), 0.0)
+        assertEquals(17.0, clampZoom(18.5), 0.0)
+        assertEquals(12.37, clampZoom(12.37), 0.0)
+        assertEquals(5.0, clampZoom(5.0), 0.0)
+        assertEquals(17.0, clampZoom(17.0), 0.0)
+        assertTrue(clampZoom(Double.NaN).isNaN())
+    }
+
+    @Test
     fun tileZoomRoundsHalfUpAndStopsAt17() {
         // EARTH-4 and its scenarios: 12 → 13, 12.4 → 13, 12.5 → 14, 16.5 → 17, 17 → 17.
         assertEquals(13, tileZoom(12.0))
