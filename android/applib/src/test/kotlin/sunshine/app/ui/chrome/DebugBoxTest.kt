@@ -19,7 +19,6 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
@@ -42,9 +41,12 @@ import sunshine.app.engine.Duration
 import sunshine.app.engine.Measured
 import sunshine.app.engine.OverlayDayState
 import sunshine.app.testhook.TestIds
+import sunshine.app.ui.look.Palette
 import sunshine.app.ui.look.Sfnt
 import sunshine.app.ui.look.TypeScale
 import sunshine.app.ui.look.Typefaces
+import sunshine.app.ui.look.near
+import sunshine.app.ui.look.shot
 import sunshine.app.ui.look.showLook
 import sunshine.core.LatLon
 import sunshine.core.ViewArea
@@ -52,7 +54,7 @@ import sunshine.core.ViewArea
 /**
  * The debug box on the screen (CFG-4, VIEW-11, LOOK-2): its lines follow the switches and the
  * engine's statistics, it is as tall as the layout allows and never scrolls, lines that do not fit
- * give way (neither placed nor read), its natural height is that of all its lines, its text is the
+ * give way (no size, below its content, nothing drawn), its natural height is that of all its lines, its text is the
  * Mono cut with a glyph for every character, and the day state stays the latest while no day is
  * shown. The graph is never brought to the front here, so its engine computes nothing of its own.
  */
@@ -86,20 +88,17 @@ class DebugBoxTest {
         return height
     }
 
-    /** The texts in the box that are placed, top to bottom. */
+    /** The texts in the box that are drawn (inside its content, not clipped), top to bottom. */
     private fun shownTexts(): List<String> = texts(box()).filter { it.second }.sortedBy { it.third }.map { it.first }
 
-    /** Every text node in the semantics tree under [node]: its text, whether it is placed with a size, and its top. */
+    /**
+     * Every text node in the semantics tree under [node], in the tree's order: its text, whether
+     * any of it lies inside the box (its bounds clipped by its parents), and its top, unclipped.
+     */
     private fun texts(node: SemanticsNode): List<Triple<String, Boolean, Float>> = node.children.flatMap { child ->
         val own = child.config.getOrNull(SemanticsProperties.Text)?.joinToString("\n") { it.text }
-        val here = if (own !=
-            null
-        ) {
-            listOf(Triple(own, child.layoutInfo.isPlaced && child.size.height > 0, child.boundsInRoot.top))
-        } else {
-            emptyList()
-        }
-        here + texts(child)
+        val here = own?.let { listOf(Triple(it, child.layoutInfo.isPlaced && child.boundsInRoot.height > 0f, child.positionInRoot.y)) }
+        (here ?: emptyList()) + texts(child)
     }
 
     @Test
@@ -164,7 +163,7 @@ class DebugBoxTest {
     }
 
     @Test
-    fun linesThatDoNotFitGiveWayAndAreNeitherPlacedNorRead() {
+    fun linesThatDoNotFitGiveWayAndAreClippedBelowTheContent() {
         val line = lineHeight()
         val lines =
             listOf(
@@ -175,28 +174,39 @@ class DebugBoxTest {
                 DebugLine("E", "5")
             )
         var natural = -1
-        compose.showLook {
-            Column {
-                // Room for three lines: the two without a value give way.
-                Box(Modifier.width(300.dp).heightIn(max = (16 + 3 * 20).dp)) { DebugLines(lines) }
-                // What the layout reads as the natural height, before it measures the box (here with no room) and places it (here not).
-                Layout(content = { DebugLines(lines) }) { measurables, constraints ->
-                    natural = measurables[0].maxIntrinsicHeight(constraints.maxWidth)
-                    measurables[0].measure(Constraints(maxWidth = constraints.maxWidth, maxHeight = 0))
-                    layout(0, 0) {}
+        val activity =
+            compose.showLook {
+                Column {
+                    // Room for three lines: the two without a value give way.
+                    Box(Modifier.width(300.dp).heightIn(max = (16 + 3 * 20).dp)) { DebugLines(lines) }
+                    // What the layout reads as the natural height.
+                    Layout(content = { DebugLines(lines) }) { measurables, constraints ->
+                        natural = measurables[0].maxIntrinsicHeight(constraints.maxWidth)
+                        layout(0, 0) {}
+                    }
                 }
             }
-        }
         assertEquals(listOf("A: 1", "C: 3", "E: 5"), shownTexts())
         val b = box()
         assertEquals("the box is as tall as its three lines and its padding", 32 + 3 * line, b.size.height)
         assertEquals("its natural height is that of all five lines", 32 + 5 * line, natural)
-        // A line that gave way is not on the screen: no text of it is in the tree that the harness reads.
-        val read = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true)
-            .fetchSemanticsNodes()
-            .mapNotNull { it.config.getOrNull(SemanticsProperties.Text)?.joinToString { t -> t.text } }
-        assertFalse("`B: –` gave way: $read", "B: –" in read)
-        assertFalse("`D: –` gave way: $read", "D: –" in read)
+        // The lines that gave way follow the shown ones below the content's bottom edge, one under the other.
+        val all = texts(b)
+        assertEquals(listOf("A: 1", "B: –", "C: 3", "D: –", "E: 5"), all.map { it.first })
+        val contentBottom = b.positionInRoot.y + b.size.height - 16
+        val gaveWay = all.filter { !it.second }
+        assertEquals(listOf("B: –", "D: –"), gaveWay.map { it.first })
+        // They have no size, so that nothing of them counts as drawn text.
+        val sizes = b.children.filter { it.config.getOrNull(SemanticsProperties.Text) != null }.map { it.size.height }
+        assertEquals(listOf(line, 0, line, 0, line), sizes)
+        assertTrue("below the content: $gaveWay", gaveWay.all { it.third >= contentBottom - 0.5f })
+        assertEquals(line.toFloat(), gaveWay[1].third - gaveWay[0].third, 0.5f)
+        // Nothing of them is drawn: the bottom padding is Paper.
+        val placed = SemanticsMatcher("placed") { it.layoutInfo.isPlaced }
+        val image = compose.shot(activity, compose.onAllNodes(hasTestTag(TestIds.DEBUG_BOX) and placed, useUnmergedTree = true)[0])
+        for (y in image.height - 14 until image.height - 2) {
+            for (x in 24 until image.width - 24) assertTrue("pixel $x, $y is Paper: ${image[x, y]}", near(image[x, y], Palette.Paper))
+        }
     }
 
     @Test
@@ -205,12 +215,10 @@ class DebugBoxTest {
         val room = mutableStateOf(36)
         compose.showLook { Box(Modifier.width(300.dp).heightIn(max = room.value.dp)) { DebugLines(lines) } }
         assertEquals(listOf("A: 1"), shownTexts())
-        assertEquals("only the placed line is in the tree", listOf("A: 1"), texts(box()).map { it.first })
         compose.runOnIdle { room.value = 56 }
         assertEquals(listOf("A: 1", "B: 2"), shownTexts())
-        assertEquals(listOf("A: 1", "B: 2"), texts(box()).map { it.first })
         compose.runOnIdle { room.value = 36 }
-        assertEquals(listOf("A: 1"), texts(box()).map { it.first })
+        assertEquals(listOf("A: 1"), shownTexts())
     }
 
     @Test

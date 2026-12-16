@@ -12,6 +12,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.IntrinsicMeasureScope
@@ -21,7 +22,6 @@ import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import java.math.BigDecimal
@@ -64,9 +64,11 @@ import sunshine.core.ViewArea
  *
  * It never scrolls and never covers the crosshair: the layout gives it at most the height that
  * VIEW-11's giving way leaves it, and the lines that do not fit give way, those without a value
- * first, then the last first; the lines shown keep CFG-4's order. It answers its natural height as
- * its maximum intrinsic height. Every text is in the Mono cut (LOOK-2), which has no `′` or `″`:
- * no line uses them.
+ * first, then the last ones with a value ([shownLines]); the lines shown keep CFG-4's order. A
+ * line that gave way has no size and is not drawn, and stays, hidden, in the box's tree as the
+ * website's hidden overflow does (STEPS.md 132), so that step 225 reads the whole `Tiles` group.
+ * It answers its natural height as its maximum intrinsic height. Every text is in the Mono cut
+ * (LOOK-2), which has no `′` or `″`: no line uses them.
  */
 @Composable
 fun DebugBox(graph: AppGraph, modifier: Modifier = Modifier) {
@@ -158,26 +160,17 @@ internal fun decodeDayState(n: DoubleArray): OverlayDayState? {
 private const val DAY_STATE_NUMBERS = 11
 
 /**
- * The lines laid out by [GiveWay] on the box's card, in the Mono cut (LOOK-2). A line that gave way
- * is not placed, and its text is kept from the semantics tree, so that neither the screen reader
- * nor a test reads it: the layout tells which lines it placed, and the lines are composed again.
+ * The lines laid out by [GiveWay] on the box's card, in the Mono cut (LOOK-2). A line that gives
+ * way has no size and lies below the box's content, clipped: nothing of it is drawn, as the
+ * website's box hides what does not fit, and its text stays in the box's tree of elements, hidden
+ * (STEPS.md 132 names such lines; step 225 reads the whole `Tiles` group).
  */
 @Composable
 internal fun DebugLines(lines: List<DebugLine>, modifier: Modifier = Modifier) {
     val valued = lines.map { it.value != null }
-    val placed = remember { PlacedLines() }
     Layout(
         content = {
-            val shown = placed.lines.value
-            for ((i, line) in lines.withIndex()) {
-                val gaveWay = shown != null && i !in shown
-                Text(
-                    line.text,
-                    if (gaveWay) Modifier.clearAndSetSemantics {} else Modifier,
-                    color = Palette.Ink,
-                    style = TypeScale.mono
-                )
-            }
+            for (line in lines) Text(line.text, color = Palette.Ink, style = TypeScale.mono)
         },
         modifier =
             modifier
@@ -186,38 +179,50 @@ internal fun DebugLines(lines: List<DebugLine>, modifier: Modifier = Modifier) {
                 .clip(SunshineShapes.medium)
                 .background(Palette.Paper)
                 .testTag(TestIds.DEBUG_BOX)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-        measurePolicy = remember(valued) { GiveWay(valued, placed) }
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .clipToBounds(),
+        measurePolicy = remember(valued) { GiveWay(valued) }
     )
 }
 
-/** The lines that the last layout placed; null before the first. */
-internal class PlacedLines {
-    val lines = mutableStateOf<List<Int>?>(null)
-}
-
 /**
- * Lays the lines out one under the other, as many as the height allows ([shownLines]): the box
- * never scrolls, and a line that gives way is neither placed nor drawn; [placed] learns which
- * lines it placed. Its natural height (the maximum intrinsic height that the layout reads) is that
- * of all its lines.
+ * Lays the lines out one under the other, as many as the height allows ([shownLines], by each
+ * line's height at the box's width), in their order. A line that gives way is measured with no
+ * height and placed below the content's bottom edge, one under the other by the height it would
+ * have, so that its text keeps its own row. The box never scrolls. Its natural height (the maximum
+ * intrinsic height that the layout reads) is that of all its lines.
  */
-internal class GiveWay(private val valued: List<Boolean>, private val placed: PlacedLines? = null) : MeasurePolicy {
+internal class GiveWay(private val valued: List<Boolean>) : MeasurePolicy {
     override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
-        val lineConstraints = Constraints(maxWidth = constraints.maxWidth)
-        val placeables = measurables.map { it.measure(lineConstraints) }
+        val heights = measurables.map { it.maxIntrinsicHeight(constraints.maxWidth) }
         val room = if (constraints.hasBoundedHeight) constraints.maxHeight else Int.MAX_VALUE
-        val shown = shownLines(placeables.map { it.height }, valued, room)
-        // An equal list changes nothing (structural equality): the lines are composed again only when another set gives way.
-        if (placed != null && !isLookingAhead) placed.lines.value = shown
+        val shown = shownLines(heights, valued, room).toSet()
+        val placeables = measurables.mapIndexed { i, m ->
+            m.measure(
+                if (i in
+                    shown
+                ) {
+                    Constraints(maxWidth = constraints.maxWidth)
+                } else {
+                    Constraints(maxWidth = constraints.maxWidth, maxHeight = 0)
+                }
+            )
+        }
         val widest = shown.maxOfOrNull { placeables[it].width } ?: 0
         val width = max(constraints.minWidth, widest).coerceAtMost(constraints.maxWidth)
         val height = shown.sumOf { placeables[it].height }.coerceIn(constraints.minHeight, constraints.maxHeight)
         return layout(width, height) {
+            // Placed in CFG-4's order, so that the order of the box's elements is that of its lines.
             var y = 0
-            for (i in shown) {
-                placeables[i].place(0, y)
-                y += placeables[i].height
+            var below = height
+            for (i in placeables.indices) {
+                if (i in shown) {
+                    placeables[i].place(0, y)
+                    y += placeables[i].height
+                } else {
+                    placeables[i].place(0, below)
+                    below += heights[i]
+                }
             }
         }
     }
@@ -237,21 +242,21 @@ internal class GiveWay(private val valued: List<Boolean>, private val placed: Pl
 
 /**
  * The lines that fit into [room] px, by their [heights], in their order (the website's decision 15):
- * all where all fit; else the lines without a value ([valued] false) give way first, the last
- * first, then the lines with a value, the last first.
+ * all where all fit. Else the lines with a value ([valued]) are kept first, then those without, each
+ * in CFG-4's order where it still fits: the lines without a value give way first, then the last
+ * lines with one; a line too tall for what is left gives way to a later one that fits.
  */
 internal fun shownLines(heights: List<Int>, valued: List<Boolean>, room: Int): List<Int> {
-    val shown = heights.indices.toMutableList()
-    var total = heights.sum()
-    for (withValue in listOf(false, true)) {
-        for (i in heights.indices.reversed()) {
-            if (total <= room) return shown
-            if (valued.getOrElse(i) { false } != withValue) continue
-            shown.remove(i)
-            total -= heights[i]
-        }
+    if (heights.sum() <= room) return heights.indices.toList()
+    val byValue = heights.indices.partition { valued.getOrElse(it) { false } }
+    var left = room
+    val kept = ArrayList<Int>()
+    for (i in byValue.first + byValue.second) {
+        if (heights[i] > left) continue
+        kept += i
+        left -= heights[i]
     }
-    return shown
+    return kept.sorted()
 }
 
 /** One line of the debug box: its label and its value, null before the first. */

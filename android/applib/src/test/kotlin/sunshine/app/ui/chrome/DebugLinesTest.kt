@@ -186,8 +186,16 @@ class DebugLinesTest {
         assertEquals(emptyList<Int>(), shownLines(listOf(20, 20, 20, 20, 20), valued, 19))
         assertEquals(emptyList<Int>(), shownLines(listOf(20, 20, 20), listOf(true, true, true), 0))
         // A line that wraps is as tall as its text: it gives way whole, and the lines before it stay.
-        assertEquals(listOf(0), shownLines(listOf(20, 40, 20), listOf(true, true, true), 59))
         assertEquals(listOf(0, 1), shownLines(listOf(20, 40, 20), listOf(true, true, true), 60))
+    }
+
+    @Test
+    fun aLineTooTallForWhatIsLeftGivesWayToALaterOneThatFits() {
+        assertEquals(listOf(0, 2), shownLines(listOf(20, 40, 20), listOf(true, true, true), 59))
+        assertEquals(listOf(2), shownLines(listOf(40, 40, 20), listOf(true, true, true), 39))
+        // A line without a value comes after every line with one, even when it is shorter.
+        assertEquals(listOf(1), shownLines(listOf(20, 40), listOf(false, true), 59))
+        assertEquals(listOf(0, 1), shownLines(listOf(20, 40), listOf(false, true), 60))
     }
 
     @Test
