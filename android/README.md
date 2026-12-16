@@ -69,12 +69,72 @@ On a phone: install the APK with `adb install -r <apk>` or by opening the file o
 | Scenarios on the JVM | `node android/scripts/run.mjs scenarios [--rule <ID>] [--name "<scenario>"] [--capability <c>] [--failed] [--shard n/m] [--forks n]` | Robolectric; writes `android/reports/jvm.json`, with `--shard n/m` `jvm-shard-<n>.json`, and for each failed scenario `android/reports/artifacts/<scenario>/` (the failure, a screenshot, the semantics tree, the request log, the app's log). One scenario: about 5 s with Gradle's daemon running, 20 s without. The suite is one test class, and Gradle gives a whole class to one JVM: `--forks` changes nothing yet. `--failed` runs the scenarios that failed in the parts that the last run left. |
 | The JVM's parts | `node android/scripts/verify-jvm-report.mjs [--timing] [<part.json> …]` | Every JVM scenario (no `@emulator`, no case, no timing scenario) ran once and passed (design D6.2); the shared report check cannot judge the JVM's parts. |
 | Timing on the JVM | `node android/scripts/run.mjs timing` | The timing scenarios for the local loop; their numbers are not the report's. Writes `android/reports/jvm-timing.json`. |
-| Scenarios on the emulator | `node android/scripts/run.mjs emulator [--profile <p>] [--shard n/m] [--rule <ID>] [--name "<scenario>"] [--timing]` | The Android test report (QA-3); needs KVM. |
+| Scenarios on the emulator | `node android/scripts/run.mjs emulator [--profile <p>] [--shard n/m] [--rule <ID>] [--name "<scenario>"] [--timing]` | The Android test report (QA-3); needs KVM. See [The emulator](#the-emulator) for every option. |
 | Every CI check | `./scripts/verify-local.sh` | With `BASE_REF=origin/<base>` also what CI runs for a pull request (GEN-9). `--quick`: the quick check (DX-3). |
 
 A suite or a command that a later package of the change brings says so ("suite selftest comes
 with package 02") and exits 1. A unit test reads nothing from the network (QA-6): Robolectric
 runs offline from the jar that Gradle's cache holds, copied to `android/build/robolectric/`.
+
+## The emulator
+
+The emulator's run is the Android test report (design D6.3, docs/test-report.md 6.5). It needs
+KVM (`/dev/kvm`) and the SDK's command-line tools; CI runs it for pull requests and `main` (jobs
+`android-emulator`, `android-devices`, `android-device-cases`, `android-timing`, `report-android`).
+Without KVM, `./scripts/verify-local.sh` says so in a `[NOTE]` and leaves it to CI.
+
+```
+android/scripts/emulator.sh <profile>          # installs the image, makes the AVD, starts it
+                                               # headless, returns once it has booted, sets it up
+android/scripts/emulator.sh stop
+node android/scripts/emulator-run.mjs [--profile <p>] [--shard n/m] [--timing]
+     [--rule <ID>] [--name "<scenario>"] [--capability <c>] [--failed] [--part <name> [--append]]
+node android/scripts/emulator-run.mjs --selftest [--complete] [--feature <f>]
+node android/scripts/emulator-run.mjs --cases [--case <name>]
+node android/scripts/emulator-run.mjs --plan   # the shards and the profiles of CI's jobs
+```
+
+Every command takes `--dry-run`, which prints what would run and each `adb` or SDK command
+without a device. `run.mjs emulator` passes its options to `emulator-run.mjs`.
+
+- **Profiles** (`scripts/emulator-images.json`): `default` (`android-37.0`, Google APIs, 800 × 1700
+  px at 320 dpi, 4 GB), `android-10`, `android-12`, `android-13` and `no-play` (AOSP, without
+  Google Play services). A scenario runs on the profile whose device tags are exactly its own
+  (`@android-10`, `@no-play-services`, …), on `default` without one; a `@window-<w>x<h>` scenario
+  gets that size by `wm size` at the profile's density. The file also holds the number of
+  shards of `android-emulator` (10), the real limit of a scenario (300 s) and of the cases (900 s),
+  and the images' and the emulator's revisions: null until the first CI run prints them as
+  notices; a pinned revision that differs fails `emulator.sh`.
+- **A run**: the scenarios are compiled (`features.mjs`; `--compiled` takes `build/` as it is),
+  the device is checked against the profile (API level, Google Play services), both APKs are
+  installed, and the compiled files, the self-test's files and the pinned tiles that the
+  scenarios name are pushed to `/data/local/tmp/sunshine/`. Each scenario then runs in an
+  instrumentation of its own after `pm clear` and the profile's resets (window, density, font
+  scale, rotation, dark mode, the location switch, the log): `am instrument -e class
+  sunshine.emulator.ScenarioOnDevice -e sunshine.scenario64 <id in base64url> …
+  com.sunshine.app.test/sunshine.emulator.HarnessRunner`. The device sends the scenario's entry as
+  an instrumentation status; the script joins the entries into the part. An instrumentation that
+  ends without one is a failure at the step that ran last: "the process died: <the crash from the
+  log>", or the real limit. Nothing is retried.
+- **Parts** (`reports/`): `shard-<n>.json`, `timing.json`, `device-<profile>.json` (CI writes the
+  four other profiles into `shard-11.json` with `--part shard-11 --append`), `targeted.json` (a
+  selection), `emulator.json` (a whole profile without a shard), `emulator-selftest.json`,
+  `device-cases.json` (checked with `report-check.mjs --only cases`, not part of the report).
+- **What a failure leaves** (DX-5): `reports/artifacts/<scenario>/` with the device's files (the
+  failure with its steps, the screenshot, the semantics tree, the request log, the app's log),
+  `logcat.txt` and `instrumentation.txt`, and a screenshot by `screencap` when the process died;
+  `reports/emulator/<part>.log` (every instrumentation's output), `<part>.timings.json` (each
+  scenario's real time, for the shards' weights) and `emulator-<profile>.log` (the emulator's
+  output). CI uploads them as `android-emulator-*` artifacts, also when tests fail.
+- **The device's side** (`app/src/androidTest/`): `HarnessRunner` (the instrumentation's runner:
+  the harness's application, the arguments as system properties, the statuses),
+  `ScenarioOnDevice` and `CasesOnDevice` (the instrumentation's tests), `device/` (the emulator's
+  `Device`: the app's process through `ActivityScenario`, the screen through `UiAutomation`, the
+  shell; the parts that package 32 brings throw "comes with package 32"). The test APK's own
+  activities would run in another process, so the self-test's stub is shown in the app's own
+  activity.
+- **If an app cannot read `/data/local/tmp`** on an image, `--device-root` names another folder
+  that the app can read; the run pushes there.
 
 ## What is where
 
@@ -99,6 +159,7 @@ runs offline from the jar that Gradle's cache holds, copied to `android/build/ro
 | `harness/src/main/kotlin/sunshine/harness/report/` | The report writer (QA-3): one part per run, and the artifacts of a failed scenario. |
 | `harness/src/main/kotlin/sunshine/harness/stub/`, `harness/src/main/assets/selftest/` | The self-test's stub (an activity with every test id, driven by a stage in `selftest/stages/`) and its scenarios. |
 | `harness/weights.json` | The measured seconds per scenario by which `shards.mjs` balances the shards; empty until measured. |
+| `app/src/androidTest/kotlin/sunshine/emulator/` | The emulator's runner and its device (design D6.3, [The emulator](#the-emulator)). |
 | `app/src/test/kotlin/sunshine/jvm/` | The JVM's suites (`suites/`: `SelfTest`, `Scenarios`, `Timing`, one test per scenario) and its device (`device/`). |
-| `scripts/` | Node, no dependencies: `run.mjs` (every command), `check-boundaries.mjs` (design D5.6), `apk.mjs` (the APK's checks), `features.mjs` (the scenarios compiled into `build/scenarios.json` and `build/selftest.json` before every suite), `shards.mjs` (the shards), `verify-jvm-report.mjs` (the JVM's parts), their tests under `scripts/test/` (`node --test android/scripts/`). |
+| `scripts/` | Node, no dependencies: `run.mjs` (every command), `check-boundaries.mjs` (design D5.6), `apk.mjs` (the APK's checks), `features.mjs` (the scenarios compiled into `build/scenarios.json` and `build/selftest.json` before every suite), `shards.mjs` (the shards), `verify-jvm-report.mjs` (the JVM's parts), `emulator.sh`, `emulator-run.mjs` and `emulator-images.json` (the emulator), their tests under `scripts/test/` (`node --test android/scripts/`; the emulator's against a fake `adb` and SDK, `test/fixtures/`). |
 | `build/`, `*/build/`, `reports/` | What builds and test runs write; not in Git. |

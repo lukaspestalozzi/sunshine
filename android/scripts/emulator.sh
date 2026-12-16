@@ -6,7 +6,8 @@
 #   android/scripts/emulator.sh [--dry-run] <profile>          prepare, start headless, wait, set up
 #   android/scripts/emulator.sh [--dry-run] prepare <profile>  the system image and the AVD only
 #   android/scripts/emulator.sh [--dry-run] stop               stop the emulator that runs
-#   android/scripts/emulator.sh paths <profile>                the folders to cache, one a line
+#   android/scripts/emulator.sh cache <profile> [<profile> …] the system images' cache for CI, as
+#                                                              lines of $GITHUB_OUTPUT: key, path
 #
 # The profiles are android/scripts/emulator-images.json's: the image, its pinned revision, the API
 # level, the screen and the RAM. `prepare` installs what is missing with sdkmanager (the emulator,
@@ -43,7 +44,7 @@ SERIAL="emulator-$PORT"
 DRY_RUN=0
 
 usage() {
-  echo "usage: android/scripts/emulator.sh [--dry-run] <profile> | prepare <profile> | stop | paths <profile>" >&2
+  echo "usage: android/scripts/emulator.sh [--dry-run] <profile> | prepare <profile> | stop | cache <profile> [<profile> ...]" >&2
   exit 2
 }
 
@@ -307,11 +308,19 @@ main() {
     read_profile "$2"
     prepare
     ;;
-  paths)
-    [[ $# -eq 2 ]] || usage
-    read_profile "$2"
-    echo "$P_IMAGE_DIR"
-    echo "$SDK/emulator"
+  cache)
+    # The key names each image with its pinned revision (or `unpinned`); the runner's emulator is
+    # not cached.
+    [[ $# -ge 2 ]] || usage
+    shift
+    local key="emulator-images" paths="" profile
+    for profile in "$@"; do
+      read_profile "$profile"
+      key+="_${P_IMAGE//;/-}-${P_REVISION:-unpinned}"
+      paths+="$P_IMAGE_DIR"$'\n'
+    done
+    echo "key=$key"
+    printf 'path<<SUNSHINE_PATHS\n%sSUNSHINE_PATHS\n' "$paths"
     ;;
   *)
     [[ $# -eq 1 ]] || usage

@@ -139,15 +139,18 @@ describe('emulator.sh', { concurrency: true }, () => {
     assert.ok(!existsSync(f.avd));
   });
 
-  it('prints the folders to cache, and refuses a profile that does not exist', async () => {
+  it('prints the cache of the images for $GITHUB_OUTPUT, and refuses a profile that does not exist', async () => {
     const f = fakeSdk();
-    const r = await sh(f, ['paths', 'android-10'], []);
+    const r = await sh(f, ['cache', 'android-10', 'no-play'], []);
     assert.equal(r.code, 0, r.err);
-    assert.equal(r.out, `${f.sdk}/system-images/android-29/google_apis/x86_64\n${f.sdk}/emulator\n`);
+    assert.equal(
+      r.out,
+      `key=emulator-images_system-images-android-29-google_apis-x86_64-unpinned_system-images-android-37.0-default-x86_64-unpinned\npath<<SUNSHINE_PATHS\n${f.sdk}/system-images/android-29/google_apis/x86_64\n${f.sdk}/system-images/android-37.0/default/x86_64\nSUNSHINE_PATHS\n`,
+    );
     const bad = await sh(f, ['--dry-run', 'android-11'], []);
     assert.equal(bad.code, 2);
     assert.match(bad.err, /no profile "android-11"/);
-    for (const args of [[], ['stop', 'now'], ['prepare'], ['--dry-run']]) assert.equal((await sh(f, args, [])).code, 2, args.join(' '));
+    for (const args of [[], ['stop', 'now'], ['prepare'], ['cache'], ['--dry-run']]) assert.equal((await sh(f, args, [])).code, 2, args.join(' '));
   });
 
   it('installs what is missing through the proxy, prints the revisions and makes the AVD of the profile', async () => {

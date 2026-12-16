@@ -645,7 +645,7 @@ describe('a run against a fake adb', { concurrency: true }, () => {
     assert.match(r.out, /\[dry-run\] adb shell "am instrument -w -r --no-hidden-api-checks -e class sunshine\.emulator\.ScenarioOnDevice/);
     assert.match(r.out, /\[dry-run\] would run /);
     assert.match(r.out, /\[dry-run\] 2 scenarios would run into android\/reports\/shard-1\.json; nothing was written/);
-    assert.ok(!existsSync(path.join(root, 'android/reports/shard-1.json')));
+    assert.ok(!existsSync(path.join(root, 'android/reports')));
     assert.deepEqual(r.calls, []);
   });
 

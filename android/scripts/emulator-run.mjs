@@ -86,7 +86,7 @@ const SELFTEST_ASSETS = 'android/harness/src/main/assets/selftest';
 const PART_NAME = /^[a-z0-9._-]+$/;
 const COMMIT = /^([0-9a-f]{40}|[0-9a-f]{64})$/;
 /** The parts of an emulator run whose failed scenarios --failed selects. */
-const EMULATOR_PART = /^(shard-\d+|timing|emulator|device-[a-z0-9.-]+|targeted)\.json$/;
+const EMULATOR_PART = /^(shard-\d+|timing|emulator|device-[a-z0-9.-]+|targeted|earlier-targeted)\.json$/;
 
 export class UsageError extends Error {}
 
@@ -841,9 +841,11 @@ async function runEach(ctx, { name, commit, scenarios, suite, files, onResult })
   await install(adb, root, o);
   await push(adb, root, files, o.deviceRoot ?? DEVICE_ROOT, log);
   const emuDir = path.join(root, 'android/reports/emulator');
-  mkdirSync(emuDir, { recursive: true });
   const logFile = path.join(emuDir, `${name}.log`);
-  if (!o.append) writeFileSync(logFile, '');
+  if (!adb.dryRun) {
+    mkdirSync(emuDir, { recursive: true });
+    if (!o.append) writeFileSync(logFile, '');
+  }
   const part = adb.dryRun ? null : new Part(path.join(root, 'android/reports', `${name}.json`), name, commit, { append: o.append });
   part?.write();
   const timingsFile = path.join(emuDir, `${name}.timings.json`);
