@@ -72,8 +72,8 @@ class WorkRun(val nanos: Long, val tilesRead: Set<TileKey>)
  * in a cold run the waits for storage and the network (6.16: "without waits for tiles"). Its tiles
  * are those that the work's terrain read.
  *
- * Package 20 wrote the sun, the altitude and the horizon; the sun periods are package 26's, the
- * overlay and the days package 27's: until then each of those runs fails, naming its package.
+ * Package 20 wrote the sun, the altitude and the horizon, package 26 the sun periods; the overlay
+ * and the days are package 27's: until then each of those runs fails, naming its package.
  */
 class Works(
     private val platform: Platform,
@@ -91,7 +91,7 @@ class Works(
         Work.SUN -> timed(work, done) { _ -> sunWork(view) }
         Work.ALTITUDE -> timed(work, done) { cancel -> altitudeWork(view, cancel) }
         Work.HORIZON -> timed(work, done) { cancel -> horizonWork(view, cancel) }
-        Work.PERIODS -> notYet(work, "26", done)
+        Work.PERIODS -> timed(work, done) { cancel -> periodsWork(view, cancel) }
         Work.OVERLAY, Work.FRESH_DAY, Work.DAY_AFTER_PAN, Work.FRESH_DAY_AFTER_PAN -> notYet(work, "27", done)
     }
 
@@ -118,6 +118,20 @@ class Works(
         val terrain = TileTerrain(meter)
         crosshairHorizon(terrain, view.center, overrides, cancel)
         return WorkRun(meter.duration().workNanos, terrain.tilesRead())
+    }
+
+    /**
+     * The sun periods and the strip's steps at the view's centre on the day of its instant in the
+     * app's zone, from its horizon (LIGHT-2, INFO-6), as `Point` computes them ([pointDay]). The
+     * horizon is taken first, untimed; its tiles are the work's tiles.
+     */
+    private fun periodsWork(view: TimedView, cancel: Cancel): WorkRun {
+        val terrain = TileTerrain(elevation.loader(ElevationPriority.HORIZON))
+        val horizon = crosshairHorizon(terrain, view.center, overrides, cancel)
+        val day = dayOf(view.instantMs, platform.clock.zone())
+        val stopwatch = platform.clock.stopwatch()
+        pointDay(day, view.center, horizon)
+        return WorkRun(stopwatch.elapsedNanos(), terrain.tilesRead())
     }
 
     /** Runs [work] as one job for the selected time; its failure reaches [done]. */
