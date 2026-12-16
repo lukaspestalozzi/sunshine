@@ -24,6 +24,12 @@ interface HttpEvents {
 
     fun firstByte()
 
+    /**
+     * More of the body has arrived after [firstByte] (package 17): NETW-6's "no data for 10 s" counts
+     * from the last data. An engine that delivers the answer whole never calls it.
+     */
+    fun progress() {}
+
     /** The whole answer: its status, its headers (names in lower case) and its body. */
     fun done(status: Int, headers: Map<String, String>, body: ByteArray)
 
