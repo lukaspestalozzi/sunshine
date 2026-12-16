@@ -23,6 +23,8 @@
 #                                               (CI job `android-checks`)
 #  18. node android/scripts/run.mjs build     - both APKs, Android Lint, Licensee, the APK's checks
 #                                               (CI job `android-build`)
+#  19. node android/scripts/run.mjs cases     - the Android cases on the JVM (CI job `android-cases`)
+#  20. node tools/checks/report-check.mjs --platform android --only cases - their part (CI job `android-cases`)
 #   and, as CI does for a pull request only, when BASE_REF names the pull request's base:
 #   - pnpm --dir web test:selftest            - the self-test of the scenario harness (CI job `web-scenarios`)
 #   - pnpm --dir web test:scenarios           - every scenario, as one shard (CI job `web-scenarios`);
@@ -37,6 +39,12 @@
 #   - node web/scripts/verify-report.mjs      - the report check on it (CI job `report-web`); the
 #                                               scenarios of a browser engine that is installed in
 #                                               CI only may fail here, and are named in a [NOTE]
+#   - node android/scripts/run.mjs selftest   - the self-test of the Android harness (CI job `android-jvm`, shard 1)
+#   - node android/scripts/run.mjs scenarios  - every Android scenario on the JVM, as one part `jvm`
+#                                               (CI job `android-jvm` in two shards); one JVM, see
+#                                               android/README.md for its duration
+#   - node android/scripts/verify-jvm-report.mjs - every JVM scenario ran once and passed (CI job
+#                                               `android-jvm-report`)
 #   - node tools/checks/lock.mjs --base       - the lock of QA-5 (CI job `lock`)
 #   - node tools/checks/trust.mjs --changed   - the listing of QA-8 (CI job `review-list`)
 #
@@ -103,6 +111,8 @@ STEPS=(
     "node android/scripts/run.mjs style"
     "node android/scripts/run.mjs unit"
     "node android/scripts/run.mjs build"
+    "node android/scripts/run.mjs cases"
+    "node tools/checks/report-check.mjs --platform android --report android/reports/cases.json --only cases"
 )
 # The steps of the jobs that CI runs for a pull request only: the scenario suites, the report,
 # and the two jobs that need the pull request's base. They run when BASE_REF names that base.
@@ -114,6 +124,9 @@ PR_STEPS=(
     "pnpm --dir web test:timing"
     "node tools/checks/merge-reports.mjs --out web/reports/web-test-report.json web/reports/cases.json web/reports/shard-1.json web/reports/timing.json"
     "node web/scripts/verify-report.mjs"
+    "node android/scripts/run.mjs selftest"
+    "rm -f android/reports/jvm.json android/reports/jvm-shard-*.json; node android/scripts/run.mjs scenarios"
+    "node android/scripts/verify-jvm-report.mjs"
     'node tools/checks/lock.mjs --base "$BASE_REF"'
     'node tools/checks/trust.mjs --changed --base "$BASE_REF" > /dev/null'
 )
@@ -220,6 +233,6 @@ fi
 echo "${GREEN}[PASS]${NC} All ${#STEPS[@]} steps passed"
 if [ "$PR_STEPS_LEFT_OUT" -gt 0 ]; then
     echo "${YELLOW}[NOTE]${NC} The $PR_STEPS_LEFT_OUT steps that CI runs for a pull request only (the website's scenarios," \
-        "its timing scenarios and its test report, the lock of QA-5, the listing of QA-8) did not run: no BASE_REF. Before a pull request is opened or pushed, run" \
+        "its timing scenarios and its test report, the Android self-test and JVM scenarios, the lock of QA-5, the listing of QA-8) did not run: no BASE_REF. Before a pull request is opened or pushed, run" \
         "BASE_REF=origin/main $0 (GEN-9)."
 fi
