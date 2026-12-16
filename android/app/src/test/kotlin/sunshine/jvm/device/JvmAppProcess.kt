@@ -25,15 +25,19 @@ import sunshine.harness.device.EmulatorOnly
  *   restores its task.
  * - The background (step 55): onPause, onStop, then onSaveInstanceState, as Android 9 and newer
  *   call it; the state is what the platform keeps.
- * - The end of the process by the platform (steps 58, 59): the app is in the background first;
- *   the saved state is parcelled and read back (spike S4), or dropped; the activity's window is
- *   removed without onDestroy, as a killed process gets none.
+ * - The end of the process by the platform (steps 58, 59): without telling the app (STEPS.md 58),
+ *   so an activity in front gets no callback, and the platform holds no saved state of a resumed
+ *   activity; the state saved at the last stop is parcelled and read back (spike S4), or dropped;
+ *   the activity's window is removed without onDestroy, as a killed process gets none.
  * - The close from the recent apps (step 54): the activity is finished (onDestroy) and the
  *   process ends; nothing is kept, so the next start is a launch.
  * - A force stop (step 254): the process ends without onDestroy and nothing is kept; the app's
  *   enqueued background work stays in WorkManager, which reschedules it at the next start.
  * - An update while closed (step 209): the process ends, nothing is kept, the data stay.
- * - The screen off and on (step 57): onPause and onStop, then onRestart, onStart and onResume.
+ * - The screen off and on (step 57): onPause and onStop, then onRestart, onStart and onResume if
+ *   the activity was in front.
+ * - [lifecycle] (package 08, `JvmLifecycle.kt`) models the rest: configuration changes, the job
+ *   scheduler at a process end, the screen, the update's version.
  */
 class JvmAppProcess(private val device: JvmDevice) : Device.AppProcess {
     override var activityClass: Class<out ComponentActivity> = MainActivity::class.java
@@ -41,6 +45,10 @@ class JvmAppProcess(private val device: JvmDevice) : Device.AppProcess {
     override val app: HarnessApplication get() = ApplicationProvider.getApplicationContext()
 
     private var controller: ActivityController<out ComponentActivity>? = null
+
+    /** The platform's lifecycle beyond this file (package 08). */
+    val lifecycle = JvmLifecycle(device) { controller }
+
     private var processRunning = false
     private var resumed = false
 
@@ -77,6 +85,7 @@ class JvmAppProcess(private val device: JvmDevice) : Device.AppProcess {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val state = restoreState
         restoreState = null
+        lifecycle.beforeCreate()
         val built = Robolectric.buildActivity(activityClass, intent)
         controller = built
         if (state != null) built.setup(state) else built.setup()
@@ -108,35 +117,45 @@ class JvmAppProcess(private val device: JvmDevice) : Device.AppProcess {
         c.resume()
         c.windowFocusChanged(true)
         resumed = true
+        lifecycle.returned()
     }
 
-    override fun endProcess(keepState: Boolean) {
+    override fun endProcess(keepState: Boolean) = end(keepState, forced = false)
+
+    override fun forceStop() = end(keepState = false, forced = true)
+
+    private fun end(keepState: Boolean, forced: Boolean) {
         val c = controller
         if (c != null) {
-            if (resumed) background(c)
+            // Without telling the app: a resumed activity has no saved state that the platform holds.
+            if (resumed) keptState = null
+            resumed = false
             detach(c)
             controller = null
         }
         restoreState = if (keepState) keptState?.let { parcelled(it) } else null
         keptState = null
         endGraph()
+        lifecycle.processEnded(forced)
     }
-
-    override fun forceStop() = endProcess(keepState = false)
 
     override fun restartDevice(): Unit = throw EmulatorOnly("a restart of the device")
 
     override fun update() {
         if (controller != null || processRunning) endProcess(keepState = false)
         restoreState = null
+        lifecycle.updated()
     }
 
     override fun screenOff() {
+        lifecycle.screenOff(resumed)
         val c = controller ?: return
         if (resumed) background(c)
     }
 
-    override fun screenOn() = toForeground()
+    override fun screenOn() {
+        if (lifecycle.screenOnReturns()) toForeground()
+    }
 
     override fun log(): List<String> = ShadowLog.getLogs().map {
         val level = "??VDIWEA".getOrElse(it.type) { '?' }
@@ -159,7 +178,11 @@ class JvmAppProcess(private val device: JvmDevice) : Device.AppProcess {
             resumed = false
             keptState = null
             restoreState = null
-            if (processRunning) endGraph()
+            try {
+                if (processRunning) endGraph()
+            } finally {
+                lifecycle.finished()
+            }
         }
     }
 
