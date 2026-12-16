@@ -31,7 +31,7 @@ that the pull request's CI runs the emulator jobs; the lead reads their artifact
 Packages 14 to 18 and 33 need only package 04 and 02's interfaces. If fewer than 15 helpers run
 at once, start 33 and 05 to 13 first.
 
-- [ ] 3.1 Package 05 `steps-network`: steps of 6.2 and 6.13, the servers' rules, the HTTP cache model, the request log, connectivity. Verify: its brief's checks.
+- [x] 3.1 Package 05 `steps-network`: steps of 6.2 and 6.13, the servers' rules, the HTTP cache model, the request log, connectivity. Verify: its brief's checks.
 - [ ] 3.2 Package 06 `steps-terrain-cases`: steps of 6.3 and 6.17, synthetic and pinned terrain as tiles, the WebP writer, horizon profiles, the stated sun. Verify: its brief's checks.
 - [ ] 3.3 Package 07 `steps-location-storage`: steps of 6.4 (but 30), 6.5 and the JVM steps of 6.14, the location and permission models, stored data, storage faults. Verify: its brief's checks.
 - [ ] 3.4 Package 08 `steps-device`: step 2 and the JVM steps of 6.6 apart from 51, 52, 54: window, rotation, settings, background, process end, update. Verify: its brief's checks.
