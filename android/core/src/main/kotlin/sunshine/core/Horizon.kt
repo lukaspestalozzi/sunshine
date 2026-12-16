@@ -97,7 +97,7 @@ class HorizonOptions(val azimuthIndices: IntArray? = null, val samplesPerPixel: 
 
 /**
  * The horizon of a position from the terrain (TERR-4, TERR-5), band by band, calling
- * `terrain.prepare` before each band with the tiles of the rays still active; null where the
+ * `terrain.prepare` with the tiles that the rays still going on reach next; null where the
  * position has no ground height. Runs on a compute thread and blocks in `prepare`; throws
  * [CancellationException] once [cancel] says so. [HorizonTrace] does the same work in steps that a
  * later call continues.
@@ -152,12 +152,12 @@ private const val FARTHEST_M = 150_000.0
 private const val EYE_ZOOM = 14
 
 /**
- * The bands of a ray (TERR-4's table, split further so that rays that end early save whole tiles):
- * their edges in m and the zoom that each reads.
+ * The bands of a ray, TERR-4's table: their edges in m and the zoom that each reads. An edge belongs
+ * to both bands (the table's "1.5 to 6 km" and "6 to 25 km" both hold 6 km), so each band samples
+ * its own end too: where the terrain rises up to an edge, the angle there is the band's largest.
  */
-private val BAND_EDGES_M =
-    doubleArrayOf(NEAREST_M, 375.0, 750.0, 1_500.0, 3_000.0, 6_000.0, 12_500.0, 25_000.0, 50_000.0, 100_000.0, FARTHEST_M)
-private val BAND_ZOOMS = intArrayOf(14, 14, 14, 12, 12, 11, 11, 10, 10, 10)
+private val BAND_EDGES_M = doubleArrayOf(NEAREST_M, 1_500.0, 6_000.0, 25_000.0, FARTHEST_M)
+private val BAND_ZOOMS = intArrayOf(EYE_ZOOM, 12, 11, 10)
 
 /** Near the observer the samples are at most this fraction of their distance apart, so that the angles of near terrain are fine. */
 private const val NEAR_FRACTION = 1.0 / 64.0
@@ -199,25 +199,26 @@ private class Band(val zoom: Int, val d: DoubleArray) {
     lateinit var stopT: DoubleArray
 }
 
-/** The samples of a band from [startM] up to [endM] (included only for the last band), [stepM] apart, closer near the observer. */
-private fun bandSamples(startM: Double, endM: Double, stepM: Double, last: Boolean): DoubleArray {
+/** The samples of a band from [startM] to [endM], both included, at most [stepM] apart, closer near the observer. */
+private fun bandSamples(startM: Double, endM: Double, stepM: Double): DoubleArray {
     val out = ArrayList<Double>()
     var d = startM
     while (d < endM) {
         out += d
         d += if (d * NEAR_FRACTION < stepM) d * NEAR_FRACTION else stepM
     }
-    if (last) out += endM
+    out += endM
     return out.toDoubleArray()
 }
 
 /**
  * The computation of one horizon (TERR-4, TERR-5), in steps: [advance] reads h_eye, then the
- * terrain band by band, nearest first. Before a band it asks the terrain for the tiles of the rays
- * that are still active, all at once, and it stops a ray as soon as no terrain up to the height
- * bound H at any farther distance could rise above the ray's largest angle (the result is the same:
- * TERR-4 allows any method that gives the same sunshine). When [advance] is cancelled, a later call
- * goes on where it stopped: a band that a ray has finished is not traced again.
+ * terrain band by band, nearest first. Within a band each ray goes on until a sample needs a tile
+ * that is not prepared yet; the tiles that the rays wait for are then prepared all at once, and the
+ * rays go on, until the band is done. A ray stops as soon as no terrain up to the height bound H at
+ * any farther distance could rise above its largest angle (the result is the same: TERR-4 allows
+ * any method that gives the same sunshine), so the tiles beyond it are never read. When [advance]
+ * is cancelled, a later call goes on where it stopped: no sample is read twice.
  *
  * Along a ray the samples lie half a pixel of the band's zoom apart (closer within about 100 m of
  * the observer), and each local maximum of the sampled angles that could exceed the ray's largest is
@@ -240,16 +241,16 @@ class HorizonTrace(private val terrain: Terrain, val position: LatLon, options: 
     private val sinTheta = DoubleArray(grid.size) { sin(Math.toRadians(grid[it] * AZIMUTH_STEP_DEG)) }
     private val cosTheta = DoubleArray(grid.size) { cos(Math.toRadians(grid[it] * AZIMUTH_STEP_DEG)) }
 
-    /** Per ray: the tangent of its largest angle so far (the lower bound), and of the largest angle that the height bound reaches in its gaps. */
-    private val lowerT = DoubleArray(grid.size) { Double.NEGATIVE_INFINITY }
-    private val upperT = DoubleArray(grid.size) { Double.NEGATIVE_INFINITY }
+    /** Per ray, by its place in the grid: where it stands. */
+    private val rays = Array(grid.size) { Ray() }
 
-    /** Per ray: the band it goes on with, or [FINISHED]. */
-    private val nextBand = IntArray(grid.size)
+    /** The tiles prepared so far, packed by [pack]: a sample whose tiles are all here is read. */
+    private val prepared = HashSet<Long>()
 
-    /** Per ray: whether its last sample had a height, and that sample's distance (where a gap begins). */
-    private val lastKnown = BooleanArray(grid.size)
-    private val lastD = DoubleArray(grid.size)
+    /** The rays of the band in work and their exact positions at its knots; null between bands. */
+    private var bandRays: IntArray? = null
+    private var knotsX = DoubleArray(0)
+    private var knotsY = DoubleArray(0)
 
     private var eyeRead = false
     private var band = 0
@@ -278,7 +279,7 @@ class HorizonTrace(private val terrain: Terrain, val position: LatLon, options: 
             // Half a pixel (by default) at the most poleward latitude the band reaches, where pixels are smallest.
             val poleward = min(89.0, latitude + Math.toDegrees(end / EARTH_RADIUS_M))
             val pixelM = 2.0 * PI * EARTH_RADIUS_M * cos(Math.toRadians(poleward)) / (DEM_TILE_PX shl BAND_ZOOMS[b])
-            Band(BAND_ZOOMS[b], bandSamples(start, end, pixelM / options.samplesPerPixel, b == BAND_ZOOMS.size - 1))
+            Band(BAND_ZOOMS[b], bandSamples(start, end, pixelM / options.samplesPerPixel))
         }
     }
 
@@ -292,6 +293,7 @@ class HorizonTrace(private val terrain: Terrain, val position: LatLon, options: 
             val keys = if (withinMap(position)) tilesAt(position, EYE_ZOOM, tileSizePx) else emptySet()
             if (keys.isNotEmpty()) terrain.prepare(keys, cancel)
             if (cancel.cancelled()) return false
+            keys.forEach { prepared += pack(it.z, it.x, it.y) }
             eyeM = if (keys.isEmpty()) Double.NaN else terrain.height(position, EYE_ZOOM)
             eyeRead = true
             if (eyeM.isNaN()) {
@@ -302,21 +304,26 @@ class HorizonTrace(private val terrain: Terrain, val position: LatLon, options: 
         }
         while (band < bands.size) {
             val b = bands[band]
-            val rays = grid.indices.filter { nextBand[it] == band }.toIntArray()
-            val knotsX = DoubleArray(rays.size * b.knots.size)
-            val knotsY = DoubleArray(rays.size * b.knots.size)
-            val keys = LinkedHashSet<TileKey>()
-            for ((n, r) in rays.withIndex()) {
-                knots(r, b, knotsX, knotsY, n * b.knots.size)
-                collectTiles(b, knotsX, knotsY, n * b.knots.size, keys)
+            val active = bandRays ?: startBand(b)
+            while (true) {
+                // Every ray goes on as far as the prepared tiles let it; then the tiles they wait for load.
+                val missing = LinkedHashSet<TileKey>()
+                for ((n, r) in active.withIndex()) {
+                    if (n % CANCEL_EVERY == 0 && cancel.cancelled()) return false
+                    val ray = rays[r]
+                    if (ray.ended) continue
+                    if (traceBand(ray, b, n * b.knots.size, missing)) {
+                        ray.ended = true
+                        val goesOn = band + 1 < bands.size && (!stopEarly || ray.top < bands[band + 1].stopT[0])
+                        ray.next = if (goesOn) band + 1 else FINISHED
+                    }
+                }
+                if (missing.isEmpty()) break
+                terrain.prepare(missing, cancel)
+                if (cancel.cancelled()) return false
+                missing.forEach { prepared += pack(it.z, it.x, it.y) }
             }
-            if (keys.isNotEmpty()) terrain.prepare(keys, cancel)
-            if (cancel.cancelled()) return false
-            for ((n, r) in rays.withIndex()) {
-                if (n % CANCEL_EVERY == 0 && cancel.cancelled()) return false
-                traceBand(r, b, knotsX, knotsY, n * b.knots.size)
-                nextBand[r] = if (band + 1 < bands.size && (!stopEarly || lowerT[r] < bands[band + 1].stopT[0])) band + 1 else FINISHED
-            }
+            bandRays = null
             band++
         }
         done = true
@@ -330,9 +337,10 @@ class HorizonTrace(private val terrain: Terrain, val position: LatLon, options: 
         val lower = FloatArray(AZIMUTHS) { Float.NaN }
         val upper = FloatArray(AZIMUTHS) { Float.NaN }
         for ((r, i) in grid.withIndex()) {
-            val low = degrees(lowerT[r])
+            val ray = rays[r]
+            val low = degrees(ray.top)
             lower[i] = low
-            upper[i] = if (upperT[r] <= lowerT[r]) low else degrees(upperT[r])
+            upper[i] = if (ray.gap <= ray.top) low else degrees(ray.gap)
         }
         return Horizon(lower, upper, eyeM)
     }
@@ -352,6 +360,19 @@ class HorizonTrace(private val terrain: Terrain, val position: LatLon, options: 
         }
     }
 
+    /** Starts band [b] with the rays that go on into it: their knots, and each ray at the band's first sample. */
+    private fun startBand(b: Band): IntArray {
+        val active = grid.indices.filter { rays[it].next == band }.toIntArray()
+        knotsX = DoubleArray(active.size * b.knots.size)
+        knotsY = DoubleArray(active.size * b.knots.size)
+        for ((n, r) in active.withIndex()) {
+            knots(r, b, knotsX, knotsY, n * b.knots.size)
+            rays[r].startBand()
+        }
+        bandRays = active
+        return active
+    }
+
     /** The exact pixel positions of ray [r] at the knots of [b], into [xs] and [ys] from [at]. */
     private fun knots(r: Int, b: Band, xs: DoubleArray, ys: DoubleArray, at: Int) {
         val sinT = sinTheta[r]
@@ -368,35 +389,44 @@ class HorizonTrace(private val terrain: Terrain, val position: LatLon, options: 
         }
     }
 
-    /** Adds the tiles whose pixels the samples of one ray in [b] read (TERR-1) to [keys]. */
-    private fun collectTiles(b: Band, xs: DoubleArray, ys: DoubleArray, at: Int, keys: MutableSet<TileKey>) {
+    /**
+     * The tiles whose pixels the height at global pixel [x], [y] of [b] reads (TERR-1), packed: the
+     * column and row of the first tile, and whether the pixels reach into the next column and the
+     * next row of tiles; [NO_TILES] outside the world.
+     */
+    private fun tilesOf(b: Band, x: Double, y: Double): Long {
         val n = b.worldPx.toLong()
-        val rows = n.toInt()
-        var last = Long.MIN_VALUE
-        var j = 0
-        for (k in b.d.indices) {
-            while (j + 1 < b.knots.size - 1 && k >= b.knots[j + 1]) j++
-            val x = position(b, xs, at, j, k)
-            val y = position(b, ys, at, j, k)
-            if (!(y >= -0.5 - 1e-6 && y <= n - 0.5 + 1e-6) || x.isNaN()) continue
-            val fx = floor(x)
-            val fy = floor(y)
-            val c0 = Math.floorMod(fx.toLong(), n).toInt()
-            val c1 = if (x > fx) (if (c0 + 1L == n) 0 else c0 + 1) else c0
-            val r0 = fy.toInt().coerceIn(0, rows - 1)
-            val r1 = if (y > fy) (fy.toInt() + 1).coerceIn(0, rows - 1) else r0
-            val tx0 = c0 shr tileShift
-            val tx1 = c1 shr tileShift
-            val ty0 = r0 shr tileShift
-            val ty1 = r1 shr tileShift
-            val packed = (tx0.toLong() shl 48) or (tx1.toLong() shl 32) or (ty0.toLong() shl 16) or ty1.toLong()
-            if (packed == last) continue
-            last = packed
-            keys += TileKey(b.zoom, tx0, ty0)
-            keys += TileKey(b.zoom, tx1, ty0)
-            keys += TileKey(b.zoom, tx0, ty1)
-            keys += TileKey(b.zoom, tx1, ty1)
+        if (!(y >= -0.5 - 1e-6 && y <= n - 0.5 + 1e-6) || x.isNaN()) return NO_TILES
+        val fx = floor(x)
+        val fy = floor(y)
+        val c0 = Math.floorMod(fx.toLong(), n).toInt()
+        val c1 = if (x > fx) (if (c0 + 1L == n) 0 else c0 + 1) else c0
+        val r0 = fy.toInt().coerceIn(0, n.toInt() - 1)
+        val r1 = if (y > fy) (fy.toInt() + 1).coerceIn(0, n.toInt() - 1) else r0
+        val tx0 = c0 shr tileShift
+        val ty0 = r0 shr tileShift
+        val east = if (c1 shr tileShift != tx0) 2L else 0L
+        val south = if (r1 shr tileShift != ty0) 1L else 0L
+        return (tx0.toLong() shl 32) or (ty0.toLong() shl 2) or east or south
+    }
+
+    /** Whether every tile of [tiles] (from [tilesOf]) is prepared; adds those that are not to [missing]. */
+    private fun ready(zoom: Int, tiles: Long, missing: MutableSet<TileKey>): Boolean {
+        if (tiles == NO_TILES) return true
+        val tx0 = (tiles ushr 32).toInt()
+        val ty0 = ((tiles ushr 2) and 0x3FFFFFFF).toInt()
+        val tx1 = if (tiles and 2L != 0L) (tx0 + 1) % (1 shl zoom) else tx0
+        val ty1 = if (tiles and 1L != 0L) ty0 + 1 else ty0
+        var all = true
+        for (tx in if (tx1 == tx0) intArrayOf(tx0) else intArrayOf(tx0, tx1)) {
+            for (ty in if (ty1 == ty0) intArrayOf(ty0) else intArrayOf(ty0, ty1)) {
+                if (pack(zoom, tx, ty) !in prepared) {
+                    missing += TileKey(zoom, tx, ty)
+                    all = false
+                }
+            }
         }
+        return all
     }
 
     /** A coordinate of sample [k] between knots [j] and [j] + 1, linear in distance. */
@@ -409,34 +439,51 @@ class HorizonTrace(private val terrain: Terrain, val position: LatLon, options: 
         return cs[at + j] + (cs[at + j + 1] - cs[at + j]) * f
     }
 
-    /** Traces ray [r] through band [b] (TERR-4, TERR-5), from its state at the band's start. */
-    private fun traceBand(r: Int, b: Band, xs: DoubleArray, ys: DoubleArray, at: Int) {
+    /**
+     * Traces [ray] on through band [b] (TERR-4, TERR-5), its knots in this band's arrays from [at]:
+     * true once it is through the band or stopped; false when a sample needs tiles that are not
+     * prepared, which it adds to [missing] (the next call goes on with that sample).
+     */
+    private fun traceBand(ray: Ray, b: Band, at: Int, missing: MutableSet<TileKey>): Boolean {
         val zoom = b.zoom
         val eye = eyeM
         val d = b.d
-        var top = lowerT[r]
-        var gap = upperT[r]
-        var known = lastKnown[r]
-        var gapFrom = lastD[r]
+        var top = ray.top
+        var gap = ray.gap
+        var known = ray.known
+        var gapFrom = ray.gapFrom
         // The two samples before the current one, for the local maxima: tangent, distance, position.
-        var t1 = Double.NEGATIVE_INFINITY
-        var d1 = 0.0
-        var x1 = 0.0
-        var y1 = 0.0
-        var t2 = Double.NEGATIVE_INFINITY
-        var d2 = 0.0
-        var x2 = 0.0
-        var y2 = 0.0
-        var j = 0
-        var k = 0
+        var t1 = ray.t1
+        var d1 = ray.d1
+        var x1 = ray.x1
+        var y1 = ray.y1
+        var t2 = ray.t2
+        var d2 = ray.d2
+        var x2 = ray.x2
+        var y2 = ray.y2
+        var tiles = ray.tiles
+        var j = ray.j
+        var k = ray.k
         var count = 0L
+        var blocked = false
         while (k < d.size) {
             while (j + 1 < b.knots.size - 1 && k >= b.knots[j + 1]) j++
-            val x = position(b, xs, at, j, k)
-            val y = position(b, ys, at, j, k)
-            if (stopEarly && top >= b.stopT[k]) {
-                // Nothing at or beyond this distance can rise above the ray's largest angle; a
-                // maximum just before it may still lie between the last sample and this one.
+            val x = position(b, knotsX, at, j, k)
+            val y = position(b, knotsY, at, j, k)
+            // Nothing at or beyond this distance can rise above the ray's largest angle; a maximum
+            // just before it may still lie between the last sample and this one.
+            val stopping = stopEarly && top >= b.stopT[k]
+            if (!stopping || (t1 > Double.NEGATIVE_INFINITY && t1 >= t2)) {
+                val need = tilesOf(b, x, y)
+                if (need != tiles) {
+                    if (!ready(zoom, need, missing)) {
+                        blocked = true
+                        break
+                    }
+                    tiles = need
+                }
+            }
+            if (stopping) {
                 if (t1 > Double.NEGATIVE_INFINITY && t1 >= t2) {
                     top = refineAt(top, t1, t2, Double.NEGATIVE_INFINITY, zoom, eye, d1, x1, y1, d2, x2, y2, d[k], x, y)
                 }
@@ -480,15 +527,27 @@ class HorizonTrace(private val terrain: Terrain, val position: LatLon, options: 
             }
             k++
         }
-        if (k == d.size && t1 > Double.NEGATIVE_INFINITY && t1 >= t2) {
+        if (!blocked && k == d.size && t1 > Double.NEGATIVE_INFINITY && t1 >= t2) {
             // The band's last sample, a maximum towards the band before.
             top = refineAt(top, t1, t2, Double.NEGATIVE_INFINITY, zoom, eye, d1, x1, y1, d2, x2, y2, d1, x1, y1)
         }
         samples += count
-        lowerT[r] = top
-        upperT[r] = gap
-        lastKnown[r] = known
-        lastD[r] = gapFrom
+        ray.top = top
+        ray.gap = gap
+        ray.known = known
+        ray.gapFrom = gapFrom
+        ray.t1 = t1
+        ray.d1 = d1
+        ray.x1 = x1
+        ray.y1 = y1
+        ray.t2 = t2
+        ray.d2 = d2
+        ray.x2 = x2
+        ray.y2 = y2
+        ray.tiles = tiles
+        ray.j = j
+        ray.k = k
+        return !blocked
     }
 
     /**
@@ -577,5 +636,52 @@ class HorizonTrace(private val terrain: Terrain, val position: LatLon, options: 
     private companion object {
         const val FINISHED = Int.MAX_VALUE
         const val CANCEL_EVERY = 32
+
+        /** [tilesOf] outside the world: no tile. */
+        const val NO_TILES = -1L
+
+        /** A tile as one number, for the set of prepared tiles. */
+        fun pack(zoom: Int, x: Int, y: Int): Long = (zoom.toLong() shl 58) or (x.toLong() shl 29) or y.toLong()
+    }
+}
+
+/**
+ * Where one ray of a [HorizonTrace] stands: the tangents of its largest angle so far (the lower
+ * bound) and of the largest angle that the height bound reaches in its gaps; whether its last sample
+ * had a height and that sample's distance (where a gap begins); the band it goes on with; and within
+ * the band in work, its next sample, the two samples before it and the tiles last found prepared.
+ */
+private class Ray {
+    var top = Double.NEGATIVE_INFINITY
+    var gap = Double.NEGATIVE_INFINITY
+    var known = false
+    var gapFrom = 0.0
+    var next = 0
+    var ended = false
+    var k = 0
+    var j = 0
+    var t1 = Double.NEGATIVE_INFINITY
+    var d1 = 0.0
+    var x1 = 0.0
+    var y1 = 0.0
+    var t2 = Double.NEGATIVE_INFINITY
+    var d2 = 0.0
+    var x2 = 0.0
+    var y2 = 0.0
+    var tiles = Long.MIN_VALUE
+
+    fun startBand() {
+        ended = false
+        k = 0
+        j = 0
+        t1 = Double.NEGATIVE_INFINITY
+        d1 = 0.0
+        x1 = 0.0
+        y1 = 0.0
+        t2 = Double.NEGATIVE_INFINITY
+        d2 = 0.0
+        x2 = 0.0
+        y2 = 0.0
+        tiles = Long.MIN_VALUE
     }
 }

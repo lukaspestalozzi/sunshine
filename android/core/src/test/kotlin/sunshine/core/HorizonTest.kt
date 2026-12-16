@@ -38,6 +38,9 @@ class HorizonTest {
         var prepares = 0
         var onPrepare: () -> Unit = {}
 
+        /** Where set, the heights at a zoom other than 14 by zoom, distance and bearing (the zooms' data differ). */
+        var byZoom: ((Int, Double, Double) -> Double)? = null
+
         override fun prepare(keys: Collection<TileKey>, cancel: Cancel) {
             prepares++
             onPrepare()
@@ -50,12 +53,14 @@ class HorizonTest {
             if (y < -0.5 || y > n - 0.5) return Double.NaN
             val lon = (x + 0.5) / n * 360.0 - 180.0
             val lat = Math.toDegrees(atan(sinh(PI * (1 - 2 * (y + 0.5) / n))))
+            val zoomed = byZoom
+            if (zoomed != null && demZoom != 14) return at(LatLon(lat, lon)) { d, t -> zoomed(demZoom, d, t) }
             return at(LatLon(lat, lon))
         }
 
         override fun tilesRead(): Set<TileKey> = emptySet()
 
-        fun at(p: LatLon): Double {
+        fun at(p: LatLon, g: (Double, Double) -> Double = f): Double {
             reads++
             val p1 = Math.toRadians(observer.lat)
             val p2 = Math.toRadians(p.lat)
@@ -63,7 +68,7 @@ class HorizonTest {
             val h = sin((p2 - p1) / 2).let { it * it } + cos(p1) * cos(p2) * sin(dl / 2).let { it * it }
             val d = 2 * 6_371_000.0 * atan2(sqrt(h), sqrt(1 - h))
             val theta = Math.toDegrees(atan2(sin(dl) * cos(p2), cos(p1) * sin(p2) - sin(p1) * cos(p2) * cos(dl))).mod(360.0)
-            return f(d, theta)
+            return g(d, theta)
         }
     }
 
@@ -83,6 +88,16 @@ class HorizonTest {
         // As ref-44: a peak 4000 m above the eye at 100 km.
         val far = FunctionTerrain(interlaken) { d, t -> if (d >= 100_000 && d < 100_100 && t in 80.0..100.0) 4500.0 else 500.0 }
         assertEquals(angle(4000.0, 100_000.0), traceHorizon(far, interlaken, at(90.0), never)!!.lowerAt(90.0), 0.005)
+    }
+
+    @Test
+    fun eachBandIsReadUpToItsEdge() {
+        // TERR-4's zoom 12 reaches 6 km: a slope that rises ever steeper up to there, seen at zoom 12,
+        // stands highest at 6 km itself; zoom 11 beyond holds only the plain.
+        val terrain = FunctionTerrain(interlaken) { d, _ -> if (d < 1) 500.0 else 500.0 + 1e-4 * d * d }
+        terrain.byZoom = { zoom, d, _ -> if (zoom == 12) 500.0 + 1e-4 * d * d else 500.0 }
+        val h = traceHorizon(terrain, interlaken, HorizonOptions(intArrayOf(0, 300, 777, 1100)), never)!!
+        for (a in listOf(0.0, 75.0, 194.25, 275.0)) assertEquals("at $a°", angle(3600.0, 6000.0), h.lowerAt(a), 1e-4)
     }
 
     @Test
