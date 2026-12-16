@@ -1,9 +1,11 @@
 package sunshine.jvm.device
 
+import android.app.Notification
 import android.content.Context
 import android.os.Looper
 import androidx.work.Configuration
 import androidx.work.Constraints
+import androidx.work.ForegroundInfo
 import androidx.work.ListenableWorker
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
@@ -52,6 +54,8 @@ class JvmJobsTest {
         WorkManagerTestInitHelper.initializeTestWorkManager(context, configuration)
         HeldWorker.starts.set(0)
         HeldWorker.stops.clear()
+        HeldWorker.foreground = false
+        HeldWorker.foregrounds.clear()
         jobs = JvmDevice().jobs
         jobs.launched()
     }
@@ -149,6 +153,23 @@ class JvmJobsTest {
     }
 
     @Test
+    fun aWorkInTheForegroundGoesOnAfterTheProcessEndsAndStopsWhenItsConstraintsStopHolding() {
+        HeldWorker.foreground = true
+        jobs.constraints(network = true, storageNotLow = true)
+        enqueue(network = true, storage = false)
+        until("the work runs in the foreground") { "held" in jobs.running() && HeldWorker.inForeground(1) }
+        jobs.processEnded(forced = false)
+        until("the work runs again") { HeldWorker.starts.get() == 2 && "held" in jobs.running() && HeldWorker.inForeground(2) }
+        assertEquals(listOf(WorkInfo.STOP_REASON_UNKNOWN), HeldWorker.stops)
+
+        jobs.constraints(network = false, storageNotLow = true)
+        until("the work is stopped") { HeldWorker.stops.size == 2 && jobs.running().isEmpty() }
+        settle()
+        assertEquals(listOf(WorkInfo.STOP_REASON_UNKNOWN, WorkInfo.STOP_REASON_CONSTRAINT_CONNECTIVITY), HeldWorker.stops)
+        assertEquals(describe(), 2, HeldWorker.starts.get())
+    }
+
+    @Test
     fun aForceStopHoldsTheWorkUntilTheNextLaunch() {
         jobs.constraints(network = true, storageNotLow = true)
         enqueue(network = true, storage = false)
@@ -165,10 +186,18 @@ class JvmJobsTest {
         until("the work runs again") { HeldWorker.starts.get() == 2 && "held" in jobs.running() }
     }
 
-    /** A work that runs until it is stopped. */
+    /** A work that runs until it is stopped; in the foreground where [foreground] says so. */
     class HeldWorker(context: Context, params: WorkerParameters) : ListenableWorker(context, params) {
         override fun startWork(): ListenableFuture<Result> {
             starts.incrementAndGet()
+            if (foreground) {
+                val notification =
+                    Notification
+                        .Builder(applicationContext, "held")
+                        .setSmallIcon(android.R.drawable.stat_sys_download)
+                        .build()
+                foregrounds.add(setForegroundAsync(ForegroundInfo(1, notification)))
+            }
             return Pending()
         }
 
@@ -179,6 +208,12 @@ class JvmJobsTest {
         companion object {
             val starts = AtomicInteger()
             val stops = CopyOnWriteArrayList<Int>()
+
+            @Volatile var foreground = false
+            val foregrounds = CopyOnWriteArrayList<ListenableFuture<Void>>()
+
+            /** Whether the work has run in the foreground [n] times. */
+            fun inForeground(n: Int): Boolean = foregrounds.size == n && foregrounds.all { it.isDone && !it.isCancelled }
         }
     }
 

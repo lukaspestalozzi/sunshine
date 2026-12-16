@@ -18,6 +18,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkQuery
 import androidx.work.impl.ExecutionListener
 import androidx.work.impl.WorkManagerImpl
+import androidx.work.impl.model.WorkGenerationalId
 import androidx.work.testing.TestDriver
 import androidx.work.testing.WorkManagerTestInitHelper
 import java.util.UUID
@@ -42,9 +43,9 @@ import sunshine.harness.world.World
  *   stopped with the constraint's reason; WorkManager then reschedules it, and it runs again once
  *   the constraints hold. [constraints] overrides the world for the rest of the scenario.
  * - **The end of the process** (steps 58, 59, 209): the work that runs is stopped
- *   (`STOP_REASON_UNKNOWN`), and once WorkManager has put it back in its queue the scheduler
- *   starts it again where its constraints hold: the platform goes on with the work that it owes
- *   the app (ANDROID-3). The JVM cannot end the work's thread, so the stopped worker hears of its
+ *   (`STOP_REASON_UNKNOWN`), also where it runs in the foreground, and once WorkManager has put it
+ *   back in its queue the scheduler starts it again where its constraints hold: the platform goes
+ *   on with the work that it owes the app (ANDROID-3). The JVM cannot end the work's thread, so the stopped worker hears of its
  *   stop, which a killed process would not.
  * - **A force stop** (step 254): the work that runs is stopped (`STOP_REASON_USER`) and no work
  *   of the app starts until its next launch, when WorkManager reschedules it (as its
@@ -169,13 +170,22 @@ class JvmJobs(private val device: JvmDevice) : Device.Jobs {
         }
     }
 
+    /**
+     * Stops the work [id] that runs. A work in the foreground (`setForeground`) is no work that its
+     * scheduler stops (`Processor.stopWork` ignores it): the platform's foreground dispatcher stops
+     * it when its constraints stop holding, and the end of the process ends it; so it is stopped as
+     * a foreground work too, which changes nothing for a work that its scheduler has stopped.
+     */
     private fun stop(a: Attached, id: UUID, reason: Int) {
         try {
             a.driver.stopRunningWorkWithReason(id, reason)
         } catch (_: IllegalStateException) {
             // It ended meanwhile.
             stopping.remove(id)
+            return
         }
+        val generation = works().firstOrNull { it.id == id }?.generation ?: 0
+        WorkManagerImpl.getInstance(app).stopForegroundWork(WorkGenerationalId(id.toString(), generation), reason)
     }
 
     private fun works(): List<WorkInfo> = attached?.live?.value ?: emptyList()
