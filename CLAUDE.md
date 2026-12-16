@@ -118,10 +118,11 @@ question). Useful CLI: `openspec list`, `openspec show <name>`,
   `playwright install` in the generation's container: its browsers are installed.
 - The Android app: JDK 21 and the Android SDK (`ANDROID_HOME`, else `/opt/android-sdk`); once
   `node android/scripts/run.mjs setup`, then `node android/scripts/run.mjs style` (the boundary
-  check and ktlint), `unit` and `build`; all are steps of the verify script and of the CI jobs
-  `android-checks` and `android-build`, `style` and `node --test android/scripts/` also of the
-  quick check. Gradle runs only through `run.mjs` (`android/README.md`), one build at a time in a
-  worktree. This machine has no emulator (no KVM): never try to install or start one.
+  check and ktlint), `unit`, `apks` (both APKs and their checks) and `lint` (Android Lint,
+  Licensee, the notices); all are steps of the verify script and of the CI jobs `android-checks`,
+  `android-build` and `android-lint` (`build` runs `apks` and `lint` together), `style` and
+  `node --test android/scripts/` also of the quick check. Gradle runs only through `run.mjs`
+  (`android/README.md`), one build at a time in a worktree. This machine has no emulator (no KVM): never try to install or start one.
 - Strict validation alone: `pnpm exec openspec validate --all --strict --no-interactive`.
 - CI runs on every push and pull request. Its file names how to add a job; every job's command
   is also a step of the verify script. By hand, its job `web-targeted` runs one rule, scenario,
