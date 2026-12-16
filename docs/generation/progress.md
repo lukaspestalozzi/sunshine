@@ -1,0 +1,59 @@
+# Progress record of the generation from spec 0.12
+
+A new context resumes from this file (GEN-13). The orchestrator updates it with every merge.
+
+- Base: `main` at `39c980c`. Generation branch: `claude/project-thread-peazud`.
+- Order: shared inputs (points 1 and 2 of GEN-13), then the website, then Android (GEN-7).
+- Helpers work in worktrees under `/home/user/wt/<name>` on local branches `helper/<name>`, by the
+  rules of `docs/generation/helper-rules.md`; the orchestrator merges them.
+- Phase 1 questions are open with Q; the run proceeds on the recommended answers (see the report).
+
+## Done
+
+- Phase 1: access and tools checked (2026-12-14).
+
+- Wave A merged: OpenSpec 2.4.1 setup (CI job `specs`, `scripts/verify-local.sh`, `CLAUDE.md`,
+  session hook) and the spec tooling in `tools/spec/` (lint, rule check, generator, scenario check,
+  manual checks, listing; 302 tests).
+- Q answered phase 1 on 2026-12-14: all recommended answers (two runs in order, two pull requests
+  with Android on `claude/android-generation`, no cap, Fable helpers with Sonnet for mechanical
+  work, no attribution, website 0.2.0 and Android 0.1.0, no further probe), and gave the go.
+
+- Wave B merged (2026-12-15): 24 capability files in `openspec/specs/`, 339 requirements, 1355
+  scenarios (50 manual checks, listed in `docs/manual-checks.md`); lint, strict validation and rule
+  check pass. Five writers were cut off by the usage limit; their drafts were merged as they were.
+  Gaps and missing steps so far: `docs/generation/findings.md`.
+
+- Wave C merged (2026-12-15): ten checkers checked every capability (findings in
+  `docs/generation/checks/`); the specs hold 340 requirements and 1399 scenarios. The shared checks
+  are in `tools/checks/` (report check, report merge, lock, trust list; 231 tests, with the harness
+  proofs in `tools/checks/test/harness-proof.test.mjs`); CI has the jobs `specs`, `lock` and
+  `review-list`. GEN-13 point 1 is done; of point 2 the shared part is done.
+
+- Website design merged (2026-12-15): the OpenSpec change `openspec/changes/web-app/` (`design.md`
+  D1 to D10, `tasks.md` with 7 waves, 35 package briefs in `packages/`, common rules in
+  `packages/00-common.md`). Each package: one helper, worktree `/home/user/wt/p<nn>`, branch
+  `helper/p<nn>` from the generation branch's current commit; its task message names that commit.
+  Reading confirmed by the orchestrator: Firefox and WebKit scenarios fail locally (the session has
+  Chromium only) and run in CI; reported in the generation report.
+
+## Website packages merged
+- Wave 1: 01 toolchain-seam (the web project, Platform with both clocks, the hook, the stub page, CI job web-checks). Gate passed: verify-local 12 of 12.
+- Wave 2: 02 scenario-harness, 03 case-runner (with the harness proof tests/proof/wrong-calculation.test.ts), 04 app-skeleton. Gate: verify-local passes but for the expected red of test:cases; ref-25 passes; the self-test gives the same results 3 times; a scenario runs and fails at step 216 (no definition yet). One integration fix: a case-runner test assumed no TileTerrain.
+- Wave 3: 05 to 18 merged; all 212 web steps defined and run in the self-test; core earth/time/sun, terrain/horizon, search, data/net, shell/look. Gate fix (helper/fix3): input events now wait one page frame (World.inputArrived), pool test limit 5 s; self-test --complete and unit tests pass 3 times under load. 64 of 96 cases pass; the other 32 wait for package 19's kinds.
+- Wave 4: 19 to 25 merged (sunshine and overlay core with all four case kinds, engine and workers, map view, settings, time panel, search, map chrome). Gate passed: verify-local 14 of 14; all 96 cases pass in 21 s (ref-65 24 s). Fixes at merge: compose.test.ts conflict (22 vs 21), an engine test that relied on the overlay stub. Open for closers: searchUrl leaves ' unencoded (package 16 file; FIND-6 LV95 scenario hangs), private copies lv95ToWgs84/greatCircleMetres in core/coords-parse.ts and core/search.ts, horizon ratio with far tiles unavailable 1.11 to 1.21 against 1.1, Rattenberg horizon 57 tiles against 53, tape step 74 keeps a drag inside the visible strip.
+- Wave 5: packages 26–29 merged, strip glued to the overlay's crosshair states (6c75fee). First full run: 852 of 896 web scenarios pass (43.5 min, 2 workers); timing 24 of 25 (horizon with far tiles unavailable over 1.1). The 44 failures went to the closers by capability.
+- Wave 6: closers 30–34 merged (34's state glimpse kept, 30's d388ae2 dropped), fixes p36 (polar night state) and p37 (glimpse cancelled at night). Second full run 892 of 896 before those fixes; the 2 left are Firefox and WebKit, which run only in CI.
+- Wave 7: package 35 release merged: Pages job, implementation overview, shard weights (6 shards 829–830 s), four full runs on fresh clones gave the same result (894 of 896, the 2 left are Firefox and WebKit), BASE_REF verify 22 of 22 with D9 gap 2's notes.
+- Web PR 45: review fixes merged (p38, p39, 3b1dcb3), automated-review fix 8a120c9 (long timers); BASE_REF verify 22 of 22 on 8a120c9; CI three times on 8a120c9 all green (1106 scenarios, 96 cases, 8–11 min); web report filled in; tasks 6.5 ticked, 2.5 left (self-test runs in Chromium only).
+
+## In progress
+
+- Web PR 45 ready for review; then the Android generation.
+
+## Next
+
+- CI three times on one commit of the pull request, all green, to show the suite stable in CI's
+  configuration (GEN-15); their results into the web report's placeholders.
+- The pull request marked ready for review, with CI green.
+- Then the Android generation on `claude/android-generation`, stacked on the website's branch.

@@ -1,0 +1,208 @@
+#!/bin/bash
+# Local verification: every check that CI runs (.github/workflows/ci.yml), in the same order and
+# with the same pinned tools (GEN-9). Trust-critical (QA-8).
+#
+#   1. openspec validate --all --strict       - OpenSpec specs and changes (CI job `specs`)
+#   2. node --test tools/spec/test/           - the spec tooling's own tests (CI job `specs`)
+#   3. node tools/spec/lint.mjs               - format and steps of every scenario (CI job `specs`)
+#   4. node tools/spec/rule-check.mjs         - every rule has its requirements (CI job `specs`)
+#   5. node tools/spec/manual-checks.mjs --check - docs/manual-checks.md (CI job `specs`)
+#   6. node --test tools/checks/test/         - the tests of the checks (CI job `specs`)
+#   7. node tools/checks/trust.mjs --check    - docs/trust-critical-files.md (CI job `specs`)
+#   8. pnpm --dir web install --frozen-lockfile - the website's pinned dependencies (CI job `web-checks`)
+#   9. pnpm --dir web lint                    - Biome and the boundary check (CI job `web-checks`)
+#  10. pnpm --dir web typecheck               - the website's types (CI job `web-checks`)
+#  11. pnpm --dir web test:unit               - the website's unit tests (CI job `web-checks`)
+#  12. pnpm --dir web build                   - the website's static files (CI job `web-checks`)
+#  13. pnpm --dir web test:cases              - the website's cases (CI job `web-cases`)
+#  14. node tools/checks/report-check.mjs --only cases - the part of the cases (CI job `web-cases`)
+#   and, as CI does for a pull request only, when BASE_REF names the pull request's base:
+#   - pnpm --dir web test:selftest            - the self-test of the scenario harness (CI job `web-scenarios`)
+#   - pnpm --dir web test:scenarios           - every scenario, as one shard (CI job `web-scenarios`);
+#                                               about 40 min on 4 cores. Outside CI, a run whose only
+#                                               failures are scenarios of a browser engine that is not
+#                                               installed here passes this step with a [NOTE]; the
+#                                               report check at the end decides on them (D9 gap 2)
+#   - node tools/spec/scenario-check.mjs --platform web --dir web/tests/.features - the copies
+#                                               that ran are the specs' scenarios (QA-1; CI job `web-scenarios`, shard 1)
+#   - pnpm --dir web test:timing              - the timing scenarios (CI job `web-timing`)
+#   - node tools/checks/merge-reports.mjs     - the three parts as one report (CI job `report-web`)
+#   - node web/scripts/verify-report.mjs      - the report check on it (CI job `report-web`); the
+#                                               scenarios of a browser engine that is installed in
+#                                               CI only may fail here, and are named in a [NOTE]
+#   - node tools/checks/lock.mjs --base       - the lock of QA-5 (CI job `lock`)
+#   - node tools/checks/trust.mjs --changed   - the listing of QA-8 (CI job `review-list`)
+#
+# Usage:
+#   ./scripts/verify-local.sh          # the steps that CI runs on every push
+#   BASE_REF=origin/main ./scripts/verify-local.sh
+#                                      # all steps, as CI runs them for a pull request into main:
+#                                      # run this before a pull request is opened or pushed (GEN-9)
+#   ./scripts/verify-local.sh --quick  # the quick local check (DX-3: at most 1 min); the website's
+#                                      # dependencies must be installed (step 8) once before it
+#
+# BASE_REF must be the base branch as the remote has it now (git fetch origin main): the lock and
+# the listing compare HEAD with its merge base with that commit.
+#
+# Requirements: Node in the version of .node-version, which CI installs (the tools run on Node
+# 22.20 or newer, but the local check runs on CI's Node, so this script refuses another), and
+# pnpm, then `pnpm install --frozen-lockfile` in the repository root. The OpenSpec CLI is taken
+# from node_modules/.bin; its version must be the one pnpm-lock.yaml records, which is what CI
+# installs. The website's tools are installed by step 8 from web/pnpm-lock.yaml.
+#
+# Adding a step: one line in STEPS below (and in QUICK_STEPS if it belongs to the quick check),
+# or in PR_STEPS for a job that CI runs for pull requests only, in the same commit as its CI job.
+
+set -u
+PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$PROJECT_DIR"
+
+# The file that pins the OpenSpec version. CI installs that version, so this script refuses another.
+PIN_FILE="pnpm-lock.yaml"
+# The file that pins Node (GEN-9). CI installs that version (.github/actions/setup-tools), so this
+# script refuses another.
+NODE_PIN_FILE=".node-version"
+# The root devDependencies come first, as with `pnpm exec` on CI.
+export PATH="$PROJECT_DIR/node_modules/.bin:$PATH"
+
+if [ -t 1 ]; then
+    RED=$'\033[0;31m' GREEN=$'\033[0;32m' YELLOW=$'\033[1;33m' NC=$'\033[0m'
+else
+    RED='' GREEN='' YELLOW='' NC=''
+fi
+
+# One shell command line per step, in CI's order. Put a step that contains $ or backticks in
+# single quotes, so that it is expanded when the step runs and not when this script starts.
+STEPS=(
+    "openspec validate --all --strict --no-interactive"
+    "node --test tools/spec/test/"
+    "node tools/spec/lint.mjs"
+    "node tools/spec/rule-check.mjs"
+    "node tools/spec/manual-checks.mjs --check"
+    "node --test tools/checks/test/"
+    "node tools/checks/trust.mjs --check"
+    "pnpm --dir web install --frozen-lockfile"
+    "pnpm --dir web lint"
+    "pnpm --dir web typecheck"
+    "pnpm --dir web test:unit"
+    "pnpm --dir web build"
+    "pnpm --dir web test:cases"
+    "node tools/checks/report-check.mjs --platform web --report web/reports/cases.json --only cases"
+)
+# The steps of the jobs that CI runs for a pull request only: the scenario suites, the report,
+# and the two jobs that need the pull request's base. They run when BASE_REF names that base.
+# The listing goes to the job summary on CI; here only its exit code counts.
+PR_STEPS=(
+    "pnpm --dir web test:selftest"
+    'rm -f web/reports/shard-1.json; pnpm --dir web test:scenarios; rc=$?; if [ "$rc" -eq 1 ] && [ -z "${CI:-}" ] && node -e "$ENGINES_ONLY" web/reports/shard-1.json; then rc=0; fi; exit "$rc"'
+    "node tools/spec/scenario-check.mjs --platform web --dir web/tests/.features"
+    "pnpm --dir web test:timing"
+    "node tools/checks/merge-reports.mjs --out web/reports/web-test-report.json web/reports/cases.json web/reports/shard-1.json web/reports/timing.json"
+    "node web/scripts/verify-report.mjs"
+    'node tools/checks/lock.mjs --base "$BASE_REF"'
+    'node tools/checks/trust.mjs --changed --base "$BASE_REF" > /dev/null'
+)
+# The steps of --quick: the fastest checks, together at most 1 min (DX-3).
+QUICK_STEPS=(
+    "openspec validate --all --strict --no-interactive"
+    "node --test tools/spec/test/"
+    "node tools/spec/lint.mjs"
+    "node tools/spec/rule-check.mjs"
+    "node tools/spec/manual-checks.mjs --check"
+    "node --test tools/checks/test/"
+    "node tools/checks/trust.mjs --check"
+    "pnpm --dir web lint"
+    "pnpm --dir web typecheck"
+)
+
+PR_STEPS_LEFT_OUT=0
+case "${1:-}" in
+    "")
+        if [ -n "${BASE_REF:-}" ]; then
+            export BASE_REF
+            STEPS+=("${PR_STEPS[@]}")
+        else
+            PR_STEPS_LEFT_OUT=${#PR_STEPS[@]}
+        fi
+        ;;
+    --quick) STEPS=("${QUICK_STEPS[@]}") ;;
+    --help | -h)
+        # The comment block above, without the shebang line.
+        awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"
+        exit 0
+        ;;
+    *)
+        echo "Unknown option: $1 (see --help)"
+        exit 1
+        ;;
+esac
+
+# Every step runs Node: it must be the version CI installs, so that both run the same tools (GEN-9).
+NODE_VERSION="$(tr -d '[:space:]' < "$NODE_PIN_FILE" 2> /dev/null || true)"
+if [ -z "$NODE_VERSION" ]; then
+    echo "${RED}[FAIL]${NC} no pinned Node version found in $NODE_PIN_FILE"
+    exit 1
+fi
+installed="$(node --version 2> /dev/null || true)"
+if [ "$installed" != "v$NODE_VERSION" ]; then
+    echo "${RED}[FAIL]${NC} node ${installed:-not found}, CI uses v$NODE_VERSION:" \
+        "install that version (it is pinned in $NODE_PIN_FILE) and put it first on the PATH"
+    exit 1
+fi
+
+# Only where a step runs the OpenSpec CLI: it must be the version CI installs, so that both
+# validate by the same rules.
+if printf '%s\n' "${STEPS[@]}" | grep -q '^openspec '; then
+    OPENSPEC_VERSION="$(grep -oE '@fission-ai/openspec@[0-9][0-9.]*' "$PIN_FILE" 2> /dev/null | head -n 1 | cut -d@ -f3)"
+    if [ -z "$OPENSPEC_VERSION" ]; then
+        echo "${RED}[FAIL]${NC} no pinned OpenSpec version found in $PIN_FILE"
+        exit 1
+    fi
+    installed="$(openspec --version 2> /dev/null || true)"
+    if [ "$installed" != "$OPENSPEC_VERSION" ]; then
+        echo "${RED}[FAIL]${NC} openspec ${installed:-not found}, CI uses $OPENSPEC_VERSION:" \
+            "run pnpm install --frozen-lockfile in $PROJECT_DIR"
+        exit 1
+    fi
+fi
+export OPENSPEC_TELEMETRY=0
+
+# D9 gap 2: Firefox and WebKit are installed in CI only, and the local run never skips their
+# scenarios; where an engine is missing they fail with "browser not installed". The scenario step
+# passes outside CI when these are its only failures, so that the report check of the last web
+# step (web/scripts/verify-report.mjs) decides on them as it does in CI's job `report-web`: it
+# tolerates exactly these failures with its own [NOTE], and nothing else. Reads the part
+# web/reports/shard-1.json; exits 1 for any other failure, or when no part was written.
+export ENGINES_ONLY='
+const part = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
+const failed = (part.scenarios ?? []).filter((s) => s.result !== "passed");
+const missingEngine = (s) => s.result === "failed" && (s.failedStep?.message ?? "").startsWith("browser not installed");
+if (failed.length === 0 || !failed.every(missingEngine)) process.exit(1);
+for (const s of failed)
+  console.log(`[NOTE] ${s.capability}: ${s.name}: browser not installed here; CI runs it, the report check below decides (D9 gap 2)`);
+'
+
+# Every step runs, so that one run shows all failures.
+failed=0
+for i in "${!STEPS[@]}"; do
+    echo
+    echo "${YELLOW}=== Step $((i + 1))/${#STEPS[@]}: ${STEPS[$i]} ===${NC}"
+    if bash -c "${STEPS[$i]}"; then
+        echo "${GREEN}[PASS]${NC} ${STEPS[$i]}"
+    else
+        echo "${RED}[FAIL]${NC} ${STEPS[$i]}"
+        failed=$((failed + 1))
+    fi
+done
+
+echo
+if [ "$failed" -gt 0 ]; then
+    echo "${RED}[FAIL]${NC} $failed of ${#STEPS[@]} steps failed"
+    exit 1
+fi
+echo "${GREEN}[PASS]${NC} All ${#STEPS[@]} steps passed"
+if [ "$PR_STEPS_LEFT_OUT" -gt 0 ]; then
+    echo "${YELLOW}[NOTE]${NC} The $PR_STEPS_LEFT_OUT steps that CI runs for a pull request only (the website's scenarios," \
+        "its timing scenarios and its test report, the lock of QA-5, the listing of QA-8) did not run: no BASE_REF. Before a pull request is opened or pushed, run" \
+        "BASE_REF=origin/main $0 (GEN-9)."
+fi

@@ -1,0 +1,435 @@
+/*
+ * The look of the website (LOOK-1 to LOOK-5, SITE-4; D4.11): the style entry that `index.html` links. It
+ * takes the colours, the faces and the type, then sets the page, the shell's layers, the visible focus and
+ * the primitives of `controls.tsx`.
+ *
+ * - Colours come only from the custom properties of `tokens.css` (LOOK-1); a light appearance only.
+ * - Sizes are in rem (SITE-6); a touch target is at least 48 × 48 pt also where the browser's font is set
+ *   smaller (LOOK-5).
+ * - Nothing here moves but the waiting pulse of an icon, and not with reduced motion (LOOK-4).
+ * - Defaults for elements of other components are written with :where(), so that their owners' own rules
+ *   win.
+ */
+@import "./tokens.css";
+@import "./fonts.css";
+@import "./type.css";
+
+:root {
+  color-scheme: light;
+  /* A touch target (LOOK-5), and a link's inside text. */
+  --target: max(3rem, 48px);
+  --target-link: max(1.5rem, 24px);
+  --radius: 0.75rem;
+  --gap: 0.5rem;
+  --shadow: 0 0.0625rem 0.25rem color-mix(in srgb, var(--c-ink) 30%, transparent);
+  background: var(--c-paper);
+  color: var(--c-ink);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body {
+  background: var(--c-paper);
+  color: var(--c-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
+#app {
+  height: 100%;
+}
+
+/* Defaults of the plain elements, in the colours of LOOK-1; a component's own rules win. */
+:where(a) {
+  color: var(--c-ink);
+}
+
+:where(button) {
+  border: 0.0625rem solid var(--c-ink);
+  border-radius: 0.5rem;
+  background: var(--c-paper);
+  color: var(--c-ink);
+}
+
+:where(input, select, textarea) {
+  border: 0.0625rem solid var(--c-ink);
+  background: var(--c-paper);
+  color: var(--c-ink);
+}
+
+/* A placeholder is Slate: at least 5:1 on Paper (LOOK-5). */
+::placeholder {
+  color: var(--c-slate);
+  opacity: 1;
+}
+
+/* --- the shell (App.tsx) ------------------------------------------------------------------------ */
+
+/* Each layer fills the window: the map screen, and above it each open page. A layer that a page covers
+   is hidden and inert (VIEW-1); it stays in place, so that it is as it was when the user comes back
+   (VIEW-3, VIEW-4). */
+.layer {
+  position: fixed;
+  inset: 0;
+}
+
+.layer[data-covered] {
+  visibility: hidden;
+}
+
+:where([data-testid="map-screen"]) {
+  position: absolute;
+  inset: 0;
+}
+
+:where([data-testid="map"]) {
+  position: relative;
+  min-height: 8rem;
+  background: var(--c-fog);
+}
+
+/* --- focus (SITE-4: the focus is always visible) ------------------------------------------------ */
+
+:focus {
+  outline: none;
+}
+
+:focus-visible {
+  outline: 0.1875rem solid var(--c-ink);
+  outline-offset: 0.125rem;
+}
+
+/* The map fills the window: its ring is drawn inside it, above the map's own layers (canvas, overlay,
+   crosshair), which are positioned and would paint over an outline of the map itself. */
+:where([data-testid="map"]):focus-visible {
+  outline: none;
+}
+
+:where([data-testid="map"]):focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: 0.375rem;
+  border: 0.1875rem solid var(--c-ink);
+  pointer-events: none;
+}
+
+/* --- icons --------------------------------------------------------------------------------------- */
+
+.icon {
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+  fill: currentcolor;
+}
+
+/* The waiting pulse of the location button (LOOK-4, POS-1); with reduced motion a steady, dimmed icon. */
+.icon-pulsing .icon,
+.icon.icon-pulsing {
+  animation: icon-pulse 1.2s ease-in-out infinite;
+}
+
+.icon-dimmed .icon,
+.icon.icon-dimmed {
+  opacity: 0.5;
+}
+
+@keyframes icon-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .icon-pulsing .icon,
+  .icon.icon-pulsing {
+    animation: none;
+    opacity: 0.5;
+  }
+}
+
+/* --- buttons ------------------------------------------------------------------------------------- */
+
+.btn,
+.icon-btn,
+.switch {
+  margin: 0;
+  border: 0.125rem solid transparent;
+  background: var(--c-paper);
+  color: var(--c-ink);
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gap);
+  min-width: var(--target);
+  min-height: var(--target);
+  padding: 0.25rem 1rem;
+  border-radius: calc(var(--target) / 2);
+  font-weight: 700;
+  text-align: center;
+}
+
+/* The primary action: Sun, always with Ink text and an Ink edge (LOOK-1). */
+.btn-filled {
+  background: var(--c-sun);
+  border-color: var(--c-ink);
+}
+
+/* A disabled label is Slate: at least 5:1 on Paper (LOOK-5). */
+.btn:disabled {
+  color: var(--c-slate);
+  cursor: default;
+}
+
+.btn-filled:disabled {
+  background: var(--c-paper);
+  border-color: var(--c-slate);
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--target);
+  height: var(--target);
+  min-width: var(--target);
+  min-height: var(--target);
+  padding: 0;
+  border-radius: 50%;
+}
+
+/* --- switch -------------------------------------------------------------------------------------- */
+
+.switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  min-height: var(--target);
+  padding: 0.25rem 0;
+  border-radius: 0;
+  text-align: start;
+}
+
+.switch-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.switch-track {
+  position: relative;
+  flex: none;
+  width: 3.25rem;
+  height: 2rem;
+  border: 0.125rem solid var(--c-ink);
+  border-radius: 1rem;
+  background: var(--c-paper);
+}
+
+.switch-thumb {
+  position: absolute;
+  top: 0.1875rem;
+  left: 0.1875rem;
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 50%;
+  background: var(--c-ink);
+}
+
+.switch:disabled {
+  color: var(--c-slate);
+  cursor: default;
+}
+
+/* On: Sun with an Ink edge, the thumb at the end (LOOK-1: what is selected). */
+.switch[aria-checked="true"] .switch-track {
+  background: var(--c-sun);
+}
+
+.switch[aria-checked="true"] .switch-thumb {
+  left: auto;
+  right: 0.1875rem;
+}
+
+/* --- slider -------------------------------------------------------------------------------------- */
+
+.slider {
+  display: flex;
+  flex-direction: column;
+}
+
+.slider-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1rem;
+}
+
+.slider-value {
+  font-variant-numeric: tabular-nums;
+}
+
+.slider-input {
+  width: 100%;
+  height: var(--target);
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.slider-input::-webkit-slider-runnable-track {
+  height: 0.5rem;
+  border: 0.125rem solid var(--c-ink);
+  border-radius: 0.25rem;
+  background: var(--c-paper);
+}
+
+.slider-input::-webkit-slider-thumb {
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-top: -0.75rem;
+  border: 0.125rem solid var(--c-ink);
+  border-radius: 50%;
+  background: var(--c-sun);
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.slider-input::-moz-range-track {
+  height: 0.25rem;
+  border: 0.125rem solid var(--c-ink);
+  border-radius: 0.25rem;
+  background: var(--c-paper);
+}
+
+.slider-input::-moz-range-thumb {
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 0.125rem solid var(--c-ink);
+  border-radius: 50%;
+  background: var(--c-sun);
+}
+
+/* --- dialog -------------------------------------------------------------------------------------- */
+
+.dialog {
+  width: min(28rem, calc(100% - 2rem));
+  max-width: none;
+  max-height: calc(100% - 2rem);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--c-paper);
+  color: var(--c-ink);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.dialog::backdrop {
+  background: color-mix(in srgb, var(--c-ink) 40%, transparent);
+}
+
+.dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-height: calc(100dvh - 2rem);
+  padding: 1.25rem;
+  overflow-y: auto;
+}
+
+.dialog-title {
+  font-size: var(--text-large);
+}
+
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--gap);
+}
+
+/* --- page ---------------------------------------------------------------------------------------- */
+
+/* A page fills the window and replaces the map (VIEW-1); it is its own scrolling element. */
+.page {
+  position: fixed;
+  inset: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: var(--c-paper);
+  color: var(--c-ink);
+}
+
+.page-inner {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding-bottom: 2rem;
+}
+
+.page-header {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  min-height: 4rem;
+  padding: 0.5rem;
+}
+
+.page-title {
+  min-width: 0;
+  font-size: var(--text-title);
+  overflow-wrap: anywhere;
+}
+
+.page-content {
+  padding: 0 1rem;
+}
+
+/* A page and its title take the focus when the page opens; they are no controls and draw no ring. */
+.page:focus-visible,
+.page-title:focus-visible {
+  outline: none;
+}
+
+/* --- link ---------------------------------------------------------------------------------------- */
+
+/* Inside a line of text: the padding makes the target at least 24 pt high without moving the line. */
+.link {
+  display: inline;
+  padding: 0.375rem 0.125rem;
+  margin: 0 -0.125rem;
+  color: var(--c-ink);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+/* --- floating cards, for the map screen's owners ---------------------------------------------------- */
+
+.card {
+  border-radius: var(--radius);
+  background: var(--c-paper);
+  color: var(--c-ink);
+  box-shadow: var(--shadow);
+}

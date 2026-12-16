@@ -1,0 +1,20 @@
+# The pinned tools of the repository root, for every CI job: pnpm in the version of
+# `packageManager` in package.json, Node in the version of `.node-version` (which
+# scripts/verify-local.sh also holds the local check to), and the root devDependencies exactly as
+# pnpm-lock.yaml records them (among them the OpenSpec CLI).
+# Actions are pinned by commit SHA; the comment names the release tag the SHA was read from.
+name: Set up the pinned tools
+description: pnpm and Node as pinned, then pnpm install --frozen-lockfile in the repository root.
+runs:
+  using: composite
+  steps:
+    - name: Set up pnpm (version from packageManager in package.json)
+      uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+    - name: Set up Node (version from .node-version)
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version-file: .node-version
+        cache: pnpm
+    - name: Install the root devDependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile

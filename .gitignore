@@ -1,0 +1,10 @@
+node_modules/
+
+# The website: what a build or a test run writes
+web/dist/
+web/tests/stub/dist/
+web/src/generated/
+web/tests/.features/
+web/tests/.cache/
+web/reports/
+web/test-results/

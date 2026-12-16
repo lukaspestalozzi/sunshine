@@ -1,0 +1,36 @@
+# Roadmap
+
+Ordered list of the planned work of the generation from spec draft 0.12. Each row becomes one or
+more OpenSpec changes under `openspec/changes/` (propose, apply, verify, archive); a row may be
+split into several changes when it is proposed. Open decisions are taken in the change's
+`design.md` by the run itself, which records the reading it took (GEN-6, GEN-12); the product
+owner reviews them in the pull request. The change names, the capability names and the questions
+under "Open decisions" are drafts until the change is proposed. What is done, in progress and
+next in the running generation is in `docs/generation/progress.md`.
+
+| # | Change | Capabilities | Scope | Open decisions | Status |
+|---|--------|--------------|-------|----------------|--------|
+| 1 | `requirements-and-scenarios` | every capability of `openspec/specs/` (new); not named yet | The shared requirements and scenarios of every rule of sections 1 to 6 of the spec, apart from 4.2, for all three platforms, written with the step vocabulary of `openspec/STEPS.md` from the spec alone, before any code, and checked by agents that did not write them; they pass OpenSpec's strict validation and the rule check (QA-1, GEN-13 point 1). | How the rules are grouped into capability files. | done: written into `openspec/specs/` directly (24 capabilities), not as a change |
+| 2 | `test-harness-and-checks` | none (tooling) | The test harness and the checks, proven before any feature code: the rule check, the scenario check and the generator of runnable scenarios (QA-1), the report check (QA-3), the lock (QA-5), the list of manual checks (QA-7) and of trust-critical files (QA-8), in CI and in `scripts/verify-local.sh`; a wrong calculation fails a case, a scenario missing from a report fails the report check, a changed case fails the lock (GEN-13 point 2). | Where each check lives and in which language. | done: `tools/spec/`, `tools/checks/`; the website's harness proof is part of row 3 |
+| 3 | `web-app` | none new: it implements the capabilities of `openspec/specs/` | The website (sections 1 to 5 and 6.3), generated first (GEN-7), as one OpenSpec change in work packages: its build, case runner, step definitions and test report, CI jobs and the published site (DX-6), until GEN-15 holds. | Taken in the change's `design.md`: the website's stack (GEN-2, D1); its host (DX-6, D7). | implemented (0.2.0); release checked by package 35; the review (task 7.2) and the archive are left |
+| 4 | `android-implementation` | not named yet | The Android app (sections 1 to 5 and 6.1), with the offline regions, generated after the website without reading its code (GEN-7): build, case runner, step definitions on the JVM and the emulator (GEN-19), test report, CI jobs and the APK as a CI artifact (ANDROID-1, DX-6), until GEN-15 holds. | The app's stack (GEN-2). | planned |
+| 5 | `ios-implementation` | not named yet | The iOS app (sections 1 to 5 and 6.2), with the offline regions, generated last, later, where Xcode runs: on the product owner's Mac (GEN-7, GEN-19); a simulator build until signing is decided (DX-6). | The app's stack (GEN-2); the bundle identifier if `com.sunshine.app` is taken (APPLE-1). | planned |
+
+v1 is not decided. The product owner decides signing, the icon, the channel and version 1.0.0
+before a public release (ANDROID-1, APPLE-1); until then a generation delivers the version
+`0.<generation>.0`.
+
+Decided while drafting (given in the setup's brief, 2026-12-14):
+- **The rows and their order.** Given as decided; it follows the order of GEN-13 (requirements
+  and scenarios, then the harness, then the implementation) and of GEN-7 (the website, then
+  Android, then iOS).
+
+Drafted by the setup, not decided by the user (2026-12-14). Check each when the change is
+proposed:
+- The change names, the capability column and the questions under "Open decisions".
+
+## Open, not assigned to a change
+
+No planned change needs the answer before a public release:
+
+- Mapterhorn's maintainers are asked before a public release (SRC-1).
