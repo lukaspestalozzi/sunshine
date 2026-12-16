@@ -41,7 +41,7 @@ at once, start 33 and 05 to 13 first.
 - [ ] 3.8 Package 12 `steps-layout`: steps of 6.11, the composed screen, pixels, fonts, contrast. Verify: its brief's checks.
 - [ ] 3.9 Package 13 `steps-map`: steps of 6.12 and 6.16, the timing suite. Verify: its brief's checks.
 - [x] 3.10 Package 14 `core-earth-time-sun`: EARTH, CLOCK, SKY and their case kinds. Verify: its cases pass; its brief's checks.
-- [ ] 3.11 Package 15 `core-terrain-horizon`: TERR and its case kinds. Verify: its cases pass; its brief's checks.
+- [x] 3.11 Package 15 `core-terrain-horizon`: TERR and its case kinds. Verify: its cases pass; its brief's checks.
 - [ ] 3.12 Package 16 `core-search-regions`: the pure parts of FIND, NETW-7 and REG-3, REG-4 and their case kinds. Verify: its cases pass; its brief's checks.
 - [ ] 3.13 Package 17 `data-net`: the HTTP engine, scheduler, connectivity, tile store, elevation store, map tile loader, Photon client. Verify: its brief's checks.
 - [ ] 3.14 Package 18 `shell-look`: tokens, fonts, icons, primitives, router, saved state, shell, back. Verify: its brief's checks.

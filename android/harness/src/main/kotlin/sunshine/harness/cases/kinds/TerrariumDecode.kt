@@ -1,8 +1,7 @@
 package sunshine.harness.cases.kinds
 
+import sunshine.core.terrariumHeight
 import sunshine.harness.cases.CaseEnv
-import sunshine.harness.cases.Kind
-import sunshine.harness.cases.NoCalculation
 import sunshine.harness.cases.TerrariumDecodeInput
 import sunshine.harness.cases.TerrariumDecodeResult
 
@@ -11,8 +10,8 @@ import sunshine.harness.cases.TerrariumDecodeResult
  * `sunshine.core`, the height of each colour by the app's Terrarium decoding (`terrariumHeight`,
  * TERR-1), the colour given as an opaque ARGB pixel. `KindChecks` derives the fields of
  * `[expected]` from the result.
- *
- * Package 15 writes the body. Until then the kind's cases fail with "no calculation for kind
- * terrarium-decode" (design D6.1): never skipped.
  */
-fun terrariumDecodeKind(input: TerrariumDecodeInput, env: CaseEnv): TerrariumDecodeResult = throw NoCalculation(Kind.TERRARIUM_DECODE)
+fun terrariumDecodeKind(input: TerrariumDecodeInput, env: CaseEnv): TerrariumDecodeResult =
+    TerrariumDecodeResult(input.rgb.map { terrariumHeight(OPAQUE or it) })
+
+private const val OPAQUE = 0xFF000000.toInt()
