@@ -86,6 +86,9 @@ class StubApp(private val world: World, private val context: Context, stageName:
     /** The stand-in for the map and the time tape, when the stage has `"gestures"` (package 09: `StubGestures`). */
     val gestures: StubGestures? = stage?.takeIf { it.has("gestures") }?.let { StubGestures(context, it.obj("gestures")) }
 
+    /** The stand-in for the layout and drawing, when the stage has `"layout"` (package 12: `StubLayout`). */
+    val layout: StubLayout? = stage?.takeIf { it.has("layout") }?.let { StubLayout(it.obj("layout")) }
+
     /** The stage's controls (package 10: `StubControls`), or null. */
     val controls: StubControls? = stage?.takeIf { it.has("controls") }?.let { StubControls(this, it) }
 

@@ -1,0 +1,8 @@
+{
+  "layout": {
+    "items": [
+      { "id": "settings-button", "x": 336, "y": 40, "w": 48, "h": 48, "fill": "#E1E6EB", "shape": "circle", "symbol": "settings", "colour": "#14202B", "touch": true },
+      { "id": "location-button", "x": 336, "y": 340, "w": 48, "h": 48, "fill": "#E1E6EB", "shape": "circle", "symbol": "location_searching", "expose": "my_location", "colour": "#3A6496", "touch": true }
+    ]
+  }
+}

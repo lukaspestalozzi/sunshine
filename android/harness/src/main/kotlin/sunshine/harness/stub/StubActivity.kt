@@ -50,6 +50,11 @@ class StubActivity : ComponentActivity() {
  */
 @Composable
 fun StubScreen(stub: StubApp) {
+    // The items of the layout's stage (package 12).
+    stub.layout?.let {
+        it.Screen()
+        return
+    }
     // The map and the time tape of the gestures' stage (package 09).
     stub.gestures?.let {
         StubGestureScreen(it)
