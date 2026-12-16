@@ -17,14 +17,14 @@
 #  13. pnpm --dir web test:cases              - the website's cases (CI job `web-cases`)
 #  14. node tools/checks/report-check.mjs --only cases - the part of the cases (CI job `web-cases`)
 #  15. node android/scripts/run.mjs setup     - JDK 21, the Android SDK and Gradle's cache (CI jobs
-#                                               `android-checks` and `android-build`)
+#                                               `android-checks`, `android-build` and `android-lint`)
 #  16. node android/scripts/run.mjs style     - the Android boundary check and ktlint (CI job `android-checks`)
 #  17. node android/scripts/run.mjs unit      - the Android unit tests and node --test android/scripts/
 #                                               (CI job `android-checks`)
-#  18. node android/scripts/run.mjs build     - both APKs, Android Lint, Licensee, the APK's checks
-#                                               (CI job `android-build`)
-#  19. node android/scripts/run.mjs cases     - the Android cases on the JVM (CI job `android-cases`)
-#  20. node tools/checks/report-check.mjs --platform android --only cases - their part (CI job `android-cases`)
+#  18. node android/scripts/run.mjs apks      - both APKs and the APK's checks (CI job `android-build`)
+#  19. node android/scripts/run.mjs lint      - Android Lint, Licensee, the notices (CI job `android-lint`)
+#  20. node android/scripts/run.mjs cases     - the Android cases on the JVM (CI job `android-cases`)
+#  21. node tools/checks/report-check.mjs --platform android --only cases - their part (CI job `android-cases`)
 #   and, as CI does for a pull request only, when BASE_REF names the pull request's base:
 #   - pnpm --dir web test:selftest            - the self-test of the scenario harness (CI job `web-scenarios`)
 #   - pnpm --dir web test:scenarios           - every scenario, as one shard (CI job `web-scenarios`);
@@ -126,7 +126,8 @@ STEPS=(
     "node android/scripts/run.mjs setup"
     "node android/scripts/run.mjs style"
     "node android/scripts/run.mjs unit"
-    "node android/scripts/run.mjs build"
+    "node android/scripts/run.mjs apks"
+    "node android/scripts/run.mjs lint"
     "node android/scripts/run.mjs cases"
     "node tools/checks/report-check.mjs --platform android --report android/reports/cases.json --only cases"
 )
