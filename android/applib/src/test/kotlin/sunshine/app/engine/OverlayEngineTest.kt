@@ -43,6 +43,7 @@ import sunshine.core.Camera
 import sunshine.core.Day
 import sunshine.core.LatLon
 import sunshine.core.StepState
+import sunshine.core.TileKey
 import sunshine.core.TileLoader
 import sunshine.core.TileTerrain
 import sunshine.core.ViewArea
@@ -366,6 +367,31 @@ class OverlayEngineTest {
         val noon = ended().first { it.computation.stepMs == JUNE_NOON }
         assertEquals(false, noon.finished)
         assertNull(overlay.notice.value)
+    }
+
+    @Test
+    fun theSelectedNightStepIsShownAtOnceWhileEveryComputeThreadWaitsForTiles() {
+        // OVL-6, the final step of a tape drag: calculations whose tiles are not answered hold every
+        // compute thread (in the app the crosshair's altitude, horizon and sun direction take three);
+        // a night step reads no tile and does not wait for a thread.
+        build(INTERLAKEN, JUNE_NOON, ZURICH)
+        val loader = elevation.loader(ElevationPriority.ALTITUDE)
+        val holders = List(compute.threads) { i ->
+            compute.run("holder $i", Priority.SELECTED, { cancel -> loader.load(listOf(TileKey(12, 2137 + i, 1445)), cancel) }) {}
+        }
+        overlay.setEnabled(true)
+        settle()
+        assertEquals("no thread for the selected step", 0, started().size)
+        assertEquals(OverlayTexts.COMPUTING, overlay.notice.value)
+        selection.select(JUNE_NIGHT)
+        Snapshot.sendApplyNotifications()
+        assertEquals(JUNE_NIGHT, overlay.shown.value!!.stepMs)
+        assertNull(overlay.notice.value)
+        assertEquals(listOf(true), ended().filter { it.computation.stepMs == JUNE_NIGHT }.map { it.finished })
+        settle()
+        assertEquals(JUNE_NIGHT, overlay.shown.value!!.stepMs)
+        assertNoStepStartedTwice()
+        holders.forEach { it.cancel() }
     }
 
     @Test
