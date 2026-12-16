@@ -148,6 +148,7 @@ without a device. `run.mjs emulator` passes its options to `emulator-run.mjs`.
 | `applib/src/main/kotlin/sunshine/app/testhook/` | `TestHook` (what the app reports to a harness), `TestIds` (the test ids of STEPS 10.2), `SunshineSemantics` (the readable states of STEPS 10.3). |
 | `applib/src/main/kotlin/sunshine/app/` | `SunshineApplication` (builds the platform, then `AppGraph`), `AppGraph` (the app's services), and the layers `data/`, `engine/`, `state/`, `ui/`, `work/` (design D3). |
 | `applib/src/main/assets/licences.json` | The libraries of the APK and their licences, from Licensee's report. |
+| `applib/src/main/res/font/`, `applib/src/main/assets/notices/` | The bundled faces of LOOK-2 (Atkinson Hyperlegible Next, with the marks `′` and `″` of Noto Sans, and Mono) and the notices of the faces and of Material Symbols Rounded, with their sources and checksums (`fonts-and-icons.json`). |
 | `app/` | The delivered app: its manifest (identity, permissions, WorkManager's service, backup rules), resources and build file. Its test source sets hold the JVM's suites (`src/test`) and the emulator's runner (`src/androidTest`). |
 | `harness/` | The test harness (design D6). Test code: the APK holds none of it. |
 | `harness/src/main/kotlin/sunshine/harness/app/` | The simulated clock, the harness's application and platform, and the parts of the platform that the world drives: HTTP, connectivity, storage, the hook, WorkManager's executor. |
