@@ -82,6 +82,9 @@ class StubApp(private val world: World, private val context: Context, stageName:
         }
     }
 
+    /** The stand-in for the map and the time tape, when the stage has `"gestures"` (package 09: `StubGestures`). */
+    val gestures: StubGestures? = stage?.takeIf { it.has("gestures") }?.let { StubGestures(context, it.obj("gestures")) }
+
     /** The activity was created: the launch's actions run. */
     fun launched(platform: HarnessPlatform) {
         this.platform = platform
