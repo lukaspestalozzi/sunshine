@@ -4,6 +4,8 @@ import android.view.View
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import java.util.Locale
@@ -54,6 +56,27 @@ class Boxes(private val run: ScenarioRun) {
     fun shown(target: Target): Pair<Node, Rect> {
         val node = run.find.oneOrNull(target) ?: throw StepFailed("$target is not on the screen")
         return node to shownBox(node)
+    }
+
+    /**
+     * The box of [node] in pt as step 124 compares it: its visible bounds; but an element that lies
+     * inside a scrolling element ([inScrolling]) is measured by its bounds in that element's
+     * content, where the current scroll offset places them, clipped by nothing. "Visible bounds"
+     * of an element in a scrolled-out part of a page are not defined by STEPS.md 6.11; step 100
+     * counts such an element as shown, and checker c8 (`docs/generation/checks/c8.md`, STEPS.md
+     * point 1) reads them so: "visible" as opposed to the touch target, so that the order of the
+     * entries of a page taller than the window, such as `Settings` at 400 × 850 pt, can be read
+     * without scrolling it. An element in view has the same box either way.
+     */
+    fun laidOut(node: Node): Rect = toPt(laidOutPx(node.sn))
+
+    /** The one element of [target], shown, with its box as step 124 compares it ([laidOut]). */
+    fun shownLaidOut(target: Target): Pair<Node, Rect> {
+        val node = run.find.oneOrNull(target) ?: throw StepFailed("$target is not on the screen")
+        if (A11y.hiddenWithAncestors(node)) throw StepFailed("$node is hidden, so it has no visible bounds")
+        val b = laidOut(node)
+        if (b.width <= 0f || b.height <= 0f) throw StepFailed("$node shows nothing: its visible bounds are empty (${describe(b)})")
+        return node to b
     }
 
     /** The touch target of [node] in pt (see the class). */
@@ -189,6 +212,32 @@ class Boxes(private val run: ScenarioRun) {
 
         fun same(a: Rect, b: Rect): Boolean = kotlin.math.abs(a.left - b.left) <= EPS && kotlin.math.abs(a.top - b.top) <= EPS &&
             kotlin.math.abs(a.right - b.right) <= EPS && kotlin.math.abs(a.bottom - b.bottom) <= EPS
+
+        /**
+         * Whether [sn] lies inside a scrolling element: one of its ancestors has a scroll range
+         * (Compose's `verticalScroll`, `horizontalScroll` and lazy lists give one).
+         */
+        fun inScrolling(sn: SemanticsNode): Boolean {
+            var p = sn.parent
+            while (p != null) {
+                val c = p.config
+                if (c.contains(SemanticsProperties.VerticalScrollAxisRange) || c.contains(SemanticsProperties.HorizontalScrollAxisRange)) {
+                    return true
+                }
+                p = p.parent
+            }
+            return false
+        }
+
+        /**
+         * [laidOut] in px on the screen: the node's bounds unclipped ([Node.boundsPx]) when it lies
+         * inside a scrolling element, else its visible bounds ([Node.visiblePx]).
+         */
+        fun laidOutPx(sn: SemanticsNode): Rect {
+            val p = sn.positionOnScreen
+            if (inScrolling(sn)) return Rect(p.x, p.y, p.x + sn.size.width, p.y + sn.size.height)
+            return sn.boundsInWindow.translate(p - sn.positionInWindow)
+        }
 
         /** `[left, top, right, bottom pt]`. */
         fun describe(r: Rect): String = String.format(Locale.ROOT, "[%.1f, %.1f, %.1f, %.1f pt]", r.left, r.top, r.right, r.bottom)

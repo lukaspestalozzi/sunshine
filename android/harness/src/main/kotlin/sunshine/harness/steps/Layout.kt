@@ -54,15 +54,17 @@ private object LayoutSteps {
     private const val EPS = Boxes.EPS
 
     fun register(r: Registry) {
-        // 124 `{target} lies {side} {target}( at least {n} pt apart)`.
+        // 124 `{target} lies {side} {target}( at least {n} pt apart)`. An element inside a
+        // scrolling element is measured in that element's content, scrolled out or not
+        // (`Boxes.laidOut`).
         r.step(124) {
             val boxes = Boxes(run)
             val a = param<Target>(0)
             val side = param<Side>(1)
             val b = param<Target>(2)
             val gap = if (has(3)) param<Double>(3).toFloat() else 0f
-            val (_, ba) = boxes.shown(a)
-            val (_, bb) = boxes.shown(b)
+            val (_, ba) = boxes.shownLaidOut(a)
+            val (_, bb) = boxes.shownLaidOut(b)
             val actual = Boxes.gapOn(ba, side.words, bb)
             if (actual < gap - EPS) {
                 fail(
