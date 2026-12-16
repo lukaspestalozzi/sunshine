@@ -73,10 +73,7 @@ fun Panel(graph: AppGraph, modifier: Modifier = Modifier) {
             Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Badge(graph)
-                Headline(graph, Modifier.weight(1f))
-            }
+            BadgeAndHeadline(graph)
             TimeTape(graph)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 DetailsToggle(graph)

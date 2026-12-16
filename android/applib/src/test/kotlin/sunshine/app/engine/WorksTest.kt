@@ -141,9 +141,28 @@ class WorksTest {
     }
 
     @Test
+    fun thePeriodsWorkTimesThePeriodsFromAStatedHorizonWithoutTerrain() {
+        overrides.stateHorizon(INTERLAKEN, horizonOf(listOf(0.0 to 0.0)))
+        val run = run(Work.PERIODS).getOrThrow()
+        assertTrue(run.nanos > 0)
+        assertTrue(run.tilesRead.isEmpty())
+        assertTrue(http.sent.isEmpty())
+        runMainUntil { tasks.busy.count() == 0 }
+    }
+
+    @Test
+    fun thePeriodsWorkReadsTheTilesOfItsHorizon() {
+        val run = run(Work.PERIODS) {
+            for (exchange in http.open()) if (!exchange.cancelled) exchange.answer(500)
+        }.getOrThrow()
+        val asked = http.sent.map { it.url }.toSet()
+        assertTrue(run.tilesRead.isNotEmpty())
+        assertEquals(asked, run.tilesRead.map { ElevationStore.url(it) }.toSet())
+    }
+
+    @Test
     fun theWorksOfLaterPackagesFailNamingThem() {
         val expected = mapOf(
-            Work.PERIODS to "26",
             Work.OVERLAY to "27",
             Work.FRESH_DAY to "27",
             Work.DAY_AFTER_PAN to "27",

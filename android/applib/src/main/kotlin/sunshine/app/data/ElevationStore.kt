@@ -39,8 +39,8 @@ data class MemoryUse(val bytes: Long, val tiles: Int)
  *   network returns, which also counts up [retries] so that the computations that missed tiles
  *   run again.
  *
- * [load] runs on a compute thread, never the main thread: it blocks, parked through
- * `Tasks.waiting` (not busy), until each key is decided or its [Cancel] says so; the keys left
+ * [load] runs on a compute thread, never the main thread: it blocks, its task's token paused under
+ * the store's lock (not busy, design D5.3), until each key is decided or its [Cancel] says so; the keys left
  * undecided are missing from its answer. Storage and decoding run on `Tasks.io`, requests on the
  * main thread. Thread-safe.
  */
@@ -70,7 +70,7 @@ class ElevationStore(
     /** Counts up each time the network returns: tiles that failed or were missing offline may be had now (NETW-8, STATE-2). Main thread. */
     val retries: State<Int> = retryCount
 
-    /** Blocks the calling compute thread (through `Tasks.waiting`) until each key has its answer, or [cancel] says so. */
+    /** Blocks the calling compute thread (not busy while it waits) until each key has its answer, or [cancel] says so. */
     override fun load(keys: Collection<TileKey>, cancel: Cancel): Map<TileKey, TileAnswer> = load(keys, cancel, DEFAULT_PRIORITY, null)
 
     /**
@@ -183,31 +183,36 @@ class ElevationStore(
             }
         }
         if (waits.isEmpty()) return answers
-        platform.tasks.waiting("elevation tiles") {
-            lock.withLock {
-                waiter.paused = waiter.token != null
-                try {
-                    while (true) {
-                        var open = 0
-                        for (p in waits) {
-                            val answer = p.answer
-                            if (answer == null) {
-                                open++
-                            } else if (p.key !in answers) {
-                                answers[p.key] = answer
-                                record?.invoke(p.key, p.source ?: TileSource.UNAVAILABLE)
-                            }
+        // The calculation waits under the store's lock, as `Tasks.waiting` would make it wait, but
+        // its token is paused only here, while a tile is still open, and [release] resumes it under
+        // the same lock: "idle" never shows while an answered calculation is about to go on (a
+        // pause before the lock left such a moment between an answer and the wait).
+        lock.withLock {
+            try {
+                while (true) {
+                    var open = 0
+                    for (p in waits) {
+                        val answer = p.answer
+                        if (answer == null) {
+                            open++
+                        } else if (p.key !in answers) {
+                            answers[p.key] = answer
+                            record?.invoke(p.key, p.source ?: TileSource.UNAVAILABLE)
                         }
-                        if (open == 0 || cancel.cancelled() || closed) break
-                        if (!waiter.paused && waiter.token != null) {
-                            // Released for another tile: it waits again for the rest, not busy (Busy).
-                            waiter.token.pause("elevation tiles")
-                            waiter.paused = true
-                        }
-                        changed.await(POLL_MS, TimeUnit.MILLISECONDS)
                     }
-                } finally {
-                    for (p in waits) p.waiters.remove(waiter)
+                    if (open == 0 || cancel.cancelled() || closed) break
+                    if (!waiter.paused && waiter.token != null) {
+                        // It waits for the rest, not busy (Busy).
+                        waiter.token.pause("elevation tiles")
+                        waiter.paused = true
+                    }
+                    changed.await(POLL_MS, TimeUnit.MILLISECONDS)
+                }
+            } finally {
+                for (p in waits) p.waiters.remove(waiter)
+                if (waiter.paused) {
+                    waiter.paused = false
+                    waiter.token?.resume()
                 }
             }
         }

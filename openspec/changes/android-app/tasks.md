@@ -64,7 +64,7 @@ at once, start 33 and 05 to 13 first.
 
 ## 5. Wave 5: sunshine on the map, offline regions (6 in parallel)
 
-- [ ] 5.1 Package 26 `point-sunshine`: horizon, periods, state, strip of the crosshair; badge, headline, strip, sun line. Verify: its brief's checks.
+- [x] 5.1 Package 26 `point-sunshine`: horizon, periods, state, strip of the crosshair; badge, headline, strip, sun line. Verify: its brief's checks.
 - [ ] 5.2 Package 27 `overlay`: overlay engine, drawing, toggle, status card. Verify: its brief's checks.
 - [ ] 5.3 Package 28 `location`: location source, button, permission, positions, dot, notices. Verify: its brief's checks.
 - [ ] 5.4 Package 29 `debug-box`: the debug box and its groups. Verify: its brief's checks.
