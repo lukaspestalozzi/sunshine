@@ -94,9 +94,17 @@ class AttributionCardState(expanded: Boolean, untilMs: Long, raised: Boolean) {
     /** The map's count of gestures and taps (CameraState.gestures) when the card was last shown. */
     internal var gestureBase: Int = 0
 
+    /**
+     * Whether the card's 5 s start when it is shown: after a launch and [open], they count from
+     * the end of the composition that shows the card, however long that took; a card restored
+     * with the activity runs on to [untilMs]. Not saved.
+     */
+    internal var fromShowing: Boolean = false
+
     /** Expands the card for [AttributionTexts.SHOWN_MS] from [nowMs]; [gestures] is the map's count at that moment. */
     fun open(nowMs: Long, gestures: Int) {
         gestureBase = gestures
+        fromShowing = true
         untilMs = nowMs + AttributionTexts.SHOWN_MS
         raised = true
         expanded = true
@@ -127,6 +135,7 @@ fun rememberAttributionCard(graph: AppGraph): AttributionCardState {
     val clock = graph.platform.clock
     val state = rememberSaveable(saver = AttributionCardState.Saver) {
         AttributionCardState(expanded = true, untilMs = clock.nowMs() + AttributionTexts.SHOWN_MS, raised = false)
+            .also { it.fromShowing = true }
     }
     remember(state) {
         state.gestureBase = Snapshot.withoutReadObservation { graph.camera.gestures.value }
@@ -138,7 +147,9 @@ fun rememberAttributionCard(graph: AppGraph): AttributionCardState {
     }
     DisposableEffect(state, state.expanded, state.untilMs) {
         val timer = if (state.expanded) {
-            clock.schedule(max(0L, state.untilMs - clock.nowMs()), "attribution card") {
+            val delay = if (state.fromShowing) AttributionTexts.SHOWN_MS else max(0L, state.untilMs - clock.nowMs())
+            state.fromShowing = false
+            clock.schedule(delay, "attribution card") {
                 state.collapse()
             }
         } else {
