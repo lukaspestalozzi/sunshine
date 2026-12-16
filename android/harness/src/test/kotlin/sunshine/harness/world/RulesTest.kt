@@ -350,6 +350,25 @@ class RulesTest {
     }
 
     @Test
+    fun paddingToALargeSizeMakesNoArrayButTheResult() {
+        // Step 37 pads tiles to 90 and 120 MiB in the emulator's process, whose heap is 192 MiB: the
+        // padded file is the file with a chunk of zeros, byte for byte (decodable, as the test above
+        // shows), and the only large array made.
+        val threads = java.lang.management.ManagementFactory.getThreadMXBean() as com.sun.management.ThreadMXBean
+        for (body in listOf(Png.uniform(256, 256, 0x123456), WebpWriter.uniform(512, 512, Terrarium.argb(700.0)))) {
+            val empty = Bodies.withChunk(body, "SUNP", ByteArray(0))
+            val expected = Bodies.withChunk(body, "SUNP", ByteArray(10_000 - empty.size))
+            assertArrayEquals(expected, Bodies.padTo(body, 10_000L))
+            val size = 64L * 1024 * 1024
+            val before = threads.getThreadAllocatedBytes(Thread.currentThread().id)
+            val padded = Bodies.padTo(body, size)!!
+            val allocated = threads.getThreadAllocatedBytes(Thread.currentThread().id) - before
+            assertEquals(size, padded.size.toLong())
+            assertTrue("$allocated bytes allocated", allocated < size + 1024 * 1024)
+        }
+    }
+
+    @Test
     fun theProcessOfARequestIsTheAppsGraph() {
         val app = ApplicationProvider.getApplicationContext<HarnessApplication>()
         assertNotNull("SunshineApplication holds its graph in a field of type AppGraph", RequestChecks.GRAPH_FIELD)

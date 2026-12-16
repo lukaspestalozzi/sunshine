@@ -617,18 +617,39 @@ object Bodies {
         else -> body
     }
 
-    /** [body] padded to exactly [size] bytes with a chunk that decoders skip, or null when it is larger. */
+    /**
+     * [body] padded to exactly [size] bytes with a chunk that decoders skip, or null when it is larger.
+     * The result is the only large array made: a scenario pads tiles to 120 MiB, and the emulator's
+     * process, the app's own, has a heap of 192 MiB.
+     */
     fun padTo(body: ByteArray, size: Long): ByteArray? {
+        if (size > Int.MAX_VALUE - 8) return null
         if (isPng(body)) {
-            val padding = size - body.size - 12
-            if (padding < 0 || padding > Int.MAX_VALUE) return null
-            return pngInsert(body, pngChunk(pngType(PAD), ByteArray(padding.toInt())))
+            val padding = (size - body.size - 12).toInt()
+            if (padding < 0) return null
+            // The body up to its IEND, the chunk (length, type, zeros, CRC of type and data), the IEND.
+            val out = ByteArray(size.toInt())
+            val iend = body.size - 12
+            body.copyInto(out, 0, 0, iend)
+            be32(padding).copyInto(out, iend)
+            pngType(PAD).toByteArray(Charsets.US_ASCII).copyInto(out, iend + 4)
+            val crc = java.util.zip.CRC32()
+            crc.update(out, iend + 4, 4 + padding)
+            be32(crc.value.toInt()).copyInto(out, iend + 8 + padding)
+            body.copyInto(out, iend + 12 + padding, iend)
+            return out
         }
         if (isWebp(body)) {
             val without = webpAppend(body, null)
             val padding = size - without.size - 8
-            if (padding < 0 || padding % 2 != 0L || padding > Int.MAX_VALUE) return null
-            return webpAppend(body, chunk(PAD, ByteArray(padding.toInt())))
+            if (padding < 0 || padding % 2 != 0L) return null
+            // The file in the extended format, then the chunk (FourCC, length, zeros); RIFF's length is the rest.
+            val out = ByteArray(size.toInt())
+            without.copyInto(out)
+            le32((size - 8).toInt()).copyInto(out, 4)
+            PAD.toByteArray(Charsets.US_ASCII).copyInto(out, without.size)
+            le32(padding.toInt()).copyInto(out, without.size + 4)
+            return out
         }
         return null
     }
