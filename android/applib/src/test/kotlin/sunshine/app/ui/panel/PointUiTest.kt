@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.core.app.ApplicationProvider
 import java.time.LocalDateTime
 import java.time.ZoneId
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -17,6 +18,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import sunshine.app.AppGraph
@@ -76,6 +78,9 @@ class PointUiTest {
         node(TestIds.TIME_TAPE_STRIP).config[SunshineSemantics.Steps].last { it.startMs <= at(local) }.state
 
     private fun box(id: String): Rect = node(id).boundsInRoot
+
+    @After
+    fun normalText() = RuntimeEnvironment.setFontScale(1f)
 
     @Test
     fun onAPlainEverythingSaysSun() {
@@ -143,5 +148,38 @@ class PointUiTest {
         assertTrue("${box(TestIds.SUN_SYMBOL)} above $panel", box(TestIds.SUN_SYMBOL).bottom <= panel.top)
         assertTrue("${box(TestIds.SUN_LINE)} above $panel", box(TestIds.SUN_LINE).bottom <= panel.top)
         assertTrue(box(TestIds.SUN_SYMBOL).top > crosshair.bottom)
+    }
+
+    @Test
+    fun atNormalTextTheHeadlineStandsBesideTheBadge() {
+        launch(horizonOf(listOf(0.0 to 0.0)))
+        val badge = box(TestIds.SUN_STATE)
+        val headline = box(TestIds.SUNSHINE_HEADLINE)
+        assertTrue("$headline beside $badge", headline.left >= badge.right && headline.top < badge.bottom && headline.bottom > badge.top)
+    }
+
+    @Test
+    fun atTwiceTheTextSizeAHeadlineWithOffsetsGoesUnderTheBadgeAndFitsInThePanel() {
+        // INFO-8's scenario: New York on the day its clocks go forward, two periods with offsets.
+        RuntimeEnvironment.setFontScale(2f)
+        val newYork = ZoneId.of("America/New_York")
+        app.deviceZone = newYork
+        app.nowMs = LocalDateTime.parse("2025-03-09T01:00").atZone(newYork).toInstant().toEpochMilli()
+        val angles = FloatArray(AZIMUTHS) { if (it in 680..760) 80f else -1f }
+        launch(Horizon(angles, angles.copyOf()))
+        val headline = node(TestIds.SUNSHINE_HEADLINE)
+        assertTrue(texts(headline), Regex("Sunshine .*UTC-4.*, .*").matches(texts(headline)))
+        val badge = box(TestIds.SUN_STATE)
+        val inside = headline.boundsInRoot
+        assertTrue("$inside under $badge", inside.top >= badge.bottom)
+        var scroller = headline.parent
+        while (scroller != null && scroller.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) == null) {
+            scroller = scroller.parent
+        }
+        val view = scroller?.boundsInRoot ?: error("the headline is in no scrolling column")
+        assertTrue(
+            "$inside inside $view",
+            inside.left >= view.left && inside.top >= view.top && inside.right <= view.right && inside.bottom <= view.bottom
+        )
     }
 }

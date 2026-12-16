@@ -2,6 +2,7 @@ package sunshine.app.ui.panel
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -16,9 +17,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import kotlin.math.ceil
+import kotlin.math.max
 import sunshine.app.AppGraph
 import sunshine.app.testhook.SunshineValues
 import sunshine.app.testhook.TestIds
@@ -85,7 +89,7 @@ fun Badge(graph: AppGraph, modifier: Modifier = Modifier) {
         modifier
             // The widest word is measured in layout, not in composition (the measurer keeps its layouts).
             .layout { measurable, constraints ->
-                val widest = BADGE_WORDS.maxOf { measurer.measure(it, style).size.width } + 2 * BADGE_PADDING_DP.dp.roundToPx()
+                val widest = BADGE_WORDS.maxOf { lineWidth(measurer.measure(it, style)) } + 2 * BADGE_PADDING_DP.dp.roundToPx()
                 val width = widest.coerceIn(constraints.minWidth, constraints.maxWidth)
                 val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
                 layout(placeable.width, placeable.height) { placeable.place(0, 0) }
@@ -104,9 +108,10 @@ fun Badge(graph: AppGraph, modifier: Modifier = Modifier) {
             .semantics { sunState = stateValue(state) },
         contentAlignment = Alignment.Center
     ) {
+        // The word takes the whole width inside the padding, centred: the widest word's line fits.
         Text(
             badgeText(state),
-            Modifier.padding(vertical = 4.dp),
+            Modifier.fillMaxWidth().padding(horizontal = BADGE_PADDING_DP.dp, vertical = 4.dp),
             color = look.text,
             style = style,
             textAlign = TextAlign.Center,
@@ -114,3 +119,7 @@ fun Badge(graph: AppGraph, modifier: Modifier = Modifier) {
         )
     }
 }
+
+/** The width that a one-line text needs: its box, or its line's extent where that passes the box by a fraction of a pixel. */
+private fun lineWidth(text: TextLayoutResult): Int =
+    max(text.size.width, ceil(text.getLineRight(0) - minOf(0f, text.getLineLeft(0))).toInt())
