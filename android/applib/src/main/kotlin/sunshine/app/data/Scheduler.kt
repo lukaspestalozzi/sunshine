@@ -107,7 +107,12 @@ class Scheduler(private val platform: Platform, private val connectivity: Connec
     fun inProgress(server: Server): Int = lanes.values.filter { it.server == server }.sumOf { it.inProgress }
 
     /** The requests of [server] that wait for their turn now. */
-    fun waiting(server: Server): Int = lanes.values.filter { it.server == server }.sumOf { lane -> lane.queue.count { it.state == State.QUEUED } }
+    fun waiting(server: Server): Int = lanes.values.filter { it.server == server }.sumOf { lane ->
+        lane.queue.count {
+            it.state ==
+                State.QUEUED
+        }
+    }
 
     /** The instant of the clock until which [server] is paused (NETW-9), or null while it is not. */
     fun pausedUntil(server: Server): Long? = pausedUntil[server]?.takeIf { it > platform.clock.nowMs() }

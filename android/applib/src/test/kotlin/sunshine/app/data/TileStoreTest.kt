@@ -71,7 +71,8 @@ class TileStoreTest {
         stores.forEach { it.close() }
     }
 
-    private fun answer(status: Int = 200, body: ByteArray = ByteArray(0), headers: Map<String, String> = emptyMap()) = Outcome.Answer(status, headers, body)
+    private fun answer(status: Int = 200, body: ByteArray = ByteArray(0), headers: Map<String, String> = emptyMap()) =
+        Outcome.Answer(status, headers, body)
 
     private fun bytes(n: Int, value: Int = 7) = ByteArray(n) { value.toByte() }
 
@@ -89,12 +90,21 @@ class TileStoreTest {
                 if (!c.moveToFirst()) {
                     null
                 } else {
-                    mapOf("not_published" to c.getInt(0), "size" to c.getLong(1), "received_ms" to c.getLong(2), "last_used_ms" to c.getLong(3), "headers" to c.getString(4))
+                    mapOf(
+                        "not_published" to c.getInt(0),
+                        "size" to c.getLong(1),
+                        "received_ms" to c.getLong(2),
+                        "last_used_ms" to c.getLong(3),
+                        "headers" to c.getString(4)
+                    )
                 }
             }
         }
 
-    private fun partials(): List<File> = File(context.noBackupFilesDir, "tiles").walkTopDown().filter { it.isFile && it.name.endsWith(".partial") }.toList()
+    private fun partials(): List<File> = File(context.noBackupFilesDir, "tiles").walkTopDown().filter {
+        it.isFile &&
+            it.name.endsWith(".partial")
+    }.toList()
 
     // --- writing and reading -------------------------------------------------------------------------------
 
@@ -102,7 +112,20 @@ class TileStoreTest {
     fun aKeptTileIsItsFileAndARowInTheLayoutOfStoredFormats() {
         val store = start()
         val received = clock.now - 50_000
-        assertTrue(store.write(TileKind.ELEVATION, elevation, answer(body = byteArrayOf(1, 2, 3), headers = mapOf("ETag" to "\"v1\"", "Cache-Control" to "max-age=60")), received))
+        assertTrue(
+            store.write(
+                TileKind.ELEVATION,
+                elevation,
+                answer(
+                    body = byteArrayOf(1, 2, 3),
+                    headers = mapOf(
+                        "ETag" to "\"v1\"",
+                        "Cache-Control" to "max-age=60"
+                    )
+                ),
+                received
+            )
+        )
         assertArrayEquals(byteArrayOf(1, 2, 3), file("elevation", elevation).readBytes())
         val row = row("elevation", elevation)!!
         assertEquals(0, row["not_published"])
@@ -177,7 +200,12 @@ class TileStoreTest {
     fun aNewAnswerReplacesTheKeptTile() {
         val store = start()
         store.write(TileKind.MAP, map, answer(body = bytes(5, 1), headers = mapOf("ETag" to "\"v1\"")), clock.now - 1000)
-        store.write(TileKind.MAP, map, answer(body = bytes(3, 2), headers = mapOf("Last-Modified" to "Sat, 20 Dec 2025 10:00:00 GMT")), clock.now)
+        store.write(
+            TileKind.MAP,
+            map,
+            answer(body = bytes(3, 2), headers = mapOf("Last-Modified" to "Sat, 20 Dec 2025 10:00:00 GMT")),
+            clock.now
+        )
         val stored = store.read(TileKind.MAP, map)!!
         assertArrayEquals(bytes(3, 2), stored.body)
         assertEquals(mapOf("last-modified" to "Sat, 20 Dec 2025 10:00:00 GMT"), stored.headers)
@@ -324,9 +352,15 @@ class TileStoreTest {
                     "not_published INTEGER NOT NULL, size INTEGER NOT NULL, received_ms INTEGER NOT NULL, last_used_ms INTEGER NOT NULL, " +
                     "headers TEXT NOT NULL, PRIMARY KEY (kind, z, x, y))"
             )
-            db.execSQL("CREATE TABLE claim (region_id INTEGER NOT NULL, kind TEXT NOT NULL, z INTEGER NOT NULL, x INTEGER NOT NULL, y INTEGER NOT NULL, PRIMARY KEY (region_id, kind, z, x, y))")
+            db.execSQL(
+                "CREATE TABLE claim (region_id INTEGER NOT NULL, kind TEXT NOT NULL, z INTEGER NOT NULL, x INTEGER NOT NULL, " +
+                    "y INTEGER NOT NULL, PRIMARY KEY (region_id, kind, z, x, y))"
+            )
             db.version = 1
-            db.execSQL("INSERT INTO tile VALUES ('elevation', 12, 2137, 1445, 0, 3, ${clock.now - 6 * DAY}, ${clock.now - 6 * DAY}, '{\"etag\":\"\\\"v1\\\"\"}')")
+            db.execSQL(
+                "INSERT INTO tile VALUES ('elevation', 12, 2137, 1445, 0, 3, ${clock.now - 6 * DAY}, ${clock.now - 6 * DAY}, " +
+                    "'{\"etag\":\"\\\"v1\\\"\"}')"
+            )
             db.execSQL("INSERT INTO tile VALUES ('map', 13, 4274, 2891, 1, 0, ${clock.now - 8 * DAY}, ${clock.now - 8 * DAY}, '{}')")
             db.execSQL("INSERT INTO claim VALUES (1, 'elevation', 12, 2137, 1445)")
         }
@@ -350,7 +384,12 @@ class TileStoreTest {
     @Test
     fun a304MakesTheKeptTileFreshAgainWithItsHeaders() {
         val store = start()
-        store.write(TileKind.ELEVATION, elevation, answer(body = bytes(3), headers = mapOf("ETag" to "\"v1\"", "X-Other" to "kept")), clock.now - 8 * DAY)
+        store.write(
+            TileKind.ELEVATION,
+            elevation,
+            answer(body = bytes(3), headers = mapOf("ETag" to "\"v1\"", "X-Other" to "kept")),
+            clock.now - 8 * DAY
+        )
         val before = store.info(TileKind.ELEVATION, elevation)!!
         assertFalse(before.freshAt(clock.now))
         assertEquals(mapOf("If-None-Match" to "\"v1\""), before.validators())
@@ -373,9 +412,20 @@ class TileStoreTest {
 
     @Test
     fun theValidatorsAreTheETagElseTheLastModified() {
-        assertEquals(mapOf("If-None-Match" to "\"v1\""), conditionalHeaders(mapOf("etag" to "\"v1\"", "last-modified" to "Sat, 20 Dec 2025 10:00:00 GMT")))
+        assertEquals(
+            mapOf("If-None-Match" to "\"v1\""),
+            conditionalHeaders(
+                mapOf(
+                    "etag" to "\"v1\"",
+                    "last-modified" to "Sat, 20 Dec 2025 10:00:00 GMT"
+                )
+            )
+        )
         assertEquals(mapOf("If-None-Match" to "W/\"v2\""), conditionalHeaders(mapOf("ETag" to "W/\"v2\"")))
-        assertEquals(mapOf("If-Modified-Since" to "Sat, 20 Dec 2025 10:00:00 GMT"), conditionalHeaders(mapOf("last-modified" to "Sat, 20 Dec 2025 10:00:00 GMT")))
+        assertEquals(
+            mapOf("If-Modified-Since" to "Sat, 20 Dec 2025 10:00:00 GMT"),
+            conditionalHeaders(mapOf("last-modified" to "Sat, 20 Dec 2025 10:00:00 GMT"))
+        )
         assertEquals(emptyMap<String, String>(), conditionalHeaders(mapOf("cache-control" to "max-age=60")))
     }
 
@@ -407,7 +457,9 @@ class TileStoreTest {
         val now = clock.now
         val headers = mapOf("cache-control" to "max-age=60", "expires" to "Mon, 22 Dec 2025 11:00:00 GMT")
         assertFalse(isFresh(headers, now - 90_000, now))
-        assertFalse(isFresh(mapOf("Cache-Control" to "public, max-age=60", "Expires" to "Mon, 22 Dec 2025 11:00:00 GMT"), now - 90_000, now))
+        assertFalse(
+            isFresh(mapOf("Cache-Control" to "public, max-age=60", "Expires" to "Mon, 22 Dec 2025 11:00:00 GMT"), now - 90_000, now)
+        )
     }
 
     @Test
@@ -638,7 +690,20 @@ class TileStoreTest {
         val store = start()
         val threads = (0 until 8).map { t ->
             Thread {
-                for (i in 0 until 25) store.write(if (i % 2 == 0) TileKind.MAP else TileKind.ELEVATION, TileKey(14, t, i), answer(body = bytes(10)), clock.now)
+                for (i in 0 until 25) {
+                    store.write(
+                        if (i % 2 ==
+                            0
+                        ) {
+                            TileKind.MAP
+                        } else {
+                            TileKind.ELEVATION
+                        },
+                        TileKey(14, t, i),
+                        answer(body = bytes(10)),
+                        clock.now
+                    )
+                }
             }
         }
         threads.forEach { it.start() }

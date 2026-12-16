@@ -106,7 +106,24 @@ class ElevationStoreTest {
     private fun height(answer: TileAnswer?): Double = (answer as TileAnswer.Data).tile.height(0, 0)
 
     private fun keep(key: TileKey, body: ByteArray?, receivedMs: Long, headers: Map<String, String> = emptyMap()) {
-        assertTrue(tiles.write(TileKind.ELEVATION, key, Outcome.Answer(if (body == null) 404 else 200, headers, body ?: ByteArray(0)), receivedMs))
+        assertTrue(
+            tiles.write(
+                TileKind.ELEVATION,
+                key,
+                Outcome.Answer(
+                    if (body ==
+                        null
+                    ) {
+                        404
+                    } else {
+                        200
+                    },
+                    headers,
+                    body ?: ByteArray(0)
+                ),
+                receivedMs
+            )
+        )
     }
 
     // --- network, storage, memory ------------------------------------------------------------------------------

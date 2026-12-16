@@ -89,7 +89,10 @@ class ElevationStore(
         /** The source of each tile this loader decided, as first decided. */
         fun sources(): Map<TileKey, TileSource> = HashMap(sources)
 
-        /** How many of [keys] (all it decided when null) came from each source; a key it did not decide counts as [TileSource.MEMORY] where [memoryForOthers]. */
+        /**
+         * How many of [keys] (all it decided when null) came from each source; a key it did not
+         * decide counts as [TileSource.MEMORY] where [memoryForOthers].
+         */
         fun counts(keys: Collection<TileKey>? = null, memoryForOthers: Boolean = false): Map<TileSource, Int> {
             val counts = TileSource.entries.associateWithTo(LinkedHashMap()) { 0 }
             for (key in keys ?: sources.keys) {
@@ -138,7 +141,12 @@ class ElevationStore(
         var paused = false
     }
 
-    private fun load(keys: Collection<TileKey>, cancel: Cancel, priority: Int, record: ((TileKey, TileSource) -> Unit)?): Map<TileKey, TileAnswer> {
+    private fun load(
+        keys: Collection<TileKey>,
+        cancel: Cancel,
+        priority: Int,
+        record: ((TileKey, TileSource) -> Unit)?
+    ): Map<TileKey, TileAnswer> {
         val answers = LinkedHashMap<TileKey, TileAnswer>()
         if (closed) {
             for (key in keys) {
@@ -255,10 +263,12 @@ class ElevationStore(
                         return finish(p, answer, TileSource.NETWORK, failure = false)
                     }
                 }
+
                 NOT_FOUND -> {
                     tiles.write(TileKind.ELEVATION, key, outcome, now)
                     return finish(p, TileAnswer.NotPublished, TileSource.NETWORK, failure = false)
                 }
+
                 NOT_MODIFIED -> if (revalidated) {
                     tiles.refresh(TileKind.ELEVATION, key, outcome.headers, now)
                     val stored = fromStore(key)
@@ -268,7 +278,13 @@ class ElevationStore(
         }
         // A failure (NETW-6): the kept tile whatever its age, else unavailable.
         val stored = fromStore(key)
-        if (stored != null) finish(p, stored, TileSource.STORAGE, failure = true) else finish(p, TileAnswer.Unavailable, TileSource.UNAVAILABLE, failure = true)
+        if (stored !=
+            null
+        ) {
+            finish(p, stored, TileSource.STORAGE, failure = true)
+        } else {
+            finish(p, TileAnswer.Unavailable, TileSource.UNAVAILABLE, failure = true)
+        }
     }
 
     /** The kept tile decoded, marked as used; null where none is kept or it does not decode. */

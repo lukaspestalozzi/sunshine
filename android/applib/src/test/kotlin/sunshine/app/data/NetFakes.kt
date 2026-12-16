@@ -85,7 +85,9 @@ class QueuedTasks : Tasks {
     private val queue = ArrayDeque<() -> Unit>()
     override val busy: Busy = Busy()
 
-    override fun <T> compute(label: String, work: (Cancel) -> T, done: (Result<T>) -> Unit): Cancellable = run(work = { work(Cancel { false }) }, done)
+    override fun <T> compute(label: String, work: (Cancel) -> T, done: (Result<T>) -> Unit): Cancellable = run(work = {
+        work(Cancel { false })
+    }, done)
 
     override fun <T> io(label: String, work: () -> T, done: (Result<T>) -> Unit): Cancellable = run(work, done)
 

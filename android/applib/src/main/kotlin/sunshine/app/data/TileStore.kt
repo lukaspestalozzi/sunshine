@@ -169,7 +169,10 @@ class TileStore(private val platform: Platform) : AppService {
     }
 
     /** Whether a region claims the tile. */
-    fun claimed(kind: TileKind, key: TileKey): Boolean = synchronized(lock) { index()?.let { guarded(false) { isClaimed(it, kind, key) } } ?: false }
+    fun claimed(kind: TileKind, key: TileKey): Boolean = synchronized(lock) {
+        index()?.let { guarded(false) { isClaimed(it, kind, key) } }
+            ?: false
+    }
 
     fun sizes(): Sizes = synchronized(lock) {
         index()
@@ -196,8 +199,11 @@ class TileStore(private val platform: Platform) : AppService {
     fun clearBrowsed(): Boolean {
         var all = true
         for (kind in TileKind.entries) {
-            val keys = synchronized(lock) { index()?.let { guarded(emptyList()) { browsedKeys(it, kind, Int.MAX_VALUE, includeNotPublished = true) } } }
-                ?: return false
+            val keys =
+                synchronized(lock) {
+                    index()?.let { guarded(emptyList()) { browsedKeys(it, kind, Int.MAX_VALUE, includeNotPublished = true) } }
+                }
+                    ?: return false
             for ((key, _) in keys) if (!remove(kind, key)) all = false
         }
         return all
@@ -217,7 +223,8 @@ class TileStore(private val platform: Platform) : AppService {
 
     // --- the index ---------------------------------------------------------------------------------------------
 
-    private fun file(kind: TileKind, key: TileKey): File = File(platform.storage.noBackupFiles, "$TILES/${folder(kind)}/${key.z}/${key.x}/${key.y}")
+    private fun file(kind: TileKind, key: TileKey): File =
+        File(platform.storage.noBackupFiles, "$TILES/${folder(kind)}/${key.z}/${key.x}/${key.y}")
 
     private fun stripe(kind: TileKind, key: TileKey): Any = stripes[Math.floorMod((key.hashCode() * 31 + kind.ordinal), STRIPES)]
 
@@ -253,7 +260,14 @@ class TileStore(private val platform: Platform) : AppService {
      */
     private fun openIndex(): SQLiteDatabase? {
         val (first, had) = tryOpen() ?: run {
-            for (suffix in listOf("", "-journal", "-wal", "-shm")) platform.storage.delete(File(platform.storage.noBackupFiles, TILES_DB + suffix))
+            for (suffix in listOf("", "-journal", "-wal", "-shm")) {
+                platform.storage.delete(
+                    File(
+                        platform.storage.noBackupFiles,
+                        TILES_DB + suffix
+                    )
+                )
+            }
             tryOpen() ?: return null
         }
         if (!had) guarded(Unit) { rebuild(first) }
@@ -347,7 +361,10 @@ class TileStore(private val platform: Platform) : AppService {
     }
 
     private fun row(index: SQLiteDatabase, kind: TileKind, key: TileKey): StoredInfo? = guarded(null) {
-        index.rawQuery("SELECT not_published, size, headers, received_ms, last_used_ms FROM tile WHERE $WHERE_TILE", args(kind, key)).use { c ->
+        index.rawQuery(
+            "SELECT not_published, size, headers, received_ms, last_used_ms FROM tile WHERE $WHERE_TILE",
+            args(kind, key)
+        ).use { c ->
             if (!c.moveToFirst()) return@use null
             StoredInfo(c.getInt(0) != 0, c.getLong(1), headers(c.getString(2)), c.getLong(3), c.getLong(4))
         }
@@ -434,7 +451,8 @@ class TileStore(private val platform: Platform) : AppService {
     /** Up to [limit] browsed tiles of [kind], the least recently used first, with their sizes. */
     private fun browsedKeys(index: SQLiteDatabase, kind: TileKind, limit: Int, includeNotPublished: Boolean): List<Pair<TileKey, Long>> {
         val published = if (includeNotPublished) "" else "AND not_published = 0"
-        val sql = "SELECT z, x, y, size FROM tile t WHERE kind = ? $published AND $NOT_CLAIMED ORDER BY last_used_ms, received_ms LIMIT $limit"
+        val sql = "SELECT z, x, y, size FROM tile t WHERE kind = ? $published AND $NOT_CLAIMED " +
+            "ORDER BY last_used_ms, received_ms LIMIT $limit"
         return index.rawQuery(sql, arrayOf(folder(kind))).use { c ->
             val list = ArrayList<Pair<TileKey, Long>>()
             while (c.moveToNext()) list.add(TileKey(c.getInt(0), c.getInt(1), c.getInt(2)) to c.getLong(3))
@@ -534,7 +552,10 @@ fun isFresh(headers: Map<String, String>, receivedMs: Long, nowMs: Long): Boolea
     return nowMs - receivedMs < DEFAULT_FRESH_MS
 }
 
-/** The headers of a conditional request for a kept answer (NETW-5): `If-None-Match` with its ETag, else `If-Modified-Since` with its `Last-Modified`. */
+/**
+ * The headers of a conditional request for a kept answer (NETW-5): `If-None-Match` with its ETag,
+ * else `If-Modified-Since` with its `Last-Modified`.
+ */
 fun conditionalHeaders(headers: Map<String, String>): Map<String, String> {
     header(headers, "etag")?.let { return mapOf("If-None-Match" to it) }
     header(headers, "last-modified")?.let { return mapOf("If-Modified-Since" to it) }
@@ -557,4 +578,6 @@ fun maxAgeSeconds(cacheControl: String?): Long? {
 /** RFC 9111 1.2.2: a delta-seconds too large to hold counts as 2^31. */
 private const val MAX_DELTA_SECONDS = 2_147_483_648L
 
-private fun header(headers: Map<String, String>, name: String): String? = headers.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
+private fun header(headers: Map<String, String>, name: String): String? = headers.entries.firstOrNull {
+    it.key.equals(name, ignoreCase = true)
+}?.value
