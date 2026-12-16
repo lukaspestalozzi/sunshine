@@ -31,12 +31,10 @@ class Notes(private val run: ScenarioRun) {
     fun noteBounds(label: String, node: Node) = put(run.world, label, bounds = boundsOf(node))
 
     /** The text noted under [label]; fails the step when none was. */
-    fun text(label: String): String = texts(run.world)[label]
-        ?: throw StepFailed("no text is noted as `$label`${known(run.world)}")
+    fun text(label: String): String = text(run.world, label)
 
     /** The bounds noted under [label], in pt; fails the step when none were. */
-    fun bounds(label: String): Rect = boundsMap(run.world)[label]
-        ?: throw StepFailed("no bounds are noted as `$label`${known(run.world)}")
+    fun bounds(label: String): Rect = bounds(run.world, label)
 
     /** [node]'s visible bounds in pt, as the layout steps measure them. */
     fun boundsOf(node: Node): Rect = try {
@@ -69,6 +67,12 @@ class Notes(private val run: ScenarioRun) {
         fun texts(world: World): Map<String, String> = kept(world).let { synchronized(it) { it.texts.toMap() } }
 
         fun boundsMap(world: World): Map<String, Rect> = kept(world).let { synchronized(it) { it.bounds.toMap() } }
+
+        fun text(world: World, label: String): String = texts(world)[label]
+            ?: throw StepFailed("no text is noted as `$label`${known(world)}")
+
+        fun bounds(world: World, label: String): Rect = boundsMap(world)[label]
+            ?: throw StepFailed("no bounds are noted as `$label`${known(world)}")
 
         private fun known(world: World): String {
             val k = kept(world)
