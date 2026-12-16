@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
@@ -50,6 +51,11 @@ class StubActivity : ComponentActivity() {
  */
 @Composable
 fun StubScreen(stub: StubApp) {
+    // The map's stand-in of the map's stage (package 13).
+    StubMap.of(stub, LocalContext.current)?.let {
+        StubMapScreen(it)
+        return
+    }
     // The map and the time tape of the gestures' stage (package 09).
     stub.gestures?.let {
         StubGestureScreen(it)

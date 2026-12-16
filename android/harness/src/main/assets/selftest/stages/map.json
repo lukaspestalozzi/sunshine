@@ -1,0 +1,22 @@
+{
+  "elements": {
+    "sun-line": { "states": { "style": "solid", "azimuth": 135, "length": 120 } },
+    "sun-symbol": { "states": { "fill": "sun" } },
+    "sun-state": { "states": { "state": "sun" } },
+    "location-button": { "states": { "symbol": "location_searching", "icon": "pulsing" } },
+    "position-dot": { "states": { "age": "fresh" } }
+  },
+  "map": {
+    "camera": [46.6863, 7.8632, 12],
+    "overlay": [
+      { "class": "shade", "rect": [-200, -425, 0, 0] },
+      { "class": "unknown", "rect": [0, -425, 200, 0] }
+    ],
+    "dot": { "at": [46.6745, 7.8529], "accuracyM": 500 },
+    "tape": {
+      "stepMin": 10,
+      "states": [["00:00", "night"], ["08:10", "shade"], ["09:00", "sun"], ["15:30", "shade"], ["16:40", "night"]],
+      "needle": "12:00"
+    }
+  }
+}
