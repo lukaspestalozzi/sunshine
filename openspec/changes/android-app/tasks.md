@@ -68,7 +68,7 @@ at once, start 33 and 05 to 13 first.
 - [x] 5.2 Package 27 `overlay`: overlay engine, drawing, toggle, status card. Verify: its brief's checks.
 - [x] 5.3 Package 28 `location`: location source, button, permission, positions, dot, notices. Verify: its brief's checks.
 - [ ] 5.4 Package 29 `debug-box`: the debug box and its groups. Verify: its brief's checks.
-- [ ] 5.5 Package 30 `region-download`: the regions' records and tile lists, the downloader, the worker, the foreground job and its notification. Verify: its brief's checks.
+- [x] 5.5 Package 30 `region-download`: the regions' records and tile lists, the downloader, the worker, the foreground job and its notification. Verify: its brief's checks.
 - [ ] 5.6 Package 31 `offline-maps-page`: the `Offline maps` page, the region list, sizes, clearing, low storage. Verify: its brief's checks.
 - [ ] 5.7 Gate: merge 26 to 31. Run the whole JVM suite once in the background (`run.mjs scenarios`, then `run.mjs timing`); keep the parts of `android/reports/`; push the generation branch (the draft pull request's CI) and keep the emulator's merged report and artifacts. Write both lists of failed scenarios, with their failed steps, to `docs/generation/android-failures-wave-5.md` and give each closing package the failures of its capabilities, grouped by the step or module at fault where that is visible. Verify: the parts name every scenario; the measured durations replace `android/harness/weights.json`.
 
