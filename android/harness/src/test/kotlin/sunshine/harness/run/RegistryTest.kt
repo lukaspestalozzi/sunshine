@@ -18,7 +18,8 @@ class RegistryTest {
             assertEquals("steps/Base.kt", definition!!.file)
             assertFalse(definition.emulatorOnly)
         }
-        assertNull(registry[2])
+        // Step 47 is the web's only (STEPS.md 6.6): Android never defines it.
+        assertNull(registry[47])
     }
 
     @Test

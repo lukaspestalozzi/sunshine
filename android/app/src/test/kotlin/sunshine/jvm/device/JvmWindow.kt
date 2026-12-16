@@ -202,6 +202,7 @@ class JvmWindow(private val device: JvmDevice) :
         prepared = true
         localeBefore = Locale.getDefault()
         localeListBefore = LocaleList.getDefault()
+        durationScaleBefore = ValueAnimator.getDurationScale()
         Settings.System.putString(app.contentResolver, Settings.System.TIME_12_24, "24")
         apply()
         Bars.install(this)
@@ -251,7 +252,6 @@ class JvmWindow(private val device: JvmDevice) :
             Settings.Global.putFloat(resolver, name, scale)
             resolver.notifyChange(Settings.Global.getUriFor(name), null)
         }
-        if (durationScaleBefore == null) durationScaleBefore = ValueAnimator.getDurationScale()
         setDurationScale(scale)
     }
 

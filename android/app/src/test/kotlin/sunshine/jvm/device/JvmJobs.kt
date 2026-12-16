@@ -7,6 +7,8 @@ import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.os.Handler
+import android.os.Looper
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.Observer
 import androidx.work.Constraints
@@ -14,11 +16,10 @@ import androidx.work.NetworkType
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkQuery
+import androidx.work.impl.ExecutionListener
+import androidx.work.impl.WorkManagerImpl
 import androidx.work.testing.TestDriver
 import androidx.work.testing.WorkManagerTestInitHelper
-import java.lang.reflect.InvocationHandler
-import java.lang.reflect.InvocationTargetException
-import java.lang.reflect.Proxy
 import java.util.UUID
 import org.robolectric.RuntimeEnvironment
 import sunshine.harness.device.Device
@@ -41,12 +42,13 @@ import sunshine.harness.world.World
  *   stopped with the constraint's reason; WorkManager then reschedules it, and it runs again once
  *   the constraints hold. [constraints] overrides the world for the rest of the scenario.
  * - **The end of the process** (steps 58, 59, 209): the work that runs is stopped
- *   (`STOP_REASON_UNKNOWN`), and the scheduler starts it again at once where its constraints
- *   hold: the platform goes on with the work that it owes the app (ANDROID-3). The JVM cannot end
- *   the work's thread, so the stopped worker hears of its stop, which a killed process would not.
+ *   (`STOP_REASON_UNKNOWN`), and once WorkManager has put it back in its queue the scheduler
+ *   starts it again where its constraints hold: the platform goes on with the work that it owes
+ *   the app (ANDROID-3). The JVM cannot end the work's thread, so the stopped worker hears of its
+ *   stop, which a killed process would not.
  * - **A force stop** (step 254): the work that runs is stopped (`STOP_REASON_USER`) and no work
  *   of the app starts until its next launch, when WorkManager reschedules it (as its
- *   `ForceStopRunnable` does): the scheduler's starts are held meanwhile.
+ *   `ForceStopRunnable` does).
  * - Delays (an initial delay, a backoff, a period) are not modelled: the test driver's own.
  *
  * WorkManager lives as long as the scenario's platform (`HarnessPlatform` initialises its test
@@ -55,9 +57,16 @@ import sunshine.harness.world.World
 class JvmJobs(private val device: JvmDevice) : Device.Jobs {
     private var attached: Attached? = null
     private var forced: Pair<Boolean, Boolean>? = null
+
+    /** The constrained works that the test driver has been told meet their constraints. */
     private val met = HashSet<UUID>()
+
+    /** The works that a process end stops, until WorkManager has put them back in its queue. */
+    private val stopping = HashSet<UUID>()
+
+    /** The works that the scheduler starts again (after a process end) once they are queued and may run. */
+    private val due = HashSet<UUID>()
     private var held = false
-    private val heldStarts = ArrayList<Array<Any?>>()
 
     private val app: Context get() = RuntimeEnvironment.getApplication()
 
@@ -80,15 +89,10 @@ class JvmJobs(private val device: JvmDevice) : Device.Jobs {
     /** True while a force stop holds the app's work (until the next launch). */
     val holding: Boolean get() = held
 
-    /** The app is launched (JvmLifecycle): the scheduler is attached, and work that a force stop held starts. */
+    /** The app is launched (JvmLifecycle): the scheduler is attached, and work that a force stop held may start. */
     fun launched() {
         attach()
-        if (held) {
-            held = false
-            val starts = heldStarts.toList()
-            heldStarts.clear()
-            attached?.let { a -> starts.forEach { args -> a.forward(START_WORK, args) } }
-        }
+        held = false
         sync()
     }
 
@@ -98,6 +102,7 @@ class JvmJobs(private val device: JvmDevice) : Device.Jobs {
         if (forced) held = true
         for (info in works()) {
             if (info.state != WorkInfo.State.RUNNING) continue
+            stopping.add(info.id)
             stop(a, info.id, if (forced) WorkInfo.STOP_REASON_USER else WorkInfo.STOP_REASON_UNKNOWN)
         }
     }
@@ -108,28 +113,43 @@ class JvmJobs(private val device: JvmDevice) : Device.Jobs {
         attached = null
         a.detach()
         met.clear()
-        heldStarts.clear()
+        stopping.clear()
+        due.clear()
         held = false
         forced = null
     }
 
-    /** Gives each constrained work the scheduler's verdict now. */
+    /** Gives each work the scheduler's verdict now. */
     fun sync() {
         val a = attached ?: return
+        if (held) return
         for (info in works()) {
-            if (info.state != WorkInfo.State.ENQUEUED && info.state != WorkInfo.State.RUNNING) {
-                met.remove(info.id)
+            val id = info.id
+            val c = info.constraints
+            val constrained = c.requiresAnything()
+            if (constrained && !allowed(c)) {
+                if (id in met) {
+                    met.remove(id)
+                    a.unmet(id)
+                    if (info.state == WorkInfo.State.RUNNING) stop(a, id, reasonFor(c))
+                }
                 continue
             }
-            if (!info.constraints.requiresAnything()) continue
-            val ok = allowed(info.constraints)
-            if (ok && info.id !in met) {
-                met.add(info.id)
-                a.driver.setAllConstraintsMet(info.id)
-            } else if (!ok && info.id in met) {
-                met.remove(info.id)
-                a.unmet(info.id)
-                if (info.state == WorkInfo.State.RUNNING) stop(a, info.id, reasonFor(info.constraints))
+            if (info.state != WorkInfo.State.ENQUEUED) continue
+            if ((constrained && id !in met) || id in due) {
+                due.remove(id)
+                if (constrained) met.add(id)
+                a.driver.setAllConstraintsMet(id)
+            }
+        }
+    }
+
+    /** WorkManager has finished an execution of [id] (on its own thread). */
+    private fun executed(id: UUID) {
+        Handler(Looper.getMainLooper()).post {
+            if (stopping.remove(id)) {
+                due.add(id)
+                sync()
             }
         }
     }
@@ -154,6 +174,7 @@ class JvmJobs(private val device: JvmDevice) : Device.Jobs {
             a.driver.stopRunningWorkWithReason(id, reason)
         } catch (_: IllegalStateException) {
             // It ended meanwhile.
+            stopping.remove(id)
         }
     }
 
@@ -169,8 +190,9 @@ class JvmJobs(private val device: JvmDevice) : Device.Jobs {
 
     /** The platform's signals and WorkManager's test driver, while the scenario runs. */
     private class Attached(private val context: Context, private val jobs: JvmJobs) {
-        val driver: TestDriver = WorkManagerTestInitHelper.getTestDriver(context)
-            ?: throw IllegalStateException("WorkManager is not in its test mode")
+        val driver: TestDriver =
+            WorkManagerTestInitHelper.getTestDriver(context)
+                ?: throw IllegalStateException("WorkManager is not in its test mode")
 
         val live: LiveData<List<WorkInfo>> =
             WorkManager.getInstance(context).getWorkInfosLiveData(
@@ -191,9 +213,8 @@ class JvmJobs(private val device: JvmDevice) : Device.Jobs {
             object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) = jobs.sync()
             }
-
-        private val launcherField = driver.javaClass.getDeclaredField("launcher").also { it.isAccessible = true }
-        private val launcher: Any = launcherField.get(driver)
+        private val processor = WorkManagerImpl.getInstance(context).processor
+        private val executions = ExecutionListener { id, _ -> jobs.executed(UUID.fromString(id.workSpecId)) }
 
         fun attach() {
             live.observeForever(observer)
@@ -201,7 +222,7 @@ class JvmJobs(private val device: JvmDevice) : Device.Jobs {
             @Suppress("DEPRECATION")
             val filter = IntentFilter(Intent.ACTION_DEVICE_STORAGE_LOW).apply { addAction(Intent.ACTION_DEVICE_STORAGE_OK) }
             context.registerReceiver(storage, filter, Context.RECEIVER_NOT_EXPORTED)
-            launcherField.set(driver, holdingLauncher())
+            processor.addExecutionListener(executions)
         }
 
         fun detach() {
@@ -211,10 +232,10 @@ class JvmJobs(private val device: JvmDevice) : Device.Jobs {
             } catch (_: IllegalArgumentException) {
             }
             context.unregisterReceiver(storage)
-            launcherField.set(driver, launcher)
+            processor.removeExecutionListener(executions)
         }
 
-        /** The test driver's state of [id] without its met constraints. */
+        /** The test driver's state of [id] without its met constraints (`TestScheduler.pendingWorkStates`). */
         fun unmet(id: UUID) {
             val states = driver.javaClass.getDeclaredField("pendingWorkStates").also { it.isAccessible = true }.get(driver)
 
@@ -222,61 +243,13 @@ class JvmJobs(private val device: JvmDevice) : Device.Jobs {
             val map = states as MutableMap<String, Any>
             val state = map[id.toString()] ?: return
             val type = state.javaClass
+
             fun flag(name: String) = type.getMethod(name).invoke(state) as Boolean
             val copy =
                 type
                     .getConstructor(Boolean::class.java, Boolean::class.java, Boolean::class.java, Boolean::class.java)
                     .newInstance(false, flag("getInitialDelayMet"), flag("getPeriodDelayMet"), flag("isScheduled"))
             map[id.toString()] = copy
-        }
-
-        /** Calls the scheduler's own launcher. */
-        fun forward(method: java.lang.reflect.Method, args: Array<Any?>) {
-            try {
-                method.invoke(launcher, *args)
-            } catch (e: InvocationTargetException) {
-                throw e.targetException
-            }
-        }
-
-        /** The scheduler's launcher, whose starts wait while a force stop holds the app's work. */
-        private fun holdingLauncher(): Any {
-            val face = Class.forName(WORK_LAUNCHER, true, launcher.javaClass.classLoader)
-            val handler =
-                InvocationHandler { proxy, method, args ->
-                    val a = args ?: emptyArray()
-                    when {
-                        method.name == "startWork" && jobs.held -> {
-                            val full = if (a.size == 1) arrayOf(a[0], null) else arrayOf(*a)
-                            jobs.heldStarts.add(full)
-                            null
-                        }
-
-                        method.name == "toString" && a.isEmpty() -> "JvmJobs' launcher over $launcher"
-
-                        method.name == "hashCode" && a.isEmpty() -> System.identityHashCode(proxy)
-
-                        method.name == "equals" && a.size == 1 -> proxy === a[0]
-
-                        else -> forwardResult(method, a)
-                    }
-                }
-            return Proxy.newProxyInstance(face.classLoader, arrayOf(face), handler)
-        }
-
-        private fun forwardResult(method: java.lang.reflect.Method, args: Array<Any?>): Any? = try {
-            method.invoke(launcher, *args)
-        } catch (e: InvocationTargetException) {
-            throw e.targetException
-        }
-    }
-
-    private companion object {
-        const val WORK_LAUNCHER = "androidx.work.impl.WorkLauncher"
-
-        /** `WorkLauncher.startWork(token, extras)`. */
-        val START_WORK: java.lang.reflect.Method by lazy {
-            Class.forName(WORK_LAUNCHER).methods.first { it.name == "startWork" && it.parameterCount == 2 }
         }
     }
 }
