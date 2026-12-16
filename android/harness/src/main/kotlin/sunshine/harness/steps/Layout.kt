@@ -110,8 +110,8 @@ private object LayoutSteps {
             val w = param<Double>(1).toFloat()
             val h = param<Double>(2).toFloat()
             val boxes = Boxes(run)
-            val (node, _) = boxes.shown(target)
-            val t = boxes.touch(node)
+            // The touch target is the element's, wherever it lies: also scrolled out of view.
+            val t = boxes.touch(present(this, target))
             if (t.width < w - EPS || t.height < h - EPS) {
                 fail("$target's touch target is ${size(t.width, t.height)} ${Boxes.describe(t)}, expected at least ${size(w, h)}")
             }
@@ -537,7 +537,7 @@ private object LayoutSteps {
         r.step(229) {
             val targets = param<List<Target>>(0)
             val boxes = Boxes(run)
-            val touches = targets.map { t -> t to boxes.touch(boxes.shown(t).first) }
+            val touches = targets.map { t -> t to boxes.touch(present(this, t)) }
             for (i in touches.indices) {
                 for (j in i + 1 until touches.size) {
                     val (a, ta) = touches[i]
@@ -620,6 +620,13 @@ private object LayoutSteps {
         "top" -> r.top
         "bottom" -> r.bottom
         else -> throw IllegalArgumentException("no edge $edge")
+    }
+
+    /** The one element of [target], not hidden; it may lie outside the screen (scrolled out of view). */
+    private fun present(c: StepContext, target: Target): Node {
+        val node = c.run.find.oneOrNull(target) ?: c.fail("$target is not on the screen")
+        if (A11y.hiddenWithAncestors(node)) c.fail("$target is hidden, so it has no touch target")
+        return node
     }
 
     /** A tolerance in pt (`(±{n} pt)`). */

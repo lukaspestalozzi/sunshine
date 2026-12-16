@@ -26,7 +26,10 @@ import sunshine.harness.run.Target
  *   touch bounds (`touchBoundsInRoot`: the bounds, grown to the platform's minimum touch target
  *   for an element that takes pointer input) of the element itself when it reacts to a touch (a
  *   tap, a long press, a slider, a scroll), else of the one element inside it that does; an
- *   element that neither does nor holds one has its bounds as its touch target.
+ *   element that neither does nor holds one has its bounds as its touch target. An element
+ *   scrolled out of view, for which Compose gives no touch bounds, has its whole bounds grown to the
+ *   platform's minimum touch target (`ViewConfiguration.minimumTouchTargetSize`) as Compose grows
+ *   them: the touch target that it has when it is scrolled into view.
  * - **The window** is the app's window, the frame of its activity's root view; **the safe area**
  *   (VIEW-10) is the window less the insets of the system bars and the display cutout that the
  *   platform dispatches to that window.
@@ -64,7 +67,16 @@ class Boxes(private val run: ScenarioRun) {
         }
         val sn = toucher.sn
         val offset = sn.positionOnScreen - sn.positionInRoot
-        return toPt(sn.touchBoundsInRoot.translate(offset))
+        val inRoot = sn.touchBoundsInRoot
+        if (inRoot.width > 0f && inRoot.height > 0f) return toPt(inRoot.translate(offset))
+        // Out of view (scrolled away): Compose gives no touch bounds; its bounds grown as Compose
+        // grows them, to the platform's minimum touch target, centred, when it reacts to a touch.
+        val b = toucher.boundsPx
+        if (!touchable(toucher)) return toPt(b)
+        val min = sn.layoutInfo.viewConfiguration.minimumTouchTargetSize
+        val dw = max(0f, (min.width.value * density - b.width) / 2)
+        val dh = max(0f, (min.height.value * density - b.height) / 2)
+        return toPt(Rect(b.left - dw, b.top - dh, b.right + dw, b.bottom + dh))
     }
 
     /** Whether [node] reacts to a touch of its own. */

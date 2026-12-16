@@ -58,6 +58,17 @@ Feature: selftest-layout
     And `#selected-time` is at least 48 × 48 pt to touch
     And `#selected-time` is 24 × 24 pt
 
+  @android @stage-layout
+  Scenario: Step 127 reads the touch target of an element scrolled out of view
+    Given the app is launched
+    Then `#clear-saved-button` is at least 48 × 48 pt to touch
+
+  # fails with: `#clear-saved-button` shows nothing: its visible bounds are empty
+  @android @stage-layout @fails-at-2
+  Scenario: Step 126 fails on an element scrolled out of view, which shows no bounds
+    Given the app is launched
+    Then `#clear-saved-button` is 24 × 24 pt
+
   # fails with: `#coordinates-label`'s touch target is 200.0 × 32.0 pt
   @android @stage-layout @fails-at-2
   Scenario: Step 127 fails on an element that takes no touch, whose touch target is its bounds

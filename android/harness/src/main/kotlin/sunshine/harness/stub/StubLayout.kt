@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
@@ -82,7 +83,7 @@ import sunshine.harness.ui.Symbols
  *   "lines": 1, "ellipsis": true,
  *   "symbol": "<name>", "symbolFill": 1, "symbolSize": 24, "expose": "<name>" | null, "set": "<symbol set>" | null,
  *   "hatch": { "stripes": "#RRGGBB", "ground": "#RRGGBB", "period": 8, "width": 3, "angle": 45, "smooth": false },
- *   "scroll": 600, "scrollTo": 40, "clipped": 600,
+ *   "scroll": 600, "scrollTo": 40, "clipped": 600, "contentButton": "<test id>",
  *   "touch": true, "focus": true, "focused": true, "indicator": "#RRGGBB" | null,
  *   "image": "nearest", "path": true, "alpha": 0.6, "pattern": true }
  * ```
@@ -100,7 +101,8 @@ import sunshine.harness.ui.Symbols
  * - `hatch` fills the item with stripes `width` pt wide every `period` pt across, at `angle`
  *   degrees from level (counterclockwise), on the ground; `smooth` antialiases their edges.
  * - `scroll` makes the item a scrolling column with content of that height in pt, scrolled to
- *   `scrollTo` pt at the launch; `clipped` gives it content of that height that does not scroll.
+ *   `scrollTo` pt at the launch; `clipped` gives it content of that height that does not scroll;
+ *   `contentButton` adds a button of 24 pt with that test id below the content.
  * - `touch` makes it a button (Compose's `clickable`); `focus` focusable, `focused` focused at the
  *   launch, its focus shown as a 3 pt border in `indicator` (none when null).
  * - `image: "nearest"` draws a 2 × 2 image (red, green / blue, yellow) scaled to the item without
@@ -231,6 +233,10 @@ class StubLayout(config: JsonObject) {
             val sized = Modifier.fillMaxWidth().requiredHeight(content.dp)
             Box((item.id?.let { sized.testTag("$it-content") } ?: sized).wrapContentSize(Alignment.TopStart, unbounded = true)) {
                 if (item.has("text")) TextOf(item, Modifier)
+            }
+            // A button of 24 pt at the content's end, out of view until scrolled to.
+            item.o.stringOrNull("contentButton")?.let { id ->
+                Box(Modifier.testTag(id).requiredSize(24.dp).background(Color(0xFF3A6496)).clickable { })
             }
         }
         if (scrolls && item.has("scrollTo")) {
