@@ -161,20 +161,6 @@ class WorksTest {
     }
 
     @Test
-    fun theWorksOfLaterPackagesFailNamingThem() {
-        val expected = mapOf(
-            Work.OVERLAY to "27",
-            Work.FRESH_DAY to "27",
-            Work.DAY_AFTER_PAN to "27",
-            Work.FRESH_DAY_AFTER_PAN to "27"
-        )
-        for ((work, pkg) in expected) {
-            val failure = run(work).exceptionOrNull()
-            assertTrue("$work: $failure", failure?.message?.contains("package $pkg") == true)
-        }
-    }
-
-    @Test
     fun aCancelledRunDeliversNothing() {
         val tile = tilesAt(INTERLAKEN, 12).single()
         var result: Result<WorkRun>? = null

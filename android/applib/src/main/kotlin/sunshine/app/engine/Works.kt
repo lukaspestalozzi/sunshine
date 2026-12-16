@@ -73,7 +73,7 @@ class WorkRun(val nanos: Long, val tilesRead: Set<TileKey>)
  * are those that the work's terrain read.
  *
  * Package 20 wrote the sun, the altitude and the horizon, package 26 the sun periods; the overlay
- * and the days are package 27's: until then each of those runs fails, naming its package.
+ * and its days are `OverlayEngine.work` (package 27).
  */
 class Works(
     private val platform: Platform,
@@ -89,10 +89,16 @@ class Works(
      */
     fun start(work: Work, view: TimedView, done: (Result<WorkRun>) -> Unit): Cancellable = when (work) {
         Work.SUN -> timed(work, done) { _ -> sunWork(view) }
+
         Work.ALTITUDE -> timed(work, done) { cancel -> altitudeWork(view, cancel) }
+
         Work.HORIZON -> timed(work, done) { cancel -> horizonWork(view, cancel) }
+
         Work.PERIODS -> timed(work, done) { cancel -> periodsWork(view, cancel) }
-        Work.OVERLAY, Work.FRESH_DAY, Work.DAY_AFTER_PAN, Work.FRESH_DAY_AFTER_PAN -> notYet(work, "27", done)
+
+        Work.OVERLAY, Work.FRESH_DAY, Work.DAY_AFTER_PAN, Work.FRESH_DAY_AFTER_PAN -> timed(work, done) { cancel ->
+            overlay.work(work, view, cancel)
+        }
     }
 
     /** The sun's position at the view's instant, and the events and day length of its day in the app's zone (SKY-1, SKY-3). */
@@ -141,13 +147,6 @@ class Works(
         JobOptions(failed = { done(Result.failure(it)) }),
         run
     ) { done(Result.success(it)) }
-
-    private fun notYet(work: Work, pkg: String, done: (Result<WorkRun>) -> Unit): Cancellable {
-        platform.tasks.post("works") {
-            done(Result.failure(UnsupportedOperationException("the work $work is not built yet (package $pkg)")))
-        }
-        return Cancellable {}
-    }
 }
 
 /** The sun's position at [instantMs] and the events and day length of its day in [zone] at [p] (SKY-1, SKY-3, INFO-9). */
