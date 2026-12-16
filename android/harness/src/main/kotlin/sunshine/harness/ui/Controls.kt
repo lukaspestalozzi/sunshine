@@ -684,7 +684,7 @@ class Controls(private val run: ScenarioRun) {
             }
         }
         val wanted = dayFormat.format(date)
-        val day = tree.nodes().firstOrNull { it.window == window && dayText(it) == wanted }
+        val day = tree.nodes().firstOrNull { it.window == window && dayText(it) == wanted && placed(it.sn) }
             ?: throw StepFailed("the date dialog shows no day `$wanted`")
         find.tap(day)
         run.waitIdle()
@@ -699,9 +699,12 @@ class Controls(private val run: ScenarioRun) {
         return node.state(SemanticsProperties.Text)?.joinToString(" ") { it.text }
     }
 
-    /** The month that the dialog's calendar shows: that of the days that can be tapped. */
+    /**
+     * The month that the dialog's calendar shows: that of the days that can be tapped. The days of
+     * the month after it, which the calendar's list prepares ahead without placing them, are not.
+     */
     private fun shownMonth(window: Int, dayFormat: DateTimeFormatter): YearMonth {
-        val days = tree.nodes().filter { it.window == window && find.tappable(it) != null }.mapNotNull { node ->
+        val days = tree.nodes().filter { it.window == window && placed(it.sn) && find.tappable(it) != null }.mapNotNull { node ->
             dayText(node)?.let { text ->
                 try {
                     LocalDate.parse(text, dayFormat)
@@ -733,12 +736,17 @@ class Controls(private val run: ScenarioRun) {
         return buttons.first() to buttons.last()
     }
 
-    /** The entry of [year] in the dialog's list of years, scrolled into view. */
+    /**
+     * The entry of [year] in the dialog's list of years, scrolled into view. The list's entries are
+     * the selectable buttons of the list that scrolls up and down: the calendar's days, which stay
+     * in the tree behind the open list, are selectable buttons too, but their list scrolls sideways.
+     */
     private fun yearItem(window: Int, year: Int): Node {
         val word = Regex("(^|\\D)$year(\\D|$)")
         repeat(YEAR_SCROLLS) {
             val items = tree.nodes().filter {
-                it.window == window && it.state(SemanticsProperties.Role) == Role.Button && it.has(SemanticsProperties.Selected)
+                it.window == window && it.state(SemanticsProperties.Role) == Role.Button && it.has(SemanticsProperties.Selected) &&
+                    scrollerAround(it)?.config?.contains(SemanticsProperties.VerticalScrollAxisRange) == true && placed(it.sn)
             }
             val item = items.firstOrNull { word.containsMatchIn(it.visibleText()) }
             if (item != null && find.tappable(item) != null) return item
@@ -1022,6 +1030,14 @@ class Controls(private val run: ScenarioRun) {
         /** Material 3's formats of a date skeleton (`DateFormat.getBestDateTimePattern`) in [locale]. */
         fun skeleton(skeleton: String, locale: Locale): DateTimeFormatter =
             DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, skeleton), locale)
+
+        /**
+         * Whether [node] lies where its window shows it: it and every node it lies in were placed. A
+         * lazy list composes and measures the items next to its visible ones ahead of time without
+         * placing them (the date dialog's next month, the years next to those shown); their nodes
+         * stay in the tree at the list's corner, with bounds that look visible, until they are placed.
+         */
+        fun placed(node: SemanticsNode): Boolean = generateSequence(node.layoutInfo) { it.parentInfo }.all { it.isPlaced }
 
         /** The first whole number in [text], or null. */
         fun firstNumber(text: String): Int? = Regex("\\d+").find(text)?.value?.toIntOrNull()

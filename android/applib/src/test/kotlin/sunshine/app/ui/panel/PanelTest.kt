@@ -233,6 +233,32 @@ class PanelTest {
         text(TestIds.SELECTED_TIME).assertTextEquals("15:30")
     }
 
+    @Test
+    @Config(fontScale = 2f)
+    fun theClockDialogKeepsItsButtonsInsideAtTheLargestFontScale() {
+        launch()
+        tap(TestIds.SELECTED_TIME)
+        val dialog = node(TestIds.TIME_DIALOG).boundsInWindow
+        for (id in listOf(TestIds.TIME_DIALOG_CANCEL, TestIds.TIME_DIALOG_OK)) {
+            val button = node(id).boundsInWindow
+            assertTrue("$id has a width ($button)", button.width > 0f)
+            assertTrue("$id lies inside the dialog ($button in $dialog)", button.left >= dialog.left && button.right <= dialog.right)
+        }
+        val ok = node(TestIds.TIME_DIALOG_OK).boundsInWindow
+        val cancel = node(TestIds.TIME_DIALOG_CANCEL).boundsInWindow
+        assertTrue("`OK` comes after `Cancel`", ok.left >= cancel.right || ok.top >= cancel.bottom)
+        tap(TestIds.TIME_DIALOG_OK)
+        assertFalse(TestIds.TIME_DIALOG in tags())
+    }
+
+    @Test
+    fun theDialogsButtonsWrapWhenTheyDoNotFitOnOneLine() {
+        assertEquals(listOf(listOf(0, 1, 2)), buttonLines(listOf(100, 80, 40), 236, 8))
+        assertEquals(listOf(listOf(0), listOf(1, 2)), buttonLines(listOf(100, 80, 40), 235, 8))
+        assertEquals(listOf(listOf(0), listOf(1, 2)), buttonLines(listOf(100, 80, 40), 128, 8))
+        assertEquals(listOf(listOf(0), listOf(1), listOf(2)), buttonLines(listOf(100, 80, 40), 127, 8))
+    }
+
     // --- INFO-5: the tape ------------------------------------------------------------------------------
 
     @Test
