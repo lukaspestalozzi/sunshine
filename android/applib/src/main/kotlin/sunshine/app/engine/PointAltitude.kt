@@ -25,15 +25,19 @@ import sunshine.core.tilesAt
  * - **Follows the crosshair.** At each change of the camera, moving or at rest, the altitude of the
  *   new location is taken at once from the zoom-12 tiles that `ElevationStore` holds in memory, in
  *   the same frame (BUDGET-4: under 0.1 ms). Where a tile is not held it shows loading (`…`), and
- *   the tiles are fetched only once the camera rests there (VIEW-8, NETW-3): one job on [Compute]
- *   with the altitude's priority among the elevation tiles (the website's decision 17). A move away
- *   cancels it. A zoom alone keeps the location, and so the altitude, and fetches nothing.
+ *   its tiles are fetched at once, also while the camera moves (VIEW-8: the altitude follows every
+ *   frame; only the horizon, the periods, the strip and the overlay wait for the rest): one job on
+ *   [Compute] with the altitude's priority among the elevation tiles (the website's decision 17).
+ *   A move away cancels it, and its requests that are not sent yet are dropped (NETW-4); a tile
+ *   already asked for still arrives and stays in memory. A zoom alone keeps the location, and so
+ *   the altitude, and fetches nothing.
  * - **Unknown** where a tile it needs is unavailable (TERR-2), or beyond the map's limit (no tile).
  * - **The network's return** (`ElevationStore.retries` counts up) determines an unknown altitude
  *   again (INFO-1: known within 5 s where its tiles can now be had).
  * - **A rest at another location or area** lets the elevation tiles that failed be requested again
  *   (`ElevationStore.forgetFailures`, NETW-8). This service is the first of the engine to see a
- *   rest (`AppGraph` builds it first), so it does this for all of them.
+ *   rest (`AppGraph` builds it first), so it does this for all of them. An altitude left unknown by
+ *   a failed tile is determined again at a rest at another location, not at a zoom alone.
  *
  * It starts with the app's first time in front ([onForeground]), so that a graph that no screen
  * shows (the timing steps, STEPS 6.16) fetches nothing. Main thread.
@@ -88,27 +92,34 @@ class PointAltitude(
         cancelJob()
     }
 
-    /** A change of the camera, or the start: follow the crosshair, fetch at rest. */
+    /** A change of the camera, or the start: follow the crosshair, and fetch what memory does not hold. */
     private fun update() {
         if (!started || closed) return
         val now = camera.camera.value
-        val atRest = camera.atRest.value
-        if (atRest) rested(now, camera.area.value)
+        val elsewhere = camera.atRest.value && rested(now, camera.area.value)
         val p = now.center
         if (p != location) {
             cancelJob()
             location = p
             current.value = altitudeInMemory(elevation, p)
+        } else if (elsewhere && job == null && current.value?.isNaN() == true) {
+            // Its failed tiles may be requested again now (NETW-8).
+            current.value = null
         }
-        if (atRest && current.value == null && job == null) fetch(p)
+        if (current.value == null && job == null) fetch(p)
     }
 
-    /** The camera rests: at another location or area, failed elevation tiles may be requested again (NETW-8). */
-    private fun rested(at: Camera, area: ViewArea) {
+    /**
+     * The camera rests: at another location or area, failed elevation tiles may be requested again
+     * (NETW-8). True where the rest is at another location than the last rest.
+     */
+    private fun rested(at: Camera, area: ViewArea): Boolean {
         val rest = at to area
-        if (rest == lastRest) return
+        val last = lastRest
+        if (rest == last) return false
         lastRest = rest
         elevation.forgetFailures()
+        return last == null || last.first.center != at.center
     }
 
     /** The network returned: an altitude that is unknown, or waits for nothing, is determined again (INFO-1). */

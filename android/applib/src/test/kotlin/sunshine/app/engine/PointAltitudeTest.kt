@@ -32,7 +32,7 @@ import sunshine.core.TileKey
 import sunshine.core.tilesAt
 
 /**
- * The crosshair's altitude (INFO-1, TERR-3): from memory in the same frame, fetched only at rest,
+ * The crosshair's altitude (INFO-1, TERR-3): from memory in the same frame, fetched also while moving,
  * loading and unknown, a zoom alone, the network's return, NETW-8's retries after a rest elsewhere,
  * and nothing before the first time in front or after `close()`. Real pools over the main looper;
  * the network is the test's ([FakeHttp]), storage Robolectric's.
@@ -165,13 +165,58 @@ class PointAltitudeTest {
         camera.move(EAST)
         assertNull("a tile not held: loading at once", altitude.metres.value)
         settle()
-        assertTrue("nothing is fetched while the camera moves (VIEW-8)", requests(tileOf(EAST)).isEmpty())
-        camera.rest(EAST)
+        assertEquals("the altitude's tile is fetched while the camera moves (VIEW-8, INFO-1)", 1, requests(tileOf(EAST)).size)
         request(tileOf(EAST)).answer(200, emptyMap(), demBody(50))
         runMainUntil { altitude.metres.value != null }
-        assertEquals(50.0, altitude.metres.value!!, 1e-9)
+        assertEquals("known before the camera rests", 50.0, altitude.metres.value!!, 1e-9)
+        camera.rest(EAST)
+        settle()
+        assertEquals("the rest fetches nothing more", 1, requests(tileOf(EAST)).size)
         camera.move(INTERLAKEN)
         assertEquals("back over the tile in memory", 77.0, altitude.metres.value!!, 1e-9)
+    }
+
+    @Test
+    fun aMoveOverTilesNotHeldDropsTheRequestsNotSentAndKeepsTheLastLocations() {
+        build()
+        altitude.onForeground()
+        request(tileOf(INTERLAKEN)).answer(200, emptyMap(), demBody(77))
+        runMainUntil { altitude.metres.value != null }
+        // Two moves in one frame: the first location's request is never sent.
+        camera.move(EAST)
+        camera.move(FAR_EAST)
+        settle()
+        assertTrue(requests(tileOf(EAST)).isEmpty())
+        request(tileOf(FAR_EAST)).answer(200, emptyMap(), demBody(50))
+        runMainUntil { altitude.metres.value != null }
+        assertEquals(50.0, altitude.metres.value!!, 1e-9)
+    }
+
+    @Test
+    fun anAltitudeLeftUnknownWhileMovingIsDeterminedAgainAtTheRestButNotAtAZoomAlone() {
+        build()
+        altitude.onForeground()
+        request(tileOf(INTERLAKEN)).answer(200, emptyMap(), demBody(77))
+        runMainUntil { altitude.metres.value != null }
+        camera.move(EAST)
+        request(tileOf(EAST)).answer(500)
+        runMainUntil { altitude.metres.value != null }
+        assertTrue(altitude.metres.value!!.isNaN())
+        camera.rest(EAST)
+        request(tileOf(EAST), 2).answer(200, emptyMap(), demBody(50))
+        runMainUntil { altitude.metres.value?.isNaN() == false }
+        assertEquals(50.0, altitude.metres.value!!, 1e-9)
+
+        camera.move(FAR_EAST)
+        request(tileOf(FAR_EAST)).answer(500)
+        runMainUntil { altitude.metres.value?.isNaN() == true }
+        camera.rest(FAR_EAST)
+        request(tileOf(FAR_EAST), 2).answer(500)
+        runMainUntil { altitude.metres.value?.isNaN() == true && tasks.busy.count() == 0 }
+        camera.rest(FAR_EAST, zoom = 13.0)
+        settle()
+        assertEquals("a zoom alone requests nothing again (INFO-1)", 2, requests(tileOf(FAR_EAST)).size)
+        assertTrue(altitude.metres.value!!.isNaN())
     }
 
     @Test
@@ -309,6 +354,9 @@ class PointAltitudeTest {
 
         /** About one zoom-12 tile east of Interlaken. */
         val EAST = LatLon(46.6863, 7.9632)
+
+        /** About two zoom-12 tiles east of Interlaken. */
+        val FAR_EAST = LatLon(46.6863, 8.0632)
 
         /** The corner where the zoom-12 tiles x − 1, y − 1 to x, y meet. */
         fun corner(x: Int, y: Int): LatLon {

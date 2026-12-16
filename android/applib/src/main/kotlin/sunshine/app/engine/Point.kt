@@ -121,7 +121,8 @@ fun stepStateOf(state: SunState): StepState = when (state) {
  *   (TERR-4, TERR-5). Its time and tiles go to [Stats].
  * - **The state before the periods** (the website's decision 17): while the whole horizon is
  *   computed, a trace of the grid azimuths around the sun's alone, with a higher priority among the
- *   elevation tiles, gives the badge its state first. It is not a horizon computation of the hook.
+ *   elevation tiles, gives the badge its state first; it is asked for before the whole horizon, so
+ *   that it comes first also on one compute thread. It is not a horizon computation of the hook.
  * - **The day** (LIGHT-2, INFO-6): from the horizon, a job gives the periods and the steps' states
  *   ([pointDay]); a change of date starts it again with the same horizon, and the headline keeps
  *   the periods it shows until the new ones are ready (INFO-8: a change of date never shows `…`).
@@ -305,8 +306,10 @@ class Point(
             ensureNight(r, day)
             if (isRest(p)) {
                 if (stale) restartHorizon()
-                ensureDay(r, day)
+                // The sun's direction first: on one compute thread, which a job holds while it waits
+                // for its tiles, the badge would otherwise wait for the whole horizon (decision 17).
                 ensureDirection(r, sunEdge(sun))
+                ensureDay(r, day)
             }
         }
         publish(sunEdge(sun), isRest(p), day)
@@ -461,8 +464,14 @@ class Point(
 
     // --- the state in the sun's direction (decision 17) -------------------------------------------------------
 
+    /**
+     * Traces the sun's direction while the whole horizon is not done: while it is computed, and on a
+     * day without daylight (decision 18), where no whole horizon is computed but a stated sun
+     * (step 202) can be up, so that the badge still has its state (EARTH-2: towards the pole the
+     * elevation is unknown, so the direction is incomplete).
+     */
     private fun ensureDirection(r: LatLon, edge: SunEdge) {
-        if (phase != Phase.RUNNING || edge.night) return
+        if (phase == Phase.DONE || edge.night) return
         if (overrides.horizonAt(r) != null) return
         val indices = azimuthsAround(edge.azimuthDeg)
         if (direction?.covers(indices) == true) return
@@ -483,7 +492,7 @@ class Point(
     private fun directionDone(r: LatLon, indices: IntArray, h: Horizon?) {
         directionJob = null
         directionAsked = null
-        if (closed || rest != r || phase != Phase.RUNNING) return
+        if (closed || rest != r || phase == Phase.DONE) return
         direction = Direction(indices, h)
         update()
     }

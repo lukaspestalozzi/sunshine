@@ -72,9 +72,9 @@ class PointTest {
     private lateinit var selection: FakeSelection
     private lateinit var point: Point
 
-    private fun build(at: LatLon = INTERLAKEN, instantMs: Long = NOON, zone: ZoneId = ZURICH, online: Boolean = true) {
+    private fun build(at: LatLon = INTERLAKEN, instantMs: Long = NOON, zone: ZoneId = ZURICH, online: Boolean = true, cores: Int = 4) {
         network = FakeConnectivity(online)
-        val platform = EnginePlatform(tasks, 4, clock, http, network, AndroidStorage(context), heightDecoder, hook)
+        val platform = EnginePlatform(tasks, cores, clock, http, network, AndroidStorage(context), heightDecoder, hook)
         connectivity = Connectivity(platform)
         scheduler = Scheduler(platform, connectivity)
         tiles = TileStore(platform)
@@ -328,6 +328,28 @@ class PointTest {
         assertEquals(1, horizonsStarted())
     }
 
+    @Test
+    fun onOneComputeThreadTheSunsDirectionGivesTheBadgeBeforeTheWholeHorizon() {
+        // Two cores: one compute thread, which a job holds while it waits for its tiles. The trace in
+        // the sun's direction is queued first, so the badge does not wait for the whole horizon (decision 17).
+        build(cores = 2)
+        assertEquals(1, compute.threads)
+        point.onForeground()
+        var stateBeforeHorizon = false
+        runMainUntil {
+            for (exchange in http.open()) {
+                if (exchange in answered) continue
+                answered += exchange
+                exchange.answer(200, emptyMap(), demBody(50))
+            }
+            if (point.state.value != StepState.NOT_COMPUTED && point.horizon.value == null) stateBeforeHorizon = true
+            point.horizon.value != null
+        }
+        settle()
+        assertTrue("the badge's state came before the whole horizon", stateBeforeHorizon)
+        assertEquals(StepState.SUN, point.state.value)
+    }
+
     // --- a day without daylight (decision 18) ---------------------------------------------------------------
 
     @Test
@@ -341,6 +363,25 @@ class PointTest {
         assertEquals(Periods(emptyList()), point.periods.value)
         assertEquals(0, horizonsStarted())
         assertTrue(http.sent.isEmpty())
+    }
+
+    @Test
+    fun inThePolarNightAStatedSunStillGetsItsStateFromItsDirection() {
+        // 85.04° N in December: every step is night, so no whole horizon is computed (decision 18),
+        // but a stated sun is up (step 202): its direction is traced alone. Towards the pole the
+        // elevation is unknown past EARTH-2's limit, so that direction is incomplete; towards the
+        // south the plain gives sun.
+        build(NEAR_LIMIT, POLAR_NOON, OSLO)
+        overrides.sun = SunPosition(0.0, 10.0)
+        point.onForeground()
+        answerAll(200, 500)
+        assertTrue(point.steps.value.all { it == StepState.NIGHT })
+        assertEquals(StepState.UNKNOWN, point.state.value)
+        overrides.sun = SunPosition(180.0, 10.0)
+        selection.select(POLAR_NOON + 5 * MINUTE_MS)
+        answerAll(200, 500)
+        assertEquals(StepState.SUN, point.state.value)
+        assertEquals("no whole horizon on a day without daylight", 0, horizonsStarted())
     }
 
     @Test
@@ -465,6 +506,9 @@ class PointTest {
         val INTERLAKEN = LatLon(46.6863, 7.8632)
         val EAST = LatLon(46.6863, 7.95)
         val SVALBARD = LatLon(78.2232, 15.6267)
+
+        /** About 1.2 km south of the map's limit (EARTH-2). */
+        val NEAR_LIMIT = LatLon(85.04, 10.0)
         val ZURICH: ZoneId = ZoneId.of("Europe/Zurich")
         val OSLO: ZoneId = ZoneId.of("Europe/Oslo")
 
