@@ -3,11 +3,13 @@
     "The emulator's profiles (design D6.3), read by emulator.sh and emulator-run.mjs; the one place for the number of shards of the job android-emulator.",
     "revision: the image's revision (sdkmanager's Revision column), and emulator.revision the emulator's; null until the first CI run prints them (emulator.sh prints each as a notice). A non-null pin that differs from what sdkmanager installs fails emulator.sh.",
     "deviceTags: the device tags (STEPS.md 2.7) of the profile's scenarios, exactly; a scenario without one runs on default.",
-    "screen: the display in px at its density (dpi); 320 dpi is 2 px a pt, so default is 400 x 850 pt."
+    "screen: the display in px at its density (dpi); 320 dpi is 2 px a pt, so default is 400 x 850 pt.",
+    "selftest: the parts of the self-test on default (the job android-emulator-selftest, emulator-run.mjs --plan): as many as its scenarios need at scenarioS seconds each (pm clear, the resets and the instrumentation; emulator round 1: 5 to 9 s for a scenario that passes) to give each part at most partS seconds of scenarios (D7's 15 min a job less the about 3 min of the image, the boot and the install, with a margin). The parts' runs print the measured mean: put it here when it differs."
   ],
   "shards": 10,
   "scenarioLimitS": 300,
   "casesLimitS": 900,
+  "selftest": { "scenarioS": 8, "partS": 600 },
   "emulator": { "revision": null },
   "profiles": {
     "default": {

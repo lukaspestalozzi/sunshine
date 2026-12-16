@@ -837,12 +837,35 @@ durations; every scenario in exactly one shard, tested).
 | `android-build` | every push | `run.mjs build` (both APKs, Android Lint, Licensee and the notices); uploads `sunshine-android-0.1.0.apk` (DX-6) and the test APK | ≤ 5 min warm, ≤ 10 min clean |
 | `android-cases` | every push | `run.mjs cases`; report check `--only cases`; uploads the part | ≤ 5 min |
 | `android-jvm` | full | `run.mjs selftest`, then `run.mjs scenarios --shard n/2` in 2 jobs, `verify-jvm-report.mjs` on the two parts | ≤ 12 min |
-| `android-emulator` | full | matrix of 10 shards on `default`: the APKs from `android-build`, `emulator.sh`, `emulator-run.mjs --shard n/10`; shard 1 runs the self-test on the emulator first | ≤ 15 min each |
+| `android-emulator` | full | matrix of 10 shards on `default`: the APKs from `android-build`, `emulator.sh`, `emulator-run.mjs --shard n/10` | ≤ 15 min each |
+| `android-emulator-selftest` | full | the self-test on `default` in parts (`emulator-run.mjs --selftest --shard n/k`; k from `--plan`, 8 today), each part's checks after the suite on the device, its record uploaded | ≤ 15 min each |
+| `android-emulator-selftest-complete` | full, also after failures | `emulator-run.mjs --selftest-union --complete` over the parts' records: every self-test scenario once and as expected, `selftest --complete` on the emulator; the job's summary | ≤ 2 min |
 | `android-devices` | full | the profiles `android-10`, `android-12`, `android-13`, `no-play` one after another with their 9 scenarios | ≤ 15 min |
 | `android-device-cases` | full | `CasesOnDevice` (D6.1) | ≤ 10 min |
 | `android-timing` | full, serial (`concurrency`) | the 25 timing scenarios on the emulator | ≤ 15 min |
 | `report-android` | full, also after failures | merge, report check, "Every test passed" (`docs/test-report.md` 6.3) | ≤ 2 min |
 | `android-targeted` | by hand (`workflow_dispatch`) | one rule, scenario, capability, case or the last failures, on a profile (DX-2) | – |
+
+**Changed after emulator round 1.** The self-test was first one run in shard 1 of
+`android-emulator`. In round 1 it ran 550 of its 558 scenarios in 28 min, each failing early at
+about 3 s, and the job was cancelled at its 30 min limit; a scenario that passes takes 5 to 9 s on
+the emulator, so the whole self-test needs 45 to 80 min, which no job of at most 15 min holds.
+It now runs in parts of its own jobs, in parallel with the shards (it shares no state with them and
+adding it to the shards would push each over 15 min), sized by `--plan` from the seconds that
+`emulator-images.json` holds (8 s a scenario, at most 600 s of scenarios a part; the parts' runs
+print the measured mean to correct them). Each part judges its scenarios by their verdicts and
+runs the device's checks after the suite over them (the failing step's name in the part, the steps
+of STEPS 4.8 against the definitions marked emulator-only), and writes a record with each
+scenario's verdict, the steps it ran and the steps that have a definition as the device's registry
+names them. The checks that need the whole self-test run once, in
+`android-emulator-selftest-complete`, over the union of the records: every self-test scenario in
+exactly one part and as expected, and `selftest --complete` (each Android step has a definition
+and ran, on the emulator the emulator's steps included). That union is a few lines of set
+arithmetic in `emulator-run.mjs`, so the job needs no emulator and no Gradle; the alternatives,
+an emulator booted again only to run the device's check over pushed union files (about 3 min more
+on the critical path) or the JVM's `SelfTest.afterAll` with Gradle in the union job (about 4 min),
+were rejected. Locally `emulator-run.mjs --selftest --complete` stays the whole self-test followed
+by the same union over its one record.
 
 "Full" is a pull request or `main` (DX-4). The generation's pull request is opened as a draft
 at the gate of wave 1, with base `claude/project-thread-peazud` (the website's branch), so every
