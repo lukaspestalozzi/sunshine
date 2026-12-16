@@ -19,9 +19,21 @@ import sunshine.harness.run.RequestRef
 class RequestLog {
     private val entries = ArrayList<LoggedRequest>()
 
+    /** The order of the log's events, sendings and ends together (step 174: what was in progress at once). */
+    private val events = java.util.concurrent.atomic.AtomicLong()
+
+    /**
+     * The app's process that sends a request, as a number from 1 (step 175: "within each launch");
+     * 0 where it cannot be told. Package 05's rules set it for each world (`RequestChecks.processes`).
+     */
+    @Volatile var process: () -> Int = { 0 }
+
     /** Adds a request at [sentMs]; it is in progress until [LoggedRequest.end] is set. */
-    fun add(sentMs: Long, url: String, method: String, headers: Map<String, String>): LoggedRequest = synchronized(entries) {
-        LoggedRequest(entries.size + 1, sentMs, url, method, headers).also { entries.add(it) }
+    fun add(sentMs: Long, url: String, method: String, headers: Map<String, String>): LoggedRequest {
+        val sender = process()
+        return synchronized(entries) {
+            LoggedRequest(entries.size + 1, sentMs, url, method, headers, sender, events.incrementAndGet(), events).also { entries.add(it) }
+        }
     }
 
     /** Every request so far, in the order of sending. */
@@ -83,7 +95,12 @@ class LoggedRequest internal constructor(
     val url: String,
     val method: String,
     /** The headers as the app set them. */
-    val headers: Map<String, String>
+    val headers: Map<String, String>,
+    /** The app's process that sent it (RequestLog.process), 0 where unknown. */
+    val process: Int = 0,
+    /** Its sending's place among the log's events (sendings and ends). */
+    val sentOrder: Long = 0,
+    private val events: java.util.concurrent.atomic.AtomicLong? = null
 ) {
     private val uri: URI? = try {
         URI(url)
@@ -113,11 +130,16 @@ class LoggedRequest internal constructor(
 
     @Volatile private var endAt: Long? = null
 
+    @Volatile private var endAtOrder: Long? = null
+
     /** How it ended, or null while it is in progress. */
     val end: RequestEnd? get() = endState
 
     /** The instant of S at which it ended. */
     val endMs: Long? get() = endAt
+
+    /** Its end's place among the log's events, after every event before it; null while in progress. */
+    val endOrder: Long? get() = endAtOrder
 
     /** Ends it once; a later end is ignored (a cancellation after the answer). */
     fun finish(end: RequestEnd, atMs: Long) {
@@ -125,6 +147,7 @@ class LoggedRequest internal constructor(
             if (endState != null) return
             endState = end
             endAt = atMs
+            endAtOrder = events?.incrementAndGet()
         }
     }
 

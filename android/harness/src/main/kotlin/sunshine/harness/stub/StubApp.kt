@@ -11,6 +11,7 @@ import sunshine.harness.run.Json
 import sunshine.harness.run.JsonObject
 import sunshine.harness.world.Outcome
 import sunshine.harness.world.Plan
+import sunshine.harness.world.RequestChecks
 import sunshine.harness.world.World
 
 /**
@@ -30,8 +31,16 @@ import sunshine.harness.world.World
  * ```
  *
  * Actions: `{"set": id, "text"?, "hidden"?, "absent"?}`; `{"append": id, "text": t}` (adds a word);
- * `{"request": url, "into": id, "as": word, "then"?: [actions]}` (appends `word:<status>` or
- * `word:failed` when it ends, then runs `then`); `{"time": id}` (S as `HH:mm:ss` in the app's zone);
+ * `{"request": url, "into": id, "as": word, "headers"?: {name: value}, "show"?: [items], "then"?: [actions]}`
+ * (appends `word:<status>` or `word:failed` when it ends, then runs `then`; each item of `show` appends
+ * more: `connected` (`word:connected` when connected), `reason` (`reason=<why>` of a failure),
+ * `header:<name>` (`<name>=<value>` or `<name>=none`), `size` (`size=<bytes>`), `image` (`image=<w>x<h>`
+ * or `image=none` as the platform decodes the body), `pixel` (`pixel=<metres>`, the Terrarium height
+ * of the decoded image's top-left pixel), `places` (`places=<n>` and the features' names, comma
+ * separated)); `{"network": id}` (the network as the app reads it: `online`, `online metered` or
+ * `offline`); `{"watch-network": id}` (from now on appends each change of it, as the platform's
+ * callbacks report it); `{"time": id}` (S as
+ * `HH:mm:ss` in the app's zone);
  * `{"pref": "<file>/<key>", "into": id}` (a stored preference's value, or `none`);
  * `{"timer": ms, "do": [actions]}` (on S); `{"compute": label, "do": [actions]}` (on the app's
  * pool, then on the main thread); `{"plan": server, "outcome": "held"|"not-accepted"|"error"|"answer",
@@ -101,24 +110,49 @@ class StubApp(private val world: World, private val context: Context, stageName:
                 val into = a.string("into")
                 val word = a.string("as")
                 val then = if (a.has("then")) a.objects("then") else emptyList()
+                // The stub identifies itself as the app does (NETW-2): `<version>` and `<application id>` are its own.
+                val headers =
+                    if (a.has("headers")) {
+                        a.obj("headers").toMap().mapValues { (_, v) ->
+                            val text = v as String
+                            if ('<' in text) RequestChecks.substitute(text, RequestChecks.placeholders(context)) else text
+                        }
+                    } else {
+                        emptyMap()
+                    }
+                val show = if (a.has("show")) a.list("show").map { it as String } else emptyList()
                 p.http.start(
-                    HttpRequest(a.string("request")),
+                    HttpRequest(a.string("request"), headers = headers),
                     object : HttpEvents {
-                        override fun connected() {}
+                        override fun connected() {
+                            if ("connected" in show) append(into, "$word:connected")
+                        }
 
                         override fun firstByte() {}
 
                         override fun done(status: Int, headers: Map<String, String>, body: ByteArray) {
                             append(into, "$word:$status")
+                            for (item in show) Observe.answer(item, headers, body)?.let { append(into, it) }
                             run(then)
                         }
 
                         override fun failed(reason: String) {
                             append(into, "$word:failed")
+                            if ("reason" in show) append(into, "reason=$reason")
                             run(then)
                         }
                     }
                 )
+            }
+
+            a.has("network") -> {
+                val id = a.string("network")
+                elements[id] = (elements[id] ?: Element()).copy(text = Observe.network(context, p))
+            }
+
+            a.has("watch-network") -> {
+                val id = a.string("watch-network")
+                Observe.watch(context, p) { word -> append(id, word) }
             }
 
             a.has("time") -> {

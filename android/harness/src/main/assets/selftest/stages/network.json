@@ -1,0 +1,76 @@
+{
+  "elements": {
+    "sunshine-headline": { "text": "log" },
+    "search-notice": { "text": "net:" },
+    "offline-notice": { "text": "" },
+    "selected-time": { "text": "map" },
+    "details-altitude": { "text": "elev" },
+    "details-day-length": { "text": "file" },
+    "download-info": { "text": "size" },
+    "coordinates-text": { "text": "cond" }
+  },
+  "launch": [{ "watch-network": "search-notice" }],
+  "taps": {
+    "now-button": [
+      { "request": "https://tile.opentopomap.org/13/4274/2891.png", "into": "sunshine-headline", "as": "map", "show": ["connected", "reason"], "headers": { "User-Agent": "Sunshine/<version> (Android; <application id>)" } }
+    ],
+    "date-button": [
+      { "request": "https://tiles.mapterhorn.com/12/2137/1445.webp", "into": "sunshine-headline", "as": "elev", "show": ["reason"], "headers": { "User-Agent": "Sunshine/<version> (Android; <application id>)" } }
+    ],
+    "details-toggle": [
+      { "request": "https://photon.komoot.io/api/?q=eiger&lat=46.7&lon=7.9&limit=10", "into": "sunshine-headline", "as": "search", "show": ["reason", "places"], "headers": { "User-Agent": "Sunshine/<version> (Android; <application id>)" } }
+    ],
+    "search-clear": [
+      { "request": "https://tile.opentopomap.org/13/4274/2891.png", "into": "selected-time", "as": "m", "show": ["header:retry-after", "header:content-type", "image"] }
+    ],
+    "settings-button": [
+      { "request": "https://tiles.mapterhorn.com/12/2137/1445.webp", "into": "details-altitude", "as": "e", "show": ["header:etag", "header:last-modified", "header:cache-control"] }
+    ],
+    "storage-map": [
+      { "request": "https://tiles.mapterhorn.com/12/2137/1445.webp", "into": "details-day-length", "as": "f", "show": ["header:content-type", "image", "pixel"] }
+    ],
+    "download-button": [
+      { "request": "https://tiles.mapterhorn.com/12/2137/1445.webp", "into": "download-info", "as": "z", "show": ["size", "image"] }
+    ],
+    "attribution-button": [
+      { "request": "https://tiles.mapterhorn.com/12/2137/1445.webp", "into": "coordinates-text", "as": "c", "show": ["header:etag"], "headers": { "If-None-Match": "\"v1\"" } }
+    ],
+    "storage-elevation": [
+      { "request": "https://tile.opentopomap.org/13/4274/2891.png", "into": "coordinates-text", "as": "ims", "show": ["header:last-modified"], "headers": { "If-Modified-Since": "Sat, 13 Dec 2025 10:00:00 GMT" } }
+    ],
+    "overlay-toggle": [{ "network": "offline-notice" }],
+    "sun-symbol": [
+      { "request": "https://tile.opentopomap.org/13/4274/2891.png", "into": "sunshine-headline", "as": "c1" },
+      { "request": "https://tile.opentopomap.org/13/4275/2891.png", "into": "sunshine-headline", "as": "c2" },
+      { "request": "https://tile.opentopomap.org/13/4276/2891.png", "into": "sunshine-headline", "as": "c3" }
+    ],
+    "coordinates-label": [
+      { "request": "https://photon.komoot.io/api/?q=x&lat=46.6863&lon=7.8632&limit=10", "into": "sunshine-headline", "as": "pos" }
+    ],
+    "time-tape": [{ "request": "https://tile.opentopomap.org/13/4274/2891.png?v=2", "into": "sunshine-headline", "as": "odd" }],
+    "sun-line": [
+      { "request": "https://tile.opentopomap.org/13/4274/2891.png", "into": "sunshine-headline", "as": "r" },
+      { "timer": 1000, "do": [{ "request": "https://tile.opentopomap.org/13/4274/2891.png", "into": "sunshine-headline", "as": "r" }] },
+      { "timer": 3000, "do": [{ "request": "https://tile.opentopomap.org/13/4274/2891.png", "into": "sunshine-headline", "as": "r" }] },
+      { "timer": 6000, "do": [{ "request": "https://tile.opentopomap.org/13/4274/2891.png", "into": "sunshine-headline", "as": "r" }] }
+    ],
+    "debug-box": [
+      { "request": "https://tile.opentopomap.org/13/4274/2891.png", "into": "sunshine-headline", "as": "r" },
+      { "timer": 1000, "do": [{ "request": "https://tile.opentopomap.org/13/4274/2891.png", "into": "sunshine-headline", "as": "r" }] },
+      { "timer": 2000, "do": [{ "request": "https://tile.opentopomap.org/13/4274/2891.png", "into": "sunshine-headline", "as": "r" }] }
+    ],
+    "crosshair": [
+      { "request": "https://tiles.mapterhorn.com/12/2137/1445.webp", "into": "sunshine-headline", "as": "w" },
+      { "request": "https://tiles.mapterhorn.com/12/2138/1445.webp", "into": "sunshine-headline", "as": "w" },
+      { "request": "https://tiles.mapterhorn.com/12/2139/1445.webp", "into": "sunshine-headline", "as": "w" },
+      {
+        "timer": 1000,
+        "do": [
+          { "request": "https://tiles.mapterhorn.com/12/2137/1445.webp", "into": "sunshine-headline", "as": "w" },
+          { "request": "https://tiles.mapterhorn.com/12/2138/1445.webp", "into": "sunshine-headline", "as": "w" },
+          { "request": "https://tiles.mapterhorn.com/12/2139/1445.webp", "into": "sunshine-headline", "as": "w" }
+        ]
+      }
+    ]
+  }
+}
