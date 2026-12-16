@@ -13,7 +13,9 @@ import sunshine.harness.world.Servers
  *   location button's pulse runs on the harness's ambient and does not count);
  * - the main looper has no message that is due now;
  * - no timer of S is due at or before S, which includes the world's answers: an answer due at S
- *   that has not been delivered is such a timer.
+ *   that has not been delivered is such a timer;
+ * - no motion of the platform runs on real time that the app's window waits for
+ *   (`Device.platformMotion`: on the emulator the on-screen keyboard that comes or goes).
  *
  * While it waits, it runs what can go on without S moving: the main looper's due messages, the
  * timers of S that are due (one answer at a time, each followed by the wait, design D5.4), and
@@ -30,15 +32,17 @@ class Idle(private val run: ScenarioRun) {
         val changes: Long,
         val compose: Boolean,
         val looperIdle: Boolean,
-        val timerDue: Boolean
+        val timerDue: Boolean,
+        val platform: String? = null
     ) {
-        val idle: Boolean get() = busy == 0 && !compose && looperIdle && !timerDue
+        val idle: Boolean get() = busy == 0 && !compose && looperIdle && !timerDue && platform == null
 
         fun describe(): String = buildList {
             if (busy > 0) add("the app's work in progress: ${labels.joinToString(", ")}")
             if (compose) add("Compose has frames to draw or a motion running")
             if (!looperIdle) add("the main thread has messages that are due")
             if (timerDue) add("a timer of S is due")
+            if (platform != null) add(platform)
             if (waiting.isNotEmpty()) add("(waiting, not counted: ${waiting.joinToString(", ")})")
         }.joinToString("; ")
     }
@@ -76,6 +80,7 @@ class Idle(private val run: ScenarioRun) {
             }
             previous = null
             if (reading.busy > 0 && reading.looperIdle) run.busy.awaitChange(reading.changes, 5)
+            if (reading.platform != null) Thread.sleep(PLATFORM_POLL_MS)
             checkDeadline(deadlineNanos, limitMs)
         }
     }
@@ -90,7 +95,8 @@ class Idle(private val run: ScenarioRun) {
             changes = busy.changes,
             compose = composeBusy(),
             looperIdle = run.device.main.idle(),
-            timerDue = run.world.clock.s.hasDue()
+            timerDue = run.world.clock.s.hasDue(),
+            platform = run.appCode { run.device.platformMotion() }
         )
     }
 
@@ -108,6 +114,8 @@ class Idle(private val run: ScenarioRun) {
         }
     }
 }
+
+private const val PLATFORM_POLL_MS = 10L
 
 /** Idle was not reached within the step's real-time limit. */
 class NotIdle(message: String) : RuntimeException(message)

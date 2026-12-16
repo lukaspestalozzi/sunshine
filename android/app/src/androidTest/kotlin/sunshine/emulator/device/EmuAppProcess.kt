@@ -95,16 +95,39 @@ class EmuAppProcess(private val device: EmuDevice) : Device.AppProcess {
 
     override fun launch() {
         settle()
-        if (!processRunning) {
+        awaitMoves()
+        val starting = !processRunning
+        if (starting) {
             processRunning = true
             // The process starts: its platform is built from the world (HarnessApplication.platformFactory).
             device.main.run { app.platform }
-            device.jobs.launched()
         }
         when {
             current == null -> start("the launch of the app's activity")
             !visible -> start("the app's return to the front")
             else -> Unit // in front: the icon changes nothing
+        }
+        // The platform starts the activity in the step that starts the process; work that waited
+        // for the process (held by a force stop, step 254) runs after it (round 4, group I).
+        if (starting) device.jobs.launched()
+    }
+
+    /**
+     * Waits until the platform has ended the moves of the app's activity that the last step
+     * started on real time (STEPS.md 5.2), at most [MOVES_MS]: a finishing activity is destroyed,
+     * and one that was paused without a dialog of the platform over it is stopped or resumed
+     * again. After the back key the platform finishes the activity or moves its task to the
+     * back some seconds later (round 4, group G); the JVM's model does both at once.
+     */
+    override fun awaitMoves() {
+        if (Looper.myLooper() == Looper.getMainLooper()) return
+        val until = System.nanoTime() + MOVES_MS * 1_000_000
+        while (System.nanoTime() - until < 0) {
+            val a = current ?: return
+            val finishing = device.main.run { a.isFinishing && !a.isDestroyed }
+            val between = !finishing && !resumed && !stopped && !device.opened.requestOpen()
+            if (!finishing && !between) return
+            Thread.sleep(POLL_MS)
         }
     }
 
@@ -227,6 +250,8 @@ class EmuAppProcess(private val device: EmuDevice) : Device.AppProcess {
                 throw StepFailed("$what failed: am start answered ${out.toString().trim()}")
             }
             waitFor("the app's activity to resume") { inFront }
+            device.window.returned()
+            device.positions.closeLocationWarning()
             // The input goes to the focused window: wait a little for the activity's window to have it.
             val until = System.nanoTime() + FOCUS_MS * 1_000_000
             while (System.nanoTime() - until < 0) {
@@ -319,6 +344,9 @@ class EmuAppProcess(private val device: EmuDevice) : Device.AppProcess {
 
     private companion object {
         const val POLL_MS = 10L
+
+        /** How long [awaitMoves] waits for the platform's moves of the activity (no failure after it). */
+        const val MOVES_MS = 5_000L
 
         /** How long a start waits for the activity's window to have the focus (no failure after it). */
         const val FOCUS_MS = 3_000L

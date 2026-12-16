@@ -486,6 +486,7 @@ class Gestures(private val run: ScenarioRun) {
     private fun down(points: List<Offset>) {
         window = run.tree.roots().lastIndex
         if (window < 0) throw StepFailed("the app shows no window to touch")
+        run.appCode { run.device.fingerDown() }
         inject { origin -> points.forEachIndexed { i, p -> down(i, p - origin) } }
         points.forEachIndexed { i, p -> fingers[i] = p }
     }

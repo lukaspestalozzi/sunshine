@@ -27,6 +27,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.roundToInt
+import sunshine.app.ui.MainActivity
 import sunshine.harness.device.Device
 import sunshine.harness.run.DeviceSetting
 import sunshine.harness.run.StepFailed
@@ -78,6 +79,9 @@ class EmuWindow(private val device: EmuDevice) :
     private var dpi = 0
     private var rotated = false
 
+    /** A rotation made while the app was in the background, to landscape when true: checked at its return. */
+    @Volatile private var pendingRotation: Boolean? = null
+
     private var before: Before? = null
 
     /** What [finish] sets back. */
@@ -100,6 +104,7 @@ class EmuWindow(private val device: EmuDevice) :
 
     /** The scenario begins: the window's state as the platform has it (emulator-run.mjs set its size from the profile or the tag). */
     fun start() {
+        pendingRotation = null
         val size = shell.run("wm", "size").out
         val density = shell.run("wm", "density").out
         val physical = parseSize(size, "Physical size") ?: throw IllegalStateException("`wm size` gave no physical size: $size")
@@ -180,6 +185,24 @@ class EmuWindow(private val device: EmuDevice) :
         rotated = !rotated
         shell.run("settings", "put", "system", "accelerometer_rotation", "0")
         shell.run("settings", "put", "system", "user_rotation", if (rotated) "1" else "0")
+        if (!device.process.visible) {
+            // The app not in front (not launched, or in the background): the launcher in front
+            // keeps the display in portrait, and the platform turns it when the app comes to the
+            // front (round 4, group H): checked then.
+            pendingRotation = landscape
+            return
+        }
+        awaitRotation(landscape)
+    }
+
+    /** The app's activity is in front again: a rotation made while it was in the background has reached it. */
+    fun returned() {
+        val landscape = pendingRotation ?: return
+        pendingRotation = null
+        awaitRotation(landscape)
+    }
+
+    private fun awaitRotation(landscape: Boolean) {
         awaitDisplay("the rotation to ${if (landscape) "landscape" else "portrait"}")
         awaitConfiguration("the rotation") {
             it.orientation ==
@@ -300,7 +323,8 @@ class EmuWindow(private val device: EmuDevice) :
         val process = device.process
         val activity = process.activity ?: throw StepFailed("the app has no activity to show in a free window: launch it first")
         val task = activity.taskId
-        val component = "${app.packageName}/${activity.javaClass.name}"
+        // The app's own activity as the manifest names it (in the self-test the runner makes it a stub).
+        val component = "${app.packageName}/${MainActivity::class.java.name}"
         val started = shell.run("am", "start", "--windowingMode", "$WINDOWING_MODE_FREEFORM", "-n", component)
         val w = ceil(widthPt * dpi / BASE_DPI).toInt()
         val h = ceil(heightPt * dpi / BASE_DPI).toInt()

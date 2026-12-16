@@ -1,8 +1,11 @@
 package sunshine.emulator.device
 
 import android.app.Instrumentation
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.view.View
+import android.view.WindowInsets
 import androidx.test.platform.app.InstrumentationRegistry
 import java.util.TimeZone
 import java.util.concurrent.CompletableFuture
@@ -76,6 +79,77 @@ class EmuDevice : Device {
         process.start()
         opened.start()
         positions.start()
+        // The touch mode is the display's: a scenario before this one may have left it with keys.
+        instrumentation.setInTouchMode(true)
+    }
+
+    override fun evidence(): String? = try {
+        "dumpsys location:\n" + shell.run("dumpsys", "location").out
+    } catch (e: Exception) {
+        "dumpsys location could not be read: $e\n"
+    }
+
+    /** The keyboard's motion last seen, and since when (`System.nanoTime`), for [platformMotion]'s bound. */
+    private var motion: String? = null
+    private var motionSince = 0L
+
+    override fun platformMotion(): String? {
+        val decor = process.activity?.window?.peekDecorView() ?: return null.also { motion = null }
+        val now = main.run { keyboardMotion(decor) }
+        if (now == null) {
+            motion = null
+            return null
+        }
+        if (now != motion) {
+            motion = now
+            motionSince = System.nanoTime()
+        }
+        // A keyboard that does not come within the bound is not waited for any longer.
+        return if (System.nanoTime() - motionSince > KEYBOARD_MS * 1_000_000) null else now
+    }
+
+    /**
+     * The on-screen keyboard of [decor]'s window while it moves: asked for and not yet shown, asked
+     * away and still shown, or its motion of the insets running. Read from the window's
+     * `InsetsController` (its requested types and running animations are hidden API, reachable
+     * because the instrumentation runs with `--no-hidden-api-checks`); null when it cannot be read.
+     */
+    private fun keyboardMotion(decor: View): String? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+        val controller = decor.windowInsetsController ?: return null
+        val ime = WindowInsets.Type.ime()
+        val requested = try {
+            controller.javaClass.getMethod("getRequestedVisibleTypes").invoke(controller) as? Int
+        } catch (e: ReflectiveOperationException) {
+            null
+        } ?: return null
+        val running = try {
+            val field = controller.javaClass.getDeclaredField("mRunningAnimations").also { it.isAccessible = true }
+            (field.get(controller) as? Collection<*>)?.isNotEmpty() == true
+        } catch (e: ReflectiveOperationException) {
+            false
+        }
+        val wanted = requested and ime != 0
+        val shown = decor.rootWindowInsets?.isVisible(ime) == true
+        return when {
+            running -> "the on-screen keyboard is moving"
+            wanted && !shown -> "the on-screen keyboard is coming"
+            !wanted && shown -> "the on-screen keyboard is going"
+            else -> null
+        }
+    }
+
+    override fun fingerDown() {
+        val decor = process.activity?.window?.peekDecorView()
+        if (decor == null) {
+            instrumentation.setInTouchMode(true)
+            return
+        }
+        if (main.run { decor.isInTouchMode }) return
+        instrumentation.setInTouchMode(true)
+        // The platform tells the app's windows on their main thread: wait for it, briefly.
+        val until = System.nanoTime() + TOUCH_MODE_MS * 1_000_000
+        while (System.nanoTime() - until < 0 && !main.run { decor.isInTouchMode }) Thread.sleep(POLL_MS)
     }
 
     override fun finish() {
@@ -138,6 +212,12 @@ class EmuDevice : Device {
         const val WATCH_MS = 60_000L
 
         private const val POLL_MS = 20L
+
+        /** How long the keyboard's motion is waited for at most (round 4: it took up to 1.5 s). */
+        private const val KEYBOARD_MS = 4_000L
+
+        /** How long a finger waits for the app's windows to be told of the touch mode. */
+        private const val TOUCH_MODE_MS = 1_000L
     }
 }
 

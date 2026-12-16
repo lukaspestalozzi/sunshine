@@ -288,7 +288,10 @@ class Controls(private val run: ScenarioRun) {
     fun back() {
         if (!run.device.process.inFront) throw StepFailed("the app is not in the foreground, so the user cannot go back in it")
         if (onEmulator) {
-            run.appCode { InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK) }
+            run.appCode {
+                InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                run.device.process.awaitMoves()
+            }
             run.waitIdle()
             return
         }
@@ -307,17 +310,38 @@ class Controls(private val run: ScenarioRun) {
         run.waitIdle()
     }
 
-    /** True when the app takes the back before the IME: in its pre-IME key handling or by a callback of overlay priority. */
+    /**
+     * True when the app takes the back before the IME: by a callback of overlay priority, and
+     * without predictive back also in its pre-IME key handling. With predictive back (the app's
+     * `enableOnBackInvokedCallback`, the default from a target of Android 16 on) the platform
+     * sends the back to the window's back callbacks before the IME and never to the pre-IME key
+     * handling, where only a callback of overlay priority comes before the keyboard's (round 4 of
+     * the emulator's self-test, group F).
+     */
     private fun takesBackBeforeIme(decor: View, activity: ComponentActivity): Boolean {
-        val down = SystemClock.uptimeMillis()
-        if (decor.dispatchKeyEventPreIme(KeyEvent(down, down, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK, 0))) {
-            decor.dispatchKeyEventPreIme(KeyEvent(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK, 0))
-            return true
+        if (!predictiveBack(activity)) {
+            val down = SystemClock.uptimeMillis()
+            if (decor.dispatchKeyEventPreIme(KeyEvent(down, down, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK, 0))) {
+                decor.dispatchKeyEventPreIme(KeyEvent(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK, 0))
+                return true
+            }
         }
         if (decor !== activity.window.decorView) return false
         val overlay = topCallback(activity, PRIORITY_OVERLAY) ?: return false
         invokeCallback(overlay)
         return true
+    }
+
+    /** Whether the app has predictive back: its opt-in as the platform reads it, else its target (Android 16 on). */
+    private fun predictiveBack(activity: ComponentActivity): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
+        val info = activity.applicationInfo
+        val optedIn = try {
+            info.javaClass.getMethod("isOnBackInvokedCallbackEnabled").invoke(info) as? Boolean
+        } catch (e: ReflectiveOperationException) {
+            null
+        }
+        return optedIn == true || info.targetSdkVersion >= ANDROID_16
     }
 
     /** The back without the keyboard; true when the platform's default moves the task to the background. */
@@ -404,6 +428,7 @@ class Controls(private val run: ScenarioRun) {
         val point = candidates.firstOrNull { it.second }?.first
             ?: throw StepFailed("the dialog covers the whole screen (${content.describe(density)}), so there is no place outside it to tap")
         val decor = viewOf(window).rootView
+        run.appCode { run.device.fingerDown() }
         onMain {
             val at = IntArray(2)
             decor.getLocationOnScreen(at)
@@ -947,6 +972,7 @@ class Controls(private val run: ScenarioRun) {
 
     private fun touch(window: Int, block: TouchInjectionScope.() -> Unit) {
         run.appCode {
+            run.device.fingerDown()
             run.compose.runWithoutImplicitWait {
                 run.compose.onAllNodes(isRoot(), useUnmergedTree = true)[window].performTouchInput(block)
             }
@@ -961,6 +987,9 @@ class Controls(private val run: ScenarioRun) {
     private val held: MutableMap<ScenarioRun, Held> get() = HELD
 
     companion object {
+        /** Android 16's API level: from this target on, predictive back is the app's default. */
+        private const val ANDROID_16 = 36
+
         /** The keys of step 86: the key code and the meta state. */
         val KEYS: Map<String, Pair<Int, Int>> = linkedMapOf(
             "Tab" to (KeyEvent.KEYCODE_TAB to 0),

@@ -81,6 +81,7 @@ class Find(private val run: ScenarioRun) {
         val root = roots.getOrNull(window) ?: throw StepFailed("the window $window is gone")
         val local = screenPx - root.positionOnScreen
         run.appCode {
+            run.device.fingerDown()
             run.compose.runWithoutImplicitWait {
                 run.compose.onAllNodes(isRoot(), useUnmergedTree = true)[window].performTouchInput { click(local) }
             }
@@ -117,6 +118,7 @@ class Find(private val run: ScenarioRun) {
             else -> 0f
         }
         val action = scroller.config[SemanticsActions.ScrollBy].action ?: throw StepFailed("the scrolling element of $node cannot scroll")
-        run.appCode { action(dx, dy) }
+        // A semantics action measures and lays out: on the main thread only.
+        run.appCode { run.device.main.run { action(dx, dy) } }
     }
 }

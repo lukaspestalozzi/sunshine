@@ -82,6 +82,32 @@ interface Device {
     fun finish()
 
     /**
+     * A finger of the harness comes down on the screen (a tap, a swipe, a drag, a held slider):
+     * the platform leaves the navigation by keys and is in touch mode again, as after a real
+     * touch. Nothing on the JVM, where a key of the harness never leaves touch mode. On the
+     * emulator the touch mode is the display's and outlasts the scenario, and the harness's
+     * touches go straight into the app's views, past the platform's input stages that would end
+     * the navigation by keys (round 4 of the self-test, group C).
+     */
+    fun fingerDown() = Unit
+
+    /**
+     * What the platform holds for the app, as text, for a failed scenario's artifacts
+     * (`platform.txt`): null on the JVM, whose models the harness's own code holds; on the
+     * emulator the platform's own records that the steps read (its location requests).
+     */
+    fun evidence(): String? = null
+
+    /**
+     * A motion of the platform that runs on real time and that the app's window waits for, named,
+     * or null (STEPS.md 5.2: a step waits for it). Null on the JVM, where none runs. On the
+     * emulator the on-screen keyboard that the window asked for and that is not yet shown or
+     * hidden, or whose motion runs (round 4, group B); bounded, so that a keyboard that never
+     * comes (a hardware keyboard) does not hold the step.
+     */
+    fun platformMotion(): String? = null
+
+    /**
      * The main thread. On the JVM the test runs on it and must run its looper; on the emulator the
      * main thread runs by itself and the harness posts to it.
      */
@@ -148,6 +174,13 @@ interface Device {
 
         /** The app is updated to a newer version while it is closed (step 209): the data are kept. */
         fun update()
+
+        /**
+         * Waits until the platform has ended the moves of the activity that a step started (the
+         * back key's finish or move to the back, STEPS.md 5.2). Nothing on the JVM, where they end
+         * at once; on the emulator they run on real time.
+         */
+        fun awaitMoves() = Unit
 
         /** The screen turns off (step 57). */
         fun screenOff()
