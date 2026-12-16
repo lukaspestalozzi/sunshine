@@ -171,15 +171,16 @@ private const val PULSE_LOW = 0.35
  * its `Settings` action, on a card that blocks nothing and is announced politely (LOOK-5). It is
  * swiped to the side to dismiss it, and the screen reader's dismiss action does the same. How
  * long it stays is [LocationState]'s (8 s on the app's clock, or until the user acts while a
- * screen reader is on).
+ * screen reader is on). The layout composes it only while a notice is shown; composed without
+ * one, it is an empty card.
  */
 @Composable
 fun LocationNotice(graph: AppGraph, modifier: Modifier = Modifier) {
-    val notice = graph.location.notice.value ?: return
+    val notice = graph.location.notice.value
     var dragged by remember(notice) { mutableFloatStateOf(0f) }
     var width by remember { mutableIntStateOf(0) }
     Notice(
-        notice.text,
+        notice?.text ?: "",
         modifier
             .onSizeChanged { width = it.width }
             .offset { IntOffset(dragged.roundToInt(), 0) }

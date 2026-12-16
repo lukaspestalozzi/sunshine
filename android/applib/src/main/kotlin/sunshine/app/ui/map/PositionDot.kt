@@ -33,12 +33,13 @@ import sunshine.core.worldSizePt
  * while old (LOOK-1), with a Paper rim, and no direction: a heading is never shown. It is drawn at
  * the position wherever the camera is, centred there, its box the dot's (step 157 reads the box's
  * centre), exposing its age as `age` (STEPS 10.3). The map view places it above the overlay and
- * below the sun line and the crosshair (design D4.11). Nothing is drawn before the first position.
+ * below the sun line and the crosshair (design D4.11), and only once there is a position: before
+ * the first one the map shows no dot (composed without one, it stands at its box's centre, old).
  */
 @Composable
 fun PositionDot(graph: AppGraph, modifier: Modifier = Modifier) {
-    val position = graph.location.position.value ?: return
-    val fresh = graph.location.fresh.value
+    val position = graph.location.position.value
+    val fresh = position != null && graph.location.fresh.value
     val colour = dotColour(fresh)
     Canvas(
         modifier
@@ -59,17 +60,17 @@ fun PositionDot(graph: AppGraph, modifier: Modifier = Modifier) {
  * The dot's accuracy circle (POS-4): a translucent disc of the reported accuracy around the
  * position, as large on the ground as the accuracy (EARTH-4: by the map's scale at the position's
  * latitude), its box the circle's (step 158 reads its radius from the box). In the dot's colour.
- * None where the platform reported no accuracy.
+ * Of no size, so not drawn, where the platform reported no accuracy (or there is no position).
  */
 @Composable
 fun PositionAccuracy(graph: AppGraph, modifier: Modifier = Modifier) {
-    val position = graph.location.position.value ?: return
-    val accuracy = position.accuracyM ?: return
-    val fresh = graph.location.fresh.value
+    val position = graph.location.position.value
+    val accuracy = position?.accuracyM
+    val fresh = position != null && graph.location.fresh.value
     val colour = dotColour(fresh)
     val zoom = graph.camera.camera.value.zoom
     val density = LocalDensity.current.density
-    val diameter = accuracyDiameterDp(accuracy, position.lat, zoom, density)
+    val diameter = if (position == null || accuracy == null) 0.dp else accuracyDiameterDp(accuracy, position.lat, zoom, density)
     Canvas(
         modifier
             .atPosition(graph, position)
@@ -108,8 +109,9 @@ internal fun offsetPt(camera: Camera, position: Position): Pair<Double, Double> 
     return dx to at[1] - centre[1]
 }
 
-/** Moves an element centred on the map's centre to [position], following the camera at every frame. */
-private fun Modifier.atPosition(graph: AppGraph, position: Position): Modifier = offset {
+/** Moves an element centred on the map's centre to [position] (none: it stays), following the camera at every frame. */
+private fun Modifier.atPosition(graph: AppGraph, position: Position?): Modifier = offset {
+    if (position == null) return@offset IntOffset.Zero
     val (dx, dy) = offsetPt(graph.camera.camera.value, position)
     IntOffset((dx * density).roundToInt(), (dy * density).roundToInt())
 }
