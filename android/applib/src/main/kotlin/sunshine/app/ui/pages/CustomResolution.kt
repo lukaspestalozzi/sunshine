@@ -1,6 +1,5 @@
 package sunshine.app.ui.pages
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,7 +13,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -27,7 +25,6 @@ import sunshine.app.data.SettingsFormat
 import sunshine.app.state.Page
 import sunshine.app.testhook.TestIds
 import sunshine.app.ui.look.PageScaffold
-import sunshine.app.ui.look.SunSlider
 import sunshine.app.ui.look.TypeScale
 
 /**
@@ -159,34 +156,19 @@ private fun CustomSlider(
             Text(label, Modifier.weight(1f), style = TypeScale.bodyLarge)
             value()
         }
-        SliderFrame {
-            SunSlider(
-                value = position.toFloat(),
-                onChange = { onChange(stopIndex(it, count)) },
-                range = 0f..(count - 1).toFloat(),
-                steps = count - 2,
-                modifier = modifier
-                    .fillMaxWidth()
-                    .semantics {
-                        contentDescription = label
-                        stateDescription = text
-                    }
-            )
-        }
+        PageSlider(
+            value = position.toFloat(),
+            onChange = { onChange(stopIndex(it, count)) },
+            range = 0f..(count - 1).toFloat(),
+            steps = count - 2,
+            modifier = modifier
+                .fillMaxWidth()
+                .semantics {
+                    contentDescription = label
+                    stateDescription = text
+                }
+        )
     }
-}
-
-/**
- * The frame of a page's slider: as wide as the page's content, and clipped to it. Material's
- * slider reports bounds 10 dp wider on each side than the track that takes its touches (they hold
- * the thumb at the track's ends); clipped, the slider's visible bounds are those that take the
- * touches, so a touch at either end of what it shows reaches it (the harness's step 89 grabs a
- * slider at its first or last stop there). The thumb lies inside the track, so nothing it draws
- * is cut.
- */
-@Composable
-internal fun SliderFrame(content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxWidth().clipToBounds()) { content() }
 }
 
 /** The stop nearest to a slider's position over the indices of a list of [count] stops. */

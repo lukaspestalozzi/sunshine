@@ -120,6 +120,41 @@ class SettingsPageTest {
         }
     }
 
+    /** What the slider [id] tells the screen reader of its value: `60 %`, `2 pt`. */
+    private fun stateOf(id: String): String = node(id).fetchSemanticsNode().config[SemanticsProperties.StateDescription]
+
+    /**
+     * Moves the slider [id] to the stop whose value reads [text] as the harness's step 89 does:
+     * presses where its visible bounds put its value, then moves a quarter of a stop's spacing
+     * at a time towards [text], never further than 1 px inside either end, and lets go.
+     */
+    private fun slideTo(id: String, text: String) {
+        val slider = node(id).performScrollTo()
+        compose.waitForIdle()
+        val sn = slider.fetchSemanticsNode()
+        val range = sn.config[SemanticsProperties.ProgressBarRangeInfo]
+        val fraction = ((range.current - range.range.start) / (range.range.endInclusive - range.range.start)).coerceIn(0f, 1f)
+        val visible = sn.boundsInWindow
+        val origin = sn.boundsInRoot.topLeft
+        val first = visible.left + 1f - origin.x
+        val last = visible.right - 1f - origin.x
+        val y = visible.center.y - origin.y
+        var x = first + fraction * (last - first)
+        val step = maxOf(2f, (last - first) / (4f * (range.steps + 1)))
+        fun number(value: String) = value.filter { it.isDigit() }.toInt()
+        val direction = if (number(text) < number(stateOf(id))) -1f else 1f
+        slider.performTouchInput { down(Offset(x, y)) }
+        compose.waitForIdle()
+        while (stateOf(id) != text && x + direction * step in first..last) {
+            x += direction * step
+            slider.performTouchInput { moveTo(Offset(x, y)) }
+            compose.waitForIdle()
+        }
+        slider.performTouchInput { up() }
+        compose.waitForIdle()
+        assertEquals("$id moved to $text", text, stateOf(id))
+    }
+
     @Test
     fun theEntriesShowTheirValuesAndNothingOfWhatIsHidden() {
         openSettings()
@@ -195,6 +230,26 @@ class SettingsPageTest {
         assertEquals(20, graph.settings.values.value.overlayOpacityPercent)
         drag(TestIds.SETTING_OVERLAY_OPACITY)
         assertEquals(90, graph.settings.values.value.overlayOpacityPercent)
+    }
+
+    @Test
+    fun theOpacityReachesEachStopAsTheHarnessDragsIt() {
+        openSettings()
+        for (stop in listOf(70, 80, 90, 60, 50, 40, 30, 20, 90)) {
+            slideTo(TestIds.SETTING_OVERLAY_OPACITY, "$stop %")
+            assertEquals(stop, graph.settings.values.value.overlayOpacityPercent)
+        }
+    }
+
+    @Test
+    fun theCustomSlidersReachEachStopAsTheHarnessDragsThem() {
+        graph.settings.update { it.copy(shadeResolution = ShadeResolution.CUSTOM) }
+        openSettings()
+        tapEntry(TestIds.SETTING_CUSTOM_RESOLUTION)
+        for (cell in listOf(8, 1, 5, 2)) slideTo(TestIds.CUSTOM_SUN_SHADE_CELL, "$cell pt")
+        for (minutes in listOf(30, 5, 10, 15, 20)) slideTo(TestIds.CUSTOM_SUN_SHADE_STEP, "$minutes min")
+        tap(TestIds.CUSTOM_RESOLUTION_BACK)
+        assertEquals(Resolution(2, 20), graph.settings.values.value.customResolution)
     }
 
     @Test
