@@ -35,7 +35,28 @@ class CaseRunnerTest {
 
     @Test
     fun withoutItsCalculationEveryCaseFailsNamingItsKind() {
-        val runner = CaseRunner(root)
+        // A table in which no kind has its calculation, as the stubs of kinds/ were before the core packages.
+        val runner = CaseRunner(
+            root,
+            Calc(
+                sunPosition = { _, _ -> throw NoCalculation(Kind.SUN_POSITION) },
+                sunEvents = { _, _ -> throw NoCalculation(Kind.SUN_EVENTS) },
+                daySteps = { _, _ -> throw NoCalculation(Kind.DAY_STEPS) },
+                sunPeriods = { _, _ -> throw NoCalculation(Kind.SUN_PERIODS) },
+                terrariumDecode = { _, _ -> throw NoCalculation(Kind.TERRARIUM_DECODE) },
+                elevation = { _, _ -> throw NoCalculation(Kind.ELEVATION) },
+                horizon = { _, _ -> throw NoCalculation(Kind.HORIZON) },
+                heightBound = { _, _ -> throw NoCalculation(Kind.HEIGHT_BOUND) },
+                pointState = { _, _ -> throw NoCalculation(Kind.POINT_STATE) },
+                overlay = { _, _ -> throw NoCalculation(Kind.OVERLAY) },
+                mapScale = { _, _ -> throw NoCalculation(Kind.MAP_SCALE) },
+                wgs84ToLv95 = { _, _ -> throw NoCalculation(Kind.WGS84_TO_LV95) },
+                lv95ToWgs84 = { _, _ -> throw NoCalculation(Kind.LV95_TO_WGS84) },
+                coordinateText = { _, _ -> throw NoCalculation(Kind.COORDINATE_TEXT) },
+                coordinateSearch = { _, _ -> throw NoCalculation(Kind.COORDINATE_SEARCH) },
+                distance = { _, _ -> throw NoCalculation(Kind.DISTANCE) }
+            )
+        )
         for (name in TestRoot.approved) {
             val outcome = runner.run(name)
             val kind = CaseFile.read(File(root, "spec/cases/$name")).kind
