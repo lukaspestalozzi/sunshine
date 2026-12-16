@@ -66,7 +66,7 @@ at once, start 33 and 05 to 13 first.
 
 - [ ] 5.1 Package 26 `point-sunshine`: horizon, periods, state, strip of the crosshair; badge, headline, strip, sun line. Verify: its brief's checks.
 - [ ] 5.2 Package 27 `overlay`: overlay engine, drawing, toggle, status card. Verify: its brief's checks.
-- [ ] 5.3 Package 28 `location`: location source, button, permission, positions, dot, notices. Verify: its brief's checks.
+- [x] 5.3 Package 28 `location`: location source, button, permission, positions, dot, notices. Verify: its brief's checks.
 - [ ] 5.4 Package 29 `debug-box`: the debug box and its groups. Verify: its brief's checks.
 - [ ] 5.5 Package 30 `region-download`: the regions' records and tile lists, the downloader, the worker, the foreground job and its notification. Verify: its brief's checks.
 - [ ] 5.6 Package 31 `offline-maps-page`: the `Offline maps` page, the region list, sizes, clearing, low storage. Verify: its brief's checks.
