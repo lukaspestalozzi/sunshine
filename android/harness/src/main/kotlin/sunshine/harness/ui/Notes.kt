@@ -11,4 +11,7 @@ import sunshine.harness.run.ScenarioRun
 class Notes(private val run: ScenarioRun) {
     /** Notes [node]'s text and bounds under [label]. */
     fun note(label: String, node: Node): Unit = throw NotYet("a note (scenario ${run.scenario.id})", "10")
+
+    /** The visible text noted under [label] (step 222 reads it); package 11 names the member, package 10 writes it. */
+    fun text(label: String): String = throw NotYet("the text noted as `$label` (scenario ${run.scenario.id})", "10")
 }
