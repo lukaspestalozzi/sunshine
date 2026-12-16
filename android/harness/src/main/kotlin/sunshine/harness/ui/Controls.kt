@@ -733,12 +733,17 @@ class Controls(private val run: ScenarioRun) {
         return buttons.first() to buttons.last()
     }
 
-    /** The entry of [year] in the dialog's list of years, scrolled into view. */
+    /**
+     * The entry of [year] in the dialog's list of years, scrolled into view. The list's entries are
+     * the selectable buttons of the list that scrolls up and down: the calendar's days, which stay
+     * in the tree behind the open list, are selectable buttons too, but their list scrolls sideways.
+     */
     private fun yearItem(window: Int, year: Int): Node {
         val word = Regex("(^|\\D)$year(\\D|$)")
         repeat(YEAR_SCROLLS) {
             val items = tree.nodes().filter {
-                it.window == window && it.state(SemanticsProperties.Role) == Role.Button && it.has(SemanticsProperties.Selected)
+                it.window == window && it.state(SemanticsProperties.Role) == Role.Button && it.has(SemanticsProperties.Selected) &&
+                    scrollerAround(it)?.config?.contains(SemanticsProperties.VerticalScrollAxisRange) == true
             }
             val item = items.firstOrNull { word.containsMatchIn(it.visibleText()) }
             if (item != null && find.tappable(item) != null) return item
