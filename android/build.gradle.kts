@@ -125,6 +125,9 @@ val robolectricDirectory: String = layout.buildDirectory.dir("robolectric").get(
 subprojects {
     tasks.withType<Test>().configureEach {
         dependsOn(robolectricJars)
+        // A test's result never comes from Gradle's build cache (QA-3): a fresh checkout, as in
+        // CI, runs every test. Within one worktree an unchanged test task stays up to date.
+        outputs.cacheIf { false }
         maxHeapSize = "2g"
         systemProperty("sunshine.root", repositoryRoot)
         systemProperty("robolectric.offline", "true")
