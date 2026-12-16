@@ -374,6 +374,206 @@ class HorizonTest {
         assertEquals(4810.0, heightBound(LatLon(46.0, 367.9)), 0.0)
     }
 
+    /**
+     * A [TileTerrain] over [answer] that counts each tile's loads and the tiles its reader holds
+     * (prepared and not released), and the most it held at once.
+     */
+    private class Holding(answer: (TileKey) -> TileAnswer) : Terrain {
+        val loads = HashMap<TileKey, Int>()
+        val held = HashSet<TileKey>()
+        var peak = 0
+        val terrain = TileTerrain({ keys, _ ->
+            for (key in keys) loads.merge(key, 1, Int::plus)
+            keys.associateWith(answer)
+        })
+
+        override fun prepare(keys: Collection<TileKey>, cancel: Cancel) {
+            terrain.prepare(keys, cancel)
+            held += keys
+            peak = max(peak, held.size)
+        }
+
+        override fun release(keys: Collection<TileKey>) {
+            terrain.release(keys)
+            held -= keys.toSet()
+        }
+
+        override fun height(p: LatLon, demZoom: Int): Double = terrain.height(p, demZoom)
+
+        override fun heightAtPixel(x: Double, y: Double, demZoom: Int): Double = terrain.heightAtPixel(x, y, demZoom)
+
+        override fun tilesRead(): Set<TileKey> = terrain.tilesRead()
+
+        override fun withoutData(key: TileKey): Boolean = terrain.withoutData(key)
+    }
+
+    private fun assertSameHorizon(expected: Horizon, actual: Horizon) {
+        assertArrayEquals(expected.lowerDeg, actual.lowerDeg, 0f)
+        assertArrayEquals(expected.upperDeg, actual.upperDeg, 0f)
+        assertEquals(expected.eyeM, actual.eyeM, 0.0)
+    }
+
+    @Test
+    fun aReleasingTraceHoldsFewTilesTowardsThePoles() {
+        // BUDGET-6: on a plain, tiles shrink with the cosine of the latitude, and the whole horizon reads
+        // about 1400 tiles of 768 KiB at 78° N and 3200 at 85° S, more than a heap holds (a 192 MiB
+        // emulator stopped at Rjukan, 274 tiles, and a JVM of 2 GiB at 89° S). Released behind the
+        // rays, at most about 90 are held at once, each is loaded once, and the horizon is the same.
+        val plain = TileAnswer.Data(DemTile.ofHeights(TileKey(10, 0, 0), DoubleArray(512 * 512) { 500.0 }, 512))
+        val svalbard = LatLon(78.2232, 15.6267)
+        val keeping = Holding { plain }
+        val kept = traceHorizon(keeping, svalbard, HorizonOptions(), never)!!
+        assertTrue("${keeping.peak} tiles kept", keeping.peak > 1000)
+        for (p in listOf(svalbard, LatLon(-85.0511, 10.0))) {
+            val releasing = Holding { plain }
+            val released = traceHorizon(releasing, p, HorizonOptions(releaseTiles = true), never)!!
+            if (p == svalbard) {
+                assertSameHorizon(kept, released)
+                assertEquals(keeping.loads.keys, releasing.loads.keys)
+                assertEquals(keeping.terrain.tilesRead(), releasing.terrain.tilesRead())
+            }
+            // Towards the pole the map ends within 150 km at 85° S: no ground there, an upper bound.
+            assertEquals(p.lat > 0, released.complete)
+            assertTrue("$p: ${releasing.loads.size} tiles read", releasing.loads.size > 1000)
+            assertTrue("$p: ${releasing.peak} tiles held", releasing.peak <= 100)
+            assertEquals("$p: no tile loaded twice", emptyMap<TileKey, Int>(), releasing.loads.filterValues { it > 1 })
+            assertEquals(emptySet<TileKey>(), releasing.held)
+        }
+    }
+
+    @Test
+    fun aReleasingTraceGivesTheSameHorizonOverMixedTerrain() {
+        // Low ridges of four kinds by tile, over which most rays go on to 150 km, and a high tile of zoom
+        // 12 east of the position that stops rays early; at zoom 14 a third of the tiles not published (zooms 13 and 12
+        // stand in, TERR-2) and at zoom 10 some unavailable (gaps with upper bounds); at 69.65° N, where
+        // the far band takes several sectors; once cancelled while a band loads and once within a band.
+        val ridges = Array(5) { k ->
+            val heights = DoubleArray(512 * 512) { i ->
+                val c = i % 512
+                val r = i / 512
+                val h = if (k == 4) 2200.0 + c else 300.0 + 5.0 * (1.0 + sin((c + r * (k + 1)) / (170.0 + 90 * k)))
+                Math.round(h * 256.0) / 256.0
+            }
+            TileAnswer.Data(DemTile.ofHeights(TileKey(14, 0, 0), heights, 512))
+        }
+        val tromso = LatLon(69.6492, 18.9553)
+        val home = tilesAt(tromso, 12).first()
+        val answer = { key: TileKey ->
+            when {
+                key.z == 14 && (key.x + key.y) % 3 == 0 -> TileAnswer.NotPublished
+                key.z == 13 && (key.x * 3 + key.y) % 7 == 0 -> TileAnswer.NotPublished
+                key.z == 12 && key.x == home.x + 1 && key.y == home.y -> ridges[4]
+                key.z == 10 && (key.x * 7 + key.y) % 5 == 0 -> TileAnswer.Unavailable
+                else -> ridges[(key.x * 5 + key.y * 3 + key.z).mod(4)]
+            }
+        }
+        val keeping = Holding(answer)
+        val kept = traceHorizon(keeping, tromso, HorizonOptions(), never)!!
+        assertTrue("gaps", (0 until AZIMUTHS).any { kept.upperDeg[it] > kept.lowerDeg[it] })
+        assertTrue("rays that end early", (0 until AZIMUTHS).any { kept.lowerDeg[it] > 5f })
+        val releasing = Holding(answer)
+        var stop = false
+        var prepares = 0
+        var reads = 0L
+        val counting = object : Terrain by releasing {
+            override fun prepare(keys: Collection<TileKey>, cancel: Cancel) {
+                if (++prepares == 3) stop = true
+                releasing.prepare(keys, cancel)
+            }
+
+            override fun heightAtPixel(x: Double, y: Double, demZoom: Int): Double {
+                reads++
+                return releasing.heightAtPixel(x, y, demZoom)
+            }
+        }
+        val trace = HorizonTrace(counting, tromso, HorizonOptions(releaseTiles = true))
+        assertFalse(trace.advance { stop })
+        stop = false
+        val readsBefore = reads
+        assertFalse(trace.advance { reads > readsBefore + 200_000 })
+        assertTrue(trace.advance(never))
+        assertSameHorizon(kept, trace.result()!!)
+        assertTrue("${releasing.peak} of ${keeping.peak} tiles held", releasing.peak * 4 < keeping.peak)
+        assertEquals(keeping.loads.keys, releasing.loads.keys)
+        assertEquals(emptyMap<TileKey, Int>(), releasing.loads.filterValues { it > 1 })
+        assertEquals(emptySet<TileKey>(), releasing.held)
+    }
+
+    @Test
+    fun aReleasingTraceOfSomeAzimuthsGivesTheirHorizon() {
+        val answer = { key: TileKey ->
+            TileAnswer.Data(DemTile.ofHeights(key, DoubleArray(512 * 512) { i -> 600.0 + (i % 512) * 2.0 + (key.x % 3) * 150.0 }, 512))
+        }
+        val azimuths = IntArray(48) { it * 30 + 7 }
+        val p = LatLon(60.0, 10.0)
+        val kept = traceHorizon(Holding(answer), p, HorizonOptions(azimuths), never)!!
+        val releasing = Holding(answer)
+        val released = traceHorizon(releasing, p, HorizonOptions(azimuths, releaseTiles = true), never)!!
+        for (i in azimuths) {
+            assertEquals(kept.lowerDeg[i], released.lowerDeg[i], 0f)
+            assertEquals(kept.upperDeg[i], released.upperDeg[i], 0f)
+        }
+        assertEquals(emptyMap<TileKey, Int>(), releasing.loads.filterValues { it > 1 })
+        assertEquals(emptySet<TileKey>(), releasing.held)
+    }
+
+    @Test
+    fun samplesInTilesWithoutDataAreSteppedOverToTheSameHorizon() {
+        // BUDGET-4's horizon with its far tiles unavailable: the bands of zooms 10 and 11 hold no
+        // data, a few tiles of zoom 12 neither, a high tile of zoom 12 stops some rays; most samples
+        // lie in tiles without data and are stepped over, to the same horizon as sample by sample,
+        // also in release mode cancelled within a band.
+        val interlaken = LatLon(46.6863, 7.8632)
+        val home = tilesAt(interlaken, 12).first()
+        val tiles = HashMap<TileKey, TileAnswer>()
+        val heights = { key: TileKey ->
+            DoubleArray(512 * 512) { i ->
+                val high = key.z == 12 && key.x == home.x - 1
+                val h = if (high) 2600.0 + i % 512 else 560.0 + 40.0 * sin((i % 512 + key.x) / 60.0)
+                Math.round(h * 256.0) / 256.0
+            }
+        }
+        val answer = { key: TileKey ->
+            tiles.getOrPut(key) {
+                val gap = key.z <= 11 || (key.z == 12 && (key.x * 3 + key.y) % 4 == 0 && key != home)
+                if (gap) TileAnswer.Unavailable else TileAnswer.Data(DemTile.ofHeights(key, heights(key), 512))
+            }
+        }
+        val single = HorizonTrace(Holding(answer), interlaken).apply { stepOverBlank = false }
+        assertTrue(single.advance(never))
+        val expected = single.result()!!
+        assertFalse("gaps", expected.complete)
+        assertEquals(0L, single.steppedOver)
+        val stepping = HorizonTrace(Holding(answer), interlaken)
+        assertTrue(stepping.advance(never))
+        assertSameHorizon(expected, stepping.result()!!)
+        assertEquals(single.samples, stepping.samples)
+        assertTrue("${stepping.steppedOver} of ${stepping.samples} samples stepped over", stepping.steppedOver * 5 > stepping.samples * 2)
+        var reads = 0L
+        val releasing = Holding(answer)
+        val counting = object : Terrain by releasing {
+            override fun heightAtPixel(x: Double, y: Double, demZoom: Int): Double {
+                reads++
+                return releasing.heightAtPixel(x, y, demZoom)
+            }
+        }
+        val released = HorizonTrace(counting, interlaken, HorizonOptions(releaseTiles = true))
+        assertFalse(released.advance { reads > 50_000 })
+        assertTrue(released.advance(never))
+        assertSameHorizon(expected, released.result()!!)
+        assertEquals(emptySet<TileKey>(), releasing.held)
+        // With the eye above the height bound the bound's angle does not fall with distance: no sample is stepped over.
+        val summit = { key: TileKey ->
+            if (key.z <= 11) TileAnswer.Unavailable else TileAnswer.Data(DemTile.ofHeights(key, DoubleArray(512 * 512) { 4900.0 }, 512))
+        }
+        val high = HorizonTrace(Holding(summit), interlaken)
+        assertTrue(high.advance(never))
+        val highSingle = HorizonTrace(Holding(summit), interlaken).apply { stepOverBlank = false }
+        assertTrue(highSingle.advance(never))
+        assertSameHorizon(highSingle.result()!!, high.result()!!)
+        assertEquals(0L, high.steppedOver)
+    }
+
     @Test
     fun aStatedHorizonIsInterpolatedAroundTheCircle() {
         val flat = horizonOf(listOf(0.0 to 5.0))

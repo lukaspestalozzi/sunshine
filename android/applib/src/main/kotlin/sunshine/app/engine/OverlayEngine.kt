@@ -442,6 +442,10 @@ class OverlayEngine(
             val loader = elevation.loader(if (priority == Priority.SELECTED) ElevationPriority.OVERLAY else ElevationPriority.BACKGROUND)
             val parts = if (priority == Priority.SELECTED) compute.threads else 1
             val grid = day.grid
+            if (priority == Priority.SELECTED && day.night[index]) {
+                night(loader, grid, reuse)
+                return
+            }
             handles +=
                 compute.run(
                     "overlay ${if (priority == Priority.SELECTED) "selected" else "background"}",
@@ -456,6 +460,21 @@ class OverlayEngine(
                         prepare(loader, grid, reuse, parts, cancel)
                     }
                 ) { prepared(it) }
+        }
+
+        /**
+         * The selected time at night (SKY-4): all shade, no tile read, made at once on the main thread
+         * (BUDGET-4: at most 20 ms). On a compute thread it would wait while every thread is held by
+         * a calculation that waits for its tiles (the crosshair's altitude, horizon and sun direction
+         * take three); the final step of a tape drag is shown all the same (OVL-6). Reported to the
+         * hook as any computation.
+         */
+        private fun night(loader: ElevationStore.Recording, grid: OverlayGrid, reuse: CellStates?) {
+            began = true
+            platform.hook?.computationStarted(computation, platform.clock.nowMs())
+            val outcome = requireNotNull(prepare(loader, grid, reuse, 1) { false }.outcome)
+            platform.hook?.computationEnded(computation.copy(unknownCells = outcome.unknown), platform.clock.nowMs(), finished = true)
+            complete(outcome)
         }
 
         fun cancel() {
