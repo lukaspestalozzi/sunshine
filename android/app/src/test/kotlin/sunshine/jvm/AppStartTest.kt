@@ -23,7 +23,8 @@ import sunshine.app.ui.MainActivity
 
 /**
  * The delivered app as its manifest declares it (a unit test of :app, not a suite): the app's own
- * application with the real platform, and its activity drawing Fog over the whole window.
+ * application with the real platform, and its activity drawing Fog from edge to edge where no
+ * element of the map screen covers the map.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -50,7 +51,7 @@ class AppStartTest {
         assertEquals(800, image.width)
         assertEquals(1700, image.height)
         val fog = Color(0xFFE1E6EB)
-        for ((x, y) in listOf(0 to 0, 399 to 849, 799 to 1699, 0 to 1699)) {
+        for ((x, y) in listOf(0 to 0, 799 to 0, 0 to 849, 799 to 849)) {
             assertEquals("pixel $x, $y", fog, image[x, y])
         }
     }
