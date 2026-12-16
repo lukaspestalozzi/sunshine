@@ -815,6 +815,10 @@ async function scenariosRun(o, ctx) {
   const { root, config, log } = ctx;
   const reports = path.join(root, 'android/reports');
   const failedIds = o.failed ? lastFailed(reports) : new Set();
+  if (o.failed && !failedIds.size) {
+    log('no scenario failed in the parts of android/reports/: nothing to run');
+    return { code: 0, results: [] };
+  }
   await compile(root, o, log);
   const compiled = readCompiled(root, 'scenarios.json');
   const weights = readWeights(path.join(root, 'android/harness/weights.json'));

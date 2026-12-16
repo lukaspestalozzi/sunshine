@@ -714,6 +714,14 @@ describe('a run against a fake adb', { concurrency: true }, () => {
     assert.ok(existsSync(path.join(root, 'android/build/emulator-push/android/build/case-scenarios.json')));
   });
 
+  it('runs nothing with --failed when the parts hold no failure', async () => {
+    const root = repository();
+    const r = await runWithFakeAdb(root, ['--failed'], []);
+    assert.equal(r.code, 0, r.err);
+    assert.match(r.out, /no scenario failed in the parts of android\/reports\/: nothing to run/);
+    assert.deepEqual(r.calls, []);
+  });
+
   it('prints the plan for $GITHUB_OUTPUT', async () => {
     const root = repository();
     const r = await runWithFakeAdb(root, ['--plan'], []);
