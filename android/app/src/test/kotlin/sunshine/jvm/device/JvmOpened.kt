@@ -1,15 +1,30 @@
 package sunshine.jvm.device
 
 import android.content.Intent
+import org.robolectric.Shadows.shadowOf
 import sunshine.harness.device.Device
-import sunshine.harness.device.NotYet
 
 /**
- * What the app asked the platform to open on the JVM (design D6.2): the activities that
- * Robolectric records as started (links, system settings). Package 11 writes it.
+ * What the app asked the platform to open outside it, on the JVM (design D6.2; STEPS.md 4.8,
+ * steps 111 to 113): a model of the platform's starting of another app's screen. Robolectric
+ * starts no other activity; it records each intent that the app's code passed to
+ * `startActivity` (through the application or the activity, as the app's `AndroidDeviceState`
+ * does for a link, the app's page of the system settings and the location settings), in order.
+ * Nothing is really opened, so the app's own activity stays in front, as it does on the emulator,
+ * where an `ActivityMonitor` blocks the start.
+ *
+ * The record is taken from Robolectric as it grows and kept for the whole scenario. Activities of
+ * the app itself (an intent whose component or package is the app's) are no "outside".
  */
 class JvmOpened(private val device: JvmDevice) : Device.Opened {
-    override fun all(): List<Intent> = throw NotYet("the activities that the app started", "11")
+    private val started = ArrayList<Intent>()
+
+    override fun all(): List<Intent> {
+        val app = device.process.app
+        val record = shadowOf(app)
+        while (true) started += record.nextStartedActivity ?: break
+        return started.filter { it.component?.packageName != app.packageName && it.`package` != app.packageName }
+    }
 
     /** The device this part belongs to. */
     val owner: JvmDevice get() = device

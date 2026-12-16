@@ -60,7 +60,11 @@ fun StubScreen(stub: StubApp) {
         stub.controls?.Content()
         for (id in stub.ids) {
             val e = stub.elements[id] ?: continue
-            if (e.absent) continue
+            if (e.absent || StubElements.left(stub, id)) continue
+            if (StubElements.has(stub, id)) {
+                StubElements.Element(stub, id, e)
+                continue
+            }
             Box(
                 Modifier
                     .testTag(id)
@@ -76,6 +80,7 @@ fun StubScreen(stub: StubApp) {
             }
         }
     }
+    StubElements.Windows(stub)
 }
 
 /** Sets the readable state [name] of 10.3 from a stage's JSON value. */

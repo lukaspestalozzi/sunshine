@@ -66,7 +66,8 @@ class StubApp(private val world: World, private val context: Context, stageName:
     /** The ids tapped so far, in order. */
     val taps = ArrayList<String>()
 
-    private val stage: JsonObject?
+    /** The stage as read, for the stub's parts in files of their own. */
+    val stage: JsonObject?
     private var platform: HarnessPlatform? = null
 
     init {
@@ -224,6 +225,8 @@ class StubApp(private val world: World, private val context: Context, stageName:
             StubLifecycle.act(this, a, p, context) -> Unit
             // The controls' dialogs (package 10): StubControls.kt.
             controls?.act(a) == true -> Unit
+            // Dialogs and addresses outside the app (package 11): StubElements.kt.
+            StubElements.act(this, a, p) -> Unit
 
             else -> throw IllegalArgumentException("the stub has no action ${a.keys()}")
         }
