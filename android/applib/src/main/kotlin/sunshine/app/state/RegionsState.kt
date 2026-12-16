@@ -90,7 +90,9 @@ data class DownloadLine(val enabled: Boolean, val text: String)
  *   finished removing it; where its removal fails it shows again.
  * - **Sizes** (KEEP-4) are the tiles' data in whole MiB, rounded half up, read from the tile store
  *   on `Tasks.io` ([refreshSizes]).
- * - **The estimate** (REG-3) of an area is counted once, on the compute pool ([prepare]).
+ * - **The estimate** (REG-3) of an area is counted once, on `Tasks.io` ([prepare]): it only counts
+ *   tiles, and on the compute pool it would queue behind calculations that hold every compute
+ *   thread while they wait for elevation tiles (one thread on a device with two cores).
  * - **Clearing** the browsed tiles (REG-7) runs on `Tasks.io`; it is not offered while a region
  *   downloads, and stays offered while the download only waits for the network or for storage.
  *
@@ -176,13 +178,17 @@ class RegionsState internal constructor(
         else -> DownloadLine(true, estimates.value[area] ?: LOADING)
     }
 
-    /** Counts the estimate of [area] on the compute pool, once (REG-3); an area that cannot be downloaded needs none. */
+    /**
+     * Counts the estimate of [area] on `Tasks.io`, once (REG-3); an area that cannot be downloaded
+     * needs none. Not on the compute pool: a calculation parked there on an elevation tile that is
+     * not answered holds its thread, and the estimate, which needs no tile, would wait behind it.
+     */
     fun prepare(area: ViewArea?) {
         if (closed || area == null || area.zoom < REGION_MIN_ZOOM || crossesAntimeridian(area)) return
         if (area in estimates.value || !counting.add(area)) return
-        platform.tasks.compute("regions: estimate", { _ -> estimateOf(area) }) { result ->
+        platform.tasks.io("regions: estimate", { estimateOf(area) }) { result ->
             counting.remove(area)
-            if (closed) return@compute
+            if (closed) return@io
             result.onSuccess { line -> estimates.value = estimates.value + (area to line) }
         }
     }
