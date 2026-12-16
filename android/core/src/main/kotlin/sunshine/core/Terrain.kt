@@ -136,20 +136,20 @@ fun globalPixel(p: LatLon, demZoom: Int, tileSizePx: Int = DEM_TILE_PX): DoubleA
  */
 fun tilesAt(p: LatLon, demZoom: Int, tileSizePx: Int = DEM_TILE_PX): Set<TileKey> {
     if (!withinMap(p)) return emptySet()
-    val (x, y) = globalPixel(p, demZoom, tileSizePx).let { it[0] to it[1] }
-    return tilesAtPixel(x, y, demZoom, tileSizePx)
+    val n = worldPixels(demZoom, tileSizePx).toDouble()
+    return tilesAtPixel(worldX(p.lon) * n - 0.5, worldY(p.lat) * n - 0.5, demZoom, tileSizePx)
 }
 
 /** The tiles whose pixels the height at global pixel [x], [y] of [demZoom] reads (TERR-1); none outside the world. */
 fun tilesAtPixel(x: Double, y: Double, demZoom: Int, tileSizePx: Int = DEM_TILE_PX): Set<TileKey> {
     val f = Footprint(x, y, worldPixels(demZoom, tileSizePx))
     if (!f.inside) return emptySet()
-    val keys = LinkedHashSet<TileKey>(4)
-    for (c in intArrayOf(f.c0, f.c1)) {
-        if (c < 0) continue
-        for (r in intArrayOf(f.r0, f.r1)) {
-            if (r >= 0) keys += TileKey(demZoom, c / tileSizePx, r / tileSizePx)
-        }
+    val keys = LinkedHashSet<TileKey>(8)
+    keys += TileKey(demZoom, f.c0 / tileSizePx, f.r0 / tileSizePx)
+    if (f.r1 >= 0) keys += TileKey(demZoom, f.c0 / tileSizePx, f.r1 / tileSizePx)
+    if (f.c1 >= 0) {
+        keys += TileKey(demZoom, f.c1 / tileSizePx, f.r0 / tileSizePx)
+        if (f.r1 >= 0) keys += TileKey(demZoom, f.c1 / tileSizePx, f.r1 / tileSizePx)
     }
     return keys
 }
@@ -295,8 +295,8 @@ class TileTerrain(private val loader: TileLoader, val tileSizePx: Int = DEM_TILE
 
     override fun height(p: LatLon, demZoom: Int): Double {
         if (!withinMap(p)) return Double.NaN
-        val xy = globalPixel(p, demZoom, tileSizePx)
-        return heightAtPixel(xy[0], xy[1], demZoom)
+        val n = worldPixels(demZoom, tileSizePx).toDouble()
+        return heightAtPixel(worldX(p.lon) * n - 0.5, worldY(p.lat) * n - 0.5, demZoom)
     }
 
     override fun heightAtPixel(x: Double, y: Double, demZoom: Int): Double {
