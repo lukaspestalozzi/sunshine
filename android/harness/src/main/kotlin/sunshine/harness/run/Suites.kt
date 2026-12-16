@@ -61,9 +61,8 @@ object Suites {
         return selection.apply(file(kind).scenarios.filter { holds(kind, it) }, failed)
     }
 
-    /** The parameters of one of [parts] test classes of a suite: the ids of every [parts]-th selected scenario. */
-    fun parameters(kind: Kind, part: Int = 1, parts: Int = 1): List<Array<Any>> =
-        selected(kind).filterIndexed { i, _ -> i % parts == part - 1 }.map { arrayOf<Any>(it.id) }
+    /** The parameters of a suite's class: the ids of the selected scenarios, each the name of its test. */
+    fun parameters(kind: Kind): List<Array<Any>> = selected(kind).map { arrayOf<Any>(it.id) }
 
     /** The part's name of this run. */
     fun partName(kind: Kind): String = if (kind == Kind.SELFTEST) kind.part else Selection.fromSystem().partName(kind.part)

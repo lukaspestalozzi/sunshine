@@ -139,7 +139,8 @@ class JvmAppProcess(private val device: JvmDevice) : Device.AppProcess {
     override fun screenOn() = toForeground()
 
     override fun log(): List<String> = ShadowLog.getLogs().map {
-        "${it.timeString} ${it.type} ${it.tag}: ${it.msg}${it.throwable?.let { t -> " $t" } ?: ""}"
+        val level = "??VDIWEA".getOrElse(it.type) { '?' }
+        "${it.timeString?.let { t -> "$t " } ?: ""}$level ${it.tag}: ${it.msg}${it.throwable?.let { t -> " $t" } ?: ""}"
     }
 
     /** The scenario ends: the activity and the process end, nothing is kept. */

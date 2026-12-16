@@ -118,9 +118,9 @@ class ScenarioRun(
         deadlineNanos = System.nanoTime() + limitMs * 1_000_000
         val message =
             try {
-                val definition = registry[step.number] ?: throw StepFailed("step ${step.number} has no definition yet")
+                val definition = registry[step.number] ?: throw StepFailed("no definition yet (harness/steps/ of a package of wave 3)")
                 if (definition.emulatorOnly && device.kind == Device.Kind.JVM) {
-                    throw StepFailed("step ${step.number} needs the emulator (STEPS.md 4.8), and the JVM run never runs it")
+                    throw StepFailed("needs the emulator (STEPS.md 4.8), and the JVM run never runs it")
                 }
                 val context = StepContext(this, step)
                 ranSteps.add(step.number)
