@@ -1,4 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The app's library (design D2). The application, the activity, the permissions and the
      identity are declared in :app's manifest (design D3). -->
-<manifest />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application>
+        <!-- ANDROID-3: the download work (work/DownloadWorker) runs as a data-sync foreground job.
+             The type of WorkManager's service is declared next to the code that asks for it, so
+             that this module's lint (SpecifyForegroundServiceType) sees it; :app's manifest
+             declares the same, with the permissions. -->
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
+    </application>
+</manifest>

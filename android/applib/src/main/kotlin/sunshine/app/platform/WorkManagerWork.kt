@@ -47,10 +47,15 @@ class WorkManagerWork(private val context: Context) : BackgroundWork {
             WorkManager.initialize(context, Configuration.Builder().build())
         }
         try {
+            // The platform's own broadcasts (protected): no other app can send them.
+            @Suppress("DEPRECATION")
+            val filter = IntentFilter(Intent.ACTION_DEVICE_STORAGE_LOW)
+            @Suppress("DEPRECATION")
+            filter.addAction(Intent.ACTION_DEVICE_STORAGE_OK)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                context.registerReceiver(storage, storageFilter(), Context.RECEIVER_NOT_EXPORTED)
+                context.registerReceiver(storage, filter, Context.RECEIVER_NOT_EXPORTED)
             } else {
-                context.registerReceiver(storage, storageFilter())
+                context.registerReceiver(storage, filter)
             }
         } catch (_: RuntimeException) {
             // Without the broadcasts the sticky one is read at each question.
