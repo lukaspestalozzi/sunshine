@@ -1,12 +1,14 @@
 package sunshine.harness.ui
 
 import android.content.Context
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -168,7 +170,7 @@ class Fonts(private val run: ScenarioRun) {
 
     /** The overlap of the text's ink on the screen with the same text laid out in [files]. */
     private fun match(node: Node, layout: TextLayoutResult, files: List<Bundled>, shot: Shot): Double {
-        val origin = node.boundsPx.topLeft
+        val origin = textOrigin(node)
         val w = layout.size.width
         val h = layout.size.height
         val box = Pixels(run).onScreen(androidx.compose.ui.geometry.Rect(origin.x, origin.y, origin.x + w, origin.y + h), shot)
@@ -181,7 +183,7 @@ class Fonts(private val run: ScenarioRun) {
                 )
         val actual = coverage(shot, box, ink.background, fg)
         val expected = render(layout, files)
-        // The rendering's pixel (0, 0) lies at the layout's origin, which is the node's top left.
+        // The rendering's pixel (0, 0) lies at the layout's origin.
         val ox = Math.round(origin.x)
         val oy = Math.round(origin.y)
         var best = 0.0
@@ -191,6 +193,20 @@ class Fonts(private val run: ScenarioRun) {
             }
         }
         return best
+    }
+
+    /**
+     * Where [node]'s text layout begins on the screen, in px. The element's box can hold more than
+     * its text, such as a padding set after its test id: the text is laid out at the position of
+     * the element's own layout, inside every modifier of it (Compose's text sits at that layout's
+     * (0, 0)).
+     */
+    private fun textOrigin(node: Node): Offset {
+        val box = node.boundsPx.topLeft
+        return run.device.main.run {
+            val inner = node.sn.layoutInfo.coordinates
+            if (!inner.isAttached) box else box + (inner.positionInRoot() - node.sn.positionInRoot)
+        }
     }
 
     /** The text laid out and drawn again in [files], black on nothing: its alpha per pixel, 0 to 1. */
