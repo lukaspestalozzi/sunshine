@@ -1,0 +1,59 @@
+{
+  "_comment": [
+    "The emulator's profiles (design D6.3), read by emulator.sh and emulator-run.mjs; the one place for the number of shards of the job android-emulator.",
+    "revision: the image's revision (sdkmanager's Revision column), and emulator.revision the emulator's; null until the first CI run prints them (emulator.sh prints each as a notice). A non-null pin that differs from what sdkmanager installs fails emulator.sh.",
+    "deviceTags: the device tags (STEPS.md 2.7) of the profile's scenarios, exactly; a scenario without one runs on default.",
+    "screen: the display in px at its density (dpi); 320 dpi is 2 px a pt, so default is 400 x 850 pt."
+  ],
+  "shards": 10,
+  "scenarioLimitS": 300,
+  "casesLimitS": 900,
+  "emulator": { "revision": null },
+  "profiles": {
+    "default": {
+      "image": "system-images;android-37.0;google_apis;x86_64",
+      "revision": null,
+      "api": 37,
+      "deviceTags": [],
+      "playServices": true,
+      "screen": { "widthPx": 800, "heightPx": 1700, "dpi": 320 },
+      "ramMb": 4096
+    },
+    "android-10": {
+      "image": "system-images;android-29;google_apis;x86_64",
+      "revision": null,
+      "api": 29,
+      "deviceTags": ["@android-10"],
+      "playServices": true,
+      "screen": { "widthPx": 800, "heightPx": 1700, "dpi": 320 },
+      "ramMb": 4096
+    },
+    "android-12": {
+      "image": "system-images;android-31;google_apis;x86_64",
+      "revision": null,
+      "api": 31,
+      "deviceTags": ["@android-12"],
+      "playServices": true,
+      "screen": { "widthPx": 800, "heightPx": 1700, "dpi": 320 },
+      "ramMb": 4096
+    },
+    "android-13": {
+      "image": "system-images;android-33;google_apis;x86_64",
+      "revision": null,
+      "api": 33,
+      "deviceTags": ["@android-13"],
+      "playServices": true,
+      "screen": { "widthPx": 800, "heightPx": 1700, "dpi": 320 },
+      "ramMb": 4096
+    },
+    "no-play": {
+      "image": "system-images;android-37.0;default;x86_64",
+      "revision": null,
+      "api": 37,
+      "deviceTags": ["@no-play-services"],
+      "playServices": false,
+      "screen": { "widthPx": 800, "heightPx": 1700, "dpi": 320 },
+      "ramMb": 4096
+    }
+  }
+}

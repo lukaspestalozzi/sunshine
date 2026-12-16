@@ -44,8 +44,12 @@ class StubActivity : ComponentActivity() {
     }
 }
 
+/**
+ * The stub's screen. Public, because the emulator run hosts it in the app's own activity: the
+ * test APK's activities do not run in the app's process (`EmuAppProcess`, design D6.3).
+ */
 @Composable
-private fun StubScreen(stub: StubApp) {
+fun StubScreen(stub: StubApp) {
     Column(Modifier.fillMaxSize().background(Color.White).verticalScroll(rememberScrollState())) {
         for (id in stub.ids) {
             val e = stub.elements[id] ?: continue

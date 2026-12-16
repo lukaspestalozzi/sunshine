@@ -13,8 +13,9 @@
 # - A full job (the scenario suites in shards, the timing tests in their own serial job) runs
 #   only for pull requests and `main` (DX-4): add
 #     if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-# - A targeted run (DX-2) is a `workflow_dispatch` of this workflow: only `web-targeted` runs.
-#   Its inputs reach a script through the environment, never inside the script's text.
+# - A targeted run (DX-2) is a `workflow_dispatch` of this workflow: only `web-targeted` runs,
+#   and `android-targeted` with the input `platform` set to android. Its inputs reach a script
+#   through the environment, never inside the script's text.
 # - A job that compares a pull request with its base branch (`lock`, `review-list`) runs only
 #   for pull requests, checks out the whole history and takes the base from `github.base_ref`
 #   through the environment, never inside the script's text.
@@ -45,6 +46,20 @@ on:
           run whose report parts name the failures (the number in the run's address)
         type: string
         required: true
+      platform:
+        description: >-
+          The platform whose runners run it: web (the job web-targeted) or android (the job
+          android-targeted, as well)
+        type: choice
+        options: [web, android]
+        default: web
+      profile:
+        description: >-
+          Android only: the emulator's profile of android/scripts/emulator-images.json on which the
+          scenarios run (a scenario of another profile is named with its profile in the log)
+        type: choice
+        options: [default, android-10, android-12, android-13, no-play]
+        default: default
 
 permissions:
   contents: read
@@ -471,6 +486,508 @@ jobs:
           merge-multiple: true
       - name: Every JVM scenario ran once and passed
         run: node android/scripts/verify-jvm-report.mjs android/reports/jvm-shard-1.json android/reports/jvm-shard-2.json
+
+  # The Android test report's runs on the emulator (design D6.3, D7, docs/test-report.md 6.5), for
+  # pull requests and `main` (DX-4). The plan reads android/scripts/emulator-images.json, the one
+  # place for the number of shards, and fails when a scenario would run in no job or in two.
+  android-emulator-plan:
+    name: "Android: plan of the emulator's jobs"
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      count: ${{ steps.plan.outputs.count }}
+      shards: ${{ steps.plan.outputs.shards }}
+      devices-part: ${{ steps.plan.outputs.devices-part }}
+      device-profiles: ${{ steps.plan.outputs.device-profiles }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up the pinned tools
+        uses: ./.github/actions/setup-tools
+      - name: Plan the shards and the profiles
+        id: plan
+        run: node android/scripts/emulator-run.mjs --plan >> "$GITHUB_OUTPUT"
+
+  # The scenarios of the profile `default` in shards (D7: at most 15 min each), every scenario in
+  # an instrumentation of its own on the APKs of `android-build`; shard 1 runs the self-test of
+  # the harness on the emulator first. Each shard uploads its part, and for a failure the
+  # artifacts (screenshot, tree, request log, the app's log, logcat, the instrumentation's output)
+  # and the emulator's log, also when scenarios fail (DX-5). KVM comes from a udev rule; the
+  # system image is cached by its pinned revision.
+  android-emulator:
+    name: "Android: emulator, shard ${{ matrix.shard }} of ${{ needs.android-emulator-plan.outputs.count }}"
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    needs: [android-build, android-emulator-plan]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.android-emulator-plan.outputs.shards) }}
+    env:
+      SHARD: ${{ matrix.shard }}
+      SHARDS: ${{ needs.android-emulator-plan.outputs.count }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up the pinned tools
+        uses: ./.github/actions/setup-tools
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Download the APKs of android-build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: sunshine-android-*
+          path: apk
+          merge-multiple: true
+      - name: Put the APKs where the run takes them
+        run: |
+          set -- apk/sunshine-android-*.apk
+          test "$#" -eq 1 && test -f "$1" && test -f apk/app-release-androidTest.apk
+          mkdir -p android/app/build/outputs/apk/release android/app/build/outputs/apk/androidTest/release
+          cp "$1" android/app/build/outputs/apk/release/app-release.apk
+          cp apk/app-release-androidTest.apk android/app/build/outputs/apk/androidTest/release/
+      - name: Give the runner KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Name the cache of the system image
+        id: image
+        run: bash android/scripts/emulator.sh cache default >> "$GITHUB_OUTPUT"
+      - name: Restore the system image
+        id: restore
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.image.outputs.path }}
+          key: ${{ steps.image.outputs.key }}
+      - name: Install the system image and make the AVD (prints the revisions to pin)
+        run: bash android/scripts/emulator.sh prepare default
+      - name: Keep the system image
+        if: steps.restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.image.outputs.path }}
+          key: ${{ steps.image.outputs.key }}
+      - name: Start the emulator
+        id: emulator
+        run: bash android/scripts/emulator.sh default
+      - name: Run the self-test of the harness on the emulator
+        if: matrix.shard == 1
+        run: node android/scripts/emulator-run.mjs --selftest
+      - name: Run the scenarios of the shard
+        if: ${{ !cancelled() && steps.emulator.outcome == 'success' }}
+        run: node android/scripts/emulator-run.mjs --shard "$SHARD/$SHARDS"
+      - name: Stop the emulator
+        if: always()
+        run: bash android/scripts/emulator.sh stop
+      - name: Upload the report part
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-report-part-shard-${{ matrix.shard }}
+          path: android/reports/shard-${{ matrix.shard }}.json
+          if-no-files-found: ignore
+      - name: Upload the artifacts of failed scenarios and the logs (DX-5)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-emulator-shard-${{ matrix.shard }}
+          path: |
+            android/reports/artifacts/
+            android/reports/emulator/
+            android/reports/emulator-selftest.json
+          if-no-files-found: ignore
+
+  # The scenarios of the other profiles (D6.3: Android 10, 12 and 13, no Google Play services),
+  # one emulator after another, into one part named after the shards (`shard-<count + 1>`).
+  android-devices:
+    name: "Android: the other profiles (part ${{ needs.android-emulator-plan.outputs.devices-part }})"
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    needs: [android-build, android-emulator-plan]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      PART: ${{ needs.android-emulator-plan.outputs.devices-part }}
+      PROFILES: ${{ needs.android-emulator-plan.outputs.device-profiles }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up the pinned tools
+        uses: ./.github/actions/setup-tools
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Download the APKs of android-build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: sunshine-android-*
+          path: apk
+          merge-multiple: true
+      - name: Put the APKs where the run takes them
+        run: |
+          set -- apk/sunshine-android-*.apk
+          test "$#" -eq 1 && test -f "$1" && test -f apk/app-release-androidTest.apk
+          mkdir -p android/app/build/outputs/apk/release android/app/build/outputs/apk/androidTest/release
+          cp "$1" android/app/build/outputs/apk/release/app-release.apk
+          cp apk/app-release-androidTest.apk android/app/build/outputs/apk/androidTest/release/
+      - name: Give the runner KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Name the cache of the system images
+        id: image
+        # The profiles are words without spaces (emulator-images.json): one argument each.
+        run: |
+          read -ra profiles <<< "$PROFILES"
+          bash android/scripts/emulator.sh cache "${profiles[@]}" >> "$GITHUB_OUTPUT"
+      - name: Restore the system images
+        id: restore
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.image.outputs.path }}
+          key: ${{ steps.image.outputs.key }}
+      - name: Install the system images (prints the revisions to pin)
+        run: |
+          read -ra profiles <<< "$PROFILES"
+          for profile in "${profiles[@]}"; do bash android/scripts/emulator.sh prepare "$profile"; done
+      - name: Keep the system images
+        if: steps.restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.image.outputs.path }}
+          key: ${{ steps.image.outputs.key }}
+      - name: Run the scenarios of each profile on its emulator
+        run: |
+          read -ra profiles <<< "$PROFILES"
+          code=0
+          for profile in "${profiles[@]}"; do
+            echo "::group::$profile"
+            if bash android/scripts/emulator.sh "$profile"; then
+              node android/scripts/emulator-run.mjs --profile "$profile" --part "$PART" --append || code=1
+            else
+              echo "::error::the emulator of the profile $profile did not start: its scenarios are missing from the part $PART"
+              code=1
+            fi
+            bash android/scripts/emulator.sh stop
+            echo "::endgroup::"
+          done
+          exit "$code"
+      - name: Stop the emulator
+        if: always()
+        run: bash android/scripts/emulator.sh stop
+      - name: Upload the report part
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-report-part-${{ env.PART }}
+          path: android/reports/${{ env.PART }}.json
+          if-no-files-found: ignore
+      - name: Upload the artifacts of failed scenarios and the logs (DX-5)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-emulator-devices
+          path: |
+            android/reports/artifacts/
+            android/reports/emulator/
+          if-no-files-found: ignore
+
+  # The cases on the emulator (design D6.1): the same case runner on ART with the platform's own
+  # WebP decoder. Its part `device-cases` is checked complete with `--only cases`; it is a check
+  # of CI, not a part of the platform's report, which takes the cases of `android-cases`.
+  android-device-cases:
+    name: "Android: cases on the emulator"
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    needs: [android-build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up the pinned tools
+        uses: ./.github/actions/setup-tools
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Download the APKs of android-build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: sunshine-android-*
+          path: apk
+          merge-multiple: true
+      - name: Put the APKs where the run takes them
+        run: |
+          set -- apk/sunshine-android-*.apk
+          test "$#" -eq 1 && test -f "$1" && test -f apk/app-release-androidTest.apk
+          mkdir -p android/app/build/outputs/apk/release android/app/build/outputs/apk/androidTest/release
+          cp "$1" android/app/build/outputs/apk/release/app-release.apk
+          cp apk/app-release-androidTest.apk android/app/build/outputs/apk/androidTest/release/
+      - name: Give the runner KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Name the cache of the system image
+        id: image
+        run: bash android/scripts/emulator.sh cache default >> "$GITHUB_OUTPUT"
+      - name: Restore the system image
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.image.outputs.path }}
+          key: ${{ steps.image.outputs.key }}
+      - name: Start the emulator
+        run: bash android/scripts/emulator.sh default
+      - name: Run the cases on the emulator
+        run: node android/scripts/emulator-run.mjs --cases
+      - name: The part of the cases on the emulator is complete (QA-3)
+        if: ${{ !cancelled() }}
+        run: node tools/checks/report-check.mjs --platform android --report android/reports/device-cases.json --only cases
+      - name: Stop the emulator
+        if: always()
+        run: bash android/scripts/emulator.sh stop
+      - name: Upload the part and the logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-device-cases
+          path: |
+            android/reports/device-cases.json
+            android/reports/emulator/
+          if-no-files-found: ignore
+
+  # The timing scenarios on the emulator (BUDGET-2, D6.3), one after another in a job of their own,
+  # one such job at a time.
+  android-timing:
+    name: "Android: timing on the emulator (BUDGET-2)"
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    needs: [android-build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: android-timing-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up the pinned tools
+        uses: ./.github/actions/setup-tools
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Download the APKs of android-build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: sunshine-android-*
+          path: apk
+          merge-multiple: true
+      - name: Put the APKs where the run takes them
+        run: |
+          set -- apk/sunshine-android-*.apk
+          test "$#" -eq 1 && test -f "$1" && test -f apk/app-release-androidTest.apk
+          mkdir -p android/app/build/outputs/apk/release android/app/build/outputs/apk/androidTest/release
+          cp "$1" android/app/build/outputs/apk/release/app-release.apk
+          cp apk/app-release-androidTest.apk android/app/build/outputs/apk/androidTest/release/
+      - name: Give the runner KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Name the cache of the system image
+        id: image
+        run: bash android/scripts/emulator.sh cache default >> "$GITHUB_OUTPUT"
+      - name: Restore the system image
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.image.outputs.path }}
+          key: ${{ steps.image.outputs.key }}
+      - name: Start the emulator
+        run: bash android/scripts/emulator.sh default
+      - name: Run the timing scenarios
+        run: node android/scripts/emulator-run.mjs --timing
+      - name: Stop the emulator
+        if: always()
+        run: bash android/scripts/emulator.sh stop
+      - name: Upload the report part
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-report-part-timing
+          path: android/reports/timing.json
+          if-no-files-found: ignore
+      - name: Upload the artifacts of failed scenarios and the logs (DX-5)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-emulator-timing
+          path: |
+            android/reports/artifacts/
+            android/reports/emulator/
+          if-no-files-found: ignore
+
+  # QA-3, as docs/test-report.md 6.3 writes it: the cases of `android-cases` (JVM), the emulator's
+  # shards, its other profiles and its timing scenarios, merged and checked: the Android test
+  # report (STEPS.md 4.8, docs/test-report.md 6.5). It runs also when a job before it failed, so
+  # that a missing part shows as missing scenarios.
+  report-android:
+    name: Android test report (QA-3)
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
+    needs: [android-cases, android-emulator, android-devices, android-timing]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up the pinned tools
+        uses: ./.github/actions/setup-tools
+      - name: Download the report parts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: android-report-part-*
+          path: parts
+          merge-multiple: true
+      - name: Merge the parts
+        run: node tools/checks/merge-reports.mjs --out android-test-report.json parts/*.json
+      - name: The report is complete (QA-3)
+        id: report
+        run: |
+          code=0
+          node tools/checks/report-check.mjs --platform android --report android-test-report.json \
+            --summary "$GITHUB_STEP_SUMMARY" || code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          [ "$code" -eq 0 ] || [ "$code" -eq 3 ]
+      - name: Every test passed (QA-2)
+        run: test "${{ steps.report.outputs.code }}" -eq 0
+      - name: Upload the test report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-test-report
+          path: android-test-report.json
+          if-no-files-found: ignore
+
+  # DX-2 for Android: a targeted run, started by hand with the input `platform` set to android
+  # (`gh workflow run ci.yml --ref <branch> -f platform=android -f select=rule -f value=MAP-1
+  # [-f profile=android-10]`). Scenarios run on the emulator of the profile (`default` unless
+  # named; a scenario of another profile is named with its profile in the log), with the APKs built
+  # here; a case runs on the JVM, as the report's cases do (`run.mjs cases`). The failures of an
+  # earlier run come from its parts. The inputs reach the commands through the environment, never
+  # inside the script's text. Its part is not complete and is not checked (docs/test-report.md 6);
+  # it is uploaded, with the artifacts of failed scenarios (DX-5), also when a test fails.
+  android-targeted:
+    name: "Android: targeted run (DX-2)"
+    if: github.event_name == 'workflow_dispatch' && inputs.platform == 'android'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      # To download the report parts of another run (failed-scenarios, failed-cases).
+      actions: read
+    env:
+      SELECT: ${{ inputs.select }}
+      VALUE: ${{ inputs.value }}
+      PROFILE: ${{ inputs.profile }}
+      SCENARIOS: ${{ inputs.select != 'case' && inputs.select != 'failed-cases' }}
+    steps:
+      - name: Check the inputs
+        run: |
+          case "$SELECT" in
+            rule | name | capability | case)
+              if [ -z "$VALUE" ]; then echo "The input value is empty: it names what to run." >&2; exit 2; fi ;;
+            failed-scenarios | failed-cases)
+              if ! [[ "$VALUE" =~ ^[1-9][0-9]*$ ]]; then echo "The input value must be the id of a run of this workflow." >&2; exit 2; fi ;;
+            *)
+              echo "The input select must be one of: rule, name, capability, case, failed-scenarios, failed-cases." >&2
+              exit 2 ;;
+          esac
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up the pinned tools
+        uses: ./.github/actions/setup-tools
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Set up Gradle and its cache
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: true
+      - name: Check the toolchain and fetch the pinned dependencies
+        run: node android/scripts/run.mjs setup
+      - name: Download the report parts of the run named
+        if: startsWith(inputs.select, 'failed-')
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: android-report-part-*
+          path: android/reports
+          merge-multiple: true
+          run-id: ${{ inputs.value }}
+          github-token: ${{ github.token }}
+      - name: Build both APKs
+        if: env.SCENARIOS == 'true'
+        run: node android/scripts/run.mjs build
+      - name: Give the runner KVM
+        if: env.SCENARIOS == 'true'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Name the cache of the system image
+        if: env.SCENARIOS == 'true'
+        id: image
+        run: bash android/scripts/emulator.sh cache "$PROFILE" >> "$GITHUB_OUTPUT"
+      - name: Restore the system image
+        if: env.SCENARIOS == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.image.outputs.path }}
+          key: ${{ steps.image.outputs.key }}
+      - name: Start the emulator of the profile
+        if: env.SCENARIOS == 'true'
+        run: bash android/scripts/emulator.sh "$PROFILE"
+      - name: Run what the inputs name
+        run: |
+          case "$SELECT" in
+            rule | name | capability) node android/scripts/emulator-run.mjs --profile "$PROFILE" "--$SELECT" "$VALUE" ;;
+            case) node android/scripts/run.mjs cases --case "$VALUE" ;;
+            failed-scenarios)
+              # The part of an earlier targeted run is read under another name, so that the part
+              # uploaded below is always this run's own.
+              if [ -f android/reports/targeted.json ]; then mv android/reports/targeted.json android/reports/earlier-targeted.json; fi
+              node android/scripts/emulator-run.mjs --profile "$PROFILE" --failed ;;
+            failed-cases) node android/scripts/run.mjs cases --failed ;;
+          esac
+      - name: Stop the emulator
+        if: always() && env.SCENARIOS == 'true'
+        run: bash android/scripts/emulator.sh stop
+      - name: Upload the report part
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-report-part-targeted
+          path: android/reports/${{ env.SCENARIOS == 'true' && 'targeted.json' || 'cases.json' }}
+          if-no-files-found: ignore
+      - name: Upload the artifacts of failed scenarios and the logs (DX-5)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-targeted-artifacts
+          path: |
+            android/reports/artifacts/
+            android/reports/emulator/
+          if-no-files-found: ignore
 
   # DX-2: a targeted run, started by hand (`workflow_dispatch` above); the only job of such a run.
   # It runs the website's runners with the options that web/README.md gives for a local run: the

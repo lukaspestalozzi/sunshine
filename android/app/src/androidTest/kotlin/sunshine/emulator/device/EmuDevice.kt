@@ -1,0 +1,222 @@
+package sunshine.emulator.device
+
+import android.app.Instrumentation
+import android.os.Handler
+import android.os.Looper
+import androidx.test.platform.app.InstrumentationRegistry
+import java.util.TimeZone
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
+import sunshine.harness.device.Device
+import sunshine.harness.run.AppEnded
+import sunshine.harness.run.StepFailed
+import sunshine.harness.world.World
+
+/**
+ * The device of the emulator run (design D5.2, D6.2, D6.3): the platform itself, driven and read
+ * from inside the app's process, where the instrumentation runs the harness. One scenario, one
+ * process: `emulator-run.mjs` starts an instrumentation per scenario after `pm clear`.
+ *
+ * Package 33 writes the base: the main thread, the app's process and activity ([EmuAppProcess],
+ * D9 gap 1), the screen ([EmuScreen]) and the shell ([EmuShell]). The other parts are package 32's
+ * (their members throw "comes with package 32" until then), except the connectivity that a launch
+ * needs ([EmuRadio.connectivity], D9 gap 2).
+ *
+ * The harness runs on the instrumentation's thread, not on the main thread, which runs by itself
+ * ([EmuMainThread]). An exception of the app's code on the main thread would end the main thread's
+ * loop and leave every later wait of the harness hanging; [MainRescue] keeps the loop running and
+ * hands the exception to the scenario's run, which fails the step as the app's end (STEPS.md
+ * 4.7). The process is ended by the host after the instrumentation, as after every scenario.
+ */
+class EmuDevice : Device {
+    override val kind = Device.Kind.EMULATOR
+
+    val instrumentation: Instrumentation = InstrumentationRegistry.getInstrumentation()
+
+    /** Shell commands as the shell user (`UiAutomation`). */
+    val shell = EmuShell()
+
+    override val main = EmuMainThread()
+    override val process = EmuAppProcess(this)
+    override val screen = EmuScreen(this)
+    override val window = EmuWindow(this)
+    override val radio = EmuRadio(this)
+    override val positions = EmuPositions(this)
+    override val jobs = EmuJobs(this)
+    override val notices = EmuNotices(this)
+    override val installed = EmuInstalled(this)
+    override val opened = EmuOpened(this)
+    override val files = EmuFiles(this)
+
+    /** The scenario's world, from [start] to [finish]. */
+    var world: World? = null
+        private set
+
+    private var zoneBefore: TimeZone? = null
+
+    init {
+        MainRescue.install()
+    }
+
+    override fun start(world: World) {
+        this.world = world
+        // The process's zone (STEPS.md 4.1), as on the JVM: nothing of the app reads it directly
+        // (it reads S's zone); set so that the platform's own formats agree. The device's own zone
+        // is the emulator's (emulator.sh starts it in Europe/Zurich); step 2 changes it (EmuWindow).
+        zoneBefore = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone(world.clock.deviceZone))
+        process.start()
+    }
+
+    override fun finish() {
+        try {
+            process.end()
+        } finally {
+            zoneBefore?.let { TimeZone.setDefault(it) }
+            world = null
+        }
+    }
+
+    /**
+     * Runs [block], a call that waits for the platform (an activity's lifecycle), on a thread of
+     * its own and waits for it at most [limitMs]. When the app's code throws on the main thread
+     * meanwhile, the platform's wait would never end: the app has ended (STEPS.md 4.7), and this
+     * throws [AppEnded] with the app's exception at once. A call that fails or does not end in time
+     * fails the step and names [what].
+     */
+    fun <T> watch(what: String, limitMs: Long = WATCH_MS, block: () -> T): T {
+        val crashesBefore = MainRescue.count()
+        val result = CompletableFuture<T>()
+        Thread({
+            try {
+                result.complete(block())
+            } catch (e: Throwable) {
+                result.completeExceptionally(e)
+            }
+        }, "EmuDevice: $what").apply { isDaemon = true }.start()
+        val deadline = System.nanoTime() + limitMs * 1_000_000
+        while (true) {
+            MainRescue.since(crashesBefore)?.let { throw AppEnded("main", it) }
+            try {
+                return result.get(POLL_MS, TimeUnit.MILLISECONDS)
+            } catch (e: TimeoutException) {
+                if (System.nanoTime() - deadline > 0) throw StepFailed("$what did not end within ${limitMs / 1000} s of real time")
+            } catch (e: ExecutionException) {
+                val cause = e.cause ?: e
+                MainRescue.since(crashesBefore)?.let { throw AppEnded("main", it) }
+                if (cause is AppEnded || cause is StepFailed) throw cause
+                throw StepFailed("$what failed: $cause")
+            }
+        }
+    }
+
+    companion object {
+        /** The longest wait for a lifecycle move: ActivityScenario's own is 45 s. */
+        const val WATCH_MS = 60_000L
+
+        private const val POLL_MS = 20L
+    }
+}
+
+/**
+ * The main thread on the emulator (design D5.3): it runs by itself, and the harness posts to it.
+ * T, the toolkit's clock, is Compose's test clock as on the JVM; the platform's own clock is real
+ * time, so [pass] does nothing.
+ */
+class EmuMainThread : Device.MainThread {
+    private val looper: Looper = Looper.getMainLooper()
+    private val handler = Handler(looper)
+
+    override fun <T> run(block: () -> T): T {
+        if (Looper.myLooper() == looper) return block()
+        val result = CompletableFuture<T>()
+        handler.post {
+            try {
+                result.complete(block())
+            } catch (e: Throwable) {
+                result.completeExceptionally(e)
+            }
+        }
+        try {
+            return result.get(RUN_MS, TimeUnit.MILLISECONDS)
+        } catch (e: ExecutionException) {
+            throw e.cause ?: e
+        } catch (e: TimeoutException) {
+            throw StepFailed(
+                "the main thread did not run the harness's call within ${RUN_MS / 1000} s of real time: the app blocks it (as for an ANR)"
+            )
+        }
+    }
+
+    /** Waits, at most [DRAIN_MS], until the main looper holds no message that is due; the wait for idle calls it again. */
+    override fun drain() {
+        if (Looper.myLooper() == looper) return
+        val until = System.nanoTime() + DRAIN_MS * 1_000_000
+        while (!idle() && System.nanoTime() - until < 0) Thread.sleep(1)
+    }
+
+    override fun idle(): Boolean = looper.queue.isIdle
+
+    override fun pass(ms: Long) = Unit
+
+    companion object {
+        /** The longest a call on the main thread may wait (the longest step limit, STEPS.md 5.5). */
+        const val RUN_MS = 300_000L
+
+        const val DRAIN_MS = 2_000L
+    }
+}
+
+/**
+ * Keeps the main thread's loop running after an exception of the app's code (see [EmuDevice]): a
+ * message posted once per process runs the looper inside a `try`, and runs it again after each
+ * exception. The exception goes to the thread's default handler, which during a scenario is the
+ * scenario run's (it fails the step as the app's end) and otherwise the runner's (the process
+ * ends, as without the rescue). A platform's wrapper (`RuntimeException("Unable to start activity
+ * …")`) is unwrapped, so that the failure names the app's own exception.
+ */
+object MainRescue {
+    private val installed = AtomicBoolean(false)
+    private val crashes = AtomicLong(0)
+
+    @Volatile private var last: Throwable? = null
+
+    /** Posts the rescuing loop, once per process. */
+    fun install() {
+        if (!installed.compareAndSet(false, true)) return
+        Handler(Looper.getMainLooper()).post {
+            while (true) {
+                try {
+                    Looper.loop()
+                    return@post
+                } catch (e: Throwable) {
+                    caught(unwrap(e))
+                }
+            }
+        }
+    }
+
+    /** How many exceptions the main thread has thrown so far. */
+    fun count(): Long = crashes.get()
+
+    /** The last exception, when the main thread has thrown one since the count [before]. */
+    fun since(before: Long): Throwable? = if (crashes.get() > before) last else null
+
+    private fun caught(e: Throwable) {
+        last = e
+        crashes.incrementAndGet()
+        val thread = Looper.getMainLooper().thread
+        Thread.getDefaultUncaughtExceptionHandler()?.uncaughtException(thread, e)
+    }
+
+    /** The app's exception inside the platform's `RuntimeException("Unable to … activity …", cause)`. */
+    fun unwrap(e: Throwable): Throwable {
+        var t = e
+        while (t.javaClass == RuntimeException::class.java && t.message?.startsWith("Unable to ") == true && t.cause != null) t = t.cause!!
+        return t
+    }
+}

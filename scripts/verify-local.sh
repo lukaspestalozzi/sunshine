@@ -45,6 +45,20 @@
 #                                               android/README.md for its duration
 #   - node android/scripts/verify-jvm-report.mjs - every JVM scenario ran once and passed (CI job
 #                                               `android-jvm-report`)
+#   and, where this machine has KVM (/dev/kvm readable and writable), the emulator's steps, which
+#   make the Android test report (design D6.3, D7); without KVM the script says so in a [NOTE]
+#   and does not fail on it: `[NOTE] no KVM: the emulator run, which is the Android test report,
+#   runs in CI only`:
+#   - android/scripts/emulator.sh default     - the emulator of the profile `default`
+#   - node android/scripts/emulator-run.mjs --selftest - the harness's self-test on it (CI job
+#                                               `android-emulator`, shard 1)
+#   - node android/scripts/emulator-run.mjs --shard 1/1 - its scenarios as one part `shard-1`
+#                                               (CI job `android-emulator`, in shards)
+#   - the other profiles one after another, into the part `shard-2` (CI job `android-devices`)
+#   - node android/scripts/emulator-run.mjs --cases and its report check (CI job `android-device-cases`)
+#   - node android/scripts/emulator-run.mjs --timing - the timing scenarios (CI job `android-timing`)
+#   - node tools/checks/merge-reports.mjs and report-check.mjs - the Android test report (CI job
+#                                               `report-android`)
 #   - node tools/checks/lock.mjs --base       - the lock of QA-5 (CI job `lock`)
 #   - node tools/checks/trust.mjs --changed   - the listing of QA-8 (CI job `review-list`)
 #
@@ -66,8 +80,8 @@
 # from node_modules/.bin; its version must be the one pnpm-lock.yaml records, which is what CI
 # installs. The website's tools are installed by step 8 from web/pnpm-lock.yaml. The Android steps
 # need JDK 21 and the Android SDK (ANDROID_HOME, else /opt/android-sdk); step 15 checks both and
-# installs the SDK platform when it is missing (android/README.md). The emulator run, which is the
-# Android test report, needs KVM and comes with a later package of the change android-app.
+# installs the SDK platform when it is missing (android/README.md). The emulator's steps need KVM
+# and the SDK's emulator, which android/scripts/emulator.sh installs (android/README.md).
 #
 # Adding a step: one line in STEPS below (and in QUICK_STEPS if it belongs to the quick check),
 # or in PR_STEPS for a job that CI runs for pull requests only, in the same commit as its CI job.
@@ -114,6 +128,29 @@ STEPS=(
     "node android/scripts/run.mjs cases"
     "node tools/checks/report-check.mjs --platform android --report android/reports/cases.json --only cases"
 )
+# The emulator's steps (design D6.3, D7), in the order of CI's jobs android-emulator,
+# android-devices, android-device-cases, android-timing and report-android, where this machine has
+# KVM. One emulator at a time: the profile `default` runs all its scenarios as the one shard
+# `shard-1`, the other profiles (`emulator-run.mjs --plan`) write `shard-2`.
+KVM_DEVICE="${KVM_DEVICE:-/dev/kvm}"
+EMULATOR_STEPS=()
+NO_KVM=0
+if [ -r "$KVM_DEVICE" ] && [ -w "$KVM_DEVICE" ]; then
+    EMULATOR_STEPS=(
+        "bash android/scripts/emulator.sh stop && bash android/scripts/emulator.sh default"
+        "node android/scripts/emulator-run.mjs --selftest"
+        "rm -f android/reports/shard-*.json; node android/scripts/emulator-run.mjs --shard 1/1 --compiled"
+        'code=0; for p in $(node android/scripts/emulator-run.mjs --plan --compiled | sed -n "s/^device-profiles=//p"); do bash android/scripts/emulator.sh stop; if bash android/scripts/emulator.sh "$p"; then node android/scripts/emulator-run.mjs --compiled --profile "$p" --part shard-2 --append || code=1; else code=1; fi; done; bash android/scripts/emulator.sh stop; exit "$code"'
+        "bash android/scripts/emulator.sh default && node android/scripts/emulator-run.mjs --cases"
+        "node tools/checks/report-check.mjs --platform android --report android/reports/device-cases.json --only cases"
+        "node android/scripts/emulator-run.mjs --timing --compiled"
+        "bash android/scripts/emulator.sh stop"
+        "node tools/checks/merge-reports.mjs --out android/reports/android-test-report.json android/reports/cases.json android/reports/shard-1.json android/reports/shard-2.json android/reports/timing.json"
+        "node tools/checks/report-check.mjs --platform android --report android/reports/android-test-report.json"
+    )
+else
+    NO_KVM=1
+fi
 # The steps of the jobs that CI runs for a pull request only: the scenario suites, the report,
 # and the two jobs that need the pull request's base. They run when BASE_REF names that base.
 # The listing goes to the job summary on CI; here only its exit code counts.
@@ -127,6 +164,7 @@ PR_STEPS=(
     "node android/scripts/run.mjs selftest"
     "rm -f android/reports/jvm.json android/reports/jvm-shard-*.json; node android/scripts/run.mjs scenarios"
     "node android/scripts/verify-jvm-report.mjs"
+    ${EMULATOR_STEPS[@]+"${EMULATOR_STEPS[@]}"}
     'node tools/checks/lock.mjs --base "$BASE_REF"'
     'node tools/checks/trust.mjs --changed --base "$BASE_REF" > /dev/null'
 )
@@ -226,6 +264,9 @@ for i in "${!STEPS[@]}"; do
 done
 
 echo
+if [ "$NO_KVM" -eq 1 ] && [ "${1:-}" != "--quick" ]; then
+    echo "${YELLOW}[NOTE]${NC} no KVM: the emulator run, which is the Android test report, runs in CI only"
+fi
 if [ "$failed" -gt 0 ]; then
     echo "${RED}[FAIL]${NC} $failed of ${#STEPS[@]} steps failed"
     exit 1
