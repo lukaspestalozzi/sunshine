@@ -14,6 +14,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
@@ -221,7 +222,8 @@ object StubElements {
         val state = rememberTextFieldState(initial)
         val focus = remember { FocusRequester() }
         val controller = LocalSoftwareKeyboardController.current
-        BasicTextField(state, m.focusRequester(focus))
+        // A focused field shows the keyboard only when the stage says so (as Compose would on focus).
+        BasicTextField(state, m.focusRequester(focus), keyboardOptions = KeyboardOptions(showKeyboardOnFocus = keyboard))
         LaunchedEffect(Unit) {
             if (focused) focus.requestFocus()
             if (keyboard) controller?.show()

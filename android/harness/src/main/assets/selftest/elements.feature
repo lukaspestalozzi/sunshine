@@ -321,6 +321,17 @@ Feature: selftest-elements
     Given the app is launched
     Then the on-screen keyboard is shown
 
+  @android @stage-elements-keyboard
+  Scenario: Step 119 reads that the keyboard is shown
+    Given the app is launched
+    Then the on-screen keyboard is shown
+
+  # fails with: the on-screen keyboard is shown, expected it not to be
+  @android @stage-elements-keyboard @fails-at-2
+  Scenario: Step 119 fails when no keyboard is expected but one is shown
+    Given the app is launched
+    Then the on-screen keyboard is not shown
+
   @android @stage-elements-controls
   Scenario: Step 120 lists every control of the screen
     Given the app is launched

@@ -10,8 +10,6 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.state.ToggleableState
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
@@ -28,6 +26,7 @@ import sunshine.harness.run.Target
 import sunshine.harness.run.TextTolerance
 import sunshine.harness.ui.A11y
 import sunshine.harness.ui.Address
+import sunshine.harness.ui.Controls
 import sunshine.harness.ui.Node
 import sunshine.harness.ui.Notes
 import sunshine.harness.ui.Text
@@ -242,7 +241,7 @@ private object ElementsSteps {
 
         // 119 `the on-screen keyboard is( not) shown`.
         r.step(119) {
-            val shown = Keyboard.shown(this)
+            val shown = Controls(run).keyboardShown()
             val not = opt(0)
             if (shown ==
                 not
@@ -763,19 +762,5 @@ private object Pickers {
         val texts = dialog.withDescendants().flatMap { it.ownText() }.map { Node.normalize(it) }
         return texts.firstNotNullOfOrNull { t -> runCatching { YearMonth.parse(t, f) }.getOrNull() }
             ?: c.fail("the date dialog shows no month header (texts: ${texts.joinToString(", ") { "`$it`" }})")
-    }
-}
-
-/**
- * The on-screen keyboard as the platform reports it to the app's window (step 119): the IME's
- * insets of the front activity's window. On the emulator that is the keyboard itself; on the JVM,
- * where Robolectric shows no keyboard, the window's model must report it (`JvmWindow`).
- */
-private object Keyboard {
-    fun shown(c: StepContext): Boolean {
-        val activity = c.device.process.activity ?: return false
-        return c.device.main.run {
-            ViewCompat.getRootWindowInsets(activity.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) ?: false
-        }
     }
 }

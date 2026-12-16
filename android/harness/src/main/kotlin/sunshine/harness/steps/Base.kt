@@ -12,6 +12,7 @@ import sunshine.harness.run.StepContext
 import sunshine.harness.run.Target
 import sunshine.harness.run.TextTolerance
 import sunshine.harness.ui.Node
+import sunshine.harness.world.RequestChecks
 
 /**
  * The base steps (package 02): the clock (1, 3, 4), the launch and the close (51, 52, 54), a tap
@@ -89,7 +90,13 @@ private object BaseSteps {
         // 102 `{target} shows {text}( {text-tolerance})`.
         r.step(102) {
             val node = run.find.one(param<Target>(0))
-            val expected = param<String>(1)
+            // `<version>` and the like stand for their values (STEPS.md 3.2).
+            val written = param<String>(1)
+            val expected = if (RequestChecks.KNOWN_PLACEHOLDERS.any { it in written }) {
+                RequestChecks.substitute(written, RequestChecks.placeholders(device.process.app))
+            } else {
+                written
+            }
             val tolerance = if (has(2)) param<TextTolerance>(2) else null
             val actual = node.visibleText()
             val equal = if (tolerance == null) actual == expected else TextCompare.equalWithin(expected, actual, tolerance)
