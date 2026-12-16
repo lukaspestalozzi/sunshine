@@ -215,6 +215,9 @@ class StubApp(private val world: World, private val context: Context, stageName:
             // Location and storage (package 07): StubDevice.kt.
             StubDevice.act(this, a, p, context) -> Unit
 
+            // The device's window, settings, lifecycle and background work (package 08): StubLifecycle.kt.
+            StubLifecycle.act(this, a, p, context) -> Unit
+
             else -> throw IllegalArgumentException("the stub has no action ${a.keys()}")
         }
     }
