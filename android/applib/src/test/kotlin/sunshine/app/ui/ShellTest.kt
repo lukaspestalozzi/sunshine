@@ -1,5 +1,7 @@
 package sunshine.app.ui
 
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
@@ -21,13 +23,16 @@ import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowNetworkCapabilities
 import sunshine.app.AppGraph
 import sunshine.app.SunshineApplication
 import sunshine.app.data.Region
@@ -71,6 +76,21 @@ class ShellTest {
 
     private val app: SunshineApplication = ApplicationProvider.getApplicationContext()
     private val graph: AppGraph get() = app.graph
+
+    /** The device is online (validated internet access, ANDROID-3) before the graph is built, as at a scenario's start. */
+    @Before
+    fun online() {
+        val manager = app.getSystemService(ConnectivityManager::class.java)
+        val capabilities = ShadowNetworkCapabilities.newInstance()
+        for (c in listOf(
+            NetworkCapabilities.NET_CAPABILITY_INTERNET,
+            NetworkCapabilities.NET_CAPABILITY_VALIDATED,
+            NetworkCapabilities.NET_CAPABILITY_NOT_METERED
+        )) {
+            shadowOf(capabilities).addCapability(c)
+        }
+        shadowOf(manager).setNetworkCapabilities(manager.activeNetwork, capabilities)
+    }
 
     private fun launch(): MainActivity = Robolectric.buildActivity(MainActivity::class.java).setup().get().also { compose.waitForIdle() }
 
