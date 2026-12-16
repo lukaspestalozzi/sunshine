@@ -18,7 +18,7 @@ import sunshine.harness.world.Servers
 import sunshine.harness.world.World
 
 /**
- * The network's steps (package 05; STEPS.md 6.2 and 6.16): the device's network (5 to 7), the
+ * The network's steps (package 05; STEPS.md 6.2 and 6.13): the device's network (5 to 7), the
  * servers' answer rules (8 to 19, kept by [Rules]) and the request checks (163 to 176 and 262),
  * which read the harness's own request log ([RequestChecks]), never what the app says it sent.
  * Checks read the log at idle and never wait (5.2); each failure names what was expected and what
@@ -36,6 +36,13 @@ private object NetworkSteps {
     }
 
     fun register(r: Registry) {
+        // Steps 5 to 7 on the JVM are a model (STEPS.md 4.8): `JvmRadio` sets the default network of
+        // Robolectric's ConnectivityManager (Wi-Fi validated and not metered; mobile data, validated
+        // and metered; Wi-Fi without VALIDATED; none) and sends the callbacks that Android documents
+        // for each change, a registration's first ones included. On the emulator the device's radio
+        // sets the harness's SimulatedConnectivity (design D9 gap 2). The servers see the world's
+        // network either way.
+
         // 5 `the device is/goes online/offline`.
         r.step(5) { network(this, alt(0) == "goes", if (alt(1) == "online") Net.ONLINE else Net.OFFLINE) }
 

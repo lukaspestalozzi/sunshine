@@ -12,7 +12,7 @@ import sunshine.harness.geo.Position
 import sunshine.harness.run.RequestKind
 
 /**
- * The queries of the request checks (STEPS.md 6.16, steps 163 to 176 and 262) over the request
+ * The queries of the request checks (STEPS.md 6.13, steps 163 to 176 and 262) over the request
  * log ([RequestLog]): what the app sent, never what it says it sent (4.2). Each query is pure over
  * the logged requests, so that its unit test holds it apart from the steps. Trust-critical (QA-8).
  */
