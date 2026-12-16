@@ -1,0 +1,11 @@
+{
+  "layout": {
+    "items": [
+      { "id": "map", "x": 0, "y": 0, "w": 400, "h": 850 },
+      { "id": "crosshair", "x": 188, "y": 413, "w": 24, "h": 24, "path": true, "colour": "#14202B" },
+      { "id": "coordinates-label", "x": 16, "y": 40, "w": 150, "h": 32, "fill": "#E1E6EB", "text": "46.68630, 7.88037", "colour": "#14202B", "size": 14 },
+      { "id": "settings-button", "x": 336, "y": 40, "w": 48, "h": 48, "fill": "#E1E6EB", "shape": "circle", "symbol": "settings", "colour": "#14202B", "touch": true },
+      { "id": "sun-panel", "x": 16, "y": 500, "w": 150, "h": 250, "fill": "#E1E6EB", "text": "Sun until 16:42", "colour": "#14202B", "size": 14 }
+    ]
+  }
+}

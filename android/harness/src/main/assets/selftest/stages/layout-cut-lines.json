@@ -1,0 +1,7 @@
+{
+  "layout": {
+    "items": [
+      { "id": "details-sunrise", "x": 16, "y": 100, "w": 80, "h": 60, "text": "Sonnenaufgang morgen um 07:42", "size": 16, "lines": 2 }
+    ]
+  }
+}

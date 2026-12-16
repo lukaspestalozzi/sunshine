@@ -155,6 +155,7 @@ without a device. `run.mjs emulator` passes its options to `emulator-run.mjs`.
 | `harness/src/main/kotlin/sunshine/harness/world/` | The world of STEPS 4: S and the zones (`Clock.kt`), the three servers and their request log, the answer rules, the terrain and its tiles, the seed, and what the steps of later packages store. |
 | `harness/src/main/kotlin/sunshine/harness/device/Device.kt` | The device's parts, which the JVM (`app/src/test/kotlin/sunshine/jvm/device/`) and the emulator implement. |
 | `harness/src/main/kotlin/sunshine/harness/ui/` | Reading the screen: the semantics tree and its visible text (`Tree.kt`), finding and tapping a target (`Find.kt`), and one file per later reading (text, gestures, controls, boxes, pixels, …). |
+| `harness/src/main/resources/sunshine/harness/ui/` | What the screen's readings compare with: the names of Material Symbols Rounded and the outlines of the symbols that the app shows (steps 139, 233), each with its source and licence in its header. |
 | `harness/src/main/kotlin/sunshine/harness/steps/` | The step definitions, one file per package: `<Name>.kt` declares `fun <name>Steps(r: Registry)`, which registers its steps by number; the registry finds the files by name. |
 | `harness/src/main/kotlin/sunshine/harness/report/` | The report writer (QA-3): one part per run, and the artifacts of a failed scenario. |
 | `harness/src/main/kotlin/sunshine/harness/stub/`, `harness/src/main/assets/selftest/` | The self-test's stub (an activity with every test id, driven by a stage in `selftest/stages/`) and its scenarios. |

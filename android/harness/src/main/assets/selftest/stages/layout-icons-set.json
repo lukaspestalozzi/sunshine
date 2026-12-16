@@ -1,0 +1,7 @@
+{
+  "layout": {
+    "items": [
+      { "id": "settings-button", "x": 336, "y": 40, "w": 48, "h": 48, "fill": "#E1E6EB", "shape": "circle", "symbol": "settings", "set": null, "colour": "#14202B", "touch": true }
+    ]
+  }
+}
