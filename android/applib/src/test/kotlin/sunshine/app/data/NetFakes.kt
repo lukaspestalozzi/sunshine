@@ -76,7 +76,11 @@ class FakeClock(var now: Long = START) : Clock {
     }
 }
 
-/** Tasks that run nothing by themselves: posts and work wait in one queue until [runAll]. */
+/**
+ * Tasks that run nothing by themselves: posts and work wait in one queue until [runAll], which the
+ * test's thread (its "main thread") calls. Thread-safe: other threads may queue. [waiting] pauses
+ * the calling thread's token as the app's tasks do.
+ */
 class QueuedTasks : Tasks {
     private val queue = ArrayDeque<() -> Unit>()
     override val busy: Busy = Busy()
@@ -87,22 +91,35 @@ class QueuedTasks : Tasks {
 
     private fun <T> run(work: () -> T, done: (Result<T>) -> Unit): Cancellable {
         var cancelled = false
-        queue.addLast { if (!cancelled) done(runCatching(work)) }
+        add { if (!cancelled) done(runCatching(work)) }
         return Cancellable { cancelled = true }
     }
 
-    override fun <T> waiting(label: String, block: () -> T): T = block()
+    override fun <T> waiting(label: String, block: () -> T): T {
+        val token = busy.current() ?: return block()
+        token.pause(label)
+        try {
+            return block()
+        } finally {
+            token.resume()
+        }
+    }
 
-    override fun post(label: String, action: () -> Unit) {
-        queue.addLast(action)
+    override fun post(label: String, action: () -> Unit) = add(action)
+
+    private fun add(action: () -> Unit) {
+        synchronized(queue) { queue.addLast(action) }
     }
 
     /** Runs everything queued, also what that queues, in order. */
     fun runAll() {
-        while (queue.isNotEmpty()) queue.removeFirst()()
+        while (true) {
+            val next = synchronized(queue) { queue.removeFirstOrNull() } ?: return
+            next()
+        }
     }
 
-    val queued: Int get() = queue.size
+    val queued: Int get() = synchronized(queue) { queue.size }
 }
 
 /** The network as a test drives it: each request waits until the test answers it. */
@@ -164,6 +181,22 @@ class FakeConnectivity(var isOnline: Boolean = true) : ConnectivitySource {
         listeners.toList().forEach { it() }
     }
 }
+
+/**
+ * An elevation tile's body as the tests write it: one byte, the height in m of every pixel; any
+ * other body does not decode (TERR-1).
+ */
+val heightDecoder = TileDecoder { bytes ->
+    if (bytes.size != 1) {
+        null
+    } else {
+        val raw = (32768 + bytes[0]) * 256
+        IntArray(512 * 512) { 0xFF000000.toInt() or raw }
+    }
+}
+
+/** The body of an elevation tile of [heightM] m everywhere, for [heightDecoder]. */
+fun demBody(heightM: Int): ByteArray = byteArrayOf(heightM.toByte())
 
 /** What the app reported of kept tiles' reads (step 248). */
 class ReadsHook : TestHook {

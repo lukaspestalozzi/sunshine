@@ -1,25 +1,364 @@
 package sunshine.app.data
 
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableIntStateOf
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
+import sunshine.app.platform.Busy
+import sunshine.app.platform.Cancellable
 import sunshine.app.platform.Platform
 import sunshine.core.Cancel
 import sunshine.core.TileAnswer
 import sunshine.core.TileKey
 import sunshine.core.TileLoader
+import sunshine.core.decodeDem
+
+/** Where a tile's data came from, for the debug box (CFG-4, step 225; the website's decision 15). */
+enum class TileSource { NETWORK, STORAGE, MEMORY, UNAVAILABLE }
+
+/** The decoded elevation tiles held in memory: their bytes and their number ("Memory: x.x MiB in n elevation tiles"). */
+data class MemoryUse(val bytes: Long, val tiles: Int)
 
 /**
- * The elevation tiles of every calculation (design D4.7): memory, then the [TileStore] (fresh, or
- * any age while offline or after a failure), then the [Scheduler], one request a tile however many
- * computations wait (NETW-3), revalidated as NETW-5 says, retried only as NETW-8 says. It records
- * where each tile came from, for the debug box and step 225. Package 17 writes the body; until then
- * every tile is unavailable.
+ * The elevation tiles of every calculation (design D4.7): memory, then the [TileStore], then the
+ * [Scheduler].
+ *
+ * - **Memory**: decoded tiles and "not published", the least recently used out first beyond
+ *   [MEMORY_LIMIT_BYTES] (BUDGET-6: 128 tiles of 768 KiB, more than the 57 of the widest horizon).
+ * - **Storage**: a kept tile is used while it is fresh, and whatever its age while offline or after
+ *   its request failed (NETW-5, NETW-6). A use marks it as used (REG-7).
+ * - **Network**: an expired kept tile is revalidated with its validators (NETW-5); a 200 replaces
+ *   it, a 304 makes it fresh again, a 404 is kept as "not published". Any other status, a failure,
+ *   or a body that does not decode (TERR-1) is a failure: the kept tile is used, else the tile is
+ *   unavailable. One request a tile however many computations wait (NETW-3); a request that no
+ *   waiting computation needs any more when its turn comes is dropped unsent.
+ * - **Retries** (NETW-8): a tile whose request failed is not requested again until its need
+ *   changes ([forgetFailures], called when the camera rests at another location or area) or the
+ *   network returns, which also counts up [retries] so that the computations that missed tiles
+ *   run again.
+ *
+ * [load] runs on a compute thread, never the main thread: it blocks, parked through
+ * `Tasks.waiting` (not busy), until each key is decided or its [Cancel] says so; the keys left
+ * undecided are missing from its answer. Storage and decoding run on `Tasks.io`, requests on the
+ * main thread. Thread-safe.
  */
 class ElevationStore(
     private val platform: Platform,
     private val scheduler: Scheduler,
     private val tiles: TileStore,
-    private val connectivity: Connectivity
+    private val connectivity: Connectivity,
+    /** The bound of the decoded tiles in memory (BUDGET-6); a test makes it smaller. */
+    private val memoryLimitBytes: Long = MEMORY_LIMIT_BYTES
 ) : TileLoader,
     AppService {
-    /** Blocks the calling compute thread (through `Tasks.waiting`) until each key has its answer. */
-    override fun load(keys: Collection<TileKey>, cancel: Cancel): Map<TileKey, TileAnswer> = keys.associateWith { TileAnswer.Unavailable }
+    private val lock = ReentrantLock()
+    private val changed = lock.newCondition()
+    private val memory = LinkedHashMap<TileKey, TileAnswer>(MEMORY_ENTRIES, LOAD_FACTOR, true)
+    private var memoryBytes = 0L
+    private var memoryTiles = 0
+    private val pending = HashMap<TileKey, Pending>()
+    private val failed = HashSet<TileKey>()
+
+    @Volatile private var online = connectivity.online.value
+
+    @Volatile private var closed = false
+    private val retryCount = mutableIntStateOf(0)
+    private val subscription: Cancellable = connectivity.listen { networkChanged() }
+
+    /** Counts up each time the network returns: tiles that failed or were missing offline may be had now (NETW-8, STATE-2). Main thread. */
+    val retries: State<Int> = retryCount
+
+    /** Blocks the calling compute thread (through `Tasks.waiting`) until each key has its answer, or [cancel] says so. */
+    override fun load(keys: Collection<TileKey>, cancel: Cancel): Map<TileKey, TileAnswer> = load(keys, cancel, DEFAULT_PRIORITY, null)
+
+    /**
+     * A loader for one calculation, whose requests have [priority] within the elevation tiles (higher
+     * first, NETW-4), and which records where each of its tiles came from (the debug box, CFG-4).
+     */
+    fun loader(priority: Int = DEFAULT_PRIORITY): Recording = Recording(priority)
+
+    /** A loader that records the source of each tile it decided. */
+    inner class Recording internal constructor(private val priority: Int) : TileLoader {
+        private val sources = ConcurrentHashMap<TileKey, TileSource>()
+
+        override fun load(keys: Collection<TileKey>, cancel: Cancel): Map<TileKey, TileAnswer> =
+            this@ElevationStore.load(keys, cancel, priority) { key, source -> sources.putIfAbsent(key, source) }
+
+        /** The source of each tile this loader decided, as first decided. */
+        fun sources(): Map<TileKey, TileSource> = HashMap(sources)
+
+        /** How many of [keys] (all it decided when null) came from each source; a key it did not decide counts as [TileSource.MEMORY] where [memoryForOthers]. */
+        fun counts(keys: Collection<TileKey>? = null, memoryForOthers: Boolean = false): Map<TileSource, Int> {
+            val counts = TileSource.entries.associateWithTo(LinkedHashMap()) { 0 }
+            for (key in keys ?: sources.keys) {
+                val source = sources[key] ?: if (memoryForOthers) TileSource.MEMORY else continue
+                counts[source] = counts.getValue(source) + 1
+            }
+            return counts
+        }
+    }
+
+    /** The decoded tiles held in memory now (CFG-4). */
+    fun memory(): MemoryUse = lock.withLock { MemoryUse(memoryBytes, memoryTiles) }
+
+    /** The tile in memory, or null; it does not wait and does not touch storage or the network. */
+    fun inMemory(key: TileKey): TileAnswer? = lock.withLock { memory[key] }
+
+    /** The need changed (the camera rests at another location or area): tiles that failed may be requested again (NETW-8). */
+    fun forgetFailures() {
+        lock.withLock { failed.clear() }
+    }
+
+    override fun close() {
+        closed = true
+        subscription.cancel()
+        lock.withLock {
+            for (p in pending.values) release(p, TileAnswer.Unavailable, TileSource.UNAVAILABLE)
+            pending.clear()
+            memory.clear()
+            memoryBytes = 0
+            memoryTiles = 0
+            changed.signalAll()
+        }
+    }
+
+    // --- loading -----------------------------------------------------------------------------------------------
+
+    /** A tile being decided: by storage on `Tasks.io`, then perhaps by a request. Under [lock]. */
+    private class Pending(val key: TileKey, val priority: Int) {
+        val waiters = ArrayList<Waiter>()
+        var answer: TileAnswer? = null
+        var source: TileSource? = null
+    }
+
+    /** A calculation that waits; its token is resumed by whoever releases it (`Busy`). Under [lock]. */
+    private class Waiter(val cancel: Cancel, val token: Busy.Token?) {
+        var paused = false
+    }
+
+    private fun load(keys: Collection<TileKey>, cancel: Cancel, priority: Int, record: ((TileKey, TileSource) -> Unit)?): Map<TileKey, TileAnswer> {
+        val answers = LinkedHashMap<TileKey, TileAnswer>()
+        if (closed) {
+            for (key in keys) {
+                answers[key] = TileAnswer.Unavailable
+                record?.invoke(key, TileSource.UNAVAILABLE)
+            }
+            return answers
+        }
+        val waiter = Waiter(cancel, platform.tasks.busy.current())
+        val owned = ArrayList<Pending>()
+        val waits = ArrayList<Pending>()
+        lock.withLock {
+            for (key in LinkedHashSet(keys)) {
+                val held = memory[key]
+                if (held != null) {
+                    answers[key] = held
+                    record?.invoke(key, TileSource.MEMORY)
+                    continue
+                }
+                val p = pending[key] ?: Pending(key, priority).also {
+                    pending[key] = it
+                    owned.add(it)
+                }
+                p.waiters.add(waiter)
+                waits.add(p)
+            }
+        }
+        for (p in owned) {
+            platform.tasks.io("elevation tile ${name(p.key)} from storage", { resolve(p) }) { result ->
+                result.exceptionOrNull()?.let {
+                    finish(p, TileAnswer.Unavailable, TileSource.UNAVAILABLE, failure = true)
+                    throw it
+                }
+            }
+        }
+        if (waits.isEmpty()) return answers
+        platform.tasks.waiting("elevation tiles") {
+            lock.withLock {
+                waiter.paused = waiter.token != null
+                try {
+                    while (true) {
+                        var open = 0
+                        for (p in waits) {
+                            val answer = p.answer
+                            if (answer == null) {
+                                open++
+                            } else if (p.key !in answers) {
+                                answers[p.key] = answer
+                                record?.invoke(p.key, p.source ?: TileSource.UNAVAILABLE)
+                            }
+                        }
+                        if (open == 0 || cancel.cancelled() || closed) break
+                        if (!waiter.paused && waiter.token != null) {
+                            // Released for another tile: it waits again for the rest, not busy (Busy).
+                            waiter.token.pause("elevation tiles")
+                            waiter.paused = true
+                        }
+                        changed.await(POLL_MS, TimeUnit.MILLISECONDS)
+                    }
+                } finally {
+                    for (p in waits) p.waiters.remove(waiter)
+                }
+            }
+        }
+        return answers
+    }
+
+    /** On `Tasks.io`: decides a tile from storage, or asks the network. */
+    private fun resolve(p: Pending) {
+        val key = p.key
+        if (closed) return finish(p, TileAnswer.Unavailable, TileSource.UNAVAILABLE, failure = false)
+        val online = this.online
+        val failedBefore = lock.withLock { key in failed }
+        val info = tiles.info(TileKind.ELEVATION, key)
+        var usable = info != null
+        if (info != null && (!online || failedBefore || info.freshAt(platform.clock.nowMs()))) {
+            val stored = fromStore(key)
+            if (stored != null) return finish(p, stored, TileSource.STORAGE, failure = false)
+            usable = false
+        }
+        if (!online || failedBefore) return finish(p, TileAnswer.Unavailable, TileSource.UNAVAILABLE, failure = false)
+        val headers = if (info != null && usable) info.validators() else emptyMap()
+        platform.tasks.post("request elevation tile ${name(key)}") {
+            if (closed) return@post
+            scheduler.request(Server.ELEVATION, Kind.ELEVATION, url(key), headers, p.priority, needed = { stillNeeded(p) }) { outcome ->
+                val now = platform.clock.nowMs()
+                platform.tasks.io("elevation tile ${name(key)} answered", { answered(p, outcome, now, usable) }) { result ->
+                    result.exceptionOrNull()?.let {
+                        finish(p, TileAnswer.Unavailable, TileSource.UNAVAILABLE, failure = true)
+                        throw it
+                    }
+                }
+            }
+        }
+    }
+
+    /** Main thread, when the request's turn comes: whether a calculation still waits for it; if none does, the tile is left undecided. */
+    private fun stillNeeded(p: Pending): Boolean = lock.withLock {
+        if (p.waiters.any { !it.cancel.cancelled() }) return@withLock true
+        if (pending[p.key] === p) pending.remove(p.key)
+        false
+    }
+
+    /** On `Tasks.io`: what an answer gives (NETW-5, NETW-6, TERR-1, TERR-2). */
+    private fun answered(p: Pending, outcome: Outcome, now: Long, revalidated: Boolean) {
+        val key = p.key
+        if (closed) return finish(p, TileAnswer.Unavailable, TileSource.UNAVAILABLE, failure = false)
+        if (outcome is Outcome.Answer) {
+            when (outcome.status) {
+                OK -> {
+                    val answer = decodeDem(key, outcome.body, platform.decoder)
+                    if (answer is TileAnswer.Data) {
+                        tiles.write(TileKind.ELEVATION, key, outcome, now)
+                        return finish(p, answer, TileSource.NETWORK, failure = false)
+                    }
+                }
+                NOT_FOUND -> {
+                    tiles.write(TileKind.ELEVATION, key, outcome, now)
+                    return finish(p, TileAnswer.NotPublished, TileSource.NETWORK, failure = false)
+                }
+                NOT_MODIFIED -> if (revalidated) {
+                    tiles.refresh(TileKind.ELEVATION, key, outcome.headers, now)
+                    val stored = fromStore(key)
+                    if (stored != null) return finish(p, stored, TileSource.STORAGE, failure = false)
+                }
+            }
+        }
+        // A failure (NETW-6): the kept tile whatever its age, else unavailable.
+        val stored = fromStore(key)
+        if (stored != null) finish(p, stored, TileSource.STORAGE, failure = true) else finish(p, TileAnswer.Unavailable, TileSource.UNAVAILABLE, failure = true)
+    }
+
+    /** The kept tile decoded, marked as used; null where none is kept or it does not decode. */
+    private fun fromStore(key: TileKey): TileAnswer? {
+        val stored = tiles.read(TileKind.ELEVATION, key) ?: return null
+        val answer = if (stored.notPublished) TileAnswer.NotPublished else decodeDem(key, stored.body!!, platform.decoder)
+        if (answer is TileAnswer.Unavailable) return null
+        tiles.touch(TileKind.ELEVATION, key)
+        return answer
+    }
+
+    /** Decides a tile: held in memory unless unavailable, remembered as failed where its request failed, and its waiters released. */
+    private fun finish(p: Pending, answer: TileAnswer, source: TileSource, failure: Boolean) {
+        lock.withLock {
+            if (p.answer != null) return
+            if (pending[p.key] === p) pending.remove(p.key)
+            if (failure) failed.add(p.key)
+            if (!closed && answer !is TileAnswer.Unavailable) remember(p.key, answer)
+            release(p, answer, source)
+            changed.signalAll()
+        }
+    }
+
+    /** Under [lock]: gives the answer and resumes the waiters' tokens before they wake (Busy). */
+    private fun release(p: Pending, answer: TileAnswer, source: TileSource) {
+        if (p.answer != null) return
+        p.answer = answer
+        p.source = source
+        for (w in p.waiters) {
+            if (w.paused) {
+                w.paused = false
+                w.token?.resume()
+            }
+        }
+    }
+
+    /** Under [lock]: holds a tile in memory, the least recently used out first beyond the bound (BUDGET-6). */
+    private fun remember(key: TileKey, answer: TileAnswer) {
+        memory.remove(key)?.let { forget(it) }
+        memory[key] = answer
+        if (answer is TileAnswer.Data) {
+            memoryBytes += answer.tile.bytes
+            memoryTiles++
+        }
+        val eldest = memory.entries.iterator()
+        while ((memoryBytes > memoryLimitBytes || memory.size > MEMORY_ENTRIES) && memory.size > 1 && eldest.hasNext()) {
+            val entry = eldest.next()
+            if (entry.key == key) continue
+            forget(entry.value)
+            eldest.remove()
+        }
+    }
+
+    private fun forget(answer: TileAnswer) {
+        if (answer is TileAnswer.Data) {
+            memoryBytes -= answer.tile.bytes
+            memoryTiles--
+        }
+    }
+
+    /** Main thread: when the network returns, tiles that failed or were missing may be had (NETW-8, STATE-2). */
+    private fun networkChanged() {
+        if (closed) return
+        val now = connectivity.online.value
+        online = now
+        if (!now) return
+        lock.withLock { failed.clear() }
+        retryCount.intValue++
+    }
+
+    companion object {
+        /** 128 decoded tiles of 768 KiB (BUDGET-6; the website keeps 128 in each worker, its decision 24). */
+        const val MEMORY_LIMIT_BYTES: Long = 128L * 768 * 1024
+
+        /** "Not published" takes no room, but there are not more entries than this. */
+        const val MEMORY_ENTRIES = 4096
+
+        const val DEFAULT_PRIORITY = 0
+
+        private const val LOAD_FACTOR = 0.75f
+
+        /** How often a waiting calculation asks its [Cancel] (real time; nothing of S waits on it). */
+        private const val POLL_MS = 10L
+        private const val OK = 200
+        private const val NOT_MODIFIED = 304
+        private const val NOT_FOUND = 404
+
+        /** The request of SRC-1 for an elevation tile. */
+        fun url(key: TileKey): String = "https://${Server.ELEVATION.host}/${key.z}/${key.x}/${key.y}.webp"
+
+        private fun name(key: TileKey): String = "${key.z}/${key.x}/${key.y}"
+    }
 }
