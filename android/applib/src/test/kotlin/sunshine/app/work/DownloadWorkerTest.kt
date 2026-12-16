@@ -292,6 +292,12 @@ class DownloadWorkerTest {
             Answered(null)
         }
         worker.foregroundRuns = { true }
+        // Progress no faster than the platform takes updates: a second of real time between readings.
+        var real = 0.0
+        worker.realMs = {
+            real += 1_000.0
+            real
+        }
         worker.startWork()
         pass(120)
         assertNotNull(record(region.id).completedMs)
@@ -299,6 +305,69 @@ class DownloadWorkerTest {
         assertEquals(99, shown.last())
         assertEquals("each change once", shown.distinct(), shown)
         assertTrue(shown.size > 10)
+    }
+
+    @Test
+    fun aBurstOfProgressGivesNoMoreUpdatesThanThePlatformTakesAndTheLatestFollows() {
+        startWithRegion()
+        val worker = worker()
+        val shown = ArrayList<Int>()
+        val rate = UpdateRate(5.0)
+        var real = 0.0
+        worker.realMs = { real }
+        worker.foreground = {
+            // The platform drops an update above 5 a second (Android's estimate); none may come.
+            assertTrue("an update the platform would drop, after $shown", rate.allows(real))
+            rate.posted(real)
+            shown.add(it.notification.extras.getInt(Notification.EXTRA_PROGRESS))
+            Answered(null)
+        }
+        worker.foregroundRuns = { true }
+        worker.startWork()
+        idle()
+        assertEquals(listOf(0), shown)
+        // A burst at one instant of real time: the first updates pass, the rest is held back.
+        for (p in 1..30) worker.showProgress(p)
+        idle()
+        val given = shown.size
+        assertTrue("some pass, then the platform's limit holds: $shown", given in 2..10)
+        assertTrue(shown.last() < 30)
+        // 1 s later on the app's clock, the latest percentage is shown once the limit allows in real time.
+        real += 1_000.0
+        app.clock.advance(1_000) { app.tasks.runAll() }
+        idle()
+        assertEquals(30, shown.last())
+        assertEquals(given + 1, shown.size)
+        // Nothing more while nothing changes.
+        real += 5_000.0
+        app.clock.advance(5_000) { app.tasks.runAll() }
+        idle()
+        assertEquals(given + 1, shown.size)
+    }
+
+    @Test
+    fun theUpdateRateFollowsThePlatformsEstimate() {
+        val rate = UpdateRate(5.0)
+        assertTrue(rate.allows(0.0))
+        rate.posted(0.0)
+        // From a generous mean of 1000 s, a few quick updates pass.
+        var t = 0.0
+        var quick = 0
+        while (rate.allows(t)) {
+            rate.posted(t)
+            quick++
+            t += 1.0
+        }
+        assertTrue("quick updates passed: $quick", quick in 3..10)
+        val wait = rate.waitMs(t)
+        assertTrue(wait > 0)
+        assertFalse(rate.allows(t + wait - 2))
+        assertTrue(rate.allows(t + wait))
+        // Updates a second apart always pass, and keep passing.
+        val slow = UpdateRate(4.0)
+        repeat(20) { slow.posted(it * 1_000.0) }
+        assertTrue(slow.allows(20_000.0))
+        assertEquals(0L, slow.waitMs(20_000.0))
     }
 
     @Test
