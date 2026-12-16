@@ -36,6 +36,14 @@ interface Terrain {
      * is not known.
      */
     fun withoutData(key: TileKey): Boolean = false
+
+    /**
+     * The reader that prepared [keys] needs none of them any more (BUDGET-6): a terrain may let go
+     * of their heights, so that a reader of many tiles holds few at a time, and a later [prepare]
+     * of such a key decides it again. Only for a terrain that one reader alone uses; the default
+     * keeps everything.
+     */
+    fun release(keys: Collection<TileKey>) {}
 }
 
 /** Loads elevation tiles: blocks until each key has its answer (the app's `ElevationStore`, a case's tiles). */
@@ -158,6 +166,11 @@ fun tilesAtPixel(x: Double, y: Double, demZoom: Int, tileSizePx: Int = DEM_TILE_
  * zoom 12 or coarser that is not published is open sea, 0 m. Heights may be read from several
  * threads; [prepare] runs one call at a time. [tileSizePx] is 512 for Mapterhorn's tiles (a case
  * may give a smaller synthetic tile, README 3.6, and N of TERR-1 is then its size · 2^zoom).
+ *
+ * [release] lets go of the tiles that the reader prepared and needs no more, heights and all; a
+ * later [prepare] decides them again through the loader. A tile that a tile not published fell back
+ * to stays (only zooms 13 and 14 fall back, which a horizon reads within 1.5 km: a few tiles, and a
+ * later band reads those of zoom 12 itself).
  */
 class TileTerrain(private val loader: TileLoader, val tileSizePx: Int = DEM_TILE_PX) : Terrain {
     private val shift = Integer.numberOfTrailingZeros(tileSizePx)
@@ -167,6 +180,12 @@ class TileTerrain(private val loader: TileLoader, val tileSizePx: Int = DEM_TILE
     /** Each decided tile by its packed key: a [DemTile], [TileAnswer.NotPublished] or [TileAnswer.Unavailable]. */
     private val decided = ConcurrentHashMap<Long, Any>()
     private val read: MutableSet<TileKey> = Collections.synchronizedSet(LinkedHashSet())
+
+    /** Under [lock]: the tiles that the reader prepared and has not released, packed. */
+    private val held = HashSet<Long>()
+
+    /** Under [lock]: the tiles that a tile not published fell back to (TERR-2), packed. */
+    private val fallbacks = HashSet<Long>()
 
     /** The last tile read at each zoom, for the run of samples that stay in one tile. */
     private val last = arrayOfNulls<Hit>(MAX_ZOOM + 1)
@@ -179,6 +198,7 @@ class TileTerrain(private val loader: TileLoader, val tileSizePx: Int = DEM_TILE
 
     override fun prepare(keys: Collection<TileKey>, cancel: Cancel) {
         synchronized(lock) {
+            for (key in keys) held += pack(key)
             val seen = HashSet<TileKey>()
             var frontier: Collection<TileKey> = keys
             while (true) {
@@ -212,7 +232,9 @@ class TileTerrain(private val loader: TileLoader, val tileSizePx: Int = DEM_TILE
                             if (key.z >=
                                 FALLBACK_MIN_ZOOM
                             ) {
-                                next.addAll(fallbackKeys(key))
+                                val under = fallbackKeys(key)
+                                for (f in under) fallbacks += pack(f)
+                                next.addAll(under)
                             }
                         }
 
@@ -248,6 +270,28 @@ class TileTerrain(private val loader: TileLoader, val tileSizePx: Int = DEM_TILE
     }
 
     override fun withoutData(key: TileKey): Boolean = decided[pack(key)] === TileAnswer.Unavailable
+
+    /**
+     * Lets go of [keys] (BUDGET-6): a tile that the reader prepared is forgotten, its heights with it,
+     * unless a tile not published fell back to it; an unavailable tile stays decided (it holds
+     * nothing). Only for a terrain that one reader uses: another reader's heights would turn unknown.
+     */
+    override fun release(keys: Collection<TileKey>) {
+        synchronized(lock) {
+            for (key in keys) {
+                val p = pack(key)
+                if (!held.remove(p) || p in fallbacks) continue
+                when (decided[p]) {
+                    is DemTile, TileAnswer.NotPublished -> decided.remove(p)
+                    else -> Unit
+                }
+            }
+            for (z in last.indices) {
+                val hit = last[z] ?: continue
+                if (decided[pack(z, hit.tx, hit.ty)] !== hit.tile) last[z] = null
+            }
+        }
+    }
 
     override fun height(p: LatLon, demZoom: Int): Double {
         if (!withinMap(p)) return Double.NaN

@@ -3,6 +3,7 @@ package sunshine.core
 import java.util.concurrent.CancellationException
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.asin
 import kotlin.math.atan
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -11,6 +12,7 @@ import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import kotlin.math.sinh
 import kotlin.math.sqrt
 
 // The horizon (TERR-4, TERR-5; design D4.2). Signatures by package 04; package 15 wrote the
@@ -92,8 +94,14 @@ fun heightBound(p: LatLon): Double {
  * What a trace computes: the grid azimuths by their index, or all [AZIMUTHS] when null (an empty
  * array computes only h_eye); and [samplesPerPixel], the samples along a ray per pixel of the zoom
  * it reads, 2 for the app (a denser trace serves only to measure the app's against it).
+ *
+ * With [releaseTiles] the trace holds few tiles at a time at any latitude (BUDGET-6): it works
+ * through each band sector by sector, and gives each tile back to the terrain
+ * ([Terrain.release]) as soon as no ray of it can read the tile again. The horizon is the same.
+ * Only for a terrain that the trace alone reads (the app's whole horizon); towards the poles a
+ * horizon reads thousands of tiles (about 1400 at 78° N, 3300 at 85°), which no heap holds.
  */
-class HorizonOptions(val azimuthIndices: IntArray? = null, val samplesPerPixel: Int = 2)
+class HorizonOptions(val azimuthIndices: IntArray? = null, val samplesPerPixel: Int = 2, val releaseTiles: Boolean = false)
 
 /**
  * The horizon of a position from the terrain (TERR-4, TERR-5), band by band, calling
@@ -248,8 +256,36 @@ class HorizonTrace(private val terrain: Terrain, val position: LatLon, options: 
     /** The tiles prepared so far, packed by [pack]: a sample whose tiles are all here is read. */
     private val prepared = HashSet<Long>()
 
-    /** The rays of the band in work and their exact positions at its knots; null between bands. */
+    /** Whether tiles go back to the terrain once no ray can read them again ([HorizonOptions.releaseTiles]). */
+    private val releasing = options.releaseTiles
+
+    /** With [releasing]: the prepared tiles not given back yet, each with where it lies (worked out when first needed). */
+    private val holding = HashMap<TileKey, TileExtent?>()
+
+    /**
+     * With [releasing], the grid azimuths of a sector in each band: so many that a sector covers
+     * about [SECTOR_TILES] of the band's tiles where the band reaches farthest towards the pole,
+     * whole circle where the band has no more tiles than that (few sectors: few round trips).
+     */
+    private val sectorSteps = IntArray(BAND_ZOOMS.size) { b ->
+        val tiles = bandTiles(abs(position.lat), BAND_EDGES_M[b], BAND_EDGES_M[b + 1], BAND_ZOOMS[b])
+        val sectors = kotlin.math.ceil(tiles / SECTOR_TILES).coerceIn(1.0, AZIMUTHS.toDouble())
+        kotlin.math.ceil(AZIMUTHS / sectors).toInt().coerceIn(MIN_SECTOR_STEPS, AZIMUTHS)
+    }
+
+    /**
+     * With [releasing], the grid azimuth at which each band's first sector begins: towards the
+     * pole, where a horizon near the map's limit finds no tiles, so that the tiles that the first
+     * and the last sector share (held all band long) are few.
+     */
+    private val startStep = if (releasing && position.lat < 0.0) AZIMUTHS / 2 else 0
+
+    /** The rays of the band in work, by azimuth from [startStep]; null between bands. */
     private var bandRays: IntArray? = null
+
+    /** Where in [bandRays] the sector in work begins; the exact positions of its rays at the knots, computed for the sector at [knotsFrom]. */
+    private var sectorFrom = 0
+    private var knotsFrom = -1
     private var knotsX = DoubleArray(0)
     private var knotsY = DoubleArray(0)
 
@@ -294,7 +330,7 @@ class HorizonTrace(private val terrain: Terrain, val position: LatLon, options: 
             val keys = if (withinMap(position)) tilesAt(position, EYE_ZOOM, tileSizePx) else emptySet()
             if (keys.isNotEmpty()) terrain.prepare(keys, cancel)
             if (cancel.cancelled()) return false
-            keys.forEach { prepared += pack(it.z, it.x, it.y) }
+            keys.forEach { prepared(it) }
             eyeM = if (keys.isEmpty()) Double.NaN else terrain.height(position, EYE_ZOOM)
             eyeRead = true
             if (eyeM.isNaN()) {
@@ -305,30 +341,94 @@ class HorizonTrace(private val terrain: Terrain, val position: LatLon, options: 
         }
         while (band < bands.size) {
             val b = bands[band]
-            val active = bandRays ?: startBand(b)
-            while (true) {
-                // Every ray goes on as far as the prepared tiles let it; then the tiles they wait for load.
-                val missing = LinkedHashSet<TileKey>()
-                for ((n, r) in active.withIndex()) {
-                    if (n % CANCEL_EVERY == 0 && cancel.cancelled()) return false
-                    val ray = rays[r]
-                    if (ray.ended) continue
-                    if (traceBand(ray, b, n * b.knots.size, missing)) {
-                        ray.ended = true
-                        val goesOn = band + 1 < bands.size && (!stopEarly || ray.top < bands[band + 1].stopT[0])
-                        ray.next = if (goesOn) band + 1 else FINISHED
+            val active = bandRays ?: startBand()
+            while (sectorFrom < active.size) {
+                val from = sectorFrom
+                val to = sectorEnd(active, from)
+                if (knotsFrom != from) sectorKnots(b, active, from, to)
+                while (true) {
+                    // Every ray goes on as far as the prepared tiles let it; then the tiles they wait for load.
+                    val missing = LinkedHashSet<TileKey>()
+                    for (n in from until to) {
+                        if (n % CANCEL_EVERY == 0 && cancel.cancelled()) return false
+                        val ray = rays[active[n]]
+                        if (ray.ended) continue
+                        if (traceBand(ray, b, (n - from) * b.knots.size, missing)) {
+                            ray.ended = true
+                            val goesOn = band + 1 < bands.size && (!stopEarly || ray.top < bands[band + 1].stopT[0])
+                            ray.next = if (goesOn) band + 1 else FINISHED
+                        }
                     }
+                    if (releasing) releaseBehind(b, active, from, to)
+                    if (missing.isEmpty()) break
+                    terrain.prepare(missing, cancel)
+                    if (cancel.cancelled()) return false
+                    missing.forEach { prepared(it) }
                 }
-                if (missing.isEmpty()) break
-                terrain.prepare(missing, cancel)
-                if (cancel.cancelled()) return false
-                missing.forEach { prepared += pack(it.z, it.x, it.y) }
+                sectorFrom = to
             }
             bandRays = null
+            sectorFrom = 0
+            knotsFrom = -1
             band++
         }
         done = true
         return true
+    }
+
+    /** A tile is prepared: its samples are read from now on, and with [releasing] it is held until it is given back. */
+    private fun prepared(key: TileKey) {
+        prepared += pack(key.z, key.x, key.y)
+        if (releasing) holding.putIfAbsent(key, null)
+    }
+
+    /**
+     * The end (exclusive) of the sector of [active] that begins at [from]: the rays within one
+     * [sectorSteps] of the grid with [releasing], else every ray of the band (one sector).
+     */
+    private fun sectorEnd(active: IntArray, from: Int): Int {
+        if (!releasing) return active.size
+        val steps = sectorSteps[band]
+        val sector = turned(active[from]) / steps
+        var to = from + 1
+        while (to < active.size && turned(active[to]) / steps == sector) to++
+        return to
+    }
+
+    /** Ray [r]'s grid azimuth counted from [startStep]. */
+    private fun turned(r: Int): Int = (grid[r] - startStep).mod(AZIMUTHS)
+
+    /**
+     * Gives back to the terrain every held tile that no ray of this trace can read again
+     * ([HorizonOptions.releaseTiles]): of a zoom that no later band reads, wholly nearer than where
+     * any ray of the sector in work may still read (two samples back: a refinement reads between
+     * them), and with no azimuth of the rays of the band's later sectors through it.
+     */
+    private fun releaseBehind(b: Band, active: IntArray, from: Int, to: Int) {
+        if (holding.isEmpty()) return
+        val laterZoom = if (band + 1 < bands.size) bands[band + 1].zoom else -1
+        var front = Double.POSITIVE_INFINITY
+        for (n in from until to) {
+            val ray = rays[active[n]]
+            if (!ray.ended) front = min(front, b.d[max(0, ray.k - 2)])
+        }
+        val laterFirst = if (to < active.size) turned(active[to]) else -1
+        val laterLast = if (to < active.size) turned(active[active.size - 1]) else -1
+        val offsetDeg = startStep * AZIMUTH_STEP_DEG
+        val gone = ArrayList<TileKey>()
+        val entries = holding.entries.iterator()
+        while (entries.hasNext()) {
+            val entry = entries.next()
+            val key = entry.key
+            if (key.z <= laterZoom) continue
+            val extent = entry.value ?: TileExtent.of(key, position, tileSizePx).also { entry.setValue(it) }
+            if (extent.farthestM >= front) continue
+            if (laterFirst >= 0 && extent.overlaps(laterFirst * AZIMUTH_STEP_DEG, laterLast * AZIMUTH_STEP_DEG, offsetDeg)) continue
+            entries.remove()
+            prepared -= pack(key.z, key.x, key.y)
+            gone += key
+        }
+        if (gone.isNotEmpty()) terrain.release(gone)
     }
 
     /** The horizon once [done]: null where the position has no ground height (TERR-5). */
@@ -361,17 +461,23 @@ class HorizonTrace(private val terrain: Terrain, val position: LatLon, options: 
         }
     }
 
-    /** Starts band [b] with the rays that go on into it: their knots, and each ray at the band's first sample. */
-    private fun startBand(b: Band): IntArray {
-        val active = grid.indices.filter { rays[it].next == band }.toIntArray()
-        knotsX = DoubleArray(active.size * b.knots.size)
-        knotsY = DoubleArray(active.size * b.knots.size)
-        for ((n, r) in active.withIndex()) {
-            knots(r, b, knotsX, knotsY, n * b.knots.size)
-            rays[r].startBand()
-        }
+    /** Starts the band in work with the rays that go on into it, each at the band's first sample. */
+    private fun startBand(): IntArray {
+        val going = grid.indices.filter { rays[it].next == band }
+        val active = (if (startStep == 0) going else going.sortedBy(::turned)).toIntArray()
+        for (r in active) rays[r].startBand()
         bandRays = active
+        sectorFrom = 0
+        knotsFrom = -1
         return active
+    }
+
+    /** The knots of the rays of [active] from [from] to [to] (exclusive) in band [b]. */
+    private fun sectorKnots(b: Band, active: IntArray, from: Int, to: Int) {
+        knotsX = DoubleArray((to - from) * b.knots.size)
+        knotsY = DoubleArray((to - from) * b.knots.size)
+        for (n in from until to) knots(active[n], b, knotsX, knotsY, (n - from) * b.knots.size)
+        knotsFrom = from
     }
 
     /** The exact pixel positions of ray [r] at the knots of [b], into [xs] and [ys] from [at]. */
@@ -652,6 +758,27 @@ class HorizonTrace(private val terrain: Terrain, val position: LatLon, options: 
         const val FINISHED = Int.MAX_VALUE
         const val CANCEL_EVERY = 32
 
+        /**
+         * About how many of a band's tiles a sector covers with [HorizonOptions.releaseTiles]: on
+         * flat terrain at most about 90 tiles (68 MiB) are held at 85°, 43 at 60° and in the Alps,
+         * for 21 waves in the Alps instead of 15 (half as many held: 31 for 30 waves).
+         */
+        const val SECTOR_TILES = 64.0
+
+        /** The narrowest sector: 2.5°. */
+        const val MIN_SECTOR_STEPS = 10
+
+        /**
+         * About how many tiles of [zoom] the ring from [fromM] to [toM] around a position at
+         * [latitude] covers, where the ring reaches farthest towards the pole (tiles are smallest
+         * there; none beyond the map's limit).
+         */
+        fun bandTiles(latitude: Double, fromM: Double, toM: Double, zoom: Int): Double {
+            val poleward = min(MAX_LATITUDE, latitude + Math.toDegrees(toM / EARTH_RADIUS_M))
+            val tileM = 2.0 * PI * EARTH_RADIUS_M * cos(Math.toRadians(poleward)) / (1 shl zoom)
+            return PI * (toM * toM - fromM * fromM) / (tileM * tileM)
+        }
+
         /** [tilesOf] outside the world: no tile. */
         const val NO_TILES = -1L
 
@@ -706,5 +833,100 @@ private class Ray {
         y2 = 0.0
         tiles = Long.MIN_VALUE
         blank = false
+    }
+}
+
+/**
+ * Where a tile lies seen from a trace's position, for [HorizonOptions.releaseTiles]: the farthest
+ * any sample that reads one of its pixels can be (TERR-1's footprint reaches a pixel beyond the
+ * tile), and the azimuths of the great circles through it, from [fromDeg] clockwise to [toDeg],
+ * or [all] of them where the tile is near or around the position. Both are taken at the corners
+ * and the middles of the edges of the tile grown by two pixels: on the sphere a tile's farthest
+ * point and its outermost azimuths lie on that outline, and the margins (two pixels, half a degree
+ * and two pixels' angle) are far wider than a parallel's bulge between those points.
+ */
+private class TileExtent(val farthestM: Double, val fromDeg: Double, val toDeg: Double, val all: Boolean) {
+    /**
+     * Whether an azimuth from [firstDeg] to [lastDeg], both counted clockwise from [offsetDeg] (no
+     * turn through the offset between them), passes through the tile.
+     */
+    fun overlaps(firstDeg: Double, lastDeg: Double, offsetDeg: Double): Boolean {
+        if (all) return true
+        val from = (fromDeg - offsetDeg).mod(360.0)
+        val to = (toDeg - offsetDeg).mod(360.0)
+        return if (from <= to) from <= lastDeg && to >= firstDeg else from <= lastDeg || to >= firstDeg
+    }
+
+    companion object {
+        /** Pixels by which the tile grows on each side: the footprint's one, and one more. */
+        private const val GROW_PX = 2.0
+
+        /** The azimuths' margin beyond the outline's, in degrees: two grid steps. */
+        private const val MARGIN_DEG = 2 * AZIMUTH_STEP_DEG
+
+        fun of(key: TileKey, p: LatLon, tileSizePx: Int): TileExtent {
+            val n = (tileSizePx.toLong() shl key.z).toDouble()
+            // Global pixel coordinates (TERR-1) of the grown tile's outline: a sample at x reads
+            // columns ⌊x⌋ and ⌊x⌋ + 1, so it reads the tile's pixels for x in [x0 − 1, x0 + size).
+            val x0 = key.x.toDouble() * tileSizePx - GROW_PX
+            val x1 = (key.x + 1).toDouble() * tileSizePx + GROW_PX
+            val y0 = key.y.toDouble() * tileSizePx - GROW_PX
+            val y1 = (key.y + 1).toDouble() * tileSizePx + GROW_PX
+            val xs = doubleArrayOf(x0, (x0 + x1) / 2, x1)
+            val ys = doubleArrayOf(y0, (y0 + y1) / 2, y1)
+            val phi1 = Math.toRadians(p.lat)
+            val lambda1 = Math.toRadians(p.lon)
+            var farthest = 0.0
+            var nearest = Double.POSITIVE_INFINITY
+            val bearings = DoubleArray(8)
+            var count = 0
+            for (i in 0..2) {
+                for (j in 0..2) {
+                    if (i == 1 && j == 1) continue
+                    val lon = ((xs[i] + 0.5) / n) * 360.0 - 180.0
+                    val lat = latitudeAt(ys[j], n)
+                    val phi2 = Math.toRadians(lat)
+                    val dLambda = Math.toRadians(lon) - lambda1
+                    val a = sin((phi2 - phi1) / 2).let { it * it } + cos(phi1) * cos(phi2) * sin(dLambda / 2).let { it * it }
+                    val d = 2.0 * EARTH_RADIUS_M * asin(sqrt(min(1.0, a)))
+                    farthest = max(farthest, d)
+                    nearest = min(nearest, d)
+                    val y = sin(dLambda) * cos(phi2)
+                    val x = cos(phi1) * sin(phi2) - sin(phi1) * cos(phi2) * cos(dLambda)
+                    bearings[count++] = Math.toDegrees(atan2(y, x)).mod(360.0)
+                }
+            }
+            // The position's own pixel at this zoom: within the grown tile, every azimuth passes through it.
+            val px = worldX(p.lon) * n - 0.5
+            val py = worldY(p.lat) * n - 0.5
+            val dx = Math.floorMod(floor(px - x0).toLong(), n.toLong()).toDouble()
+            val inside = dx <= x1 - x0 && py >= y0 && py <= y1
+            // A pixel's side in m where pixels are largest: at the edge nearest the equator.
+            val north = latitudeAt(y0, n)
+            val south = latitudeAt(y1, n)
+            val equatorward = if (north >= 0.0 && south <= 0.0) 0.0 else min(abs(north), abs(south))
+            val pixelM = 2.0 * PI * EARTH_RADIUS_M * cos(Math.toRadians(equatorward)) / n
+            if (inside || nearest <= 4 * pixelM) return TileExtent(farthest + pixelM, 0.0, 0.0, all = true)
+            bearings.sort()
+            // The smallest arc that holds every bearing: all but the widest gap between neighbours.
+            var gapAt = count - 1
+            var widest = bearings[0] + 360.0 - bearings[count - 1]
+            for (k in 0 until count - 1) {
+                val gap = bearings[k + 1] - bearings[k]
+                if (gap > widest) {
+                    widest = gap
+                    gapAt = k
+                }
+            }
+            if (widest <= 180.0) return TileExtent(farthest + pixelM, 0.0, 0.0, all = true)
+            val margin = MARGIN_DEG + Math.toDegrees(asin(min(1.0, 2.0 * pixelM / nearest)))
+            if (360.0 - widest + 2 * margin >= 360.0) return TileExtent(farthest + pixelM, 0.0, 0.0, all = true)
+            val from = (bearings[(gapAt + 1) % count] - margin).mod(360.0)
+            val to = (bearings[gapAt] + margin).mod(360.0)
+            return TileExtent(farthest + pixelM, from, to, all = false)
+        }
+
+        /** The latitude in degrees at global pixel row [y] (TERR-1) of a world [n] pixels high. */
+        private fun latitudeAt(y: Double, n: Double): Double = Math.toDegrees(atan(sinh(PI * (1.0 - 2.0 * (y + 0.5) / n))))
     }
 }

@@ -194,6 +194,62 @@ class TerrainTest {
     }
 
     @Test
+    fun releasedTilesAreForgottenAndDecidedAgain() {
+        // BUDGET-6: a reader of many tiles gives back those it is done with.
+        val loader = Loader { flat(it, it.x.toDouble()) }
+        val terrain = TileTerrain(loader)
+        val a = TileKey(12, 2137, 1445)
+        val b = TileKey(12, 2138, 1445)
+        terrain.prepare(listOf(a, b), never)
+        assertEquals(2137.0, terrain.heightAtPixel(2137 * 512 + 10.5, 1445 * 512 + 10.5, 12), 0.0)
+        terrain.release(listOf(a))
+        assertTrue(terrain.heightAtPixel(2137 * 512 + 10.5, 1445 * 512 + 10.5, 12).isNaN())
+        assertEquals(2138.0, terrain.heightAtPixel(2138 * 512 + 10.5, 1445 * 512 + 10.5, 12), 0.0)
+        // Released twice, or never prepared: nothing happens.
+        terrain.release(listOf(a, TileKey(12, 1, 1)))
+        terrain.prepare(listOf(a, b), never)
+        assertEquals(listOf(setOf(a, b), setOf(a)), loader.asked.map { it.toSet() })
+        assertEquals(2137.0, terrain.heightAtPixel(2137 * 512 + 10.5, 1445 * 512 + 10.5, 12), 0.0)
+        assertEquals(setOf(a, b), terrain.tilesRead())
+    }
+
+    @Test
+    fun aReleasedTileThatIsNotPublishedIsDecidedAgainAndItsFallbacksStay() {
+        // Its fallbacks are few (zooms 13 and 14 only) and a later band of a horizon reads them itself.
+        val loader = Loader { if (it.z == 14) TileAnswer.NotPublished else flat(it, 7.0) }
+        val terrain = TileTerrain(loader)
+        val child = TileKey(14, 8548, 5784)
+        val parent = TileKey(13, 4274, 2892)
+        terrain.prepare(listOf(child), never)
+        val x = 8548 * 512 + 300.2
+        val y = 5784 * 512 + 300.3
+        assertEquals(7.0, terrain.heightAtPixel(x, y, 14), 0.0)
+        terrain.release(listOf(child))
+        assertTrue(terrain.heightAtPixel(x, y, 14).isNaN())
+        assertEquals(7.0, terrain.heightAtPixel(4274 * 512 + 100.5, 2892 * 512 + 100.5, 13), 0.0)
+        // A fallback that the reader prepared and released itself stays too.
+        terrain.prepare(listOf(parent), never)
+        terrain.release(listOf(parent))
+        assertEquals(7.0, terrain.heightAtPixel(4274 * 512 + 100.5, 2892 * 512 + 100.5, 13), 0.0)
+        terrain.prepare(listOf(child), never)
+        assertEquals(7.0, terrain.heightAtPixel(x, y, 14), 0.0)
+        assertEquals(2, loader.all().count { it == child })
+        assertEquals(1, loader.all().count { it == parent })
+    }
+
+    @Test
+    fun aReleasedUnavailableTileIsStillKnownToHoldNoData() {
+        val loader = Loader { TileAnswer.Unavailable }
+        val terrain = TileTerrain(loader)
+        val key = TileKey(10, 534, 361)
+        terrain.prepare(listOf(key), never)
+        terrain.release(listOf(key))
+        assertTrue(terrain.withoutData(key))
+        terrain.prepare(listOf(key), never)
+        assertEquals(1, loader.asked.size)
+    }
+
+    @Test
     fun aCancelledPrepareLeavesItsTilesForLater() {
         var stop = false
         val loader = object : TileLoader {

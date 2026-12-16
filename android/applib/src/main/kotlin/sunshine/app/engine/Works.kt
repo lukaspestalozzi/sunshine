@@ -157,7 +157,8 @@ fun sunAndEvents(instantMs: Long, p: LatLon, zone: ZoneId): Pair<SunPosition, Su
  * The crosshair's horizon at [p] (INFO-2, TERR-4): the horizon that the scenario states for that
  * location ([Overrides], STEPS 4.3), which reads no terrain, else the whole horizon traced from
  * [terrain]; null where the ground height is unknown. Throws `CancellationException` once [cancel]
- * says so.
+ * says so. [terrain] is the trace's alone: it gives its tiles back as it goes (BUDGET-6), so that a
+ * horizon near the poles, which reads thousands of tiles, holds few at a time.
  */
 fun crosshairHorizon(terrain: Terrain, p: LatLon, overrides: Overrides, cancel: Cancel): Horizon? =
-    overrides.horizonAt(p) ?: traceHorizon(terrain, p, HorizonOptions(), cancel)
+    overrides.horizonAt(p) ?: traceHorizon(terrain, p, HorizonOptions(releaseTiles = true), cancel)
