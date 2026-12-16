@@ -22,8 +22,8 @@ import sunshine.harness.world.World
  *
  * **The JVM's models** (STEPS.md 4.8), documented in full in their files under
  * `app/src/test/kotlin/sunshine/jvm/device/`:
- * - steps 44 and 45: the default profile's system bars (status bar 24 dp at the top; three-button
- *   navigation bar 48 dp at the bottom, on the right of a phone in landscape), a rotation and a
+ * - steps 44 and 45: the default profile's system bars (status bar 24 dp at the top; gesture
+ *   navigation's bar 24 dp at the bottom, 32 dp on a large screen, as the emulator shows them), a rotation and a
  *   change of the window as a configuration change (`JvmWindow`, `JvmLifecycle`);
  * - steps 58, 59, 61 and 254: the end of the process without callbacks, with the saved state of
  *   the last stop or none, a force stop (`JvmAppProcess`); the job scheduler, which starts the

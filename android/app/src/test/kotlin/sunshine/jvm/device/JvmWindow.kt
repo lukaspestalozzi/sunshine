@@ -34,14 +34,14 @@ import sunshine.harness.steps.DisplayDensity
  * undone at the scenario's end ([finish]): Robolectric keeps its system bars in a static, which
  * no test resets.
  *
- * **The model of the system bars** (STEPS.md 4.8: steps 44 and 45), the emulator's default
- * profile, which names no navigation mode, so three-button navigation:
+ * **The model of the system bars** (STEPS.md 4.8: steps 44 and 45), as the emulator's default
+ * profile shows them: gesture navigation, the platform's default (round 4 of the emulator's
+ * self-test measured it, `docs/generation/android-emulator-rounds.md`, group E; the platform
+ * decides, risk R3):
  * - the status bar at the top, [STATUS_BAR_DP] high, in portrait and in landscape;
- * - the navigation bar [NAVIGATION_BAR_DP] thick (the platform's `navigation_bar_height`,
- *   `navigation_bar_height_landscape` and `navigation_bar_width` are all 48 dp on API 37): at
- *   the bottom, except on a phone in landscape (smallest width under 600 dp, wider than high),
- *   where it moves to the right side (to the left at a rotation of 270°, which no step uses), as
- *   the platform's `DisplayPolicy` places it; a large screen keeps it at the bottom.
+ * - the navigation bar at the bottom in portrait and in landscape: the gesture handle's bar,
+ *   [GESTURE_BAR_DP] high, on a phone; on a large screen (smallest width 600 dp or more) the
+ *   stashed taskbar, [TASKBAR_DP] high;
  * - The bars' sizes are rounded to whole px at the display's density.
  * Robolectric's own navigation bar differs (56 dp on a large display, on the left at a rotation
  * of 90°), so this model replaces both behaviours of its `SystemUi`.
@@ -175,7 +175,7 @@ class JvmWindow(private val device: JvmDevice) :
     /** The system bars' insets of the model, in px, as they are dispatched to the app's window. */
     fun insetsPx(): Device.InsetsPx {
         val status = px(STATUS_BAR_DP)
-        val bar = px(NAVIGATION_BAR_DP)
+        val bar = px(navigationBarDp())
         return when (navigationSide()) {
             Side.RIGHT -> Device.InsetsPx(top = status, bottom = 0, left = 0, right = bar)
             Side.LEFT -> Device.InsetsPx(top = status, bottom = 0, left = bar, right = 0)
@@ -219,12 +219,11 @@ class JvmWindow(private val device: JvmDevice) :
         localeListBefore?.let { LocaleList.setDefault(it) }
     }
 
-    /** The navigation bar's side in the model. */
-    fun navigationSide(): Side = when {
-        smallestWidthDp >= LARGE_SCREEN_DP || !landscape -> Side.BOTTOM
-        rotation == Surface.ROTATION_270 -> Side.LEFT
-        else -> Side.RIGHT
-    }
+    /** The navigation bar's side in the model: with gesture navigation always the bottom. */
+    fun navigationSide(): Side = Side.BOTTOM
+
+    /** The navigation bar's height in dp: the gesture handle's bar, or the stashed taskbar of a large screen. */
+    fun navigationBarDp(): Int = if (smallestWidthDp >= LARGE_SCREEN_DP) TASKBAR_DP else GESTURE_BAR_DP
 
     /** The sides of the system bars (Robolectric's `SystemUi.SystemBar.Side`). */
     enum class Side { LEFT, TOP, RIGHT, BOTTOM }
@@ -289,7 +288,7 @@ class JvmWindow(private val device: JvmDevice) :
                 if (method == "calculateSide") side(type, Side.TOP) else window.px(STATUS_BAR_DP)
             }
             val navigation = behaviour(type, "NavigationBarBehavior") { method ->
-                if (method == "calculateSide") side(type, window.navigationSide()) else window.px(NAVIGATION_BAR_DP)
+                if (method == "calculateSide") side(type, window.navigationSide()) else window.px(window.navigationBarDp())
             }
             setBehavior(type, status, navigation)
         }
@@ -336,10 +335,13 @@ class JvmWindow(private val device: JvmDevice) :
         /** The model's status bar: the platform's `status_bar_height` on API 37. */
         const val STATUS_BAR_DP = 24
 
-        /** The model's three-button navigation bar: the platform's `navigation_bar_height` on API 37. */
-        const val NAVIGATION_BAR_DP = 48
+        /** The gesture handle's navigation bar of a phone, as the emulator shows it (48 px at 320 dpi). */
+        const val GESTURE_BAR_DP = 24
 
-        /** From this smallest width on, the navigation bar stays at the bottom (the platform's large screens). */
+        /** The stashed taskbar of a large screen with gesture navigation, as the emulator shows it (64 px at 320 dpi). */
+        const val TASKBAR_DP = 32
+
+        /** From this smallest width on, the platform shows the taskbar (its large screens). */
         const val LARGE_SCREEN_DP = 600
 
         private const val BASE_DPI = 160f

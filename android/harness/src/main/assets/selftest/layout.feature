@@ -3,7 +3,7 @@ Feature: selftest-layout
   # The layout and drawing checks of package 12 (124 to 140, 226 to 230, 232, 233, 250) against the
   # stub's stand-in for the layout (`stub/StubLayout.kt`, design D6.2): each step passing and failing.
   # The stages place elements at known places in pt on the screen of 400 × 850 pt, whose safe area
-  # is [0, 24, 400, 802] pt (the status bar 24 pt, the navigation bar 48 pt); the crosshair's box is
+  # is [0, 24, 400, 826] pt (the status bar 24 pt, the gesture bar 24 pt); the crosshair's box is
   # [188, 413, 212, 437] pt and the map's centre (200, 425) pt. The stub ships the fonts Coming Soon
   # and Cutive Mono; its icons are drawn from the harness's outlines of Material Symbols Rounded.
   # The scenarios named R8 read back exactly each primitive that the app will draw (risk R8): text,
@@ -119,7 +119,7 @@ Feature: selftest-layout
     Given the app is launched
     Then every floating element lies inside the safe area, at least 16 pt from its edges
 
-  # fails with: `#coordinates-label` [16.0, 40.0, 216.0, 72.0 pt] is not inside the safe area [0.0, 24.0, 400.0, 802.0 pt]
+  # fails with: `#coordinates-label` [16.0, 40.0, 216.0, 72.0 pt] is not inside the safe area [0.0, 24.0, 400.0, 826.0 pt]
   @android @stage-layout @fails-at-2
   Scenario: Step 130 fails on a margin that is too small
     Given the app is launched
