@@ -216,6 +216,15 @@ describe('emulator.sh', { concurrency: true }, () => {
     assert.throws(() => process.kill(pid, 0), 'the emulator has ended');
   });
 
+  it('stops only once adb no longer lists the emulator, so that the next start finds none', async () => {
+    const f = fakeSdk({ installed: true });
+    const listed = { match: '^devices$', stdout: 'List of devices attached\nemulator-5554\toffline\n', once: true };
+    const r = await sh(f, ['stop'], [listed, ...bootRules(f)]);
+    assert.equal(r.code, 0, r.err);
+    assert.equal(r.calls.filter((c) => c[0] === 'devices').length, 2, 'asked again after the emulator was still listed');
+    assert.match(r.out, /stopped/);
+  });
+
   it('reuses the emulator of the profile that runs, and refuses another', async () => {
     const f = fakeSdk({ installed: true });
     const running = (name) => [{ match: '^devices$', stdout: 'List of devices attached\nemulator-5554\tdevice\n' }, { match: '^-s emulator-5554 emu avd name$', stdout: `${name}\r\nOK\r\n` }, ...bootRules(f).slice(1)];

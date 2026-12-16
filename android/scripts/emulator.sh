@@ -278,17 +278,25 @@ stop() {
   adb="$(adb_bin)"
   pid_file="$LOG_DIR/emulator.pid"
   run "$adb" -s "$SERIAL" emu kill || true
-  [[ $DRY_RUN -eq 0 && -f "$pid_file" ]] || return 0
-  pid="$(cat "$pid_file")"
-  for ((i = 0; i < 60; i++)); do
-    kill -0 "$pid" 2>/dev/null || break
+  [[ $DRY_RUN -eq 0 ]] || return 0
+  if [[ -f "$pid_file" ]]; then
+    pid="$(cat "$pid_file")"
+    for ((i = 0; i < 60; i++)); do
+      kill -0 "$pid" 2>/dev/null || break
+      sleep 1
+    done
+    if kill -0 "$pid" 2>/dev/null; then
+      echo "emulator.sh: the emulator (pid $pid) did not end within 60 s: killed" >&2
+      kill -9 "$pid" 2>/dev/null || true
+    fi
+    rm -f "$pid_file"
+  fi
+  # adb lists an ended emulator for a few seconds more; a start in that time took it for a running
+  # one of another AVD (emulator round 1). Wait until adb no longer lists it.
+  for ((i = 0; i < 30; i++)); do
+    grep -q "^${SERIAL}[[:space:]]" <<<"$("$adb" devices 2>/dev/null)" || break
     sleep 1
   done
-  if kill -0 "$pid" 2>/dev/null; then
-    echo "emulator.sh: the emulator (pid $pid) did not end within 60 s: killed" >&2
-    kill -9 "$pid" 2>/dev/null || true
-  fi
-  rm -f "$pid_file"
   echo "emulator.sh: stopped"
 }
 

@@ -6,7 +6,6 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.Process
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -19,7 +18,7 @@ import sunshine.harness.device.NotYet
 import sunshine.harness.run.StepFailed
 import sunshine.harness.stub.StubActivity
 import sunshine.harness.stub.StubApp
-import sunshine.harness.stub.StubScreen
+import sunshine.harness.stub.hostStubScreen
 
 /**
  * The app's process and its activity on the emulator (design D6.2, D9 gap 1): the platform's own
@@ -265,7 +264,7 @@ class EmuAppProcess(private val device: EmuDevice) : Device.AppProcess {
     private fun hostStub(activity: ComponentActivity) {
         val stub = StubApp.current ?: throw IllegalStateException("the stub runs only in the self-test, which sets StubApp.current")
         stub.launched(app.platform as HarnessPlatform)
-        activity.setContent { StubScreen(stub) }
+        hostStubScreen(activity, stub)
     }
 
     private companion object {

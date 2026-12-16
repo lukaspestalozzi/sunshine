@@ -46,6 +46,16 @@ class StubActivity : ComponentActivity() {
 }
 
 /**
+ * Shows the stub's screen in [activity]: the emulator run hosts it in the app's own activity
+ * (`EmuAppProcess`). It is compiled here, where the Compose compiler runs; the app module's test
+ * sources have none, and a Compose lambda compiled there calls a `setContent` that does not exist
+ * (`NoSuchMethodError`, emulator round 1).
+ */
+fun hostStubScreen(activity: ComponentActivity, stub: StubApp) {
+    activity.setContent { StubScreen(stub) }
+}
+
+/**
  * The stub's screen. Public, because the emulator run hosts it in the app's own activity: the
  * test APK's activities do not run in the app's process (`EmuAppProcess`, design D6.3).
  */
