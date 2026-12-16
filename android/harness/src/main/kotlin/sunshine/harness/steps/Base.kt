@@ -52,7 +52,7 @@ private object BaseSteps {
         // 54 `the app is closed`: removed from the recent apps; the next start is a launch.
         r.step(54) {
             if (!device.process.running) fail("the app is not running, so it cannot be closed")
-            device.process.close()
+            run.appCode { device.process.close() }
         }
 
         // 79 `the user taps {target}( in {target})` (σ for #location-button and a search result).
@@ -102,7 +102,7 @@ private object BaseSteps {
         // A new process reads the device's zone (CLOCK-1); a return to a running app does not.
         if (!process.running) c.world.clock.s.refreshZone()
         c.world.clock.launched = true
-        process.launch()
+        c.run.appCode { process.launch() }
     }
 
     private fun clockReaches(c: StepContext) {

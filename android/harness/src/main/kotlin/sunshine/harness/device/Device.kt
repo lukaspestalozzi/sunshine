@@ -104,7 +104,11 @@ interface Device {
         fun pass(ms: Long)
     }
 
-    /** The app's process and its one activity (design D6.2: `AppProcess`). */
+    /**
+     * The app's process and its one activity (design D6.2: `AppProcess`). Its members run the app's
+     * code (the activity's lifecycle, the graph), so a step calls them inside `run.appCode { … }`:
+     * whatever the app throws there ends it (STEPS.md 4.7), never the step's definition.
+     */
     interface AppProcess {
         /** The activity that a launch starts: the app's `MainActivity`, or the self-test's stub. */
         var activityClass: Class<out ComponentActivity>

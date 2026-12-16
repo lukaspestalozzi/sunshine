@@ -152,11 +152,8 @@ class ScenarioRun(
         throwIfAppEnded()
         val faults = world.takeFaults()
         if (faults.isNotEmpty()) throw StepFailed(faults.joinToString("; "))
-        if (System.nanoTime() - deadlineNanos >
-            0
-        ) {
-            throw NotIdle("the step took longer than its limit of ${limitMs / 1000} s of real time (STEPS.md 5.5)")
-        }
+        val late = System.nanoTime() - deadlineNanos > 0
+        if (late) throw NotIdle("the step took longer than its limit of ${limitMs / 1000} s of real time (STEPS.md 5.5)")
     }
 
     /** Throws [AppEnded] when the app's code threw on any thread. */

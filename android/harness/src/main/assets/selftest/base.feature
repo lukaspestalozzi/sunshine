@@ -15,6 +15,12 @@ Feature: selftest-base
     When the app is launched
     Then `#sunshine-headline` shows `log launched`
 
+  # fails with: the app ended unexpectedly: an uncaught java.lang.IllegalStateException
+  @android @stage-launch-crash @fails-at-1
+  Scenario: Step 51 fails when the app ends during its launch
+    Given the app is launched
+    Then `#now-button` is shown
+
   @android @stage-base
   Scenario: Step 54 closes the app and the next start is a launch
     Given the app is launched
