@@ -87,7 +87,11 @@ class EmuDialog(private val device: EmuDevice, private val kind: DialogKind) :
         val upgrade = kind == DialogKind.LOCATION && upgrade(text)
         when (answer) {
             AnswerWord.ALLOWS_PRECISE -> {
-                if (kind == DialogKind.LOCATION && !upgrade) find("permission_location_accuracy_radio_fine")?.click()?.also { ui.waitForIdle() }
+                if (kind == DialogKind.LOCATION && !upgrade) {
+                    find("permission_location_accuracy_radio_fine")?.click()
+                    // The dialog lays itself out again for the chosen precision.
+                    ui.waitForIdle()
+                }
                 tap(if (kind == DialogKind.NOTIFICATIONS) ALLOW_IDS else FOREGROUND_IDS, PermissionTexts.ALLOW)
             }
 
