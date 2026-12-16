@@ -1,0 +1,17 @@
+{
+  "elements": {
+    "sunshine-headline": { "text": "log" }
+  },
+  "taps": {
+    "location-button": [{ "location": "ask", "permissions": ["fine", "coarse"], "into": "sunshine-headline" }],
+    "now-button": [{ "location": "ask", "permissions": ["coarse"], "into": "sunshine-headline" }],
+    "date-button": [{ "location": "ask", "permissions": ["notifications"], "into": "sunshine-headline" }],
+    "attribution-button": [{ "location": "ask", "permissions": ["background"], "into": "sunshine-headline" }],
+    "details-toggle": [{ "location": "start", "provider": "gps", "quality": "high", "intervalMs": 1000, "into": "sunshine-headline" }],
+    "crosshair": [{ "location": "start", "provider": "fused", "quality": "balanced", "intervalMs": 1000, "into": "sunshine-headline" }],
+    "settings-button": [{ "location": "stop" }],
+    "sun-line": [{ "location": "heading", "into": "sunshine-headline" }],
+    "coordinates-label": [{ "location": "last", "provider": "fused", "into": "sunshine-headline" }],
+    "overlay-toggle": [{ "location": "switch", "into": "sunshine-headline" }]
+  }
+}
