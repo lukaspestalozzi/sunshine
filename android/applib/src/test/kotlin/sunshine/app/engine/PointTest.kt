@@ -344,6 +344,25 @@ class PointTest {
     }
 
     @Test
+    fun inThePolarNightAStatedSunStillGetsItsStateFromItsDirection() {
+        // 85.04° N in December: every step is night, so no whole horizon is computed (decision 18),
+        // but a stated sun is up (step 202): its direction is traced alone. Towards the pole the
+        // elevation is unknown past EARTH-2's limit, so that direction is incomplete; towards the
+        // south the plain gives sun.
+        build(NEAR_LIMIT, POLAR_NOON, OSLO)
+        overrides.sun = SunPosition(0.0, 10.0)
+        point.onForeground()
+        answerAll(200, 500)
+        assertTrue(point.steps.value.all { it == StepState.NIGHT })
+        assertEquals(StepState.UNKNOWN, point.state.value)
+        overrides.sun = SunPosition(180.0, 10.0)
+        selection.select(POLAR_NOON + 5 * MINUTE_MS)
+        answerAll(200, 500)
+        assertEquals(StepState.SUN, point.state.value)
+        assertEquals("no whole horizon on a day without daylight", 0, horizonsStarted())
+    }
+
+    @Test
     fun inTheMidnightSunEveryStepWaitsForTheHorizon() {
         build(SVALBARD, MIDSUMMER_NOON, OSLO)
         point.onForeground()
@@ -465,6 +484,9 @@ class PointTest {
         val INTERLAKEN = LatLon(46.6863, 7.8632)
         val EAST = LatLon(46.6863, 7.95)
         val SVALBARD = LatLon(78.2232, 15.6267)
+
+        /** About 1.2 km south of the map's limit (EARTH-2). */
+        val NEAR_LIMIT = LatLon(85.04, 10.0)
         val ZURICH: ZoneId = ZoneId.of("Europe/Zurich")
         val OSLO: ZoneId = ZoneId.of("Europe/Oslo")
 

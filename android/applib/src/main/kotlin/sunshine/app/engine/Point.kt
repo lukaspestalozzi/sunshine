@@ -461,8 +461,14 @@ class Point(
 
     // --- the state in the sun's direction (decision 17) -------------------------------------------------------
 
+    /**
+     * Traces the sun's direction while the whole horizon is not done: while it is computed, and on a
+     * day without daylight (decision 18), where no whole horizon is computed but a stated sun
+     * (step 202) can be up, so that the badge still has its state (EARTH-2: towards the pole the
+     * elevation is unknown, so the direction is incomplete).
+     */
     private fun ensureDirection(r: LatLon, edge: SunEdge) {
-        if (phase != Phase.RUNNING || edge.night) return
+        if (phase == Phase.DONE || edge.night) return
         if (overrides.horizonAt(r) != null) return
         val indices = azimuthsAround(edge.azimuthDeg)
         if (direction?.covers(indices) == true) return
@@ -483,7 +489,7 @@ class Point(
     private fun directionDone(r: LatLon, indices: IntArray, h: Horizon?) {
         directionJob = null
         directionAsked = null
-        if (closed || rest != r || phase != Phase.RUNNING) return
+        if (closed || rest != r || phase == Phase.DONE) return
         direction = Direction(indices, h)
         update()
     }
