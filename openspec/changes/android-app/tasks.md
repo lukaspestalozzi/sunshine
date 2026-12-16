@@ -10,14 +10,14 @@ its brief, run on a fresh clone of its branch.
 Waves 1 and 2 together are the scaffold and the harness: they end with a case and a scenario
 running against a stub that has every test id and no behaviour, and with the harness proof
 (GEN-13 point 2). No feature code is written before their gate. The emulator is in CI only
-(design D7, risk R1): the gates of waves 3 to 6 push the generation branch to
-`android-trial/<name>` (never to `main`) so that CI runs the emulator jobs, and the lead reads
-their artifacts.
+(design D7, risk R1): the lead opens the draft pull request at the gate of wave 1, and the
+gates of waves 3 to 6 push the generation branch `claude/android-generation` (never `main`), so
+that the pull request's CI runs the emulator jobs; the lead reads their artifacts.
 
 ## 1. Wave 1: toolchain and seam (alone)
 
 - [ ] 1.1 Package 01 `toolchain-seam`: the Gradle project `android/` with its four modules and pinned toolchain, `Platform` with the simulated clock, the hook and semantics, the boundary check, `run.mjs`, the jobs `android-checks` and `android-build`. Verify: the checks of `packages/01-toolchain-seam.md` pass on a fresh clone.
-- [ ] 1.2 Gate: merge 01; `./scripts/verify-local.sh` passes (shared steps, the website's steps, Android's setup, style, unit, build). Verify: its last line reads `[PASS] All … steps passed`; the APK exists.
+- [ ] 1.2 Gate: merge 01; `./scripts/verify-local.sh` passes (shared steps, the website's steps, Android's setup, style, unit, build); the lead pushes the generation branch and opens the draft pull request (base `claude/project-thread-peazud`). Verify: its last line reads `[PASS] All … steps passed`; the APK exists.
 
 ## 2. Wave 2: harness and skeleton (3 in parallel)
 
@@ -47,7 +47,7 @@ at once, start 33 and 05 to 13 first.
 - [ ] 3.14 Package 18 `shell-look`: tokens, fonts, icons, primitives, router, saved state, shell, back. Verify: its brief's checks.
 - [ ] 3.15 Package 33 `emulator-run`: `emulator.sh`, `emulator-run.mjs`, `HarnessRunner`, the emulator's base device parts, the jobs `android-emulator`, `android-devices`, `android-device-cases`, `android-timing`, `report-android`, `android-targeted`. Verify: its brief's checks (compiles; scripts' tests).
 - [ ] 3.16 Gate: merge 05 to 18 and 33. `run.mjs selftest --complete` passes on the JVM: every Android step but the 16 emulator steps has a definition and ran; style, unit and build pass.
-- [ ] 3.17 Gate, emulator round 1: push to `android-trial/wave-3`. Verify: `android-emulator` shard 1 shows the self-test's result on the emulator; every profile of `android-devices` boots and runs one scenario to its first check; `android-device-cases` runs. Each fault found goes to one fix task before wave 4 starts (the lead, or a helper with the job's artifacts); record the measured seconds per scenario and per boot in `docs/generation/progress.md`.
+- [ ] 3.17 Gate, emulator round 1: push the generation branch (the draft pull request's CI). Verify: `android-emulator` shard 1 shows the self-test's result on the emulator; every profile of `android-devices` boots and runs one scenario to its first check; `android-device-cases` runs. Each fault found goes to one fix task before wave 4 starts (the lead, or a helper with the job's artifacts); record the measured seconds per scenario and per boot in `docs/generation/progress.md`.
 
 ## 4. Wave 4: features on the base (8 in parallel)
 
@@ -59,7 +59,7 @@ at once, start 33 and 05 to 13 first.
 - [ ] 4.6 Package 24 `search`: saved places, search state, the `Search` page. Verify: its brief's checks.
 - [ ] 4.7 Package 25 `map-chrome`: layout of the floating elements, insets, search pill, first-run hint, attribution, offline and slowed notices. Verify: its brief's checks.
 - [ ] 4.8 Package 32 `emulator-device`: the emulator's remaining device parts and the 16 emulator steps with their self-tests. Verify: its brief's checks (compiles; unit tests of what can run on the JVM).
-- [ ] 4.9 Gate: merge 19 to 25 and 32. `./scripts/verify-local.sh` passes as far as wave 4 can (every case passes; the report check with `--only cases` exits 0). Push to `android-trial/wave-4`. Verify: the script's last line; `android-emulator` shard 1 shows `selftest --complete` for all 232 steps on the emulator, or each failing step is listed with its fix task.
+- [ ] 4.9 Gate: merge 19 to 25 and 32. `./scripts/verify-local.sh` passes as far as wave 4 can (every case passes; the report check with `--only cases` exits 0). Push the generation branch (the draft pull request's CI). Verify: the script's last line; `android-emulator` shard 1 shows `selftest --complete` for all 232 steps on the emulator, or each failing step is listed with its fix task.
 
 ## 5. Wave 5: sunshine on the map, offline regions (6 in parallel)
 
@@ -69,7 +69,7 @@ at once, start 33 and 05 to 13 first.
 - [ ] 5.4 Package 29 `debug-box`: the debug box and its groups. Verify: its brief's checks.
 - [ ] 5.5 Package 30 `region-download`: the regions' records and tile lists, the downloader, the worker, the foreground job and its notification. Verify: its brief's checks.
 - [ ] 5.6 Package 31 `offline-maps-page`: the `Offline maps` page, the region list, sizes, clearing, low storage. Verify: its brief's checks.
-- [ ] 5.7 Gate: merge 26 to 31. Run the whole JVM suite once in the background (`run.mjs scenarios`, then `run.mjs timing`); keep the parts of `android/reports/`; push to `android-trial/wave-5` and keep the emulator's merged report and artifacts. Write both lists of failed scenarios, with their failed steps, to `docs/generation/android-failures-wave-5.md` and give each closing package the failures of its capabilities, grouped by the step or module at fault where that is visible. Verify: the parts name every scenario; the measured durations replace `android/harness/weights.json`.
+- [ ] 5.7 Gate: merge 26 to 31. Run the whole JVM suite once in the background (`run.mjs scenarios`, then `run.mjs timing`); keep the parts of `android/reports/`; push the generation branch (the draft pull request's CI) and keep the emulator's merged report and artifacts. Write both lists of failed scenarios, with their failed steps, to `docs/generation/android-failures-wave-5.md` and give each closing package the failures of its capabilities, grouped by the step or module at fault where that is visible. Verify: the parts name every scenario; the measured durations replace `android/harness/weights.json`.
 
 ## 6. Wave 6: closing by capability on the JVM (6 in parallel)
 
@@ -79,7 +79,7 @@ at once, start 33 and 05 to 13 first.
 - [ ] 6.4 Package 37 `close-search-location-settings`: `place-search`, `my-location`, `settings`. Verify: as 6.1.
 - [ ] 6.5 Package 38 `close-offline-platform`: `offline-regions`, `storage`, `privacy`, `platform-android`. Verify: as 6.1.
 - [ ] 6.6 Package 39 `close-look-navigation`: `look-and-accessibility`, `screens-and-navigation`, `principles`. Verify: as 6.1.
-- [ ] 6.7 Gate: merge 34 to 39 one after another, each rebased on the one before; style, unit and build pass after each merge; then the whole JVM suite once more and `verify-jvm-report.mjs`. Push to `android-trial/wave-6`. Verify: the JVM report passes or lists what stays red with its reason; the emulator's merged report and artifacts are kept for wave 7.
+- [ ] 6.7 Gate: merge 34 to 39 one after another, each rebased on the one before; style, unit and build pass after each merge; then the whole JVM suite once more and `verify-jvm-report.mjs`. Push the generation branch (the draft pull request's CI). Verify: the JVM report passes or lists what stays red with its reason; the emulator's merged report and artifacts are kept for wave 7.
 
 ## 7. Wave 7: closing on the emulator (alone, in rounds)
 

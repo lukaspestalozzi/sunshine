@@ -26,7 +26,7 @@ with the spec.
 2. Fix a whole group per commit. Where the JVM model and the platform differ, the platform
    decides: correct the model too, so that the JVM run shows the same (risk R3), and run the
    affected scenarios on the JVM.
-3. At the end of a round, deliver: the lead pushes to `android-trial/…`, waits for CI and starts
+3. At the end of a round, deliver: the lead pushes the generation branch, waits for CI and starts
    you again with the new artifacts. Expect 3 to 5 rounds; say after each what you expect the
    next run to show.
 4. Timing (BUDGET-2): read each measurement and its bound from the timing part; a scenario

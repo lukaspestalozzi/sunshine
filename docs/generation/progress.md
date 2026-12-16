@@ -66,11 +66,11 @@ A new context resumes from this file (GEN-13). The orchestrator updates it with 
   2. 02 scenario harness, 03 case runner, 04 app skeleton.
   3. 05 to 13 step definitions, 14 to 16 calculations, 17 network and kept tiles, 18 shell
      and look, 33 the emulator run. Gate: the self-test complete on the JVM, then emulator
-     round 1: push to `android-trial/wave-3` and read CI (the emulator exists in CI only;
+     round 1: push the generation branch and read CI (the emulator exists in CI only;
      design D9 gap 3, risk R1). Record the measured seconds per scenario and per boot here.
   4. 19 sunshine and overlay cells, 20 engine, 21 map, 22 settings, 23 time panel, 24 search,
      25 floating elements, 32 the emulator's device parts and steps. Gate: every case passes;
-     push to `android-trial/wave-4` for the self-test of all 232 steps on the emulator.
+     push the generation branch for the self-test of all 232 steps on the emulator.
   5. 26 sunshine at the crosshair, 27 overlay, 28 location, 29 debug box, 30 region
      download, 31 Offline maps page. Gate: the first whole JVM run and the first whole
      emulator run; failures to `docs/generation/android-failures-wave-5.md`.

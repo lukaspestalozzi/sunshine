@@ -844,10 +844,11 @@ durations; every scenario in exactly one shard, tested).
 | `report-android` | full, also after failures | merge, report check, "Every test passed" (`docs/test-report.md` 6.3) | ≤ 2 min |
 | `android-targeted` | by hand (`workflow_dispatch`) | one rule, scenario, capability, case or the last failures, on a profile (DX-2) | – |
 
-"Full" is a pull request or `main` (DX-4) and, in this generation, a push to a branch named
-`android-trial/**` (D9 gap 3). Every job pins its actions by commit, uses
+"Full" is a pull request or `main` (DX-4). The generation's pull request is opened as a draft
+at the gate of wave 1, with base `claude/project-thread-peazud` (the website's branch), so every
+push of the lead to `claude/android-generation` runs the full jobs (D9 gap 3). Every job pins its actions by commit, uses
 `.github/actions/setup-tools`, `actions/setup-java` (Temurin 21) and Gradle's cache
-(`gradle/actions/setup-gradle`, the cache written on `main` and the trial branch only). The
+(`gradle/actions/setup-gradle`, the cache written on `main` and the generation branch only). The
 package that writes the jobs resolves each action's tag to its commit
 (`git ls-remote <repo> 'refs/tags/<tag>^{}'`).
 
@@ -929,9 +930,11 @@ Each is reported in the delivery and in the report of the run.
 3. **Emulator CI before the pull request.** DX-4 says a push without a pull request runs the
    fast jobs only, and GEN-5 forbids pushing to `main`; `origin/main` holds no workflow, so
    `workflow_dispatch` is not there either. The emulator is the run that counts and exists
-   in CI only. Reading: pushes to `android-trial/**` run the full Android jobs; the generation
-   pushes its branch there at the gates of waves 3, 5 and 6 and for the final runs. The
-   branch pattern is removed by whoever wants DX-4 to the letter; reported.
+   in CI only. Reading: the lead opens the Android pull request as a draft at the gate of
+   wave 1 (base: the website's branch, which holds the workflow) and pushes the generation
+   branch at the gates of waves 3 to 6 and for the final runs; each push runs the full jobs
+   as a pull request's CI (DX-4). No other branch is pushed (the session may push only its
+   own branches).
 4. **Maven Central's limit.** See D1: the mirror is first; reported because a clean machine
    without the mirror may meet `429`.
 5. **Which elevation tiles a region holds (REG-4).** REG-4 names the terrain "that the
@@ -973,7 +976,7 @@ that finds one adds it as section 7.5 says and reports it.
 ## Risks / Trade-offs
 
 - **R1 The emulator exists in CI only**, and it is the run that counts. → Package 33 builds
-  the emulator run in wave 3, and the gate of wave 3 pushes to `android-trial/…` and reads
+  the emulator run in wave 3, and the gate of wave 3 pushes the generation branch (its draft pull request's CI) and reads
   the self-test's result on every profile before any feature is written; the gates of waves
   5 and 6 push again; closing package 40 works from CI's artifacts alone, in rounds.
   Unverified by any spike: `HarnessRunner` on a device, `recreate()` with the graph rebuilt,
@@ -1018,5 +1021,5 @@ complete). Rolling back is removing `android/`, the jobs and the steps.
 ## Open Questions
 
 None that stops the run (GEN-12). For the product owner, after it: whether a real restart
-of the device becomes a manual check (D9 gap 1); whether `android-trial/**` stays (gap 3);
+of the device becomes a manual check (D9 gap 1); whether the early draft pull request is wanted (gap 3);
 whether R8 and artifact checksums are wanted in a later generation (D1, gap 7).

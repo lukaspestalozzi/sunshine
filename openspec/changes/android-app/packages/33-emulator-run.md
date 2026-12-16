@@ -21,8 +21,7 @@ self-test runs on the emulator first.
   `EmuScreen.kt`, `EmuShell.kt` (shell commands through `UiAutomation`), and one file per other
   part whose members throw "comes with package 32"
 - shared: `.github/workflows/ci.yml` (jobs `android-emulator`, `android-devices`,
-  `android-device-cases`, `android-timing`, `report-android`, `android-targeted`; the trigger
-  for `android-trial/**`), `scripts/verify-local.sh` (the emulator steps with the `[NOTE]` of
+  `android-device-cases`, `android-timing`, `report-android`, `android-targeted`), `scripts/verify-local.sh` (the emulator steps with the `[NOTE]` of
   D7), `android/README.md` (the emulator's section)
 
 ## What to build
