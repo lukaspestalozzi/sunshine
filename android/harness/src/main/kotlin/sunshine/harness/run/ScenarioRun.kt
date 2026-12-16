@@ -10,6 +10,7 @@ import sunshine.app.platform.Busy
 import sunshine.app.platform.Platform
 import sunshine.app.platform.RealTasks
 import sunshine.harness.app.FaultyStorage
+import sunshine.harness.app.Frames
 import sunshine.harness.app.HarnessApplication
 import sunshine.harness.app.HarnessExecutor
 import sunshine.harness.app.HarnessPlatform
@@ -52,6 +53,9 @@ class ScenarioRun(
     val idle = Idle(this)
     private val advancer = Advance(this)
 
+    /** The map's launches, returns and frames as steps 235 and 238 to 242 read them (package 13, `app/Frames.kt`). */
+    val frames = Frames(this)
+
     /** The app's work in progress: the platform's pools and WorkManager's executor count here. */
     val busy = Busy()
 
@@ -86,6 +90,7 @@ class ScenarioRun(
         var artifacts: List<String> = emptyList()
         try {
             device.process.app.platformFactory = { buildPlatform(it) }
+            frames.start()
             device.start(world)
             for (step in scenario.steps) {
                 failed = runStep(step)
@@ -96,6 +101,13 @@ class ScenarioRun(
             failed = FailedStep(current?.index ?: 1, current?.text ?: scenario.steps.firstOrNull()?.text ?: "", "the harness failed: $e")
         } finally {
             current = null
+            try {
+                frames.close()
+            } catch (e: Throwable) {
+                if (failed == null) {
+                    failed = FailedStep(scenario.steps.size, scenario.steps.lastOrNull()?.text ?: "", "the harness failed at the end: $e")
+                }
+            }
             try {
                 device.finish()
             } catch (e: Throwable) {
@@ -124,9 +136,11 @@ class ScenarioRun(
                 }
                 val context = StepContext(this, step)
                 ranSteps.add(step.number)
+                frames.stepStarted(step)
                 definition.body(context)
                 waitIdle()
                 if (context.settle && device.process.running) advance(SETTLE_MS)
+                frames.stepEnded(step)
                 checkEveryScenario()
                 null
             } catch (e: StepFailed) {

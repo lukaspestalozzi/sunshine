@@ -39,7 +39,7 @@ at once, start 33 and 05 to 13 first.
 - [x] 3.6 Package 10 `steps-controls`: steps of 6.9 apart from 79. Verify: its brief's checks.
 - [x] 3.7 Package 11 `steps-elements`: steps of 6.10 apart from 100 and 102, and of 6.15. Verify: its brief's checks.
 - [x] 3.8 Package 12 `steps-layout`: steps of 6.11, the composed screen, pixels, fonts, contrast. Verify: its brief's checks.
-- [ ] 3.9 Package 13 `steps-map`: steps of 6.12 and 6.16, the timing suite. Verify: its brief's checks.
+- [x] 3.9 Package 13 `steps-map`: steps of 6.12 and 6.16, the timing suite. Verify: its brief's checks.
 - [x] 3.10 Package 14 `core-earth-time-sun`: EARTH, CLOCK, SKY and their case kinds. Verify: its cases pass; its brief's checks.
 - [x] 3.11 Package 15 `core-terrain-horizon`: TERR and its case kinds. Verify: its cases pass; its brief's checks.
 - [ ] 3.12 Package 16 `core-search-regions`: the pure parts of FIND, NETW-7 and REG-3, REG-4 and their case kinds. Verify: its cases pass; its brief's checks.
