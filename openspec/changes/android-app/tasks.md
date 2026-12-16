@@ -56,7 +56,7 @@ at once, start 33 and 05 to 13 first.
 - [x] 4.2 Package 20 `engine`: compute jobs, statistics, altitude, the works that need no sunshine. Verify: its brief's checks.
 - [x] 4.3 Package 21 `map-view`: camera, renderer, gestures, crosshair, start view. Verify: its brief's checks.
 - [x] 4.4 Package 22 `settings`: settings store and format, `Settings`, `Custom resolution`, About, licences, keep screen on. Verify: its brief's checks.
-- [ ] 4.5 Package 23 `time-panel`: selected time and day, chips, pickers, tape, details. Verify: its brief's checks.
+- [x] 4.5 Package 23 `time-panel`: selected time and day, chips, pickers, tape, details. Verify: its brief's checks.
 - [ ] 4.6 Package 24 `search`: saved places, search state, the `Search` page. Verify: its brief's checks.
 - [ ] 4.7 Package 25 `map-chrome`: layout of the floating elements, insets, search pill, first-run hint, attribution, offline and slowed notices. Verify: its brief's checks.
 - [ ] 4.8 Package 32 `emulator-device`: the emulator's remaining device parts and the 16 emulator steps with their self-tests. Verify: its brief's checks (compiles; unit tests of what can run on the JVM).

@@ -59,6 +59,7 @@ import sunshine.app.ui.pages.SearchClear
 import sunshine.app.ui.pages.SearchNoneFound
 import sunshine.app.ui.pages.SearchResult
 import sunshine.app.ui.panel.Details
+import sunshine.app.ui.panel.WholeDayDetail
 import sunshine.core.Bounds
 import sunshine.core.LatLon
 import sunshine.core.Place
@@ -255,6 +256,7 @@ class ShellTest {
                 DebugBox(graph)
                 LocationNotice(graph)
                 Details(graph)
+                WholeDayDetail("Sun below the horizon all day")
                 SearchClear(graph)
                 SearchNoneFound(graph)
                 SearchResult(graph, 1, place)
