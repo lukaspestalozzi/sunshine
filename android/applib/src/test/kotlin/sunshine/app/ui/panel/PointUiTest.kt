@@ -1,0 +1,147 @@
+package sunshine.app.ui.panel
+
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.test.core.app.ApplicationProvider
+import java.time.LocalDateTime
+import java.time.ZoneId
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import sunshine.app.AppGraph
+import sunshine.app.data.SettingsFormat
+import sunshine.app.data.StoredSettings
+import sunshine.app.testhook.SunshineSemantics
+import sunshine.app.testhook.SunshineValues
+import sunshine.app.testhook.TestIds
+import sunshine.app.ui.MainActivity
+import sunshine.core.AZIMUTHS
+import sunshine.core.Camera
+import sunshine.core.Horizon
+import sunshine.core.LatLon
+import sunshine.core.SunPosition
+import sunshine.core.horizonOf
+
+/**
+ * The crosshair's sunshine as the app shows it on a phone in portrait (INFO-6, INFO-7, INFO-8,
+ * INFO-10): the badge, the headline, the strip and its progress, the sun line and its symbol, for
+ * a stated horizon of the crosshair (STEPS 4.3) and a stated sun (step 202).
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(application = PanelApplication::class, qualifiers = "w400dp-h850dp-xhdpi")
+class PointUiTest {
+    @get:Rule
+    val compose: ComposeTestRule = createEmptyComposeRule()
+
+    private val app: PanelApplication = ApplicationProvider.getApplicationContext()
+    private val graph: AppGraph get() = app.graph
+    private val interlaken = Camera(LatLon(46.6863, 7.8632), 12.0)
+    private val zurich = ZoneId.of("Europe/Zurich")
+
+    private fun at(local: String): Long = LocalDateTime.parse(local).atZone(zurich).toInstant().toEpochMilli()
+
+    /** Launches the app at Interlaken with the horizon there stated as [horizon], and waits until the headline is computed. */
+    private fun launch(horizon: Horizon, sun: SunPosition? = null) {
+        val file = app.platform.storage.preferences(SettingsFormat.PREFERENCES)
+        SettingsFormat.write(
+            file.edit().clear(),
+            SettingsFormat.toEntries(StoredSettings(lastView = interlaken, hintDismissed = true))
+        ).commit()
+        graph.overrides.stateHorizon(interlaken.center, horizon)
+        graph.overrides.sun = sun
+        Robolectric.buildActivity(MainActivity::class.java).setup()
+        compose.waitUntil(10_000) { graph.point.periods.value != null }
+        compose.waitForIdle()
+    }
+
+    private fun node(id: String): SemanticsNode = compose.onNodeWithTag(id, useUnmergedTree = true).fetchSemanticsNode()
+
+    private fun texts(node: SemanticsNode): String = (listOf(node) + node.children.flatMap { listOf(it) + it.children })
+        .flatMap { n -> n.config.getOrNull(SemanticsProperties.Text)?.map { it.text } ?: emptyList() }
+        .joinToString(" ")
+
+    private fun stepAt(local: String): String =
+        node(TestIds.TIME_TAPE_STRIP).config[SunshineSemantics.Steps].last { it.startMs <= at(local) }.state
+
+    private fun box(id: String): Rect = node(id).boundsInRoot
+
+    @Test
+    fun onAPlainEverythingSaysSun() {
+        launch(horizonOf(listOf(0.0 to 0.0)))
+        assertEquals("Sun", texts(node(TestIds.SUN_STATE)))
+        assertEquals(SunshineValues.SUN, node(TestIds.SUN_STATE).config[SunshineSemantics.State])
+        assertTrue(
+            texts(node(TestIds.SUNSHINE_HEADLINE)),
+            Regex("Sunshine \\d\\d:\\d\\d–\\d\\d:\\d\\d").matches(texts(node(TestIds.SUNSHINE_HEADLINE)))
+        )
+        assertEquals(SunshineValues.SUN, stepAt("2025-12-21T12:00"))
+        assertEquals(SunshineValues.NIGHT, stepAt("2025-12-21T02:00"))
+        assertEquals("100 %", texts(node(TestIds.TAPE_PROGRESS)))
+        assertEquals(SunshineValues.SOLID, node(TestIds.SUN_LINE).config[SunshineSemantics.Style])
+        assertEquals(SunshineValues.SUN, node(TestIds.SUN_SYMBOL).config[SunshineSemantics.Fill])
+    }
+
+    @Test
+    fun behindAHighHorizonTheBadgeIsShadeTheLineDashedAndTheSymbolEmpty() {
+        launch(horizonOf(listOf(0.0 to 80.0)))
+        assertEquals("Shade", texts(node(TestIds.SUN_STATE)))
+        assertEquals("Sunshine none this day", texts(node(TestIds.SUNSHINE_HEADLINE)))
+        assertEquals(SunshineValues.SHADE, stepAt("2025-12-21T12:00"))
+        assertEquals(SunshineValues.DASHED, node(TestIds.SUN_LINE).config[SunshineSemantics.Style])
+        assertEquals(SunshineValues.EMPTY, node(TestIds.SUN_SYMBOL).config[SunshineSemantics.Fill])
+    }
+
+    @Test
+    fun betweenTheBoundsTheBadgeIsUnknownTheLineDottedAndTheSymbolHatched() {
+        launch(Horizon(FloatArray(AZIMUTHS) { -1f }, FloatArray(AZIMUTHS) { 80f }))
+        assertEquals("Unknown", texts(node(TestIds.SUN_STATE)))
+        assertEquals("Sunshine unknown", texts(node(TestIds.SUNSHINE_HEADLINE)))
+        assertEquals(SunshineValues.UNKNOWN, stepAt("2025-12-21T12:00"))
+        assertEquals(SunshineValues.DOTTED, node(TestIds.SUN_LINE).config[SunshineSemantics.Style])
+        assertEquals(SunshineValues.HATCHED, node(TestIds.SUN_SYMBOL).config[SunshineSemantics.Fill])
+    }
+
+    @Test
+    fun theBadgeKeepsItsBoundsFromSunToNightAndBack() {
+        launch(horizonOf(listOf(0.0 to 0.0)))
+        val sun = box(TestIds.SUN_STATE)
+        graph.selection.select(at("2025-12-21T02:00"))
+        compose.waitForIdle()
+        assertEquals("Night", texts(node(TestIds.SUN_STATE)))
+        assertEquals(SunshineValues.NIGHT, node(TestIds.SUN_SYMBOL).config[SunshineSemantics.Fill])
+        assertEquals(sun, box(TestIds.SUN_STATE))
+        graph.selection.select(at("2025-12-21T12:00"))
+        compose.waitForIdle()
+        assertEquals("Sun", texts(node(TestIds.SUN_STATE)))
+        assertEquals(sun, box(TestIds.SUN_STATE))
+    }
+
+    @Test
+    fun theSunLineIsAThirdOfTheShorterSideTowardsTheSunAndStopsBeforeThePanel() {
+        launch(horizonOf(listOf(0.0 to 0.0)), SunPosition(90.0, 20.0))
+        val line = node(TestIds.SUN_LINE)
+        assertEquals(90.0, line.config[SunshineSemantics.Azimuth], 1e-9)
+        assertEquals(400.0 / 3, line.config[SunshineSemantics.Length], 0.5)
+        val crosshair = box(TestIds.CROSSHAIR)
+        assertTrue(box(TestIds.SUN_SYMBOL).left > crosshair.right)
+        graph.overrides.sun = SunPosition(180.0, 20.0)
+        graph.selection.select(at("2025-12-21T12:05"))
+        compose.waitForIdle()
+        val panel = box(TestIds.SUN_PANEL)
+        assertTrue("${box(TestIds.SUN_SYMBOL)} above $panel", box(TestIds.SUN_SYMBOL).bottom <= panel.top)
+        assertTrue("${box(TestIds.SUN_LINE)} above $panel", box(TestIds.SUN_LINE).bottom <= panel.top)
+        assertTrue(box(TestIds.SUN_SYMBOL).top > crosshair.bottom)
+    }
+}

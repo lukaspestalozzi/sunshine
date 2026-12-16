@@ -17,6 +17,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,6 +48,8 @@ import sunshine.app.ui.chrome.MapChrome
 import sunshine.app.ui.look.Motion
 import sunshine.app.ui.look.NativeLook
 import sunshine.app.ui.look.SunshineTheme
+import sunshine.app.ui.map.ChromeBoxes
+import sunshine.app.ui.map.LocalChromeBoxes
 import sunshine.app.ui.map.MapView
 import sunshine.app.ui.pages.ChoiceDialog
 import sunshine.app.ui.pages.CustomResolutionPage
@@ -132,12 +135,15 @@ fun App(graph: AppGraph, onLeave: () -> Unit) {
     }
 }
 
-/** The map screen (VIEW-1): the map under its floating elements. */
+/** The map screen (VIEW-1): the map under its floating elements, whose boxes the sun line stops before (INFO-10). */
 @Composable
 fun MapScreen(graph: AppGraph, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxSize().testTag(TestIds.MAP_SCREEN)) {
-        MapView(graph)
-        MapChrome(graph)
+    val boxes = remember { ChromeBoxes() }
+    CompositionLocalProvider(LocalChromeBoxes provides boxes) {
+        Box(modifier.fillMaxSize().testTag(TestIds.MAP_SCREEN)) {
+            MapView(graph)
+            MapChrome(graph)
+        }
     }
 }
 

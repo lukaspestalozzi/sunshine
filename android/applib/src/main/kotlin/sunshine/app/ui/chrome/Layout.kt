@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
@@ -21,6 +22,8 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import sunshine.app.AppGraph
+import sunshine.app.ui.map.ChromeBoxes
+import sunshine.app.ui.map.LocalChromeBoxes
 import sunshine.app.ui.panel.Panel
 
 /**
@@ -55,7 +58,8 @@ fun MapChrome(graph: AppGraph, modifier: Modifier = Modifier, insets: WindowInse
     val overlayOn = graph.overlay.enabled.value
     val attribution = rememberAttributionCard(graph)
     val top = topCardOf(settings.hintDismissed, overlayOn, attribution.expanded, attribution.raised)
-    val policy = remember(insets, top, attribution.raised) { ChromePolicy(insets, top != TopCard.NONE, attribution.raised) }
+    val boxes = LocalChromeBoxes.current
+    val policy = remember(insets, top, attribution.raised, boxes) { ChromePolicy(insets, top != TopCard.NONE, attribution.raised, boxes) }
     Layout(
         contents =
             listOf(
@@ -297,8 +301,12 @@ internal fun allocate(
  * safe area of [insets]. [topShown] tells whether the top slot holds a card; [raised], whether
  * the attribution card was opened by its button.
  */
-internal class ChromePolicy(private val insets: WindowInsets, private val topShown: Boolean, private val raised: Boolean) :
-    MultiContentMeasurePolicy {
+internal class ChromePolicy(
+    private val insets: WindowInsets,
+    private val topShown: Boolean,
+    private val raised: Boolean,
+    private val boxes: ChromeBoxes? = null
+) : MultiContentMeasurePolicy {
     override fun MeasureScope.measure(measurables: List<List<Measurable>>, constraints: Constraints): MeasureResult {
         val width = constraints.maxWidth
         val height = constraints.maxHeight
@@ -402,6 +410,12 @@ internal class ChromePolicy(private val insets: WindowInsets, private val topSho
         }
         notices?.let { placed += it to (area.left to rowBottom - it.height) }
 
+        // The sun line stops before the floating elements (INFO-10).
+        boxes?.placed(
+            placed.filter { (p, _) -> p.width > 0 && p.height > 0 }.map { (p, at) ->
+                Rect(at.first.toFloat(), at.second.toFloat(), (at.first + p.width).toFloat(), (at.second + p.height).toFloat())
+            }
+        )
         return layout(width, height) {
             for ((p, at) in placed) p.place(at.first, at.second)
         }
