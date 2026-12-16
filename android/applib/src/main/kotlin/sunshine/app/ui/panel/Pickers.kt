@@ -133,7 +133,12 @@ fun DialogButtonRows(
     confirm: @Composable () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Layout(content = { start(); dismiss(); confirm() }, modifier = modifier.fillMaxWidth()) { measurables, constraints ->
+    val buttons: @Composable () -> Unit = {
+        start()
+        dismiss()
+        confirm()
+    }
+    Layout(content = buttons, modifier = modifier.fillMaxWidth()) { measurables, constraints ->
         val gap = BUTTON_GAP.roundToPx()
         val placeables = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
         val width = if (constraints.hasBoundedWidth) constraints.maxWidth else placeables.sumOf { it.width } + 2 * gap
