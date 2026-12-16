@@ -2,7 +2,7 @@ Feature: selftest-timing
 
   # The timing steps of package 13 (194 to 198) against the stub's stand-in works
   # (`stub/StubWorks.kt`), which the stage `works` lends to the timing steps once the stub is
-  # launched: `sun` spins 1 ms, `horizon` 12 ms, `altitude` 1 ms after its first run has requested
+  # launched: `sun` takes 1 ms, `horizon` 12 ms, `altitude` 1 ms after its first run has requested
   # two elevation tiles of zoom 12 and read one from storage; the stub has no other work.
 
   @android @stage-works

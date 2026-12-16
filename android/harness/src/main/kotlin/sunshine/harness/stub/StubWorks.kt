@@ -17,8 +17,9 @@ import sunshine.harness.world.Servers
  * `Works` of its own, so the map's stage lends these to the timing steps through
  * [Timing.standIn], for its run's platform. A stage's `"works"` object holds, by the work's name
  * in lower case (`sun`, `altitude`, `horizon`, `periods`, `overlay`, `fresh_day`, `day_after_pan`,
- * `fresh_day_after_pan`): `ms`, the real time that each run spends on the compute pool, measured
- * by the platform's stopwatch; `tiles`, elevation tiles (`z/x/y`) that the first run requests
+ * `fresh_day_after_pan`): `ms`, the time that each run, a job on the compute pool, reports as its
+ * stopwatch's reading (exactly, so that the self-test's results do not depend on the machine's
+ * load); `tiles`, elevation tiles (`z/x/y`) that the first run requests
  * from the elevation server and waits for, and that later runs find held; `kept`, tiles that the
  * first run reports as read from storage. A work without an entry fails as the app's does.
  */
@@ -42,12 +43,7 @@ class StubWorks(private val config: JsonObject) {
         val missing = tiles.filter { it !in held }
         val read = (tiles + kept).toSet()
         val compute = {
-            p.tasks.compute("stub work $name", { _ ->
-                val watch = p.clock.stopwatch()
-                val spin = w.long("ms") * 1_000_000L
-                while (watch.elapsedNanos() < spin) Thread.onSpinWait()
-                watch.elapsedNanos()
-            }, { r -> done(r.map { WorkRun(it, read) }) })
+            p.tasks.compute("stub work $name", { _ -> w.long("ms") * 1_000_000L }, { r -> done(r.map { WorkRun(it, read) }) })
         }
         if (missing.isEmpty()) {
             compute()
