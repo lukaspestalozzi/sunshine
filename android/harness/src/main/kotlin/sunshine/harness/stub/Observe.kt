@@ -95,7 +95,9 @@ internal object Observe {
         }
         val simulated = p.connectivity as? SimulatedConnectivity
         if (simulated != null) {
-            changed(words(simulated.online(), simulated.metered()))
+            // As the platform's callbacks of the default network: a registration hears at once of
+            // the network there is, and of none while there is none (round 4, group N).
+            if (simulated.online()) changed(words(true, simulated.metered()))
             simulated.listen { changed(words(simulated.online(), simulated.metered())) }
             return
         }

@@ -107,6 +107,37 @@ class EmuPositions(private val device: EmuDevice) :
             while (manager.isLocationEnabled != on) Thread.sleep(POLL_MS)
             device.main.drain()
         }
+        if (!on && device.process.inFront) closeLocationWarning()
+    }
+
+    /**
+     * Google Play services on the emulator's image show their own warning that location is off
+     * (`LocationOffWarningActivity`, a dialog in a task of its own) some 0.3 to 0.6 s after the
+     * switch goes off or the app starts with it off, over the app (round 4, group K). It is no
+     * part of the platform that the steps describe (STEPS.md 4.1: nothing covers the app), so
+     * it is closed with the back key, as a user would, and the app's activity is in front again.
+     * Waits [WARNING_MS] for it while location is off; nothing when it does not come.
+     */
+    fun closeLocationWarning() {
+        if (manager.isLocationEnabled) return
+        val automation = device.instrumentation.uiAutomation
+        val until = System.nanoTime() + WARNING_MS * 1_000_000
+        while (System.nanoTime() - until < 0) {
+            val top = try {
+                automation.rootInActiveWindow?.packageName?.toString()
+            } catch (e: RuntimeException) {
+                null
+            }
+            if (top == GMS && device.shell.run("dumpsys", "activity", "activities").out.contains(WARNING)) {
+                automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+                device.watch("the close of the warning that location is off") {
+                    while (!device.process.inFront) Thread.sleep(POLL_MS)
+                    device.main.drain()
+                }
+                return
+            }
+            Thread.sleep(WARNING_POLL_MS)
+        }
     }
 
     override fun give(position: Position, accuracyM: Double?) {
@@ -320,6 +351,12 @@ class EmuPositions(private val device: EmuDevice) :
     companion object {
         private const val TAG = "EmuPositions"
         private const val POLL_MS = 20L
+
+        /** How long [closeLocationWarning] waits for the warning of Google Play services, and how often it looks. */
+        private const val WARNING_MS = 1_500L
+        private const val WARNING_POLL_MS = 100L
+        private const val GMS = "com.google.android.gms"
+        private const val WARNING = "LocationOffWarningActivity"
         private const val DELIVERY_MS = 5_000L
         private const val DEFAULT_ACCURACY_M = 10.0
         private const val FUSED = "fused"
@@ -354,14 +391,26 @@ class EmuPositions(private val device: EmuDevice) :
         /**
          * The app's requests in the text of `dumpsys location`: each line that names [pkg] and holds
          * a `Request[…]`, with the provider of the section it stands in (Android 12 and newer) or
-         * of the request itself (Android 10 and 11).
+         * of the request itself (Android 10 and 11). The platform's history is not read: its event
+         * log names every registration that the app ever made (`+registration`, `+gps client`),
+         * also those it removed (round 4: a stopped request was still read, under the last section
+         * before the log, `passive`). A section's header may name more after the provider
+         * (`fused provider [package]:`).
          */
         fun parseRequests(dump: String, pkg: String): List<PlatformRequest> {
-            val header = Regex("^\\s*([a-z_]+) provider:")
+            val header = Regex("^\\s*([a-z_]+) provider\\b[^:]*:\\s*$")
+            val history = Regex("(?i)^\\s*(location )?(event )?(log|history)\\b[^:]*:")
+            val event = Regex("[+-]registration|[+-][a-z_]+ client ")
             var section: String? = null
+            var inHistory = false
             val found = LinkedHashSet<PlatformRequest>()
             for (line in dump.lines()) {
-                header.find(line)?.let { section = it.groupValues[1] }
+                header.find(line)?.let {
+                    section = it.groupValues[1]
+                    inHistory = false
+                }
+                if (history.containsMatchIn(line)) inHistory = true
+                if (inHistory || event.containsMatchIn(line)) continue
                 if (!line.contains(pkg) || !line.contains("Request[")) continue
                 val body = line.substringAfter("Request[").substringBefore("]")
                 val quality = QUALITIES.entries.firstOrNull { body.contains(it.key) }?.value ?: PlatformRequest.QUALITY_BALANCED
