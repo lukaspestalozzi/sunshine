@@ -53,10 +53,11 @@ A new context resumes from this file (GEN-13). The orchestrator updates it with 
 - Wave 3 batch 4 merged (16 core-search-regions, 17 data-net, 18 shell-look); gate 3.16: style, unit, build pass, selftest --complete has 559 scenarios as expected and only nine emulator steps of package 32 undefined; cases 67 of 96. Pushed for gate 3.17 (emulator round 1).
 - Wave 4 batch 1 merged (19 core-sunshine-overlay, 20 engine, 21 map-view, 22 settings) after main (the website's squash merge); every case passes (96 of 96); self-test 559, unit, build, style pass; tasks 4.1–4.4 ticked.
 - Emulator round 1 (gate 3.17) on 99ea703: boots 22–48 s; device cases ran (67 of 96, as on the JVM then); the self-test failed in 472 of 550 scenarios on a NoSuchMethodError (the app module's test sources have no Compose compiler: fixed, the harness hosts the stub's screen) and timed out at 30 min after 550 of 558 (about 3 s a failing scenario: the self-test needs parts); android-13 and no-play did not start because adb still listed the stopped emulator (fixed in emulator.sh stop); behaviour scenarios 4.7 s a scenario on shard 2 (98 scenarios, 8 passed). Pushed for emulator round 2.
+- Wave 4 batch 2 merged (2026-12-16 ~12:00 UTC): e1 (emulator round-1 fixes: self-test in 8 parts and one union job), 23 time-panel, 24 search, 25 map-chrome. After the merge: style, unit, build, self-test 559/559, cases 96/96 pass on the JVM. Emulator round 2 (run 49773534262 on c32f496, before e1): every profile boots (android-10 21 s, android-12 37 s, android-13 43 s, no-play 36 s), the device cases ran, the self-test in one shard was cancelled at 30 min after 169 of 558 scenarios (127 as expected, 42 not: package 32's device parts and emulator faults).
 
 ## In progress
 
-- Emulator self-test in parts and the small device faults (helper e1); wave 4 batch 2: 23 time-panel, 24 search, 25 map-chrome; then package 32 with round 2's results.
+- Emulator round 3 (this push: self-test in parts). Package 32 emulator-device with rounds 2 and 3, in parallel with wave 5's first packages (26, 27, 28), which do not touch the emulator's parts.
 
 ## Next
 
