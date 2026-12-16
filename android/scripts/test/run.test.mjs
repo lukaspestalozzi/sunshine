@@ -14,6 +14,7 @@ import {
   acquireLock,
   BUILD_TASKS,
   cacheKey,
+  childEnv,
   clearMark,
   isMarked,
   javaMajor,
@@ -222,5 +223,17 @@ describe('the summary of the unit tests', () => {
     writeFileSync(path.join(dir, 'TEST-a.xml'), '<?xml version="1.0"?>\n<testsuite name="a" tests="5" skipped="0" failures="1" errors="1" timestamp="x">\n</testsuite>\n');
     writeFileSync(path.join(dir, 'TEST-b.xml'), '<testsuite name="b" tests="3" skipped="1" failures="0" errors="0">\n</testsuite>\n');
     assert.deepEqual(unitResults(android), { modules: [{ module: 'applib', tests: 8, failed: 2, skipped: 1 }] });
+  });
+});
+
+describe("the tools' environment", () => {
+  it('gives a run without a UTF-8 locale C.UTF-8, so files with non-ASCII names can be written', () => {
+    assert.equal(childEnv({ PATH: '/bin' }).LC_ALL, 'C.UTF-8');
+    assert.equal(childEnv({ LANG: 'POSIX' }).LC_ALL, 'C.UTF-8');
+  });
+
+  it("keeps a UTF-8 locale that is set", () => {
+    assert.equal(childEnv({ LANG: 'de_CH.UTF-8' }).LC_ALL, undefined);
+    assert.equal(childEnv({ LC_ALL: 'C.utf8' }).LC_ALL, 'C.utf8');
   });
 });

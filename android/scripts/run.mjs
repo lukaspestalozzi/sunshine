@@ -249,8 +249,14 @@ export function sdkDir(env = process.env) {
   return env.ANDROID_HOME || env.ANDROID_SDK_ROOT || '/opt/android-sdk';
 }
 
-function childEnv() {
-  return { ...process.env, ANDROID_HOME: sdkDir() };
+/**
+ * The environment of Gradle and the other tools. Without a UTF-8 locale the JVM cannot name files
+ * whose names hold `°`, `ü` or `×` (the test reports of cases and scenarios), so a run without one
+ * gets C.UTF-8.
+ */
+export function childEnv(env = process.env) {
+  const utf8 = /utf-?8/i.test(env.LC_ALL || env.LC_CTYPE || env.LANG || '');
+  return { ...env, ANDROID_HOME: sdkDir(env), ...(utf8 ? {} : { LC_ALL: 'C.UTF-8' }) };
 }
 
 function show(cmd, args, cwd) {
