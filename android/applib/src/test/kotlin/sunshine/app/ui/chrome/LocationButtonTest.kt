@@ -154,11 +154,16 @@ class LocationButtonTest {
     fun aNoticeGoesAfter8s() {
         shadowOf(app).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
         launch()
+        val shownAt = SystemClock.uptimeMillis()
         tapButton()
         assertEquals(1, nodes(TestIds.LOCATION_NOTICE).size)
-        pass(7_900)
-        assertEquals(1, nodes(TestIds.LOCATION_NOTICE).size)
-        pass(200)
+        // Waiting for idle may move the device's clock on: the notice's time is counted from the tap.
+        val left = shownAt + 7_900 - SystemClock.uptimeMillis()
+        if (left > 0) {
+            pass(left)
+            assertEquals(1, nodes(TestIds.LOCATION_NOTICE).size)
+        }
+        pass(shownAt + 8_100 - SystemClock.uptimeMillis())
         assertNull(nodes(TestIds.LOCATION_NOTICE).firstOrNull())
     }
 
