@@ -1,0 +1,67 @@
+package sunshine.emulator.device
+
+import android.graphics.Bitmap
+import android.graphics.Point
+import android.hardware.display.DisplayManager
+import android.os.Build
+import android.util.DisplayMetrics
+import android.view.Display
+import android.view.WindowInsets
+import sunshine.harness.device.Device
+import sunshine.harness.run.StepFailed
+
+/**
+ * The screen on the emulator (design D6.2): the platform's own screenshot of the whole display,
+ * every window at its place, dialogs with their dimming and the system bars included
+ * (`UiAutomation.takeScreenshot`), which the JVM run can only compose (spike S6). The size and the
+ * density are the display's as the platform reports them now, after `wm size` and `wm density`
+ * (risk R5: whether a shot then has the window's size is seen in CI first); the insets are those
+ * of the app's window, as the platform dispatches them to it.
+ */
+class EmuScreen(private val device: EmuDevice) : Device.Screen {
+    private val display: Display
+        get() = device.process.app.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
+
+    override fun shot(): Bitmap {
+        // The main thread's frame is drawn before the platform composes the screen.
+        device.main.drain()
+        val shot =
+            device.instrumentation.uiAutomation.takeScreenshot()
+                ?: throw StepFailed("the platform gave no screenshot (UiAutomation.takeScreenshot)")
+        // A hardware bitmap (Android 12 and newer) cannot be read pixel by pixel: copy it.
+        val readable = shot.copy(Bitmap.Config.ARGB_8888, false) ?: throw StepFailed("the screenshot could not be copied for reading")
+        if (readable !== shot) shot.recycle()
+        return readable
+    }
+
+    @Suppress("DEPRECATION")
+    private fun realSize(): Point = Point().also { display.getRealSize(it) }
+
+    override val widthPx: Int get() = realSize().x
+
+    override val heightPx: Int get() = realSize().y
+
+    @Suppress("DEPRECATION")
+    override val density: Float
+        get() = DisplayMetrics().also { display.getRealMetrics(it) }.density
+
+    override val insets: Device.InsetsPx
+        get() {
+            val activity = device.process.activity ?: return Device.InsetsPx(0, 0, 0, 0)
+            return device.main.run {
+                val root = activity.window?.decorView?.rootWindowInsets ?: return@run Device.InsetsPx(0, 0, 0, 0)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    val i = root.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                    Device.InsetsPx(i.top, i.bottom, i.left, i.right)
+                } else {
+                    @Suppress("DEPRECATION")
+                    Device.InsetsPx(
+                        root.systemWindowInsetTop,
+                        root.systemWindowInsetBottom,
+                        root.systemWindowInsetLeft,
+                        root.systemWindowInsetRight
+                    )
+                }
+            }
+        }
+}

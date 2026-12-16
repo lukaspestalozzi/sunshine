@@ -1,0 +1,148 @@
+package sunshine.emulator
+
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import java.io.File
+import org.junit.Assert.fail
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import sunshine.emulator.device.EmuDevice
+import sunshine.harness.device.Device
+import sunshine.harness.report.Artifacts
+import sunshine.harness.report.ReportPart
+import sunshine.harness.run.CompiledFile
+import sunshine.harness.run.Scenario
+import sunshine.harness.run.ScenarioRun
+import sunshine.harness.run.SelfTest
+import sunshine.harness.run.Suites
+import sunshine.harness.stub.StubActivity
+import sunshine.harness.stub.StubApp
+
+/**
+ * One scenario on the emulator (design D6.3): the instrumentation's one test. It reads the
+ * scenario named by `sunshine.scenario64` from the compiled file that the host pushed
+ * (`android/build/scenarios.json`, or `selftest.json` with `sunshine.suite=selftest`), runs it with
+ * the same [ScenarioRun] as the JVM, on [EmuDevice], with Compose's test rule over the platform's
+ * own activities, and sends its entry of the report part as an instrumentation status
+ * ([Status]): the host (`android/scripts/emulator-run.mjs`) only joins the entries into the part.
+ * A failed scenario keeps its artifacts in the app's external files (`OnDevice.reports`), which
+ * the host pulls (DX-5). Nothing is retried (QA-3).
+ *
+ * With `sunshine.afterAll=true` it runs the self-test's checks after the suite instead, over the
+ * self-test's part and the steps that ran, which the host pushed to `android/reports/` of the
+ * root; `sunshine.complete=true` adds the completeness of `selftest --complete` on the emulator:
+ * every Android step, the emulator's included.
+ */
+@RunWith(AndroidJUnit4::class)
+class ScenarioOnDevice {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    @Test
+    fun scenario() {
+        val root = OnDevice.root
+        val selftest = OnDevice.arg("suite") == "selftest"
+        val file = CompiledFile.read(if (selftest) CompiledFile.selftestFile(root) else CompiledFile.scenariosFile(root))
+        if (OnDevice.arg("afterAll") == "true") return afterAll(root, file)
+
+        val id = OnDevice.scenarioId() ?: return fail("no scenario: the instrumentation needs the argument sunshine.scenario64")
+        val scenario = file.scenarios.firstOrNull { it.id == id } ?: return fail("$id is not in ${file.source}")
+        compose.mainClock.autoAdvance = false
+        val device = EmuDevice()
+        val reports = OnDevice.reports(OnDevice.appContext)
+        Status.send("started", linkedMapOf("id" to id, "slug" to Artifacts.slug(scenario), "reports" to reports?.absolutePath))
+        val run = ScenarioRun(scenario, device, compose, Suites.registry(), root, reports)
+        if (selftest) {
+            device.process.activityClass = StubActivity::class.java
+            StubApp.current = StubApp(run.world, OnDevice.appContext, scenario.tagValue("stage-"))
+        }
+        val watcher = StepWatcher(run)
+        watcher.start()
+        val outcome =
+            try {
+                run.run()
+            } finally {
+                watcher.finish()
+                StubApp.current = null
+            }
+        val entry = ReportPart.Entry(
+            scenario.capability,
+            scenario.name,
+            outcome.passed,
+            outcome.durationMs,
+            outcome.failedStep,
+            outcome.artifacts
+        )
+        Status.send("entry", entry.toJson())
+        if (selftest) {
+            val verdict = SelfTest.verdict(scenario, outcome)
+            Status.send("selftest", linkedMapOf("verdict" to verdict, "runId" to file.runId, "ran" to run.ranSteps.sorted()))
+            verdict?.let { fail(it) }
+        } else {
+            outcome.failedStep?.let { fail("step ${it.index} `${it.text}`: ${it.message}") }
+        }
+    }
+
+    private fun afterAll(root: File, file: CompiledFile) {
+        val feature = OnDevice.arg("feature")
+        val selected = file.scenarios.filter { inFeature(it, feature) }
+        val problems =
+            SelfTest.afterAll(
+                file,
+                Suites.registry(),
+                File(root, "android/reports"),
+                Device.Kind.EMULATOR,
+                complete = OnDevice.arg("complete") == "true",
+                selected = selected
+            )
+        Status.send("afterAll", linkedMapOf("problems" to problems))
+        if (problems.isNotEmpty()) fail("the self-test's checks after the suite:\n" + problems.joinToString("\n"))
+    }
+
+    /** The self-test's `--feature`, as the JVM's selection reads it (`Selection.feature`). */
+    private fun inFeature(s: Scenario, feature: String?): Boolean =
+        feature == null || File(s.file).name.removeSuffix(".feature") == feature || s.capability == feature
+
+    /**
+     * Sends a status when a step begins, so that the host can name the step during which the
+     * process died (docs/test-report.md: a failure names its step). It reads the run's current step
+     * every 50 ms from a thread of its own; [ScenarioRun] has no listener.
+     */
+    private class StepWatcher(private val run: ScenarioRun) : Thread("ScenarioOnDevice: steps") {
+        @Volatile private var running = true
+
+        init {
+            isDaemon = true
+        }
+
+        override fun run() {
+            var last = 0
+            while (running) {
+                val step = run.current
+                if (step != null && step.index != last) {
+                    last = step.index
+                    try {
+                        Status.send("step", linkedMapOf("index" to step.index, "number" to step.number))
+                    } catch (e: Throwable) {
+                        // A status that cannot be sent loses only the name of the step of a dead process.
+                    }
+                }
+                try {
+                    sleep(POLL_MS)
+                } catch (e: InterruptedException) {
+                    return
+                }
+            }
+        }
+
+        fun finish() {
+            running = false
+            interrupt()
+        }
+
+        companion object {
+            const val POLL_MS = 50L
+        }
+    }
+}
