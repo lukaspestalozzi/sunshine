@@ -1,0 +1,97 @@
+# Tasks: the Android app of Sunshine
+
+Each task below is one work package: one helper agent, one worktree, one branch from the current
+commit of the generation branch. Its brief is `packages/<nn>-<name>.md`; every brief starts from
+`packages/00-common.md`. The packages of one wave own disjoint files and run in parallel. A wave
+starts only when every package of the wave before it is merged and that wave's gate has passed.
+A task is checked off when its package is merged; its verification is the "Checks" section of
+its brief, run on a fresh clone of its branch.
+
+Waves 1 and 2 together are the scaffold and the harness: they end with a case and a scenario
+running against a stub that has every test id and no behaviour, and with the harness proof
+(GEN-13 point 2). No feature code is written before their gate. The emulator is in CI only
+(design D7, risk R1): the lead opens the draft pull request at the gate of wave 1, and the
+gates of waves 3 to 6 push the generation branch `claude/android-generation` (never `main`), so
+that the pull request's CI runs the emulator jobs; the lead reads their artifacts.
+
+## 1. Wave 1: toolchain and seam (alone)
+
+- [ ] 1.1 Package 01 `toolchain-seam`: the Gradle project `android/` with its four modules and pinned toolchain, `Platform` with the simulated clock, the hook and semantics, the boundary check, `run.mjs`, the jobs `android-checks` and `android-build`. Verify: the checks of `packages/01-toolchain-seam.md` pass on a fresh clone.
+- [ ] 1.2 Gate: merge 01; `./scripts/verify-local.sh` passes (shared steps, the website's steps, Android's setup, style, unit, build); the lead pushes the generation branch and opens the draft pull request (base `claude/project-thread-peazud`). Verify: its last line reads `[PASS] All … steps passed`; the APK exists.
+
+## 2. Wave 2: harness and skeleton (3 in parallel)
+
+- [ ] 2.1 Package 02 `scenario-harness`: the features' compile, runner, world, servers with their defaults, idle and advance, `Device` with its JVM base parts, report writer, shards, the base steps 1, 3, 4, 51, 52, 54, 79, 100, 102, the stub and the self-test, the CI jobs and local steps of D7 for the JVM. Verify: the checks of its brief.
+- [ ] 2.2 Package 03 `case-runner`: the case runner, comparisons, pinned and synthetic terrain for cases, the part `cases`, the decoder test over all pinned tiles, the harness proof. Verify: the checks of its brief.
+- [ ] 2.3 Package 04 `app-skeleton`: every interface of D4 as a compiling stub, `AppGraph`, the shell and one inert component per element with its test id. Verify: the checks of its brief.
+- [ ] 2.4 Gate: merge 02, 03, 04. A scenario runs against the stub and against the skeleton (`node android/scripts/run.mjs scenarios --name "<one scenario of ANDROID-3>"` fails at a check step, not at the launch); a case runs (`run.mjs cases --case ref-25` fails only with "no calculation"); the harness proof passes in `run.mjs unit`; `run.mjs selftest` passes 3 times in a row with the same results. Verify: the four commands' output. Expected red from here to wave 4: `cases` as a whole. Expected red to wave 6: `scenarios`, `timing`, the merged report.
+
+## 3. Wave 3: step definitions, calculations, network, look, emulator run (15 in parallel)
+
+Packages 14 to 18 and 33 need only package 04 and 02's interfaces. If fewer than 15 helpers run
+at once, start 33 and 05 to 13 first.
+
+- [ ] 3.1 Package 05 `steps-network`: steps of 6.2 and 6.13, the servers' rules, the HTTP cache model, the request log, connectivity. Verify: its brief's checks.
+- [ ] 3.2 Package 06 `steps-terrain-cases`: steps of 6.3 and 6.17, synthetic and pinned terrain as tiles, the WebP writer, horizon profiles, the stated sun. Verify: its brief's checks.
+- [ ] 3.3 Package 07 `steps-location-storage`: steps of 6.4 (but 30), 6.5 and the JVM steps of 6.14, the location and permission models, stored data, storage faults. Verify: its brief's checks.
+- [ ] 3.4 Package 08 `steps-device`: step 2 and the JVM steps of 6.6 apart from 51, 52, 54: window, rotation, settings, background, process end, update. Verify: its brief's checks.
+- [ ] 3.5 Package 09 `steps-gestures`: steps of 6.7 and 6.8. Verify: its brief's checks.
+- [ ] 3.6 Package 10 `steps-controls`: steps of 6.9 apart from 79. Verify: its brief's checks.
+- [ ] 3.7 Package 11 `steps-elements`: steps of 6.10 apart from 100 and 102, and of 6.15. Verify: its brief's checks.
+- [ ] 3.8 Package 12 `steps-layout`: steps of 6.11, the composed screen, pixels, fonts, contrast. Verify: its brief's checks.
+- [ ] 3.9 Package 13 `steps-map`: steps of 6.12 and 6.16, the timing suite. Verify: its brief's checks.
+- [ ] 3.10 Package 14 `core-earth-time-sun`: EARTH, CLOCK, SKY and their case kinds. Verify: its cases pass; its brief's checks.
+- [ ] 3.11 Package 15 `core-terrain-horizon`: TERR and its case kinds. Verify: its cases pass; its brief's checks.
+- [ ] 3.12 Package 16 `core-search-regions`: the pure parts of FIND, NETW-7 and REG-3, REG-4 and their case kinds. Verify: its cases pass; its brief's checks.
+- [ ] 3.13 Package 17 `data-net`: the HTTP engine, scheduler, connectivity, tile store, elevation store, map tile loader, Photon client. Verify: its brief's checks.
+- [ ] 3.14 Package 18 `shell-look`: tokens, fonts, icons, primitives, router, saved state, shell, back. Verify: its brief's checks.
+- [ ] 3.15 Package 33 `emulator-run`: `emulator.sh`, `emulator-run.mjs`, `HarnessRunner`, the emulator's base device parts, the jobs `android-emulator`, `android-devices`, `android-device-cases`, `android-timing`, `report-android`, `android-targeted`. Verify: its brief's checks (compiles; scripts' tests).
+- [ ] 3.16 Gate: merge 05 to 18 and 33. `run.mjs selftest --complete` passes on the JVM: every Android step but the 16 emulator steps has a definition and ran; style, unit and build pass.
+- [ ] 3.17 Gate, emulator round 1: push the generation branch (the draft pull request's CI). Verify: `android-emulator` shard 1 shows the self-test's result on the emulator; every profile of `android-devices` boots and runs one scenario to its first check; `android-device-cases` runs. Each fault found goes to one fix task before wave 4 starts (the lead, or a helper with the job's artifacts); record the measured seconds per scenario and per boot in `docs/generation/progress.md`.
+
+## 4. Wave 4: features on the base (8 in parallel)
+
+- [ ] 4.1 Package 19 `core-sunshine-overlay`: LIGHT, OVL-3, OVL-4 and their case kinds. Verify: `run.mjs cases` passes as a whole and prints its duration.
+- [ ] 4.2 Package 20 `engine`: compute jobs, statistics, altitude, the works that need no sunshine. Verify: its brief's checks.
+- [ ] 4.3 Package 21 `map-view`: camera, renderer, gestures, crosshair, start view. Verify: its brief's checks.
+- [ ] 4.4 Package 22 `settings`: settings store and format, `Settings`, `Custom resolution`, About, licences, keep screen on. Verify: its brief's checks.
+- [ ] 4.5 Package 23 `time-panel`: selected time and day, chips, pickers, tape, details. Verify: its brief's checks.
+- [ ] 4.6 Package 24 `search`: saved places, search state, the `Search` page. Verify: its brief's checks.
+- [ ] 4.7 Package 25 `map-chrome`: layout of the floating elements, insets, search pill, first-run hint, attribution, offline and slowed notices. Verify: its brief's checks.
+- [ ] 4.8 Package 32 `emulator-device`: the emulator's remaining device parts and the 16 emulator steps with their self-tests. Verify: its brief's checks (compiles; unit tests of what can run on the JVM).
+- [ ] 4.9 Gate: merge 19 to 25 and 32. `./scripts/verify-local.sh` passes as far as wave 4 can (every case passes; the report check with `--only cases` exits 0). Push the generation branch (the draft pull request's CI). Verify: the script's last line; `android-emulator` shard 1 shows `selftest --complete` for all 232 steps on the emulator, or each failing step is listed with its fix task.
+
+## 5. Wave 5: sunshine on the map, offline regions (6 in parallel)
+
+- [ ] 5.1 Package 26 `point-sunshine`: horizon, periods, state, strip of the crosshair; badge, headline, strip, sun line. Verify: its brief's checks.
+- [ ] 5.2 Package 27 `overlay`: overlay engine, drawing, toggle, status card. Verify: its brief's checks.
+- [ ] 5.3 Package 28 `location`: location source, button, permission, positions, dot, notices. Verify: its brief's checks.
+- [ ] 5.4 Package 29 `debug-box`: the debug box and its groups. Verify: its brief's checks.
+- [ ] 5.5 Package 30 `region-download`: the regions' records and tile lists, the downloader, the worker, the foreground job and its notification. Verify: its brief's checks.
+- [ ] 5.6 Package 31 `offline-maps-page`: the `Offline maps` page, the region list, sizes, clearing, low storage. Verify: its brief's checks.
+- [ ] 5.7 Gate: merge 26 to 31. Run the whole JVM suite once in the background (`run.mjs scenarios`, then `run.mjs timing`); keep the parts of `android/reports/`; push the generation branch (the draft pull request's CI) and keep the emulator's merged report and artifacts. Write both lists of failed scenarios, with their failed steps, to `docs/generation/android-failures-wave-5.md` and give each closing package the failures of its capabilities, grouped by the step or module at fault where that is visible. Verify: the parts name every scenario; the measured durations replace `android/harness/weights.json`.
+
+## 6. Wave 6: closing by capability on the JVM (6 in parallel)
+
+- [ ] 6.1 Package 34 `close-overlay-performance`: `sun-and-shade-overlay`, `performance`. Verify: every non-emulator scenario of these capabilities passes on the JVM.
+- [ ] 6.2 Package 35 `close-map-net`: `map-screen`, `earth-and-coordinates`, `selected-location`, `network-etiquette`, `data-sources`, `common-states`. Verify: as 6.1.
+- [ ] 6.3 Package 36 `close-time-info`: `time`, `time-and-sun-information`, `sun-and-sunshine`, `terrain`. Verify: as 6.1.
+- [ ] 6.4 Package 37 `close-search-location-settings`: `place-search`, `my-location`, `settings`. Verify: as 6.1.
+- [ ] 6.5 Package 38 `close-offline-platform`: `offline-regions`, `storage`, `privacy`, `platform-android`. Verify: as 6.1.
+- [ ] 6.6 Package 39 `close-look-navigation`: `look-and-accessibility`, `screens-and-navigation`, `principles`. Verify: as 6.1.
+- [ ] 6.7 Gate: merge 34 to 39 one after another, each rebased on the one before; style, unit and build pass after each merge; then the whole JVM suite once more and `verify-jvm-report.mjs`. Push the generation branch (the draft pull request's CI). Verify: the JVM report passes or lists what stays red with its reason; the emulator's merged report and artifacts are kept for wave 7.
+
+## 7. Wave 7: closing on the emulator (alone, in rounds)
+
+- [ ] 7.1 Package 40 `close-emulator`: every scenario that fails in the emulator run: the 30 `@emulator` scenarios, the device profiles, the timing scenarios, and what is green on the JVM and red on the emulator. Works from CI's artifacts; the lead pushes after each round. Verify: `report-android` exits 0, or every remaining failure is a reported conflict with the spec.
+
+## 8. Wave 8: release (alone)
+
+- [ ] 8.1 Package 41 `release`: measured shard weights, the whole local check, stability (3 runs), GEN-15's evidence, Android's column of `docs/implementation-overview.md`, the documents, the trust-critical list, the installable build. Verify: `BASE_REF=<base> ./scripts/verify-local.sh` passes on a fresh clone (with the note of D7 where there is no emulator); CI's emulator report is complete and gave the same results in 3 runs.
+- [ ] 8.2 A reviewer with a fresh context checks the result against the spec (GEN-15); each finding is fixed or reported. Verify: the review's findings are listed with their state in `docs/generation/android-report.md`.
+
+## Workflow follow-up
+
+- `/openspec-verify-change android-app` after wave 8; then `/openspec-archive-change android-app`. With `skip_specs: true` the archive merges nothing into `openspec/specs/`.
+- `docs/roadmap.md` row 4: set the status when wave 1 is merged and again when the change is archived.
+- `docs/generation/progress.md`: one line per merged package; the measured times of each emulator round.
