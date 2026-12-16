@@ -14,7 +14,9 @@ import { fileURLToPath } from 'node:url';
 
 import {
   CONFIG,
+  casesOf,
   crashOf,
+  demOf,
   eventsOf,
   filesToPush,
   findAdb,
@@ -31,9 +33,16 @@ import {
   plan,
   profileOf,
   readConfig,
+  readRecords,
+  recordFile,
+  reportUnion,
   resetCommands,
   scenarioArg,
   select,
+  selftestPlan,
+  selftestSelection,
+  selftestUnion,
+  selftestVerdict,
   setsOf,
   shQuote,
   slug,
@@ -59,7 +68,13 @@ after(() => {
 const config = readConfig(CONFIG);
 
 /** A compiled scenario as android/build/scenarios.json holds it. */
-function scenario(capability, name, { tags = [], isCase = false, timing = false, emulator = false, steps = 3, sets = null } = {}) {
+function scenario(capability, name, { tags = [], isCase = false, timing = false, emulator = false, steps = 3, sets = null, caseName = null } = {}) {
+  const first = (i) => {
+    if (i !== 0) return null;
+    if (sets) return { text: `the terrain is the pinned tile set ${sets}`, number: 22, args: [{ type: 'sets', text: sets }] };
+    if (caseName) return { text: `the case \`${caseName}\``, number: 199, args: [{ type: 'text', text: `\`${caseName}\`` }] };
+    return null;
+  };
   return {
     id: `${capability}: ${name}`,
     capability,
@@ -76,9 +91,9 @@ function scenario(capability, name, { tags = [], isCase = false, timing = false,
     steps: Array.from({ length: steps }, (_, i) => ({
       index: i + 1,
       keyword: i === 0 ? 'Given' : 'Then',
-      text: i === 0 && sets ? `the terrain is the pinned tile set ${sets}` : `step ${i + 1} of ${name}`,
-      number: i === 0 && sets ? 22 : 100 + i,
-      args: i === 0 && sets ? [{ type: 'sets', text: sets }] : [],
+      text: first(i)?.text ?? `step ${i + 1} of ${name}`,
+      number: first(i)?.number ?? 100 + i,
+      args: first(i)?.args ?? [],
     })),
   };
 }
@@ -115,6 +130,22 @@ describe('the options', () => {
     assert.throws(() => parseArgs(['--part', 'Shard 1']), UsageError);
     assert.throws(() => parseArgs(['--name']), /needs a value/);
     assert.throws(() => parseArgs(['--what']), /unknown/);
+    assert.throws(() => parseArgs(['--selftest', '--selftest-union']), /--selftest and --selftest-union do not go together/);
+    assert.throws(() => parseArgs(['--selftest-union', '--shard', '1/2']), /--shard/);
+    assert.throws(() => parseArgs(['--selftest-union', '--part', 'x']), /no --part/);
+    assert.throws(() => parseArgs(['--selftest', '--shard', '1/2', '--part', 'x']), /named by its shard/);
+    assert.throws(() => parseArgs(['--summary', 'x.md']), /--summary goes with/);
+    assert.throws(() => parseArgs(['--selftest', '--shard', '1/2', '--complete']), /--selftest-union --complete/);
+    assert.throws(() => parseArgs(['--selftest', '--rule', 'MAP-1']), UsageError);
+  });
+
+  it('takes a part of the self-test, and the union of the parts', () => {
+    const part = parseArgs(['--selftest', '--shard', '2/8', '--summary', 's.md']);
+    assert.deepEqual(part.shard, { n: 2, m: 8 });
+    assert.equal(part.summary, 's.md');
+    const union = parseArgs(['--selftest-union', '--complete']);
+    assert.equal(union.selftestUnion, true);
+    assert.equal(union.complete, true);
   });
 
   it('names the part of each run', () => {
@@ -124,6 +155,7 @@ describe('the options', () => {
     assert.equal(partName(parseArgs(['--rule', 'MAP-1'])), 'targeted');
     assert.equal(partName(parseArgs(['--failed'])), 'targeted');
     assert.equal(partName(parseArgs(['--selftest'])), 'emulator-selftest');
+    assert.equal(partName(parseArgs(['--selftest', '--shard', '3/8'])), 'emulator-selftest-3');
     assert.equal(partName(parseArgs(['--cases'])), 'device-cases');
     assert.equal(partName(parseArgs(['--profile', 'android-10', '--part', 'shard-11', '--append'])), 'shard-11');
     assert.equal(partName(parseArgs([])), 'emulator');
@@ -142,6 +174,7 @@ describe('the profiles', () => {
     assert.equal(config.profiles['android-13'].image, 'system-images;android-33;google_apis;x86_64');
     assert.equal(config.profiles['no-play'].image, 'system-images;android-37.0;default;x86_64');
     assert.equal(config.profiles['no-play'].playServices, false);
+    assert.deepEqual(config.selftest, { scenarioS: 8, partS: 600 });
   });
 
   it('refuses a configuration that is not one', () => {
@@ -151,8 +184,9 @@ describe('the profiles', () => {
     bad.shards = 0;
     bad.profiles['android-12'].deviceTags = ['@android-10'];
     bad.profiles.default.image = 'android-37';
+    bad.selftest = { scenarioS: 8 };
     writeFileSync(file, JSON.stringify(bad));
-    assert.throws(() => readConfig(file), /shards[\s\S]*image[\s\S]*same device tags/);
+    assert.throws(() => readConfig(file), /shards[\s\S]*selftest\.partS[\s\S]*image[\s\S]*same device tags/);
   });
 
   it('picks the profile by the device tags, exactly', () => {
@@ -239,6 +273,143 @@ describe('the selection', () => {
     writeFileSync(path.join(dir, 'jvm.json'), JSON.stringify(partObject('jvm', COMMIT, [{ capability: 'c', name: 'j', result: 'failed' }])));
     writeFileSync(path.join(dir, 'timing.json'), '{ not json');
     assert.deepEqual([...lastFailed(dir)].sort(), ['a: x', 'b: z']);
+  });
+});
+
+/** A compiled self-test: its scenarios and the Android steps of the vocabulary. */
+function selftestFile(scenarios, steps = [7, 51, 100, 199]) {
+  return { format: 1, platform: 'android', source: 'selftest', commit: COMMIT, runId: 'run-1', vocabulary: { version: '1.3', steps: steps.map((n) => ({ number: n, pattern: `step pattern ${n}`, needsEmulator: n === 7 })) }, scenarios };
+}
+
+/** A run's record as emulator-run.mjs writes it. */
+function record(part, scenarios, { shard = null, verdicts = {}, ran = {}, defined = [7, 51, 100, 199], problems = [], error = null, commit = COMMIT } = {}) {
+  return {
+    format: 1,
+    part,
+    commit,
+    runId: `run-${part}`,
+    vocabulary: '1.3',
+    feature: null,
+    shard,
+    scenarios: scenarios.map((s) => ({ id: s.id, verdict: verdicts[s.id] ?? null, ran: ran[s.id] ?? [51] })),
+    afterAll: error ? { error } : { problems, defined },
+  };
+}
+
+describe('the self-test in parts', () => {
+  const ST = [
+    scenario('selftest-base', 'Step 51 launches the stub', { tags: ['@stage-base'] }),
+    scenario('selftest-base', 'Step 51 fails at a crash', { tags: ['@stage-launch-crash', '@fails-at-1'] }),
+    scenario('selftest-terrain', 'Steps 199 to 201 run a case', { caseName: 'ref-2' }),
+    scenario('selftest-network', 'Step 7 goes offline', { tags: ['@stage-base'] }),
+    scenario('selftest-network', 'Step 100 reads a text', { tags: ['@stage-base'] }),
+  ];
+  const compiled = selftestFile(ST);
+  const ran = { [ST[0].id]: [51, 100], [ST[1].id]: [51], [ST[2].id]: [199], [ST[3].id]: [7], [ST[4].id]: [100] };
+
+  it('splits the self-test into parts that hold each scenario once, and keeps a feature', () => {
+    for (const m of [1, 2, 3, 8]) {
+      const all = [];
+      for (let n = 1; n <= m; n++) all.push(...selftestSelection(ST, { shard: { n, m } }).map((s) => s.id));
+      assert.deepEqual([...all].sort(), ST.map((s) => s.id).sort(), `${m} parts`);
+    }
+    assert.deepEqual(
+      selftestSelection(ST, { feature: 'selftest-network' }).map((s) => s.name),
+      ['Step 7 goes offline', 'Step 100 reads a text'],
+    );
+  });
+
+  it('plans as many parts as the seconds of its scenarios need', () => {
+    const many = (n) => Array.from({ length: n }, (_, i) => scenario('selftest-x', `s${i}`));
+    assert.deepEqual(selftestPlan(many(558), config), { count: 8, parts: [1, 2, 3, 4, 5, 6, 7, 8], seconds: 4464 });
+    assert.equal(selftestPlan(many(75), config).count, 1);
+    assert.equal(selftestPlan(many(76), config).count, 2);
+    assert.equal(selftestPlan([], config).count, 1);
+  });
+
+  it('names the cases that the steps use, and the tile sets of a case', () => {
+    assert.deepEqual(casesOf([...ST, scenario('x', 'y', { caseName: 'ref-0' })]), ['ref-0', 'ref-2']);
+    const dir = temp();
+    writeFileSync(path.join(dir, 'case.toml'), 'ref = "REF-2"\nkind = "horizon"\ndem = ["T-RJU", "T-INT"]\n');
+    assert.deepEqual(demOf(dir), ['T-RJU', 'T-INT']);
+    assert.deepEqual(demOf(path.join(dir, 'none')), []);
+  });
+
+  it('takes a scenario as expected only from the device\'s verdict of this compile', () => {
+    const entry = { capability: 'a', name: 'b', result: 'failed', failedStep: { index: 1, text: 'the app is launched', message: 'it ended' } };
+    const sent = (value) => ({ entry, events: [{ event: 'selftest', value }] });
+    assert.equal(selftestVerdict(ST[1], sent({ verdict: null, runId: 'r' }), 'r'), null);
+    assert.equal(selftestVerdict(ST[1], sent({ verdict: 'expected to pass', runId: 'r' }), 'r'), 'expected to pass');
+    assert.match(selftestVerdict(ST[1], sent({ verdict: null, runId: 'other' }), 'r'), /the device ran the compile other, the host r/);
+    assert.match(selftestVerdict(ST[1], { entry, events: [] }, 'r'), /^no verdict from the device: step 1 `the app is launched`: it ended/);
+  });
+
+  it('passes the union of all parts: every scenario once and as expected, every step defined and run', () => {
+    const one = selftestSelection(ST, { shard: { n: 1, m: 2 } });
+    const two = selftestSelection(ST, { shard: { n: 2, m: 2 } });
+    const records = [record('emulator-selftest-1', one, { shard: { n: 1, m: 2 }, ran }), record('emulator-selftest-2', two, { shard: { n: 2, m: 2 }, ran })];
+    const union = selftestUnion(compiled, records, { complete: true });
+    assert.deepEqual(union.problems, []);
+    assert.deepEqual(union.counts, { parts: 2, scenarios: 5, ran: 5, asExpected: 5, steps: 4, defined: 4, stepsRan: 4 });
+    const lines = [];
+    const file = path.join(temp(), 'summary.md');
+    assert.equal(reportUnion(union, { log: (l) => lines.push(l), summaryFile: file }), 0);
+    assert.match(lines.join('\n'), /self-test on the emulator in 2 parts: 5 of 5 scenarios as expected; selftest --complete: 4 of 4 Android steps have a definition, 4 of 4 ran on the emulator: passed/);
+    assert.match(readFileSync(file, 'utf8'), /^## Android: self-test on the emulator\n[\s\S]*\*\*Passed:\*\*/);
+    // One whole run is the union of its one record.
+    assert.deepEqual(selftestUnion(compiled, [record('emulator-selftest', ST, { ran })], { complete: true }).problems, []);
+  });
+
+  it('names each fault of the union once, and every step that has no definition or did not run', () => {
+    const one = selftestSelection(ST, { shard: { n: 1, m: 3 } });
+    const three = selftestSelection(ST, { shard: { n: 3, m: 3 } });
+    const vocabulary = 'step 100: STEPS.md 4.8 says it does not need the emulator, its definition (Base.kt) is marked emulator-only';
+    const records = [
+      record('emulator-selftest-1', one, { shard: { n: 1, m: 3 }, ran, verdicts: { [one[0].id]: 'expected to fail at step 1, passed' }, problems: [vocabulary], defined: [51, 100, 199] }),
+      record('emulator-selftest-3', [...three, one[0]], { shard: { n: 3, m: 3 }, ran: { ...ran, [one[0].id]: [] }, problems: [vocabulary], defined: [51, 100, 199] }),
+    ];
+    const missing = ST.filter((s) => !one.includes(s) && !three.includes(s));
+    const { problems } = selftestUnion(compiled, records, { complete: true });
+    assert.ok(problems.includes('part 2 of 3 left no record: its scenarios did not run'), problems.join('\n'));
+    for (const s of missing) assert.ok(problems.includes(`${s.id}: ran in no part`), s.id);
+    assert.ok(problems.includes(`${one[0].id}: ran 2 times (emulator-selftest-1, emulator-selftest-3): a scenario runs once (QA-3)`));
+    assert.ok(problems.includes(`${one[0].id}: expected to fail at step 1, passed`));
+    assert.equal(problems.filter((p) => p === vocabulary).length, 1);
+    assert.ok(problems.includes('step 7 `step pattern 7` has no definition'));
+    const notRun = missing.flatMap((s) => ran[s.id]).filter((n) => ![...one, ...three].some((x) => ran[x.id].includes(n)));
+    for (const n of new Set(notRun)) if (n !== 7) assert.ok(problems.includes(`step ${n} \`step pattern ${n}\` ran in no self-test scenario`), String(n));
+    // Without --complete no step is counted; a part whose checks did not end is named.
+    const quiet = selftestUnion(compiled, [record('emulator-selftest', ST, { error: 'the process died: Process crashed.' })]);
+    assert.deepEqual(quiet.problems, ['emulator-selftest: the checks after the suite sent no result: the process died: Process crashed.']);
+    assert.match(selftestUnion(compiled, [record('emulator-selftest', ST, { error: 'x' })], { complete: true }).problems.join('\n'), /no run sent the steps that have a definition/);
+  });
+
+  it('refuses records of another commit, of different builds, mixed or missing', () => {
+    assert.match(selftestUnion(compiled, []).problems[0], /no run of the self-test on the emulator left a record/);
+    const other = selftestUnion(compiled, [record('emulator-selftest', ST, { commit: 'b'.repeat(40), ran })], { complete: true });
+    assert.match(other.problems.join('\n'), /emulator-selftest: ran the commit b{40}, the self-test here is the commit a{40}/);
+    const one = selftestSelection(ST, { shard: { n: 1, m: 2 } });
+    const two = selftestSelection(ST, { shard: { n: 2, m: 2 } });
+    const builds = selftestUnion(compiled, [record('emulator-selftest-1', one, { shard: { n: 1, m: 2 }, ran }), record('emulator-selftest-2', two, { shard: { n: 2, m: 2 }, ran, defined: [7, 51, 100] })], { complete: true });
+    assert.match(builds.problems.join('\n'), /the parts name different steps with a definition/);
+    const mixed = selftestUnion(compiled, [record('emulator-selftest', ST, { ran }), record('emulator-selftest-1', one, { shard: { n: 1, m: 2 }, ran })]);
+    assert.match(mixed.problems.join('\n'), /mix a whole run with parts/);
+    const stray = selftestUnion(compiled, [record('emulator-selftest', [...ST, scenario('selftest-old', 'Gone')], { ran })]);
+    assert.match(stray.problems.join('\n'), /selftest-old: Gone: is no self-test scenario of this commit/);
+  });
+
+  it('reads the records of the parts in their order', () => {
+    const root = temp();
+    for (const n of [10, 2, 1]) {
+      mkdirSync(path.dirname(recordFile(root, `emulator-selftest-${n}`)), { recursive: true });
+      writeFileSync(recordFile(root, `emulator-selftest-${n}`), JSON.stringify({ part: `emulator-selftest-${n}` }));
+    }
+    writeFileSync(path.join(root, 'android/reports/emulator/emulator-selftest-1.log'), '');
+    assert.deepEqual(
+      readRecords(root).map((r) => r.part),
+      ['emulator-selftest-1', 'emulator-selftest-2', 'emulator-selftest-10'],
+    );
+    assert.deepEqual(readRecords(temp()), []);
   });
 });
 
@@ -425,7 +596,7 @@ function repository({ scenarios = SCENARIOS, selftest = [] } = {}) {
     mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     writeFileSync(path.join(root, file), content);
   };
-  const compiled = (source, list) => JSON.stringify({ format: 1, platform: 'android', source, commit: COMMIT, runId: 'run-1', scenarios: list });
+  const compiled = (source, list) => JSON.stringify({ ...selftestFile(list), source });
   write('android/build/scenarios.json', compiled('features', scenarios));
   write('android/build/selftest.json', compiled('selftest', selftest));
   write('android/app/build/outputs/apk/release/app-release.apk', 'apk');
@@ -438,6 +609,8 @@ function repository({ scenarios = SCENARIOS, selftest = [] } = {}) {
   write('spec/testdata/mapterhorn/12/2/2.webp', 'two');
   write('spec/testdata/mapterhorn/12/3/3.webp', 'three');
   write('spec/cases/ref-1/case.toml', 'name = "ref-1"\n');
+  write('spec/cases/ref-2/case.toml', 'ref = "REF-2"\ndem = ["T-RJU"]\n');
+  write('spec/cases/ref-2/NOTES.md', '# ref-2\n');
   return root;
 }
 
@@ -454,6 +627,10 @@ describe('the files pushed', () => {
       'spec/testdata/mapterhorn/12/3/3.webp',
     ]);
     assert.ok(filesToPush(root, { mode: 'selftest' }).includes('android/harness/src/main/assets/selftest/stages/base.json'));
+    // The self-test's steps 22 and 199 read the tiles of their sets and the cases they name.
+    const selftest = filesToPush(root, { mode: 'selftest', sets: ['T-INT'], cases: ['ref-2', 'ref-0', '../x', '..'] });
+    for (const f of ['spec/cases/ref-2/NOTES.md', 'spec/cases/ref-2/case.toml', 'spec/testdata/mapterhorn/12/1/1.webp', 'spec/testdata/mapterhorn/12/2/2.webp']) assert.ok(selftest.includes(f), f);
+    assert.ok(!selftest.some((f) => f.startsWith('spec/cases/ref-1/') || f.endsWith('12/3/3.webp') || f.startsWith('spec/cases/../')));
     const cases = filesToPush(root, { mode: 'cases' });
     assert.ok(cases.includes('spec/cases/ref-1/case.toml'));
     assert.ok(cases.includes('spec/testdata/mapterhorn/12/2/2.webp'));
@@ -649,30 +826,113 @@ describe('a run against a fake adb', { concurrency: true }, () => {
     assert.deepEqual(r.calls, []);
   });
 
-  it('runs the self-test, then the checks after the suite over its part and the steps that ran', async () => {
-    const st = [scenario('selftest-base', 'Step 51 launches the stub', { tags: ['@stage-base'] }), scenario('selftest-base', 'Step 51 fails at a crash', { tags: ['@stage-launch-crash', '@fails-at-1'] })];
-    const root = repository({ selftest: st });
-    const out = (s, verdict, ran) => `${recorded('instrument-passed.txt', s).split('INSTRUMENTATION_STATUS: class=sunshine.emulator.ScenarioOnDevice\nINSTRUMENTATION_STATUS: current=1\nINSTRUMENTATION_STATUS: id=AndroidJUnitRunner\nINSTRUMENTATION_STATUS: numtests=1\nINSTRUMENTATION_STATUS: stream=.')[0]}INSTRUMENTATION_STATUS: sunshine.event=selftest\nINSTRUMENTATION_STATUS: sunshine.json=${JSON.stringify({ verdict, runId: 'run-1', ran })}\nINSTRUMENTATION_STATUS_CODE: 7\nINSTRUMENTATION_STATUS: test=scenario\nINSTRUMENTATION_STATUS_CODE: 0\nINSTRUMENTATION_CODE: -1\n`;
-    writeFileSync(path.join(root, 'a.txt'), out(st[0], null, [51, 100]));
-    writeFileSync(path.join(root, 'b.txt'), out(st[1], null, [51, 7]));
-    writeFileSync(path.join(root, 'after.txt'), 'INSTRUMENTATION_STATUS: sunshine.event=afterAll\nINSTRUMENTATION_STATUS: sunshine.json={"problems":[]}\nINSTRUMENTATION_STATUS_CODE: 7\nINSTRUMENTATION_CODE: -1\n');
-    const rules = [...bootedRules(), { match: 'sunshine.afterAll true', stdoutFile: path.join(root, 'after.txt') }, { match: instrumentOf(st[0]), stdoutFile: path.join(root, 'a.txt') }, { match: instrumentOf(st[1]), stdoutFile: path.join(root, 'b.txt') }];
-    const r = await runWithFakeAdb(root, ['--selftest', '--complete'], rules);
-    assert.equal(r.code, 0, r.out + r.err);
-    assert.match(r.out, /self-test on the emulator: 2 scenarios as expected/);
-    assert.equal(readFileSync(path.join(root, 'android/build/emulator-selftest/.selftest.steps'), 'utf8'), 'run-1\n7 51 100\n');
-    const pushed = r.calls.filter((c) => c[0] === 'push').map((c) => c.at(-1));
-    assert.deepEqual(pushed.slice(1), ['/data/local/tmp/sunshine/android/reports/selftest.json', '/data/local/tmp/sunshine/android/reports/.selftest.steps']);
-    const afterAll = r.calls.find((c) => c.join(' ').includes('sunshine.afterAll')).join(' ');
-    assert.match(afterAll, /-e sunshine.suite selftest -e sunshine.afterAll true -e sunshine.complete true/);
-    assert.ok(r.calls.filter((c) => c.join(' ').includes('sunshine.scenario64')).every((c) => c.join(' ').includes('-e sunshine.suite selftest')));
+  /** A self-test scenario's instrumentation: its entry (failed at `failedAt`), the device's verdict and JUnit's end. */
+  const selftestOut = (s, { failedAt = null, verdict = null, ran = [], runId = 'run-1' } = {}) => {
+    const status = (event, value) => `INSTRUMENTATION_STATUS: sunshine.event=${event}\nINSTRUMENTATION_STATUS: sunshine.json=${JSON.stringify(value)}\nINSTRUMENTATION_STATUS_CODE: 7\n`;
+    const entry = failedAt
+      ? { capability: s.capability, name: s.name, result: 'failed', durationMs: 5, failedStep: { index: failedAt, text: s.steps[failedAt - 1].text, message: 'the stub ended' }, artifacts: [`artifacts/${slug(s)}/failure.txt`] }
+      : { capability: s.capability, name: s.name, result: 'passed', durationMs: 5 };
+    return `${status('started', { id: s.id, slug: slug(s), reports: '/sdcard/reports' })}${status('entry', entry)}${status('selftest', { verdict, runId, ran })}INSTRUMENTATION_STATUS: test=scenario\nINSTRUMENTATION_STATUS_CODE: ${verdict ? -2 : 0}\nINSTRUMENTATION_CODE: -1\n`;
+  };
+  const afterOut = (value) => `INSTRUMENTATION_STATUS: sunshine.event=afterAll\nINSTRUMENTATION_STATUS: sunshine.json=${JSON.stringify(value)}\nINSTRUMENTATION_STATUS_CODE: 7\nINSTRUMENTATION_CODE: -1\n`;
+  const SELFTEST = [
+    scenario('selftest-base', 'Step 51 launches the stub', { tags: ['@stage-base'], sets: '`T-INT`' }),
+    scenario('selftest-base', 'Step 51 fails at a crash', { tags: ['@stage-launch-crash', '@fails-at-1'] }),
+    scenario('selftest-terrain', 'Steps 199 to 201 run a case', { caseName: 'ref-2' }),
+  ];
+  /** The fake adb's rules for the self-test: each scenario's file, then the checks after the suite. */
+  const selftestRules = (root, outs, after) => {
+    const rules = [...bootedRules()];
+    writeFileSync(path.join(root, 'after.txt'), afterOut(after));
+    rules.push({ match: 'sunshine.afterAll true', stdoutFile: path.join(root, 'after.txt') });
+    for (const [i, s] of SELFTEST.entries()) {
+      writeFileSync(path.join(root, `st-${i}.txt`), outs[i]);
+      rules.push({ match: instrumentOf(s), stdoutFile: path.join(root, `st-${i}.txt`) });
+    }
+    rules.push({ match: '^pull .*/artifacts/', pullFiles: { 'failure.txt': 'failed', 'screenshot.png': 'png' } });
+    return rules;
+  };
 
-    writeFileSync(path.join(root, 'b.txt'), out(st[1], 'failed at step 2, expected step 1', [51]));
-    writeFileSync(path.join(root, 'after.txt'), 'INSTRUMENTATION_STATUS: sunshine.event=afterAll\nINSTRUMENTATION_STATUS: sunshine.json={"problems":["step 7 `x` has no definition"]}\nINSTRUMENTATION_STATUS_CODE: 7\nINSTRUMENTATION_CODE: -1\n');
-    const bad = await runWithFakeAdb(root, ['--selftest'], rules);
-    assert.equal(bad.code, 1);
-    assert.match(bad.out, /selftest-base: Step 51 fails at a crash: failed at step 2, expected step 1/);
-    assert.match(bad.out, /step 7 `x` has no definition/);
+  it('runs the whole self-test, judges each scenario by its verdict, then checks the union of its one run', async () => {
+    const root = repository({ selftest: SELFTEST });
+    const outs = [selftestOut(SELFTEST[0], { ran: [51, 100] }), selftestOut(SELFTEST[1], { failedAt: 1, ran: [51, 7] }), selftestOut(SELFTEST[2], { ran: [199] })];
+    const r = await runWithFakeAdb(root, ['--selftest', '--complete'], selftestRules(root, outs, { problems: [], defined: [7, 51, 100, 199] }));
+    assert.equal(r.code, 0, r.out + r.err);
+    // A @fails-at scenario that fails at its step is as expected, never FAILED, and keeps no artifacts.
+    assert.match(r.out, /\[2\/3\] as expected selftest-base: Step 51 fails at a crash/);
+    assert.doesNotMatch(r.out, /FAILED/);
+    assert.match(r.out, /emulator-selftest: 3 scenarios, 3 as expected, 0 not as expected/);
+    assert.match(r.out, /self-test on the emulator: 3 of 3 scenarios as expected; selftest --complete: 4 of 4 Android steps have a definition, 4 of 4 ran on the emulator: passed/);
+    assert.ok(!r.calls.some((c) => c[0] === 'pull'));
+    assert.ok(!existsSync(path.join(root, 'android/reports/artifacts', slug(SELFTEST[1]))));
+    // The files that steps 22 and 199 read on the device: the tiles of T-INT, the case and its dem set's tiles.
+    for (const f of ['spec/testdata/mapterhorn/12/1/1.webp', 'spec/cases/ref-2/case.toml', 'spec/testdata/mapterhorn/12/2/2.webp', 'android/harness/src/main/assets/selftest/stages/base.json']) {
+      assert.ok(existsSync(path.join(root, 'android/build/emulator-push', f)), f);
+    }
+    assert.equal(readFileSync(path.join(root, 'android/build/emulator-selftest/.selftest.steps'), 'utf8'), 'run-1\n7 51 100 199\n');
+    assert.equal(readFileSync(path.join(root, 'android/build/emulator-selftest/selftest.selected'), 'utf8'), `${SELFTEST.map((s) => s.id).join('\n')}\n`);
+    const pushed = r.calls.filter((c) => c[0] === 'push').map((c) => c.at(-1));
+    assert.deepEqual(pushed.slice(1), ['/data/local/tmp/sunshine/android/reports/selftest.json', '/data/local/tmp/sunshine/android/reports/.selftest.steps', '/data/local/tmp/sunshine/android/reports/selftest.selected']);
+    const afterAll = r.calls.find((c) => c.join(' ').includes('sunshine.afterAll')).join(' ');
+    assert.match(afterAll, /-e sunshine.suite selftest -e sunshine.afterAll true -e sunshine.selected android\/reports\/selftest.selected /);
+    assert.doesNotMatch(afterAll, /sunshine.complete/);
+    assert.ok(r.calls.filter((c) => c.join(' ').includes('sunshine.scenario64')).every((c) => c.join(' ').includes('-e sunshine.suite selftest')));
+    const rec = JSON.parse(readFileSync(recordFile(root, 'emulator-selftest'), 'utf8'));
+    assert.equal(rec.shard, null);
+    assert.deepEqual(rec.afterAll, { problems: [], defined: [7, 51, 100, 199] });
+    assert.deepEqual(
+      rec.scenarios.map((x) => [x.verdict, x.ran]),
+      [
+        [null, [51, 100]],
+        [null, [51, 7]],
+        [null, [199]],
+      ],
+    );
+
+    // A verdict that differs, a check after the suite and a step without a definition fail the run.
+    const bad = [outs[0], selftestOut(SELFTEST[1], { failedAt: 2, verdict: 'expected to fail at step 1, failed at step 2', ran: [51] }), outs[2]];
+    const vocabulary = 'step 100: STEPS.md 4.8 says it does not need the emulator, its definition (Base.kt) is marked emulator-only';
+    const r2 = await runWithFakeAdb(root, ['--selftest', '--complete'], selftestRules(root, bad, { problems: [vocabulary], defined: [51, 100, 199] }));
+    assert.equal(r2.code, 1);
+    assert.match(r2.out, /\[2\/3\] NOT AS EXPECTED selftest-base: Step 51 fails at a crash \([\d.]+ s\)\n {4}expected to fail at step 1, failed at step 2/);
+    assert.match(r2.out, /FAILED, 3 problems\n {2}selftest-base: Step 51 fails at a crash: expected to fail at step 1, failed at step 2\n {2}step 100: STEPS\.md 4\.8[^\n]*\n {2}step 7 `step pattern 7` has no definition/);
+    assert.ok(existsSync(path.join(root, 'android/reports/artifacts', slug(SELFTEST[1]), 'failure.txt')));
+  });
+
+  it('runs the self-test in parts and checks their union once, naming a part that is missing', async () => {
+    const root = repository({ selftest: SELFTEST });
+    const outs = [selftestOut(SELFTEST[0], { ran: [51, 100] }), selftestOut(SELFTEST[1], { failedAt: 1, ran: [51, 7] }), selftestOut(SELFTEST[2], { ran: [199] })];
+    const rules = selftestRules(root, outs, { problems: [], defined: [7, 51, 100, 199] });
+    for (const n of [1, 2]) {
+      const r = await runWithFakeAdb(root, ['--selftest', '--shard', `${n}/2`], rules);
+      assert.equal(r.code, 0, r.out + r.err);
+      const mine = selftestSelection(SELFTEST, { shard: { n, m: 2 } });
+      assert.match(r.out, new RegExp(`self-test on the emulator: ${mine.length} scenarios, part ${n} of 2 into the part emulator-selftest-${n}`));
+      assert.match(r.out, new RegExp(`part ${n} of 2: ${mine.length} scenarios as expected`));
+      assert.equal(r.calls.filter((c) => c.join(' ').includes('sunshine.scenario64')).length, mine.length);
+      assert.deepEqual(
+        JSON.parse(readFileSync(path.join(root, `android/reports/emulator-selftest-${n}.json`), 'utf8')).scenarios.length,
+        mine.length,
+      );
+      assert.deepEqual(JSON.parse(readFileSync(recordFile(root, `emulator-selftest-${n}`), 'utf8')).shard, { n, m: 2 });
+    }
+    const summaryFile = path.join(root, 'summary.md');
+    const union = await runWithFakeAdb(root, ['--selftest-union', '--complete', '--summary', summaryFile], []);
+    assert.equal(union.code, 0, union.out + union.err);
+    assert.deepEqual(union.calls, []);
+    assert.match(union.out, /2 records \(emulator-selftest-1, emulator-selftest-2\) of 3 scenarios/);
+    assert.match(union.out, /self-test on the emulator in 2 parts: 3 of 3 scenarios as expected; selftest --complete: 4 of 4 Android steps have a definition, 4 of 4 ran on the emulator: passed/);
+    assert.match(readFileSync(summaryFile, 'utf8'), /4 of 4 Android steps have a definition, 4 of 4 ran on the emulator\.\n\n\*\*Passed:\*\*/);
+    const merged = JSON.parse(readFileSync(path.join(root, 'android/reports/emulator-selftest.json'), 'utf8'));
+    assert.deepEqual(merged.parts, ['emulator-selftest']);
+    assert.equal(merged.scenarios.length, 3);
+
+    rmSync(recordFile(root, 'emulator-selftest-2'));
+    const missing = await runWithFakeAdb(root, ['--selftest-union', '--complete', '--summary', summaryFile], []);
+    assert.equal(missing.code, 1);
+    assert.match(missing.out, /part 2 of 2 left no record: its scenarios did not run/);
+    for (const s of selftestSelection(SELFTEST, { shard: { n: 2, m: 2 } })) assert.match(missing.out, new RegExp(`${s.id}: ran in no part`));
+    assert.match(readFileSync(summaryFile, 'utf8'), /\*\*\d+ problems:\*\*\n\n- part 2 of 2 left no record/);
   });
 
   it('runs the cases in one instrumentation and fails the case during which the process died', async () => {
@@ -726,8 +986,12 @@ describe('a run against a fake adb', { concurrency: true }, () => {
     const root = repository();
     const r = await runWithFakeAdb(root, ['--plan'], []);
     assert.equal(r.code, 0, r.err);
-    assert.equal(r.out, 'count=10\nshards=[1,2,3,4,5,6,7,8,9,10]\ndevices-part=shard-11\ndevice-profiles=android-10 no-play\n');
+    assert.equal(r.out, 'count=10\nshards=[1,2,3,4,5,6,7,8,9,10]\ndevices-part=shard-11\ndevice-profiles=android-10 no-play\nselftest-count=1\nselftest-parts=[1]\n');
     assert.match(r.err, /plan: 4 scenarios in 10 shards on default/);
+    const many = Array.from({ length: 151 }, (_, i) => scenario('selftest-x', `s${i}`));
+    const big = await runWithFakeAdb(repository({ selftest: many }), ['--plan'], []);
+    assert.match(big.out, /selftest-count=3\nselftest-parts=\[1,2,3\]\n$/);
+    assert.match(big.err, /the self-test's 151 scenarios at 8 s each, about 21 min, in 3 parts of at most 600 s \(about 51 scenarios each\)/);
     assert.deepEqual(r.calls, []);
   });
 });

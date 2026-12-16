@@ -31,8 +31,11 @@ import sunshine.harness.stub.StubApp
  *
  * With `sunshine.afterAll=true` it runs the self-test's checks after the suite instead, over the
  * self-test's part and the steps that ran, which the host pushed to `android/reports/` of the
- * root; `sunshine.complete=true` adds the completeness of `selftest --complete` on the emulator:
- * every Android step, the emulator's included.
+ * root, for the scenarios that the file `sunshine.selected` (relative to the root, one id a line)
+ * names: the host's run, the whole self-test or one part of it. Its status names the problems
+ * and every step that has a definition, so that the host checks the completeness of
+ * `selftest --complete` once over the union of the parts (`emulator-run.mjs --selftest-union`);
+ * `sunshine.complete=true` would check it here, over this run alone.
  */
 @RunWith(AndroidJUnit4::class)
 class ScenarioOnDevice {
@@ -86,17 +89,19 @@ class ScenarioOnDevice {
 
     private fun afterAll(root: File, file: CompiledFile) {
         val feature = OnDevice.arg("feature")
-        val selected = file.scenarios.filter { inFeature(it, feature) }
+        val only = OnDevice.arg("selected")?.let { name -> File(root, name).readLines().filter { it.isNotEmpty() }.toSet() }
+        val selected = file.scenarios.filter { inFeature(it, feature) && (only == null || it.id in only) }
+        val registry = Suites.registry()
         val problems =
             SelfTest.afterAll(
                 file,
-                Suites.registry(),
+                registry,
                 File(root, "android/reports"),
                 Device.Kind.EMULATOR,
                 complete = OnDevice.arg("complete") == "true",
                 selected = selected
             )
-        Status.send("afterAll", linkedMapOf("problems" to problems))
+        Status.send("afterAll", linkedMapOf("problems" to problems, "defined" to registry.all.keys.sorted(), "selected" to selected.size))
         if (problems.isNotEmpty()) fail("the self-test's checks after the suite:\n" + problems.joinToString("\n"))
     }
 

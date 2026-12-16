@@ -80,8 +80,9 @@ runs offline from the jar that Gradle's cache holds, copied to `android/build/ro
 
 The emulator's run is the Android test report (design D6.3, docs/test-report.md 6.5). It needs
 KVM (`/dev/kvm`) and the SDK's command-line tools; CI runs it for pull requests and `main` (jobs
-`android-emulator`, `android-devices`, `android-device-cases`, `android-timing`, `report-android`).
-Without KVM, `./scripts/verify-local.sh` says so in a `[NOTE]` and leaves it to CI.
+`android-emulator`, `android-emulator-selftest`, `android-emulator-selftest-complete`,
+`android-devices`, `android-device-cases`, `android-timing`, `report-android`). Without KVM,
+`./scripts/verify-local.sh` says so in a `[NOTE]` and leaves it to CI.
 
 ```
 android/scripts/emulator.sh <profile>          # installs the image, makes the AVD, starts it
@@ -89,9 +90,11 @@ android/scripts/emulator.sh <profile>          # installs the image, makes the A
 android/scripts/emulator.sh stop
 node android/scripts/emulator-run.mjs [--profile <p>] [--shard n/m] [--timing]
      [--rule <ID>] [--name "<scenario>"] [--capability <c>] [--failed] [--part <name> [--append]]
-node android/scripts/emulator-run.mjs --selftest [--complete] [--feature <f>]
+node android/scripts/emulator-run.mjs --selftest [--complete] [--feature <f>] [--summary <file>]
+node android/scripts/emulator-run.mjs --selftest --shard n/m      # part n of the self-test
+node android/scripts/emulator-run.mjs --selftest-union --complete # the union of the parts
 node android/scripts/emulator-run.mjs --cases [--case <name>]
-node android/scripts/emulator-run.mjs --plan   # the shards and the profiles of CI's jobs
+node android/scripts/emulator-run.mjs --plan   # the shards, the profiles, the self-test's parts
 ```
 
 Every command takes `--dry-run`, which prints what would run and each `adb` or SDK command
@@ -103,8 +106,9 @@ without a device. `run.mjs emulator` passes its options to `emulator-run.mjs`.
   (`@android-10`, `@no-play-services`, …), on `default` without one; a `@window-<w>x<h>` scenario
   gets that size by `wm size` at the profile's density. The file also holds the number of
   shards of `android-emulator` (10), the real limit of a scenario (300 s) and of the cases (900 s),
-  and the images' and the emulator's revisions: null until the first CI run prints them as
-  notices; a pinned revision that differs fails `emulator.sh`.
+  the seconds that size the self-test's parts (`selftest`: 8 s a scenario, at most 600 s of
+  scenarios a part), and the images' and the emulator's revisions: null until the first CI run
+  prints them as notices; a pinned revision that differs fails `emulator.sh`.
 - **A run**: the scenarios are compiled (`features.mjs`; `--compiled` takes `build/` as it is),
   the device is checked against the profile (API level, Google Play services), both APKs are
   installed, and the compiled files, the self-test's files and the pinned tiles that the
@@ -116,13 +120,32 @@ without a device. `run.mjs emulator` passes its options to `emulator-run.mjs`.
   an instrumentation status; the script joins the entries into the part. An instrumentation that
   ends without one is a failure at the step that ran last: "the process died: <the crash from the
   log>", or the real limit. Nothing is retried.
+- **The self-test** (design D6.2, D7): `--selftest` runs the self-test's scenarios on the
+  stub, each judged by its `@fails-at` tag: the log says `as expected` or `NOT AS EXPECTED` with
+  what differs (a `@fails-at` scenario that fails at its step with its sentence is as expected).
+  Then the checks after the suite run on the device over the run's scenarios (the failing step's
+  name in the part, the emulator's steps of STEPS.md 4.8 against the definitions marked
+  emulator-only), and the run writes its record, `reports/emulator/<part>.record.json` (each
+  scenario's verdict and the steps it ran, the device's checks, the steps that have a
+  definition). The whole self-test takes 45 to 80 min on one emulator, so CI runs it in parts
+  (`--shard n/m`, the job `android-emulator-selftest`; the plan sizes them from `selftest` of
+  `emulator-images.json`), and `--selftest-union --complete` (the job
+  `android-emulator-selftest-complete`, whose summary shows the result) checks once over the
+  union of the parts' records: every self-test scenario ran in exactly one part and as expected,
+  no part's checks found anything, and every Android step of the vocabulary has a definition and
+  ran on the emulator, the emulator's steps included (`selftest --complete`). Locally
+  `--selftest [--complete]` is the whole self-test followed by the same union over its one
+  record. The self-test's runs push the tiles of the sets and the case folders (with their `dem`
+  sets' tiles) that its scenarios name (steps 22 and 199).
 - **Parts** (`reports/`): `shard-<n>.json`, `timing.json`, `device-<profile>.json` (CI writes the
   four other profiles into `shard-11.json` with `--part shard-11 --append`), `targeted.json` (a
-  selection), `emulator.json` (a whole profile without a shard), `emulator-selftest.json`,
+  selection), `emulator.json` (a whole profile without a shard), `emulator-selftest.json` (the
+  whole self-test, or the union of its parts `emulator-selftest-<n>.json`; never in the report),
   `device-cases.json` (checked with `report-check.mjs --only cases`, not part of the report).
 - **What a failure leaves** (DX-5): `reports/artifacts/<scenario>/` with the device's files (the
   failure with its steps, the screenshot, the semantics tree, the request log, the app's log),
-  `logcat.txt` and `instrumentation.txt`, and a screenshot by `screencap` when the process died;
+  `logcat.txt` and `instrumentation.txt`, and a screenshot by `screencap` when the process died
+  (in the self-test, for each scenario that is not as expected);
   `reports/emulator/<part>.log` (every instrumentation's output), `<part>.timings.json` (each
   scenario's real time, for the shards' weights) and `emulator-<profile>.log` (the emulator's
   output). CI uploads them as `android-emulator-*` artifacts, also when tests fail.
