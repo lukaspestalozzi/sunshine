@@ -309,7 +309,9 @@ class Gestures(private val run: ScenarioRun) {
         val dayEndMs: Long,
         val pxPerMs: Double,
         val visiblePx: Rect,
-        val date: LocalDate
+        val date: LocalDate,
+        /** The part of `#time-tape` that the screen shows: where a drag or a fling on the tape may run (steps 74, 77). */
+        val tapePx: Rect = visiblePx
     ) {
         /** The x on the screen at which the instant [ms] is drawn. */
         fun x(ms: Long): Float = (needlePx + (ms - needleMs) * pxPerMs).toFloat()
@@ -347,6 +349,7 @@ class Gestures(private val run: ScenarioRun) {
         if (box.width <= 0f || dayEnd <= steps.first()) throw StepFailed("`#time-tape-strip` has no width (${strip.describeBounds()})")
         val visible = onScreen(strip.visiblePx)
         if (visible.width <= 0f) throw StepFailed("no part of `#time-tape-strip` is on the screen (${strip.describeBounds()})")
+        val tapeBox = onScreen(tapeNode.visiblePx)
         return TapeView(
             needlePx = needle.boundsPx.center.x,
             middlePx = box.center.y,
@@ -355,7 +358,8 @@ class Gestures(private val run: ScenarioRun) {
             dayEndMs = dayEnd,
             pxPerMs = box.width.toDouble() / (dayEnd - steps.first()),
             visiblePx = visible,
-            date = date
+            date = date,
+            tapePx = tapeBox
         )
     }
 
@@ -366,15 +370,20 @@ class Gestures(private val run: ScenarioRun) {
         throw StepFailed(e.message ?: e.toString())
     }
 
-    /** One drag on the tape by [byPt] (negative: to the left), centred on the needle at the strip's middle (step 74). */
+    /**
+     * One drag on the tape by [byPt] (negative: to the left), centred on the needle at the strip's
+     * middle (step 74). The drag lies on the tape, `#time-tape`, which the step names; it need not
+     * lie on the drawn part of the strip, which ends at the needle when the needle is at the day's
+     * first or last step (INFO-5: the needle stops there).
+     */
     fun dragTape(byPt: Double) {
         val t = tape()
         val stroke = (byPt * d).toFloat()
-        val room = tapeRoom(t)
+        val room = tapeRoom(t, t.tapePx)
         if (abs(stroke) > room) {
             throw StepFailed(
-                "a drag of ${fmt(abs(byPt))} pt does not fit in the time tape's visible strip: ${fmt(room / d.toDouble())} pt fit " +
-                    "(the strip shows ${describe(t.visiblePx)})"
+                "a drag of ${fmt(abs(byPt))} pt does not fit on the time tape: ${fmt(room / d.toDouble())} pt fit " +
+                    "(the tape shows ${describe(t.tapePx)})"
             )
         }
         val from = Offset(t.needlePx - stroke / 2, t.middlePx)
@@ -423,13 +432,13 @@ class Gestures(private val run: ScenarioRun) {
         press(Offset(t.needlePx, t.middlePx), Offset(-START_PT * d, 0f))
     }
 
-    /** A fling on the tape to the left or right (step 77), centred on the needle, at [TAPE_FLING_PT_PER_S]. */
+    /** A fling on the tape, `#time-tape`, to the left or right (step 77), centred on the needle, at [TAPE_FLING_PT_PER_S]. */
     fun flingTape(left: Boolean) {
         val t = tape()
         val length = (flingLengthPt(TAPE_FLING_PT_PER_S) * d).toFloat()
-        if (length > tapeRoom(t)) {
+        if (length > tapeRoom(t, t.tapePx)) {
             throw StepFailed(
-                "a fling of ${fmt(length / d.toDouble())} pt does not fit in the time tape's visible strip (${describe(t.visiblePx)})"
+                "a fling of ${fmt(length / d.toDouble())} pt does not fit on the time tape (${describe(t.tapePx)})"
             )
         }
         val unit = Offset(if (left) -1f else 1f, 0f)
@@ -544,9 +553,9 @@ class Gestures(private val run: ScenarioRun) {
 
     // --- Geometry ------------------------------------------------------------------------------
 
-    /** The widest stroke on the tape centred on the needle that stays [EDGE_PT] inside the visible strip, in px. */
-    private fun tapeRoom(t: TapeView): Float =
-        2 * min(t.needlePx - (t.visiblePx.left + EDGE_PT * d), (t.visiblePx.right - EDGE_PT * d) - t.needlePx)
+    /** The widest stroke on the tape centred on the needle that stays [EDGE_PT] inside [area] (default: the visible strip), in px. */
+    private fun tapeRoom(t: TapeView, area: Rect = t.visiblePx): Float =
+        2 * min(t.needlePx - (area.left + EDGE_PT * d), (area.right - EDGE_PT * d) - t.needlePx)
 
     /** Fails unless every point lies on the screen (its edges included): a finger cannot leave it. */
     private fun requireOnScreen(points: List<Offset>) {

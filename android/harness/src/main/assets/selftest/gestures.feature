@@ -187,7 +187,7 @@ Feature: selftest-gestures
     When the user drags the time tape 60 pt right
     Then `#selected-time` shows `16:00:00`
 
-  # fails with: a drag of 400 pt does not fit in the time tape's visible strip: 384 pt fit
+  # fails with: a drag of 400 pt does not fit on the time tape: 384 pt fit
   @android @stage-gestures @fails-at-2
   Scenario: Step 74 fails on a drag longer than the visible strip
     Given the app is launched showing Interlaken at map zoom 12
