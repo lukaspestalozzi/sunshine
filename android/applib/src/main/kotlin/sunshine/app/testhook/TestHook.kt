@@ -63,9 +63,11 @@ enum class ComputationKind {
 
 /**
  * One computation. For `Sun & shade`: [day] names its day (the resting area, the date and the
- * resolution, equal for equal days, OVL-8) and [stepMs] the start of its step.
+ * resolution, equal for equal days, OVL-8) and [stepMs] the start of its step. [unknownCells] is
+ * meaningful at the end only: the step's cells include unknown ones, so that its day is computed
+ * again when it is shown while online (OVL-8), and step 242 leaves that day out.
  */
-data class Computation(val kind: ComputationKind, val day: String? = null, val stepMs: Long? = null)
+data class Computation(val kind: ComputationKind, val day: String? = null, val stepMs: Long? = null, val unknownCells: Boolean = false)
 
 /** The parameters of the app's request for positions (step 205). */
 data class PositionRequest(
