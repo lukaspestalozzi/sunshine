@@ -81,7 +81,7 @@ at once, start 33 and 05 to 13 first.
 - [ ] 6.2 Package 35 `close-map-net`: `map-screen`, `earth-and-coordinates`, `selected-location`, `network-etiquette`, `data-sources`, `common-states`. Verify: as 6.1.
 - [ ] 6.3 Package 36 `close-time-info`: `time`, `time-and-sun-information`, `sun-and-sunshine`, `terrain`. Verify: as 6.1.
 - [x] 6.4 Package 37 `close-search-location-settings`: `place-search`, `my-location`, `settings`. Verify: as 6.1.
-- [ ] 6.5 Package 38 `close-offline-platform`: `offline-regions`, `storage`, `privacy`, `platform-android`. Verify: as 6.1.
+- [x] 6.5 Package 38 `close-offline-platform`: `offline-regions`, `storage`, `privacy`, `platform-android`. Verify: as 6.1.
 - [ ] 6.6 Package 39 `close-look-navigation`: `look-and-accessibility`, `screens-and-navigation`, `principles`. Verify: as 6.1.
 - [ ] 6.7 Gate: merge 34 to 39 one after another, each rebased on the one before; style, unit and build pass after each merge; then the whole JVM suite once more and `verify-jvm-report.mjs`. Push the generation branch (the draft pull request's CI). Verify: the JVM report passes or lists what stays red with its reason; the emulator's merged report and artifacts are kept for wave 7.
 

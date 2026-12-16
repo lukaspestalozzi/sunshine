@@ -5,6 +5,7 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadFactory
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import sunshine.core.Cancel
 
@@ -35,6 +36,18 @@ interface Tasks {
 
     /** Runs [action] on the main thread, counted as busy until it has run. */
     fun post(label: String, action: () -> Unit)
+
+    /**
+     * Runs [action] on the main thread once [delayMs] of real time have passed, counted as busy
+     * until it has run or is cancelled. Only for a limit that the platform keeps in real time,
+     * such as the rate at which it takes a notification's updates; every wait of the app's own is
+     * on `Clock` (S). By default at once, as [post].
+     */
+    fun postInRealTime(delayMs: Long, label: String, action: () -> Unit): Cancellable {
+        val cancelled = AtomicBoolean(false)
+        post(label) { if (!cancelled.get()) action() }
+        return Cancellable { cancelled.set(true) }
+    }
 
     /** The work in progress. */
     val busy: Busy
@@ -78,6 +91,12 @@ class RealTasks(cores: Int, private val main: Handler, override val busy: Busy =
             }
         if (!posted) token.end()
     }
+
+    /** Waits on an io thread, which a scenario run counts as busy, then posts [action] (not when cancelled or shut down). */
+    override fun postInRealTime(delayMs: Long, label: String, action: () -> Unit): Cancellable =
+        start(ioPool, label, { cancel -> sleepUnlessCancelled(delayMs, cancel) }) { result ->
+            if (result.getOrDefault(false)) action()
+        }
 
     /** Ends the pools' threads; work that has not started is dropped. For a harness that ends a scenario. */
     fun shutdown() {
@@ -136,6 +155,22 @@ class RealTasks(cores: Int, private val main: Handler, override val busy: Busy =
     }
 
     private companion object {
+        /** Sleeps [delayMs] in steps of at most 10 ms; false when cancelled or interrupted first. */
+        fun sleepUnlessCancelled(delayMs: Long, cancel: Cancel): Boolean {
+            val until = System.nanoTime() + delayMs.coerceAtLeast(0) * 1_000_000
+            try {
+                while (true) {
+                    if (cancel.cancelled()) return false
+                    val left = until - System.nanoTime()
+                    if (left <= 0) return true
+                    Thread.sleep((left / 1_000_000 + 1).coerceAtMost(10))
+                }
+            } catch (e: InterruptedException) {
+                Thread.currentThread().interrupt()
+                return false
+            }
+        }
+
         const val NEW = 0
         const val RUNNING = 1
         const val DROPPED = 2

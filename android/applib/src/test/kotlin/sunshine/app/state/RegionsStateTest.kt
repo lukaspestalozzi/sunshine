@@ -241,6 +241,35 @@ class RegionsStateTest {
     }
 
     @Test
+    fun theEstimateDoesNotWaitForTheComputeThreadsThatCalculationsHoldWhileTheyWaitForTiles() {
+        // A device with two cores has one compute thread; a calculation parked there on an
+        // elevation tile that is not answered holds it (emulator: "regions: estimate" never ran).
+        val held = object : Tasks by tasks {
+            var computeAsked = 0
+
+            override fun <T> compute(label: String, work: (sunshine.core.Cancel) -> T, done: (Result<T>) -> Unit): Cancellable {
+                computeAsked++
+                return Cancellable {}
+            }
+        }
+        val parked = object : Platform by platform {
+            override val tasks: Tasks = held
+        }
+        val own = RegionsState(parked, source, tiles, settings, router)
+        try {
+            val small = area(interlaken, 17.0)
+            own.prepare(small)
+            tasks.runAll()
+            val b = viewBounds(small)
+            val expected = estimateLine(b, regionMapTiles(b).count(), regionElevationTiles(b).count())
+            assertEquals(DownloadLine(true, expected), own.downloadLine(small, false))
+            assertEquals("nothing handed to the compute pool", 0, held.computeAsked)
+        } finally {
+            own.close()
+        }
+    }
+
+    @Test
     fun theAreaIsTheMapViewWhenSettingsWasOpened() {
         assertNull(state.area)
         router.open(Page.SETTINGS)
