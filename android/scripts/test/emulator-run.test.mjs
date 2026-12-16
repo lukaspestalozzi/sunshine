@@ -510,7 +510,7 @@ function bootedRules({ sdk = '37', gms = true } = {}) {
 
 const instrumentOf = (s) => `am instrument .*sunshine.scenario64 ${scenarioArg(s.id)} `;
 
-describe('a run against a fake adb', () => {
+describe('a run against a fake adb', { concurrency: true }, () => {
   it('runs each scenario in its own instrumentation and joins the device\'s entries into the part', async () => {
     const root = repository();
     const [opens, pinch, small] = SCENARIOS;
