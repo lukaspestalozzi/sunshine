@@ -89,4 +89,78 @@ class SettingsTest {
         settings.update { it.copy(overlayOpacityPercent = 80) }
         assertEquals(80, settings.values.value.overlayOpacityPercent)
     }
+
+    @Test
+    fun aChangeIsStoredAndTheNextStartReadsIt() {
+        val settings = Settings(platform)
+        val changed =
+            StoredSettings(
+                coordinates = CoordFormat.LV95,
+                keepScreenOn = true,
+                startAt = StartAt.ALPS_OVERVIEW,
+                overlayOpacityPercent = 30,
+                shadeResolution = ShadeResolution.CUSTOM,
+                customResolution = Resolution(7, 20),
+                browsedLimitMiB = 2048,
+                reuseSearches = ReuseSearches.DAYS_365,
+                debug = DebugSwitches(timings = true, agreement = true)
+            )
+        settings.update { changed }
+        assertEquals(changed, settings.values.value)
+        assertEquals("STATE-4: what the next start reads", changed, Settings(platform).values.value)
+    }
+
+    @Test
+    fun onlyTheEntriesThatAChangeAltersAreWritten() {
+        val settings = Settings(platform)
+        // Written behind the settings' back: a write of every entry would put the default back.
+        SettingsFormat.write(file.edit(), mapOf(SettingsFormat.KEEP_SCREEN_ON to true)).commit()
+        settings.update { it.copy(overlayOpacityPercent = 40) }
+        assertEquals(true, file.getBoolean(SettingsFormat.KEEP_SCREEN_ON, false))
+        assertEquals(StoredSettings(keepScreenOn = true, overlayOpacityPercent = 40), Settings(platform).values.value)
+    }
+
+    @Test
+    fun aChangeThatAltersNothingWritesNothing() {
+        val settings = Settings(platform)
+        var edits = 0
+        val counting =
+            object : Platform by platform {
+                override val storage: Storage =
+                    object : Storage by platform.storage {
+                        override fun preferences(name: String): SharedPreferences = CountingPreferences(file) { edits++ }
+                    }
+            }
+        val watched = Settings(counting)
+        watched.update { it }
+        watched.update { it.copy(overlayOpacityPercent = it.overlayOpacityPercent) }
+        assertEquals(0, edits)
+        watched.update { it.copy(keepScreenOn = true) }
+        assertEquals(1, edits)
+        assertEquals(false, settings.values.value.keepScreenOn)
+    }
+
+    @Test
+    fun aStoreThatRefusesTheWriteKeepsTheChangeForThisRun() {
+        val refusing =
+            object : Platform by platform {
+                override val storage: Storage =
+                    object : Storage by platform.storage {
+                        override fun preferences(name: String): SharedPreferences =
+                            CountingPreferences(file) { throw IllegalStateException("read-only") }
+                    }
+            }
+        val settings = Settings(refusing)
+        settings.update { it.copy(startAt = StartAt.MY_LOCATION) }
+        assertEquals(StartAt.MY_LOCATION, settings.values.value.startAt)
+        assertEquals(StartAt.LAST_VIEW, Settings(platform).values.value.startAt)
+    }
+
+    /** The preferences [file], calling [onEdit] at each `edit()`. */
+    private class CountingPreferences(private val file: SharedPreferences, private val onEdit: () -> Unit) : SharedPreferences by file {
+        override fun edit(): SharedPreferences.Editor {
+            onEdit()
+            return file.edit()
+        }
+    }
 }

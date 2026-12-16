@@ -38,6 +38,7 @@ import sunshine.app.SunshineApplication
 import sunshine.app.data.Region
 import sunshine.app.data.SettingsFormat
 import sunshine.app.data.ShadeResolution
+import sunshine.app.data.StartAt
 import sunshine.app.state.Choice
 import sunshine.app.state.Dialog
 import sunshine.app.state.Page
@@ -51,6 +52,7 @@ import sunshine.app.ui.chrome.StatusCard
 import sunshine.app.ui.map.OverlayLayer
 import sunshine.app.ui.map.PositionAccuracy
 import sunshine.app.ui.map.PositionDot
+import sunshine.app.ui.pages.ClearSavedMessage
 import sunshine.app.ui.pages.RegionEntry
 import sunshine.app.ui.pages.SearchAttribution
 import sunshine.app.ui.pages.SearchClear
@@ -225,7 +227,8 @@ class ShellTest {
             graph.router.open(page)
             note()
         }
-        graph.settings.update { it.copy(shadeResolution = ShadeResolution.CUSTOM) }
+        // `Custom resolution` shows with `Custom`; the note under `Start at` with `My location` and no access.
+        graph.settings.update { it.copy(shadeResolution = ShadeResolution.CUSTOM, startAt = StartAt.MY_LOCATION) }
         graph.router.open(Page.SETTINGS)
         note()
         val dialogs = listOf(Dialog.Date, Dialog.Time, Dialog.Licences, Dialog.DeleteRegion(1)) + Choice.entries.map { Dialog.ChoiceOf(it) }
@@ -257,6 +260,7 @@ class ShellTest {
                 SearchResult(graph, 1, place)
                 SearchAttribution(graph)
                 RegionEntry(graph, 1, region)
+                ClearSavedMessage(graph, result = true)
             }
         }
         note()
@@ -313,7 +317,7 @@ class ShellTest {
                 TestIds.SETTINGS_SECTION_DISPLAY, TestIds.SETTINGS_SECTION_MAP, TestIds.SETTINGS_SECTION_CALCULATION,
                 TestIds.SETTINGS_SECTION_STORAGE, TestIds.SETTINGS_SECTION_DEBUG, TestIds.SETTINGS_SECTION_ABOUT,
                 TestIds.SETTING_COORDINATES, TestIds.SETTING_KEEP_SCREEN_ON, TestIds.SETTING_START_AT,
-                TestIds.SETTING_START_AT_NOTE, TestIds.SETTING_OVERLAY_OPACITY, TestIds.SETTING_OVERLAY_OPACITY_VALUE,
+                TestIds.SETTING_OVERLAY_OPACITY, TestIds.SETTING_OVERLAY_OPACITY_VALUE,
                 TestIds.SETTING_SHADE_RESOLUTION, TestIds.SETTING_BROWSED_LIMIT, TestIds.CLEAR_BROWSED_BUTTON,
                 TestIds.SETTING_REUSE_SEARCHES, TestIds.CLEAR_SAVED_BUTTON, TestIds.DEBUG_SWITCH_TIMINGS,
                 TestIds.DEBUG_SWITCH_TILES, TestIds.DEBUG_SWITCH_DAY_STATE, TestIds.DEBUG_SWITCH_AGREEMENT,

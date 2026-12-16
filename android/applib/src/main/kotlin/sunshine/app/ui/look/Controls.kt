@@ -83,7 +83,7 @@ fun SwitchRow(label: String, on: Boolean, onChange: (Boolean) -> Unit, modifier:
  * Material's slider over [steps] values from [range]: the part up to the thumb Sun, the thumb and
  * the ticks Ink, the rest Ink at 24 %. [onChange] follows the finger; [onDone] comes when it lifts.
  * Its thumb is 48 dp high, so that the slider itself is a target of 48 dp (LOOK-5; Material's
- * thumb of 44 dp leaves it 44 dp high).
+ * thumb of 44 dp leaves it 44 dp high). [interactionSource] receives its presses and drags.
  */
 @Composable
 fun SunSlider(
@@ -93,13 +93,14 @@ fun SunSlider(
     range: ClosedFloatingPointRange<Float> = 0f..1f,
     steps: Int = 0,
     onDone: (() -> Unit)? = null,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() }
 ) {
     // The caller owns the value: the state follows it on every composition, and a drag only
     // reports the new value through [onChange] (as Material's own value overload does).
     val state = remember(steps, range) { SliderState(value, steps, range) }
     state.value = value
-    val interaction = remember { MutableInteractionSource() }
+    val interaction = interactionSource
     val colors = SliderDefaults.colors(
         thumbColor = Palette.Ink,
         activeTrackColor = Palette.Sun,
