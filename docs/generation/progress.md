@@ -52,10 +52,11 @@ A new context resumes from this file (GEN-13). The orchestrator updates it with 
 - Wave 3 batch 3 merged (12 steps-layout, 13 steps-map, 14 core-earth-time-sun, 15 core-terrain-horizon); run.mjs gives Gradle a UTF-8 locale; style, unit, build and self-test (559 scenarios) pass; cases 65 of 96 (the rest are kinds of packages 16 and 19); tasks 3.8–3.11 ticked.
 - Wave 3 batch 4 merged (16 core-search-regions, 17 data-net, 18 shell-look); gate 3.16: style, unit, build pass, selftest --complete has 559 scenarios as expected and only nine emulator steps of package 32 undefined; cases 67 of 96. Pushed for gate 3.17 (emulator round 1).
 - Wave 4 batch 1 merged (19 core-sunshine-overlay, 20 engine, 21 map-view, 22 settings) after main (the website's squash merge); every case passes (96 of 96); self-test 559, unit, build, style pass; tasks 4.1–4.4 ticked.
+- Emulator round 1 (gate 3.17) on 99ea703: boots 22–48 s; device cases ran (67 of 96, as on the JVM then); the self-test failed in 472 of 550 scenarios on a NoSuchMethodError (the app module's test sources have no Compose compiler: fixed, the harness hosts the stub's screen) and timed out at 30 min after 550 of 558 (about 3 s a failing scenario: the self-test needs parts); android-13 and no-play did not start because adb still listed the stopped emulator (fixed in emulator.sh stop); behaviour scenarios 4.7 s a scenario on shard 2 (98 scenarios, 8 passed). Pushed for emulator round 2.
 
 ## In progress
 
-- Emulator round 1 (gate 3.17) read from PR 46's CI; wave 4 batch 2: 23 time-panel, 24 search, 25 map-chrome, 32 emulator-device.
+- Emulator self-test in parts and the small device faults (helper e1); wave 4 batch 2: 23 time-panel, 24 search, 25 map-chrome; then package 32 with round 2's results.
 
 ## Next
 
