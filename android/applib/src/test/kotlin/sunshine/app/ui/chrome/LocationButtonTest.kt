@@ -31,12 +31,18 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import sunshine.app.SunshineApplication
 import sunshine.app.data.SettingsFormat
 import sunshine.app.data.StoredSettings
+import sunshine.app.platform.Ambient
+import sunshine.app.platform.Cancellable
+import sunshine.app.platform.Platform
+import sunshine.app.platform.RealPlatform
 import sunshine.app.testhook.SunshineSemantics
 import sunshine.app.testhook.SunshineValues
 import sunshine.app.testhook.TestIds
 import sunshine.app.ui.MainActivity
+import sunshine.app.ui.WithoutNetwork
 import sunshine.app.ui.look.Motion
 import sunshine.core.Camera
 import sunshine.core.LatLon
@@ -47,12 +53,12 @@ import sunshine.core.LatLon
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(application = ChromeApplication::class, qualifiers = "w400dp-h850dp-xhdpi")
+@Config(application = LocationApplication::class, qualifiers = "w400dp-h850dp-xhdpi")
 class LocationButtonTest {
     @get:Rule
     val compose: ComposeTestRule = createEmptyComposeRule()
 
-    private val app: ChromeApplication = ApplicationProvider.getApplicationContext()
+    private val app: LocationApplication = ApplicationProvider.getApplicationContext()
     private val manager = app.getSystemService(Context.LOCATION_SERVICE) as LocationManager
     private val interlaken = Camera(LatLon(46.6863, 7.8632), 12.0)
 
@@ -164,5 +170,20 @@ class LocationButtonTest {
         assertEquals(1f, pulseAlpha(period), 1e-6f)
         assertEquals(pulseAlpha(period / 4), pulseAlpha(period + period / 4), 1e-6f)
         assertTrue(pulseAlpha(period / 4) in 0.35f..1f)
+    }
+}
+
+/**
+ * The map screen's application without a network ([WithoutNetwork], QA-6) and with an ambient
+ * that delivers no frame: the waiting pulse asks for a frame at every frame, so the test's
+ * waiting for idle would never end on the device's own ambient.
+ */
+class LocationApplication : SunshineApplication() {
+    override fun createPlatform(): Platform = Held(WithoutNetwork(RealPlatform(this)))
+
+    private class Held(real: Platform) : Platform by real {
+        override val ambient: Ambient = object : Ambient {
+            override fun frames(label: String, onFrame: (frameTimeNanos: Long) -> Unit): Cancellable = Cancellable {}
+        }
     }
 }
