@@ -1,16 +1,19 @@
 package sunshine.harness.cases.kinds
 
 import java.util.concurrent.Callable
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.math.min
 import sunshine.core.COMPUTED_SUN
+import sunshine.core.Cancel
 import sunshine.core.LatLon
 import sunshine.core.OverlaySweep
 import sunshine.core.SunEdge
 import sunshine.core.SunState
 import sunshine.core.Terrain
+import sunshine.core.TileKey
 import sunshine.core.TileTerrain
 import sunshine.core.ViewArea
 import sunshine.core.fromWorld
@@ -75,8 +78,24 @@ fun overlayKind(input: OverlayInput, env: CaseEnv): OverlayResult {
     return OverlayResult(cells)
 }
 
+/**
+ * The case's terrain for the point states: [prepare] passes on only keys that it has not decided
+ * yet for this case, so that the traces of many cells do not wait for one another at the terrain's
+ * lock to learn what is decided already. The heights are the terrain's own.
+ */
+private class PreparedOnce(private val terrain: Terrain) : Terrain by terrain {
+    private val decided = ConcurrentHashMap.newKeySet<TileKey>()
+
+    override fun prepare(keys: Collection<TileKey>, cancel: Cancel) {
+        if (decided.containsAll(keys)) return
+        terrain.prepare(keys, cancel)
+        if (!cancel.cancelled()) decided.addAll(keys)
+    }
+}
+
 /** LIGHT-1 at each sample point with the overlay's sun, in parallel over the cores; cancelled with the case. */
-private fun pointStates(terrain: Terrain, samples: Array<LatLon>, sun: SunEdge, env: CaseEnv): Array<SunState> {
+private fun pointStates(caseTerrain: Terrain, samples: Array<LatLon>, sun: SunEdge, env: CaseEnv): Array<SunState> {
+    val terrain = PreparedOnce(caseTerrain)
     val out = arrayOfNulls<SunState>(samples.size)
     val threads = min(4, Runtime.getRuntime().availableProcessors()).coerceAtLeast(1)
     val pool = Executors.newFixedThreadPool(threads)
