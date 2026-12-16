@@ -71,7 +71,7 @@ fun TileLayer(graph: AppGraph, modifier: Modifier = Modifier) {
         tiles.changes.value
         val view = camera.camera.value
         val hook = platform.hook
-        val drawn = painter.draw(this, view, tiles, report = hook != null)
+        val drawn = painter.draw(this, view, tiles::tile, report = hook != null)
         hook?.frame(platform.clock.nowMs(), view, drawn)
     }
 }
@@ -127,7 +127,7 @@ internal class Grid(camera: Camera, val widthPt: Double, val heightPt: Double) {
 }
 
 /** Draws the tiles of one frame; holds what it reuses between frames (no images). */
-private class TilePainter {
+internal class TilePainter {
     /** The layer's top left in the window, in px. */
     var originPx: Offset = Offset.Zero
 
@@ -135,7 +135,11 @@ private class TilePainter {
     private val src = Rect()
     private val dst = Rect()
 
-    fun draw(scope: DrawScope, camera: Camera, tiles: MapTiles, report: Boolean): List<DrawnTile> = with(scope) {
+    /**
+     * Draws Fog and the tiles over the whole of [scope] at [camera], each as [tiles] has it now;
+     * with [report], returns what it drew, stand-ins included, for the hook.
+     */
+    fun draw(scope: DrawScope, camera: Camera, tiles: (TileKey) -> MapTile, report: Boolean): List<DrawnTile> = with(scope) {
         drawRect(Palette.Fog)
         val d = density.toDouble()
         val grid = Grid(camera, size.width / d, size.height / d)
@@ -148,7 +152,7 @@ private class TilePainter {
                     val leftPt = column * grid.tilePt - grid.left
                     val topPt = row * grid.tilePt - grid.top
                     val key = grid.key(column, row)
-                    when (val tile = tiles.tile(key)) {
+                    when (val tile = tiles(key)) {
                         is MapTile.Image -> {
                             place(leftPt, topPt, grid.tilePt, d)
                             native.drawBitmap(tile.bitmap, null, dst, paint)
@@ -172,7 +176,7 @@ private class TilePainter {
      */
     private fun standIn(
         canvas: android.graphics.Canvas,
-        tiles: MapTiles,
+        tiles: (TileKey) -> MapTile,
         key: TileKey,
         leftPt: Double,
         topPt: Double,
@@ -183,7 +187,7 @@ private class TilePainter {
     ) {
         for (up in 1..minOf(MAX_UP, key.z)) {
             val parent = TileKey(key.z - up, key.x shr up, key.y shr up)
-            val image = (tiles.tile(parent) as? MapTile.Image)?.bitmap ?: continue
+            val image = (tiles(parent) as? MapTile.Image)?.bitmap ?: continue
             val part = image.width shr up
             val px = (key.x - (parent.x shl up)) * part
             val py = (key.y - (parent.y shl up)) * part
@@ -202,7 +206,7 @@ private class TilePainter {
         for (dy in 0..1) {
             for (dx in 0..1) {
                 val child = TileKey(key.z + 1, key.x * 2 + dx, key.y * 2 + dy)
-                val image: Bitmap = (tiles.tile(child) as? MapTile.Image)?.bitmap ?: continue
+                val image: Bitmap = (tiles(child) as? MapTile.Image)?.bitmap ?: continue
                 place(leftPt + dx * half, topPt + dy * half, half, d)
                 canvas.drawBitmap(image, null, dst, paint)
                 if (drawn != null && stoodIn!!.add(child)) drawn += drawnTile(child, leftPt + dx * half, topPt + dy * half, half, d)
