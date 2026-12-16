@@ -46,6 +46,12 @@ interface PositionsPlatform {
     val notificationDialog: Device.PermissionDialog
 }
 
+/** A dialog's model that tells, before the user answers, an answer that the open dialog does not offer. */
+interface DialogChoices {
+    /** Why the open dialog does not offer [answer], or null when it does. */
+    fun notOffered(answer: AnswerWord): String?
+}
+
 /**
  * One request for positions as the platform holds it: its provider, whether it asks for the
  * highest accuracy (a request of [QUALITY_HIGH_ACCURACY], or the GPS provider), its interval and
@@ -96,6 +102,7 @@ object PermissionTexts {
 private object LocationSteps {
     /** STEPS.md 6.4, step 27: the default accuracy of a reported position. */
     private const val DEFAULT_ACCURACY_M = 10.0
+    private const val FULL_TURN_DEG = 360.0
 
     fun register(r: Registry) {
         // 25 `location is switched on/off on the device`: the device's location switch; the
@@ -107,8 +114,16 @@ private object LocationSteps {
 
         // 26 `the app's location access is {access}`: before the launch the state the app starts
         // with; after it a change made outside the app, in the system settings (POS-2, POS-4).
+        // `precise for this session only` is iOS's (STEPS.md 3.3): on Android no setting gives
+        // it, only the dialog's "Only this time" (step 29).
         r.step(26) {
             val access = param<AccessWord>(0)
+            if (access == AccessWord.PRECISE_THIS_SESSION) {
+                fail(
+                    "the access `${access.words}` is one of iOS (STEPS.md 3.3): on Android it is given " +
+                        "only in the location permission dialog (step 29), never in the settings"
+                )
+            }
             run.appCode { device.positions.access = access }
         }
 
@@ -134,11 +149,8 @@ private object LocationSteps {
             val answer = param<AnswerWord>(0)
             val dialog = device.positions.dialog
             if (!dialog.shown()) fail("the location permission dialog is not shown, so the user cannot answer it (`${answer.words}`)")
-            try {
-                run.appCode { dialog.choose(answer) }
-            } catch (e: IllegalArgumentException) {
-                fail(e.message ?: e.toString())
-            }
+            (dialog as? DialogChoices)?.notOffered(answer)?.let { fail(it) }
+            run.appCode { dialog.choose(answer) }
         }
 
         // 31 `the location/notification permission dialog is( not) shown( with the text {text})`.
@@ -169,6 +181,9 @@ private object LocationSteps {
         // 203 `the device reports the heading {angle}`: from now on, through the platform's sensors.
         r.step(203) {
             val angle = param<Double>(0)
+            if (angle < 0.0 || angle >= FULL_TURN_DEG) {
+                fail("a heading of $angle° is not one that a device reports (0° up to 360°, 0° = north, clockwise)")
+            }
             run.appCode { device.positions.heading(angle) }
         }
 

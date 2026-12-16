@@ -182,14 +182,9 @@ private object StorageSteps {
                 else -> fail("a tolerance in ${tolerance.unit} does not fit a size in MiB")
             }
             if (abs(actual - expected) > allowed + 1e-9) {
-                fail(
-                    "the stored ${alt(
-                        0
-                    )} tiles take ${"%.4f".format(
-                        Locale.ROOT,
-                        actual
-                    )} MiB ($bytes bytes), expected $expected MiB${if (has(1)) " ${arg(1).text}" else ""}"
-                )
+                val shown = String.format(Locale.ROOT, "%.4f", actual)
+                val within = if (has(1)) " ${arg(1).text}" else ""
+                fail("the stored ${alt(0)} tiles take $shown MiB ($bytes bytes), expected ${arg(0).text} MiB$within")
             }
         }
 
@@ -398,7 +393,10 @@ private object StorageSteps {
         }
         val holds = if (asNotPublished) !file.isFile && row?.notPublished == true else file.isFile
         val expected = if (asNotPublished) "stored as not published" else "stored"
-        if (not && holds) c.fail("the device has $actual $name, expected it not $expected")
+        if (not && holds) {
+            val detail = if (asNotPublished) " as not published" else " (${file.length()} bytes)"
+            c.fail("the device has stored $name$detail, expected it not to")
+        }
         if (!not && !holds) c.fail("$name is $actual on the device, expected it $expected")
     }
 

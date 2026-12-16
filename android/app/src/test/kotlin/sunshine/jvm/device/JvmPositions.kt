@@ -33,6 +33,7 @@ import sunshine.harness.device.Device
 import sunshine.harness.geo.Position
 import sunshine.harness.run.AccessWord
 import sunshine.harness.run.AnswerWord
+import sunshine.harness.steps.DialogChoices
 import sunshine.harness.steps.PermissionTexts
 import sunshine.harness.steps.PlatformRequest
 import sunshine.harness.steps.PositionsPlatform
@@ -258,15 +259,29 @@ class JvmPositions(private val device: JvmDevice) :
     /** A request of the app: what it asked for, the activity that gets the answer, the dialogs still to answer. */
     private class PendingRequest(val intent: Intent, val names: Array<String>, val activity: Activity, val dialogs: ArrayDeque<Shown>)
 
-    private inner class DialogOf(private val group: Group) : Device.PermissionDialog {
+    private inner class DialogOf(private val group: Group) :
+        Device.PermissionDialog,
+        DialogChoices {
+        override fun notOffered(answer: AnswerWord): String? {
+            val shown = open()?.takeIf { it.group == group.name } ?: return "the ${group.name} permission dialog is not shown"
+            return when {
+                group === location && answer == AnswerWord.ALLOWS_PRECISE && !shown.precise ->
+                    "the location permission dialog offers no precise access: the app asked only for approximate access"
+
+                group !== location && (answer == AnswerWord.ALLOWS_PRECISE || answer == AnswerWord.ALLOWS_APPROXIMATE) ->
+                    "the ${group.name} permission dialog offers no choice of precision"
+
+                else -> null
+            }
+        }
+
         override fun shown(): Boolean = open()?.group == group.name
 
         override fun text(): String? = open()?.takeIf { it.group == group.name }?.text
 
         override fun choose(answer: AnswerWord) {
-            val shown = open()?.takeIf { it.group == group.name }
-                ?: throw IllegalArgumentException("the ${group.name} permission dialog is not shown")
-            answer(group, shown, answer)
+            notOffered(answer)?.let { throw IllegalArgumentException(it) }
+            answer(group, open()!!, answer)
         }
 
         override fun offersBothPrecisions(): Boolean = open()?.takeIf { it.group == group.name }?.bothPrecisions ?: false
@@ -519,7 +534,8 @@ class JvmPositions(private val device: JvmDevice) :
     private fun destroyed(activity: Activity) {
         activities.remove(activity)
         dropRequestsOf(activity)
-        if (activity.isFinishing && activities.isEmpty()) revokeOneTime()
+        // Its last activity is gone (the app was closed), not for a new configuration: `Only this time` ends.
+        if (!activity.isChangingConfigurations && activities.isEmpty()) revokeOneTime()
     }
 
     private fun registerOnce() {

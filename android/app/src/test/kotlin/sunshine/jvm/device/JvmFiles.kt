@@ -54,8 +54,8 @@ class JvmFiles(private val device: JvmDevice) :
         // WorkManager's work goes with its database; it is initialised only once the app has run.
         try {
             val work = WorkManager.getInstance(app)
-            work.cancelAllWork().result.get()
-            work.pruneWork().result.get()
+            work.cancelAllWork()
+            work.pruneWork()
         } catch (e: IllegalStateException) {
             // Not initialised: the app has not run, so it has no work.
         }
