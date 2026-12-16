@@ -8,8 +8,10 @@ iOS app) from `spec/SPEC.md`, without supervision; Q is the product owner.
 the change `web-app` (`openspec/changes/web-app/`), in work packages: `web/` holds the whole
 website (version 0.2.0) with its case runner, scenario harness, step definitions and timing tests,
 and CI publishes `main` to GitHub Pages; the change is in its last wave (release and review).
-`docs/implementation-overview.md` gives its parts and the decisions a user could notice. There is
-no Android and no iOS code. `docs/roadmap.md` lists the planned work;
+`docs/implementation-overview.md` gives its parts and the decisions a user could notice. The
+Android app is built by the change `android-app` (`openspec/changes/android-app/`), in work
+packages: `android/` holds its Gradle project, seam and checks (`android/README.md`). There is no
+iOS code. `docs/roadmap.md` lists the planned work;
 `docs/generation/progress.md` says what the running generation has done, is doing and does next.
 Resume from that file.
 
