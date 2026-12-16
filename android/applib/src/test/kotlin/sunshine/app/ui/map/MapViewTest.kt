@@ -206,7 +206,10 @@ class MapViewTest {
         // The tiles are looked for in storage first, on the platform's own threads, whose results
         // come back through the main looper.
         val until = System.nanoTime() + WAIT_MS * 1_000_000
-        while (sent.isEmpty() && System.nanoTime() < until) {
+        // The engine asks for the crosshair's elevation tile too (INFO-1): the map's own requests
+        // are those to OpenTopoMap.
+        val mapSent = { sent.filter { it.startsWith("https://tile.opentopomap.org/") } }
+        while (mapSent().isEmpty() && System.nanoTime() < until) {
             shadowOf(Looper.getMainLooper()).idle()
             Thread.sleep(POLL_MS)
         }
@@ -215,11 +218,12 @@ class MapViewTest {
             "online: ${app.graph.connectivity.online.value}; the first tile: ${tiles.tile(
                 tilesInView(app.graph.camera.area.value).first()
             )}",
-            sent.isNotEmpty()
+            mapSent().isNotEmpty()
         )
         val view = tilesInView(app.graph.camera.area.value).map { "https://tile.opentopomap.org/${it.z}/${it.x}/${it.y}.png" }
-        assertTrue("requests: $sent", sent.all { it in view })
-        assertTrue(sent.all { it.startsWith("https://tile.opentopomap.org/13/") })
+        assertTrue("requests: $sent", mapSent().all { it in view })
+        assertTrue(mapSent().all { it.startsWith("https://tile.opentopomap.org/13/") })
+        assertTrue("requests: $sent", (sent - mapSent().toSet()).all { it.startsWith("https://tiles.mapterhorn.com/") })
     }
 
     /** Robolectric's own network has no validated internet access: so also the app's own platform (`AppStartTest`) sends nothing. */

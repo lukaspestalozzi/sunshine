@@ -12,6 +12,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import sunshine.app.data.AppService
+import sunshine.app.data.SettingsFormat
 import sunshine.app.platform.Platform
 import sunshine.app.platform.RealPlatform
 import sunshine.app.state.Page
@@ -81,10 +82,22 @@ class AppGraphTest {
         first.router.open(Page.SETTINGS)
         first.overrides.stateHorizon(LatLon(46.0, 7.0), Horizon(FloatArray(AZIMUTHS), FloatArray(AZIMUTHS)))
         first.close()
+        // The stored settings are storage, not memory: clear them, as a new scenario's world does,
+        // so that only what the first graph held in memory could reach the second.
+        platform.storage.preferences(SettingsFormat.PREFERENCES).edit().clear().commit()
         val second = AppGraph(platform)
         assertEquals(false, second.settings.values.value.keepScreenOn)
         assertEquals(Page.MAP, second.router.page.value)
         assertNull(second.overrides.horizonAt(LatLon(46.0, 7.0)))
+    }
+
+    @Test
+    fun theNextGraphReadsTheStoredSettings() {
+        // STATE-4: a setting changed by one graph is stored and read at the next start.
+        val first = AppGraph(platform)
+        first.settings.update { it.copy(keepScreenOn = true) }
+        first.close()
+        assertEquals(true, AppGraph(platform).settings.values.value.keepScreenOn)
     }
 
     @Test
