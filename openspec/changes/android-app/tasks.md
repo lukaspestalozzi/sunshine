@@ -17,7 +17,7 @@ that the pull request's CI runs the emulator jobs; the lead reads their artifact
 ## 1. Wave 1: toolchain and seam (alone)
 
 - [x] 1.1 Package 01 `toolchain-seam`: the Gradle project `android/` with its four modules and pinned toolchain, `Platform` with the simulated clock, the hook and semantics, the boundary check, `run.mjs`, the jobs `android-checks` and `android-build`. Verify: the checks of `packages/01-toolchain-seam.md` pass on a fresh clone.
-- [ ] 1.2 Gate: merge 01; `./scripts/verify-local.sh` passes (shared steps, the website's steps, Android's setup, style, unit, build); the lead pushes the generation branch and opens the draft pull request (base `claude/project-thread-peazud`). Verify: its last line reads `[PASS] All … steps passed`; the APK exists.
+- [x] 1.2 Gate: merge 01; `./scripts/verify-local.sh` passes (shared steps, the website's steps, Android's setup, style, unit, build); the lead pushes the generation branch and opens the draft pull request (base `claude/project-thread-peazud`). Verify: its last line reads `[PASS] All … steps passed`; the APK exists.
 
 ## 2. Wave 2: harness and skeleton (3 in parallel)
 

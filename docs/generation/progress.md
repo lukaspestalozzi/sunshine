@@ -46,10 +46,11 @@ A new context resumes from this file (GEN-13). The orchestrator updates it with 
 - Wave 6: closers 30–34 merged (34's state glimpse kept, 30's d388ae2 dropped), fixes p36 (polar night state) and p37 (glimpse cancelled at night). Second full run 892 of 896 before those fixes; the 2 left are Firefox and WebKit, which run only in CI.
 - Wave 7: package 35 release merged: Pages job, implementation overview, shard weights (6 shards 829–830 s), four full runs on fresh clones gave the same result (894 of 896, the 2 left are Firefox and WebKit), BASE_REF verify 22 of 22 with D9 gap 2's notes.
 - Web PR 45: review fixes merged (p38, p39, 3b1dcb3), automated-review fix 8a120c9 (long timers); BASE_REF verify 22 of 22 on 8a120c9; CI three times on 8a120c9 all green (1106 scenarios, 96 cases, 8–11 min); web report filled in; tasks 6.5 ticked, 2.5 left (self-test runs in Chromium only).
+- Android wave 1: package 01 toolchain-seam merged (Gradle project android/, seam, boundary check, run.mjs, CI jobs android-checks and android-build; 73 JUnit + 122 script tests). Gate: verify-local 18 of 18; lock and trust listing against the website's branch pass; draft PR 46 opened (base claude/project-thread-peazud).
 
 ## In progress
 
-- Web PR 45 ready for review; then the Android generation.
+- Android wave 2: packages 02 scenario-harness, 03 case-runner, 04 app-skeleton.
 
 ## Next
 
