@@ -273,6 +273,98 @@ jobs:
           path: web-test-report.json
           if-no-files-found: ignore
 
+  # The Android app's fast jobs (design D7, DX-3, DX-4): every Gradle command goes through
+  # android/scripts/run.mjs, whose `setup` checks JDK 21 and the SDK, installs the SDK platform when
+  # it is missing and fills Gradle's cache, so that the later commands run offline. Gradle's cache
+  # is written on `main` and on the generation's branch only, and read everywhere.
+  android-checks:
+    name: "Android: boundaries, style, unit tests"
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up the pinned tools
+        uses: ./.github/actions/setup-tools
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Set up Gradle and its cache
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/claude/android-generation' }}
+      - name: Check the toolchain and fetch the pinned dependencies
+        run: node android/scripts/run.mjs setup
+      - name: Check the boundaries and the style
+        run: node android/scripts/run.mjs style
+      - name: Run the unit tests of every module and of android/scripts/
+        run: node android/scripts/run.mjs unit
+      - name: Upload the unit tests' reports (DX-5)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-unit-test-reports
+          path: android/*/build/reports/tests/
+          if-no-files-found: ignore
+
+  # The Android app's build (design D7, DX-6): the APK and the test APK, Android Lint, Licensee
+  # and the notices, then the APK's checks (identity, version, the permissions of ANDROID-2). The
+  # APK is a debug-signed build of the release type (ANDROID-1); each runner signs with its own
+  # debug key.
+  android-build:
+    name: "Android: APKs, lint, licences"
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up the pinned tools
+        uses: ./.github/actions/setup-tools
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Set up Gradle and its cache
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/claude/android-generation' }}
+      - name: Check the toolchain and fetch the pinned dependencies
+        run: node android/scripts/run.mjs setup
+      - name: Build both APKs, run Android Lint and Licensee, check the APK
+        run: node android/scripts/run.mjs build
+      - name: Name the APK by its version
+        id: apk
+        run: |
+          version="$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' android/app/build.gradle.kts)"
+          test -n "$version"
+          mkdir -p apk
+          cp android/app/build/outputs/apk/release/app-release.apk "apk/sunshine-android-$version.apk"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Upload the APK (DX-6)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sunshine-android-${{ steps.apk.outputs.version }}.apk
+          path: apk/sunshine-android-${{ steps.apk.outputs.version }}.apk
+          if-no-files-found: error
+      - name: Upload the test APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sunshine-android-test-apk
+          path: android/app/build/outputs/apk/androidTest/release/app-release-androidTest.apk
+          if-no-files-found: error
+      - name: Upload the reports of Android Lint and Licensee
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-build-reports
+          path: android/app/build/reports/
+          if-no-files-found: ignore
+
   # DX-2: a targeted run, started by hand (`workflow_dispatch` above); the only job of such a run.
   # It runs the website's runners with the options that web/README.md gives for a local run: the
   # scenarios of a rule, a name or a capability (`test:scenarios --rule|--name|--capability`, which

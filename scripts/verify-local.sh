@@ -16,6 +16,13 @@
 #  12. pnpm --dir web build                   - the website's static files (CI job `web-checks`)
 #  13. pnpm --dir web test:cases              - the website's cases (CI job `web-cases`)
 #  14. node tools/checks/report-check.mjs --only cases - the part of the cases (CI job `web-cases`)
+#  15. node android/scripts/run.mjs setup     - JDK 21, the Android SDK and Gradle's cache (CI jobs
+#                                               `android-checks` and `android-build`)
+#  16. node android/scripts/run.mjs style     - the Android boundary check and ktlint (CI job `android-checks`)
+#  17. node android/scripts/run.mjs unit      - the Android unit tests and node --test android/scripts/
+#                                               (CI job `android-checks`)
+#  18. node android/scripts/run.mjs build     - both APKs, Android Lint, Licensee, the APK's checks
+#                                               (CI job `android-build`)
 #   and, as CI does for a pull request only, when BASE_REF names the pull request's base:
 #   - pnpm --dir web test:selftest            - the self-test of the scenario harness (CI job `web-scenarios`)
 #   - pnpm --dir web test:scenarios           - every scenario, as one shard (CI job `web-scenarios`);
@@ -39,7 +46,8 @@
 #                                      # all steps, as CI runs them for a pull request into main:
 #                                      # run this before a pull request is opened or pushed (GEN-9)
 #   ./scripts/verify-local.sh --quick  # the quick local check (DX-3: at most 1 min); the website's
-#                                      # dependencies must be installed (step 8) once before it
+#                                      # dependencies (step 8) and the Android toolchain (step 15)
+#                                      # must be installed once before it
 #
 # BASE_REF must be the base branch as the remote has it now (git fetch origin main): the lock and
 # the listing compare HEAD with its merge base with that commit.
@@ -48,7 +56,10 @@
 # 22.20 or newer, but the local check runs on CI's Node, so this script refuses another), and
 # pnpm, then `pnpm install --frozen-lockfile` in the repository root. The OpenSpec CLI is taken
 # from node_modules/.bin; its version must be the one pnpm-lock.yaml records, which is what CI
-# installs. The website's tools are installed by step 8 from web/pnpm-lock.yaml.
+# installs. The website's tools are installed by step 8 from web/pnpm-lock.yaml. The Android steps
+# need JDK 21 and the Android SDK (ANDROID_HOME, else /opt/android-sdk); step 15 checks both and
+# installs the SDK platform when it is missing (android/README.md). The emulator run, which is the
+# Android test report, needs KVM and comes with a later package of the change android-app.
 #
 # Adding a step: one line in STEPS below (and in QUICK_STEPS if it belongs to the quick check),
 # or in PR_STEPS for a job that CI runs for pull requests only, in the same commit as its CI job.
@@ -88,6 +99,10 @@ STEPS=(
     "pnpm --dir web build"
     "pnpm --dir web test:cases"
     "node tools/checks/report-check.mjs --platform web --report web/reports/cases.json --only cases"
+    "node android/scripts/run.mjs setup"
+    "node android/scripts/run.mjs style"
+    "node android/scripts/run.mjs unit"
+    "node android/scripts/run.mjs build"
 )
 # The steps of the jobs that CI runs for a pull request only: the scenario suites, the report,
 # and the two jobs that need the pull request's base. They run when BASE_REF names that base.
@@ -113,6 +128,8 @@ QUICK_STEPS=(
     "node tools/checks/trust.mjs --check"
     "pnpm --dir web lint"
     "pnpm --dir web typecheck"
+    "node --test android/scripts/"
+    "node android/scripts/run.mjs style"
 )
 
 PR_STEPS_LEFT_OUT=0

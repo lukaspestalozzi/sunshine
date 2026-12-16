@@ -28,6 +28,7 @@ the same commit.
 | [`../tools/checks/README.md`](../tools/checks/README.md) | The shared checks: report check and merge, the lock (QA-5), the check and the listing of the trust-critical files. |
 | [`../web/README.md`](../web/README.md) | The website: how to install, build, run and test it (DX-1), its targeted runs locally and on CI (DX-2), its published site on GitHub Pages (DX-6), how to run its manual checks (QA-7: build, devices, debug timings, timing records), its scenario harness, its seam, its boundary check and its fake platform for unit tests. |
 | [`../web/tests/cases/README.md`](../web/tests/cases/README.md) | The website's case runner (QA-4): its command, what fails a case, how a case kind is written. |
+| [`../android/README.md`](../android/README.md) | The Android app: how to install, build, run and test it (DX-1), its commands (`android/scripts/run.mjs`), the APK of CI (DX-6), and what is where. |
 
 ## The generation
 
@@ -42,7 +43,7 @@ the same commit.
 ## Still to be written
 
 Each generation writes these as its work needs them (GEN-10): how to build, install, run and test
-the Android and the iOS app (the website's is `web/README.md`), their parts in
+the iOS app (the website's is `web/README.md`, Android's `android/README.md`), their parts in
 `implementation-overview.md`, and the generation's report under `generation/`
 (`generation/<platform>-report.md`; the website's is written). Each platform's generation adds its paths to
 `trust-critical-files.md` and, where its report differs in more than its paths, its part to

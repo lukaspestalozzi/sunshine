@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PRIVACY-3, Android 12 and newer: the cloud backup and a device transfer hold the settings
+     and nothing else. Saved places, tiles and regions live in noBackupFilesDir, which neither
+     holds. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="sharedpref" path="settings.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="settings.xml" />
+    </device-transfer>
+</data-extraction-rules>
