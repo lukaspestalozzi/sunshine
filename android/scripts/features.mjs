@@ -363,6 +363,27 @@ function writeJson(file, value) {
   renameSync(temporary, file);
 }
 
+/**
+ * The scenarios that failed in the parts of the last runs (`android/reports/jvm*.json`,
+ * `selftest.json`), by part: what `--failed` selects (DX-2). Read before a run replaces a part.
+ * A part that cannot be read holds none.
+ */
+export function lastFailed(reports) {
+  const out = {};
+  if (!existsSync(reports)) return out;
+  for (const name of readdirSync(reports).sort()) {
+    const m = name.match(/^(jvm(?:-[a-z0-9.-]+)?|selftest)\.json$/);
+    if (!m) continue;
+    try {
+      const part = JSON.parse(readFileSync(path.join(reports, name), 'utf8'));
+      out[m[1]] = (part.scenarios ?? []).filter((s) => s.result === 'failed').map((s) => `${s.capability}: ${s.name}`);
+    } catch {
+      out[m[1]] = [];
+    }
+  }
+  return out;
+}
+
 /** The whole compile; returns { scenarios, selftest } counts. Throws CompileError. */
 export async function compileAll({ root = ROOT, android = path.join(root, 'android'), log = console.log } = {}) {
   const featuresDir = path.join(android, 'build', 'features');
@@ -392,6 +413,7 @@ export async function compileAll({ root = ROOT, android = path.join(root, 'andro
   const runId = randomUUID();
   writeJson(path.join(android, 'build', 'scenarios.json'), compiledFile({ source: 'features', vocabulary, scenarios, commit, runId }));
   writeJson(path.join(android, 'build', 'selftest.json'), compiledFile({ source: 'selftest', vocabulary, scenarios: selftest, commit, runId }));
+  writeJson(path.join(android, 'build', 'last-failed.json'), lastFailed(path.join(android, 'reports')));
   const count = (suite) => scenarios.filter((s) => jvmSuite(s) === suite).length;
   log(
     `features: ${scenarios.length} scenarios compiled into android/build/scenarios.json (JVM: ${count('scenarios')} scenarios, ${count('timing')} timing, ${count('cases')} case scenarios; ${scenarios.filter((s) => s.emulator).length} on the emulator only); ${selftest.length} self-test scenarios into android/build/selftest.json`,

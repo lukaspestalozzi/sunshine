@@ -9,7 +9,7 @@ import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { addShards, CompileError, compileAll, compileFeatures, compileStep, jvmSuite, MAX_SHARDS, parseFeature, structure, tableCells, tagInfo } from '../features.mjs';
+import { addShards, CompileError, compileAll, compileFeatures, compileStep, jvmSuite, lastFailed, MAX_SHARDS, parseFeature, structure, tableCells, tagInfo } from '../features.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 let tools;
@@ -218,5 +218,28 @@ describe('the whole compile', () => {
     const again = await compileAll({ root: ROOT, android, log: () => {} });
     assert.equal(again.scenarios, counts.scenarios);
     assert.notEqual(JSON.parse(readFileSync(path.join(android, 'build/scenarios.json'), 'utf8')).runId, compiled.runId);
+  });
+});
+
+describe('the failed scenarios of the last parts (--failed)', () => {
+  it('reads the failed entries of each JVM part and of the self-test, by part', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'last-failed-'));
+    temps.push(dir);
+    const part = (scenarios) => JSON.stringify({ format: 1, platform: 'android', commit: 'a'.repeat(40), parts: ['x'], scenarios, cases: [] });
+    writeFileSync(
+      path.join(dir, 'jvm-shard-2.json'),
+      part([
+        { capability: 'map-screen', name: 'A', result: 'failed', durationMs: 1, failedStep: { index: 1, text: 't', message: 'm' } },
+        { capability: 'map-screen', name: 'B', result: 'passed', durationMs: 1 },
+      ]),
+    );
+    writeFileSync(path.join(dir, 'selftest.json'), part([]));
+    writeFileSync(path.join(dir, 'jvm.json'), '{ not json');
+    writeFileSync(path.join(dir, 'cases.json'), part([{ capability: 'c', name: 'n', result: 'failed', durationMs: 1, failedStep: { index: 3, text: 't', message: 'm' } }]));
+    assert.deepEqual(lastFailed(dir), { jvm: [], 'jvm-shard-2': ['map-screen: A'], selftest: [] });
+  });
+
+  it('holds nothing without a reports folder', () => {
+    assert.deepEqual(lastFailed(path.join(tmpdir(), 'no-such-reports-folder-x')), {});
   });
 });
