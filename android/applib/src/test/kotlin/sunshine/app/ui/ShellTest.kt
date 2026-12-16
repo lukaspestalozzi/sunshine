@@ -122,10 +122,14 @@ class ShellTest {
         compose.waitForIdle()
     }
 
+    /** The platform's back, as the app's manifest opts in to it ([SystemBack]). */
     private fun back(activity: ComponentActivity) {
-        activity.onBackPressedDispatcher.onBackPressed()
+        SystemBack.press(activity)
         compose.waitForIdle()
     }
+
+    @Before
+    fun optInToBackCallbacks() = SystemBack.optIn()
 
     @Test
     fun theMapScreenShowsItsElementsAtTheStart() {

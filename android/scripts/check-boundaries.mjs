@@ -207,9 +207,14 @@ export function layerOf(rel) {
   return m[1].includes('/') && APP_DIRS.has(first) ? first : 'app';
 }
 
-/** The layer that an imported name belongs to, or null for a name outside the app. */
+/**
+ * The layer that an imported name belongs to, or null for a name outside the app. The class that
+ * Android generates for the app's resources, `sunshine.app.R`, is of no layer: a layer that draws
+ * or notifies names its resources (ui/look its bundled fonts, LOOK-2).
+ */
 export function layerOfImport(name) {
   if (name.startsWith('sunshine.core.') || name === 'sunshine.core') return 'core';
+  if (name === 'sunshine.app.R' || name.startsWith('sunshine.app.R.')) return null;
   const m = name.match(/^sunshine\.app\.(\w+)/);
   if (!m) return null;
   return APP_DIRS.has(m[1]) ? m[1] : 'app';

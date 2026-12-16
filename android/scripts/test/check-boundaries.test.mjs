@@ -89,6 +89,9 @@ describe('the parts of the check', () => {
     assert.equal(layerOfImport('sunshine.app.state.Router'), 'state');
     assert.equal(layerOfImport('sunshine.app.AppGraph'), 'app');
     assert.equal(layerOfImport('kotlin.math.PI'), null);
+    assert.equal(layerOfImport('sunshine.app.R'), null);
+    assert.equal(layerOfImport('sunshine.app.R.font'), null);
+    assert.equal(layerOfImport('sunshine.app.Rules'), 'app');
   });
 
   it('reads the app, the harness and every test, and nothing else', () => {

@@ -50,7 +50,8 @@ sealed interface Dialog {
  * closes the dialog, else goes up one level, and answers false on the map, where `MainActivity`
  * then closes the map screen (ANDROID-3). [area] is the map view when the first page was opened
  * from the map: `Search` works on it, `Offline maps` on that of `Settings` (VIEW-3). Package 04
- * writes the navigation; package 18 the saved state and predictive back.
+ * wrote the navigation; package 18 added [restore] for the saved state (VIEW-4, `Saved`); the
+ * shell routes the platform's back and the pages' arrows to [back].
  */
 class Router(private val camera: CameraState) : AppService {
     private val currentPage = mutableStateOf(Page.MAP)
@@ -80,6 +81,17 @@ class Router(private val camera: CameraState) : AppService {
     /** Closes the dialog that is shown, if any. */
     fun closeDialog() {
         currentDialog.value = null
+    }
+
+    /**
+     * Puts back what the saved instance state held at a return that is no launch (VIEW-4): the
+     * screen, its dialog and the map view on which its pages work. The page's own parents are not
+     * visited: back from it goes up as from a page opened by hand.
+     */
+    fun restore(page: Page, dialog: Dialog?, area: ViewArea?) {
+        currentPage.value = page
+        currentDialog.value = dialog
+        currentArea.value = if (page == Page.MAP) null else area
     }
 
     /** Back (VIEW-2): closes the dialog, else goes up one level; false on the map, where nothing changed. */

@@ -44,7 +44,7 @@ at once, start 33 and 05 to 13 first.
 - [x] 3.11 Package 15 `core-terrain-horizon`: TERR and its case kinds. Verify: its cases pass; its brief's checks.
 - [x] 3.12 Package 16 `core-search-regions`: the pure parts of FIND, NETW-7 and REG-3, REG-4 and their case kinds. Verify: its cases pass; its brief's checks.
 - [x] 3.13 Package 17 `data-net`: the HTTP engine, scheduler, connectivity, tile store, elevation store, map tile loader, Photon client. Verify: its brief's checks.
-- [ ] 3.14 Package 18 `shell-look`: tokens, fonts, icons, primitives, router, saved state, shell, back. Verify: its brief's checks.
+- [x] 3.14 Package 18 `shell-look`: tokens, fonts, icons, primitives, router, saved state, shell, back. Verify: its brief's checks.
 - [x] 3.15 Package 33 `emulator-run`: `emulator.sh`, `emulator-run.mjs`, `HarnessRunner`, the emulator's base device parts, the jobs `android-emulator`, `android-devices`, `android-device-cases`, `android-timing`, `report-android`, `android-targeted`. Verify: its brief's checks (compiles; scripts' tests).
 - [ ] 3.16 Gate: merge 05 to 18 and 33. `run.mjs selftest --complete` passes on the JVM: every Android step but the 16 emulator steps has a definition and ran; style, unit and build pass.
 - [ ] 3.17 Gate, emulator round 1: push the generation branch (the draft pull request's CI). Verify: `android-emulator` shard 1 shows the self-test's result on the emulator; every profile of `android-devices` boots and runs one scenario to its first check; `android-device-cases` runs. Each fault found goes to one fix task before wave 4 starts (the lead, or a helper with the job's artifacts); record the measured seconds per scenario and per boot in `docs/generation/progress.md`.
