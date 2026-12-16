@@ -47,7 +47,8 @@ at once, start 33 and 05 to 13 first.
 - [x] 3.14 Package 18 `shell-look`: tokens, fonts, icons, primitives, router, saved state, shell, back. Verify: its brief's checks.
 - [x] 3.15 Package 33 `emulator-run`: `emulator.sh`, `emulator-run.mjs`, `HarnessRunner`, the emulator's base device parts, the jobs `android-emulator`, `android-devices`, `android-device-cases`, `android-timing`, `report-android`, `android-targeted`. Verify: its brief's checks (compiles; scripts' tests).
 - [x] 3.16 Gate: merge 05 to 18 and 33. `run.mjs selftest --complete` passes on the JVM: every Android step but the 16 emulator steps has a definition and ran; style, unit and build pass.
-- [ ] 3.17 Gate, emulator round 1: push the generation branch (the draft pull request's CI). Verify: `android-emulator` shard 1 shows the self-test's result on the emulator; every profile of `android-devices` boots and runs one scenario to its first check; `android-device-cases` runs. Each fault found goes to one fix task before wave 4 starts (the lead, or a helper with the job's artifacts); record the measured seconds per scenario and per boot in `docs/generation/progress.md`.
+- [ ] 3.17 Gate, emulator round 1: push the generation branch (the draft pull request's CI). Verify: `android-emulator-selftest-complete` shows the self-test's result on the emulator (the union of the parts of `android-emulator-selftest`); every profile of `android-devices` boots and runs one scenario to its first check; `android-device-cases` runs. Each fault found goes to one fix task before wave 4 starts (the lead, or a helper with the job's artifacts); record the measured seconds per scenario and per boot in `docs/generation/progress.md`.
+  - Round 1's faults outside package 32's device parts went to the fix `helper/ae1`: the self-test in parallel parts with one union job (design D7, changed after round 1), the case folders and tiles that the self-test's steps 22 and 199 read pushed to the device, the self-test's log judged by verdicts.
 
 ## 4. Wave 4: features on the base (8 in parallel)
 
@@ -59,7 +60,7 @@ at once, start 33 and 05 to 13 first.
 - [ ] 4.6 Package 24 `search`: saved places, search state, the `Search` page. Verify: its brief's checks.
 - [ ] 4.7 Package 25 `map-chrome`: layout of the floating elements, insets, search pill, first-run hint, attribution, offline and slowed notices. Verify: its brief's checks.
 - [ ] 4.8 Package 32 `emulator-device`: the emulator's remaining device parts and the 16 emulator steps with their self-tests. Verify: its brief's checks (compiles; unit tests of what can run on the JVM).
-- [ ] 4.9 Gate: merge 19 to 25 and 32. `./scripts/verify-local.sh` passes as far as wave 4 can (every case passes; the report check with `--only cases` exits 0). Push the generation branch (the draft pull request's CI). Verify: the script's last line; `android-emulator` shard 1 shows `selftest --complete` for all 232 steps on the emulator, or each failing step is listed with its fix task.
+- [ ] 4.9 Gate: merge 19 to 25 and 32. `./scripts/verify-local.sh` passes as far as wave 4 can (every case passes; the report check with `--only cases` exits 0). Push the generation branch (the draft pull request's CI). Verify: the script's last line; `android-emulator-selftest-complete` shows `selftest --complete` for all 232 steps on the emulator, or each failing step is listed with its fix task.
 
 ## 5. Wave 5: sunshine on the map, offline regions (6 in parallel)
 
