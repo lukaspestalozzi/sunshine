@@ -13,6 +13,7 @@ import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.RequiresApi
 import sunshine.app.testhook.PositionRequest
 
 /**
@@ -93,9 +94,7 @@ class AndroidLocation(private val context: Context, private val tasks: Tasks) : 
                 .setQuality(LocationRequest.QUALITY_HIGH_ACCURACY)
                 .setMinUpdateIntervalMillis(INTERVAL_MS)
                 .build()
-            if (request { m.requestLocationUpdates(LocationManager.FUSED_PROVIDER, fused, context.mainExecutor, listener) }) {
-                providers += LocationManager.FUSED_PROVIDER
-            }
+            if (requestFused(m, fused, listener)) providers += LocationManager.FUSED_PROVIDER
         } else {
             // Satellites need precise access before Android 12; the network provider gives approximate positions.
             val candidates =
@@ -106,9 +105,7 @@ class AndroidLocation(private val context: Context, private val tasks: Tasks) : 
                 }
             for (provider in candidates) {
                 if (provider !in m.allProviders) continue
-                if (request { m.requestLocationUpdates(provider, INTERVAL_MS, 0f, listener, Looper.getMainLooper()) }) {
-                    providers += provider
-                }
+                if (requestProvider(m, provider, listener)) providers += provider
             }
         }
         if (providers.isEmpty()) {
@@ -126,9 +123,22 @@ class AndroidLocation(private val context: Context, private val tasks: Tasks) : 
         }
     }
 
-    /** Makes one request; false where the platform refuses it (the access changed meanwhile, or no such provider). */
-    private fun request(make: () -> Unit): Boolean = try {
-        make()
+    // Each request is false where the platform refuses it: the access changed meanwhile, or no such provider.
+
+    /** Asks the platform's own location service for the highest accuracy (Android 12 and later). */
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun requestFused(m: LocationManager, request: LocationRequest, listener: Listener): Boolean = try {
+        m.requestLocationUpdates(LocationManager.FUSED_PROVIDER, request, context.mainExecutor, listener)
+        true
+    } catch (e: SecurityException) {
+        false
+    } catch (e: IllegalArgumentException) {
+        false
+    }
+
+    /** Asks one provider for a position at most once a second, on the main thread. */
+    private fun requestProvider(m: LocationManager, provider: String, listener: Listener): Boolean = try {
+        m.requestLocationUpdates(provider, INTERVAL_MS, 0f, listener, Looper.getMainLooper())
         true
     } catch (e: SecurityException) {
         false
