@@ -1,15 +1,327 @@
 package sunshine.app.data
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableIntStateOf
+import sunshine.app.platform.Cancellable
 import sunshine.app.platform.Platform
+import sunshine.core.TileKey
+
+/** What the map shows of one of OpenTopoMap's tiles (VIEW-6). */
+sealed interface MapTile {
+    /** Not decided yet: read from storage or requested. A tile of another zoom may stand in. */
+    object Loading : MapTile
+
+    /** The tile's image, and where it came from. */
+    class Image(val bitmap: Bitmap, val source: TileSource) : MapTile
+
+    /** The server has no such tile (404): Fog. */
+    object NotPublished : MapTile
+
+    /**
+     * Not available: its request failed, or the device is offline and keeps no copy. Fog, with no
+     * stand-in (the website's decision 23); requested again by itself while it is needed (NETW-8),
+     * and when the network returns (STATE-2).
+     */
+    object Failed : MapTile
+}
 
 /**
- * The map tiles of OpenTopoMap (SRC-1, design D4.7): memory, the [TileStore], the [Scheduler], with
- * the map's own retry timers (NETW-8) and the record of where each tile came from. Package 17 names
- * and writes its members; package 21 draws what it gives.
+ * The map tiles of OpenTopoMap (SRC-1, design D4.7) for the map view (package 21), which says
+ * with [need] which tiles it shows, reads each with [tile] and redraws when [changes] counts up.
+ *
+ * - **Memory**: the images of the needed tiles, and of up to [EXTRA_IMAGES] others, the least
+ *   recently used out first (BUDGET-6).
+ * - **Storage**: a kept tile is used while fresh, and whatever its age offline or when its
+ *   request fails (NETW-5, NETW-6); a use marks it as used (REG-7).
+ * - **Network**: one request a tile (NETW-3), only for needed tiles; an expired kept tile is
+ *   revalidated (NETW-5). A request that waits and is no longer needed when its turn comes is
+ *   dropped unsent; one in progress completes, and its tile is kept.
+ * - **Retries** (NETW-8): a failed tile that is still needed is requested again by itself after
+ *   1 s, 2 s, 4 s and so on, each gap between its requests longer than the one before; one that is
+ *   no longer needed is not. When the network returns, the needed tiles that failed are requested
+ *   again at once, at least 1 s after their last request (STATE-2: within 5 s).
+ *
+ * Every member is called on the main thread; storage and decoding run on `Tasks.io`.
  */
 class MapTiles(
     private val platform: Platform,
     private val scheduler: Scheduler,
     private val tiles: TileStore,
-    private val connectivity: Connectivity
-) : AppService
+    private val connectivity: Connectivity,
+    /** Decodes a tile's bytes, null for bytes that are no image (an unreadable answer, NETW-6); `BitmapFactory` where null. */
+    private val decoder: ((ByteArray) -> Bitmap?)? = null
+) : AppService {
+    private class Entry(val key: TileKey) {
+        var tile: MapTile = MapTile.Loading
+
+        /** Counts each start, so that an answer of an earlier one is dropped. */
+        var generation = 0
+
+        /** A lookup or a request is in progress. */
+        var busy = false
+        var failures = 0
+        var lastSentMs: Long? = null
+        var lastGapMs = 0L
+        var retry: Cancellable? = null
+    }
+
+    /** What storage or the network gave, on `Tasks.io`. */
+    private sealed interface Found {
+        class Shown(val tile: MapTile) : Found
+
+        class Ask(val headers: Map<String, String>, val revalidate: Boolean) : Found
+
+        object Offline : Found
+    }
+
+    private val entries = LinkedHashMap<TileKey, Entry>(INITIAL, LOAD_FACTOR, true)
+
+    private fun decode(bytes: ByteArray): Bitmap? = decoder?.invoke(bytes) ?: BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+    private var needed: Map<TileKey, Int> = emptyMap()
+    private var closed = false
+    private val changeCount = mutableIntStateOf(0)
+    private val subscription: Cancellable = connectivity.listen { networkChanged() }
+
+    /** Counts up whenever a tile's state changes. */
+    val changes: State<Int> = changeCount
+
+    /**
+     * The tiles the map shows now, the most important first. Tiles that are newly needed are read
+     * or requested; those no longer needed are not requested again, and their waiting requests are
+     * dropped.
+     */
+    fun need(keys: List<TileKey>) {
+        if (closed) return
+        val now = LinkedHashMap<TileKey, Int>()
+        for (key in keys) now.putIfAbsent(key, now.size)
+        val before = needed
+        needed = now
+        for (key in before.keys) {
+            if (key in now) continue
+            val e = entries[key] ?: continue
+            e.retry?.cancel()
+            e.retry = null
+            if (!e.busy && e.tile !is MapTile.Image && e.tile !is MapTile.NotPublished) entries.remove(key)
+        }
+        for (key in now.keys) {
+            val e = entries[key]
+            if (e == null) {
+                start(Entry(key).also { entries[key] = it })
+            } else if (e.tile is MapTile.Failed && !e.busy && e.retry == null && connectivity.online.value) {
+                start(e)
+            }
+        }
+        trimMemory()
+    }
+
+    /** What the map shows of [key] now. */
+    fun tile(key: TileKey): MapTile = entries[key]?.tile ?: MapTile.Loading
+
+    /** The images held in memory now: their bytes and their number. */
+    fun memory(): MemoryUse {
+        var bytes = 0L
+        var count = 0
+        for (e in entries.values) {
+            val tile = e.tile
+            if (tile is MapTile.Image) {
+                bytes += tile.bitmap.allocationByteCount
+                count++
+            }
+        }
+        return MemoryUse(bytes, count)
+    }
+
+    override fun close() {
+        if (closed) return
+        closed = true
+        subscription.cancel()
+        for (e in entries.values) e.retry?.cancel()
+        entries.clear()
+        needed = emptyMap()
+    }
+
+    // --- loading -----------------------------------------------------------------------------------------------
+
+    private fun start(e: Entry) {
+        e.retry?.cancel()
+        e.retry = null
+        e.busy = true
+        if (e.tile is MapTile.Failed) e.tile = MapTile.Loading
+        val generation = ++e.generation
+        val online = connectivity.online.value
+        val nowMs = platform.clock.nowMs()
+        platform.tasks.io("map tile ${name(e.key)} from storage", { look(e.key, online, nowMs) }) { result ->
+            if (closed || e.generation != generation) return@io
+            when (val found = result.getOrThrow()) {
+                is Found.Shown -> show(e, found.tile, failed = false)
+                is Found.Offline -> show(e, MapTile.Failed, failed = false)
+                is Found.Ask -> ask(e, generation, found)
+            }
+        }
+    }
+
+    /** On `Tasks.io`: a kept tile that may be used without a request, or what to ask. */
+    private fun look(key: TileKey, online: Boolean, nowMs: Long): Found {
+        val info = tiles.info(TileKind.MAP, key)
+        var usable = info != null
+        if (info != null && (!online || info.freshAt(nowMs))) {
+            val stored = fromStore(key)
+            if (stored != null) return Found.Shown(stored)
+            usable = false
+        }
+        if (!online) return Found.Offline
+        return Found.Ask(if (info != null && usable) info.validators() else emptyMap(), revalidate = info != null && usable)
+    }
+
+    private fun ask(e: Entry, generation: Int, found: Found.Ask) {
+        if (!connectivity.online.value) return show(e, MapTile.Failed, failed = false)
+        val now = platform.clock.nowMs()
+        e.lastSentMs?.let { e.lastGapMs = now - it }
+        e.lastSentMs = now
+        val priority = -(needed[e.key] ?: needed.size)
+        scheduler.request(Server.MAP, Kind.MAP, url(e.key), found.headers, priority, needed = { stillNeeded(e, generation) }) { outcome ->
+            if (closed || e.generation != generation) return@request
+            val receivedMs = platform.clock.nowMs()
+            platform.tasks.io("map tile ${name(e.key)} answered", { answered(e.key, outcome, receivedMs, found.revalidate) }) { result ->
+                if (closed || e.generation != generation) return@io
+                val tile = result.getOrThrow()
+                show(e, tile ?: MapTile.Failed, failed = tile == null)
+            }
+        }
+    }
+
+    /** When the request's turn comes: whether the map still shows the tile; if not, the tile is left as if never asked for. */
+    private fun stillNeeded(e: Entry, generation: Int): Boolean {
+        if (closed || e.generation != generation) return false
+        if (e.key in needed) return true
+        e.busy = false
+        e.generation++
+        if (entries[e.key] === e && e.tile !is MapTile.Image && e.tile !is MapTile.NotPublished) entries.remove(e.key)
+        return false
+    }
+
+    /** On `Tasks.io`: the tile an answer gives (NETW-5, NETW-6), or null for a failure without a kept copy. */
+    private fun answered(key: TileKey, outcome: Outcome, receivedMs: Long, revalidated: Boolean): MapTile? {
+        if (outcome is Outcome.Answer) {
+            when (outcome.status) {
+                OK -> {
+                    val bitmap = decode(outcome.body)
+                    if (bitmap != null) {
+                        tiles.write(TileKind.MAP, key, outcome, receivedMs)
+                        return MapTile.Image(bitmap, TileSource.NETWORK)
+                    }
+                }
+
+                NOT_FOUND -> {
+                    tiles.write(TileKind.MAP, key, outcome, receivedMs)
+                    return MapTile.NotPublished
+                }
+
+                NOT_MODIFIED -> if (revalidated) {
+                    tiles.refresh(TileKind.MAP, key, outcome.headers, receivedMs)
+                    fromStore(key)?.let { return it }
+                }
+            }
+        }
+        // A failure (NETW-6): the kept tile whatever its age, else blank.
+        return fromStore(key)
+    }
+
+    /** The kept tile, marked as used; null where none is kept or its bytes are no image. */
+    private fun fromStore(key: TileKey): MapTile? {
+        val stored = tiles.read(TileKind.MAP, key) ?: return null
+        val tile = if (stored.notPublished) {
+            MapTile.NotPublished
+        } else {
+            MapTile.Image(decode(stored.body!!) ?: return null, TileSource.STORAGE)
+        }
+        tiles.touch(TileKind.MAP, key)
+        return tile
+    }
+
+    private fun show(e: Entry, tile: MapTile, failed: Boolean) {
+        e.busy = false
+        e.tile = tile
+        if (failed) {
+            e.failures++
+            if (e.key in needed && connectivity.online.value) scheduleRetry(e)
+        } else if (tile !is MapTile.Failed) {
+            e.failures = 0
+        }
+        if (entries[e.key] == null && (e.key in needed || tile is MapTile.Image || tile is MapTile.NotPublished)) entries[e.key] = e
+        changeCount.intValue++
+        trimMemory()
+    }
+
+    /** A failed tile still needed is requested again after a wait of at least 1 s that grows with each failure (NETW-8). */
+    private fun scheduleRetry(e: Entry) {
+        val now = platform.clock.nowMs()
+        var at = now + (RETRY_FIRST_MS shl (e.failures - 1).coerceIn(0, MAX_SHIFT))
+        e.lastSentMs?.let { last -> at = maxOf(at, last + e.lastGapMs + 1) }
+        e.retry?.cancel()
+        e.retry = platform.clock.schedule(at - now, "map tile ${name(e.key)} again (NETW-8)") {
+            e.retry = null
+            if (!closed && e.key in needed && entries[e.key] === e && !e.busy) start(e)
+        }
+    }
+
+    /** When the network returns, the needed tiles that failed are requested again, at least 1 s after their last request (STATE-2). */
+    private fun networkChanged() {
+        if (closed || !connectivity.online.value) return
+        val now = platform.clock.nowMs()
+        for (key in needed.keys) {
+            val e = entries[key] ?: continue
+            if (e.tile !is MapTile.Failed || e.busy) continue
+            e.retry?.cancel()
+            e.retry = null
+            val at = maxOf(now, e.lastSentMs?.let { it + RETURN_GAP_MS } ?: now)
+            if (at <= now) {
+                start(e)
+                continue
+            }
+            e.retry = platform.clock.schedule(at - now, "map tile ${name(key)} after the network returned (STATE-2)") {
+                e.retry = null
+                if (!closed && e.key in needed && entries[e.key] === e && !e.busy) start(e)
+            }
+        }
+    }
+
+    /** Keeps the needed tiles and up to [EXTRA_IMAGES] others, the least recently used out first. */
+    private fun trimMemory() {
+        var others = entries.keys.count { it !in needed }
+        if (others <= EXTRA_IMAGES) return
+        val eldest = entries.entries.iterator()
+        while (others > EXTRA_IMAGES && eldest.hasNext()) {
+            val (key, e) = eldest.next()
+            if (key in needed || e.busy) continue
+            e.retry?.cancel()
+            eldest.remove()
+            others--
+        }
+    }
+
+    companion object {
+        /** The images kept beyond those the map shows (BUDGET-6): 128 tiles of 256 KiB. */
+        const val EXTRA_IMAGES = 128
+
+        /** The first wait before a failed map tile is requested again (NETW-8). */
+        const val RETRY_FIRST_MS = 1_000L
+
+        /** After the network returns, the least time since a tile's last request (NETW-8: at least 1 s). */
+        const val RETURN_GAP_MS = 1_000L
+
+        private const val MAX_SHIFT = 30
+        private const val INITIAL = 64
+        private const val LOAD_FACTOR = 0.75f
+        private const val OK = 200
+        private const val NOT_MODIFIED = 304
+        private const val NOT_FOUND = 404
+
+        /** The request of SRC-1 for a map tile. */
+        fun url(key: TileKey): String = "https://${Server.MAP.host}/${key.z}/${key.x}/${key.y}.png"
+
+        private fun name(key: TileKey): String = "${key.z}/${key.x}/${key.y}"
+    }
+}
