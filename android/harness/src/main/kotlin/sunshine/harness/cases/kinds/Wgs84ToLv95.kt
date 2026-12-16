@@ -1,8 +1,9 @@
 package sunshine.harness.cases.kinds
 
+import sunshine.core.inLv95Area
+import sunshine.core.wgs84ToLv95
 import sunshine.harness.cases.CaseEnv
-import sunshine.harness.cases.Kind
-import sunshine.harness.cases.NoCalculation
+import sunshine.harness.cases.Lv95At
 import sunshine.harness.cases.Wgs84ToLv95Input
 import sunshine.harness.cases.Wgs84ToLv95Result
 
@@ -11,8 +12,10 @@ import sunshine.harness.cases.Wgs84ToLv95Result
  * `sunshine.core`, LV95 east and north of each point by swisstopo's approximate formulas
  * (`wgs84ToLv95`) and whether it lies in the area of use (`inLv95Area`, EARTH-5). `KindChecks`
  * derives the fields of `[expected]` from the result.
- *
- * Package 14 writes the body. Until then the kind's cases fail with "no calculation for kind
- * wgs84-to-lv95" (design D6.1): never skipped.
  */
-fun wgs84ToLv95Kind(input: Wgs84ToLv95Input, env: CaseEnv): Wgs84ToLv95Result = throw NoCalculation(Kind.WGS84_TO_LV95)
+fun wgs84ToLv95Kind(input: Wgs84ToLv95Input, env: CaseEnv): Wgs84ToLv95Result = Wgs84ToLv95Result(
+    input.points.map { p ->
+        val (east, north) = wgs84ToLv95(p)
+        Lv95At(east, north, inLv95Area(p))
+    }
+)

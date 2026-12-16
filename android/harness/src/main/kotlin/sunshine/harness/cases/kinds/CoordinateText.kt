@@ -1,17 +1,23 @@
 package sunshine.harness.cases.kinds
 
+import sunshine.core.CoordFormat
+import sunshine.core.formatCoords
 import sunshine.harness.cases.CaseEnv
+import sunshine.harness.cases.CoordinateFormat
 import sunshine.harness.cases.CoordinateTextInput
 import sunshine.harness.cases.CoordinateTextResult
-import sunshine.harness.cases.Kind
-import sunshine.harness.cases.NoCalculation
 
 /**
  * The kind `coordinate-text` (`spec/cases/README.md` 3.14): computes, with the app's own code of
- * `sunshine.core`, the text of the position in the format (`formatCoords`, EARTH-5). `KindChecks`
- * derives the fields of `[expected]` from the result.
- *
- * Package 14 writes the body. Until then the kind's cases fail with "no calculation for kind
- * coordinate-text" (design D6.1): never skipped.
+ * `sunshine.core`, the text of the position in the format (`formatCoords`, EARTH-5). The case names
+ * the format by the setting's label; each label is one of the app's formats. `KindChecks` derives
+ * the fields of `[expected]` from the result.
  */
-fun coordinateTextKind(input: CoordinateTextInput, env: CaseEnv): CoordinateTextResult = throw NoCalculation(Kind.COORDINATE_TEXT)
+fun coordinateTextKind(input: CoordinateTextInput, env: CaseEnv): CoordinateTextResult {
+    val format = when (input.format) {
+        CoordinateFormat.DECIMAL -> CoordFormat.DECIMAL
+        CoordinateFormat.DMS -> CoordFormat.DMS
+        CoordinateFormat.LV95 -> CoordFormat.LV95
+    }
+    return CoordinateTextResult(formatCoords(input.position, format))
+}
