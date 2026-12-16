@@ -51,10 +51,11 @@ A new context resumes from this file (GEN-13). The orchestrator updates it with 
 - Wave 3 batch 2 merged (08 steps-device, 09 steps-gestures, 10 steps-controls, 11 steps-elements); after the merge step 119 reads the keyboard model and step 102 fills in placeholders; style, unit, build and self-test (396 scenarios) pass; tasks 3.4–3.7 ticked.
 - Wave 3 batch 3 merged (12 steps-layout, 13 steps-map, 14 core-earth-time-sun, 15 core-terrain-horizon); run.mjs gives Gradle a UTF-8 locale; style, unit, build and self-test (559 scenarios) pass; cases 65 of 96 (the rest are kinds of packages 16 and 19); tasks 3.8–3.11 ticked.
 - Wave 3 batch 4 merged (16 core-search-regions, 17 data-net, 18 shell-look); gate 3.16: style, unit, build pass, selftest --complete has 559 scenarios as expected and only nine emulator steps of package 32 undefined; cases 67 of 96. Pushed for gate 3.17 (emulator round 1).
+- Wave 4 batch 1 merged (19 core-sunshine-overlay, 20 engine, 21 map-view, 22 settings) after main (the website's squash merge); every case passes (96 of 96); self-test 559, unit, build, style pass; tasks 4.1–4.4 ticked.
 
 ## In progress
 
-- Gate 3.17: PR 46's CI on the emulator (android-emulator shard 1 self-test, android-devices profiles, android-device-cases).
+- Emulator round 1 (gate 3.17) read from PR 46's CI; wave 4 batch 2: 23 time-panel, 24 search, 25 map-chrome, 32 emulator-device.
 
 ## Next
 
