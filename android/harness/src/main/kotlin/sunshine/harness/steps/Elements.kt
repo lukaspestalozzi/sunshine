@@ -84,7 +84,7 @@ private object ElementsSteps {
             val node = run.find.one(target)
             val expected = column(this, "line")
             val actual = Text(run).rows(node)
-            val equal = actual.size == expected.size && expected.zip(actual).all { (e, a) -> lineMatches(e, a) }
+            val equal = actual.size == expected.size && expected.zip(actual).all { (e, a) -> ElementRules.lineMatches(e, a) }
             if (!equal) fail("$target shows the lines ${quoted(actual)}, expected ${quoted(expected)}")
         }
 
@@ -455,12 +455,6 @@ private object ElementsSteps {
         return table.drop(1).map { it[i] }
     }
 
-    /** A row of step 104: `<name>` matches any text, the rest exactly. */
-    private fun lineMatches(expected: String, actual: String): Boolean {
-        val pattern = Regex("<[^<>]+>").split(expected).joinToString(".*") { Regex.escape(it) }
-        return Regex(pattern).matches(actual)
-    }
-
     // --- 107 ------------------------------------------------------------------------------------
 
     /** Whether [node] is selected (a segment's or an option's selected state, else its toggle), or null without either. */
@@ -555,15 +549,12 @@ private object ElementsSteps {
         if (actualTitle != title) c.fail("the choice dialog is titled `${actualTitle ?: ""}`, expected `$title`")
         if (texts != expected) c.fail("the choice dialog `$title` lists the options ${quoted(texts)}, expected ${quoted(expected)}")
         for ((i, option) in options.withIndex()) {
-            val id = optionId(texts[i])
+            val id = ElementRules.optionId(texts[i])
             if (option.id != id) c.fail("the option `${texts[i]}` carries the test id `#${option.id}`, expected `#$id` (STEPS.md 10.1)")
         }
         val markedNow = options.indices.filter { selected(c, options[it]) == true }.map { texts[it] }
         if (markedNow != listOf(marked)) c.fail("the choice dialog `$title` marks ${quoted(markedNow)}, expected `$marked` alone")
     }
-
-    /** The test id of a choice's option (STEPS.md 10.1). */
-    fun optionId(option: String): String = "choice-option-" + option.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), "-").trim('-')
 
     /** The dialogs shown now, described: the app's (a window that Compose marks as a dialog) and the platform's. */
     private fun dialogsShown(c: StepContext): List<String> {
@@ -606,7 +597,7 @@ private object ElementsSteps {
         val lines = Text(c.run).rows(box)
         val line = lines.firstOrNull { it.startsWith(heading) }
             ?: c.fail("`#debug-box` has no line `$heading`: its lines are ${quoted(lines)}")
-        val counts = DebugBox.counts(line.removePrefix(heading))
+        val counts = ElementRules.tileCounts(line.removePrefix(heading))
         val actual = counts[source] ?: 0
         if (!count.holds(
                 actual
@@ -617,17 +608,29 @@ private object ElementsSteps {
             )
         }
     }
+}
 
-    /** The counts of a `Tiles` line of the debug box (step 225), by source. */
-    object DebugBox {
-        fun counts(rest: String): Map<String, Int> {
-            val out = HashMap<String, Int>()
-            for (m in Regex("\\b(network|storage|memory|unavailable):? (\\d+)").findAll(rest)) {
-                out[m.groupValues[1]] =
-                    m.groupValues[2].toInt()
-            }
-            return out
-        }
+/** The rules of the element steps that read words, apart from the tree (unit-tested). */
+internal object ElementRules {
+    /** A row of step 104: `<name>` matches any text, the rest exactly. */
+    fun lineMatches(expected: String, actual: String): Boolean {
+        val pattern = Regex("<[^<>]+>").split(expected).joinToString(".*") { Regex.escape(it) }
+        return Regex(pattern, RegexOption.DOT_MATCHES_ALL).matches(actual)
+    }
+
+    /** The test id of a choice's option (STEPS.md 10.1). */
+    fun optionId(option: String): String = "choice-option-" + option.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), "-").trim('-')
+
+    /**
+     * The counts of a tiles line of the debug box (step 225), by source, from the rest of the
+     * line after its heading: `network <n>, storage <n>, memory <n>, unavailable <n>` (the
+     * website's decision 15), a `:` after a source's name allowed. A source the line leaves out
+     * is not in the map (it counts as 0).
+     */
+    fun tileCounts(rest: String): Map<String, Int> {
+        val out = HashMap<String, Int>()
+        for (m in Regex("\\b(network|storage|memory|unavailable):? (\\d+)").findAll(rest)) out[m.groupValues[1]] = m.groupValues[2].toInt()
+        return out
     }
 }
 
