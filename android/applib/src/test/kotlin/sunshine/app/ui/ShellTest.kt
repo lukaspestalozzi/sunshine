@@ -21,6 +21,7 @@ import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -102,10 +103,14 @@ class ShellTest {
         compose.waitForIdle()
     }
 
+    /** The platform's back, as the app's manifest opts in to it ([SystemBack]). */
     private fun back(activity: ComponentActivity) {
-        activity.onBackPressedDispatcher.onBackPressed()
+        SystemBack.press(activity)
         compose.waitForIdle()
     }
+
+    @Before
+    fun optInToBackCallbacks() = SystemBack.optIn()
 
     @Test
     fun theMapScreenShowsItsElementsAtTheStart() {
