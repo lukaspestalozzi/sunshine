@@ -22,7 +22,10 @@ class JvmOpened(private val device: JvmDevice) : Device.Opened {
     override fun all(): List<Intent> {
         val app = device.process.app
         val record = shadowOf(app)
-        while (true) started += record.nextStartedActivity ?: break
+        // Robolectric hands out the newest intent first; the record keeps the order of the starts.
+        val newest = ArrayList<Intent>()
+        while (true) newest += record.nextStartedActivity ?: break
+        started += newest.asReversed()
         return started.filter { it.component?.packageName != app.packageName && it.`package` != app.packageName }
     }
 
