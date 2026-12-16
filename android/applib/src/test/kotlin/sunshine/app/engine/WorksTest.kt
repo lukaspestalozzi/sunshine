@@ -143,11 +143,7 @@ class WorksTest {
     @Test
     fun theWorksOfLaterPackagesFailNamingThem() {
         val expected = mapOf(
-            Work.PERIODS to "26",
-            Work.OVERLAY to "27",
-            Work.FRESH_DAY to "27",
-            Work.DAY_AFTER_PAN to "27",
-            Work.FRESH_DAY_AFTER_PAN to "27"
+            Work.PERIODS to "26"
         )
         for ((work, pkg) in expected) {
             val failure = run(work).exceptionOrNull()

@@ -72,8 +72,9 @@ class WorkRun(val nanos: Long, val tilesRead: Set<TileKey>)
  * in a cold run the waits for storage and the network (6.16: "without waits for tiles"). Its tiles
  * are those that the work's terrain read.
  *
- * Package 20 wrote the sun, the altitude and the horizon; the sun periods are package 26's, the
- * overlay and the days package 27's: until then each of those runs fails, naming its package.
+ * Package 20 wrote the sun, the altitude and the horizon; the sun periods are package 26's: until
+ * then that run fails, naming its package. The overlay and its days are `OverlayEngine.work`
+ * (package 27).
  */
 class Works(
     private val platform: Platform,
@@ -89,10 +90,16 @@ class Works(
      */
     fun start(work: Work, view: TimedView, done: (Result<WorkRun>) -> Unit): Cancellable = when (work) {
         Work.SUN -> timed(work, done) { _ -> sunWork(view) }
+
         Work.ALTITUDE -> timed(work, done) { cancel -> altitudeWork(view, cancel) }
+
         Work.HORIZON -> timed(work, done) { cancel -> horizonWork(view, cancel) }
+
         Work.PERIODS -> notYet(work, "26", done)
-        Work.OVERLAY, Work.FRESH_DAY, Work.DAY_AFTER_PAN, Work.FRESH_DAY_AFTER_PAN -> notYet(work, "27", done)
+
+        Work.OVERLAY, Work.FRESH_DAY, Work.DAY_AFTER_PAN, Work.FRESH_DAY_AFTER_PAN -> timed(work, done) { cancel ->
+            overlay.work(work, view, cancel)
+        }
     }
 
     /** The sun's position at the view's instant, and the events and day length of its day in the app's zone (SKY-1, SKY-3). */
