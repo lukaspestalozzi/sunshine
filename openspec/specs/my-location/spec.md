@@ -297,7 +297,7 @@ iOS: the `Settings` action of the notice `Location is switched off.` MUST open t
 - THEN the system settings are opened at the app's page
 
 ### Requirement: POS-2 Permission – approximate access
-With approximate access only, each tap MUST also show `Approximate location only. Allow precise location for your exact position.`
+With approximate access only, each tap MUST also show `Approximate location only. Allow precise location for your exact position.` With approximate access the app MUST use a position as the platform gives it, which MAY lie up to 0.04° in latitude and in longitude from the device's own; a tap MUST centre the map there.
 
 #### Scenario: A tap with approximate access shows the approximate notice and still starts waiting
 @android @ios
@@ -325,7 +325,7 @@ With approximate access only, each tap MUST also show `Approximate location only
 - AND the app is launched showing Interlaken at map zoom 12
 - AND the device reports the position Grindelwald with an accuracy of 2 km
 - WHEN the user taps `#location-button`
-- THEN the map centre is Grindelwald
+- THEN the map centre is Grindelwald (±0.04°)
 - AND `#location-notice` is shown
 - AND `Approximate location only. Allow precise location for your exact position.` is shown
 
