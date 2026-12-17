@@ -789,6 +789,9 @@ class Controls(private val run: ScenarioRun) {
      * The entry of [year] in the dialog's list of years, scrolled into view. The list's entries are
      * the selectable buttons of the list that scrolls up and down: the calendar's days, which stay
      * in the tree behind the open list, are selectable buttons too, but their list scrolls sideways.
+     * In a low window (landscape) the dialog shows only a band of the list (emulator round 11): the
+     * entries above and below it are placed but hidden, so the list is scrolled by where the entry
+     * lies against the band that is shown ([yearScroll]), not by the years that are placed.
      */
     private fun yearItem(window: Int, year: Int): Node {
         val word = Regex("(^|\\D)$year(\\D|$)")
@@ -799,18 +802,22 @@ class Controls(private val run: ScenarioRun) {
             }
             val item = items.firstOrNull { word.containsMatchIn(it.visibleText()) }
             if (item != null && find.tappable(item) != null) return item
-            val years = items.mapNotNull { Regex("\\d{4}").find(it.visibleText())?.value?.toInt() }
             val list = items.firstOrNull()?.let { scrollerAround(it) }
                 ?: throw StepFailed("the date dialog shows no list of years")
-            val up = years.isNotEmpty() && years.min() > year
-            val viewport = list.boundsInWindow
-            val by = viewport.height * 0.8f * (if (up) -1 else 1)
+            val entries = items.mapNotNull { node ->
+                Regex("\\d{4}").find(node.visibleText())?.value?.toInt()?.let { it to unclippedInWindow(node.sn) }
+            }.toMap()
+            val by = yearScroll(year, entries, unclippedInWindow(list), list.boundsInWindow)
+                ?: throw StepFailed("the date dialog's list of years shows no part of itself")
             val action = list.config[SemanticsActions.ScrollBy].action ?: throw StepFailed("the date dialog's list of years cannot scroll")
             onMain { action(0f, by) }
             run.waitIdle()
         }
         throw StepFailed("the date dialog's list of years has no year $year")
     }
+
+    private fun unclippedInWindow(sn: SemanticsNode): Rect =
+        sn.positionInWindow.let { Rect(it.x, it.y, it.x + sn.size.width, it.y + sn.size.height) }
 
     private fun scrollerAround(node: Node): SemanticsNode? {
         var n: SemanticsNode? = node.sn.parent
@@ -1091,6 +1098,24 @@ class Controls(private val run: ScenarioRun) {
          * stay in the tree at the list's corner, with bounds that look visible, until they are placed.
          */
         fun placed(node: SemanticsNode): Boolean = generateSequence(node.layoutInfo) { it.parentInfo }.all { it.isPlaced }
+
+        /**
+         * How far step 92 scrolls the date dialog's list of years to show the entry of [year], in px
+         * (positive: on to later years), or null when the dialog shows no part of the list.
+         * [entries] are the list's placed entries by year with their bounds unclipped, [list] the
+         * list's bounds unclipped and [shown] the part of it that the dialog shows, all in the
+         * window. A placed entry is brought to the middle of the shown part, also when it lies
+         * outside it: in landscape the dialog shows a band of two rows of a list that is placed
+         * with six. An entry that is not placed lies beyond the list's own bounds; the list moves
+         * toward it by 0.8 of its height, so that it is placed at the next look and not passed.
+         */
+        fun yearScroll(year: Int, entries: Map<Int, Rect>, list: Rect, shown: Rect): Float? {
+            if (shown.height <= 0f || shown.width <= 0f) return null
+            val entry = entries[year]
+            if (entry != null) return entry.center.y - shown.center.y
+            val up = entries.isNotEmpty() && entries.keys.min() > year
+            return list.height * 0.8f * (if (up) -1 else 1)
+        }
 
         /** The first whole number in [text], or null. */
         fun firstNumber(text: String): Int? = Regex("\\d+").find(text)?.value?.toIntOrNull()
