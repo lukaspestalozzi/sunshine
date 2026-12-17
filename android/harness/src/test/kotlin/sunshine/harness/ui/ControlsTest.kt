@@ -18,8 +18,8 @@ import sunshine.harness.app.HarnessApplication
 /**
  * The parts of [Controls] that need no app: the keys of step 86 against their row in
  * `openspec/STEPS.md`, the numbers read from a slider's value text and the clock's dial, and the
- * date texts of Material 3's date picker by which step 92 finds a day and a month, and how step
- * 92 scrolls the dialog's list of years.
+ * date texts of Material 3's date picker by which step 92 finds a day and a month, how step 92
+ * scrolls the dialog's list of years and which of the dialog's buttons are its month buttons.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = HarnessApplication::class)
@@ -91,6 +91,29 @@ class ControlsTest {
         assertEquals(0.8f * list.height, Controls.yearScroll(2050, entries, list, shown)!!, 0.001f)
         assertEquals(-0.8f * list.height, Controls.yearScroll(2000, entries, list, shown)!!, 0.001f)
         assertNull(Controls.yearScroll(2026, entries, list, Rect(257f, 200f, 593f, 200f)))
+    }
+
+    @Test
+    fun theMonthButtonsAreThoseShownLevelWithTheMonthAndNoHiddenDayBehindThem() {
+        // Emulator round 13, landscape (2 px a pt): the toggle `December 2026`, the previous and
+        // next month buttons, and the days of the calendar's first two rows, which lie hidden
+        // behind the toggle's row (the calendar shows its rows 3 and 4 from 248 to 320 pt).
+        fun px(l: Float, t: Float, r: Float, b: Float) = Rect(2 * l, 2 * t, 2 * r, 2 * b)
+        val toggle = px(257f, 152f, 414.5f, 192f)
+        val buttons = mutableListOf(
+            RowButton(px(549f, 152f, 589f, 192f), shown = true, selectable = false),
+            RowButton(px(501f, 152f, 541f, 192f), shown = true, selectable = false)
+        )
+        for ((i, left) in listOf(353f, 401f, 449f, 497f, 545f).withIndex()) {
+            buttons.add(RowButton(px(left, 140f, left + 48f, 188f), shown = false, selectable = true))
+            buttons.add(RowButton(px(257f + 48f * i, 188f, 305f + 48f * i, 236f), shown = false, selectable = true))
+        }
+        buttons.add(RowButton(px(449f, 236f, 497f, 284f), shown = true, selectable = true))
+        assertEquals(1 to 0, Controls.monthButtonsIn(toggle, buttons))
+        // A day that the window shows but that lies level with the toggle is no month button either.
+        buttons.add(RowButton(px(449f, 150f, 497f, 190f), shown = true, selectable = true))
+        assertEquals(1 to 0, Controls.monthButtonsIn(toggle, buttons))
+        assertNull(Controls.monthButtonsIn(toggle, buttons.drop(1)))
     }
 
     /** Entries of [range] in rows of three from the top of [list], 48 pt high, 52 pt apart. */
