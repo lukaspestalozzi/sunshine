@@ -843,7 +843,7 @@ durations; every scenario in exactly one shard, tested).
 | `android-emulator-selftest-complete` | full, also after failures | `emulator-run.mjs --selftest-union --complete` over the parts' records: every self-test scenario once and as expected, `selftest --complete` on the emulator; the job's summary | ≤ 2 min |
 | `android-devices` | full, after `android-lint` | the profiles `android-10`, `android-12`, `android-13`, `no-play` one after another with their 9 scenarios | ≤ 15 min |
 | `android-device-cases` | full, after `android-lint` | `CasesOnDevice` (D6.1) | ≤ 10 min |
-| `android-timing` | full, serial (`concurrency`), after `android-lint` | the 25 timing scenarios on the emulator | ≤ 15 min |
+| `android-timing` | full, serial (`concurrency`), after `android-build` | the 25 timing scenarios on the emulator | ≤ 15 min |
 | `report-android` | full, also after failures | merge, report check, "Every test passed" (`docs/test-report.md` 6.3) | ≤ 2 min |
 | `android-targeted` | by hand (`workflow_dispatch`) | one rule, scenario, capability, case or the last failures, on a profile (DX-2) | – |
 
@@ -919,6 +919,21 @@ class loader, whose context does not match the compiled code); 4 emulator cores 
 experiment for a later round, `hw.cpu.ncore` in `emulator.sh`); a snapshot boot, two emulators on
 one runner, and the cases on the emulator inside another job (little or no gain, a new layout of
 artifacts that other tasks read).
+
+**Round 6 (2026-12-17).** Run 49932250183 (on 2e68903) took 25.0 min (23:30:53 to 23:55:52
+UTC). `android-build` ended at 23:34:23 and `android-lint` at 23:34:34; the 13 shards and the 4
+parts got runners from 23:34:25 to 23:37:53, and the last shard ended at 23:52:26. The three jobs
+that waited for `android-lint` were queued together at 23:34:34 and got the next free runners in
+the order of the workflow file: `android-devices` at 23:38:55 (7.9 min), `android-device-cases`
+at 23:43:50 (3.3 min) and `android-timing` only at 23:46:39; it ran 8.9 min and was the run's
+tail, 3.2 min after the last shard. Changed, without running anything less often or judging it
+otherwise: `android-timing` waits only for `android-build` (change 4 above no longer holds for
+it) and stands in the file before `android-devices` and `android-device-cases`, after the shards
+and the parts, so that it gets the first runner after them. Replayed on round 6's runners:
+`android-timing` 23:38:55 to 23:47:51, `android-devices` 23:43:50 to 23:51:41,
+`android-device-cases` 23:46:39 to 23:49:56, and the last shard is the tail again: about 21.8
+min. Round 7 measures it. The rest of what change 4 and the simulation above say stands: 20 min
+needs more jobs at once than the Free plan's 20, or less emulator time.
 
 "Full" is a pull request or `main` (DX-4). The generation's pull request is opened as a draft
 at the gate of wave 1, with base `claude/project-thread-peazud` (the website's branch), so every

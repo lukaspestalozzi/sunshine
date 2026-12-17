@@ -747,6 +747,84 @@ jobs:
             android/reports/emulator/
           if-no-files-found: ignore
 
+  # The timing scenarios on the emulator (BUDGET-2, D6.3), one after another in a job of their own,
+  # one such job at a time.
+  # It waits only for `android-build` and stands before `android-devices` and `android-device-cases`
+  # (DX-3, emulator round 6): GitHub gives the free runners to the waiting jobs in the order in which
+  # they became ready, and in round 6 the jobs that became ready together got them in the order of
+  # this file. So the shards and the self-test's parts, defined above, take the free runners first,
+  # this job next, and the other profiles and the device cases, which wait also for `android-lint`,
+  # last: in round 6 it waited 12 min behind them for a runner and was the run's tail. It runs also
+  # when the lint fails, and not when the APKs failed.
+  android-timing:
+    name: "Android: timing on the emulator (BUDGET-2)"
+    if: ${{ !cancelled() && needs.android-build.result == 'success' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
+    needs: [android-build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: android-timing-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up the pinned tools
+        uses: ./.github/actions/setup-tools
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Download the APKs of android-build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: sunshine-android-*
+          path: apk
+          merge-multiple: true
+      - name: Put the APKs where the run takes them
+        run: |
+          set -- apk/sunshine-android-*.apk
+          test "$#" -eq 1 && test -f "$1" && test -f apk/app-release-androidTest.apk
+          mkdir -p android/app/build/outputs/apk/release android/app/build/outputs/apk/androidTest/release
+          cp "$1" android/app/build/outputs/apk/release/app-release.apk
+          cp apk/app-release-androidTest.apk android/app/build/outputs/apk/androidTest/release/
+      - name: Give the runner KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Name the cache of the system image
+        id: image
+        run: bash android/scripts/emulator.sh cache default >> "$GITHUB_OUTPUT"
+      - name: Restore the system image
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.image.outputs.path }}
+          key: ${{ steps.image.outputs.key }}
+      - name: Start the emulator
+        run: bash android/scripts/emulator.sh default
+      - name: Run the timing scenarios
+        run: node android/scripts/emulator-run.mjs --timing
+      - name: Stop the emulator
+        if: always()
+        run: bash android/scripts/emulator.sh stop
+      - name: Upload the report part
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-report-part-timing
+          path: android/reports/timing.json
+          if-no-files-found: ignore
+      - name: Upload the artifacts of failed scenarios and the logs (DX-5)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-emulator-timing
+          path: |
+            android/reports/artifacts/
+            android/reports/emulator/
+          if-no-files-found: ignore
+
   # The scenarios of the other profiles (D6.3: Android 10, 12 and 13, no Google Play services),
   # one emulator after another, into one part named after the shards (`shard-<count + 1>`).
   # It waits also for `android-lint` (DX-3): the shards and the self-test's parts, which take
@@ -912,80 +990,6 @@ jobs:
           name: android-device-cases
           path: |
             android/reports/device-cases.json
-            android/reports/emulator/
-          if-no-files-found: ignore
-
-  # The timing scenarios on the emulator (BUDGET-2, D6.3), one after another in a job of their own,
-  # one such job at a time.
-  # It waits also for `android-lint` (DX-3): the shards and the self-test's parts, which take
-  # longest, get the free runners first; it runs also when the lint fails, and not when the APKs
-  # failed.
-  android-timing:
-    name: "Android: timing on the emulator (BUDGET-2)"
-    if: ${{ !cancelled() && needs.android-build.result == 'success' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
-    needs: [android-build, android-lint]
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    concurrency:
-      group: android-timing-${{ github.ref }}
-      cancel-in-progress: false
-    steps:
-      - name: Check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Set up the pinned tools
-        uses: ./.github/actions/setup-tools
-      - name: Set up JDK 21
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: '21'
-      - name: Download the APKs of android-build
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: sunshine-android-*
-          path: apk
-          merge-multiple: true
-      - name: Put the APKs where the run takes them
-        run: |
-          set -- apk/sunshine-android-*.apk
-          test "$#" -eq 1 && test -f "$1" && test -f apk/app-release-androidTest.apk
-          mkdir -p android/app/build/outputs/apk/release android/app/build/outputs/apk/androidTest/release
-          cp "$1" android/app/build/outputs/apk/release/app-release.apk
-          cp apk/app-release-androidTest.apk android/app/build/outputs/apk/androidTest/release/
-      - name: Give the runner KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - name: Name the cache of the system image
-        id: image
-        run: bash android/scripts/emulator.sh cache default >> "$GITHUB_OUTPUT"
-      - name: Restore the system image
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.image.outputs.path }}
-          key: ${{ steps.image.outputs.key }}
-      - name: Start the emulator
-        run: bash android/scripts/emulator.sh default
-      - name: Run the timing scenarios
-        run: node android/scripts/emulator-run.mjs --timing
-      - name: Stop the emulator
-        if: always()
-        run: bash android/scripts/emulator.sh stop
-      - name: Upload the report part
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: android-report-part-timing
-          path: android/reports/timing.json
-          if-no-files-found: ignore
-      - name: Upload the artifacts of failed scenarios and the logs (DX-5)
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: android-emulator-timing
-          path: |
-            android/reports/artifacts/
             android/reports/emulator/
           if-no-files-found: ignore
 
