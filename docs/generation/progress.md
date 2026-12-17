@@ -64,10 +64,11 @@ A new context resumes from this file (GEN-13). The orchestrator updates it with 
 - Wave 7 round 5 (harness self-test) and wave 8 package 41 (report, overview, manual checks) merged; design R6 and D9 gap 1 updated
 - Fast Android checks split into three jobs (ci2, DX-3); CI round 11 read (1195/1200, self-test 590/601); fresh review done (10 findings)
 - Review fixes merged (rfix: network guard for test JVMs, close race, last view out of backups, step 157 tolerance, location reset, UA version) and package 40 round 6 (step 92 rotation and year scroll, self-test 205 reset race, start check of the delivered APK); local checks pass
+- Round 13 read (1194/1200); stub stages for the last view fixed; package 40 round 7 merged (horizon tiles handed on before they are written, a padded PNG decoded from its image chunks, step 92 in landscape, a quiet device before each part's first scenario); local checks pass
 
 ## In progress
 
-- CI round 13 on this commit; then two more runs on it for stability, the full local check on a fresh clone, the report
+- CI round 14 on this commit; if only the reported limits stay red, two reruns on it for stability and the full local check on a fresh clone; then the report
 
 ## Next
 
