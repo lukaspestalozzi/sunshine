@@ -97,7 +97,7 @@ and 7. The website's report lists the contradictions and gaps that hold for ever
 `docs/implementation-overview.md`. Below are those that are Android's own or that Android meets
 differently.
 
-### 4.1 The conflict of QA-2
+### 4.1 W: a scenario the platform cannot meet (QA-2)
 
 | # | Rules and scenario | Who meets it | What happens | Tests |
 | --- | --- | --- | --- | --- |
@@ -114,6 +114,7 @@ differently.
 | G5 | REG-4 against TERR-4 | Whoever downloads a region and then goes offline at its edge. | The elevation tiles of design D9 gap 5 (decision A17); REG-3's ±2 % estimate is checked for map tiles, and for elevation tiles it rests on this list. | `offline-regions: The line gives the size, the tile counts and the minutes of a small area` and its sibling |
 | G6 | ANDROID-3 "resumes after … the device restarts", REG-5 | Whoever restarts the phone during a download. | WorkManager resumes the work after a boot (`RECEIVE_BOOT_COMPLETED` is in the manifest); the scenarios drive the restart inside the process (D9 gap 1). | `platform-android` scenarios with steps 60 and 219 pass on the emulator by this model; a real restart is shown by nothing (section 6). |
 | G7 | LOOK-1 with LOOK-5 | Whoever deletes a region. | The destructive button's text is the red `Here` (#D42A20). | `offline-regions` delete scenarios (REG-6) |
+| G8 | TIME-* with ANDROID-3 (the platform's date dialog, decision 8) | Whoever picks a date with the phone turned to landscape on a small window. | Material 3's date dialog shows only two rows of the month there; days of the hidden rows are reached through its text input (the pencil). Seen in the harness's self-test on the emulator (rounds file, group AP), which uses the same component; not checked in the app by a scenario. | None in landscape: no scenario of the specs picks a date in landscape. A manual check on a phone would show it. |
 
 ### 4.3 Gaps of `openspec/STEPS.md` that shaped Android's tests
 
@@ -350,8 +351,17 @@ busy after the install (round 8: the wait above, group N).
 | AA | A key to a text field while Gboard held stale text | 7 | 8 |
 | AB | The storage pause did not follow every change of the low-storage state | 7 | 8 |
 | R (round 9) | A rotation not taken back after a window change | 9 | 10 |
-| W | Section 4.1 | 6 to 10 | stays (QA-2) |
-| X | Steps 26 and 203 (section 6) | 6 to 10 | stays (CI cannot perform them) |
+| AL | Step 92: a rotation left over from the scenario before, and the list of years scrolled the wrong way in landscape | 11 | 12 |
+| AM | Self-test 205: a reset removed a task that still held the permission dialog, and the platform then ended the new instrumentation's process | 11, 12 | 13 (passed in 13 and 14; its two attempts are used) |
+| AN | The horizon at 85° S near STEPS 5.5's 60 s: the device still booting at its part's first scenario, and each tile written before the calculation went on (the spec asks for 3216 tiles there) | 12, 13 | 14 |
+| AO | A test tile padded to 40 MiB decoded in full (minutes) | 13 | 14 |
+| AP | Step 92's month buttons in landscape (a new self-test scenario) | 13 | 14 |
+| AQ | The stub read the last view and the hint from the old file after the review's fix A-R3 | 13 | 14 |
+| AR | The harness proof saw two answers handled in another order, once; not diagnosed | 12 | passed in 13 and 14 |
+| AS | A JVM unit test, not the emulator: at the test's end the shut pools refused the task that keeps answered elevation tiles (AN's change to the store); a test now shows it | 14, its second run | 15 |
+| AG, AH | Self-test 81 (a dialog's back key) and 45 (the rotation at a return): two attempts each (rounds 3 and 5, 4 and 5), then reported; 45 passed in rounds 13 and 14 after AL's rotation fix, 81 in round 14 | 6 to 13 | reported |
+| W | Section 4.1 | 6 to 14 | stays (QA-2) |
+| X | Steps 26 and 203 (section 6) | 6 to 14 | stays (CI cannot perform them) |
 
 Before round 6, wave 6's closers worked from round 4's 111 emulator failures, assigned by cause
 (`docs/generation/android-failures-wave-5.md`), among them out-of-memory errors that the horizons'
@@ -367,7 +377,12 @@ went); step 27 without an accuracy (fall-back); step 29 "allows access once" and
 the dialog does not offer"; 203 ×2 and 235 (the compass); step 256 when the app asks for
 approximate access only; step 245 (the foreground job's notification not yet listed); step 213 (a
 refused foreground job's notification still listed). Package 40's fifth round works on these.
-**[Lead: what round 5 fixed, and the self-test's result in rounds 11 and the final runs.]**
+Round 5 fixed 101, 113, 119, 213 and 245 (groups AE, AF, AI, AJ; round 11). Rounds 11 to 13: 590, 591 and 590 as expected (601, then 603 with two new scenarios); round 13's
+JVM run of the self-test failed 3 through the stub (AQ). In the final runs the self-test's problems
+are only the documented limits of the emulator: step 209 (D9 gap 1), step 27 without an accuracy
+(R5), step 29 twice and step 256 (the dialog does not come: a grant once lives while the
+instrumentation's process lives, D9 gap 1; approximate access alone was granted without a dialog,
+not decided why), and 203 twice and 235 (the compass, R6).
 
 ## 8 What you must still do
 
@@ -380,10 +395,11 @@ refused foreground job's notification still listed). Package 40's fifth round wo
 3. **Run the 30 manual checks** of Android in `docs/manual-checks.md` on the reference phone, as
    `android/README.md` says; three of them cannot be run as written (section 6).
 4. **Review the trust-critical files** (QA-8): `docs/trust-critical-files.md`; Android's are
-   345 of the 708 files that `node tools/checks/trust.mjs --list` lists. CI's job
+   352 of the 715 files that `node tools/checks/trust.mjs --list` lists. CI's job
    `Trust-critical files and scenarios changed` lists those the pull request changes.
-5. **The fast job over 5 min** (section 9): accept it, or have the next change split the unit
-   tests.
+5. **The fast jobs on this pull request** (section 9): `Android: lint, licences` has a median of
+   5.0 min on this pull request's cold runs; decide whether that is accepted until `main` holds
+   Android's Gradle cache.
 6. **Review and merge** pull request 46 once CI is green apart from W and the 3 checks above;
    remove the tool's footer from its body at the merge if GEN-5 should hold (section 9).
 7. **Before a public release** (ANDROID-1): signing, the icon, the channel and version 1.0.0.

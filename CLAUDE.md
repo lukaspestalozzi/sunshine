@@ -13,7 +13,7 @@ user could notice. The Android app is built by the change `android-app`
 (`openspec/changes/android-app/`), in work packages: `android/` holds the whole app (version
 0.1.0) with its case runner, scenario harness, step definitions on the JVM and the emulator, and
 timing tests; CI builds the APK and runs the emulator; the change is in its last wave (release
-done, review left), and `docs/generation/android-report.md` is its report. There is no iOS code.
+and review done), and `docs/generation/android-report.md` is its report. There is no iOS code.
 `docs/roadmap.md` lists the planned work; `docs/generation/progress.md` says what the running
 generation has done, is doing and does next. Resume from that file.
 
