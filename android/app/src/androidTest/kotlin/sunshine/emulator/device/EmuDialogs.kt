@@ -127,7 +127,7 @@ class EmuDialog(private val device: EmuDevice, private val kind: DialogKind) :
     private fun message(wait: Boolean): String? {
         val until = System.nanoTime() + (if (wait && device.opened.requestOpen()) APPEAR_MS else 0L) * 1_000_000
         while (true) {
-            val text = (find("permission_message")?.text ?: byText())
+            val text = textOf("permission_message") ?: byText()
             if (text != null) return text
             if (System.nanoTime() - until > 0) return null
             Thread.sleep(POLL_MS)
@@ -146,12 +146,30 @@ class EmuDialog(private val device: EmuDevice, private val kind: DialogKind) :
         else -> null
     }
 
-    private fun upgrade(text: String): Boolean = text.contains("precise location", ignoreCase = true)
+    /**
+     * The dialog that upgrades approximate to precise access: `Change Sunshine’s location access
+     * from approximate to precise?` on API 37 (round 6: its text names no "precise location"), or
+     * its own buttons.
+     */
+    private fun upgrade(text: String): Boolean = text.contains("to precise", ignoreCase = true) ||
+        text.contains("precise location", ignoreCase = true) ||
+        find("permission_no_upgrade_button") != null
 
     /** Android 12 and newer offer a choice of precision. */
     private fun precisions(): Boolean = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
 
     private fun find(id: String): UiObject2? = ui.findObject(By.res(Pattern.compile(".*:id/$id")))
+
+    /**
+     * The text of the element [id], or null when there is none or it went while it was read: the
+     * dialog lays itself out again and goes after an answer, and an element found a moment before
+     * is then stale (round 6: `StaleObjectException` in steps 29 and 30).
+     */
+    private fun textOf(id: String): String? = try {
+        find(id)?.text
+    } catch (e: StaleObjectException) {
+        null
+    }
 
     /** Taps the first button of [ids] that the dialog shows, else the button with [text]. */
     private fun tap(ids: List<String>, text: String?) {
@@ -178,7 +196,13 @@ class EmuDialog(private val device: EmuDevice, private val kind: DialogKind) :
     private fun awaitGone(text: String) {
         val until = System.nanoTime() + GONE_MS * 1_000_000
         while (System.nanoTime() - until < 0) {
-            val now = find("permission_message")?.text ?: byText()
+            val now = try {
+                find("permission_message")?.text ?: byText()
+            } catch (e: StaleObjectException) {
+                // The dialog changes or goes: look again.
+                Thread.sleep(POLL_MS)
+                continue
+            }
             if (now == null || now != text) break
             Thread.sleep(POLL_MS)
         }
