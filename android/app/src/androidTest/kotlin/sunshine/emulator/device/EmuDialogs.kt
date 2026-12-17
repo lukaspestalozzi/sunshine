@@ -104,9 +104,10 @@ class EmuDialog(private val device: EmuDevice, private val kind: DialogKind) :
         notOffered(answer)?.let { throw StepFailed(it) }
         val text = message(wait = false) ?: throw StepFailed("the ${kind.word} permission dialog is not shown")
         var tries = 0
+        var remember = false
         while (true) {
             try {
-                press(answer, text)
+                remember = press(answer, text)
                 break
             } catch (e: StaleObjectException) {
                 if (++tries >= STALE_TRIES) throw StepFailed("the ${kind.word} permission dialog kept changing while it was answered")
@@ -115,10 +116,16 @@ class EmuDialog(private val device: EmuDevice, private val kind: DialogKind) :
         }
         device.opened.answered()
         awaitGone(text)
+        // After the dialog has gone: it records its own answer after the tap, which would undo the
+        // remembered refusal (review 6: the platform wrote it 50 ms after the harness).
+        if (remember) device.positions.rememberRefusal()
     }
 
-    /** Presses what gives [answer] in the dialog that shows [text]. */
-    private fun press(answer: AnswerWord, text: String) {
+    /**
+     * Presses what gives [answer] in the dialog that shows [text]; true where the platform must then
+     * be made to remember a refusal for good that the dialog offers no button for.
+     */
+    private fun press(answer: AnswerWord, text: String): Boolean {
         val upgrade = kind == DialogKind.LOCATION && upgrade(text)
         when (answer) {
             AnswerWord.ALLOWS_PRECISE -> {
@@ -151,11 +158,12 @@ class EmuDialog(private val device: EmuDevice, private val kind: DialogKind) :
                 val remembered =
                     find(if (upgrade) "permission_no_upgrade_and_dont_ask_again_button" else "permission_deny_and_dont_ask_again_button")
                 tap(if (upgrade) NO_UPGRADE_IDS else DENY_IDS, PermissionTexts.DONT_ALLOW)
-                if (remembered == null && kind == DialogKind.LOCATION && !upgrade) device.positions.rememberRefusal()
+                return remembered == null && kind == DialogKind.LOCATION && !upgrade
             }
 
             AnswerWord.CLOSES -> ui.pressBack()
         }
+        return false
     }
 
     /** The dialog's message, or null when no permission dialog is shown; waits for one while a request is open and [wait]. */

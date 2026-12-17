@@ -302,8 +302,16 @@ class EmuPositions(private val device: EmuDevice) :
         }
     }
 
-    /** The platform remembers the refusal of location access ([EmuDialog]'s `refuses for good` in a first dialog). */
+    /**
+     * The platform remembers the refusal of location access ([EmuDialog]'s `refuses for good` in a
+     * first dialog): once the dialog has recorded its own answer (the user-set flag), which would
+     * otherwise clear the user-fixed flag set before it (review 6: a busy device's dialog recorded
+     * it 50 ms after the harness, and the next tap asked again).
+     */
     fun rememberRefusal() {
+        device.watch("the platform's record of the refusal in the location permission dialog") {
+            while (LOCATION.any { flags(it) and FLAG_USER_SET == 0 }) Thread.sleep(POLL_MS)
+        }
         for (p in LOCATION) updateFlags(p, FLAG_USER_SET or FLAG_USER_FIXED, FLAG_USER_SET or FLAG_USER_FIXED)
     }
 
