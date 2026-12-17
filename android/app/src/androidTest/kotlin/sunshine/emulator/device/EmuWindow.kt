@@ -413,10 +413,14 @@ class EmuWindow(private val device: EmuDevice) :
         val wanted = "lock $rotation"
         val modern = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
         val first = if (modern) heldRotation() else null
-        if (first == wanted && settingsHold(rotation)) return
+        val agreed = settingsHold(rotation)
+        if (first == wanted && agreed) return
         shell.run("settings", "put", "system", "accelerometer_rotation", "0")
         shell.run("settings", "put", "system", "user_rotation", "$rotation")
-        if (first == null) return
+        if (first == null) {
+            if (modern) android.util.Log.w(TAG, "$what: `wm user-rotation` gave no state: `${shell.run("wm", "user-rotation")}`")
+            return
+        }
         var held = awaitHeld(wanted)
         var tries = 0
         while (held != wanted && tries < ROTATION_TRIES) {
@@ -425,13 +429,12 @@ class EmuWindow(private val device: EmuDevice) :
             shell.run("wm", "user-rotation", "lock", "$rotation")
             held = awaitHeld(wanted)
         }
-        if (first != wanted || held != wanted) {
+        // Worth a line of the log: the window manager differed from settings that held the rotation already, or did not take them.
+        if ((agreed && first != wanted) || tries > 0 || held != wanted) {
             android.util.Log.w(
                 TAG,
-                "$what: the window manager held `$first` (settings: accelerometer_rotation " +
-                    "${Settings.System.getInt(app.contentResolver, Settings.System.ACCELEROMETER_ROTATION, -1)}, " +
-                    "user_rotation ${Settings.System.getInt(app.contentResolver, Settings.System.USER_ROTATION, -1)}), " +
-                    "wanted `$wanted`; after $tries tries through the other rotation it holds `$held`"
+                "$what: the window manager held `$first` with the settings ${if (agreed) "already" else "not"} at the rotation " +
+                    "$rotation, wanted `$wanted`; after $tries tries through the other rotation it holds `$held`"
             )
         }
     }
