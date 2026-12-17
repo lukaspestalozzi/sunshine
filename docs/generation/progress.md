@@ -65,10 +65,11 @@ A new context resumes from this file (GEN-13). The orchestrator updates it with 
 - Fast Android checks split into three jobs (ci2, DX-3); CI round 11 read (1195/1200, self-test 590/601); fresh review done (10 findings)
 - Review fixes merged (rfix: network guard for test JVMs, close race, last view out of backups, step 157 tolerance, location reset, UA version) and package 40 round 6 (step 92 rotation and year scroll, self-test 205 reset race, start check of the delivered APK); local checks pass
 - Round 13 read (1194/1200); stub stages for the last view fixed; package 40 round 7 merged (horizon tiles handed on before they are written, a padded PNG decoded from its image chunks, step 92 in landscape, a quiet device before each part's first scenario); local checks pass
+- Round 14 (3533052, stability run 1): only the reported limits red. Its second run found AS (a keeping task the shut pools refused at a unit test's end); fixed in 02dd0dc with a test.
 
 ## In progress
 
-- CI round 14 on this commit; if only the reported limits stay red, two reruns on it for stability and the full local check on a fresh clone; then the report
+- Three CI runs on the final code commit (round 15 and two reruns); fresh-clone BASE_REF verify; then the report, ticks 7.1/8.1/8.2 and PR ready.
 
 ## Next
 
