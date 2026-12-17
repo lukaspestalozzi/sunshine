@@ -63,10 +63,11 @@ A new context resumes from this file (GEN-13). The orchestrator updates it with 
 - Wave 7, package 40 round 4 merged (step 239 on the emulator, rotation, splash wait, permission delegate, split-screen chips)
 - Wave 7 round 5 (harness self-test) and wave 8 package 41 (report, overview, manual checks) merged; design R6 and D9 gap 1 updated
 - Fast Android checks split into three jobs (ci2, DX-3); CI round 11 read (1195/1200, self-test 590/601); fresh review done (10 findings)
+- Review fixes merged (rfix: network guard for test JVMs, close race, last view out of backups, step 157 tolerance, location reset, UA version) and package 40 round 6 (step 92 rotation and year scroll, self-test 205 reset race, start check of the delivered APK); local checks pass
 
 ## In progress
 
-- Review fixes (rfix); round 11's new failures and a start of the delivered APK on the emulator (40 round 6); CI round 12
+- CI round 13 on this commit; then two more runs on it for stability, the full local check on a fresh clone, the report
 
 ## Next
 
