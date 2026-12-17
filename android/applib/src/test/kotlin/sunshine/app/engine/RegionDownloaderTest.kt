@@ -27,6 +27,7 @@ import sunshine.app.data.TileStore
 import sunshine.app.platform.Ambient
 import sunshine.app.platform.AndroidStorage
 import sunshine.app.platform.BackgroundWork
+import sunshine.app.platform.Cancellable
 import sunshine.app.platform.DeviceState
 import sunshine.app.platform.LocationSource
 import sunshine.app.platform.Platform
@@ -88,6 +89,19 @@ class RegionDownloaderTest {
         }
 
         override fun storageLow(): Boolean = low
+
+        val listeners = ArrayList<() -> Unit>()
+
+        override fun onStorageChange(listener: () -> Unit): Cancellable {
+            listeners.add(listener)
+            return Cancellable { listeners.remove(listener) }
+        }
+
+        /** The platform's broadcast of a change of "storage low" reaches the app. */
+        fun change(low: Boolean) {
+            this.low = low
+            listeners.toList().forEach { it() }
+        }
     }
 
     private class FakeDevice : DeviceState {
@@ -377,6 +391,24 @@ class RegionDownloaderTest {
         pass(120)
         assertNotNull(record(region.id).completedMs)
         assertEquals(1, run.finished)
+    }
+
+    @Test
+    fun theReasonFollowsStorageThatBecomesLowAfterTheWorkStopped() {
+        regions.add(interlaken, clock.now)
+        val downloader = start()
+        val stop = downloader.workStarted(Run())
+        pass(1)
+        // Emulator round 7: the platform stopped the work before its broadcast reached the app.
+        stop.cancel()
+        tasks.runAll()
+        assertNull(downloader.interruption.value)
+        work.change(low = true)
+        assertEquals("the status line says why the region waits (KEEP-3)", Interruption.STORAGE, downloader.interruption.value)
+        work.change(low = false)
+        assertNull(downloader.interruption.value)
+        downloader.close()
+        assertTrue("a closed downloader no longer listens", work.listeners.isEmpty())
     }
 
     @Test

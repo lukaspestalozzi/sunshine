@@ -1,8 +1,14 @@
 package sunshine.emulator.device
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.util.Log
 import androidx.work.WorkManager
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import sunshine.harness.device.Device
 import sunshine.harness.run.StepFailed
 import sunshine.harness.steps.DataClearing
@@ -20,7 +26,9 @@ import sunshine.harness.steps.DataClearing
  * - **Low storage** (step 38): the platform's device storage monitor is forced into its low state
  *   (`cmd devicestoragemonitor force-low -f`, which sends `ACTION_DEVICE_STORAGE_LOW`), and out of
  *   it (`force-not-low -f`); the scenario's end resets the monitor. The job scheduler's constraint
- *   follows the world's condition ([EmuJobs]).
+ *   follows the world's condition ([EmuJobs]), once the monitor's broadcast has reached the app's
+ *   process (at most [BROADCAST_MS]): the platform's job scheduler and the app hear the same
+ *   change, and the work is not stopped before the app can know why (emulator round 7).
  * - **Full storage** (step 38): the world's condition, which the harness's `FaultyStorage` follows;
  *   nothing here.
  */
@@ -43,13 +51,36 @@ class EmuFiles(private val device: EmuDevice) :
     }
 
     override fun low(on: Boolean) {
-        val out = device.shell.run("cmd", "devicestoragemonitor", if (on) "force-low" else "force-not-low", "-f")
-        forced = true
-        if (out.err.isNotBlank() || out.out.contains("Unknown", ignoreCase = true)) {
-            throw StepFailed(
-                "the platform's storage monitor did not take the ${if (on) "low" else "normal"} state: ${out.toString().trim()}"
-            )
+        @Suppress("DEPRECATION")
+        val wanted = if (on) Intent.ACTION_DEVICE_STORAGE_LOW else Intent.ACTION_DEVICE_STORAGE_OK
+        val heard = CountDownLatch(1)
+        // Registered after the app's own receiver, on the main thread too: when it hears the
+        // change, the app's receiver has heard it before.
+        val receiver =
+            object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    if (intent.action == wanted) heard.countDown()
+                }
+            }
+
+        @Suppress("DEPRECATION")
+        val filter = IntentFilter(Intent.ACTION_DEVICE_STORAGE_LOW).apply { addAction(Intent.ACTION_DEVICE_STORAGE_OK) }
+        app.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        try {
+            val out = device.shell.run("cmd", "devicestoragemonitor", if (on) "force-low" else "force-not-low", "-f")
+            forced = true
+            if (out.err.isNotBlank() || out.out.contains("Unknown", ignoreCase = true)) {
+                throw StepFailed(
+                    "the platform's storage monitor did not take the ${if (on) "low" else "normal"} state: ${out.toString().trim()}"
+                )
+            }
+            if (!heard.await(BROADCAST_MS, TimeUnit.MILLISECONDS)) {
+                Log.w(TAG, "the storage monitor's broadcast ${wanted.substringAfterLast('.')} did not come within $BROADCAST_MS ms")
+            }
+        } finally {
+            app.unregisterReceiver(receiver)
         }
+        device.main.run { }
         device.jobs.sync()
     }
 
@@ -85,4 +116,11 @@ class EmuFiles(private val device: EmuDevice) :
 
     /** The device this part belongs to. */
     val owner: EmuDevice get() = device
+
+    private companion object {
+        const val TAG = "EmuFiles"
+
+        /** How long step 38 waits for the storage monitor's broadcast, in real ms. */
+        const val BROADCAST_MS = 5_000L
+    }
 }

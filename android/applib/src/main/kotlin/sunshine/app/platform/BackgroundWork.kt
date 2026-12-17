@@ -18,4 +18,11 @@ interface BackgroundWork {
 
     /** Whether the platform's job scheduler counts the device's storage as low (KEEP-3), for the status line. */
     fun storageLow(): Boolean
+
+    /**
+     * Calls [listener] on the main thread each time [storageLow] changes, so that the status line
+     * follows it (KEEP-3): the platform may stop the work before its broadcast of the change
+     * reaches the app. The answer ends the listening. By default nothing changes.
+     */
+    fun onStorageChange(listener: () -> Unit): Cancellable = Cancellable {}
 }
