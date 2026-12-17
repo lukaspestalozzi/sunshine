@@ -24,6 +24,6 @@
     "details-toggle": [{ "timer": 3000, "do": [{ "append": "sunshine-headline", "text": "3s" }] }],
     "search-result-1-title": [{ "timer": 900, "do": [{ "set": "sun-state", "text": "Night" }] }],
     "settings-button": [{ "time": "selected-time" }],
-    "coordinates-text": [{ "pref": "settings/last_view", "into": "coordinates-text" }]
+    "coordinates-text": [{ "pref": "local/last_view", "into": "coordinates-text" }]
   }
 }
