@@ -442,6 +442,19 @@ class HorizonTest {
     }
 
     @Test
+    fun atTheMapsLimitTheSamplesFollowThePixelsWithinTheMap() {
+        // Round 13: at 85° S the zoom 10 band reaches 86.4° S, beyond the map (EARTH-2), where no
+        // pixel lies; its samples were half a pixel of 86.4° apart, 111 million in all. Half a pixel at
+        // the map's limit is 1.37 times wider: 90 million, the same 3216 tiles.
+        val plain = TileAnswer.Data(DemTile.ofHeights(TileKey(10, 0, 0), DoubleArray(512 * 512) { 500.0 }, 512))
+        val terrain = Holding { plain }
+        val trace = HorizonTrace(terrain, LatLon(-MAX_LATITUDE, 10.0), HorizonOptions(releaseTiles = true))
+        assertTrue(trace.advance(never))
+        assertEquals(3216, terrain.loads.size)
+        assertTrue("${trace.samples} samples", trace.samples in 85_000_000L..95_000_000L)
+    }
+
+    @Test
     fun aReleasingTraceGivesTheSameHorizonOverMixedTerrain() {
         // Low ridges of four kinds by tile, over which most rays go on to 150 km, and a high tile of zoom
         // 12 east of the position that stops rays early; at zoom 14 a third of the tiles not published (zooms 13 and 12

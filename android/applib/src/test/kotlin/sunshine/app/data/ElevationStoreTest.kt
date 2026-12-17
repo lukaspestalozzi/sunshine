@@ -72,6 +72,14 @@ class ElevationStoreTest {
         }
         val done: Boolean get() = !thread.isAlive
 
+        /** Waits for the load's end without running the main thread; its answer. */
+        fun join(): Map<TileKey, TileAnswer> {
+            thread.join(10_000)
+            assertFalse("the load ends without the main thread", thread.isAlive)
+            error?.let { throw it }
+            return result!!
+        }
+
         /** Runs the main thread until the load ends; its answer. */
         fun end(): Map<TileKey, TileAnswer> {
             pumpUntil("the load ends") { done }
@@ -491,6 +499,41 @@ class ElevationStoreTest {
         val loader = store.loader()
         load(b, loader = loader).end()
         assertEquals(mapOf(b to TileSource.STORAGE), loader.sources())
+    }
+
+    @Test
+    fun aTileFromTheNetworkIsDecidedBeforeItIsKeptAndNotRequestedAgainMeanwhile() {
+        // Round 13: a calculation goes on as soon as its tiles are decoded; one io task writes them
+        // to storage after that. Until its write ends a tile is not requested again (NETW-3), also
+        // where memory, which holds one tile here, gave it up meanwhile.
+        store.close()
+        store = ElevationStore(platform, scheduler, tiles, connectivity, memoryLimitBytes = 768L * 1024)
+        val loading = load(a, b)
+        val forA = sent(a)
+        val forB = sent(b)
+        forA.answer(200, body = demBody(1))
+        forB.answer(200, body = demBody(2))
+        // The two answers only: decoded and decided; the write is queued after them.
+        repeat(tasks.queued) { tasks.runNext() }
+        val answers = loading.join()
+        assertEquals(1.0, height(answers[a]), 0.0)
+        assertEquals(2.0, height(answers[b]), 0.0)
+        assertNull(tiles.info(TileKind.ELEVATION, a))
+        assertNull(tiles.info(TileKind.ELEVATION, b))
+        assertNull(store.inMemory(a))
+        val loader = store.loader()
+        assertEquals(1.0, height(Loading(loader, listOf(a)).join()[a]), 0.0)
+        assertEquals(mapOf(a to TileSource.MEMORY), loader.sources())
+        assertEquals(1, requests(a).size)
+        // The write: both kept, in their order; a later load reads a from storage, still without a request.
+        assertEquals(1, tasks.queued)
+        tasks.runAll()
+        assertNotNull(tiles.info(TileKind.ELEVATION, a))
+        assertNotNull(tiles.info(TileKind.ELEVATION, b))
+        val later = store.loader()
+        assertEquals(1.0, height(load(a, loader = later).end()[a]), 0.0)
+        assertEquals(mapOf(a to TileSource.STORAGE), later.sources())
+        assertEquals(1, requests(a).size)
     }
 
     @Test

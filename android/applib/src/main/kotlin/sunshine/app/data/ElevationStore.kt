@@ -64,6 +64,13 @@ class ElevationStore(
     private val pending = HashMap<TileKey, Pending>()
     private val failed = HashSet<TileKey>()
 
+    /** The tiles decided from the network whose write to storage has not ended ([finishThenKeep]). */
+    private val keeping = HashMap<TileKey, TileAnswer>()
+
+    /** The answers still to be written to storage, in their order, and whether [keepAll] runs. */
+    private val toKeep = ArrayDeque<ToKeep>()
+    private var keeper = false
+
     /** Of [failed], the tiles that storage did not keep, with [TileStore.puts] as it stood before storage was asked. */
     private val unkept = HashMap<TileKey, Long>()
 
@@ -131,6 +138,8 @@ class ElevationStore(
             closed = true
             for (p in pending.values) release(p, TileAnswer.Unavailable, TileSource.UNAVAILABLE)
             pending.clear()
+            toKeep.clear()
+            keeping.clear()
             memory.clear()
             memoryBytes = 0
             memoryTiles = 0
@@ -146,6 +155,9 @@ class ElevationStore(
         var answer: TileAnswer? = null
         var source: TileSource? = null
     }
+
+    /** An answer of the network that [keepAll] writes to storage. */
+    private class ToKeep(val key: TileKey, val outcome: Outcome.Answer, val receivedMs: Long)
 
     /** A calculation that waits; its token is resumed by whoever releases it (`Busy`). Under [lock]. */
     private class Waiter(val cancel: Cancel, val token: Busy.Token?) {
@@ -178,7 +190,7 @@ class ElevationStore(
                     record?.invoke(key, TileSource.UNAVAILABLE)
                     continue
                 }
-                val held = memory[key]
+                val held = memory[key] ?: keeping[key]
                 if (held != null) {
                     answers[key] = held
                     record?.invoke(key, TileSource.MEMORY)
@@ -292,16 +304,10 @@ class ElevationStore(
             when (outcome.status) {
                 OK -> {
                     val answer = decodeDem(key, outcome.body, platform.decoder)
-                    if (answer is TileAnswer.Data) {
-                        tiles.write(TileKind.ELEVATION, key, outcome, now)
-                        return finish(p, answer, TileSource.NETWORK, failure = false)
-                    }
+                    if (answer is TileAnswer.Data) return finishThenKeep(p, answer, outcome, now)
                 }
 
-                NOT_FOUND -> {
-                    tiles.write(TileKind.ELEVATION, key, outcome, now)
-                    return finish(p, TileAnswer.NotPublished, TileSource.NETWORK, failure = false)
-                }
+                NOT_FOUND -> return finishThenKeep(p, TileAnswer.NotPublished, outcome, now)
 
                 NOT_MODIFIED -> if (revalidated) {
                     tiles.refresh(TileKind.ELEVATION, key, outcome.headers, now)
@@ -318,6 +324,54 @@ class ElevationStore(
             finish(p, stored, TileSource.STORAGE, failure = true)
         } else {
             finish(p, TileAnswer.Unavailable, TileSource.UNAVAILABLE, failure = true)
+        }
+    }
+
+    /**
+     * On `Tasks.io`: an answer from the network (200 or 404) decides the tile at once; it is kept
+     * after that, by [keepAll]. The waiting calculations go on while tiles are written (round 13: a
+     * horizon at 85° S waited about 730 times for a batch of its 3216 tiles, each time also for
+     * their files' sync and the index's commit, and the next batch's io queued behind those
+     * writes). Until its write ends a tile stays at hand in [keeping], also if memory gives it up
+     * meanwhile, so that it is never requested twice (NETW-3).
+     */
+    private fun finishThenKeep(p: Pending, answer: TileAnswer, outcome: Outcome.Answer, receivedMs: Long) {
+        val start = lock.withLock {
+            if (closed) return@withLock false
+            keeping[p.key] = answer
+            toKeep.addLast(ToKeep(p.key, outcome, receivedMs))
+            val idle = !keeper
+            keeper = true
+            idle
+        }
+        finish(p, answer, TileSource.NETWORK, failure = false)
+        if (start) {
+            platform.tasks.io("keeping elevation tiles", { keepAll() }) { result -> result.exceptionOrNull()?.let { throw it } }
+        }
+    }
+
+    /**
+     * On `Tasks.io`, one task at a time: writes the tiles of [toKeep] to storage in their order
+     * until none is left. One io thread writes, the others stay free for the calculations' tiles;
+     * the task, and with it `Busy`, lasts until every tile is kept.
+     */
+    private fun keepAll() {
+        try {
+            while (true) {
+                val next = lock.withLock {
+                    val first = toKeep.removeFirstOrNull()
+                    if (first == null) keeper = false
+                    first
+                } ?: return
+                try {
+                    if (!closed) tiles.write(TileKind.ELEVATION, next.key, next.outcome, next.receivedMs)
+                } finally {
+                    lock.withLock { keeping.remove(next.key) }
+                }
+            }
+        } catch (t: Throwable) {
+            lock.withLock { keeper = false }
+            throw t
         }
     }
 
