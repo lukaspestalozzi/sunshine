@@ -329,6 +329,73 @@ class ElevationStoreTest {
     }
 
     @Test
+    fun anExpiredTileHeldInMemoryIsRevalidatedWhenNeededAgainOnline() {
+        // NETW-5: an expired tile needed while online is revalidated, also one held in memory
+        // (review C-R10: memory gave it whatever its age).
+        val first = load(a)
+        sent(a).answer(200, mapOf("Cache-Control" to "max-age=60", "ETag" to "\"v1\""), demBody(100))
+        assertEquals(100.0, height(first.end()[a]), 0.0)
+        clock.advance(59_000L) { tasks.runAll() }
+        val fresh = store.loader()
+        assertEquals(100.0, height(load(a, loader = fresh).end()[a]), 0.0)
+        assertEquals(mapOf(a to TileSource.MEMORY), fresh.sources())
+        assertEquals(1, requests(a).size)
+        clock.advance(1_000L) { tasks.runAll() }
+        val expired = store.loader()
+        val loading = load(a, loader = expired)
+        val request = sent(a, 2)
+        assertEquals("\"v1\"", request.request.headers["If-None-Match"])
+        request.answer(304, mapOf("Cache-Control" to "max-age=60"), ByteArray(0))
+        assertEquals(100.0, height(loading.end()[a]), 0.0)
+        assertEquals(mapOf(a to TileSource.STORAGE), expired.sources())
+        assertEquals(100.0, height(load(a).end()[a]), 0.0)
+        assertEquals(2, requests(a).size)
+    }
+
+    @Test
+    fun aTileUsedOfflineWhateverItsAgeIsRevalidatedAtItsNextUseOnline() {
+        keep(a, demBody(60), clock.now - 30 * DAY, mapOf("ETag" to "\"v1\""))
+        network.set(false)
+        assertEquals(60.0, height(load(a).end()[a]), 0.0)
+        assertEquals(60.0, height(load(a).end()[a]), 0.0)
+        assertTrue(http.sent.isEmpty())
+        network.set(true)
+        val online = store.loader()
+        val loading = load(a, loader = online)
+        val request = sent(a)
+        assertEquals("\"v1\"", request.request.headers["If-None-Match"])
+        request.answer(200, mapOf("ETag" to "\"v2\""), demBody(61))
+        assertEquals(61.0, height(loading.end()[a]), 0.0)
+        assertEquals(mapOf(a to TileSource.NETWORK), online.sources())
+    }
+
+    @Test
+    fun aKeptTileUsedAfterAFailureIsAskedForAgainOnlyWhenItsNeedChangesOrTheNetworkReturns() {
+        // NETW-8 with NETW-6: the kept tile stands in after the failure; memory holds it, and it is
+        // asked for again when its need changes or the network returns, not before (review C-R10).
+        keep(a, demBody(40), clock.now - 30 * DAY, mapOf("ETag" to "\"v1\""))
+        val first = load(a)
+        sent(a).answer(500)
+        assertEquals(40.0, height(first.end()[a]), 0.0)
+        clock.advance(5 * 60_000L) { tasks.runAll() }
+        assertEquals(40.0, height(load(a).end()[a]), 0.0)
+        assertEquals(1, requests(a).size)
+        store.forgetFailures()
+        val changed = load(a)
+        sent(a, 2).answer(500)
+        assertEquals(40.0, height(changed.end()[a]), 0.0)
+        assertEquals(40.0, height(load(a).end()[a]), 0.0)
+        assertEquals(2, requests(a).size)
+        network.set(false)
+        network.set(true)
+        val returned = load(a)
+        sent(a, 3).answer(304, mapOf("Cache-Control" to "max-age=3600"), ByteArray(0))
+        assertEquals(40.0, height(returned.end()[a]), 0.0)
+        assertEquals(40.0, height(load(a).end()[a]), 0.0)
+        assertEquals(3, requests(a).size)
+    }
+
+    @Test
     fun aTimeoutOfTheSchedulerIsAFailure() {
         val loading = load(a)
         sent(a).connect()

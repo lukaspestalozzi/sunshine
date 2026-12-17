@@ -28,6 +28,10 @@ data class MemoryUse(val bytes: Long, val tiles: Int)
  *
  * - **Memory**: decoded tiles and "not published", the least recently used out first beyond
  *   [MEMORY_LIMIT_BYTES] (BUDGET-6: 128 tiles of 768 KiB, more than the 57 of the widest horizon).
+ *   Each keeps the instant its freshness ends: online, a tile past it whose request has not failed
+ *   since its need last changed is decided again as storage would decide it, so revalidated
+ *   (NETW-5; review C-R10: memory gave it whatever its age, also one used offline or after a
+ *   failure).
  * - **Storage**: a kept tile is used while it is fresh, and whatever its age while offline or after
  *   its request failed (NETW-5, NETW-6). A use marks it as used (REG-7).
  * - **Network**: an expired kept tile is revalidated with its validators (NETW-5); a 200 replaces
@@ -59,7 +63,7 @@ class ElevationStore(
     AppService {
     private val lock = ReentrantLock()
     private val changed = lock.newCondition()
-    private val memory = LinkedHashMap<TileKey, TileAnswer>(MEMORY_ENTRIES, LOAD_FACTOR, true)
+    private val memory = LinkedHashMap<TileKey, Held>(MEMORY_ENTRIES, LOAD_FACTOR, true)
     private var memoryBytes = 0L
     private var memoryTiles = 0
     private val pending = HashMap<TileKey, Pending>()
@@ -121,7 +125,7 @@ class ElevationStore(
     fun memory(): MemoryUse = lock.withLock { MemoryUse(memoryBytes, memoryTiles) }
 
     /** The tile in memory, or null; it does not wait and does not touch storage or the network. */
-    fun inMemory(key: TileKey): TileAnswer? = lock.withLock { memory[key] }
+    fun inMemory(key: TileKey): TileAnswer? = lock.withLock { memory[key]?.answer }
 
     /** The need changed (the camera rests at another location or area): tiles that failed may be requested again (NETW-8). */
     fun forgetFailures() {
@@ -149,6 +153,9 @@ class ElevationStore(
     }
 
     // --- loading -----------------------------------------------------------------------------------------------
+
+    /** A tile held in memory, with the first instant at which it is no longer fresh (NETW-5). */
+    private class Held(val answer: TileAnswer, val freshUntilMs: Long)
 
     /** A tile being decided: by storage on `Tasks.io`, then perhaps by a request. Under [lock]. */
     private class Pending(val key: TileKey, val priority: Int) {
@@ -183,6 +190,8 @@ class ElevationStore(
         val owned = ArrayList<Pending>()
         val waits = ArrayList<Pending>()
         val puts = tiles.puts(TileKind.ELEVATION)
+        val nowMs = platform.clock.nowMs()
+        val online = this.online
         lock.withLock {
             for (key in LinkedHashSet(keys)) {
                 if (closed) {
@@ -191,7 +200,8 @@ class ElevationStore(
                     record?.invoke(key, TileSource.UNAVAILABLE)
                     continue
                 }
-                val held = memory[key] ?: keeping[key]
+                // Offline, or after a failure until the need changes (NETW-8), a tile held is used whatever its age.
+                val held = memory[key]?.takeIf { !online || key in failed || nowMs < it.freshUntilMs }?.answer ?: keeping[key]
                 if (held != null) {
                     answers[key] = held
                     record?.invoke(key, TileSource.MEMORY)
@@ -271,7 +281,7 @@ class ElevationStore(
         var usable = info != null
         if (info != null && (!online || failedBefore || info.freshAt(platform.clock.nowMs()))) {
             val stored = fromStore(key)
-            if (stored != null) return finish(p, stored, TileSource.STORAGE, failure = false)
+            if (stored != null) return finish(p, stored.answer, TileSource.STORAGE, failure = false, stored.freshUntilMs)
             usable = false
         }
         if (!online || failedBefore) return finish(p, TileAnswer.Unavailable, TileSource.UNAVAILABLE, failure = false)
@@ -313,16 +323,14 @@ class ElevationStore(
                 NOT_MODIFIED -> if (revalidated) {
                     tiles.refresh(TileKind.ELEVATION, key, outcome.headers, now)
                     val stored = fromStore(key)
-                    if (stored != null) return finish(p, stored, TileSource.STORAGE, failure = false)
+                    if (stored != null) return finish(p, stored.answer, TileSource.STORAGE, failure = false, stored.freshUntilMs)
                 }
             }
         }
         // A failure (NETW-6): the kept tile whatever its age, else unavailable.
         val stored = fromStore(key)
-        if (stored !=
-            null
-        ) {
-            finish(p, stored, TileSource.STORAGE, failure = true)
+        if (stored != null) {
+            finish(p, stored.answer, TileSource.STORAGE, failure = true, stored.freshUntilMs)
         } else {
             finish(p, TileAnswer.Unavailable, TileSource.UNAVAILABLE, failure = true)
         }
@@ -345,7 +353,7 @@ class ElevationStore(
             keeper = true
             idle
         }
-        finish(p, answer, TileSource.NETWORK, failure = false)
+        finish(p, answer, TileSource.NETWORK, failure = false, freshUntilMs(outcome.headers, receivedMs))
         if (start) {
             try {
                 platform.tasks.io("keeping elevation tiles", { keepAll() }) { result -> result.exceptionOrNull()?.let { throw it } }
@@ -389,22 +397,25 @@ class ElevationStore(
     /** Whether a 200's body is a tile that decodes (NETW-6, TERR-1): a region download keeps only such a tile. On `Tasks.io`. */
     fun readable(key: TileKey, bytes: ByteArray): Boolean = decodeDem(key, bytes, platform.decoder) is TileAnswer.Data
 
-    /** The kept tile decoded, marked as used; null where none is kept or it does not decode. */
-    private fun fromStore(key: TileKey): TileAnswer? {
+    /** The kept tile decoded, with the instant its freshness ends, marked as used; null where none is kept or it does not decode. */
+    private fun fromStore(key: TileKey): Held? {
         val stored = tiles.read(TileKind.ELEVATION, key) ?: return null
         val answer = if (stored.notPublished) TileAnswer.NotPublished else decodeDem(key, stored.body!!, platform.decoder)
         if (answer is TileAnswer.Unavailable) return null
         tiles.touch(TileKind.ELEVATION, key)
-        return answer
+        return Held(answer, stored.freshUntilMs)
     }
 
-    /** Decides a tile: held in memory unless unavailable, remembered as failed where its request failed, and its waiters released. */
-    private fun finish(p: Pending, answer: TileAnswer, source: TileSource, failure: Boolean) {
+    /**
+     * Decides a tile: held in memory unless unavailable, fresh until [freshUntilMs], remembered as
+     * failed where its request failed, and its waiters released.
+     */
+    private fun finish(p: Pending, answer: TileAnswer, source: TileSource, failure: Boolean, freshUntilMs: Long = Long.MIN_VALUE) {
         lock.withLock {
             if (p.answer != null) return
             if (pending[p.key] === p) pending.remove(p.key)
             if (failure) failed.add(p.key)
-            if (!closed && answer !is TileAnswer.Unavailable) remember(p.key, answer)
+            if (!closed && answer !is TileAnswer.Unavailable) remember(p.key, Held(answer, freshUntilMs))
             release(p, answer, source)
             changed.signalAll()
         }
@@ -424,9 +435,10 @@ class ElevationStore(
     }
 
     /** Under [lock]: holds a tile in memory, the least recently used out first beyond the bound (BUDGET-6). */
-    private fun remember(key: TileKey, answer: TileAnswer) {
+    private fun remember(key: TileKey, held: Held) {
         memory.remove(key)?.let { forget(it) }
-        memory[key] = answer
+        memory[key] = held
+        val answer = held.answer
         if (answer is TileAnswer.Data) {
             memoryBytes += answer.tile.bytes
             memoryTiles++
@@ -440,7 +452,8 @@ class ElevationStore(
         }
     }
 
-    private fun forget(answer: TileAnswer) {
+    private fun forget(held: Held) {
+        val answer = held.answer
         if (answer is TileAnswer.Data) {
             memoryBytes -= answer.tile.bytes
             memoryTiles--
