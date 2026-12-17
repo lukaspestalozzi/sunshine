@@ -40,7 +40,8 @@ import sunshine.harness.steps.DisplayDensity
  * - **The window's size** (step 44): `wm size` in px at the display's density, at the rotation 0
  *   (as on the JVM a size resets the rotation); **the rotation** (step 45): the platform's fixed
  *   user rotation (`settings put system accelerometer_rotation 0`, `user_rotation` 0 or 1), which
- *   swaps width and height and turns the system bars; **the density** (step 210, before the
+ *   swaps width and height and turns the system bars, held by the window manager itself
+ *   ([userRotation]); **the density** (step 210, before the
  *   launch): `wm density`, with the size in px set again so that the size in dp stays (SPEC 0.2).
  * - **The text size** (step 46): `settings put system font_scale`; **dark mode**: `cmd uimode
  *   night yes|no`; **reduce motion**: the three animation scales of `Settings.Global` at 0 (1 when
@@ -116,6 +117,9 @@ class EmuWindow(private val device: EmuDevice) :
         widthDp = (w * BASE_DPI / dpi).roundToInt()
         heightDp = (h * BASE_DPI / dpi).roundToInt()
         rotated = false
+        // The rotation 0, in the window manager itself: emulator-run.mjs put the settings back, and
+        // round 9 began a scenario in landscape all the same (group R).
+        userRotation(0, "the scenario's start")
         before = Before(
             sizeOverride = override?.let { "${it.first}x${it.second}" },
             densityOverride = overrideDpi,
@@ -161,7 +165,7 @@ class EmuWindow(private val device: EmuDevice) :
             }
         }
         undo("the display") {
-            shell.run("settings", "put", "system", "user_rotation", "0")
+            userRotation(0, "the scenario's end")
             if (b.densityOverride != null) shell.run("wm", "density", "${b.densityOverride}") else shell.run("wm", "density", "reset")
             if (b.sizeOverride != null) shell.run("wm", "size", b.sizeOverride) else shell.run("wm", "size", "reset")
             shell.run("settings", "put", "system", "font_scale", "1.0")
@@ -175,16 +179,14 @@ class EmuWindow(private val device: EmuDevice) :
         widthDp = widthPt
         heightDp = heightPt
         rotated = false
-        shell.run("settings", "put", "system", "accelerometer_rotation", "0")
-        shell.run("settings", "put", "system", "user_rotation", "0")
+        userRotation(0, "the window of $widthPt × $heightPt pt")
         applySize()
         awaitDisplay("the window of $widthPt × $heightPt pt")
     }
 
     override fun rotate(landscape: Boolean) {
         rotated = !rotated
-        shell.run("settings", "put", "system", "accelerometer_rotation", "0")
-        shell.run("settings", "put", "system", "user_rotation", if (rotated) "1" else "0")
+        userRotation(if (rotated) 1 else 0, "the rotation to ${if (landscape) "landscape" else "portrait"}")
         if (!device.process.visible) {
             // The app not in front (not launched, or in the background): the launcher in front
             // keeps the display in portrait, and the platform turns it when the app comes to the
@@ -391,6 +393,70 @@ class EmuWindow(private val device: EmuDevice) :
     val owner: EmuDevice get() = device
 
     // --- helpers ---------------------------------------------------------------------------------
+
+    /**
+     * The platform's fixed user rotation [rotation] (0, or 1 for landscape) for [what], as the
+     * window manager itself holds it (round 9, group R). The settings alone (`accelerometer_rotation`
+     * 0, `user_rotation`) left the window manager's own user rotation behind: a scenario began in
+     * landscape although the settings had been put back to 0 twice before it (the window manager
+     * logged `userRotation=1` at the launch, and step 128 read the wide layout), and a rotation made
+     * while the launcher was in front never reached the app (self-test, step 45). So from Android 11
+     * the window manager's state is read back by `wm user-rotation` (`lock N`, or `free`); where it
+     * differs [ROTATION_SETTLE_MS] after the settings, it is set by `wm user-rotation lock` through
+     * the other rotation, up to [ROTATION_TRIES] times, since a write of the value that the settings
+     * already hold reaches no observer. Where the window manager holds the rotation and the
+     * settings agree, nothing is written. Before Android 11, or where the answer cannot be read, the
+     * settings are written as before. What remains different is logged; the steps that read the
+     * display say what differs.
+     */
+    private fun userRotation(rotation: Int, what: String) {
+        val wanted = "lock $rotation"
+        val modern = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+        val first = if (modern) heldRotation() else null
+        val agreed = settingsHold(rotation)
+        if (first == wanted && agreed) return
+        shell.run("settings", "put", "system", "accelerometer_rotation", "0")
+        shell.run("settings", "put", "system", "user_rotation", "$rotation")
+        if (first == null) {
+            if (modern) android.util.Log.w(TAG, "$what: `wm user-rotation` gave no state: `${shell.run("wm", "user-rotation")}`")
+            return
+        }
+        var held = awaitHeld(wanted)
+        var tries = 0
+        while (held != wanted && tries < ROTATION_TRIES) {
+            tries++
+            shell.run("wm", "user-rotation", "lock", "${(rotation + 1) % 2}")
+            shell.run("wm", "user-rotation", "lock", "$rotation")
+            held = awaitHeld(wanted)
+        }
+        // Worth a line of the log: the window manager differed from settings that held the rotation already, or did not take them.
+        if ((agreed && first != wanted) || tries > 0 || held != wanted) {
+            android.util.Log.w(
+                TAG,
+                "$what: the window manager held `$first` with the settings ${if (agreed) "already" else "not"} at the rotation " +
+                    "$rotation, wanted `$wanted`; after $tries tries through the other rotation it holds `$held`"
+            )
+        }
+    }
+
+    /** The window manager's own user rotation (`wm user-rotation`: `lock N` or `free`), or null where the answer is not one. */
+    private fun heldRotation(): String? = shell.run("wm", "user-rotation").out.trim().takeIf { ROTATION_ANSWER.matches(it) }
+
+    /** Polls [heldRotation] until it is [wanted], for at most [ROTATION_SETTLE_MS]; returns the last answer. */
+    private fun awaitHeld(wanted: String): String? {
+        var held = heldRotation()
+        val until = System.nanoTime() + ROTATION_SETTLE_MS * 1_000_000
+        while (held != wanted && System.nanoTime() - until < 0) {
+            Thread.sleep(POLL_MS)
+            held = heldRotation()
+        }
+        return held
+    }
+
+    /** Whether the settings hold the fixed user rotation [rotation]. */
+    private fun settingsHold(rotation: Int): Boolean =
+        Settings.System.getInt(app.contentResolver, Settings.System.ACCELEROMETER_ROTATION, -1) == 0 &&
+            Settings.System.getInt(app.contentResolver, Settings.System.USER_ROTATION, -1) == rotation
 
     private fun applySize() {
         val w = ceil(widthDp * dpi / BASE_DPI).toInt()
@@ -626,6 +692,15 @@ class EmuWindow(private val device: EmuDevice) :
         private const val BASE_DPI = 160.0
         private const val STATUS_BAR_DP = 24
         private const val SETTLE_MS = 10_000L
+
+        /** How long the window manager may take to take the settings of the user rotation (its observer runs on its own thread). */
+        private const val ROTATION_SETTLE_MS = 1_500L
+
+        /** How often the user rotation is set through the other rotation where the window manager does not take it. */
+        private const val ROTATION_TRIES = 3
+
+        /** An answer of `wm user-rotation`. */
+        private val ROTATION_ANSWER = Regex("free|lock [0-3]")
 
         /** `FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_SINGLE_TOP | FLAG_ACTIVITY_RESET_TASK_IF_NEEDED`, as hex for `am start -f`. */
         private const val FREE_START_FLAGS = "0x30200000"

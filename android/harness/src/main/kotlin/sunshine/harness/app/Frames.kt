@@ -34,9 +34,13 @@ import sunshine.harness.world.RequestChecks
  *   centre at the end of every step 27.
  * - **Step 239's frames** ([verdicts]): in a scenario that uses step 239, after each frame that
  *   the map reports the run takes a shot and classes its counted pixels (STEPS.md 6.12); the shot
- *   comes from the main thread's next message, after the frame's whole drawing. Only the JVM run
- *   can take a shot there (the emulator's `UiAutomation` cannot run on the main thread): on the
- *   emulator step 239 is left to package 40 (design in `docs/generation/android-emulator-rounds.md`, round 6).
+ *   is taken by the main thread's next message, at the front of its queue, after the frame's whole
+ *   drawing and before the next frame, which waits for it ([Device.Screen.frameShot]). On the JVM
+ *   it is composed from the windows; on the emulator it is a copy of the app's window (`PixelCopy`
+ *   on the render thread, which runs the copy after the frame that it is drawing), and the tree is
+ *   read from the activity's views ([sunshine.harness.ui.Tree]). A frame that the shot itself
+ *   draws (the JVM composes it from the views) is not judged again. Scenarios without step 239
+ *   take no shot per frame.
  */
 class Frames(private val run: ScenarioRun) {
     /** One creation of an activity of the app. */
@@ -212,7 +216,7 @@ class Frames(private val run: ScenarioRun) {
     // --- step 239 ----------------------------------------------------------------------------------
 
     private fun framed(frame: HarnessHook.Frame) {
-        if (shooting || closed || run.device.kind != Device.Kind.JVM) return
+        if (shooting || closed) return
         val post = synchronized(lock) {
             pending.add(frame)
             pending.size == 1

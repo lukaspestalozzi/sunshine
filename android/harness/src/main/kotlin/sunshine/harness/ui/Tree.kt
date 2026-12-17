@@ -1,5 +1,6 @@
 package sunshine.harness.ui
 
+import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.ui.geometry.Rect
@@ -10,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.isRoot
 import androidx.lifecycle.Lifecycle
+import sunshine.harness.device.Device
 import sunshine.harness.run.ScenarioRun
 
 /**
@@ -25,7 +27,14 @@ class Tree(private val run: ScenarioRun) {
      * first, dialogs later); those of the activity behind a window of the platform ([behind])
      * when Compose's test API finds none.
      */
-    fun roots(): List<SemanticsNode> = composeRoots().ifEmpty { behind() }
+    fun roots(): List<SemanticsNode> = if (onEmulatorsMainThread()) behind() else composeRoots().ifEmpty { behind() }
+
+    /**
+     * On the emulator's main thread (step 239's judgement right after a frame, [sunshine.harness.app.Frames])
+     * Compose's test API is not called, since it synchronises with the main thread: the roots come
+     * from the activity's views, as [behind] reads them. On the JVM the test itself runs on the main thread.
+     */
+    private fun onEmulatorsMainThread(): Boolean = run.device.kind == Device.Kind.EMULATOR && Looper.myLooper() == Looper.getMainLooper()
 
     /** True when the app's activity is on the screen behind a window of the platform, which takes the taps. */
     fun behindPlatform(): Boolean = composeRoots().isEmpty() && behind().isNotEmpty()
@@ -35,7 +44,8 @@ class Tree(private val run: ScenarioRun) {
     }
 
     /**
-     * The roots of the app's activity while a window of the platform in front pauses it (the
+     * The roots of the app's activity read from its views: on the emulator's main thread, and while
+     * a window of the platform in front pauses the activity (the
      * permission dialog for notifications at a download, Android 13 and later): the activity is
      * still on the screen under the dialog's scrim, and the platform goes on drawing it, but
      * Compose's test API reads only the roots of a resumed activity (emulator round 6, package

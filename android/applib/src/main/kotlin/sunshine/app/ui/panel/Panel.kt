@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -30,8 +31,11 @@ import sunshine.app.ui.look.Palette
  * scrolls; the badge and the headline; the time tape; a footer with the `Details` toggle and the
  * progress; and, when expanded, the details. It takes the width that the layout gives it (the
  * compact and the wide layouts, package 25) and as much height as its content needs, scrolling
- * below the row where the layout gives it less. Package 26 fills the badge, the headline, the strip
- * and the progress.
+ * below the row where the layout gives it less. The row always takes the height that its chips
+ * need, also where the layout gives the whole panel less (a window in split screen, whose narrow
+ * panel wraps the chips onto three rows): no chip is ever left out (INFO-3, VIEW-11), and the rest
+ * scrolls in what is left, which may be nothing (emulator round 9, `Now` left out by the row).
+ * Package 26 fills the badge, the headline, the strip and the progress.
  *
  * - **Following** (INFO-11): the chips, the tape and the details follow the selected time and the
  *   crosshair at once, every frame of a move; what waits for rest (the horizon, the periods, the
@@ -61,7 +65,7 @@ fun Panel(graph: AppGraph, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         FlowRow(
-            Modifier.fillMaxWidth(),
+            Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
