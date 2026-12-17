@@ -120,11 +120,41 @@ val robolectricJars =
     }
 val robolectricDirectory: String = layout.buildDirectory.dir("robolectric").get().asFile.absolutePath
 
+// --- No test reaches a server (QA-6): the network guard ----------------------------------------------
+//
+// testguard/ holds a Java agent that every test JVM starts with: it refuses a connection to any
+// host that is not loopback (sunshine.testguard.NetworkGuard). Plain Java, compiled and packed here.
+
+val testGuardClasses =
+    tasks.register<JavaCompile>("compileTestGuard") {
+        description = "Compiles the network guard of the test JVMs (testguard/)."
+        source = fileTree("testguard/src") { include("**/*.java") }
+        classpath = files()
+        destinationDirectory.set(layout.buildDirectory.dir("testguard/classes"))
+        sourceCompatibility = "17"
+        targetCompatibility = "17"
+        options.release.set(17)
+        options.encoding = "UTF-8"
+    }
+val testGuardJar =
+    tasks.register<org.gradle.jvm.tasks.Jar>("testGuardJar") {
+        description = "Packs the network guard as a Java agent."
+        from(testGuardClasses)
+        archiveFileName.set("testguard.jar")
+        destinationDirectory.set(layout.buildDirectory.dir("testguard"))
+        manifest { attributes("Premain-Class" to "sunshine.testguard.NetworkGuard") }
+    }
+val testGuardAgent: String = layout.buildDirectory.file("testguard/testguard.jar").get().asFile.absolutePath
+
 // --- Every test JVM of every module ----------------------------------------------------------------
 
 subprojects {
     tasks.withType<Test>().configureEach {
         dependsOn(robolectricJars)
+        // QA-6: the guard refuses every connection to a host that is not loopback (testguard/).
+        dependsOn(testGuardJar)
+        inputs.files(testGuardJar).withPropertyName("testGuard")
+        jvmArgs("-javaagent:$testGuardAgent")
         // A test's result never comes from Gradle's build cache (QA-3): a fresh checkout, as in
         // CI, runs every test. Within one worktree an unchanged test task stays up to date.
         outputs.cacheIf { false }

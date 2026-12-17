@@ -75,7 +75,17 @@ On a phone: install the APK with `adb install -r <apk>` or by opening the file o
 | Scenarios on the emulator | `node android/scripts/run.mjs emulator [--profile <p>] [--shard n/m] [--rule <ID>] [--name "<scenario>"] [--timing]` | The Android test report (QA-3); needs KVM. See [The emulator](#the-emulator) for every option. |
 | Every CI check | `./scripts/verify-local.sh` | With `BASE_REF=origin/<base>` also what CI runs for a pull request (GEN-9). `--quick`: the quick check (DX-3). |
 
-A unit test reads nothing from the network (QA-6): Robolectric runs offline from the jar that
+No unit test and no JVM scenario reaches a server (QA-6), and a check holds it: every test JVM
+of every module starts with the network guard (`testguard/`, a Java agent that `build.gradle.kts`
+builds and passes to each test task). The guard is the JVM's default proxy selector: before a
+name is looked up or a proxy chosen, it refuses a connection to any host that is not loopback with
+a `SecurityException` that names QA-6, the host and the address, and records the address in the
+system property `sunshine.testguard.refused`. It covers every connection through `java.net`
+(OkHttp, `HttpURLConnection`, `java.net.http`, a plain `Socket`), with or without a proxy in
+`JAVA_TOOL_OPTIONS`; it does not see a raw NIO `SocketChannel`, which no code here opens. The
+harness's servers listen on loopback and stay reachable. `NetworkGuardTest` in `core`, `harness`
+and `app` and `OkHttpEngineTest` show a refusal; `AppStartTest` starts the delivered app offline
+and fails on any request that the guard refused. Robolectric runs offline from the jar that
 Gradle's cache holds, copied to `android/build/robolectric/`. The quick check
 (`./scripts/verify-local.sh --quick`, about 1 min) runs the boundary check, ktlint and
 `node --test android/scripts/` with the shared checks; a build of both APKs after a change to one
@@ -285,6 +295,7 @@ median of 3 runs (BUDGET-2).
 | `applib/src/main/assets/licences.json` | The libraries of the APK and their licences, from Licensee's report. |
 | `applib/src/main/res/font/`, `applib/src/main/assets/notices/` | The bundled faces of LOOK-2 (Atkinson Hyperlegible Next, with the marks `′` and `″` of Noto Sans, and Mono) and the notices of the faces and of Material Symbols Rounded, with their sources and checksums (`fonts-and-icons.json`). |
 | `app/` | The delivered app: its manifest (identity, permissions, WorkManager's service, backup rules), resources and build file. Its test source sets hold the JVM's suites (`src/test`) and the emulator's runner (`src/androidTest`). |
+| `testguard/` | The network guard of every test JVM (QA-6): a Java agent, built by `build.gradle.kts`, that refuses a connection to any host that is not loopback. Test code: the APK holds none of it. |
 | `harness/` | The test harness (design D6). Test code: the APK holds none of it. |
 | `harness/src/main/kotlin/sunshine/harness/app/` | The simulated clock, the harness's application and platform, and the parts of the platform that the world drives: HTTP, connectivity, storage, the hook, WorkManager's executor. |
 | `harness/src/main/kotlin/sunshine/harness/run/` | The runner (design D6.2): the compiled scenarios (`Compiled.kt`), the parameter types of STEPS 3 (`Params.kt`), the step registry, a scenario's run with idle and S's advance (`ScenarioRun.kt`, `Idle.kt`, `Advance.kt`), the limits, the selection, the suites and the self-test's checks. |
