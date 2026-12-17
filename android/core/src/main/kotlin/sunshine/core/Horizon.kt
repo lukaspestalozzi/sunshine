@@ -664,17 +664,19 @@ class HorizonTrace(private val terrain: Terrain, val position: LatLon, options: 
                     steppedOver += last - k + 1
                     gapFrom = d[last]
                     if (last > k) {
+                        val before = segmentOf(b, j, last - 1)
                         d2 = d[last - 1]
-                        x2 = position(b, knotsX, at, j, last - 1)
-                        y2 = position(b, knotsY, at, j, last - 1)
+                        x2 = position(b, knotsX, at, before, last - 1)
+                        y2 = position(b, knotsY, at, before, last - 1)
                     } else {
                         d2 = d1
                         x2 = x1
                         y2 = y1
                     }
+                    val lastPart = segmentOf(b, j, last)
                     d1 = d[last]
-                    x1 = position(b, knotsX, at, j, last)
-                    y1 = position(b, knotsY, at, j, last)
+                    x1 = position(b, knotsX, at, lastPart, last)
+                    y1 = position(b, knotsY, at, lastPart, last)
                     k = last + 1
                 }
             }
@@ -705,28 +707,31 @@ class HorizonTrace(private val terrain: Terrain, val position: LatLon, options: 
 
     /**
      * The last sample from [from] on that reads only the tile of [tiles] (from [tilesOf], a tile
-     * without data) and at which a ray with the largest tangent [top] goes on, while the samples lie
-     * between knots [j] and [j] + 1 of [b] (its knots in this band's arrays from [at]); [from] − 1
-     * where sample [from] is not such a sample. Between two knots a sample's position is linear in
-     * its distance, so the samples within the tile are one run, found by halving; so is the run
-     * before the ray stops, as the stopping tangent falls with distance. Only where the height bound
-     * is above the eye, so that the bound's tangent falls with distance too, and every sample of the
-     * run widens the gap less than its first.
+     * without data) and at which a ray with the largest tangent [top] goes on, [from] lying in or
+     * after the part between knots [j] and [j] + 1 of [b] (its knots in this band's arrays from
+     * [at]); [from] − 1 where sample [from] is not such a sample. The run before the ray stops is
+     * found by halving, as the stopping tangent falls with distance. Between two knots a sample's
+     * position is linear in its distance, so the part of a run between two knots lies in the tile
+     * where its first and its last sample do; the run goes on part by part, across knots, and
+     * within the part where the ray leaves the tile its end is found by halving (round 6: a run
+     * that ended at each knot made a horizon with far tiles unavailable 1.57 times the complete
+     * one on the emulator). Only where the height bound is above the eye, so that the bound's
+     * tangent falls with distance too, and every sample of the run widens the gap less than its
+     * first.
      */
     private fun blankRunEnd(b: Band, at: Int, j: Int, from: Int, tiles: Long, top: Double): Int {
         if (tiles == NO_TILES || tiles and 3L != 0L || heightBoundM < eyeM) return from - 1
-        var end = if (j + 1 < b.knots.size - 1) b.knots[j + 1] - 1 else b.d.size - 1
-        if (from > end) return from - 1
+        var limit = b.d.size - 1
         if (stopEarly) {
             if (top >= b.stopT[from]) return from - 1
-            if (top >= b.stopT[end]) {
+            if (top >= b.stopT[limit]) {
                 var lo = from
-                var hi = end
+                var hi = limit
                 while (hi - lo > 1) {
                     val mid = (lo + hi) ushr 1
                     if (top >= b.stopT[mid]) hi = mid else lo = mid
                 }
-                end = lo
+                limit = lo
             }
         }
         // The samples whose four pixels all lie in the tile: its columns and rows but the last.
@@ -734,20 +739,40 @@ class HorizonTrace(private val terrain: Terrain, val position: LatLon, options: 
         val upper = (((tiles ushr 2) and 0x3FFFFFFF).toInt() shl tileShift).toDouble()
         val right = left + (tileSizePx - 1)
         val lower = upper + (tileSizePx - 1)
-        val inside = { k: Int ->
-            val x = position(b, knotsX, at, j, k)
-            val y = position(b, knotsY, at, j, k)
-            x >= left && x < right && y >= upper && y < lower
+        var part = segmentOf(b, j, from)
+        var first = from
+        if (!inTile(b, at, part, first, left, upper, right, lower)) return from - 1
+        while (true) {
+            val partEnd = min(limit, if (part + 1 < b.knots.size - 1) b.knots[part + 1] - 1 else b.d.size - 1)
+            if (inTile(b, at, part, partEnd, left, upper, right, lower)) {
+                if (partEnd >= limit) return partEnd
+                part++
+                first = partEnd + 1
+                if (!inTile(b, at, part, first, left, upper, right, lower)) return partEnd
+                continue
+            }
+            var lo = first
+            var hi = partEnd
+            while (hi - lo > 1) {
+                val mid = (lo + hi) ushr 1
+                if (inTile(b, at, part, mid, left, upper, right, lower)) lo = mid else hi = mid
+            }
+            return lo
         }
-        if (!inside(from)) return from - 1
-        if (inside(end)) return end
-        var lo = from
-        var hi = end
-        while (hi - lo > 1) {
-            val mid = (lo + hi) ushr 1
-            if (inside(mid)) lo = mid else hi = mid
-        }
-        return lo
+    }
+
+    /** The part of [b] between two knots that sample [k] lies in, from part [j] on. */
+    private fun segmentOf(b: Band, j: Int, k: Int): Int {
+        var s = j
+        while (s + 1 < b.knots.size - 1 && k >= b.knots[s + 1]) s++
+        return s
+    }
+
+    /** Whether sample [k], in the part [j] of [b], reads only pixels within the given columns and rows. */
+    private fun inTile(b: Band, at: Int, j: Int, k: Int, left: Double, upper: Double, right: Double, lower: Double): Boolean {
+        val x = position(b, knotsX, at, j, k)
+        val y = position(b, knotsY, at, j, k)
+        return x >= left && x < right && y >= upper && y < lower
     }
 
     /**

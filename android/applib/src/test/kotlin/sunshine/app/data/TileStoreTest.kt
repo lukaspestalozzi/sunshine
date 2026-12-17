@@ -168,6 +168,18 @@ class TileStoreTest {
     }
 
     @Test
+    fun putsCountTheTilesKeptOfEachKind() {
+        val store = start()
+        assertEquals(0L, store.puts(TileKind.ELEVATION))
+        store.write(TileKind.ELEVATION, elevation, answer(body = bytes(10)), clock.now)
+        store.write(TileKind.ELEVATION, elevation, answer(404), clock.now)
+        assertFalse(store.write(TileKind.ELEVATION, elevation, answer(500), clock.now))
+        store.write(TileKind.MAP, map, answer(body = bytes(3)), clock.now)
+        assertEquals(2L, store.puts(TileKind.ELEVATION))
+        assertEquals(1L, store.puts(TileKind.MAP))
+    }
+
+    @Test
     fun a404IsKeptAsNotPublishedWithoutAFile() {
         val store = start()
         store.write(TileKind.ELEVATION, elevation, answer(body = bytes(10)), clock.now - 1000)

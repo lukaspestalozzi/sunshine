@@ -274,6 +274,27 @@ class ElevationStoreTest {
     }
 
     @Test
+    fun aFailedTileWithNoneKeptIsUnavailableWithoutALookIntoStorageUntilATileIsKept() {
+        val loading = load(a)
+        sent(a).answer(500)
+        assertSame(TileAnswer.Unavailable, loading.end()[a])
+        // The first load after the failure finds that storage keeps none; the next ones answer from memory, with nothing queued.
+        assertSame(TileAnswer.Unavailable, load(a).end()[a])
+        val loader = store.loader()
+        val fromMemory = load(a, loader = loader)
+        val deadline = System.nanoTime() + 5_000_000_000L
+        while (!fromMemory.done && System.nanoTime() < deadline) Thread.sleep(1)
+        assertTrue("answered without a task", fromMemory.done)
+        assertEquals(0, tasks.queued)
+        assertSame(TileAnswer.Unavailable, fromMemory.end()[a])
+        assertEquals(mapOf(a to TileSource.UNAVAILABLE), loader.sources())
+        // A tile kept since (a region's download writes storage itself) is found: after a failure, whatever its age (NETW-6).
+        keep(a, demBody(40), clock.now - 30 * DAY)
+        assertEquals(40.0, height(load(a).end()[a]), 0.0)
+        assertEquals(1, requests(a).size)
+    }
+
+    @Test
     fun everyErrorStatusAFailureAndABodyThatDoesNotDecodeAreFailures() {
         val keys = listOf(a, b, c, d)
         val loading = Loading(store, keys)

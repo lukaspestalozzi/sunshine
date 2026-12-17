@@ -31,11 +31,15 @@ import sunshine.harness.steps.PositionsPlatform
  *   platform has it) `fused` are replaced by test providers (the app op `android:mock_location`
  *   for the app, `LocationManager.addTestProvider`), so that the emulator's own satellite position
  *   reaches nothing: no position until a step gives one (STEPS.md 4.1). A position (step 27) is
- *   set on each of them with S as its time; the platform delivers it to the app's requests as its
- *   own (and withholds it within a request's shortest interval, POS-5); the step waits until the
- *   platform has delivered it. The platform takes no test position without an accuracy. The last
- *   known position (step 28) is set the same way, that long before S. The scenario's end removes
- *   the test providers and sets the app op back.
+ *   set on each of them with S as its time and an elapsed time that moves with S ([elapsedNs], as
+ *   the JVM's model has it: round 6), since the platform withholds a position within a request's
+ *   shortest interval by the positions' elapsed times (POS-5), and S passes far faster than real
+ *   time in a step. The platform delivers it to the app's requests as its own; the step waits
+ *   until the platform has delivered it, and, while the app's request runs, until the app has
+ *   taken it or [TAKE_MS] have passed (the platform's delivery to the app is a call of its own,
+ *   which may come after the harness's: round 6). The platform takes no test position without
+ *   an accuracy. The last known position (step 28) is set the same way, that long before S. The
+ *   scenario's end removes the test providers and sets the app op back.
  * - **The switch** (step 25): `cmd location set-location-enabled` (Android 11 and newer),
  *   `settings put secure location_mode` (Android 10).
  * - **The access** (step 26): granted by the shell (`UiAutomation.grantRuntimePermission`); a
@@ -58,12 +62,16 @@ class EmuPositions(private val device: EmuDevice) :
     private val testProviders = ArrayList<String>()
     private var mockOp = false
 
+    /** S in ms and the platform's elapsed time in ns at the scenario's first position: the origin of [elapsedNs]. */
+    private var origin: Pair<Long, Long>? = null
+
     override val dialog: Device.PermissionDialog = EmuDialog(device, DialogKind.LOCATION)
 
     override val notificationDialog: Device.PermissionDialog = EmuDialog(device, DialogKind.NOTIFICATIONS)
 
     /** The scenario begins: the test providers replace the platform's own. */
     fun start() {
+        origin = null
         try {
             device.shell.run("appops", "set", app.packageName, "android:mock_location", "allow")
             mockOp = true
@@ -91,6 +99,7 @@ class EmuPositions(private val device: EmuDevice) :
             }
         }
         testProviders.clear()
+        origin = null
         if (mockOp) {
             mockOp = false
             device.shell.run("appops", "set", app.packageName, "android:mock_location", "default")
@@ -116,28 +125,42 @@ class EmuPositions(private val device: EmuDevice) :
      * switch goes off or the app starts with it off, over the app (round 4, group K). It is no
      * part of the platform that the steps describe (STEPS.md 4.1: nothing covers the app), so
      * it is closed with the back key, as a user would, and the app's activity is in front again.
-     * Waits [WARNING_MS] for it while location is off; nothing when it does not come.
+     * Waits [WARNING_MS] for it while location is off; nothing when it does not come. Once the
+     * platform has started it, its window may take seconds more to take the focus (round 6: shown
+     * 2.2 s after its start, after the first wait had ended): the wait goes on up to [WARNING_SHOWN_MS],
+     * and the back key is pressed only while the warning's window has the focus, never the app's.
      */
     fun closeLocationWarning() {
         if (manager.isLocationEnabled) return
         val automation = device.instrumentation.uiAutomation
-        val until = System.nanoTime() + WARNING_MS * 1_000_000
+        var until = System.nanoTime() + WARNING_MS * 1_000_000
+        var started = false
+        var polls = 0
         while (System.nanoTime() - until < 0) {
             val top = try {
                 automation.rootInActiveWindow?.packageName?.toString()
             } catch (e: RuntimeException) {
                 null
             }
-            if (top == GMS && device.shell.run("dumpsys", "activity", "activities").out.contains(WARNING)) {
-                automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
-                device.watch("the close of the warning that location is off") {
-                    while (!device.process.inFront) Thread.sleep(POLL_MS)
-                    device.main.drain()
+            val look = top == GMS || (!started && polls % WARNING_DUMP_EVERY == 0)
+            if (look && device.shell.run("dumpsys", "activity", "activities").out.contains(WARNING)) {
+                if (top == GMS) {
+                    automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+                    device.watch("the close of the warning that location is off") {
+                        while (!device.process.inFront) Thread.sleep(POLL_MS)
+                        device.main.drain()
+                    }
+                    return
                 }
-                return
+                if (!started) {
+                    started = true
+                    until = System.nanoTime() + WARNING_SHOWN_MS * 1_000_000
+                }
             }
+            polls++
             Thread.sleep(WARNING_POLL_MS)
         }
+        if (started) Log.w(TAG, "the warning that location is off was started but its window never had the focus")
     }
 
     override fun give(position: Position, accuracyM: Double?) {
@@ -152,18 +175,38 @@ class EmuPositions(private val device: EmuDevice) :
             )
         }
         val nowMs = device.world?.clock?.s?.nowMs() ?: System.currentTimeMillis()
+        val hook = device.world?.hook
+        val takenBefore = hook?.positions?.size ?: 0
+        // The app's request runs: the platform delivers to it as to the harness's listener.
+        val appListens = hook?.positionRequests?.lastOrNull()?.request != null
         val heard = listen(position)
+        val elapsed = elapsedNs(nowMs)
         for (name in testProviders) {
-            manager.setTestProviderLocation(
-                name,
-                location(name, position, accuracyM, nowMs, SystemClock.elapsedRealtimeNanos())
-            )
+            manager.setTestProviderLocation(name, location(name, position, accuracyM, nowMs, elapsed))
         }
         if (heard != null) {
             heard.first.await(DELIVERY_MS, TimeUnit.MILLISECONDS)
             device.main.run { manager.removeUpdates(heard.second) }
         }
         device.main.drain()
+        if (heard != null && appListens) {
+            // The platform may withhold it from the app (POS-5), and the app may drop it: then only the wait ends.
+            val until = System.nanoTime() + TAKE_MS * 1_000_000
+            while (hook.positions.size == takenBefore && System.nanoTime() - until < 0) {
+                Thread.sleep(POLL_MS)
+                device.main.drain()
+            }
+        }
+    }
+
+    /**
+     * The elapsed time in ns that the platform reads for a position at [sMs] of S: the real
+     * elapsed time at the scenario's first position, moved on by S since then (never before the
+     * device's boot). So the platform's shortest interval of a request is measured in S (POS-5).
+     */
+    private fun elapsedNs(sMs: Long): Long {
+        val o = origin ?: (sMs to SystemClock.elapsedRealtimeNanos()).also { origin = it }
+        return (o.second + (sMs - o.first) * 1_000_000).coerceAtLeast(1)
     }
 
     override fun lastKnown(position: Position, ageMs: Long) {
@@ -173,7 +216,7 @@ class EmuPositions(private val device: EmuDevice) :
             )
         }
         val nowMs = device.world?.clock?.s?.nowMs() ?: System.currentTimeMillis()
-        val elapsed = (SystemClock.elapsedRealtimeNanos() - ageMs * 1_000_000).coerceAtLeast(1)
+        val elapsed = (elapsedNs(nowMs) - ageMs * 1_000_000).coerceAtLeast(1)
         for (name in testProviders) {
             manager.setTestProviderLocation(
                 name,
@@ -353,11 +396,18 @@ class EmuPositions(private val device: EmuDevice) :
         private const val POLL_MS = 20L
 
         /** How long [closeLocationWarning] waits for the warning of Google Play services, and how often it looks. */
-        private const val WARNING_MS = 1_500L
+        private const val WARNING_MS = 2_500L
         private const val WARNING_POLL_MS = 100L
+
+        /** How long the started warning may take to show, and how often (in polls) the activities are read until it starts. */
+        private const val WARNING_SHOWN_MS = 8_000L
+        private const val WARNING_DUMP_EVERY = 4
         private const val GMS = "com.google.android.gms"
         private const val WARNING = "LocationOffWarningActivity"
         private const val DELIVERY_MS = 5_000L
+
+        /** How long a position waits for the app to take it, while the app's request runs. */
+        private const val TAKE_MS = 1_000L
         private const val DEFAULT_ACCURACY_M = 10.0
         private const val FUSED = "fused"
         private val PROVIDERS = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, FUSED)
