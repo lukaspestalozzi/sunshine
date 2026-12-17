@@ -66,10 +66,11 @@ A new context resumes from this file (GEN-13). The orchestrator updates it with 
 - Review fixes merged (rfix: network guard for test JVMs, close race, last view out of backups, step 157 tolerance, location reset, UA version) and package 40 round 6 (step 92 rotation and year scroll, self-test 205 reset race, start check of the delivered APK); local checks pass
 - Round 13 read (1194/1200); stub stages for the last view fixed; package 40 round 7 merged (horizon tiles handed on before they are written, a padded PNG decoded from its image chunks, step 92 in landscape, a quiet device before each part's first scenario); local checks pass
 - Round 14 (3533052, stability run 1): only the reported limits red. Its second run found AS (a keeping task the shut pools refused at a unit test's end); fixed in 02dd0dc with a test.
+- Three CI runs on 9d46c64 (run 50068221377 attempts 1-3): the same 4 scenarios each time (W, step 26 x2, step 203), cases 96, timing 25, JVM 959/960; one problem a run that comes and goes (AT slow runner, AR harness proof, AN southern limit + AU step 253), all reported. Fresh-clone BASE_REF verify on 9d46c64: 32/34, red only on W. Report complete; 8.1 and 8.2 ticked, 7.1 open for W.
 
 ## In progress
 
-- Three CI runs on the final code commit (round 15 and two reruns); fresh-clone BASE_REF verify; then the report, ticks 7.1/8.1/8.2 and PR ready.
+- Pull request 46 ready for review; the product owner decides W and the harness's wait (AR).
 
 ## Next
 
