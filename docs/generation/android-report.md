@@ -156,7 +156,10 @@ code is the truth):
 - Network (17): a request while offline fails at once without being sent; a 429 is passed back,
   not sent again; a 304 counts as a tile from storage in the debug box.
 - A stored view beyond the latitude limit is clamped (EARTH-2), as on the website (21).
-- The emulator's own (32, 40): step 213 refuses the foreground job by `appops`; step 259 fails
+- The emulator's own (32, 40): step 213 refuses the foreground job by failing the app's
+  `startForegroundService` as Android 12 and newer fail it in the background (risk R6's fall-back,
+  the default since package 40's fifth round; the app op `START_FOREGROUND ignore` was no failed
+  start, rounds file group AJ); step 259 fails
   when no file holds the data; step 212 asks `pm path` as the shell; step 244 checks the ongoing
   flag; split screen through the shell's `WMShell splitscreen`; the timing scenarios wait up to
   15 s for an idle device before they measure, and never fail on that wait.
@@ -211,10 +214,16 @@ sees the switch), 33 (no focus ring: no keyboard focus) and 36 (the platform's t
   203 ×2 and 235), step 209 (an update with a higher version code), and a real process end and
   device restart, which steps 54, 58 to 61, 219 and 254 model inside the process (D9 gap 1). Each
   is a check for you on a device (section 8).
-- **What no test shows:** the delivered app starting with its real platform on a device (every
-  emulator scenario runs the APK under the harness's application; the real platform's start is
-  shown only on the JVM, by `AppStartTest`); real positions from GPS and the fused provider; a real
-  compass; a real restart after which the platform resumes the download; installing from a store,
+- **What no test shows:** the delivered app with its real platform doing more than starting (every
+  emulator scenario runs the APK under the harness's application; since the review, the job
+  `Android: cases on the emulator` ends by installing the delivered APK, turning the emulator's
+  network off and starting it by its launcher intent: `android/scripts/app-start.mjs` checks that
+  the process lives, no crash or ANR is logged and the map screen is shown; on the JVM,
+  `AppStartTest` starts it offline); validated internet from the platform (the scenarios use the
+  harness's connectivity, D9 gap 2); WorkManager with its real constraints, delays and resumption
+  (the emulator drives it in test mode); the platform's own refusal of a foreground job (step 213
+  injects it); `OkHttpEngine` against a real server; real positions from GPS and the fused provider;
+  a real compass; a real restart after which the platform resumes the download; installing from a store,
   signing and updating over an earlier install; the live servers (QA-6 keeps them out of tests);
   Android 11 and 14 to 36 (the profiles are 10, 12, 13 and 37); devices of other sizes than the
   default profile's (D9 gap 9); the 6 hours a day that Android gives a data-sync foreground job
@@ -247,15 +256,34 @@ The emulator's run is the report; a model counts only as far as it is right (ris
 
 **The fresh review's findings and their state** (task 8.2)
 
-**[Lead: the table of the review's findings, each fixed (commit) or reported.]**
+A reviewer with a fresh context (Fable, 22 min, 17 December 07:25 to 07:47 UTC) checked `7e304d3`
+against the spec: the code, the harness, the case runner, the report checks, CI round 10's
+artifacts, and its own runs (`unit` three times, `cases`, the ref-60 headline, the capabilities
+my-location, privacy, platform-android and data-sources, the APK with `aapt2` and `apksigner`, the
+trust check), with a logging proxy in front of the test JVMs. It found nothing against the case
+runner and its tolerances, the scenario runner (no retry; the first failure ends a scenario), the
+report writer and checks, the CI wiring, the permissions, the APK's identity and version, the
+backup rules of tiles, places and regions, or the dependencies. The `ref-60` headline is the app's
+own code (decoder, engine, Compose UI), not the case runner's.
+
+| Id | Kind | Finding | State |
+| --- | --- | --- | --- |
+| A-R1 | QA-6 | `AppStartTest` started the real platform online and sent 16 requests to OpenTopoMap and 4 to Mapterhorn on every unit run; `android/README.md` said no unit test reads the network. | Fixed in `f51a819`: the test starts offline and fails on any request the guard refused; a Java agent (`android/testguard/`) in every test JVM of every module refuses any host that is not loopback, before the name lookup; `NetworkGuardTest` in core, harness and app shows the refusal. Raw NIO channels are not covered (none in the code; the README says so). |
+| A-R2 | stability | `ElevationStoreTest.closeReleases…` failed 1 of 2 runs: `close()` set its flag outside the lock, so a waiting calculation could get a missing tile as null. | Fixed in `ec2b7c5` (the app's code: close and the answers to the open tiles in one locked step); the new test failed before and passed 1000 rounds. |
+| A-R3 | privacy | The last view, which can be the user's position, was stored with the settings, which backups and device transfers copy (PRIN-5, PRIVACY-2 against PRIVACY-3). | Fixed in `73bcba7`: the last view, the details state and the hint state are in `local.xml`, which no backup rule includes; decision A21 records the reading. |
+| A-R4 | harness | Step 157's default tolerance was half a pixel where that is wider than STEPS 3.8's 0.0001°. | Fixed in `44a6443`: 0.0001° at every zoom; a self-test scenario at zoom 9 fails with the old step; the 15 JVM scenarios with step 157 pass before and after. |
+| A-R5 | risk, documents | The delivered app with its real platform ran on no device; the report did not name connectivity, WorkManager in test mode or the injected refusal. | Partly fixed in `050721b`: CI starts the delivered APK offline on the emulator (`app-start.mjs`). The rest is listed above under "What no test shows" and is for you on a phone (section 8). |
+| A-R6 | documents | This report said step 213 refuses by `appops`. | Fixed in this report (section 4.4). |
+| A-R7 | classification | W is a gap between the scenario and the platform; steps 26 and 203 are harness limits; none is a conflict with the spec, so GEN-15's first point is not met by 4 scenarios. | Taken: section 1 says so in these words. |
+| A-R8 | behaviour | `LocationState` drops a position less than 1000 ms after the last. | Kept: POS-5 asks for positions "at most once per second"; a shorter margin would break it. |
+| A-R9 | minor | The User-Agent's version was a literal; overview row A6 did not match the code; step 205 reads an app constant. | Fixed in `36aacf9` (the version from `:app`'s build; A6 corrected). Step 205 reads the platform's own location requests (Robolectric on the JVM, `dumpsys location` on the emulator), as STEPS row 205 says: no change. |
+| A-R10 | behaviour | After Back and a launch in the same process the location button kept WAITING, the old dot and a notice (STATE-3). | Fixed in `968765e`: `LocationState.launch()`, called with the camera's; a unit test. |
 
 **Tests the run thinks weak or wrong** (none is wrong against the spec; all stay as written)
 
-- `android/app/src/test/kotlin/sunshine/jvm/AppStartTest.kt` starts the delivered app with its real
-  platform under Robolectric. Once (package 29's run) its corner pixel held a map tile's colour
-  instead of Fog, which suggests that a real tile request was answered; it was not seen again and
-  not diagnosed. If a unit test can reach a live server, that breaks QA-6: the review should check
-  whether Robolectric's network lets the real HTTP engine send.
+- `AppStartTest` sent real tile requests (review A-R1, fixed): it now starts offline, and every
+  test JVM refuses any host that is not loopback (`android/testguard/`), so QA-6 is held by a check.
+  Its corner pixel with a map tile's colour in package 29's run was such a live answer.
 - W's scenario (section 4.1) expects an exactness that Android does not give.
 - The self-test's documented fall-backs (step 27 without an accuracy, 203, 209) prove less on the
   emulator than on the JVM; they are listed with the self-test's results in section 7.
