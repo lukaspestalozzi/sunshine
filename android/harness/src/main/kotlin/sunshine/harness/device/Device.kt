@@ -198,6 +198,15 @@ interface Device {
         /** What the screen shows now: every window of the app, dialogs included, at its place. */
         fun shot(): Bitmap
 
+        /**
+         * Step 239's shot (design D6.2), taken on the main thread right after a frame of the map:
+         * the frame just drawn, before the main thread draws the next one, the size of the screen
+         * in px. The JVM composes it as [shot] does; the emulator copies the app's window
+         * (`PixelCopy`), since the platform's screenshot of the display waits for a still screen
+         * and cannot be taken on the main thread (package 40, round 4).
+         */
+        fun frameShot(): Bitmap = shot()
+
         /** The screen's size in px. */
         val widthPx: Int
         val heightPx: Int

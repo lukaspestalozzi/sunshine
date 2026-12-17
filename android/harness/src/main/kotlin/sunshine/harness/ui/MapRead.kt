@@ -70,11 +70,11 @@ class MapRead(private val run: ScenarioRun) {
         return run.appCode { run.device.main.run { process.app.graph.settings.values.value.overlayOpacityPercent } }
     }
 
-    /** The map's counted pixels now, from a new shot (see the class's comment). */
-    fun counted(): Counted {
+    /** The map's counted pixels now, from a new shot, or from [given] (see the class's comment). */
+    fun counted(given: Bitmap? = null): Counted {
         val map = gestures.mapNode()
         val screen = run.device.screen
-        val shot = screen.shot()
+        val shot = given ?: screen.shot()
         val insets = screen.insets
         val screenBox = Rect(
             insets.left.toFloat(),
@@ -114,10 +114,13 @@ class MapRead(private val run: ScenarioRun) {
         return shapes
     }
 
-    /** Step 239's judgement of the frame on the screen now: its counted pixels, and the first one of no class. */
+    /**
+     * Step 239's judgement of the frame just drawn ([sunshine.harness.device.Device.Screen.frameShot], on the main
+     * thread): its counted pixels, and the first one of no class.
+     */
     fun judgeFrame(): FrameJudgement {
         val palette = Palette(opacityPercent())
-        val counted = counted()
+        val counted = counted(run.device.screen.frameShot())
         var n = 0
         var failure: String? = null
         counted.forEach { x, y, c ->
