@@ -132,6 +132,9 @@ class EmuPositions(private val device: EmuDevice) :
      * platform has started it, its window may take seconds more to take the focus (round 6: shown
      * 2.2 s after its start, after the first wait had ended): the wait goes on up to [WARNING_SHOWN_MS],
      * and the back key is pressed only while the warning's window has the focus, never the app's.
+     * The read of the active window waits for the app's main thread, which may be busy for seconds
+     * at a start (review 6: 3.2 s for its first frame, while the warning started): the wait ends only
+     * after a look at the platform's activities taken once its time is up.
      */
     fun closeLocationWarning() {
         if (manager.isLocationEnabled) return
@@ -139,13 +142,15 @@ class EmuPositions(private val device: EmuDevice) :
         var until = System.nanoTime() + WARNING_MS * 1_000_000
         var started = false
         var polls = 0
-        while (System.nanoTime() - until < 0) {
+        while (true) {
+            val last = System.nanoTime() - until >= 0
             val top = try {
                 automation.rootInActiveWindow?.packageName?.toString()
             } catch (e: RuntimeException) {
                 null
             }
-            val look = top == GMS || (!started && polls % WARNING_DUMP_EVERY == 0)
+            val look = top == GMS || (!started && (last || polls % WARNING_DUMP_EVERY == 0))
+            var extended = false
             if (look && device.shell.run("dumpsys", "activity", "activities").out.contains(WARNING)) {
                 if (top == GMS) {
                     automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
@@ -157,9 +162,11 @@ class EmuPositions(private val device: EmuDevice) :
                 }
                 if (!started) {
                     started = true
+                    extended = true
                     until = System.nanoTime() + WARNING_SHOWN_MS * 1_000_000
                 }
             }
+            if (last && !extended) break
             polls++
             Thread.sleep(WARNING_POLL_MS)
         }
