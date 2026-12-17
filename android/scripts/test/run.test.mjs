@@ -29,8 +29,11 @@ import {
   setMark,
   suiteFile,
   suiteGradleArgs,
+  UNIT_MODULES,
   UNIT_TASKS,
   UsageError,
+  unitGradleArgs,
+  unitModules,
   unitResults,
 } from '../run.mjs';
 
@@ -77,6 +80,7 @@ function run(args) {
 describe('the commands and their options', () => {
   it('reads every command of D2 with its options', () => {
     assert.deepEqual(parseArgs(['unit']), { command: 'unit', options: {} });
+    assert.deepEqual(parseArgs(['unit', '--modules', 'core,applib-other']), { command: 'unit', options: { modules: 'core,applib-other' } });
     assert.deepEqual(parseArgs(['style', '--fix']), { command: 'style', options: { fix: true } });
     assert.deepEqual(parseArgs(['cases', '--case', 'ref-25', '--failed']), { command: 'cases', options: { case: 'ref-25', failed: true } });
     assert.deepEqual(parseArgs(['selftest', '--complete', '--feature=base']), { command: 'selftest', options: { complete: true, feature: 'base' } });
@@ -101,6 +105,12 @@ describe('the commands and their options', () => {
       ['scenarios', '--failed=yes'],
       ['cases', '--case', 'a', '--case', 'b'],
       ['timing', '--name', 'x'],
+      ['unit', '--modules', 'gui'],
+      ['unit', '--modules', 'applib'],
+      ['unit', '--modules', 'core,core'],
+      ['unit', '--modules', 'core,'],
+      ['unit', '--modules'],
+      ['style', '--modules', 'core'],
     ]) {
       assert.throws(() => parseArgs(argv), UsageError, argv.join(' '));
     }
@@ -237,6 +247,49 @@ describe('the summary of the unit tests', () => {
     writeFileSync(path.join(dir, 'TEST-a.xml'), '<?xml version="1.0"?>\n<testsuite name="a" tests="5" skipped="0" failures="1" errors="1" timestamp="x">\n</testsuite>\n');
     writeFileSync(path.join(dir, 'TEST-b.xml'), '<testsuite name="b" tests="3" skipped="1" failures="0" errors="0">\n</testsuite>\n');
     assert.deepEqual(unitResults(android), { modules: [{ module: 'applib', tests: 8, failed: 2, skipped: 1 }] });
+    assert.deepEqual(unitResults(android, ['core', 'harness']), { modules: [] });
+  });
+});
+
+describe('the unit tests by module (design D7)', () => {
+  const ALL = ['core', 'applib-ui', 'applib-other', 'harness', 'app', 'scripts'];
+
+  it('runs every module and the scripts without --modules, and the ones named in their order with it', () => {
+    assert.deepEqual(Object.keys(UNIT_MODULES), ALL);
+    assert.deepEqual(unitModules(undefined), ALL);
+    assert.deepEqual(unitModules('scripts,app,harness'), ['harness', 'app', 'scripts']);
+    assert.deepEqual(unitModules('applib-other,core'), ['core', 'applib-other']);
+    assert.deepEqual(UNIT_TASKS, [':core:test', ':applib:testReleaseUnitTest', ':harness:testReleaseUnitTest', ':app:testReleaseUnitTest']);
+    assert.equal(UNIT_MODULES.scripts, null);
+  });
+
+  it("runs applib's task once, and one of its parts alone with the property sunshine.unitPart", () => {
+    assert.deepEqual(unitGradleArgs(unitModules(undefined)), UNIT_TASKS);
+    assert.deepEqual(unitGradleArgs(['applib-ui']), [':applib:testReleaseUnitTest', '-Psunshine.unitPart=ui']);
+    assert.deepEqual(unitGradleArgs(['core', 'applib-other', 'scripts']), [':core:test', ':applib:testReleaseUnitTest', '-Psunshine.unitPart=other']);
+    assert.deepEqual(unitGradleArgs(['applib-ui', 'applib-other']), [':applib:testReleaseUnitTest']);
+    assert.deepEqual(unitGradleArgs(['harness', 'app']), [':harness:testReleaseUnitTest', ':app:testReleaseUnitTest']);
+    assert.deepEqual(unitGradleArgs(['scripts']), []);
+  });
+
+  it("splits applib's tests by one pattern, so that its two parts together are all of them", () => {
+    const root = path.resolve(path.dirname(SCRIPT), '../..');
+    const gradle = readFileSync(path.join(root, 'android/applib/build.gradle.kts'), 'utf8');
+    const include = gradle.match(/^ *"ui" -> filter \{ includeTestsMatching\("([^"]+)"\) \}$/m);
+    const exclude = gradle.match(/^ *"other" -> filter \{ excludeTestsMatching\("([^"]+)"\) \}$/m);
+    assert.ok(include && exclude, "applib's two parts in applib/build.gradle.kts");
+    assert.equal(include[1], 'sunshine.app.ui.*');
+    assert.equal(exclude[1], include[1]);
+  });
+
+  it("runs every module once in CI's jobs and in the local check, in the same order", () => {
+    const root = path.resolve(path.dirname(SCRIPT), '../..');
+    const lists = (file, line) => [...readFileSync(path.join(root, file), 'utf8').matchAll(line)].map((m) => m[1]);
+    const ci = lists('.github/workflows/ci.yml', /^ +run: node android\/scripts\/run\.mjs unit --modules ([a-z,-]+)$/gm);
+    assert.ok(ci.length >= 2, 'the CI jobs of the unit tests');
+    const named = ci.flatMap((list) => unitModules(list));
+    assert.deepEqual([...named].sort(), [...ALL].sort(), 'each module in exactly one job');
+    assert.deepEqual(lists('scripts/verify-local.sh', /^ +"node android\/scripts\/run\.mjs unit --modules ([a-z,-]+)"$/gm), ci);
   });
 });
 

@@ -6,8 +6,10 @@
 //                                                        installed when it is missing, the wrapper
 //                                                        and every dependency fetched
 //   node android/scripts/run.mjs style [--fix]           the boundary check, then ktlint
-//   node android/scripts/run.mjs unit                    every module's unit tests, then
-//                                                        node --test android/scripts/
+//   node android/scripts/run.mjs unit [--modules <m,…>]  every module's unit tests, then
+//                                                        node --test android/scripts/ (`scripts`);
+//                                                        --modules names some of them (CI's three
+//                                                        jobs, design D7)
 //   node android/scripts/run.mjs build                   both APKs, Android Lint, Licensee and the
 //                                                        notices, then the APK's checks (apk.mjs)
 //   node android/scripts/run.mjs apks                    both APKs and the APK's checks: the part of
@@ -60,7 +62,7 @@ export const SUITES = {
 const OPTIONS = {
   setup: {},
   style: { fix: false },
-  unit: {},
+  unit: { modules: true },
   build: {},
   apks: {},
   lint: {},
@@ -74,7 +76,22 @@ const OPTIONS = {
   locks: {},
 };
 
-export const UNIT_TASKS = [':core:test', ':applib:testReleaseUnitTest', ':harness:testReleaseUnitTest', ':app:testReleaseUnitTest'];
+/**
+ * What `unit` runs, by the names of `--modules`: each module's unit tests, and `scripts`, the tests
+ * of android/scripts/ (node --test). applib's tests are two parts: `applib-ui` those of the package
+ * sunshine.app.ui and its packages, `applib-other` all others; one part alone runs its task with the
+ * Gradle property `sunshine.unitPart` (applib/build.gradle.kts). CI runs them in three jobs (design
+ * D7); `unit` alone runs all.
+ */
+export const UNIT_MODULES = {
+  core: { task: ':core:test', dir: 'core' },
+  'applib-ui': { task: ':applib:testReleaseUnitTest', dir: 'applib', part: 'ui' },
+  'applib-other': { task: ':applib:testReleaseUnitTest', dir: 'applib', part: 'other' },
+  harness: { task: ':harness:testReleaseUnitTest', dir: 'harness' },
+  app: { task: ':app:testReleaseUnitTest', dir: 'app' },
+  scripts: null,
+};
+export const UNIT_TASKS = [...new Set(Object.values(UNIT_MODULES).flatMap((m) => (m === null ? [] : [m.task])))];
 /** `build` is `apks` and `lint` in one Gradle run; CI runs them in two jobs (design D7). */
 export const APK_TASKS = [':app:assembleRelease', ':app:assembleReleaseAndroidTest'];
 export const LINT_TASKS = [':app:lintRelease', ':app:checkLicences'];
@@ -96,7 +113,9 @@ const USAGE = `usage: node android/scripts/run.mjs <command> [options]
 commands:
   setup                                   check JDK ${JDK} and the SDK, fetch what the build needs
   style [--fix]                           the boundary check and ktlint (--fix formats)
-  unit                                    the unit tests of every module and of android/scripts/
+  unit [--modules <m,…>]                  the unit tests of every module and of android/scripts/;
+                                          --modules names some of core, applib-ui, applib-other,
+                                          harness, app, scripts
   build                                   the APKs, Android Lint, Licensee and the APK's checks
   apks                                    the APKs and the APK's checks (CI: android-build)
   lint                                    Android Lint, Licensee and the notices (CI: android-lint)
@@ -136,7 +155,31 @@ export function parseArgs(argv) {
     if (!s || Number(s[1]) < 1 || Number(s[1]) > Number(s[2])) throw new UsageError(`--shard is n/m with 1 <= n <= m, found "${options.shard}"`);
   }
   if (options.forks !== undefined && !/^[1-9]\d*$/.test(options.forks)) throw new UsageError(`--forks is a whole number of 1 or more, found "${options.forks}"`);
+  if (options.modules !== undefined) unitModules(options.modules);
   return { command, options };
+}
+
+/** The names of `unit --modules a,b` in the order of UNIT_MODULES, every name without it; throws a UsageError. */
+export function unitModules(value) {
+  const known = Object.keys(UNIT_MODULES);
+  if (value === undefined) return known;
+  const names = value.split(',');
+  for (const name of names) {
+    if (!known.includes(name)) throw new UsageError(`--modules names some of ${known.join(', ')}, separated by commas; found "${name}"`);
+  }
+  if (new Set(names).size !== names.length) throw new UsageError(`--modules names a module twice: "${value}"`);
+  return known.filter((name) => names.includes(name));
+}
+
+/**
+ * The Gradle arguments of `unit` for the names of unitModules: each task once, in the order of
+ * UNIT_MODULES, and `-Psunshine.unitPart` when one of applib's two parts is named without the other.
+ */
+export function unitGradleArgs(names) {
+  const selected = names.map((name) => UNIT_MODULES[name]).filter((m) => m !== null);
+  const tasks = [...new Set(selected.map((m) => m.task))];
+  const parts = selected.filter((m) => m.part !== undefined).map((m) => m.part);
+  return parts.length === 1 ? [...tasks, `-Psunshine.unitPart=${parts[0]}`] : tasks;
 }
 
 /** The Gradle arguments of a suite: the task and every selection as a `sunshine.*` property. */
@@ -398,10 +441,10 @@ async function setup() {
   return 0;
 }
 
-/** Sums the JUnit results that the unit tests wrote: { modules: [{ module, tests, failed, skipped }] }. */
-export function unitResults(android) {
+/** Sums the JUnit results that the unit tests of the modules wrote: { modules: [{ module, tests, failed, skipped }] }. */
+export function unitResults(android, names = ['core', 'applib', 'harness', 'app']) {
   const modules = [];
-  for (const module of ['core', 'applib', 'harness', 'app']) {
+  for (const module of names) {
     const dir = path.join(android, module, 'build', 'test-results');
     if (!existsSync(dir)) continue;
     const sum = { module, tests: 0, failed: 0, skipped: 0 };
@@ -423,16 +466,22 @@ export function unitResults(android) {
   return { modules };
 }
 
-async function unit() {
-  const gradleCode = await gradle(['--continue', ...UNIT_TASKS]);
-  const { modules } = unitResults(ANDROID);
-  if (modules.length > 0) {
-    const total = modules.reduce((a, m) => ({ tests: a.tests + m.tests, failed: a.failed + m.failed, skipped: a.skipped + m.skipped }), { tests: 0, failed: 0, skipped: 0 });
-    console.log(
-      `\nunit tests: ${total.tests} (${modules.map((m) => `${m.module} ${m.tests}`).join(', ')}), ${total.tests - total.failed - total.skipped} passed, ${total.failed} failed, ${total.skipped} skipped`,
-    );
+async function unit(options) {
+  const names = unitModules(options.modules);
+  const args = unitGradleArgs(names);
+  let gradleCode = 0;
+  if (args.length > 0) {
+    gradleCode = await gradle(['--continue', ...args]);
+    const dirs = [...new Set(names.filter((name) => UNIT_MODULES[name] !== null).map((name) => UNIT_MODULES[name].dir))];
+    const { modules } = unitResults(ANDROID, dirs);
+    if (modules.length > 0) {
+      const total = modules.reduce((a, m) => ({ tests: a.tests + m.tests, failed: a.failed + m.failed, skipped: a.skipped + m.skipped }), { tests: 0, failed: 0, skipped: 0 });
+      console.log(
+        `\nunit tests: ${total.tests} (${modules.map((m) => `${m.module} ${m.tests}`).join(', ')}), ${total.tests - total.failed - total.skipped} passed, ${total.failed} failed, ${total.skipped} skipped`,
+      );
+    }
   }
-  const nodeCode = (await exec(process.execPath, ['--test', 'android/scripts/'])).code;
+  const nodeCode = names.includes('scripts') ? (await exec(process.execPath, ['--test', 'android/scripts/'])).code : 0;
   return gradleCode || nodeCode;
 }
 
@@ -501,7 +550,7 @@ async function runCommand(command, options) {
     case 'style':
       return style(options);
     case 'unit':
-      return unit();
+      return unit(options);
     case 'build':
       return build();
     case 'apks':

@@ -159,7 +159,7 @@ suite's properties and keeps every command short; it prints the Gradle command i
 | --- | --- | --- |
 | Install the toolchain (DX-1) | `node android/scripts/run.mjs setup` | Checks JDK 21 and the SDK (`ANDROID_HOME` or `/opt/android-sdk`), installs `platforms;android-37.2` when it is missing (with the proxy flags when `HTTPS_PROXY` is set), then `./gradlew -p android help` to fetch the wrapper. |
 | Style | `node android/scripts/run.mjs style` | `check-boundaries.mjs`, then `ktlintCheck`. `style --fix` formats. |
-| Unit tests | `node android/scripts/run.mjs unit` | `:core:test`, `:applib:testReleaseUnitTest`, `:harness:testReleaseUnitTest`, and `:app:testReleaseUnitTest` without the suites; also `node --test android/scripts/`. |
+| Unit tests | `node android/scripts/run.mjs unit [--modules <m,…>]` | `:core:test`, `:applib:testReleaseUnitTest` (in two JVMs, D7), `:harness:testReleaseUnitTest`, and `:app:testReleaseUnitTest` without the suites; also `node --test android/scripts/`. `--modules` names some of `core`, `applib-ui` (applib's package `sunshine.app.ui` and its packages, with the Gradle property `sunshine.unitPart=ui`), `applib-other` (its other packages, `sunshine.unitPart=other`), `harness`, `app` and `scripts` (CI's three jobs, D7). |
 | Build (DX-1) | `node android/scripts/run.mjs build` | `:app:assembleRelease :app:assembleReleaseAndroidTest :app:lintRelease`; the APK is `android/app/build/outputs/apk/release/app-release.apk`. |
 | Cases | `node android/scripts/run.mjs cases [--case <name>] [--failed]` | Suite `cases`; writes `android/reports/cases.json`. |
 | Self-test | `node android/scripts/run.mjs selftest [--complete] [--feature <name>]` | Suite `selftest`, against the stub (D6.2). |
@@ -841,7 +841,9 @@ durations; every scenario in exactly one shard, tested).
 
 | Job | When | What | Budget |
 | --- | --- | --- | --- |
-| `android-checks` | every push | `run.mjs style`, `run.mjs unit`, `node --test android/scripts/` | ≤ 5 min |
+| `android-checks` | every push | `run.mjs style`, `run.mjs unit --modules applib-ui` | ≤ 5 min |
+| `android-unit` | every push | `run.mjs unit --modules core,applib-other,scripts` (the scripts: `node --test android/scripts/`) | ≤ 5 min |
+| `android-unit-harness` | every push | `run.mjs unit --modules harness,app` | ≤ 5 min |
 | `android-build` | every push | `run.mjs apks` (both APKs and the APK's checks); uploads `sunshine-android-0.1.0.apk` (DX-6) and the test APK | ≤ 5 min |
 | `android-lint` | every push | `run.mjs lint` (Android Lint, Licensee and the notices); its reports when it fails | ≤ 7 min |
 | `android-cases` | every push | `run.mjs cases`; report check `--only cases`; uploads the part | ≤ 5 min |
@@ -971,6 +973,41 @@ limit of the Free plan and the runners' speed, as round 7 expected. Changed, wit
 anything less often: `weights.json` from rounds 4 to 8 (the same procedure; 1618 weights, 209
 min), which spread round 8's own times over the 13 shards as 11.5 to 12.5 min. Expected in
 round 9: 22 to 24 min as now; less needs more jobs at once or less emulator time (above).
+
+**Changed for DX-3, the fast jobs (2026-12-17).** `android-checks` ran the boundaries, ktlint
+and all the unit tests. It took 5.3, 5.4, 5.8 and 6.2 min in the pull request's runs of rounds 8
+to 11 and 3.5, 4.4, 5.3 and 3.7 min in the push runs of the same commits (DX-3: 5). The difference
+is Gradle's cache: a pull request's run restores only the caches of its own ref, of its base
+(`claude/project-thread-peazud`) and of `main`, none of which holds Android's, so its log says
+"Gradle User Home cache not found" where a push restores 8 entries (1.3 GB). Round 10's pull
+request run spent 21 s on the pinned tools, 74 s on `setup` (the downloads and the first compile
+of the build's own scripts), 12 s on style and 234 s on the unit tests, of which about 75 s
+compiled `core` and `applib` and 148 s were applib's tests in one JVM: the critical path.
+Measured locally the same way (4 cores, as CI's runners have for a public repository; a fresh
+clone and an empty Gradle home; plus the 28 s of CI's own steps this gave 6.0 min, CI's time
+within 10 %): applib's tests take 108 s in one JVM, 75 s in two and 77 s in three, harness's 60 s
+in one or in two; the 4 cores are full, so more JVMs in one job cannot bring it under 5 min. Each
+cold job pays about 75 s of `setup` and 50 to 70 s of compiling before its first test. Changed, without running any test less often or outside the fast jobs: applib's tests
+run in two JVMs, and the unit tests in three jobs, each with its own setup: `android-checks`
+(style, and applib's package `sunshine.app.ui` with its packages: 255 tests), `android-unit`
+(`core`, applib's other packages, 537 tests, and the scripts' tests) and `android-unit-harness`
+(`harness` and `app`). The Gradle property `sunshine.unitPart` splits applib by one pattern, and
+a test of run.mjs holds that the three jobs, like the local check's steps, together run every
+module once. Measured the same way on a64ae0b: 217, 206 and 228 s cold, so about 4.1, 3.9 and
+4.3 min in a pull request's run; with a warm Gradle home, as a push run restores it, 83, 66 and
+73 s. Considered: two jobs by module (style with `core,applib`, then `harness,app,scripts`): the
+first took 267 and 276 s cold, about 5 min in CI, no margin. More JVMs in one job: the processor
+is the limit (above). Writing Gradle's cache from pull requests: rejected above, and each pull
+request's first run stays cold. Fetching in `setup` only what the unit tests need: Lint's and
+Licensee's parts are about 15 % of the downloads. JVM options: the parallel collector saved 4 %;
+the client compiler alone would change the conditions of the timing tests. The cost: a pull
+request's run starts 21 jobs at once instead of 19 and a push run 9 instead of 8, against the Free
+plan's 20 runners, so a job may wait until `lock`, `review-list` or the emulator's plan ends
+(within a minute; the emulator's shards wait for `android-build` anyway); and the two more setups
+and compiles cost about 6 runner-minutes in a pull request's run and about 1 in a push run (free
+on standard runners for a public repository). Once
+the app is on `main`, a pull request's run reads `main`'s cache and the three jobs take about
+the push runs' time.
 
 "Full" is a pull request or `main` (DX-4). The generation's pull request is opened as a draft
 at the gate of wave 1, with base `claude/project-thread-peazud` (the website's branch), so every
