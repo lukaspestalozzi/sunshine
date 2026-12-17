@@ -17,7 +17,7 @@ import sunshine.core.formatTimeChip
 /** The date chip (INFO-4): `Sunday 21 Dec`, with the year where it is not the current one; a tap opens the date dialog. */
 @Composable
 fun DateChip(graph: AppGraph, modifier: Modifier = Modifier) {
-    val text = formatDateChip(graph.selection.day.value, graph.platform.clock.nowMs())
+    val text = formatDateChip(graph.selection.day.value, graph.selection.currentYear.value)
     SecondaryButton(text, { graph.router.openDialog(Dialog.Date) }, modifier.testTag(TestIds.DATE_BUTTON))
 }
 

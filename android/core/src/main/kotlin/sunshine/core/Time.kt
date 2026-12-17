@@ -133,12 +133,21 @@ fun offsetChanges(day: Day): Boolean {
  * three-letter English month, and the year only where it is not the year of [nowMs] in the day's
  * zone: `Sunday 21 Dec`, `Sunday 21 Dec 2025`.
  */
-fun formatDateChip(day: Day, nowMs: Long): String {
+fun formatDateChip(day: Day, nowMs: Long): String = formatDateChip(day, yearAt(nowMs, day.zone))
+
+/** The date chip's text (INFO-4), with the year only where it is not [currentYear]. */
+fun formatDateChip(day: Day, currentYear: Int): String {
     val d = day.date
     val text = "${WEEKDAYS[d.dayOfWeek.value - 1]} ${d.dayOfMonth} ${MONTHS[d.monthValue - 1]}"
-    val currentYear = Instant.ofEpochMilli(nowMs).atZone(day.zone).year
     return if (d.year == currentYear) text else "$text ${d.year}"
 }
+
+/** The year of the instant [nowMs] in [zone]. */
+fun yearAt(nowMs: Long, zone: ZoneId): Int = Instant.ofEpochMilli(nowMs).atZone(zone).year
+
+/** The first instant of the year after that of [nowMs] in [zone]: 1 January's 00:00, or the first instant after a gap there. */
+fun nextYearStartMs(nowMs: Long, zone: ZoneId): Long =
+    LocalDate.of(yearAt(nowMs, zone) + 1, 1, 1).atStartOfDay(zone).toInstant().toEpochMilli()
 
 /** The English weekdays, Monday first (ISO order). */
 val WEEKDAYS = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")

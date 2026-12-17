@@ -188,6 +188,20 @@ class TimeTest {
         // The current year is that of the device's zone: New Year's Eve in UTC is already 2026 in Tokyo.
         val tokyo = ZoneId.of("Asia/Tokyo")
         assertEquals("Thursday 1 Jan", formatDateChip(day("2026-01-01", tokyo), Instant.parse("2025-12-31T16:00:00Z").toEpochMilli()))
+        assertEquals("Thursday 1 Jan", formatDateChip(day("2026-01-01", tokyo), 2026))
+        assertEquals("Thursday 1 Jan 2026", formatDateChip(day("2026-01-01", tokyo), 2025))
+    }
+
+    @Test
+    fun theNextYearStartsAtTheFirstInstantOf1JanuaryInTheZone() {
+        val zurich = ZoneId.of("Europe/Zurich")
+        assertEquals(2025, yearAt(at("2025-12-31T23:59:59.999+01:00"), zurich))
+        assertEquals(2026, yearAt(at("2026-01-01T00:00+01:00"), zurich))
+        assertEquals(at("2026-01-01T00:00+01:00"), nextYearStartMs(at("2025-03-30T12:00+02:00"), zurich))
+        assertEquals(at("2027-01-01T00:00+01:00"), nextYearStartMs(at("2026-01-01T00:00+01:00"), zurich))
+        // Samoa skipped 30 December 2011 whole; 1 January 2012 began at 00:00 UTC+14.
+        val apia = ZoneId.of("Pacific/Apia")
+        assertEquals(at("2012-01-01T00:00+14:00"), nextYearStartMs(at("2011-12-29T12:00-10:00"), apia))
     }
 
     @Test

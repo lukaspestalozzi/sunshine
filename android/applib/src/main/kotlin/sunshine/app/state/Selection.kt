@@ -1,6 +1,7 @@
 package sunshine.app.state
 
 import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshots.ObserverHandle
@@ -18,8 +19,10 @@ import sunshine.core.Day
 import sunshine.core.MINUTE_MS
 import sunshine.core.dayOf
 import sunshine.core.nearestStep
+import sunshine.core.nextYearStartMs
 import sunshine.core.resolveWallClock
 import sunshine.core.steps
+import sunshine.core.yearAt
 
 /**
  * The selected time and day (CLOCK-1 to CLOCK-4, INFO-4, INFO-5).
@@ -33,6 +36,9 @@ import sunshine.core.steps
  *   (CLOCK-1): a return takes the device's zone ([onForeground]); the selected time stays the same
  *   instant and the selected day is that instant's day in the new zone.
  * - **The selected day** is the day of CLOCK-3 that holds the selected time, in that zone.
+ * - **The current year** in that zone, which the date chip leaves out (INFO-4), changes at New Year
+ *   also while the app stays in front: a timer on the app's clock wakes then, while it is in front;
+ *   a return reads the year again.
  * - **The step** is 5 min with the overlay `Off` and the resolution's step (OVL-9) with `Sun &
  *   shade` (INFO-5), once [follow] has named the overlay and the settings. While `Sun & shade` is
  *   selected, the selected time is always on a step of its day (CLOCK-4): every time selected then
@@ -49,9 +55,14 @@ class Selection(private val platform: Platform, @Suppress("unused") private val 
     private val zoneNow = mutableStateOf(platform.clock.zone())
     private val chosen = mutableLongStateOf(truncated(platform.clock.nowMs()))
     private val stepSource = mutableStateOf<StepSource?>(null)
+    private val yearNow = mutableIntStateOf(yearAt(platform.clock.nowMs(), zoneNow.value))
+    private var yearTimer: Cancellable? = null
 
     /** The app's zone (CLOCK-1): the device's at the start or at the last return to the front. */
     val zone: State<ZoneId> = zoneNow
+
+    /** The current year in the app's zone (INFO-4: the date chip shows the year only of another year). */
+    val currentYear: State<Int> = yearNow
 
     override val instant: State<Long> = Computed {
         val t = chosen.longValue
@@ -181,18 +192,36 @@ class Selection(private val platform: Platform, @Suppress("unused") private val 
         platform.clock.refreshZone()
         val zone = platform.clock.zone()
         if (zone != zoneNow.value) zoneNow.value = zone
+        followYear()
         settle()
     }
 
     override fun onBackground() {
         inFront = false
+        yearTimer?.cancel()
+        yearTimer = null
     }
 
     override fun close() {
         if (closed) return
         closed = true
+        yearTimer?.cancel()
+        yearTimer = null
         observer.dispose()
         listeners.clear()
+    }
+
+    /** Reads the current year in the app's zone, and wakes at the next New Year there to read it again (INFO-4). */
+    private fun followYear() {
+        yearTimer?.cancel()
+        val now = platform.clock.nowMs()
+        val zone = zoneNow.value
+        val year = yearAt(now, zone)
+        if (yearNow.intValue != year) yearNow.intValue = year
+        yearTimer = platform.clock.schedule(nextYearStartMs(now, zone) - now, "selection: the year ends") {
+            yearTimer = null
+            if (!closed && inFront) followYear()
+        }
     }
 
     /** The step of the overlay with `Sun & shade`, or null with `Off` (INFO-5). */

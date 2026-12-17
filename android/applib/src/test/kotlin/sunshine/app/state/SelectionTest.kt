@@ -36,9 +36,29 @@ import sunshine.core.MINUTE_MS
  */
 @RunWith(RobolectricTestRunner::class)
 class SelectionTest {
-    /** The device's clock with a zone that the test changes; the app takes it at [refreshZone]. */
+    /** The device's clock with a zone that the test changes; the app takes it at [refreshZone]. Its timers fire at [advanceTo]. */
     private class ZoneClock(var now: Long, var deviceZone: ZoneId) : Clock {
         private var taken = deviceZone
+
+        private class Timer(val due: Long, val label: String, val action: () -> Unit) {
+            var cancelled = false
+        }
+
+        private val timers = ArrayList<Timer>()
+
+        /** The labels of the timers not yet fired or cancelled, the earliest first. */
+        fun pending(): List<String> = timers.filter { !it.cancelled }.sortedBy { it.due }.map { it.label }
+
+        /** Moves the clock to [ms], firing each timer due by then at its instant, in order. */
+        fun advanceTo(ms: Long) {
+            while (true) {
+                val next = timers.filter { !it.cancelled && it.due <= ms }.minByOrNull { it.due } ?: break
+                timers.remove(next)
+                now = maxOf(now, next.due)
+                next.action()
+            }
+            now = ms
+        }
 
         override fun nowMs(): Long = now
 
@@ -48,7 +68,14 @@ class SelectionTest {
             taken = deviceZone
         }
 
-        override fun schedule(delayMs: Long, label: String, action: () -> Unit): Cancellable = error("no timer in this test")
+        override fun schedule(delayMs: Long, label: String, action: () -> Unit): Cancellable {
+            val timer = Timer(now + delayMs.coerceAtLeast(0), label, action)
+            timers.add(timer)
+            return Cancellable {
+                timer.cancelled = true
+                timers.remove(timer)
+            }
+        }
 
         override fun stopwatch(): Stopwatch = MonotonicStopwatch()
     }
@@ -325,6 +352,50 @@ class SelectionTest {
         val next = selection()
         assertEquals(ZoneId.of("America/New_York"), next.day.value.zone)
         assertInstant(at("2025-12-21T06:00", ZoneId.of("America/New_York")), next)
+    }
+
+    // --- INFO-4: the current year ------------------------------------------------------------------
+
+    @Test
+    fun theCurrentYearChangesAtNewYearWhileTheAppStaysInFront() {
+        clock.now = at("2025-12-31T23:59")
+        val s = selection()
+        assertEquals(2025, s.currentYear.value)
+        clock.advanceTo(at("2025-12-31T23:59:59"))
+        assertEquals(2025, s.currentYear.value)
+        clock.advanceTo(at("2026-01-01T00:00"))
+        assertEquals(2026, s.currentYear.value)
+        clock.advanceTo(at("2027-01-01T00:00"))
+        assertEquals("and at each New Year after it", 2027, s.currentYear.value)
+        assertEquals(listOf("selection: the year ends"), clock.pending())
+    }
+
+    @Test
+    fun inTheBackgroundNoTimerWaitsAndAReturnReadsTheYearInTheNewZone() {
+        clock.now = at("2025-12-31T23:30")
+        val s = selection()
+        s.onBackground()
+        assertEquals(emptyList<String>(), clock.pending())
+        clock.advanceTo(at("2026-01-01T00:30"))
+        assertEquals(2025, s.currentYear.value)
+        s.onForeground()
+        assertEquals(2026, s.currentYear.value)
+
+        // New Year's Eve in Zurich is already the next year in Tokyo: the year is the app's zone's.
+        val t = selection()
+        clock.now = at("2026-12-31T20:00")
+        clock.deviceZone = ZoneId.of("Asia/Tokyo")
+        t.onBackground()
+        t.onForeground()
+        assertEquals(2027, t.currentYear.value)
+    }
+
+    @Test
+    fun aClosedSelectionLeavesNoTimer() {
+        val s = selection()
+        assertEquals(listOf("selection: the year ends"), clock.pending())
+        s.close()
+        assertEquals(emptyList<String>(), clock.pending())
     }
 
     // --- VIEW-4, VIEW-5: a launch and a return ----------------------------------------------------------

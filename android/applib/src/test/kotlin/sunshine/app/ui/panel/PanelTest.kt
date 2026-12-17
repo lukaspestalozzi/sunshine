@@ -2,6 +2,7 @@ package sunshine.app.ui.panel
 
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.os.Looper
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
@@ -37,6 +38,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import java.time.Duration
 import java.time.LocalDateTime
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
@@ -159,6 +161,19 @@ class PanelTest {
         text(TestIds.SELECTED_TIME).assertTextEquals("01:30 UTC+1")
         assertEquals((0..23).filter { it != 2 }.map { it.toString() }, node(TestIds.TIME_TAPE).config[SunshineSemantics.HourLabels])
         assertEquals(276, node(TestIds.TIME_TAPE_STRIP).config[SunshineSemantics.Steps].size)
+    }
+
+    @Test
+    fun theDateChipDropsTheYearAtNewYearWhileTheAppStaysInFront() {
+        app.nowMs = at("2025-12-31T23:59")
+        launch()
+        graph.selection.select(at("2026-01-02T12:00"))
+        compose.waitForIdle()
+        text(TestIds.DATE_BUTTON).assertTextEquals("Friday 2 Jan 2026")
+        app.nowMs = at("2026-01-01T00:00")
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(1))
+        compose.waitForIdle()
+        text(TestIds.DATE_BUTTON).assertTextEquals("Friday 2 Jan")
     }
 
     @Test
