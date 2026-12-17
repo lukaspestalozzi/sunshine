@@ -224,3 +224,68 @@ but for group W (59 of 60; the map centre 46.630631° N, 8.029011° E, as in rou
 `selftest --complete` and `timing` passed; `cases` (96) and `unit` (1335, among them the new tests
 of the stamping, the storage's listeners and the downloader) passed, and `style` and `apks`.
 Round 8 is the first run of these fixes on the emulator.
+
+## Round 8: CI run 49966941110 on 71ee871 (package 40, round 3)
+
+The report: 1296 tests (1200 scenarios, 96 cases), 8 failed, all scenarios on the emulator; the
+cases passed, and the JVM's second shard failed only on group W. The self-test on the emulator in
+4 parts: 579 of 601 scenarios as expected, 22 problems; all 232 Android steps have a definition
+and ran on the emulator. The run took 24.0 min (design D7, "Round 8"). Grouped by cause as in
+round 7; harness faults first.
+
+| Group | Cause | Scenarios (problems) | Fix | Expected in round 9 |
+|---|---|---|---|---|
+| T3 | Step 252's second share (one-third after half) started Settings and sent `WMShell splitscreen moveToSideStage <task> 1` again for a task already in split screen; the shell refused it (`IllegalArgumentException: taskId is in split`) on its main thread, SystemUI ended, the split screen and its tasks went with it and the app's activity was destroyed: "the app has no window in split screen after the divider's drag". | platform-android "The app runs in split screen on a phone in portrait"; self-test 252 (2) | `EmuWindow.split`: an app already in split screen only gets the divider dragged to the new share. | These get past the second share; the landscape scenario passed already. |
+| T4 | Step 81 on the emulator waited for the platform's moves right after the key, but the platform paused the activity only some 30 ms later (key 20.482, `PAUSED` 20.511, `DESTROYED` 21.824), so the launch that followed found it resumed and did nothing. And without a back of the app, API 37 finished the task's root activity (a `CLOSE` transition, `numActivities=0`, the activity destroyed), in round 8 as in rounds 6 and 7, where the JVM's model moved the task to the back as Android 12 does. | self-test 81 "without a back of the app…", 81 "fails when the app is not in the foreground" (2) | The platform decides (round 6's note): the JVM's model finishes the activity when the app has no back of its own, and the scenario is corrected (below). On the emulator step 81 first decides whether the platform takes the back (the activity's window on top, no keyboard, no callback of the app) and then waits, at most 2 s, for the move to begin before it waits for its end (`AppProcess.awaitMoves(leaving)`, a parameter with a default, reported). The app's own back finishes its activity on the map (ANDROID-3), so its scenarios do not meet this default. | Both as expected; `selftest --complete` passes on the JVM. |
+| S1 | Step 219 armed the power loss for a tile a second time without the check that step 61 has. | self-test 219 "fails when the loss of power is armed twice" (1) | Step 219 fails on an end already armed for the tile, as step 61 does. | As expected. |
+| AD | The day after a pan on flat terrain: stopped at D6.3's 300 s (301.4 s). The lines' upwind walk reached as far as TERR-5's H (4810 m in the Alps) could cast a shadow, over a plain at 500 m. | performance "On flat terrain the day after a pan…" (1) | The app: after `prepare` has the tiles, a second cut from the highest height those tiles hold (`DemTile.highest`, `Terrain.highestHeight`, a new member with a default, reported): each line starts where terrain of that height can no longer reach the sun's edge. It is taken only where every tile has data and no sample lies beyond the map (else H's cut stays), and the walk is the same, so every kept sample is the one read before: a dropped sample is below the sun's edge, as for H's cut (TERR-4). Unit tests: the same cells with fewer reads on a plain and on hills, no cut where the highest height is unknown or at H; the cases (96) pass. On the JVM the scenario took 147 s instead of 211 s (`run.mjs timing`). | About 210 s of its 300 if the emulator gains as the JVM did. What remains is the walk over H's reach (the tiles collected in `prepare`, the samples skipped in the sweep); a walker that seeks its exact knots would cut it, if round 9 still fails. |
+| N | The night overlay at zoom 11 at Lauterbrunnen in December, the first timing scenario after the install: the work took 0.86 ms in one counted run and 24 to 58 ms in the others (median 28.3 ms against 20). The log during the measurement: system_server collecting for 3.1 s, Play services suspending its threads for 0.67 s, the package installer started for the install's broadcasts, `pm clear`'s broadcast, SystemUI skipping 212 frames. The work is the same in every run; the device was busy. | performance "The night overlay keeps its budget at map zoom 11 at Lauterbrunnen in December" (1) | Isolation, which STEPS 6.16 gives to the definitions: before each timing scenario `emulator-run.mjs` lets the broadcasts settle (`am wait-for-broadcast-idle`) and waits until at most a quarter of the processors is busy over a second of `/proc/stat`, at most 15 s, never failing; the part's log names the wait (design D6.3). The bound (20 ms) and the measured span stay. | Passes if the device is quiet within 15 s; the log shows how quiet it was. |
+| W, X | As in round 7: the coarse position of approximate access (W, a conflict, reported); step 26's withdrawal (D9 gap 1), step 203's heading (R6), step 209 (D9 gap 1), step 27 without an accuracy (R5). | my-location "A tap on the ready button with approximate access…", "A withdrawn access found at a tap…", "An access withdrawn while the app was in the background…", "A reported heading…"; self-test 203 ×2, 235, 209, 27 (9) | Kept. | Fail as now. |
+| Z | Step 239's shot after every frame is not built: on the emulator each frame would have to be read back from the window as it is drawn (`PixelCopy` after every frame of the map's view, or a `FrameMetrics` listener with a copy of the surface), which the JVM, whose shots are composed from the views, cannot model, so the self-test's three 239 scenarios could not prove it there. Not built in this round, for time. | sun-and-shade-overlay "Cell edges stay crisp…"; self-test 239 ×3 (4) | Not built. | Fail as now. |
+| – | Diagnosed or described below the table, not fixed in this round. | self-test 81 "closes an open dialog", 45, 101, 113, 29 ×2, 256, 204, 213, 245 (10) | – | As now. |
+
+The self-test scenario corrected in this round (the platform decides, group T4): controls "Step 81
+without a back of the app moves the app to the background as the platform does" is now "Step 81
+without a back of the app ends its activity as the platform does", and its last step reads
+`log launched launched` (the launch after the back starts the activity again); its weight keeps
+the old one under the new name.
+
+What the artifacts show of the problems not fixed:
+
+- 81 "closes an open dialog": the back closed the stub's task (a `CLOSE` transition, the activity
+  `PAUSED` then `DESTROYED`) although the activity's window had registered a back callback of
+  androidx (`navigationevent`) at the dialog's opening; the callback never ran and the dialog
+  was read as still shown. Decides: the system's back navigation log (`BackNavigationController`,
+  `CoreBackPreview`) at the key, or a dump of the windows' callbacks before it.
+- 204 "fails when the app asks for location in the background": the platform logged `No
+  requestable permission in the request.` and started no dialog. API 37's `requestPermissions`
+  drops a permission that the manifest does not declare before the intent that `EmuOpened`'s
+  monitor watches, so the request was never recorded. A fix for round 9: record the request where
+  the app makes it (`ActivityCompat.setPermissionCompatDelegate`, which the stub's and the app's
+  `RequestMultiplePermissions` pass through), without counting it twice.
+- 213 "refuses the app's foreground job": the platform logged `Service.startForeground() not
+  allowed due to app op` twice, and 0.2 s later a notification of the job (`Downloading offline
+  map`, channel `stub-quiet`) was listed. Decides: `dumpsys notification` at the step (which
+  package posted it and whether it carries the foreground flag), so that the step can tell what
+  the platform shows for a refused job.
+- 29 "allows access once, until the app is closed": after the close and the launch the second tap
+  started no permission dialog. Likely: the platform keeps a one-time grant until the app has
+  been gone for its timeout (about a minute), longer than the scenario's close and launch take.
+  Decides: the permission's flags (`dumpsys package`, the one-time flag) at step 8.
+- 29 "fails on a choice that the dialog does not offer" and 256 "fails when the app asks only for
+  approximate access": no dialog was shown for a request of approximate access alone, as in round
+  7. Decides: the request's intent and the permission's state at the request.
+- 45, 101, 113, 245: as in rounds 6 and 7 (the display stayed 800 × 1700 px after the return; the
+  element lies below the window; only `LOCATION_SOURCE_SETTINGS` was recorded; the foreground
+  job's notification was not yet listed, which Android 12 and later may defer by up to 10 s).
+- 119 no longer fails; 219 failed only for the check that S1 adds.
+
+Checked without an emulator (package 40, round 3): `unit` (1338, among them the new tests of the
+second cut and of the tiles' highest height) and `cases` (96) passed; `selftest --complete`
+passed on the JVM, with the corrected scenario of step 81; `timing` passed, the flat-terrain pan
+scenario in 147 s instead of 211 s; the JVM scenarios of sun-and-shade-overlay,
+screens-and-navigation, platform-android, place-search, network-etiquette and performance
+passed; `style`, `apks`, `lint`, `node --test android/scripts/` (230) and
+`./scripts/verify-local.sh --quick` passed, and `style` and `unit` on a fresh clone of the branch.
+The emulator's own code (steps 81 and 252, the isolation) compiles into the test APK but runs only
+in CI: round 9 is its first run.
