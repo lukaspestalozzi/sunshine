@@ -74,7 +74,7 @@ generation has done, is doing and does next. Resume from that file.
 | `android/applib/` | The app's code: the seam (`sunshine/app/platform/`), the hook, test ids and semantics properties (`testhook/`), `SunshineApplication` and `AppGraph`, and the layers of the design's D3. |
 | `android/app/` | The delivered app (manifest, resources, identity) and the test source sets that start the JVM's suites and the emulator's runner. |
 | `android/harness/` | The test harness: the simulated clock, the harness's application and platform, the runner, the world, the step definitions, the case runner, the report writer, the self-test's stub, and the shards' weights (`weights.json`). |
-| `android/scripts/` | `run.mjs` (every Android command; Gradle only through it), `check-boundaries.mjs` (the boundary check), `apk.mjs` (the APK's checks), `features.mjs`, `shards.mjs`, `weights.mjs`, `verify-jvm-report.mjs`, the emulator's run (`emulator.sh`, `emulator-run.mjs`, `emulator-images.json`), and their tests. |
+| `android/scripts/` | `run.mjs` (every Android command; Gradle only through it), `check-boundaries.mjs` (the boundary check), `apk.mjs` (the APK's checks), `features.mjs`, `shards.mjs`, `weights.mjs`, `verify-jvm-report.mjs`, the emulator's run (`emulator.sh`, `emulator-run.mjs`, `emulator-images.json`), the delivered app's start on the emulator (`app-start.mjs`), and their tests. |
 
 `ios/` does not exist yet. Each platform's first change creates its folder and adds its parts to
 this table; a change that adds, moves or removes a top-level folder updates it. A package of

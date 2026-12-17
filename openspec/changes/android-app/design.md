@@ -852,10 +852,31 @@ durations; every scenario in exactly one shard, tested).
 | `android-emulator-selftest` | full | the self-test on `default` in parts (`emulator-run.mjs --selftest --shard n/k`; k from `--plan`, 4 today), each part's checks after the suite on the device, its record uploaded | about 15 min each, ≤ 17 |
 | `android-emulator-selftest-complete` | full, also after failures | `emulator-run.mjs --selftest-union --complete` over the parts' records: every self-test scenario once and as expected, `selftest --complete` on the emulator; the job's summary | ≤ 2 min |
 | `android-devices` | full, after `android-lint` | the profiles `android-10`, `android-12`, `android-13`, `no-play` one after another with their 9 scenarios | ≤ 15 min |
-| `android-device-cases` | full, after `android-lint` | `CasesOnDevice` (D6.1) | ≤ 10 min |
+| `android-device-cases` | full, after `android-lint` | `CasesOnDevice` (D6.1), then the delivered app's start offline (`app-start.mjs`) | ≤ 10 min |
 | `android-timing` | full, serial (`concurrency`), after `android-build` | the 25 timing scenarios on the emulator | ≤ 15 min |
 | `report-android` | full, also after failures | merge, report check, "Every test passed" (`docs/test-report.md` 6.3) | ≤ 2 min |
 | `android-targeted` | by hand (`workflow_dispatch`) | one rule, scenario, capability, case or the last failures, on a profile (DX-2) | – |
+
+**The delivered app's own start (review finding A-R5, 2026-12-17).** Every scenario runs the
+app inside the harness's instrumentation, with the simulated clock, servers and connectivity, so
+no check started the release APK as a user does. `android/scripts/app-start.mjs` does, at the end
+of `android-device-cases` after the cases' report check (the emulator is already up; the step runs
+also when the cases failed, and has a limit of 3 min): it uninstalls the test APK and the app,
+installs the delivered APK alone, turns airplane mode on and Wi-Fi and mobile data off and waits
+until `dumpsys connectivity` has no default network (else it fails without starting: QA-6), starts
+the app by its launcher intent (`am start -W` of the activity that `cmd package resolve-activity`
+names for `MAIN`/`LAUNCHER`), without instrumentation, and then checks within 30 s that its process
+lives and that `uiautomator dump` shows the element with the resource id `map-screen` (the app's
+root sets `testTagsAsResourceId`), that the same process still lives 5 s later, and that the log
+(`main`, `system`, `crash`) holds no `FATAL EXCEPTION` of the app's process and no
+`ANR in com.sunshine.app`. The network is turned on again at the end in any case. Its record
+(`app-start.log`, `app-start.ui.xml`, `app-start.logcat.txt`) goes to `android/reports/emulator/`
+and is uploaded with the job's logs; the step adds about 30 s. `scripts/verify-local.sh` runs it
+after the cases where this machine has KVM; without KVM it falls under the `[NOTE] no KVM` below.
+Its tests run it against the fake adb (`android/scripts/test/app-start.test.mjs`). Rejected: an
+instrumented start (`ActivityScenario`), which would run the app in the test APK's process with
+the harness's application, the thing this check is to avoid; and a check in a new job, which
+would boot another emulator for half a minute of work.
 
 **Changed after emulator round 1.** The self-test was first one run in shard 1 of
 `android-emulator`. In round 1 it ran 550 of its 558 scenarios in 28 min, each failing early at

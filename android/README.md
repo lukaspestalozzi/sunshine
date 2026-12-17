@@ -100,6 +100,7 @@ node android/scripts/emulator-run.mjs --selftest --shard n/m      # part n of th
 node android/scripts/emulator-run.mjs --selftest-union --complete # the union of the parts
 node android/scripts/emulator-run.mjs --cases [--case <name>]
 node android/scripts/emulator-run.mjs --plan   # the shards, the profiles, the self-test's parts
+node android/scripts/app-start.mjs [--apk <file>]  # the delivered app's own start, offline
 ```
 
 Every command takes `--dry-run`, which prints what would run and each `adb` or SDK command
@@ -119,7 +120,8 @@ without a device. `run.mjs emulator` passes its options to `emulator-run.mjs`.
   installed, and the compiled files, the self-test's files and the pinned tiles that the
   scenarios name are pushed to `/data/local/tmp/sunshine/`. Each scenario then runs in an
   instrumentation of its own after `pm clear` and the profile's resets (window, density, font
-  scale, rotation, dark mode, the location switch, the log): `am instrument -e class
+  scale, rotation, dark mode, the location switch, a wait of at most about 5 s until no task of
+  the app is left, the log): `am instrument -e class
   sunshine.emulator.ScenarioOnDevice -e sunshine.scenario64 <id in base64url> …
   com.sunshine.app.test/sunshine.emulator.HarnessRunner`. The device sends the scenario's entry as
   an instrumentation status; the script joins the entries into the part. An instrumentation that
@@ -163,6 +165,18 @@ without a device. `run.mjs emulator` passes its options to `emulator-run.mjs`.
   shell). The test APK's own
   activities would run in another process, so the self-test's stub is shown in the app's own
   activity.
+- **The delivered app's own start** (`scripts/app-start.mjs`, review finding A-R5, design D7):
+  every scenario runs the app inside the harness's instrumentation, so this check starts the
+  release APK as a user does. It installs the delivered APK alone (the test APK and the app are
+  uninstalled first), turns the network off (airplane mode, Wi-Fi, mobile data) and waits until
+  no network is the default one (QA-6), starts the app by its launcher intent without
+  instrumentation, and checks within 30 s that its process lives and the map screen is shown
+  (`uiautomator dump` holds the resource id `map-screen`), that the same process lives 5 s later,
+  and that the log has no `FATAL EXCEPTION` of the app and no `ANR in com.sunshine.app`; the
+  network is turned on again at the end. It needs a running emulator (`emulator.sh default`) and
+  `app/build/outputs/apk/release/app-release.apk` (`run.mjs apks`), or `--apk`; `--limit-s`,
+  `--hold-s` and `--network-s` change its bounds. It writes `reports/emulator/app-start.log`,
+  `app-start.ui.xml` and `app-start.logcat.txt`. CI runs it at the end of `android-device-cases`.
 - **If an app cannot read `/data/local/tmp`** on an image, `--device-root` names another folder
   that the app can read; the run pushes there.
 
@@ -175,8 +189,9 @@ UI), `android-unit` (the unit tests of `core`, applib's other packages and the s
 `android-cases` (DX-4). A pull request and `main` also run the whole suites: the JVM's scenarios
 in two shards (`android-jvm`, whose first shard also runs the self-test on the JVM) and the check
 of their parts (`android-jvm-report`); the emulator's plan, its 13 shards, the self-test in 4
-parts and their union, the timing job, the other profiles and the cases on the emulator; then the
-merged test report (`report-android`). Shards and parts are balanced by `harness/weights.json`;
+parts and their union, the timing job, the other profiles and the cases on the emulator, with
+the delivered app's own start offline after them (`app-start.mjs`); then the merged test report
+(`report-android`). Shards and parts are balanced by `harness/weights.json`;
 after CI's durations change, download the `android-emulator-*` artifacts of a few runs and write
 the weights again with `node android/scripts/weights.mjs <run folder>…`. A full run takes about
 25 min (the Android report, section 9).
@@ -298,5 +313,5 @@ median of 3 runs (BUDGET-2).
 | `harness/weights.json` | The measured milliseconds per scenario on the emulator (`scripts/weights.mjs`, from CI's rounds) by which `shards.mjs` balances the shards of the emulator and of the JVM. |
 | `app/src/androidTest/kotlin/sunshine/emulator/` | The emulator's runner and its device (design D6.3, [The emulator](#the-emulator)). |
 | `app/src/test/kotlin/sunshine/jvm/` | The JVM's suites (`suites/`: `SelfTest`, `Scenarios`, `Timing`, one test per scenario) and its device (`device/`). |
-| `scripts/` | Node, no dependencies: `run.mjs` (every command), `check-boundaries.mjs` (design D5.6), `apk.mjs` (the APK's checks), `features.mjs` (the scenarios compiled into `build/scenarios.json` and `build/selftest.json` before every suite), `shards.mjs` (the shards), `weights.mjs` (the shards' weights from measured runs), `verify-jvm-report.mjs` (the JVM's parts), `emulator.sh`, `emulator-run.mjs` and `emulator-images.json` (the emulator), their tests under `scripts/test/` (`node --test android/scripts/`; the emulator's against a fake `adb` and SDK, `test/fixtures/`). |
+| `scripts/` | Node, no dependencies: `run.mjs` (every command), `check-boundaries.mjs` (design D5.6), `apk.mjs` (the APK's checks), `features.mjs` (the scenarios compiled into `build/scenarios.json` and `build/selftest.json` before every suite), `shards.mjs` (the shards), `weights.mjs` (the shards' weights from measured runs), `verify-jvm-report.mjs` (the JVM's parts), `emulator.sh`, `emulator-run.mjs` and `emulator-images.json` (the emulator), `app-start.mjs` (the delivered app's start on it), their tests under `scripts/test/` (`node --test android/scripts/`; the emulator's against a fake `adb` and SDK, `test/fixtures/`). |
 | `build/`, `*/build/`, `reports/` | What builds and test runs write; not in Git. |
