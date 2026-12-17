@@ -289,3 +289,57 @@ passed; `style`, `apks`, `lint`, `node --test android/scripts/` (230) and
 `./scripts/verify-local.sh --quick` passed, and `style` and `unit` on a fresh clone of the branch.
 The emulator's own code (steps 81 and 252, the isolation) compiles into the test APK but runs only
 in CI: round 9 is its first run.
+
+## Round 9: CI run 49977385866 on 3c97b18 (package 40, round 4)
+
+The report: 1296 tests (1200 scenarios, 96 cases), 8 failed, all scenarios on the emulator; the
+cases passed, and the JVM's second shard failed only on group W. The self-test on the emulator in
+4 parts: 583 of 601 scenarios as expected, 18 problems; all 232 Android steps have a definition
+and ran on the emulator. The run took 26.5 min (04:39:25 to 05:05:52 UTC): the tail was the job
+of the other profiles, which got a runner only at 04:56:19, when the self-test's fourth part gave
+its runner back, and ran 9.3 min; no job is moved (no replay of rounds 6 to 9 was made). Grouped
+by cause; harness faults first.
+
+| Group | Cause | Scenarios (problems) | Fix | Expected in round 10 |
+|---|---|---|---|---|
+| Z | Step 239's shot after every frame was not built on the emulator. | sun-and-shade-overlay "Cell edges stay crisp…"; self-test 239 ×3 (4) | Built (below): right after each frame of the map that the hook reports, the main thread copies the app's window (`PixelCopy`, which the window's render thread runs after the frame it draws) and judges the copy at once, with the tree read from the activity's views; the next frame waits for it. `Device.Screen.frameShot()` is a new member with a default (the JVM's composed shot, as before; reported). `WindowShot` places the copy of a window that is not at (0, 0) on a transparent screen, so that the tree's boxes in the screen's px fit; unit tests. The JVM's 62 map self-test scenarios and the scenario pass as before. | The four as tagged. If the self-test's blended frame passes, `PixelCopy` read a buffer older than the frame just drawn; if a copy fails, the step's message names `PixelCopy`'s answer. |
+| R | The window manager's own user rotation differed from the settings. Step 128's scenario began in landscape: at its launch the window manager logged `rotation changed to 1 from 0 … userRotationMode=1 userRotation=1`, although the scenario before it in shard 13 (a rotation, passed) had put `user_rotation` 0 at its end and `emulator-run.mjs` had put it 0 again; the panel's 32 pt above the window's bottom edge are the navigation bar (24 pt) and the wide layout's margin (8 pt) in an 850 × 400 pt window, not a taskbar. In self-test 45 `user_rotation 1` was written with the launcher in front, and when the app returned no rotation was logged and the display stayed 400 × 850 dp. Why the window manager missed the settings is not decided (a write of the value that the settings already hold reaches no observer). | screens-and-navigation "A resized window keeps the camera, the time and the overlay choice"; self-test 45 "in the background reaches the app when it returns" (2) | `EmuWindow.userRotation`: at the scenario's start, a size, a rotation and the end, the window manager's state is read back with `wm user-rotation` (`lock N` or `free`, Android 11 and newer); where it differs 1.5 s after the settings, `wm user-rotation lock` sets it through the other rotation, up to 3 times; what it found is logged (`EmuWindow` in the app's log). Nothing is written where the window manager and the settings already hold the rotation. Before Android 11 the settings are written as before. | Both pass. If not, the log line names what the window manager held. |
+| S | Step 145's shot read the platform's splash screen: all 412623 counted pixels were not shade, e.g. Fog `#E1E6EB`, the splash's background. The splash window (`Splash Screen com.sunshine.app`) got its surface at 05:47:35.304; the app's first frame was slow (`Davey` 1960 ms, `SurfaceSyncGroup: Failed to receive transaction ready in 1000ms`), and the splash's exit animation ran only at 05:47:40.5. The failure's screenshot, taken later, shows the shade. | common-states "The previous overlay stays under the computing notice until the new one is ready" (1) | `EmuAppProcess.start` (a launch and a return) waits, at most 10 s, until `dumpsys window windows` no longer lists the splash screen or the task's snapshot window; after that it goes on and logs it. | Passes. |
+| L4 | Step 204: the platform drops a permission that the manifest does not declare before it builds the request's intent (round 8), so `EmuOpened`'s monitor never saw the request for background location. | self-test 204 "fails when the app asks for location in the background" (1) | Round 8's proposal: `EmuOpened` keeps every request where the app makes it, through `ActivityCompat.setPermissionCompatDelegate` (every request of an activity result contract passes `ActivityCompat.requestPermissions`), and the monitor keeps only a request that the delegate did not see, so none is counted twice. | Fails at step 3 as tagged. |
+| P | The app: in the split screen's third (a window of 400 × 283.5 pt) the wide layout's panel is 148 × 187.5 pt, to the right of the crosshair's clear area. The date chip wraps (`Sunday 21 Dec`, 124 × 60 pt), so the chips need three rows, 172 pt, and the row had 171.5 pt: Compose's `FlowRow` (overflow `Clip`) did not place `Now`. Its node kept the box of an earlier layout, [484.5, 638.5, 548.5, 686.5] pt, outside the window, and step 132 read it as cut off. | platform-android "The app runs in split screen on a phone in portrait" (1) | The chips' row always takes the height that its chips need (`wrapContentHeight(Alignment.Top, unbounded = true)`); the rest scrolls in what is left, which may be nothing (INFO-3, VIEW-11). Unit test: a panel 148 dp wide and 1 px lower than its chips need keeps `Now` placed and inside the panel; it failed (`Now` not placed) before the fix. | Passes. |
+| W, X | As in round 8: the coarse position of approximate access (W, a conflict, reported); step 26's withdrawal (D9 gap 1), step 203's heading (R6), step 209 (D9 gap 1), step 27 without an accuracy (R5). | my-location "A tap on the ready button with approximate access…", "A withdrawn access found at a tap…", "An access withdrawn while the app was in the background…", "A reported heading…"; self-test 203 ×2, 235, 209, 27 (9) | Kept. | Fail as now. |
+| – | Described below the table, not fixed in this round. | self-test 81 "closes an open dialog", 101, 113, 29 ×2, 256, 245, 213 (8) | – | As now. |
+
+What the artifacts show of the problems not fixed:
+
+- 81 "closes an open dialog": the back key reached the platform at 05:48:31.141
+  (`onBackKeyPressed`). Just before it, from .136 to .139, the activity's window registered its
+  default back callback again and the dialog's window its `navigationevent` callback, and the
+  keyboard was active on the app: it ended its input view at .142 (`onFinishInputView(true)`) and
+  started input again at .157. Likely the key closed the keyboard or went to a window whose focus
+  was changing, not to the dialog's callback. Decides: `dumpsys input_method` (whether the
+  keyboard was shown) and the focused window right before the key.
+- 101 "fails on an element that a later element covers": on the emulator the stage puts
+  `#settings-button` at [0, 964.5, 400, 983.5] pt, below the 850 pt window, and `#location-button`
+  at 231 to 250 pt, so nothing covers it and the step reports the part outside the window first.
+  Decides: the stage `elements-layout`'s positions on the emulator against the JVM's.
+- 113, 245, 29 ×2, 256, 213: as in round 8 (only `LOCATION_SOURCE_SETTINGS` recorded; the
+  foreground job's notification not yet listed; a one-time grant kept past the close; no dialog for
+  a request of approximate access alone; a notification of a refused foreground job in `stub-quiet`).
+  Round 8 names what decides each.
+
+Step 239's per-frame shot on the emulator holds the app's window only (no window of the platform,
+no dialog of the app, no system bar): 6.12 counts the map's pixels, and the scenarios that use
+step 239 show no dialog over the map; D6.2's "every pixel check reads `Screen.shot()`" holds for
+every other step (a reading, GEN-6).
+
+Checked without an emulator (package 40, round 4): `unit` (1342, among them `WindowShotTest` and
+the panel's new test, which failed before the fix) and `cases` passed; the JVM scenarios of
+time-and-sun-information (146), screens-and-navigation (39), platform-android (23),
+look-and-accessibility (58) and sun-and-shade-overlay (66) passed; `selftest --complete` passed
+on the JVM (559 scenarios, the three of step 239 as tagged); `style`, `apks`, `lint`,
+`node --test android/scripts/` (230) and `./scripts/verify-local.sh --quick` passed, and `style`
+and `unit` on a fresh clone of the branch. `timing` was not run: no code of a timed path changed
+(the per-frame shot runs only in scenarios that use step 239). The emulator's own code (the
+frame's copy, the user rotation, the starting window, the permission delegate) compiles into the
+test APK but runs only in CI: round 10 is its first run.
