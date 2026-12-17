@@ -50,9 +50,10 @@ import sunshine.harness.steps.PositionsPlatform
  * position of every provider and is delivered to the requests of the `gps` and the `fused`
  * provider (the `passive` provider's requests get it from these), as the emulator's satellite
  * position does; the platform withholds it from a request whose shortest interval has not passed
- * since its last delivery (POS-5). It reaches nothing while the app has no location access. The
- * platform's coarse position for approximate access is not modelled: the scenarios state the
- * accuracy that they mean. The last known position (step 28) is received that long before S.
+ * since its last delivery (POS-5). It reaches nothing while the app has no location access. With
+ * approximate access only, the app gets the platform's coarse position ([coarse]): snapped to a
+ * grid of 2 km, as the emulator showed in round 6. The last known position (step 28) is received
+ * that long before S.
  *
  * **The heading** (step 203): the device has the heading, rotation-vector, orientation,
  * accelerometer and magnetic-field sensors, which report nothing until step 203; from then on each
@@ -136,12 +137,15 @@ class JvmPositions(private val device: JvmDevice) :
 
     override fun give(position: Position, accuracyM: Double?) {
         if (!locationManager.isLocationEnabled) return
+        // The app is the model's only reader: with approximate access only it gets the coarse position, also as the last known one.
+        val approximate = granted(COARSE) && !granted(FINE)
+        val seen = { provider: String -> fix(provider, position, accuracyM, 0L).let { if (approximate) coarse(it) else it } }
         for (provider in listOf(GPS, LocationManager.NETWORK_PROVIDER, FUSED)) {
-            shadowLocation.setLastKnownLocation(provider, fix(provider, position, accuracyM, 0L))
+            shadowLocation.setLastKnownLocation(provider, seen(provider))
         }
         if (!location.granted.any { granted(it) }) return
         for (provider in listOf(GPS, FUSED)) {
-            shadowLocation.simulateLocation(provider, fix(provider, position, accuracyM, 0L))
+            shadowLocation.simulateLocation(provider, seen(provider))
         }
     }
 
@@ -518,6 +522,31 @@ class JvmPositions(private val device: JvmDevice) :
         elapsedRealtimeNanos = maxOf(0L, SystemClock.elapsedRealtimeNanos() - ageMs * 1_000_000L)
     }
 
+    /**
+     * The position that the platform gives an app with approximate access only (Android 12 and
+     * later, its `LocationFudger`): moved by a random offset that the platform changes every hour,
+     * taken here as none, then snapped to a grid of [COARSE_ACCURACY_M] (the latitude first, the
+     * longitude by the snapped latitude), with at least that accuracy and without bearing, speed
+     * and altitude. So the model gives one of the positions that the platform may give; on the
+     * emulator in round 6 Grindelwald (46.6242° N, 8.0414° E) reached the app as 46.630631° N
+     * (2588 steps of 2000/111000°), 8.028314° E.
+     */
+    private fun coarse(fine: Location): Location {
+        val latStep = COARSE_ACCURACY_M / METRES_PER_DEGREE
+        val lat = Math.round(fine.latitude / latStep) * latStep
+        val lonStep = latStep / kotlin.math.cos(Math.toRadians(lat))
+        val lon = Math.round(fine.longitude / lonStep) * lonStep
+        return Location(fine).apply {
+            latitude = lat
+            longitude = lon
+            accuracy = maxOf(COARSE_ACCURACY_M.toFloat(), fine.accuracy)
+            removeBearing()
+            removeSpeed()
+            removeAltitude()
+            extras = null
+        }
+    }
+
     // --- the platform's events ------------------------------------------------------------------
 
     private fun created(activity: Activity) {
@@ -599,6 +628,10 @@ class JvmPositions(private val device: JvmDevice) :
         /** `Only this time` ends after this long in the background. */
         const val ONE_TIME_MS = 60_000L
         private const val DEFAULT_ACCURACY_M = 10.0
+
+        /** The platform's coarse accuracy (`Settings.Secure.LOCATION_COARSE_ACCURACY_M`, 2000 m by default) and its metres a degree. */
+        private const val COARSE_ACCURACY_M = 2000.0
+        private const val METRES_PER_DEGREE = 111_000.0
         private const val HEADING_ACCURACY_DEG = 5f
         private const val DIM = 0.6f
         private val SENSOR_TYPES = listOf(

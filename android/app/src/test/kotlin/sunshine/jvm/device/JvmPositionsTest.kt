@@ -269,6 +269,32 @@ class JvmPositionsTest {
     }
 
     @Test
+    fun withApproximateAccessTheAppGetsTheCoarsePosition() {
+        positions.access = AccessWord.APPROXIMATE
+        val got = ArrayList<Location>()
+        locationManager.requestLocationUpdates(LocationManager.FUSED_PROVIDER, 1000L, 0f, { got.add(it) }, Looper.getMainLooper())
+        positions.give(Position(46.6242, 8.0414), 25.0)
+        idle()
+        // Snapped to the platform's grid of 2 km: the latitude as the emulator gave it in round 6.
+        val step = 2000.0 / 111_000.0
+        assertEquals(1, got.size)
+        assertEquals(2588 * step, got[0].latitude, 1e-9)
+        assertEquals(46.630631, got[0].latitude, 1e-6)
+        val lonStep = step / kotlin.math.cos(Math.toRadians(got[0].latitude))
+        assertEquals(306 * lonStep, got[0].longitude, 1e-9)
+        assertEquals(2000f, got[0].accuracy)
+        assertFalse(got[0].hasAltitude())
+        assertEquals(got[0].latitude, locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER)!!.latitude, 1e-9)
+        // With precise access the position is the device's own.
+        positions.access = AccessWord.PRECISE
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1000))
+        positions.give(Position(46.6242, 8.0414), 25.0)
+        idle()
+        assertEquals(46.6242, got.last().latitude, 1e-9)
+        assertEquals(25f, got.last().accuracy)
+    }
+
+    @Test
     fun withoutAccessAPositionOnlyBecomesTheLastKnown() {
         val got = ArrayList<Location>()
         // Robolectric checks no permission: the model withholds the position.
