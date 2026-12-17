@@ -2,6 +2,7 @@ package sunshine.app.data
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -16,6 +17,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import sunshine.app.platform.AndroidStorage
 import sunshine.app.platform.Busy
+import sunshine.app.platform.Cancellable
+import sunshine.app.platform.Tasks
 import sunshine.app.testhook.KeptTileKind
 import sunshine.core.Cancel
 import sunshine.core.TileAnswer
@@ -601,6 +604,32 @@ class ElevationStoreTest {
             }
             request.answer(200, body = demBody(1))
             tasks.runAll()
+        }
+    }
+
+    /**
+     * CI, 17 December (run 50059357679, attempt 2): the pools were shut down while an answer was
+     * handled, so the task that keeps the answered tiles could not start, and its
+     * `RejectedExecutionException` reached the caller. The calculation has its tile; only the
+     * keeping ends.
+     */
+    @Test
+    fun anAnswerAfterThePoolsShutDownGivesItsTileAndKeepsNothing() {
+        val refusing = object : Tasks by tasks {
+            override fun <T> io(label: String, work: () -> T, done: (Result<T>) -> Unit): Cancellable {
+                if (label == "keeping elevation tiles") throw RejectedExecutionException("the pools are shut down")
+                return tasks.io(label, work, done)
+            }
+        }
+        val shutPlatform = NetPlatform(clock, refusing, http, network, AndroidStorage(context), heightDecoder, hook)
+        val shut = ElevationStore(shutPlatform, scheduler, tiles, connectivity)
+        try {
+            val loading = load(a, loader = shut)
+            sent(a).answer(200, body = demBody(42))
+            assertEquals(42.0, height(loading.end()[a]), 1e-9)
+            assertNull("nothing is kept", tiles.read(TileKind.ELEVATION, a))
+        } finally {
+            shut.close()
         }
     }
 

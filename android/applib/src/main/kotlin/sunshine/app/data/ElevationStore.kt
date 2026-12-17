@@ -3,6 +3,7 @@ package sunshine.app.data
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableIntStateOf
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
@@ -346,7 +347,17 @@ class ElevationStore(
         }
         finish(p, answer, TileSource.NETWORK, failure = false)
         if (start) {
-            platform.tasks.io("keeping elevation tiles", { keepAll() }) { result -> result.exceptionOrNull()?.let { throw it } }
+            try {
+                platform.tasks.io("keeping elevation tiles", { keepAll() }) { result -> result.exceptionOrNull()?.let { throw it } }
+            } catch (e: RejectedExecutionException) {
+                // The pools are shut down (a harness ends its scenario): the calculation has its
+                // tile, and nothing is kept any more (CI, 17 December, a unit test's end).
+                lock.withLock {
+                    keeper = false
+                    toKeep.clear()
+                    keeping.clear()
+                }
+            }
         }
     }
 
