@@ -59,7 +59,10 @@ interface DownloadRun {
  *   [FIRST_RETRY_MS], doubled at each failure up to [LAST_RETRY_MS] (NETW-8: never in a loop); a
  *   request that the device's being offline ended waits for the network.
  * - **Removal** (REG-6): the region leaves the list at once and its download stops; its records go
- *   and its claims are released (`Regions.remove`).
+ *   and its claims are released (`Regions.remove`). A removed region never comes back: a record of
+ *   it read before the removal and heard after it is dropped, and a lookup that claims one of its
+ *   tiles after the release finds it gone and releases again. The run does not end while a removal
+ *   is written: one that fails puts the region back, and its download goes on.
  *
  * Every member is called on the main thread.
  */
@@ -88,8 +91,11 @@ class RegionDownloader(
     private val waitingAdds = ArrayList<ViewArea>()
     private var adding = 0
 
-    /** Regions whose removal is being written. */
-    private val removing = HashSet<Long>()
+    /** Regions whose removal is being written or was written: never listed again (ids are never reused). */
+    private val removed = HashSet<Long>()
+
+    /** Removals being written. */
+    private var removals = 0
 
     private val subscription: Cancellable = connectivity.listen { refresh() }
 
@@ -148,16 +154,20 @@ class RegionDownloader(
         if (closed) return
         load()
         val region = currentList.value.firstOrNull { it.id == regionId }
-        removing.add(regionId)
+        removed.add(regionId)
+        removals++
         currentList.value = currentList.value.filter { it.id != regionId }
         refresh()
         platform.tasks.io("offline regions: region $regionId is removed", { regions.remove(regionId) }) { result ->
-            removing.remove(regionId)
+            removals--
             if (closed) return@io
-            val removed = result.getOrDefault(false)
-            if (!removed && region != null) merge(listOf(region))
+            val ok = result.getOrDefault(false)
+            if (!ok) {
+                removed.remove(regionId)
+                if (region != null) merge(listOf(region))
+            }
             refresh()
-            done(removed)
+            done(ok)
         }
     }
 
@@ -207,7 +217,7 @@ class RegionDownloader(
     /** Decides the region in work, why it waits, and whether its download runs. */
     private fun refresh() {
         if (closed || !loaded) return
-        val next = currentList.value.filter { !it.complete && it.id !in removing }.minByOrNull { it.id }
+        val next = currentList.value.filter { !it.complete && it.id !in removed }.minByOrNull { it.id }
         val why = when {
             next == null -> null
             !connectivity.online.value -> Interruption.NETWORK
@@ -223,7 +233,7 @@ class RegionDownloader(
             active = null
         }
         if (runs && active == null) active = Active(next!!.id).also { it.start() }
-        if (next == null && adding == 0 && waitingAdds.isEmpty()) {
+        if (next == null && adding == 0 && removals == 0 && waitingAdds.isEmpty()) {
             val ended = run
             run = null
             ended?.finished()
@@ -248,7 +258,7 @@ class RegionDownloader(
         val byId = LinkedHashMap<Long, Region>()
         for (r in currentList.value) byId[r.id] = r
         for (r in fresh) {
-            if (r.id in removing) continue
+            if (r.id in removed) continue
             val old = byId[r.id]
             byId[r.id] = when {
                 old == null || r.complete -> r
@@ -317,12 +327,25 @@ class RegionDownloader(
             }
         }
 
-        /** A tile that is kept already counts without a request (REG-5); its claim is taken first, so that it cannot be trimmed meanwhile. */
+        /**
+         * A tile that is kept already counts without a request (REG-5); its claim is taken first, so
+         * that it cannot be trimmed meanwhile. A region removed meanwhile keeps no claim (REG-6): its
+         * release may have run before this claim.
+         */
         private fun check(tile: RegionTile) {
             platform.tasks.io("offline regions: tile ${name(tile)} is looked up", {
                 tiles.claim(regionId, tile.kind, tile.key)
                 val info = tiles.info(tile.kind, tile.key)
-                if (info == null) Checked(false, null) else Checked(true, counted(tile, info.size))
+                when {
+                    info != null -> Checked(true, counted(tile, info.size))
+
+                    regions.region(regionId) == null -> {
+                        tiles.release(regionId)
+                        Checked(false, null)
+                    }
+
+                    else -> Checked(false, null)
+                }
             }) { result ->
                 val checked = result.getOrNull()
                 when {

@@ -616,6 +616,66 @@ class RegionDownloaderTest {
     }
 
     @Test
+    fun aRecordReadBeforeTheRemovalButHeardAfterItNeitherBringsTheRegionBackNorBlocksTheNextOne() {
+        val region = regions.add(interlaken, clock.now)!!
+        val next = regions.add(lauterbrunnen, clock.now)!!
+        val first = regions.tiles(region.id).first()
+        assertTrue(tiles.write(first.kind, first.key, Outcome.Answer(200, emptyMap(), ByteArray(70)), 0))
+        val downloader = start()
+        // The io pool's threads run side by side: the kept tile's lookup reads the region's record
+        // before the removal deletes it, and its result reaches the main thread after the removal's.
+        tasks.hold("offline regions: tile")
+        downloader.workStarted(Run())
+        tasks.runAll()
+        var answer: Boolean? = null
+        downloader.remove(region.id) { answer = it }
+        tasks.runAll()
+        assertEquals(true, answer)
+        tasks.deliverHeld()
+        tasks.runAll()
+        assertEquals("the removed region stays away (REG-6)", listOf(next.id), downloader.regionList.value.map { it.id })
+        assertEquals("the next region is in work", next.id, downloader.inWork.value)
+        pass(120)
+        assertNotNull("and downloads", record(next.id).completedMs)
+    }
+
+    @Test
+    fun aLookupThatClaimsATileAfterTheRemovalReleasedItsClaimsLeavesNoClaim() {
+        val region = regions.add(interlaken, clock.now)!!
+        val list = regions.tiles(region.id)
+        val downloader = start()
+        downloader.workStarted(Run())
+        // The tiles' lookups are queued; the removal's work runs before theirs, as the io pool may run it.
+        assertTrue(tasks.runUntil("offline regions: tile"))
+        var answer: Boolean? = null
+        downloader.remove(region.id) { answer = it }
+        assertTrue(tasks.runFirst("offline regions: region"))
+        assertEquals(true, answer)
+        tasks.runAll()
+        pass(10)
+        for (t in list) {
+            assertFalse("no claim of the removed region stays: ${t.key}", tiles.claimed(t.kind, t.key))
+        }
+    }
+
+    @Test
+    fun aRemovalThatFailsDoesNotEndTheWorkOfTheRegionItPutsBack() {
+        val region = regions.add(interlaken, clock.now)!!
+        val downloader = start()
+        val run = Run()
+        downloader.workStarted(run)
+        tasks.runAll()
+        regions.close()
+        var answer: Boolean? = null
+        downloader.remove(region.id) { answer = it }
+        tasks.runAll()
+        assertEquals(false, answer)
+        assertEquals(listOf(region.id), downloader.regionList.value.map { it.id })
+        assertEquals("the work goes on with it (REG-5)", 0, run.finished)
+        assertEquals(region.id, downloader.inWork.value)
+    }
+
+    @Test
     fun aWorkWithNothingToDoEndsAtOnce() {
         val downloader = start()
         val run = Run()

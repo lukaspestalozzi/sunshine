@@ -80,20 +80,38 @@ class FakeClock(var now: Long = START) : Clock {
  * Tasks that run nothing by themselves: posts and work wait in one queue until [runAll], which the
  * test's thread (its "main thread") calls. Thread-safe: other threads may queue. [waiting] pauses
  * the calling thread's token as the app's tasks do.
+ *
+ * To order work as the device's io pool can, a test may run the first task of a label before those
+ * queued ahead of it ([runFirst]), stop before one ([runUntil]), and hold the results of tasks
+ * whose work has run until it delivers them ([hold], [deliverHeld]).
  */
 class QueuedTasks : Tasks {
-    private val queue = ArrayDeque<() -> Unit>()
+    private class Queued(val label: String, val action: () -> Unit)
+
+    private val queue = ArrayDeque<Queued>()
+    private val holding = ArrayList<String>()
+    private val held = ArrayList<Queued>()
     override val busy: Busy = Busy()
 
-    override fun <T> compute(label: String, work: (Cancel) -> T, done: (Result<T>) -> Unit): Cancellable = run(work = {
+    override fun <T> compute(label: String, work: (Cancel) -> T, done: (Result<T>) -> Unit): Cancellable = run(label, work = {
         work(Cancel { false })
     }, done)
 
-    override fun <T> io(label: String, work: () -> T, done: (Result<T>) -> Unit): Cancellable = run(work, done)
+    override fun <T> io(label: String, work: () -> T, done: (Result<T>) -> Unit): Cancellable = run(label, work, done)
 
-    private fun <T> run(work: () -> T, done: (Result<T>) -> Unit): Cancellable {
+    private fun <T> run(label: String, work: () -> T, done: (Result<T>) -> Unit): Cancellable {
         var cancelled = false
-        add { if (!cancelled) done(runCatching(work)) }
+        add(label) {
+            if (!cancelled) {
+                val result = runCatching(work)
+                val hold = synchronized(queue) { holding.any { label.startsWith(it) } }
+                if (hold) {
+                    synchronized(queue) { held.add(Queued(label) { if (!cancelled) done(result) }) }
+                } else {
+                    done(result)
+                }
+            }
+        }
         return Cancellable { cancelled = true }
     }
 
@@ -107,25 +125,62 @@ class QueuedTasks : Tasks {
         }
     }
 
-    override fun post(label: String, action: () -> Unit) = add(action)
+    override fun post(label: String, action: () -> Unit) = add(label, action)
 
-    private fun add(action: () -> Unit) {
-        synchronized(queue) { queue.addLast(action) }
+    private fun add(label: String, action: () -> Unit) {
+        synchronized(queue) { queue.addLast(Queued(label, action)) }
     }
 
     /** Runs everything queued, also what that queues, in order. */
     fun runAll() {
         while (true) {
             val next = synchronized(queue) { queue.removeFirstOrNull() } ?: return
-            next()
+            next.action()
         }
     }
 
     /** Runs the first thing queued, if any; whether there was one. */
     fun runNext(): Boolean {
         val next = synchronized(queue) { queue.removeFirstOrNull() } ?: return false
-        next()
+        next.action()
         return true
+    }
+
+    /** Runs in order what is queued, also what that queues, until the next task's label starts with [labelStart]; whether one is next. */
+    fun runUntil(labelStart: String): Boolean {
+        while (true) {
+            val next = synchronized(queue) {
+                val first = queue.firstOrNull() ?: return false
+                if (first.label.startsWith(labelStart)) return true
+                queue.removeFirst()
+            }
+            next.action()
+        }
+    }
+
+    /** Runs the first queued task whose label starts with [labelStart], before those ahead of it; whether there was one. */
+    fun runFirst(labelStart: String): Boolean {
+        val next = synchronized(queue) {
+            val i = queue.indexOfFirst { it.label.startsWith(labelStart) }
+            if (i < 0) return false
+            queue.removeAt(i)
+        }
+        next.action()
+        return true
+    }
+
+    /** From now on, the result of a task whose label starts with [labelStart] waits, after its work, until [deliverHeld]. */
+    fun hold(labelStart: String) {
+        synchronized(queue) { holding.add(labelStart) }
+    }
+
+    /** Queues the held results in the order their work ran, and holds nothing more. */
+    fun deliverHeld() {
+        synchronized(queue) {
+            holding.clear()
+            queue.addAll(held)
+            held.clear()
+        }
     }
 
     val queued: Int get() = synchronized(queue) { queue.size }
