@@ -45,7 +45,7 @@ data class LocationNotice(val kind: LocationNoticeKind, val serial: Int) {
  *   30 s), by a timer on the app's clock; then old, and a ready button turns idle. Going to the
  *   background makes the last position old at once, so that a return shows it old until a new one
  *   arrives. The device's last known position is never used: there is no position before the
- *   first one taken after the launch.
+ *   first one taken after the launch ([launch] forgets the one of an earlier launch).
  * - **The button** (POS-1): a fresh position makes it ready from every state. A tap moves it from
  *   idle to waiting and from waiting back to idle; when ready, it centres the map on the latest
  *   position at the current zoom, at once, through the tap's `centre`.
@@ -124,6 +124,19 @@ class LocationState(private val platform: Platform) : AppService {
         }
         follow()
         goOn(access, centre)
+    }
+
+    /**
+     * A launch (VIEW-5): the button starts idle (STATE-3), with no position, so no dot before the
+     * first position taken from now on (POS-4, the website's decision 35), and no notice. Back ends
+     * the activity but not the process, so this state lives on to the next launch. Called by the
+     * map view at its first showing in an activity that the platform did not restore, before the
+     * camera's launch; a return (VIEW-4) is no launch and keeps the state.
+     */
+    fun launch() {
+        if (closed) return
+        forgetPosition()
+        dismissNotice()
     }
 
     /** The map screen is shown ([visible]) or no longer shown, for a page or the end of the activity (POS-5). */
