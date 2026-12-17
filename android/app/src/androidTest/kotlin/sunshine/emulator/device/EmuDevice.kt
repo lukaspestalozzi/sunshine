@@ -154,6 +154,8 @@ class EmuDevice : Device {
 
     override fun finish() {
         val undo = listOf<() -> Unit>(
+            // The rotation first, while the app may still be in front (round 11, EmuWindow.leaving).
+            { window.leaving() },
             { process.end() },
             { jobs.finish() },
             { files.finish() },
