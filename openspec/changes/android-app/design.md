@@ -828,7 +828,10 @@ durations; every scenario in exactly one shard, tested).
   its broadcasts settled (`am wait-for-broadcast-idle`) and at most a quarter of its processors
   busy over a second of `/proc/stat`, at most 15 s in all and never failing; the log of the part
   names the wait. The first timing scenario after the install had run while system_server
-  collected for 3.1 s and the package installer started for the install's broadcasts. On the JVM
+  collected for 3.1 s and the package installer started for the install's broadcasts. The
+  first scenario of every part, of any kind, waits the same way for at most 30 s (round 13:
+  the first of a shard started while the boot's broadcasts were still delivered, with the
+  processors 99 % busy). On the JVM
   `run.mjs timing` runs the same scenarios for the local loop only; its numbers are not the
   report's (a JVM is not a phone).
 - **Report parts (QA-3).** `ReportPart.kt` writes the format of `docs/test-report.md`

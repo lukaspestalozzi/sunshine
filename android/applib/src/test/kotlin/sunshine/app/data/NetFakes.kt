@@ -121,6 +121,13 @@ class QueuedTasks : Tasks {
         }
     }
 
+    /** Runs the first thing queued, if any; whether there was one. */
+    fun runNext(): Boolean {
+        val next = synchronized(queue) { queue.removeFirstOrNull() } ?: return false
+        next()
+        return true
+    }
+
     val queued: Int get() = synchronized(queue) { queue.size }
 }
 

@@ -774,15 +774,17 @@ class Controls(private val run: ScenarioRun) {
         } ?: throw StepFailed("the date dialog has no button `$text` that opens its years")
     }
 
-    /** The previous and next month buttons: the buttons right of [toggle] in its row, left to right. */
+    /** The previous and next month buttons ([monthButtonsIn]). */
     private fun monthButtons(window: Int, toggle: Node): Pair<Node, Node> {
-        val row = toggle.boundsPx
         val buttons = tree.nodes().filter {
-            it.window == window && it.state(SemanticsProperties.Role) == Role.Button && it.sn.id != toggle.sn.id &&
-                it.boundsPx.left >= row.right && it.boundsPx.top < row.bottom && it.boundsPx.bottom > row.top
-        }.sortedBy { it.boundsPx.left }
-        if (buttons.size < 2) throw StepFailed("the date dialog has no buttons for the previous and the next month")
-        return buttons.first() to buttons.last()
+            it.window == window && it.state(SemanticsProperties.Role) == Role.Button && it.sn.id != toggle.sn.id
+        }
+        val rows = buttons.map {
+            RowButton(it.boundsPx, shown = placed(it.sn) && find.tappable(it) != null, selectable = it.has(SemanticsProperties.Selected))
+        }
+        val (previous, next) = monthButtonsIn(toggle.boundsPx, rows)
+            ?: throw StepFailed("the date dialog has no buttons for the previous and the next month")
+        return buttons[previous] to buttons[next]
     }
 
     /**
@@ -1117,6 +1119,22 @@ class Controls(private val run: ScenarioRun) {
             return list.height * 0.8f * (if (up) -1 else 1)
         }
 
+        /**
+         * Of [buttons], the indices of the date dialog's previous and next month buttons: those
+         * that the window shows, right of the month's [toggle] and level with it, that select no
+         * day, left to right. In a low window (landscape, emulator round 13) the calendar shows a
+         * band of two rows of its month; its first rows lie hidden behind the row of the toggle,
+         * and their days are buttons right of it and level with it too.
+         */
+        fun monthButtonsIn(toggle: Rect, buttons: List<RowButton>): Pair<Int, Int>? {
+            val row = buttons.indices.filter { i ->
+                val b = buttons[i]
+                b.shown && !b.selectable && b.bounds.left >= toggle.right && b.bounds.top < toggle.bottom && b.bounds.bottom > toggle.top
+            }.sortedBy { buttons[it].bounds.left }
+            if (row.size < 2) return null
+            return row.first() to row.last()
+        }
+
         /** The first whole number in [text], or null. */
         fun firstNumber(text: String): Int? = Regex("\\d+").find(text)?.value?.toIntOrNull()
 
@@ -1181,3 +1199,6 @@ class Controls(private val run: ScenarioRun) {
             "[%.1f, %.1f, %.1f, %.1f pt]".format(Locale.ROOT, left / density, top / density, right / density, bottom / density)
     }
 }
+
+/** A button of a dialog for [Controls.monthButtonsIn]: its bounds unclipped, whether the window shows a part of it, whether it selects. */
+class RowButton(val bounds: Rect, val shown: Boolean, val selectable: Boolean)

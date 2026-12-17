@@ -330,6 +330,48 @@ class MapTilesTest {
         for (key in keys.drop(12)) assertTrue(map.tile(key) is MapTile.Image)
     }
 
+    // --- the image of large tiles ------------------------------------------------------------------------------
+
+    /** [body] (a PNG) with a private chunk of [length] zeros before its `IEND`, as REG-7's scenarios pad tiles. */
+    private fun padded(body: ByteArray, length: Int): ByteArray {
+        val iend = body.size - 12
+        val chunk = ByteArray(12 + length)
+        java.nio.ByteBuffer.wrap(chunk).putInt(length).put("prVt".toByteArray(Charsets.US_ASCII))
+        val crc = java.util.zip.CRC32().apply { update(chunk, 4, 4 + length) }
+        java.nio.ByteBuffer.wrap(chunk, 8 + length, 4).putInt(crc.value.toInt())
+        return body.copyOfRange(0, iend) + chunk + body.copyOfRange(iend, body.size)
+    }
+
+    @Test
+    fun aPngIsDecodedFromItsChunksUpToItsImageDataAndKeptWhole() {
+        val image = png()
+        val big = padded(image, 4 shl 20)
+        assertTrue(MapTiles.imageChunks(big).contentEquals(image))
+        val decoded = mutableListOf<Int>()
+        map.close()
+        map = MapTiles(platform, scheduler, tiles, connectivity) { bytes ->
+            decoded.add(bytes.size)
+            android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        }
+        need(k)
+        answer(requests(k).single(), body = big)
+        assertEquals(256, image(k).bitmap.width)
+        assertEquals(listOf(image.size), decoded)
+        assertEquals(big.size, tiles.read(TileKind.MAP, k)!!.body!!.size)
+    }
+
+    @Test
+    fun bytesWithNothingToLeaveOutAreDecodedAsTheyAre() {
+        val image = png()
+        assertSame(image, MapTiles.imageChunks(image))
+        val text = "not an image".toByteArray()
+        assertSame(text, MapTiles.imageChunks(text))
+        val cut = padded(image, 64).copyOfRange(0, image.size + 40)
+        assertSame(cut, MapTiles.imageChunks(cut))
+        val noImage = image.copyOfRange(0, 33) + image.copyOfRange(image.size - 12, image.size)
+        assertSame(noImage, MapTiles.imageChunks(noImage))
+    }
+
     @Test
     fun afterCloseNothingIsAskedOrShown() {
         need(k)

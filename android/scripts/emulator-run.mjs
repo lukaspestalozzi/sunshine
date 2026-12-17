@@ -835,6 +835,15 @@ async function push(adb, root, files, deviceRoot, log) {
  */
 export const QUIET = { boundMs: 15_000, busyMax: 0.25, sampleS: 1 };
 
+/**
+ * The wait before the first scenario of a part, whatever its kind: as QUIET, for at most 30 s.
+ * A timing scenario that comes first waits once, as long as this. Round 13: the first scenario of
+ * shard 2 (a horizon at 85° S, of 3216 tiles) started while the boot's broadcasts were still
+ * delivered (BOOT_COMPLETED completed 9 s into it, after 37.7 s), with the processors 99 % busy
+ * and Play services not answering (an ANR); its first step was not idle within 60 s.
+ */
+export const SETTLE = { ...QUIET, boundMs: 30_000 };
+
 /** The share of the processors' time that was busy between two `cpu` lines of /proc/stat, or null. */
 export function busyOf(text) {
   const lines = text.split('\n').filter((l) => /^cpu\s/.test(l));
@@ -899,7 +908,7 @@ async function keepArtifacts(adb, root, { id, slugName, reportsOnDevice, entry, 
  * Runs one instrumentation of one scenario; returns { entry, events, parsed, output, ms }. A failed
  * scenario keeps its artifacts; `keep(entry, events)` decides instead where it is given.
  */
-async function runScenario(ctx, scenario, { suite, extra = {}, keep = (entry) => entry.result === 'failed' }) {
+async function runScenario(ctx, scenario, { suite, extra = {}, first = false, keep = (entry) => entry.result === 'failed' }) {
   const { adb, o, profile, limitS, logFile, root, warn } = ctx;
   const started = Date.now();
   const failedReset = await reset(adb, profile, scenario, warn);
@@ -909,9 +918,9 @@ async function runScenario(ctx, scenario, { suite, extra = {}, keep = (entry) =>
     return { entry, events: [], parsed: parseInstrumentation(''), output: '', ms: Date.now() - started };
   }
   let isolation = '';
-  if (scenario.timing && !adb.dryRun) {
-    const q = await quietDevice(adb);
-    isolation = `[emulator-run] isolation: ${q.quiet ? 'quiet' : 'not quiet'} after ${seconds(q.ms)} s (${q.busy === null ? 'no reading of /proc/stat' : `${Math.round(q.busy * 100)} % busy`})\n`;
+  if ((scenario.timing || first) && !adb.dryRun) {
+    const q = await quietDevice(adb, { bound: first ? SETTLE : QUIET });
+    isolation = `[emulator-run] ${scenario.timing ? 'isolation' : 'first scenario of the part'}: ${q.quiet ? 'quiet' : 'not quiet'} after ${seconds(q.ms)} s (${q.busy === null ? 'no reading of /proc/stat' : `${Math.round(q.busy * 100)} % busy`})\n`;
   }
   const r = await adb.shell(command, { timeoutMs: limitS * 1000 });
   if (adb.dryRun) return { entry: null, events: [], parsed: null, output: '', ms: 0 };
@@ -1018,7 +1027,7 @@ async function runEach(ctx, { name, commit, scenarios, suite, files, onResult, j
   const startedAt = Date.now();
   const run = { ...ctx, profile, logFile, limitS: o.limitS ?? config.scenarioLimitS };
   for (const [i, scenario] of scenarios.entries()) {
-    const r = await runScenario(run, scenario, { suite, ...(keep ? { keep } : {}) });
+    const r = await runScenario(run, scenario, { suite, first: i === 0, ...(keep ? { keep } : {}) });
     if (adb.dryRun) {
       log(`[dry-run] would run ${scenario.id}`);
       continue;

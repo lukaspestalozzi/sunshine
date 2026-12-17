@@ -43,6 +43,7 @@ import {
   TASK_WAIT,
   scenarioArg,
   select,
+  SETTLE,
   selftestPlan,
   selftestSelection,
   selftestUnion,
@@ -884,6 +885,36 @@ describe('a run against a fake adb', { concurrency: true }, () => {
       ['shell pm clear', 'shell { wm', 'shell am wait-for-broadcast-idle', 'shell head -n', 'shell am instrument'],
     );
     assert.match(readFileSync(path.join(root, 'android/reports/emulator/timing.log'), 'utf8'), /\[emulator-run\] isolation: quiet after \d+\.\d s \(10 % busy\)/);
+  });
+
+  it('lets the device settle before the first scenario of a part only, and logs how', async () => {
+    const root = repository();
+    const [, pinch, small] = SCENARIOS;
+    const write = (name, text) => {
+      const file = path.join(root, name);
+      writeFileSync(file, text);
+      return file;
+    };
+    const rules = [
+      ...bootedRules(),
+      { match: '^shell head -n 1 /proc/stat', stdout: 'cpu  100 0 0 900 0 0 0 0\ncpu  120 0 0 1000 0 0 0 0\n' },
+      { match: instrumentOf(pinch), stdoutFile: write('pinch.txt', recorded('instrument-passed.txt', pinch)) },
+      { match: instrumentOf(small), stdoutFile: write('small.txt', recorded('instrument-passed.txt', small)) },
+    ];
+    const r = await runWithFakeAdb(root, ['--rule', 'MAP-2'], rules);
+    assert.equal(r.code, 0, r.out + r.err);
+    const calls = r.calls.map((c) => c.join(' ')).filter((c) => /^shell (pm clear|\{ wm size|am wait-for-broadcast-idle|head -n 1|am instrument)/.test(c));
+    assert.deepEqual(
+      calls.map((c) => c.split(' ').slice(0, 3).join(' ')),
+      ['shell pm clear', 'shell { wm', 'shell am wait-for-broadcast-idle', 'shell head -n', 'shell am instrument', 'shell pm clear', 'shell { wm', 'shell am instrument'],
+    );
+    const log = readFileSync(path.join(root, 'android/reports/emulator/targeted.log'), 'utf8');
+    assert.equal(log.match(/\[emulator-run\] first scenario of the part: quiet after \d+\.\d s \(17 % busy\)/g)?.length, 1);
+    const runs = [...log.matchAll(/^===== (.*)$/gm)].map((m) => m[1]);
+    assert.equal(runs.length, 2);
+    assert.ok(log.indexOf('first scenario of the part') < log.indexOf(`===== ${runs[1]}`));
+    assert.equal(SETTLE.boundMs, 30_000);
+    assert.equal(SETTLE.busyMax, QUIET.busyMax);
   });
 
   it('stops at an instrumentation that cannot start', async () => {
