@@ -24,6 +24,7 @@ import org.robolectric.annotation.GraphicsMode
 import sunshine.app.AppGraph
 import sunshine.app.data.StoredSettings
 import sunshine.app.data.storeSettings
+import sunshine.app.platform.runMainUntil
 import sunshine.app.testhook.SunshineSemantics
 import sunshine.app.testhook.SunshineValues
 import sunshine.app.testhook.TestIds
@@ -54,13 +55,18 @@ class PointUiTest {
 
     private fun at(local: String): Long = LocalDateTime.parse(local).atZone(zurich).toInstant().toEpochMilli()
 
-    /** Launches the app at Interlaken with the horizon there stated as [horizon], and waits until the headline is computed. */
+    /**
+     * Launches the app at Interlaken with the horizon there stated as [horizon], and waits until the
+     * headline is computed. The wait runs the main looper itself: under `waitUntil` a job's result
+     * posted after the screen had settled stayed in the looper for the whole 10 s (CI run
+     * 50099401462; reproduced with one compute thread).
+     */
     private fun launch(horizon: Horizon, sun: SunPosition? = null) {
         storeSettings(app.platform.storage, StoredSettings(lastView = interlaken, hintDismissed = true))
         graph.overrides.stateHorizon(interlaken.center, horizon)
         graph.overrides.sun = sun
         Robolectric.buildActivity(MainActivity::class.java).setup()
-        compose.waitUntil(10_000) { graph.point.periods.value != null }
+        runMainUntil { graph.point.periods.value != null }
         compose.waitForIdle()
     }
 
