@@ -51,6 +51,19 @@ class DemTile private constructor(val key: TileKey, val size: Int, private val h
     /** The bytes that the heights take in memory. */
     val bytes: Int get() = high.size * 2 + low.size
 
+    /**
+     * The highest of the tile's heights, in m: no height that TERR-1's interpolation reads from
+     * this tile's pixels lies above it. Found once, at the first call (the overlay's upwind cut).
+     */
+    val highest: Double by lazy {
+        var top = Int.MIN_VALUE
+        for (i in high.indices) {
+            val raw = ((high[i].toInt() and 0xFFFF) shl 8) or (low[i].toInt() and 0xFF)
+            if (raw > top) top = raw
+        }
+        if (top == Int.MIN_VALUE) Double.NEGATIVE_INFINITY else top / 256.0 - 32768.0
+    }
+
     companion object {
         /**
          * The tile of decoded [pixels] (ARGB, row by row), or null where TERR-1 makes it unavailable:

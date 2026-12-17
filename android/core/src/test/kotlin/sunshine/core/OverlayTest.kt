@@ -293,6 +293,58 @@ class OverlayTest {
         assertTrue("the lines reach $reached m south of the view, the cut is $cut m", reached >= cut && reached <= cut * 1.01 + 50.0 + 1.0)
     }
 
+    /** [inner], which also says the highest height of its tiles, as a terrain of tiles does once they are prepared. */
+    private class Topped(private val inner: Terrain, private val top: Double) : Terrain by inner {
+        override fun highestHeight(keys: Collection<TileKey>): Double = top
+    }
+
+    @Test
+    fun theSecondCutFromTheTilesHighestHeightGivesTheSameCellsAndReadsLess() {
+        // Round 7's group AD: on a plain at 500 m the first cut walks as far as terrain up to H = 4810 m could reach.
+        val grid = overlayGrid(ViewArea(centre, 12.0, 120.0, 260.0), 2)
+        var flatFull = 0L
+        var flatCut = 0L
+        for (sun in listOf(SunEdge(133.0, 30.0), SunEdge(180.0, 18.0), SunEdge(232.0, 1.5), SunEdge(125.0, 0.2))) {
+            val full = flat()
+            val cut = flat()
+            val all = computeOverlay(full, grid, sun, never)
+            val second = computeOverlay(Topped(cut, 500.0), grid, sun, never)
+            assertArrayEquals("at ${sun.azimuthDeg}°, ${sun.upperEdgeDeg}°", all.packed, second.packed)
+            assertTrue("${cut.reads} heights read against ${full.reads}", cut.reads < full.reads)
+            flatFull += full.reads
+            flatCut += cut.reads
+        }
+        assertTrue("$flatCut heights read against $flatFull", flatCut * 2 < flatFull)
+        // Hills: the cut from their highest point (600 + 900 + 2500 m at most) keeps every state.
+        val suns = listOf(SunEdge(150.0, 12.0), SunEdge(241.3, 8.0), SunEdge(95.0, 3.0), SunEdge(200.0, 0.7))
+        val hilly = overlayGrid(ViewArea(centre, 13.0, 60.0, 60.0), 2)
+        var fullReads = 0L
+        var cutReads = 0L
+        for (sun in suns) {
+            val full = hills(suns)
+            val cut = hills(suns)
+            val all = computeOverlay(full, hilly, sun, never)
+            val second = computeOverlay(Topped(cut, 4000.0), hilly, sun, never)
+            assertArrayEquals("on hills at ${sun.azimuthDeg}°, ${sun.upperEdgeDeg}°", all.packed, second.packed)
+            assertTrue("${cut.reads} heights read against ${full.reads}", cut.reads <= full.reads)
+            fullReads += full.reads
+            cutReads += cut.reads
+        }
+        assertTrue("$cutReads heights read against $fullReads", cutReads < fullReads)
+    }
+
+    @Test
+    fun theSecondCutIsNotTakenWhereTheTilesHighestHeightIsUnknownOrAtH() {
+        val grid = overlayGrid(ViewArea(centre, 12.0, 60.0, 60.0), 2)
+        val sun = SunEdge(180.0, 10.0)
+        val reads = flat().also { computeOverlay(it, grid, sun, never) }.reads
+        for (top in doubleArrayOf(Double.POSITIVE_INFINITY, 4810.0, 6000.0)) {
+            val terrain = flat()
+            computeOverlay(Topped(terrain, top), grid, sun, never)
+            assertEquals("with the highest height $top m", reads, terrain.reads)
+        }
+    }
+
     @Test
     fun theStatesArePackedTwoBitsACell() {
         val random = Random(4)

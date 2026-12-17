@@ -38,6 +38,14 @@ interface Terrain {
     fun withoutData(key: TileKey): Boolean = false
 
     /**
+     * An upper bound in m of every height that reads only pixels of [keys] (TERR-1, TERR-2), once
+     * they are prepared: no such height lies above it. +∞ where that is not known: a tile that is
+     * not decided or unavailable (its heights are unknown, TERR-5's gaps), or a terrain that does
+     * not say (the default).
+     */
+    fun highestHeight(keys: Collection<TileKey>): Double = Double.POSITIVE_INFINITY
+
+    /**
      * The reader that prepared [keys] needs none of them any more (BUDGET-6): a terrain may let go
      * of their heights, so that a reader of many tiles holds few at a time, and a later [prepare]
      * of such a key decides it again. Only for a terrain that one reader alone uses; the default
@@ -270,6 +278,32 @@ class TileTerrain(private val loader: TileLoader, val tileSizePx: Int = DEM_TILE
     }
 
     override fun withoutData(key: TileKey): Boolean = decided[pack(key)] === TileAnswer.Unavailable
+
+    /**
+     * The highest height of the decided [keys]: a tile's own [DemTile.highest]; 0 m for open sea
+     * (a zoom of 12 or coarser not published); for a tile of zoom 13 or 14 not published, the
+     * highest of the coarser tiles that it takes its heights from (an interpolation never lies
+     * above the pixels it reads). +∞ as soon as one of them, or of those it falls back to, is not
+     * decided or unavailable.
+     */
+    override fun highestHeight(keys: Collection<TileKey>): Double {
+        var top = Double.NEGATIVE_INFINITY
+        val seen = HashSet<Long>()
+        val walk = ArrayDeque(keys)
+        while (walk.isNotEmpty()) {
+            val key = walk.removeLast()
+            if (!seen.add(pack(key))) continue
+            when (val state = decided[pack(key)]) {
+                is DemTile -> top = kotlin.math.max(top, state.highest)
+
+                TileAnswer.NotPublished ->
+                    if (key.z < FALLBACK_MIN_ZOOM) top = kotlin.math.max(top, 0.0) else walk.addAll(fallbackKeys(key))
+
+                else -> return Double.POSITIVE_INFINITY
+            }
+        }
+        return top
+    }
 
     /**
      * Lets go of [keys] (BUDGET-6): a tile that the reader prepared is forgotten, its heights with it,
