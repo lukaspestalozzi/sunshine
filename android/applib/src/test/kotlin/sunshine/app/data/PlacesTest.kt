@@ -321,6 +321,17 @@ class PlacesTest {
     }
 
     @Test
+    fun manyNearObjectsOfOneNameMadeOneDoNotKeepTheFartherMatchesOffTheList() {
+        val places = places()
+        // 25 map objects named Hotel within 30 m of the centre: one entry (FIND-4).
+        val same = (0 until 25).map { i -> feature("N${300 + i}", 46.6863 + i * 0.00001, 7.8632, "Hotel") }
+        // 12 other hotels, 1 km apart, all farther away.
+        val farther = (1..12).map { i -> feature("N${400 + i}", 46.6863 + i * 0.01, 7.8632, "Hotel $i") }
+        save(places, "hotel", same + farther)
+        assertEquals(listOf("Hotel") + (1..9).map { "Hotel $it" }, matches(places, "hotel").map { it.title })
+    }
+
+    @Test
     fun beyondTheLimitTheSavedPlacesSavedLongestAgoAreRemoved() {
         // 20 000 places saved before: the generated ones of step 258, then the Eiger.
         writeAsHarness("eiger", 100_000_000L, listOf(eiger), extra = Places.MAX_PLACES - 1)

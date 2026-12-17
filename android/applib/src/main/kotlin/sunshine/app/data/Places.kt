@@ -319,9 +319,19 @@ class Places(private val platform: Platform) : AppService {
 
     // --- pure helpers ---------------------------------------------------------------------------
 
+    /**
+     * The nearest matches, merged by name, at most [SEARCH_LIMIT] (FIND-4). Merging a list's start
+     * gives the start of the whole list merged, so more of the nearest are taken until the merged ones
+     * fill the list or no match is left.
+     */
     private fun matchesIn(places: Snapshot, typed: String, center: LatLon): List<Place> {
-        val nearest = nearestMatches(places.folded, places.positions, typed, center, MATCH_CANDIDATES)
-        return mergeSameNames(nearest.map { places.entries[it].place }).take(SEARCH_LIMIT)
+        var candidates = MATCH_CANDIDATES
+        while (true) {
+            val nearest = nearestMatches(places.folded, places.positions, typed, center, candidates)
+            val merged = mergeSameNames(nearest.map { places.entries[it].place })
+            if (merged.size >= SEARCH_LIMIT || nearest.size < candidates) return merged.take(SEARCH_LIMIT)
+            candidates *= 2
+        }
     }
 
     private fun entryOf(key: String, feature: String?): Entry? {
@@ -365,7 +375,7 @@ class Places(private val platform: Platform) : AppService {
         private val JOURNALS = listOf("-journal", "-wal", "-shm")
         private const val VERSION = 1
 
-        /** How many of the nearest matches are merged by name before the list takes its [SEARCH_LIMIT]. */
+        /** How many of the nearest matches are merged by name first; doubled while the merged ones are fewer than [SEARCH_LIMIT]. */
         private const val MATCH_CANDIDATES = 2 * SEARCH_LIMIT
 
         /** Map objects removed per statement (SQLite's limit of bound arguments is far above). */
