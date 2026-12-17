@@ -79,7 +79,8 @@ import sunshine.harness.run.JsonObject
  * its first frame), `lines` (texts, each a line of its own), `width`, `height` and `offset` (dp;
  * a negative offset draws the element over the one before it).
  *
- * A stage's `only` (a list of ids) leaves out every other element.
+ * A stage's `only` (a list of ids) leaves out every other element and shows the listed ones in its
+ * order.
  *
  * Actions (in a stage's `launch` or `taps`): `{"open": address}`, `{"open-settings": "app" |
  * "location"}` through the platform's `DeviceState` as the app opens them; `{"dialog": "choice",

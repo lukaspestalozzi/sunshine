@@ -60,7 +60,14 @@ class StubApp(private val world: World, private val context: Context, stageName:
     /** The elements by test id, in the order of [ids]. */
     val elements = mutableStateMapOf<String, Element>()
 
-    /** Every id that the stub shows, in order: every fixed id of 10.2, then the stage's own (repeated elements). */
+    /**
+     * Every id that the stub shows, in order: the stage's `only` list, where it has one, in its
+     * order; then every fixed id of 10.2 by the name of its constant; then the stage's own
+     * (repeated elements). The order is the same on the JVM and on the emulator: reflection lists
+     * a class's fields in their declaration order on the JVM and by name on ART, and the emulator's
+     * round 10 laid the stub out in another order than the JVM (step 101's covering element and
+     * step 113's second tap missed their element there).
+     */
     val ids: List<String>
 
     /** The ids tapped so far, in order. */
@@ -74,9 +81,11 @@ class StubApp(private val world: World, private val context: Context, stageName:
         stage = stageName?.let { load(context, it) }
         val fixed = TestIds::class.java.declaredFields
             .filter { java.lang.reflect.Modifier.isStatic(it.modifiers) && it.type == String::class.java }
+            .sortedBy { it.name }
             .map { it.get(null) as String }
         val staged = stage?.takeIf { it.has("elements") }?.obj("elements")?.keys()?.toList() ?: emptyList()
-        ids = (fixed + staged).distinct()
+        val only = stage?.takeIf { it.has("only") }?.list("only")?.map { it as String } ?: emptyList()
+        ids = (only + fixed + staged).distinct()
         for (id in ids) elements[id] = Element()
         stage?.takeIf { it.has("elements") }?.obj("elements")?.let { e ->
             for (id in e.keys()) elements[id] = element(Element(), e.obj(id))
