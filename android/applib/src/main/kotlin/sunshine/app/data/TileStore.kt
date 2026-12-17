@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicLongArray
 import org.json.JSONException
 import org.json.JSONObject
 import sunshine.app.platform.Platform
@@ -70,6 +71,15 @@ class TileStore(private val platform: Platform) : AppService {
     private val browsed = LongArray(2)
 
     @Volatile private var limitBytes: Long = -1
+
+    /** The rows put so far, per kind ([puts]). */
+    private val putCount = AtomicLongArray(2)
+
+    /**
+     * How many tiles of [kind] were kept so far (each row put counts, also a tile kept again): while
+     * it is unchanged, a tile that [info] found not kept is still not kept. Does not wait.
+     */
+    fun puts(kind: TileKind): Long = putCount.get(kind.ordinal)
 
     /** The kept tile, or null where none is kept. Its body is read from storage (step 248). */
     fun read(kind: TileKind, key: TileKey): Stored? {
@@ -404,6 +414,7 @@ class TileStore(private val platform: Platform) : AppService {
             put("headers", JSONObject(headers as Map<*, *>).toString())
         }
         index.insertWithOnConflict("tile", null, values, SQLiteDatabase.CONFLICT_REPLACE)
+        putCount.incrementAndGet(kind.ordinal)
         if (claimBy != null) index.insertWithOnConflict("claim", null, claimValues(claimBy, kind, key), SQLiteDatabase.CONFLICT_IGNORE)
         val new = size ?: 0
         total[kind.ordinal] += new - old

@@ -37,7 +37,10 @@ data class MemoryUse(val bytes: Long, val tiles: Int)
  * - **Retries** (NETW-8): a tile whose request failed is not requested again until its need
  *   changes ([forgetFailures], called when the camera rests at another location or area) or the
  *   network returns, which also counts up [retries] so that the computations that missed tiles
- *   run again.
+ *   run again. Until then such a tile with none kept is unavailable: once storage has shown that
+ *   none is kept, it is answered so from memory while no tile has been kept since
+ *   ([TileStore.puts]), without a look into storage (round 6: a horizon with its far tiles
+ *   unavailable looked into storage for 45 tiles a run).
  *
  * [load] runs on a compute thread, never the main thread: it blocks, its task's token paused under
  * the store's lock (not busy, design D5.3), until each key is decided or its [Cancel] says so; the keys left
@@ -60,6 +63,9 @@ class ElevationStore(
     private var memoryTiles = 0
     private val pending = HashMap<TileKey, Pending>()
     private val failed = HashSet<TileKey>()
+
+    /** Of [failed], the tiles that storage did not keep, with [TileStore.puts] as it stood before storage was asked. */
+    private val unkept = HashMap<TileKey, Long>()
 
     @Volatile private var online = connectivity.online.value
 
@@ -111,7 +117,10 @@ class ElevationStore(
 
     /** The need changed (the camera rests at another location or area): tiles that failed may be requested again (NETW-8). */
     fun forgetFailures() {
-        lock.withLock { failed.clear() }
+        lock.withLock {
+            failed.clear()
+            unkept.clear()
+        }
     }
 
     override fun close() {
@@ -158,12 +167,19 @@ class ElevationStore(
         val waiter = Waiter(cancel, platform.tasks.busy.current())
         val owned = ArrayList<Pending>()
         val waits = ArrayList<Pending>()
+        val puts = tiles.puts(TileKind.ELEVATION)
         lock.withLock {
             for (key in LinkedHashSet(keys)) {
                 val held = memory[key]
                 if (held != null) {
                     answers[key] = held
                     record?.invoke(key, TileSource.MEMORY)
+                    continue
+                }
+                if (unkept[key] == puts && key in failed && pending[key] == null) {
+                    // Its request failed and none is kept (NETW-6, NETW-8), as [resolve] would find.
+                    answers[key] = TileAnswer.Unavailable
+                    record?.invoke(key, TileSource.UNAVAILABLE)
                     continue
                 }
                 val p = pending[key] ?: Pending(key, priority).also {
@@ -225,7 +241,12 @@ class ElevationStore(
         if (closed) return finish(p, TileAnswer.Unavailable, TileSource.UNAVAILABLE, failure = false)
         val online = this.online
         val failedBefore = lock.withLock { key in failed }
+        val puts = tiles.puts(TileKind.ELEVATION)
         val info = tiles.info(TileKind.ELEVATION, key)
+        if (failedBefore && info == null) {
+            lock.withLock { if (key in failed) unkept[key] = puts }
+            return finish(p, TileAnswer.Unavailable, TileSource.UNAVAILABLE, failure = false)
+        }
         var usable = info != null
         if (info != null && (!online || failedBefore || info.freshAt(platform.clock.nowMs()))) {
             val stored = fromStore(key)
@@ -356,7 +377,10 @@ class ElevationStore(
         val now = connectivity.online.value
         online = now
         if (!now) return
-        lock.withLock { failed.clear() }
+        lock.withLock {
+            failed.clear()
+            unkept.clear()
+        }
         retryCount.intValue++
     }
 
