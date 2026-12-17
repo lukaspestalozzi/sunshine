@@ -1,11 +1,15 @@
 package sunshine.harness.ui
 
+import android.view.View
+import android.view.ViewGroup
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.isRoot
+import androidx.lifecycle.Lifecycle
 import sunshine.harness.run.ScenarioRun
 
 /**
@@ -16,9 +20,47 @@ import sunshine.harness.run.ScenarioRun
  * never triggers Compose's own synchronisation (the harness has its own idle, D5.3).
  */
 class Tree(private val run: ScenarioRun) {
-    /** The roots of the app's windows, in the order in which they were created (the activity's first, dialogs later). */
-    fun roots(): List<SemanticsNode> = run.compose.runWithoutImplicitWait {
+    /**
+     * The roots of the app's windows, in the order in which they were created (the activity's
+     * first, dialogs later); those of the activity behind a window of the platform ([behind])
+     * when Compose's test API finds none.
+     */
+    fun roots(): List<SemanticsNode> = composeRoots().ifEmpty { behind() }
+
+    /** True when the app's activity is on the screen behind a window of the platform, which takes the taps. */
+    fun behindPlatform(): Boolean = composeRoots().isEmpty() && behind().isNotEmpty()
+
+    private fun composeRoots(): List<SemanticsNode> = run.compose.runWithoutImplicitWait {
         run.compose.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = false)
+    }
+
+    /**
+     * The roots of the app's activity while a window of the platform in front pauses it (the
+     * permission dialog for notifications at a download, Android 13 and later): the activity is
+     * still on the screen under the dialog's scrim, and the platform goes on drawing it, but
+     * Compose's test API reads only the roots of a resumed activity (emulator round 6, package
+     * 39's finding). They are read from the activity's views; none while it is stopped or ends.
+     */
+    private fun behind(): List<SemanticsNode> {
+        val activity = run.device.process.activity ?: return emptyList()
+        return run.device.main.run {
+            val shown = activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+            if (activity.isFinishing || activity.isDestroyed || !shown) {
+                emptyList()
+            } else {
+                val found = ArrayList<ViewRootForTest>()
+                collect(activity.window.decorView, found)
+                found.map { it.semanticsOwner.unmergedRootSemanticsNode }
+            }
+        }
+    }
+
+    private fun collect(view: View, into: MutableList<ViewRootForTest>) {
+        if (view is ViewRootForTest) {
+            into.add(view)
+            return
+        }
+        if (view is ViewGroup) for (i in 0 until view.childCount) collect(view.getChildAt(i), into)
     }
 
     /** Every node of every window, depth first, in the tree's order (the reading order). */

@@ -77,6 +77,9 @@ class Find(private val run: ScenarioRun) {
 
     /** A tap at [screenPx], a position on the screen in px, into the window [window]. */
     fun tapAt(window: Int, screenPx: Offset) {
+        if (tree.behindPlatform()) {
+            throw StepFailed("the app's activity is behind a window of the platform (a permission dialog), which takes the tap")
+        }
         val roots = tree.roots()
         val root = roots.getOrNull(window) ?: throw StepFailed("the window $window is gone")
         val local = screenPx - root.positionOnScreen
