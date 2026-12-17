@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.ServiceInfo
+import android.os.Build
 import androidx.concurrent.futures.CallbackToFutureAdapter
 import androidx.work.ForegroundInfo
 import androidx.work.ListenableWorker
@@ -133,7 +134,12 @@ internal object StubPlatform {
     /** Set when the foreground job's start has been answered (`foreground:set` or `foreground:failed`). */
     val started = AtomicBoolean(false)
 
-    /** A notification with a progress bar in the channel [channel] (created or renamed here). */
+    /**
+     * A notification with a progress bar in the channel [channel] (created or renamed here). A
+     * foreground job's ([foreground]) is shown at once, as the app's download notification is: the
+     * platform else holds a foreground service's notification back for up to 10 s (emulator round
+     * 10, step 181 of the self-test's scenario for step 245 read the list 6.6 s after the start).
+     */
     fun notification(
         context: Context,
         title: String,
@@ -141,7 +147,8 @@ internal object StubPlatform {
         progress: Int,
         channel: String,
         loud: Boolean,
-        ongoing: Boolean
+        ongoing: Boolean,
+        foreground: Boolean = false
     ): Notification {
         val manager = context.getSystemService(NotificationManager::class.java)
         val id = if (loud) LOUD else QUIET
@@ -161,6 +168,9 @@ internal object StubPlatform {
             .setOngoing(ongoing)
             .setOnlyAlertOnce(!loud)
         if (progress < 0) b.setProgress(0, 0, true) else b.setProgress(100, progress, false)
+        if (foreground && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+        }
         return b.build()
     }
 }
@@ -182,7 +192,8 @@ class StubForegroundWorker(context: Context, params: WorkerParameters) : Listena
             inputData.getInt("progress", 0),
             inputData.getString("channel") ?: "",
             loud = false,
-            ongoing = true
+            ongoing = true,
+            foreground = true
         )
         val answer: (String) -> Unit = { word ->
             into?.let { StubLifecycle.appendNow(it, word) }
