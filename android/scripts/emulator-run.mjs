@@ -394,9 +394,19 @@ export function instrumentCommand({ cls, deviceRoot = DEVICE_ROOT, suite, scenar
 }
 
 /**
+ * A wait of at most about 5 s until the activity manager holds no task of the app (affinity
+ * `A=<uid>:com.sunshine.app`), as one shell command that fails when one is left. Round 11 (self-test
+ * 205): `pm clear` removed the app's task while the platform's permission dialog of the scenario
+ * before still lay in it; about 1 s later the platform's destroy timeout of that removal killed
+ * the app's process that the next instrumentation had just started ("failed to attach").
+ */
+export const TASK_WAIT = `i=0; while [ $i -lt 25 ] && dumpsys activity activities | grep -q ' A=[0-9]*:${APP.replaceAll('.', '\\.')}[ }]'; do sleep 0.1; i=$((i+1)); done; [ $i -lt 25 ]`;
+
+/**
  * The resets before each scenario (D6.3), one shell command: each reset that fails prints
  * `reset failed: <what>` and the others go on. The window: the profile's display, or the
- * `@window-…` tag's size at the profile's density (`wm size`); the rest as the profile starts.
+ * `@window-…` tag's size at the profile's density (`wm size`); the rest as the profile starts;
+ * last, before the log is cleared, the wait until no task of the app is left ([TASK_WAIT]).
  */
 export function resetCommands(profile, scenario) {
   const window = windowOf(scenario);
@@ -411,6 +421,7 @@ export function resetCommands(profile, scenario) {
     ['the dark mode', 'cmd uimode night no'],
     ['the location switch', location],
     ['the screen', 'input keyevent KEYCODE_WAKEUP && wm dismiss-keyguard'],
+    ["the app's task", TASK_WAIT],
     ['the log', 'logcat -c'],
   ];
   return resets.map(([what, command]) => `{ ${command}; } >/dev/null 2>&1 || echo ${shQuote(`reset failed: ${what}`)}`).join('; ');

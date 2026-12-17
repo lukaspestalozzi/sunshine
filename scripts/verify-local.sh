@@ -67,6 +67,9 @@
 #   - node android/scripts/emulator-run.mjs --timing - the timing scenarios (CI job `android-timing`)
 #   - the other profiles one after another, into the part `shard-2` (CI job `android-devices`)
 #   - node android/scripts/emulator-run.mjs --cases and its report check (CI job `android-device-cases`)
+#   - node android/scripts/app-start.mjs      - the delivered APK alone, started offline by its
+#                                               launcher intent: its process lives, no crash or
+#                                               ANR, the map screen (same job, after the cases)
 #   - node tools/checks/merge-reports.mjs and report-check.mjs - the Android test report (CI job
 #                                               `report-android`)
 #   - node tools/checks/lock.mjs --base       - the lock of QA-5 (CI job `lock`)
@@ -158,6 +161,7 @@ if [ -r "$KVM_DEVICE" ] && [ -w "$KVM_DEVICE" ]; then
         'code=0; for p in $(node android/scripts/emulator-run.mjs --plan --compiled | sed -n "s/^device-profiles=//p"); do bash android/scripts/emulator.sh stop; if bash android/scripts/emulator.sh "$p"; then node android/scripts/emulator-run.mjs --compiled --profile "$p" --part shard-2 --append || code=1; else code=1; fi; done; bash android/scripts/emulator.sh stop; exit "$code"'
         "bash android/scripts/emulator.sh default && node android/scripts/emulator-run.mjs --cases"
         "node tools/checks/report-check.mjs --platform android --report android/reports/device-cases.json --only cases"
+        "node android/scripts/app-start.mjs"
         "bash android/scripts/emulator.sh stop"
         "node tools/checks/merge-reports.mjs --out android/reports/android-test-report.json android/reports/cases.json android/reports/shard-1.json android/reports/shard-2.json android/reports/timing.json"
         "node tools/checks/report-check.mjs --platform android --report android/reports/android-test-report.json"

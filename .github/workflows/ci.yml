@@ -997,7 +997,8 @@ jobs:
 
   # The cases on the emulator (design D6.1): the same case runner on ART with the platform's own
   # WebP decoder. Its part `device-cases` is checked complete with `--only cases`; it is a check
-  # of CI, not a part of the platform's report, which takes the cases of `android-cases`.
+  # of CI, not a part of the platform's report, which takes the cases of `android-cases`. After
+  # them the delivered app's own start, offline (`app-start.mjs`, design D7).
   # It waits also for `android-lint` (DX-3): the shards and the self-test's parts, which take
   # longest, get the free runners first; it runs also when the lint fails, and not when the APKs
   # failed.
@@ -1050,6 +1051,13 @@ jobs:
       - name: The part of the cases on the emulator is complete (QA-3)
         if: ${{ !cancelled() }}
         run: node tools/checks/report-check.mjs --platform android --report android/reports/device-cases.json --only cases
+      # The delivered APK alone, started offline by its launcher intent without instrumentation
+      # (review finding A-R5, design D7): its process lives, the log has no crash and no ANR of
+      # it, and the map screen is shown; its record goes to android/reports/emulator/.
+      - name: The delivered app starts on the emulator, offline
+        if: ${{ !cancelled() }}
+        timeout-minutes: 3
+        run: node android/scripts/app-start.mjs
       - name: Stop the emulator
         if: always()
         run: bash android/scripts/emulator.sh stop

@@ -1,12 +1,14 @@
 package sunshine.harness.ui
 
 import android.view.KeyEvent
+import androidx.compose.ui.geometry.Rect
 import java.io.File
 import java.time.LocalDate
 import java.time.YearMonth
 import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -16,7 +18,8 @@ import sunshine.harness.app.HarnessApplication
 /**
  * The parts of [Controls] that need no app: the keys of step 86 against their row in
  * `openspec/STEPS.md`, the numbers read from a slider's value text and the clock's dial, and the
- * date texts of Material 3's date picker by which step 92 finds a day and a month.
+ * date texts of Material 3's date picker by which step 92 finds a day and a month, and how step
+ * 92 scrolls the dialog's list of years.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = HarnessApplication::class)
@@ -58,5 +61,43 @@ class ControlsTest {
         assertEquals("December 2025", Controls.skeleton("yMMMM", Locale.US).format(YearMonth.of(2025, 12)))
         val german = Controls.skeleton("yMMMMEEEEd", Locale.forLanguageTag("de-CH"))
         assertEquals(LocalDate.of(2026, 6, 21), LocalDate.parse(german.format(LocalDate.of(2026, 6, 21)), german))
+    }
+
+    /**
+     * Emulator round 11 in landscape: the dialog placed its list of years at 92.5 to 427.5 pt and
+     * showed only its band from 200 to 320 pt; the list opened on December 2025 with 2022 to 2024 in
+     * its first row, so 2026 was placed above the band. The step scrolled by the placed years, on to
+     * later years, and never showed 2026. It now brings the entry into the band.
+     */
+    @Test
+    fun theListOfYearsBringsAPlacedButHiddenEntryIntoTheShownBand() {
+        val list = Rect(257f, 92.5f, 593f, 427.5f)
+        val shown = Rect(257f, 200f, 593f, 320f)
+        val entries = years(2022..2039, list)
+        for (year in listOf(2026, 2036, 2028)) {
+            val by = Controls.yearScroll(year, entries, list, shown)!!
+            val after = entries.getValue(year).translate(0f, -by)
+            assertTrue("$year at $after is not in the band $shown", after.top >= shown.top && after.bottom <= shown.bottom)
+        }
+        assertTrue(Controls.yearScroll(2026, entries, list, shown)!! < 0f)
+        assertTrue(Controls.yearScroll(2036, entries, list, shown)!! > 0f)
+    }
+
+    @Test
+    fun theListOfYearsMovesTowardAnEntryThatIsNotPlacedByLessThanItsHeight() {
+        val list = Rect(257f, 92.5f, 593f, 427.5f)
+        val shown = Rect(257f, 200f, 593f, 320f)
+        val entries = years(2022..2039, list)
+        assertEquals(0.8f * list.height, Controls.yearScroll(2050, entries, list, shown)!!, 0.001f)
+        assertEquals(-0.8f * list.height, Controls.yearScroll(2000, entries, list, shown)!!, 0.001f)
+        assertNull(Controls.yearScroll(2026, entries, list, Rect(257f, 200f, 593f, 200f)))
+    }
+
+    /** Entries of [range] in rows of three from the top of [list], 48 pt high, 52 pt apart. */
+    private fun years(range: IntRange, list: Rect): Map<Int, Rect> = range.associateWith { year ->
+        val row = (year - range.first) / 3
+        val column = (year - range.first) % 3
+        val top = list.top + 4f + 52f * row
+        Rect(list.left + 20f + 112f * column, top, list.left + 92f + 112f * column, top + 48f)
     }
 }

@@ -208,7 +208,11 @@ class EmuWindow(private val device: EmuDevice) :
      * other one, and awaited.
      */
     fun returned() {
-        val landscape = pendingRotation ?: return
+        val landscape = pendingRotation
+        if (landscape == null) {
+            keptRotation()
+            return
+        }
         pendingRotation = null
         awaitRotation(landscape)
         val rotation = if (rotated) 1 else 0
@@ -232,6 +236,57 @@ class EmuWindow(private val device: EmuDevice) :
         shell.run("wm", "user-rotation", "lock", "${(rotation + 1) % 2}")
         userRotation(rotation, "the rotation again after the return")
         awaitRotation(landscape)
+    }
+
+    /**
+     * The app's activity is in front and no rotation waits for it: the display shows the scenario's
+     * rotation. Round 11 (step 92, group R again): a scenario that had set the rotation 0 at its
+     * start, with the window manager holding `lock 0` and the settings at 0, launched the app, and
+     * the window manager turned the display with the launch (`userRotation=1` in its log): the
+     * scenario before it had ended in landscape. Where the display shows the other rotation, what
+     * the window manager holds is logged and the rotation is set again, now that the app is in
+     * front, through the other one, and awaited; the launch fails if the display does not take it.
+     */
+    private fun keptRotation() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        val w = ceil(widthDp * dpi / BASE_DPI).toInt()
+        val h = ceil(heightDp * dpi / BASE_DPI).toInt()
+        if (w == h) return
+        val (ew, eh) = if (rotated) h to w else w to h
+        val (dw, dh, _) = display()
+        if (dw != eh || dh != ew) return
+        val rotation = if (rotated) 1 else 0
+        android.util.Log.w(
+            TAG,
+            "at the app's launch the display is $dw × $dh px, the other rotation than the scenario's $rotation: the window manager " +
+                "holds `${heldRotation()}`, the settings ${if (settingsHold(rotation)) "hold" else "do not hold"} it; ${rotationState()}"
+        )
+        shell.run("wm", "user-rotation", "lock", "${(rotation + 1) % 2}")
+        userRotation(rotation, "the rotation again after the launch")
+        awaitDisplay("the scenario's rotation $rotation after the launch")
+    }
+
+    /**
+     * The scenario ends, before the app's process does (EmuDevice.finish): a rotation of the
+     * scenario is set back to 0 while the app may still be in front. Round 11: the scenario after
+     * one that ended in landscape began in landscape although the end and the start had both set
+     * the rotation 0 with the launcher in front. The launcher asks for no sensor
+     * (`lastOrientation=5`), and the platform appears to keep the user rotation that held when it
+     * came to the front and to put it back when an app comes to the front, over what was set
+     * meanwhile (likely AOSP's rotation reversion of `NOSENSOR` activities; not confirmed). So the
+     * rotation 0 is set before the launcher comes to the front. It never fails: what it cannot do
+     * is logged, and the scenario's start and the launch check the rotation again.
+     */
+    fun leaving() {
+        if (before == null) return
+        try {
+            val wasRotated = rotated
+            rotated = false
+            userRotation(0, "the scenario's end, before the app's")
+            if (wasRotated && device.process.visible) awaitDisplay("the rotation 0 at the scenario's end")
+        } catch (e: Throwable) {
+            android.util.Log.w(TAG, "the rotation was not set back before the app's end: $e")
+        }
     }
 
     /** The display's rotation as the window manager reports it (`dumpsys window displays`), for the log. */

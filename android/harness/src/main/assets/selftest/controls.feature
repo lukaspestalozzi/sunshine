@@ -168,6 +168,19 @@ Feature: selftest-controls
     When the user taps `#date-dialog-ok`
     Then `#date-button` shows `2026-06-21`
 
+  # Emulator round 11: in landscape the dialog shows two rows of its list of years, and the list's
+  # entries above and below them are placed but hidden. On the emulator only: on the JVM
+  # (Robolectric) the dialog's window lays itself out again at every frame once its list of years
+  # is open in landscape, and the wait for idle never ends.
+  @android @emulator @stage-controls-dialogs
+  Scenario: Step 92 picks a day of another year in the date dialog in landscape
+    Given the app is launched
+    When the device is rotated to landscape
+    And the user taps `#date-button`
+    And the user picks 2026-06-21 in the date dialog
+    And the user taps `#date-dialog-ok`
+    Then `#date-button` shows `2026-06-21`
+
   @android @stage-controls-dialogs
   Scenario: Step 92 picks a day of the shown month and of an earlier month
     Given the app is launched
