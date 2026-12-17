@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
 import android.content.pm.PackageManager
+import androidx.core.app.ActivityCompat
 import java.util.concurrent.CopyOnWriteArrayList
 import sunshine.harness.device.Device
 
@@ -17,11 +18,21 @@ import sunshine.harness.device.Device
  *
  * Starts of the app's own activities pass, and so does the platform's permission request
  * (`android.content.pm.action.REQUEST_PERMISSIONS`), which opens the platform's real dialog; the
- * permissions that the app asked for are kept ([askedPermissions], step 204).
+ * permissions that the app asked for are kept ([askedPermissions], step 204). They are kept where
+ * the app asks: androidx's `ActivityCompat.requestPermissions`, which every request of an activity
+ * result contract passes, calls a delegate first ([Asks]). The platform drops a permission that the
+ * manifest does not declare before it builds the request's intent (API 37: `No requestable
+ * permission in the request.`, and no intent at all when none is left; round 8), so the monitor
+ * alone missed a request for background location; it now keeps only a request that the delegate
+ * did not see (one of the platform's `Activity.requestPermissions` called directly), so that no
+ * request is counted twice (round 9).
  */
 class EmuOpened(private val device: EmuDevice) : Device.Opened {
     private val opened = CopyOnWriteArrayList<Intent>()
     private val asked = CopyOnWriteArrayList<List<String>>()
+
+    /** The requests that the delegate kept and whose intent the monitor has not seen yet. */
+    private val unmatched = CopyOnWriteArrayList<List<String>>()
     private var monitor: Instrumentation.ActivityMonitor? = null
 
     @Volatile private var requests = 0
@@ -57,7 +68,10 @@ class EmuOpened(private val device: EmuDevice) : Device.Opened {
             object : Instrumentation.ActivityMonitor() {
                 override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? {
                     if (intent.action == REQUEST_PERMISSIONS) {
-                        intent.getStringArrayExtra(REQUEST_PERMISSIONS_NAMES)?.let { asked.add(it.toList()) }
+                        intent.getStringArrayExtra(REQUEST_PERMISSIONS_NAMES)?.let { names ->
+                            val seen = unmatched.lastOrNull { it.containsAll(names.toList()) }
+                            if (seen != null) unmatched.remove(seen) else asked.add(names.toList())
+                        }
                         requests++
                         lastRequestNs = System.nanoTime()
                         return null
@@ -69,12 +83,29 @@ class EmuOpened(private val device: EmuDevice) : Device.Opened {
             }
         device.instrumentation.addMonitor(m)
         monitor = m
+        unmatched.clear()
+        ActivityCompat.setPermissionCompatDelegate(Asks())
     }
 
-    /** The scenario has ended: the monitor goes. */
+    /** The scenario has ended: the monitor and the delegate go. */
     fun finish() {
+        ActivityCompat.setPermissionCompatDelegate(null)
         monitor?.let { device.instrumentation.removeMonitor(it) }
         monitor = null
+    }
+
+    /** Keeps every request of permissions where the app makes it, and lets it go on to the platform. */
+    private inner class Asks : ActivityCompat.PermissionCompatDelegate {
+        override fun requestPermissions(activity: Activity, permissions: Array<String>, requestCode: Int): Boolean {
+            val names = permissions.toList()
+            asked.add(names)
+            unmatched.add(names)
+            return false
+        }
+
+        // The interface's other member (deprecated in androidx): results are the activity's own.
+        @Suppress("OVERRIDE_DEPRECATION")
+        override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?): Boolean = false
     }
 
     /** True for a start of the app's own activities (or the test APK's, which the run itself starts). */
