@@ -164,6 +164,15 @@ class MapTilesTest {
     }
 
     @Test
+    fun anImageOfAnotherSizeThan256PxIsUnreadable() {
+        // SRC-1: the map's tiles are 256 px; the size is read before the pixels (NETW-6: a failure).
+        need(k)
+        answer(requests(k).single(), 200, body = png(size = 512))
+        assertSame(MapTile.Failed, map.tile(k))
+        assertNull(tiles.info(TileKind.MAP, k))
+    }
+
+    @Test
     fun onAFailureAKeptTileIsShownWhateverItsAge() {
         keep(k, png(), clock.now - 30 * DAY, mapOf("ETag" to "\"m1\""))
         need(k)

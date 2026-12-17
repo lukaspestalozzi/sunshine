@@ -11,8 +11,14 @@ import sunshine.core.TileDecoder
  * libwebp on all 1057 pinned tiles.
  */
 class PlatformDecoder : TileDecoder {
-    /** The pixels of a 512 × 512 px tile, row by row; null for anything else. */
+    /**
+     * The pixels of a 512 × 512 px tile, row by row; null for anything else. The size is read from
+     * the header first, so that no pixels of a tile of another size are allocated.
+     */
     override fun decode(bytes: ByteArray): IntArray? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth != TILE_PX || bounds.outHeight != TILE_PX) return null
         val image = decodeImage(bytes) ?: return null
         return if (image.width == TILE_PX && image.height == TILE_PX) image.pixels else null
     }

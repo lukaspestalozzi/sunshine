@@ -3,11 +3,15 @@ package sunshine.app.platform
 import android.graphics.Bitmap
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.lang.management.ManagementFactory
 import java.nio.ByteBuffer
 import java.security.MessageDigest
+import java.util.zip.CRC32
+import java.util.zip.DeflaterOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -62,6 +66,33 @@ class PlatformDecoderTest {
         assertEquals(256, image.height)
         assertEquals(0xFF808080.toInt(), image.pixels[0])
         assertNull(decoder.decode(png))
+    }
+
+    @Test
+    fun aTileThatClaimsAnotherSizeIsRejectedBeforeItsPixelsAreRead() {
+        // A small file whose header claims 8192 × 8192 px (256 MiB of pixels): its size is read
+        // first, so that no pixels of it are allocated (TERR-1: such a tile is unavailable).
+        val claimed = claimedPng(8192, 8192)
+        val threads = ManagementFactory.getThreadMXBean() as com.sun.management.ThreadMXBean
+        val before = threads.currentThreadAllocatedBytes
+        assertNull(decoder.decode(claimed))
+        val allocated = threads.currentThreadAllocatedBytes - before
+        assertTrue("allocated $allocated bytes", allocated < 16L * 1024 * 1024)
+    }
+
+    /** A PNG whose header says [width] × [height] px, with the pixels of its first row only. */
+    private fun claimedPng(width: Int, height: Int): ByteArray {
+        fun chunk(type: String, data: ByteArray): ByteArray {
+            val crc = CRC32().apply {
+                update(type.toByteArray())
+                update(data)
+            }
+            return ByteBuffer.allocate(12 + data.size).putInt(data.size).put(type.toByteArray()).put(data).putInt(crc.value.toInt()).array()
+        }
+        val header = ByteBuffer.allocate(13).putInt(width).putInt(height).put(8).put(6).put(0).put(0).put(0).array()
+        val pixels = ByteArrayOutputStream().also { out -> DeflaterOutputStream(out).use { it.write(ByteArray(1 + width * 4)) } }
+        val signature = byteArrayOf(-119, 80, 78, 71, 13, 10, 26, 10)
+        return signature + chunk("IHDR", header) + chunk("IDAT", pixels.toByteArray()) + chunk("IEND", ByteArray(0))
     }
 
     @Test

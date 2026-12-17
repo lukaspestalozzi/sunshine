@@ -78,10 +78,18 @@ class MapTiles(
 
     private val entries = LinkedHashMap<TileKey, Entry>(INITIAL, LOAD_FACTOR, true)
 
-    /** The image of a tile's bytes ([imageChunks]); kept are the bytes as the server sent them (KEEP-2). */
+    /**
+     * The image of a tile's bytes ([imageChunks]); kept are the bytes as the server sent them
+     * (KEEP-2). An image of another size than SRC-1's 256 px is unreadable (NETW-6); its size is
+     * read from the header first, so that no pixels of it are allocated.
+     */
     private fun decode(bytes: ByteArray): Bitmap? {
         val image = imageChunks(bytes)
-        return decoder?.invoke(image) ?: BitmapFactory.decodeByteArray(image, 0, image.size)
+        return decoder?.invoke(image) ?: run {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(image, 0, image.size, bounds)
+            if (bounds.outWidth != TILE_PX || bounds.outHeight != TILE_PX) null else BitmapFactory.decodeByteArray(image, 0, image.size)
+        }
     }
     private var needed: Map<TileKey, Int> = emptyMap()
     private var closed = false
@@ -315,6 +323,9 @@ class MapTiles(
 
         /** After the network returns, the least time since a tile's last request (NETW-8: at least 1 s). */
         const val RETURN_GAP_MS = 1_000L
+
+        /** The size of the map's tiles in px (SRC-1). */
+        private const val TILE_PX = 256
 
         private const val MAX_SHIFT = 30
         private const val INITIAL = 64
