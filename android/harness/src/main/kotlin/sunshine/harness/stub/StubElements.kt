@@ -40,6 +40,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -128,6 +129,9 @@ object StubElements {
 
     /** Whether the element [id] is drawn by this file. */
     fun has(stub: StubApp, id: String): Boolean = of(stub).extras.containsKey(id)
+
+    /** Whether a field of the stage shows the keyboard at its first frame (key `keyboard`). */
+    fun showsKeyboard(stub: StubApp): Boolean = of(stub).extras.values.any { it["keyboard"] == true }
 
     /** Runs the action [a] when it is one of this file's; false when it is not. */
     fun act(stub: StubApp, a: JsonObject, p: Platform): Boolean {
@@ -223,11 +227,17 @@ object StubElements {
         val state = rememberTextFieldState(initial)
         val focus = remember { FocusRequester() }
         val controller = LocalSoftwareKeyboardController.current
+        val windowFocused = LocalWindowInfo.current.isWindowFocused
         // A focused field shows the keyboard only when the stage says so (as Compose would on focus).
         BasicTextField(state, m.focusRequester(focus), keyboardOptions = KeyboardOptions(showKeyboardOnFocus = keyboard))
         LaunchedEffect(Unit) {
             if (focused) focus.requestFocus()
             if (keyboard) controller?.show()
+        }
+        // Asked again once the window has the focus: a request made before it can be lost there
+        // (emulator round 10, step 119; the activity keeps the keyboard's state, StubActivity).
+        LaunchedEffect(windowFocused) {
+            if (keyboard && windowFocused) controller?.show()
         }
     }
 

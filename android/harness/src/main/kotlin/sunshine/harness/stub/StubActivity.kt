@@ -1,6 +1,7 @@
 package sunshine.harness.stub
 
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -41,6 +42,7 @@ class StubActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val stub = StubApp.current ?: throw IllegalStateException("the stub runs only in the self-test, which sets StubApp.current")
         stub.launched((application as HarnessApplication).platform as HarnessPlatform)
+        keepKeyboard(this, stub)
         setContent { StubScreen(stub) }
     }
 }
@@ -52,7 +54,22 @@ class StubActivity : ComponentActivity() {
  * (`NoSuchMethodError`, emulator round 1).
  */
 fun hostStubScreen(activity: ComponentActivity, stub: StubApp) {
+    keepKeyboard(activity, stub)
     activity.setContent { StubScreen(stub) }
+}
+
+/**
+ * Where a field of the stage shows the keyboard at its first frame, the window keeps the keyboard's
+ * state when it takes the focus. With the state unspecified the platform hides the keyboard of a
+ * window that takes the focus while no text field has it yet, and that hiding can come after the
+ * field's own request to show it (emulator round 10, step 119: `HIDE_UNSPECIFIED_WINDOW` 9 ms after
+ * the field asked for the keyboard). The window still resizes for the keyboard, as the app's does.
+ */
+private fun keepKeyboard(activity: ComponentActivity, stub: StubApp) {
+    if (!StubElements.showsKeyboard(stub)) return
+    activity.window.setSoftInputMode(
+        WindowManager.LayoutParams.SOFT_INPUT_STATE_UNCHANGED or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+    )
 }
 
 /**
