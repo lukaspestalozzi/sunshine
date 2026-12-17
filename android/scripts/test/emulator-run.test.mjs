@@ -40,6 +40,7 @@ import {
   recordFile,
   reportUnion,
   resetCommands,
+  TASK_WAIT,
   scenarioArg,
   select,
   selftestPlan,
@@ -451,6 +452,39 @@ describe('the device commands', () => {
     assert.match(resetCommands(config.profiles.default, SCENARIOS[2]), /wm size 750x1334/);
     assert.match(resetCommands(config.profiles['android-10'], SCENARIOS[5]), /settings put secure location_mode 3/);
     assert.match(resets, /\|\| echo 'reset failed: the dark mode'/);
+  });
+
+  it('waits before the log until no task of the app is left, and says when one is (round 11, 205)', () => {
+    const resets = resetCommands(config.profiles.default, SCENARIOS[0]);
+    assert.ok(resets.includes(`{ ${TASK_WAIT}; } >/dev/null 2>&1 || echo 'reset failed: the app'\\''s task'`));
+    assert.ok(resets.indexOf(TASK_WAIT) < resets.indexOf('logcat -c'));
+    assert.match(TASK_WAIT, /dumpsys activity activities \| grep -q ' A=\[0-9\]\*:com\\\.sunshine\\\.app\[ \}\]'/);
+    // The wait is bounded and fails when the task stays: 25 looks, 0.1 s apart.
+    assert.match(TASK_WAIT, /while \[ \$i -lt 25 \] && /);
+    assert.match(TASK_WAIT, /done; \[ \$i -lt 25 \]$/);
+  });
+
+  it('runs the task wait in a shell: through at once, after the task is gone, or failing after its bound', () => {
+    const dir = temp();
+    const count = path.join(dir, 'count');
+    writeFileSync(
+      path.join(dir, 'dumpsys'),
+      `#!/bin/sh\nn=$(cat ${count}); n=$((n+1)); echo $n > ${count}\n` +
+        `[ "$n" -le "$LEFT" ] && echo '  * Task{b45837d #90 type=standard A=10234:com.sunshine.app U=0 visible=false}'\n` +
+        `echo '  * Task{aa #91 type=standard A=10235:com.sunshine.app.test U=0}'\n`,
+      { mode: 0o755 },
+    );
+    const run = (left) => {
+      writeFileSync(count, '0');
+      const r = spawnSync('sh', ['-c', `{ ${TASK_WAIT}; } >/dev/null 2>&1 || echo 'reset failed'`], {
+        env: { ...process.env, LEFT: String(left), PATH: `${dir}:${process.env.PATH}` },
+        encoding: 'utf8',
+      });
+      return { out: r.stdout.trim(), looks: Number(readFileSync(count, 'utf8').trim()) };
+    };
+    assert.deepEqual(run(0), { out: '', looks: 1 });
+    assert.deepEqual(run(3), { out: '', looks: 4 });
+    assert.deepEqual(run(100), { out: 'reset failed', looks: 25 });
   });
 
   it('finds adb in $ADB, then on the PATH', () => {
