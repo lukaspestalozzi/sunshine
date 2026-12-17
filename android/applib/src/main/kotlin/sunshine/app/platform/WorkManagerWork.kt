@@ -12,6 +12,7 @@ import androidx.work.ListenableWorker
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequest
 import androidx.work.WorkManager
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * WorkManager behind [BackgroundWork] (design D1, D5.2).
@@ -31,14 +32,22 @@ class WorkManagerWork(private val context: Context) : BackgroundWork {
     /** Whether storage is low as the platform's broadcasts said last; null before the first. */
     @Volatile private var low: Boolean? = null
 
+    /** Those listening to changes of [storageLow] ([onStorageChange]). */
+    private val listeners = CopyOnWriteArrayList<() -> Unit>()
+
+    /** Receives on the main thread (no handler is given), where it calls the listeners. */
     private val storage =
         object : BroadcastReceiver() {
             @Suppress("DEPRECATION")
             override fun onReceive(context: Context, intent: Intent) {
+                val before = low
                 when (intent.action) {
                     Intent.ACTION_DEVICE_STORAGE_LOW -> low = true
                     Intent.ACTION_DEVICE_STORAGE_OK -> low = false
+                    else -> return
                 }
+                // The first broadcast counts as a change: before it the sticky one was read at each question.
+                if (low != before) listeners.forEach { it() }
             }
         }
 
@@ -83,6 +92,11 @@ class WorkManagerWork(private val context: Context) : BackgroundWork {
      * then each change); before any, the sticky one.
      */
     override fun storageLow(): Boolean = low ?: stickyLow()
+
+    override fun onStorageChange(listener: () -> Unit): Cancellable {
+        listeners.add(listener)
+        return Cancellable { listeners.remove(listener) }
+    }
 
     @Suppress("DEPRECATION")
     private fun stickyLow(): Boolean {

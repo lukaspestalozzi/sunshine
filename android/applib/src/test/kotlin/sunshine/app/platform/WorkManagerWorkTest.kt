@@ -85,6 +85,30 @@ class WorkManagerWorkTest {
 
     @Test
     @Suppress("DEPRECATION")
+    fun eachChangeOfStorageIsToldOnTheMainThreadUntilTheListeningEnds() {
+        val told = ArrayList<Boolean>()
+        val listening = work.onStorageChange {
+            assertEquals(Looper.getMainLooper(), Looper.myLooper())
+            told.add(work.storageLow())
+        }
+        context.sendStickyBroadcast(Intent(Intent.ACTION_DEVICE_STORAGE_LOW))
+        shadowOf(Looper.getMainLooper()).idle()
+        context.sendBroadcast(Intent(Intent.ACTION_DEVICE_STORAGE_LOW))
+        shadowOf(Looper.getMainLooper()).idle()
+        context.removeStickyBroadcast(Intent(Intent.ACTION_DEVICE_STORAGE_LOW))
+        context.sendStickyBroadcast(Intent(Intent.ACTION_DEVICE_STORAGE_OK))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("a change each, a repeated state is no change", listOf(true, false), told)
+        listening.cancel()
+        context.removeStickyBroadcast(Intent(Intent.ACTION_DEVICE_STORAGE_OK))
+        context.sendStickyBroadcast(Intent(Intent.ACTION_DEVICE_STORAGE_LOW))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(listOf(true, false), told)
+        context.removeStickyBroadcast(Intent(Intent.ACTION_DEVICE_STORAGE_LOW))
+    }
+
+    @Test
+    @Suppress("DEPRECATION")
     fun aStartWhileStorageIsLowReadsTheStickyBroadcast() {
         context.sendStickyBroadcast(Intent(Intent.ACTION_DEVICE_STORAGE_LOW))
         shadowOf(Looper.getMainLooper()).idle()

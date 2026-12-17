@@ -1,5 +1,6 @@
 package sunshine.core
 
+import kotlin.math.abs
 import kotlin.math.acos
 import kotlin.math.asin
 import kotlin.math.atan2
@@ -13,9 +14,11 @@ import kotlin.math.tan
 // The position follows NOAA's solar position algorithm (the formulas of NOAA's solar calculator,
 // after Meeus, "Astronomical Algorithms"), computed on the device without network (SKY-1). The
 // events of a day are found on the day itself (CLOCK-3, SKY-3): the day is cut at the extremes of
-// the sun's elevation into pieces on which it only rises or only sets, and each threshold is
-// crossed at most once on a piece, where bisection finds it to well below a second. No search
-// goes beyond the day.
+// the sun's elevation (near its transits) into pieces on which it only rises or only sets, and each
+// threshold is crossed at most once on a piece, where a bracketing search finds it to well below a
+// second. No search goes beyond the day. The searches take some 60 elevations a day (emulator
+// round 7: the 10-minute sampling and bisections of before took some 280, too slow for BUDGET-4's
+// 5 ms on a busy device).
 
 /** The geometric elevation of the sun's centre at and above which the sun is above the horizon (SKY-3). */
 const val HORIZON_DEG = -0.833
@@ -93,14 +96,16 @@ data class SunEvents(
  * window during which the centre is at or above −0.833°.
  */
 fun sunEvents(day: Day, p: LatLon): SunEvents {
-    val elevation = { t: Long -> sunElevation(t, p) }
-    val pieces = monotonicPieces(day.startMs, day.endMs, elevation)
-    val horizon = crossings(pieces, HORIZON_DEG, elevation)
-    val civil = crossings(pieces, CIVIL_DEG, elevation)
+    val elevation = Elevation(p)
+    val bounds = monotonicPieces(day.startMs, day.endMs, elevation)
+    // The elevation at each bound, read once for both thresholds.
+    val atBounds = DoubleArray(bounds.size) { elevation.at(bounds[it]) }
+    val horizon = crossings(bounds, atBounds, HORIZON_DEG, elevation)
+    val civil = crossings(bounds, atBounds, CIVIL_DEG, elevation)
     val sunrise = horizon.firstOrNull { it.rising }?.atMs
     val sunset = horizon.firstOrNull { !it.rising }?.atMs
     // The time above the horizon: from the state at the day's start, switched at each crossing.
-    var above = aboveHorizon(elevation(day.startMs))
+    var above = aboveHorizon(atBounds[0])
     var since = day.startMs
     var length = 0L
     for (c in horizon) {
@@ -161,11 +166,55 @@ private fun solarTerms(instantMs: Long): SolarTerms {
 
 // --- Events on the day itself -------------------------------------------------------------------
 
-/** The sampling of the day for its extremes: every 10 min; the sun's elevation has at most two extremes a day, about 12 h apart. */
-private const val SAMPLE_MS = 10L * MINUTE_MS
-
 /** Bisection stops below this width. */
 private const val PRECISION_MS = 50L
+
+/** The least half width of the window around a transit in which the extreme of the elevation is sought. */
+private const val TRANSIT_WINDOW_MS = 10L * MINUTE_MS
+
+/** The greatest such half width: the windows of the two transits, 12 h apart, then cover the whole day. */
+private const val MAX_TRANSIT_WINDOW_MS = 6L * 60L * MINUTE_MS
+
+/** The geometric elevation of the sun's centre at one position, at any instant (no boxing on the way). */
+private class Elevation(p: LatLon) {
+    val latDeg = p.lat
+    private val sinPhi = sin(Math.toRadians(p.lat))
+    private val cosPhi = cos(Math.toRadians(p.lat))
+    private val lon = p.lon
+
+    fun at(instantMs: Long): Double {
+        val s = solarTerms(instantMs)
+        val hourAngle = Math.toRadians(hourAngleDeg(instantMs, s))
+        val sinElevation = sinPhi * sin(s.declination) + cosPhi * cos(s.declination) * cos(hourAngle)
+        return Math.toDegrees(asin(sinElevation.coerceIn(-1.0, 1.0)))
+    }
+
+    /** The hour angle in degrees, 0 at the upper transit (NOAA, time zone 0). */
+    fun hourAngleDeg(instantMs: Long, s: SolarTerms = solarTerms(instantMs)): Double {
+        val utcMinutes = Math.floorMod(instantMs, DAY_MS).toDouble() / MINUTE_MS
+        return (utcMinutes + s.equationOfTimeMin + 4.0 * lon) / 4.0 - 180.0
+    }
+
+    /**
+     * The transit nearest [nearMs] at which the hour angle is [targetDeg] (0: upper, 180: lower),
+     * to well below a second: the hour angle grows by 0.25° a minute, the equation of time changes
+     * by less than a minute a day.
+     */
+    fun transit(nearMs: Long, targetDeg: Double): Long {
+        var t = nearMs
+        repeat(2) {
+            val off = wrap180(hourAngleDeg(t) - targetDeg)
+            t -= Math.round(off * 4.0 * MINUTE_MS)
+        }
+        return t
+    }
+}
+
+/** An angle in degrees brought into (−180, 180]. */
+private fun wrap180(deg: Double): Double {
+    val d = normalizeDegrees(deg)
+    return if (d > 180.0) d - 360.0 else d
+}
 
 /** A crossing of a threshold: when, and whether the sun rises through it. */
 private class Crossing(val atMs: Long, val rising: Boolean)
@@ -173,84 +222,169 @@ private class Crossing(val atMs: Long, val rising: Boolean)
 /**
  * The window [startMs, endMs) cut at the extremes of the elevation, as the instants that bound the
  * pieces, in order, from [startMs] to [endMs]: on each piece the elevation only rises or only sets.
+ *
+ * The extremes lie near the sun's transits (upper: highest, lower: lowest), off them only by the
+ * change of the declination during the day: by about 14 s × (|tan φ| + 0.44) at most. Each is sought
+ * in a window around its transit ([TRANSIT_WINDOW_MS], wider towards the poles, up to 6 h, where
+ * the two windows cover the whole day) by Brent's search for an extreme. A bound where the
+ * elevation has no extreme (an end of a window) only cuts a piece that rises or sets into two.
  */
-private fun monotonicPieces(startMs: Long, endMs: Long, elevation: (Long) -> Double): List<Long> {
-    val times = ArrayList<Long>()
-    var t = startMs
-    while (t < endMs) {
-        times += t
-        t += SAMPLE_MS
+private fun monotonicPieces(startMs: Long, endMs: Long, elevation: Elevation): LongArray {
+    val tanPhi = abs(tan(Math.toRadians(elevation.latDeg)))
+    val half = if (tanPhi.isFinite()) {
+        maxOf(TRANSIT_WINDOW_MS, Math.round((60.0 + 20.0 * (tanPhi + 1.0)) * 1_000.0)).coerceAtMost(MAX_TRANSIT_WINDOW_MS)
+    } else {
+        MAX_TRANSIT_WINDOW_MS
     }
-    times += endMs
-    val values = times.map(elevation)
-    val bounds = arrayListOf(startMs)
-    for (i in 1 until times.size - 1) {
-        val before = values[i] - values[i - 1]
-        val after = values[i + 1] - values[i]
-        if ((before > 0.0 && after <= 0.0) || (before < 0.0 && after >= 0.0)) {
-            // An extreme lies between the samples before and after this one.
-            val extreme = extremeBetween(times[i - 1], times[i + 1], maximum = before > 0.0, elevation)
-            if (extreme > bounds.last() && extreme < endMs) bounds += extreme
+    val found = LongArray(8)
+    var n = 0
+    for (target in doubleArrayOf(0.0, 180.0)) {
+        val nearest = elevation.transit(startMs, target)
+        for (k in -1..2) {
+            val centre = nearest + k * DAY_MS
+            if (centre + half <= startMs || centre - half >= endMs) continue
+            val extreme = extremeNear(centre - half, centre + half, maximum = target == 0.0, elevation)
+            if (extreme > startMs && extreme < endMs) found[n++] = extreme
         }
     }
-    bounds += endMs
-    return bounds
-}
-
-/** The instant of the maximum (or minimum) of the elevation within [a, b], by golden-section search. */
-private fun extremeBetween(a: Long, b: Long, maximum: Boolean, elevation: (Long) -> Double): Long {
-    val sign = if (maximum) 1.0 else -1.0
-    val f = { t: Double -> sign * elevation(Math.round(t)) }
-    val ratio = (sqrt(5.0) - 1.0) / 2.0
-    var lo = a.toDouble()
-    var hi = b.toDouble()
-    var x1 = hi - ratio * (hi - lo)
-    var x2 = lo + ratio * (hi - lo)
-    var f1 = f(x1)
-    var f2 = f(x2)
-    while (hi - lo > PRECISION_MS) {
-        if (f1 < f2) {
-            lo = x1
-            x1 = x2
-            f1 = f2
-            x2 = lo + ratio * (hi - lo)
-            f2 = f(x2)
-        } else {
-            hi = x2
-            x2 = x1
-            f2 = f1
-            x1 = hi - ratio * (hi - lo)
-            f1 = f(x1)
-        }
+    found.sort(0, n)
+    val bounds = LongArray(n + 2)
+    var m = 0
+    bounds[m++] = startMs
+    for (i in 0 until n) {
+        if (found[i] - bounds[m - 1] > PRECISION_MS && endMs - found[i] > PRECISION_MS) bounds[m++] = found[i]
     }
-    return Math.round((lo + hi) / 2.0)
+    bounds[m++] = endMs
+    return bounds.copyOf(m)
 }
 
 /**
- * The crossings of [threshold] on the pieces, in order. On a rising piece the sun rises through the
- * threshold where it goes from below to at or above it; on a setting piece it sets through it where
- * it goes from at or above to below. A crossing at the window's end belongs to the next day.
+ * The instant of the maximum (or minimum) of the elevation within [a, b], to well below a second,
+ * by Brent's search (parabolic steps, golden-section steps where a parabola does not help).
  */
-private fun crossings(bounds: List<Long>, threshold: Double, elevation: (Long) -> Double): List<Crossing> {
-    val out = ArrayList<Crossing>()
-    val end = bounds.last()
+private fun extremeNear(a: Long, b: Long, maximum: Boolean, elevation: Elevation): Long {
+    val sign = if (maximum) -1.0 else 1.0
+    val golden = (3.0 - sqrt(5.0)) / 2.0
+    val tol = PRECISION_MS / 4.0
+    var lo = a.toDouble()
+    var hi = b.toDouble()
+    var x = lo + golden * (hi - lo)
+    var w = x
+    var v = x
+    var fx = sign * elevation.at(Math.round(x))
+    var fw = fx
+    var fv = fx
+    var d = 0.0
+    var e = 0.0
+    while (true) {
+        val mid = 0.5 * (lo + hi)
+        if (abs(x - mid) <= 2.0 * tol - 0.5 * (hi - lo)) break
+        var parabolic = false
+        if (abs(e) > tol) {
+            val r = (x - w) * (fx - fv)
+            var q = (x - v) * (fx - fw)
+            var p = (x - v) * q - (x - w) * r
+            q = 2.0 * (q - r)
+            if (q > 0.0) p = -p else q = -q
+            val before = e
+            e = d
+            if (abs(p) < abs(0.5 * q * before) && p > q * (lo - x) && p < q * (hi - x)) {
+                d = p / q
+                val u = x + d
+                if (u - lo < 2.0 * tol || hi - u < 2.0 * tol) d = if (mid >= x) tol else -tol
+                parabolic = true
+            }
+        }
+        if (!parabolic) {
+            e = if (x >= mid) lo - x else hi - x
+            d = golden * e
+        }
+        val u = if (abs(d) >= tol) x + d else x + (if (d >= 0.0) tol else -tol)
+        val fu = sign * elevation.at(Math.round(u))
+        if (fu <= fx) {
+            if (u >= x) lo = x else hi = x
+            v = w
+            fv = fw
+            w = x
+            fw = fx
+            x = u
+            fx = fu
+        } else {
+            if (u < x) lo = u else hi = u
+            if (fu <= fw || w == x) {
+                v = w
+                fv = fw
+                w = u
+                fw = fu
+            } else if (fu <= fv || v == x || v == w) {
+                v = u
+                fv = fu
+            }
+        }
+    }
+    return Math.round(x)
+}
+
+/**
+ * The crossings of [threshold] on the pieces between [bounds] (with the elevation [atBounds] at
+ * each), in order. On a rising piece the sun rises through the threshold where it goes from below
+ * to at or above it; on a setting piece it sets through it where it goes from at or above to
+ * below. A crossing at the window's end belongs to the next day.
+ */
+private fun crossings(bounds: LongArray, atBounds: DoubleArray, threshold: Double, elevation: Elevation): List<Crossing> {
+    val out = ArrayList<Crossing>(2)
+    val end = bounds[bounds.size - 1]
     for (i in 0 until bounds.size - 1) {
-        val a = bounds[i]
-        val b = bounds[i + 1]
-        val fa = elevation(a) - threshold
-        val fb = elevation(b) - threshold
+        val fa = atBounds[i] - threshold
+        val fb = atBounds[i + 1] - threshold
         val rising = fa < 0.0 && fb >= 0.0
         val setting = fa >= 0.0 && fb < 0.0
         if (!rising && !setting) continue
-        // The first instant at which the state is that of b's side.
-        var lo = a
-        var hi = b
-        while (hi - lo > PRECISION_MS) {
-            val mid = lo + (hi - lo) / 2
-            val fm = elevation(mid) - threshold
-            if ((fm >= 0.0) == rising) hi = mid else lo = mid
-        }
-        if (hi < end) out += Crossing(hi, rising)
+        val at = crossingOn(bounds[i], bounds[i + 1], fa, fb, rising, threshold, elevation)
+        if (at < end) out += Crossing(at, rising)
     }
     return out
+}
+
+/**
+ * The first instant on [a, b] at which the state is that of b's side, to [PRECISION_MS]: the
+ * Illinois variant of the false position, which keeps the crossing between two instants of both
+ * sides, with a bisection where the bracket shrinks too slowly.
+ */
+private fun crossingOn(a: Long, b: Long, fa: Double, fb: Double, rising: Boolean, threshold: Double, elevation: Elevation): Long {
+    var lo = a
+    var hi = b
+    var flo = fa
+    var fhi = fb
+    var side = 0
+    var steps = 0
+    var width = hi - lo
+    var bisect = false
+    while (hi - lo > PRECISION_MS) {
+        val m = if (bisect) {
+            lo + (hi - lo) / 2
+        } else {
+            (lo + Math.round((hi - lo) * (flo / (flo - fhi)))).coerceIn(lo + 1, hi - 1)
+        }
+        val fm = elevation.at(m) - threshold
+        if ((fm >= 0.0) == rising) {
+            hi = m
+            fhi = fm
+            if (side == 1) flo *= 0.5
+            side = 1
+        } else {
+            lo = m
+            flo = fm
+            if (side == -1) fhi *= 0.5
+            side = -1
+        }
+        // Every third step the bracket must have halved at least, else the next step bisects.
+        if (++steps % 3 == 0) {
+            bisect = hi - lo > width / 2
+            width = hi - lo
+        } else {
+            bisect = false
+        }
+    }
+    return hi
 }

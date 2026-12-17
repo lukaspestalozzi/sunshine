@@ -553,27 +553,41 @@ class EmuWindow(private val device: EmuDevice) :
         }
     }
 
-    /** True while the app's activity is in a split screen: the platform shows a divider window. */
-    private fun inSplit(): Boolean = device.instrumentation.uiAutomation.windows.any {
-        it.type ==
-            AccessibilityWindowInfo.TYPE_SPLIT_SCREEN_DIVIDER
-    }
+    /**
+     * Whether the app is in split screen: the divider's window, where the platform has one, or the
+     * app's activity in multi-window mode. On API 37 the shell draws the divider without a window
+     * of its own (round 7: the shell entered split screen 1.3 s after the command, with the app's
+     * task in the side stage at the bottom, and no divider window was listed).
+     */
+    private fun inSplit(): Boolean = dividerWindow() != null ||
+        device.main.run { device.process.activity?.isInMultiWindowMode == true }
+
+    private fun dividerWindow(): AccessibilityWindowInfo? =
+        device.instrumentation.uiAutomation.windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_SPLIT_SCREEN_DIVIDER }
 
     /** Drags the split screen's divider so that the app (at the bottom or the right) has about [share] of the screen. */
     private fun dragDivider(share: Double) {
-        val divider =
-            device.instrumentation.uiAutomation.windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_SPLIT_SCREEN_DIVIDER }
-                ?: throw StepFailed("the split screen shows no divider to drag")
-        val bounds = android.graphics.Rect().also { divider.getBoundsInScreen(it) }
         val (sw, sh, _) = display()
         val landscape = sw > sh
+        // The divider's centre: its window's, else just before the app's side stage (bottom or right),
+        // within the divider's own half width.
+        val (cx, cy) =
+            dividerWindow()?.let { divider ->
+                val bounds = android.graphics.Rect().also { divider.getBoundsInScreen(it) }
+                bounds.centerX() to bounds.centerY()
+            } ?: run {
+                val app = device.main.run { device.process.activity?.windowManager?.currentWindowMetrics?.bounds }
+                    ?: throw StepFailed("the split screen shows no divider to drag, and the app has no window to find it by")
+                val half = ceil(DIVIDER_HALF_DP * dpi / BASE_DPI).toInt()
+                if (landscape) (app.left - half) to app.centerY() else app.centerX() to (app.top - half)
+            }
         val ui = UiDevice.getInstance(device.instrumentation)
         if (landscape) {
             val x = (sw * (1 - share)).roundToInt()
-            ui.drag(bounds.centerX(), bounds.centerY(), x, bounds.centerY(), DRAG_STEPS)
+            ui.drag(cx, cy, x, cy, DRAG_STEPS)
         } else {
             val y = (sh * (1 - share)).roundToInt()
-            ui.drag(bounds.centerX(), bounds.centerY(), bounds.centerX(), y, DRAG_STEPS)
+            ui.drag(cx, cy, cx, y, DRAG_STEPS)
         }
         awaitConfiguration("the split screen's divider", soft = true) { true }
         Thread.sleep(SNAP_MS)
@@ -613,6 +627,9 @@ class EmuWindow(private val device: EmuDevice) :
         private const val SPLIT_ANSWER_LINES = 3
         private const val POLL_MS = 20L
         private const val SNAP_MS = 1_000L
+
+        /** Half the visible width of the split screen's divider (AOSP: 10 dp between the stages). */
+        private const val DIVIDER_HALF_DP = 5
         private const val DRAG_STEPS = 40
 
         /** How far the app's part of the screen in split screen may lie from the share (the divider's width, the snap). */

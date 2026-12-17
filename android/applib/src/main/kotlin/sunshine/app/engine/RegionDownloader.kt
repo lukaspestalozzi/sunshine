@@ -90,6 +90,9 @@ class RegionDownloader(
 
     private val subscription: Cancellable = connectivity.listen { refresh() }
 
+    /** The job scheduler's "storage low" changes (KEEP-3): why the region waits follows it. */
+    private val storageSubscription: Cancellable = platform.work.onStorageChange { refresh() }
+
     /** Every region, the newest first (REG-3, REG-6). */
     val regionList: State<List<Region>> = currentList
 
@@ -189,6 +192,7 @@ class RegionDownloader(
         if (closed) return
         closed = true
         subscription.cancel()
+        storageSubscription.cancel()
         loading?.cancel()
         active?.stop()
         active = null

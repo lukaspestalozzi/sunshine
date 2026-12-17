@@ -66,7 +66,13 @@ import sunshine.harness.run.Target
  *   asks for it when a text field takes the focus and the platform hides it) and the view that
  *   holds its focus is a text editor.
  * - **Keys** (step 86) come from a hardware keyboard: the platform delivers them to the top
- *   window, before the IME (`dispatchKeyEventPreIme`) and then to the focused view.
+ *   window, before the IME (`dispatchKeyEventPreIme`) and then to the focused view. On the
+ *   emulator the platform's own key injection delivers them, except while a text field holds the
+ *   keyboard focus: there the IME, which the platform asks first, keeps a copy of the field's text
+ *   that the typing above (through the field's own input connection) has made stale, and it may
+ *   swallow a key while it reads the text again (emulator round 7: Gboard reset its input context
+ *   after the typed `e` and the Backspace that followed never reached the field). There the key
+ *   goes to the window as the IME hands on a key that it does not take, as on the JVM.
  * - **Back** (step 81, ANDROID-3) is the system back: on the emulator the platform's own back
  *   key. On the JVM the model of what the platform does (STEPS.md 4.8): with the keyboard shown
  *   the first back hides it (design D8 4), unless the app takes the back before the IME (it
@@ -273,9 +279,13 @@ class Controls(private val run: ScenarioRun) {
         return focused
     }
 
-    /** A key event as the platform delivers it: before the IME, then to the focused view. */
+    /**
+     * A key event as the platform delivers it: before the IME, then to the focused view. On the
+     * emulator through the platform's key injection, unless a text field holds the focus (see
+     * the class's notes on keys).
+     */
     private fun deliver(decor: View, event: KeyEvent) {
-        if (onEmulator) {
+        if (onEmulator && !onMain { decor.findFocus()?.onCheckIsTextEditor() == true }) {
             run.appCode { InstrumentationRegistry.getInstrumentation().sendKeySync(event) }
             return
         }
