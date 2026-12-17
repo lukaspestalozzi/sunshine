@@ -60,10 +60,11 @@ A new context resumes from this file (GEN-13). The orchestrator updates it with 
 - Wave 7, package 40 round 1 merged (round 6's failures by cause, harness and app fixes, timing job earlier in CI)
 - Wave 7, package 40 round 2 merged (position stamps, IME keys, storage pause, faster sun events, split screen, weights)
 - Wave 7, package 40 round 3 merged (split screen, back key on API 37, timing isolation, faster flat-terrain day, weights)
+- Wave 7, package 40 round 4 merged (step 239 on the emulator, rotation, splash wait, permission delegate, split-screen chips)
 
 ## In progress
 
-- CI round 9; then package 40 round 4 or the closing of 7.1
+- CI round 10; then close 7.1 or package 40 round 5
 
 ## Next
 
