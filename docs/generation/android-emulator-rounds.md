@@ -386,3 +386,54 @@ changed (the stub, the emulator's parts and the emulator's path of step 81 did),
 scenarios were run. The emulator's own code (the back's wait, the rotation after the return,
 the permission state at a request, the injected refusal by default) compiles into the test APK
 but runs only in CI: round 11 is its first run.
+
+## Round 11: CI run 50000131493 on 7e304d3 (package 40, round 6)
+
+The report: 1296 tests (1200 scenarios, 96 cases), 5 failed, all scenarios on the emulator; the
+cases passed, the timing passed (25 of 25), and the JVM's second shard failed only on group W
+(481 of 482). The self-test on the emulator in 4 parts: 590 of 601 scenarios as expected, 11
+problems; all 232 Android steps have a definition and ran on the emulator. The run took 27.9 min
+(07:22:34 to 07:50:27 UTC); the tail was shard 2, which got a runner only at 07:35:52. Round 10's
+groups AE, AF, AI and AJ pass (101, 113, 119, 245, 213); AG and AH do not and are now reported
+(GEN-15: two attempts each). Grouped by cause; harness faults first.
+
+| Group | Cause | Scenarios (problems) | Fix | Expected in round 12 |
+|---|---|---|---|---|
+| AL | Two causes. (1) Group R again (its second attempt): the scenario began in landscape. The scenario before it in shard 7, "The panel is shown in the wide layout with the same order", rotates to landscape and passed. At this scenario's start `EmuWindow.userRotation(0)` wrote nothing and logged nothing, so `wm user-rotation` said `lock 0` and the settings held 0; yet at the launch the window manager logged `rotation changed to 1 from 0, lastOrientation=-1 userRotationMode=1 userRotation=1` (the app's insets 1700 × 800), and when the launcher came to the front at the end, `rotation changed to 0 from 1, lastOrientation=5 … userRotation=1`. The launcher asks for no sensor (`lastOrientation=5`). Likely the platform keeps the user rotation that held when such an activity came to the front and puts it back when an app comes to the front, over what was set meanwhile (AOSP's rotation reversion of `NOSENSOR` activities); the scenario before ended its app (`process.end()`) before it set the rotation 0, so the launcher came to the front with the rotation 1. Not confirmed: no platform source here. (2) Step 92 in landscape: the dialog placed its list of years at 92.5 to 427.5 pt but showed only its band from 200 to 320 pt (`Year picker visible`, two rows); 2026 was placed above the band and hidden. The step chose the direction from the placed years (2022 the least, so on to later years) and never showed 2026: "the date dialog's list of years has no year 2026". | time-and-sun-information "OK in the date picker sets the date and keeps the wall-clock time" (1) | (1) `EmuDevice.finish` sets the rotation 0 first, while the app may still be in front (`EmuWindow.leaving`, which never fails), then ends the app. After a launch or a return with no rotation pending, `EmuWindow.returned` checks the display against the scenario's rotation; where it shows the other one it logs what the window manager holds (`EmuWindow`, with the rotation lines of `dumpsys window displays`), sets the rotation again through the other one and waits for it; the launch fails if the display does not take it. (2) `Controls.yearScroll`: a placed entry is brought to the middle of the band that the dialog shows, also when it lies outside it; an entry that is not placed is approached by 0.8 of the list's own height. Unit tests with round 11's geometry (`ControlsTest`): the old rule's move for 2026 (on to later years by 0.8 of the band, 96 pt) leaves the entry outside the band, which the first test rejects. A self-test scenario "Step 92 picks a day of another year in the date dialog in landscape" (`@emulator`: on the JVM, Robolectric lays the landscape dialog's window out again at every frame once its list of years is open, and the wait for idle never ends; seen in this round's JVM run and not pursued). | Passes; the new self-test scenario passes. If a launch finds the other rotation, the `EmuWindow` line "at the app's launch the display is …" says what the window manager held. |
+| AM | The instrumentation's process was killed as it started. The scenario before, 204 "holds when the app asks only while in use", passed and left the platform's permission dialog (`GrantPermissionsActivity` of the permission controller, translucent) in the app's task; `pm clear` removed the task (`CLOSE` transition of task 90 at 08:37:05.159), the next `am instrument` started at .488, and at 06.175 the platform's `Destroy timeout of remove-task, attempt to kill Task{… #90 … A=10234:com.sunshine.app}` killed the app's process 27994 forked at 06.156 for the instrumentation (`Killing 27994 … remove task`): "failed to attach". The permission controller was busy (a frame of 1292 ms). | self-test 205 "holds for a request of the GPS provider" (1) | The resets before each scenario (`emulator-run.mjs`) wait, at most about 5 s (25 looks 0.1 s apart), until `dumpsys activity activities` lists no task of the app (`A=<uid>:com.sunshine.app`), before the log is cleared; a task left is the warning `reset failed: the app's task`. Tests: the command's place and form, and the loop run in a shell against a fake `dumpsys`. | Passes. |
+| AG | Reported (GEN-15; its two attempts were rounds 9 and 10). Round 11: the dialog opened at 10.858; at 10.962 the activity's window registered its callbacks again (the activity's and `ImeBackAnimationController`), at 10.964 a hide `HIDE_UNSPECIFIED_WINDOW`, and at 11.007 and 11.022 the keyboard started input on the dialog's window (`inputType=0`). The back key came at 11.022, the same ms as `onStartInputView`; the keyboard took it (`HIDE_SOFT_INPUT_REQUEST_HIDE_WITH_CONTROL`, `fromUser` true, 11.033), and the dialog's `navigationevent` callback was the top one again only at 11.034. AG's wait watched the activity window's keyboard motion and the window focus, not the keyboard's attaching to the dialog's window: the stage `controls` shows the keyboard at its first frame, and AF's `SOFT_INPUT_STATE_UNCHANGED` likely carries it to the dialog. | self-test 81 "closes an open dialog" (1) | None (reported). | Fails as now. |
+| AH | Reported (GEN-15; its attempts were R in round 9 and AH in round 10). Round 11: the shell wrote `accelerometer_rotation` 0 and `user_rotation` 1 at 08:32:57.778 and .804 with the launcher in front, and `wm user-rotation` took it (no `EmuWindow` line); the app returned at 58.026 with no `rotation changed` line at all. `returned` first awaits the rotation, which failed with step 56's message (the display 800 × 1700 px, expected 1700 × 800), so AH's watch of 2 s never ran. Round 10's "who set it back" fits AL's likely cause: the platform put back, at the app's return, the user rotation that held when the launcher came to the front (a write by the system, so no `SettingsShellCmd` line). AL's fix does not touch a rotation that waits for the app's return. | self-test 45 "in the background reaches the app when it returns" (1) | None (reported). | Fails as now. |
+| W, X, AK | As in round 10: the coarse position of approximate access (W, a conflict, reported); step 26's withdrawal (D9 gap 1), step 203's heading (R6), step 209 (D9 gap 1), step 27 without an accuracy (R5); 29 "allows access once" (AK, D9 gap 1). AK (2), now named by the messages: before the request the app held neither precise nor approximate access (flags `0x300`); after it the platform had granted approximate access as set by the user (`user set`) without a dialog, in 29 "fails on a choice…" and in 256. Why is not decided. | my-location "A tap on the ready button with approximate access…", "A withdrawn access found at a tap…", "An access withdrawn while the app was in the background…", "A reported heading…"; self-test 203 ×2, 235, 209, 27, 29 ×2, 256 (12) | Kept. | Fail as now. |
+
+The delivered app's own start (review finding A-R5): `android/scripts/app-start.mjs`, at the end
+of `android-device-cases` after the cases' report check, installs the delivered APK alone, turns
+the network off and waits until no network is the default one (QA-6), starts the app by its
+launcher intent without instrumentation, and checks within 30 s that its process lives and the
+map screen is shown (`uiautomator dump`: the resource id `map-screen`), that the same process lives
+5 s later, and that the log has no `FATAL EXCEPTION` of the app and no ANR of it; the job fails if
+not. Design D7 and `android/README.md` describe it; `scripts/verify-local.sh` runs it beside the
+emulator's steps (with KVM). Round 12 is its first run: expected to pass in about 30 s, its record
+in `android/reports/emulator/app-start.*`.
+
+What stays red after this round, by what is known now:
+
+- The app (4 scenarios): W, the two withdrawals of step 26 (D9 gap 1), step 203's heading (R6).
+- The self-test (10 problems expected of 602 scenarios): 81 (AG) and 45 (AH), reported; 27 (R5);
+  203 ×2 and 235 (R6); 209 and 29 "allows access once" (D9 gap 1); 29 "fails on a choice…" and
+  256 (AK (2), not decided).
+
+The resets now cost about 0.1 to 0.3 s more a scenario (one `dumpsys activity activities`; one
+`wm user-rotation` at the end), about 0.5 min a shard.
+
+Checked without an emulator (package 40, round 6): `unit` (core 194, applib 792, harness 302,
+app 56; among them `ControlsTest`'s two new tests; a first run lost its Gradle daemon to the
+machine's memory limit and a second failed once on `OverlayEngineTest`'s 20 ms bound at 32 ms
+while another build ran, and passed again alone) and `cases` passed; `selftest --complete` passed
+on the JVM (558 scenarios; the new landscape scenario is `@emulator`); `style`, `build` (both
+APKs with the test APK's code, Lint, Licensee), `node --test android/scripts/` (250, among them
+`app-start.test.mjs` and the task wait's two) and `./scripts/verify-local.sh --quick` passed, and
+`style` and `node --test android/scripts/` on a fresh clone of the branch. actionlint is not
+installed here; the workflow file parses. Step 92 changed for the JVM too: the five Android
+scenarios with the date dialog passed on the JVM, round 11's failure among them.
+The emulator's own code (the rotation before the app's end, the check of the rotation at a
+launch, the task wait, the app's start) runs only in CI: round 12 is its first run.
