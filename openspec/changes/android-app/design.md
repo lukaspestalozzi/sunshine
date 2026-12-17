@@ -935,6 +935,20 @@ and the parts, so that it gets the first runner after them. Replayed on round 6'
 min. Round 7 measures it. The rest of what change 4 and the simulation above say stands: 20 min
 needs more jobs at once than the Free plan's 20, or less emulator time.
 
+**Round 7 (2026-12-17).** Run 49954235170 (on b9b862e) took 24.9 min (01:51:17 to 02:16:08
+UTC). The change of round 6 held: `android-timing` got a runner at 01:55:56, 8 s after
+`android-build` ended, and ran 8.9 min. The tail were two shards: shard 2, on a runner only at
+01:58:16, ran 17.6 min (15.1 min of scenarios against 10.4 to 14.6 for the others: the weights of
+rounds 4 and 5 put scenarios together that round 7 measured longer), and shard 5, on a runner
+only at 02:01:01 while the web's shards still held theirs, ran 14.8 min; both ended at 02:15:5x.
+Changed, without running anything less often: `android/harness/weights.json` is written again
+from rounds 4 to 7 (`weights.mjs`, the mean of the rounds in which a scenario passed; 1618
+weights, 209.5 min in all). By round 7's own times the 13 shards of the new weights take 8.3 to
+13.2 min of scenarios each (before: 10.4 to 15.1), so a shard that gets its runner at once ends
+about 16 min after the APKs. Expected in round 8: about 22 min where every shard gets a runner by
+01:58 of round 7's timeline; up to about 24 min where one waits 5 min as shard 5 did, which the
+weights cannot change (the runner limit of the Free plan, see above).
+
 "Full" is a pull request or `main` (DX-4). The generation's pull request is opened as a draft
 at the gate of wave 1, with base `claude/project-thread-peazud` (the website's branch), so every
 push of the lead to `claude/android-generation` runs the full jobs (D9 gap 3). Every job pins its actions by commit, uses
