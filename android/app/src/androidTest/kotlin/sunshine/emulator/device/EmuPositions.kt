@@ -31,11 +31,15 @@ import sunshine.harness.steps.PositionsPlatform
  *   platform has it) `fused` are replaced by test providers (the app op `android:mock_location`
  *   for the app, `LocationManager.addTestProvider`), so that the emulator's own satellite position
  *   reaches nothing: no position until a step gives one (STEPS.md 4.1). A position (step 27) is
- *   set on each of them with S as its time; the platform delivers it to the app's requests as its
- *   own (and withholds it within a request's shortest interval, POS-5); the step waits until the
- *   platform has delivered it. The platform takes no test position without an accuracy. The last
- *   known position (step 28) is set the same way, that long before S. The scenario's end removes
- *   the test providers and sets the app op back.
+ *   set on each of them with S as its time and an elapsed time that moves with S ([elapsedNs], as
+ *   the JVM's model has it: round 6), since the platform withholds a position within a request's
+ *   shortest interval by the positions' elapsed times (POS-5), and S passes far faster than real
+ *   time in a step. The platform delivers it to the app's requests as its own; the step waits
+ *   until the platform has delivered it, and, while the app's request runs, until the app has
+ *   taken it or [TAKE_MS] have passed (the platform's delivery to the app is a call of its own,
+ *   which may come after the harness's: round 6). The platform takes no test position without
+ *   an accuracy. The last known position (step 28) is set the same way, that long before S. The
+ *   scenario's end removes the test providers and sets the app op back.
  * - **The switch** (step 25): `cmd location set-location-enabled` (Android 11 and newer),
  *   `settings put secure location_mode` (Android 10).
  * - **The access** (step 26): granted by the shell (`UiAutomation.grantRuntimePermission`); a
@@ -58,12 +62,16 @@ class EmuPositions(private val device: EmuDevice) :
     private val testProviders = ArrayList<String>()
     private var mockOp = false
 
+    /** S in ms and the platform's elapsed time in ns at the scenario's first position: the origin of [elapsedNs]. */
+    private var origin: Pair<Long, Long>? = null
+
     override val dialog: Device.PermissionDialog = EmuDialog(device, DialogKind.LOCATION)
 
     override val notificationDialog: Device.PermissionDialog = EmuDialog(device, DialogKind.NOTIFICATIONS)
 
     /** The scenario begins: the test providers replace the platform's own. */
     fun start() {
+        origin = null
         try {
             device.shell.run("appops", "set", app.packageName, "android:mock_location", "allow")
             mockOp = true
@@ -91,6 +99,7 @@ class EmuPositions(private val device: EmuDevice) :
             }
         }
         testProviders.clear()
+        origin = null
         if (mockOp) {
             mockOp = false
             device.shell.run("appops", "set", app.packageName, "android:mock_location", "default")
@@ -152,18 +161,38 @@ class EmuPositions(private val device: EmuDevice) :
             )
         }
         val nowMs = device.world?.clock?.s?.nowMs() ?: System.currentTimeMillis()
+        val hook = device.world?.hook
+        val takenBefore = hook?.positions?.size ?: 0
+        // The app's request runs: the platform delivers to it as to the harness's listener.
+        val appListens = hook?.positionRequests?.lastOrNull()?.request != null
         val heard = listen(position)
+        val elapsed = elapsedNs(nowMs)
         for (name in testProviders) {
-            manager.setTestProviderLocation(
-                name,
-                location(name, position, accuracyM, nowMs, SystemClock.elapsedRealtimeNanos())
-            )
+            manager.setTestProviderLocation(name, location(name, position, accuracyM, nowMs, elapsed))
         }
         if (heard != null) {
             heard.first.await(DELIVERY_MS, TimeUnit.MILLISECONDS)
             device.main.run { manager.removeUpdates(heard.second) }
         }
         device.main.drain()
+        if (heard != null && appListens) {
+            // The platform may withhold it from the app (POS-5), and the app may drop it: then only the wait ends.
+            val until = System.nanoTime() + TAKE_MS * 1_000_000
+            while (hook.positions.size == takenBefore && System.nanoTime() - until < 0) {
+                Thread.sleep(POLL_MS)
+                device.main.drain()
+            }
+        }
+    }
+
+    /**
+     * The elapsed time in ns that the platform reads for a position at [sMs] of S: the real
+     * elapsed time at the scenario's first position, moved on by S since then (never before the
+     * device's boot). So the platform's shortest interval of a request is measured in S (POS-5).
+     */
+    private fun elapsedNs(sMs: Long): Long {
+        val o = origin ?: (sMs to SystemClock.elapsedRealtimeNanos()).also { origin = it }
+        return (o.second + (sMs - o.first) * 1_000_000).coerceAtLeast(1)
     }
 
     override fun lastKnown(position: Position, ageMs: Long) {
@@ -173,7 +202,7 @@ class EmuPositions(private val device: EmuDevice) :
             )
         }
         val nowMs = device.world?.clock?.s?.nowMs() ?: System.currentTimeMillis()
-        val elapsed = (SystemClock.elapsedRealtimeNanos() - ageMs * 1_000_000).coerceAtLeast(1)
+        val elapsed = (elapsedNs(nowMs) - ageMs * 1_000_000).coerceAtLeast(1)
         for (name in testProviders) {
             manager.setTestProviderLocation(
                 name,
@@ -358,6 +387,9 @@ class EmuPositions(private val device: EmuDevice) :
         private const val GMS = "com.google.android.gms"
         private const val WARNING = "LocationOffWarningActivity"
         private const val DELIVERY_MS = 5_000L
+
+        /** How long a position waits for the app to take it, while the app's request runs. */
+        private const val TAKE_MS = 1_000L
         private const val DEFAULT_ACCURACY_M = 10.0
         private const val FUSED = "fused"
         private val PROVIDERS = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, FUSED)
