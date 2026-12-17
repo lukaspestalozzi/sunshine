@@ -25,8 +25,9 @@ CI runs of the final code commit `9d46c64` (17 December).
 - Full pull-request CI took 26.4 min (median of the three; 36.9 min with the slow runner) against
   DX-3's 20 min: you accepted about 25 min on 17 December 06:14 UTC. The fast jobs keep the 5 min
   (medians of the three runs 3.7 to 5.0 min; the harness's unit tests 4.98 min, at the limit).
-- You decided W and AR on 17 December (21:09 UTC): W by a change of the spec and STEPS, drafted
-  apart from this pull request; AR by keeping the harness as STEPS 5.4 says, with design D5.4 and
+- You decided W and AR on 17 December (21:09 UTC): W by a change of POS-2 and the scenario,
+  drafted apart from this pull request (pull request 47); AR by keeping the harness as STEPS 5.4
+  says, with design D5.4 and
   the harness proof corrected. Still for you: run 30 manual checks and the 3 checks that CI cannot
   make; review the trust-critical files; review and merge pull request 46 (section 8).
 
@@ -93,8 +94,8 @@ During the run: on 16 December 22:04 you asked why CI takes so long and let the 
 whether to speed it up now; package ci1 did, beside wave 6 (35.7 → 25.0 min, section 9). On 17
 December 06:14 you chose "Accept about 25 min" on the card "How should Android CI close the gap
 from 25 to 20 minutes?". On 17 December 21:09, after the pull request's review, you answered
-"1a, 2a": W (section 4.1) by a change of POS-2, STEPS and the scenario, drafted apart from this
-pull request, and AR (section 7) by keeping the harness as STEPS 5.4 says.
+"1a, 2a": W (section 4.1) by a change of POS-2 and the scenario, drafted apart from this pull
+request (pull request 47), and AR (section 7) by keeping the harness as STEPS 5.4 says.
 
 ## 4 Contradictions, everyday gaps and conflicts
 
@@ -430,11 +431,12 @@ not decided why), and 203 twice and 235 (the compass, R6). The runs after the re
 
 ## 8 What you must still do
 
-1. **W** (section 4.1): decided on 17 December. POS-2 will say that the map centres on the
-   position the platform gives, and the scenario will check the map centre within a few km of the
-   reported position through a new step of STEPS. That change of the spec, STEPS and the scenario
-   is drafted apart from this pull request for your review; once it is merged, Android needs the
-   new step's definition. Until then the scenario stays red on Android.
+1. **W** (section 4.1): decided on 17 December. Pull request 47, a draft for your review, adds
+   to POS-2 that the map centres on the position the platform gives, up to 0.04° from the
+   device's own, and changes the scenario's check to `the map centre is Grindelwald (±0.04°)`.
+   STEPS needs no new step (step 141 takes a tolerance) and Android needs no code change: with
+   that text the scenario passes on the JVM. Once pull request 47 is merged, `main` is merged into
+   this branch; until then the scenario stays red on Android.
 2. **The harness's wait between two answers due at one instant** (AR, section 7): decided on
    17 December. The harness stays as STEPS 5.4 asks (the answers in the order of sending, each
    complete before the next, then the wait for idle); design D5.4 and the proof now say the same.
