@@ -2,6 +2,13 @@ package sunshine.app.ui.panel
 
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -28,6 +35,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -51,6 +59,7 @@ import sunshine.app.testhook.SunshineSemantics
 import sunshine.app.testhook.TestIds
 import sunshine.app.ui.MainActivity
 import sunshine.app.ui.SystemBack
+import sunshine.app.ui.look.showLook
 import sunshine.core.MINUTE_MS
 
 /**
@@ -161,6 +170,35 @@ class PanelTest {
         tap(TestIds.NOW_BUTTON)
         text(TestIds.SELECTED_TIME).assertTextEquals("12:01")
         assertEquals(at("2025-12-21T12:01"), needleTime())
+    }
+
+    @Test
+    fun aPanelLowerThanItsChipsNeedKeepsEveryChipWhole() {
+        // A window in split screen (emulator round 9): the wide layout's panel is 148 dp wide and
+        // lower than its chips need, wrapped onto rows; no chip is left out, `Now` included.
+        app.nowMs = at("2025-12-21T08:05:45")
+        var limit by mutableStateOf(1_000.dp)
+        compose.showLook {
+            Box(Modifier.width(148.dp).heightIn(max = limit)) { Panel(graph) }
+        }
+        val date = node(TestIds.DATE_BUTTON).boundsInRoot
+        val time = node(TestIds.SELECTED_TIME).boundsInRoot
+        val needed = node(TestIds.NOW_BUTTON).boundsInRoot.bottom - node(TestIds.SUN_PANEL).boundsInRoot.top + 16f
+        assertTrue("the chips take more than one row: $date, $time", time.top >= date.bottom)
+
+        limit = (needed / 2f - 0.5f).dp
+        compose.waitForIdle()
+        val panel = node(TestIds.SUN_PANEL).boundsInRoot
+        assertEquals(needed - 1f, panel.height, 0.5f)
+        assertEquals(date, node(TestIds.DATE_BUTTON).boundsInRoot)
+        assertEquals(time, node(TestIds.SELECTED_TIME).boundsInRoot)
+        // A chip that the row leaves out keeps the box of its last placement: what counts is that it is placed now.
+        assertTrue("`Now` is placed", node(TestIds.NOW_BUTTON).layoutInfo.isPlaced)
+        val now = node(TestIds.NOW_BUTTON).boundsInRoot
+        val inside = now.left >= panel.left && now.right <= panel.right && now.top >= panel.top && now.bottom <= panel.bottom
+        assertTrue("`Now` lies in the panel: $now in $panel", inside)
+        assertTrue("`Now` is at least 48 × 48 dp: $now", now.width >= 96f && now.height >= 96f)
+        text(TestIds.NOW_BUTTON).assertTextEquals("Now")
     }
 
     // --- INFO-4: the dialogs --------------------------------------------------------------------------
