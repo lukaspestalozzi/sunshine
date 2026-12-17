@@ -353,9 +353,10 @@ class CameraState(private val platform: Platform, private val settings: Settings
         for (l in listeners.toList()) l()
     }
 
-    /** The last view in the settings' file, where `Settings` has none (see [lastViewOfEntry]). */
+    /** The last view in its preferences file, where `Settings` has none (see [lastViewOfEntry]). */
     private fun storedLastView(): Camera? = try {
-        lastViewOfEntry(platform.storage.preferences(SettingsFormat.PREFERENCES).all[SettingsFormat.LAST_VIEW])
+        val file = SettingsFormat.preferencesOf(SettingsFormat.LAST_VIEW)
+        lastViewOfEntry(platform.storage.preferences(file).all[SettingsFormat.LAST_VIEW])
     } catch (_: RuntimeException) {
         // STATE-4: storage that cannot be read gives the defaults.
         null

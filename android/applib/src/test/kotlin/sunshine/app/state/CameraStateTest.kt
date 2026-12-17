@@ -15,6 +15,7 @@ import sunshine.app.data.Settings
 import sunshine.app.data.SettingsFormat
 import sunshine.app.data.StartAt
 import sunshine.app.data.StoredSettings
+import sunshine.app.data.storeSettings
 import sunshine.app.platform.Cancellable
 import sunshine.app.platform.Clock
 import sunshine.app.platform.Platform
@@ -37,7 +38,6 @@ class CameraStateTest {
     private val platform: Platform = object : Platform by RealPlatform(context) {
         override val clock: Clock = this@CameraStateTest.clock
     }
-    private val file = platform.storage.preferences(SettingsFormat.PREFERENCES)
 
     private val interlaken = Camera(LatLon(46.6863, 7.8632), 12.0)
 
@@ -45,7 +45,7 @@ class CameraStateTest {
 
     /** The camera of a graph built over the stored [stored] settings, launched as the map view does at a launch. */
     private fun camera(stored: StoredSettings = StoredSettings(lastView = interlaken), launch: Boolean = true): CameraState {
-        SettingsFormat.write(file.edit().clear(), SettingsFormat.toEntries(stored)).commit()
+        storeSettings(platform.storage, stored)
         settings = Settings(platform)
         val camera = CameraState(platform, settings, LocationState(platform))
         camera.setViewSize(400.0, 850.0)
@@ -185,6 +185,7 @@ class CameraStateTest {
     @Test
     fun aStoredViewBeyondTheLatitudeLimitOpensAtTheLimit() {
         // SettingsFormat refuses such a view; the camera reads the entry itself (EARTH-2).
+        val file = platform.storage.preferences(SettingsFormat.preferencesOf(SettingsFormat.LAST_VIEW))
         file.edit().clear().putString(SettingsFormat.LAST_VIEW, "89.0,7.8632,12.0").commit()
         settings = Settings(platform)
         assertNull(settings.values.value.lastView)

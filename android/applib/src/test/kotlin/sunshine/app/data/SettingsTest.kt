@@ -14,7 +14,7 @@ import sunshine.core.Camera
 import sunshine.core.CoordFormat
 import sunshine.core.LatLon
 
-/** The settings as the app reads them from its preferences file when the graph is built (STATE-4). */
+/** The settings as the app reads them from its preferences files when the graph is built (STATE-4). */
 @RunWith(RobolectricTestRunner::class)
 class SettingsTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
@@ -37,7 +37,7 @@ class SettingsTest {
                 "Last view" to "46.6863° N, 7.8632° E at map zoom 12",
                 "First-run hint" to "dismissed"
             )
-        SettingsFormat.write(file.edit(), SettingsFormat.toEntries(rows)).commit()
+        writeByFile(SettingsFormat.toEntries(rows))
         val expected =
             StoredSettings(
                 coordinates = CoordFormat.LV95,
@@ -59,7 +59,7 @@ class SettingsTest {
                 "Coordinates" to "Furlongs",
                 "Keep screen on" to "on"
             )
-        SettingsFormat.write(file.edit(), SettingsFormat.toEntries(rows)).commit()
+        writeByFile(SettingsFormat.toEntries(rows))
         assertEquals(StoredSettings(keepScreenOn = true), Settings(platform).values.value)
     }
 
@@ -154,6 +154,53 @@ class SettingsTest {
         settings.update { it.copy(startAt = StartAt.MY_LOCATION) }
         assertEquals(StartAt.MY_LOCATION, settings.values.value.startAt)
         assertEquals(StartAt.LAST_VIEW, Settings(platform).values.value.startAt)
+    }
+
+    @Test
+    fun theLastViewTheDetailsAndTheHintAreStoredApartFromTheSettings() {
+        Settings(platform).update {
+            it.copy(keepScreenOn = true, lastView = Camera(LatLon(46.6863, 7.8632), 12.0), detailsExpanded = true, hintDismissed = true)
+        }
+        val local = platform.storage.preferences(SettingsFormat.LOCAL_PREFERENCES)
+        assertEquals(setOf(SettingsFormat.KEEP_SCREEN_ON), file.all.keys)
+        assertEquals(setOf(SettingsFormat.LAST_VIEW, SettingsFormat.DETAILS_EXPANDED, SettingsFormat.HINT_DISMISSED), local.all.keys)
+        assertEquals("46.6863,7.8632,12.0", local.getString(SettingsFormat.LAST_VIEW, null))
+    }
+
+    @Test
+    fun aValueInTheOtherFileIsNotRead() {
+        // No migration: a last view that an earlier version stored with the settings is not read.
+        SettingsFormat.write(
+            file.edit(),
+            mapOf(SettingsFormat.LAST_VIEW to "46.6863,7.8632,12.0", SettingsFormat.HINT_DISMISSED to true)
+        ).commit()
+        val local = platform.storage.preferences(SettingsFormat.LOCAL_PREFERENCES)
+        SettingsFormat.write(local.edit(), mapOf(SettingsFormat.KEEP_SCREEN_ON to true)).commit()
+        assertEquals(StoredSettings(), Settings(platform).values.value)
+    }
+
+    @Test
+    fun aFileThatCannotBeReadGivesTheDefaultsOfItsValuesAlone() {
+        writeByFile(SettingsFormat.toEntries(StoredSettings(keepScreenOn = true, hintDismissed = true)))
+        val localBroken =
+            object : Platform by platform {
+                override val storage: Storage =
+                    object : Storage by platform.storage {
+                        override fun preferences(name: String): SharedPreferences = if (name ==
+                            SettingsFormat.LOCAL_PREFERENCES
+                        ) {
+                            throw IllegalStateException("unreadable")
+                        } else {
+                            platform.storage.preferences(name)
+                        }
+                    }
+            }
+        assertEquals(StoredSettings(keepScreenOn = true), Settings(localBroken).values.value)
+    }
+
+    /** Writes [entries] as the app stores them: each into the preferences file that holds its key. */
+    private fun writeByFile(entries: Map<String, Any?>) {
+        for ((name, part) in SettingsFormat.byFile(entries)) SettingsFormat.write(platform.storage.preferences(name).edit(), part).commit()
     }
 
     /** The preferences [file], calling [onEdit] at each `edit()`. */
