@@ -59,10 +59,11 @@ A new context resumes from this file (GEN-13). The orchestrator updates it with 
 - Wave 6 batch 2: packages 35, 36, 39 and ci1 (CI speed-up) merged; style, build, unit, cases, quick pass
 - Wave 7, package 40 round 1 merged (round 6's failures by cause, harness and app fixes, timing job earlier in CI)
 - Wave 7, package 40 round 2 merged (position stamps, IME keys, storage pause, faster sun events, split screen, weights)
+- Wave 7, package 40 round 3 merged (split screen, back key on API 37, timing isolation, faster flat-terrain day, weights)
 
 ## In progress
 
-- CI round 8; then package 40 round 3 on its artifacts
+- CI round 9; then package 40 round 4 or the closing of 7.1
 
 ## Next
 
