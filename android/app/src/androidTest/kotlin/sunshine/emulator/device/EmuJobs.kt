@@ -40,13 +40,17 @@ import sunshine.harness.world.World
  * - **The end of the process** (steps 58 to 61, 60, 209): the work that runs is stopped, also
  *   where it runs in the foreground, and the scheduler starts it again where its constraints
  *   hold; a force stop (step 254) holds the app's work until its next launch.
- * - **A refused foreground job** (step 213, risk R6): by default the platform's own switch,
- *   `appops set com.sunshine.app START_FOREGROUND ignore` (undone at the scenario's end): the
- *   platform then ignores the app's `startForeground`, so that no foreground service runs and no
- *   notification of it is shown. With the instrumentation's argument
- *   `sunshine.foregroundRefusal=injected` the fall-back instead: [EmuApplication] fails the app's
- *   `startForegroundService` with `ForegroundServiceStartNotAllowedException`, as Android 12 and
- *   newer fail it in the background, documented as a model.
+ * - **A refused foreground job** (step 213, risk R6): by default R6's fall-back, documented as a
+ *   model: [EmuApplication] fails the app's `startForegroundService` with
+ *   `ForegroundServiceStartNotAllowedException`, as Android 12 and newer fail it for an app in the
+ *   background and Android 15 once the app's daily time for data-sync jobs is used up, so that
+ *   the start fails as the platform fails it (STEPS.md row 213). The platform's own switch,
+ *   `appops set com.sunshine.app START_FOREGROUND ignore` (undone at the scenario's end), is
+ *   kept for the instrumentation's argument `sunshine.foregroundRefusal=appops`: rounds 8 to 10
+ *   showed that it is no failed start. The platform ignored `startForeground` silently
+ *   (`Service.startForeground() not allowed due to app op`), WorkManager's `setForeground`
+ *   succeeded, and 0.2 s later the platform listed the ignored job's notification (self-test
+ *   213 "no notification of it is shown").
  *
  * WorkManager lives as long as the instrumented process: it outlives a modelled process end, as the
  * platform's scheduler does. Every member runs on the main thread.
@@ -71,7 +75,7 @@ class EmuJobs(private val device: EmuDevice) : Device.Jobs {
     }
 
     override fun refuseForeground() {
-        when (val way = OnDevice.arg("foregroundRefusal") ?: APPOPS) {
+        when (val way = OnDevice.arg("foregroundRefusal") ?: INJECTED) {
             APPOPS -> {
                 val out = device.shell.run("appops", "set", app.packageName, "START_FOREGROUND", "ignore")
                 appOpChanged = true
@@ -86,7 +90,7 @@ class EmuJobs(private val device: EmuDevice) : Device.Jobs {
 
             INJECTED -> EmuApplication.refuseForeground = true
 
-            else -> throw StepFailed("sunshine.foregroundRefusal is `$way`: it is $APPOPS (the default) or $INJECTED")
+            else -> throw StepFailed("sunshine.foregroundRefusal is `$way`: it is $INJECTED (the default) or $APPOPS")
         }
     }
 
