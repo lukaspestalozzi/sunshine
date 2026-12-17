@@ -78,7 +78,11 @@ class MapTiles(
 
     private val entries = LinkedHashMap<TileKey, Entry>(INITIAL, LOAD_FACTOR, true)
 
-    private fun decode(bytes: ByteArray): Bitmap? = decoder?.invoke(bytes) ?: BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+    /** The image of a tile's bytes ([imageChunks]); kept are the bytes as the server sent them (KEEP-2). */
+    private fun decode(bytes: ByteArray): Bitmap? {
+        val image = imageChunks(bytes)
+        return decoder?.invoke(image) ?: BitmapFactory.decodeByteArray(image, 0, image.size)
+    }
     private var needed: Map<TileKey, Int> = emptyMap()
     private var closed = false
     private val changeCount = mutableIntStateOf(0)
@@ -321,6 +325,40 @@ class MapTiles(
 
         /** The request of SRC-1 for a map tile. */
         fun url(key: TileKey): String = "https://${Server.MAP.host}/${key.z}/${key.x}/${key.y}.png"
+
+        /**
+         * A PNG's chunks up to the end of its image data, then its `IEND`: what the decoder needs.
+         * The chunks between the last `IDAT` and `IEND` are ancillary (text, time, private data)
+         * and carry no pixel. Bytes that are no PNG, or whose chunks do not add up, are returned
+         * as they are, and so is a PNG with nothing to leave out. Round 13: a tile of 40 MiB (REG-7's
+         * scenario, a private chunk of zeros before `IEND`) took the platform's decoder 116 s on
+         * the JVM and about as long on the emulator; its image data alone, 5 ms.
+         */
+        internal fun imageChunks(bytes: ByteArray): ByteArray {
+            if (bytes.size < PNG_SIGNATURE.size || !PNG_SIGNATURE.indices.all { bytes[it] == PNG_SIGNATURE[it] }) return bytes
+            var at = PNG_SIGNATURE.size.toLong()
+            var imageEnd = -1L
+            while (at + CHUNK_HEAD <= bytes.size) {
+                val i = at.toInt()
+                val length = ((bytes[i].toLong() and BYTE) shl 24) or ((bytes[i + 1].toLong() and BYTE) shl 16) or
+                    ((bytes[i + 2].toLong() and BYTE) shl 8) or (bytes[i + 3].toLong() and BYTE)
+                val type = String(bytes, i + 4, 4, Charsets.US_ASCII)
+                val next = at + CHUNK_HEAD + length + CHUNK_CRC
+                if (next > bytes.size) return bytes
+                if (type == "IDAT") imageEnd = next
+                if (type == "IEND") {
+                    if (imageEnd < 0 || imageEnd == at) return bytes
+                    return bytes.copyOfRange(0, imageEnd.toInt()) + bytes.copyOfRange(i, next.toInt())
+                }
+                at = next
+            }
+            return bytes
+        }
+
+        private val PNG_SIGNATURE = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+        private const val CHUNK_HEAD = 8
+        private const val CHUNK_CRC = 4
+        private const val BYTE = 0xFFL
 
         private fun name(key: TileKey): String = "${key.z}/${key.x}/${key.y}"
     }
