@@ -36,12 +36,15 @@ sealed interface MapTile {
  * - **Storage**: a kept tile is used while fresh, and whatever its age offline or when its
  *   request fails (NETW-5, NETW-6); a use marks it as used (REG-7).
  * - **Network**: one request a tile (NETW-3), only for needed tiles; an expired kept tile is
- *   revalidated (NETW-5). A request that waits and is no longer needed when its turn comes is
- *   dropped unsent; one in progress completes, and its tile is kept.
- * - **Retries** (NETW-8): a failed tile that is still needed is requested again by itself after
- *   1 s, 2 s, 4 s and so on, each gap between its requests longer than the one before; one that is
- *   no longer needed is not. When the network returns, the needed tiles that failed are requested
- *   again at once, at least 1 s after their last request (STATE-2: within 5 s).
+ *   revalidated (NETW-5), also one that memory holds: each tile in memory keeps the instant its
+ *   freshness ends, and a needed one past it is revalidated while its image stays shown (review
+ *   C-R11). A request that waits and is no longer needed when its turn comes is dropped unsent;
+ *   one in progress completes, and its tile is kept.
+ * - **Retries** (NETW-8): a tile whose request failed and that is still needed is requested again
+ *   by itself after 1 s, 2 s, 4 s and so on, each gap between its requests longer than the one
+ *   before, also while its kept copy is shown (review C-R12); one that is no longer needed is not.
+ *   When the network returns, the needed tiles that failed or are expired are requested again at
+ *   once, at least 1 s after their last request (STATE-2: within 5 s).
  *
  * Every member is called on the main thread; storage and decoding run on `Tasks.io`.
  */
@@ -56,6 +59,9 @@ class MapTiles(
     private class Entry(val key: TileKey) {
         var tile: MapTile = MapTile.Loading
 
+        /** The first instant at which [tile] is no longer fresh (NETW-5); [Long.MIN_VALUE] where it has no freshness. */
+        var freshUntilMs = Long.MIN_VALUE
+
         /** Counts each start, so that an answer of an earlier one is dropped. */
         var generation = 0
 
@@ -69,12 +75,18 @@ class MapTiles(
 
     /** What storage or the network gave, on `Tasks.io`. */
     private sealed interface Found {
-        class Shown(val tile: MapTile) : Found
+        class Shown(val kept: Kept) : Found
 
         class Ask(val headers: Map<String, String>, val revalidate: Boolean) : Found
 
         object Offline : Found
     }
+
+    /** A kept tile as storage gives it, with the instant its freshness ends (NETW-5). */
+    private class Kept(val tile: MapTile, val freshUntilMs: Long)
+
+    /** What an answer gives: the tile to show, null for none, and whether the request failed (NETW-6, NETW-8). */
+    private class Answered(val kept: Kept?, val failed: Boolean)
 
     private val entries = LinkedHashMap<TileKey, Entry>(INITIAL, LOAD_FACTOR, true)
 
@@ -124,12 +136,16 @@ class MapTiles(
             val e = entries[key]
             if (e == null) {
                 start(Entry(key).also { entries[key] = it })
-            } else if (e.tile is MapTile.Failed && !e.busy && e.retry == null && connectivity.online.value) {
+            } else if ((e.tile is MapTile.Failed || expired(e)) && !e.busy && e.retry == null && connectivity.online.value) {
                 start(e)
             }
         }
         trimMemory()
     }
+
+    /** Whether the image or "not published" that [e] shows is past its freshness (NETW-5). */
+    private fun expired(e: Entry): Boolean =
+        (e.tile is MapTile.Image || e.tile is MapTile.NotPublished) && platform.clock.nowMs() >= e.freshUntilMs
 
     /** What the map shows of [key] now. */
     fun tile(key: TileKey): MapTile = entries[key]?.tile ?: MapTile.Loading
@@ -170,8 +186,8 @@ class MapTiles(
         platform.tasks.io("map tile ${name(e.key)} from storage", { look(e.key, online, nowMs) }) { result ->
             if (closed || e.generation != generation) return@io
             when (val found = result.getOrThrow()) {
-                is Found.Shown -> show(e, found.tile, failed = false)
-                is Found.Offline -> show(e, MapTile.Failed, failed = false)
+                is Found.Shown -> show(e, found.kept, failed = false)
+                is Found.Offline -> show(e, null, failed = false)
                 is Found.Ask -> ask(e, generation, found)
             }
         }
@@ -191,7 +207,7 @@ class MapTiles(
     }
 
     private fun ask(e: Entry, generation: Int, found: Found.Ask) {
-        if (!connectivity.online.value) return show(e, MapTile.Failed, failed = false)
+        if (!connectivity.online.value) return show(e, shown(e), failed = false)
         val now = platform.clock.nowMs()
         e.lastSentMs?.let { e.lastGapMs = now - it }
         e.lastSentMs = now
@@ -201,8 +217,8 @@ class MapTiles(
             val receivedMs = platform.clock.nowMs()
             platform.tasks.io("map tile ${name(e.key)} answered", { answered(e.key, outcome, receivedMs, found.revalidate) }) { result ->
                 if (closed || e.generation != generation) return@io
-                val tile = result.getOrThrow()
-                show(e, tile ?: MapTile.Failed, failed = tile == null)
+                val answered = result.getOrThrow()
+                show(e, answered.kept, failed = answered.failed)
             }
         }
     }
@@ -217,35 +233,36 @@ class MapTiles(
         return false
     }
 
-    /** On `Tasks.io`: the tile an answer gives (NETW-5, NETW-6), or null for a failure without a kept copy. */
-    private fun answered(key: TileKey, outcome: Outcome, receivedMs: Long, revalidated: Boolean): MapTile? {
+    /** On `Tasks.io`: the tile an answer gives (NETW-5, NETW-6), and whether its request failed. */
+    private fun answered(key: TileKey, outcome: Outcome, receivedMs: Long, revalidated: Boolean): Answered {
         if (outcome is Outcome.Answer) {
             when (outcome.status) {
                 OK -> {
                     val bitmap = decode(outcome.body)
                     if (bitmap != null) {
                         tiles.write(TileKind.MAP, key, outcome, receivedMs)
-                        return MapTile.Image(bitmap, TileSource.NETWORK)
+                        val image = MapTile.Image(bitmap, TileSource.NETWORK)
+                        return Answered(Kept(image, freshUntilMs(outcome.headers, receivedMs)), failed = false)
                     }
                 }
 
                 NOT_FOUND -> {
                     tiles.write(TileKind.MAP, key, outcome, receivedMs)
-                    return MapTile.NotPublished
+                    return Answered(Kept(MapTile.NotPublished, freshUntilMs(outcome.headers, receivedMs)), failed = false)
                 }
 
                 NOT_MODIFIED -> if (revalidated) {
                     tiles.refresh(TileKind.MAP, key, outcome.headers, receivedMs)
-                    fromStore(key)?.let { return it }
+                    fromStore(key)?.let { return Answered(it, failed = false) }
                 }
             }
         }
-        // A failure (NETW-6): the kept tile whatever its age, else blank.
-        return fromStore(key)
+        // A failure (NETW-6): the kept tile whatever its age, else blank; a failure either way (NETW-8).
+        return Answered(fromStore(key), failed = true)
     }
 
     /** The kept tile, marked as used; null where none is kept or its bytes are no image. */
-    private fun fromStore(key: TileKey): MapTile? {
+    private fun fromStore(key: TileKey): Kept? {
         val stored = tiles.read(TileKind.MAP, key) ?: return null
         val tile = if (stored.notPublished) {
             MapTile.NotPublished
@@ -253,12 +270,21 @@ class MapTiles(
             MapTile.Image(decode(stored.body!!) ?: return null, TileSource.STORAGE)
         }
         tiles.touch(TileKind.MAP, key)
-        return tile
+        return Kept(tile, stored.freshUntilMs)
     }
 
-    private fun show(e: Entry, tile: MapTile, failed: Boolean) {
+    /** What [e] shows now, if it shows an image or "not published", with its freshness: kept when a revalidation cannot be sent. */
+    private fun shown(e: Entry): Kept? {
+        val tile = e.tile
+        return if (tile is MapTile.Image || tile is MapTile.NotPublished) Kept(tile, e.freshUntilMs) else null
+    }
+
+    /** Shows [kept], or Fog where it is null; [failed] where the request failed (NETW-8). */
+    private fun show(e: Entry, kept: Kept?, failed: Boolean) {
+        val tile = kept?.tile ?: MapTile.Failed
         e.busy = false
         e.tile = tile
+        e.freshUntilMs = kept?.freshUntilMs ?: Long.MIN_VALUE
         if (failed) {
             e.failures++
             if (e.key in needed && connectivity.online.value) scheduleRetry(e)
@@ -282,13 +308,16 @@ class MapTiles(
         }
     }
 
-    /** When the network returns, the needed tiles that failed are requested again, at least 1 s after their last request (STATE-2). */
+    /**
+     * When the network returns, the needed tiles that failed or are expired (NETW-5: one kept
+     * offline whatever its age) are requested again, at least 1 s after their last request (STATE-2).
+     */
     private fun networkChanged() {
         if (closed || !connectivity.online.value) return
         val now = platform.clock.nowMs()
         for (key in needed.keys) {
             val e = entries[key] ?: continue
-            if (e.tile !is MapTile.Failed || e.busy) continue
+            if ((e.tile !is MapTile.Failed && !expired(e)) || e.busy) continue
             e.retry?.cancel()
             e.retry = null
             val at = maxOf(now, e.lastSentMs?.let { it + RETURN_GAP_MS } ?: now)

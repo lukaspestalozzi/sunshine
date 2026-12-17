@@ -173,13 +173,59 @@ class MapTilesTest {
     }
 
     @Test
-    fun onAFailureAKeptTileIsShownWhateverItsAge() {
+    fun onAFailureAKeptTileIsShownWhateverItsAgeAndRevalidatedAgainAfterGrowingWaits() {
+        // NETW-6: the kept tile is shown; NETW-8 and NETW-5: the tile is still needed and expired,
+        // so its revalidation is repeated after growing waits, as a failed tile's request is
+        // (review C-R12: a failure behind a kept tile counted as a success and was never repeated).
         keep(k, png(), clock.now - 30 * DAY, mapOf("ETag" to "\"m1\""))
+        val answered = HashSet<FakeHttp.Exchange>()
+        val answerOpen = {
+            for (e in requests(k).toList()) {
+                if (!e.cancelled && answered.add(e)) answer(e, 503, body = ByteArray(0))
+            }
+        }
         need(k)
-        answer(requests(k).single(), 503, body = ByteArray(0))
+        answerOpen()
         assertEquals(TileSource.STORAGE, image(k).source)
-        clock.advance(5 * 60_000L) { tasks.runAll() }
-        assertEquals(1, requests(k).size)
+        clock.advance(20_000L) {
+            tasks.runAll()
+            answerOpen()
+        }
+        val times = requests(k).map { it.sentAt - FakeClock.START }
+        assertEquals(listOf(1_000L, 2_000L, 4_000L, 8_000L), times.zipWithNext { x, y -> y - x })
+        assertTrue(requests(k).all { it.request.headers["If-None-Match"] == "\"m1\"" })
+        assertEquals(TileSource.STORAGE, image(k).source)
+        // A 304 at last makes it fresh: no more requests.
+        clock.advance(16_000L) { tasks.runAll() }
+        answer(requests(k).last(), 304, mapOf("Cache-Control" to "max-age=3600"), ByteArray(0))
+        val n = requests(k).size
+        clock.advance(10 * 60_000L) { tasks.runAll() }
+        assertEquals(n, requests(k).size)
+        assertEquals(TileSource.STORAGE, image(k).source)
+    }
+
+    @Test
+    fun anExpiredTileHeldInMemoryIsRevalidatedWhenNeededAgain() {
+        // NETW-5: an expired tile needed while online is revalidated, also one held in memory
+        // (review C-R11: memory showed it whatever its age).
+        need(k)
+        answer(requests(k).single(), headers = mapOf("Cache-Control" to "max-age=60", "ETag" to "\"m1\""))
+        need(k2)
+        assertTrue(map.tile(k) is MapTile.Image)
+        clock.advance(59_000L) { tasks.runAll() }
+        need(k)
+        assertEquals("fresh: from memory", 1, requests(k).size)
+        need(k2)
+        clock.advance(1_000L) { tasks.runAll() }
+        need(k)
+        assertEquals(2, requests(k).size)
+        assertEquals("\"m1\"", requests(k)[1].request.headers["If-None-Match"])
+        assertEquals("the kept image stays while it is revalidated", TileSource.NETWORK, image(k).source)
+        answer(requests(k)[1], 304, mapOf("Cache-Control" to "max-age=60"), ByteArray(0))
+        assertEquals(TileSource.STORAGE, image(k).source)
+        need(k2)
+        need(k)
+        assertEquals(2, requests(k).size)
     }
 
     // --- retries (NETW-8) ----------------------------------------------------------------------------------------
@@ -287,9 +333,14 @@ class MapTilesTest {
         network.set(true)
         clock.advance(0) { tasks.runAll() }
         assertEquals(1, requests(k2).size)
-        assertTrue(requests(k).isEmpty())
+        // NETW-5: the kept tile shown offline is expired and still needed, so it is revalidated now
+        // (review C-R11: it was shown whatever its age also online).
+        assertEquals(1, requests(k).size)
+        assertEquals(TileSource.STORAGE, image(k).source)
         answer(requests(k2).single())
         assertEquals(TileSource.NETWORK, image(k2).source)
+        answer(requests(k).single())
+        assertEquals(TileSource.NETWORK, image(k).source)
     }
 
     @Test

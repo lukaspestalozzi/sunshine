@@ -25,12 +25,18 @@ class Stored(val body: ByteArray?, val headers: Map<String, String>, val receive
 
     /** Whether it is fresh at [nowMs] (NETW-5). */
     fun freshAt(nowMs: Long): Boolean = isFresh(headers, receivedMs, nowMs)
+
+    /** The first instant at which it is no longer fresh (NETW-5). */
+    val freshUntilMs: Long get() = freshUntilMs(headers, receivedMs)
 }
 
 /** What the index holds of a kept tile, without reading its body. */
 class StoredInfo(val notPublished: Boolean, val size: Long, val headers: Map<String, String>, val receivedMs: Long, val lastUsedMs: Long) {
     /** Whether it is fresh at [nowMs] (NETW-5). */
     fun freshAt(nowMs: Long): Boolean = isFresh(headers, receivedMs, nowMs)
+
+    /** The first instant at which it is no longer fresh (NETW-5). */
+    val freshUntilMs: Long get() = freshUntilMs(headers, receivedMs)
 
     /** The headers of a conditional request that revalidates it (NETW-5); empty when it has no validator. */
     fun validators(): Map<String, String> = conditionalHeaders(headers)
@@ -553,18 +559,23 @@ const val DEFAULT_FRESH_MS: Long = 7L * 24 * 60 * 60 * 1000
  * 9111): for its `Cache-Control: max-age`, its age being the answer's `Age` plus the time since it
  * was received; else until its `Expires` (one that cannot be read is in the past); else for 7 days.
  */
-fun isFresh(headers: Map<String, String>, receivedMs: Long, nowMs: Long): Boolean {
+fun isFresh(headers: Map<String, String>, receivedMs: Long, nowMs: Long): Boolean = nowMs < freshUntilMs(headers, receivedMs)
+
+/**
+ * The first instant at which a kept answer with [headers] received at [receivedMs] is no longer
+ * fresh (NETW-5): for its `max-age`, when its age reaches it; else its `Expires` (one that cannot
+ * be read is in the past, [Long.MIN_VALUE]); else 7 days after it was received. Memory holds it
+ * with the tiles it decoded, so that a tile held there is revalidated once it expires.
+ */
+fun freshUntilMs(headers: Map<String, String>, receivedMs: Long): Long {
     val maxAge = maxAgeSeconds(header(headers, "cache-control"))
     if (maxAge != null) {
-        val ageMs = (header(headers, "age")?.trim()?.toLongOrNull()?.takeIf { it >= 0 } ?: 0) * 1000 + (nowMs - receivedMs)
-        return ageMs < maxAge * 1000
+        val ageMs = (header(headers, "age")?.trim()?.toLongOrNull()?.takeIf { it >= 0 } ?: 0) * 1000
+        return receivedMs + maxAge * 1000 - ageMs
     }
     val expires = header(headers, "expires")
-    if (expires != null) {
-        val at = httpDateMs(expires) ?: return false
-        return nowMs < at
-    }
-    return nowMs - receivedMs < DEFAULT_FRESH_MS
+    if (expires != null) return httpDateMs(expires) ?: Long.MIN_VALUE
+    return receivedMs + DEFAULT_FRESH_MS
 }
 
 /**
