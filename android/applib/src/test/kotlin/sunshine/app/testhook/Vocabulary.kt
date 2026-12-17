@@ -28,14 +28,24 @@ object Vocabulary {
             "const { execFileSync } = require('node:child_process');" +
                 "const v = JSON.parse(execFileSync(process.execPath, ['tools/spec/vocabulary.mjs', '--json'], " +
                 "{ encoding: 'utf8', maxBuffer: 1e8 }));" + body
-        val process =
-            ProcessBuilder("node", "-e", script)
-                .directory(File(root))
-                .redirectErrorStream(true)
-                .start()
-        val output = process.inputStream.bufferedReader().readText()
-        check(process.waitFor(60, TimeUnit.SECONDS)) { "node did not end" }
-        check(process.exitValue() == 0) { "node tools/spec/vocabulary.mjs --json failed: $output" }
-        return output.lines().filter { it.isNotBlank() }.map { it.split('\t') }
+        // The output goes to a file, so that the timed wait runs while node writes.
+        val out = File.createTempFile("vocabulary", ".txt")
+        try {
+            val process =
+                ProcessBuilder("node", "-e", script)
+                    .directory(File(root))
+                    .redirectErrorStream(true)
+                    .redirectOutput(out)
+                    .start()
+            if (!process.waitFor(60, TimeUnit.SECONDS)) {
+                process.destroyForcibly()
+                error("node tools/spec/vocabulary.mjs --json did not end within 60 s")
+            }
+            val output = out.readText()
+            check(process.exitValue() == 0) { "node tools/spec/vocabulary.mjs --json failed: $output" }
+            return output.lines().filter { it.isNotBlank() }.map { it.split('\t') }
+        } finally {
+            out.delete()
+        }
     }
 }
