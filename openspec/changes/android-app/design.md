@@ -954,6 +954,21 @@ about 16 min after the APKs. Expected in round 8: about 22 min where every shard
 01:58 of round 7's timeline; up to about 24 min where one waits 5 min as shard 5 did, which the
 weights cannot change (the runner limit of the Free plan, see above).
 
+**Round 8 (2026-12-17).** Run 49966941110 (on 71ee871) took 24.0 min (03:21:32 to 03:45:28
+UTC): `android-build` 3.1 min, then the 13 shards got runners from 03:24:42 to 03:28:44 (the web's
+shards held theirs until 03:28:37), ran 12.8 to 16.7 min and ended from 03:38:40 to 03:45:05;
+shard 3, the last to get a runner, was the tail. The weights were not wrong: for each shard they
+gave 11.9 min of scenarios (154.6 min in all), and the shards measured 10.3 to 13.8 (159.9 in
+all). The spread is the runners' speed: a shard's median of measured time over weight is 0.85
+to 1.16, and at a speed of 1 every shard takes 11.7 to 12.7 min; each job adds 2.5 to 2.9 min
+for the image, the boot and the install. (The 8.3 to 13.2 min of round 7 were round 7's own
+times on the new partition, not what the weights gave.) So the 24 min are 3.1 + 4.0 (shard 3's
+wait for a runner) + 16.4 (its job, on a runner 14 % slower) + 0.4 (the report): the runner
+limit of the Free plan and the runners' speed, as round 7 expected. Changed, without running
+anything less often: `weights.json` from rounds 4 to 8 (the same procedure; 1618 weights, 209
+min), which spread round 8's own times over the 13 shards as 11.5 to 12.5 min. Expected in
+round 9: 22 to 24 min as now; less needs more jobs at once or less emulator time (above).
+
 "Full" is a pull request or `main` (DX-4). The generation's pull request is opened as a draft
 at the gate of wave 1, with base `claude/project-thread-peazud` (the website's branch), so every
 push of the lead to `claude/android-generation` runs the full jobs (D9 gap 3). Every job pins its actions by commit, uses
