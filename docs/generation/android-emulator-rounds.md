@@ -437,3 +437,46 @@ installed here; the workflow file parses. Step 92 changed for the JVM too: the f
 scenarios with the date dialog passed on the JVM, round 11's failure among them.
 The emulator's own code (the rotation before the app's end, the check of the rotation at a
 launch, the task wait, the app's start) runs only in CI: round 12 is its first run.
+
+## Round 12 and 13: CI runs 50021376888 on c8d531a and 50039687485 on 38e78e5 (package 40, round 7)
+
+Round 12 (PR run 50021376888 on `c8d531a`, 09:31:42 to 09:57:36 UTC, 25.9 min): 5 of 1296 tests
+failed (1200 scenarios, 96 cases), the southern limit's scenario (AN) and the 4 known ones; the
+timing passed (25 of 25); the JVM's second shard failed only on W. The self-test on the emulator:
+591 of 601 as expected, 10 problems. Round 13 (PR run 50039687485 on `38e78e5`, 11:13:29 to
+11:40:06 UTC, 26.6 min): 6 of 1296 failed, AN again and the least recently used tile's scenario
+(AO) beside the 4 known ones; the timing passed (25 of 25); the JVM's first shard failed on the
+self-test's 52, 33 and 35 (AQ), the second on W. The self-test on the emulator: 590 of 603 as
+expected, 13 problems; all 232 Android steps ran on the emulator. No app code changed between
+round 11 and round 12 (only CI's split of the unit tests). Self-test 45 (AH) passed in rounds 12
+and 13 after round 6's rotation fix (the rotation set before the app's end); 81 (AG, reported)
+passed in round 12 and failed in round 13 as in round 11. Round 11's AM (205) came back in round
+12 and passed in round 13.
+
+| Group | Cause | Scenarios (problems) | Fix | Expected in round 14 |
+|---|---|---|---|---|
+| AN | Step 52 was not idle within 60 s, the work in progress "point: horizon" (round 13: 63.3 s; the requests 2262 elevation tiles of zoom 10, 350 of 11, 93 of 12, 94 of 14, none twice). The spec asks for this volume: a horizon at 85.05° S on a plain of 500 m reads 3216 tiles (2680, 350, 92, 94) in about 735 batches (in the Alps 157 tiles in 22); no tile is read twice, no ray can stop early with H = 8849 m, and no cut by the sun's path is allowed, since a change of date keeps the horizon (INFO-2). Two things made it slow. (1) The device: the scenario was the first of shard 2 in rounds 11 to 13 (51.5 s, 70.7 s, 69.6 s; third in round 10, 42.8 s). In round 12 the boot's `BOOT_COMPLETED` completed about 15 s into it (after 43.7 s), in round 13 9 s into it (after 37.7 s), the processors 99 % busy (`/proc/pressure/cpu` some avg10 94 %) and Play services' persistent process not answering (an ANR). (2) The app: every answered tile waited for its file's sync and the index's commit before its waiters went on, and the next batch's io queued behind those writes (a collection every 0.35 s freeing about 30 MB of decoded tiles; `TileStore.write` waited 426 to 489 ms for its lock). Also the bands' sample spacing took the pixel size up to 89°, beyond the map's limit (111.0 M samples). | earth-and-coordinates "A stored view beyond the southern limit opens at the nearest valid latitude" (1 in each round) | `ElevationStore`: an answered tile (200 or 404) decides its waiters at once; one io task writes the answered tiles in their order; until written a tile stays at hand, so it is never requested twice (NETW-3; a unit test). `HorizonTrace`: the spacing stops at the map's limit (EARTH-2): 89.7 M samples, the same 3216 tiles (a unit test). `emulator-run.mjs`: the first scenario of every part waits as a timing scenario does (broadcasts idle, at most a quarter of the processors busy), for at most 30 s, never failing (`SETTLE`; design D6.3; a test with a fake adb). On the JVM, back to back, step 52's wait for idle took 17.2 and 15.3 s against 18.3 and 19.2 s before. | Passes, its log line "first scenario of the part: …" naming the wait. Its two attempts (GEN-15) were rounds 12 and 13: if it fails again it is reported with these numbers. |
+| AO | Two map tiles of 40 MiB (step 17 pads a PNG with a private chunk of zeros before `IEND`) took the platform's decoder minutes: on the JVM 116 s and 49 s; on the emulator the first launch waited 147 s for the stored `13/4274/2891` (12:26:36 to 12:29:03) and the second launch more than 148 s for the answered `13/4275/2894`, until D6.3's 300 s stopped the scenario. The same decode of the image's chunks alone took 5 ms. The scenario took 161, 197 and 194 s in rounds 10 to 12, by how busy the processors were; in round 13 shard 1 ran 12 % slower as a whole (918 s against 740 s). | offline-regions "Over the limit the least recently used browsed map tile is removed, and no tile of a region" (1, round 13) | `MapTiles.imageChunks`: the decoder gets a PNG's chunks up to its last `IDAT`, then its `IEND`; the chunks between carry no pixel; bytes that are no PNG or whose chunks do not add up are decoded as they are. The tile is kept as the server sent it (KEEP-2). Unit tests: the padded tile shown, decoded from its image's chunks, kept whole; bytes with nothing to leave out unchanged. On the JVM the scenario takes 8.4 s instead of 178.5 s. | Passes in about 20 s. The shards' weights still count 188 s for it (`weights.json`); round 14's timings can rebalance them (`weights.mjs`). |
+| AP | Step 92 in landscape (the self-test scenario of round 11's fix): the dialog's calendar shows a band of two rows of its month (248 to 320 pt in a window 400 pt high); the first two rows lie hidden behind the row of the toggle `December 2026`, and their days are buttons right of it and level with it. The step took the leftmost of them, `Thursday, December 3, 2026`, for the previous month's button: "cannot be tapped: no part of it is on the screen, also after scrolling". | self-test controls "Step 92 picks a day of another year in the date dialog in landscape" (1, round 13) | `Controls.monthButtonsIn`: the month buttons are the buttons that the window shows, right of the toggle and level with it, that select nothing. A unit test with round 13's geometry, which the old rule fails. | Passes. Days of the hidden rows (1, 2, 5, 6 of a month) cannot be tapped in that landscape window at all: Material 3's date picker, in the stub and in the app's date dialog alike, clips them, and only its text input reaches them. The self-test's 2026-06-21 lies in row 4; no scenario of the specs picks a date in landscape. |
+| AQ | The stub's stages read the last view and the hint where the app no longer kept them (round 11's A-R3 moved them to `local.xml`): `#coordinates-text` and the headline showed `none`. On the JVM too (the first JVM shard's job failed on its self-test). | self-test 52 "stores the last view…", 33 "stores the settings…", 35 "stores the dismissed hint" (3, round 13) | `3cea83d` (the stub reads `local.xml`). | Pass, on the emulator and the JVM. |
+| AM | Again in round 12 (the fix's attempt): the platform's `Destroy timeout of remove-task` for the app's task came 50 ms after the instrumentation started and killed its process ("failed to attach"); the task wait had found no task of the app listed. Passed in round 13. | self-test 205 "holds for a request of the GPS provider" (1, round 12) | None in this round. | Passes most runs; if it comes back it is reported (its two attempts are used). |
+| AR | Once, round 12: the harness proof saw `log A:200 B:200 A-work` where it expects `A:200 A-work B:200` (each answer handled before the next). Passed in round 13; not diagnosed. | self-test base "Harness proof: two answers due at one instant arrive in the order of sending…" (1, round 12) | None. | Passes most runs; a second failure needs a look at `Idle`'s wait between two answers on the emulator. |
+| AG, W, X, AK | As in round 11: 81 (AG, reported); W; step 26's withdrawals (D9 gap 1); step 203's heading (R6); 209 (D9 gap 1); 27 (R5); 29 ×2 and 256 (AK); 235. | the 4 app scenarios; self-test 81, 209, 27, 29 ×2, 203 ×2, 235, 256 | Kept. | Fail as now. |
+
+What stays red after this round, by what is known now:
+
+- The app (4 scenarios): W, the two withdrawals of step 26 (D9 gap 1), step 203's heading (R6).
+- The self-test (9 problems expected of 603 scenarios): 81 (AG, reported), 209, 27, 29 ×2, 203 ×2,
+  235, 256; 205 (AM) and the harness proof (AR) if they come back.
+
+The wait before each part's first scenario costs 0 to 30 s a job (most boots should be quiet
+within a few seconds of it); AO's fix saves about 3 min in its shard.
+
+Checked without an emulator (package 40, round 7): `unit` of core (198), applib's other packages
+(546), the harness (306) and the app (60), with the new tests; `style`, `build` (both APKs, Lint,
+Licensee), `cases`, `node --test android/scripts/` (251), `node tools/checks/trust.mjs --check`
+and `./scripts/verify-local.sh --quick` passed; the self-test feature `controls` on the JVM (57
+as expected; the landscape scenario is `@emulator`); on the JVM AN (12.9 s) and AO (6.5 s) and
+every scenario with step 92 (principles' one, screens-and-navigation's rotation, the whole of
+time-and-sun-information, 146) passed. The emulator's side (the first scenario's wait, the
+timings on the device, the landscape dialog) runs only in CI: round 14 is its first run.
