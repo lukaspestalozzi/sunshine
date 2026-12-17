@@ -36,7 +36,7 @@ import sunshine.harness.world.RequestChecks
  *   the map reports the run takes a shot and classes its counted pixels (STEPS.md 6.12); the shot
  *   comes from the main thread's next message, after the frame's whole drawing. Only the JVM run
  *   can take a shot there (the emulator's `UiAutomation` cannot run on the main thread): on the
- *   emulator step 239 is left to package 32.
+ *   emulator step 239 is left to package 40 (design in `docs/generation/android-emulator-rounds.md`, round 6).
  */
 class Frames(private val run: ScenarioRun) {
     /** One creation of an activity of the app. */

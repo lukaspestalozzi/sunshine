@@ -45,7 +45,7 @@ import sunshine.harness.ui.MapRead.Companion.hex
  * On the JVM, step 161 reads the activity's window as Robolectric keeps it, and step 162 the
  * activity's lifecycle as `JvmAppProcess` models it (STEPS.md 4.8). Step 239 needs a shot after
  * every frame of the map, which only the JVM run takes (`Frames`): on the emulator it is left to
- * package 32.
+ * package 40.
  */
 fun mapSteps(r: Registry) = MapSteps.register(r)
 
@@ -582,7 +582,7 @@ private object MapSteps {
 
         // 239 `every map frame drawn since {instant} shows only sun, shade and unknown overlay pixels`.
         r.step(239) {
-            if (device.kind != Device.Kind.JVM) throw NotYet("a shot after every frame of the map on the emulator (step 239)", "32")
+            if (device.kind != Device.Kind.JVM) throw NotYet("a shot after every frame of the map on the emulator (step 239)", "40")
             val from = instant(this, param<InstantSpec>(0))
             val verdicts = run.frames.verdicts.filter { it.frame.atMs >= from }
             if (verdicts.isEmpty()) fail("the map has drawn no frame since ${sPlus(run, from)}")
