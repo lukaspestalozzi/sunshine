@@ -5,6 +5,7 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
 import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.test.core.app.ApplicationProvider
@@ -20,6 +21,7 @@ import androidx.work.impl.model.WorkGenerationalId
 import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.google.common.util.concurrent.ListenableFuture
+import java.io.ByteArrayOutputStream
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutionException
@@ -93,13 +95,25 @@ class DownloadWorkerTest {
         }
     }
 
+    /** Tiles that decode (NETW-6): SRC-1's 256 px map tile and a 512 px elevation tile at 1000 m (Terrarium, TERR-1), encoded once. */
+    private val mapTile: ByteArray by lazy { png(256, 0xFFC8_B478.toInt()) }
+    private val elevationTile: ByteArray by lazy { png(512, 0xFF83_E800.toInt()) }
+
+    private fun png(size: Int, color: Int): ByteArray {
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).apply { eraseColor(color) }
+        return ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+    }
+
+    /** The answer's body for [url]: a map tile for the map server's `.png`, else an elevation tile. */
+    private fun tile(url: String): ByteArray = if (url.endsWith(".png")) mapTile else elevationTile
+
     /** Answers every request with 200 and lets [seconds] s pass, a second at a time. */
     private fun pass(seconds: Int) {
         repeat(seconds) {
             idle()
             for (e in app.http.open()) {
                 if (!answered.add(e)) continue
-                e.answer(body = ByteArray(100))
+                e.answer(body = tile(e.url))
                 idle()
             }
             app.clock.advance(1_000) { app.tasks.runAll() }
@@ -118,7 +132,7 @@ class DownloadWorkerTest {
             if (open.isEmpty()) return
             for (e in open) {
                 answered.add(e)
-                e.answer(body = ByteArray(100))
+                e.answer(body = tile(e.url))
             }
             idle()
         }

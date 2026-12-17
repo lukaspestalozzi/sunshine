@@ -386,6 +386,9 @@ class ElevationStore(
         }
     }
 
+    /** Whether a 200's body is a tile that decodes (NETW-6, TERR-1): a region download keeps only such a tile. On `Tasks.io`. */
+    fun readable(key: TileKey, bytes: ByteArray): Boolean = decodeDem(key, bytes, platform.decoder) is TileAnswer.Data
+
     /** The kept tile decoded, marked as used; null where none is kept or it does not decode. */
     private fun fromStore(key: TileKey): TileAnswer? {
         val stored = tiles.read(TileKind.ELEVATION, key) ?: return null

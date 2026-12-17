@@ -78,6 +78,9 @@ class MapTiles(
 
     private val entries = LinkedHashMap<TileKey, Entry>(INITIAL, LOAD_FACTOR, true)
 
+    /** Whether a 200's body is a tile that decodes (NETW-6): a region download keeps only such a tile. On `Tasks.io`. */
+    fun readable(bytes: ByteArray): Boolean = decode(bytes)?.also { it.recycle() } != null
+
     /**
      * The image of a tile's bytes ([imageChunks]); kept are the bytes as the server sent them
      * (KEEP-2). An image of another size than SRC-1's 256 px is unreadable (NETW-6); its size is

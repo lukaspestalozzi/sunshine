@@ -9,6 +9,7 @@ import sunshine.app.data.Places
 import sunshine.app.data.Regions
 import sunshine.app.data.Scheduler
 import sunshine.app.data.Settings
+import sunshine.app.data.TileKind
 import sunshine.app.data.TileStore
 import sunshine.app.engine.Agreement
 import sunshine.app.engine.Compute
@@ -66,7 +67,10 @@ class AppGraph(val platform: Platform) {
     val overlay: OverlayEngine = OverlayEngine(platform, camera, selection, settings, connectivity, elevation, compute, stats)
     val agreement: Agreement = Agreement(platform, overlay, point, settings, elevation, compute, stats)
     val search: SearchState = SearchState(platform, photon, places, settings, connectivity, router, camera)
-    val downloader: RegionDownloader = RegionDownloader(platform, regions, tiles, scheduler, connectivity)
+    val downloader: RegionDownloader =
+        RegionDownloader(platform, regions, tiles, scheduler, connectivity) { kind, key, body ->
+            if (kind == TileKind.MAP) mapTiles.readable(body) else elevation.readable(key, body)
+        }
     val regionsState: RegionsState = RegionsState(platform, downloader, tiles, settings, router)
     val keepScreenOn: KeepScreenOn = KeepScreenOn(platform, settings, router)
     val works: Works = Works(platform, elevation, compute, point, overlay, overrides)

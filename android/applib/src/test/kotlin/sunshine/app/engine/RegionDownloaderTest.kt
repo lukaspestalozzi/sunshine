@@ -67,6 +67,16 @@ class RegionDownloaderTest {
     /** The answer of each address, 200 with a body of 100 bytes unless set; a negative one is none. */
     private val answers = HashMap<String, Int>()
 
+    /** The addresses whose 200 has a body that does not decode (NETW-6). */
+    private val unreadable = HashSet<String>()
+
+    /** The body of a 200: [UNREADABLE] for the addresses in [unreadable], else 100 bytes. */
+    private fun body(url: String): ByteArray = if (url in unreadable) UNREADABLE.copyOf() else ByteArray(100)
+
+    /** The graph's check of a body, here: every body decodes but [UNREADABLE]. */
+    @Suppress("UNUSED_PARAMETER")
+    private fun readable(kind: TileKind, key: TileKey, body: ByteArray): Boolean = !body.contentEquals(UNREADABLE)
+
     /** The requests that the test has answered. */
     private val answered = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<FakeHttp.Exchange, Boolean>())
 
@@ -163,7 +173,7 @@ class RegionDownloaderTest {
     }
 
     /** The downloader of a graph, and the app's start (it reads the records at the first use). */
-    private fun start(): RegionDownloader = RegionDownloader(platform, regions, tiles, scheduler, connectivity).also {
+    private fun start(): RegionDownloader = RegionDownloader(platform, regions, tiles, scheduler, connectivity, ::readable).also {
         closing.add(it)
         it.onForeground()
         tasks.runAll()
@@ -184,7 +194,7 @@ class RegionDownloaderTest {
                 val status = answers[e.url] ?: 200
                 if (status < 0) continue
                 answered.add(e)
-                e.answer(status = status, body = if (status == 200) ByteArray(100) else ByteArray(0))
+                e.answer(status = status, body = if (status == 200) body(e.url) else ByteArray(0))
                 tasks.runAll()
             }
             tasks.runAll()
@@ -201,7 +211,7 @@ class RegionDownloaderTest {
             if (open.isEmpty()) return
             for (e in open) {
                 answered.add(e)
-                e.answer(status = answers[e.url] ?: 200, body = ByteArray(100))
+                e.answer(status = answers[e.url] ?: 200, body = body(e.url))
             }
             tasks.runAll()
         }
@@ -315,6 +325,27 @@ class RegionDownloaderTest {
         assertNotNull(record(region.id).completedMs)
         assertEquals(1, run.finished)
         assertTrue("never more often than the waits allow", times.size <= 7)
+    }
+
+    @Test
+    fun anUnreadableAnswerIsAFailureNotAKeptTile() {
+        val region = regions.add(interlaken, clock.now)!!
+        val bad = regions.tiles(region.id).first { it.kind == TileKind.ELEVATION }
+        unreadable.add(url(bad.kind, bad.key))
+        val downloader = start()
+        downloader.workStarted(Run())
+        pass(180)
+        assertNull("NETW-6: an unreadable answer is a failure, so the region is not complete", record(region.id).completedMs)
+        assertEquals(99, downloader.regionList.value.single().percent)
+        assertNull("it is not kept", tiles.info(bad.kind, bad.key))
+        val times = http.sent.filter { it.url == url(bad.kind, bad.key) }.map { it.sentAt }
+        val waits = times.zipWithNext { a, b -> ((b - a) / 1000 / 5) * 5 }
+        assertEquals("asked for again after the waits of NETW-8: $times", listOf(5L, 10L, 20L, 40L), waits.take(4))
+
+        unreadable.clear()
+        pass(400)
+        assertNotNull(record(region.id).completedMs)
+        assertNotNull(tiles.info(bad.kind, bad.key))
     }
 
     @Test
@@ -531,7 +562,7 @@ class RegionDownloaderTest {
     @Test
     fun nothingIsReadWhileTheGraphIsOnlyBuilt() {
         regions.add(interlaken, clock.now)
-        val downloader = RegionDownloader(platform, regions, tiles, scheduler, connectivity).also { closing.add(it) }
+        val downloader = RegionDownloader(platform, regions, tiles, scheduler, connectivity, ::readable).also { closing.add(it) }
         assertEquals(0, tasks.queued)
         assertEquals(emptyList<Region>(), downloader.regionList.value)
         assertEquals(0, work.ensured)
@@ -540,7 +571,7 @@ class RegionDownloaderTest {
     @Test
     fun anAdditionBeforeTheRecordsAreReadWaitsForThem() {
         regions.add(interlaken, clock.now)
-        val downloader = RegionDownloader(platform, regions, tiles, scheduler, connectivity).also { closing.add(it) }
+        val downloader = RegionDownloader(platform, regions, tiles, scheduler, connectivity, ::readable).also { closing.add(it) }
         downloader.add(lauterbrunnen)
         tasks.runAll()
         assertEquals(listOf(lauterbrunnen, interlaken), downloader.regionList.value.map { it.area })
@@ -617,5 +648,10 @@ class RegionDownloaderTest {
         downloader.workStarted(Run())
         downloader.onForeground()
         assertEquals("not while it runs", 2, work.ensured)
+    }
+
+    private companion object {
+        /** A body that the graph's check finds unreadable. */
+        val UNREADABLE = ByteArray(100) { 0x55 }
     }
 }

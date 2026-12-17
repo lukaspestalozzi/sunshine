@@ -17,6 +17,7 @@ import sunshine.app.data.TileKind
 import sunshine.app.data.TileStore
 import sunshine.app.platform.Cancellable
 import sunshine.app.platform.Platform
+import sunshine.core.TileKey
 import sunshine.core.ViewArea
 
 /** Why a region's download waits (REG-5, REG-6). */
@@ -52,8 +53,9 @@ interface DownloadRun {
  *   at most [WINDOW] of each kind at a time. A tile that is already kept, of any age or "not
  *   published", counts without a request (REG-5, NETW-5); otherwise it is requested with the kind
  *   `REGION` (NETW-4: 2 in progress and 5 started in any second per server, the scheduler's) and
- *   kept with the region's claim (REG-7), a 404 as "not published". An answer that came is always
- *   kept, also after a pause, so that no tile is fetched twice. A failure is tried again after
+ *   kept with the region's claim (REG-7), a 404 as "not published"; a 200 only where its body
+ *   decodes ([readable]), else it is a failure (NETW-6). An answer that came is always kept, also
+ *   after a pause, so that no tile is fetched twice. A failure is tried again after
  *   [FIRST_RETRY_MS], doubled at each failure up to [LAST_RETRY_MS] (NETW-8: never in a loop); a
  *   request that the device's being offline ended waits for the network.
  * - **Removal** (REG-6): the region leaves the list at once and its download stops; its records go
@@ -66,7 +68,8 @@ class RegionDownloader(
     private val regions: Regions,
     private val tiles: TileStore,
     private val scheduler: Scheduler,
-    private val connectivity: Connectivity
+    private val connectivity: Connectivity,
+    private val readable: (TileKind, TileKey, ByteArray) -> Boolean
 ) : AppService {
     private val currentList = mutableStateOf<List<Region>>(emptyList())
     private val currentInWork = mutableStateOf<Long?>(null)
@@ -344,7 +347,10 @@ class RegionDownloader(
             if (outcome is Outcome.Answer && (outcome.status == OK || outcome.status == NOT_PUBLISHED)) {
                 val receivedMs = platform.clock.nowMs()
                 platform.tasks.io("offline regions: tile ${name(tile)} is kept", {
-                    if (!tiles.write(tile.kind, tile.key, outcome, receivedMs, claimBy = regionId)) {
+                    if (outcome.status == OK && !readable(tile.kind, tile.key, outcome.body)) {
+                        // An unreadable answer is a failure (NETW-6): not kept, asked for again.
+                        null
+                    } else if (!tiles.write(tile.kind, tile.key, outcome, receivedMs, claimBy = regionId)) {
                         null
                     } else {
                         Checked(true, counted(tile, if (outcome.status == OK) outcome.body.size.toLong() else 0L))
