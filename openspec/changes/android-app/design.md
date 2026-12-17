@@ -723,7 +723,7 @@ differs between the two runs, and nothing else:
 | Part | Members (in short) | JVM | Emulator |
 | --- | --- | --- | --- |
 | `AppProcess` | `launch()`, `close()`, `toBackground()`, `toForeground()`, `endProcess(keepState)`, `forceStop()`, `restartDevice()`, `update()`, `screenOff/On()` | `ActivityController`, the saved state parcelled and read back, `rebuildGraph()` | `ActivityScenario`, `recreate()` with the graph rebuilt between destroy and create, the home key; D9 gap 1 |
-| `Screen` | `shot(): Bitmap`, `sizePx`, `density`, `insets` | composed from the windows (spike S6) | `UiAutomation.takeScreenshot()` |
+| `Screen` | `shot(): Bitmap`, `frameShot(): Bitmap`, `sizePx`, `density`, `insets` | composed from the windows (spike S6); `frameShot` is `shot` | `UiAutomation.takeScreenshot()`; `frameShot` is the app's window by `PixelCopy` after a frame (step 239, emulator round 9) |
 | `Window` | `size(w, h)`, `rotate`, `split(share)`, `free(w, h)`, `textScale`, `dark`, `language`, `setting(name, on)` | Robolectric's qualifiers and settings, dispatched insets | `wm size`, `wm density`, rotation, `settings put`, `cmd uimode`, `cmd locale`; split screen and free windows by the platform's own commands |
 | `Radio` | `online()`, `offline()`, `noInternet()`, `metered(on)` | Robolectric's `ConnectivityManager` | `SimulatedConnectivity` (D9 gap 2) |
 | `Positions` | `switch(on)`, `give(position)`, `none()`, `dialog.choose(…)`, `access` | Robolectric's `LocationManager`, the dialog's model | test providers, `appops`, `pm grant` and `pm revoke`, UI Automator on the real dialog |
@@ -755,6 +755,9 @@ contrast, the overlay's cells, the strip's bands, fonts by glyph comparison) wor
 shot and on boxes from the tree; a check that finds nothing drawn where its step expects
 drawing fails (it never passes on an empty area). Steps 238 to 240 need every frame's
 pixels: only in scenarios that use them (15), the harness takes a shot after each frame of T.
+On the emulator that per-frame shot is `Screen.frameShot()`: the app's own window, copied with
+`PixelCopy` on the main thread after each frame and judged at once, because a shot of the whole
+screen after every frame is too slow there (emulator round 9; `android-emulator-rounds.md`).
 
 **The stub and the self-test (GEN-13).** `harness/stub/StubActivity` is a Compose activity
 with every Android test id of STEPS 10.2, every readable state of 10.3 and no behaviour of
