@@ -408,6 +408,12 @@ class OverlaySweep(private val terrain: Terrain, val grid: OverlayGrid, val sun:
     private var lineEnd = DoubleArray(0)
     private var zoneStep = DoubleArray(0)
 
+    /**
+     * Per line, where its profile starts once the tiles are known: the samples before it are
+     * walked but not read (the second cut of [prepare]); null where every sample is read.
+     */
+    private var lineFrom: DoubleArray? = null
+
     private var prepared = false
 
     /** The view's bounds in degrees (the box of `spec/testdata/SETS.md`), the longitudes relative to the centre. */
@@ -527,14 +533,7 @@ class OverlaySweep(private val terrain: Terrain, val grid: OverlayGrid, val sun:
         }
         // The upwind cut: farther than this from every sample point no terrain up to the highest H
         // can rise above the sun's upper edge as seen from the lowest one.
-        val rise = highestBound - lowest
-        val cut = if (rise <= 0.0 || tanEdge.isInfinite()) {
-            0.0
-        } else {
-            (-tanEdge + sqrt(tanEdge * tanEdge + 4.0 * CURVATURE * rise)) / (2.0 * CURVATURE)
-        }
-        val reach = max(0.0, cut) * (1.0 + CUT_MARGIN_SHARE) + CUT_MARGIN_M
-        planZones(reach)
+        planZones(reach(highestBound - lowest))
         val tiles = TileCollector()
         val walker = Walker()
         for (l in lineNumbers.indices) {
@@ -543,7 +542,35 @@ class OverlaySweep(private val terrain: Terrain, val grid: OverlayGrid, val sun:
             while (walker.next()) tiles.add(walker.x, walker.y, walker.zoom)
         }
         prepareTiles(tiles, cancel)
+        // The second cut, once the tiles are known (TERR-4: "stopping where the sun can never be"):
+        // where every sample up to the first cut has a height (no gap of TERR-5, none beyond the
+        // map) and those heights lie below H, the same cut from the highest of them. A sample
+        // before it lies farther from every sample point than terrain that high could rise above
+        // the sun's upper edge, so it is strictly below that edge from each: it never makes a cell
+        // shade, and without a gap nothing else of it counts (LIGHT-1). The walk stays the same,
+        // so every sample read is the one the first cut reads.
+        val top = if (tiles.missed) Double.POSITIVE_INFINITY else terrain.highestHeight(tiles.keys)
+        lineFrom =
+            if (!top.isFinite() || top >= highestBound) {
+                null
+            } else {
+                val second = reach(top - lowest)
+                DoubleArray(lineNumbers.size) { l -> cellU[order[lineFirst[l]]] - second }
+            }
         prepared = true
+    }
+
+    /**
+     * How far upwind of a sample point terrain [rise] m above it can still reach the sun's upper
+     * edge, curvature included, widened by the margins: the upwind cut.
+     */
+    private fun reach(rise: Double): Double {
+        val cut = if (rise <= 0.0 || tanEdge.isInfinite()) {
+            0.0
+        } else {
+            (-tanEdge + sqrt(tanEdge * tanEdge + 4.0 * CURVATURE * rise)) / (2.0 * CURVATURE)
+        }
+        return max(0.0, cut) * (1.0 + CUT_MARGIN_SHARE) + CUT_MARGIN_M
     }
 
     /** H of TERR-5 where it is the same at the grid's four corners (then everywhere in it), else 0. */
@@ -706,6 +733,9 @@ class OverlaySweep(private val terrain: Terrain, val grid: OverlayGrid, val sun:
         hull.clear()
         var pending = walker.next()
         var read = 0L
+        // The samples before the second cut ([prepare]): walked, so that the ones after it are the same, but not read.
+        val from = lineFrom?.get(l)
+        if (from != null) while (pending && walker.u < from) pending = walker.next()
         for (n in lineFirst[l] until lineFirst[l + 1]) {
             val i = order[n]
             val u = cellU[i]
@@ -946,8 +976,15 @@ private class TileCollector {
     val keys = LinkedHashSet<TileKey>()
     private var last = Long.MIN_VALUE
 
+    /** Whether a sample lay where no tile is (beyond the map): its height is unknown, a gap of TERR-5. */
+    var missed = false
+        private set
+
     fun add(x: Double, y: Double, zoom: Int) {
-        if (x.isNaN() || y.isNaN()) return
+        if (x.isNaN() || y.isNaN()) {
+            missed = true
+            return
+        }
         val n = DEM_TILE_PX.toLong() shl zoom
         val fx = floor(x)
         val fy = floor(y)
@@ -956,7 +993,9 @@ private class TileCollector {
         if (row < 0 || row >= n - 1) {
             // At the world's top and bottom rows the footprint is clamped: ask every time.
             last = Long.MIN_VALUE
-            keys.addAll(tilesAtPixel(x, y, zoom))
+            val edge = tilesAtPixel(x, y, zoom)
+            if (edge.isEmpty()) missed = true
+            keys.addAll(edge)
             return
         }
         // The footprint is the same as long as the zoom, the tile and whether it reaches into the next tiles are.

@@ -179,11 +179,16 @@ private object PlatformSteps {
         // 213 `the platform refuses the app's data-sync foreground jobs`.
         r.step(213, emulatorOnly = true) { run.appCode { device.jobs.refuseForeground() } }
 
-        // 219 `the device loses power while the app stores the map/elevation tile {key}`: as step 61, then a restart.
+        // 219 `the device loses power while the app stores the map/elevation tile {key}`: as step 61
+        // (one end armed for a tile at a time), then a restart.
         r.step(219, emulatorOnly = true) {
             val kind = if (alt(0) == "map") StoredFormats.MAP else StoredFormats.ELEVATION
+            val key = param<TileKeyH>(0)
+            val path = StoredFormats.tilePath(kind, key)
+            val armed = world.storage.armedEnds.firstOrNull { it.matches(java.io.File(path)) }
+            if (armed != null) fail("an end is already armed for ${armed.what}")
             val process = device.process
-            world.storage.armTileEnd(kind, param<TileKeyH>(0), powerLoss = true) {
+            world.storage.armTileEnd(kind, key, powerLoss = true) {
                 Handler(Looper.getMainLooper()).postAtFrontOfQueue { process.restartDevice() }
             }
         }

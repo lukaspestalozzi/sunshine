@@ -184,6 +184,42 @@ class TerrainTest {
     }
 
     @Test
+    fun theHighestHeightOfPreparedTilesBoundsEveryHeightTheyGive() {
+        // Data: each tile's own highest pixel; a height between pixels never lies above it.
+        val ramp = Loader { tile(it) { c, r -> 1000.0 + 0.25 * (c % 512) + (r % 512) * 0.5 } }
+        val terrain = TileTerrain(ramp)
+        val two = keys("12/2136/1445", "12/2137/1445")
+        terrain.prepare(two, never)
+        assertEquals(1000.0 + 0.25 * 511 + 0.5 * 511, terrain.highestHeight(two), 0.0)
+        assertEquals(Double.NEGATIVE_INFINITY, terrain.highestHeight(emptyList()), 0.0)
+        // A tile not prepared, or unavailable, has heights that are unknown: no bound.
+        assertEquals(Double.POSITIVE_INFINITY, terrain.highestHeight(two + keys("12/2138/1445")), 0.0)
+        val gaps = TileTerrain(Loader { if (it.x == 2137) TileAnswer.Unavailable else flat(it, 700.0) })
+        gaps.prepare(two, never)
+        assertEquals(Double.POSITIVE_INFINITY, gaps.highestHeight(two), 0.0)
+        assertEquals(700.0, gaps.highestHeight(keys("12/2136/1445")), 0.0)
+        // Open sea at zoom 12 is 0 m; a tile of zoom 14 not published takes the highest of the coarser tiles it reads.
+        val sea = TileTerrain(Loader { TileAnswer.NotPublished })
+        val child = keys("14/8548/5784")
+        sea.prepare(child, never)
+        assertEquals(0.0, sea.highestHeight(child), 0.0)
+        val coarse = TileTerrain(Loader { if (it.z == 14) TileAnswer.NotPublished else flat(it, 100.0 + it.x % 3) })
+        coarse.prepare(child, never)
+        assertEquals(100.0 + 4274 % 3, coarse.highestHeight(child), 0.0)
+        val brokenParent = TileTerrain(
+            Loader {
+                when {
+                    it.z == 14 -> TileAnswer.NotPublished
+                    it.x == 4273 -> TileAnswer.Unavailable
+                    else -> flat(it, 1.0)
+                }
+            }
+        )
+        brokenParent.prepare(child, never)
+        assertEquals(Double.POSITIVE_INFINITY, brokenParent.highestHeight(child), 0.0)
+    }
+
+    @Test
     fun preparedTilesAreNotAskedForAgain() {
         val loader = Loader { flat(it, 1.0) }
         val terrain = TileTerrain(loader)

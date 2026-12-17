@@ -392,11 +392,11 @@ Feature: selftest-controls
     Then `#sunshine-headline` shows `log launched back launched`
 
   @android @stage-controls-back-none
-  Scenario: Step 81 without a back of the app moves the app to the background as the platform does
+  Scenario: Step 81 without a back of the app ends its activity as the platform does
     Given the app is launched
     When the user goes back
     And the app is launched
-    Then `#sunshine-headline` shows `log launched`
+    Then `#sunshine-headline` shows `log launched launched`
 
   # fails with: the app is not in the foreground, so the user cannot go back in it
   @android @stage-controls-back-none @fails-at-3

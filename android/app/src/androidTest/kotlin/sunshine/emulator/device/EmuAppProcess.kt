@@ -121,10 +121,20 @@ class EmuAppProcess(private val device: EmuDevice) : Device.AppProcess {
      * started on real time (STEPS.md 5.2), at most [MOVES_MS]: a finishing activity is destroyed,
      * and one that was paused without a dialog of the platform over it is stopped or resumed
      * again. After the back key the platform finishes the activity or moves its task to the
-     * back some seconds later (round 4, group G); the JVM's model does both at once.
+     * back some seconds later (round 4, group G); the JVM's model does both at once. A back that
+     * the platform takes pauses the activity only some 30 to 100 ms after the key (round 8: the
+     * wait had ended before, and the launch that followed found the activity still resumed), so
+     * with [leaving] the wait first lets that move begin, at most [LEAVE_MS].
      */
-    override fun awaitMoves() {
+    override fun awaitMoves(leaving: Boolean) {
         if (Looper.myLooper() == Looper.getMainLooper()) return
+        if (leaving) {
+            val a = current
+            val begin = System.nanoTime() + LEAVE_MS * 1_000_000
+            while (a != null && current === a && resumed && !device.main.run { a.isFinishing } && System.nanoTime() - begin < 0) {
+                Thread.sleep(POLL_MS)
+            }
+        }
         val until = System.nanoTime() + MOVES_MS * 1_000_000
         while (System.nanoTime() - until < 0) {
             val a = current ?: return
@@ -359,6 +369,9 @@ class EmuAppProcess(private val device: EmuDevice) : Device.AppProcess {
 
         /** How long [awaitMoves] waits for the platform's moves of the activity (no failure after it). */
         const val MOVES_MS = 5_000L
+
+        /** How long [awaitMoves] waits for a back that the platform takes to begin its move (round 8: about 30 to 100 ms). */
+        const val LEAVE_MS = 2_000L
 
         /** How long a start waits for the activity's window to have the focus (no failure after it). */
         const val FOCUS_MS = 3_000L

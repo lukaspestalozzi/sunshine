@@ -285,12 +285,19 @@ class EmuWindow(private val device: EmuDevice) :
      * From Android 13 the shell takes its commands under their controller's name
      * (`WMShell splitscreen moveToSideStage`); a command it does not know is answered with the
      * shell's whole state (round 6), and then the other form is tried.
+     * When the app is already in split screen (a scenario's second share), only the divider is
+     * dragged: the shell refuses to move a task that is already in split screen, and on API 37 its
+     * process ended on that refusal and took both stages with it (round 8, group T3).
      */
     override fun split(share: Double) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S_V2) {
             throw StepFailed(
                 "split screen by the platform's window manager shell needs Android 12L and newer; this device runs API ${Build.VERSION.SDK_INT}"
             )
+        }
+        if (inSplit()) {
+            dragDivider(share)
+            return
         }
         val process = device.process
         val activity = process.activity ?: throw StepFailed("the app has no activity to show in split screen: launch it first")

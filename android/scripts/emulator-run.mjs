@@ -813,6 +813,48 @@ async function push(adb, root, files, deviceRoot, log) {
 }
 
 /** Resets the app: its data and permissions (`pm clear`), then the profile's settings. */
+/**
+ * The isolation of a timing scenario (STEPS.md 6.16: the repetitions, warm-up and isolation are the
+ * definitions'; design D6.3). After the reset the device's broadcasts are let settle
+ * (`am wait-for-broadcast-idle`), then its processors are sampled over QUIET.sampleS until at most
+ * QUIET.busyMax of them is busy, for at most QUIET.boundMs in all; it never fails. Round 8: the first
+ * timing scenario after the install ran while system_server collected for 3.1 s, the package
+ * installer started for the install's broadcasts and Play services suspended its threads for
+ * 0.67 s, and four of the night overlay's five counted runs (0.86 ms of work) took 24 to 58 ms.
+ */
+export const QUIET = { boundMs: 15_000, busyMax: 0.25, sampleS: 1 };
+
+/** The share of the processors' time that was busy between two `cpu` lines of /proc/stat, or null. */
+export function busyOf(text) {
+  const lines = text.split('\n').filter((l) => /^cpu\s/.test(l));
+  if (lines.length < 2) return null;
+  const [a, b] = lines.slice(0, 2).map((l) => l.trim().split(/\s+/).slice(1).map(Number));
+  // user nice system idle iowait irq softirq steal: idle and iowait are the idle ones.
+  const total = (v) => v.slice(0, 8).reduce((n, x) => n + (Number.isFinite(x) ? x : 0), 0);
+  const idle = (v) => (v[3] ?? 0) + (Number.isFinite(v[4]) ? v[4] : 0);
+  const all = total(b) - total(a);
+  if (!(all > 0)) return null;
+  return Math.min(1, Math.max(0, 1 - (idle(b) - idle(a)) / all));
+}
+
+/** Waits until the device is quiet (QUIET); resolves { ms, busy, quiet } for the log. */
+export async function quietDevice(adb, { bound = QUIET, now = Date.now } = {}) {
+  const started = now();
+  await adb.shell('am wait-for-broadcast-idle', { timeoutMs: bound.boundMs });
+  let busy = null;
+  let quiet = false;
+  while (now() - started < bound.boundMs) {
+    const r = await adb.shell(`head -n 1 /proc/stat; sleep ${bound.sampleS}; head -n 1 /proc/stat`, { timeoutMs: 30_000 });
+    busy = busyOf(r.out);
+    if (busy === null) break;
+    if (busy <= bound.busyMax) {
+      quiet = true;
+      break;
+    }
+  }
+  return { ms: now() - started, busy, quiet };
+}
+
 async function reset(adb, profile, scenario, warn) {
   const cleared = await adb.shell(`pm clear ${APP}`);
   if (!adb.dryRun && !cleared.out.includes('Success')) return `pm clear ${APP} failed: ${(cleared.out + cleared.err).trim()}`;
@@ -855,6 +897,11 @@ async function runScenario(ctx, scenario, { suite, extra = {}, keep = (entry) =>
     const entry = { capability: scenario.capability, name: scenario.name, result: 'failed', durationMs: 0, failedStep: { index: 1, text: scenario.steps[0].text, message: `the emulator could not reset the app before the scenario: ${failedReset}` } };
     return { entry, events: [], parsed: parseInstrumentation(''), output: '', ms: Date.now() - started };
   }
+  let isolation = '';
+  if (scenario.timing && !adb.dryRun) {
+    const q = await quietDevice(adb);
+    isolation = `[emulator-run] isolation: ${q.quiet ? 'quiet' : 'not quiet'} after ${seconds(q.ms)} s (${q.busy === null ? 'no reading of /proc/stat' : `${Math.round(q.busy * 100)} % busy`})\n`;
+  }
   const r = await adb.shell(command, { timeoutMs: limitS * 1000 });
   if (adb.dryRun) return { entry: null, events: [], parsed: null, output: '', ms: 0 };
   let screenshot = null;
@@ -863,7 +910,7 @@ async function runScenario(ctx, scenario, { suite, extra = {}, keep = (entry) =>
     await adb.shell(`am force-stop ${APP}`);
   }
   const output = r.out + (r.err ? `\n[stderr]\n${r.err}` : '');
-  appendFileSync(logFile, `\n===== ${scenario.id}\n$ adb shell ${command}\n${output}${r.timedOut ? `\n[emulator-run] stopped after ${limitS} s\n` : ''}`);
+  appendFileSync(logFile, `\n===== ${scenario.id}\n${isolation}$ adb shell ${command}\n${output}${r.timedOut ? `\n[emulator-run] stopped after ${limitS} s\n` : ''}`);
   const parsed = parseInstrumentation(`${r.out}\n${r.err}`);
   const events = eventsOf(parsed);
   if (parsed.failed && !events.length) throw new DeviceError(`the instrumentation did not start: INSTRUMENTATION_FAILED: ${parsed.failed}\n${r.out.trim()}`);
