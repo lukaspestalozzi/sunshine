@@ -17,18 +17,22 @@
 #  13. pnpm --dir web test:cases              - the website's cases (CI job `web-cases`)
 #  14. node tools/checks/report-check.mjs --only cases - the part of the cases (CI job `web-cases`)
 #  15. node android/scripts/run.mjs setup     - JDK 21, the Android SDK and Gradle's cache (CI jobs
-#                                               `android-checks`, `android-unit`, `android-build`,
+#                                               `android-checks`, `android-unit`,
+#                                               `android-unit-harness`, `android-build`,
 #                                               `android-lint` and `android-cases`)
 #  16. node android/scripts/run.mjs style     - the Android boundary check and ktlint (CI job `android-checks`)
-#  17. node android/scripts/run.mjs unit --modules core,applib - the unit tests of core and applib
-#                                               (CI job `android-checks`)
-#  18. node android/scripts/run.mjs unit --modules harness,app,scripts - the unit tests of harness
-#                                               and app, and node --test android/scripts/ (CI job
-#                                               `android-unit`); 17 and 18 are `run.mjs unit`
-#  19. node android/scripts/run.mjs apks      - both APKs and the APK's checks (CI job `android-build`)
-#  20. node android/scripts/run.mjs lint      - Android Lint, Licensee, the notices (CI job `android-lint`)
-#  21. node android/scripts/run.mjs cases     - the Android cases on the JVM (CI job `android-cases`)
-#  22. node tools/checks/report-check.mjs --platform android --only cases - their part (CI job `android-cases`)
+#  17. node android/scripts/run.mjs unit --modules applib-ui - the unit tests of applib's package
+#                                               sunshine.app.ui and its packages (CI job `android-checks`)
+#  18. node android/scripts/run.mjs unit --modules core,applib-other,scripts - the unit tests of
+#                                               core and of applib's other packages, and node --test
+#                                               android/scripts/ (CI job `android-unit`)
+#  19. node android/scripts/run.mjs unit --modules harness,app - the unit tests of harness and app
+#                                               (CI job `android-unit-harness`); 17 to 19 are
+#                                               `run.mjs unit`
+#  20. node android/scripts/run.mjs apks      - both APKs and the APK's checks (CI job `android-build`)
+#  21. node android/scripts/run.mjs lint      - Android Lint, Licensee, the notices (CI job `android-lint`)
+#  22. node android/scripts/run.mjs cases     - the Android cases on the JVM (CI job `android-cases`)
+#  23. node tools/checks/report-check.mjs --platform android --only cases - their part (CI job `android-cases`)
 #   and, as CI does for a pull request only, when BASE_REF names the pull request's base:
 #   - pnpm --dir web test:selftest            - the self-test of the scenario harness (CI job `web-scenarios`)
 #   - pnpm --dir web test:scenarios           - every scenario, as one shard (CI job `web-scenarios`);
@@ -129,8 +133,9 @@ STEPS=(
     "node tools/checks/report-check.mjs --platform web --report web/reports/cases.json --only cases"
     "node android/scripts/run.mjs setup"
     "node android/scripts/run.mjs style"
-    "node android/scripts/run.mjs unit --modules core,applib"
-    "node android/scripts/run.mjs unit --modules harness,app,scripts"
+    "node android/scripts/run.mjs unit --modules applib-ui"
+    "node android/scripts/run.mjs unit --modules core,applib-other,scripts"
+    "node android/scripts/run.mjs unit --modules harness,app"
     "node android/scripts/run.mjs apks"
     "node android/scripts/run.mjs lint"
     "node android/scripts/run.mjs cases"

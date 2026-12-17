@@ -159,7 +159,7 @@ suite's properties and keeps every command short; it prints the Gradle command i
 | --- | --- | --- |
 | Install the toolchain (DX-1) | `node android/scripts/run.mjs setup` | Checks JDK 21 and the SDK (`ANDROID_HOME` or `/opt/android-sdk`), installs `platforms;android-37.2` when it is missing (with the proxy flags when `HTTPS_PROXY` is set), then `./gradlew -p android help` to fetch the wrapper. |
 | Style | `node android/scripts/run.mjs style` | `check-boundaries.mjs`, then `ktlintCheck`. `style --fix` formats. |
-| Unit tests | `node android/scripts/run.mjs unit [--modules <m,…>]` | `:core:test`, `:applib:testReleaseUnitTest` (in two JVMs, D7), `:harness:testReleaseUnitTest`, and `:app:testReleaseUnitTest` without the suites; also `node --test android/scripts/`. `--modules` names some of `core`, `applib`, `harness`, `app` and `scripts` (CI's two jobs, D7). |
+| Unit tests | `node android/scripts/run.mjs unit [--modules <m,…>]` | `:core:test`, `:applib:testReleaseUnitTest` (in two JVMs, D7), `:harness:testReleaseUnitTest`, and `:app:testReleaseUnitTest` without the suites; also `node --test android/scripts/`. `--modules` names some of `core`, `applib-ui` (applib's package `sunshine.app.ui` and its packages, with the Gradle property `sunshine.unitPart=ui`), `applib-other` (its other packages, `sunshine.unitPart=other`), `harness`, `app` and `scripts` (CI's three jobs, D7). |
 | Build (DX-1) | `node android/scripts/run.mjs build` | `:app:assembleRelease :app:assembleReleaseAndroidTest :app:lintRelease`; the APK is `android/app/build/outputs/apk/release/app-release.apk`. |
 | Cases | `node android/scripts/run.mjs cases [--case <name>] [--failed]` | Suite `cases`; writes `android/reports/cases.json`. |
 | Self-test | `node android/scripts/run.mjs selftest [--complete] [--feature <name>]` | Suite `selftest`, against the stub (D6.2). |
@@ -841,8 +841,9 @@ durations; every scenario in exactly one shard, tested).
 
 | Job | When | What | Budget |
 | --- | --- | --- | --- |
-| `android-checks` | every push | `run.mjs style`, `run.mjs unit --modules core,applib` | ≤ 5 min |
-| `android-unit` | every push | `run.mjs unit --modules harness,app,scripts` (the scripts: `node --test android/scripts/`) | ≤ 5 min |
+| `android-checks` | every push | `run.mjs style`, `run.mjs unit --modules applib-ui` | ≤ 5 min |
+| `android-unit` | every push | `run.mjs unit --modules core,applib-other,scripts` (the scripts: `node --test android/scripts/`) | ≤ 5 min |
+| `android-unit-harness` | every push | `run.mjs unit --modules harness,app` | ≤ 5 min |
 | `android-build` | every push | `run.mjs apks` (both APKs and the APK's checks); uploads `sunshine-android-0.1.0.apk` (DX-6) and the test APK | ≤ 5 min |
 | `android-lint` | every push | `run.mjs lint` (Android Lint, Licensee and the notices); its reports when it fails | ≤ 7 min |
 | `android-cases` | every push | `run.mjs cases`; report check `--only cases`; uploads the part | ≤ 5 min |

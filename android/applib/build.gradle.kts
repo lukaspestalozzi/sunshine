@@ -34,10 +34,21 @@ androidComponents {
     beforeVariants(selector().withBuildType("debug")) { it.enable = false }
 }
 
-// The unit tests run in two JVMs (design D7, DX-3): CI's job `android-checks` waits for them. On
-// 4 cores they took 108 s in one JVM, 75 s in two and 77 s in three (the processor is the limit).
+// The unit tests run in two JVMs (design D7, DX-3): on 4 cores they took 108 s in one JVM, 75 s
+// in two and 77 s in three (the processor is the limit). CI runs them in two of its jobs: the
+// Gradle property `sunshine.unitPart` (`run.mjs unit --modules applib-ui` or `applib-other`)
+// chooses those of the package sunshine.app.ui and its packages, or all others; without it, all
+// run. Both parts use the one pattern, so that together they are all (a test of run.mjs holds it).
+val unitPart: String? = providers.gradleProperty("sunshine.unitPart").orNull
+if (unitPart != null && unitPart != "ui" && unitPart != "other") {
+    throw GradleException("sunshine.unitPart is ui or other; found \"$unitPart\"")
+}
 tasks.withType<Test>().configureEach {
     maxParallelForks = 2
+    when (unitPart) {
+        "ui" -> filter { includeTestsMatching("sunshine.app.ui.*") }
+        "other" -> filter { excludeTestsMatching("sunshine.app.ui.*") }
+    }
 }
 
 dependencies {
