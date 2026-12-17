@@ -81,8 +81,12 @@ class TileStore(private val platform: Platform) : AppService {
      */
     fun puts(kind: TileKind): Long = putCount.get(kind.ordinal)
 
-    /** The kept tile, or null where none is kept. Its body is read from storage (step 248). */
-    fun read(kind: TileKind, key: TileKey): Stored? {
+    /**
+     * The kept tile, or null where none is kept. Its body is read from storage (step 248). The tile's
+     * lock, which [write] and [remove] hold too, is held from its row to its body, so that both are
+     * of one answer and a row without its file that it drops is the row it read.
+     */
+    fun read(kind: TileKind, key: TileKey): Stored? = synchronized(stripe(kind, key)) {
         val row = synchronized(lock) { index()?.let { row(it, kind, key) } } ?: return null
         if (row.notPublished) return Stored(null, row.headers, row.receivedMs)
         val bytes = platform.storage.readWhole(file(kind, key))
@@ -92,7 +96,7 @@ class TileStore(private val platform: Platform) : AppService {
             return null
         }
         platform.hook?.keptTileRead(if (kind == TileKind.MAP) KeptTileKind.MAP else KeptTileKind.ELEVATION, key, platform.clock.nowMs())
-        return Stored(bytes, row.headers, row.receivedMs)
+        Stored(bytes, row.headers, row.receivedMs)
     }
 
     /** What the index holds of the tile, without its body; null where none is kept. */

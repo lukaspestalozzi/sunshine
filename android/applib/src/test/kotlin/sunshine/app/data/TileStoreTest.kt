@@ -6,6 +6,8 @@ import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -59,6 +61,14 @@ class TileStoreTest {
         }
 
         override fun delete(file: File): Boolean = if (file in undeletable) false else super.delete(file)
+
+        /** Runs once before the next read of a body, as another thread's work would come between. */
+        var beforeRead: (() -> Unit)? = null
+
+        override fun readWhole(file: File): ByteArray? {
+            beforeRead?.also { beforeRead = null }?.invoke()
+            return super.readWhole(file)
+        }
     }
 
     private val storage = TestStorage()
@@ -234,6 +244,55 @@ class TileStoreTest {
         assertNull(store.info(TileKind.MAP, map))
         assertNull(row("map", map))
         assertEquals(Sizes(0, 0, 0, 0), store.sizes())
+    }
+
+    /**
+     * Has [write] run on another thread while a read is between the tile's row and its body; the
+     * read waits for it at most [WRITE_WAIT_MS] (a read that holds the tile's lock keeps it waiting),
+     * and the write is let finish before this returns.
+     */
+    private fun writeDuringTheRead(write: () -> Unit): () -> Unit {
+        val written = CountDownLatch(1)
+        val writer = Thread {
+            write()
+            written.countDown()
+        }
+        storage.beforeRead = {
+            writer.start()
+            written.await(WRITE_WAIT_MS, TimeUnit.MILLISECONDS)
+        }
+        return {
+            writer.join(10_000)
+            assertFalse("the write ended", writer.isAlive)
+        }
+    }
+
+    @Test
+    fun aReadDoesNotDropTheNotPublishedTileThatAWriteKeptMeanwhile() {
+        val store = start()
+        store.write(TileKind.MAP, map, answer(body = bytes(5, 1)), clock.now - 1000)
+        val finish = writeDuringTheRead { store.write(TileKind.MAP, map, answer(404), clock.now) }
+        val stored = store.read(TileKind.MAP, map)
+        finish()
+        if (stored != null) assertArrayEquals(bytes(5, 1), stored.body)
+        val kept = store.info(TileKind.MAP, map)
+        assertNotNull("the 404 that the write kept is still kept", kept)
+        assertTrue(kept!!.notPublished)
+        assertEquals(1, row("map", map)!!["not_published"])
+    }
+
+    @Test
+    fun aReadGivesTheBodyWithItsOwnHeaders() {
+        val store = start()
+        store.write(TileKind.MAP, map, answer(body = bytes(5, 1), headers = mapOf("ETag" to "\"v1\"")), clock.now - 1000)
+        val finish = writeDuringTheRead {
+            store.write(TileKind.MAP, map, answer(body = bytes(3, 2), headers = mapOf("ETag" to "\"v2\"")), clock.now)
+        }
+        val stored = store.read(TileKind.MAP, map)!!
+        finish()
+        val version = if (stored.body!!.contentEquals(bytes(5, 1))) "\"v1\"" else "\"v2\""
+        assertEquals(mapOf("etag" to version), stored.headers)
+        assertEquals(mapOf("etag" to "\"v2\""), store.read(TileKind.MAP, map)!!.headers)
     }
 
     @Test
@@ -727,5 +786,6 @@ class TileStoreTest {
 
     private companion object {
         const val DAY = 24L * 60 * 60 * 1000
+        const val WRITE_WAIT_MS = 500L
     }
 }
