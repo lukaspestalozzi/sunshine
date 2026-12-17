@@ -41,6 +41,8 @@ class EmuDialog(private val device: EmuDevice, private val kind: DialogKind) :
 
     override fun text(): String? = message(wait = false)?.takeIf { kindOf(it) == kind }
 
+    override fun choosesPrecision(): Boolean = kind != DialogKind.LOCATION || precisions()
+
     override fun offersBothPrecisions(): Boolean = kind == DialogKind.LOCATION && find("permission_location_accuracy_radio_fine") != null &&
         find("permission_location_accuracy_radio_coarse") != null
 

@@ -50,6 +50,12 @@ interface PositionsPlatform {
 interface DialogChoices {
     /** Why the open dialog does not offer [answer], or null when it does. */
     fun notOffered(answer: AnswerWord): String?
+
+    /**
+     * Whether the platform's location dialog has a choice of precision at all: Android 12 and
+     * later; the dialog of Android 10 and 11 has none (step 256 reads the app's request there).
+     */
+    fun choosesPrecision(): Boolean = true
 }
 
 /**
@@ -106,6 +112,8 @@ private object LocationSteps {
     /** STEPS.md 6.4, step 27: the default accuracy of a reported position. */
     private const val DEFAULT_ACCURACY_M = 10.0
     private const val FULL_TURN_DEG = 360.0
+    private const val FINE = "android.permission.ACCESS_FINE_LOCATION"
+    private const val COARSE = "android.permission.ACCESS_COARSE_LOCATION"
 
     fun register(r: Registry) {
         // 25 `location is switched on/off on the device`: the device's location switch; the
@@ -240,6 +248,17 @@ private object LocationSteps {
         r.step(256) {
             val dialog = device.positions.dialog
             if (!dialog.shown()) fail("the location permission dialog is not shown, expected it to offer precise and approximate access")
+            if ((dialog as? DialogChoices)?.choosesPrecision() == false) {
+                // Android 10 and 11 (STEPS.md row 256): the app's request names both permissions.
+                val asked = platformOf(this).askedPermissions().lastOrNull { it.any { p -> p == FINE || p == COARSE } }
+                if (asked == null || FINE !in asked || COARSE !in asked) {
+                    fail(
+                        "the platform's dialog has no choice of precision here, and the app's request for location " +
+                            "names ${asked?.joinToString(", ") ?: "nothing"}, expected both $FINE and $COARSE"
+                    )
+                }
+                return@step
+            }
             if (!dialog.offersBothPrecisions()) {
                 fail(
                     "the location permission dialog offers only one precision (`${dialog.text()}`), expected precise and approximate access"
