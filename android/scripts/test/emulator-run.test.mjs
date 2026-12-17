@@ -13,6 +13,7 @@ import { after, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
+  busyOf,
   CONFIG,
   casesOf,
   crashOf,
@@ -32,6 +33,8 @@ import {
   partObject,
   plan,
   profileOf,
+  QUIET,
+  quietDevice,
   readConfig,
   readRecords,
   recordFile,
@@ -460,6 +463,59 @@ describe('the device commands', () => {
   });
 });
 
+describe('the isolation of a timing scenario', () => {
+  const stat = (busy, idle) => `cpu  ${busy} 0 0 ${idle} 0 0 0 0 0 0\ncpu0 1 2 3 4\n`;
+  const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual}, expected ${expected}`);
+
+  it('reads the busy share between two samples of /proc/stat', () => {
+    near(busyOf(stat(100, 900) + stat(130, 970)), 0.3);
+    assert.equal(busyOf(`${stat(100, 900)}${stat(100, 1000)}`), 0);
+    assert.equal(busyOf('cpu  1 2 3 4 5 6 7\n'), null);
+    assert.equal(busyOf(''), null);
+    assert.equal(busyOf(stat(100, 900) + stat(100, 900)), null);
+    // iowait counts as idle.
+    near(busyOf('cpu  100 0 0 800 100 0 0 0\ncpu  110 0 0 880 110 0 0 0\n'), 0.1);
+  });
+
+  /** A device whose samples are [busy] in turn, on a clock that each sample moves by a second. */
+  function device(busy) {
+    const calls = [];
+    let t = 0;
+    let i = 0;
+    const adb = {
+      shell(command) {
+        calls.push(command);
+        if (!command.includes('/proc/stat')) return Promise.resolve({ out: '' });
+        t += 1000;
+        const b = busy[Math.min(i++, busy.length - 1)];
+        return Promise.resolve({ out: b === null ? 'denied' : stat(1000, 9000) + stat(1000 + b * 100, 9000 + (1 - b) * 100) });
+      },
+    };
+    return { adb, calls, now: () => t };
+  }
+
+  it('lets the broadcasts settle, then waits until the processors are quiet', async () => {
+    const d = device([0.9, 0.6, 0.2, 0.1]);
+    const q = await quietDevice(d.adb, { now: d.now });
+    assert.equal(q.ms, 3000);
+    assert.equal(q.quiet, true);
+    near(q.busy, 0.2);
+    assert.equal(d.calls[0], 'am wait-for-broadcast-idle');
+    assert.match(d.calls[1], /^head -n 1 \/proc\/stat; sleep 1; head -n 1 \/proc\/stat$/);
+    assert.equal(d.calls.length, 4);
+  });
+
+  it('gives up at its bound, and at once without a reading, and never fails', async () => {
+    const busy = device([0.9]);
+    const q = await quietDevice(busy.adb, { now: busy.now });
+    assert.equal(q.quiet, false);
+    assert.equal(q.ms, QUIET.boundMs);
+    assert.equal(busy.calls.length, 1 + QUIET.boundMs / 1000);
+    const none = device([null]);
+    assert.deepEqual(await quietDevice(none.adb, { now: none.now }), { ms: 1000, busy: null, quiet: false });
+  });
+});
+
 /** A recorded output with the scenario's values in its placeholders. */
 function recorded(file, s) {
   const j = (text) => JSON.stringify(text).slice(1, -1);
@@ -774,6 +830,26 @@ describe('a run against a fake adb', { concurrency: true }, () => {
     const calls = r.calls.map((c) => c.join(' '));
     assert.ok(calls.indexOf('exec-out screencap -p') < calls.indexOf('shell am force-stop com.sunshine.app'));
     assert.ok(existsSync(path.join(root, 'android/reports/artifacts', slug(SCENARIOS[0]), 'screenshot.png')));
+  });
+
+  it('isolates a timing scenario after its reset, before its instrumentation, and logs how', async () => {
+    const root = repository();
+    const fast = SCENARIOS.find((x) => x.timing);
+    const passed = path.join(root, 'fast.txt');
+    writeFileSync(passed, recorded('instrument-passed.txt', fast));
+    const rules = [
+      ...bootedRules(),
+      { match: '^shell head -n 1 /proc/stat', stdout: 'cpu  100 0 0 900 0 0 0 0\ncpu  110 0 0 990 0 0 0 0\n' },
+      { match: instrumentOf(fast), stdoutFile: passed },
+    ];
+    const r = await runWithFakeAdb(root, ['--timing'], rules);
+    assert.equal(r.code, 0, r.out + r.err);
+    const calls = r.calls.map((c) => c.join(' ')).filter((c) => /^shell (pm clear|\{ wm size|am wait-for-broadcast-idle|head -n 1|am instrument)/.test(c));
+    assert.deepEqual(
+      calls.map((c) => c.split(' ').slice(0, 3).join(' ')),
+      ['shell pm clear', 'shell { wm', 'shell am wait-for-broadcast-idle', 'shell head -n', 'shell am instrument'],
+    );
+    assert.match(readFileSync(path.join(root, 'android/reports/emulator/timing.log'), 'utf8'), /\[emulator-run\] isolation: quiet after \d+\.\d s \(10 % busy\)/);
   });
 
   it('stops at an instrumentation that cannot start', async () => {
