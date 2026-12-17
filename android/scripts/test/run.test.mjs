@@ -212,6 +212,22 @@ describe("the worktree's lock", () => {
     again();
   });
 
+  it('never lets two commands in at once, also where they take over the lock of an ended process', async () => {
+    const CONTENDER = fileURLToPath(new URL('./fixtures/lock-contender.mjs', import.meta.url));
+    const contend = (android, times) =>
+      new Promise((resolve) => spawn(process.execPath, [CONTENDER, android, String(times)], { stdio: 'ignore' }).on('exit', resolve));
+    for (let round = 0; round < 6; round++) {
+      const android = temp();
+      // Every other round starts from a lock that an ended process left.
+      if (round % 2 === 1) {
+        mkdirSync(path.join(android, '.gradle'));
+        writeFileSync(path.join(android, '.gradle/run.lock'), '2147483646 ended\n');
+      }
+      const codes = await Promise.all(Array.from({ length: 5 }, () => contend(android, 40)));
+      assert.deepEqual(codes, [0, 0, 0, 0, 0], `round ${round}: exit 3 means that two commands held the lock at once`);
+    }
+  });
+
   it('lets a waiting command in once the first has ended', async () => {
     const android = temp();
     const release = await acquireLock(android, { label: 'first' });

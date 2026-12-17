@@ -37,7 +37,7 @@
 
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -273,8 +273,7 @@ export async function acquireLock(android, { label = 'run.mjs', waitMs = 60 * 60
   const started = Date.now();
   let told = false;
   for (;;) {
-    try {
-      writeFileSync(file, `${process.pid} ${label}\n`, { flag: 'wx' });
+    if (publishLock(file, `${process.pid} ${label}\n`)) {
       return () => {
         try {
           if (readFileSync(file, 'utf8').startsWith(`${process.pid} `)) rmSync(file, { force: true });
@@ -282,8 +281,6 @@ export async function acquireLock(android, { label = 'run.mjs', waitMs = 60 * 60
           // already gone
         }
       };
-    } catch (e) {
-      if (e.code !== 'EEXIST') throw e;
     }
     let holder = '';
     try {
@@ -292,16 +289,65 @@ export async function acquireLock(android, { label = 'run.mjs', waitMs = 60 * 60
       continue; // released meanwhile
     }
     const pid = Number(holder.split(' ')[0]);
-    if (!Number.isInteger(pid) || pid <= 0 || !alive(pid)) {
-      rmSync(file, { force: true });
-      continue;
-    }
+    if ((!Number.isInteger(pid) || pid <= 0 || !alive(pid)) && reclaimLock(file, holder)) continue;
     if (Date.now() - started > waitMs) throw new Error(`another command holds android/.gradle/run.lock (${holder}) since more than ${Math.round(waitMs / 60000)} min`);
     if (!told) {
       log(`waiting for another Gradle command of this worktree to end (${holder})`);
       told = true;
     }
     await new Promise((resolve) => setTimeout(resolve, pollMs));
+  }
+}
+
+/**
+ * Creates the lock whole, or returns false where there is one: the line is written to a file of
+ * this process, which becomes the lock by a hard link, made only where no lock is (atomic). So no
+ * command reads a lock before its holder is in it.
+ */
+function publishLock(file, line) {
+  const own = `${file}.${process.pid}`;
+  writeFileSync(own, line);
+  try {
+    linkSync(own, file);
+    return true;
+  } catch (e) {
+    if (e.code !== 'EEXIST') throw e;
+    return false;
+  } finally {
+    rmSync(own, { force: true });
+  }
+}
+
+/**
+ * Removes the lock of an ended process, under a guard (a directory, made atomically), and only
+ * where the lock still holds that [holder]: a lock that another command took meanwhile is never
+ * removed. False where another command holds the guard; a guard older than 10 s is one that a
+ * command left when it ended inside it, and is removed.
+ */
+function reclaimLock(file, holder) {
+  const guard = `${file}.reclaim`;
+  try {
+    mkdirSync(guard);
+  } catch (e) {
+    if (e.code !== 'EEXIST') throw e;
+    try {
+      if (Date.now() - statSync(guard).mtimeMs > 10_000) rmSync(guard, { recursive: true, force: true });
+    } catch {
+      // removed meanwhile
+    }
+    return false;
+  }
+  try {
+    let now = null;
+    try {
+      now = readFileSync(file, 'utf8').trim();
+    } catch {
+      // released meanwhile
+    }
+    if (now === holder) rmSync(file, { force: true });
+    return true;
+  } finally {
+    rmSync(guard, { recursive: true, force: true });
   }
 }
 
