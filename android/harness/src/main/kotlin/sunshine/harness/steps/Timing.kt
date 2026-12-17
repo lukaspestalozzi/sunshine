@@ -68,8 +68,10 @@ private object TimingSteps {
             val holds = BigDecimal.valueOf(a.medianNanos) <= BigDecimal.valueOf(factor).multiply(BigDecimal.valueOf(b.medianNanos))
             expect(holds) {
                 val ratio = if (b.medianNanos == 0L) "∞" else Gestures.fmt(a.medianNanos.toDouble() / b.medianNanos)
-                "the measurement `${param<String>(0)}` is ${Timing.ms(a.medianNanos)} ms, $ratio times the measurement " +
-                    "`${param<String>(2)}` of ${Timing.ms(b.medianNanos)} ms, expected at most ${Gestures.fmt(factor)} times"
+                // The counted runs too, so that a report tells a steady ratio from runs that warm up (round 6).
+                val runs = { m: Timing.Measurement -> "the median of ${m.runsNanos.joinToString(", ") { Timing.ms(it) }} ms" }
+                "the measurement `${param<String>(0)}` is ${Timing.ms(a.medianNanos)} ms (${runs(a)}), $ratio times the measurement " +
+                    "`${param<String>(2)}` of ${Timing.ms(b.medianNanos)} ms (${runs(b)}), expected at most ${Gestures.fmt(factor)} times"
             }
         }
 
