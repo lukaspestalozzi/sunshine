@@ -9,9 +9,9 @@ import sunshine.core.LatLon
 import sunshine.core.MAX_LATITUDE
 
 // The app's own format of what persists (STATE-4, CFG-1, design D4.6): the keys and values of the
-// preferences file `settings`, the texts that the Settings page shows for each value, and the
-// conversions between them. `Settings` reads and writes the file with it; steps 33 and 52 of the
-// scenario harness write the file with it (STEPS 4.5).
+// preferences files `settings` and `local`, the texts that the Settings page shows for each value,
+// and the conversions between them. `Settings` reads and writes the files with it; steps 33, 34 and
+// 52 of the scenario harness write the files with it (STEPS 4.5).
 
 /** `Start at` (VIEW-9, CFG-1). */
 enum class StartAt { LAST_VIEW, MY_LOCATION, ALPS_OVERVIEW }
@@ -82,8 +82,12 @@ data class StoredSettings(
 }
 
 /**
- * The format of the preferences file `settings`. Each value is stored under its own key, so that
- * each falls back to its default on its own (STATE-4):
+ * The format of the preferences files. Each value is stored under its own key, so that each falls
+ * back to its default on its own (STATE-4). The settings (CFG-1, with the custom resolution and the
+ * debug switches) are in the file [SettingsFormat.PREFERENCES], which follows the platform's backup
+ * (PRIVACY-3); the last view, the details' state and the first-run hint's are no settings and are in
+ * the file [SettingsFormat.LOCAL_PREFERENCES], which no backup and no device transfer holds
+ * (implementation overview, decision A21):
  *
  * | Key | Type | Values |
  * | --- | --- | --- |
@@ -97,17 +101,27 @@ data class StoredSettings(
  * | `browsed_limit` | Int | 128, 256, 512, 1024, 2048 (MiB) |
  * | `reuse_searches` | Int | 1, 24, 168, 720, 8760 (hours) |
  * | `debug_timings`, `debug_tiles`, `debug_day_state`, `debug_agreement` | Boolean | |
- * | `last_view` | String | `<lat>,<lon>,<zoom>` in decimal degrees and map zoom, as Kotlin writes a Double |
- * | `details_expanded` | Boolean | |
- * | `hint_dismissed` | Boolean | |
+ * | `last_view` (file `local`) | String | `<lat>,<lon>,<zoom>` in decimal degrees and map zoom, as Kotlin writes a Double |
+ * | `details_expanded` (file `local`) | Boolean | |
+ * | `hint_dismissed` (file `local`) | Boolean | |
  *
  * A missing key, a value of another type and a value outside its list read as the default; a last
  * view outside the map (|lat| above EARTH-2's limit, |lon| above 180°, a zoom outside 5 to 17, the
  * website's decision 35) reads as none.
  */
 object SettingsFormat {
-    /** The name of the preferences file. */
+    /** The preferences file of the settings: the platform's backup holds it (PRIVACY-3, `backup_rules.xml`). */
     const val PREFERENCES = "settings"
+
+    /**
+     * The preferences file of what persists and is no setting: the last view, the details' state
+     * and the first-run hint's (STATE-4). The backup rules include only [PREFERENCES], so it stays
+     * on the device, as the position the last view may show does (PRIN-5, PRIVACY-2, PRIVACY-3).
+     */
+    const val LOCAL_PREFERENCES = "local"
+
+    /** The preferences files, each read and written on its own. */
+    val FILES: List<String> = listOf(PREFERENCES, LOCAL_PREFERENCES)
 
     const val COORDINATES = "coordinates"
     const val KEEP_SCREEN_ON = "keep_screen_on"
@@ -133,6 +147,20 @@ object SettingsFormat {
             BROWSED_LIMIT, REUSE_SEARCHES, DEBUG_TIMINGS, DEBUG_TILES, DEBUG_DAY_STATE, DEBUG_AGREEMENT,
             LAST_VIEW, DETAILS_EXPANDED, HINT_DISMISSED
         )
+
+    /** The keys of [LOCAL_PREFERENCES]; every other key is in [PREFERENCES]. */
+    val LOCAL_KEYS: Set<String> = setOf(LAST_VIEW, DETAILS_EXPANDED, HINT_DISMISSED)
+
+    /** The preferences file that holds [key]. */
+    fun preferencesOf(key: String): String = if (key in LOCAL_KEYS) LOCAL_PREFERENCES else PREFERENCES
+
+    /** [entries] by the file that holds each (see [preferencesOf]), in the order of [FILES]; a file without entries is left out. */
+    fun byFile(entries: Map<String, Any?>): Map<String, Map<String, Any?>> {
+        val files = linkedMapOf<String, LinkedHashMap<String, Any?>>()
+        for (name in FILES) files[name] = linkedMapOf()
+        for ((key, value) in entries) files.getValue(preferencesOf(key))[key] = value
+        return files.filterValues { it.isNotEmpty() }
+    }
 
     // --- The labels of step 33 (STEPS 6.5): the entries' labels of CFG-1 and the other rows. ---
 
@@ -346,8 +374,9 @@ object SettingsFormat {
     }
 
     /**
-     * The settings of the stored entries (`SharedPreferences.getAll()`), each value falling back to
-     * its default on its own (STATE-4). Never fails.
+     * The settings of the stored entries (`SharedPreferences.getAll()` of each file of [FILES], each
+     * key taken from the file that holds it), each value falling back to its default on its own
+     * (STATE-4). Never fails.
      */
     fun fromEntries(entries: Map<String, *>): StoredSettings {
         val defaults = StoredSettings()

@@ -392,10 +392,8 @@ private object MapSteps {
             val dot = read.dotOrNull() ?: fail("`#position-dot` is not shown")
             val age = dot.state(SunshineSemantics.Age) ?: fail("`#position-dot` has no readable state `age` (STEPS.md 10.3)")
             val at = read.positionAt(dot.boundsPx.center)
-            val zoom = read.camera().second
-            // The default allows for the harness's measure only: ±0.0001°, or half a px where a px covers more.
-            val halfPxDeg = 0.5 / read.density * 360.0 / Mercator.worldPt(zoom)
-            val tol = if (has(1)) degrees(this, 1, CENTRE_DEG) else max(CENTRE_DEG, halfPxDeg)
+            // The default of STEPS.md 3.8 for a position on the map: ±0.0001°, at every zoom.
+            val tol = degrees(this, 1, CENTRE_DEG)
             val dLat = abs(at.lat - expected.lat)
             val dLon = abs(Gestures.lonDiff(at.lon, expected.lon))
             expect(dLat <= tol + EPS && dLon <= tol + EPS) {

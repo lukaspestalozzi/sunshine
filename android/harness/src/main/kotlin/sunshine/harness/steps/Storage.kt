@@ -1,6 +1,5 @@
 package sunshine.harness.steps
 
-import android.content.Context
 import java.io.File
 import java.util.Locale
 import kotlin.math.abs
@@ -72,12 +71,15 @@ private object StorageSteps {
         r.step(34) {
             beforeLaunch(this, "the stored settings")
             val app = device.process.app
-            val name = AppFormat.settings().preferencesName
-            app.deleteSharedPreferences(name)
-            val file = File(app.dataDir, "shared_prefs/$name.xml")
-            file.parentFile?.mkdirs()
-            // Not XML: the platform's reader of the preferences cannot read the file.
-            file.writeBytes(byteArrayOf(0x3C, 0x3F, 0x78, 0x00, 0x7F, 0x13) + "map><string name=\"".toByteArray())
+            // Every file of the app's preferences: the settings' and that of the last view, the
+            // details' state and the hint's (SettingsFormat.FILES).
+            for (name in AppFormat.settings().files) {
+                app.deleteSharedPreferences(name)
+                val file = File(app.dataDir, "shared_prefs/$name.xml")
+                file.parentFile?.mkdirs()
+                // Not XML: the platform's reader of the preferences cannot read the file.
+                file.writeBytes(byteArrayOf(0x3C, 0x3F, 0x78, 0x00, 0x7F, 0x13) + "map><string name=\"".toByteArray())
+            }
             world.storage.store("settings that cannot be read")
         }
 
@@ -242,8 +244,7 @@ private object StorageSteps {
         val format = AppFormat.settings()
         val names: (String) -> Pair<Double, Double>? = { name -> NamedPositions.byName[name]?.let { it.lat to it.lon } }
         val entries = format.toEntries(rows, names)
-        val preferences = c.device.process.app.getSharedPreferences(format.preferencesName, Context.MODE_PRIVATE)
-        if (!format.write(preferences.edit(), entries).commit()) c.fail("the preferences `${format.preferencesName}` were not written")
+        format.commit(c.device.process.app, entries)?.let { c.fail("the preferences `$it` were not written") }
         c.world.storage.store("settings: ${rows.entries.joinToString { "${it.key} = ${it.value}" }}")
     }
 

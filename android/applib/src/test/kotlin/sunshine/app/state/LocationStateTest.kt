@@ -320,6 +320,36 @@ class LocationStateTest {
     }
 
     @Test
+    fun aLaunchAfterBackStartsIdleWithoutAPositionOrANotice() {
+        // Back ends the activity, but the process and the graph live on; the next start is a launch
+        // (STATE-3: the button idle; POS-4: no dot before the first position after the launch).
+        source.access = Access.APPROXIMATE
+        onMap()
+        state.launch()
+        source.report(here)
+        clock.advance(LocationState.FRESH_MS)
+        tap()
+        assertEquals(LocationMode.WAITING, state.mode.value)
+        assertEquals(here, state.position.value)
+        assertNotNull(state.notice.value)
+        state.mapVisible(false)
+        state.onBackground()
+
+        state.launch()
+        state.onForeground()
+        state.mapVisible(true)
+        assertEquals(LocationMode.IDLE, state.mode.value)
+        assertNull(state.position.value)
+        assertFalse(state.fresh.value)
+        assertNull(state.notice.value)
+        assertTrue("no timer of the last launch is left", clock.pending().none { it.startsWith("location:") })
+        clock.advance(LocationState.MIN_INTERVAL_MS)
+        source.report(there)
+        assertEquals(LocationMode.READY, state.mode.value)
+        assertEquals(there, state.position.value)
+    }
+
+    @Test
     fun closingStopsEverything() {
         source.access = Access.PRECISE
         onMap()

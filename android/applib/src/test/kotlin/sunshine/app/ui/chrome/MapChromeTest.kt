@@ -32,8 +32,8 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import sunshine.app.data.SettingsFormat
 import sunshine.app.data.StoredSettings
+import sunshine.app.data.storeSettings
 import sunshine.app.state.Page
 import sunshine.app.testhook.TestIds
 import sunshine.app.ui.MainActivity
@@ -60,8 +60,7 @@ class MapChromeTest {
     private val interlaken = Camera(LatLon(46.6863, 7.8632), 12.0)
 
     private fun stored(settings: StoredSettings) {
-        val file = app.platform.storage.preferences(SettingsFormat.PREFERENCES)
-        SettingsFormat.write(file.edit().clear(), SettingsFormat.toEntries(settings)).commit()
+        storeSettings(app.platform.storage, settings)
     }
 
     private fun launch(

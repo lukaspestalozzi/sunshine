@@ -232,6 +232,17 @@ class OkHttpEngineTest {
     }
 
     @Test
+    fun aHostThatIsNotLoopbackIsRefusedInATestJvm() {
+        // QA-6: the network guard of every test JVM (android/testguard) refuses the call before a
+        // name is looked up; `.invalid` (RFC 6761) names no server even without it.
+        val events = Recorder()
+        engine.start(HttpRequest("https://tile.example.invalid/12/2137/1445.png", headers = mapOf("User-Agent" to UA)), events)
+        assertEquals(listOf("failed"), events.untilEnd())
+        assertTrue(events.reason, events.reason!!.contains("QA-6: a test connects to no server; tile.example.invalid"))
+        assertTrue(System.getProperty("sunshine.testguard.refused")!!.contains("https://tile.example.invalid/"))
+    }
+
+    @Test
     fun aConnectionClosedBeforeTheAnswerIsAFailure() {
         server.enqueue(MockResponse.Builder().onRequestStart(SocketEffect.CloseSocket()).build())
         val events = Recorder()

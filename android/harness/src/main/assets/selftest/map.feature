@@ -257,6 +257,12 @@ Feature: selftest-map
     Given the app is launched
     Then the position dot is fresh at 46.6755° N, 7.8529° E
 
+  # fails with: expected 46.6748° N, 7.8529° E (±0.0001°)
+  @android @stage-map-zoom-9 @fails-at-2
+  Scenario: Step 157 keeps its default of 0.0001 degrees at map zoom 9, where half a pixel covers more
+    Given the app is launched
+    Then the position dot is fresh at 46.6748° N, 7.8529° E
+
   # fails with: `#position-dot` is not shown
   @android @stage-map-unknown @fails-at-2
   Scenario: Step 157 fails without a dot

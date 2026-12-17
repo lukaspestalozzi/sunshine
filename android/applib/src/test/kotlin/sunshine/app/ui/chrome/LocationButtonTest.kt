@@ -32,8 +32,8 @@ import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import sunshine.app.SunshineApplication
-import sunshine.app.data.SettingsFormat
 import sunshine.app.data.StoredSettings
+import sunshine.app.data.storeSettings
 import sunshine.app.platform.Ambient
 import sunshine.app.platform.Cancellable
 import sunshine.app.platform.Platform
@@ -63,9 +63,7 @@ class LocationButtonTest {
     private val interlaken = Camera(LatLon(46.6863, 7.8632), 12.0)
 
     private fun launch(): ActivityController<MainActivity> = Robolectric.buildActivity(MainActivity::class.java).also {
-        val file = app.platform.storage.preferences(SettingsFormat.PREFERENCES)
-        SettingsFormat.write(file.edit().clear(), SettingsFormat.toEntries(StoredSettings(lastView = interlaken, hintDismissed = true)))
-            .commit()
+        storeSettings(app.platform.storage, StoredSettings(lastView = interlaken, hintDismissed = true))
         it.setup()
         compose.waitForIdle()
     }

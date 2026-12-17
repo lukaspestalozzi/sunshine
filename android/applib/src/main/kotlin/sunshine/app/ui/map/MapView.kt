@@ -38,7 +38,8 @@ import sunshine.app.ui.look.Palette
  * - **Motions** of the camera run on the UI toolkit's clock while the map is shown (design
  *   D4.11), at once with reduced motion (LOOK-4).
  * - **A launch** (VIEW-5): at the map's first showing in an activity that the platform did not
- *   restore, the camera goes to the start view (VIEW-9), before the map's first frame. A return
+ *   restore, the location button starts idle without a position (STATE-3, POS-4) and the camera
+ *   goes to the start view (VIEW-9), before the map's first frame. A return
  *   after the platform ended the app (VIEW-4) finds the map's saved state and is no launch: the
  *   camera that `Saved` restored stays.
  * - With `Start at` `My location`, the app's positions reach the camera, which moves once to the
@@ -56,6 +57,8 @@ fun MapView(graph: AppGraph, modifier: Modifier = Modifier) {
         SideEffect {
             if (!shown[0]) {
                 shown[0] = true
+                // The location state first: the camera notes the position at the launch (VIEW-9).
+                graph.location.launch()
                 camera.launch()
             }
         }

@@ -26,9 +26,9 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowNetworkCapabilities
-import sunshine.app.data.SettingsFormat
 import sunshine.app.data.StartAt
 import sunshine.app.data.StoredSettings
+import sunshine.app.data.storeSettings
 import sunshine.app.state.ALPS_OVERVIEW
 import sunshine.app.state.CameraState
 import sunshine.app.testhook.TestIds
@@ -54,10 +54,9 @@ class MapViewTest {
     private val app: EndableApplication = ApplicationProvider.getApplicationContext()
     private val interlaken = Camera(LatLon(46.6863, 7.8632), 12.0)
 
-    /** Stores [settings] as the settings' file holds them, before the graph reads them. */
+    /** Stores [settings] as the app's preferences files hold them, before the graph reads them. */
     private fun stored(settings: StoredSettings) {
-        val file = app.platform.storage.preferences(SettingsFormat.PREFERENCES)
-        SettingsFormat.write(file.edit().clear(), SettingsFormat.toEntries(settings)).commit()
+        storeSettings(app.platform.storage, settings)
     }
 
     private fun launch(settings: StoredSettings = StoredSettings(lastView = interlaken, hintDismissed = true)) =

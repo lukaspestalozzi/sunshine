@@ -21,10 +21,10 @@ import sunshine.app.data.Outcome
 import sunshine.app.data.QueuedTasks
 import sunshine.app.data.Region
 import sunshine.app.data.Settings
-import sunshine.app.data.SettingsFormat
 import sunshine.app.data.StoredSettings
 import sunshine.app.data.TileKind
 import sunshine.app.data.TileStore
+import sunshine.app.data.storeSettings
 import sunshine.app.engine.Interruption
 import sunshine.app.platform.BackgroundWork
 import sunshine.app.platform.Cancellable
@@ -104,8 +104,7 @@ class RegionsStateTest {
     fun build() {
         File(context.noBackupFilesDir, "tiles").deleteRecursively()
         File(context.noBackupFilesDir, "tiles.db").delete()
-        val file = platform.storage.preferences(SettingsFormat.PREFERENCES)
-        SettingsFormat.write(file.edit().clear(), SettingsFormat.toEntries(StoredSettings(lastView = Camera(interlaken, 17.0)))).commit()
+        storeSettings(platform.storage, StoredSettings(lastView = Camera(interlaken, 17.0)))
         settings = Settings(platform)
         tiles = TileStore(platform)
         camera = CameraState(platform, settings, LocationState(platform))

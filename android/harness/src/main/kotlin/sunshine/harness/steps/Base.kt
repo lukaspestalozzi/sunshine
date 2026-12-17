@@ -174,7 +174,8 @@ private object BaseSteps {
      * Step 52's last view, stored in the app's own format before the launch (STEPS.md 4.5, design
      * D6: the one use of the app's format): the row `Last view` of step 33 with the position and
      * zoom as written, through `SettingsFormat.toEntries` and `SettingsFormat.write` into the
-     * preferences `settings`. `Start at` must be `Last view` (VIEW-9): a stored other value fails.
+     * preferences file that holds the last view (`SettingsFormat.preferencesOf`). `Start at` must be
+     * `Last view` (VIEW-9): a stored other value fails.
      */
     private fun storeLastView(c: StepContext, position: String, zoom: String) {
         if (c.device.process.running) c.fail("the last view can be stored only while the app is not running")
@@ -182,10 +183,10 @@ private object BaseSteps {
         val rows = mapOf("Last view" to "$position at map zoom $zoom")
         val names: (String) -> Pair<Double, Double>? = { name -> NamedPositions.byName[name]?.let { it.lat to it.lon } }
         val entries = format.toEntries(rows, names)
-        val preferences = c.device.process.app.getSharedPreferences(format.preferencesName, Context.MODE_PRIVATE)
-        val startAt = preferences.all["start_at"]
+        val app = c.device.process.app
+        val startAt = app.getSharedPreferences(format.preferencesName, Context.MODE_PRIVATE).all["start_at"]
         if (startAt != null && startAt != "last-view") c.fail("`Start at` is stored as `$startAt`, and step 52 needs `Last view` (VIEW-9)")
-        check(format.write(preferences.edit(), entries).commit()) { "the preferences `settings` were not written" }
+        format.commit(app, entries)?.let { c.fail("the preferences `$it` were not written") }
     }
 
     private val SEARCH_RESULT = Regex("^search-result-\\d+(-.+)?$")
@@ -234,12 +235,32 @@ object TextCompare {
  * The app's own storage format (design D4.6), which steps 33 and 52 write (STEPS.md 4.5): package 04
  * writes `sunshine.app.data.SettingsFormat` in the same wave as this harness, so it is reached by
  * its signature: `toEntries(rows: Map<String, String>, position: (String) -> Pair<Double, Double>?)`,
- * `write(editor, entries)` and the constant `PREFERENCES`. A missing or changed signature fails the
- * step with what was expected.
+ * `write(editor, entries)`, `preferencesOf(key)` and the constants `PREFERENCES` and `FILES`. A
+ * missing or changed signature fails the step with what was expected.
  */
 object AppFormat {
     class Settings internal constructor(private val instance: Any, private val type: Class<*>) {
+        /** The preferences file of the settings: the one step 52 reads `Start at` from. */
         val preferencesName: String get() = type.getField("PREFERENCES").get(null) as? String ?: "settings"
+
+        /** Every preferences file that the app stores values in (step 34 makes each unreadable). */
+        @Suppress("UNCHECKED_CAST")
+        val files: List<String> get() = invoke("getFILES", emptyArray()) as List<String>
+
+        /** The preferences file that holds [key]. */
+        fun preferencesOf(key: String): String = invoke("preferencesOf", arrayOf(String::class.java), key) as String
+
+        /**
+         * Writes [entries] into the app's preferences files, each into the file that holds its key,
+         * one commit a file. Returns the name of a file that was not written, else null.
+         */
+        fun commit(app: Context, entries: Map<String, Any?>): String? {
+            for ((name, part) in entries.entries.groupBy({ preferencesOf(it.key) }, { it.key to it.value })) {
+                val editor = app.getSharedPreferences(name, Context.MODE_PRIVATE).edit()
+                if (!write(editor, part.toMap()).commit()) return name
+            }
+            return null
+        }
 
         @Suppress("UNCHECKED_CAST")
         fun toEntries(rows: Map<String, String>, position: (String) -> Pair<Double, Double>?): Map<String, Any> =

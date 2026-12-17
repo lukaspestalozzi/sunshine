@@ -387,8 +387,10 @@ fill it; those briefs name the members.
   (STATE-4: before the first frame); every value falls back to its default on its own, and a
   store that cannot be read gives all defaults. `SettingsFormat.kt` holds the keys, the value
   texts and `toEntries`/`fromEntries`, which step 33 and step 52 use to write the app's own
-  format (STEPS 4.5). Kept there too: the custom resolution, the debug switches, the last view,
-  details expanded, hint dismissed. Writes are `apply()`, in one read-modify-write per change.
+  format (STEPS 4.5). Kept there too: the custom resolution and the debug switches. The last
+  view, details expanded and hint dismissed are no settings: they are in the preferences `local`,
+  which the backup rules leave out (implementation overview, decision A21; review A-R3). Writes
+  are `apply()`, in one read-modify-write per change.
 - `Places` keeps saved places and answers in the database `places.db` (tables `place`,
   `answer`, `answer_place`), in `noBackupFilesDir`, with the folded titles also in memory for
   the matching of FIND-5 (BUDGET-4: 20 000 places within 50 ms). Reads and writes run on

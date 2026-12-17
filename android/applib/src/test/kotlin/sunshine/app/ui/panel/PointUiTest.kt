@@ -22,8 +22,8 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import sunshine.app.AppGraph
-import sunshine.app.data.SettingsFormat
 import sunshine.app.data.StoredSettings
+import sunshine.app.data.storeSettings
 import sunshine.app.testhook.SunshineSemantics
 import sunshine.app.testhook.SunshineValues
 import sunshine.app.testhook.TestIds
@@ -56,11 +56,7 @@ class PointUiTest {
 
     /** Launches the app at Interlaken with the horizon there stated as [horizon], and waits until the headline is computed. */
     private fun launch(horizon: Horizon, sun: SunPosition? = null) {
-        val file = app.platform.storage.preferences(SettingsFormat.PREFERENCES)
-        SettingsFormat.write(
-            file.edit().clear(),
-            SettingsFormat.toEntries(StoredSettings(lastView = interlaken, hintDismissed = true))
-        ).commit()
+        storeSettings(app.platform.storage, StoredSettings(lastView = interlaken, hintDismissed = true))
         graph.overrides.stateHorizon(interlaken.center, horizon)
         graph.overrides.sun = sun
         Robolectric.buildActivity(MainActivity::class.java).setup()

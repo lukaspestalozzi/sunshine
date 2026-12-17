@@ -23,8 +23,8 @@ import sunshine.app.data.ReuseSearches
 import sunshine.app.data.SavedAnswer
 import sunshine.app.data.Scheduler
 import sunshine.app.data.Settings
-import sunshine.app.data.SettingsFormat
 import sunshine.app.data.StoredSettings
+import sunshine.app.data.storeSettings
 import sunshine.app.platform.Clock
 import sunshine.app.platform.ConnectivitySource
 import sunshine.app.platform.HttpEngine
@@ -66,8 +66,7 @@ class SearchStateTest {
 
     @Before
     fun build() {
-        val file = platform.storage.preferences(SettingsFormat.PREFERENCES)
-        SettingsFormat.write(file.edit().clear(), SettingsFormat.toEntries(StoredSettings(lastView = Camera(interlaken, 12.0)))).commit()
+        storeSettings(platform.storage, StoredSettings(lastView = Camera(interlaken, 12.0)))
         settings = Settings(platform)
         connectivity = Connectivity(platform)
         scheduler = Scheduler(platform, connectivity)

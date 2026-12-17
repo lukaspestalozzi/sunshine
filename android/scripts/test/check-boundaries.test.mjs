@@ -92,6 +92,8 @@ describe('the parts of the check', () => {
     assert.equal(layerOfImport('sunshine.app.R'), null);
     assert.equal(layerOfImport('sunshine.app.R.font'), null);
     assert.equal(layerOfImport('sunshine.app.Rules'), 'app');
+    assert.equal(layerOfImport('sunshine.app.BuildConfig'), null);
+    assert.equal(layerOfImport('sunshine.app.BuildConfigs'), 'app');
   });
 
   it('reads the app, the harness and every test, and nothing else', () => {
