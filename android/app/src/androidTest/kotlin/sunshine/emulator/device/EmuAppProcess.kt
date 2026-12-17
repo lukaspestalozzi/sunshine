@@ -8,6 +8,7 @@ import android.os.Process
 import androidx.activity.ComponentActivity
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.uiautomator.UiDevice
+import java.util.Collections
 import sunshine.app.ui.MainActivity
 import sunshine.harness.app.HarnessApplication
 import sunshine.harness.app.HarnessPlatform
@@ -65,6 +66,9 @@ class EmuAppProcess(private val device: EmuDevice) : Device.AppProcess {
     @Volatile private var processRunning = false
 
     @Volatile private var current: ComponentActivity? = null
+
+    /** Every activity of the app that exists (created, not destroyed), [current] among them; changed on the main thread. */
+    private val live = Collections.synchronizedSet(LinkedHashSet<Activity>())
 
     @Volatile private var resumed = false
 
@@ -204,12 +208,18 @@ class EmuAppProcess(private val device: EmuDevice) : Device.AppProcess {
     fun end() {
         try {
             EmuGhosts.awaitGone(END_MS)
-            val a = current
-            if (a != null) {
-                device.main.run { if (!a.isFinishing) a.finish() }
-                val until = System.nanoTime() + END_MS * 1_000_000
-                while (!a.isDestroyed && System.nanoTime() - until < 0) Thread.sleep(POLL_MS)
+            // Every activity of the app, not only the one in front: a start of the platform may have left
+            // an older one in the task (round 6: free windows), which it stops later.
+            val all = device.main.run {
+                val each = synchronized(live) { live.toList() }
+                for (a in each) if (!a.isFinishing) a.finish()
+                each
             }
+            val until = System.nanoTime() + END_MS * 1_000_000
+            while (all.any { !it.isDestroyed } && System.nanoTime() - until < 0) Thread.sleep(POLL_MS)
+            // One that the platform has not destroyed yet runs no more of the app's code once the graph is dropped
+            // (round 6: its late `onStop` built a new graph on closed pools).
+            device.main.run { for (a in all) if (!a.isDestroyed && !EmuGhosts.isGhost(a)) EmuGhosts.haunt(a) }
         } finally {
             EmuGhosts.restore = null
             try {
@@ -287,6 +297,7 @@ class EmuAppProcess(private val device: EmuDevice) : Device.AppProcess {
     private inner class Callbacks : Application.ActivityLifecycleCallbacks {
         override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
             if (activity is ComponentActivity && !EmuGhosts.isGhost(activity)) {
+                live.add(activity)
                 current = activity
                 resumed = false
                 stopped = true
@@ -326,6 +337,7 @@ class EmuAppProcess(private val device: EmuDevice) : Device.AppProcess {
         }
 
         override fun onActivityDestroyed(activity: Activity) {
+            live.remove(activity)
             if (activity === current) {
                 current = null
                 resumed = false

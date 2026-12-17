@@ -342,9 +342,25 @@ class EmuWindow(private val device: EmuDevice) :
         val process = device.process
         val activity = process.activity ?: throw StepFailed("the app has no activity to show in a free window: launch it first")
         val task = activity.taskId
-        // The app's own activity as the manifest names it (in the self-test the runner makes it a stub).
+        // The app's own activity as the manifest names it (in the self-test the runner makes it a stub), with the
+        // launcher's intent and single top: the platform moves the app's task into the free window and keeps its
+        // activity; another intent made a new activity on top of the old one, which the platform stopped later
+        // (round 6: its `onStop` after the scenario's end).
         val component = "${app.packageName}/${MainActivity::class.java.name}"
-        val started = shell.run("am", "start", "--windowingMode", "$WINDOWING_MODE_FREEFORM", "-n", component)
+        val started = shell.run(
+            "am",
+            "start",
+            "--windowingMode",
+            "$WINDOWING_MODE_FREEFORM",
+            "-a",
+            "android.intent.action.MAIN",
+            "-c",
+            "android.intent.category.LAUNCHER",
+            "-f",
+            "$FREE_START_FLAGS",
+            "-n",
+            component
+        )
         val w = ceil(widthPt * dpi / BASE_DPI).toInt()
         val h = ceil(heightPt * dpi / BASE_DPI).toInt()
         val left = 0
@@ -589,6 +605,9 @@ class EmuWindow(private val device: EmuDevice) :
         private const val BASE_DPI = 160.0
         private const val STATUS_BAR_DP = 24
         private const val SETTLE_MS = 10_000L
+
+        /** `FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_SINGLE_TOP | FLAG_ACTIVITY_RESET_TASK_IF_NEEDED`, as hex for `am start -f`. */
+        private const val FREE_START_FLAGS = "0x30200000"
 
         /** How many lines of the shell's answer a failed split screen names. */
         private const val SPLIT_ANSWER_LINES = 3
