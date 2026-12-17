@@ -72,6 +72,8 @@ class Idle(private val run: ScenarioRun) {
                     }
                 }
                 previous = null
+                // A timer that schedules itself again at S keeps one due: the step's limit ends it.
+                checkDeadline(deadlineNanos, limitMs)
                 continue
             }
             val reading = read()

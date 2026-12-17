@@ -261,3 +261,9 @@ Feature: selftest-base
   Scenario: Harness proof: idle not reached fails the step and names the work
     Given the app is launched
     When the user taps `#crosshair`
+
+  # fails with: did not become idle within the step's limit of 10 s of real time (STEPS.md 5.5): a timer of S is due
+  @android @stage-world @fails-at-2 @limit-10s
+  Scenario: Harness proof: a timer that schedules itself again at the same instant fails the step at its limit
+    Given the app is launched
+    When the user taps `#sun-symbol`

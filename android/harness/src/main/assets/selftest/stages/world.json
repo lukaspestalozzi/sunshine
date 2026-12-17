@@ -24,6 +24,7 @@
     "debug-box": [{ "crash": "work" }],
     "crosshair": [{ "busy": "stub: work that never ends" }],
     "sun-line": [{ "repeat": 1 }],
+    "sun-symbol": [{ "repeat": 0 }],
     "location-button": [{ "timer": 3000, "do": [{ "request": "https://photon.komoot.io/api/?q=late", "into": "sunshine-headline", "as": "late" }] }],
     "coordinates-label": [{ "request": "https://photon.komoot.io/api/?q=now", "into": "sunshine-headline", "as": "now" }],
     "settings-back": [{ "time": "selected-time" }]

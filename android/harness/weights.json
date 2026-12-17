@@ -653,6 +653,7 @@
   "selftest-base: Harness proof: an answer that a server holds arrives when it is released": 5614,
   "selftest-base: Harness proof: an uncaught exception on a pool thread fails the scenario": 5462,
   "selftest-base: Harness proof: idle not reached fails the step and names the work": 15143,
+  "selftest-base: Harness proof: a timer that schedules itself again at the same instant fails the step at its limit": 15143,
   "selftest-base: Harness proof: two answers due at one instant arrive in the order of sending, and the work they start ends within the step": 5486,
   "selftest-base: Step 1 fails after the launch": 6003,
   "selftest-base: Step 1 fails on a time that the zone skips": 3299,
