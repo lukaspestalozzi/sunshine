@@ -178,9 +178,10 @@ interface Device {
         /**
          * Waits until the platform has ended the moves of the activity that a step started (the
          * back key's finish or move to the back, STEPS.md 5.2). Nothing on the JVM, where they end
-         * at once; on the emulator they run on real time.
+         * at once; on the emulator they run on real time. [leaving]: the step sent a back that the
+         * platform takes (the app has no back of its own there), so a move is first awaited to begin.
          */
-        fun awaitMoves() = Unit
+        fun awaitMoves(leaving: Boolean = false) = Unit
 
         /** The screen turns off (step 57). */
         fun screenOff()

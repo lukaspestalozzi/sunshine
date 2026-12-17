@@ -298,9 +298,10 @@ class Controls(private val run: ScenarioRun) {
     fun back() {
         if (!run.device.process.inFront) throw StepFailed("the app is not in the foreground, so the user cannot go back in it")
         if (onEmulator) {
+            val leaving = platformTakesBack()
             run.appCode {
                 InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-                run.device.process.awaitMoves()
+                run.device.process.awaitMoves(leaving)
             }
             run.waitIdle()
             return
@@ -308,15 +309,13 @@ class Controls(private val run: ScenarioRun) {
         val activity = run.device.process.activity ?: throw StepFailed("the app has no activity, so there is nothing to go back from")
         syncWindowFocus()
         val decor = topDecor() ?: activity.window.decorView
-        var moveToBack = false
         onMain {
             if (imeShown(decor)) {
                 if (!takesBackBeforeIme(decor, activity)) hideIme(decor)
             } else {
-                moveToBack = backTo(decor, activity)
+                backTo(decor, activity)
             }
         }
-        if (moveToBack) run.appCode { run.device.process.toBackground() }
         run.waitIdle()
     }
 
@@ -354,8 +353,32 @@ class Controls(private val run: ScenarioRun) {
         return optedIn == true || info.targetSdkVersion >= ANDROID_16
     }
 
-    /** The back without the keyboard; true when the platform's default moves the task to the background. */
-    private fun backTo(decor: View, activity: ComponentActivity): Boolean {
+    /**
+     * Whether the back goes to the platform's own default (emulator, round 8): the activity's window
+     * is on top, no keyboard is shown, and the app has no back of its own, neither a callback in the
+     * window's dispatcher nor an enabled one in the activity's. The platform then moves the activity
+     * some 30 to 100 ms after the key, which the step awaits ([Device.AppProcess.awaitMoves]).
+     */
+    private fun platformTakesBack(): Boolean {
+        val activity = run.device.process.activity ?: return false
+        val decor = topDecor() ?: return false
+        return onMain {
+            decor === activity.window.decorView &&
+                !imeShown(decor) &&
+                topCallback(activity, 0) == null &&
+                !activity.onBackPressedDispatcher.hasEnabledCallbacks()
+        }
+    }
+
+    /**
+     * The back without the keyboard. Without a back of the app the platform's default (API 37)
+     * finishes the activity, also the root of its task: the emulator's rounds 6, 7 and 8 showed a
+     * `CLOSE` transition of the task with no activity left and the activity destroyed, where the
+     * model had moved a launcher's root activity to the back as Android 12 does (round 8, group
+     * T4). The app's own back finishes its activity on the map (ANDROID-3), so only the self-test
+     * meets this default.
+     */
+    private fun backTo(decor: View, activity: ComponentActivity) {
         if (decor !== activity.window.decorView) {
             val content = (0 until rootCount()).map { viewOf(it) }.firstOrNull { it.rootView === decor }
             val owner = (content ?: decor).findViewTreeOnBackPressedDispatcherOwner()
@@ -367,16 +390,14 @@ class Controls(private val run: ScenarioRun) {
                 decor.dispatchKeyEvent(KeyEvent(down, down, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK, 0))
                 decor.dispatchKeyEvent(KeyEvent(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK, 0))
             }
-            return false
+            return
         }
         val callback = topCallback(activity, 0)
         when {
             callback != null -> invokeCallback(callback)
             activity.onBackPressedDispatcher.hasEnabledCallbacks() -> activity.onBackPressedDispatcher.onBackPressed()
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && activity.isTaskRoot -> return true
             else -> activity.finish()
         }
-        return false
     }
 
     /**
