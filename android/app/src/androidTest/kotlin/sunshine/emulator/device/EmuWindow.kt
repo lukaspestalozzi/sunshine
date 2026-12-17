@@ -282,6 +282,9 @@ class EmuWindow(private val device: EmuDevice) :
      * (Android 12L and newer: the window manager shell's `moveToSideStage`), at the side that
      * holds the bottom in portrait and the right in landscape; then the divider is dragged so that
      * the app has about [share] of the screen, and the platform snaps it to its nearest target.
+     * From Android 13 the shell takes its commands under their controller's name
+     * (`WMShell splitscreen moveToSideStage`); a command it does not know is answered with the
+     * shell's whole state (round 6), and then the other form is tried.
      */
     override fun split(share: Double) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S_V2) {
@@ -295,15 +298,31 @@ class EmuWindow(private val device: EmuDevice) :
         // The other app: the system's Settings, in front, then the app again on top of it.
         shell.run("am", "start", "-W", "-a", Settings.ACTION_SETTINGS)
         process.toForeground()
-        val out = shell.run("dumpsys", "activity", "service", "SystemUIService", "WMShell", "moveToSideStage", "$task", "1")
-        device.watch("the split screen") {
-            val until = System.nanoTime() + SETTLE_MS * 1_000_000
-            while (!inSplit() && System.nanoTime() - until < 0) Thread.sleep(POLL_MS)
+        val forms =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                listOf(listOf("splitscreen", "moveToSideStage"), listOf("moveToSideStage"))
+            } else {
+                listOf(listOf("moveToSideStage"), listOf("splitscreen", "moveToSideStage"))
+            }
+        val answers = ArrayList<String>()
+        for (form in forms) {
+            val command = (form + listOf("$task", "1")).joinToString(" ")
+            val out = shell.run("dumpsys", "activity", "service", "SystemUIService", "WMShell", *form.toTypedArray(), "$task", "1")
+            device.watch("the split screen") {
+                val until = System.nanoTime() + SETTLE_MS * 1_000_000
+                while (!inSplit() && System.nanoTime() - until < 0) Thread.sleep(POLL_MS)
+            }
+            if (inSplit()) break
+            val text = out.toString().trim()
+            answers +=
+                if (text.contains("BackAnimationController")) {
+                    "`WMShell $command` answered with the shell's whole state (a command it does not know)"
+                } else {
+                    "`WMShell $command` answered `${text.lineSequence().take(SPLIT_ANSWER_LINES).joinToString(" ")}`"
+                }
         }
         if (!inSplit()) {
-            throw StepFailed(
-                "the platform did not show the app in split screen (`WMShell moveToSideStage $task 1` answered `${out.toString().trim()}`)"
-            )
+            throw StepFailed("the platform did not show the app in split screen (${answers.joinToString("; ")})")
         }
         dragDivider(share)
     }
@@ -570,6 +589,9 @@ class EmuWindow(private val device: EmuDevice) :
         private const val BASE_DPI = 160.0
         private const val STATUS_BAR_DP = 24
         private const val SETTLE_MS = 10_000L
+
+        /** How many lines of the shell's answer a failed split screen names. */
+        private const val SPLIT_ANSWER_LINES = 3
         private const val POLL_MS = 20L
         private const val SNAP_MS = 1_000L
         private const val DRAG_STEPS = 40
