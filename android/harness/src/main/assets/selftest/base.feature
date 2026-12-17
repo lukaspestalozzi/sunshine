@@ -221,10 +221,11 @@ Feature: selftest-base
     Then `#sunshine-headline` shows `log held:200`
 
   @android @stage-world
-  Scenario: Harness proof: two answers due at one instant arrive in the order of sending, each handled before the next
+  Scenario: Harness proof: two answers due at one instant arrive in the order of sending, and the work they start ends within the step
     Given the app is launched
     When the user taps `#details-toggle`
-    Then `#sunshine-headline` shows `log A:200 A-work B:200`
+    Then `#sunshine-headline` shows `log A:200 B:200`
+    And `#details-altitude` shows `work A-work`
 
   @android @stage-world
   Scenario: Harness proof: a timer and an answer due at one instant happen in the order of scheduling

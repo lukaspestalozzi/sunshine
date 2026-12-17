@@ -18,7 +18,8 @@ import sunshine.harness.world.Servers
  *   (`Device.platformMotion`: on the emulator the on-screen keyboard that comes or goes).
  *
  * While it waits, it runs what can go on without S moving: the main looper's due messages, the
- * timers of S that are due (one answer at a time, each followed by the wait, design D5.4), and
+ * timers of S that are due (one event at a time, in the order of scheduling; the work they start
+ * is waited for after them, STEPS.md 5.4, design D5.4), and
  * Compose's frames on T, frame by frame (T moves, S does not: a motion runs on real time,
  * STEPS.md 5.1). The wait has the step's real-time limit (5.5); reaching it fails the step and
  * names what the app was still doing.
@@ -66,7 +67,8 @@ class Idle(private val run: ScenarioRun) {
                     try {
                         main.run { clock.fireDue() }
                     } catch (e: Servers.Yield) {
-                        // One event of the servers was delivered: wait for idle before the next.
+                        // One event of the servers was delivered; the next due one follows, and the
+                        // wait for idle covers the work they start (STEPS.md 5.4).
                     }
                 }
                 previous = null

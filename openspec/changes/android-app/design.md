@@ -575,7 +575,10 @@ is also documented beside its code.
 (instant of S, server, address as sent, method, headers, end) and answers by the rules of
 STEPS 6.2, else by the defaults of 4.1: at once, after a duration of S, never (held), not
 accepted (no `connected`), a network error, a status, a defect. Answers due at one instant are
-delivered in the order of sending, each followed by a wait for idle. A request to another host
+delivered one at a time in the order of sending, each handled on the main thread before the next;
+the wait for idle after them covers the work they start, as STEPS 5.4 says (decided by the product
+owner on 17 December, AR: a wait for idle after each answer made the tile-heavy scenarios 2 to 4
+times slower). A request to another host
 fails the scenario (4.7). The elevation answers come from the world's terrain: synthetic tiles
 drawn by the harness and encoded as lossless WebP by the harness's own small encoder
 (`harness/world/WebpWriter.kt`, a VP8L writer without compression transforms; a uniform tile

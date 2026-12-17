@@ -24,8 +24,10 @@ import sunshine.harness.app.SimulatedClock
  * Every event is a timer on S (the world's due instants are the clock's, in one queue), so that
  * events due at one instant come in the order in which they were scheduled, which for answers is
  * the order of sending (5.4). After each event the timer throws [Yield]: the clock keeps the
- * timers not yet fired, and the harness waits for idle before the next one, so each answer is
- * complete, and handled, before the next arrives (D5.4).
+ * timers not yet fired, and the harness delivers the next one after the main thread has handled
+ * this one, so each answer is complete before the next arrives. Work that an answer starts on the
+ * app's pools may still run when the next one arrives; the wait for idle after the instant's
+ * events covers it (STEPS.md 5.4, design D5.4).
  */
 class Servers(private val world: World) {
     private val held = ArrayList<Exchange>()

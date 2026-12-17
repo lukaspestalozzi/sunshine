@@ -1,14 +1,15 @@
 {
   "elements": {
     "sunshine-headline": { "text": "log" },
-    "selected-time": { "text": "12:00" }
+    "selected-time": { "text": "12:00" },
+    "details-altitude": { "text": "work" }
   },
   "launch": [{ "plan": "tile.opentopomap.org", "outcome": "held" }, { "plan": "tiles.mapterhorn.com", "outcome": "answer", "delayMs": 500 }],
   "taps": {
     "now-button": [{ "request": "https://tile.opentopomap.org/12/2137/1445.png", "into": "sunshine-headline", "as": "held" }],
     "date-button": [{ "release": "tile.opentopomap.org" }],
     "details-toggle": [
-      { "request": "https://photon.komoot.io/api/?q=a", "into": "sunshine-headline", "as": "A", "then": [{ "compute": "the stub's work after A", "do": [{ "append": "sunshine-headline", "text": "A-work" }] }] },
+      { "request": "https://photon.komoot.io/api/?q=a", "into": "sunshine-headline", "as": "A", "then": [{ "compute": "the stub's work after A", "do": [{ "append": "details-altitude", "text": "A-work" }] }] },
       { "request": "https://photon.komoot.io/api/?q=b", "into": "sunshine-headline", "as": "B" }
     ],
     "settings-button": [
