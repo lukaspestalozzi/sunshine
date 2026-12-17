@@ -56,6 +56,13 @@ interface DialogChoices {
      * later; the dialog of Android 10 and 11 has none (step 256 reads the app's request there).
      */
     fun choosesPrecision(): Boolean = true
+
+    /**
+     * Why no dialog came for the app's last request, where the platform can say so (the
+     * emulator: the app's access when it asked, and a grant that the platform keeps), or null.
+     * The steps that find no dialog add it to their message.
+     */
+    fun whyNotShown(): String? = null
 }
 
 /**
@@ -159,7 +166,9 @@ private object LocationSteps {
         r.step(29) {
             val answer = param<AnswerWord>(0)
             val dialog = device.positions.dialog
-            if (!dialog.shown()) fail("the location permission dialog is not shown, so the user cannot answer it (`${answer.words}`)")
+            if (!dialog.shown()) {
+                fail("the location permission dialog is not shown, so the user cannot answer it (`${answer.words}`)${why(dialog)}")
+            }
             (dialog as? DialogChoices)?.notOffered(answer)?.let { fail(it) }
             run.appCode { dialog.choose(answer) }
         }
@@ -247,7 +256,9 @@ private object LocationSteps {
         // 256 `the location permission dialog offers precise and approximate access`.
         r.step(256) {
             val dialog = device.positions.dialog
-            if (!dialog.shown()) fail("the location permission dialog is not shown, expected it to offer precise and approximate access")
+            if (!dialog.shown()) {
+                fail("the location permission dialog is not shown, expected it to offer precise and approximate access${why(dialog)}")
+            }
             if ((dialog as? DialogChoices)?.choosesPrecision() == false) {
                 // Android 10 and 11 (STEPS.md row 256): the app's request names both permissions.
                 val asked = platformOf(this).askedPermissions().lastOrNull { it.any { p -> p == FINE || p == COARSE } }
@@ -274,13 +285,16 @@ private object LocationSteps {
         val name = "the $which permission dialog"
         val shown = dialog.shown()
         if (not && shown) c.fail("$name is shown (`${dialog.text()}`), expected it not to be")
-        if (!not && !shown) c.fail("$name is not shown, expected it to be")
+        if (!not && !shown) c.fail("$name is not shown, expected it to be${why(dialog)}")
         if (!not && c.has(0)) {
             val expected = c.param<String>(0)
             val actual = dialog.text()
             if (actual != expected) c.fail("$name shows the text `$actual`, expected `$expected`")
         }
     }
+
+    /** What the platform says of a dialog that did not come ([DialogChoices.whyNotShown]), as the end of a message. */
+    private fun why(dialog: Device.PermissionDialog): String = (dialog as? DialogChoices)?.whyNotShown()?.let { "; $it" } ?: ""
 
     /** The notification dialog: the run's model where it has one (the JVM), else the platform's own (emulator). */
     private fun notificationDialog(c: StepContext): Device.PermissionDialog =

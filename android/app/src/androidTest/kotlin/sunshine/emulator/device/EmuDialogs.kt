@@ -46,6 +46,39 @@ class EmuDialog(private val device: EmuDevice, private val kind: DialogKind) :
     override fun offersBothPrecisions(): Boolean = kind == DialogKind.LOCATION && find("permission_location_accuracy_radio_fine") != null &&
         find("permission_location_accuracy_radio_coarse") != null
 
+    /**
+     * Why no location dialog came for the app's last request: the access that the app held when it
+     * asked, as the platform answers a request without a dialog where the access asked for is held.
+     * A grant once (`Only this time`) is held while the app's process lives and ends only some time
+     * after the process has gone (round 10: `OneTimePermissionUserManager` tracked the grant with
+     * `timeout=60000 killedDelay=5000`, and after the app's close and launch the request was granted
+     * without a dialog); on the emulator the app's process is the instrumentation's and lives to the
+     * scenario's end, so the platform cannot end that grant within a scenario (design D9, gap 1).
+     */
+    override fun whyNotShown(): String? {
+        if (kind != DialogKind.LOCATION) return null
+        val ask = device.opened.lastLocationAsk() ?: return null
+        val asked = ask.names.joinToString(", ") { it.substringAfterLast('.') }
+        val before = ask.before ?: return "the app asked for $asked; its access before the request could not be read"
+        val now = try {
+            device.positions.locationGrants().joinToString("; ")
+        } catch (e: Throwable) {
+            "not readable ($e)"
+        }
+        val state = "its access before the request: ${before.joinToString("; ")}; now: $now"
+        return when {
+            before.any { it.once } ->
+                "the app asked for $asked while it held a grant once, which the platform keeps while the app's process lives and ends " +
+                    "only some time after the process has gone; on the emulator the app's process is the instrumentation's and lives to " +
+                    "the scenario's end, so the platform answered without a dialog (design D9, gap 1; $state)"
+
+            before.filter { it.permission in ask.names }.all { it.granted } ->
+                "the app asked for $asked, which it held already, so the platform answered without a dialog ($state)"
+
+            else -> "the platform answered the app's request for $asked without a dialog ($state)"
+        }
+    }
+
     override fun notOffered(answer: AnswerWord): String? {
         val text = message(wait = true)
         if (text == null || kindOf(text) != kind) return "the ${kind.word} permission dialog is not shown"
