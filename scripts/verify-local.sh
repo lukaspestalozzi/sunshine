@@ -56,9 +56,9 @@
 #                                               on it and its checks with `--complete` (CI jobs
 #                                               `android-emulator-selftest`, in parts, and
 #                                               `android-emulator-selftest-complete`, their union)
+#   - node android/scripts/emulator-run.mjs --timing - the timing scenarios (CI job `android-timing`)
 #   - the other profiles one after another, into the part `shard-2` (CI job `android-devices`)
 #   - node android/scripts/emulator-run.mjs --cases and its report check (CI job `android-device-cases`)
-#   - node android/scripts/emulator-run.mjs --timing - the timing scenarios (CI job `android-timing`)
 #   - node tools/checks/merge-reports.mjs and report-check.mjs - the Android test report (CI job
 #                                               `report-android`)
 #   - node tools/checks/lock.mjs --base       - the lock of QA-5 (CI job `lock`)
@@ -132,8 +132,8 @@ STEPS=(
     "node tools/checks/report-check.mjs --platform android --report android/reports/cases.json --only cases"
 )
 # The emulator's steps (design D6.3, D7), in the order of CI's jobs android-emulator,
-# android-emulator-selftest with android-emulator-selftest-complete, android-devices,
-# android-device-cases, android-timing and report-android, where this machine has KVM. One
+# android-emulator-selftest with android-emulator-selftest-complete, android-timing,
+# android-devices, android-device-cases and report-android, where this machine has KVM. One
 # emulator at a time: the profile `default` runs all its scenarios as the one shard `shard-1` and
 # the whole self-test as one run, the other profiles (`emulator-run.mjs --plan`) write `shard-2`.
 KVM_DEVICE="${KVM_DEVICE:-/dev/kvm}"
@@ -144,10 +144,10 @@ if [ -r "$KVM_DEVICE" ] && [ -w "$KVM_DEVICE" ]; then
         "bash android/scripts/emulator.sh stop && bash android/scripts/emulator.sh default"
         "rm -f android/reports/shard-*.json; node android/scripts/emulator-run.mjs --shard 1/1"
         "node android/scripts/emulator-run.mjs --selftest --complete --compiled"
+        "node android/scripts/emulator-run.mjs --timing --compiled"
         'code=0; for p in $(node android/scripts/emulator-run.mjs --plan --compiled | sed -n "s/^device-profiles=//p"); do bash android/scripts/emulator.sh stop; if bash android/scripts/emulator.sh "$p"; then node android/scripts/emulator-run.mjs --compiled --profile "$p" --part shard-2 --append || code=1; else code=1; fi; done; bash android/scripts/emulator.sh stop; exit "$code"'
         "bash android/scripts/emulator.sh default && node android/scripts/emulator-run.mjs --cases"
         "node tools/checks/report-check.mjs --platform android --report android/reports/device-cases.json --only cases"
-        "node android/scripts/emulator-run.mjs --timing --compiled"
         "bash android/scripts/emulator.sh stop"
         "node tools/checks/merge-reports.mjs --out android/reports/android-test-report.json android/reports/cases.json android/reports/shard-1.json android/reports/shard-2.json android/reports/timing.json"
         "node tools/checks/report-check.mjs --platform android --report android/reports/android-test-report.json"
