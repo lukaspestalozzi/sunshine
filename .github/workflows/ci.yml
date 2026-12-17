@@ -292,8 +292,11 @@ jobs:
   # android/scripts/run.mjs, whose `setup` checks JDK 21 and the SDK, installs the SDK platform when
   # it is missing and fills Gradle's cache, so that the later commands run offline. Gradle's cache
   # is written on `main` and on the generation's branch only, and read everywhere.
+  # The unit tests run in two jobs, `android-checks` and `android-unit`, which together run every
+  # module's and the scripts' once, as `run.mjs unit` does (a test of run.mjs holds that): in one
+  # job they took 5.3 to 6.2 min of a pull request's run, whose Gradle cache is empty (D7).
   android-checks:
-    name: "Android: boundaries, style, unit tests"
+    name: "Android: boundaries, style, unit tests of core and applib"
     if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -315,13 +318,45 @@ jobs:
         run: node android/scripts/run.mjs setup
       - name: Check the boundaries and the style
         run: node android/scripts/run.mjs style
-      - name: Run the unit tests of every module and of android/scripts/
-        run: node android/scripts/run.mjs unit
+      - name: Run the unit tests of core and applib
+        run: node android/scripts/run.mjs unit --modules core,applib
       - name: Upload the unit tests' reports (DX-5)
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: android-unit-test-reports
+          name: android-unit-test-reports-core-applib
+          path: android/*/build/reports/tests/
+          if-no-files-found: ignore
+
+  # The other half of the unit tests (design D7, DX-3): harness, app and android/scripts/.
+  android-unit:
+    name: "Android: unit tests of harness, app and the scripts"
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up the pinned tools
+        uses: ./.github/actions/setup-tools
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Set up Gradle and its cache
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/claude/android-generation' }}
+      - name: Check the toolchain and fetch the pinned dependencies
+        run: node android/scripts/run.mjs setup
+      - name: Run the unit tests of harness, app and android/scripts/
+        run: node android/scripts/run.mjs unit --modules harness,app,scripts
+      - name: Upload the unit tests' reports (DX-5)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-unit-test-reports-harness-app
           path: android/*/build/reports/tests/
           if-no-files-found: ignore
 

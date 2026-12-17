@@ -66,7 +66,7 @@ On a phone: install the APK with `adb install -r <apk>` or by opening the file o
 | What | Command | Notes |
 | --- | --- | --- |
 | Boundaries and style | `node android/scripts/run.mjs style` | `check-boundaries.mjs` (design D5.6), then ktlint (`.editorconfig`). `style --fix` formats. |
-| Unit tests | `node android/scripts/run.mjs unit` | The unit tests of `core`, `applib`, `harness` and `app` (Robolectric, offline), then `node --test android/scripts/`; prints the counts. About 2.5 min. |
+| Unit tests | `node android/scripts/run.mjs unit [--modules <m,…>]` | The unit tests of `core`, `applib` (in two JVMs), `harness` and `app` (Robolectric, offline), then `node --test android/scripts/`; prints the counts. About 2.5 min. `--modules` names some of `core`, `applib`, `harness`, `app` and `scripts` (`node --test`): CI runs `core,applib` in `android-checks` and `harness,app,scripts` in `android-unit`. |
 | Cases | `node android/scripts/run.mjs cases [--case <name>] [--failed]` | The cases of `spec/cases/` on the JVM (QA-4); writes `android/reports/cases.json`. |
 | Self-test | `node android/scripts/run.mjs selftest [--complete] [--feature <name>]` | The harness against its stub (`harness/src/main/assets/selftest/`): each scenario passes, or fails at its `@fails-at-<n>` step with its `# fails with:` sentence; then the checks after the suite. Writes `android/reports/selftest.json`. About 30 s. |
 | Scenarios on the JVM | `node android/scripts/run.mjs scenarios [--rule <ID>] [--name "<scenario>"] [--capability <c>] [--failed] [--shard n/m] [--forks n]` | Robolectric; writes `android/reports/jvm.json`, with `--shard n/m` `jvm-shard-<n>.json`, and for each failed scenario `android/reports/artifacts/<scenario>/` (the failure, a screenshot, the semantics tree, the request log, the app's log). One scenario, the command from start to end: about 10 s with Gradle's daemon running, 21 s without (DX-3: 30 s). The suite is one test class, and Gradle gives a whole class to one JVM, so `--forks` changes nothing; CI splits the suite with `--shard n/m`. `--failed` runs the scenarios that failed in the parts that the last run left. |
@@ -168,7 +168,8 @@ without a device. `run.mjs emulator` passes its options to `emulator-run.mjs`.
 
 ## CI and targeted runs
 
-Every push runs the fast jobs: `android-checks` (boundaries, ktlint, unit tests), `android-build`
+Every push runs the fast jobs: `android-checks` (boundaries, ktlint, the unit tests of `core` and
+`applib`), `android-unit` (the unit tests of `harness`, `app` and the scripts), `android-build`
 (both APKs and their checks; it uploads `sunshine-android-<version>.apk`), `android-lint` and
 `android-cases` (DX-4). A pull request and `main` also run the whole suites: the JVM's scenarios
 in two shards (`android-jvm`, whose first shard also runs the self-test on the JVM) and the check

@@ -122,9 +122,10 @@ question). Useful CLI: `openspec list`, `openspec show <name>`,
   `node android/scripts/run.mjs setup`, then `node android/scripts/run.mjs style` (the boundary
   check and ktlint), `unit`, `apks` (both APKs and their checks) and `lint` (Android Lint,
   Licensee, the notices); all are steps of the verify script and of the CI jobs `android-checks`,
-  `android-build` and `android-lint` (`build` runs `apks` and `lint` together), `style` and
-  `node --test android/scripts/` also of the quick check. Gradle runs only through `run.mjs`
-  (`android/README.md`), one build at a time in a worktree. This machine has no emulator (no KVM): never try to install or start one.
+  `android-unit` (CI runs `unit` in these two jobs, `--modules core,applib` and
+  `--modules harness,app,scripts`), `android-build` and `android-lint` (`build` runs `apks` and
+  `lint` together), `style` and `node --test android/scripts/` also of the quick check. Gradle
+  runs only through `run.mjs` (`android/README.md`), one build at a time in a worktree. This machine has no emulator (no KVM): never try to install or start one.
 - Strict validation alone: `pnpm exec openspec validate --all --strict --no-interactive`.
 - CI runs on every push and pull request. Its file names how to add a job; every job's command
   is also a step of the verify script. By hand, its jobs `web-targeted` and `android-targeted`

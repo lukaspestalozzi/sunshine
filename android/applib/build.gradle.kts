@@ -34,6 +34,12 @@ androidComponents {
     beforeVariants(selector().withBuildType("debug")) { it.enable = false }
 }
 
+// The unit tests run in two JVMs (design D7, DX-3): CI's job `android-checks` waits for them. On
+// 4 cores they took 108 s in one JVM, 75 s in two and 77 s in three (the processor is the limit).
+tasks.withType<Test>().configureEach {
+    maxParallelForks = 2
+}
+
 dependencies {
     api(project(":core"))
     api(platform(libs.compose.bom))
