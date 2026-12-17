@@ -125,28 +125,42 @@ class EmuPositions(private val device: EmuDevice) :
      * switch goes off or the app starts with it off, over the app (round 4, group K). It is no
      * part of the platform that the steps describe (STEPS.md 4.1: nothing covers the app), so
      * it is closed with the back key, as a user would, and the app's activity is in front again.
-     * Waits [WARNING_MS] for it while location is off; nothing when it does not come.
+     * Waits [WARNING_MS] for it while location is off; nothing when it does not come. Once the
+     * platform has started it, its window may take seconds more to take the focus (round 6: shown
+     * 2.2 s after its start, after the first wait had ended): the wait goes on up to [WARNING_SHOWN_MS],
+     * and the back key is pressed only while the warning's window has the focus, never the app's.
      */
     fun closeLocationWarning() {
         if (manager.isLocationEnabled) return
         val automation = device.instrumentation.uiAutomation
-        val until = System.nanoTime() + WARNING_MS * 1_000_000
+        var until = System.nanoTime() + WARNING_MS * 1_000_000
+        var started = false
+        var polls = 0
         while (System.nanoTime() - until < 0) {
             val top = try {
                 automation.rootInActiveWindow?.packageName?.toString()
             } catch (e: RuntimeException) {
                 null
             }
-            if (top == GMS && device.shell.run("dumpsys", "activity", "activities").out.contains(WARNING)) {
-                automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
-                device.watch("the close of the warning that location is off") {
-                    while (!device.process.inFront) Thread.sleep(POLL_MS)
-                    device.main.drain()
+            val look = top == GMS || (!started && polls % WARNING_DUMP_EVERY == 0)
+            if (look && device.shell.run("dumpsys", "activity", "activities").out.contains(WARNING)) {
+                if (top == GMS) {
+                    automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+                    device.watch("the close of the warning that location is off") {
+                        while (!device.process.inFront) Thread.sleep(POLL_MS)
+                        device.main.drain()
+                    }
+                    return
                 }
-                return
+                if (!started) {
+                    started = true
+                    until = System.nanoTime() + WARNING_SHOWN_MS * 1_000_000
+                }
             }
+            polls++
             Thread.sleep(WARNING_POLL_MS)
         }
+        if (started) Log.w(TAG, "the warning that location is off was started but its window never had the focus")
     }
 
     override fun give(position: Position, accuracyM: Double?) {
@@ -382,8 +396,12 @@ class EmuPositions(private val device: EmuDevice) :
         private const val POLL_MS = 20L
 
         /** How long [closeLocationWarning] waits for the warning of Google Play services, and how often it looks. */
-        private const val WARNING_MS = 1_500L
+        private const val WARNING_MS = 2_500L
         private const val WARNING_POLL_MS = 100L
+
+        /** How long the started warning may take to show, and how often (in polls) the activities are read until it starts. */
+        private const val WARNING_SHOWN_MS = 8_000L
+        private const val WARNING_DUMP_EVERY = 4
         private const val GMS = "com.google.android.gms"
         private const val WARNING = "LocationOffWarningActivity"
         private const val DELIVERY_MS = 5_000L
