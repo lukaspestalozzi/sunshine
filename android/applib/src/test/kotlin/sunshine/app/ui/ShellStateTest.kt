@@ -16,6 +16,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -111,6 +112,28 @@ class ShellStateTest {
         assertEquals(Page.MAP, restored.router.page.value)
         SystemBack.press(second.get())
         assertTrue("back on the map closes the map screen", second.get().isFinishing)
+    }
+
+    @Test
+    fun aStartWithoutSavedStateOpensTheMapAlsoWhileTheProcessLivesOn() {
+        // ANDROID-3, VIEW-5: removed from the recent apps while a download keeps the process
+        // running, the activity ends without saved state; the next start is a launch.
+        val first = Robolectric.buildActivity(MainActivity::class.java).setup()
+        compose.waitForIdle()
+        compose.onNodeWithTag(TestIds.SETTINGS_BUTTON).performClick()
+        compose.waitForIdle()
+        val graph = app.graph
+        graph.router.openDialog(Dialog.ChoiceOf(Choice.SHADE_RESOLUTION))
+        compose.waitForIdle()
+        first.pause().stop().destroy()
+
+        Robolectric.buildActivity(MainActivity::class.java).setup()
+        compose.waitForIdle()
+        assertSame("the same process", graph, app.graph)
+        assertEquals(Page.MAP, graph.router.page.value)
+        assertNull(graph.router.dialog.value)
+        assertNull(graph.router.area.value)
+        assertTrue("the map screen is shown", TestIds.SETTINGS_BUTTON in tags())
     }
 
     @Test

@@ -23,7 +23,8 @@ import sunshine.app.state.Saved
  *   each new configuration in place, and nothing the user chose or typed is lost (VIEW-4).
  * - **Saved state** (VIEW-4): [Saved] writes the app's state into the activity's saved state; a
  *   start with that state (the platform ended the process in the background) puts it back before
- *   the first frame and is no launch. Every other start is a launch (VIEW-5, ANDROID-3).
+ *   the first frame and is no launch. Every other start is a launch (VIEW-5, ANDROID-3), which
+ *   opens the map also when the process lived on from an earlier activity.
  * - **Back on the map** closes the activity (`finish`), so that the next start is a launch on
  *   every Android version (ANDROID-3); the shell decides when ([App]).
  * - **A tap on the download's notification** (design D8 8, package 30) starts or brings it with
@@ -43,7 +44,12 @@ class MainActivity : ComponentActivity() {
         savedStateRegistry.consumeRestoredStateForKey(Saved.KEY)?.let { saved.restore(it) }
         savedStateRegistry.registerSavedStateProvider(Saved.KEY) { saved.save() }
         setContent { App(graph, onLeave = { finish() }) }
-        if (savedInstanceState == null) route(intent)
+        if (savedInstanceState == null) {
+            // A launch: the process may live on from an earlier activity (removed from the recent
+            // apps while a download runs), whose page and dialog the router still holds.
+            graph.router.restore(Page.MAP, null, null)
+            route(intent)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
