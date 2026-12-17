@@ -6,6 +6,14 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// NETW-2: the User-Agent names the version that :app declares (D8 1), taken from :app's build, not
+// written a second time: BuildConfig.APP_VERSION.
+evaluationDependsOn(":app")
+val appVersion: String =
+    checkNotNull(project(":app").extensions.getByType<com.android.build.api.dsl.ApplicationExtension>().defaultConfig.versionName) {
+        ":app declares no versionName"
+    }
+
 android {
     namespace = "sunshine.app"
     compileSdk {
@@ -13,9 +21,11 @@ android {
     }
     defaultConfig {
         minSdk = 29
+        buildConfigField("String", "APP_VERSION", "\"$appVersion\"")
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

@@ -4,6 +4,7 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import java.util.PriorityQueue
+import sunshine.app.BuildConfig
 import sunshine.app.platform.Cancellable
 import sunshine.app.platform.HttpEvents
 import sunshine.app.platform.HttpRequest
@@ -344,8 +345,11 @@ class Scheduler(private val platform: Platform, private val connectivity: Connec
     }
 
     companion object {
-        /** The app's identification (NETW-2): its version (D8 1, `versionName` of `:app`) and its application id (ANDROID-1). */
-        const val USER_AGENT = "Sunshine/0.1.0 (Android; com.sunshine.app)"
+        /**
+         * The app's identification (NETW-2): its version (D8 1), the `versionName` of `:app` as the
+         * build gives it, and its application id (ANDROID-1), which NETW-2 names.
+         */
+        const val USER_AGENT = "Sunshine/${BuildConfig.APP_VERSION} (Android; com.sunshine.app)"
 
         /** NETW-4's limits of requests in progress, per server. */
         const val MAP_LIMIT = 20
