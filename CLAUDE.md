@@ -8,12 +8,14 @@ iOS app) from `spec/SPEC.md`, without supervision; Q is the product owner.
 the change `web-app` (`openspec/changes/web-app/`), in work packages: `web/` holds the whole
 website (version 0.2.0) with its case runner, scenario harness, step definitions and timing tests,
 and CI publishes `main` to GitHub Pages; the change is in its last wave (release and review).
-`docs/implementation-overview.md` gives its parts and the decisions a user could notice. The
-Android app is built by the change `android-app` (`openspec/changes/android-app/`), in work
-packages: `android/` holds its Gradle project, seam and checks (`android/README.md`). There is no
-iOS code. `docs/roadmap.md` lists the planned work;
-`docs/generation/progress.md` says what the running generation has done, is doing and does next.
-Resume from that file.
+`docs/implementation-overview.md` gives the parts of both implementations and the decisions a
+user could notice. The Android app is built by the change `android-app`
+(`openspec/changes/android-app/`), in work packages: `android/` holds the whole app (version
+0.1.0) with its case runner, scenario harness, step definitions on the JVM and the emulator, and
+timing tests; CI builds the APK and runs the emulator; the change is in its last wave (release
+done, review left), and `docs/generation/android-report.md` is its report. There is no iOS code.
+`docs/roadmap.md` lists the planned work; `docs/generation/progress.md` says what the running
+generation has done, is doing and does next. Resume from that file.
 
 ## Rules that always hold
 
@@ -71,8 +73,8 @@ Resume from that file.
 | `android/core/` | `sunshine.core`: the calculations, pure Kotlin without Android. |
 | `android/applib/` | The app's code: the seam (`sunshine/app/platform/`), the hook, test ids and semantics properties (`testhook/`), `SunshineApplication` and `AppGraph`, and the layers of the design's D3. |
 | `android/app/` | The delivered app (manifest, resources, identity) and the test source sets that start the JVM's suites and the emulator's runner. |
-| `android/harness/` | The test harness: the simulated clock, the harness's application and platform; later the runner, the world, the steps, the case runner and the report writer. |
-| `android/scripts/` | `run.mjs` (every Android command; Gradle only through it), `check-boundaries.mjs` (the boundary check), `apk.mjs` (the APK's checks), and their tests. |
+| `android/harness/` | The test harness: the simulated clock, the harness's application and platform, the runner, the world, the step definitions, the case runner, the report writer, the self-test's stub, and the shards' weights (`weights.json`). |
+| `android/scripts/` | `run.mjs` (every Android command; Gradle only through it), `check-boundaries.mjs` (the boundary check), `apk.mjs` (the APK's checks), `features.mjs`, `shards.mjs`, `weights.mjs`, `verify-jvm-report.mjs`, the emulator's run (`emulator.sh`, `emulator-run.mjs`, `emulator-images.json`), and their tests. |
 
 `ios/` does not exist yet. Each platform's first change creates its folder and adds its parts to
 this table; a change that adds, moves or removes a top-level folder updates it. A package of
@@ -125,8 +127,9 @@ question). Useful CLI: `openspec list`, `openspec show <name>`,
   (`android/README.md`), one build at a time in a worktree. This machine has no emulator (no KVM): never try to install or start one.
 - Strict validation alone: `pnpm exec openspec validate --all --strict --no-interactive`.
 - CI runs on every push and pull request. Its file names how to add a job; every job's command
-  is also a step of the verify script. By hand, its job `web-targeted` runs one rule, scenario,
-  capability or case, or what failed in an earlier run, on GitHub (DX-2, `web/README.md`).
+  is also a step of the verify script. By hand, its jobs `web-targeted` and `android-targeted`
+  run one rule, scenario, capability or case, or what failed in an earlier run, on GitHub (DX-2,
+  `web/README.md`, `android/README.md`).
 - The OpenSpec CLI is pinned to 2.4.1 in `package.json` and `pnpm-lock.yaml`
   (`@fission-ai/openspec@2.4.1`). To change it: change both with pnpm, run
   `pnpm exec openspec update` with the global configuration below, and commit what it writes;

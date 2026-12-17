@@ -7,12 +7,14 @@ otherwise (GEN-3); a generation that cannot follow one reports it.
 | Platform | Folder | State | How to install, build, run and test |
 | --- | --- | --- | --- |
 | Website | `web/` | Version 0.2.0, generated from spec draft 0.12 by the change `web-app` | [`web/README.md`](../web/README.md) |
-| Android | `android/` | Not generated yet | |
+| Android | `android/` | Version 0.1.0, generated from spec draft 0.12 by the change `android-app`; its release package is done, the fresh review and the archive are left | [`android/README.md`](../android/README.md) |
 | iOS | `ios/` | Not generated yet | |
 
 The design behind the website, with the alternatives considered, is
 [`openspec/changes/web-app/design.md`](../openspec/changes/web-app/design.md) (D1 to D10; after
-the archive under `openspec/changes/archive/`).
+the archive under `openspec/changes/archive/`); the design behind the Android app is
+[`openspec/changes/android-app/design.md`](../openspec/changes/android-app/design.md) (D1 to
+D10). The decisions a user could notice, for both platforms, are in the last section.
 
 ## The website
 
@@ -105,47 +107,179 @@ harness the camera, the frames drawn with their tiles, the computations, the rea
 states and icon names are rendered only under the hook's switch; the test ids are always there
 (LOOK-6).
 
-### Decisions a user could notice (GEN-3)
+## The Android app
+
+### The stack in ten lines
+
+1. One activity in Kotlin 2.5 with Jetpack Compose and Material 3 (BOM 2026.12.00), for Android
+   10 (API level 29) and newer, compiled against 37.2 and targeting 37; Gradle 9.9.4 with AGP
+   9.5.3, always called through `node android/scripts/run.mjs`.
+2. One build type is built, tested and delivered: `release`, signed with the debug key, not
+   minified (ANDROID-1); the unit tests, the JVM run and the emulator run all test that code.
+   Application id `com.sunshine.app`, name `Sunshine`, version 0.1.0.
+3. Four Gradle modules: `:core` (the calculations, pure Kotlin, no Android), `:applib` (the
+   app's code), `:app` (manifest, resources and identity, and the test source sets that start
+   the suites) and `:harness` (the test harness; the APK holds none of it).
+4. The map is our own renderer on a Compose `Canvas`: the 256 px raster tiles, the overlay, the
+   crosshair, the sun line and the position dot. No map library (design D1).
+5. The calculations are our own code in `android/core/`. Elevation tiles are decoded by the
+   platform's `BitmapFactory`, bit for bit equal to the test data (spike S3); the case runner
+   uses the same code on the JVM and on the emulator.
+6. HTTP through OkHttp 5.5.1 (its cache off) under the app's own scheduler, which holds the
+   limits, windows, timeouts, retries and pauses of NETW-4 to NETW-9.
+7. Settings in `SharedPreferences` (read before the first frame); saved places, answers, regions
+   and the index of stored tiles in the platform's SQLite; tiles as files in internal storage
+   that is not backed up (PRIVACY-3 backs up the settings only).
+8. Region downloads are WorkManager 2.12.0 work, run as a data-sync foreground job with its
+   notification; positions come from the platform's `LocationManager`, not from Google Play
+   services (ANDROID-3).
+9. Tests: JUnit 4 unit tests; our own Gherkin runner, which runs the scenarios of
+   `openspec/specs/` on the JVM under Robolectric 4.18.1 and on emulators, one instrumentation
+   a scenario (the emulator's run is the test report, QA-3); the cases on both; ktlint 1.8.0
+   and the boundary check; Android Lint and Licensee.
+10. CI on GitHub Actions: the fast jobs on every push; for pull requests and `main` also two JVM
+    shards, 13 emulator shards, the self-test in 4 parts, the timing job, the other profiles,
+    the device cases and the report; the job `android-targeted` runs one rule, scenario,
+    capability or case, or what failed, by hand (DX-2, `android/README.md`).
+
+### The module map
+
+The app's layers, from the bottom; a file imports only from its own layer and from those before
+it in this table. The boundary check (`android/scripts/check-boundaries.mjs`, part of `run.mjs
+style`, which holds the exact table) fails on any other import, on `android.*` in `core`, and on
+any of the platform's doors outside `platform/`. The full table, with each module's owner and
+interface, is design D3 and D4. `applib/…` stands for `android/applib/src/main/kotlin`.
+
+| Folder | What is there |
+| --- | --- |
+| `android/core/src/main/kotlin/sunshine/core/` | Pure calculations, no Android, no clock, no I/O: Web Mercator, limits, distances and LV95 (`Earth.kt`); coordinate formats and their lenient parsing (`Coords.kt`, `CoordsParse.kt`); time zones, days, steps and the chips' formats (`Time.kt`); the sun (`Sun.kt`); Terrarium decoding (`Terrarium.kt`); terrain tiles, fallbacks and altitude (`Terrain.kt`); the horizon (`Horizon.kt`); a point's state, sun periods and day steps (`Sunshine.kt`); the overlay grid and cells (`Overlay.kt`); Photon's answers, merging and the saved places' matching (`Search.kt`); a region's tiles and estimate (`Regions.kt`); the shared types (`Types.kt`). |
+| `applib/…/sunshine/app/testhook/` | `TestHook` (what the app reports to a harness), `TestIds` (the test ids of STEPS 10.2), `SunshineSemantics` (the readable states of STEPS 10.3 as semantics properties). |
+| `applib/…/sunshine/app/platform/` | The seam (below): `Platform` and one file per part, each with its interface and its real implementation (`OkHttpEngine`, `AndroidConnectivity`, `AndroidLocation`, `WorkManagerWork`, `PlatformDecoder`, …). |
+| `applib/…/sunshine/app/data/` | The request scheduler (`Scheduler.kt`); online and offline (`Connectivity.kt`); the stored tiles and their index (`TileStore.kt`); elevation tiles (`ElevationStore.kt`); map tiles (`MapTiles.kt`); the Photon client (`Photon.kt`); settings (`Settings.kt`, `SettingsFormat.kt`); saved places and answers (`Places.kt`); the regions' records (`Regions.kt`); the services' life cycle (`AppService.kt`). |
+| `applib/…/sunshine/app/engine/` | Jobs on the compute threads (`Compute.kt`); the crosshair's altitude, horizon, periods and strip (`PointAltitude.kt`, `Point.kt`); the overlay's steps, days, kept days and reuse (`OverlayEngine.kt`); the agreement check (`Agreement.kt`); the debug box's numbers (`Stats.kt`); the works of the timing tests (`Works.kt`); a region's download (`RegionDownloader.kt`); the engines' inputs (`Inputs.kt`, `Overrides.kt`). |
+| `applib/…/sunshine/app/state/` | Pages, dialogs, back and the saved state (`Router.kt`, `Saved.kt`); the camera and its motions (`CameraState.kt`, `StartView.kt`); the selected time and day (`Selection.kt`); location (`LocationState.kt`); search (`SearchState.kt`); offline regions (`RegionsState.kt`); keep screen on (`KeepScreenOn.kt`). |
+| `applib/…/sunshine/app/ui/` | `look/` (palette, type, motions, symbols, hatching, theme, buttons, controls, dialogs, notices, pages), `map/` (map view, tile layer, gestures, crosshair, overlay layer, sun line, position dot), `chrome/` (the floating elements and their layout, location button, notices, status card, attribution, hint, debug box), `panel/` (information panel, chips, pickers, badge, headline, strip, time tape, details), `pages/` (Settings, Custom resolution, Storage, About, Licences, Search, Offline maps); `MainActivity.kt` and `App.kt`, the shell. |
+| `applib/…/sunshine/app/work/` | The download's worker and its notification (`DownloadWorker.kt`, `DownloadNotification.kt`). |
+| `applib/…/sunshine/app/` | `SunshineApplication` (builds the platform, then the graph) and `AppGraph` (every service of the app, in the order in which they are built). Nothing of the app lives outside the graph: no `object` with state, no `ViewModel`. |
+| `android/app/` | No Kotlin of the app: the manifest (identity, permissions, the activity, WorkManager's service of the type `dataSync`, the backup rules), resources and the launcher icon. |
+
+The unit tests are beside their modules (`*/src/test/`). The harness is `android/harness/`
+(design D6): the simulated clock, the world, the runner, the step definitions, the case runner,
+the report writer and the self-test's stub; the JVM's suites and device are in
+`android/app/src/test/`, the emulator's runner and device in `android/app/src/androidTest/`
+(`android/README.md`, "What is where").
+
+### The seam
+
+Every effect that a test must control goes through one object, `Platform`
+(`android/applib/src/main/kotlin/sunshine/app/platform/Platform.kt`), which
+`SunshineApplication` builds once and `AppGraph` holds:
+
+| Member | What it gives |
+| --- | --- |
+| `clock` | The time, the zone (as at the start or the last return, CLOCK-1), cancellable timers that fire on the main thread, and a stopwatch for the app's own durations. |
+| `tasks` | Work off the main thread on a compute pool and an I/O pool, posts to the main thread, and the busy count with its labels, so that "idle" can be decided; a job that blocks for a tile is not busy. |
+| `ambient` | The frame ticker of the motions that never end (the location button's pulse). |
+| `http` | Requests with their events (connected, first byte, progress, done, failed); no other code opens a connection. |
+| `connectivity` | Online (the default network has validated internet), metered, and their changes. |
+| `storage` | The app's folders, preferences and databases; whole writes (temporary file, sync, rename), reads and deletes. |
+| `location` | The access granted, the permission dialog, the location switch, and positions (at most one a second). |
+| `work` | The download's background work, and whether storage is low. |
+| `device` | Reduced motion, a screen reader, keep screen on, opening addresses and the system's settings, notifications. |
+| `decoder`, `cores` | The elevation tiles' decoder; the processors that the computations may use. |
+| `hook` | What the app reports to a harness; null in use. |
+
+Two implementations exist. The delivered app builds `RealPlatform`. A scenario run starts the
+harness's application instead (`HarnessApplication`: by Robolectric's configuration on the JVM,
+by the instrumentation's runner `HarnessRunner` on the emulator), whose platform gives the
+simulated clock S of `openspec/STEPS.md` section 5, the simulated servers, storage that can
+fail, and the hook; the other parts are the real ones, over Robolectric's model of the platform
+on the JVM and over the device's own on the emulator, where only connectivity is simulated at
+the seam (design D5.2, D9 gap 2). Every wait, age, window and timeout of the app runs on
+`clock`, so it runs on S under test (QA-6); only the app's own work takes real time. The harness
+ends "the process" by dropping the graph and building it again (design D3, D9 gap 1).
+
+What the seam keeps out: no file outside `platform/` reads the time or the zone, starts a thread
+or a timer, uses coroutines' dispatchers or `delay`, names OkHttp, `java.net`, `android.net`,
+`android.location`, preferences, databases or the app's folders, starts another activity, draws
+a random number or reads the device's locale; `androidx.work` is allowed in `work/` too. The
+APK holds no code of the harness: only the overridable factory, the hook's interface and the
+semantics properties (`node android/scripts/apk.mjs` checks it).
+
+## Decisions a user could notice (GEN-3)
 
 Each row is a detail the spec leaves to the agent, or a reading of a gap (GEN-6) that changes
-what a user sees. "D8" and "D9" are the sections of the design; "pkg" is the work package that
-took the decision. The gaps that go to the product owner are also in the generation report.
+what a user sees. The rows are the website's decisions; the column Android says how the Android
+app follows each one, or how it differs and why (Android's design D8: they bind Android where the
+platform does not differ). "D8" and "D9" are the sections of the website's design, "A-D8" and
+"A-D9" those of Android's; "pkg" is a work package, of `web-app` in the first four columns and of
+`android-app` in the last. The gaps that go to the product owner are also in the generation
+reports ([website](generation/web-report.md), [Android](generation/android-report.md)).
+
+| # | Decision (website) | Rule | Source | Android |
+| --- | --- | --- | --- | --- |
+| 1 | The version is `0.2.0`; About shows `Sunshine 0.2.0`. | CFG-3 | D8 1 | Differs: `0.1.0`, `versionCode` 100 (ANDROID-1: Android's first generation); About shows `Sunshine 0.1.0`. A-D8 1. |
+| 2 | Layout: **compact** when the window is narrower than 600 pt and taller than wide, otherwise **wide**. Margins to the safe area and between floating elements 8 pt. Wide: the controls in a left column and the information panel in a right column, each at most 344 pt wide and at least 8 pt from the crosshair's clear box (its box plus 24 pt on each side). A window lower than 400 pt is "very low". | VIEW-10, VIEW-11 | D8 2 | Follows, in dp (`ChromeMetrics`). The safe area is the system bars and the cutout: the map draws under them (edge to edge, A-D8 5). |
+| 3 | A position is fresh for 30 s. | POS-4 | D8 3 | Follows. |
+| 4 | The search waits 300 ms after the last keystroke. | FIND-2 | D8 4 | Follows. |
+| 5 | Two results of the same name within 300 m are one. | FIND-4 | D8 5 | Follows. |
+| 6 | Motions: a move of the camera to a place 300 ms, a zoom step (double tap, wheel notch, `+`, `-`) 200 ms, a fling of the map or the tape at most 500 ms; with reduced motion each happens at once. The camera is at rest 200 ms after its last move. | LOOK-4, VIEW-8 | D8 6 | Follows. Reduced motion is the system's animator duration scale 0 ("Remove animations"). |
+| 7 | A second tap within 250 ms and 24 pt of the first is a double tap; a single tap acts when that window has passed. | VIEW-6, SITE-4 | D8 7 | Follows: the app's own detector, not the platform's 300 ms (A-D8 10). A two-finger tap zooms out (pkg 21). |
+| 8 | The date dialog is the app's own: a heading with month and year, buttons to the month before and after, a `Year` list of the years 2000 to 2100, a grid of day buttons, and `OK` and `Cancel`; days outside 2000-01-01 to 2100-12-31 are disabled. The clock dialog is the app's own, with two lists, hours `00` to `23` and minutes `00` to `59`, and `OK` and `Cancel`. | INFO-4, SITE-4 | D8 8 | Differs: Material 3's date picker in its calendar form (years 2000 to 2100) and time picker as a 24-hour dial with its keyboard form, `OK` and `Cancel`, in the device's own font (A-D8 2, ANDROID-3, LOOK-2). |
+| 9 | `Open-source licences` opens a dialog with the list, not a page. | CFG-3, VIEW-1 | D8 9 | Follows. |
+| 10 | Keyboard and assistive actions: the map is a focusable `Map` (`role="application"`) with `Zoom in` (`+`), `Zoom out` (`-`) and panning with the arrow keys; the time tape is a slider `Timeline` whose value text is the selected time, with `Earlier` (Left) and `Later` (Right). Each element names its keys in its accessible description. | LOOK-5, SITE-4 | D8 10 | Differs: no keys of its own. The map is a node `Map` with the actions `Zoom in`, `Zoom out`, `Pan north`, `Pan south`, `Pan west`, `Pan east` (a quarter of the view); the tape is a slider `Timeline` with `Earlier` and `Later` (pkgs 21, 23). |
+| 11 | The overlay's cells lie on a lattice fixed to the world at the view's zoom; the hatching of unknown cells is 2 pt of Hatch in every 8 pt at 45°, the same on the map, in the legend and on the tape's strip. | OVL-3, LOOK-3 | D8 11 | Follows. |
+| 12 | The two marks `′` and `″` of coordinates are drawn from Noto Sans, bundled as a face of the same family for these two characters only: Atkinson Hyperlegible Next has no glyph for them. Reported as a contradiction of the spec with the font. | LOOK-2, EARTH-5 | D8 13, D9 gap 1 | Follows: the marks are a Noto Sans face inside the bundled family (`applib/src/main/res/font/`). |
+| 13 | The calculation workers: half the cores the browser reports, 1 to 3. | SITE-3 | D8 14 | Differs: compute threads are the cores less one, at least 1; the background day uses at most half of them, at least 1 (`engine/Compute.kt`). |
+| 14 | Texts the spec gives only by their meaning: the first-run hint is a card labelled `Getting started`; an overlay step that could not be computed shows `Sun and shade could not be computed.`; the legend is labelled `Legend`; a failed load of the licence notices shows `The licence notices could not be loaded.`; the panel is the region `Sun information`; the dialogs are titled `Select date` and `Select time`, the month buttons `Previous month` and `Next month`. | GEN-3, STATE-1 | D8 12 (each element's owner) | Follows; the date dialog's month buttons are Material 3's own. |
+| 15 | The debug box's lines, in CFG-4's groups and order: `Horizon`, `Sun periods`, `Overlay`, `Whole day` (whole ms, tenths below 10 ms); `Overlay tiles` and `Horizon tiles` as `network <n>, storage <n>, memory <n>, unavailable <n>`, `Memory: <x.x> MiB in <n> elevation tiles` (only elevation tiles held in memory count); `Steps ready` (`<n> of <n>`), `Cell and step`, `Area and zoom`, `Reused cells` (%), `Kept days`; `Agreement`. While the box is cut to fewer lines, the lines without a value yet give way first; with room, CFG-4's order holds. | CFG-4, VIEW-11 | pkgs 20, 29, 33 | Follows (pkg 29); a line that gives way stays in the semantics tree without a size. |
+| 16 | The crosshair's altitude is fetched (its zoom-12 elevation tile) also while the details are collapsed. | INFO-1, NETW-3 | pkg 30 | Follows; the altitude is also fetched while the crosshair moves (pkg 35). |
+| 17 | The state badge may show `Sun` or `Shade` before the headline's periods are ready: the app first traces the horizon in the sun's direction alone. Elevation tiles are requested in the order: altitude, the state in the sun's direction, the whole horizon, the overlay. | LIGHT-1, INFO-7 | pkg 34 | Follows (pkgs 20, 35, 39). |
+| 18 | On a day without daylight (polar night) the whole horizon is not computed; the strip and periods follow the sun, which is down all day. | SKY-4, LIGHT-2 | fix p36 | Follows (pkg 19). |
+| 19 | The time tape hides an hour label that would be cut by the tape's edge; its tick stays. | LOOK-5, VIEW-11 | pkg 31 | Follows. |
+| 20 | Panel at large text: the date, time and `Now` chips stay 48 pt targets whose padding does not grow with the text; the location button is 48 pt at 100 % text and 64 pt at 200 %; the headline flows after the badge and wraps under it; the panel's side margins are 12 pt at 100 % and 8 pt at 200 %. | LOOK-5, INFO-8, SITE-6 | pkg 31 | Differs in detail: each chip is at least 48 × 48 dp and its label wraps; the chips' row wraps onto more rows and keeps its full height also in a low panel (pkg 40); the location button stays 48 dp; the panel's padding is 12 dp at every text size; the headline flows after the badge. |
+| 21 | The slowed notice shows while a request has been held back by a 10 s or 60 min window of NETW-4 for 2 s or longer; the concurrency limits and a server's pause do not show it. | STATE-2, NETW-4 | D9 gap 6 | Website only: STATE-2 gives the slowed notice to the website; Android has none. |
+| 22 | A server answering 429 or 503 with a `Retry-After` that the page can read is paused until the time it gives; a 429 without one pauses it for 5 s, a 503 without one does not pause it. A cross-origin `Retry-After` is readable only where the server exposes it, so on the web it is mostly absent. | NETW-9 | D9 gap 7 | Follows; on Android `Retry-After` can always be read. |
+| 23 | A failed map tile is Fog until its retry succeeds, also where a tile of a lower zoom is loaded: no stand-in is drawn. | NETW-6, VIEW-6 | D9 gap 4 | Follows for a failed or unpublished tile. A tile still loading may show the nearest held tile of up to 4 lower zooms, enlarged (VIEW-6, pkg 21). |
+| 24 | Raw and decoded tiles are kept in memory while the page lives, each within a bound, the least recently used first out: raw elevation tiles up to 128 MiB, 256 map tiles beyond those the view needs, 128 decoded elevation tiles in each worker and 16 for the altitude. Across visits only the browser's HTTP cache keeps them. | NETW-5 | D9 gap 5 | Differs: 128 decoded elevation tiles (96 MiB) and 128 map images beyond the view in memory; kept overlay days at most 64 MiB and 32 days. Tiles are also stored on the device (`tiles.db` and files, KEEP-2, KEEP-4, A-D9 gap 6), so a later launch uses them. |
+| 25 | Location switched off on the device reaches the website as "position unavailable", with its notice. | POS-2, POS-3 | D9 gap 9 | Differs: the app sees the switch: a tap with access while location is off shows the switched-off notice, whose `Settings` opens the location settings (POS-2, POS-3). |
+| 26 | `robots.txt` lies in the site's folder; on a project page of GitHub Pages it is not at the host's root, so it applies only where the host serves it there. The page carries `noindex, nofollow` in any case. | SITE-1 | D7 | Website only. |
+| 27 | The `Start at` choices are listed as `Last view`, `My location`, `Alps overview` (CFG-1's order; VIEW-9 lists another). | CFG-1 | findings (writers) | Follows. |
+| 28 | A position that arrives while the location button waits makes the button ready but does not move the map. | POS-1 | findings (writers) | Follows. |
+| 29 | `No places found` is not shown while a request runs, nor online below 3 characters. An empty answer replaces the saved matches shown. | FIND-3, FIND-4 | findings (writers) | Follows (pkg 24). |
+| 30 | Below zoom 11 the previous overlay is removed at once. | OVL-2, OVL-6 | findings (writers) | Follows. |
+| 31 | `Keep screen on` holds only while the map screen is shown and visible: not while a page that replaces it (Settings, Search, Custom resolution) is open. | CFG-2 | findings (writers) | Follows: the window's keep-screen-on flag, only while the map screen is in front (A-D8 12). |
+| 32 | Each attribution line in About is one link. | CFG-3 | findings (writers) | Follows. |
+| 33 | The map's focus ring is drawn above the map's layers. | SITE-4 | pkg 34 | Website only: the map takes no keyboard focus on Android (decision 10). |
+| 34 | A search result's area is shown at the largest zoom, fractional, at which it fits the whole map view, without padding. A decimal coordinate typed with `°` is recognised. | FIND-7, FIND-6 | findings (checkers c6) | Follows; coordinates are read leniently (lower case, letters before the number, `°` on decimals, `−` as minus; pkg 16). |
+| 35 | A stored last view at a zoom the map does not have (such as 25) is invalid: the app starts at the Alps overview. A last known position of the device from before the launch shows no dot. | VIEW-9, POS-4 | findings (writers) | Follows; the device's last known position is never used (pkg 28). |
+| 36 | The website writes no timing records of its own beyond the debug box: the timing records of the manual checks (BUDGET-2 to BUDGET-4, BUDGET-7) are the browser's own performance recording (Chromium's DevTools Performance panel, Safari's Web Inspector Timelines), which names the website's functions through the source maps of the build. How to run the checks: `web/README.md`, "The manual checks". | BUDGET-2, CFG-4 | review fix (R7) | Differs: the app writes no timing records of its own (no trace sections; the delivered build is not profileable). Frames and the times from an input to a frame come from the platform's tools: a Perfetto system trace, `adb shell dumpsys gfxinfo com.sunshine.app framestats`, a screen recording with the taps shown; with the debug box's lines (`android/README.md`, "The manual checks"). Durations inside the app that the debug box does not give cannot be read on a phone (the Android report, section 6). |
+
+### Android's own decisions
+
+Decisions that only the Android app takes, or that the table above does not cover. "A-D8" and
+"A-D9" are the sections of Android's design; "pkg" is the work package of `android-app` that took
+the decision. The rules' sense is the spec's; each row is a detail it leaves open.
 
 | # | Decision | Rule | Source |
 | --- | --- | --- | --- |
-| 1 | The version is `0.2.0`; About shows `Sunshine 0.2.0`. | CFG-3 | D8 1 |
-| 2 | Layout: **compact** when the window is narrower than 600 pt and taller than wide, otherwise **wide**. Margins to the safe area and between floating elements 8 pt. Wide: the controls in a left column and the information panel in a right column, each at most 344 pt wide and at least 8 pt from the crosshair's clear box (its box plus 24 pt on each side). A window lower than 400 pt is "very low". | VIEW-10, VIEW-11 | D8 2 |
-| 3 | A position is fresh for 30 s. | POS-4 | D8 3 |
-| 4 | The search waits 300 ms after the last keystroke. | FIND-2 | D8 4 |
-| 5 | Two results of the same name within 300 m are one. | FIND-4 | D8 5 |
-| 6 | Motions: a move of the camera to a place 300 ms, a zoom step (double tap, wheel notch, `+`, `-`) 200 ms, a fling of the map or the tape at most 500 ms; with reduced motion each happens at once. The camera is at rest 200 ms after its last move. | LOOK-4, VIEW-8 | D8 6 |
-| 7 | A second tap within 250 ms and 24 pt of the first is a double tap; a single tap acts when that window has passed. | VIEW-6, SITE-4 | D8 7 |
-| 8 | The date dialog is the app's own: a heading with month and year, buttons to the month before and after, a `Year` list of the years 2000 to 2100, a grid of day buttons, and `OK` and `Cancel`; days outside 2000-01-01 to 2100-12-31 are disabled. The clock dialog is the app's own, with two lists, hours `00` to `23` and minutes `00` to `59`, and `OK` and `Cancel`. | INFO-4, SITE-4 | D8 8 |
-| 9 | `Open-source licences` opens a dialog with the list, not a page. | CFG-3, VIEW-1 | D8 9 |
-| 10 | Keyboard and assistive actions: the map is a focusable `Map` (`role="application"`) with `Zoom in` (`+`), `Zoom out` (`-`) and panning with the arrow keys; the time tape is a slider `Timeline` whose value text is the selected time, with `Earlier` (Left) and `Later` (Right). Each element names its keys in its accessible description. | LOOK-5, SITE-4 | D8 10 |
-| 11 | The overlay's cells lie on a lattice fixed to the world at the view's zoom; the hatching of unknown cells is 2 pt of Hatch in every 8 pt at 45°, the same on the map, in the legend and on the tape's strip. | OVL-3, LOOK-3 | D8 11 |
-| 12 | The two marks `′` and `″` of coordinates are drawn from Noto Sans, bundled as a face of the same family for these two characters only: Atkinson Hyperlegible Next has no glyph for them. Reported as a contradiction of the spec with the font. | LOOK-2, EARTH-5 | D8 13, D9 gap 1 |
-| 13 | The calculation workers: half the cores the browser reports, 1 to 3. | SITE-3 | D8 14 |
-| 14 | Texts the spec gives only by their meaning: the first-run hint is a card labelled `Getting started`; an overlay step that could not be computed shows `Sun and shade could not be computed.`; the legend is labelled `Legend`; a failed load of the licence notices shows `The licence notices could not be loaded.`; the panel is the region `Sun information`; the dialogs are titled `Select date` and `Select time`, the month buttons `Previous month` and `Next month`. | GEN-3, STATE-1 | D8 12 (each element's owner) |
-| 15 | The debug box's lines, in CFG-4's groups and order: `Horizon`, `Sun periods`, `Overlay`, `Whole day` (whole ms, tenths below 10 ms); `Overlay tiles` and `Horizon tiles` as `network <n>, storage <n>, memory <n>, unavailable <n>`, `Memory: <x.x> MiB in <n> elevation tiles` (only elevation tiles held in memory count); `Steps ready` (`<n> of <n>`), `Cell and step`, `Area and zoom`, `Reused cells` (%), `Kept days`; `Agreement`. While the box is cut to fewer lines, the lines without a value yet give way first; with room, CFG-4's order holds. | CFG-4, VIEW-11 | pkgs 20, 29, 33 |
-| 16 | The crosshair's altitude is fetched (its zoom-12 elevation tile) also while the details are collapsed. | INFO-1, NETW-3 | pkg 30 |
-| 17 | The state badge may show `Sun` or `Shade` before the headline's periods are ready: the app first traces the horizon in the sun's direction alone. Elevation tiles are requested in the order: altitude, the state in the sun's direction, the whole horizon, the overlay. | LIGHT-1, INFO-7 | pkg 34 |
-| 18 | On a day without daylight (polar night) the whole horizon is not computed; the strip and periods follow the sun, which is down all day. | SKY-4, LIGHT-2 | fix p36 |
-| 19 | The time tape hides an hour label that would be cut by the tape's edge; its tick stays. | LOOK-5, VIEW-11 | pkg 31 |
-| 20 | Panel at large text: the date, time and `Now` chips stay 48 pt targets whose padding does not grow with the text; the location button is 48 pt at 100 % text and 64 pt at 200 %; the headline flows after the badge and wraps under it; the panel's side margins are 12 pt at 100 % and 8 pt at 200 %. | LOOK-5, INFO-8, SITE-6 | pkg 31 |
-| 21 | The slowed notice shows while a request has been held back by a 10 s or 60 min window of NETW-4 for 2 s or longer; the concurrency limits and a server's pause do not show it. | STATE-2, NETW-4 | D9 gap 6 |
-| 22 | A server answering 429 or 503 with a `Retry-After` that the page can read is paused until the time it gives; a 429 without one pauses it for 5 s, a 503 without one does not pause it. A cross-origin `Retry-After` is readable only where the server exposes it, so on the web it is mostly absent. | NETW-9 | D9 gap 7 |
-| 23 | A failed map tile is Fog until its retry succeeds, also where a tile of a lower zoom is loaded: no stand-in is drawn. | NETW-6, VIEW-6 | D9 gap 4 |
-| 24 | Raw and decoded tiles are kept in memory while the page lives, each within a bound, the least recently used first out: raw elevation tiles up to 128 MiB, 256 map tiles beyond those the view needs, 128 decoded elevation tiles in each worker and 16 for the altitude. Across visits only the browser's HTTP cache keeps them. | NETW-5 | D9 gap 5 |
-| 25 | Location switched off on the device reaches the website as "position unavailable", with its notice. | POS-2, POS-3 | D9 gap 9 |
-| 26 | `robots.txt` lies in the site's folder; on a project page of GitHub Pages it is not at the host's root, so it applies only where the host serves it there. The page carries `noindex, nofollow` in any case. | SITE-1 | D7 |
-| 27 | The `Start at` choices are listed as `Last view`, `My location`, `Alps overview` (CFG-1's order; VIEW-9 lists another). | CFG-1 | findings (writers) |
-| 28 | A position that arrives while the location button waits makes the button ready but does not move the map. | POS-1 | findings (writers) |
-| 29 | `No places found` is not shown while a request runs, nor online below 3 characters. An empty answer replaces the saved matches shown. | FIND-3, FIND-4 | findings (writers) |
-| 30 | Below zoom 11 the previous overlay is removed at once. | OVL-2, OVL-6 | findings (writers) |
-| 31 | `Keep screen on` holds only while the map screen is shown and visible: not while a page that replaces it (Settings, Search, Custom resolution) is open. | CFG-2 | findings (writers) |
-| 32 | Each attribution line in About is one link. | CFG-3 | findings (writers) |
-| 33 | The map's focus ring is drawn above the map's layers. | SITE-4 | pkg 34 |
-| 34 | A search result's area is shown at the largest zoom, fractional, at which it fits the whole map view, without padding. A decimal coordinate typed with `°` is recognised. | FIND-7, FIND-6 | findings (checkers c6) |
-| 35 | A stored last view at a zoom the map does not have (such as 25) is invalid: the app starts at the Alps overview. A last known position of the device from before the launch shows no dot. | VIEW-9, POS-4 | findings (writers) |
-| 36 | The website writes no timing records of its own beyond the debug box: the timing records of the manual checks (BUDGET-2 to BUDGET-4, BUDGET-7) are the browser's own performance recording (Chromium's DevTools Performance panel, Safari's Web Inspector Timelines), which names the website's functions through the source maps of the build. How to run the checks: `web/README.md`, "The manual checks". | BUDGET-2, CFG-4 | review fix (R7) |
+| A1 | Dialogs, switches, sliders and the progress bar are Material 3's, coloured by LOOK-1's tokens; the app does not take the wallpaper's colours (no dynamic colour). A control that cannot be used has its text in Ink at 66 %. The system bars' icons are always dark. | LOOK-1, ANDROID-3 | A-D8 3, pkg 18 |
+| A2 | Back closes a dialog, else leaves a page for the one before it, else, on the map, ends the activity, so that the next start is a launch. One back leaves Search also while its keyboard is shown. Predictive back is on, with the platform's animation. | VIEW-2, ANDROID-3 | A-D8 4, pkgs 10, 18 |
+| A3 | Edge to edge: the map draws under the system bars and the cutout; the floating elements keep clear of them by the insets plus the margins of decision 2. | VIEW-10 | A-D8 5 |
+| A4 | A page comes in from the side it belongs to (deeper from the right) while the old one fades, in 200 ms; with reduced motion at once. | LOOK-4 | pkg 18 |
+| A5 | The notification permission (Android 13 and newer) is asked at a tap on `Download visible area`, at each such tap while it is not granted, never at the start; the download starts at once and does not wait for the answer. Android 10 to 12 ask nothing. | REG-5, ANDROID-2 | A-D8 6, pkgs 31, 40 |
+| A6 | Location is asked with both precisions in one request, so that the platform offers precise and approximate. Positions come from the fused provider at high accuracy every second on Android 12 and newer, else from GPS and the network; with approximate access from the network only. `Settings` in the refused and the approximate notice opens the app's page in the system settings, in the switched-off notice the location settings. | POS-2, POS-5, ANDROID-2 | A-D8 7, pkg 28 |
+| A7 | The download notification: title `Downloading offline map`, text the percentage, a progress bar, channel `Offline downloads` of low importance without sound, ongoing; a tap opens `Offline maps`. One notification for all regions in work, updated at most about 4 times a second. | REG-5, ANDROID-3 | A-D8 8, pkgs 30, 38 |
+| A8 | Text follows the font scale up to 200 %, with the non-linear scaling of Android 14 and newer; layouts are in dp, text in sp. The clock dialog's buttons wrap at 200 %. | LOOK-5, ANDROID-3 | A-D8 9, pkg 36 |
+| A9 | No splash of our own: the platform's start window shows the launcher icon on Fog; the first frame is the map screen in its loading state. | STATE-1 | A-D8 11 |
+| A10 | The launcher icon is a placeholder: a sun over a ridge, adaptive, in the palette's colours. | ANDROID-1 | A-D8 13 |
+| A11 | `Open-source licences` lists every library in the APK, from Licensee's report, with its licence text, and the fonts and the data sources. | SRC-2 | A-D8 14 |
+| A12 | The map takes one or two fingers: two fingers only zoom (no rotation, no tilt), a two-finger tap zooms out by one level. A tile still loading may show the nearest held tile of up to 4 lower zooms. The crosshair is 24 dp with Ink arms of 2 dp, a Paper edge and a gap of 3 dp at its centre. | VIEW-6 | pkg 21 |
+| A13 | `Overlay opacity` takes effect when its slider is let go; custom resolution values when the page is left (lost if the activity ends before). | CFG-1, OVL-5 | pkg 22 |
+| A14 | The attribution card counts its 5 s from its showing. | VIEW-12 | pkg 26 |
+| A15 | A request while offline fails at once without being sent. A failed map tile is asked again after 1, 2, 4 s and so on, doubling without a cap, and when the network returns, at least 1 s after its last request. | NETW-8 | pkg 17 |
+| A16 | Saved places match words split at any non-letter, with `ß` read as `ss` and `ø` as `o`. | FIND-5 | pkg 16 |
+| A17 | A region holds the area's map tiles and the elevation tiles at z14 with a margin of 1.5 km, z12 with 6 km, z11 with 25 km and z10 with 150 km, and z13 with 1.5 km (always, for TERR-2's fall-back); map tiles are fetched first, then elevation tiles, and regions in the order they were added. | REG-3, REG-4 | A-D9 gap 5, pkgs 16, 30 |
+| A18 | Stored tiles are files written whole with an index in SQLite; a file without a row or a row without a file is dropped at the start, and the index is rebuilt from the files if it cannot be opened. | KEEP-2, KEEP-4, REG-7 | A-D9 gap 6 |
+| A19 | A region's delete button is named `Delete region`; its dialog has no title, only `Delete the offline region <name>?`. | REG-6 | pkg 31 |
+| A20 | The selected step of the overlay is computed first on all compute threads, the day's other steps on the background threads; the agreement check compares 64 cells. | OVL-7, CFG-4 | pkg 27 |

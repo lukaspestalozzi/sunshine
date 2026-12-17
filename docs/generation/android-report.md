@@ -1,0 +1,429 @@
+# Generation report: the Android app (GEN-16)
+
+The Android app of Sunshine, version `0.1.0`, generated from spec draft 0.12 by the change
+`android-app`. Generation branch `claude/android-generation`, pull request
+[46](https://github.com/lukaspestalozzi/sunshine/pull/46), first stacked on the website's branch and
+retargeted to `main` after the website's pull request 45 was squash-merged (16 December, 08:37
+UTC). This run used the shared requirements, scenarios and checks that the website's run wrote,
+and changed none of them.
+
+Text in **[Lead: …]** marks what was not known when this report was written: the three final CI
+runs, the local check on a fresh clone, the last round of package 40 and the fresh review. The lead
+fills it in and removes the marks.
+
+**In short**
+
+- In the last CI run before this report (round 10, run 49989691712 on `6a71c72`) the emulator's
+  test report held 1196 of 1200 scenarios and 96 of 96 cases passed, the 25 timing scenarios
+  among them. Of the 4 left, 1 is a conflict between a scenario and the platform (QA-2, W in
+  section 4.1); the other 3 are steps that CI's emulator cannot perform: withdrawing a granted
+  permission ends the process (×2), and the emulator's compass is set only from the host.
+- The app built by CI, installed on the emulator, shows `Sunshine 10:09–14:51, 15:11–15:52` at
+  Interlaken on 21 December 2025 on the pinned tiles, the periods of `ref-60`, in every round.
+- Full pull-request CI takes about 25 min against DX-3's 20 min: you accepted this on
+  17 December 06:14 UTC. The fast job `Android: boundaries, style, unit tests` takes 5.4 min
+  against DX-3's 5 min, which nobody has accepted (section 9).
+- For you: decide W, run 30 manual checks and the 3 checks that CI cannot make, review the
+  trust-critical files, review and merge pull request 46 (section 8).
+
+## 1 State against GEN-15
+
+| Point of GEN-15 | What CI and the local runs showed (up to round 10) | CI, three runs on one commit |
+| --- | --- | --- |
+| Every scenario and case passes, apart from conflicts (QA-2) | Round 10: the report check says `COMPLETE, RED: 4 of 1296 tests failed (1200 scenarios, 96 cases)`. The JVM run: 959 of 960 (the same W; the JVM leaves out the `@emulator`, case and timing scenarios). The 4 left: W, a conflict of QA-2 (section 4.1); step 26 in two my-location scenarios and step 203 in one, which CI cannot perform (section 6). The self-test of the harness on the emulator: 586 of 601 as expected (section 7). | **[Lead: per run: scenarios passed of 1200, cases of 96, timing of 25, JVM of 960, self-test of 601; the failed ones by name.]** |
+| Strict validation, scenario check, rule check, report check, lock | Round 10: `Specs and spec tooling` (validation, scenario check, rule check), `Locked expectations` (the lock, QA-5) and `Trust-critical files and scenarios changed` passed; the report check found the report complete and red for the 4 above. Locally on this package's branch: strict validation, the trust list's check and the quick check pass (section 6). | **[Lead: the jobs' results; `BASE_REF=origin/main ./scripts/verify-local.sh` on a fresh clone of the final commit: steps passed of how many, with D7's note for the emulator.]** |
+| The tests are shown stable in CI's configuration | Rounds 6 to 10 (section 7): the same commit was never run twice; failures went down from 20 to 4, each one explained, and the timing verdicts were 25 of 25 in rounds 9 and 10. | **[Lead: three runs on one commit, with times; the same result by name each time, or what differed.]** |
+| The app shows the two sun periods of `ref-60` at Interlaken on 21 December 2025, on the pinned tiles | `sun-and-sunshine: The headline shows the two sun periods of Interlaken on 21 December` (`Sunshine 10:09–14:51, 15:11–15:52`, each time ±5 min) passed on the emulator in rounds 6 to 10 (3.7 to 5.5 s; round 10 in shard 8) and on the JVM; so did `time-and-sun-information: The headline gives Interlaken's two sun periods of 21 December`. On the emulator this is the APK that CI built, under the harness's application with the pinned tiles; no run started the app with its real platform on a device (section 6). | **[Lead: passed in each run.]** |
+| A fresh-context review, each finding fixed or reported | Task 8.2, after this package. | **[Lead: the review's findings and their state, section 6.]** |
+| CI has built the deliverable (an APK) | Every push: the job `Android: APKs` uploads `sunshine-android-0.1.0.apk`. In round 10 it is artifact 17087095746, 10 645 694 bytes as GitHub stores it (zipped), digest `sha256:bfa9884f…f29143`. Every emulator job downloads it, copies it to `app-release.apk`, and `emulator-run.mjs` installs it with `adb install -r -t`, which fails the job without `Success`; then each scenario starts it. On the default profile shard 1's first scenario, `data-sources: The attribution card shows exactly the two attribution lines`, started it and passed (9.5 s). The identity is checked on the installed app: `platform-android: The installed app has the application id and the name of the spec` (shard 3), `… declares Android 10 as its lowest version` (9), `… requests only the permissions of the spec` (10), `The version has the form 0.generation.0` (13), all passed. Built here from the same code: 29 325 916 bytes, `apk.mjs`'s checks pass. | **[Lead: the artifact of the final runs.]** |
+| The documents match the implementation | This package wrote Android's parts and decision column into `docs/implementation-overview.md`, its manual checks and targeted runs into `android/README.md`, and Android's state into `CLAUDE.md`, `docs/README.md` and `docs/roadmap.md`; `node tools/checks/trust.mjs --check` passes. | **[Lead: the reviewer's findings on documents.]** |
+| The pull request is open, ready for review, CI green apart from conflicts | Pull request 46 is open as a draft. CI is red on the 4 scenarios of the first row, on the job that checks the JVM's parts (W) and on the self-test's union check (section 7). | **[Lead: the final state; marked ready for review.]** |
+| The generation report is written | This file. | — |
+
+## 2 Time and usage
+
+Times are UTC, from the merge commits of git (`merge: android package NN`); a helper's start is
+not recorded, so a step runs from the merge before it to its own last merge. The Android run began
+after the website's report (15 December, about 23:10); its architect had worked on 15 December.
+
+| Step | When | Wall clock | Helpers | Usage recorded (tokens, tool uses, minutes) |
+| --- | --- | --- | --- | --- |
+| Design: D1 to D10, six spikes, 41 package briefs (architect a00, Fable) | 15 Dec, merged 16 Dec 00:12 | start not recorded | 1 | not recorded |
+| Wave 1: toolchain and seam (01); draft pull request 46 | 00:12–01:18 | 1 h 6 min | 1 | not recorded |
+| Wave 2: scenario harness, case runner, skeleton (02 to 04) | 01:18–02:39 | 1 h 21 min | 3 | not recorded |
+| Wave 3: step definitions, calculations, network, look, emulator run (05 to 18, 33), in four batches; emulator round 1 | 02:39–08:19 | 5 h 40 min | 15 | not recorded |
+| Wave 4: cells, engine, map, settings (19 to 22); the website's squash merge merged in; e1, time panel, search, map chrome (23 to 25); emulator rounds 2 and 3 | 08:19–12:00 | 3 h 41 min | 8 | not recorded |
+| Wave 5: emulator device parts (32), sunshine at the crosshair, overlay, location (26 to 28), debug box, download, Offline maps (29 to 31) | 12:00–16:24 | 4 h 24 min | 7 | not recorded |
+| Wave 6: closers by cause (e2, 34 to 39) and the CI speed-up (ci1); CI rounds 4 and 5 | 16:24–23:23 | 6 h 59 min | 8 | not recorded |
+| Wave 7: package 40 on the emulator, rounds 1 to 4; CI rounds 6 to 9 | 23:23–17 Dec 06:06 | 6 h 43 min | 4 | 1.32 M, 1156, 271 min (rounds 1 to 4: 214 k/352/106, 382 k/249/58, 372 k/269/48, 353 k/286/59) |
+| Wave 8: release (41, this package) beside package 40 round 5; CI round 10 | from 06:10 | **[Lead]** | 2 | **[Lead]** |
+| Fresh review (8.2), its fixes, CI three times | **[Lead]** | **[Lead]** | **[Lead]** | **[Lead]** |
+
+To round 10's commit (`6a71c72`, 06:10 on 17 December) the run took about 31 hours of wall clock
+with no pause for a usage limit. Recorded: 1.32 M tokens and 1156 tool uses of package 40's four
+rounds. Not recorded: the orchestrator's own usage, the helpers of the design and of waves 1 to 6
+(about 40 runs; the orchestrator's context of them was summarised), CI minutes. CI used 349 to
+373 runner-minutes per full pull-request run in rounds 6 to 10, of which Android's jobs took 302
+to 324. The session's worker process restarted at least twice during wave 7 (after package 40's
+first delivery and while CI round 9 ran); the work resumed each time from the worktrees, the
+progress record and CI's runs, and nothing was lost. Earlier restarts are in
+`docs/generation/progress.md`; their number is not known.
+
+## 3 The questions of phase 1, and your decisions during the run
+
+Phase 1 covered both platforms; the questions were asked on 14 December about 21:10 and answered
+by Q at 21:17 ("all answers a)"), go at 21:18. The website's report lists them in full.
+
+| # | Question | Answer, as it applies to Android |
+| --- | --- | --- |
+| 1 | How to run web and Android | Two runs one after the other in one thread, web first; Android's helpers never read `web/`. |
+| 2 | Pull requests | Android on `claude/android-generation` (pull request 46), stacked on the website's branch; retargeted to `main` after the website's merge. |
+| 3 | Budget | No cap; at a usage limit stop at a consistent state and resume from the progress record. |
+| 4 | Models for helpers | Changed by Q on 15 December 06:42: Opus 5.5 for helpers, Fable only for focused design work (Android's architect and the final fresh review). |
+| 5 | Attribution | No attribution lines in commits; see section 9 for the pull request's footer. |
+| 6 | Versions | Android `0.1.0`. |
+| 7 | A further spec probe | None. |
+
+During the run: on 16 December 22:04 you asked why CI takes so long and let the run decide
+whether to speed it up now; package ci1 did, beside wave 6 (35.7 → 25.0 min, section 9). On 17
+December 06:14 you chose "Accept about 25 min" on the card "How should Android CI close the gap
+from 25 to 20 minutes?".
+
+## 4 Contradictions, everyday gaps and conflicts
+
+Defects of the harness or of the run's own files are no gaps of the spec; they are in sections 6
+and 7. The website's report lists the contradictions and gaps that hold for every platform
+(its 4.1 to 4.3); Android takes the same readings, through the decisions of
+`docs/implementation-overview.md`. Below are those that are Android's own or that Android meets
+differently.
+
+### 4.1 The conflict of QA-2
+
+| # | Rules and scenario | Who meets it | What happens | Tests |
+| --- | --- | --- | --- | --- |
+| W | POS-2 with STEPS step 27 (`the device reports the position …`) and the scenario `my-location: A tap on the ready button with approximate access centres the map and shows the approximate notice` (`openspec/specs/my-location/spec.md`, line 322) | Every user who allows approximate access only. | With approximate access Android gives the app a coarse position, not the one the device reported: the scenario reports Grindelwald with an accuracy of 2 km and expects the map centre at Grindelwald within ±0.0001°; the emulator gave the app 46.630631° N, 8.054223° E in round 10, 0.0064° and 0.0128° away (the latitude lies on the platform's grid of 2000/111 000°). No app can centre there. The spec does not say that approximate positions are exact; the scenario assumes it. | Red on the emulator in rounds 6 to 10; red on the JVM since package 40's first round, whose model now coarsens approximate positions as the platform does (`JvmPositions`). Stays red (QA-2). Proposed: a tolerance of the platform's coarsening in this scenario (about 2 km), or a sentence in STEPS 4.8 on approximate access. |
+
+### 4.2 Gaps a user meets in normal use
+
+| # | Rules | Who meets it | Reading taken | Tests that pin it |
+| --- | --- | --- | --- | --- |
+| G1 | POS-2 "a withdrawn access, found … on return to the app", ANDROID-3 | Whoever withdraws location access in the system settings while Sunshine is in the background: Android ends the app's process, so the return is a new start, restored from the saved state. | At every start and return the app asks the platform for its access; without it there is no dot and no notice. | `my-location: An access withdrawn while the app was in the background removes the dot without a notice` and `… found at a tap …`: pass on the JVM's model, fail on the emulator, where the end of the process ends the instrumentation (design D9 gap 1). |
+| G2 | POS-2 "It offers precise and approximate access", ANDROID-1 (Android 10) | Users of Android 10 and 11, whose permission dialog has no choice of precision. | The app asks for both precisions in one request on every version (decision A6); the platform shows what it can. | `platform-android: On Android 10 the request for location names precise and approximate access` (reads the app's request, rounds file group V). |
+| G3 | VIEW-2 against FIND-1 and ANDROID-3 | Everyone who leaves Search with the keyboard shown: Android's habit is a first back that hides the keyboard. | One back leaves Search (decision A2). | `screens-and-navigation: The platform's back leaves Settings and Search as their back arrows do` |
+| G4 | REG-5, ANDROID-2 | Users of Android 13 and newer at their first download. | The permission to notify is asked at each tap on `Download visible area` while it is not granted, and the download does not wait (decision A5). | `platform-android: On Android 13 the permission to notify is asked only when a download starts`; `offline-regions: Without the permission to notify the region downloads anyway` |
+| G5 | REG-4 against TERR-4 | Whoever downloads a region and then goes offline at its edge. | The elevation tiles of design D9 gap 5 (decision A17); REG-3's ±2 % estimate is checked for map tiles, and for elevation tiles it rests on this list. | `offline-regions: The line gives the size, the tile counts and the minutes of a small area` and its sibling |
+| G6 | ANDROID-3 "resumes after … the device restarts", REG-5 | Whoever restarts the phone during a download. | WorkManager resumes the work after a boot (`RECEIVE_BOOT_COMPLETED` is in the manifest); the scenarios drive the restart inside the process (D9 gap 1). | `platform-android` scenarios with steps 60 and 219 pass on the emulator by this model; a real restart is shown by nothing (section 6). |
+| G7 | LOOK-1 with LOOK-5 | Whoever deletes a region. | The destructive button's text is the red `Here` (#D42A20). | `offline-regions` delete scenarios (REG-6) |
+
+### 4.3 Gaps of `openspec/STEPS.md` that shaped Android's tests
+
+- **Step 27 under approximate access** (W): STEPS does not say what the app receives.
+- **Step 26 on the emulator:** withdrawing a permission that the app holds ends its process, and
+  with it any instrumentation; STEPS 4.8 does not list step 26 among the steps the emulator cannot
+  perform. Its two scenarios fail on the emulator by design D9 gap 1.
+- **Step 203 on the emulator:** the emulator's compass is set only from its console on the host
+  (`adb emu sensor set`), which an instrumentation cannot reach (`EmuPositions`). The scenario
+  `my-location: A reported heading shows no direction at the dot` fails on the emulator and passes
+  on the JVM.
+- **Step 209** (an update with a higher version code) cannot be installed under the running
+  instrumentation; its self-test keeps a documented fall-back (D9 gap 1).
+- **Step 124** measures visible bounds; on pages taller than the window the run measures in the
+  page's content (the reading of checker c8, package 37).
+- **4.1's default window** is 400 × 850 dp; on the emulator profile `default` it is 800 × 1700 px
+  at 320 dpi, and `@window-…` scenarios get their size by `wm size`, with the default profile's
+  insets (D9 gap 9).
+
+### 4.4 Readings of the design and of the packages
+
+Design D9 (each also in the design): gap 1, process end and restart in the process; gap 2,
+connectivity simulated at the seam on the emulator; gap 3, the emulator's CI through the draft pull
+request; gap 4, Maven Central's `429` (Google's mirror first); gap 5, a region's elevation tiles;
+gap 6, the tile store's layout; gap 7, lock files pin versions, not checksums; gap 8, GEN-9 cannot
+run the emulator locally; gap 9, window sizes by `wm size`; gap 10, steps no Android scenario
+uses still get definitions and self-tests.
+
+Readings of the packages (`/home/user/deliveries/android-notes.md` held them during the run; the
+code is the truth):
+
+- Cases (03): `points` only for the kinds elevation, height-bound and wgs84-to-lv95; an overlay
+  check that finds no cell fails the case; offsets written `UTC+01` or `UTC+1:00` are read.
+- Back on the map finishes the activity: ANDROID-3 wins over design D8 4's "task to the
+  background" (10). On Android 37 the platform itself finishes the root activity on back; the JVM's
+  model follows it (40, round 3).
+- Map readings (13): a floating element's shadow, 8 pt beyond its box, is not map; the sun line
+  is left out as its segment ±5 pt; a launch is an activity created without saved state; a cold
+  run's tiles are elevation requests plus stored tiles read.
+- Network (17): a request while offline fails at once without being sent; a 429 is passed back,
+  not sent again; a 304 counts as a tile from storage in the debug box.
+- A stored view beyond the latitude limit is clamped (EARTH-2), as on the website (21).
+- The emulator's own (32, 40): step 213 refuses the foreground job by `appops`; step 259 fails
+  when no file holds the data; step 212 asks `pm path` as the shell; step 244 checks the ongoing
+  flag; split screen through the shell's `WMShell splitscreen`; the timing scenarios wait up to
+  15 s for an idle device before they measure, and never fail on that wait.
+
+### 4.5 Scenario corrections, added cases and missing steps
+
+- **No conflict of QA-2 but W.**
+- **Nothing under `openspec/specs/`, `openspec/STEPS.md` or `spec/` changed** during the Android
+  run (`git diff` from `a2e9d09`, the commit before the Android change, is empty there). The
+  self-test's own scenarios under `android/harness/src/main/assets/selftest/` were corrected where
+  they asked the harness for something the platform does not do; each correction is in
+  `docs/generation/android-emulator-rounds.md`.
+- **No case added** in `spec/extra-cases/`; **no step added** to STEPS.md: the design found none
+  missing, and no package reported one. 232 Android steps have definitions, every one run on the
+  emulator by the self-test (`--complete`).
+
+## 5 Decisions a user could notice
+
+All are in `docs/implementation-overview.md`, "Decisions a user could notice": the website's 36
+with a column that says how Android follows each one, and Android's own A1 to A20. The most visible
+on Android:
+
+- Material 3's date picker and 24-hour time picker (decision 8), dialogs, switches and sliders
+  (A1); no colours from the wallpaper.
+- Back: one back leaves any page or dialog; on the map it ends the activity, so the next start is a
+  launch (A2). Edge to edge (A3). No splash of the app's own (A9); a placeholder icon (A10).
+- The notification permission is asked at the download, never at the start (A5); the download
+  notification (A7).
+- Location: both precisions in one request; the switched-off notice opens the location settings
+  (decision 25, A6).
+- Tiles are stored on the device, so a later launch uses them (decision 24); a tile still loading
+  may show a lower zoom's tile enlarged (decision 23, A12).
+
+**Binding decisions of earlier generations that Android does not follow** (GEN-3; design D8 says
+the website's decisions bind Android where the platform does not differ). Each is a difference of
+the platform, recorded in the column: 1 (the version, ANDROID-1), 8 (Material's pickers,
+ANDROID-3), 10 (no keys of its own; the map's actions instead), 13 (the compute threads), 20 (the
+panel at large text in dp), 21 (no slowed notice: STATE-2 gives it to the website), 24 (the memory
+bounds and the tiles on the device: NETW-5 and KEEP for apps), 25 (the switched-off notice: the app
+sees the switch), 33 (no focus ring: no keyboard focus) and 36 (the platform's tracing tools).
+
+## 6 Checks not run, builds not made, tests thought wrong
+
+**Checks the run could not make**
+
+- **The emulator, here.** This machine has no KVM, so every emulator scenario, the self-test on the
+  emulator, the device profiles and the timing tests run in CI only (design D9 gap 8). Locally the
+  JVM run, the cases, the unit tests, the builds, Lint and Licensee run; `verify-local.sh` says so
+  in a note.
+- **Steps CI cannot perform:** step 26 (withdrawing a granted permission ends the process and the
+  instrumentation: 2 scenarios), step 203 (the emulator's compass: 1 scenario, and in the self-test
+  203 ×2 and 235), step 209 (an update with a higher version code), and a real process end and
+  device restart, which steps 54, 58 to 61, 219 and 254 model inside the process (D9 gap 1). Each
+  is a check for you on a device (section 8).
+- **What no test shows:** the delivered app starting with its real platform on a device (every
+  emulator scenario runs the APK under the harness's application; the real platform's start is
+  shown only on the JVM, by `AppStartTest`); real positions from GPS and the fused provider; a real
+  compass; a real restart after which the platform resumes the download; installing from a store,
+  signing and updating over an earlier install; the live servers (QA-6 keeps them out of tests);
+  Android 11 and 14 to 36 (the profiles are 10, 12, 13 and 37); devices of other sizes than the
+  default profile's (D9 gap 9); the 6 hours a day that Android gives a data-sync foreground job
+  (risk R11).
+- **The manual checks:** 30 of the 50 in `docs/manual-checks.md` name Android: the reference
+  phone, the device budgets of BUDGET-2 to BUDGET-6, the native and Material controls, motion, the
+  debug switches and the tape's fling. How to run each: `android/README.md`, "The manual checks".
+  Three cannot be run as written, because the app writes no timing records of its own (decision
+  36: no trace sections, a build that is not profileable) and has no way to fill saved places:
+  the sun position within 5 ms (shorter than a frame; CI's timing job checks it on the emulator),
+  a tape step's colour within 100 ms of its state (when the state is known is inside the app), and
+  the matching of 20 000 saved places within 50 ms (a unit test measures it). Three more are read
+  as upper bounds, from an input to the frame that shows the result. A later change could add
+  trace sections for these quantities.
+- **Builds CI could not make:** none for Android.
+
+**The models of the JVM run** (STEPS 4.8; each documented beside its code in
+`android/app/src/test/kotlin/sunshine/jvm/device/` and `android/harness/`): the location permission
+dialog of Android 37 with its choices and a remembered refusal; the location switch and the
+platform's positions, coarsened under approximate access as the platform does; validated internet
+through Robolectric's `ConnectivityManager`; the system bars with gesture navigation (status 24 dp,
+navigation 48 dp), rotation and window changes as configuration changes; the end of the process
+(the graph dropped, the saved state parcelled or dropped), the recent apps and a force stop; the
+job scheduler's constraints through WorkManager's test driver (its delays and back-off are not
+modelled); the clearing of the cache; the settings and the browser that the app opens (recorded in
+order); the screen turning off; the on-screen keyboard; the touch slop of 8 dp; back on the root
+activity finishing it as Android 37 does; the screenshot composed from each window's own drawing
+with its position and dimming (spike S6); the cores of the host machine, where the emulator has 2.
+The emulator's run is the report; a model counts only as far as it is right (risk R3).
+
+**The fresh review's findings and their state** (task 8.2)
+
+**[Lead: the table of the review's findings, each fixed (commit) or reported.]**
+
+**Tests the run thinks weak or wrong** (none is wrong against the spec; all stay as written)
+
+- `android/app/src/test/kotlin/sunshine/jvm/AppStartTest.kt` starts the delivered app with its real
+  platform under Robolectric. Once (package 29's run) its corner pixel held a map tile's colour
+  instead of Fog, which suggests that a real tile request was answered; it was not seen again and
+  not diagnosed. If a unit test can reach a live server, that breaks QA-6: the review should check
+  whether Robolectric's network lets the real HTTP engine send.
+- W's scenario (section 4.1) expects an exactness that Android does not give.
+- The self-test's documented fall-backs (step 27 without an accuracy, 203, 209) prove less on the
+  emulator than on the JVM; they are listed with the self-test's results in section 7.
+
+## 7 Stability, timing, failures that came and went
+
+**How stability was shown**
+
+| Round | Run | Commit | Wall clock | Emulator (of 1200) | Cases | Timing (of 25) | Self-test on the emulator (of 601) | JVM (of 960) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 4 | 49846856347 | `d994fab` | 35.7 min | 1089 | 96 | – | 522 | 944 of 959 |
+| 5 | 49899392274 | `986c060` | 35.1 min | not totalled (read by capability by packages 35, 36, 39) | 96 | – | – | – |
+| 6 | 49932250183 | `2e68903` | 25.0 min | 1180 | 96 | 24 | 574 | 960 |
+| 7 | 49954235170 | `b9b862e` | 24.9 min | 1184 | 96 | 23 | 580 | 959 |
+| 8 | 49966941110 | `71ee871` | 24.0 min | 1192 | 96 | 23 | 579 | 959 |
+| 9 | 49977385866 | `3c97b18` | 26.5 min | 1192 | 96 | 25 | 583 | 959 |
+| 10 | 49989691712 | `6a71c72` | 24.4 min | 1196 | 96 | 25 | 586 | 959 |
+| 11 | **[Lead]** | **[Lead]** | **[Lead]** | **[Lead]** | **[Lead]** | **[Lead]** | **[Lead]** | **[Lead]** |
+| Final 1 | **[Lead]** | **[Lead]** | **[Lead]** | **[Lead]** | **[Lead]** | **[Lead]** | **[Lead]** | **[Lead]** |
+| Final 2 | **[Lead]** | same | **[Lead]** | **[Lead]** | **[Lead]** | **[Lead]** | **[Lead]** | **[Lead]** |
+| Final 3 | **[Lead]** | same | **[Lead]** | **[Lead]** | **[Lead]** | **[Lead]** | **[Lead]** | **[Lead]** |
+
+Rounds 1 to 3 (the gates of waves 3 to 5: round 1 on `99ea703`, run 49773534262 on `c32f496`, run
+49793275325 on `8cd533e`) ran before the app was whole and built the emulator run itself. Round 10
+ran with the shards' weights of rounds 4 to 8; this package measured them again from rounds 4 to
+10 (`b7d8e9d`): rounds 9 and 10's own durations spread the 13 emulator shards 9.6 to 14.1 min and
+10.6 to 14.4 min. At a runner's speed of 1 the spread was 1.06 and 1.05; most of it is the
+runners' speed (0.82 to 1.18), which no weights fix. The new weights spread rounds 9 and 10's
+times 11.4 to 12.6 and 11.9 to 12.9 min a shard, the JVM's two shards 12.2 and 10.0 min (by
+round 10's times; 14.4 and 7.8 before), the self-test's four parts 11.1 to 12.0 min.
+
+**[Lead: `BASE_REF=origin/main ./scripts/verify-local.sh` on a fresh clone: date, commit, steps
+passed, duration.]**
+
+**How the timing tests give the same verdict every run.** The 25 timing scenarios run in their own
+serial job, `Android: timing on the emulator (BUDGET-2)`, on its own emulator of the default
+profile, with the APK that CI built. A measurement is the median of 5 after 2 that do not count;
+only budgets of 20 ms or less, ratios and tile counts are checked (BUDGET-2), the rest are manual
+checks. Since round 8 each timing scenario first waits up to 15 s for the platform's broadcasts to
+be idle and for the CPU to be at most a quarter busy over one second; the wait never fails a
+scenario (rounds file, group N). Verdicts: 24, 23, 23, 25, 25 of 25 in rounds 6 to 10. The
+failures were real and fixed: the horizon with its far tiles unavailable took 1.57 times the
+complete one (round 6, limit 1.1: failed tiles are answered from memory and rays cross runs
+without data, group Y); the whole day over flat terrain reached the real limit of 300 s on the
+emulator's single compute thread (rounds 7 and 8: the second upwind cut from the tiles' highest
+height, group AD; 183.8 s in round 10); the sun events took 5 ms (round 7: events by transits and
+root finding, group AC); the night overlay at zoom 11 measured 28.3 ms while the device was still
+busy after the install (round 8: the wait above, group N).
+
+**Failures that came and went** (emulator; letters are the groups of
+`docs/generation/android-emulator-rounds.md`, where each cause and fix is written up)
+
+| Group | Cause | Rounds failed | Fixed for round |
+| --- | --- | --- | --- |
+| P, P2, P3 | The emulator's positions stamped with real elapsed time, so the platform's 1-second interval dropped some; then a stamp ahead of the device's clock | 6; 7 (P3) | 7; 8 |
+| Q | Google Play's location warning over the app | 6 | 7 |
+| R, R2 | Stale dialog elements; Android 37's upgrade dialog | 6 | 7 |
+| S | The tree read a paused activity behind the permission dialog; later a start read the splash window | 6; 9 | 7; 10 |
+| T, T2, T3, P | Split screen: entering it, the divider, a second share, then the chips' row in a low panel (an app fix) | 6 to 9 | 10 |
+| U | Free windows by the launcher's intent | 6 | 7 |
+| V | Step 256 on Android 10 and 11 | 6 | 7 |
+| Y, AC, AD, N | Timing, as above | 6 to 8 | 7 to 9 |
+| Z | Step 239's shot after every frame did not exist on the emulator | 6 to 9 | 10 |
+| AA | A key to a text field while Gboard held stale text | 7 | 8 |
+| AB | The storage pause did not follow every change of the low-storage state | 7 | 8 |
+| R (round 9) | A rotation not taken back after a window change | 9 | 10 |
+| W | Section 4.1 | 6 to 10 | stays (QA-2) |
+| X | Steps 26 and 203 (section 6) | 6 to 10 | stays (CI cannot perform them) |
+
+Before round 6, wave 6's closers worked from round 4's 111 emulator failures, assigned by cause
+(`docs/generation/android-failures-wave-5.md`), among them out-of-memory errors that the horizons'
+tiles caused (package 34). On the JVM, round 4's 15 failures were fixed by the closers; since
+round 6 the JVM has failed only on W.
+
+**The self-test on the emulator** (the harness's own scenarios against its stub, judged by their
+`@fails-at` tags): 27, 21, 22, 18 and 15 scenarios not as expected in rounds 6 to 10. Round 10's
+15: step 81 closing an open dialog; step 45 in the background (the display stayed portrait); step
+209 (D9 gap 1's fall-back); step 101 "covered by a later element"; step 113 (only the location
+settings recorded); step 119 "reads that the keyboard is shown" (passed in round 9: it came and
+went); step 27 without an accuracy (fall-back); step 29 "allows access once" and "fails on a choice
+the dialog does not offer"; 203 ×2 and 235 (the compass); step 256 when the app asks for
+approximate access only; step 245 (the foreground job's notification not yet listed); step 213 (a
+refused foreground job's notification still listed). Package 40's fifth round works on these.
+**[Lead: what round 5 fixed, and the self-test's result in rounds 11 and the final runs.]**
+
+## 8 What you must still do
+
+1. **Decide W** (section 4.1): a tolerance for approximate positions in the scenario or in STEPS,
+   or another rule. Until then the scenario stays red on Android.
+2. **Run the 3 checks CI cannot make** on a phone, as `android/README.md`, "The manual checks",
+   says: withdraw location access while Sunshine is in the background, and while it is in front
+   before a tap (step 26's two scenarios); turn the phone with the dot shown (step 203's scenario);
+   and restart the phone during a download (D9 gap 1).
+3. **Run the 30 manual checks** of Android in `docs/manual-checks.md` on the reference phone, as
+   `android/README.md` says; three of them cannot be run as written (section 6).
+4. **Review the trust-critical files** (QA-8): `docs/trust-critical-files.md`; Android's are
+   345 of the 708 files that `node tools/checks/trust.mjs --list` lists. CI's job
+   `Trust-critical files and scenarios changed` lists those the pull request changes.
+5. **The fast job over 5 min** (section 9): accept it, or have the next change split the unit
+   tests.
+6. **Review and merge** pull request 46 once CI is green apart from W and the 3 checks above;
+   remove the tool's footer from its body at the merge if GEN-5 should hold (section 9).
+7. **Before a public release** (ANDROID-1): signing, the icon, the channel and version 1.0.0.
+
+## 9 Where section 7 was not fully met
+
+- **DX-3, full pull-request CI ≤ 20 min (SHOULD):** 24.0, 26.5 and 24.4 min in rounds 8 to 10
+  (median 24.4). You accepted about 25 min on 17 December 06:14 UTC. Measured cause: a run needs
+  349 to 373 runner-minutes (Android 302 to 324: 13 emulator shards of 13 to 17 min, 4 self-test
+  parts of 13.5 to 15.7 min, the timing job, the other profiles, two JVM shards), and the Free
+  plan runs 20 jobs at once: the emulator jobs wait for the 4-minute APK job, then for runners (in
+round 10 the 13 shards started between 06:14 and 06:18 and ended between 06:29 and 06:34).
+  ci1 cut it from 35.7 to 25.0 min (APKs and Lint in two jobs, 13 shards and 4 self-test parts,
+  the timing job right after the APKs, measured weights). Options not taken: the emulator's
+  self-test only when the harness changes (about 3 min less); several scenarios in one
+  instrumentation (3 to 5 min less, a risk to isolation); a paid plan with 40 jobs at once (about
+  17 min).
+- **DX-3, the fast CI jobs ≤ 5 min (MUST):** `Android: boundaries, style, unit tests` took 5.3,
+  5.4 and 5.8 min in rounds 8 to 10 (median 5.4; 5.3 to 6.8 since round 6). In round 5 its unit
+  tests took 3.9 min and fetching the pinned dependencies 1.3 min. Not accepted by anyone; DX-3
+  asks for an effort. Options: split the unit tests into two jobs (`core` with the scripts; the
+  Robolectric modules), or cache the dependency fetch better. The other fast jobs are within 5 min:
+  the specs 1 min, the APKs 3.9, Lint 4.1, the cases 4.1 (medians of rounds 8 to 10).
+- **DX-3 locally:** the quick check took 56.1 and 56.6 s, and 75.7 s as the first run in a new
+  worktree (median 56.6 s, ≤ 1 min); one scenario 10.5 s with Gradle's daemon running and 20.7 s
+  without (medians of 3; ≤ 30 s); a build of both APKs with their checks after a change to one file
+  of `applib` 13.9 and 2.2 s (≤ 1 min); `run.mjs unit` 136.6 s. Measured on this 4-core machine
+  while another helper worked. The clean build on CI, the job `Android: APKs`, took 3.1 to 4.0 min
+  (≤ 10 min).
+- **Design D10's own aims:** an emulator shard took 13.0 to 17.0 min with its boot and install in
+  round 10 (aim 15); the JVM's two shards 10.8 and 19.6 min, the first with the JVM's self-test (aim
+  about 10). The new weights balance the JVM's shards better (12.2 and 10.0 min of scenarios).
+- **GEN-9:** the local check cannot run the emulator (D9 gap 8); it passes with a note.
+- **GEN-5:** the Android run's commits (331 up to round 10's commit) carry no attribution. The pull request's body
+  carries the line `_Generated by [Claude Code](https://claude.ai/code)_` that the pull-request tool
+  appends on every edit (the website's report, section 9). The website's squash merge on `main`
+  (`d7cdefd`), made by GitHub at your merge, holds that line and a `Co-authored-by` line taken from
+  the pull request; the Android branch merged `main` and so contains that commit.
+- **GEN-15, CI green:** tasks 7.1 (W and the 3 checks above stay red) and 8.2 (the review) are open
+  in `openspec/changes/android-app/tasks.md`. **[Lead: their state at the end.]**
+
+## 10 Suggestions for the spec and the first prompt (GEN-20)
+
+1. **Approximate positions** (W): say in POS-2 or STEPS 4.8 that an app receives approximate
+   positions as the platform coarsens them, and give the scenarios a tolerance of the platform's
+   grid, or test only the notice.
+2. **What the emulator cannot do:** add steps 26, 203 and 209 to STEPS 4.8's list of steps that
+   need care, and say for each whether the JVM's model counts or the step is a manual check. GEN-15
+   then knows these failures in advance.
+3. **DX-3 for an emulator suite:** the emulator's scenarios and self-test, each in its own
+   instrumentation, take about 210 emulator-minutes by the measured weights, plus a boot and an
+   install per job; with 20 concurrent jobs a pull request cannot be done in 20 min. Name the
+   runner plan in GEN-19, or allow several scenarios per instrumentation with a stated isolation, or
+   let the emulator run on `main` and before the merge only.
+4. **The fast jobs' 5 min** with Robolectric: name whether the JVM's unit tests of the UI count as
+   fast jobs, or let them run in parallel jobs.
+5. **Android 10 and 11** have no choice of precision in the permission dialog: say what POS-2's
+   "offers precise and approximate access" means there (G2).
+6. **Stability on the emulator:** GEN-15's "shown stable" needed many rounds on different commits;
+   name the number of runs on one commit (as the website's report proposed) and whether a rerun of
+   only the failed scenarios counts.
+7. **Phase 1 for Android:** ask whether a paid runner plan or a self-hosted runner with KVM is
+   available, and whether the emulator may run on a machine of the product owner's; both change
+   how fast the emulator rounds go (wave 7's four rounds took 6 h 43 min, each bound to a CI run
+   of about 25 min).
+8. **The first prompt:** tell helpers to commit drafts as they go and to write long results to
+   files (the worker restarted at least twice in wave 7; nothing was lost because every round's
+   artifacts were on disk).
+9. **BUDGET-2's timing records:** say what an app must record for the device checks whose
+   quantity the debug box does not give (on Android, trace sections in the delivered build), and
+   how a manual check fills 20 000 saved places on a phone.
