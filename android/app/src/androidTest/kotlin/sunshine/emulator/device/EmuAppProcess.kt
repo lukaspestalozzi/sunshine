@@ -34,7 +34,8 @@ import sunshine.harness.stub.hostStubScreen
  *   activity is created with the state that the platform kept ([EmuGhosts.icicle]); after the app
  *   finished its activity itself (Back on the map, ANDROID-3) the start is a launch.
  * - The background (step 55) is the home key; the activity is paused, stopped and its state saved
- *   by the platform. The return (step 56) is the launcher's start again.
+ *   by the platform. The return (step 56) is the launcher's start again, also where the platform
+ *   destroyed the stopped activity meanwhile ([toForeground]).
  * - The platform's end of the process (steps 58, 59, 61): nothing reaches the app; the platform
  *   keeps the state saved at the activity's last stop, and none of an activity in front. It may
  *   come from the main thread (step 61 posts it there from the writing thread), so it waits for
@@ -170,9 +171,15 @@ class EmuAppProcess(private val device: EmuDevice) : Device.AppProcess {
         }
     }
 
+    /**
+     * The launcher's start, also where the platform destroyed the stopped activity while the process
+     * lives (review 5: 2 s after the home key, with no back and no end of the process; most likely
+     * Android's release of the stopped activities of a process whose heap is over three quarters
+     * full): the start creates it again from the state that the platform kept, as the launcher does.
+     */
     override fun toForeground() {
         settle()
-        if (current == null || visible) return
+        if (visible) return
         start("the app's return to the front")
     }
 
