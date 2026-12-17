@@ -298,6 +298,7 @@ class Controls(private val run: ScenarioRun) {
     fun back() {
         if (!run.device.process.inFront) throw StepFailed("the app is not in the foreground, so the user cannot go back in it")
         if (onEmulator) {
+            awaitTopFocus()
             val leaving = platformTakesBack()
             run.appCode {
                 InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
@@ -317,6 +318,23 @@ class Controls(private val run: ScenarioRun) {
             }
         }
         run.waitIdle()
+    }
+
+    /**
+     * On the emulator: waits until the app's top window has the window focus and the keyboard's
+     * motion has ended, for at most [FOCUS_MS], without failing after it (the step that reads the
+     * screen then says what differs). The platform sends the back key to the window that has the
+     * input focus: in round 10 (self-test, step 81 closes an open dialog) the key went out 25 ms
+     * after the dialog opened, while the input dispatcher had no focused window yet, and reached
+     * the activity's window, whose keyboard took it; the dialog stayed open.
+     */
+    private fun awaitTopFocus() {
+        val until = System.nanoTime() + FOCUS_MS * 1_000_000
+        while (System.nanoTime() - until < 0) {
+            val decor = topDecor()
+            if (decor != null && onMain { decor.hasWindowFocus() } && run.appCode { run.device.platformMotion() } == null) return
+            Thread.sleep(FOCUS_POLL_MS)
+        }
     }
 
     /**
@@ -1028,6 +1046,10 @@ class Controls(private val run: ScenarioRun) {
     companion object {
         /** Android 16's API level: from this target on, predictive back is the app's default. */
         private const val ANDROID_16 = 36
+
+        /** How long the back waits on the emulator for the top window's focus ([awaitTopFocus]), and how often it looks. */
+        private const val FOCUS_MS = 2_000L
+        private const val FOCUS_POLL_MS = 20L
 
         /** The keys of step 86: the key code and the meta state. */
         val KEYS: Map<String, Pair<Int, Int>> = linkedMapOf(

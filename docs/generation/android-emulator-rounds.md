@@ -343,3 +343,46 @@ and `unit` on a fresh clone of the branch. `timing` was not run: no code of a ti
 (the per-frame shot runs only in scenarios that use step 239). The emulator's own code (the
 frame's copy, the user rotation, the starting window, the permission delegate) compiles into the
 test APK but runs only in CI: round 10 is its first run.
+
+## Round 10: CI run 49989691712 on 6a71c72 (package 40, round 5)
+
+The report: 1296 tests (1200 scenarios, 96 cases), 4 failed, all scenarios of my-location on the
+emulator (group W, X); the cases passed, the timing passed (25 of 25), and the JVM's second shard
+failed only on group W (959 of 960). The self-test on the emulator in 4 parts: 586 of 601
+scenarios as expected, 15 problems; all 232 Android steps have a definition and ran on the
+emulator. The run took 24.4 min (06:10:34 to 06:34:56 UTC). Round 9's groups Z, S, L4 and P pass,
+and so does R's step 128; R's self-test 45 fails for another reason (AH). Grouped by cause;
+harness faults first.
+
+| Group | Cause | Scenarios (problems) | Fix | Expected in round 11 |
+|---|---|---|---|---|
+| AE | The stub lays its elements out in the order of `TestIds`' fields, and reflection lists them in their declaration order on the JVM and by name on ART: the emulator's stub stood in another order. Step 101's covering `#location-button` (offset −12 dp) followed `#first-run-hint-got-it`, and `#settings-button` lay at 964.5 pt, below the window; in 113 the second tap hit `#location-button` drawn over `#first-run-hint-got-it` (the hint's button), so the app opened no settings page. | self-test 101 "fails on an element that a later element covers", 113 "reads the settings page that the app opened" (2) | `StubApp.ids`: the stage's `only` list in its order, then the fixed ids by the name of their constant, then the stage's own; the same on both. The four stages with `only` keep the JVM's order; the others take ART's. `selftest --complete` passes on the JVM. | Both pass. |
+| AF | Step 119: the platform hid the stub's keyboard 9 ms after the field asked for it. The window took the focus before the field (`onRequestHide … HIDE_UNSPECIFIED_WINDOW`, the first input with `inputType=0`), and that hiding reached the app after its `show(ime())`. A race: it passed in rounds 8 and 9. | self-test 119 "reads that the keyboard is shown" (1) | A stage whose field shows the keyboard at its first frame keeps the keyboard's state when the window takes the focus (`SOFT_INPUT_STATE_UNCHANGED`, still `adjustResize`); the field asks again once the window has the focus. | Passes. |
+| AG | Step 81 sent the back key 25 ms after the dialog opened, while the input dispatcher had no focused window (`Waiting because no window has focus`). The key reached the activity's window, whose keyboard took it (`HIDE_SOFT_INPUT_REQUEST_HIDE_WITH_CONTROL`), and the dialog stayed open. | self-test 81 "closes an open dialog" (1) | On the emulator step 81 waits, at most 2 s and without failing, until the app's top window has the window focus and the keyboard's motion has ended. | Passes. |
+| AH | Step 45: the display took the rotation with the app's return (the open transition's fixed rotation, `endFixedRotation=1`), and about 0.5 s after the transition, a `CHANGE` turned it back to portrait. At the scenario's end the window manager and the settings held the rotation 0 again, and no shell command had written it (no `SettingsShellCmd` line); the UI Automation did not connect again. Who set it back is not decided. | self-test 45 "in the background reaches the app when it returns" (1) | `EmuWindow.returned` watches the rotation for 2 s after the return; where the window manager, the settings or the app's configuration let it go, it logs what the window manager holds (`EmuWindow`, with the rotation lines of `dumpsys window displays`), sets the rotation again through the other one and waits for it. | Passes. If not, the `EmuWindow` line says what the window manager held. |
+| AI | Step 181: the stub's foreground job left its notification to the platform's delay of up to 10 s (Android 12 and newer), and the step read the list 6.6 s after the start. The app's download notification asks for `FOREGROUND_SERVICE_IMMEDIATE`, and the app's scenarios pass. | self-test 245 "reads the foreground job of the data-sync kind" (1) | The stub's foreground notification asks for `FOREGROUND_SERVICE_IMMEDIATE` too. | Passes. |
+| AJ | Step 213 by the app op `START_FOREGROUND ignore` is no failed start: the platform ignored `startForeground` silently (`Service.startForeground() not allowed due to app op`, twice), WorkManager's `setForeground` succeeded, and 0.2 s later the platform listed the ignored job's notification (`stub-quiet`). STEPS.md row 213 asks for the start to fail as the platform fails it. The app's scenario passes under the app op, likely because its notification permission comes only after the start. | self-test 213 "no notification of it is shown" (1) | Risk R6's documented fall-back is now step 213's default on the emulator: `EmuApplication` fails `startForegroundService` with `ForegroundServiceStartNotAllowedException`, as Android 12 and newer fail it in the background and Android 15 after the daily time. The app op stays as `sunshine.foregroundRefusal=appops`. Design D6.2's table still names the app op (reported). | Passes; the app's scenario "A download goes on without the notification where the platform refuses the foreground job" passes too (the app takes the failed start as a refusal, `DownloadWorker`). |
+| AK | No location dialog came. (1) 29 "allows access once": the permission controller tracked the grant once (`OneTimePermissionUserManager`, `timeout=60000 killedDelay=5000`), the app's process stayed alive, and after the close and the launch the request was granted without a dialog (`granted:coarse,fine`). The platform keeps a grant once while the app's process lives and ends it about a minute after the app has gone; on the emulator the app's process is the instrumentation's and lives until the scenario's end. (2) A request of approximate access alone: the permission controller started, logged `result=5` (`AUTO_GRANTED`, granted without the user) and closed, with no dialog. Why the platform held approximate access there is not decided. | self-test 29 "allows access once, until the app is closed", 29 "fails on a choice that the dialog does not offer", 256 "fails when the app asks only for approximate access" (3) | (1) A platform limit of the emulator's run (design D9, gap 1); kept as a fall-back. (2) Diagnosis: `EmuOpened` keeps the app's location access at each request (`EmuOpened` in the app's log), and steps 29, 31 and 256 add to a message of a dialog that did not come what the platform held: a grant once (D9 gap 1), or the access before the request. `DialogChoices.whyNotShown` is a new member with a default (null on the JVM, reported). | (1) Fails at step 8; its message names D9 gap 1. (2) Fail as now; their messages say what the app held before the request. |
+| W, X | As in round 9: the coarse position of approximate access (W, a conflict, reported); step 26's withdrawal (D9 gap 1), step 203's heading (R6), step 209 (D9 gap 1), step 27 without an accuracy (R5). | my-location "A tap on the ready button with approximate access…", "A withdrawn access found at a tap…", "An access withdrawn while the app was in the background…", "A reported heading…"; self-test 203 ×2, 235, 209, 27 (9) | Kept. | Fail as now. |
+
+What stays red after this round, by what is known now:
+
+- The app (4 scenarios): my-location "A tap on the ready button with approximate access…" (W, a
+  conflict of the coarse position, reported); "A withdrawn access found at a tap…" and "An access
+  withdrawn while the app was in the background…" (step 26's withdrawal: the platform ends the
+  app's process, and with it the instrumentation, D9 gap 1); "A reported heading…" (step 203: the
+  emulator's compass is set only from its console, R6).
+- The self-test (6 problems expected): 27 without an accuracy (R5); 203 ×2 and 235 (the heading,
+  R6); 209 (D9 gap 1); 29 "allows access once" (AK, D9 gap 1). Two more remain open: 29 "fails on a
+  choice that the dialog does not offer" and 256 "fails when the app asks only for approximate
+  access" (AK, not decided; round 11's messages and `EmuOpened` lines decide). AH's fix is a
+  repair without a known cause; if 45 fails again, its `EmuWindow` line decides.
+
+Checked without an emulator (package 40, round 5): `unit` (1342) and `cases` passed;
+`selftest --complete` passed on the JVM (559 scenarios, the stub in its new order); `style`,
+`apks`, `lint`, `node --test android/scripts/` (230) and `./scripts/verify-local.sh --quick`
+passed, and `style` and `unit` on a fresh clone of the branch. No JVM model of a capability
+changed (the stub, the emulator's parts and the emulator's path of step 81 did), so no JVM
+scenarios were run. The emulator's own code (the back's wait, the rotation after the return,
+the permission state at a request, the injected refusal by default) compiles into the test APK
+but runs only in CI: round 11 is its first run.

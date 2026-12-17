@@ -197,12 +197,52 @@ class EmuWindow(private val device: EmuDevice) :
         awaitRotation(landscape)
     }
 
-    /** The app's activity is in front again: a rotation made while it was in the background has reached it. */
+    /**
+     * The app's activity is in front again: a rotation made while it was in the background has
+     * reached it, and the display keeps it. Round 10 (self-test, step 45): the app took the rotation
+     * with its return (the fixed rotation of the open transition), and about 0.5 s later, once the
+     * transition had ended, the display turned back to portrait, with the window manager's user
+     * rotation and the settings at 0 again although nothing of the harness had written them. So
+     * the rotation is watched for [RETURN_HOLD_MS]; where the display or the window manager lets
+     * it go, what the window manager holds is logged and the rotation is set again, through the
+     * other one, and awaited.
+     */
     fun returned() {
         val landscape = pendingRotation ?: return
         pendingRotation = null
         awaitRotation(landscape)
+        val rotation = if (rotated) 1 else 0
+        val wanted = "lock $rotation"
+        val orientation = if (landscape) Configuration.ORIENTATION_LANDSCAPE else Configuration.ORIENTATION_PORTRAIT
+        val until = System.nanoTime() + RETURN_HOLD_MS * 1_000_000
+        var lost: String? = null
+        while (lost == null && System.nanoTime() - until < 0) {
+            val held = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) heldRotation() else null
+            val shown = device.main.run { app.resources.configuration.orientation }
+            if ((held != null && held != wanted) || shown != orientation || !settingsHold(rotation)) {
+                lost = "the window manager holds `$held`, the settings ${if (settingsHold(rotation)) "hold" else "do not hold"} " +
+                    "the rotation $rotation, the app's orientation is ${if (shown == orientation) "kept" else "lost"}"
+            } else {
+                Thread.sleep(POLL_MS)
+            }
+        }
+        if (lost == null) return
+        val to = if (landscape) "landscape" else "portrait"
+        android.util.Log.w(TAG, "after the return the rotation to $to was let go: $lost; ${rotationState()}")
+        shell.run("wm", "user-rotation", "lock", "${(rotation + 1) % 2}")
+        userRotation(rotation, "the rotation again after the return")
+        awaitRotation(landscape)
     }
+
+    /** The display's rotation as the window manager reports it (`dumpsys window displays`), for the log. */
+    private fun rotationState(): String = shell
+        .run("dumpsys", "window", "displays")
+        .out
+        .lineSequence()
+        .map { it.trim() }
+        .filter { line -> ROTATION_WORDS.any { line.contains(it) } }
+        .take(STATE_LINES)
+        .joinToString(" | ")
 
     private fun awaitRotation(landscape: Boolean) {
         awaitDisplay("the rotation to ${if (landscape) "landscape" else "portrait"}")
@@ -701,6 +741,13 @@ class EmuWindow(private val device: EmuDevice) :
 
         /** An answer of `wm user-rotation`. */
         private val ROTATION_ANSWER = Regex("free|lock [0-3]")
+
+        /** How long the rotation is watched after the app's return (round 10: let go about 0.5 s after it). */
+        private const val RETURN_HOLD_MS = 2_000L
+
+        /** The words of the lines of `dumpsys window displays` that say how the display is rotated, and how many are logged. */
+        private val ROTATION_WORDS = listOf("otation", "rientation", "everse")
+        private const val STATE_LINES = 30
 
         /** `FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_SINGLE_TOP | FLAG_ACTIVITY_RESET_TASK_IF_NEEDED`, as hex for `am start -f`. */
         private const val FREE_START_FLAGS = "0x30200000"

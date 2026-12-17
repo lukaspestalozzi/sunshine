@@ -278,6 +278,30 @@ class EmuPositions(private val device: EmuDevice) :
         for (p in LOCATION + NOTIFY) updateFlags(p, FLAG_USER_SET or FLAG_USER_FIXED or FLAG_ONE_TIME, 0)
     }
 
+    /**
+     * The app's location permissions as the platform holds them now: granted or not, and their
+     * flags (for the messages of the dialog's steps and the log, [EmuOpened], [EmuDialog]).
+     */
+    fun locationGrants(): List<Grant> = LOCATION.map { Grant(it, granted(it), flags(it)) }
+
+    /** One permission's state: [granted], and the platform's [flags]. */
+    class Grant(val permission: String, val granted: Boolean, val flags: Int) {
+        /** Granted once (`Only this time`): the platform's one-time flag. */
+        val once: Boolean get() = granted && flags and FLAG_ONE_TIME != 0
+
+        override fun toString(): String {
+            val names = listOfNotNull(
+                if (flags and FLAG_USER_SET != 0) "user set" else null,
+                if (flags and FLAG_USER_FIXED != 0) "user fixed" else null,
+                if (flags and FLAG_ONE_TIME != 0) "one time" else null
+            )
+            val rest = flags and (FLAG_USER_SET or FLAG_USER_FIXED or FLAG_ONE_TIME).inv()
+            val all = names + (if (rest != 0) listOf("0x${Integer.toHexString(rest)}") else emptyList())
+            return "${permission.substringAfterLast('.')} ${if (granted) "granted" else "not granted"}" +
+                (if (all.isEmpty()) "" else " (${all.joinToString(", ")})")
+        }
+    }
+
     /** The platform remembers the refusal of location access ([EmuDialog]'s `refuses for good` in a first dialog). */
     fun rememberRefusal() {
         for (p in LOCATION) updateFlags(p, FLAG_USER_SET or FLAG_USER_FIXED, FLAG_USER_SET or FLAG_USER_FIXED)
