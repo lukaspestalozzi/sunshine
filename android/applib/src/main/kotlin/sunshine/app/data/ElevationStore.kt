@@ -124,9 +124,11 @@ class ElevationStore(
     }
 
     override fun close() {
-        closed = true
         subscription.cancel()
         lock.withLock {
+            // Closed and every open tile answered in one step under the lock: a waiting calculation
+            // that sees [closed] finds its tiles answered too (review A-R2).
+            closed = true
             for (p in pending.values) release(p, TileAnswer.Unavailable, TileSource.UNAVAILABLE)
             pending.clear()
             memory.clear()
@@ -170,6 +172,12 @@ class ElevationStore(
         val puts = tiles.puts(TileKind.ELEVATION)
         lock.withLock {
             for (key in LinkedHashSet(keys)) {
+                if (closed) {
+                    // Closed since the check above: no tile opens after close(), which answered the open ones.
+                    answers[key] = TileAnswer.Unavailable
+                    record?.invoke(key, TileSource.UNAVAILABLE)
+                    continue
+                }
                 val held = memory[key]
                 if (held != null) {
                     answers[key] = held

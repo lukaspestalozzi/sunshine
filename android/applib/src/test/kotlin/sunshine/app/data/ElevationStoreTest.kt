@@ -536,7 +536,35 @@ class ElevationStoreTest {
         assertEquals(1, http.sent.size)
     }
 
+    /**
+     * Review A-R2: a calculation that wakes while `close()` runs still gets its answer. The
+     * calculations here ask their [Cancel] slowly, under the store's lock, so that one of them
+     * holds it whenever `close()` begins: a store that marked itself closed before it took the lock
+     * let such a calculation leave without the tile (null). Repeated, since it is a race.
+     */
+    @Test
+    fun closeReleasesEveryWaitingCalculationAlsoOneThatWakesMeanwhile() {
+        val slowCancel = Cancel {
+            Thread.sleep(SLOW_CANCEL_MS)
+            false
+        }
+        repeat(ROUNDS) { round ->
+            val closing = ElevationStore(platform, scheduler, tiles, connectivity)
+            val loadings = List(WAITERS) { Loading(closing, listOf(a), slowCancel) }
+            val request = sent(a, n = round + 1)
+            closing.close()
+            for ((i, loading) in loadings.withIndex()) {
+                assertSame("round $round, calculation $i", TileAnswer.Unavailable, loading.end()[a])
+            }
+            request.answer(200, body = demBody(1))
+            tasks.runAll()
+        }
+    }
+
     private companion object {
         const val DAY = 24L * 60 * 60 * 1000
+        const val ROUNDS = 50
+        const val WAITERS = 4
+        const val SLOW_CANCEL_MS = 3L
     }
 }
