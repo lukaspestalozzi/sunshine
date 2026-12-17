@@ -86,7 +86,8 @@ class Regions(private val platform: Platform, private val tiles: TileStore) : Ap
     /**
      * Adds a region of [area], added at [addedMs], with the next id (the newest at the top of the
      * list, REG-3) and its tiles in the download's order, none of them done; null where it cannot be
-     * written.
+     * written. The database gives the id and never gives a removed region's id again
+     * (`AUTOINCREMENT`), so that what the list hides or a late answer marks is only that region.
      */
     fun add(area: ViewArea, addedMs: Long): Region? {
         val bounds = viewBounds(area)
@@ -94,12 +95,7 @@ class Regions(private val platform: Platform, private val tiles: TileStore) : Ap
         return read(null) { db ->
             db.beginTransaction()
             try {
-                val id = db.rawQuery("SELECT COALESCE(MAX(id), 0) + 1 FROM region", null).use { c ->
-                    c.moveToFirst()
-                    c.getLong(0)
-                }
                 val row = ContentValues().apply {
-                    put("id", id)
                     put("center_lat", area.center.lat)
                     put("center_lon", area.center.lon)
                     put("zoom", area.zoom)
@@ -115,7 +111,7 @@ class Regions(private val platform: Platform, private val tiles: TileStore) : Ap
                     put("bytes", 0L)
                     putNull("completed_ms")
                 }
-                db.insertOrThrow("region", null, row)
+                val id = db.insertOrThrow("region", null, row)
                 db.compileStatement(
                     "INSERT INTO region_tile (region_id, position, kind, z, x, y, done) VALUES (?, ?, ?, ?, ?, ?, 0)"
                 ).use { insert ->
@@ -273,10 +269,10 @@ class Regions(private val platform: Platform, private val tiles: TileStore) : Ap
 
         /** The tables of `StoredFormats` (the harness writes and reads the same). */
         private val SCHEMA = listOf(
-            "CREATE TABLE IF NOT EXISTS region (id INTEGER PRIMARY KEY, center_lat REAL NOT NULL, center_lon REAL NOT NULL, " +
-                "zoom REAL NOT NULL, width_pt REAL NOT NULL, height_pt REAL NOT NULL, south REAL NOT NULL, west REAL NOT NULL, " +
-                "north REAL NOT NULL, east REAL NOT NULL, added_ms INTEGER NOT NULL, tiles_total INTEGER NOT NULL, " +
-                "tiles_done INTEGER NOT NULL, bytes INTEGER NOT NULL, completed_ms INTEGER)",
+            "CREATE TABLE IF NOT EXISTS region (id INTEGER PRIMARY KEY AUTOINCREMENT, center_lat REAL NOT NULL, " +
+                "center_lon REAL NOT NULL, zoom REAL NOT NULL, width_pt REAL NOT NULL, height_pt REAL NOT NULL, " +
+                "south REAL NOT NULL, west REAL NOT NULL, north REAL NOT NULL, east REAL NOT NULL, added_ms INTEGER NOT NULL, " +
+                "tiles_total INTEGER NOT NULL, tiles_done INTEGER NOT NULL, bytes INTEGER NOT NULL, completed_ms INTEGER)",
             "CREATE TABLE IF NOT EXISTS region_tile (region_id INTEGER NOT NULL, position INTEGER NOT NULL, kind TEXT NOT NULL, " +
                 "z INTEGER NOT NULL, x INTEGER NOT NULL, y INTEGER NOT NULL, done INTEGER NOT NULL, PRIMARY KEY (region_id, position))"
         )

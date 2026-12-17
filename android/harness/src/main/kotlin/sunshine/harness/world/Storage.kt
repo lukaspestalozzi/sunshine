@@ -128,14 +128,15 @@ enum class StorageCondition { AVAILABLE, LOW, FULL }
  * **Offline regions** in `noBackupFilesDir/regions.db` (user_version 1):
  *
  * ```sql
- * region(id INTEGER PRIMARY KEY, center_lat REAL, center_lon REAL, zoom REAL, width_pt REAL, height_pt REAL,
+ * region(id INTEGER PRIMARY KEY AUTOINCREMENT, center_lat REAL, center_lon REAL, zoom REAL, width_pt REAL, height_pt REAL,
  *        south REAL, west REAL, north REAL, east REAL, added_ms INTEGER, tiles_total INTEGER,
  *        tiles_done INTEGER, bytes INTEGER, completed_ms INTEGER)
  * region_tile(region_id INTEGER, position INTEGER, kind TEXT, z INTEGER, x INTEGER, y INTEGER, done INTEGER,
  *             PRIMARY KEY (region_id, position))
  * ```
  *
- * `completed_ms` is null while the download has not ended; `region_tile` lists the region's tiles
+ * An `id` is never given again once its region was removed (`AUTOINCREMENT`, its counter in
+ * `sqlite_sequence`). `completed_ms` is null while the download has not ended; `region_tile` lists the region's tiles
  * in the order of its download, `done` 1 for each tile stored or known not to be published; each
  * done tile is claimed by the region in `tiles.db`.
  */
@@ -163,7 +164,7 @@ object StoredFormats {
             "PRIMARY KEY (answer_id, position))"
     )
     private val REGION_TABLES = listOf(
-        "CREATE TABLE IF NOT EXISTS region (id INTEGER PRIMARY KEY, center_lat REAL NOT NULL, center_lon REAL NOT NULL, " +
+        "CREATE TABLE IF NOT EXISTS region (id INTEGER PRIMARY KEY AUTOINCREMENT, center_lat REAL NOT NULL, center_lon REAL NOT NULL, " +
             "zoom REAL NOT NULL, width_pt REAL NOT NULL, height_pt REAL NOT NULL, south REAL NOT NULL, west REAL NOT NULL, " +
             "north REAL NOT NULL, east REAL NOT NULL, added_ms INTEGER NOT NULL, tiles_total INTEGER NOT NULL, " +
             "tiles_done INTEGER NOT NULL, bytes INTEGER NOT NULL, completed_ms INTEGER)",
@@ -305,9 +306,15 @@ object StoredFormats {
         val tiles: List<Triple<String, TileKeyH, Boolean>>
     )
 
-    /** Adds [region] with the next id (the newest at the top of the list, REG-3); returns its id. */
+    /**
+     * The id that the next region gets (the newest at the top of the list, REG-3): one more than any
+     * id the table ever had, as `AUTOINCREMENT` gives it, so that no removed region's id comes again.
+     */
     fun nextRegionId(context: Context): Long = open(context, REGIONS_DB, REGION_TABLES).use { db ->
-        db.rawQuery("SELECT COALESCE(MAX(id), 0) + 1 FROM region", null).use { c ->
+        db.rawQuery(
+            "SELECT MAX(COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'region'), 0), COALESCE(MAX(id), 0)) + 1 FROM region",
+            null
+        ).use { c ->
             c.moveToFirst()
             c.getLong(0)
         }

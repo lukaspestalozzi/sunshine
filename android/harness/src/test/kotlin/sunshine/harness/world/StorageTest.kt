@@ -115,6 +115,11 @@ class StorageTest {
         )
         StoredFormats.writeRegion(context, 1L, region)
         assertEquals(2L, StoredFormats.nextRegionId(context))
+        StoredFormats.writeRegion(context, 2L, region)
+        SQLiteDatabase.openDatabase(File(context.noBackupFilesDir, "regions.db").path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+            db.delete("region", "id = 2", null)
+        }
+        assertEquals("a removed region's id is not given again", 3L, StoredFormats.nextRegionId(context))
     }
 
     @Test

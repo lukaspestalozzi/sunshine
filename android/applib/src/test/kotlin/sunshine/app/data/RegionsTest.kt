@@ -119,6 +119,23 @@ class RegionsTest {
     }
 
     @Test
+    fun theIdOfARemovedRegionIsNeverGivenAgain() {
+        val s = Started()
+        s.regions.add(interlaken, clock.now)
+        val newest = s.regions.add(lauterbrunnen, clock.now)!!
+        assertTrue(s.regions.remove(newest.id))
+        val next = s.regions.add(lauterbrunnen, clock.now)!!
+        assertEquals("the id after the newest region was removed is a new one", 3L, next.id)
+        assertFalse("a late answer for the removed region counts for no other", s.regions.markDone(newest.id, 0, 700))
+        assertEquals(0, s.regions.region(next.id)!!.tilesDone)
+
+        assertTrue(s.regions.remove(next.id))
+        s.regions.close()
+        val again = Started()
+        assertEquals("also after the graph is rebuilt", 4L, again.regions.add(interlaken, clock.now)!!.id)
+    }
+
+    @Test
     fun aRegionWrittenAsTheHarnessWritesItIsRead() {
         val s = Started()
         s.regions.all()
