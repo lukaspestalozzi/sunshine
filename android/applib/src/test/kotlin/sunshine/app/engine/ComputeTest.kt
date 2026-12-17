@@ -85,6 +85,24 @@ class ComputeTest {
     }
 
     @Test
+    fun withOneThreadTheSelectedTimeStartsBesideARunningDayJob() {
+        // Two cores: one compute thread, which the day may hold (OVL-7: the day never slows the selected time).
+        val (c, tasks) = compute(2)
+        c.run("day 1", Priority.BACKGROUND, { "1" }) {}
+        c.run("selected A", Priority.SELECTED, { "A" }) {}
+        c.run("selected B", Priority.SELECTED, { "B" }) {}
+        c.run("day 2", Priority.BACKGROUND, { "2" }) {}
+        assertEquals("the selected time does not wait for the day's job", listOf("day 1", "selected A"), tasks.labels())
+        assertEquals(listOf("selected B", "day 2"), c.waiting())
+        tasks.job("day 1").run()
+        assertEquals("the selected time's second job waits for its first", listOf("day 1", "selected A"), tasks.labels())
+        tasks.job("selected A").run()
+        tasks.job("selected B").run()
+        tasks.job("day 2").run()
+        assertEquals(listOf("day 1", "selected A", "selected B", "day 2"), tasks.labels())
+    }
+
+    @Test
     fun aCancelledJobThatWaitsNeverRuns() {
         val (c, tasks) = compute(2)
         c.run("first", Priority.SELECTED, { 1 }) {}

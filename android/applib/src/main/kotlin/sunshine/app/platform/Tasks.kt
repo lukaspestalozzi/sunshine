@@ -55,13 +55,15 @@ interface Tasks {
 
 /**
  * The device's thread pools: `cores − 1` compute threads (at least one), so that the main thread
- * keeps a core, and [IO_THREADS] io threads. Idle threads end after 30 s.
+ * keeps a core, and one more that `Compute` uses only for the selected time beside a background job
+ * on a single compute thread (OVL-7); and [IO_THREADS] io threads. Idle threads end after 30 s.
  */
 class RealTasks(cores: Int, private val main: Handler, override val busy: Busy = Busy()) : Tasks {
     /** The number of compute threads. */
     val computeThreads: Int = (cores - 1).coerceAtLeast(1)
 
-    private val computePool = pool("sunshine-compute", computeThreads)
+    /** One thread more than [computeThreads]: `Compute` starts the selected time's job beside a background one that holds its only thread (OVL-7). */
+    private val computePool = pool("sunshine-compute", computeThreads + 1)
     private val ioPool = pool("sunshine-io", IO_THREADS)
 
     override fun <T> compute(label: String, work: (Cancel) -> T, done: (Result<T>) -> Unit): Cancellable =

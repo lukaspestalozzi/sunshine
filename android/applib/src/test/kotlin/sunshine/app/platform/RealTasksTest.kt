@@ -37,6 +37,21 @@ class RealTasksTest {
     }
 
     @Test
+    fun withOneComputeThreadASecondComputeJobRunsBesideTheFirst() {
+        // Compute starts the selected time's job beside a running background job (OVL-7).
+        val tasks = tasks(2)
+        val release = CountDownLatch(1)
+        val second = CountDownLatch(1)
+        tasks.compute("day", { release.await(10, TimeUnit.SECONDS) }) {}
+        tasks.compute("selected", { second.countDown() }) {}
+        try {
+            assertTrue("the second job ran while the first held its thread", second.await(5, TimeUnit.SECONDS))
+        } finally {
+            release.countDown()
+        }
+    }
+
+    @Test
     fun computeRunsOffTheMainThreadAndDeliversOnIt() {
         val tasks = tasks()
         val mainThread = Thread.currentThread()
@@ -89,22 +104,26 @@ class RealTasksTest {
     @Test
     fun aTaskCancelledBeforeItStartsNeverRunsAndStopsCounting() {
         val tasks = tasks(cores = 2)
+        // Every thread of the pool held: the compute threads and the one more for the selected time (OVL-7).
+        val first = (0..tasks.computeThreads).map { "first $it" }
         val release = CountDownLatch(1)
-        val started = CountDownLatch(1)
-        var firstDone = false
-        tasks.compute("first", {
-            started.countDown()
-            release.await(10, TimeUnit.SECONDS)
-        }) { firstDone = true }
+        val started = CountDownLatch(first.size)
+        var firstDone = 0
+        for (label in first) {
+            tasks.compute(label, {
+                started.countDown()
+                release.await(10, TimeUnit.SECONDS)
+            }) { firstDone++ }
+        }
         assertTrue(started.await(5, TimeUnit.SECONDS))
         val ran = AtomicBoolean(false)
         var secondDone = false
         val second = tasks.compute("second", { ran.set(true) }) { secondDone = true }
-        assertEquals(listOf("first", "second"), tasks.busy.labels())
+        assertEquals(first + "second", tasks.busy.labels())
         second.cancel()
-        assertEquals(listOf("first"), tasks.busy.labels())
+        assertEquals(first, tasks.busy.labels())
         release.countDown()
-        runMainUntil { firstDone }
+        runMainUntil { firstDone == first.size }
         runMainFor(100)
         assertFalse(ran.get())
         assertFalse(secondDone)

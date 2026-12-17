@@ -54,7 +54,9 @@ class JobOptions<T>(
  * - **Threads.** As many jobs run at once as `Tasks` has compute threads: one fewer than the
  *   platform's cores, at least one ([threads]). A [Priority.SELECTED] job may use all of them; the
  *   [Priority.BACKGROUND] jobs (the background day, OVL-7) at most [backgroundThreads]: half of
- *   them, at least one, so that the day slows neither the selected time nor the map.
+ *   them, at least one, so that the day slows neither the selected time nor the map. With one
+ *   thread, which a day's job may hold, a selected job starts beside it (`Tasks` has a compute
+ *   thread more than [threads] for it).
  * - **Order.** The jobs that wait for a thread are kept here, not in the pool: the selected time's
  *   before the background's, each in the order of [run]. A job is handed to `Tasks.compute` only
  *   when it can start, and counts for "idle" from then on (STEPS 5.2). A job kept here waits for a
@@ -131,11 +133,16 @@ class Compute(private val platform: Platform) : AppService {
         }
     }
 
-    /** Under [lock]: the next job that may start, taken from its queue and counted as running; null if none. */
+    /**
+     * Under [lock]: the next job that may start, taken from its queue and counted as running; null if
+     * none. A selected job also starts when only background jobs hold the threads (one thread: the
+     * day never makes the selected time wait, OVL-7).
+     */
     private fun next(): Job<*>? {
-        if (closed || started.size >= threads) return null
-        val job = selectedQueue.removeFirstOrNull()
-            ?: (if (runningBackground < backgroundThreads) backgroundQueue.removeFirstOrNull() else null)
+        if (closed) return null
+        val free = started.size < threads
+        val job = (if (free || started.size == runningBackground) selectedQueue.removeFirstOrNull() else null)
+            ?: (if (free && runningBackground < backgroundThreads) backgroundQueue.removeFirstOrNull() else null)
             ?: return null
         started.add(job)
         if (job.priority == Priority.BACKGROUND) runningBackground++
