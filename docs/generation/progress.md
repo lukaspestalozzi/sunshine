@@ -57,10 +57,11 @@ A new context resumes from this file (GEN-13). The orchestrator updates it with 
 - Wave 5 merged (2026-12-16 ~16:30 UTC): 32 emulator-device (all Emu parts, the 16 emulator steps with 52 @emulator self-tests), 26 point-sunshine, 27 overlay, 28 location, 29 debug-box, 30 region-download, 31 offline-maps-page. Wave 5 ran beside package 32 (no shared files beyond small, listed changes). The two strip contracts of 26 and 27 were joined in AppGraph (27's class renamed OverlayStripState). verify-local (20 steps) passed on 793ba38; after 29–31: style, unit, build pass. Emulator round 3 (run 49793275325 on 8cd533e) read by package 32: 99 not as expected, 72 of them NotYet or density, now built.
 - Wave 6 batch 1 merged (2026-12-16 ~21:00 UTC): e2 (the emulator's self-test: 82 problems of round 4 grouped and fixed in the harness, docs/generation/android-emulator-rounds.md), 34 (the out-of-memory errors: horizons now give tiles back; JVM timing 25/25 three times), 37 (step 124 on scrolling pages; search, location, settings pass on the JVM), 38 (step 138, region estimate on the io pool, notification update rate). Round 4 (run 49846856347 on d994fab): JVM 944 of 959, emulator 1089 of 1200, self-test on the emulator 522 of 601 with all 232 steps run; lists in docs/generation/android-failures-wave-5.md.
 - Wave 6 batch 2: packages 35, 36, 39 and ci1 (CI speed-up) merged; style, build, unit, cases, quick pass
+- Wave 7, package 40 round 1 merged (round 6's failures by cause, harness and app fixes, timing job earlier in CI)
 
 ## In progress
 
-- CI round 6 on the new CI layout (DX-3 measurement); then gate 6.7 and package 40
+- CI round 7; then package 40 round 2 on its artifacts
 
 ## Next
 
