@@ -83,3 +83,110 @@ read the bars (screens-and-navigation, map-screen, platform-android) gave only t
 known before (map-screen "The altitude follows the finger during a drag", package 34;
 platform-android "The Settings page holds at the largest font scale", package 38); `run.mjs
 unit`, `style` and `build` passed. Round 5 is the first run of these fixes on the emulator.
+
+## Round 6: CI run 49932250183 on 2e68903 (package 40, round 1)
+
+The report: 1296 tests (1200 scenarios, 96 cases), 20 failed, all scenarios; the JVM's shards and
+the cases passed. The self-test on the emulator in 4 parts: 574 of 601 scenarios as expected, 27
+problems; all 232 Android steps have a definition and ran on the emulator. The run took 25.0 min
+(design D7, "Round 6"). Grouped by cause; a scenario is named by its capability and the start of
+its name, a self-test problem by its step.
+
+| Group | Cause | Scenarios (problems) | Fix | Expected in round 7 |
+|---|---|---|---|---|
+| P1 | The harness stamped a test position with the real elapsed time. The platform withholds a position within a request's shortest interval by the positions' elapsed times (POS-5), and 1 s of S passes in a few ms of real time: the second position never reached the app. | my-location "A later position makes the button ready again", "A tap on the ready button centres the map on the latest position", "At most one position is taken per second", "The dot moves to the latest position"; self-test 206 (5) | `4de5598`: the elapsed time starts at the real one at the scenario's first position and moves with S, as the JVM's model has it (T moves with S, D5.3). | These pass. |
+| P2 | A race: the harness's own listener had the position at 27.387 s, the app's fused request at 27.400 s, and the step after it read the button before the app had it. | my-location "A fresh position makes the waiting button ready" (1) | `4de5598`: while the app's request runs, a position waits until the app has taken it (the hook's positions), at most 1 s. | Passes. |
+| Q | Google Play services' `LocationOffWarningActivity` came 2.2 s after its start, after the 1.5 s that the harness waited for it, and covered the app. | my-location "A tap with the device's location switched off shows the notice"; self-test 25 (2) | `f05685c`: the wait reads the platform's activities; once the warning has started it waits up to 8 s for its window and presses back only while that window has the focus. | These pass. |
+| R | `StaleObjectException` in `EmuDialogs`: the platform's dialog lays itself out again and goes after an answer, and an element found a moment before was stale; the exception ended the instrumentation. | offline-regions "The notification follows the progress"; self-test 26 "refused asks again", 29 "allows access once", 182 (4) | `296ad30`: a stale element counts as no text, and the wait for the dialog's end looks again. | These get past their dialog. 29 "allows access once" may then meet round 4's open question (no dialog after a one-time grant and the app's close, step 8). |
+| R2 | API 37's dialog that upgrades approximate to precise access asks `Change Sunshine’s location access from approximate to precise?`; the emulator's dialog took it for a first dialog of approximate access only. | self-test 26 "after the launch" (1) | `296ad30`: the upgrade is known by "to precise" or the dialog's own no-upgrade button. | Passes. |
+| S | A download asks for notifications (REG-5): the platform's dialog pauses the app's activity, which stays on the screen under its scrim, and Compose's test API reads only the roots of a resumed activity. The step after the tap found no element. | screens-and-navigation "A region is added for the map area…", "The return restores the Offline maps page…"; offline-regions "A tap adds the region at the top of the list" (3) | `c22960f`: the tree reads a started activity's roots from its views when Compose finds none; a tap there fails, naming the platform's window that takes it. The JVM's model does not pause the activity (documented in `JvmPositions`), so it reads the same. | These pass (they only read after the tap). |
+| T | From Android 13 the window manager's shell takes its commands under the controller's name: `WMShell moveToSideStage` is unknown and was answered with the shell's whole state. | platform-android "The app runs in split screen on a phone" in portrait and in landscape; self-test 252 (3) | `4c683b5`: `WMShell splitscreen moveToSideStage <task> 1` first (the old form first on 12L), and a failure names each command's answer. | These pass if the image splits by that command; else the failure names the shell's answer, the next round's input. |
+| U | `am start -n` made a second `MainActivity` on top of the first in the app's task; the platform stopped the older one after the scenario's end, and its `onStop` built the app's graph again on closed pools (`RejectedExecutionException` after the scenario passed). | platform-android "The app runs in free windows on a tablet" (1) | `b04bccf`: the free window starts the launcher's intent with single top (the task moves, its activity stays); the scenario's end finishes every live activity of the app and makes any that the platform has not destroyed yet a ghost. | Passes, its instrumentation too. |
+| V | STEPS row 256 on Android 10 and 11: the dialog has no choice of precision, and the step passes when the app's request names both permissions; the definition looked for Android 12's radio buttons. | platform-android "On Android 10 the request for location names precise and approximate access" (1) | `f77889f`: a dialog says whether it chooses precision; where it does not, the step reads the app's last request for location. | Passes. |
+| W | With approximate access the platform gives the app a coarse position: Grindelwald came as 46.630631° N, 8.028314° E (the latitude on Android's grid of 2000/111000°), and the scenario expects Grindelwald within ±0.0001°. No app can get the exact position there: a disagreement between the scenario and the platform. | my-location "A tap on the ready button with approximate access centres the map…" (1) | Not changeable in the app (QA-2: the expectation stays). `52b0d8d`: the JVM's model now gives the coarse position too (`JvmPositions.coarse`, unit test): the scenario fails on the JVM as on the emulator. Reported to the lead. | Fails on both, reported. |
+| X | Documented fall-backs and platform limits, kept: step 26 withdrawing a permission that the app holds (the platform ends the process, and with it the instrumentation: D9 gap 1); step 203's heading (R6); step 27 without an accuracy (R5); step 209's update (D9 gap 1). | my-location "A withdrawn access found at a tap…", "An access withdrawn while the app was in the background…", "A reported heading shows no direction at the dot"; self-test 27, 203 ×2, 235, 209 (8) | Kept. | Fail as now. |
+| Y | The horizon at Interlaken with its far tiles unavailable took 358 ms against 228 ms complete (1.57 times; round 5: 1.42); the limit is 1.1. | performance "The horizon at Interlaken with its far tiles unavailable…" (1) | `775e17c`, `f2ac9a9`; below the table. | Below the table. |
+| Z | Step 239's shot after every frame of the map is not built on the emulator. | sun-and-shade-overlay "Cell edges stay crisp…"; self-test 239 ×3 (4) | Not built in this round; `e5dd951`: its message names package 40. Design below. | Fail as now. |
+| – | Not diagnosed in this round (below the table). | self-test 81 ×2, 45, 101, 113, 119, 29 "fails on a choice that the dialog does not offer", 256 "fails when the app asks only for approximate access", 204, 245, 213, 219 (12) | – | As now unless a fix above reaches them. |
+
+### Group Y: the horizon with its far tiles unavailable
+
+Round 6 on the emulator: `partial` 358 ms, `complete` 228 ms, 1.57 times (round 5: 1.42); the
+limit is 1.1. On the JVM, before the fix, `partial` was 105.9 ms and `complete` 156.5 ms (0.68):
+the partial horizon is the cheaper one there, so the emulator pays for something that the JVM
+hardly does. Counted on the JVM, each run of `partial` looked into storage for 45 tiles whose
+request had failed (an SQLite query each, 30 ms a run in all) and asked the store for tiles 20
+times; `complete` asked 17 times and looked into storage for none, its tiles being in memory. On the
+emulator each look is a query on the image's disk and a hop to `Tasks.io` and back. The other
+suspect is ART's JIT: the timing job's logcat shows `Missing inline cache` for
+`ElevationStore.load` during the measurements.
+
+`775e17c`: a tile whose request failed and that storage does not keep is answered from memory,
+while no tile has been kept since (`TileStore.puts`), until its need changes or the network
+returns, as before (unit tests of both stores); and a run of samples in a tile without data
+goes on across knots, to the same samples and horizon (`HorizonTest`). On the JVM afterwards:
+`partial` 89.3 ms, `complete` 129.7 ms (0.69; the JVM's medians vary by about 10 % between
+runs, so the JVM cannot show the emulator's gain). `f2ac9a9`: step 197's failure names the
+counted runs of both measurements.
+
+Expected in round 7: the ratio falls; if it stays over 1.1, the runs in the failure tell
+whether `partial` warms up over its runs (then the JIT, and STEPS 6.16's warm-up runs are the
+lead's question, not this package's) or is slow throughout (then the next suspect is the 20
+asks a run for tiles, each a hop between the computation and the store).
+
+### Group Z: a shot after every frame on the emulator (step 239), for round 7's fix
+
+On the JVM the shot is taken on the main thread's next message after the frame (`Frames.framed`):
+the frame is the screen's last, and nothing draws until the shot is judged. On the emulator
+`EmuScreen.shot()` waits for a still screen and must not run on the main thread. A design for
+package 40's next round, to be tried on the emulator first: on each frame that the hook reports,
+post at the front of the main queue a task that waits (bounded, 2 s) while the harness's thread
+takes one shot (`UiAutomation.takeScreenshot` once, after one vsync of 17 ms so that the frame
+has reached the display) and reads the counted pixels' geometry (6.12) from the tree that the
+main thread holds still; the main thread then goes on. A frame that came while a shot was taken
+is judged by the next shot, as on the JVM. The tests: self-test 239 ×3 (a blended frame, frames
+after it, no frame since the instant) and sun-and-shade-overlay "Cell edges stay crisp…". Risk:
+a shot of about 50 ms a frame slows the map's transitions by that much (STEPS 5.2 lets steps wait
+for them); the scenarios that use 239 are few.
+
+### Not diagnosed in round 6, with what the artifacts show
+
+- 81 "closes an open dialog": after the back key `#choice-dialog` is still shown (the stub's
+  dialog takes no back, or the key went to the activity before the dialog had the focus).
+- 81 "without a back of the app": the logcat shows the platform closing task 36 with no activity
+  left (a `CLOSE` transition, `numActivities=0`), and the launch after it made task 37: API 37
+  finished the root activity on back instead of moving its task to the back as the JVM's model
+  does. If round 7 shows the same, the platform decides: the JVM's model and this self-test
+  scenario follow it, and the app's scenarios that go back from the map are read again.
+- 45 "in the background reaches the app when it returns": the display stayed 800 × 1700 px after
+  the return (round 4's group H waits for the app in front; the launcher may hold portrait).
+- 101 "covered by a later element": the element lies below the window (964.5 to 983.5 pt), so
+  the step names the window, not the cover; the stage's layout on the emulator differs.
+- 113 "reads the settings page that the app opened": the second tap opened no recorded screen
+  (only `LOCATION_SOURCE_SETTINGS` from the first); the tap may have gone to the settings screen
+  in front, which `EmuOpened` lets the platform open.
+- 119 "fails when no keyboard is expected but one is shown" and 204 "fails when the app asks for
+  location in the background": expected to fail, passed: the stage's keyboard did not show, and
+  `EmuOpened` did not see the request of background location (round 4).
+- 29 "fails on a choice that the dialog does not offer" and 256 "fails when the app asks only for
+  approximate access": after a request of approximate access alone no dialog was found (its window
+  laid out 760 × 0 in round 6's dump), as in rounds 4 and 5.
+- 245, 213, 219: as round 4 left them (a foreground job's notification listed late; the refusal
+  posted in `stub-quiet`; a second arming of the power loss passed).
+
+### CI's wall clock in round 6 (DX-3)
+
+The run took 25.0 min. `android-timing` waited for `android-lint` with `android-devices` and
+`android-device-cases`, and the three got runners in the order of the workflow file once the
+shards and the parts had theirs: `android-timing` last, at 23:46:39, and its 8.9 min were the
+run's tail. `370a898`: it waits only for `android-build` and stands before the two device jobs
+in the file; nothing runs less often or is judged otherwise. Replayed on round 6's runners the
+run takes about 21.8 min, the last shard its tail (design D7, "Round 6"). Round 7 measures it;
+20 min still needs more jobs at once or less emulator time.
+
+Checked without an emulator (package 40, round 1): `run.mjs selftest --complete` on the JVM
+passed; the whole JVM scenario suite gave one failure in 960, my-location "A tap on the ready
+button with approximate access centres the map…" (group W: the map centre is 46.630631° N,
+8.029011° E, expected Grindelwald), which the JVM's model now gives as the emulator does;
+`run.mjs timing` passed; `run.mjs unit`, `style`, `apks` and `lint`, `node --test
+android/scripts/` and actionlint passed. Round 7 is the first run of these fixes on the emulator.
