@@ -480,3 +480,28 @@ as expected; the landscape scenario is `@emulator`); on the JVM AN (12.9 s) and 
 every scenario with step 92 (principles' one, screens-and-navigation's rotation, the whole of
 time-and-sun-information, 146) passed. The emulator's side (the first scenario's wait, the
 timings on the device, the landscape dialog) runs only in CI: round 14 is its first run.
+
+## Round 14 and the final runs: CI run 50059357679 on 3533052, run 50068221377 on 9d46c64 (the lead)
+
+Round 14 (PR run 50059357679 on `3533052`, 13:03:58 to 13:33:19 UTC, 29.4 min): 4 of 1296 tests
+failed, the 4 known ones (W, step 26 twice, step 203); the timing passed (25 of 25); the JVM's
+second shard failed only on W. The self-test on the emulator: 595 of 603 as expected, the 8
+documented limits. AN, AO, AP and AQ passed; 81 (AG) and 45 (AH) passed. Its second attempt
+failed in a unit test (AS) and was cancelled by the push of the fix.
+
+Run 50068221377 on `9d46c64` ran three times. Attempt 1 (13:50:20 to 14:27:14 UTC): the same 4,
+the same 8 limits of the self-test, the JVM 959 of 960, cases 96, timing 25 of 25; but shard 9
+ran on a slow runner (AT) and reached its job's limit of 30 min after 17 of its 76 scenarios.
+Attempt 2 (14:29:26 to 14:55:17 UTC, 25.9 min): the same 4 of 1296; the self-test the 8 limits
+and the harness proof (AR) again. Attempt 3 (14:57:18 to 15:23:39 UTC, 26.4 min): the same 4 and
+the southern limit's scenario (AN, its third failure: 97.9 s for the scenario, against 51.2, 59.9
+and 83.5 s in round 14 and attempts 1 and 2); the self-test the 8 limits and step 253 once (AU);
+the proof (AR) passed. In all three: cases 96 of 96, timing 25 of 25, the JVM 959 of 960 (W).
+
+| Group | Cause | Scenarios (problems) | Fix | Expected next |
+|---|---|---|---|---|
+| AS | A unit test's end: `ElevationStore` handed the task that keeps answered tiles to the pools after `RealTasks.shutdown()`, and `RejectedExecutionException` reached the test (round 7's change, AN). | `PointAltitudeTest` (unit test, round 14's second attempt) | `02dd0dc`: the store ends its keeping when the pools refuse it; `ElevationStoreTest` refuses the task and failed before the fix | passes |
+| AT | A slow runner: shard 9's emulator booted in 211 s (21 to 48 s on every other runner of rounds 6 to 14) and each scenario took 5 to 10 times as long as in round 14 (the attribution card's scenarios 35 to 45 s against 6 to 7 s); the job's 30 min ended after 17 of 76 scenarios; on it the swatch of unknown on Fog exceeded step 79's 60 s (`overlay background`, 140 s against 11 s in round 14). | shard 9 of attempt 1 | none: nothing in the code; the other attempts ran on normal runners | – |
+| AR | Second time (attempt 2 on `9d46c64`, after round 12): `log A:200 B:200 A-work`. Cause: `Idle.waitFor` fires the next due timer of S before it reads `Busy`, so B's answer (due at the same instant) is delivered while the computation that A's handling started still runs on the pool; it shows only when that thread starts late. STEPS 5.4 asks only that answers due at one instant arrive in the order of sending, each complete before the next, which the harness does; design D5.4 ("each followed by a wait for idle") and the proof ("each handled before the next") say more. | self-test base "Harness proof: two answers due at one instant …" | Tried, not kept (the lead, not committed): with the stub's computation taking 300 ms the proof failed on the JVM on every run; with the wait firing a due timer only when `Busy` counts nothing it passed, and the whole JVM self-test passed; but answers then also wait for the elevation store's writes and the calculations between them: on the JVM the southern limit's scenario took 22.4 s instead of 5.9 s and the region downloads' scenarios 5.0 to 7.0 s instead of 1.3 to 3.3 s, which would take AN far past 60 s on the emulator. Reported for the product owner: keep the harness as STEPS 5.4 asks and correct D5.4 and the proof, or make the wait as D5.4 says and give the tile-heavy scenarios the time | comes and goes (2 of 7 runs) |
+| AN | Third failure (attempt 3 on `9d46c64`): step 52 not idle within 60 s, `point: horizon`. Its two attempts at a fix are used (rounds 12 and 13: the wait for a quiet device, then each tile written after the calculation has it). On the emulator the scenario took 51 to 98 s in the last four runs; the spec asks for about 3216 elevation tiles there | earth-and-coordinates "A stored view beyond the southern limit …" | reported (GEN-15) | comes and goes |
+| AU | Once (attempt 3): step 253's `am start --windowingMode 5` answered `Activity not started, intent has been delivered to currently running top-most instance`, so the window stayed 1280 × 800 dp on the tablet profile | self-test platform "Step 253 shows the app in free windows on a tablet" | none (first time) | comes and goes |

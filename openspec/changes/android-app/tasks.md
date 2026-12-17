@@ -89,11 +89,14 @@ at once, start 33 and 05 to 13 first.
 ## 7. Wave 7: closing on the emulator (alone, in rounds)
 
 - [ ] 7.1 Package 40 `close-emulator`: every scenario that fails in the emulator run: the 30 `@emulator` scenarios, the device profiles, the timing scenarios, and what is green on the JVM and red on the emulator. Works from CI's artifacts; the lead pushes after each round. Verify: `report-android` exits 0, or every remaining failure is a reported conflict with the spec.
+  - State at the end (open): seven rounds of package 40 and the lead's fixes took the emulator from 111 failures (round 4) to the same 4 in each of the three runs of `9d46c64` (run 50068221377): W (`docs/generation/android-report.md` 4.1), step 26 twice and step 203 (CI's emulator cannot perform them, section 6). None is a conflict with the spec (review A-R7), so the check is not met; W is the product owner's to decide and the 3 are manual checks. Problems that came and went are listed with their state in the report's section 7 (AN and AR reported, AT a slow runner, AU once).
 
 ## 8. Wave 8: release (alone)
 
-- [ ] 8.1 Package 41 `release`: measured shard weights, the whole local check, stability (3 runs), GEN-15's evidence, Android's column of `docs/implementation-overview.md`, the documents, the trust-critical list, the installable build. Verify: `BASE_REF=<base> ./scripts/verify-local.sh` passes on a fresh clone (with the note of D7 where there is no emulator); CI's emulator report is complete and gave the same results in 3 runs.
-- [ ] 8.2 A reviewer with a fresh context checks the result against the spec (GEN-15); each finding is fixed or reported. Verify: the review's findings are listed with their state in `docs/generation/android-report.md`.
+- [x] 8.1 Package 41 `release`: measured shard weights, the whole local check, stability (3 runs), GEN-15's evidence, Android's column of `docs/implementation-overview.md`, the documents, the trust-critical list, the installable build. Verify: `BASE_REF=<base> ./scripts/verify-local.sh` passes on a fresh clone (with the note of D7 where there is no emulator); CI's emulator report is complete and gave the same results in 3 runs.
+  - Package 41 at round 10; the lead after the review: three CI runs on `9d46c64` (run 50068221377, attempts 1 to 3: 36.9, 25.9, 26.4 min), each with the same 4 scenarios failed, cases 96/96, timing 25/25, the JVM 959/960; the emulator's report complete in runs 2 and 3 (run 1: a slow runner cut shard 9). `BASE_REF=origin/main ./scripts/verify-local.sh` on a fresh clone of `9d46c64`: 32 of 34 steps, the 2 red on W only, with D7's note. The APK: artifact 17130008761. Report sections 1 and 7.
+- [x] 8.2 A reviewer with a fresh context checks the result against the spec (GEN-15); each finding is fixed or reported. Verify: the review's findings are listed with their state in `docs/generation/android-report.md`.
+  - Fable, 17 December 07:25 to 07:47: findings A-R1 to A-R10, each fixed (R1, R2, R3, R4, R9, R10), partly fixed (R5), fixed in the report (R6), taken (R7) or kept with its reason (R8); listed in `docs/generation/android-report.md` section 6.
 
 ## Workflow follow-up
 

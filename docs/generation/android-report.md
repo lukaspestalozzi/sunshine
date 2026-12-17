@@ -7,37 +7,40 @@ retargeted to `main` after the website's pull request 45 was squash-merged (16 D
 UTC). This run used the shared requirements, scenarios and checks that the website's run wrote,
 and changed none of them.
 
-Text in **[Lead: …]** marks what was not known when this report was written: the three final CI
-runs, the local check on a fresh clone, the last round of package 40 and the fresh review. The lead
-fills it in and removes the marks.
+Package 41 wrote this report at round 10; the lead completed it after the fresh review and the three
+CI runs of the final code commit `9d46c64` (17 December).
 
 **In short**
 
-- In the last CI run before this report (round 10, run 49989691712 on `6a71c72`) the emulator's
-  test report held 1196 of 1200 scenarios and 96 of 96 cases passed, the 25 timing scenarios
-  among them. Of the 4 left, 1 is a conflict between a scenario and the platform (QA-2, W in
-  section 4.1); the other 3 are steps that CI's emulator cannot perform: withdrawing a granted
-  permission ends the process (×2), and the emulator's compass is set only from the host.
-- The app built by CI, installed on the emulator, shows `Sunshine 10:09–14:51, 15:11–15:52` at
-  Interlaken on 21 December 2025 on the pinned tiles, the periods of `ref-60`, in every round.
-- Full pull-request CI takes about 25 min against DX-3's 20 min: you accepted this on
-  17 December 06:14 UTC. The fast job `Android: boundaries, style, unit tests` takes 5.4 min
-  against DX-3's 5 min, which nobody has accepted (section 9).
-- For you: decide W, run 30 manual checks and the 3 checks that CI cannot make, review the
-  trust-critical files, review and merge pull request 46 (section 8).
+- The final code commit `9d46c64` ran three times in CI (pull-request run 50068221377, attempts 1
+  to 3, 13:50 to 15:24 UTC). Each time 96 of 96 cases and 25 of 25 timing scenarios passed, the
+  JVM 959 of 960, and the emulator failed the same 4 scenarios: W, which the platform cannot meet
+  (section 4.1), and 3 whose steps CI's emulator cannot perform (step 26 twice, step 203). Each run
+  also had one problem that comes and goes: a slow runner cut one shard (run 1), the harness
+  proof's order of two answers (run 2), the southern limit's scenario over 60 s (run 3, reported
+  after its two fixes); section 7.
+- The app built by CI shows `Sunshine 10:09–14:51, 15:11–15:52` at Interlaken on 21 December 2025
+  on the pinned tiles, the periods of `ref-60`, in every run; the delivered APK starts offline on
+  the emulator and shows the map within 4 to 6 s.
+- Full pull-request CI took 26.4 min (median of the three; 36.9 min with the slow runner) against
+  DX-3's 20 min: you accepted about 25 min on 17 December 06:14 UTC. The fast jobs keep the 5 min
+  (medians of the three runs 3.7 to 5.0 min; the harness's unit tests 4.98 min, at the limit).
+- For you: decide W and the harness's wait between two answers (AR); run 30 manual checks and the 3
+  checks that CI cannot make; review the trust-critical files; review and merge pull request 46
+  (section 8).
 
 ## 1 State against GEN-15
 
-| Point of GEN-15 | What CI and the local runs showed (up to round 10) | CI, three runs on one commit |
+| Point of GEN-15 | What CI and the local runs showed (up to round 10) | CI, three runs on `9d46c64` (run 50068221377, attempts 1 to 3) |
 | --- | --- | --- |
-| Every scenario and case passes, apart from conflicts (QA-2) | Round 10: the report check says `COMPLETE, RED: 4 of 1296 tests failed (1200 scenarios, 96 cases)`. The JVM run: 959 of 960 (the same W; the JVM leaves out the `@emulator`, case and timing scenarios). The 4 left: W, a conflict of QA-2 (section 4.1); step 26 in two my-location scenarios and step 203 in one, which CI cannot perform (section 6). The self-test of the harness on the emulator: 586 of 601 as expected (section 7). | **[Lead: per run: scenarios passed of 1200, cases of 96, timing of 25, JVM of 960, self-test of 601; the failed ones by name.]** |
-| Strict validation, scenario check, rule check, report check, lock | Round 10: `Specs and spec tooling` (validation, scenario check, rule check), `Locked expectations` (the lock, QA-5) and `Trust-critical files and scenarios changed` passed; the report check found the report complete and red for the 4 above. Locally on this package's branch: strict validation, the trust list's check and the quick check pass (section 6). | **[Lead: the jobs' results; `BASE_REF=origin/main ./scripts/verify-local.sh` on a fresh clone of the final commit: steps passed of how many, with D7's note for the emulator.]** |
-| The tests are shown stable in CI's configuration | Rounds 6 to 10 (section 7): the same commit was never run twice; failures went down from 20 to 4, each one explained, and the timing verdicts were 25 of 25 in rounds 9 and 10. | **[Lead: three runs on one commit, with times; the same result by name each time, or what differed.]** |
-| The app shows the two sun periods of `ref-60` at Interlaken on 21 December 2025, on the pinned tiles | `sun-and-sunshine: The headline shows the two sun periods of Interlaken on 21 December` (`Sunshine 10:09–14:51, 15:11–15:52`, each time ±5 min) passed on the emulator in rounds 6 to 10 (3.7 to 5.5 s; round 10 in shard 8) and on the JVM; so did `time-and-sun-information: The headline gives Interlaken's two sun periods of 21 December`. On the emulator this is the APK that CI built, under the harness's application with the pinned tiles; no run started the app with its real platform on a device (section 6). | **[Lead: passed in each run.]** |
-| A fresh-context review, each finding fixed or reported | Task 8.2, after this package. | **[Lead: the review's findings and their state, section 6.]** |
-| CI has built the deliverable (an APK) | Every push: the job `Android: APKs` uploads `sunshine-android-0.1.0.apk`. In round 10 it is artifact 17087095746, 10 645 694 bytes as GitHub stores it (zipped), digest `sha256:bfa9884f…f29143`. Every emulator job downloads it, copies it to `app-release.apk`, and `emulator-run.mjs` installs it with `adb install -r -t`, which fails the job without `Success`; then each scenario starts it. On the default profile shard 1's first scenario, `data-sources: The attribution card shows exactly the two attribution lines`, started it and passed (9.5 s). The identity is checked on the installed app: `platform-android: The installed app has the application id and the name of the spec` (shard 3), `… declares Android 10 as its lowest version` (9), `… requests only the permissions of the spec` (10), `The version has the form 0.generation.0` (13), all passed. Built here from the same code: 29 325 916 bytes, `apk.mjs`'s checks pass. | **[Lead: the artifact of the final runs.]** |
-| The documents match the implementation | This package wrote Android's parts and decision column into `docs/implementation-overview.md`, its manual checks and targeted runs into `android/README.md`, and Android's state into `CLAUDE.md`, `docs/README.md` and `docs/roadmap.md`; `node tools/checks/trust.mjs --check` passes. | **[Lead: the reviewer's findings on documents.]** |
-| The pull request is open, ready for review, CI green apart from conflicts | Pull request 46 is open as a draft. CI is red on the 4 scenarios of the first row, on the job that checks the JVM's parts (W) and on the self-test's union check (section 7). | **[Lead: the final state; marked ready for review.]** |
+| Every scenario and case passes, apart from conflicts (QA-2) | Round 10: the report check says `COMPLETE, RED: 4 of 1296 tests failed (1200 scenarios, 96 cases)`. The JVM run: 959 of 960 (the same W; the JVM leaves out the `@emulator`, case and timing scenarios). The 4 left: W, a conflict of QA-2 (section 4.1); step 26 in two my-location scenarios and step 203 in one, which CI cannot perform (section 6). The self-test of the harness on the emulator: 586 of 601 as expected (section 7). | Emulator: 1136 of the 1141 that ran (run 1: shard 9 cut by a slow runner, AT, and on it the swatch of unknown on Fog), 1196 of 1200, 1195 of 1200 (run 3: the southern limit, AN); the other 4 in each run: W, step 26 twice, step 203. Cases 96 of 96, timing 25 of 25 and the JVM 959 of 960 (W) in each. The self-test on the emulator: 595, 594 and 594 of 603 as expected, the 8 documented limits each time and once the proof's order (AR) and once step 253 (AU). So GEN-15's first point is not met by 4 scenarios, none of them a conflict with the spec (review A-R7). |
+| Strict validation, scenario check, rule check, report check, lock | Round 10: `Specs and spec tooling` (validation, scenario check, rule check), `Locked expectations` (the lock, QA-5) and `Trust-critical files and scenarios changed` passed; the report check found the report complete and red for the 4 above. Locally on this package's branch: strict validation, the trust list's check and the quick check pass (section 6). | `Specs and spec tooling`, `Locked expectations` and `Trust-critical files and scenarios changed` passed in each run; the report check said `INCOMPLETE` in run 1 (shard 9) and `COMPLETE, RED: 4 of 1296` and `5 of 1296` in runs 2 and 3. `BASE_REF=origin/main ./scripts/verify-local.sh` on a fresh clone of `9d46c64` (13:50 to 15:03 UTC, 72.7 min): 32 of 34 steps passed; the 2 red are the JVM scenarios and their report check, both on W only; D7's note: the emulator runs in CI only. |
+| The tests are shown stable in CI's configuration | Rounds 6 to 10 (section 7): the same commit was never run twice; failures went down from 20 to 4, each one explained, and the timing verdicts were 25 of 25 in rounds 9 and 10. | Three runs on `9d46c64`: 36.9, 25.9 and 26.4 min. The same 4 scenarios by name each time; what differed is one problem a run, each explained in section 7: AT (a runner whose emulator booted in 211 s), AR (the harness proof), AN and AU. Earlier, round 14 (`3533052`) gave the same 4 and its rerun found AS in a unit test, fixed in `9d46c64`. |
+| The app shows the two sun periods of `ref-60` at Interlaken on 21 December 2025, on the pinned tiles | `sun-and-sunshine: The headline shows the two sun periods of Interlaken on 21 December` (`Sunshine 10:09–14:51, 15:11–15:52`, each time ±5 min) passed on the emulator in rounds 6 to 10 (3.7 to 5.5 s; round 10 in shard 8) and on the JVM; so did `time-and-sun-information: The headline gives Interlaken's two sun periods of 21 December`. On the emulator this is the APK that CI built, under the harness's application with the pinned tiles; no run started the app with its real platform on a device (section 6). | Passed in each run (4.9 to 5.6 s; on the JVM too). The delivered APK, started offline by its launcher intent (`app-start.mjs`), showed the map screen 4.3, 5.7 and 4.1 s after its start, with no crash and no ANR. |
+| A fresh-context review, each finding fixed or reported | Task 8.2: a reviewer with no context of the run (Fable, 17 December 07:25 to 07:47) found A-R1 to A-R10 (section 6). Fixed in the app, the harness or CI: A-R1, A-R2, A-R3, A-R4, A-R9, A-R10; partly fixed: A-R5 (CI starts the delivered APK offline on the emulator; the rest is for a phone); fixed in this report: A-R6; taken: A-R7; kept with its reason: A-R8. | The fixes ran from round 13 on and in each of the three runs. |
+| CI has built the deliverable (an APK) | Every push: the job `Android: APKs` uploads `sunshine-android-0.1.0.apk`. In round 10 it is artifact 17087095746, 10 645 694 bytes as GitHub stores it (zipped), digest `sha256:bfa9884f…f29143`. Every emulator job downloads it, copies it to `app-release.apk`, and `emulator-run.mjs` installs it with `adb install -r -t`, which fails the job without `Success`; then each scenario starts it. On the default profile shard 1's first scenario, `data-sources: The attribution card shows exactly the two attribution lines`, started it and passed (9.5 s). The identity is checked on the installed app: `platform-android: The installed app has the application id and the name of the spec` (shard 3), `… declares Android 10 as its lowest version` (9), `… requests only the permissions of the spec` (10), `The version has the form 0.generation.0` (13), all passed. Built here from the same code: 29 325 916 bytes, `apk.mjs`'s checks pass. | Run 50068221377's last attempt: artifact 17130008761 `sunshine-android-0.1.0.apk`, 10 647 125 bytes (zipped), digest `sha256:a067bad1…fe3c60`; installed and started in every emulator job of the three runs. |
+| The documents match the implementation | This package wrote Android's parts and decision column into `docs/implementation-overview.md`, its manual checks and targeted runs into `android/README.md`, and Android's state into `CLAUDE.md`, `docs/README.md` and `docs/roadmap.md`; `node tools/checks/trust.mjs --check` passes. | The reviewer's findings on documents are fixed: what no test shows (A-R5), step 213 (A-R6), the overview's row A6 (A-R9), the README's claim on the network (A-R1); decision A21 records where the last view is kept (A-R3). |
+| The pull request is open, ready for review, CI green apart from conflicts | Pull request 46 is open as a draft. CI is red on the 4 scenarios of the first row, on the job that checks the JVM's parts (W) and on the self-test's union check (section 7). | Marked ready for review after this report. CI stays red on the 4 scenarios, on the JVM's report check (W) and on the self-test's union check (its 8 limits). |
 | The generation report is written | This file. | — |
 
 ## 2 Time and usage
@@ -56,13 +59,14 @@ after the website's report (15 December, about 23:10); its architect had worked 
 | Wave 5: emulator device parts (32), sunshine at the crosshair, overlay, location (26 to 28), debug box, download, Offline maps (29 to 31) | 12:00–16:24 | 4 h 24 min | 7 | not recorded |
 | Wave 6: closers by cause (e2, 34 to 39) and the CI speed-up (ci1); CI rounds 4 and 5 | 16:24–23:23 | 6 h 59 min | 8 | not recorded |
 | Wave 7: package 40 on the emulator, rounds 1 to 4; CI rounds 6 to 9 | 23:23–17 Dec 06:06 | 6 h 43 min | 4 | 1.32 M, 1156, 271 min (rounds 1 to 4: 214 k/352/106, 382 k/249/58, 372 k/269/48, 353 k/286/59) |
-| Wave 8: release (41, this package) beside package 40 round 5; CI round 10 | from 06:10 | **[Lead]** | 2 | **[Lead]** |
-| Fresh review (8.2), its fixes, CI three times | **[Lead]** | **[Lead]** | **[Lead]** | **[Lead]** |
+| Wave 8: release (41, this package) beside package 40 round 5; CI round 10 | 06:10–07:18 | 1 h 8 min | 2 | not recorded (lost in a summary of the orchestrator's context) |
+| Fresh review (8.2, Fable) beside the fast jobs' split (ci2); the review's fixes (rfix) beside package 40 rounds 6 and 7; CI rounds 11 to 14 and the three runs of `9d46c64` | 07:22–15:45 | 8 h 23 min | 5 | 1.32 M, 689, 218 min (review 79.7 k/110/20, ci2 195 k/49/29, rfix 303.5 k/265/93, 40 round 6 357 k/240/56, 40 round 7 383 k/25/21) |
 
 To round 10's commit (`6a71c72`, 06:10 on 17 December) the run took about 31 hours of wall clock
-with no pause for a usage limit. Recorded: 1.32 M tokens and 1156 tool uses of package 40's four
-rounds. Not recorded: the orchestrator's own usage, the helpers of the design and of waves 1 to 6
-(about 40 runs; the orchestrator's context of them was summarised), CI minutes. CI used 349 to
+with no pause for a usage limit, to the end of the three final runs (15:24) about 40 hours. Recorded: 1.32 M tokens and 1156 tool uses of package 40's four
+rounds, and 1.32 M and 689 of the last step's five helpers. Not recorded: the orchestrator's own usage, the helpers of the design and of waves 1 to 6
+(about 40 runs; the orchestrator's context of them was summarised), package 40's round 5 and
+package 41 (lost in a summary), CI minutes. CI used 349 to
 373 runner-minutes per full pull-request run in rounds 6 to 10, of which Android's jobs took 302
 to 324. The session's worker process restarted at least twice during wave 7 (after package 40's
 first delivery and while CI round 9 ran); the work resumed each time from the worktrees, the
@@ -293,7 +297,7 @@ own code (decoder, engine, Compose UI), not the case runner's.
 
 **How stability was shown**
 
-| Round | Run | Commit | Wall clock | Emulator (of 1200) | Cases | Timing (of 25) | Self-test on the emulator (of 601) | JVM (of 960) |
+| Round | Run | Commit | Wall clock | Emulator (of 1200) | Cases | Timing (of 25) | Self-test on the emulator (of 601; 603 from round 13) | JVM (of 960) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 4 | 49846856347 | `d994fab` | 35.7 min | 1089 | 96 | – | 522 | 944 of 959 |
 | 5 | 49899392274 | `986c060` | 35.1 min | not totalled (read by capability by packages 35, 36, 39) | 96 | – | – | – |
@@ -302,10 +306,13 @@ own code (decoder, engine, Compose UI), not the case runner's.
 | 8 | 49966941110 | `71ee871` | 24.0 min | 1192 | 96 | 23 | 579 | 959 |
 | 9 | 49977385866 | `3c97b18` | 26.5 min | 1192 | 96 | 25 | 583 | 959 |
 | 10 | 49989691712 | `6a71c72` | 24.4 min | 1196 | 96 | 25 | 586 | 959 |
-| 11 | **[Lead]** | **[Lead]** | **[Lead]** | **[Lead]** | **[Lead]** | **[Lead]** | **[Lead]** | **[Lead]** |
-| Final 1 | **[Lead]** | **[Lead]** | **[Lead]** | **[Lead]** | **[Lead]** | **[Lead]** | **[Lead]** | **[Lead]** |
-| Final 2 | **[Lead]** | same | **[Lead]** | **[Lead]** | **[Lead]** | **[Lead]** | **[Lead]** | **[Lead]** |
-| Final 3 | **[Lead]** | same | **[Lead]** | **[Lead]** | **[Lead]** | **[Lead]** | **[Lead]** | **[Lead]** |
+| 11 | 50000131493 | `7e304d3` | 27.9 min | 1195 | 96 | 25 | 590 | 959 |
+| 12 | 50021376888 | `c8d531a` | 26.0 min | 1195 | 96 | 25 | 591 | 959 |
+| 13 | 50039687485 | `38e78e5` | 26.7 min | 1194 | 96 | 25 | 590 | 959, and 3 of the JVM's self-test (AQ) |
+| 14 | 50059357679 | `3533052` | 29.4 min | 1196 | 96 | 25 | 595 | 959; its second run found AS in a unit test and was cancelled by the fix's push |
+| Final 1 | 50068221377, attempt 1 | `9d46c64` | 36.9 min | 1136 of the 1141 that ran (shard 9 cut, AT) | 96 | 25 | 595 | 959 |
+| Final 2 | attempt 2 | same | 25.9 min | 1196 | 96 | 25 | 594 (AR) | 959 |
+| Final 3 | attempt 3 | same | 26.4 min | 1195 (AN) | 96 | 25 | 594 (AU) | 959 |
 
 Rounds 1 to 3 (the gates of waves 3 to 5: round 1 on `99ea703`, run 49773534262 on `c32f496`, run
 49793275325 on `8cd533e`) ran before the app was whole and built the emulator run itself. Round 10
@@ -316,8 +323,11 @@ runners' speed (0.82 to 1.18), which no weights fix. The new weights spread roun
 times 11.4 to 12.6 and 11.9 to 12.9 min a shard, the JVM's two shards 12.2 and 10.0 min (by
 round 10's times; 14.4 and 7.8 before), the self-test's four parts 11.1 to 12.0 min.
 
-**[Lead: `BASE_REF=origin/main ./scripts/verify-local.sh` on a fresh clone: date, commit, steps
-passed, duration.]**
+`BASE_REF=origin/main ./scripts/verify-local.sh` on a fresh clone of `9d46c64` (17 December, after
+`pnpm install --frozen-lockfile`, 13:50 to 15:03 UTC, 72.7 min): 32 of 34 steps passed. The 2 red
+are `run.mjs scenarios` and `verify-jvm-report.mjs`, both on W alone (959 of 960); the website's
+two scenarios of Firefox and WebKit are noted, not failed (D9 gap 2), and the emulator runs in CI
+only (D7). The same check on `38e78e5` (round 13) passed 31 of 34; its third red was AQ.
 
 **How the timing tests give the same verdict every run.** The 25 timing scenarios run in their own
 serial job, `Android: timing on the emulator (BUDGET-2)`, on its own emulator of the default
@@ -353,15 +363,17 @@ busy after the install (round 8: the wait above, group N).
 | R (round 9) | A rotation not taken back after a window change | 9 | 10 |
 | AL | Step 92: a rotation left over from the scenario before, and the list of years scrolled the wrong way in landscape | 11 | 12 |
 | AM | Self-test 205: a reset removed a task that still held the permission dialog, and the platform then ended the new instrumentation's process | 11, 12 | 13 (passed in 13 and 14; its two attempts are used) |
-| AN | The horizon at 85° S near STEPS 5.5's 60 s: the device still booting at its part's first scenario, and each tile written before the calculation went on (the spec asks for 3216 tiles there) | 12, 13 | 14 |
+| AN | The horizon at 85° S near STEPS 5.5's 60 s: the device still booting at its part's first scenario, and each tile written before the calculation went on (the spec asks for 3216 tiles there); after the two fixes the scenario took 51, 60, 84 and 98 s on the emulator in the last four runs, and step 52 failed again in the third final run | 12, 13; final 3 | reported after its two attempts (GEN-15) |
 | AO | A test tile padded to 40 MiB decoded in full (minutes) | 13 | 14 |
 | AP | Step 92's month buttons in landscape (a new self-test scenario) | 13 | 14 |
 | AQ | The stub read the last view and the hint from the old file after the review's fix A-R3 | 13 | 14 |
-| AR | The harness proof saw two answers handled in another order, once; not diagnosed | 12 | passed in 13 and 14 |
+| AR | The harness proof saw two answers due at one instant handled in another order (`log A:200 B:200 A-work`). Cause: the idle wait fires the next due answer before it reads the app's work in progress, so the second answer can come while the computation that the first one started still runs. STEPS 5.4 asks only that such answers arrive in the order of sending, each complete before the next, which the harness does; design D5.4 ("each followed by a wait for idle") and the proof say more. A fix was tried and not kept: with the wait as D5.4 says the proof passed, but the tile-heavy scenarios got 2 to 4 times slower on the JVM (the southern limit 5.9 → 22.4 s), which would fail AN on the emulator every run. For you to decide (section 8) | 12; final 2 | reported |
 | AS | A JVM unit test, not the emulator: at the test's end the shut pools refused the task that keeps answered elevation tiles (AN's change to the store); a test now shows it | 14, its second run | 15 |
+| AT | A slow runner: in the first final run one shard's emulator booted in 211 s (21 to 48 s on every other runner) and each of its scenarios took 5 to 10 times as long as in round 14; the job reached its limit of 30 min after 17 of its 76 scenarios, and one of them (the swatch of unknown on Fog) exceeded step 79's 60 s for the app to become idle. Nothing in the code; nothing to fix but a runner | final 1 | not a fix: final runs 2 and 3 (section 7) |
 | AG, AH | Self-test 81 (a dialog's back key) and 45 (the rotation at a return): two attempts each (rounds 3 and 5, 4 and 5), then reported; 45 passed in rounds 13 and 14 after AL's rotation fix, 81 in round 14 | 6 to 13 | reported |
-| W | Section 4.1 | 6 to 14 | stays (QA-2) |
-| X | Steps 26 and 203 (section 6) | 6 to 14 | stays (CI cannot perform them) |
+| AU | Step 253 on the tablet: `am start --windowingMode 5` reached the app already on top (`Activity not started, intent has been delivered to currently running top-most instance`), so its window stayed full size; seen once | final 3 | reported (first time) |
+| W | Section 4.1 | 6 to 14, final 1 to 3 | stays (QA-2) |
+| X | Steps 26 and 203 (section 6) | 6 to 14, final 1 to 3 | stays (CI cannot perform them) |
 
 Before round 6, wave 6's closers worked from round 4's 111 emulator failures, assigned by cause
 (`docs/generation/android-failures-wave-5.md`), among them out-of-memory errors that the horizons'
@@ -378,8 +390,9 @@ the dialog does not offer"; 203 ×2 and 235 (the compass); step 256 when the app
 approximate access only; step 245 (the foreground job's notification not yet listed); step 213 (a
 refused foreground job's notification still listed). Package 40's fifth round works on these.
 Round 5 fixed 101, 113, 119, 213 and 245 (groups AE, AF, AI, AJ; round 11). Rounds 11 to 13: 590, 591 and 590 as expected (601, then 603 with two new scenarios); round 13's
-JVM run of the self-test failed 3 through the stub (AQ). In the final runs the self-test's problems
-are only the documented limits of the emulator: step 209 (D9 gap 1), step 27 without an accuracy
+JVM run of the self-test failed 3 through the stub (AQ). In round 14 and the three final runs the
+self-test's problems are the documented limits of the emulator, and once each the harness proof
+(AR, final 2) and step 253 (AU, final 3). The limits: step 209 (D9 gap 1), step 27 without an accuracy
 (R5), step 29 twice and step 256 (the dialog does not come: a grant once lives while the
 instrumentation's process lives, D9 gap 1; approximate access alone was granted without a dialog,
 not decided why), and 203 twice and 235 (the compass, R6).
@@ -388,26 +401,33 @@ not decided why), and 203 twice and 235 (the compass, R6).
 
 1. **Decide W** (section 4.1): a tolerance for approximate positions in the scenario or in STEPS,
    or another rule. Until then the scenario stays red on Android.
-2. **Run the 3 checks CI cannot make** on a phone, as `android/README.md`, "The manual checks",
+2. **Decide the harness's wait between two answers due at one instant** (AR, section 7): keep the
+   harness as STEPS 5.4 asks (each answer complete before the next) and correct design D5.4's
+   "each followed by a wait for idle" and the proof's "each handled before the next", or make the
+   wait as D5.4 says and give the tile-heavy scenarios more time (the southern limit's scenario
+   would no longer pass STEPS 5.5's 60 s on the emulator). Until then the proof fails now and then.
+3. **Run the 3 checks CI cannot make** on a phone, as `android/README.md`, "The manual checks",
    says: withdraw location access while Sunshine is in the background, and while it is in front
    before a tap (step 26's two scenarios); turn the phone with the dot shown (step 203's scenario);
    and restart the phone during a download (D9 gap 1).
-3. **Run the 30 manual checks** of Android in `docs/manual-checks.md` on the reference phone, as
+4. **Run the 30 manual checks** of Android in `docs/manual-checks.md` on the reference phone, as
    `android/README.md` says; three of them cannot be run as written (section 6).
-4. **Review the trust-critical files** (QA-8): `docs/trust-critical-files.md`; Android's are
+5. **Review the trust-critical files** (QA-8): `docs/trust-critical-files.md`; Android's are
    352 of the 715 files that `node tools/checks/trust.mjs --list` lists. CI's job
    `Trust-critical files and scenarios changed` lists those the pull request changes.
-5. **The fast jobs on this pull request** (section 9): `Android: lint, licences` has a median of
-   5.0 min on this pull request's cold runs; decide whether that is accepted until `main` holds
-   Android's Gradle cache.
-6. **Review and merge** pull request 46 once CI is green apart from W and the 3 checks above;
+6. **The fast jobs on this pull request** (section 9): on this pull request's runs, which start
+   without Gradle's cache, the medians of the three final runs are 3.7 to 5.0 min, `Android: unit
+   tests of harness and app` 4.98 min (5.0, 5.2 and 4.2 min); after the merge `main` holds the
+   cache, and pushes took at most 4 min. Decide whether that margin is enough.
+7. **Review and merge** pull request 46 once CI is green apart from W and the 3 checks above;
    remove the tool's footer from its body at the merge if GEN-5 should hold (section 9).
-7. **Before a public release** (ANDROID-1): signing, the icon, the channel and version 1.0.0.
+8. **Before a public release** (ANDROID-1): signing, the icon, the channel and version 1.0.0.
 
 ## 9 Where section 7 was not fully met
 
 - **DX-3, full pull-request CI ≤ 20 min (SHOULD):** 24.0, 26.5 and 24.4 min in rounds 8 to 10
-  (median 24.4). You accepted about 25 min on 17 December 06:14 UTC. Measured cause: a run needs
+  (median 24.4); 36.9, 25.9 and 26.4 min in the three final runs (median 26.4; the first on a slow
+  runner, AT); a pull-request run also runs the website's six scenario shards. You accepted about 25 min on 17 December 06:14 UTC. Measured cause: a run needs
   349 to 373 runner-minutes (Android 302 to 324: 13 emulator shards of 13 to 17 min, 4 self-test
   parts of 13.5 to 15.7 min, the timing job, the other profiles, two JVM shards), and the Free
   plan runs 20 jobs at once: the emulator jobs wait for the 4-minute APK job, then for runners (in
@@ -417,12 +437,17 @@ round 10 the 13 shards started between 06:14 and 06:18 and ended between 06:29 a
   self-test only when the harness changes (about 3 min less); several scenarios in one
   instrumentation (3 to 5 min less, a risk to isolation); a paid plan with 40 jobs at once (about
   17 min).
-- **DX-3, the fast CI jobs ≤ 5 min (MUST):** `Android: boundaries, style, unit tests` took 5.3,
-  5.4 and 5.8 min in rounds 8 to 10 (median 5.4; 5.3 to 6.8 since round 6). In round 5 its unit
-  tests took 3.9 min and fetching the pinned dependencies 1.3 min. Not accepted by anyone; DX-3
-  asks for an effort. Options: split the unit tests into two jobs (`core` with the scripts; the
-  Robolectric modules), or cache the dependency fetch better. The other fast jobs are within 5 min:
-  the specs 1 min, the APKs 3.9, Lint 4.1, the cases 4.1 (medians of rounds 8 to 10).
+- **DX-3, the fast CI jobs ≤ 5 min (MUST, the median of the last 3 runs):** in rounds 8 to 10
+  `Android: boundaries, style, unit tests` took 5.3, 5.4 and 5.8 min (median 5.4). ci2 split its
+  unit tests into three jobs before round 11: `Android: boundaries, style, unit tests of applib's
+  UI`, `Android: unit tests of core, applib's other packages and the scripts` and `Android: unit
+  tests of harness and app`. Medians of the three final runs, which are pull-request runs and start
+  without Gradle's cache (a pull request reads only its own, its base's and `main`'s caches, and
+  `main` has no Android cache yet): 4.3, 4.0 and 4.98 min (the last: 5.0, 5.2 and 4.2); `Android:
+  lint, licences` 4.4, `Android: cases (QA-4)` 3.7, `Android: APKs` 3.9, `Specs and spec tooling`
+  0.9 min. Pushes to the branch, with the cache, took at most 4.0 min a job (Lint 2.4 to 3.5). So
+  the MUST holds by the median, the harness's job with 1 s to spare; one run in three took longer
+  than 5 min.
 - **DX-3 locally:** the quick check took 56.1 and 56.6 s, and 75.7 s as the first run in a new
   worktree (median 56.6 s, ≤ 1 min); one scenario 10.5 s with Gradle's daemon running and 20.7 s
   without (medians of 3; ≤ 30 s); a build of both APKs with their checks after a change to one file
@@ -433,13 +458,17 @@ round 10 the 13 shards started between 06:14 and 06:18 and ended between 06:29 a
   round 10 (aim 15); the JVM's two shards 10.8 and 19.6 min, the first with the JVM's self-test (aim
   about 10). The new weights balance the JVM's shards better (12.2 and 10.0 min of scenarios).
 - **GEN-9:** the local check cannot run the emulator (D9 gap 8); it passes with a note.
-- **GEN-5:** the Android run's commits (331 up to round 10's commit) carry no attribution. The pull request's body
+- **GEN-5:** the Android run's commits (331 up to round 10's commit, 379 up to `9d46c64`, merges
+  included) carry no attribution. The pull request's body
   carries the line `_Generated by [Claude Code](https://claude.ai/code)_` that the pull-request tool
   appends on every edit (the website's report, section 9). The website's squash merge on `main`
   (`d7cdefd`), made by GitHub at your merge, holds that line and a `Co-authored-by` line taken from
   the pull request; the Android branch merged `main` and so contains that commit.
-- **GEN-15, CI green:** tasks 7.1 (W and the 3 checks above stay red) and 8.2 (the review) are open
-  in `openspec/changes/android-app/tasks.md`. **[Lead: their state at the end.]**
+- **GEN-15, CI green:** in `openspec/changes/android-app/tasks.md` 8.1 (the release) and 8.2 (the
+  review) are done; 7.1 stays open: its check asks that every failure left be a reported conflict
+  with the spec, and W and the 3 steps that CI cannot perform are not conflicts (review A-R7).
+  CI stays red on them, on the JVM's report check (W) and on the self-test's union check (its 8
+  limits).
 
 ## 10 Suggestions for the spec and the first prompt (GEN-20)
 
