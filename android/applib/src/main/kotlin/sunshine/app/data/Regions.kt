@@ -147,6 +147,18 @@ class Regions(private val platform: Platform, private val tiles: TileStore) : Ap
         }
     }
 
+    /** Every region's done tiles as its claims (REG-7), for an index of the tiles built again; empty where they cannot be read. */
+    fun doneTiles(): List<RegionClaim> = read(emptyList()) { db ->
+        db.rawQuery("SELECT region_id, kind, z, x, y FROM region_tile WHERE done = 1", null).use { c ->
+            val out = ArrayList<RegionClaim>(c.count)
+            while (c.moveToNext()) {
+                val key = TileKey(c.getInt(2), c.getInt(3), c.getInt(4))
+                out.add(RegionClaim(c.getLong(0), kindOf(c.getString(1)), key))
+            }
+            out
+        }
+    }
+
     /**
      * Counts the tile at [position] of region [regionId] as done, with its [bytes] (0 for one that is
      * not published), once: a tile already done changes nothing. True where it is counted now.

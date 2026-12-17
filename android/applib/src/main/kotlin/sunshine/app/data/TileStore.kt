@@ -42,6 +42,9 @@ class StoredInfo(val notPublished: Boolean, val size: Long, val headers: Map<Str
     fun validators(): Map<String, String> = conditionalHeaders(headers)
 }
 
+/** A region's claim on a tile (REG-7). */
+data class RegionClaim(val regionId: Long, val kind: TileKind, val key: TileKey)
+
 /** The space that kept tiles take, in bytes of their data: of each kind, and of that the browsed tiles (KEEP-4, REG-2, REG-7). */
 data class Sizes(val map: Long, val elevation: Long, val browsedMap: Long, val browsedElevation: Long)
 
@@ -65,7 +68,7 @@ data class Sizes(val map: Long, val elevation: Long, val browsedMap: Long, val b
  *
  * Called on `Tasks.io` or a compute thread, never on the main thread; thread-safe.
  */
-class TileStore(private val platform: Platform) : AppService {
+class TileStore(private val platform: Platform, private val regionTiles: () -> List<RegionClaim> = { emptyList() }) : AppService {
     private val lock = Any()
     private val stripes = Array(STRIPES) { Any() }
     private var db: SQLiteDatabase? = null
@@ -144,19 +147,25 @@ class TileStore(private val platform: Platform) : AppService {
         return written
     }
 
-    /** A 304 makes the kept tile fresh again (NETW-5): its headers take those of the 304, and it counts as received at [receivedMs]. */
-    fun refresh(kind: TileKind, key: TileKey, headers: Map<String, String>, receivedMs: Long): Boolean = synchronized(lock) {
-        val index = index() ?: return false
-        val row = row(index, kind, key) ?: return false
-        val merged = LinkedHashMap(row.headers)
-        for ((name, value) in headers) merged[name.lowercase(java.util.Locale.ROOT)] = value
-        val values = ContentValues().apply {
-            put("headers", JSONObject(merged as Map<*, *>).toString())
-            put("received_ms", receivedMs)
-            put("last_used_ms", receivedMs)
+    /**
+     * A 304 makes the kept tile fresh again (NETW-5): its headers take those of the 304, and it counts
+     * as received at [receivedMs]. Only the answer that was revalidated, the one whose validators were
+     * [sent]: one kept meanwhile by another request (a region's) keeps its own headers and age.
+     */
+    fun refresh(kind: TileKind, key: TileKey, sent: Map<String, String>, headers: Map<String, String>, receivedMs: Long): Boolean =
+        synchronized(lock) {
+            val index = index() ?: return false
+            val row = row(index, kind, key) ?: return false
+            if (row.validators() != sent) return false
+            val merged = LinkedHashMap(row.headers)
+            for ((name, value) in headers) merged[name.lowercase(java.util.Locale.ROOT)] = value
+            val values = ContentValues().apply {
+                put("headers", JSONObject(merged as Map<*, *>).toString())
+                put("received_ms", receivedMs)
+                put("last_used_ms", receivedMs)
+            }
+            guarded(false) { index.update("tile", values, WHERE_TILE, args(kind, key)) > 0 }
         }
-        guarded(false) { index.update("tile", values, WHERE_TILE, args(kind, key)) > 0 }
-    }
 
     /** Marks a tile as used now, for the trimming of browsed tiles (REG-7). */
     fun touch(kind: TileKind, key: TileKey) {
@@ -316,12 +325,19 @@ class TileStore(private val platform: Platform) : AppService {
         }
     }
 
-    /** Rows for the files that lie in the tiles' folders, without validators, as received at 0. */
+    /**
+     * Rows for the files that lie in the tiles' folders, without validators, as received at 0, and the
+     * regions' claims on their done tiles ([regionTiles]), so that no region's tile is browsed or
+     * trimmed (REG-7). A region's tile known not to be published has no file and stays unknown.
+     */
     private fun rebuild(index: SQLiteDatabase) {
         index.beginTransaction()
         try {
             for ((kind, key, file) in tileFiles()) {
                 putRow(index, kind, key, file.length(), emptyMap(), 0, null)
+            }
+            for (c in regionTiles()) {
+                index.insertWithOnConflict("claim", null, claimValues(c.regionId, c.kind, c.key), SQLiteDatabase.CONFLICT_IGNORE)
             }
             index.setTransactionSuccessful()
         } finally {

@@ -74,7 +74,8 @@ class TileStoreTest {
     private val storage = TestStorage()
 
     /** A store as the graph of a start makes it. */
-    private fun start(): TileStore = TileStore(NetPlatform(clock = clock, storageOrNull = storage, hook = hook)).also { stores.add(it) }
+    private fun start(regionTiles: () -> List<RegionClaim> = { emptyList() }): TileStore =
+        TileStore(NetPlatform(clock = clock, storageOrNull = storage, hook = hook), regionTiles).also { stores.add(it) }
 
     @After
     fun closeStores() {
@@ -414,6 +415,22 @@ class TileStoreTest {
     }
 
     @Test
+    fun anIndexBuiltAgainGetsTheRegionsClaimsBackSoTrimmingKeepsTheirTiles() {
+        val first = start()
+        first.write(TileKind.MAP, map, answer(body = bytes(5)), clock.now, claimBy = 1)
+        first.write(TileKind.MAP, map2, answer(body = bytes(5)), clock.now)
+        first.close()
+        for (suffix in listOf("", "-journal", "-wal", "-shm")) File(context.noBackupFilesDir, "tiles.db$suffix").delete()
+
+        val next = start { listOf(RegionClaim(1, TileKind.MAP, map)) }
+        assertTrue(next.claimed(TileKind.MAP, map))
+        assertEquals(Sizes(10, 0, 5, 0), next.sizes())
+        next.trim(0)
+        assertArrayEquals(bytes(5), next.read(TileKind.MAP, map)!!.body)
+        assertNull(next.read(TileKind.MAP, map2))
+    }
+
+    @Test
     fun anIndexThatTheHarnessWroteIsRead() {
         // The harness writes the tables of StoredFormats without the store's own indexes (step 37).
         context.noBackupFilesDir.mkdirs()
@@ -464,7 +481,8 @@ class TileStoreTest {
         val before = store.info(TileKind.ELEVATION, elevation)!!
         assertFalse(before.freshAt(clock.now))
         assertEquals(mapOf("If-None-Match" to "\"v1\""), before.validators())
-        assertTrue(store.refresh(TileKind.ELEVATION, elevation, mapOf("ETag" to "\"v1\"", "Cache-Control" to "max-age=3600"), clock.now))
+        val headers = mapOf("ETag" to "\"v1\"", "Cache-Control" to "max-age=3600")
+        assertTrue(store.refresh(TileKind.ELEVATION, elevation, before.validators(), headers, clock.now))
         val after = store.read(TileKind.ELEVATION, elevation)!!
         assertArrayEquals(bytes(3), after.body)
         assertEquals(clock.now, after.receivedMs)
@@ -477,8 +495,24 @@ class TileStoreTest {
     @Test
     fun aRefreshOfATileThatIsNotKeptDoesNothing() {
         val store = start()
-        assertFalse(store.refresh(TileKind.MAP, map, mapOf("ETag" to "\"v1\""), clock.now))
+        assertFalse(store.refresh(TileKind.MAP, map, mapOf("If-None-Match" to "\"v1\""), mapOf("ETag" to "\"v1\""), clock.now))
         assertNull(store.info(TileKind.MAP, map))
+    }
+
+    @Test
+    fun a304ForAnAnswerThatANewerOneReplacedMeanwhileLeavesTheNewerOneAsItIs() {
+        val store = start()
+        store.write(TileKind.MAP, map, answer(body = bytes(3), headers = mapOf("ETag" to "\"v1\"")), clock.now - 8 * DAY)
+        // Browsing revalidates v1 ...
+        val sent = store.info(TileKind.MAP, map)!!.validators()
+        // ... while a region's request keeps v2, expired too.
+        store.write(TileKind.MAP, map, answer(body = bytes(4), headers = mapOf("ETag" to "\"v2\"")), clock.now - 8 * DAY, claimBy = 1)
+        assertFalse(store.refresh(TileKind.MAP, map, sent, mapOf("ETag" to "\"v1\"", "Cache-Control" to "max-age=3600"), clock.now))
+        val kept = store.read(TileKind.MAP, map)!!
+        assertArrayEquals(bytes(4), kept.body)
+        assertEquals(mapOf("etag" to "\"v2\""), kept.headers)
+        assertEquals(clock.now - 8 * DAY, kept.receivedMs)
+        assertFalse(kept.freshAt(clock.now))
     }
 
     @Test
@@ -745,7 +779,7 @@ class TileStoreTest {
         assertFalse(file("map", map2).exists())
         assertNull(store.read(TileKind.MAP, map))
         assertNull(store.info(TileKind.MAP, map))
-        assertFalse(store.refresh(TileKind.MAP, map, emptyMap(), clock.now))
+        assertFalse(store.refresh(TileKind.MAP, map, emptyMap(), emptyMap(), clock.now))
         assertFalse(store.clearBrowsed())
         assertFalse(store.claimed(TileKind.MAP, map))
         store.touch(TileKind.MAP, map)

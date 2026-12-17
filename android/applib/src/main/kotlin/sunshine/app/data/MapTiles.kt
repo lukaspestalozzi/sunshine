@@ -215,7 +215,7 @@ class MapTiles(
         scheduler.request(Server.MAP, Kind.MAP, url(e.key), found.headers, priority, needed = { stillNeeded(e, generation) }) { outcome ->
             if (closed || e.generation != generation) return@request
             val receivedMs = platform.clock.nowMs()
-            platform.tasks.io("map tile ${name(e.key)} answered", { answered(e.key, outcome, receivedMs, found.revalidate) }) { result ->
+            platform.tasks.io("map tile ${name(e.key)} answered", { answered(e.key, outcome, receivedMs, found) }) { result ->
                 if (closed || e.generation != generation) return@io
                 val answered = result.getOrThrow()
                 show(e, answered.kept, failed = answered.failed)
@@ -234,7 +234,7 @@ class MapTiles(
     }
 
     /** On `Tasks.io`: the tile an answer gives (NETW-5, NETW-6), and whether its request failed. */
-    private fun answered(key: TileKey, outcome: Outcome, receivedMs: Long, revalidated: Boolean): Answered {
+    private fun answered(key: TileKey, outcome: Outcome, receivedMs: Long, asked: Found.Ask): Answered {
         if (outcome is Outcome.Answer) {
             when (outcome.status) {
                 OK -> {
@@ -251,8 +251,8 @@ class MapTiles(
                     return Answered(Kept(MapTile.NotPublished, freshUntilMs(outcome.headers, receivedMs)), failed = false)
                 }
 
-                NOT_MODIFIED -> if (revalidated) {
-                    tiles.refresh(TileKind.MAP, key, outcome.headers, receivedMs)
+                NOT_MODIFIED -> if (asked.revalidate) {
+                    tiles.refresh(TileKind.MAP, key, asked.headers, outcome.headers, receivedMs)
                     fromStore(key)?.let { return Answered(it, failed = false) }
                 }
             }

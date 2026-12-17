@@ -36,8 +36,10 @@ import sunshine.app.state.Selection
  * of the same platform, so that dropping it and building a new one is the end of the app's memory
  * (D3's first rule, spike S4).
  *
- * The order is D4.5's with four moves, which the layers of D3 ask for: [overrides] first, since
- * the engine reads it; [location] before [camera], which moves once to the first fresh position
+ * The order is D4.5's with five moves, which the layers of D3 ask for: [overrides] first, since
+ * the engine reads it; [regions] right after [tiles], whose index, when it is built again, takes
+ * the claims of the regions' done tiles back from it (REG-7), so that nothing built in between can
+ * open that index first; [location] before [camera], which moves once to the first fresh position
  * for `Start at` `My location` (VIEW-9); [camera] before [router], which notes the map view when a
  * page opens (VIEW-3); and [downloader] before [regionsState], which shows its regions. The engine
  * reads the camera and the selected time through `CameraInput` and `SelectionInput`, which the state
@@ -50,12 +52,12 @@ class AppGraph(val platform: Platform) {
     val settings: Settings = Settings(platform)
     val connectivity: Connectivity = Connectivity(platform)
     val scheduler: Scheduler = Scheduler(platform, connectivity)
-    val tiles: TileStore = TileStore(platform)
+    val tiles: TileStore = TileStore(platform) { regions.doneTiles() }
+    val regions: Regions = Regions(platform, tiles)
     val elevation: ElevationStore = ElevationStore(platform, scheduler, tiles, connectivity)
     val mapTiles: MapTiles = MapTiles(platform, scheduler, tiles, connectivity)
     val photon: Photon = Photon(platform, scheduler)
     val places: Places = Places(platform)
-    val regions: Regions = Regions(platform, tiles)
     val compute: Compute = Compute(platform)
     val stats: Stats = Stats(platform)
     val location: LocationState = LocationState(platform)
@@ -84,7 +86,7 @@ class AppGraph(val platform: Platform) {
     /** Every service, in the order in which it was built. */
     val services: List<AppService> =
         listOf(
-            settings, connectivity, scheduler, tiles, elevation, mapTiles, photon, places, regions, compute, stats,
+            settings, connectivity, scheduler, tiles, regions, elevation, mapTiles, photon, places, compute, stats,
             location, camera, router, selection, altitude, point, overlay, agreement, search, downloader,
             regionsState, keepScreenOn, works
         )

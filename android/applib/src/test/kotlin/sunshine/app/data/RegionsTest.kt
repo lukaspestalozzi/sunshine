@@ -39,8 +39,8 @@ class RegionsTest {
 
     private inner class Started(storage: AndroidStorage = AndroidStorage(context)) {
         val platform = NetPlatform(clock = clock, storageOrNull = storage)
-        val tiles = TileStore(platform).also { closing.add(it) }
-        val regions = Regions(platform, tiles).also { closing.add(it) }
+        val tiles: TileStore = TileStore(platform) { regions.doneTiles() }.also { closing.add(it) }
+        val regions: Regions = Regions(platform, tiles).also { closing.add(it) }
     }
 
     @After
@@ -102,6 +102,28 @@ class RegionsTest {
         assertEquals(maps.size + elevations.size, listed.size)
         assertEquals(RegionTile(0, TileKind.MAP, maps[0], false), listed[0])
         assertEquals(RegionTile(maps.size, TileKind.ELEVATION, elevations[0], false), listed[maps.size])
+    }
+
+    @Test
+    fun aTilesIndexBuiltAgainGetsTheClaimsOfTheRegionsDoneTilesBack() {
+        val s = Started()
+        val region = s.regions.add(interlaken, clock.now)!!
+        val (done, notDone) = s.regions.tiles(region.id).take(2)
+        for (t in listOf(done, notDone)) {
+            s.tiles.write(t.kind, t.key, Outcome.Answer(200, emptyMap(), ByteArray(5)), clock.now, claimBy = region.id)
+        }
+        assertTrue(s.regions.markDone(region.id, done.position, 5))
+        s.tiles.close()
+        s.regions.close()
+        for (suffix in listOf("", "-journal", "-wal", "-shm")) File(context.noBackupFilesDir, "tiles.db$suffix").delete()
+
+        val next = Started()
+        assertEquals(listOf(RegionClaim(region.id, done.kind, done.key)), next.regions.doneTiles())
+        next.tiles.trim(0)
+        assertTrue(next.tiles.claimed(done.kind, done.key))
+        assertNotNull(next.tiles.read(done.kind, done.key))
+        // A tile not yet done is claimed again when the download comes to it.
+        assertNull(next.tiles.read(notDone.kind, notDone.key))
     }
 
     @Test

@@ -286,11 +286,13 @@ class ElevationStore(
         }
         if (!online || failedBefore) return finish(p, TileAnswer.Unavailable, TileSource.UNAVAILABLE, failure = false)
         val headers = if (info != null && usable) info.validators() else emptyMap()
+        // What a 304 makes fresh again: the kept answer whose validators these are.
+        val sent = headers.takeIf { info != null && usable }
         platform.tasks.post("request elevation tile ${name(key)}") {
             if (closed) return@post
             scheduler.request(Server.ELEVATION, Kind.ELEVATION, url(key), headers, p.priority, needed = { stillNeeded(p) }) { outcome ->
                 val now = platform.clock.nowMs()
-                platform.tasks.io("elevation tile ${name(key)} answered", { answered(p, outcome, now, usable) }) { result ->
+                platform.tasks.io("elevation tile ${name(key)} answered", { answered(p, outcome, now, sent) }) { result ->
                     result.exceptionOrNull()?.let {
                         finish(p, TileAnswer.Unavailable, TileSource.UNAVAILABLE, failure = true)
                         throw it
@@ -308,7 +310,7 @@ class ElevationStore(
     }
 
     /** On `Tasks.io`: what an answer gives (NETW-5, NETW-6, TERR-1, TERR-2). */
-    private fun answered(p: Pending, outcome: Outcome, now: Long, revalidated: Boolean) {
+    private fun answered(p: Pending, outcome: Outcome, now: Long, sent: Map<String, String>?) {
         val key = p.key
         if (closed) return finish(p, TileAnswer.Unavailable, TileSource.UNAVAILABLE, failure = false)
         if (outcome is Outcome.Answer) {
@@ -320,8 +322,8 @@ class ElevationStore(
 
                 NOT_FOUND -> return finishThenKeep(p, TileAnswer.NotPublished, outcome, now)
 
-                NOT_MODIFIED -> if (revalidated) {
-                    tiles.refresh(TileKind.ELEVATION, key, outcome.headers, now)
+                NOT_MODIFIED -> if (sent != null) {
+                    tiles.refresh(TileKind.ELEVATION, key, sent, outcome.headers, now)
                     val stored = fromStore(key)
                     if (stored != null) return finish(p, stored.answer, TileSource.STORAGE, failure = false, stored.freshUntilMs)
                 }
