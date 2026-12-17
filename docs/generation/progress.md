@@ -62,10 +62,11 @@ A new context resumes from this file (GEN-13). The orchestrator updates it with 
 - Wave 7, package 40 round 3 merged (split screen, back key on API 37, timing isolation, faster flat-terrain day, weights)
 - Wave 7, package 40 round 4 merged (step 239 on the emulator, rotation, splash wait, permission delegate, split-screen chips)
 - Wave 7 round 5 (harness self-test) and wave 8 package 41 (report, overview, manual checks) merged; design R6 and D9 gap 1 updated
+- Fast Android checks split into three jobs (ci2, DX-3); CI round 11 read (1195/1200, self-test 590/601); fresh review done (10 findings)
 
 ## In progress
 
-- CI round 11; the fast Android job over 5 min (DX-3 MUST); fresh review
+- Review fixes (rfix); round 11's new failures and a start of the delivered APK on the emulator (40 round 6); CI round 12
 
 ## Next
 
