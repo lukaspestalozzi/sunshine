@@ -17,6 +17,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import sunshine.harness.device.Device
+import sunshine.harness.device.ElapsedStamps
 import sunshine.harness.geo.Position
 import sunshine.harness.run.AccessWord
 import sunshine.harness.run.StepFailed
@@ -31,10 +32,12 @@ import sunshine.harness.steps.PositionsPlatform
  *   platform has it) `fused` are replaced by test providers (the app op `android:mock_location`
  *   for the app, `LocationManager.addTestProvider`), so that the emulator's own satellite position
  *   reaches nothing: no position until a step gives one (STEPS.md 4.1). A position (step 27) is
- *   set on each of them with S as its time and an elapsed time that moves with S ([elapsedNs], as
- *   the JVM's model has it: round 6), since the platform withholds a position within a request's
- *   shortest interval by the positions' elapsed times (POS-5), and S passes far faster than real
- *   time in a step. The platform delivers it to the app's requests as its own; the step waits
+ *   set on each of them with S as its time and an elapsed time that moves with S, as the JVM's
+ *   model has it (round 6), since the platform withholds a position within a request's shortest
+ *   interval by the positions' elapsed times (POS-5), and S passes far faster than real time in a
+ *   step; and that never lies after the device's own elapsed time, which the platform refuses
+ *   (round 7): [ElapsedStamps] starts a minute in the past and stamps a gap of S of more than 5 s
+ *   as 5 s; where a stamp would still lie ahead, the step waits that long. The platform delivers it to the app's requests as its own; the step waits
  *   until the platform has delivered it, and, while the app's request runs, until the app has
  *   taken it or [TAKE_MS] have passed (the platform's delivery to the app is a call of its own,
  *   which may come after the harness's: round 6). The platform takes no test position without
@@ -62,8 +65,8 @@ class EmuPositions(private val device: EmuDevice) :
     private val testProviders = ArrayList<String>()
     private var mockOp = false
 
-    /** S in ms and the platform's elapsed time in ns at the scenario's first position: the origin of [elapsedNs]. */
-    private var origin: Pair<Long, Long>? = null
+    /** The elapsed times of the scenario's positions (rounds 6 and 7). */
+    private val stamps = ElapsedStamps()
 
     override val dialog: Device.PermissionDialog = EmuDialog(device, DialogKind.LOCATION)
 
@@ -71,7 +74,7 @@ class EmuPositions(private val device: EmuDevice) :
 
     /** The scenario begins: the test providers replace the platform's own. */
     fun start() {
-        origin = null
+        stamps.reset()
         try {
             device.shell.run("appops", "set", app.packageName, "android:mock_location", "allow")
             mockOp = true
@@ -99,7 +102,7 @@ class EmuPositions(private val device: EmuDevice) :
             }
         }
         testProviders.clear()
-        origin = null
+        stamps.reset()
         if (mockOp) {
             mockOp = false
             device.shell.run("appops", "set", app.packageName, "android:mock_location", "default")
@@ -180,7 +183,7 @@ class EmuPositions(private val device: EmuDevice) :
         // The app's request runs: the platform delivers to it as to the harness's listener.
         val appListens = hook?.positionRequests?.lastOrNull()?.request != null
         val heard = listen(position)
-        val elapsed = elapsedNs(nowMs)
+        val elapsed = stamp(nowMs)
         for (name in testProviders) {
             manager.setTestProviderLocation(name, location(name, position, accuracyM, nowMs, elapsed))
         }
@@ -200,13 +203,17 @@ class EmuPositions(private val device: EmuDevice) :
     }
 
     /**
-     * The elapsed time in ns that the platform reads for a position at [sMs] of S: the real
-     * elapsed time at the scenario's first position, moved on by S since then (never before the
-     * device's boot). So the platform's shortest interval of a request is measured in S (POS-5).
+     * The elapsed time in ns that the platform reads for a position at [sMs] of S ([ElapsedStamps]):
+     * moved on by S since the last position, so that the platform's shortest interval of a request
+     * is measured in S (POS-5); waits in real time until the device's elapsed time has reached it.
      */
-    private fun elapsedNs(sMs: Long): Long {
-        val o = origin ?: (sMs to SystemClock.elapsedRealtimeNanos()).also { origin = it }
-        return (o.second + (sMs - o.first) * 1_000_000).coerceAtLeast(1)
+    private fun stamp(sMs: Long): Long {
+        val stamp = stamps.position(sMs, SystemClock.elapsedRealtimeNanos())
+        if (stamp.waitNs > 0) Log.i(TAG, "a position waits ${stamp.waitNs / 1_000_000} ms until its elapsed time has come")
+        while (SystemClock.elapsedRealtimeNanos() < stamp.elapsedNs) {
+            Thread.sleep(((stamp.elapsedNs - SystemClock.elapsedRealtimeNanos()) / 1_000_000).coerceIn(1, POLL_MS))
+        }
+        return stamp.elapsedNs
     }
 
     override fun lastKnown(position: Position, ageMs: Long) {
@@ -216,7 +223,7 @@ class EmuPositions(private val device: EmuDevice) :
             )
         }
         val nowMs = device.world?.clock?.s?.nowMs() ?: System.currentTimeMillis()
-        val elapsed = (elapsedNs(nowMs) - ageMs * 1_000_000).coerceAtLeast(1)
+        val elapsed = stamps.lastKnown(nowMs, ageMs, SystemClock.elapsedRealtimeNanos())
         for (name in testProviders) {
             manager.setTestProviderLocation(
                 name,
