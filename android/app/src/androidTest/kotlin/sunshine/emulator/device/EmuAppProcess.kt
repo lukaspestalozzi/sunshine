@@ -5,6 +5,7 @@ import android.app.Application
 import android.os.Bundle
 import android.os.Looper
 import android.os.Process
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.uiautomator.UiDevice
@@ -279,7 +280,29 @@ class EmuAppProcess(private val device: EmuDevice) : Device.AppProcess {
                 if (device.main.run { a.hasWindowFocus() }) break
                 Thread.sleep(POLL_MS)
             }
+            awaitStartingWindow()
         }
+    }
+
+    /**
+     * Waits until the platform has taken away its starting window (the splash screen of a cold
+     * start, the task's snapshot of a return): it covers the app's window until the app's first
+     * frame has reached the screen, and on a busy emulator that took 5 s after the activity had
+     * resumed (round 9, group S: step 145's shot read the splash screen's Fog, `#E1E6EB`, all
+     * over the map). The window manager lists the window while it exists (`dumpsys window windows`);
+     * after [STARTING_MS] the start goes on, logged, and a step that reads the screen says what it saw.
+     */
+    private fun awaitStartingWindow() {
+        val task = current?.let { a -> device.main.run { a.taskId } }
+        val names = listOfNotNull("Splash Screen ${app.packageName}", task?.let { "SnapshotStartingWindow for taskId=$it" })
+        val until = System.nanoTime() + STARTING_MS * 1_000_000
+        var shown: String? = null
+        while (System.nanoTime() - until < 0) {
+            val windows = device.shell.run("dumpsys", "window", "windows").out
+            shown = names.firstOrNull { windows.contains(it) } ?: return
+            Thread.sleep(STARTING_POLL_MS)
+        }
+        Log.w(TAG, "the platform's starting window `$shown` still shows ${STARTING_MS / 1000} s after the app's activity resumed")
     }
 
     /** Before a move of the user or the platform: the activity of an ended process is gone (on the harness's thread only). */
@@ -365,6 +388,7 @@ class EmuAppProcess(private val device: EmuDevice) : Device.AppProcess {
     }
 
     private companion object {
+        const val TAG = "EmuAppProcess"
         const val POLL_MS = 10L
 
         /** How long [awaitMoves] waits for the platform's moves of the activity (no failure after it). */
@@ -375,6 +399,12 @@ class EmuAppProcess(private val device: EmuDevice) : Device.AppProcess {
 
         /** How long a start waits for the activity's window to have the focus (no failure after it). */
         const val FOCUS_MS = 3_000L
+
+        /** How long a start waits for the platform's starting window to go (no failure after it). */
+        const val STARTING_MS = 10_000L
+
+        /** The pause between two lists of the windows while the starting window shows. */
+        const val STARTING_POLL_MS = 100L
 
         /** How long the scenario's end waits for the activity's end. */
         const val END_MS = 10_000L
