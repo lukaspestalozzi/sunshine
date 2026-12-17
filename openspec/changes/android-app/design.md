@@ -727,7 +727,7 @@ differs between the two runs, and nothing else:
 | `Window` | `size(w, h)`, `rotate`, `split(share)`, `free(w, h)`, `textScale`, `dark`, `language`, `setting(name, on)` | Robolectric's qualifiers and settings, dispatched insets | `wm size`, `wm density`, rotation, `settings put`, `cmd uimode`, `cmd locale`; split screen and free windows by the platform's own commands |
 | `Radio` | `online()`, `offline()`, `noInternet()`, `metered(on)` | Robolectric's `ConnectivityManager` | `SimulatedConnectivity` (D9 gap 2) |
 | `Positions` | `switch(on)`, `give(position)`, `none()`, `dialog.choose(…)`, `access` | Robolectric's `LocationManager`, the dialog's model | test providers, `appops`, `pm grant` and `pm revoke`, UI Automator on the real dialog |
-| `Jobs` | `constraints(network, storageNotLow)`, `refuseForeground()`, `running()` | `TestDriver`, the model of step 38 | `TestDriver`; `appops set … START_FOREGROUND ignore` (risk R6) |
+| `Jobs` | `constraints(network, storageNotLow)`, `refuseForeground()`, `running()` | `TestDriver`, the model of step 38 | `TestDriver`; the refusal injected at `BackgroundWork` (risk R6: the app op is not a refusal, emulator round 10); `appops` as an argument |
 | `Notices` | `progress(): Notification?`, `channel(id)`, `foregroundJob()`, `notifyDialog.choose(…)` | not on the JVM (steps 30, 181, 182, 244, 245 are `@emulator`) | `NotificationManager.activeNotifications`, `dumpsys activity services`, UI Automator |
 | `Installed` | `identity()`, `permissions()`, `minSdk()`, `backup(kept)` | not on the JVM | `PackageManager`, the APK's manifest and backup rules as the platform parsed them (`bmgr`, `dumpsys package`) |
 | `Opened` | `last(): Intent?` (links, system settings) | Robolectric's started activities | an `ActivityMonitor` that blocks the start |
@@ -1050,6 +1050,9 @@ Each is reported in the delivery and in the report of the run.
    them. What no test then shows: that the platform really restarts the work after a boot
    (`RECEIVE_BOOT_COMPLETED` is checked in the manifest by step 184). Proposed to the
    product owner as a manual check; none is added by the run (the specs are fixed).
+   The same holds for a one-time location grant (step 29 "allows access once"): the platform
+   keeps it while the process lives, and the instrumentation keeps the process alive, so its
+   end at the app's close cannot be shown on the emulator (emulator round 10, group AK).
 2. **Connectivity on the emulator is simulated at the seam.** Steps 5 to 7 on the JVM set
    Robolectric's `ConnectivityManager` under the real `AndroidConnectivity`. On the emulator
    the radio cannot be put into "connected without internet" or back within simulated time,
@@ -1124,6 +1127,10 @@ that finds one adds it as section 7.5 says and reports it.
   `appops set com.sunshine.app START_FOREGROUND ignore` is the platform's own switch; whether
   WorkManager's `setForeground` then fails as on a real refusal is seen in CI first. → The
   fall-back is a refusal injected at `BackgroundWork`, documented as a model and reported.
+  Emulator round 10 decided it: with the app op `ignore` the platform does not fail the start
+  and still lists the job's notification, which STEPS row 213 ("the start fails") rules out,
+  so the injected refusal is step 213's default on the emulator; the app op stays an argument
+  (`android-emulator-rounds.md`, group AJ).
 - **R7 Back with the keyboard open** (D8 4) and other platform habits that a scenario may
   read differently. → The emulator's result decides; the reading is reported.
 - **R8 Robolectric and SDK 37.** Native graphics on SDK 37 worked in the spikes for what
