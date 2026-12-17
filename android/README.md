@@ -1,9 +1,10 @@
 # Sunshine for Android
 
 The Android app of Sunshine (ANDROID-1 to ANDROID-3), built by the change `android-app`
-(`openspec/changes/android-app/`, design D1 to D8). Kotlin and Jetpack Compose, one activity,
+(`openspec/changes/android-app/`, design D1 to D10). Kotlin and Jetpack Compose, one activity,
 Android 10 (API level 29) and newer. This file says how to install, build, run and test it
-(DX-1) and what is where.
+(DX-1), what CI runs and how to run a part of it (DX-2), how to run the manual checks (QA-7), and
+what is where.
 
 Every Gradle command goes through `node android/scripts/run.mjs`, which prints the command it
 runs, adds `--offline` once `setup` has filled Gradle's cache, and lets one Gradle build at a
@@ -65,18 +66,20 @@ On a phone: install the APK with `adb install -r <apk>` or by opening the file o
 | What | Command | Notes |
 | --- | --- | --- |
 | Boundaries and style | `node android/scripts/run.mjs style` | `check-boundaries.mjs` (design D5.6), then ktlint (`.editorconfig`). `style --fix` formats. |
-| Unit tests | `node android/scripts/run.mjs unit` | The unit tests of `core`, `applib`, `harness` and `app` (Robolectric, offline), then `node --test android/scripts/`; prints the counts. |
+| Unit tests | `node android/scripts/run.mjs unit` | The unit tests of `core`, `applib`, `harness` and `app` (Robolectric, offline), then `node --test android/scripts/`; prints the counts. About 2.5 min. |
 | Cases | `node android/scripts/run.mjs cases [--case <name>] [--failed]` | The cases of `spec/cases/` on the JVM (QA-4); writes `android/reports/cases.json`. |
 | Self-test | `node android/scripts/run.mjs selftest [--complete] [--feature <name>]` | The harness against its stub (`harness/src/main/assets/selftest/`): each scenario passes, or fails at its `@fails-at-<n>` step with its `# fails with:` sentence; then the checks after the suite. Writes `android/reports/selftest.json`. About 30 s. |
-| Scenarios on the JVM | `node android/scripts/run.mjs scenarios [--rule <ID>] [--name "<scenario>"] [--capability <c>] [--failed] [--shard n/m] [--forks n]` | Robolectric; writes `android/reports/jvm.json`, with `--shard n/m` `jvm-shard-<n>.json`, and for each failed scenario `android/reports/artifacts/<scenario>/` (the failure, a screenshot, the semantics tree, the request log, the app's log). One scenario: about 5 s with Gradle's daemon running, 20 s without. The suite is one test class, and Gradle gives a whole class to one JVM: `--forks` changes nothing yet. `--failed` runs the scenarios that failed in the parts that the last run left. |
+| Scenarios on the JVM | `node android/scripts/run.mjs scenarios [--rule <ID>] [--name "<scenario>"] [--capability <c>] [--failed] [--shard n/m] [--forks n]` | Robolectric; writes `android/reports/jvm.json`, with `--shard n/m` `jvm-shard-<n>.json`, and for each failed scenario `android/reports/artifacts/<scenario>/` (the failure, a screenshot, the semantics tree, the request log, the app's log). One scenario, the command from start to end: about 10 s with Gradle's daemon running, 21 s without (DX-3: 30 s). The suite is one test class, and Gradle gives a whole class to one JVM, so `--forks` changes nothing; CI splits the suite with `--shard n/m`. `--failed` runs the scenarios that failed in the parts that the last run left. |
 | The JVM's parts | `node android/scripts/verify-jvm-report.mjs [--timing] [<part.json> …]` | Every JVM scenario (no `@emulator`, no case, no timing scenario) ran once and passed (design D6.2); the shared report check cannot judge the JVM's parts. |
 | Timing on the JVM | `node android/scripts/run.mjs timing` | The timing scenarios for the local loop; their numbers are not the report's. Writes `android/reports/jvm-timing.json`. |
 | Scenarios on the emulator | `node android/scripts/run.mjs emulator [--profile <p>] [--shard n/m] [--rule <ID>] [--name "<scenario>"] [--timing]` | The Android test report (QA-3); needs KVM. See [The emulator](#the-emulator) for every option. |
 | Every CI check | `./scripts/verify-local.sh` | With `BASE_REF=origin/<base>` also what CI runs for a pull request (GEN-9). `--quick`: the quick check (DX-3). |
 
-A suite or a command that a later package of the change brings says so ("suite selftest comes
-with package 02") and exits 1. A unit test reads nothing from the network (QA-6): Robolectric
-runs offline from the jar that Gradle's cache holds, copied to `android/build/robolectric/`.
+A unit test reads nothing from the network (QA-6): Robolectric runs offline from the jar that
+Gradle's cache holds, copied to `android/build/robolectric/`. The quick check
+(`./scripts/verify-local.sh --quick`, about 1 min) runs the boundary check, ktlint and
+`node --test android/scripts/` with the shared checks; a build of both APKs after a change to one
+file takes 2 to 15 s with Gradle's daemon running.
 
 ## The emulator
 
@@ -157,11 +160,114 @@ without a device. `run.mjs emulator` passes its options to `emulator-run.mjs`.
   the harness's application, the arguments as system properties, the statuses),
   `ScenarioOnDevice` and `CasesOnDevice` (the instrumentation's tests), `device/` (the emulator's
   `Device`: the app's process through `ActivityScenario`, the screen through `UiAutomation`, the
-  shell; the parts that package 32 brings throw "comes with package 32"). The test APK's own
+  shell). The test APK's own
   activities would run in another process, so the self-test's stub is shown in the app's own
   activity.
 - **If an app cannot read `/data/local/tmp`** on an image, `--device-root` names another folder
   that the app can read; the run pushes there.
+
+## CI and targeted runs
+
+Every push runs the fast jobs: `android-checks` (boundaries, ktlint, unit tests), `android-build`
+(both APKs and their checks; it uploads `sunshine-android-<version>.apk`), `android-lint` and
+`android-cases` (DX-4). A pull request and `main` also run the whole suites: the JVM's scenarios
+in two shards (`android-jvm`, whose first shard also runs the self-test on the JVM) and the check
+of their parts (`android-jvm-report`); the emulator's plan, its 13 shards, the self-test in 4
+parts and their union, the timing job, the other profiles and the cases on the emulator; then the
+merged test report (`report-android`). Shards and parts are balanced by `harness/weights.json`;
+after CI's durations change, download the `android-emulator-*` artifacts of a few runs and write
+the weights again with `node android/scripts/weights.mjs <run folder>…`. A full run takes about
+25 min (the Android report, section 9).
+
+**A targeted run on CI (DX-2)** runs one rule, one scenario by its exact name, one capability or
+one case, or the scenarios or cases that failed in an earlier run, on one emulator profile:
+
+```
+gh workflow run ci.yml --ref <branch> -f platform=android -f select=rule -f value=POS-2
+gh workflow run ci.yml --ref <branch> -f platform=android -f select=name \
+   -f value="The headline shows the two sun periods of Interlaken on 21 December"
+gh workflow run ci.yml --ref <branch> -f platform=android -f select=capability -f value=my-location -f profile=android-13
+gh workflow run ci.yml --ref <branch> -f platform=android -f select=failed-scenarios -f value=<run id>
+gh workflow run ci.yml --ref <branch> -f platform=android -f select=case -f value=ref-60
+```
+
+or Actions > CI > Run workflow with the same inputs. `select` is one of `rule`, `name`,
+`capability`, `case`, `failed-scenarios` and `failed-cases`; for the last two, `value` is the
+number of the run whose report parts name the failures. `profile` is one of
+`scripts/emulator-images.json`'s profiles (`default` unless given). Only the job `android-targeted`
+runs (and `web-targeted`); it uploads `android-report-part-targeted` and, for failures,
+`android-targeted-artifacts` (DX-5). A case runs on the JVM there.
+
+## The manual checks (QA-7)
+
+`docs/manual-checks.md` lists every manual check; 30 of them name Android. The product owner
+runs them with the APK that CI built, the budgets of section 4 on the reference phone of BUDGET-1
+(a mid-range Android phone with 8 cores, released in the last 3 years), each time budget as the
+median of 3 runs (BUDGET-2).
+
+**Getting ready.**
+
+- The APK: `gh run download <run id> -n sunshine-android-0.1.0.apk` (or the run's page, Artifacts),
+  then `adb uninstall com.sunshine.app` (each CI run signs with its own debug key) and
+  `adb install sunshine-android-0.1.0.apk`.
+- The debug box: `Settings`, section `Debug`, the switches `Timings`, `Tiles`, `Day state` and
+  `Agreement check` (CFG-4). `Timings` gives `Horizon` (with its part spent on tiles),
+  `Sun periods`, `Overlay` and `Whole day`, each from the camera at rest.
+- Tiles in storage and not in memory: show the place online at map zoom 12 until the debug box
+  gives the duration the check needs, then remove Sunshine from the recent apps; the next start
+  reads them from storage.
+- Frames: a Perfetto system trace (Developer options > System Tracing, with the categories
+  Graphics, Input, View System and Window Manager; open the file at `ui.perfetto.dev`): the app's
+  frames are the slices of `com.sunshine.app`'s `Actual Timeline` and of its `RenderThread`, a tap
+  is the main thread's `deliverInputEvent`. Or `adb shell dumpsys gfxinfo com.sunshine.app reset`
+  before and `adb shell dumpsys gfxinfo com.sunshine.app framestats` after, whose rows give each
+  frame's `IntendedVsync` in ns.
+- Times from a tap to what it shows: Developer options > Show taps, and a screen recording at 60
+  frames a second, read frame by frame (16.7 ms a frame); or the trace above.
+- The app writes no timing records of its own (decision 36 of `docs/implementation-overview.md`):
+  a duration inside the app that the debug box does not give is bounded from above by the time
+  from the input to the frame that shows its result, and some cannot be read at all, as the table
+  says.
+
+| Manual check | What to do on Android | What to read |
+| --- | --- | --- |
+| LOOK-2: native controls and dialogs keep the platform's fonts and icons | Install afresh; tap the date chip, the time chip and the location button. | The permission dialog is the system's own. The date and clock pickers are Material 3's (decision 8) in the device's own font, not the app's Atkinson Hyperlegible. |
+| LOOK-4: each motion ends within 300 ms and nothing moves by itself | With Remove animations off: expand the details, tap the map, double-tap it, open and leave `Settings`. | In a screen recording each motion ends within 18 frames; nothing else moves but the location button's pulse while it waits. |
+| BUDGET-1: the reference phone | Look up the phone's model, cores (`adb shell nproc`) and release date. | 8 cores, mid-range, released within 3 years. |
+| BUDGET-2: the debug timings and the timing records | `Timings` on, `Normal`, Lauterbrunnen at zoom 12, `Sun & shade`, wait for `100 %`. | The debug box's four durations. The other device budgets come from the trace and the recording (rows below); those marked "cannot be read" are a finding to report. |
+| BUDGET-3: panning keeps frames within 100 ms while a whole day computes | Trace running; Lauterbrunnen, zoom 12, `Normal`, `Sun & shade`; pan for 10 s over new areas while the day computes. | No two consecutive frames more than 100 ms apart; note the frame rate against the display's. |
+| BUDGET-3: dragging and flinging the time tape keeps frames within 100 ms | Trace running; as above, then drag the tape back and forth for 10 s and fling it three times. | As above. |
+| BUDGET-3: the location button answers a tap within one frame | Trace running, location allowed; tap the idle button, and the ready button with the map moved away, three times each. | From `deliverInputEvent` to the end of the frame that shows the button's new state, and to the first frame of the map's move: medians at most 16 ms. |
+| BUDGET-3: a page opens and closes within 100 ms | Trace or recording; open and leave `Settings`, `Search`, `Custom resolution` and `Offline maps`, three times each. | Tap to the page shown and back to the page below shown: note the medians; SHOULD be at most 100 ms. |
+| BUDGET-4: the sun position, events and day length within 5 ms | — | Cannot be read on a phone: the debug box does not give it and a frame is 16.7 ms. CI's timing job checks it on the emulator (`performance` scenarios). |
+| BUDGET-4: the horizon within 300 ms with its tiles in memory | `Timings` on, `Normal`, 2025-12-21, Lauterbrunnen at zoom 12 until the horizon shows; move the crosshair a few points and let it rest, three times; then Interlaken, then 2025-06-21. | `Horizon` in the debug box: medians at most 300 ms. |
+| BUDGET-4: the horizon within 2 s with its tiles in storage | Tiles in storage (above); start the app at Lauterbrunnen three times, removing it from the recent apps in between; then Interlaken. | `Horizon`: medians at most 2 s. |
+| BUDGET-4: the sun periods of a day within 50 ms | `Timings` on, Lauterbrunnen with its horizon; select 2025-12-21, 2025-06-21 and a third date; then Interlaken. | `Sun periods`: medians at most 50 ms. |
+| BUDGET-4: the overlay of one time within 250 ms at `Fast`, 500 ms at `Normal`, 1 s at `Detailed` (3 checks) | `Timings` on, the resolution of the check, `Sun & shade` at a time of daylight, Lauterbrunnen at zoom 12 until 2025-12-21's day is done; select three dates not computed yet, 2025-06-21 among them; again at zoom 11 and at Interlaken. | `Overlay`: medians within the budget, scaled by the phone's map view (its area in dp²) against 340 000 pt² where it is within ±15 %. |
+| BUDGET-4: the overlay of one time within 3 s with its tiles in storage | Tiles in storage; start at Lauterbrunnen at a time of daylight, select `Sun & shade`, three times, removing the app from the recent apps in between; then Interlaken. | `Overlay`: medians at most 3 s, scaled as above. |
+| BUDGET-4: the overlay of one time at night within 20 ms | `Timings` on, `Normal`, the time 02:00, `Sun & shade` at Lauterbrunnen at zoom 12; three dates not computed yet; again at zoom 11. | `Overlay`: medians at most 20 ms, scaled. |
+| BUDGET-4: an overlay step already computed shows within 100 ms | Recording with Show taps; days of 2025-12-21 and 2025-06-21 computed; drag the tape to another step, select the other date, `Off` and back to `Sun & shade`, leave the app and return, three times each. | From the input to the frame that shows the overlay: medians at most 100 ms (an upper bound of the budget's time). |
+| BUDGET-4: a tape step shows its colour within 100 ms of its state | — | Cannot be read on a phone: when a step's state is known is inside the app. On the JVM and the emulator a step's colour follows its state in the same frame (`time-and-sun-information` scenarios). |
+| BUDGET-4: each of the 4 most recently used days shows again within 100 ms | Recording; four days computed one after another, 2025-12-21 among them; select each again, three times. | From the tap on `OK` to the frame with the day's overlay: medians at most 100 ms. |
+| BUDGET-4: the whole day within 110 s with its tiles in storage | Tiles in storage; start at the view on 2025-12-21, `Sun & shade`, wait for `100 %`, three times; then 2025-06-21 and Interlaken. | `Whole day`: note the medians; SHOULD be at most 110 s, scaled. |
+| BUDGET-4: the day after a pan of half a screen within 80 % of a fresh day | `Timings` on, the day done at Lauterbrunnen; pan half a screen and wait for `100 %`; then start the app afresh at the panned view and compute its day; three times. | `Whole day`: the median after the pan at most 80 % of the fresh day's. |
+| BUDGET-4: saved places match a changed text within 50 ms | Needs 20 000 saved places. | Cannot be run as written: the delivered build has no way to fill them (it imports nothing and is not debuggable). The matching of 20 000 places is measured by a unit test (`android/core/src/test/kotlin/sunshine/core/SearchTest.kt`). |
+| BUDGET-4: an answer of 10 results is parsed, saved and listed within 50 ms | Trace running; search three times for a new text whose answer has 10 results. | From the end of the answer's read on an `OkHttp` thread to the frame that lists the results: an upper bound; medians at most 50 ms. |
+| BUDGET-6: never stopped for lack of memory, and keeps its recall | `Normal`, zoom 12; compute the whole day at Lauterbrunnen and Interlaken on 2025-12-21 and 2025-06-21, one after another; then select each of the 4 days again. | `adb logcat` shows no end of `com.sunshine.app`'s process; each day shows again within 100 ms (as above). |
+| ANDROID-3: the controls follow Material Design | A region downloading; go through the map screen, every page, every dialog, both pickers and a location notice. | Each control looks and behaves as its Material 3 component. |
+| PRIN-6: native controls follow the platform's conventions | Install afresh; tap the date chip, the time chip, the location button. | The pickers and the permission dialog look and work as in other Android apps. |
+| CFG-4: the debug switches exist in the delivered build | With CI's APK: `Settings` > `Debug` > `Timings` on. | The four switches are there and the map screen shows the debug box. |
+| OVL-7: the map and the selected time stay fast while the day is computed | Trace running; `Timings` on, `Normal`, Lauterbrunnen at zoom 12 on 2025-12-21; `Sun & shade`, and while the progress is below `100 %` pan half a screen and change the time three times. | No two frames more than 100 ms apart; `Overlay`'s median at most 500 ms. |
+| INFO-5: a fling of the time tape slows down like the platform's lists | Fling the tape left and right, slowly and fast; then fling the list of `Settings` the same ways. | The tape glides and slows as the list does and rests with a step under the needle. |
+
+**Checks that CI cannot make** (the Android report, sections 6 and 8): run them on a phone too.
+
+| What | What to do | What it should show |
+| --- | --- | --- |
+| A withdrawn access found on return (POS-2, step 26) | Allow precise location, let the dot show, send Sunshine to the background, withdraw the location permission in the system settings, return to Sunshine. | The dot is gone, no notice is shown. |
+| A withdrawn access found at a tap (POS-2, step 26) | With the dot shown, put Sunshine and the system settings in split screen, set Sunshine's location permission to `Ask every time` (Android ends and restarts the app), then tap the location button. | No dot and no notice; the platform's permission dialog asks again. |
+| A heading shows no direction (POS-4, step 203) | With the dot shown, turn the phone around. | The dot shows no arrow, cone or compass. |
+| A download after a restart (ANDROID-3, REG-5) | Start a region's download, restart the phone, wait online without opening Sunshine. | The download goes on and completes; `Offline maps` shows it complete. |
 
 ## What is where
 
