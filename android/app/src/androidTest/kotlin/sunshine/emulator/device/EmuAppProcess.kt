@@ -227,17 +227,15 @@ class EmuAppProcess(private val device: EmuDevice) : Device.AppProcess {
         try {
             EmuGhosts.awaitGone(END_MS)
             // Every activity of the app, not only the one in front: a start of the platform may have left
-            // an older one in the task (round 6: free windows), which it stops later.
-            val all = device.main.run {
+            // an older one in the task (round 6: free windows), which it stops later. Each becomes a ghost
+            // at once, so that it runs no more of the app's code once the graph is dropped (round 6: a late
+            // `onStop` built a new graph on closed pools). The platform's destruction is not waited for:
+            // it took some 1.3 s a scenario, and the host's `pm clear` before the next scenario removes
+            // the task with the process (change `emulator-overhead`).
+            device.main.run {
                 val each = synchronized(live) { live.toList() }
-                for (a in each) if (!a.isFinishing) a.finish()
-                each
+                for (a in each) if (!a.isDestroyed && !EmuGhosts.isGhost(a)) EmuGhosts.haunt(a)
             }
-            val until = System.nanoTime() + END_MS * 1_000_000
-            while (all.any { !it.isDestroyed } && System.nanoTime() - until < 0) Thread.sleep(POLL_MS)
-            // One that the platform has not destroyed yet runs no more of the app's code once the graph is dropped
-            // (round 6: its late `onStop` built a new graph on closed pools).
-            device.main.run { for (a in all) if (!a.isDestroyed && !EmuGhosts.isGhost(a)) EmuGhosts.haunt(a) }
         } finally {
             EmuGhosts.restore = null
             try {
@@ -273,21 +271,23 @@ class EmuAppProcess(private val device: EmuDevice) : Device.AppProcess {
     /** Starts the app's activity as the launcher does and waits until it is in front. */
     private fun start(what: String) {
         device.watch(what) {
-            val out = device.shell.run(*LAUNCHER_START, "${app.packageName}/${MainActivity::class.java.name}")
+            val out = device.part("launch.am") { device.shell.run(*LAUNCHER_START, "${app.packageName}/${MainActivity::class.java.name}") }
             if (out.out.contains("Error", ignoreCase = false) || out.err.contains("Error")) {
                 throw StepFailed("$what failed: am start answered ${out.toString().trim()}")
             }
-            waitFor("the app's activity to resume") { inFront }
-            device.window.returned()
-            device.positions.closeLocationWarning()
+            device.part("launch.resume") { waitFor("the app's activity to resume") { inFront } }
+            device.part("launch.returned") { device.window.returned() }
+            device.part("launch.warning") { device.positions.closeLocationWarning() }
             // The input goes to the focused window: wait a little for the activity's window to have it.
-            val until = System.nanoTime() + FOCUS_MS * 1_000_000
-            while (System.nanoTime() - until < 0) {
-                val a = current ?: break
-                if (device.main.run { a.hasWindowFocus() }) break
-                Thread.sleep(POLL_MS)
+            device.part("launch.focus") {
+                val until = System.nanoTime() + FOCUS_MS * 1_000_000
+                while (System.nanoTime() - until < 0) {
+                    val a = current ?: break
+                    if (device.main.run { a.hasWindowFocus() }) break
+                    Thread.sleep(POLL_MS)
+                }
             }
-            awaitStartingWindow()
+            device.part("launch.starting") { awaitStartingWindow() }
         }
     }
 

@@ -1107,10 +1107,12 @@ async function runEach(ctx, { name, commit, scenarios, suite, files, onResult, j
   const budgetS = suite === 'selftest' ? config.selftest.partS : 12 * 60;
   const code = summary(log, name, results, startedAt, judge === judgeEntry, (mean) => `${Math.ceil((mean / 1000) * scenarios.length)} s for this run; at ${budgetS} s of scenarios a job, ${Math.ceil(((mean / 1000) * scenarios.length) / budgetS)} job(s) for these`, listed);
   const phases = meanPhases(results);
-  const main = Object.entries(phases).filter(([k]) => !k.startsWith('step ') && !k.startsWith('finish.'));
+  const main = Object.entries(phases).filter(([k]) => !k.startsWith('step ') && !k.includes('.'));
   if (main.length) log(`mean phases a scenario (ms): ${main.map(([k, v]) => `${k} ${v}`).join(', ')}`);
-  const parts = Object.entries(phases).filter(([k]) => k.startsWith('finish.'));
-  if (parts.length) log(`mean parts of finish (ms): ${parts.map(([k, v]) => `${k.slice(7)} ${v}`).join(', ')}`);
+  for (const group of ['finish', 'launch']) {
+    const parts = Object.entries(phases).filter(([k]) => k.startsWith(`${group}.`));
+    if (parts.length) log(`mean parts of ${group} (ms): ${parts.map(([k, v]) => `${k.slice(group.length + 1)} ${v}`).join(', ')}`);
+  }
   const steps = totalPhases(results, 'step ').slice(0, 15);
   if (steps.length) log(`steps by total time (s, total / runs / mean ms): ${steps.map(([k, t, n]) => `${k}: ${Math.round(t / 1000)} / ${n} / ${Math.round(t / n)}`).join('; ')}`);
   log(`part: ${path.relative(root, part.file)}; log: ${path.relative(root, logFile)}`);

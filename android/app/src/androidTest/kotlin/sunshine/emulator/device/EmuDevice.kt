@@ -70,6 +70,7 @@ class EmuDevice : Device {
 
     override fun start(world: World) {
         this.world = world
+        partsMs.clear()
         // The process's zone (STEPS.md 4.1), as on the JVM: nothing of the app reads it directly
         // (it reads S's zone); set so that the platform's own formats agree. The device's own zone
         // is the emulator's (emulator.sh starts it in Europe/Zurich); step 2 changes it (EmuWindow).
@@ -152,8 +153,18 @@ class EmuDevice : Device {
         while (System.nanoTime() - until < 0 && !main.run { decor.isInTouchMode }) Thread.sleep(POLL_MS)
     }
 
-    /** The milliseconds of each part of [finish] (change `emulator-overhead`). */
-    val finishMs = LinkedHashMap<String, Long>()
+    /** The milliseconds of each timed part of the scenario, summed by name (change `emulator-overhead`). */
+    val partsMs = LinkedHashMap<String, Long>()
+
+    /** Runs [block] and adds its milliseconds to [name]'s sum in [partsMs]. */
+    fun <T> part(name: String, block: () -> T): T {
+        val started = System.nanoTime()
+        try {
+            return block()
+        } finally {
+            partsMs.merge(name, (System.nanoTime() - started) / 1_000_000, Long::plus)
+        }
+    }
 
     override fun finish() {
         val undo = listOf<Pair<String, () -> Unit>>(
@@ -167,15 +178,12 @@ class EmuDevice : Device {
             "window" to { window.finish() }
         )
         var first: Throwable? = null
-        finishMs.clear()
         for ((name, step) in undo) {
-            val started = System.nanoTime()
             try {
-                step()
+                part("finish.$name", step)
             } catch (e: Throwable) {
                 if (first == null) first = e else first.addSuppressed(e)
             }
-            finishMs["finish.$name"] = (System.nanoTime() - started) / 1_000_000
         }
         zoneBefore?.let { TimeZone.setDefault(it) }
         world = null
