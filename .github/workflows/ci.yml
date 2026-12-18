@@ -700,6 +700,54 @@ jobs:
             android/reports/emulator/
           if-no-files-found: ignore
 
+  # TEMPORARY (change `emulator-probe`): reads what the next harness changes need to know about
+  # the platform on the API 37 and API 31 images (android/scripts/emulator-probe.sh) and uploads
+  # the findings. It runs on a push of a branch, without the APKs, and checks nothing; the change
+  # records its findings and removes this job before its pull request is ready.
+  android-emulator-probe:
+    name: "Android: emulator probe, ${{ matrix.profile }}"
+    if: github.event_name == 'push' && github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [default, android-12]
+    env:
+      PROFILE: ${{ matrix.profile }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up the pinned tools
+        uses: ./.github/actions/setup-tools
+      - name: Give the runner KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Name the cache of the system image
+        id: image
+        run: bash android/scripts/emulator.sh cache "$PROFILE" >> "$GITHUB_OUTPUT"
+      - name: Restore the system image
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.image.outputs.path }}
+          key: ${{ steps.image.outputs.key }}
+      - name: Start the emulator
+        run: bash android/scripts/emulator.sh "$PROFILE"
+      - name: Probe
+        run: bash android/scripts/emulator-probe.sh "$PROFILE"
+      - name: Stop the emulator
+        if: always()
+        run: bash android/scripts/emulator.sh stop
+      - name: Upload the findings and the emulator's log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-emulator-probe-${{ matrix.profile }}
+          path: android/reports/emulator/
+          if-no-files-found: ignore
+
   # The self-test of the harness on the emulator (design D6.2, D7, GEN-13), in parts that run in
   # parallel: the plan sizes them from the self-test's seconds (D7: about 13 min of scenarios a
   # part; in round 1 the whole self-test did not fit one job). Each part runs its scenarios, each
