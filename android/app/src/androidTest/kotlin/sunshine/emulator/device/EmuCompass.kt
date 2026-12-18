@@ -50,22 +50,42 @@ class EmuCompass(private val device: EmuDevice) {
         } else {
             listOf(DATA_INJECTION to "data_injection")
         }
+        normal("start")
         for ((m, arg) in tries) {
             try {
-                val out = device.shell.run("dumpsys", "sensorservice", arg, pkg).out
-                val word = if (m == HAL_BYPASS) "HAL_BYPASS_REPLAY_DATA_INJECTION" else "Mode : DATA_INJECTION"
-                if (out.contains(word)) {
+                device.shell.run("dumpsys", "sensorservice", arg, pkg)
+                val line = modeLine()
+                val word = if (m == HAL_BYPASS) "HAL_BYPASS_REPLAY_DATA_INJECTION" else "DATA_INJECTION"
+                // The mode counts only with the app's package: a mode left without one (a reset that
+                // the HAL refused) takes no injected events.
+                if (line == "Mode : $word : $pkg") {
                     mode = m
                     injecting = true
-                    Log.i(TAG, "the sensor service is in mode $arg: ${modeLine()}")
+                    Log.i(TAG, "the sensor service is in mode $arg: $line")
                     return
                 }
-                Log.w(TAG, "the sensor service did not take the mode $arg")
-                device.shell.run("dumpsys", "sensorservice", "enable")
+                Log.w(TAG, "the sensor service did not take the mode $arg: $line")
+                normal("after $arg")
             } catch (e: Throwable) {
                 Log.w(TAG, "the sensor service's mode $arg could not be set: $e")
             }
         }
+    }
+
+    /**
+     * Sets the sensor service back to its normal mode. The emulator's HAL refuses that now and then
+     * (`setOperationMode failed for SubHal`; CI try 3 of change `emulator-compass`), which leaves
+     * the service in its injection mode without a package, so it is asked again.
+     */
+    private fun normal(why: String) {
+        var line = modeLine()
+        var n = 0
+        while (line != "Mode : NORMAL" && n < NORMAL_TRIES) {
+            device.shell.run("dumpsys", "sensorservice", "enable")
+            n++
+            line = modeLine()
+        }
+        Log.i(TAG, "normal mode ($why): $line after $n request(s)")
     }
 
     /** The scenario has ended: no more injected events, and the hardware's come back. */
@@ -81,7 +101,7 @@ class EmuCompass(private val device: EmuDevice) {
         } catch (e: Throwable) {
             Log.w(TAG, "the injection could not be closed: $e")
         }
-        device.shell.run("dumpsys", "sensorservice", "enable")
+        normal("finish")
         injecting = false
     }
 
@@ -164,6 +184,7 @@ class EmuCompass(private val device: EmuDevice) {
         private const val TAG = "EmuCompass"
         private const val PERIOD_MS = 50L
         private const val JOIN_MS = 1_000L
+        private const val NORMAL_TRIES = 5
         private const val LOCATION_HARDWARE = "android.permission.LOCATION_HARDWARE"
 
         /** The heading sensor's accuracy in degrees, as the JVM's model reports it. */
