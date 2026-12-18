@@ -18,14 +18,6 @@
     {
       "id": "selftest-location: Step 29 allows access once, until the app is closed",
       "why": "Step 29 on the emulator: the permission dialog does not come, because a grant once lives as long as the instrumentation's process (design D9 gap 1)."
-    },
-    {
-      "id": "selftest-location: Step 29 fails on a choice that the dialog does not offer",
-      "why": "Step 29 on the emulator: the platform grants approximate access alone without a dialog, so the step cannot reach the dialog it checks."
-    },
-    {
-      "id": "selftest-location: Step 256 fails when the app asks only for approximate access",
-      "why": "Step 256 on the emulator: the platform grants approximate access alone without a dialog, so the step cannot reach the dialog it checks."
     }
   ]
 }
