@@ -133,12 +133,15 @@ sh_ svc data disable
 sh_ svc wifi disable
 sleep 3
 sh_ svc wifi enable
+# The Wi-Fi network's capabilities every 3 s for 90 s, as it comes back with the probes pointed
+# at a closed port.
 start=$(date +%s)
 for _ in $(seq 1 30); do
-  caps="$("$ADB" -s "$SERIAL" shell "dumpsys connectivity 2>/dev/null | grep -m 1 -o 'Capabilities: [^]]*'" | tr -d '\r')"
-  if ! grep -q VALIDATED <<<"$caps"; then echo "VALIDATED gone after $(( $(date +%s) - start )) s: $caps"; break; fi
-  sleep 2
+  caps="$("$ADB" -s "$SERIAL" shell "dumpsys connectivity 2>/dev/null | grep -m 1 -o 'Capabilities: [^]]*WifiNetworkAgentSpecifier'" | tr -d '\r' | cut -c1-200)"
+  echo "+$(( $(date +%s) - start )) s: ${caps:-no Wi-Fi network}"
+  sleep 3
 done
+sh_ "dumpsys connectivity 2>/dev/null | grep -i -m 10 'captive\|partial\|probe\|evaluat'"
 sh_ "dumpsys connectivity | grep -m 5 -o 'Capabilities: [^]]*'"
 sh_ settings delete global captive_portal_http_url
 sh_ settings delete global captive_portal_https_url
