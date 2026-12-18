@@ -173,12 +173,7 @@ class EmuPositions(private val device: EmuDevice) :
         if (started) Log.w(TAG, "the warning that location is off was started but its window never had the focus")
     }
 
-    override fun give(position: Position, accuracyM: Double?) {
-        if (accuracyM == null) {
-            throw StepFailed(
-                "the platform takes no position without an accuracy from its test providers (Location.isComplete), so the emulator cannot report one"
-            )
-        }
+    override fun give(position: Position, accuracyM: Double) {
         if (testProviders.isEmpty()) {
             throw StepFailed(
                 "the platform's test providers could not be added, so the emulator reports no position"

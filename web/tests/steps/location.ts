@@ -65,13 +65,10 @@ defineStep(26, async (world, call) => {
 // 27: the device reports the position {position}( {accuracy})
 // At S, with the accuracy given or 10 m. It reaches every running request for positions of the page and
 // becomes the device's last known position; with no running request it only becomes the last known one.
-// `without an accuracy` exists for the apps only: a browser's position always has one.
 defineStep(27, async (world, call) => {
   const at = position(arg(call, 'position'));
   const written = args(call, 'accuracy')[0];
   const metres = written === undefined ? DEFAULT_ACCURACY_M : accuracy(written);
-  if (metres === null)
-    throw new Error('a browser reports every position with an accuracy: `without an accuracy` is for the apps');
   await world.location.report(at, metres);
 });
 

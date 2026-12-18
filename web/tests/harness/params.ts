@@ -453,9 +453,8 @@ export function insets(raw: string): Insets {
   return out;
 }
 
-/** `{accuracy}`: metres, or null for `without an accuracy`. */
-export function accuracy(raw: string): number | null {
-  if (raw === 'without an accuracy') return null;
+/** `{accuracy}`: metres. */
+export function accuracy(raw: string): number {
   if (!raw.startsWith('with an accuracy of ')) return bad('accuracy', raw);
   return distance(raw.slice(20));
 }

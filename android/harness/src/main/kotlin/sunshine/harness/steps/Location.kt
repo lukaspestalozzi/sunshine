@@ -150,7 +150,7 @@ private object LocationSteps {
         r.step(27) {
             val position = param<Position>(0)
             val accuracy = if (has(1)) param<Accuracy>(1).metres else DEFAULT_ACCURACY_M
-            if (accuracy != null && accuracy <= 0.0) fail("an accuracy of $accuracy m is not one that a device reports")
+            if (accuracy <= 0.0) fail("an accuracy of $accuracy m is not one that a device reports")
             run.appCode { device.positions.give(position, accuracy) }
         }
 
