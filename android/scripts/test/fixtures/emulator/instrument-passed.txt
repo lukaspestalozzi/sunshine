@@ -1,0 +1,35 @@
+INSTRUMENTATION_STATUS: class=sunshine.emulator.ScenarioOnDevice
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+sunshine.emulator.ScenarioOnDevice:
+INSTRUMENTATION_STATUS: test=scenario
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: sunshine.event=started
+INSTRUMENTATION_STATUS: sunshine.json={"id":"{{id}}","slug":"{{slug}}","reports":"/storage/emulated/0/Android/data/com.sunshine.app/files/sunshine-reports"}
+INSTRUMENTATION_STATUS_CODE: 7
+INSTRUMENTATION_STATUS: sunshine.event=step
+INSTRUMENTATION_STATUS: sunshine.json={"index":1,"number":51}
+INSTRUMENTATION_STATUS_CODE: 7
+INSTRUMENTATION_STATUS: sunshine.event=step
+INSTRUMENTATION_STATUS: sunshine.json={"index":2,"number":100}
+INSTRUMENTATION_STATUS_CODE: 7
+INSTRUMENTATION_STATUS: sunshine.event=entry
+INSTRUMENTATION_STATUS: sunshine.json={"capability":"{{capability}}","name":"{{name}}","result":"passed","durationMs":2345}
+INSTRUMENTATION_STATUS_CODE: 7
+INSTRUMENTATION_STATUS: class=sunshine.emulator.ScenarioOnDevice
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=scenario
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 3.456
+
+OK (1 test)
+
+
+INSTRUMENTATION_CODE: -1

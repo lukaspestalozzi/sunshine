@@ -46,14 +46,60 @@ A new context resumes from this file (GEN-13). The orchestrator updates it with 
 - Wave 6: closers 30–34 merged (34's state glimpse kept, 30's d388ae2 dropped), fixes p36 (polar night state) and p37 (glimpse cancelled at night). Second full run 892 of 896 before those fixes; the 2 left are Firefox and WebKit, which run only in CI.
 - Wave 7: package 35 release merged: Pages job, implementation overview, shard weights (6 shards 829–830 s), four full runs on fresh clones gave the same result (894 of 896, the 2 left are Firefox and WebKit), BASE_REF verify 22 of 22 with D9 gap 2's notes.
 - Web PR 45: review fixes merged (p38, p39, 3b1dcb3), automated-review fix 8a120c9 (long timers); BASE_REF verify 22 of 22 on 8a120c9; CI three times on 8a120c9 all green (1106 scenarios, 96 cases, 8–11 min); web report filled in; tasks 6.5 ticked, 2.5 left (self-test runs in Chromium only).
+- Android wave 1: package 01 toolchain-seam merged (Gradle project android/, seam, boundary check, run.mjs, CI jobs android-checks and android-build; 73 JUnit + 122 script tests). Gate: verify-local 18 of 18; lock and trust listing against the website's branch pass; draft PR 46 opened (base claude/project-thread-peazud).
+- Android wave 2: packages 02 scenario-harness, 03 case-runner, 04 app-skeleton merged. Gate: run.mjs unit passes (harness proofs included), self-test passed 3 times (25–26 s), a JVM scenario launches and fails at its first undefined step, ref-25 fails only with no calculation; verify-local 18 of 20 (the expected red of the cases until wave 4). Open: the JVM suite runs in one fork (D6.2 wants 3, forkEvery counts classes).
+- Wave 3 batch 2 merged (08 steps-device, 09 steps-gestures, 10 steps-controls, 11 steps-elements); after the merge step 119 reads the keyboard model and step 102 fills in placeholders; style, unit, build and self-test (396 scenarios) pass; tasks 3.4–3.7 ticked.
+- Wave 3 batch 3 merged (12 steps-layout, 13 steps-map, 14 core-earth-time-sun, 15 core-terrain-horizon); run.mjs gives Gradle a UTF-8 locale; style, unit, build and self-test (559 scenarios) pass; cases 65 of 96 (the rest are kinds of packages 16 and 19); tasks 3.8–3.11 ticked.
+- Wave 3 batch 4 merged (16 core-search-regions, 17 data-net, 18 shell-look); gate 3.16: style, unit, build pass, selftest --complete has 559 scenarios as expected and only nine emulator steps of package 32 undefined; cases 67 of 96. Pushed for gate 3.17 (emulator round 1).
+- Wave 4 batch 1 merged (19 core-sunshine-overlay, 20 engine, 21 map-view, 22 settings) after main (the website's squash merge); every case passes (96 of 96); self-test 559, unit, build, style pass; tasks 4.1–4.4 ticked.
+- Emulator round 1 (gate 3.17) on 99ea703: boots 22–48 s; device cases ran (67 of 96, as on the JVM then); the self-test failed in 472 of 550 scenarios on a NoSuchMethodError (the app module's test sources have no Compose compiler: fixed, the harness hosts the stub's screen) and timed out at 30 min after 550 of 558 (about 3 s a failing scenario: the self-test needs parts); android-13 and no-play did not start because adb still listed the stopped emulator (fixed in emulator.sh stop); behaviour scenarios 4.7 s a scenario on shard 2 (98 scenarios, 8 passed). Pushed for emulator round 2.
+- Wave 4 batch 2 merged (2026-12-16 ~12:00 UTC): e1 (emulator round-1 fixes: self-test in 8 parts and one union job), 23 time-panel, 24 search, 25 map-chrome. After the merge: style, unit, build, self-test 559/559, cases 96/96 pass on the JVM. Emulator round 2 (run 49773534262 on c32f496, before e1): every profile boots (android-10 21 s, android-12 37 s, android-13 43 s, no-play 36 s), the device cases ran, the self-test in one shard was cancelled at 30 min after 169 of 558 scenarios (127 as expected, 42 not: package 32's device parts and emulator faults).
+- Wave 5 merged (2026-12-16 ~16:30 UTC): 32 emulator-device (all Emu parts, the 16 emulator steps with 52 @emulator self-tests), 26 point-sunshine, 27 overlay, 28 location, 29 debug-box, 30 region-download, 31 offline-maps-page. Wave 5 ran beside package 32 (no shared files beyond small, listed changes). The two strip contracts of 26 and 27 were joined in AppGraph (27's class renamed OverlayStripState). verify-local (20 steps) passed on 793ba38; after 29–31: style, unit, build pass. Emulator round 3 (run 49793275325 on 8cd533e) read by package 32: 99 not as expected, 72 of them NotYet or density, now built.
+- Wave 6 batch 1 merged (2026-12-16 ~21:00 UTC): e2 (the emulator's self-test: 82 problems of round 4 grouped and fixed in the harness, docs/generation/android-emulator-rounds.md), 34 (the out-of-memory errors: horizons now give tiles back; JVM timing 25/25 three times), 37 (step 124 on scrolling pages; search, location, settings pass on the JVM), 38 (step 138, region estimate on the io pool, notification update rate). Round 4 (run 49846856347 on d994fab): JVM 944 of 959, emulator 1089 of 1200, self-test on the emulator 522 of 601 with all 232 steps run; lists in docs/generation/android-failures-wave-5.md.
+- Wave 6 batch 2: packages 35, 36, 39 and ci1 (CI speed-up) merged; style, build, unit, cases, quick pass
+- Wave 7, package 40 round 1 merged (round 6's failures by cause, harness and app fixes, timing job earlier in CI)
+- Wave 7, package 40 round 2 merged (position stamps, IME keys, storage pause, faster sun events, split screen, weights)
+- Wave 7, package 40 round 3 merged (split screen, back key on API 37, timing isolation, faster flat-terrain day, weights)
+- Wave 7, package 40 round 4 merged (step 239 on the emulator, rotation, splash wait, permission delegate, split-screen chips)
+- Wave 7 round 5 (harness self-test) and wave 8 package 41 (report, overview, manual checks) merged; design R6 and D9 gap 1 updated
+- Fast Android checks split into three jobs (ci2, DX-3); CI round 11 read (1195/1200, self-test 590/601); fresh review done (10 findings)
+- Review fixes merged (rfix: network guard for test JVMs, close race, last view out of backups, step 157 tolerance, location reset, UA version) and package 40 round 6 (step 92 rotation and year scroll, self-test 205 reset race, start check of the delivered APK); local checks pass
+- Round 13 read (1194/1200); stub stages for the last view fixed; package 40 round 7 merged (horizon tiles handed on before they are written, a padded PNG decoded from its image chunks, step 92 in landscape, a quiet device before each part's first scenario); local checks pass
+- Round 14 (3533052, stability run 1): only the reported limits red. Its second run found AS (a keeping task the shut pools refused at a unit test's end); fixed in 02dd0dc with a test.
+- Three CI runs on 9d46c64 (run 50068221377 attempts 1-3): the same 4 scenarios each time (W, step 26 x2, step 203), cases 96, timing 25, JVM 959/960; one problem a run that comes and goes (AT slow runner, AR harness proof, AN southern limit + AU step 253), all reported. Fresh-clone BASE_REF verify on 9d46c64: 32/34, red only on W. Report complete; 8.1 and 8.2 ticked, 7.1 open for W.
 
 ## In progress
 
-- Web PR 45 ready for review; then the Android generation.
+- Pull request 46 ready for review; the product owner decides W and the harness's wait (AR).
 
 ## Next
 
 - CI three times on one commit of the pull request, all green, to show the suite stable in CI's
   configuration (GEN-15); their results into the web report's placeholders.
 - The pull request marked ready for review, with CI green.
-- Then the Android generation on `claude/android-generation`, stacked on the website's branch.
+- Then the Android generation on `claude/android-generation`, stacked on the website's branch,
+  by the change `openspec/changes/android-app/` (designed by helper a00 on 2026-12-15:
+  `design.md` D1 to D10 with six spikes, `tasks.md`, 41 package briefs in `packages/`,
+  common rules in `packages/00-common.md`). Each package: one helper, worktree
+  `/home/user/wt/a<nn>`, branch `helper/a<nn>` from the generation branch's current commit; its
+  task message names that commit. The waves, each with its gate in `tasks.md`:
+  1. 01 toolchain and seam (alone).
+  2. 02 scenario harness, 03 case runner, 04 app skeleton.
+  3. 05 to 13 step definitions, 14 to 16 calculations, 17 network and kept tiles, 18 shell
+     and look, 33 the emulator run. Gate: the self-test complete on the JVM, then emulator
+     round 1: push the generation branch and read CI (the emulator exists in CI only;
+     design D9 gap 3, risk R1). Record the measured seconds per scenario and per boot here.
+  4. 19 sunshine and overlay cells, 20 engine, 21 map, 22 settings, 23 time panel, 24 search,
+     25 floating elements, 32 the emulator's device parts and steps. Gate: every case passes;
+     push the generation branch for the self-test of all 232 steps on the emulator.
+  5. 26 sunshine at the crosshair, 27 overlay, 28 location, 29 debug box, 30 region
+     download, 31 Offline maps page. Gate: the first whole JVM run and the first whole
+     emulator run; failures to `docs/generation/android-failures-wave-5.md`.
+  6. 34 to 39 closing by capability on the JVM, failures assigned by cause.
+  7. 40 closing on the emulator, in rounds from CI's artifacts.
+  8. 41 release, then the review with a fresh context (GEN-15).
+- Machine state the Android run relies on (set up by a00, outside the repository): the SDK
+  platforms `android-37.0` and `android-37.2` in `/opt/android-sdk/platforms`, Gradle 9.9.4 and
+  about 3 GB of dependencies in `~/.gradle`. A new machine gets them from
+  `node android/scripts/run.mjs setup` and the first build (package 01); Maven Central limited
+  this address with `429`, so the build uses Google's mirror first (design D1).

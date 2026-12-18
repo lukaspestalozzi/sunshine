@@ -1,0 +1,11 @@
+{
+  "elements": {
+    "sunshine-headline": { "text": "log" }
+  },
+  "taps": {
+    "now-button": [{ "request": "https://tiles.mapterhorn.com/14/8549/5783.webp", "into": "sunshine-headline", "as": "z14" }],
+    "date-button": [{ "request": "https://tiles.mapterhorn.com/12/2140/1445.webp", "into": "sunshine-headline", "as": "ring" }],
+    "settings-button": [{ "request": "https://tiles.mapterhorn.com/12/2150/1445.webp", "into": "sunshine-headline", "as": "far" }],
+    "details-toggle": [{ "request": "https://tiles.mapterhorn.com/10/534/361.webp", "into": "sunshine-headline", "as": "z10" }]
+  }
+}

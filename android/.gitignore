@@ -1,0 +1,6 @@
+# Editors and the IDE. What a build or a test run writes is in the repository's .gitignore.
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/

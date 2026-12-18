@@ -1,0 +1,8 @@
+{
+  "layout": {
+    "items": [
+      { "id": "details-sunrise", "x": 16, "y": 60, "w": 300, "h": 30, "text": "Sonnenaufgang um 07:42", "size": 16 },
+      { "id": "debug-box", "x": 16, "y": 100, "w": 80, "h": 30, "text": "tiles 12 of 40 loaded", "size": 12, "lines": 1, "ellipsis": true }
+    ]
+  }
+}

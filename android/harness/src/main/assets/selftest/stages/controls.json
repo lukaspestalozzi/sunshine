@@ -1,0 +1,87 @@
+{
+  "elements": {
+    "sunshine-headline": {
+      "text": "log"
+    },
+    "first-run-hint": {
+      "absent": true
+    }
+  },
+  "launch": [
+    {
+      "append": "sunshine-headline",
+      "text": "launched"
+    }
+  ],
+  "taps": {
+    "coordinates-label": [
+      {
+        "timer": 1000,
+        "do": [
+          {
+            "append": "sunshine-headline",
+            "text": "1s"
+          }
+        ]
+      }
+    ]
+  },
+  "controls": [
+    {
+      "kind": "field",
+      "id": "search-field",
+      "into": "sunshine-headline",
+      "ime": "search",
+      "focus": true
+    },
+    {
+      "kind": "keys",
+      "id": "map",
+      "into": "sunshine-headline",
+      "actions": [
+        "Zoom in",
+        "Zoom out"
+      ]
+    },
+    {
+      "kind": "switch",
+      "id": "setting-keep-screen-on",
+      "label": "Keep screen on",
+      "on": false,
+      "into": "sunshine-headline"
+    },
+    {
+      "kind": "slider",
+      "id": "setting-overlay-opacity",
+      "from": 20,
+      "to": 90,
+      "steps": 6,
+      "value": 60,
+      "unit": " %",
+      "into": "sunshine-headline"
+    },
+    {
+      "kind": "choice",
+      "id": "setting-coordinates",
+      "label": "Coordinates",
+      "options": [
+        "Decimal",
+        "Degrees, minutes, seconds",
+        "Swiss grid LV95"
+      ],
+      "value": "Decimal",
+      "into": "sunshine-headline"
+    },
+    {
+      "kind": "notice",
+      "id": "location-notice",
+      "text": "Approximate location only.",
+      "into": "sunshine-headline"
+    },
+    {
+      "kind": "drag",
+      "id": "sun-panel",
+      "into": "sunshine-headline"
+    }
+  ]
+}
