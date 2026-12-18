@@ -16,6 +16,7 @@
 
 import type { CSSProperties, JSX } from 'preact';
 import { IconButton, Link } from '../look/controls.tsx';
+import { ROW_BUTTON_TARGET } from './LocationButton.tsx';
 
 /** VIEW-13, LOOK-5: the button's accessible name. */
 export const ATTRIBUTION_BUTTON_NAME = 'Map information';
@@ -115,6 +116,7 @@ export function AttributionButton(props: { open: boolean; onToggle: () => void }
       name={ATTRIBUTION_BUTTON_NAME}
       expanded={props.open}
       onClick={props.onToggle}
+      target={ROW_BUTTON_TARGET}
     />
   );
 }
