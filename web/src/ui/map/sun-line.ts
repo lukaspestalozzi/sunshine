@@ -1,4 +1,4 @@
-// The geometry of the sun line (INFO-10; D4.11): its length, a third of the map's shorter side, cut before
+// The geometry of the sun line (INFO-10; D4.11): its length, two ninths of the map's shorter side, cut before
 // every control with room for the sun symbol. Plain code, so that the unit tests run it.
 
 /** The symbol's radius, its edge included, in pt. */
@@ -7,6 +7,8 @@ export const EDGE = 2;
 /** The line's stroke and the Paper halo under it, so that it shows on every map colour. */
 export const STROKE = 2.5;
 export const HALO = 5.5;
+/** INFO-10: the line's length as a part of the map's shorter side (draft 0.13: two ninths). */
+export const SUN_LINE_FRACTION = 2 / 9;
 /** The room kept between the symbol and a control. */
 export const CONTROL_MARGIN = 4;
 
@@ -46,14 +48,14 @@ export function entryDistance(cx: number, cy: number, dx: number, dy: number, b:
   return near;
 }
 
-/** INFO-10: the line's length: a third of the shorter side, cut before every control, with room for the
+/** INFO-10: the line's length: two ninths of the shorter side, cut before every control, with room for the
  *  symbol and a margin. Boxes are in pt of the map view. */
 export function sunLineLength(
   view: { readonly widthPt: number; readonly heightPt: number },
   azimuth: number,
   controls: readonly Box[],
 ): number {
-  const full = Math.min(view.widthPt, view.heightPt) / 3;
+  const full = Math.min(view.widthPt, view.heightPt) * SUN_LINE_FRACTION;
   const rad = (azimuth * Math.PI) / 180;
   const dx = Math.sin(rad);
   const dy = -Math.cos(rad);

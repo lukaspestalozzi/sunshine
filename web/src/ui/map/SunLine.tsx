@@ -1,7 +1,7 @@
 // The sun line and the sun symbol at its end (INFO-10, LOOK-1, LOOK-3; D4.11).
 //
-// - The line runs from the crosshair, the centre of `#map`, towards the sun's azimuth, north up: about a
-//   third of the map's shorter side long, stopping before any control. The controls are the floating
+// - The line runs from the crosshair, the centre of `#map`, towards the sun's azimuth, north up: about two
+//   ninths of the map's shorter side long, stopping before any control. The controls are the floating
 //   elements of the map screen (its `.chrome-slot`s that are shown): the line's length is cut where the
 //   line, with room for the symbol and a margin, would reach one of them.
 // - Solid in sun; dashed in shade, at night too; dotted when unknown or not computed yet (10.3 `style`).

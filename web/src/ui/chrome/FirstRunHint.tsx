@@ -1,7 +1,8 @@
 // The first-run hint: its text, the attribution lines and `Got it` (VIEW-12; D4.11). It is the top card
 // from the first launch until the user taps `Got it`, which dismisses it for good (STATE-4) and leaves
 // the attribution card collapsed (VIEW-13). It is not modal; `MapScreen` hides it while `Sun & shade` is
-// selected and shows it again with `Off`.
+// selected and shows it again with `Off`, and while the attribution card that its button opened stands in
+// its place (VIEW-13).
 
 import type { JSX } from 'preact';
 import { Button } from '../look/controls.tsx';

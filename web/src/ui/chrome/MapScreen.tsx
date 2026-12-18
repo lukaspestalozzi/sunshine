@@ -12,10 +12,13 @@
 //
 // What this component decides besides the places: the top card is the first-run hint until `Got it`,
 // except while `Sun & shade` is selected (VIEW-12), else the attribution card while it is expanded
-// (VIEW-13); the attribution button shows while the card is collapsed or hidden for lack of room; the
-// offline notice shows while the browser reports no network, the slowed notice while online and the
+// (VIEW-13); an attribution card that its button opened stands in the hint's place. The attribution
+// button is always shown; a tap closes the card where it is shown and opens it where it is not (collapsed,
+// hidden for lack of room, or behind the hint), and a card that it opened is kept while room runs short
+// (VIEW-11). The status card shows while `Sun & shade` is selected and the overlay has a notice (OVL-5).
+// The offline notice shows while the browser reports no network, the slowed notice while online and the
 // scheduler says so (STATE-2); the debug box while a debug switch is on (CFG-4). A gesture or tap on the
-// map collapses the attribution card (VIEW-13).
+// map collapses the attribution card that the launch expanded (VIEW-13).
 
 import './chrome.css';
 import { useSignal } from '@preact/signals';
@@ -24,7 +27,8 @@ import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { useApp } from '../look/context.ts';
 import { MapView } from '../map/MapView.tsx';
 import { SunPanel } from '../panel/SunPanel.tsx';
-import { Attribution, AttributionButton, createAttributionCard } from './Attribution.tsx';
+import { Attribution, AttributionButton } from './Attribution.tsx';
+import { createAttributionCard } from './attribution-card.ts';
 import { DebugBox } from './DebugBox.tsx';
 import { FirstRunHint } from './FirstRunHint.tsx';
 import { LocationButton } from './LocationButton.tsx';
@@ -100,7 +104,7 @@ export function MapScreen(): JSX.Element {
   const card = useMemo(() => createAttributionCard(platform.clock), []);
   /** `Got it` was tapped in this page: the hint stays away also where storage is refused (STATE-4). */
   const dismissedHere = useSignal(false);
-  /** The layout hid the attribution card for lack of room (VIEW-13: its button shows). */
+  /** The layout hid the attribution card for lack of room (VIEW-13: a tap of its button opens it). */
   const roomless = useSignal(false);
   const root = useRef<HTMLElement>(null);
   const relayoutRef = useRef<() => void>(() => {});
@@ -108,20 +112,24 @@ export function MapScreen(): JSX.Element {
   const on = overlay.on.value;
   const online = connectivity.online.value;
   const s = settings.values.value;
+  const notice = overlay.notice.value;
   const dismissed = settings.kept.value.hintDismissed || dismissedHere.value;
-  const hint = !dismissed && !on;
   const expanded = card.expanded.value;
-  const opened = card.opened.value;
+  const byButton = card.byButton.value;
   const debug = s.debugTimings || s.debugTiles || s.debugDayState || s.debugAgreement;
-  const attributionShown = !hint && expanded;
-  const attributionButton = !hint && (!expanded || roomless.value);
-  /** The card that its button has just opened is kept while room runs short (VIEW-13). */
-  const kept = attributionShown && opened > 0 ? [IDS.attribution] : [];
+  /** VIEW-12: the hint's time; the card that the button opened stands in its place (VIEW-13). */
+  const hintTime = !dismissed && !on;
+  const attributionShown = expanded && (byButton || !hintTime);
+  const hint = hintTime && !attributionShown;
+  /** The card that its button opened is kept while room runs short (VIEW-11, VIEW-13). */
+  const kept = attributionShown && byButton ? [IDS.attribution] : [];
+  /** Whether the card is on the screen now: expanded, and not hidden for lack of room. */
+  const cardOnScreen = attributionShown && !roomless.value;
 
   const gotIt = (): void => {
     dismissedHere.value = true;
     settings.keep('hintDismissed', true);
-    card.collapse();
+    card.dismiss();
   };
 
   // A gesture or tap on the map collapses the card (VIEW-13); taps elsewhere do not.
@@ -249,14 +257,16 @@ export function MapScreen(): JSX.Element {
         <Slot id={IDS.toggle}>
           <OverlayToggle />
         </Slot>
-        <Slot id={IDS.status}>{on && <StatusCard />}</Slot>
+        <Slot id={IDS.status}>{on && notice !== null && <StatusCard notice={notice} />}</Slot>
         <Slot id={IDS.offline}>{!online && <OfflineNotice />}</Slot>
         <Slot id={IDS.slowed}>{online && scheduler.slowed.value && <SlowedNotice />}</Slot>
         <Slot id={IDS.hint}>{hint && <FirstRunHint onGotIt={gotIt} />}</Slot>
         <Slot id={IDS.attribution}>{attributionShown && <Attribution />}</Slot>
         <Slot id={IDS.debug}>{debug && <DebugBox />}</Slot>
         <Slot id={IDS.locationNotice}>{location.notice.value !== null && <LocationNotice />}</Slot>
-        <Slot id={IDS.attributionButton}>{attributionButton && <AttributionButton card={card} />}</Slot>
+        <Slot id={IDS.attributionButton}>
+          <AttributionButton open={cardOnScreen} onToggle={() => card.toggle(attributionShown && !roomless.peek())} />
+        </Slot>
         <Slot id={IDS.location}>
           <LocationButton />
         </Slot>

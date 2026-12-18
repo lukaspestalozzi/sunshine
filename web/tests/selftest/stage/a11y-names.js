@@ -20,7 +20,7 @@ label.htmlFor = 'opacity';
 label.textContent = 'Overlay opacity';
 document.body.append(label);
 stub.el('attribution-button').innerHTML = icon;
-stub.attr('attribution-button', 'title', 'Map attribution');
+stub.attr('attribution-button', 'title', 'Map information');
 stub.attr('details-toggle', 'aria-label', 'Show details');
 stub.text('details-toggle', 'Details');
 
