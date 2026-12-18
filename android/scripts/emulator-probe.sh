@@ -152,6 +152,14 @@ sh_ settings delete global captive_portal_other_fallback_urls
 sh_ cmd connectivity reevaluate "${netid:-100}"
 sh_ svc data enable
 
+section "6 a heading sensor and sensor data injection"
+probe grep -n -i -B2 -A6 "heading" "$SDK/emulator/lib/hardware-properties.ini"
+sh_ "dumpsys sensorservice | grep -i -m 5 'mode\|injection'"
+sh_ dumpsys sensorservice data_injection com.sunshine.app
+sh_ "dumpsys sensorservice | grep -i -m 5 'mode\|injection'"
+sh_ dumpsys sensorservice enable
+sh_ "dumpsys sensorservice | grep -i -m 5 'mode\|injection'"
+
 section "5 a reboot"
 start=$(date +%s)
 probe "$ADB" -s "$SERIAL" reboot
