@@ -1,0 +1,51 @@
+{
+  "format": 1,
+  "scenarios": [
+    {
+      "id": "my-location: A withdrawn access found at a tap removes the dot without a notice",
+      "why": "Step 26 cannot run on the emulator: withdrawing a location permission that the app holds ends the app's process, and the instrumentation with it (design D9 gap 1). The scenario passes on the JVM."
+    },
+    {
+      "id": "my-location: An access withdrawn while the app was in the background removes the dot without a notice",
+      "why": "Step 26 cannot run on the emulator: withdrawing a location permission that the app holds ends the app's process, and the instrumentation with it (design D9 gap 1). The scenario passes on the JVM."
+    },
+    {
+      "id": "my-location: A reported heading shows no direction at the dot",
+      "why": "Step 203 cannot run on the emulator: its compass is set only from the emulator's console on the host (adb emu sensor set), which an instrumentation cannot reach (R6). The scenario passes on the JVM."
+    }
+  ],
+  "selftest": [
+    {
+      "id": "selftest-device: Step 209 installs a newer version over the closed app; the next start is a launch",
+      "why": "Step 209 cannot install an update with a higher version code under the running instrumentation; the self-test keeps a documented fall-back (design D9 gap 1)."
+    },
+    {
+      "id": "selftest-location: Step 27 reaches a request for positions with its accuracy",
+      "why": "Step 27 without an accuracy: the platform takes no position without an accuracy from its test providers (Location.isComplete), so the emulator cannot report one (R5)."
+    },
+    {
+      "id": "selftest-location: Step 29 allows access once, until the app is closed",
+      "why": "Step 29 on the emulator: the permission dialog does not come, because a grant once lives as long as the instrumentation's process (design D9 gap 1)."
+    },
+    {
+      "id": "selftest-location: Step 29 fails on a choice that the dialog does not offer",
+      "why": "Step 29 on the emulator: the platform grants approximate access alone without a dialog, so the step cannot reach the dialog it checks."
+    },
+    {
+      "id": "selftest-location: Step 203 reports the heading to the sensors' listeners",
+      "why": "Step 203 cannot run on the emulator: its compass is set only from the emulator's console on the host (adb emu sensor set), which an instrumentation cannot reach (R6)."
+    },
+    {
+      "id": "selftest-location: Step 203 reports the heading also to a listener that comes later",
+      "why": "Step 203 cannot run on the emulator: its compass is set only from the emulator's console on the host (adb emu sensor set), which an instrumentation cannot reach (R6)."
+    },
+    {
+      "id": "selftest-location: Step 256 fails when the app asks only for approximate access",
+      "why": "Step 256 on the emulator: the platform grants approximate access alone without a dialog, so the step cannot reach the dialog it checks."
+    },
+    {
+      "id": "selftest-map: Step 235 passes while nothing near the dot has changed since the position",
+      "why": "Its scenario needs step 203, which cannot run on the emulator: the compass is set only from the emulator's console on the host (R6)."
+    }
+  ]
+}

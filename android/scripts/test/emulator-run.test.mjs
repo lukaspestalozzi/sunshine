@@ -409,6 +409,27 @@ describe('the self-test in parts', () => {
     assert.match(stray.problems.join('\n'), /selftest-old: Gone: is no self-test scenario of this commit/);
   });
 
+  it('takes a listed scenario that is not as expected as a known limit, and fails a listed one that is as expected or unknown', () => {
+    const limits = new Map([[ST[1].id, 'the emulator cannot do it']]);
+    const verdicts = { [ST[1].id]: 'expected to fail at step 1, it passed' };
+    const union = selftestUnion(compiled, [record('emulator-selftest', ST, { ran, verdicts })], { complete: true, limits });
+    assert.deepEqual(union.problems, []);
+    assert.equal(union.known.length, 1);
+    assert.equal(union.counts.asExpected, ST.length - 1);
+    const lines = [];
+    const file = path.join(temp(), 'summary.md');
+    assert.equal(reportUnion(union, { log: (l) => lines.push(l), summaryFile: file }), 0);
+    assert.match(lines.join('\n'), /4 of 5 scenarios as expected, 1 known limits \(android\/known-limits\.json\)/);
+    assert.match(lines.join('\n'), /known limit: selftest-base: Step 51 fails at a crash: the emulator cannot do it/);
+    assert.match(readFileSync(file, 'utf8'), /Known limits, each failed as listed:/);
+    // Without the list the same record fails; a listed scenario as expected or unknown fails too.
+    assert.match(selftestUnion(compiled, [record('emulator-selftest', ST, { ran, verdicts })], { complete: true }).problems.join('\n'), /Step 51 fails at a crash: expected to fail at step 1/);
+    const asExpected = selftestUnion(compiled, [record('emulator-selftest', ST, { ran })], { complete: true, limits });
+    assert.match(asExpected.problems.join('\n'), /Step 51 fails at a crash: passed, but android\/known-limits\.json lists it as a known limit: take it off the list/);
+    const unknown = selftestUnion(compiled, [record('emulator-selftest', ST, { ran })], { complete: true, limits: new Map([['selftest-x: Gone', 'why']]) });
+    assert.match(unknown.problems.join('\n'), /selftest-x: Gone: android\/known-limits\.json lists it, but the self-test holds no such scenario/);
+  });
+
   it('reads the records of the parts in their order', () => {
     const root = temp();
     for (const n of [10, 2, 1]) {
@@ -687,7 +708,7 @@ describe('the part', () => {
 });
 
 /** A repository as the run needs it: the compiled files, the APKs, the test data, the self-test's files. */
-function repository({ scenarios = SCENARIOS, selftest = [] } = {}) {
+function repository({ scenarios = SCENARIOS, selftest = [], limits = { scenarios: [], selftest: [] }, limitsText = null } = {}) {
   const root = temp();
   const write = (file, content) => {
     mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
@@ -708,6 +729,8 @@ function repository({ scenarios = SCENARIOS, selftest = [] } = {}) {
   write('spec/cases/ref-1/case.toml', 'name = "ref-1"\n');
   write('spec/cases/ref-2/case.toml', 'ref = "REF-2"\ndem = ["T-RJU"]\n');
   write('spec/cases/ref-2/NOTES.md', '# ref-2\n');
+  const entries = (ids) => ids.map((id) => ({ id, why: 'the emulator cannot do it' }));
+  write('android/known-limits.json', limitsText ?? JSON.stringify({ format: 1, scenarios: entries(limits.scenarios), selftest: entries(limits.selftest) }));
   return root;
 }
 
@@ -853,6 +876,50 @@ describe('a run against a fake adb', { concurrency: true }, () => {
     assert.match(r.out, /emulator: 4 scenarios, 2 passed, 2 failed/);
     assert.match(readFileSync(path.join(root, 'android/reports/emulator/emulator.log'), 'utf8'), /===== map-screen: The map opens/);
     assert.deepEqual(Object.keys(JSON.parse(readFileSync(path.join(root, 'android/reports/emulator/emulator.timings.json'), 'utf8'))).length, 4);
+  });
+
+  it('names a listed scenario that fails a known limit and passes the run; fails it when a listed one passes or the list is bad', async () => {
+    const [opens, pinch, small] = SCENARIOS;
+    const dialog = SCENARIOS[7];
+    const rulesOf = (root) => {
+      const write = (name, text) => {
+        const file = path.join(root, name);
+        writeFileSync(file, text);
+        return file;
+      };
+      return [
+        ...bootedRules(),
+        { match: instrumentOf(opens), stdoutFile: write('opens.txt', recorded('instrument-passed.txt', opens)) },
+        { match: instrumentOf(pinch), stdoutFile: write('pinch.txt', recorded('instrument-failed.txt', pinch)) },
+        { match: instrumentOf(small), stdoutFile: write('small.txt', recorded('instrument-died.txt', small)) },
+        { match: instrumentOf(dialog), stdoutFile: write('dialog.txt', recorded('instrument-passed.txt', dialog)) },
+        { match: '^logcat -d', stdoutFile: path.join(RECORDED, 'logcat-crash.txt') },
+        { match: '^exec-out screencap -p$', stdout: 'PNG' },
+      ];
+    };
+    const listed = repository({ limits: { scenarios: [pinch.id, small.id], selftest: [] } });
+    const r = await runWithFakeAdb(listed, [], rulesOf(listed));
+    assert.equal(r.code, 0, r.out + r.err);
+    assert.match(r.out, /FAILED map-screen: A pinch zooms \(a known limit, android\/known-limits\.json\)/);
+    assert.match(r.out, /emulator: 4 scenarios, 2 passed, 2 failed \(2 of them known limits\)/);
+    // The part still holds them as failed (QA-3).
+    const part = JSON.parse(readFileSync(path.join(listed, 'android/reports/emulator.json'), 'utf8'));
+    assert.deepEqual(part.scenarios.filter((x) => x.result === 'failed').map((x) => x.name), ['A pinch zooms', 'A small window']);
+
+    const one = repository({ limits: { scenarios: [pinch.id], selftest: [] } });
+    const unlisted = await runWithFakeAdb(one, [], rulesOf(one));
+    assert.equal(unlisted.code, 1);
+    assert.match(unlisted.out, /2 failed \(1 of them known limits\)/);
+
+    const passing = repository({ limits: { scenarios: [pinch.id, small.id, opens.id], selftest: [] } });
+    const passed = await runWithFakeAdb(passing, [], rulesOf(passing));
+    assert.equal(passed.code, 1);
+    assert.match(passed.out, /map-screen: The map opens: passed, but android\/known-limits\.json lists it as a known limit: take it off the list/);
+
+    const bad = repository({ limitsText: '{"format": 1}' });
+    const refused = await runWithFakeAdb(bad, [], rulesOf(bad));
+    assert.equal(refused.code, 2);
+    assert.match(refused.err, /android\/known-limits\.json: scenarios must be a list/);
   });
 
   it('stops a scenario at the real limit and names it so', async () => {

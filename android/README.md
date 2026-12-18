@@ -154,6 +154,16 @@ without a device. `run.mjs emulator` passes its options to `emulator-run.mjs`.
   `--selftest [--complete]` is the whole self-test followed by the same union over its one
   record. The self-test's runs push the tiles of the sets and the case folders (with their `dem`
   sets' tiles) that its scenarios name (steps 22 and 199).
+- **Known limits** (`known-limits.json`, trust-critical, the product owner approves it): the
+  scenarios and self-test scenarios that fail on the emulator because it cannot do what one of
+  their steps needs, each with its reason (step 26 ends the app's process and the
+  instrumentation; step 203's compass is set only from the host's console; others in the
+  self-test). They still run, and the part names them `failed` (QA-3); the log names each "a known
+  limit", and a run, a part of the self-test or the union passes when its failures are all
+  listed. A failure that is not listed fails it, and so does a listed test that passes: take it
+  off the list. In `report-android`, `node android/scripts/known-limits.mjs --report
+  android-test-report.json` passes only when the report's failed scenarios are exactly the listed
+  ones and every case passed (docs/test-report.md section 6, point 5).
 - **Parts** (`reports/`): `shard-<n>.json`, `timing.json`, `device-<profile>.json` (CI writes the
   four other profiles into `shard-<shards + 1>.json`, today `shard-14.json`, with `--part
   shard-14 --append`), `targeted.json` (a
@@ -324,5 +334,5 @@ median of 3 runs (BUDGET-2).
 | `harness/weights.json` | The measured milliseconds per scenario on the emulator (`scripts/weights.mjs`, from CI's rounds) by which `shards.mjs` balances the shards of the emulator and of the JVM. |
 | `app/src/androidTest/kotlin/sunshine/emulator/` | The emulator's runner and its device (design D6.3, [The emulator](#the-emulator)). |
 | `app/src/test/kotlin/sunshine/jvm/` | The JVM's suites (`suites/`: `SelfTest`, `Scenarios`, `Timing`, one test per scenario) and its device (`device/`). |
-| `scripts/` | Node, no dependencies: `run.mjs` (every command), `check-boundaries.mjs` (design D5.6), `apk.mjs` (the APK's checks), `features.mjs` (the scenarios compiled into `build/scenarios.json` and `build/selftest.json` before every suite), `shards.mjs` (the shards), `weights.mjs` (the shards' weights from measured runs), `verify-jvm-report.mjs` (the JVM's parts), `emulator.sh`, `emulator-run.mjs` and `emulator-images.json` (the emulator), `app-start.mjs` (the delivered app's start on it), their tests under `scripts/test/` (`node --test android/scripts/`; the emulator's against a fake `adb` and SDK, `test/fixtures/`). |
+| `scripts/` | Node, no dependencies: `run.mjs` (every command), `check-boundaries.mjs` (design D5.6), `apk.mjs` (the APK's checks), `features.mjs` (the scenarios compiled into `build/scenarios.json` and `build/selftest.json` before every suite), `shards.mjs` (the shards), `weights.mjs` (the shards' weights from measured runs), `verify-jvm-report.mjs` (the JVM's parts), `emulator.sh`, `emulator-run.mjs` and `emulator-images.json` (the emulator), `known-limits.mjs` (the known limits of `known-limits.json`), `app-start.mjs` (the delivered app's start on it), their tests under `scripts/test/` (`node --test android/scripts/`; the emulator's against a fake `adb` and SDK, `test/fixtures/`). |
 | `build/`, `*/build/`, `reports/` | What builds and test runs write; not in Git. |
