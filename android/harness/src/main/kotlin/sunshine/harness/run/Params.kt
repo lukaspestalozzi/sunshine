@@ -387,9 +387,8 @@ object Params {
         return Count(kind, m.groupValues[2].toInt())
     }
 
-    /** `{accuracy}`: the accuracy in metres, or null for `without an accuracy`. */
+    /** `{accuracy}`: the accuracy in metres. */
     fun accuracy(s: String): Accuracy {
-        if (s == "without an accuracy") return Accuracy(null)
         if (s.startsWith("with an accuracy of ")) return Accuracy(metres(s.removePrefix("with an accuracy of ")))
         throw BadParameter("accuracy", s)
     }
@@ -575,7 +574,7 @@ data class Count(val kind: Kind, val n: Int) {
     }
 }
 
-data class Accuracy(val metres: Double?)
+data class Accuracy(val metres: Double)
 
 data class Insets(val topPt: Double, val bottomPt: Double, val leftPt: Double, val rightPt: Double)
 

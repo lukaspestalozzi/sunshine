@@ -265,7 +265,7 @@ test('3.3: counts, insets, accuracies, defects and text tolerances', () => {
   assert.deepEqual(p.insets('L 10.5 pt'), { top: 0, bottom: 0, left: 10.5, right: 0 });
   assert.throws(() => p.insets('top 47 pt'), /is no \{insets\}/);
   assert.equal(p.accuracy('with an accuracy of 5.1 km'), 5100);
-  assert.equal(p.accuracy('without an accuracy'), null);
+  assert.throws(() => p.accuracy('without an accuracy'), /is no \{accuracy\}/);
   assert.deepEqual(p.defect('an unreadable body'), { kind: 'unreadable-body' });
   assert.deepEqual(p.defect('an undecodable file'), { kind: 'undecodable-file' });
   assert.deepEqual(p.defect('an image of 256 × 256 px'), { kind: 'image-size', width: 256, height: 256 });

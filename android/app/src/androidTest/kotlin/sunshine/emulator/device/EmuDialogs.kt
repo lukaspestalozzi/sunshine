@@ -179,7 +179,13 @@ class EmuDialog(private val device: EmuDevice, private val kind: DialogKind) :
 
     /** The message found by its text where no id gives it. */
     private fun byText(): String? {
-        val texts = listOf(PermissionTexts.LOCATION, PermissionTexts.LOCATION_UPGRADE, PermissionTexts.NOTIFICATIONS)
+        val texts =
+            listOf(
+                PermissionTexts.LOCATION,
+                PermissionTexts.LOCATION_APPROXIMATE,
+                PermissionTexts.LOCATION_UPGRADE,
+                PermissionTexts.NOTIFICATIONS
+            )
         return texts.firstOrNull { ui.findObject(By.text(it)) != null }
     }
 

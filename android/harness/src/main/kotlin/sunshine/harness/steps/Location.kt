@@ -100,6 +100,12 @@ object PermissionTexts {
     const val LOCATION = "Allow Sunshine to access this device’s location?"
 
     /**
+     * The location dialog for an app that asks for approximate access alone, as the emulator shows
+     * it (change `emulator-dialog-providers`, CI run 50305817047): one precision, its own text.
+     */
+    const val LOCATION_APPROXIMATE = "Allow Sunshine to access this device’s approximate location?"
+
+    /**
      * The location dialog for an app that holds approximate access and asks for precise access,
      * as the emulator shows it (round 4 of its self-test; the platform decides, risk R3).
      */
@@ -150,7 +156,7 @@ private object LocationSteps {
         r.step(27) {
             val position = param<Position>(0)
             val accuracy = if (has(1)) param<Accuracy>(1).metres else DEFAULT_ACCURACY_M
-            if (accuracy != null && accuracy <= 0.0) fail("an accuracy of $accuracy m is not one that a device reports")
+            if (accuracy <= 0.0) fail("an accuracy of $accuracy m is not one that a device reports")
             run.appCode { device.positions.give(position, accuracy) }
         }
 

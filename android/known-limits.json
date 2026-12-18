@@ -16,10 +16,6 @@
       "why": "Step 209 cannot install an update with a higher version code under the running instrumentation; the self-test keeps a documented fall-back (design D9 gap 1)."
     },
     {
-      "id": "selftest-location: Step 27 reaches a request for positions with its accuracy",
-      "why": "Step 27 without an accuracy: the platform takes no position without an accuracy from its test providers (Location.isComplete), so the emulator cannot report one (R5)."
-    },
-    {
       "id": "selftest-location: Step 29 allows access once, until the app is closed",
       "why": "Step 29 on the emulator: the permission dialog does not come, because a grant once lives as long as the instrumentation's process (design D9 gap 1)."
     },

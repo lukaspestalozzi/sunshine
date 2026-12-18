@@ -282,8 +282,8 @@ interface Device {
         /** The device's location switch (step 25). */
         fun switch(on: Boolean)
 
-        /** The device reports a position now (step 27); accuracy in metres, or none. */
-        fun give(position: Position, accuracyM: Double?)
+        /** The device reports a position now (step 27), with its accuracy in metres. */
+        fun give(position: Position, accuracyM: Double)
 
         /** The device's last known position, received that long before S (step 28). */
         fun lastKnown(position: Position, ageMs: Long)
