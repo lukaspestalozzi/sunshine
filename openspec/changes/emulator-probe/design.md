@@ -22,6 +22,10 @@ A temporary job started the emulator with `emulator.sh <profile>` and ran
 | "Connected without internet" | With the probe URLs (`captive_portal_http_url`, `_https_url`, `_fallback_url`, `_other_fallback_urls`) at the closed port `10.0.2.2:9`, mobile data off (`svc data disable`) and Wi-Fi switched off and on, Wi-Fi is back after 6 s with INTERNET and without VALIDATED, and stays so for 88 s. `cmd connectivity reevaluate <netId>` exists but alone changes nothing. | Same after 3 s; `reevaluate` does not exist | Real-time scenarios can produce it on both images. |
 | A reboot | 24 s from `adb reboot` to `sys.boot_completed` | 26 and 30 s | Reboot scenarios cost about half a minute each and belong in a job of their own. |
 
+Follow-up from change `emulator-compass`: in the plain data injection mode the emulator's HAL
+refuses to activate a sensor, so listeners get nothing; the HAL bypass mode
+(`hal_bypass_replay_data_injection`, API 34 and later) works.
+
 The research's statement that the emulator would have a heading sensor on the newest images was
 inferred from the device sources; the probe shows that emulator 37.3.10 does not feed one.
 
