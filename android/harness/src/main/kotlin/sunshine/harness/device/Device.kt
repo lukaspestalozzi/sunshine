@@ -103,7 +103,8 @@ interface Device {
      * or null (STEPS.md 5.2: a step waits for it). Null on the JVM, where none runs. On the
      * emulator the on-screen keyboard that the window asked for and that is not yet shown or
      * hidden, or whose motion runs (round 4, group B); bounded, so that a keyboard that never
-     * comes (a hardware keyboard) does not hold the step.
+     * comes (a hardware keyboard) does not hold the step. Also the compass's next reading on its
+     * way to a listener that registered while a heading is reported (change `emulator-compass`).
      */
     fun platformMotion(): String? = null
 

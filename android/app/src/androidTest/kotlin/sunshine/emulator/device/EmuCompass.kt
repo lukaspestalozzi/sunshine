@@ -104,6 +104,38 @@ class EmuCompass(private val device: EmuDevice) {
         injecting = false
     }
 
+    /** When the harness first saw each sensor listener of the app's process (`System.nanoTime`), while a heading is reported. */
+    private val seen = HashMap<Any, Long>()
+
+    /**
+     * The compass's next reading on its way to a listener that registered while a heading is
+     * reported, named, or null (STEPS.md 5.2, [EmuDevice.platformMotion]): a new listener gets the
+     * reading of the next injection, at most [PERIOD_MS] later, on real time; a step waits for it.
+     * Bounded: [PERIOD_MS] and [DELIVERY_MS] after the harness first saw the listener.
+     */
+    fun motion(): String? {
+        if (headingDeg == null) return null
+        val now = System.nanoTime()
+        val listeners = listeners()
+        synchronized(seen) {
+            seen.keys.retainAll(listeners)
+            for (l in listeners) seen.putIfAbsent(l, now)
+            val waiting = seen.values.any { now - it < (PERIOD_MS + DELIVERY_MS) * 1_000_000 }
+            return if (waiting) "the compass's reading is on its way to a new listener" else null
+        }
+    }
+
+    /** The sensor listeners of the app's process: those of the application's and of the current activity's sensor manager. */
+    private fun listeners(): Set<Any> {
+        val managers = listOfNotNull(sensors, device.process.activity?.getSystemService(SensorManager::class.java)).distinct()
+        val all = HashSet<Any>()
+        for (m in managers) {
+            val map = LISTENERS.get(m) as Map<*, *>
+            synchronized(map) { map.keys.filterNotNullTo(all) }
+        }
+        return all
+    }
+
     /** Step 203: the device reports [degrees] from now on. */
     fun heading(degrees: Double) {
         if (!injecting) throw StepFailed("the emulator's sensor service is not in data injection mode, so the heading cannot be reported")
@@ -180,6 +212,9 @@ class EmuCompass(private val device: EmuDevice) {
     companion object {
         private const val TAG = "EmuCompass"
         private const val PERIOD_MS = 50L
+
+        /** The time an injected reading takes to reach a listener's thread, at most (a bound, not measured). */
+        private const val DELIVERY_MS = 50L
         private const val JOIN_MS = 1_000L
         private const val NORMAL_TRIES = 5
         private const val LOCATION_HARDWARE = "android.permission.LOCATION_HARDWARE"
@@ -188,6 +223,11 @@ class EmuCompass(private val device: EmuDevice) {
         private const val HEADING_ACCURACY_DEG = 10f
 
         private val SUPPORTED = Sensor::class.java.getMethod("isDataInjectionSupported")
+
+        /** `SystemSensorManager.mSensorListeners`: each listener of a sensor manager and its event queue (hidden API). */
+        private val LISTENERS by lazy {
+            Class.forName("android.hardware.SystemSensorManager").getDeclaredField("mSensorListeners").also { it.isAccessible = true }
+        }
 
         /** SensorManager.DATA_INJECTION and HAL_BYPASS_REPLAY_DATA_INJECTION (system API). */
         private const val DATA_INJECTION = 1

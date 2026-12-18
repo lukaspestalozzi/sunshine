@@ -45,6 +45,14 @@ The self-test's stub listened to `TYPE_HEADING` only, which the emulator lacks.
 An injected sensor reports again and again while the device lies still, so the stub logs a
 heading once and again only when it changes; otherwise step 203's late listener saw it twice.
 
+### D5. A step waits for the reading on its way to a new listener
+
+A listener that registers while a heading is reported gets the next injection, up to 50 ms later
+on real time; the check that followed sometimes came first (PR 53's CI: `log` without the
+heading). The emulator's device names that reading as a motion of the platform (STEPS.md 5.2),
+as it does the on-screen keyboard, for at most 100 ms after it first sees the listener in the
+process's sensor managers (`SystemSensorManager.mSensorListeners`, hidden API).
+
 ## Verification
 
 Temporary CI job on the default image (removed before the pull request): try 4 (run 50321152876)

@@ -95,7 +95,10 @@ class EmuDevice : Device {
     private var motion: String? = null
     private var motionSince = 0L
 
-    override fun platformMotion(): String? {
+    override fun platformMotion(): String? = keyboard() ?: compass.motion()
+
+    /** The on-screen keyboard's motion ([keyboardMotion]), bounded by [KEYBOARD_MS]. */
+    private fun keyboard(): String? {
         val decor = process.activity?.window?.peekDecorView() ?: return null.also { motion = null }
         val now = main.run { keyboardMotion(decor) }
         if (now == null) {
