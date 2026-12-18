@@ -26,6 +26,7 @@ import {
   junitOf,
   lastFailed,
   meanPhases,
+  totalPhases,
   outcomeOf,
   Part,
   parseArgs,
@@ -1231,5 +1232,12 @@ describe('meanPhases', () => {
   });
   it('is empty without phases', () => {
     assert.deepEqual(meanPhases([{}, { phases: {} }]), {});
+  });
+});
+
+describe('totalPhases', () => {
+  it('sums the phases of a prefix, largest first, with how many results carry each', () => {
+    const results = [{ phases: { 'step 51': 2000, 'step 102': 100, reset: 5 } }, { phases: { 'step 51': 1000 } }];
+    assert.deepEqual(totalPhases(results, 'step '), [['step 51', 3000, 2], ['step 102', 100, 1]]);
   });
 });

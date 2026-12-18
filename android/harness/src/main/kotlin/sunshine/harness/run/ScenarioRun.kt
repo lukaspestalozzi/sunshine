@@ -82,7 +82,8 @@ class ScenarioRun(
     data class FailedStep(val index: Int, val text: String, val message: String)
 
     /**
-     * The milliseconds of the run's phases (`start`, `steps`, `finish`), for the emulator's
+     * The milliseconds of the run's phases (`start`, `steps`, `finish`, and each step number's
+     * own as `step <n>`), for the emulator's
      * measurement of its overhead a scenario (change `emulator-overhead`).
      */
     val phasesMs = LinkedHashMap<String, Long>()
@@ -106,7 +107,10 @@ class ScenarioRun(
             device.start(world)
             phase("start")
             for (step in scenario.steps) {
+                val stepStarted = System.nanoTime()
                 failed = runStep(step)
+                val key = "step ${step.number}"
+                phasesMs[key] = (phasesMs[key] ?: 0L) + (System.nanoTime() - stepStarted) / 1_000_000
                 if (failed != null) break
             }
             phase("steps")

@@ -969,6 +969,22 @@ async function runScenario(ctx, scenario, { suite, extra = {}, first = false, ke
   return { entry, events, parsed, output, ms, phases };
 }
 
+/** The phases whose names begin with `prefix`: [name, total ms, results that carry it], the largest total first. */
+export function totalPhases(results, prefix) {
+  const t = {};
+  const n = {};
+  for (const r of results) {
+    for (const [k, v] of Object.entries(r.phases ?? {})) {
+      if (!k.startsWith(prefix) || typeof v !== 'number') continue;
+      t[k] = (t[k] ?? 0) + v;
+      n[k] = (n[k] ?? 0) + 1;
+    }
+  }
+  return Object.keys(t)
+    .map((k) => [k, t[k], n[k]])
+    .sort((a, b) => b[1] - a[1]);
+}
+
 /** The mean of each phase over the results that carry phases, in ms, for the summary. */
 export function meanPhases(results) {
   const sums = {};
@@ -1091,7 +1107,12 @@ async function runEach(ctx, { name, commit, scenarios, suite, files, onResult, j
   const budgetS = suite === 'selftest' ? config.selftest.partS : 12 * 60;
   const code = summary(log, name, results, startedAt, judge === judgeEntry, (mean) => `${Math.ceil((mean / 1000) * scenarios.length)} s for this run; at ${budgetS} s of scenarios a job, ${Math.ceil(((mean / 1000) * scenarios.length) / budgetS)} job(s) for these`, listed);
   const phases = meanPhases(results);
-  if (Object.keys(phases).length) log(`mean phases a scenario (ms): ${Object.entries(phases).map(([k, v]) => `${k} ${v}`).join(', ')}`);
+  const main = Object.entries(phases).filter(([k]) => !k.startsWith('step ') && !k.startsWith('finish.'));
+  if (main.length) log(`mean phases a scenario (ms): ${main.map(([k, v]) => `${k} ${v}`).join(', ')}`);
+  const parts = Object.entries(phases).filter(([k]) => k.startsWith('finish.'));
+  if (parts.length) log(`mean parts of finish (ms): ${parts.map(([k, v]) => `${k.slice(7)} ${v}`).join(', ')}`);
+  const steps = totalPhases(results, 'step ').slice(0, 15);
+  if (steps.length) log(`steps by total time (s, total / runs / mean ms): ${steps.map(([k, t, n]) => `${k}: ${Math.round(t / 1000)} / ${n} / ${Math.round(t / n)}`).join('; ')}`);
   log(`part: ${path.relative(root, part.file)}; log: ${path.relative(root, logFile)}`);
   return { code, results };
 }

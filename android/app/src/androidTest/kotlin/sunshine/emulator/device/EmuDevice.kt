@@ -152,24 +152,30 @@ class EmuDevice : Device {
         while (System.nanoTime() - until < 0 && !main.run { decor.isInTouchMode }) Thread.sleep(POLL_MS)
     }
 
+    /** The milliseconds of each part of [finish] (change `emulator-overhead`). */
+    val finishMs = LinkedHashMap<String, Long>()
+
     override fun finish() {
-        val undo = listOf<() -> Unit>(
+        val undo = listOf<Pair<String, () -> Unit>>(
             // The rotation first, while the app may still be in front (round 11, EmuWindow.leaving).
-            { window.leaving() },
-            { process.end() },
-            { jobs.finish() },
-            { files.finish() },
-            { positions.finish() },
-            { opened.finish() },
-            { window.finish() }
+            "window.leaving" to { window.leaving() },
+            "process" to { process.end() },
+            "jobs" to { jobs.finish() },
+            "files" to { files.finish() },
+            "positions" to { positions.finish() },
+            "opened" to { opened.finish() },
+            "window" to { window.finish() }
         )
         var first: Throwable? = null
-        for (step in undo) {
+        finishMs.clear()
+        for ((name, step) in undo) {
+            val started = System.nanoTime()
             try {
                 step()
             } catch (e: Throwable) {
                 if (first == null) first = e else first.addSuppressed(e)
             }
+            finishMs["finish.$name"] = (System.nanoTime() - started) / 1_000_000
         }
         zoneBefore?.let { TimeZone.setDefault(it) }
         world = null
