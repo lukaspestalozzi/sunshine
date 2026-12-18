@@ -1,6 +1,6 @@
 ## 1. Fix
 
-- [x] 1.1 `EmuDevice.platformMotion` reads every window of the app's process; the window with the input counts fully, the others while a motion runs.
+- [x] 1.1 `EmuDevice.platformMotion` reads every window of the app's process, each fully.
 
 ## 2. Verification
 

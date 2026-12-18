@@ -97,13 +97,11 @@ class EmuDevice : Device {
         if (process.activity == null) return null.also { motion = null }
         // Every window of the app, not only the activity's: an open dialog's window takes the
         // keyboard over, and a back while the keyboard hides there goes to the keyboard
-        // (selftest-controls, step 81 on CI: the dialog stayed open).
-        val now = main.run {
-            val windows = appWindows()
-            // The window with the input asks for the keyboard; a window behind it only shows its motion.
-            val focused = windows.firstOrNull { it.hasWindowFocus() } ?: process.activity?.window?.peekDecorView()
-            windows.firstNotNullOfOrNull { keyboardMotion(it, onlyRunning = it !== focused) }
-        }
+        // (selftest-controls, step 81 on CI: the dialog stayed open). Each window counts fully,
+        // also one behind the dialog that still shows the keyboard it asked away (step 97 on
+        // PR 55's first run, with only the window of the input counted fully: the tap missed the
+        // option of the dialog that the keyboard's motion was moving).
+        val now = main.run { appWindows().firstNotNullOfOrNull { keyboardMotion(it) } }
         if (now == null) {
             motion = null
             return null
@@ -128,9 +126,8 @@ class EmuDevice : Device {
      * away and still shown, or its motion of the insets running. Read from the window's
      * `InsetsController` (its requested types and running animations are hidden API, reachable
      * because the instrumentation runs with `--no-hidden-api-checks`); null when it cannot be read.
-     * With [onlyRunning] (a window without the input), only a running motion counts.
      */
-    private fun keyboardMotion(decor: View, onlyRunning: Boolean = false): String? {
+    private fun keyboardMotion(decor: View): String? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
         val controller = decor.windowInsetsController ?: return null
         val ime = WindowInsets.Type.ime()
@@ -149,7 +146,6 @@ class EmuDevice : Device {
         val shown = decor.rootWindowInsets?.isVisible(ime) == true
         return when {
             running -> "the on-screen keyboard is moving"
-            onlyRunning -> null
             wanted && !shown -> "the on-screen keyboard is coming"
             !wanted && shown -> "the on-screen keyboard is going"
             else -> null

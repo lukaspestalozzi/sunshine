@@ -16,9 +16,10 @@ Off-roadmap: a harness fix; no roadmap row.
 ## What Changes
 
 - `EmuDevice.platformMotion` reads the keyboard's motion on every window of the app's process
-  (`WindowManagerGlobal.mViews`, hidden API): the window with the input counts as before (asked
-  for and not shown, asked away and shown, or running), and every other window counts while a
-  motion runs there.
+  (`WindowManagerGlobal.mViews`, hidden API), each as the activity's window before: asked for and
+  not shown, asked away and still shown, or its motion running. A first version counted the
+  windows without the input only while a motion ran there; on CI the tap of step 97 then missed
+  the option of a dialog that the hiding keyboard was still moving.
 
 ## Non-goals
 
