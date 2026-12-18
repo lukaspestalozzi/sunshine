@@ -94,8 +94,16 @@ class EmuDevice : Device {
     private var motionSince = 0L
 
     override fun platformMotion(): String? {
-        val decor = process.activity?.window?.peekDecorView() ?: return null.also { motion = null }
-        val now = main.run { keyboardMotion(decor) }
+        if (process.activity == null) return null.also { motion = null }
+        // Every window of the app, not only the activity's: an open dialog's window takes the
+        // keyboard over, and a back while the keyboard hides there goes to the keyboard
+        // (selftest-controls, step 81 on CI: the dialog stayed open).
+        val now = main.run {
+            val windows = appWindows()
+            // The window with the input asks for the keyboard; a window behind it only shows its motion.
+            val focused = windows.firstOrNull { it.hasWindowFocus() } ?: process.activity?.window?.peekDecorView()
+            windows.firstNotNullOfOrNull { keyboardMotion(it, onlyRunning = it !== focused) }
+        }
         if (now == null) {
             motion = null
             return null
@@ -108,13 +116,21 @@ class EmuDevice : Device {
         return if (System.nanoTime() - motionSince > KEYBOARD_MS * 1_000_000) null else now
     }
 
+    /** The root views of the windows of the app's process, the activity's and its dialogs' (`WindowManagerGlobal.mViews`, hidden API); on the main thread. */
+    private fun appWindows(): List<View> {
+        val global = WINDOW_MANAGER_GLOBAL.getMethod("getInstance").invoke(null)
+        val views = ROOT_VIEWS.get(global) as List<*>
+        return views.filterIsInstance<View>()
+    }
+
     /**
      * The on-screen keyboard of [decor]'s window while it moves: asked for and not yet shown, asked
      * away and still shown, or its motion of the insets running. Read from the window's
      * `InsetsController` (its requested types and running animations are hidden API, reachable
      * because the instrumentation runs with `--no-hidden-api-checks`); null when it cannot be read.
+     * With [onlyRunning] (a window without the input), only a running motion counts.
      */
-    private fun keyboardMotion(decor: View): String? {
+    private fun keyboardMotion(decor: View, onlyRunning: Boolean = false): String? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
         val controller = decor.windowInsetsController ?: return null
         val ime = WindowInsets.Type.ime()
@@ -133,6 +149,7 @@ class EmuDevice : Device {
         val shown = decor.rootWindowInsets?.isVisible(ime) == true
         return when {
             running -> "the on-screen keyboard is moving"
+            onlyRunning -> null
             wanted && !shown -> "the on-screen keyboard is coming"
             !wanted && shown -> "the on-screen keyboard is going"
             else -> null
@@ -217,6 +234,9 @@ class EmuDevice : Device {
 
         /** How long the keyboard's motion is waited for at most (round 4: it took up to 1.5 s). */
         private const val KEYBOARD_MS = 4_000L
+
+        private val WINDOW_MANAGER_GLOBAL = Class.forName("android.view.WindowManagerGlobal")
+        private val ROOT_VIEWS = WINDOW_MANAGER_GLOBAL.getDeclaredField("mViews").also { it.isAccessible = true }
 
         /** How long a finger waits for the app's windows to be told of the touch mode. */
         private const val TOUCH_MODE_MS = 1_000L
