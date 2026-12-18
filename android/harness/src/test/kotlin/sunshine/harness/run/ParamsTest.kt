@@ -176,7 +176,7 @@ class ParamsTest {
         assertEquals(Count(Count.Kind.AT_LEAST, 1), Params.count("at least 1"))
         bad { Params.count("about 4") }
         assertEquals(Accuracy(20.0), Params.accuracy("with an accuracy of 20 m"))
-        assertEquals(Accuracy(null), Params.accuracy("without an accuracy"))
+        bad { Params.accuracy("without an accuracy") }
         assertEquals(Insets(24.0, 0.0, 0.0, 48.0), Params.insets("T 24 pt and R 48 pt"))
         bad { Params.insets("T 24 pt and T 10 pt") }
         assertEquals(Defect.UnreadableBody, Params.defect("an unreadable body"))

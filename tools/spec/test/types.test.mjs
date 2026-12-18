@@ -46,7 +46,7 @@ const TYPES = {
   state: [['sun', 'shade', 'night', 'unknown', 'not computed'], ['Sun', 'sunny', 'not computed yet', '`sun`']],
   access: [['not decided', 'precise', 'approximate', 'precise for this session only', 'refused', 'refused for good'], ['allowed', 'granted', 'refused forever']],
   answer: [['allows precise access', 'allows approximate access', 'allows access once', 'refuses', 'refuses for good', 'closes the prompt without deciding'], ['allows', 'denies', 'allows precise']],
-  accuracy: [['with an accuracy of 10 m', 'with an accuracy of 1.5 km', 'without an accuracy'], ['with an accuracy of 10', 'with accuracy 10 m', 'accurate to 10 m']],
+  accuracy: [['with an accuracy of 10 m', 'with an accuracy of 1.5 km'], ['with an accuracy of 10', 'with accuracy 10 m', 'accurate to 10 m', 'without an accuracy']],
   setting: [['reduce-motion setting', 'screen reader', 'dark mode', '12-hour clock'], ['reduce motion', 'reduced-motion setting', '24-hour clock']],
   insets: [['T 24 pt', 'T 24 pt and B 34 pt', 'L 0 pt and R 0 pt and T 1.5 pt and B 2 pt'], ['T 24', 'T 24 pt, B 34 pt', 'top 24 pt', 'T 24 pt and T 34 pt', 'T -24 pt', 'X 24 pt']],
   defect: [['an unreadable body', 'an undecodable file', 'an image of 256 × 256 px', 'a pixel of -1001 m'], ['an image of 256 x 256 px', 'an image of 256 × 256', 'a pixel of -1001', 'a broken body']],

@@ -71,9 +71,7 @@ Feature: selftest-location
     And the device reports the position Interlaken
     And 1 s passes
     And the device reports the position 46.5° N, 8.1° E with an accuracy of 25 m
-    And 1 s passes
-    And the device reports the position Grindelwald without an accuracy
-    Then `#sunshine-headline` shows `log pos:46.6863,7.8632±10 pos:46.5000,8.1000±25 pos:46.6242,8.0414`
+    Then `#sunshine-headline` shows `log pos:46.6863,7.8632±10 pos:46.5000,8.1000±25`
 
   @android @stage-location
   Scenario: Step 27 without a request only becomes the last known position

@@ -28,7 +28,7 @@ const failsWith = (text, pattern) => {
 test('the real STEPS.md: 251 steps, 28 types, 20 enumerations, 142 test ids', () => {
   const json = vocabularyJson(vocabulary);
   assert.deepEqual(json.counts, { steps: 251, types: 28, enumerations: 20, testIds: 142, namedPositions: 12 });
-  assert.equal(json.version, '1.4');
+  assert.equal(json.version, '1.5');
   assert.equal(json.specDraft, '0.13');
   assert.equal(json.retiredNumbers.length, 13);
   assert.equal(Math.max(...json.steps.map((s) => s.number)), 264);
@@ -80,7 +80,7 @@ test('the enumerations carry their values and the platforms of a value', () => {
     { value: 'precise for this session only', only: ['ios'] },
     { value: 'refused', only: ['android', 'web'] },
   ]);
-  assert.deepEqual(values('accuracy').filter((v) => v.only), [{ value: 'without an accuracy', only: ['android', 'ios'] }]);
+  assert.deepEqual(values('accuracy').map((v) => v.value), ['with an accuracy of {distance}']);
   assert.equal(values('setting').find((v) => v.value === 'screen reader').only, null);
   assert.equal(values('work').length, 8);
   assert.deepEqual(values('computation').map((v) => v.value), ['Sun & shade computation', 'Sun & shade computations', 'horizon computation', 'horizon computations']);

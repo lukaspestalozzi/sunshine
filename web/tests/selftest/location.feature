@@ -57,13 +57,6 @@ When the user taps `#location-button`
 And the device reports the position Interlaken
 Then the app has taken exactly 1 position between 3 s and 4 s
 
-@web @stage-location-app @fails-at-4
-Scenario: A position without an accuracy exists for the apps only
-Given the app's location access is precise
-And the app is launched
-When the user taps `#location-button`
-And the device reports the position Interlaken without an accuracy
-
 @web @stage-location-app
 Scenario: A second tap stops the watch
 Given the app's location access is approximate

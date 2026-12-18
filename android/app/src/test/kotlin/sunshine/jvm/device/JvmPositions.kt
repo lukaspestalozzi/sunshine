@@ -135,7 +135,7 @@ class JvmPositions(private val device: JvmDevice) :
         shadowLocation.setLocationEnabled(on)
     }
 
-    override fun give(position: Position, accuracyM: Double?) {
+    override fun give(position: Position, accuracyM: Double) {
         if (!locationManager.isLocationEnabled) return
         // The app is the model's only reader: with approximate access only it gets the coarse position, also as the last known one.
         val approximate = granted(COARSE) && !granted(FINE)
@@ -514,10 +514,10 @@ class JvmPositions(private val device: JvmDevice) :
 
     // --- positions ------------------------------------------------------------------------------
 
-    private fun fix(provider: String, position: Position, accuracyM: Double?, ageMs: Long): Location = Location(provider).apply {
+    private fun fix(provider: String, position: Position, accuracyM: Double, ageMs: Long): Location = Location(provider).apply {
         latitude = position.lat
         longitude = position.lon
-        if (accuracyM != null) accuracy = accuracyM.toFloat()
+        accuracy = accuracyM.toFloat()
         time = nowMs() - ageMs
         elapsedRealtimeNanos = maxOf(0L, SystemClock.elapsedRealtimeNanos() - ageMs * 1_000_000L)
     }
