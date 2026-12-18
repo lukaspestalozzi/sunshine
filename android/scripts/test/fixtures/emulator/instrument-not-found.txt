@@ -1,0 +1,6 @@
+INSTRUMENTATION_STATUS: Error=Unable to find instrumentation info for: ComponentInfo{com.sunshine.app.test/sunshine.emulator.HarnessRunner}
+INSTRUMENTATION_STATUS: id=ActivityManagerService
+INSTRUMENTATION_STATUS_CODE: -1
+android.util.AndroidException: INSTRUMENTATION_FAILED: com.sunshine.app.test/sunshine.emulator.HarnessRunner
+	at com.android.commands.am.Instrument.run(Instrument.java:575)
+	at com.android.commands.am.Am.runInstrument(Am.java:230)

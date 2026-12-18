@@ -8,3 +8,10 @@ web/tests/.features/
 web/tests/.cache/
 web/reports/
 web/test-results/
+
+# The Android app: what Gradle, a build or a test run writes (android/README.md)
+android/.gradle/
+android/.kotlin/
+android/**/build/
+android/reports/
+android/local.properties

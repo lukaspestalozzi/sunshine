@@ -1,0 +1,15 @@
+{
+  "elements": {
+    "sunshine-headline": { "text": "log" },
+    "date-button": { "text": "2025-12-21" },
+    "selected-time": { "text": "12:00" }
+  },
+  "taps": {
+    "date-button": [{ "open": "date" }],
+    "selected-time": [{ "open": "time" }]
+  },
+  "controls": [
+    { "kind": "date", "initial": "2025-12-21", "into": "date-button", "log": "sunshine-headline" },
+    { "kind": "time", "initial": "12:00", "into": "selected-time", "log": "sunshine-headline" }
+  ]
+}

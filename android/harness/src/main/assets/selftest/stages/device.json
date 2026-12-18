@@ -1,0 +1,23 @@
+{
+  "elements": {
+    "sunshine-headline": { "text": "log" },
+    "details-altitude": { "text": "life" },
+    "search-notice": { "text": "zone" },
+    "offline-notice": { "text": "work" }
+  },
+  "launch": [
+    { "device": "lifecycle", "into": "details-altitude" },
+    { "device": "watch-zone", "into": "search-notice" }
+  ],
+  "taps": {
+    "now-button": [{ "device": "config", "into": "sunshine-headline" }],
+    "date-button": [{ "device": "insets", "into": "sunshine-headline" }],
+    "overlay-toggle": [{ "device": "settings", "into": "sunshine-headline" }],
+    "settings-button": [{ "device": "zone", "into": "search-notice" }],
+    "details-toggle": [{ "device": "refresh-zone" }, { "device": "zone", "into": "search-notice" }],
+    "about-version": [{ "device": "version", "into": "sunshine-headline" }],
+    "crosshair": [{ "storage": "write-tile", "kind": "map", "key": "13/4274/2891", "into": "sunshine-headline" }],
+    "location-button": [{ "work": "enqueue", "tag": "net", "needs-network": true, "into": "details-altitude" }],
+    "sun-line": [{ "work": "enqueue", "tag": "store", "needs-storage": true, "into": "details-altitude" }]
+  }
+}

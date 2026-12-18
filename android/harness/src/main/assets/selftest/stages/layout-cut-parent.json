@@ -1,0 +1,7 @@
+{
+  "layout": {
+    "items": [
+      { "id": "details-day-length", "x": 16, "y": 100, "w": 200, "h": 10, "clipped": 300, "text": "Abgeschnitten", "size": 20 }
+    ]
+  }
+}

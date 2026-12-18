@@ -1,0 +1,6 @@
+{
+  "elements": {
+    "sunshine-headline": { "text": "log" }
+  },
+  "launch": [{ "append": "sunshine-headline", "text": "launched" }]
+}

@@ -1,0 +1,9 @@
+{
+  "elements": {
+    "sunshine-headline": { "text": "log" }
+  },
+  "controls": [
+    { "kind": "field", "id": "search-field", "into": "sunshine-headline", "focus": true },
+    { "kind": "back", "into": "sunshine-headline", "overlay": true }
+  ]
+}

@@ -8,10 +8,14 @@ iOS app) from `spec/SPEC.md`, without supervision; Q is the product owner.
 the change `web-app` (`openspec/changes/web-app/`), in work packages: `web/` holds the whole
 website (version 0.2.0) with its case runner, scenario harness, step definitions and timing tests,
 and CI publishes `main` to GitHub Pages; the change is in its last wave (release and review).
-`docs/implementation-overview.md` gives its parts and the decisions a user could notice. There is
-no Android and no iOS code. `docs/roadmap.md` lists the planned work;
-`docs/generation/progress.md` says what the running generation has done, is doing and does next.
-Resume from that file.
+`docs/implementation-overview.md` gives the parts of both implementations and the decisions a
+user could notice. The Android app is built by the change `android-app`
+(`openspec/changes/android-app/`), in work packages: `android/` holds the whole app (version
+0.1.0) with its case runner, scenario harness, step definitions on the JVM and the emulator, and
+timing tests; CI builds the APK and runs the emulator; the change is in its last wave (release
+and review done), and `docs/generation/android-report.md` is its report. There is no iOS code.
+`docs/roadmap.md` lists the planned work; `docs/generation/progress.md` says what the running
+generation has done, is doing and does next. Resume from that file.
 
 ## Rules that always hold
 
@@ -64,10 +68,18 @@ Resume from that file.
 | `web/src/app/`, `data/`, `engine/`, `state/`, `ui/` | The website's services, data, workers' jobs, state and components, by the layers of `docs/implementation-overview.md`. |
 | `web/scripts/` | The website's own scripts: the boundary check (`check-boundaries.mjs`), the licence notices (`notices.mjs`), the runners of the scenarios, the timing tests and the cases (`scenarios.mjs`, `timing.mjs`, `cases.mjs`), the shards (`shards.mjs`) and the report check of the local run (`verify-report.mjs`). |
 | `web/tests/` | The scenario harness (`harness/`), the step definitions (`steps/`), the case runner (`cases/`), the harness proof (`proof/`), the self-test (`selftest/`) and its stub page (`stub/`), and the shard weights (`weights.json`). |
+| `android/` | The Android app, a Gradle project of its own (change `android-app`). `android/README.md` says how to install, build, run and test it (DX-1) and what is where. |
+| `android/gradle/libs.versions.toml`, `android/**/gradle.lockfile`, `android/gradle/wrapper/` | The app's pinned toolchain and dependencies: every version in the catalog, every configuration locked, the Gradle wrapper with its checksum. |
+| `android/core/` | `sunshine.core`: the calculations, pure Kotlin without Android. |
+| `android/applib/` | The app's code: the seam (`sunshine/app/platform/`), the hook, test ids and semantics properties (`testhook/`), `SunshineApplication` and `AppGraph`, and the layers of the design's D3. |
+| `android/app/` | The delivered app (manifest, resources, identity) and the test source sets that start the JVM's suites and the emulator's runner. |
+| `android/harness/` | The test harness: the simulated clock, the harness's application and platform, the runner, the world, the step definitions, the case runner, the report writer, the self-test's stub, and the shards' weights (`weights.json`). |
+| `android/scripts/` | `run.mjs` (every Android command; Gradle only through it), `check-boundaries.mjs` (the boundary check), `apk.mjs` (the APK's checks), `features.mjs`, `shards.mjs`, `weights.mjs`, `verify-jvm-report.mjs`, the emulator's run (`emulator.sh`, `emulator-run.mjs`, `emulator-images.json`), the delivered app's start on the emulator (`app-start.mjs`), and their tests. |
 
-`android/` and `ios/` do not exist yet. Each platform's first change creates its folder and adds
-its parts to this table; a change that adds, moves or removes a top-level folder updates it. A
-package of `web-app` that adds a folder under `web/` adds its row here or in `web/README.md`.
+`ios/` does not exist yet. Each platform's first change creates its folder and adds its parts to
+this table; a change that adds, moves or removes a top-level folder updates it. A package of
+`web-app` that adds a folder under `web/` adds its row here or in `web/README.md`; a package of
+`android-app` that adds a folder under `android/` adds its row here or in `android/README.md`.
 
 ## Workflow: no code without a change
 
@@ -106,10 +118,20 @@ question). Useful CLI: `openspec list`, `openspec show <name>`,
   `test:scenarios` and `test:timing` run the cases and the scenario suites (`web/README.md`); the
   whole scenario suite takes about 40 min on 4 cores, so run it in the background. Never run `pnpm --dir web run setup` or
   `playwright install` in the generation's container: its browsers are installed.
+- The Android app: JDK 21 and the Android SDK (`ANDROID_HOME`, else `/opt/android-sdk`); once
+  `node android/scripts/run.mjs setup`, then `node android/scripts/run.mjs style` (the boundary
+  check and ktlint), `unit`, `apks` (both APKs and their checks) and `lint` (Android Lint,
+  Licensee, the notices); all are steps of the verify script and of the CI jobs `android-checks`,
+  `android-unit`, `android-unit-harness` (CI runs `unit` in these three jobs,
+  `--modules applib-ui`, `--modules core,applib-other,scripts` and `--modules harness,app`),
+  `android-build` and `android-lint` (`build` runs `apks` and `lint` together), `style` and
+  `node --test android/scripts/` also of the quick check. Gradle
+  runs only through `run.mjs` (`android/README.md`), one build at a time in a worktree. This machine has no emulator (no KVM): never try to install or start one.
 - Strict validation alone: `pnpm exec openspec validate --all --strict --no-interactive`.
 - CI runs on every push and pull request. Its file names how to add a job; every job's command
-  is also a step of the verify script. By hand, its job `web-targeted` runs one rule, scenario,
-  capability or case, or what failed in an earlier run, on GitHub (DX-2, `web/README.md`).
+  is also a step of the verify script. By hand, its jobs `web-targeted` and `android-targeted`
+  run one rule, scenario, capability or case, or what failed in an earlier run, on GitHub (DX-2,
+  `web/README.md`, `android/README.md`).
 - The OpenSpec CLI is pinned to 2.4.1 in `package.json` and `pnpm-lock.yaml`
   (`@fission-ai/openspec@2.4.1`). To change it: change both with pnpm, run
   `pnpm exec openspec update` with the global configuration below, and commit what it writes;

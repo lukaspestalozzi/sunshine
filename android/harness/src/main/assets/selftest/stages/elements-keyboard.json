@@ -1,0 +1,6 @@
+{
+  "only": ["search-field"],
+  "elements": {
+    "search-field": { "kind": "field", "text": "", "focused": true, "keyboard": true }
+  }
+}

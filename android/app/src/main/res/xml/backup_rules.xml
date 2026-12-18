@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PRIVACY-3, Android 11 and older: the backup holds the settings and nothing else. Saved
+     places, tiles and regions live in noBackupFilesDir, which no backup holds; the last view,
+     the details' state and the first-run hint's live in the shared preferences local.xml, which
+     these rules leave out (implementation overview, decision A21). -->
+<full-backup-content>
+    <include domain="sharedpref" path="settings.xml" />
+</full-backup-content>

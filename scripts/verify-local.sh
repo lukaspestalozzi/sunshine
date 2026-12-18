@@ -16,6 +16,23 @@
 #  12. pnpm --dir web build                   - the website's static files (CI job `web-checks`)
 #  13. pnpm --dir web test:cases              - the website's cases (CI job `web-cases`)
 #  14. node tools/checks/report-check.mjs --only cases - the part of the cases (CI job `web-cases`)
+#  15. node android/scripts/run.mjs setup     - JDK 21, the Android SDK and Gradle's cache (CI jobs
+#                                               `android-checks`, `android-unit`,
+#                                               `android-unit-harness`, `android-build`,
+#                                               `android-lint` and `android-cases`)
+#  16. node android/scripts/run.mjs style     - the Android boundary check and ktlint (CI job `android-checks`)
+#  17. node android/scripts/run.mjs unit --modules applib-ui - the unit tests of applib's package
+#                                               sunshine.app.ui and its packages (CI job `android-checks`)
+#  18. node android/scripts/run.mjs unit --modules core,applib-other,scripts - the unit tests of
+#                                               core and of applib's other packages, and node --test
+#                                               android/scripts/ (CI job `android-unit`)
+#  19. node android/scripts/run.mjs unit --modules harness,app - the unit tests of harness and app
+#                                               (CI job `android-unit-harness`); 17 to 19 are
+#                                               `run.mjs unit`
+#  20. node android/scripts/run.mjs apks      - both APKs and the APK's checks (CI job `android-build`)
+#  21. node android/scripts/run.mjs lint      - Android Lint, Licensee, the notices (CI job `android-lint`)
+#  22. node android/scripts/run.mjs cases     - the Android cases on the JVM (CI job `android-cases`)
+#  23. node tools/checks/report-check.mjs --platform android --only cases - their part (CI job `android-cases`)
 #   and, as CI does for a pull request only, when BASE_REF names the pull request's base:
 #   - pnpm --dir web test:selftest            - the self-test of the scenario harness (CI job `web-scenarios`)
 #   - pnpm --dir web test:scenarios           - every scenario, as one shard (CI job `web-scenarios`);
@@ -30,6 +47,31 @@
 #   - node web/scripts/verify-report.mjs      - the report check on it (CI job `report-web`); the
 #                                               scenarios of a browser engine that is installed in
 #                                               CI only may fail here, and are named in a [NOTE]
+#   - node android/scripts/run.mjs selftest   - the self-test of the Android harness (CI job `android-jvm`, shard 1)
+#   - node android/scripts/run.mjs scenarios  - every Android scenario on the JVM, as one part `jvm`
+#                                               (CI job `android-jvm` in two shards); one JVM, see
+#                                               android/README.md for its duration
+#   - node android/scripts/verify-jvm-report.mjs - every JVM scenario ran once and passed (CI job
+#                                               `android-jvm-report`)
+#   and, where this machine has KVM (/dev/kvm readable and writable), the emulator's steps, which
+#   make the Android test report (design D6.3, D7); without KVM the script says so in a [NOTE]
+#   and does not fail on it: `[NOTE] no KVM: the emulator run, which is the Android test report,
+#   runs in CI only`:
+#   - android/scripts/emulator.sh default     - the emulator of the profile `default`
+#   - node android/scripts/emulator-run.mjs --shard 1/1 - its scenarios as one part `shard-1`
+#                                               (CI job `android-emulator`, in shards)
+#   - node android/scripts/emulator-run.mjs --selftest --complete - the harness's whole self-test
+#                                               on it and its checks with `--complete` (CI jobs
+#                                               `android-emulator-selftest`, in parts, and
+#                                               `android-emulator-selftest-complete`, their union)
+#   - node android/scripts/emulator-run.mjs --timing - the timing scenarios (CI job `android-timing`)
+#   - the other profiles one after another, into the part `shard-2` (CI job `android-devices`)
+#   - node android/scripts/emulator-run.mjs --cases and its report check (CI job `android-device-cases`)
+#   - node android/scripts/app-start.mjs      - the delivered APK alone, started offline by its
+#                                               launcher intent: its process lives, no crash or
+#                                               ANR, the map screen (same job, after the cases)
+#   - node tools/checks/merge-reports.mjs and report-check.mjs - the Android test report (CI job
+#                                               `report-android`)
 #   - node tools/checks/lock.mjs --base       - the lock of QA-5 (CI job `lock`)
 #   - node tools/checks/trust.mjs --changed   - the listing of QA-8 (CI job `review-list`)
 #
@@ -39,7 +81,8 @@
 #                                      # all steps, as CI runs them for a pull request into main:
 #                                      # run this before a pull request is opened or pushed (GEN-9)
 #   ./scripts/verify-local.sh --quick  # the quick local check (DX-3: at most 1 min); the website's
-#                                      # dependencies must be installed (step 8) once before it
+#                                      # dependencies (step 8) and the Android toolchain (step 15)
+#                                      # must be installed once before it
 #
 # BASE_REF must be the base branch as the remote has it now (git fetch origin main): the lock and
 # the listing compare HEAD with its merge base with that commit.
@@ -48,7 +91,10 @@
 # 22.20 or newer, but the local check runs on CI's Node, so this script refuses another), and
 # pnpm, then `pnpm install --frozen-lockfile` in the repository root. The OpenSpec CLI is taken
 # from node_modules/.bin; its version must be the one pnpm-lock.yaml records, which is what CI
-# installs. The website's tools are installed by step 8 from web/pnpm-lock.yaml.
+# installs. The website's tools are installed by step 8 from web/pnpm-lock.yaml. The Android steps
+# need JDK 21 and the Android SDK (ANDROID_HOME, else /opt/android-sdk); step 15 checks both and
+# installs the SDK platform when it is missing (android/README.md). The emulator's steps need KVM
+# and the SDK's emulator, which android/scripts/emulator.sh installs (android/README.md).
 #
 # Adding a step: one line in STEPS below (and in QUICK_STEPS if it belongs to the quick check),
 # or in PR_STEPS for a job that CI runs for pull requests only, in the same commit as its CI job.
@@ -88,7 +134,41 @@ STEPS=(
     "pnpm --dir web build"
     "pnpm --dir web test:cases"
     "node tools/checks/report-check.mjs --platform web --report web/reports/cases.json --only cases"
+    "node android/scripts/run.mjs setup"
+    "node android/scripts/run.mjs style"
+    "node android/scripts/run.mjs unit --modules applib-ui"
+    "node android/scripts/run.mjs unit --modules core,applib-other,scripts"
+    "node android/scripts/run.mjs unit --modules harness,app"
+    "node android/scripts/run.mjs apks"
+    "node android/scripts/run.mjs lint"
+    "node android/scripts/run.mjs cases"
+    "node tools/checks/report-check.mjs --platform android --report android/reports/cases.json --only cases"
 )
+# The emulator's steps (design D6.3, D7), in the order of CI's jobs android-emulator,
+# android-emulator-selftest with android-emulator-selftest-complete, android-timing,
+# android-devices, android-device-cases and report-android, where this machine has KVM. One
+# emulator at a time: the profile `default` runs all its scenarios as the one shard `shard-1` and
+# the whole self-test as one run, the other profiles (`emulator-run.mjs --plan`) write `shard-2`.
+KVM_DEVICE="${KVM_DEVICE:-/dev/kvm}"
+EMULATOR_STEPS=()
+NO_KVM=0
+if [ -r "$KVM_DEVICE" ] && [ -w "$KVM_DEVICE" ]; then
+    EMULATOR_STEPS=(
+        "bash android/scripts/emulator.sh stop && bash android/scripts/emulator.sh default"
+        "rm -f android/reports/shard-*.json; node android/scripts/emulator-run.mjs --shard 1/1"
+        "node android/scripts/emulator-run.mjs --selftest --complete --compiled"
+        "node android/scripts/emulator-run.mjs --timing --compiled"
+        'code=0; for p in $(node android/scripts/emulator-run.mjs --plan --compiled | sed -n "s/^device-profiles=//p"); do bash android/scripts/emulator.sh stop; if bash android/scripts/emulator.sh "$p"; then node android/scripts/emulator-run.mjs --compiled --profile "$p" --part shard-2 --append || code=1; else code=1; fi; done; bash android/scripts/emulator.sh stop; exit "$code"'
+        "bash android/scripts/emulator.sh default && node android/scripts/emulator-run.mjs --cases"
+        "node tools/checks/report-check.mjs --platform android --report android/reports/device-cases.json --only cases"
+        "node android/scripts/app-start.mjs"
+        "bash android/scripts/emulator.sh stop"
+        "node tools/checks/merge-reports.mjs --out android/reports/android-test-report.json android/reports/cases.json android/reports/shard-1.json android/reports/shard-2.json android/reports/timing.json"
+        "node tools/checks/report-check.mjs --platform android --report android/reports/android-test-report.json"
+    )
+else
+    NO_KVM=1
+fi
 # The steps of the jobs that CI runs for a pull request only: the scenario suites, the report,
 # and the two jobs that need the pull request's base. They run when BASE_REF names that base.
 # The listing goes to the job summary on CI; here only its exit code counts.
@@ -99,6 +179,10 @@ PR_STEPS=(
     "pnpm --dir web test:timing"
     "node tools/checks/merge-reports.mjs --out web/reports/web-test-report.json web/reports/cases.json web/reports/shard-1.json web/reports/timing.json"
     "node web/scripts/verify-report.mjs"
+    "node android/scripts/run.mjs selftest"
+    "rm -f android/reports/jvm.json android/reports/jvm-shard-*.json; node android/scripts/run.mjs scenarios"
+    "node android/scripts/verify-jvm-report.mjs"
+    ${EMULATOR_STEPS[@]+"${EMULATOR_STEPS[@]}"}
     'node tools/checks/lock.mjs --base "$BASE_REF"'
     'node tools/checks/trust.mjs --changed --base "$BASE_REF" > /dev/null'
 )
@@ -113,6 +197,8 @@ QUICK_STEPS=(
     "node tools/checks/trust.mjs --check"
     "pnpm --dir web lint"
     "pnpm --dir web typecheck"
+    "node --test android/scripts/"
+    "node android/scripts/run.mjs style"
 )
 
 PR_STEPS_LEFT_OUT=0
@@ -196,6 +282,9 @@ for i in "${!STEPS[@]}"; do
 done
 
 echo
+if [ "$NO_KVM" -eq 1 ] && [ "${1:-}" != "--quick" ]; then
+    echo "${YELLOW}[NOTE]${NC} no KVM: the emulator run, which is the Android test report, runs in CI only"
+fi
 if [ "$failed" -gt 0 ]; then
     echo "${RED}[FAIL]${NC} $failed of ${#STEPS[@]} steps failed"
     exit 1
@@ -203,6 +292,6 @@ fi
 echo "${GREEN}[PASS]${NC} All ${#STEPS[@]} steps passed"
 if [ "$PR_STEPS_LEFT_OUT" -gt 0 ]; then
     echo "${YELLOW}[NOTE]${NC} The $PR_STEPS_LEFT_OUT steps that CI runs for a pull request only (the website's scenarios," \
-        "its timing scenarios and its test report, the lock of QA-5, the listing of QA-8) did not run: no BASE_REF. Before a pull request is opened or pushed, run" \
+        "its timing scenarios and its test report, the Android self-test and JVM scenarios, the lock of QA-5, the listing of QA-8) did not run: no BASE_REF. Before a pull request is opened or pushed, run" \
         "BASE_REF=origin/main $0 (GEN-9)."
 fi
