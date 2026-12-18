@@ -17,8 +17,7 @@ import sunshine.harness.run.StepFailed
  * (`dumpsys sensorservice hal_bypass_replay_data_injection`, API 34 and later), else data injection
  * (`data_injection`; probe of 2026-12-18). The hardware's events stop, and listeners get only what
  * is injected. Step 203 then injects, through the platform (`SensorManager.injectSensorData`, a
- * system API, with the
- * shell's permission to inject), the events of a device lying flat with its top towards the
+ * system API, with the shell's permission to inject), the events of a device lying flat with its top towards the
  * heading, as the JVM's model gives them: the heading sensor where the device has one, the
  * orientation sensor, the accelerometer and the magnetometer, every [PERIOD_MS] until the
  * scenario's end, so that a listener registered later gets it too. The scenario's end stops the
@@ -108,9 +107,7 @@ class EmuCompass(private val device: EmuDevice) {
     /** Step 203: the device reports [degrees] from now on. */
     fun heading(degrees: Double) {
         if (!injecting) throw StepFailed("the emulator's sensor service is not in data injection mode, so the heading cannot be reported")
-        Log.i(TAG, "step 203: ${modeLine()}")
         val error = initInjection(true)
-        Log.i(TAG, "after initDataInjection: ${modeLine()}")
         if (error != null) throw StepFailed("the emulator's sensor service takes no injected events: $error")
         val targets = listOf(Sensor.TYPE_HEADING, Sensor.TYPE_ORIENTATION, Sensor.TYPE_ACCELEROMETER, Sensor.TYPE_MAGNETIC_FIELD)
             .mapNotNull { type -> sensors.getSensorList(type).firstOrNull { mode == HAL_BYPASS || SUPPORTED.invoke(it) as Boolean } }

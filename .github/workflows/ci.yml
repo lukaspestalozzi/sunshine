@@ -750,9 +750,9 @@ jobs:
       - name: The location self-test
         continue-on-error: true
         run: node android/scripts/emulator-run.mjs --selftest --feature location
-      - name: The my-location scenarios
+      - name: The map self-test
         continue-on-error: true
-        run: node android/scripts/emulator-run.mjs --capability my-location
+        run: node android/scripts/emulator-run.mjs --selftest --feature map
       - name: Stop the emulator
         if: always()
         run: bash android/scripts/emulator.sh stop
