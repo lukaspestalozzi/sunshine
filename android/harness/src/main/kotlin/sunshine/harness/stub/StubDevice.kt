@@ -38,7 +38,8 @@ import sunshine.harness.world.StoredFormats
  *   without location access nothing is asked and `denied` is appended (also for `last`);
  * - `{"location": "stop"}`: removes the requests; `{"location": "switch", "into": id}`: appends
  *   `on` or `off`; `{"location": "last", "provider": p, "into": id}`: the last known position;
- * - `{"location": "heading", "into": id}`: listens to the heading sensor; appends `heading:<deg>`;
+ * - `{"location": "heading", "into": id}`: listens to the heading sensor (else the orientation
+ *   sensor); appends `heading:<deg>`;
  * - `{"storage": "read-tile"|"write-tile", "kind": "map"|"elevation", "key": "z/x/y", "into": id}`:
  *   reads or writes (100 bytes) a kept tile's file; appends `read:<n>`, `none`, `wrote` or `failed`;
  * - `{"storage": "clear-places"|"clear-tiles", "into": id}`: removes them; appends `cleared` or `failed`.
@@ -139,7 +140,11 @@ internal object StubDevice {
 
                     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
                 }
-                sensors.registerListener(listener, sensors.getDefaultSensor(Sensor.TYPE_HEADING), SensorManager.SENSOR_DELAY_UI)
+
+                // A device without a heading sensor (the emulator) reports its compass through the orientation sensor.
+                @Suppress("DEPRECATION")
+                val sensor = sensors.getDefaultSensor(Sensor.TYPE_HEADING) ?: sensors.getDefaultSensor(Sensor.TYPE_ORIENTATION)
+                sensors.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
             }
 
             else -> throw IllegalArgumentException("the stub has no location action $what")

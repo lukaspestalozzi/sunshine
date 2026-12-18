@@ -52,6 +52,7 @@ class EmuDevice : Device {
     override val window = EmuWindow(this)
     override val radio = EmuRadio(this)
     override val positions = EmuPositions(this)
+    val compass = EmuCompass(this)
     override val jobs = EmuJobs(this)
     override val notices = EmuNotices(this)
     override val installed = EmuInstalled(this)
@@ -79,6 +80,7 @@ class EmuDevice : Device {
         process.start()
         opened.start()
         positions.start()
+        compass.start()
         // The touch mode is the display's: a scenario before this one may have left it with keys.
         instrumentation.setInTouchMode(true)
     }
@@ -159,6 +161,7 @@ class EmuDevice : Device {
             { process.end() },
             { jobs.finish() },
             { files.finish() },
+            { compass.finish() },
             { positions.finish() },
             { opened.finish() },
             { window.finish() }

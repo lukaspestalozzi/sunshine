@@ -1,0 +1,161 @@
+package sunshine.emulator.device
+
+import android.hardware.Sensor
+import android.hardware.SensorManager
+import android.os.SystemClock
+import android.util.Log
+import sunshine.harness.run.StepFailed
+
+/**
+ * The device's compass on the emulator (step 203; change `emulator-compass`): the platform's own
+ * sensor service, in its data injection mode.
+ *
+ * The emulator's sensors report all the time, so a device at rest would report a heading before
+ * step 203, which STEPS.md says it does not. At the scenario's start the sensor service is put in
+ * data injection mode for the app's package (`dumpsys sensorservice data_injection`, as the shell;
+ * probe of 2026-12-18): the hardware's events stop, and listeners get only what is injected. Step
+ * 203 then injects, through the platform (`SensorManager.injectSensorData`, a system API, with the
+ * shell's permission to inject), the events of a device lying flat with its top towards the
+ * heading, as the JVM's model gives them: the heading sensor where the device has one, the
+ * orientation sensor, the accelerometer and the magnetometer, every [PERIOD_MS] until the
+ * scenario's end, so that a listener registered later gets it too. The scenario's end stops the
+ * injection and sets the service back to normal (`dumpsys sensorservice enable`).
+ */
+@Suppress("DEPRECATION") // TYPE_ORIENTATION: the emulator's compass sensor, as the stub reads it.
+class EmuCompass(private val device: EmuDevice) {
+    private val sensors: SensorManager get() = device.process.app.getSystemService(SensorManager::class.java)
+
+    @Volatile
+    private var headingDeg: Double? = null
+    private var injector: Thread? = null
+    private var injecting = false
+
+    /** The scenario begins: the hardware's sensor events stop. */
+    fun start() {
+        headingDeg = null
+        try {
+            val out = device.shell.run("dumpsys", "sensorservice", "data_injection", device.process.app.packageName).out
+            injecting = out.contains("DATA_INJECTION")
+            if (!injecting) Log.w(TAG, "the sensor service did not take the data injection mode")
+        } catch (e: Throwable) {
+            Log.w(TAG, "the sensor service's data injection mode could not be set: $e")
+        }
+    }
+
+    /** The scenario has ended: no more injected events, and the hardware's come back. */
+    fun finish() {
+        headingDeg = null
+        injector?.let {
+            it.interrupt()
+            it.join(JOIN_MS)
+        }
+        injector = null
+        try {
+            initInjection(false)
+        } catch (e: Throwable) {
+            Log.w(TAG, "the injection could not be closed: $e")
+        }
+        device.shell.run("dumpsys", "sensorservice", "enable")
+        injecting = false
+    }
+
+    /** Step 203: the device reports [degrees] from now on. */
+    fun heading(degrees: Double) {
+        if (!injecting) throw StepFailed("the emulator's sensor service is not in data injection mode, so the heading cannot be reported")
+        val error = initInjection(true)
+        if (error != null) throw StepFailed("the emulator's sensor service takes no injected events: $error")
+        val targets = listOf(Sensor.TYPE_HEADING, Sensor.TYPE_ORIENTATION, Sensor.TYPE_ACCELEROMETER, Sensor.TYPE_MAGNETIC_FIELD)
+            .mapNotNull { type -> sensors.getSensorList(type).firstOrNull { SUPPORTED.invoke(it) as Boolean } }
+        if (targets.none { it.type == Sensor.TYPE_HEADING || it.type == Sensor.TYPE_ORIENTATION }) {
+            throw StepFailed("the emulator has no heading or orientation sensor that takes injected events")
+        }
+        headingDeg = degrees
+        inject(targets, degrees)
+        if (injector == null) {
+            injector = Thread({
+                try {
+                    while (!Thread.currentThread().isInterrupted) {
+                        Thread.sleep(PERIOD_MS)
+                        headingDeg?.let { inject(targets, it) }
+                    }
+                } catch (_: InterruptedException) {
+                    // The scenario has ended.
+                }
+            }, "EmuCompass").apply {
+                isDaemon = true
+                start()
+            }
+        }
+    }
+
+    private fun inject(targets: List<Sensor>, heading: Double) {
+        val now = SystemClock.elapsedRealtimeNanos()
+        asShell {
+            for (sensor in targets) {
+                val ok = INJECT.invoke(
+                    sensors,
+                    sensor,
+                    values(sensor.type, heading),
+                    SensorManager.SENSOR_STATUS_ACCURACY_HIGH,
+                    now
+                ) as Boolean
+                if (!ok) Log.w(TAG, "the sensor service refused an event of ${sensor.name}")
+            }
+        }
+    }
+
+    /** Starts or ends this process's injection; returns null, or why it could not start. */
+    private fun initInjection(enable: Boolean): String? = asShell {
+        val ok = INIT.invoke(sensors, enable) as Boolean
+        if (ok || !enable) null else "SensorManager.initDataInjection(true) returned false"
+    }
+
+    private fun <T> asShell(block: () -> T): T {
+        val automation = device.instrumentation.uiAutomation
+        automation.adoptShellPermissionIdentity(LOCATION_HARDWARE)
+        try {
+            return block()
+        } catch (e: java.lang.reflect.InvocationTargetException) {
+            throw e.cause ?: e
+        } finally {
+            automation.dropShellPermissionIdentity()
+        }
+    }
+
+    companion object {
+        private const val TAG = "EmuCompass"
+        private const val PERIOD_MS = 50L
+        private const val JOIN_MS = 1_000L
+        private const val LOCATION_HARDWARE = "android.permission.LOCATION_HARDWARE"
+
+        /** The heading sensor's accuracy in degrees, as the JVM's model reports it. */
+        private const val HEADING_ACCURACY_DEG = 10f
+
+        private val SUPPORTED = Sensor::class.java.getMethod("isDataInjectionSupported")
+        private val INIT = SensorManager::class.java.getMethod("initDataInjection", Boolean::class.javaPrimitiveType)
+        private val INJECT = SensorManager::class.java.getMethod(
+            "injectSensorData",
+            Sensor::class.java,
+            FloatArray::class.java,
+            Int::class.javaPrimitiveType,
+            Long::class.javaPrimitiveType
+        )
+
+        /** The values of a device lying flat, its top towards [heading] degrees from north (as the JVM's model). */
+        fun values(type: Int, heading: Double): FloatArray {
+            val a = Math.toRadians(heading)
+            return when (type) {
+                Sensor.TYPE_HEADING -> floatArrayOf(heading.toFloat(), HEADING_ACCURACY_DEG)
+
+                Sensor.TYPE_ORIENTATION -> floatArrayOf(heading.toFloat(), 0f, 0f)
+
+                Sensor.TYPE_ACCELEROMETER -> floatArrayOf(0f, 0f, SensorManager.GRAVITY_EARTH)
+
+                // The field of the Alps: 21.5 µT horizontal towards north, 42 µT down.
+                Sensor.TYPE_MAGNETIC_FIELD -> floatArrayOf((-Math.sin(a) * 21.5).toFloat(), (Math.cos(a) * 21.5).toFloat(), -42f)
+
+                else -> throw IllegalArgumentException("no values for sensor type $type")
+            }
+        }
+    }
+}
