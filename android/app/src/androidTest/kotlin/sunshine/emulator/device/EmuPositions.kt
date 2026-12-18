@@ -68,7 +68,7 @@ class EmuPositions(private val device: EmuDevice) :
 
     /** The test package, whose [PositionFeeder] owns the test providers. */
     private val testPackage: String get() = device.instrumentation.context.packageName
-    private val feeder = PositionFeeder.Client { app }
+    private val feeder = FeederClient { app }
 
     /** The elapsed times of the scenario's positions (rounds 6 and 7). */
     private val stamps = ElapsedStamps()
