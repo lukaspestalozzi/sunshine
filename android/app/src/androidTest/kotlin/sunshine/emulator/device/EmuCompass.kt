@@ -119,15 +119,25 @@ class EmuCompass(private val device: EmuDevice) {
         val listeners = listeners()
         synchronized(seen) {
             seen.keys.retainAll(listeners)
-            for (l in listeners) seen.putIfAbsent(l, now)
+            for (l in listeners) {
+                if (seen.putIfAbsent(l, now) == null) Log.i(TAG, "a reading is on its way to the new listener $l")
+            }
             val waiting = seen.values.any { now - it < (PERIOD_MS + DELIVERY_MS) * 1_000_000 }
             return if (waiting) "the compass's reading is on its way to a new listener" else null
         }
     }
 
-    /** The sensor listeners of the app's process: those of the application's and of the current activity's sensor manager. */
+    /**
+     * The sensor listeners of the app's process. Each context has a sensor manager of its own: the
+     * application's, the instrumentation's target context (which the self-test's stub uses; PR 53's
+     * CI: its listener was not seen through the application's), and the current activity's.
+     */
     private fun listeners(): Set<Any> {
-        val managers = listOfNotNull(sensors, device.process.activity?.getSystemService(SensorManager::class.java)).distinct()
+        val managers = listOfNotNull(
+            sensors,
+            device.instrumentation.targetContext.getSystemService(SensorManager::class.java),
+            device.process.activity?.getSystemService(SensorManager::class.java)
+        ).distinct()
         val all = HashSet<Any>()
         for (m in managers) {
             val map = LISTENERS.get(m) as Map<*, *>

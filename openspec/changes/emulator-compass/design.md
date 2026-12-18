@@ -51,7 +51,9 @@ A listener that registers while a heading is reported gets the next injection, u
 on real time; the check that followed sometimes came first (PR 53's CI: `log` without the
 heading). The emulator's device names that reading as a motion of the platform (STEPS.md 5.2),
 as it does the on-screen keyboard, for at most 100 ms after it first sees the listener in the
-process's sensor managers (`SystemSensorManager.mSensorListeners`, hidden API).
+process's sensor managers (`SystemSensorManager.mSensorListeners`, hidden API): each context has
+its own, so the application's, the instrumentation's target context's (the stub's) and the
+activity's are read.
 
 ## Verification
 
