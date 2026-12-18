@@ -1,5 +1,5 @@
-// The element checks (openspec/STEPS.md 6.10): steps 101, 103 to 112, 114 to 118, 120 to 123, 222, 224
-// and 225 (100 and 102 are in base.ts). Package 11.
+// The element checks (openspec/STEPS.md 6.10): steps 101, 103 to 112, 114 to 118, 120 to 123, 222, 224,
+// 225 and 264 (100 and 102 are in base.ts). Package 11; step 264: change web-0-13.
 //
 // Every check reads the page once and compares as 3.8 says; none waits for a state. A target is found as
 // 3.2 says (`world.one`): a check of an element that is not on the screen fails at once. Where a step reads
@@ -277,51 +277,69 @@ defineStep(109, async (world, call) => {
 // The results are the shown elements `#search-result-<n>`; they must be numbered 1 to the number of rows
 // with no gap, and none beyond. An empty cell expects the part to be absent, hidden or empty.
 defineStep(110, async (world, call) => {
-  const table = call.table;
+  await numberedRows(world, call.table, 'search-result', 'results');
+});
+
+// 264: the recent entries are:
+// As step 110, for the recent entries `#search-recent-<n>` (FIND-8; change web-0-13).
+defineStep(264, async (world, call) => {
+  await numberedRows(world, call.table, 'search-recent', 'recent entries');
+});
+
+/** Steps 110 and 264: the shown elements `#<prefix>-<n>` hold exactly the rows, in order; the columns
+ *  `title`, `line` and `distance` are compared with the parts `-title`, `-line` and `-distance`. */
+async function numberedRows(
+  world: World,
+  table: readonly (readonly string[])[] | null,
+  prefix: string,
+  what: string,
+): Promise<void> {
   if (table === null || table.length === 0) throw new Error('the step has no table');
   const columns = table[0] as readonly string[];
   for (const name of columns) {
     if (!['title', 'line', 'distance'].includes(name)) throw new Error(`the table has no column \`${name}\``);
   }
   const rows = table.slice(1);
-  const numbers = await world.page.evaluate(() =>
-    [...document.querySelectorAll('[data-testid^="search-result-"]')]
-      .map((e) => /^search-result-(\d+)$/.exec(e.getAttribute('data-testid') ?? '')?.[1])
-      .filter((n): n is string => n !== undefined)
-      .map(Number),
+  const numbers = await world.page.evaluate(
+    (p) =>
+      [...document.querySelectorAll(`[data-testid^="${p}-"]`)]
+        .map((e) => new RegExp(`^${p}-(\\d+)$`).exec(e.getAttribute('data-testid') ?? '')?.[1])
+        .filter((n): n is string => n !== undefined)
+        .map(Number),
+    prefix,
   );
   const shown: number[] = [];
   for (const n of [...new Set(numbers)].sort((a, b) => a - b)) {
-    const found = await world.el(id(`search-result-${n}`)).all();
+    const found = await world.el(id(`${prefix}-${n}`)).all();
     let visible = 0;
     for (const e of found) if (await world.dom(e, 'shown')) visible++;
-    if (visible > 1) throw new Error(`#search-result-${n} is shown ${visible} times: a target is unique (3.2)`);
+    if (visible > 1) throw new Error(`#${prefix}-${n} is shown ${visible} times: a target is unique (3.2)`);
     if (visible === 1) shown.push(n);
   }
   const expected = rows.map((_, i) => i + 1);
   if (shown.join() !== expected.join()) {
     throw new Error(
-      `the shown results are ${shown.length === 0 ? 'none' : shown.map((n) => `#search-result-${n}`).join(', ')}; expected ${rows.length}, from #search-result-1 on`,
+      `the shown ${what} are ${shown.length === 0 ? 'none' : shown.map((n) => `#${prefix}-${n}`).join(', ')}; expected ${rows.length}, from #${prefix}-1 on`,
     );
   }
   const wrong: string[] = [];
   for (const [i, row] of rows.entries()) {
     for (const [c, name] of columns.entries()) {
       const want = row[c] as string;
-      const part = id(`search-result-${i + 1}-${name}`);
+      const part = id(`${prefix}-${i + 1}-${name}`);
       const elements = await world.el(part).all();
       let got: string | null = null;
       for (const e of elements) if (await world.dom(e, 'shown')) got = await world.dom(e, 'visibleText');
-      if (elements.length > 1) wrong.push(`#search-result-${i + 1}-${name} is there ${elements.length} times`);
+      if (elements.length > 1) wrong.push(`#${prefix}-${i + 1}-${name} is there ${elements.length} times`);
       else if ((got ?? '') !== want) {
         wrong.push(
-          `#search-result-${i + 1}-${name} shows ${got === null ? 'nothing' : `\`${got}\``}, expected \`${want}\``,
+          `#${prefix}-${i + 1}-${name} shows ${got === null ? 'nothing' : `\`${got}\``}, expected \`${want}\``,
         );
       }
     }
   }
   if (wrong.length > 0) throw new Error(wrong.join('; '));
-});
+}
 
 // --- addresses opened outside ----------------------------------------------------------------------------
 

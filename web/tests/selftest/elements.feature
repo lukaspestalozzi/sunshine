@@ -1,5 +1,5 @@
 # The self-test of the element checks (openspec/STEPS.md 6.10: steps 101, 103 to 112, 114 to 118, 120 to
-# 123, 222, 224 and 225). Written by hand, in the generator's format; it runs against the stub page,
+# 123, 222, 224, 225 and 264). Written by hand, in the generator's format; it runs against the stub page,
 # staged by the scripts stage/elements-*.js. The scenarios that need a step or a part of the world of
 # another package of the same wave are in elements-joined.feature.
 Feature: elements
@@ -236,6 +236,41 @@ Then the search results are:
 | title | line |
 | Eiger | Peak · Bern, Switzerland |
 | Eigerplatz | Square |
+
+@web @stage-elements-recent
+Scenario: The recent entries are the rows of the table
+Given the app is launched
+Then the recent entries are:
+| title | line | distance |
+| Eiger | peak · Grindelwald, Bern, CH | 16 km |
+| jungfrau joch | search | |
+And the recent entries are:
+| title |
+| Eiger |
+| jungfrau joch |
+
+@web @stage-elements-recent @fails-at-2
+Scenario: Fewer rows than recent entries fail
+Given the app is launched
+Then the recent entries are:
+| title |
+| Eiger |
+
+@web @stage-elements-recent @fails-at-2
+Scenario: Recent entries in another order fail
+Given the app is launched
+Then the recent entries are:
+| title |
+| jungfrau joch |
+| Eiger |
+
+@web @stage-elements-recent @fails-at-2
+Scenario: A distance that the recent entry does not have fails
+Given the app is launched
+Then the recent entries are:
+| title | distance |
+| Eiger | 16 km |
+| jungfrau joch | 3 km |
 
 @web @stage-elements-links
 Scenario: Links and a button open their addresses in new tabs

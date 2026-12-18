@@ -15,13 +15,19 @@
 //   leaves the copy as the database is.
 // - Calls run one after the other, in the order in which they were made, so that a match never sees
 //   half of a saved answer.
+// - The recent entries of the search (FIND-8, `recent-format.ts`) are kept with them, as saved places
+//   are (KEEP-1): in the site's persistent storage, one localStorage entry read when the store is built
+//   and written at every change; `Clear saved places` removes them with the places and answers, and only
+//   when those were removed (CFG-2). Where the browser refuses storage they live in memory only.
 
+import { type ReadonlySignal, signal } from '@preact/signals';
 import type { AppContext } from '../app/context.ts';
 import { distanceMetres } from '../core/earth.ts';
 import type { Place } from '../core/search.ts';
 import type { Instant, LatLon } from '../core/types.ts';
 import type { Db } from '../platform/types.ts';
 import { fold, PLACE_DB, type SavedAnswer, type SavedPlace, savedPlace, titleWords } from './places-format.ts';
+import { parseRecent, RECENT_KEY, type RecentEntry, recentText, withRecorded } from './recent-format.ts';
 
 export interface PlaceStore {
   /** FIND-5, by the index on words. Added by package 24: with `near`, the `limit` matches nearest to it,
@@ -30,8 +36,12 @@ export interface PlaceStore {
   /** The saved answer of a key with its places, in the answer's order; a place removed since is left out. */
   answer(key: string): Promise<{ answer: SavedAnswer; places: SavedPlace[] } | null>;
   saveAnswer(key: string, places: readonly Place[], receivedAt: Instant): Promise<void>;
-  /** CFG-2, step 41. */
+  /** CFG-2, step 41: the places, the answers and the recent entries. */
   clear(): Promise<{ ok: boolean }>;
+  /** FIND-8: the recent entries, the most recent first. */
+  readonly recent: ReadonlySignal<readonly RecentEntry[]>;
+  /** FIND-8: records an entry (the caller leaves out coordinates and empty texts). */
+  remember(entry: RecentEntry): void;
   counts(): Promise<{ places: number; answers: number }>;
 }
 
@@ -40,6 +50,8 @@ export const MAX_SAVED = 20_000;
 
 export function createPlaceStore(ctx: AppContext): PlaceStore {
   const platform = ctx.platform;
+  const kv = platform.kv;
+  const recent = signal<readonly RecentEntry[]>(kv.available ? parseRecent(kv.get(RECENT_KEY)) : []);
   let opening: Promise<Db | null> | null = null;
   const open = (): Promise<Db | null> => {
     opening ??= platform.db.open(PLACE_DB).catch(() => null);
@@ -116,11 +128,21 @@ export function createPlaceStore(ctx: AppContext): PlaceStore {
     clear() {
       return serial('clear', async () => {
         const db = await open();
-        if (db === null) return { ok: true };
-        const ok = await db.clear(['places', 'answers']);
-        if (ok && copy !== null) copy = new PlaceIndex();
-        return { ok };
+        const ok = db === null ? true : await db.clear(['places', 'answers']);
+        if (!ok) return { ok };
+        if (copy !== null) copy = new PlaceIndex();
+        recent.value = [];
+        const removed = kv.available ? kv.remove(RECENT_KEY) : true;
+        return { ok: removed };
       });
+    },
+
+    recent,
+
+    remember(entry) {
+      const list = withRecorded(recent.peek(), entry);
+      recent.value = list;
+      if (kv.available) kv.set(RECENT_KEY, recentText(list));
     },
 
     counts() {
