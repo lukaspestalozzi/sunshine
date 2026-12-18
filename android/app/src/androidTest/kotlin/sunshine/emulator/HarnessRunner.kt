@@ -9,8 +9,10 @@ import android.os.PersistableBundle
 import android.util.Base64
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.AndroidJUnitRunner
+import androidx.test.runner.MonitoringInstrumentation
 import androidx.test.runner.lifecycle.Stage
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 import sunshine.emulator.device.EmuGhosts
 import sunshine.harness.run.Json
 import sunshine.harness.stub.StubActivity
@@ -79,7 +81,19 @@ class HarnessRunner : AndroidJUnitRunner() {
     }
 
     override fun callActivityOnStop(activity: Activity) {
-        if (!EmuGhosts.skip(activity, Stage.STOPPED)) super.callActivityOnStop(activity)
+        if (EmuGhosts.skip(activity, Stage.STOPPED)) stoppedGhost() else super.callActivityOnStop(activity)
+    }
+
+    /**
+     * A ghost's stop is skipped, but it was started: AndroidX's runner counts the started
+     * activities (its own `callActivityOnStop` counts down, also when the activity's `onStop`
+     * throws) and, at the instrumentation's end, waits up to 2 s for the count to reach 0. Counted
+     * down here as there, so that a ghost does not hold that wait (change `emulator-overhead`).
+     */
+    private fun stoppedGhost() {
+        val field = MonitoringInstrumentation::class.java.getDeclaredField("startedActivityCounter")
+        field.isAccessible = true
+        (field.get(this) as AtomicInteger).decrementAndGet()
     }
 
     override fun callActivityOnDestroy(activity: Activity) {
