@@ -807,14 +807,20 @@ async function checkDevice(adb, name, profile, log) {
   log(`device: API ${sdk}, ${gms ? 'with' : 'without'} Google Play services, ${(await prop('ro.product.model')) || 'unknown model'}`);
 }
 
-async function install(adb, root, o) {
+/**
+ * Installs both APKs. The test APK is installed queryable (API 30 and newer): the app's process,
+ * which the instrumentation runs in, calls its position feeder (`PositionFeeder`), and the
+ * platform hides other packages from an app that does not declare them.
+ */
+async function install(adb, root, o, api) {
   const apk = path.resolve(root, o.apk ?? APK);
   const testApk = path.resolve(root, o.testApk ?? TEST_APK);
   for (const file of [apk, testApk]) if (!adb.dryRun && !existsSync(file)) throw new DeviceError(`${file} is missing: node android/scripts/run.mjs build makes it`);
   await adb.run(['uninstall', TEST_APP]);
   await adb.run(['uninstall', APP]);
   for (const file of [apk, testApk]) {
-    const r = await adb.run(['install', '-r', '-t', file], { timeoutMs: 300_000 });
+    const queryable = file === testApk && api >= 30 ? ['--force-queryable'] : [];
+    const r = await adb.run(['install', '-r', '-t', ...queryable, file], { timeoutMs: 300_000 });
     if (!adb.dryRun && !`${r.out}${r.err}`.includes('Success')) throw new DeviceError(`adb install ${path.basename(file)} failed: ${(r.out + r.err).trim()}`);
   }
 }
@@ -1030,7 +1036,7 @@ async function runEach(ctx, { name, commit, scenarios, suite, files, onResult, j
   const { adb, o, root, config, log } = ctx;
   const profile = config.profiles[o.profile];
   await checkDevice(adb, o.profile, profile, log);
-  await install(adb, root, o);
+  await install(adb, root, o, profile.api);
   await push(adb, root, files, o.deviceRoot ?? DEVICE_ROOT, log);
   const emuDir = path.join(root, 'android/reports/emulator');
   const logFile = path.join(emuDir, `${name}.log`);
@@ -1381,7 +1387,7 @@ async function casesRun(o, ctx) {
   const name = partName(o);
   const profile = config.profiles[o.profile];
   await checkDevice(adb, o.profile, profile, log);
-  await install(adb, root, o);
+  await install(adb, root, o, profile.api);
   await push(adb, root, filesToPush(root, { mode: 'cases' }), o.deviceRoot ?? DEVICE_ROOT, log);
   await adb.shell(`pm clear ${APP} && logcat -c`);
   const extra = o.case ? { 'sunshine.case': o.case } : {};
