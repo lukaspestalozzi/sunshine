@@ -5,13 +5,15 @@
 A temporary job started the emulator with `emulator.sh <profile>` and ran
 `emulator-probe.sh <profile>` on `default` (API 37, `android-37.0;google_apis`, emulator
 37.3.10) and `android-12` (API 31), three rounds on 2026-12-18 (CI runs 50301642828,
-50302481551 and 50303211398). Each round fixed what the round before had probed wrongly.
+50302481551, 50303211398 and 50304389840). Each round fixed what the round before had probed wrongly.
 
 ## Findings
 
 | Question | API 37 | API 31 | Means for the next changes |
 | --- | --- | --- | --- |
 | A heading sensor (type 42) | None: the guest lists no `android.sensor.heading`, the console says `heading: disabled` | None | Step 203 uses the orientation sensor and the fused rotation vector, which the images have (Goldfish orientation, AOSP rotation vector and orientation). |
+| A heading sensor in the AVD | The emulator's `hardware-properties.ini` has `hw.sensors.heading` ("automotive", default `no`); not tried with `yes` | Same emulator | A later try may give API 37 a real `TYPE_HEADING`. |
+| Sensor data injection | `dumpsys sensorservice data_injection com.sunshine.app` is accepted from the shell: the service reports `Mode : DATA_INJECTION : com.sunshine.app`; `dumpsys sensorservice enable` sets it back. Every Goldfish sensor carries the `data-injection` flag. | Same | In injection mode the hardware's events stop and only injected ones reach listeners, so the definitions can hold "no heading before step 203" and inject the heading at step 203 (change `emulator-compass`, to be tried). |
 | The console's sensors | `adb emu sensor set orientation 90:0:0` is read back | Same | The emulator's sensors can be set. |
 | The console from the guest | `10.0.2.2:5554` answers; after `auth <token>` (the host's `~/.emulator_console_auth_token`, 16 bytes) `sensor set` works from inside the guest | Same | The instrumentation can set the compass itself when the host passes the token as an instrumentation argument; no host bridge is needed. |
 | gRPC | Not listening (emulator.sh starts no `-grpc`); no discovery file | Same | Not needed while the console works. |
