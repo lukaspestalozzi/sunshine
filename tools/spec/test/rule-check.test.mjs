@@ -90,10 +90,10 @@ const CASES = { 'ref-a': ['SKY-1'], 'ref-b': ['SKY-1', 'PRIN-1'] };
 const check = (specs, cases = CASES, spec = SPEC) => ruleCheck(makeRoot({ specs, spec, cases }));
 const codes = (r) => [...new Set(r.findings.map((f) => f.code))].sort();
 
-test('the rules of the real spec: 132 need a requirement; section 0, 4.2 and 7 need none', () => {
+test('the rules of the real spec: 133 need a requirement; section 0, 4.2 and 7 need none', () => {
   const rules = parseRules(readFileSync(path.join(REPO, 'spec', 'SPEC.md'), 'utf8'));
-  assert.equal(rules.length, 166);
-  assert.equal(rules.filter((r) => r.needsRequirement).length, 132);
+  assert.equal(rules.length, 167);
+  assert.equal(rules.filter((r) => r.needsRequirement).length, 133);
   const prefixes = (list) => [...new Set(list.map((r) => r.id.split('-')[0]))].sort();
   assert.deepEqual(prefixes(rules.filter((r) => !r.needsRequirement)), ['DX', 'GEN', 'QA']);
   assert.deepEqual(prefixes(rules.filter((r) => r.needsRequirement)), ['ANDROID', 'APPLE', 'BUDGET', 'CFG', 'CLOCK', 'EARTH', 'FIND', 'INFO', 'KEEP', 'LIGHT', 'LOOK', 'NETW', 'OVL', 'POS', 'PRIN', 'PRIVACY', 'REG', 'SITE', 'SKY', 'SRC', 'STATE', 'TERR', 'VIEW']);
@@ -269,5 +269,5 @@ test('rule-check.mjs: exit code 0 without a finding, 1 with findings, also with 
 test('the real repository: the rule check runs and names what is missing', () => {
   const r = runTool('rule-check.mjs', []);
   assert.ok(r.status === 0 || r.status === 1, r.stderr);
-  assert.match(r.stdout + r.stderr, /132 rules that need a requirement/);
+  assert.match(r.stdout + r.stderr, /133 rules that need a requirement/);
 });

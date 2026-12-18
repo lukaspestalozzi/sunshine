@@ -31,7 +31,7 @@ With `Off` there MUST be no overlay, no status card and no work or tile request 
 - AND `#overlay-option-sun-shade` is not selected
 - AND `#overlay-status-card` is not shown
 
-#### Scenario: Switching to Off removes the overlay and the status card
+#### Scenario: Switching to Off removes the overlay
 @android @ios @web
 - GIVEN the current time is 2025-12-21 02:00
 - AND the stored settings are:
@@ -40,7 +40,6 @@ With `Off` there MUST be no overlay, no status card and no work or tile request 
 - AND the app is launched showing Interlaken at map zoom 14
 - WHEN the user taps `#overlay-option-sun-shade`
 - THEN the overlay shows shade around 40 pt left of the crosshair
-- AND `#overlay-status-card` is shown
 - WHEN the user taps `#overlay-option-off`
 - THEN `#overlay-option-off` is selected
 - AND the map shows no pixel of the colour #89A2C0
@@ -395,9 +394,9 @@ Changing the opacity MUST compute nothing again.
 - AND no Sun & shade computations have started between 2 s and 3 s
 
 ### Requirement: OVL-5 Appearance – status card
-The status card MUST show the overlay's notice, if any, and a legend of `Shade` and `Unknown`.
+The status card MUST show the overlay's notice; without a notice there MUST be no status card. The legend of `Shade` and `Unknown` MUST be in the attribution card (VIEW-13).
 
-#### Scenario: The status card shows the legend of Shade and Unknown without a notice
+#### Scenario: Without a notice there is no status card
 @android @ios @web
 - GIVEN the current time is 2025-12-21 02:00
 - AND the stored settings are:
@@ -405,22 +404,21 @@ The status card MUST show the overlay's notice, if any, and a legend of `Shade` 
   | Shade resolution | Fast  |
 - AND the app is launched showing Interlaken at map zoom 14
 - WHEN the user taps `#overlay-option-sun-shade`
-- THEN `#overlay-status-card` is shown
-- AND `#overlay-notice` is not shown
-- AND `#overlay-legend` is shown
-- AND `#legend-shade` shows `Shade`
-- AND `#legend-shade-swatch` is shown
-- AND `#legend-unknown` shows `Unknown`
-- AND `#legend-unknown-swatch` is shown
+- THEN `#overlay-notice` is not shown
+- AND `#overlay-status-card` is not shown
 
-#### Scenario: The status card shows the overlay's notice together with the legend
+#### Scenario: The status card shows the overlay's notice and no legend
 @android @ios @web
-- GIVEN the app is launched showing Interlaken at map zoom 10
+- GIVEN the first-run hint has been dismissed
+- AND the app is launched showing Interlaken at map zoom 10
+- AND 6 s pass
 - WHEN the user taps `#overlay-option-sun-shade`
 - THEN `#overlay-status-card` is shown
 - AND `#overlay-notice` shows `Zoom in to see sun and shade`
-- AND `#legend-shade` shows `Shade`
-- AND `#legend-unknown` shows `Unknown`
+- AND `#attribution` is not shown
+- AND `#overlay-legend` is not shown
+- WHEN the user taps `#attribution-button`
+- THEN `#overlay-legend` is shown
 
 ### Requirement: OVL-6 When it is computed
 The overlay of the selected time MUST be computed when the camera comes to rest (a window resize included), when the time, date or resolution changes, and when the network returns while a shown cell is unknown.

@@ -25,13 +25,13 @@ const failsWith = (text, pattern) => {
   });
 };
 
-test('the real STEPS.md: 250 steps, 28 types, 20 enumerations, 137 test ids', () => {
+test('the real STEPS.md: 251 steps, 28 types, 20 enumerations, 142 test ids', () => {
   const json = vocabularyJson(vocabulary);
-  assert.deepEqual(json.counts, { steps: 250, types: 28, enumerations: 20, testIds: 137, namedPositions: 12 });
-  assert.equal(json.version, '1.3');
-  assert.equal(json.specDraft, '0.12');
+  assert.deepEqual(json.counts, { steps: 251, types: 28, enumerations: 20, testIds: 142, namedPositions: 12 });
+  assert.equal(json.version, '1.4');
+  assert.equal(json.specDraft, '0.13');
   assert.equal(json.retiredNumbers.length, 13);
-  assert.equal(Math.max(...json.steps.map((s) => s.number)), 263);
+  assert.equal(Math.max(...json.steps.map((s) => s.number)), 264);
   assert.equal(json.works.length, 8);
 });
 
@@ -63,7 +63,7 @@ test('a step carries its number, pattern, section, platforms, clock, table and t
   assert.deepEqual(json.steps.filter((s) => s.timing).map((s) => s.number), [194, 195, 196, 197, 198]);
   assert.deepEqual(json.steps.filter((s) => s.needsEmulator).map((s) => s.number).sort((a, b) => a - b), [30, 60, 181, 182, 183, 184, 211, 212, 213, 219, 244, 245, 252, 253, 259, 263]);
   assert.deepEqual(json.steps.filter((s) => s.deviceTag).map((s) => [s.number, s.deviceTag.tag]), [[44, '@window-<w>x<h>'], [211, '@android-<n>'], [212, '@no-play-services'], [216, '@browser-<engine>']]);
-  assert.deepEqual(json.steps.filter((s) => s.dataTable).map((s) => s.number).sort((a, b) => a - b), [18, 21, 24, 33, 36, 103, 104, 105, 110, 123, 184, 262]);
+  assert.deepEqual(json.steps.filter((s) => s.dataTable).map((s) => s.number).sort((a, b) => a - b), [18, 21, 24, 33, 36, 103, 104, 105, 110, 123, 184, 262, 264]);
   assert.deepEqual(step(66).parameters, ['n', 'point']);
 });
 
@@ -105,11 +105,11 @@ test('vocabulary.mjs --json prints the vocabulary; a STEPS.md that cannot be rea
   let r = runTool('vocabulary.mjs', ['--json']);
   assert.equal(r.status, 0, r.stderr);
   const json = JSON.parse(r.stdout);
-  assert.equal(json.steps.length, 250);
-  assert.equal(json.testIds.length, 137);
+  assert.equal(json.steps.length, 251);
+  assert.equal(json.testIds.length, 142);
   r = runTool('vocabulary.mjs', []);
   assert.equal(r.status, 0);
-  assert.match(r.stdout, /250 steps, 28 parameter types, 20 enumerations, 137 test ids/);
+  assert.match(r.stdout, /251 steps, 28 parameter types, 20 enumerations, 142 test ids/);
   const broken = makeRoot({ steps: replaceOnce(STEPS, ROW_20, ROW_20.replace('| 0 | all |', '| 0 | everywhere |')) });
   r = runTool('vocabulary.mjs', ['--root', broken, '--json']);
   assert.equal(r.status, 2);
@@ -129,16 +129,16 @@ test('fails: a step number used twice', () => failsWith(replaceOnce(STEPS, ROW_2
 test('fails: a retired step number', () => failsWith(replaceOnce(STEPS, ROW_20, ROW_20.replace('| 20 |', '| 189 |')), /step 189 uses a retired number/));
 test('fails: a pattern with a parameter that section 3 does not define', () => failsWith(replaceOnce(STEPS, ROW_20, ROW_20.replace('{height}', '{altitude}')), /step 20 uses \{altitude\}, which section 3 does not define/));
 test('fails: a pattern with an open parenthesis', () => failsWith(replaceOnce(STEPS, ROW_20, ROW_20.replace('at {height}', 'at {height}( or so')), /"\(" without "\)"/));
-test('fails: the same pattern twice', () => failsWith(addRowAfterStep4('| 264 | `the app is launched` | Again. | σ | all |'), /steps 264 and 51 have the same pattern/));
+test('fails: the same pattern twice', () => failsWith(addRowAfterStep4('| 265 | `the app is launched` | Again. | σ | all |'), /steps 265 and 51 have the same pattern/));
 test('fails: two patterns that match the same text', () => {
-  failsWith(addRowAfterStep4('| 264 | `{duration} pass` | Again. | +d | all |'), /ambiguous patterns \(3\.1: no step text matches two patterns\): "300 ms pass" matches steps 3 and 264/);
-  failsWith(addRowAfterStep4('| 264 | `the user taps {text}` | Again. | 0 | all |'), /ambiguous patterns .* matches steps 264 and 79|ambiguous patterns .* matches steps 79 and 264/);
-  failsWith(addRowAfterStep4('| 264 | `{target} is shown( in {target})` | Again. | 0 | all |'), /ambiguous patterns/);
+  failsWith(addRowAfterStep4('| 265 | `{duration} pass` | Again. | +d | all |'), /ambiguous patterns \(3\.1: no step text matches two patterns\): "300 ms pass" matches steps 3 and 265/);
+  failsWith(addRowAfterStep4('| 265 | `the user taps {text}` | Again. | 0 | all |'), /ambiguous patterns .* matches steps 265 and 79|ambiguous patterns .* matches steps 79 and 265/);
+  failsWith(addRowAfterStep4('| 265 | `{target} is shown( in {target})` | Again. | 0 | all |'), /ambiguous patterns/);
 });
 test('fails: a pattern that reads one text in two ways', () => {
-  failsWith(addRowAfterStep4('| 264 | `the things are( {text})( {text})` | Odd. | 0 | all |'), /step 264 reads the text .* in 2 ways/);
+  failsWith(addRowAfterStep4('| 265 | `the things are( {text})( {text})` | Odd. | 0 | all |'), /step 265 reads the text .* in 2 ways/);
 });
-test('fails: a table step that does not say its columns', () => failsWith(addRowAfterStep4('| 264 | `the things are:` | A table of things. | 0 | all |'), /step 264 takes a data table, but its row does not say/));
+test('fails: a table step that does not say its columns', () => failsWith(addRowAfterStep4('| 265 | `the things are:` | A table of things. | 0 | all |'), /step 265 takes a data table, but its row does not say/));
 test('fails: a table step that no longer names a column', () => failsWith(STEPS.replace('Columns `setting`, `value`.', 'Columns `setting`, `wert`.'), /step 33: its row no longer names the column `value`/));
 test('fails: a hand-read enumeration whose values changed', () => failsWith(STEPS.replace('| `{count}` | `no`;', '| `{count}` | `none`;'), /3\.3 \{count\}: the values changed/));
 test('fails: a new type in 3.2', () => failsWith(STEPS.replace('| `{colour}` |', '| `{shade}` | A shade. | `dark` |\n| `{colour}` |'), /3\.2 defines the type \{shade\}, which tools\/spec\/lib\/types\.mjs does not implement/));
@@ -153,7 +153,7 @@ test('fails: the sentence of the emulator steps is gone', () => failsWith(STEPS.
 test('fails: an emulator step that section 6 does not have', () => failsWith(STEPS.replace('only: 30, 181,', 'only: 30, 999,'), /4\.8 names step 999/));
 test('fails: a changed device tag row', () => failsWith(STEPS.replace('| `@no-play-services` |', '| `@no-gms` |'), /2\.7: the device tag row changed/));
 test('fails: a step that this tool knows by number has another pattern', () => failsWith(STEPS.replace('| 211 | `the device runs Android {n}` |', '| 211 | `the device runs Android version {n}` |'), /step 211 .* tools\/spec was written for "the device runs Android \{n\}"/));
-test('fails: a new step with a tolerance that this tool does not know', () => failsWith(addRowAfterStep4('| 264 | `the clock shows {time}( {tolerance})` | New. | 0 | all |'), /step 264 takes a \{tolerance\}/));
+test('fails: a new step with a tolerance that this tool does not know', () => failsWith(addRowAfterStep4('| 265 | `the clock shows {time}( {tolerance})` | New. | 0 | all |'), /step 265 takes a \{tolerance\}/));
 test('fails: no tile sets', () => assert.throws(() => parseStepsDoc(STEPS, { tileSets: [] }), /no tile set names given/));
 test('fails: every problem is listed, not only the first', () => {
   const text = replaceOnce(STEPS, ROW_20, ROW_20.replace('| 0 | all |', '| 1 | all |')).replace('| `now-button` |', '| `Now_Button` |');
@@ -161,12 +161,12 @@ test('fails: every problem is listed, not only the first', () => {
 });
 
 test('a run may add a step at the end of a table (7.5): it is read like the others', () => {
-  const v = load(addRowAfterStep4('| 264 | `the clock shows the lines:` | New. Columns `line`, `colour`. | 0 | web |'));
-  assert.equal(v.steps.length, 251);
-  const st = v.byNumber.get(264);
+  const v = load(addRowAfterStep4('| 265 | `the clock shows the lines:` | New. Columns `line`, `colour`. | 0 | web |'));
+  assert.equal(v.steps.length, 252);
+  const st = v.byNumber.get(265);
   assert.deepEqual(st.on, ['web']);
   assert.deepEqual(st.dataTable, { required: ['line', 'colour'], optional: [], atLeastOne: false });
-  assert.equal(matchStep(v, 'the clock shows the lines:')[0].step.number, 264);
+  assert.equal(matchStep(v, 'the clock shows the lines:')[0].step.number, 265);
 });
 
 test('a new value of an enumeration in 3.3 is read from the document', () => {

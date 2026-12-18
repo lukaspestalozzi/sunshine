@@ -112,7 +112,6 @@ Unknown MUST show as `unknown`, the `Unknown` badge, hatching or a dotted sun li
 - AND the app is launched showing Interlaken at map zoom 12
 - WHEN the user taps `#overlay-option-sun-shade`
 - THEN the overlay shows unknown in the whole visible area
-- AND `#legend-unknown` shows `Unknown`
 - AND `#overlay-notice` is not shown
 
 ### Requirement: STATE-1 Loading, unknown, empty, error – empty and absent

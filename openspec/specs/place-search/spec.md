@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The `Search` page: typing a place or coordinates, the notice line, the entries of the list, the saved places and answers, typed coordinates and the choice of a result (SPEC 3.7, FIND-1 to FIND-7).
+The `Search` page: typing a place or coordinates, the notice line, the entries of the list, the saved places and answers, typed coordinates, the choice of a result and the recent entries (SPEC 3.7, FIND-1 to FIND-8).
 
 ## Requirements
 
@@ -10,7 +10,7 @@ The `Search` page: typing a place or coordinates, the notice line, the entries o
 The search pill MUST open `Search`, online or offline.
 The field MUST be empty and focused, with the keyboard shown, and read `Search places or coordinates`; a clear button MUST appear while it holds text.
 Distances, bias and order MUST use the map centre at the time the page opened.
-While the list has entries, it MUST end with the search attribution (SRC-2), linked.
+While the list has entries for a typed text, it MUST end with the search attribution (SRC-2), linked.
 
 #### Scenario: The search pill opens Search with an empty, focused field
 @android @ios @web
@@ -130,9 +130,9 @@ While the list has entries, it MUST end with the search attribution (SRC-2), lin
 - AND `#search-attribution` is not shown
 
 ### Requirement: FIND-2 Typing
-On every change of text, and when the device goes online or offline: an empty text MUST show nothing, online or offline; coordinates (FIND-6) MUST show one entry for them, without a request; any other text MUST show the matching saved places at once, and then, online and with 3 or more characters, after a pause of 250 ms to 1 s (GEN-3), a saved answer that may be reused (FIND-5) or a new request to Photon (NETW-7).
+On every change of text, and when the device goes online or offline: an empty text MUST show the recent entries (FIND-8), online or offline; coordinates (FIND-6) MUST show one entry for them, without a request; any other text MUST show the matching saved places at once, and then, online and with 3 or more characters, after a pause of 250 ms to 1 s (GEN-3), a saved answer that may be reused (FIND-5) or a new request to Photon (NETW-7).
 
-#### Scenario: An empty text shows nothing online
+#### Scenario: An empty text without recent entries shows nothing online
 @android @ios @web
 - GIVEN the app has saved the answer to `eiger` for the rounded crosshair 46.7, 7.9, received 1 day ago, with these places:
   | osm | lat      | lon     | key     | value | name  |
@@ -145,7 +145,7 @@ On every change of text, and when the device goes online or offline: an empty te
 - AND `#search-notice` is not shown
 - AND no search requests have been sent
 
-#### Scenario: An empty text shows nothing offline
+#### Scenario: An empty text without recent entries shows nothing offline
 @android @ios @web
 - GIVEN the device is offline
 - AND the app has saved the answer to `eiger` for the rounded crosshair 46.7, 7.9, received 1 day ago, with these places:
@@ -1302,3 +1302,202 @@ The choice MUST cancel a pending move to the user's position (VIEW-9).
 - THEN `#search-page` is not shown
 - AND the map centre is Eiger
 - AND the map zoom is 14
+
+### Requirement: FIND-8 Recent entries
+When the search page closes, it MUST record one recent entry: the chosen entry, or, when the page is left without a choice, the text in the field, trimmed and with its whitespace collapsed, if it is not empty.
+Coordinates (FIND-6) MUST never be recorded, whether chosen or typed.
+An entry that is already recorded, the same map object or the same text ignoring case, MUST move to the top instead, as it was first recorded. Only the 5 most recent entries MUST be kept.
+
+#### Scenario: A chosen place is the first recent entry while the field is empty
+@android @ios @web
+- GIVEN every search is answered with these places:
+  | osm | lat      | lon     | key     | value | name  | city        | state | countrycode |
+  | N1  | 46.57763 | 8.00547 | natural | peak  | Eiger | Grindelwald | Bern  | CH          |
+- AND the app is launched showing Interlaken at map zoom 12
+- AND the user searches for `eiger`
+- AND the user taps `#search-result-1`
+- WHEN the user taps `#coordinates-label`
+- THEN `#search-recent-heading` shows `Recent`
+- AND the recent entries are:
+  | title | line                         |
+  | Eiger | peak · Grindelwald, Bern, CH |
+- AND `#search-result-1` is not shown
+
+#### Scenario: A text left without a choice is recorded trimmed, with its whitespace collapsed
+@android @ios @web
+- GIVEN the app is launched
+- AND the user searches for ` jungfrau   joch `
+- WHEN the user goes back
+- AND the user taps `#coordinates-label`
+- THEN the recent entries are:
+  | title         | line   |
+  | jungfrau joch | search |
+- AND `#search-recent-1-distance` is not shown
+
+#### Scenario: An empty field left without a choice records nothing
+@android @ios @web
+- GIVEN the app is launched
+- AND the user taps `#coordinates-label`
+- WHEN the user goes back
+- AND the user taps `#coordinates-label`
+- THEN `#search-recent-heading` is not shown
+- AND `#search-recent-1` is not shown
+
+#### Scenario: The most recent entry is first, a repeated one moves to the top, and 5 are shown
+@android @ios @web
+- GIVEN the app is launched
+- AND the user searches for `alpha`
+- AND the user goes back
+- AND the user searches for `bravo`
+- AND the user goes back
+- AND the user searches for `charlie`
+- AND the user goes back
+- AND the user searches for `delta`
+- AND the user goes back
+- AND the user searches for `echo`
+- AND the user goes back
+- AND the user searches for `foxtrot`
+- AND the user goes back
+- AND the user searches for `bravo`
+- AND the user goes back
+- WHEN the user taps `#coordinates-label`
+- THEN the recent entries are:
+  | title   |
+  | bravo   |
+  | foxtrot |
+  | echo    |
+  | delta   |
+  | charlie |
+- AND `#search-recent-6` is not shown
+
+#### Scenario: The same text in another letter case is one recent entry
+@android @ios @web
+- GIVEN the app is launched
+- AND the user searches for `Eiger`
+- AND the user goes back
+- AND the user searches for `grindelwald`
+- AND the user goes back
+- AND the user searches for `EIGER`
+- AND the user goes back
+- WHEN the user taps `#coordinates-label`
+- THEN `#search-recent-1-title` shows `Eiger`
+- AND `#search-recent-2-title` shows `grindelwald`
+- AND `#search-recent-3` is not shown
+
+#### Scenario: A place chosen twice is one recent entry
+@android @ios @web
+- GIVEN every search is answered with these places:
+  | osm | lat      | lon     | key     | value | name  | city        | state | countrycode |
+  | N1  | 46.57763 | 8.00547 | natural | peak  | Eiger | Grindelwald | Bern  | CH          |
+- AND the app is launched showing Interlaken at map zoom 12
+- AND the user searches for `eiger`
+- AND the user taps `#search-result-1`
+- AND the user searches for `grindelwald`
+- AND the user goes back
+- AND the user searches for `eig`
+- AND the user taps `#search-result-1`
+- WHEN the user taps `#coordinates-label`
+- THEN the recent entries are:
+  | title       |
+  | Eiger       |
+  | grindelwald |
+- AND `#search-recent-3` is not shown
+
+#### Scenario: Coordinates are never recorded, whether chosen or typed
+@android @ios @web
+- GIVEN the app is launched
+- AND the user searches for `46.6863, 7.8632`
+- AND the user taps `#search-result-1`
+- AND the user searches for `2'632'479, 1'170'652`
+- AND the user goes back
+- WHEN the user taps `#coordinates-label`
+- THEN `#search-recent-heading` is not shown
+- AND `#search-recent-1` is not shown
+
+### Requirement: FIND-8 Recent entries – list
+While the field is empty, the list MUST show the heading `Recent` and the 5 most recent entries, the most recent first, without the search attribution; with none, the list MUST be empty.
+A place MUST show as in FIND-4, with its distance from the map centre; a text MUST show itself as the title and `search` as its second line, without a distance.
+Choosing a place MUST act as FIND-7; choosing a text MUST put it into the field, as if typed.
+
+#### Scenario: A recent place shows its distance from the map centre, without the search attribution
+@android @ios @web
+- GIVEN every search is answered with these places:
+  | osm | lat      | lon     | key     | value | name  | city        | state | countrycode |
+  | N1  | 46.57763 | 8.00547 | natural | peak  | Eiger | Grindelwald | Bern  | CH          |
+- AND the app is launched showing Interlaken at map zoom 12
+- AND the user searches for `eiger`
+- AND the user taps `#search-result-1`
+- AND the app is closed
+- AND the app is launched showing Interlaken at map zoom 12
+- WHEN the user taps `#coordinates-label`
+- THEN the recent entries are:
+  | title | line                         | distance |
+  | Eiger | peak · Grindelwald, Bern, CH | 16 km    |
+- AND `#search-attribution` is not shown
+- AND `#search-recent-1` lies below `#search-recent-heading`
+
+#### Scenario: Choosing a recent place centres the map on it
+@android @ios @web
+- GIVEN every search is answered with these places:
+  | osm | lat      | lon     | key     | value | name  | city        | state | countrycode |
+  | N1  | 46.57763 | 8.00547 | natural | peak  | Eiger | Grindelwald | Bern  | CH          |
+- AND the app is launched showing Interlaken at map zoom 12
+- AND the user searches for `eiger`
+- AND the user taps `#search-result-1`
+- AND the app is closed
+- AND the app is launched showing Interlaken at map zoom 12
+- AND the user taps `#coordinates-label`
+- WHEN the user taps `#search-recent-1`
+- THEN `#search-page` is not shown
+- AND the map centre is Eiger
+- AND the map zoom is 13
+
+#### Scenario: Choosing a recent text searches for it again
+@android @ios @web
+- GIVEN every search is answered with these places:
+  | osm | lat      | lon     | key     | value | name  | city        | state | countrycode |
+  | N1  | 46.57763 | 8.00547 | natural | peak  | Eiger | Grindelwald | Bern  | CH          |
+- AND the app is launched showing Interlaken at map zoom 12
+- AND the user searches for `eig`
+- AND the user goes back
+- AND the user taps `#coordinates-label`
+- WHEN the user taps `#search-recent-1`
+- AND 1 s passes
+- THEN `#search-field` shows `eig`
+- AND `#search-recent-heading` is not shown
+- AND the search results are:
+  | title | distance |
+  | Eiger | 16 km    |
+
+#### Scenario: Recent entries show offline
+@android @ios @web
+- GIVEN the app is launched
+- AND the user searches for `eiger`
+- AND the user goes back
+- AND the device is offline
+- WHEN the user taps `#coordinates-label`
+- THEN the recent entries are:
+  | title | line   |
+  | eiger | search |
+
+### Requirement: FIND-8 Recent entries – kept
+Recent entries MUST be kept across restarts as saved places are (KEEP-1, PRIVACY-3), and `Clear saved places` MUST remove them.
+
+#### Scenario: Recent entries stay across a restart until Clear saved places
+@android @ios @web
+- GIVEN the app is launched
+- AND the user searches for `eiger`
+- AND the user goes back
+- AND the app is closed
+- AND the app is launched
+- WHEN the user taps `#coordinates-label`
+- THEN the recent entries are:
+  | title |
+  | eiger |
+- WHEN the user goes back
+- AND the user taps `#settings-button`
+- AND the user taps `#clear-saved-button`
+- AND the user taps `#settings-back`
+- AND the user taps `#coordinates-label`
+- THEN `#search-recent-heading` is not shown
+- AND `#search-recent-1` is not shown

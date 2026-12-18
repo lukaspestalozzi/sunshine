@@ -495,7 +495,7 @@ Web: `Keep screen on` MUST hold a screen wake lock while the map screen is in fr
 - AND the app does not keep the screen on
 
 ### Requirement: CFG-2 Effects – clear saved places
-`Clear saved places` MUST remove every saved place and answer without asking, then read `Saved places cleared`, or `Saved places could not be cleared. Try again.`
+`Clear saved places` MUST remove every saved place, answer and recent entry without asking, then read `Saved places cleared`, or `Saved places could not be cleared. Try again.`
 
 #### Scenario: Clear saved places removes the places and the answers without asking
 @android @ios @web
