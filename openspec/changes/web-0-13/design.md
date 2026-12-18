@@ -87,6 +87,8 @@ spec names only the text, the lines and `Got it`). The status card renders only 
   finds the two lines followed by `Shade Unknown`. Not taken: putting the legend beside
   `#attribution` in the same visual card, which would make the scenario pass while the user still
   sees the legend in the card.
+  Resolved by the product owner's revision c3958b2: SRC-2 now names the legend after the two
+  lines, and its scenario reads `… Elevation: © Mapterhorn and its sources Shade Unknown`.
 - **"Shown"** for the button's toggle is what the user sees (W1).
 - **An empty field** is one whose text is empty or white space only (W4).
 - **"Ignoring case"** ignores letter case only, not accents (W4).
