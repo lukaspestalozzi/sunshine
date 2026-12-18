@@ -57,7 +57,7 @@ class EmuCompass(private val device: EmuDevice) {
                 if (out.contains(word)) {
                     mode = m
                     injecting = true
-                    Log.i(TAG, "the sensor service is in mode $arg")
+                    Log.i(TAG, "the sensor service is in mode $arg: ${modeLine()}")
                     return
                 }
                 Log.w(TAG, "the sensor service did not take the mode $arg")
@@ -88,7 +88,9 @@ class EmuCompass(private val device: EmuDevice) {
     /** Step 203: the device reports [degrees] from now on. */
     fun heading(degrees: Double) {
         if (!injecting) throw StepFailed("the emulator's sensor service is not in data injection mode, so the heading cannot be reported")
+        Log.i(TAG, "step 203: ${modeLine()}")
         val error = initInjection(true)
+        Log.i(TAG, "after initDataInjection: ${modeLine()}")
         if (error != null) throw StepFailed("the emulator's sensor service takes no injected events: $error")
         val targets = listOf(Sensor.TYPE_HEADING, Sensor.TYPE_ORIENTATION, Sensor.TYPE_ACCELEROMETER, Sensor.TYPE_MAGNETIC_FIELD)
             .mapNotNull { type -> sensors.getSensorList(type).firstOrNull { mode == HAL_BYPASS || SUPPORTED.invoke(it) as Boolean } }
@@ -129,6 +131,10 @@ class EmuCompass(private val device: EmuDevice) {
             }
         }
     }
+
+    /** The sensor service's `Mode :` line, for the log. */
+    private fun modeLine(): String = device.shell.run("dumpsys", "sensorservice").out.lineSequence()
+        .firstOrNull { it.trimStart().startsWith("Mode :") }?.trim() ?: "no Mode line"
 
     /** Starts or ends this process's injection; returns null, or why it could not start. */
     private fun initInjection(enable: Boolean): String? = asShell {
