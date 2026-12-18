@@ -2,19 +2,22 @@ package sunshine.emulator.device
 
 import android.hardware.Sensor
 import android.hardware.SensorManager
+import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import sunshine.harness.run.StepFailed
 
 /**
  * The device's compass on the emulator (step 203; change `emulator-compass`): the platform's own
- * sensor service, in its data injection mode.
+ * sensor service, in an injection mode.
  *
  * The emulator's sensors report all the time, so a device at rest would report a heading before
  * step 203, which STEPS.md says it does not. At the scenario's start the sensor service is put in
- * data injection mode for the app's package (`dumpsys sensorservice data_injection`, as the shell;
- * probe of 2026-12-18): the hardware's events stop, and listeners get only what is injected. Step
- * 203 then injects, through the platform (`SensorManager.injectSensorData`, a system API, with the
+ * an injection mode for the app's package, as the shell: the HAL bypass
+ * (`dumpsys sensorservice hal_bypass_replay_data_injection`, API 34 and later), else data injection
+ * (`data_injection`; probe of 2026-12-18). The hardware's events stop, and listeners get only what
+ * is injected. Step 203 then injects, through the platform (`SensorManager.injectSensorData`, a
+ * system API, with the
  * shell's permission to inject), the events of a device lying flat with its top towards the
  * heading, as the JVM's model gives them: the heading sensor where the device has one, the
  * orientation sensor, the accelerometer and the magnetometer, every [PERIOD_MS] until the
@@ -30,15 +33,38 @@ class EmuCompass(private val device: EmuDevice) {
     private var injector: Thread? = null
     private var injecting = false
 
+    /** The sensor service's mode for this scenario: [HAL_BYPASS] where the platform has it, else [DATA_INJECTION]. */
+    private var mode = DATA_INJECTION
+
     /** The scenario begins: the hardware's sensor events stop. */
     fun start() {
         headingDeg = null
-        try {
-            val out = device.shell.run("dumpsys", "sensorservice", "data_injection", device.process.app.packageName).out
-            injecting = out.contains("DATA_INJECTION")
-            if (!injecting) Log.w(TAG, "the sensor service did not take the data injection mode")
-        } catch (e: Throwable) {
-            Log.w(TAG, "the sensor service's data injection mode could not be set: $e")
+        injecting = false
+        val pkg = device.process.app.packageName
+        // The HAL bypass (API 34, debug builds) keeps the HAL in its normal mode, so listeners can
+        // activate their sensors; the HAL's own events are not read, only injected ones. In the
+        // older data injection mode the emulator's HAL refuses to activate a sensor (CI try 1 of
+        // change `emulator-compass`: "Error activating sensor 3 (Invalid argument)").
+        val tries = if (Build.VERSION.SDK_INT >= 34) {
+            listOf(HAL_BYPASS to "hal_bypass_replay_data_injection", DATA_INJECTION to "data_injection")
+        } else {
+            listOf(DATA_INJECTION to "data_injection")
+        }
+        for ((m, arg) in tries) {
+            try {
+                val out = device.shell.run("dumpsys", "sensorservice", arg, pkg).out
+                val word = if (m == HAL_BYPASS) "HAL_BYPASS_REPLAY_DATA_INJECTION" else "Mode : DATA_INJECTION"
+                if (out.contains(word)) {
+                    mode = m
+                    injecting = true
+                    Log.i(TAG, "the sensor service is in mode $arg")
+                    return
+                }
+                Log.w(TAG, "the sensor service did not take the mode $arg")
+                device.shell.run("dumpsys", "sensorservice", "enable")
+            } catch (e: Throwable) {
+                Log.w(TAG, "the sensor service's mode $arg could not be set: $e")
+            }
         }
     }
 
@@ -65,7 +91,7 @@ class EmuCompass(private val device: EmuDevice) {
         val error = initInjection(true)
         if (error != null) throw StepFailed("the emulator's sensor service takes no injected events: $error")
         val targets = listOf(Sensor.TYPE_HEADING, Sensor.TYPE_ORIENTATION, Sensor.TYPE_ACCELEROMETER, Sensor.TYPE_MAGNETIC_FIELD)
-            .mapNotNull { type -> sensors.getSensorList(type).firstOrNull { SUPPORTED.invoke(it) as Boolean } }
+            .mapNotNull { type -> sensors.getSensorList(type).firstOrNull { mode == HAL_BYPASS || SUPPORTED.invoke(it) as Boolean } }
         if (targets.none { it.type == Sensor.TYPE_HEADING || it.type == Sensor.TYPE_ORIENTATION }) {
             throw StepFailed("the emulator has no heading or orientation sensor that takes injected events")
         }
@@ -106,8 +132,14 @@ class EmuCompass(private val device: EmuDevice) {
 
     /** Starts or ends this process's injection; returns null, or why it could not start. */
     private fun initInjection(enable: Boolean): String? = asShell {
-        val ok = INIT.invoke(sensors, enable) as Boolean
-        if (ok || !enable) null else "SensorManager.initDataInjection(true) returned false"
+        val ok = if (Build.VERSION.SDK_INT >=
+            34
+        ) {
+            INIT_MODE.invoke(sensors, enable, mode) as Boolean
+        } else {
+            INIT.invoke(sensors, enable) as Boolean
+        }
+        if (ok || !enable) null else "SensorManager.initDataInjection(true, $mode) returned false"
     }
 
     private fun <T> asShell(block: () -> T): T {
@@ -132,7 +164,15 @@ class EmuCompass(private val device: EmuDevice) {
         private const val HEADING_ACCURACY_DEG = 10f
 
         private val SUPPORTED = Sensor::class.java.getMethod("isDataInjectionSupported")
+
+        /** SensorManager.DATA_INJECTION and HAL_BYPASS_REPLAY_DATA_INJECTION (system API). */
+        private const val DATA_INJECTION = 1
+        private const val HAL_BYPASS = 4
+
         private val INIT = SensorManager::class.java.getMethod("initDataInjection", Boolean::class.javaPrimitiveType)
+        private val INIT_MODE by lazy {
+            SensorManager::class.java.getMethod("initDataInjection", Boolean::class.javaPrimitiveType, Int::class.javaPrimitiveType)
+        }
         private val INJECT = SensorManager::class.java.getMethod(
             "injectSensorData",
             Sensor::class.java,
