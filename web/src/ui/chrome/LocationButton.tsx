@@ -9,6 +9,11 @@ import type { JSX } from 'preact';
 import { testStates, useApp } from '../look/context.ts';
 import { Icon } from '../look/Icon.tsx';
 
+/** The touch target of the buttons in the row above the docked panel: 48 pt (LOOK-5), growing with the text
+ *  only as far as their icons need, so that at a large text size the row leaves the panel room for its
+ *  headline (INFO-8, VIEW-11). The location button and the attribution button share it. */
+export const ROW_BUTTON_TARGET = 'max(48px, 2rem)';
+
 export function LocationButton(): JSX.Element {
   const { location, platform } = useApp();
   const state = location.button.value;
@@ -25,9 +30,7 @@ export function LocationButton(): JSX.Element {
       aria-label="My location"
       title="My location"
       onClick={() => location.tap()}
-      // A touch target of 48 pt (LOOK-5) that grows with the text only as far as its icon needs: at a large
-      // text size the row above the docked panel leaves the panel room for its headline (INFO-8, VIEW-11).
-      style={{ '--target': 'max(48px, 2rem)' }}
+      style={{ '--target': ROW_BUTTON_TARGET }}
       {...testStates({ symbol, icon })}
     >
       <Icon name={symbol} />

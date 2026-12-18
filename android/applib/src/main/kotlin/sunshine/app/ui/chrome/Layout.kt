@@ -30,11 +30,12 @@ import sunshine.app.ui.panel.Panel
  * The floating elements of the map screen (VIEW-10, VIEW-11), each in its slot, laid out by
  * [ChromePolicy] inside the safe area (the system bars, the cutout and the keyboard, as
  * [insets] give them; the app draws edge to edge, design D8): the search pill with the Settings
- * button, the overlay toggle and below it, while `Sun & shade` is selected, its status card; the
- * offline notice (STATE-2); the top card, which is the first-run hint (VIEW-12) or else the
- * attribution card while it is expanded (VIEW-13); the debug box while a debug switch is on
- * (CFG-4); the information panel; the location button and the attribution button above it, with
- * the short notices of the location button beside them (VIEW-10).
+ * button, the overlay toggle and below it, while `Sun & shade` is selected and the overlay has a
+ * notice, its status card; the offline notice (STATE-2); the top card, which is the attribution
+ * card that its button opened, else the first-run hint (VIEW-12), else the attribution card while
+ * it is expanded (VIEW-13); the debug box while a debug switch is on (CFG-4); the information
+ * panel; the location button and the attribution button, always shown, above it, with the short
+ * notices of the location button beside them (VIEW-10).
  *
  * What the slots ask of the packages that draw their contents:
  * - The panel (package 23) is given its width and a height. In the compact layout it is docked to
@@ -56,17 +57,23 @@ import sunshine.app.ui.panel.Panel
 fun MapChrome(graph: AppGraph, modifier: Modifier = Modifier, insets: WindowInsets = WindowInsets.safeDrawing) {
     val settings = graph.settings.values.value
     val overlayOn = graph.overlay.enabled.value
+    val statusShown = overlayOn && graph.overlay.notice.value != null
     val attribution = rememberAttributionCard(graph)
     val top = topCardOf(settings.hintDismissed, overlayOn, attribution.expanded, attribution.raised)
     val boxes = LocalChromeBoxes.current
-    val policy = remember(insets, top, attribution.raised, boxes) { ChromePolicy(insets, top != TopCard.NONE, attribution.raised, boxes) }
+    val policy = remember(insets, top, attribution.raised, boxes) {
+        ChromePolicy(insets, top != TopCard.NONE, attribution.raised, boxes) { shown ->
+            attribution.shown =
+                shown && top == TopCard.ATTRIBUTION
+        }
+    }
     Layout(
         contents =
             listOf(
                 { Slot { SearchPill(graph) } },
                 { Slot { SettingsButton(graph) } },
                 { Slot { OverlayToggle(graph) } },
-                { if (overlayOn) Slot { StatusCard(graph) } },
+                { if (statusShown) Slot { StatusCard(graph) } },
                 { if (!graph.connectivity.online.value) Slot { OfflineNotice(graph) } },
                 {
                     when (top) {
@@ -79,9 +86,7 @@ fun MapChrome(graph: AppGraph, modifier: Modifier = Modifier, insets: WindowInse
                 { Slot { Panel(graph) } },
                 { Slot { LocationButton(graph) } },
                 {
-                    Slot {
-                        AttributionButton(graph, onOpen = { attribution.open(graph.platform.clock.nowMs(), graph.camera.gestures.value) })
-                    }
+                    Slot { AttributionButton(graph, onToggle = { attribution.toggle() }) }
                 },
                 // The short notices of the location button (POS-2, POS-3).
                 { if (graph.location.notice.value != null) Slot { LocationNotice(graph) } }
@@ -239,8 +244,9 @@ internal data class Allotment(val status: Int?, val top: Int?, val debug: Int?)
  * [status], [top] and [debug] (null where not shown); each shown one costs its height and [gap].
  * When room runs short they give way in VIEW-11's order: the debug lines (down to [debugMin]),
  * then the top card scrolls, the status card scrolls (each down to [cardMin]), the top card
- * hides, the status card hides; last the debug box hides. When the top card was opened by its
- * button ([raised]) it and the status card change places in that order.
+ * hides, the status card hides; last the debug box hides. A top card that its button opened
+ * ([raised], VIEW-13) does not hide: the status card hides, then the debug box, and the top card
+ * scrolls in what is left.
  */
 internal fun allocate(
     room: Int,
@@ -254,42 +260,47 @@ internal fun allocate(
 ): Allotment {
     fun cost(h: Int?): Int = if (h == null) 0 else h + gap
 
-    // The card that gives way first, and the other.
-    val firstNatural = if (raised) status else top
-    val secondNatural = if (raised) top else status
-    var first = firstNatural
-    var second = secondNatural
+    var t = top
+    var s = status
     var d = debug
 
-    fun result(): Allotment = if (raised) Allotment(first, second, d) else Allotment(second, first, d)
-    fun fits(): Boolean = cost(first) + cost(second) + cost(d) <= room
+    fun result(): Allotment = Allotment(s, t, d)
+    fun fits(): Boolean = cost(t) + cost(s) + cost(d) <= room
 
     if (fits()) return result()
     // 1. The debug lines give way, down to the box's least height.
     if (debug != null) {
         val floor = min(debug, debugMin)
-        d = max(floor, room - cost(first) - cost(second) - gap)
+        d = max(floor, room - cost(t) - cost(s) - gap)
         if (fits()) return result()
     }
-    // 2. and 3. The cards scroll, the first and then the second, each down to its least height.
-    if (firstNatural != null) {
-        val floor = min(firstNatural, cardMin)
-        first = max(floor, room - cost(second) - cost(d) - gap)
+    // 2. and 3. The top card scrolls, then the status card, each down to its least height.
+    if (top != null) {
+        t = max(min(top, cardMin), room - cost(s) - cost(d) - gap)
         if (fits()) return result()
     }
-    if (secondNatural != null) {
-        val floor = min(secondNatural, cardMin)
-        second = max(floor, room - cost(first) - cost(d) - gap)
+    if (status != null) {
+        s = max(min(status, cardMin), room - cost(t) - cost(d) - gap)
         if (fits()) return result()
     }
-    // 4. The first card hides; the second takes the room up to its natural height.
-    first = null
-    if (secondNatural != null) {
-        second = max(min(secondNatural, cardMin), min(secondNatural, room - cost(d) - gap))
+    if (raised && top != null) {
+        // A card that its button opened never hides (VIEW-13): the status card hides, then the
+        // debug box, and the card scrolls in the room that is left, however little.
+        s = null
+        t = max(min(top, cardMin), min(top, room - cost(d) - gap))
+        if (fits()) return result()
+        d = null
+        t = max(0, min(top, room - gap))
+        return result()
+    }
+    // 4. The top card hides; the status card takes the room up to its natural height.
+    t = null
+    if (status != null) {
+        s = max(min(status, cardMin), min(status, room - cost(d) - gap))
         if (fits()) return result()
     }
-    // 5. The second card hides.
-    second = null
+    // 5. The status card hides.
+    s = null
     if (fits()) return result()
     // Last, the debug box.
     d = null
@@ -305,7 +316,8 @@ internal class ChromePolicy(
     private val insets: WindowInsets,
     private val topShown: Boolean,
     private val raised: Boolean,
-    private val boxes: ChromeBoxes? = null
+    private val boxes: ChromeBoxes? = null,
+    private val onTopShown: (Boolean) -> Unit = {}
 ) : MultiContentMeasurePolicy {
     override fun MeasureScope.measure(measurables: List<List<Measurable>>, constraints: Constraints): MeasureResult {
         val width = constraints.maxWidth
@@ -371,13 +383,12 @@ internal class ChromePolicy(
             y += p.height + gap
         }
 
+        onTopShown(topP != null)
+
         // The panel with the buttons and the notices above it.
         val area = frame.panelArea
-        val lineOpen = topShown && allotment.top != null
         val location = slot(Slot.LOCATION)?.measure(Constraints())
-        val attributionButton = slot(Slot.ATTRIBUTION_BUTTON)?.let {
-            if (lineOpen) it.measure(Constraints.fixed(0, 0)).let { null } else it.measure(Constraints())
-        }
+        val attributionButton = slot(Slot.ATTRIBUTION_BUTTON)?.measure(Constraints())
         val buttonsWidth =
             listOfNotNull(location, attributionButton).sumOf { it.width + gap } -
                 if (location != null || attributionButton != null) gap else 0

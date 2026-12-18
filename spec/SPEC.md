@@ -1,6 +1,6 @@
 # Sunshine — Product Specification
 
-Draft 0.12. A distilled rewrite of draft 0.11: what Sunshine does, the limits it works within, and how AI agents build it.
+Draft 0.13. A distilled rewrite of draft 0.11, revised after the first alpha test: what Sunshine does, the limits it works within, and how AI agents build it.
 
 ## 0 About this spec
 
@@ -164,20 +164,20 @@ The hemisphere letter follows the rounded value; a value that rounds to 0 gets N
 **VIEW-10 Floating elements.** Controls float over the map, inside the safe area:
 
 - the search pill, which shows the crosshair's coordinates in the `Coordinates` format, updated every frame and never cut off, with the Settings button beside it.
-- the overlay toggle `Off | Sun & shade`, and below it, while `Sun & shade` is selected, a status card with the overlay's notice and legend.
+- the overlay toggle `Off | Sun & shade`, and below it, while `Sun & shade` is selected and the overlay has a notice, a status card with that notice.
 - the offline notice (STATE-2); web: the slowed notice.
 - a top card: the first-run hint (VIEW-12), or else the attribution card (VIEW-13).
 - the debug box, while a debug switch is on (CFG-4).
 - the information panel (3.4).
-- the location button (3.6) and the attribution button.
+- the location button (3.6) and the attribution button, always.
 
 There are no zoom buttons, compass, scale bar or provider logo. Short notices, such as those of the location button, appear above the panel and never block the map.
 
-**VIEW-11 Layout.** On narrow portrait windows the controls stand in a column at the top, and the information panel is docked to the bottom edge. On other windows they stand in two columns, one on each side of the crosshair. The crosshair and a margin around it are kept clear. When room runs short, elements give way in this order: the debug lines, then the top card scrolls, the status card scrolls, the top card hides, the status card hides. The search pill, the overlay toggle and the offline notice never give way; only in a very low window may they come close to the crosshair. Text wraps and is never cut off. A hidden card keeps its state.
+**VIEW-11 Layout.** On narrow portrait windows the controls stand in a column at the top, and the information panel is docked to the bottom edge. On other windows they stand in two columns, one on each side of the crosshair. The crosshair and a margin around it are kept clear. When room runs short, elements give way in this order: the debug lines, then the top card scrolls, the status card scrolls, the top card hides (not an attribution card that the button opened, VIEW-13), the status card hides. The search pill, the overlay toggle and the offline notice never give way; only in a very low window may they come close to the crosshair. Text wraps and is never cut off. A hidden card keeps its state.
 
 **VIEW-12 First-run hint.** From the first launch until the user taps `Got it`, the top card shows `Drag the map or tap a point to place the crosshair. Drag the timeline to change the time.`, the attribution lines and `Got it`. It is not modal. It hides while `Sun & shade` is selected and returns with `Off`. `Got it` dismisses it for good.
 
-**VIEW-13 Attribution.** The attribution card shows the two lines of SRC-2 with their links. It is expanded at every launch and collapses at the first gesture or tap on the map, or after 5 s, whichever comes first, and taps on the card or its links do not collapse it. While it is collapsed, or hidden for lack of room, an attribution button opens it again, and the 5 s count from that tap. After `Got it` (VIEW-12) it is collapsed.
+**VIEW-13 Attribution.** The attribution card shows the two lines of SRC-2 with their links, and the legend: a row `Shade` with a swatch of Shade (LOOK-1), and a row `Unknown` with the hatching (LOOK-3). It is expanded at every launch and collapses at the first gesture or tap on the map, or after 5 s, whichever comes first; taps on the card or its links do not collapse it. The attribution button, an information symbol named `Map information`, is always shown. A tap opens the card where it is not shown and closes it where it is shown, and the card then stays as it is until the next tap; no gesture and no time collapses it. While the first-run hint shows, the open card stands in its place. A card that the button opened does not hide for lack of room; it scrolls (VIEW-11). After `Got it` (VIEW-12) the card is collapsed.
 
 ### 3.3 The selected location
 
@@ -209,7 +209,7 @@ There are no zoom buttons, compass, scale bar or provider logo. Short notices, s
 
 **INFO-9 Details.** The details show, as label and value: `Altitude`, `Day length` (`<h> h <m> min`), `Azimuth` (whole degrees, 360 shown as 0, and the 8-point compass direction: `127° SE`), `Elevation` (apparent, one decimal: `23.4°`), `Sunrise`, `Sunset`, `Civil dawn` and `Civil dusk` (`HH:mm`, with the UTC offset where it differs from the selected time's, or `none this day`), then `Sun above the horizon all day` or `Sun below the horizon all day` where neither sunrise nor sunset occurs, then `Time zone` with the zone's IANA id. All of them are astronomical (SKY-3), for the crosshair and the selected day and time. The details toggle is collapsed at the first launch and remembers its state.
 
-**INFO-10 Sun line.** A line from the crosshair points towards the sun's azimuth, north up, about a third of the map's shorter side long, stopping before any control. It is solid in sun, dashed in shade, and dotted when unknown or not computed yet.
+**INFO-10 Sun line.** A line from the crosshair points towards the sun's azimuth, north up, about two ninths of the map's shorter side long, stopping before any control. It is solid in sun, dashed in shade, and dotted when unknown or not computed yet.
 
 It ends in a sun symbol, a disc with an Ink edge, so that the line explains itself. The disc is filled Sun where the badge (INFO-7) reads `Sun`, empty for `Shade`, filled Night for `Night`, hatched (LOOK-3) for `Unknown` and Fog for `…`.
 
@@ -225,7 +225,7 @@ It ends in a sun symbol, a disc with an Ink edge, so that the line explains itse
 
 **OVL-4 Accuracy.** At zoom 12 and more, at least 99.5 % of the cells agree with the sunshine state at their point (LIGHT-1, with the overlay's sun); from zoom 11 up to 12, at least 99 %. At the crosshair, the information panel is authoritative; the overlay may differ from it within one cell of a shadow edge.
 
-**OVL-5 Appearance.** The overlay is fixed to the terrain and drawn between the map tiles and the position dot. Shade is tinted Shade, sun is left clear, and unknown is hatched (LOOK-3), at the `Overlay opacity` (default 60 %). Cell edges are crisp. Changing the opacity computes nothing again. The status card shows the overlay's notice, if any, and a legend of `Shade` and `Unknown`.
+**OVL-5 Appearance.** The overlay is fixed to the terrain and drawn between the map tiles and the position dot. Shade is tinted Shade, sun is left clear, and unknown is hatched (LOOK-3), at the `Overlay opacity` (default 60 %). Cell edges are crisp. Changing the opacity computes nothing again. The status card shows the overlay's notice; without a notice there is no status card. The legend of `Shade` and `Unknown` is in the attribution card (VIEW-13).
 
 **OVL-6 When it is computed.** The overlay of the selected time is computed when the camera comes to rest (a window resize included), when the time, date or resolution changes, and when the network returns while a shown cell is unknown. A newer cause cancels the running computation. Until its replacement is ready, the previous overlay stays, moving and scaling with the map; parts that no overlay covers stay clear. `Computing sun and shade …` shows while part of the view lacks the overlay of the selected time at the current resolution. While the tape is dragged, intermediate steps may be skipped, but the final one is always shown.
 
@@ -258,11 +258,11 @@ It ends in a sun symbol, a disc with an Ink edge, so that the line explains itse
 
 ### 3.7 Place search
 
-**FIND-1 Search page.** The search pill opens `Search`, online or offline. The field is empty and focused, with the keyboard shown, and reads `Search places or coordinates`; a clear button appears while it holds text. Distances, bias and order use the map centre at the time the page opened. While the list has entries, it ends with the search attribution (SRC-2), linked.
+**FIND-1 Search page.** The search pill opens `Search`, online or offline. The field is empty and focused, with the keyboard shown, and reads `Search places or coordinates`; a clear button appears while it holds text. Distances, bias and order use the map centre at the time the page opened. While the list has entries for a typed text, it ends with the search attribution (SRC-2), linked.
 
 **FIND-2 Typing.** On every change of text, and when the device goes online or offline:
 
-- an empty text shows nothing, online or offline;
+- an empty text shows the recent entries (FIND-8), online or offline;
 - coordinates (FIND-6) show one entry for them, without a request;
 - any other text shows the matching saved places at once, and then, online and with 3 or more characters, after a pause of 250 ms to 1 s (GEN-3), a saved answer that may be reused (FIND-5) or a new request to Photon (NETW-7).
 
@@ -277,6 +277,8 @@ Each change cancels the previous one's work and request, so at most one request 
 **FIND-6 Coordinates.** The search recognises, offline and online, decimal degrees (with signs or N/S/E/W), degrees-minutes-seconds (with hemisphere letters) and Swiss LV95 (two 7-digit numbers, either order, with or without `'`). Minutes may be marked with `′`, `'` or `’`, seconds with `″`, `"` or `”`; `’` also counts as the `'` of LV95. A latitude beyond the map's limit, a longitude beyond ±180°, minutes or seconds of 60 or more, or LV95 outside its area of use (EARTH-5) are searched as names. Decimal degrees without letters are latitude first. The entry's title repeats the typed values in their own format; its second line reads `coordinates`.
 
 **FIND-7 Choosing a result.** Choosing an entry closes the page and centres the map on it, at once. An entry whose extent does not fit at zoom 13 gets the largest zoom at which it fits, at least 5; any other entry gets the current zoom, kept within 13 to 17. The time and the overlay stay as they were. The choice cancels a pending move to the user's position (VIEW-9).
+
+**FIND-8 Recent entries.** When the search page closes, it records one recent entry: the chosen entry, or, when the page is left without a choice, the text in the field, trimmed and with its whitespace collapsed, if it is not empty. Coordinates (FIND-6) are never recorded, whether chosen or typed. An entry that is already recorded, the same map object or the same text ignoring case, moves to the top instead, as it was first recorded. Only the 5 most recent entries are kept. While the field is empty, the list shows the heading `Recent` and the 5 most recent entries, the most recent first, without the search attribution; with none, the list is empty. A place shows as in FIND-4, with its distance from the map centre; a text shows itself as the title and `search` as its second line, without a distance. Choosing a place acts as FIND-7; choosing a text puts it into the field, as if typed. Recent entries are kept across restarts as saved places are (KEEP-1, PRIVACY-3), and `Clear saved places` removes them.
 
 ### 3.8 Offline regions (apps)
 
@@ -314,7 +316,7 @@ Each change cancels the previous one's work and request, so at most one request 
 | `Debug` | `Timings`, `Tiles`, `Day state`, `Agreement check` | off, on | off |
 | `About` | version, licence, attributions, credits | – | – |
 
-**CFG-2 Effects.** `Coordinates` sets the format of every position shown. `Keep screen on` keeps the screen on while the map screen is in front (web: a screen wake lock; the entry is hidden where the browser has none). `Clear saved places` removes every saved place and answer without asking, then reads `Saved places cleared`, or `Saved places could not be cleared. Try again.`
+**CFG-2 Effects.** `Coordinates` sets the format of every position shown. `Keep screen on` keeps the screen on while the map screen is in front (web: a screen wake lock; the entry is hidden where the browser has none). `Clear saved places` removes every saved place, answer and recent entry without asking, then reads `Saved places cleared`, or `Saved places could not be cleared. Try again.`
 
 **CFG-3 About.** About shows `Sunshine <version>`, `Licence: Apache-2.0` (linked to the licence text), the three attributions of SRC-2, each linked to its first address, `Icons: Material Symbols (Apache License 2.0)` and `Font: Atkinson Hyperlegible Next and Mono (SIL Open Font License 1.1)`, and an entry `Open-source licences` with the notices of the bundled libraries.
 
@@ -360,7 +362,7 @@ The debug box never scrolls and never covers the crosshair.
 
 **LOOK-4 Motion.** Motion happens only in answer to the user: expanding the details, tap to centre, zooming by double tap (web: also the wheel), page transitions, and the waiting pulse of the location button. Each ends within 300 ms, except the pulse. With reduced motion on, all of them happen at once and the pulse becomes a steady, dimmed icon. Drags follow the finger.
 
-**LOOK-5 Accessibility.** Touch targets are at least 48 × 48 pt; links inside text at least 24 × 24 pt. Text contrast is at least 7:1, except the destructive red, placeholders and disabled labels, and white on Shade, which are at least 5:1. A control without visible text has a fixed accessible name, such as `Settings`, `My location`, `Map attribution`, `Search places`, `Show details`, `Back`, `Clear` or `Delete region`. Status messages are announced without moving the focus. The map offers `Zoom in` and `Zoom out` actions. Text follows the system text size up to each platform's limit (section 6); layouts grow, wrap or scroll and never cut text.
+**LOOK-5 Accessibility.** Touch targets are at least 48 × 48 pt; links inside text at least 24 × 24 pt. Text contrast is at least 7:1, except the destructive red, placeholders and disabled labels, and white on Shade, which are at least 5:1. A control without visible text has a fixed accessible name, such as `Settings`, `My location`, `Map information`, `Search places`, `Show details`, `Back`, `Clear` or `Delete region`. Status messages are announced without moving the focus. The map offers `Zoom in` and `Zoom out` actions. Text follows the system text size up to each platform's limit (section 6); layouts grow, wrap or scroll and never cut text.
 
 **LOOK-6 Test ids.** Every element that the shared tests touch or read carries a stable test id, the same on every platform: unique on its screen, independent of language, state and content. `openspec/STEPS.md` lists the ids, and the states that tests read but users do not see, such as a tape step's state or the sun line's style.
 
@@ -460,7 +462,7 @@ What these servers allow, as far as they publish it:
 - All three allow requests from any web origin (CORS), which the website depends on. OpenTopoMap's cross-origin preflight allows only standard headers.
 - Mapterhorn answers 404 where no data is published; at zoom 12 and coarser that is the open sea, which counts as 0 m (TERR-2).
 
-**SRC-2 Attribution.** The map screen's attribution card shows exactly:
+**SRC-2 Attribution.** The map screen's attribution card shows exactly these lines, followed by its legend (VIEW-13):
 
 - `Map data: © OpenStreetMap contributors, SRTM | Map style: © OpenTopoMap (CC-BY-SA)`, where `OpenStreetMap` links to <https://www.openstreetmap.org/copyright>, `OpenTopoMap` to <https://opentopomap.org> and `CC-BY-SA` to <https://creativecommons.org/licenses/by-sa/3.0/>;
 - `Elevation: © Mapterhorn and its sources`, where `Mapterhorn` links to <https://mapterhorn.com/attribution/>.

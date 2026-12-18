@@ -65,6 +65,9 @@ const val SUN_SYMBOL_PT = 16f
 
 const val SUN_LINE_CLEARANCE_PT = 4f
 
+/** The sun line's length as a part of the map's shorter side, where nothing is in the way: two ninths (INFO-10). */
+const val SUN_LINE_FRACTION = 2.0 / 9.0
+
 /** The line's Ink width and its Paper halo's whole width, in pt: the halo is at most 3 pt from the line's axis. */
 private const val LINE_PT = 2f
 
@@ -88,8 +91,8 @@ fun symbolFillOf(state: StepState): String = when (state) {
 
 /**
  * The sun line's length in px from the crosshair, the centre of a map of [widthPx] × [heightPx],
- * to the centre of the sun symbol, towards [azimuthDeg] with north up (INFO-10): a third of the
- * shorter side, shortened so that the symbol and [clearancePx] around it stay off every box of
+ * to the centre of the sun symbol, towards [azimuthDeg] with north up (INFO-10): two ninths of
+ * the shorter side, shortened so that the symbol and [clearancePx] around it stay off every box of
  * [obstacles] and inside the map. A box that already holds the crosshair within that clearance
  * cannot be avoided and is left out. Never negative.
  */
@@ -107,7 +110,7 @@ fun sunLineLengthPx(
     val cx = widthPx / 2.0
     val cy = heightPx / 2.0
     val reach = symbolRadiusPx + clearancePx
-    var length = min(widthPx, heightPx) / 3.0
+    var length = min(widthPx, heightPx) * SUN_LINE_FRACTION
     // The map's edges.
     if (abs(dx) > EPSILON) length = min(length, ((if (dx > 0) widthPx - cx else cx) - reach) / abs(dx))
     if (abs(dy) > EPSILON) length = min(length, ((if (dy > 0) heightPx - cy else cy) - reach) / abs(dy))
@@ -143,7 +146,7 @@ private const val EPSILON = 1e-9
 
 /**
  * The sun line from the crosshair towards the sun's azimuth, north up, with the sun symbol at its
- * end (INFO-10, INFO-11): about a third of the map's shorter side long, stopping before the
+ * end (INFO-10, INFO-11): about two ninths of the map's shorter side long, stopping before the
  * floating elements ([LocalChromeBoxes]); solid in sun, dashed in shade and at night, dotted when
  * unknown or not computed yet (`Point.state`, the badge's state). It follows the crosshair and the
  * selected time at once (`Point.sun`). Ink on a Paper halo, so that it reads on any map.

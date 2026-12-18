@@ -39,8 +39,8 @@ export interface LayoutInput {
   readonly wanted: (testId: string, offeredWidth: number) => { readonly w: number; readonly h: number } | null;
   /** The crosshair's box on the screen; without it, the window's centre (VIEW-7). Package 25 adds it. */
   readonly crosshair?: Box;
-  /** Elements that do not hide for lack of room, such as the attribution card that its button has just
-   *  opened (VIEW-13): they scroll at their smallest instead, and the status card hides first. */
+  /** Elements that do not hide for lack of room, such as the attribution card that its button opened
+   *  (VIEW-13): they scroll at their smallest instead, and the status card hides first. */
   readonly kept?: readonly string[];
 }
 

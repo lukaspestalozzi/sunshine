@@ -38,6 +38,10 @@ export function IconButton(props: {
   name: string;
   onClick(): void;
   states?: Record<string, string>;
+  /** For a button that opens and closes something: whether it is open (`aria-expanded`). */
+  expanded?: boolean;
+  /** The touch target's size, where it is not the look's (at least 48 pt, LOOK-5). */
+  target?: string;
 }): JSX.Element {
   return (
     <button
@@ -46,7 +50,9 @@ export function IconButton(props: {
       data-testid={props.testId}
       aria-label={props.name}
       title={props.name}
+      aria-expanded={props.expanded === undefined ? undefined : props.expanded ? 'true' : 'false'}
       onClick={() => props.onClick()}
+      style={props.target === undefined ? undefined : { '--target': props.target }}
       {...testStates(props.states ?? {})}
     >
       <Icon name={props.icon} />

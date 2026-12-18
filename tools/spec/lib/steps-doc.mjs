@@ -44,6 +44,7 @@ const TABLE_COLUMNS = {
   104: { required: ['line'], optional: [] },
   105: { required: ['line'], optional: [] },
   110: { required: [], optional: ['title', 'line', 'distance'], atLeastOne: true },
+  264: { required: [], optional: ['title', 'line', 'distance'], atLeastOne: true },
   123: { required: ['line'], optional: [] },
   184: { required: ['permission'], optional: [] },
   262: { required: ['name', 'value'], optional: [] },

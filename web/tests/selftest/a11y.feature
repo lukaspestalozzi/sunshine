@@ -10,7 +10,7 @@ Then the accessible name of `#settings-button` is `Settings`
 And the accessible name of `#location-button` is `My location`
 And the accessible name of `#search-clear` is `Clear`
 And the accessible name of `#setting-overlay-opacity` is `Overlay opacity`
-And the accessible name of `#attribution-button` is `Map attribution`
+And the accessible name of `#attribution-button` is `Map information`
 And the accessible name of `#details-toggle` is `Show details`
 And the accessible name of `#time-tape` is `Timeline`
 And the accessible name of `#about-licence` is `Apache-2.0`

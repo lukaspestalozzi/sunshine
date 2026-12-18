@@ -6,7 +6,8 @@
 // and when the device goes online or offline while the page is open, the text is handled again
 // (FIND-2), and the work and the request of the change before are cancelled:
 //
-// - an empty text (or white space only) shows nothing: no entry, no notice, no `No places found`;
+// - an empty text (or white space only) shows the recent entries (FIND-8, below): no search entry, no
+//   notice, no `No places found`;
 // - coordinates (FIND-6) show one entry, titled with the text as typed, without a request;
 // - any other text shows the matching saved places at once, the nearest first (FIND-4, FIND-5); then,
 //   online and with 3 or more characters of the text as NETW-7 sends it, after a pause of 300 ms on
@@ -24,8 +25,16 @@
 // the map. The zoom: an extent that does not fit the view at zoom 13, centred on the entry, gets the
 // largest zoom at which it fits, at least 5 (a fractional zoom, without padding: findings, c6); any
 // other entry gets the current zoom, kept within 13 to 17.
+//
+// Recent entries (FIND-8; change web-0-13): when the page closes, the chosen entry is recorded, or, when
+// it is left without a choice, the text in the field, trimmed and with its white space collapsed, if it
+// is not empty; coordinates never (an entry of typed coordinates, or a text that reads as coordinates).
+// While the text is empty, `recent` holds the 5 most recent, the most recent first: a place with its
+// distance from the map centre when the page opened, a text with `search` as its second line and no
+// distance. Choosing a recent place acts as choosing an entry; choosing a recent text puts it into the
+// field, as if typed. The place store keeps them (`data/places.ts`).
 
-import { effect, type ReadonlySignal, signal } from '@preact/signals';
+import { computed, effect, type ReadonlySignal, signal } from '@preact/signals';
 import type { AppContext } from '../app/context.ts';
 import { parseCoordinates } from '../core/coords-parse.ts';
 import { distanceMetres, MAX_LATITUDE, project } from '../core/earth.ts';
@@ -40,6 +49,7 @@ import {
 import type { LatLon } from '../core/types.ts';
 import { createPhotonClient, type SearchResult } from '../data/photon.ts';
 import { answerKey } from '../data/places-format.ts';
+import { type RecentEntry, recordedText } from '../data/recent-format.ts';
 import type { Settings } from '../data/settings-format.ts';
 import type { TimerId } from '../platform/types.ts';
 
@@ -50,16 +60,32 @@ export interface SearchEntry {
   readonly place: Place;
 }
 
+/** A recent entry as the list shows it (FIND-8). */
+export interface RecentView {
+  readonly title: string;
+  readonly line: string;
+  /** Empty for a text. */
+  readonly distance: string;
+  readonly entry: RecentEntry;
+}
+
 export interface SearchController {
   readonly text: ReadonlySignal<string>;
   readonly entries: ReadonlySignal<readonly SearchEntry[]>;
+  /** FIND-8: the recent entries while the text is empty; none otherwise. */
+  readonly recent: ReadonlySignal<readonly RecentView[]>;
   /** FIND-3 */
   readonly notice: ReadonlySignal<string | null>;
   readonly noneFound: ReadonlySignal<boolean>;
   setText(text: string): void;
   /** FIND-7 */
   choose(index: number): void;
+  /** FIND-8: a recent place acts as FIND-7; a recent text goes into the field, as if typed. */
+  chooseRecent(index: number): void;
 }
+
+/** FIND-8: the second line of a recent text. */
+export const RECENT_TEXT_LINE = 'search';
 
 /** D8 decision 4: the search pause (FIND-2: 250 ms to 1 s). */
 export const SEARCH_PAUSE_MS = 300;
@@ -82,6 +108,9 @@ export const REUSE_MS: Readonly<Record<Settings['reuseSearches'], number>> = {
   '365-days': 365 * DAY_MS,
 };
 
+/** The id prefix of the entry of typed coordinates (FIND-6), which is never recorded (FIND-8). */
+const COORDINATES_ID = 'coordinates:';
+
 /** FIND-7: the zooms of a chosen entry. */
 const FIT_ZOOM = 13;
 const MIN_CHOSEN_ZOOM = 5;
@@ -96,6 +125,10 @@ export function createSearchController(ctx: AppContext): SearchController {
   const entries = signal<readonly SearchEntry[]>([]);
   const notice = signal<string | null>(null);
   const noneFound = signal(false);
+  /** The text is empty (white space only included): the list is the recent entries' (FIND-2, FIND-8). */
+  const empty = signal(true);
+  /** Bumps when the page opens: the distances of the recent places are from the new origin. */
+  const opened = signal(0);
 
   /** The map centre when the page opened (FIND-1). */
   let origin: LatLon = ctx.camera.camera.peek().centre;
@@ -104,6 +137,23 @@ export function createSearchController(ctx: AppContext): SearchController {
   let generation = 0;
   let pause: TimerId | null = null;
   let running: { cancel(): void } | null = null;
+  /** An entry was chosen since the page opened: it was recorded, the text is not (FIND-8). */
+  let chosen = false;
+
+  const recent = computed<readonly RecentView[]>(() => {
+    if (!empty.value) return [];
+    void opened.value;
+    return ctx.places.recent.value.map((entry) =>
+      entry.kind === 'text'
+        ? { title: entry.text, line: RECENT_TEXT_LINE, distance: '', entry }
+        : {
+            title: entry.place.title,
+            line: entry.place.line,
+            distance: distanceText(distanceMetres(origin, entry.place.position)),
+            entry,
+          },
+    );
+  });
 
   const show = (list: readonly SearchEntry[], line: string | null, none: boolean): void => {
     entries.value = list;
@@ -145,6 +195,7 @@ export function createSearchController(ctx: AppContext): SearchController {
     const typed = text.peek();
     const query = normaliseQuery(typed);
     const online = ctx.connectivity.online.peek();
+    empty.value = query === '';
     if (query === '') {
       show([], null, false);
       return;
@@ -152,7 +203,7 @@ export function createSearchController(ctx: AppContext): SearchController {
     const position = parseCoordinates(typed);
     if (position !== null) {
       const place: Place = {
-        id: `coordinates:${position.lat},${position.lon}`,
+        id: `${COORDINATES_ID}${position.lat},${position.lon}`,
         title: typed.trim(),
         line: 'coordinates',
         position,
@@ -232,9 +283,19 @@ export function createSearchController(ctx: AppContext): SearchController {
     if (onPage === open) return;
     open = onPage;
     cancel();
-    if (!onPage) return;
+    if (!onPage) {
+      // FIND-8: the page closes without a choice: its text, unless it is empty or coordinates.
+      if (!chosen) {
+        const typed = recordedText(text.peek());
+        if (typed !== '' && parseCoordinates(typed) === null) ctx.places.remember({ kind: 'text', text: typed });
+      }
+      return;
+    }
+    chosen = false;
     origin = ctx.camera.camera.peek().centre;
     text.value = '';
+    empty.value = true;
+    opened.value = opened.peek() + 1;
     show([], null, false);
   });
 
@@ -247,9 +308,21 @@ export function createSearchController(ctx: AppContext): SearchController {
     if (open) handle();
   });
 
+  /** FIND-7 for a place of the list or of the recent entries; FIND-8 records it, unless it is coordinates. */
+  const choosePlace = (place: Place, coordinates: boolean): void => {
+    cancel();
+    chosen = true;
+    if (!coordinates) ctx.places.remember({ kind: 'place', place: plain(place) });
+    const camera = ctx.camera;
+    const zoom = chosenZoom(place, camera.camera.peek().zoom, camera.viewSize.peek());
+    camera.jumpTo({ centre: place.position, zoom });
+    ctx.router.backToMap();
+  };
+
   return {
     text,
     entries,
+    recent,
     notice,
     noneFound,
     setText(value: string): void {
@@ -261,11 +334,18 @@ export function createSearchController(ctx: AppContext): SearchController {
     choose(index: number): void {
       const entry = entries.peek()[index];
       if (entry === undefined) return;
-      cancel();
-      const camera = ctx.camera;
-      const zoom = chosenZoom(entry.place, camera.camera.peek().zoom, camera.viewSize.peek());
-      camera.jumpTo({ centre: entry.place.position, zoom });
-      ctx.router.backToMap();
+      choosePlace(entry.place, entry.place.id.startsWith(COORDINATES_ID));
+    },
+    chooseRecent(index: number): void {
+      const view = recent.peek()[index];
+      if (view === undefined || !open) return;
+      const entry = view.entry;
+      if (entry.kind === 'place') {
+        choosePlace(entry.place, false);
+        return;
+      }
+      text.value = entry.text;
+      handle();
     },
   };
 }

@@ -1,7 +1,8 @@
 # Sunshine for Android
 
 The Android app of Sunshine (ANDROID-1 to ANDROID-3), built by the change `android-app`
-(`openspec/changes/android-app/`, design D1 to D10). Kotlin and Jetpack Compose, one activity,
+(`openspec/changes/android-app/`, design D1 to D10) and brought to spec draft 0.13 by the change
+`android-0-13` (`openspec/changes/android-0-13/`, design E1 to E6). Kotlin and Jetpack Compose, one activity,
 Android 10 (API level 29) and newer. This file says how to install, build, run and test it
 (DX-1), what CI runs and how to run a part of it (DX-2), how to run the manual checks (QA-7), and
 what is where.

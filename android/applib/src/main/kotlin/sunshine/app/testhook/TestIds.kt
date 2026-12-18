@@ -146,6 +146,7 @@ object TestIds {
     const val SEARCH_NONE_FOUND = "search-none-found"
     const val SEARCH_RESULTS = "search-results"
     const val SEARCH_ATTRIBUTION = "search-attribution"
+    const val SEARCH_RECENT_HEADING = "search-recent-heading"
 
     // The repeated elements and the options (10.1): their ids take a position or an option.
 
@@ -160,7 +161,11 @@ object TestIds {
             "search-result-<n>",
             "search-result-<n>-title",
             "search-result-<n>-line",
-            "search-result-<n>-distance"
+            "search-result-<n>-distance",
+            "search-recent-<n>",
+            "search-recent-<n>-title",
+            "search-recent-<n>-line",
+            "search-recent-<n>-distance"
         )
 
     /**
@@ -191,6 +196,15 @@ object TestIds {
     fun searchResultLine(n: Int): String = "${searchResult(n)}-line"
 
     fun searchResultDistance(n: Int): String = "${searchResult(n)}-distance"
+
+    /** `search-recent-<n>`: the n-th recent entry of the search's list, counted from 1, the most recent first (FIND-8). */
+    fun searchRecent(n: Int): String = "search-recent-${position(n)}"
+
+    fun searchRecentTitle(n: Int): String = "${searchRecent(n)}-title"
+
+    fun searchRecentLine(n: Int): String = "${searchRecent(n)}-line"
+
+    fun searchRecentDistance(n: Int): String = "${searchRecent(n)}-distance"
 
     private fun position(n: Int): Int {
         require(n >= 1) { "positions count from 1, found $n" }

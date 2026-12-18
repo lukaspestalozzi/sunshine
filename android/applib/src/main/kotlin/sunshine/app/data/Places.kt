@@ -10,20 +10,22 @@ import sunshine.app.platform.Cancellable
 import sunshine.app.platform.Platform
 import sunshine.core.LatLon
 import sunshine.core.Place
+import sunshine.core.RecentEntry
 import sunshine.core.SEARCH_LIMIT
 import sunshine.core.foldTitle
 import sunshine.core.mergeSameNames
 import sunshine.core.nearestMatches
 import sunshine.core.placesOf
 import sunshine.core.resultsOf
+import sunshine.core.withRecent
 
 /** A saved answer (FIND-5): when it was received, in ms of the app's clock, and its places as the list shows them. */
 class SavedAnswer(val receivedMs: Long, val places: List<Place>)
 
 /**
- * Saved places and saved answers (FIND-5, design D4.6): the database `places.db` in
- * `noBackupFilesDir` (PRIVACY-3, KEEP-1), in the layout of the harness's `StoredFormats` (tables
- * `place`, `answer` and `answer_place`), with every saved place also in memory with its folded
+ * Saved places, saved answers (FIND-5, design D4.6) and the recent entries (FIND-8): the database
+ * `places.db` in `noBackupFilesDir` (PRIVACY-3, KEEP-1), in the layout of the harness's
+ * `StoredFormats` (tables `place`, `answer`, `answer_place` and `recent`), with every saved place also in memory with its folded
  * title, so that the matching of a changed text reads no storage (BUDGET-4: 20 000 places within
  * 50 ms).
  *
@@ -34,6 +36,9 @@ class SavedAnswer(val receivedMs: Long, val places: List<Place>)
  * - **Answers.** Every answer is saved, empty ones included, by its text as NETW-7 sends it and
  *   its bias, with its body (the GeoJSON `FeatureCollection`), so that a reused answer is shown as
  *   a fresh one is ([answer]). A newer answer to the same text and bias replaces the older one.
+ * - **Recent entries** (FIND-8): at most 5, the most recent first, in memory ([recents]) and in
+ *   the table `recent`, which each [record] writes again whole. They are kept as saved places are,
+ *   and [clear] removes them with the places.
  * - **Limits.** At most [MAX_PLACES] places and [MAX_ANSWERS] answers; beyond that, the ones saved
  *   longest ago are removed. Otherwise saved data stays until [clear].
  * - **Storage that fails.** Search works without it: a database that cannot be opened or written
@@ -64,6 +69,13 @@ class Places(private val platform: Platform) : AppService {
 
     /** Counts each [clear] (main thread), so that a save begun before it saves nothing after it. */
     @Volatile private var generation = 0
+
+    /** The recent entries (FIND-8), the most recent first: read with the places, changed by [record] and [clear]. */
+    @Volatile var recents: List<RecentEntry> = emptyList()
+        private set
+
+    /** Counts each [record] (main thread), so that only the latest list is written. */
+    @Volatile private var recorded = 0
 
     private val listeners = LinkedHashMap<Any, () -> Unit>()
 
@@ -143,6 +155,21 @@ class Places(private val platform: Platform) : AppService {
         }
     }
 
+    /**
+     * Records [entry] as the most recent entry (FIND-8): [recents] changes at once, on the main
+     * thread, and the table `recent` is written again on `Tasks.io`. Storage that fails keeps the
+     * entry for this run only.
+     */
+    fun record(entry: RecentEntry) {
+        val list = withRecent(recents, entry)
+        recents = list
+        val at = generation
+        val turn = ++recorded
+        platform.tasks.io("places: record a recent entry", {
+            synchronized(lock) { if (at == generation && turn == recorded) withDatabase { writeRecents(it, list) } }
+        }) {}
+    }
+
     override fun close() {
         listeners.clear()
         synchronized(lock) { closed = true }
@@ -192,6 +219,48 @@ class Places(private val platform: Platform) : AppService {
         saved.clear()
         for (entry in rows) saved[entry.key] = entry
         publish()
+        recents = withDatabase { readRecents(it) } ?: emptyList()
+    }
+
+    private fun readRecents(database: SQLiteDatabase): List<RecentEntry> =
+        database.rawQuery("SELECT kind, value FROM recent ORDER BY position", null).use { c ->
+            val read = ArrayList<RecentEntry>()
+            while (c.moveToNext()) {
+                val value = c.getString(1) ?: continue
+                read += when (c.getString(0)) {
+                    RECENT_TEXT -> RecentEntry.Typed(value)
+                    RECENT_PLACE -> placeOfJson(value)?.let { RecentEntry.Chosen(it) } ?: continue
+                    else -> continue
+                }
+            }
+            read
+        }
+
+    private fun writeRecents(database: SQLiteDatabase, list: List<RecentEntry>) {
+        database.beginTransaction()
+        try {
+            database.execSQL("DELETE FROM recent")
+            list.forEachIndexed { i, entry ->
+                val row = ContentValues().apply {
+                    put("position", i)
+                    when (entry) {
+                        is RecentEntry.Typed -> {
+                            put("kind", RECENT_TEXT)
+                            put("value", entry.text)
+                        }
+
+                        is RecentEntry.Chosen -> {
+                            put("kind", RECENT_PLACE)
+                            put("value", jsonOfPlace(entry.place))
+                        }
+                    }
+                }
+                database.insertOrThrow("recent", null, row)
+            }
+            database.setTransactionSuccessful()
+        } finally {
+            database.endTransaction()
+        }
     }
 
     private fun readAnswer(text: String, bias: LatLon): SavedAnswer? {
@@ -306,6 +375,7 @@ class Places(private val platform: Platform) : AppService {
         if (ok) {
             saved.clear()
             publish()
+            recents = emptyList()
         } else {
             // What stays is still saved: read it again, as it is now.
             loadAll()
@@ -344,6 +414,36 @@ class Places(private val platform: Platform) : AppService {
         return Entry(key, foldTitle(place.title), place)
     }
 
+    /** A recent place (FIND-8) as the JSON object of the table `recent`: the parts that the list shows and FIND-7 uses. */
+    private fun jsonOfPlace(p: Place): String = JSONObject().apply {
+        put("key", p.key)
+        put("title", p.title)
+        put("kind", p.kind)
+        p.place?.let { put("place", it) }
+        p.region?.let { put("region", it) }
+        p.countryCode?.let { put("countrycode", it) }
+        put("lat", p.position.lat)
+        put("lon", p.position.lon)
+        p.extent?.let { e -> put("extent", JSONArray().apply { e.forEach { put(it) } }) }
+    }.toString()
+
+    /** What [jsonOfPlace] wrote, or null where it cannot be read. */
+    private fun placeOfJson(text: String): Place? = try {
+        val o = JSONObject(text)
+        Place(
+            key = o.getString("key"),
+            title = o.getString("title"),
+            kind = o.getString("kind"),
+            place = o.optString("place").takeIf { o.has("place") },
+            region = o.optString("region").takeIf { o.has("region") },
+            countryCode = o.optString("countrycode").takeIf { o.has("countrycode") },
+            position = LatLon(o.getDouble("lat"), o.getDouble("lon")),
+            extent = o.optJSONArray("extent")?.let { a -> DoubleArray(a.length()) { a.getDouble(it) } }
+        )
+    } catch (_: JSONException) {
+        null
+    }
+
     /** The features of a saved answer's body, or null where it is no `FeatureCollection`. */
     private fun featuresOf(body: String?): List<Map<String, Any?>>? = try {
         val features = JSONObject(body ?: return null).optJSONArray("features") ?: return null
@@ -375,6 +475,10 @@ class Places(private val platform: Platform) : AppService {
         private val JOURNALS = listOf("-journal", "-wal", "-shm")
         private const val VERSION = 1
 
+        /** The kinds of a row of the table `recent` (FIND-8). */
+        private const val RECENT_TEXT = "text"
+        private const val RECENT_PLACE = "place"
+
         /** How many of the nearest matches are merged by name first; doubled while the merged ones are fewer than [SEARCH_LIMIT]. */
         private const val MATCH_CANDIDATES = 2 * SEARCH_LIMIT
 
@@ -388,7 +492,8 @@ class Places(private val platform: Platform) : AppService {
             "CREATE TABLE IF NOT EXISTS answer (id INTEGER PRIMARY KEY, text TEXT NOT NULL, bias_lat REAL NOT NULL, " +
                 "bias_lon REAL NOT NULL, received_ms INTEGER NOT NULL, body TEXT NOT NULL, UNIQUE (text, bias_lat, bias_lon))",
             "CREATE TABLE IF NOT EXISTS answer_place (answer_id INTEGER NOT NULL, position INTEGER NOT NULL, " +
-                "object TEXT NOT NULL, PRIMARY KEY (answer_id, position))"
+                "object TEXT NOT NULL, PRIMARY KEY (answer_id, position))",
+            "CREATE TABLE IF NOT EXISTS recent (position INTEGER PRIMARY KEY, kind TEXT NOT NULL, value TEXT NOT NULL)"
         )
     }
 }

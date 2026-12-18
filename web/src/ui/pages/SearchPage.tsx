@@ -7,6 +7,9 @@
 //   notice is a status message). The clear button empties it and gives the focus back to it.
 // - Each entry is a `<button>` (D8): its title and second line on the left, the distance at the right;
 //   choosing it goes back to the map (FIND-7).
+// - While the field is empty, the list is the recent entries (FIND-8; change web-0-13): the heading
+//   `Recent`, then the entries, each a `<button>` like a result, without the search attribution. Choosing a
+//   recent text puts it into the field and gives the focus back to the field.
 // - The texts are Ink on Paper and the second line and the notice Slate on Paper: at least 7:1 (LOOK-5).
 
 import type { CSSProperties, JSX } from 'preact';
@@ -50,6 +53,7 @@ const S = {
   line: { color: 'var(--c-slate)', overflowWrap: 'anywhere' },
   distance: { flex: '0 0 auto', whiteSpace: 'nowrap' },
   attribution: { margin: '0.75rem 0 0' },
+  heading: { margin: '0.75rem 0 0', fontSize: 'inherit', fontWeight: 700 },
 } as const satisfies Record<string, CSSProperties>;
 
 export function SearchPage(): JSX.Element {
@@ -58,6 +62,7 @@ export function SearchPage(): JSX.Element {
   const text = search.text.value;
   const entries = search.entries.value;
   const notice = search.notice.value;
+  const recent = search.recent.value;
 
   // FIND-1: the field is focused when the page opens (after the page's own focus, which runs first).
   useLayoutEffect(() => {
@@ -105,6 +110,45 @@ export function SearchPage(): JSX.Element {
         <p data-testid="search-none-found" style={S.none}>
           {'No places found'}
         </p>
+      )}
+      {recent.length > 0 && (
+        <>
+          <h2 data-testid="search-recent-heading" id="search-recent-heading" style={S.heading}>
+            {'Recent'}
+          </h2>
+          <ul aria-labelledby="search-recent-heading" style={S.list}>
+            {recent.map((item, index) => {
+              const id = `search-recent-${index + 1}`;
+              return (
+                <li key={`${index}:${item.entry.kind === 'place' ? item.entry.place.id : item.entry.text}`}>
+                  <button
+                    type="button"
+                    data-testid={id}
+                    style={S.entry}
+                    onClick={() => {
+                      search.chooseRecent(index);
+                      if (item.entry.kind === 'text') field.current?.focus({ preventScroll: true });
+                    }}
+                  >
+                    <span style={S.texts}>
+                      <span data-testid={`search-recent-${index + 1}-title`} style={S.title}>
+                        {item.title}
+                      </span>
+                      <span data-testid={`search-recent-${index + 1}-line`} style={S.line}>
+                        {item.line}
+                      </span>
+                    </span>
+                    {item.distance !== '' && (
+                      <span data-testid={`search-recent-${index + 1}-distance`} style={S.distance}>
+                        {item.distance}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
       {entries.length > 0 && (
         <>

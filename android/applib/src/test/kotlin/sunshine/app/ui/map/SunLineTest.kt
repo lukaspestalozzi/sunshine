@@ -7,7 +7,7 @@ import sunshine.app.testhook.SunshineValues
 import sunshine.core.StepState
 
 /**
- * The sun line's length (INFO-10): a third of the map's shorter side, stopping before the floating
+ * The sun line's length (INFO-10): two ninths of the map's shorter side, stopping before the floating
  * elements and the map's edge with the symbol and its clearance; and its style and symbol by state.
  */
 class SunLineTest {
@@ -21,20 +21,20 @@ class SunLineTest {
         sunLineLengthPx(width, height, azimuth, obstacles, radius, clearance)
 
     @Test
-    fun withNothingInTheWayItIsAThirdOfTheShorterSide() {
+    fun withNothingInTheWayItIsTwoNinthsOfTheShorterSide() {
         for (azimuth in listOf(0.0, 45.0, 90.0, 127.0, 180.0, 270.0, 359.0)) {
-            assertEquals("$azimuth°", 800f / 3, length(azimuth), 0.01f)
+            assertEquals("$azimuth°", 800f * 2 / 9, length(azimuth), 0.01f)
         }
-        assertEquals("landscape", 800f / 3, length(90.0, width = 1700f, height = 800f), 0.01f)
+        assertEquals("landscape", 800f * 2 / 9, length(90.0, width = 1700f, height = 800f), 0.01f)
     }
 
     @Test
     fun itStopsBeforeAPanelBelowWithTheSymbolAndItsClearance() {
-        val panel = Rect(0f, 1100f, 800f, 1700f)
+        val panel = Rect(0f, 1000f, 800f, 1700f)
         // The centre is at 850 px: the symbol's centre stops 24 px above the panel's top.
-        assertEquals(1100f - 850f - radius - clearance, length(180.0, listOf(panel)), 0.01f)
+        assertEquals(1000f - 850f - radius - clearance, length(180.0, listOf(panel)), 0.01f)
         // Sideways it passes the panel.
-        assertEquals(800f / 3, length(90.0, listOf(panel)), 0.01f)
+        assertEquals(800f * 2 / 9, length(90.0, listOf(panel)), 0.01f)
     }
 
     @Test
@@ -50,11 +50,11 @@ class SunLineTest {
     @Test
     fun itStaysInsideTheMapAndIgnoresABoxThatHoldsTheCrosshair() {
         // A short map: the edge comes first.
-        assertEquals(60f - radius - clearance, length(0.0, width = 800f, height = 120f), 0.01f)
+        assertEquals(40f - radius - clearance, length(0.0, width = 800f, height = 80f), 0.01f)
         val around = Rect(300f, 800f, 500f, 900f)
-        assertEquals(800f / 3, length(180.0, listOf(around)), 0.01f)
+        assertEquals(800f * 2 / 9, length(180.0, listOf(around)), 0.01f)
         val behind = Rect(0f, 0f, 800f, 300f)
-        assertEquals("a box behind the line does not shorten it", 800f / 3, length(180.0, listOf(behind)), 0.01f)
+        assertEquals("a box behind the line does not shorten it", 800f * 2 / 9, length(180.0, listOf(behind)), 0.01f)
     }
 
     @Test

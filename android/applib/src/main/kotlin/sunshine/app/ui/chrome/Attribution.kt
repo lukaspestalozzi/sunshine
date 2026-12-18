@@ -62,8 +62,11 @@ object AttributionTexts {
         )
     val ELEVATION_LINKS: List<LineLink> = listOf(LineLink("Mapterhorn", "https://mapterhorn.com/attribution/"))
 
-    /** How long the card stays expanded after a launch or a tap on its button (VIEW-13). */
+    /** How long the card stays expanded after a launch (VIEW-13). */
     const val SHOWN_MS = 5_000L
+
+    /** The attribution button's accessible name (VIEW-13, LOOK-5). */
+    const val BUTTON_NAME = "Map information"
 }
 
 /** A link inside a line of text: the words [text] of the line, which open [address] outside the app. */
@@ -71,11 +74,12 @@ data class LineLink(val text: String, val address: String)
 
 /**
  * The attribution card's state (VIEW-13, STATE-3): expanded at every launch, collapsed at the
- * first gesture or tap on the map, after 5 s on the app's clock, or at `Got it` (VIEW-12);
- * [open] by its button expands it again for 5 s. [raised] tells that the button opened it: it is
- * then the top card even before the first-run hint, and goes before the status card when room
- * runs short (VIEW-11). It survives a return to the map screen and the activity's recreation;
- * a launch starts it afresh.
+ * first gesture or tap on the map, after 5 s on the app's clock, or at `Got it` (VIEW-12). A tap
+ * on its button ([toggle]) closes the card where it is [shown] and else opens it ([raised]): a card
+ * that the button opened stays open until the next tap, whatever the gestures and the time; it is
+ * the top card even while the first-run hint shows, and does not hide for lack of room but
+ * scrolls (VIEW-11). It survives a return to the map screen and the activity's recreation; a
+ * launch starts it afresh.
  */
 @Stable
 class AttributionCardState(expanded: Boolean, untilMs: Long, raised: Boolean) {
@@ -91,6 +95,12 @@ class AttributionCardState(expanded: Boolean, untilMs: Long, raised: Boolean) {
     var raised: Boolean by mutableStateOf(raised)
         private set
 
+    /**
+     * Whether the card is on the screen now: the map screen's layout tells, at each measure (it is
+     * not shown where the first-run hint stands in its place or where it hid for lack of room).
+     */
+    internal var shown: Boolean = false
+
     /** The map's count of gestures and taps (CameraState.gestures) when the card was last shown. */
     internal var gestureBase: Int = 0
 
@@ -101,13 +111,15 @@ class AttributionCardState(expanded: Boolean, untilMs: Long, raised: Boolean) {
      */
     internal var fromShowing: Boolean = false
 
-    /** Expands the card for [AttributionTexts.SHOWN_MS] from [nowMs]; [gestures] is the map's count at that moment. */
-    fun open(nowMs: Long, gestures: Int) {
-        gestureBase = gestures
-        fromShowing = true
-        untilMs = nowMs + AttributionTexts.SHOWN_MS
+    /** Opens the card until the next tap on its button (VIEW-13): no gesture and no time collapses it. */
+    fun open() {
         raised = true
         expanded = true
+    }
+
+    /** A tap on the attribution button (VIEW-13): closes the card where it is shown, and else opens it. */
+    fun toggle() {
+        if (shown && expanded) collapse() else open()
     }
 
     /** Collapses the card. */
@@ -128,7 +140,8 @@ class AttributionCardState(expanded: Boolean, untilMs: Long, raised: Boolean) {
 
 /**
  * The attribution card's state of this launch (VIEW-13): expanded for 5 s on the app's clock,
- * collapsed by the first gesture or tap on the map (the map's count of them grows).
+ * collapsed by the first gesture or tap on the map (the map's count of them grows); a card that
+ * the button opened is left as it is.
  */
 @Composable
 fun rememberAttributionCard(graph: AppGraph): AttributionCardState {
@@ -141,12 +154,12 @@ fun rememberAttributionCard(graph: AppGraph): AttributionCardState {
         state.gestureBase = Snapshot.withoutReadObservation { graph.camera.gestures.value }
         state
     }
-    if (state.expanded) {
+    if (state.expanded && !state.raised) {
         val gestures = graph.camera.gestures.value
         SideEffect { if (gestures > state.gestureBase) state.collapse() }
     }
-    DisposableEffect(state, state.expanded, state.untilMs) {
-        val timer = if (state.expanded) {
+    DisposableEffect(state, state.expanded, state.raised, state.untilMs) {
+        val timer = if (state.expanded && !state.raised) {
             val delay = if (state.fromShowing) AttributionTexts.SHOWN_MS else max(0L, state.untilMs - clock.nowMs())
             state.fromShowing = false
             clock.schedule(delay, "attribution card") {
@@ -161,9 +174,9 @@ fun rememberAttributionCard(graph: AppGraph): AttributionCardState {
 }
 
 /**
- * The attribution card (VIEW-13, SRC-2): the two attribution lines with their links on a
- * floating card; a tap on it or on a link does not collapse it. Its content scrolls when the
- * layout gives it less than its height (VIEW-11).
+ * The attribution card (VIEW-13, SRC-2): the two attribution lines with their links and the
+ * legend of `Shade` and `Unknown` (OVL-5) on a floating card; a tap on it or on a link does not
+ * collapse it. Its content scrolls when the layout gives it less than its height (VIEW-11).
  */
 @Composable
 fun AttributionCard(graph: AppGraph, modifier: Modifier = Modifier) {
@@ -174,6 +187,7 @@ fun AttributionCard(graph: AppGraph, modifier: Modifier = Modifier) {
         ) {
             AttributionMap(graph)
             AttributionElevation(graph)
+            OverlayLegend(graph, Modifier.padding(top = 8.dp))
         }
     }
 }

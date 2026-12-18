@@ -41,7 +41,11 @@ class TestIdsTest {
                 "search-result-<n>" to TestIds.searchResult(1),
                 "search-result-<n>-title" to TestIds.searchResultTitle(4),
                 "search-result-<n>-line" to TestIds.searchResultLine(5),
-                "search-result-<n>-distance" to TestIds.searchResultDistance(12)
+                "search-result-<n>-distance" to TestIds.searchResultDistance(12),
+                "search-recent-<n>" to TestIds.searchRecent(1),
+                "search-recent-<n>-title" to TestIds.searchRecentTitle(2),
+                "search-recent-<n>-line" to TestIds.searchRecentLine(3),
+                "search-recent-<n>-distance" to TestIds.searchRecentDistance(5)
             )
         for (id in android.filter { '<' in it.id }) {
             val value = made[id.id] ?: error("no function for ${id.id}")

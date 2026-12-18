@@ -32,9 +32,10 @@ import sunshine.app.ui.look.SunshineShapes
 import sunshine.app.ui.look.TypeScale
 
 /**
- * The status card under the toggle while `Sun & shade` is selected (VIEW-10, OVL-5): the overlay's
- * notice, if any, and the legend of `Shade` and `Unknown`, on a floating card. Where the layout
- * gives it less than its natural height (VIEW-11's giving way), it scrolls its own content.
+ * The status card under the toggle while `Sun & shade` is selected and the overlay has a notice
+ * (VIEW-10, OVL-5): the notice on a floating card; without a notice the map screen shows no status
+ * card. Where the layout gives it less than its natural height (VIEW-11's giving way), it scrolls
+ * its own content. The legend is in the attribution card (VIEW-13).
  */
 @Composable
 fun StatusCard(graph: AppGraph, modifier: Modifier = Modifier) {
@@ -50,7 +51,6 @@ fun StatusCard(graph: AppGraph, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         OverlayNotice(graph)
-        OverlayLegend(graph)
     }
 }
 
@@ -68,7 +68,7 @@ fun OverlayNotice(graph: AppGraph, modifier: Modifier = Modifier) {
     )
 }
 
-/** The legend of `Shade` and `Unknown` (OVL-5), labelled `Legend` (the website's decision 14). */
+/** The legend of `Shade` and `Unknown` (OVL-5, VIEW-13), in the attribution card, labelled `Legend` (the website's decision 14). */
 @Composable
 fun OverlayLegend(graph: AppGraph, modifier: Modifier = Modifier) {
     Column(

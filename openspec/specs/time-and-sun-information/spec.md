@@ -1444,7 +1444,7 @@ The details toggle MUST be collapsed at the first launch and MUST remember its s
 - THEN `#details` is not shown
 
 ### Requirement: INFO-10 Sun line
-A line from the crosshair MUST point towards the sun's azimuth, north up, about a third of the map's shorter side long, stopping before any control.
+A line from the crosshair MUST point towards the sun's azimuth, north up, about two ninths of the map's shorter side long, stopping before any control.
 
 #### Scenario: The sun line points to the sun's azimuth
 @android @ios @web
@@ -1468,20 +1468,20 @@ A line from the crosshair MUST point towards the sun's azimuth, north up, about 
 - AND the user selects the time 12:15
 - THEN `#sun-symbol` lies above `#crosshair`
 
-#### Scenario: The sun line is about a third of the shorter side long in the compact layout
+#### Scenario: The sun line is about two ninths of the shorter side long in the compact layout
 @android @ios @web
 - GIVEN the sun at the crosshair is at the azimuth 90° and the geometric elevation 20°
 - AND the app is launched showing Interlaken at map zoom 12
 - THEN the compact layout is shown
-- AND the sun line is 133 pt long (±15 %)
+- AND the sun line is 89 pt long (±15 %)
 
-#### Scenario: The sun line is about a third of the shorter side long in the wide layout
+#### Scenario: The sun line is about two ninths of the shorter side long in the wide layout
 @android @ios @web
 - GIVEN the sun at the crosshair is at the azimuth 180° and the geometric elevation 20°
 - AND the app is launched showing Interlaken at map zoom 12
 - WHEN the device is rotated to landscape
 - THEN the wide layout is shown
-- AND the sun line is 133 pt long (±15 %)
+- AND the sun line is 89 pt long (±15 %)
 
 #### Scenario: The sun line stops before the panel and before the controls at the top
 @android @ios @web

@@ -447,3 +447,109 @@ test('leaving the page cancels its work; opening it again starts with an empty t
   await s.p.run(1000);
   assert.match(s.p.net.requests[1]!.url, /lat=46\.6&lon=7\.9/);
 });
+
+// --- FIND-8: recent entries (change web-0-13) ------------------------------------------------------------
+
+const recentTitles = (s: Setup): string[] => s.search.recent.value.map((r) => r.title);
+
+/** Opens the page, types the text and leaves it without a choice. */
+async function leaveWith(s: Setup, text: string): Promise<void> {
+  await s.openPage();
+  s.search.setText(text);
+  await s.p.settle();
+  s.ctx.router.back();
+  await s.p.settle();
+}
+
+test('a text left without a choice is recorded trimmed and collapsed; an empty one and coordinates are not', async () => {
+  const s = setup({ online: false });
+  await s.openPage();
+  assert.deepEqual(s.search.recent.value, []);
+  s.ctx.router.back();
+  await s.p.settle();
+  await leaveWith(s, '   ');
+  await leaveWith(s, '46.6863, 7.8632');
+  await leaveWith(s, " 2'632'479,  1'170'652 ");
+  await leaveWith(s, ' jungfrau   joch ');
+  await s.openPage();
+  assert.deepEqual(
+    s.search.recent.value.map(({ title, line, distance }) => ({ title, line, distance })),
+    [{ title: 'jungfrau joch', line: 'search', distance: '' }],
+  );
+});
+
+test('the most recent first, a repeated text moves to the top as first recorded, 5 at most', async () => {
+  const s = setup({ online: false });
+  for (const text of ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot']) await leaveWith(s, text);
+  await s.openPage();
+  assert.deepEqual(recentTitles(s), ['foxtrot', 'echo', 'delta', 'charlie', 'bravo']);
+  s.ctx.router.back();
+  await s.p.settle();
+  await leaveWith(s, 'CHARLIE');
+  await s.openPage();
+  assert.deepEqual(recentTitles(s), ['charlie', 'foxtrot', 'echo', 'delta', 'bravo']);
+});
+
+test('a chosen place is recorded once, with its distance from the centre when the page opened; the text is not', async () => {
+  const s = setup();
+  s.p.net.on(PHOTON, answerOf(EIGER));
+  await s.openPage();
+  await s.type('eiger');
+  await s.p.run(1000);
+  s.search.choose(0);
+  await s.p.settle();
+  await s.openPage();
+  await s.type('eig');
+  await s.p.run(1000);
+  s.search.choose(0);
+  await s.p.settle();
+  s.ctx.camera.jumpTo({ centre: INTERLAKEN });
+  await s.openPage();
+  assert.deepEqual(
+    s.search.recent.value.map(({ title, distance }) => ({ title, distance })),
+    [{ title: 'Eiger', distance: '16 km' }],
+  );
+  // Typing hides them; emptying the field shows them again.
+  await s.type('x');
+  assert.deepEqual(s.search.recent.value, []);
+  s.search.setText('');
+  await s.p.settle();
+  assert.deepEqual(recentTitles(s), ['Eiger']);
+});
+
+test('choosing a recent place jumps to it; choosing a recent text puts it into the field and searches', async () => {
+  const s = setup();
+  s.p.net.on(PHOTON, answerOf(EIGER));
+  await s.openPage();
+  await s.type('eiger');
+  await s.p.run(1000);
+  s.search.choose(0);
+  await s.p.settle();
+  await leaveWith(s, 'eig');
+  await s.openPage();
+  assert.deepEqual(recentTitles(s), ['eig', 'Eiger']);
+  s.search.chooseRecent(0);
+  await s.p.run(1000);
+  assert.equal(s.search.text.value, 'eig');
+  assert.deepEqual(s.search.recent.value, []);
+  assert.deepEqual(s.titles(), ['Eiger']);
+  s.search.setText('');
+  await s.p.settle();
+  s.search.chooseRecent(1);
+  await s.p.settle();
+  assert.equal(s.ctx.router.page.value, 'map');
+  assert.deepEqual(s.jumps.at(-1), { centre: { lat: 46.57763, lon: 8.00547 }, zoom: 13 });
+});
+
+test('recent entries are kept across a restart, and Clear saved places removes them', async () => {
+  const first = setup({ online: false });
+  await leaveWith(first, 'eiger');
+  const again = setup({ online: false, storage: first.p.storage });
+  await again.openPage();
+  assert.deepEqual(recentTitles(again), ['eiger']);
+  assert.deepEqual(await again.ctx.places.clear(), { ok: true });
+  assert.deepEqual(again.search.recent.value, []);
+  const third = setup({ online: false, storage: first.p.storage });
+  await third.openPage();
+  assert.deepEqual(third.search.recent.value, []);
+});

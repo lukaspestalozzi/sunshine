@@ -168,7 +168,7 @@ class MapChromeTest {
     fun theAttributionCardIsExpandedAtLaunchAndCollapsesAfterFiveSeconds() {
         launch()
         assertTrue(shown(TestIds.ATTRIBUTION))
-        assertFalse("no button while the lines show", shown(TestIds.ATTRIBUTION_BUTTON))
+        assertTrue("the button is always shown (VIEW-13)", shown(TestIds.ATTRIBUTION_BUTTON))
         pass(4_900)
         assertTrue(shown(TestIds.ATTRIBUTION))
         pass(200)
@@ -205,19 +205,49 @@ class MapChromeTest {
     }
 
     @Test
-    fun theAttributionButtonOpensTheCardAgainForFiveSeconds() {
+    fun theAttributionButtonOpensTheCardUntilItsNextTap() {
         launch()
         pass(6_000)
         assertFalse(shown(TestIds.ATTRIBUTION))
-        pass(10_000)
         compose.onNodeWithTag(TestIds.ATTRIBUTION_BUTTON, useUnmergedTree = true).performClick()
         pass(100)
         assertTrue(shown(TestIds.ATTRIBUTION))
-        assertFalse(shown(TestIds.ATTRIBUTION_BUTTON))
-        pass(4_700)
-        assertTrue(shown(TestIds.ATTRIBUTION))
-        pass(300)
+        assertTrue(shown(TestIds.ATTRIBUTION_BUTTON))
+        pass(60_000)
+        assertTrue("no time collapses it", shown(TestIds.ATTRIBUTION))
+        compose.onNodeWithTag(TestIds.MAP).performTouchInput { click(center + Offset(120f, 0f)) }
+        pass(400)
+        assertTrue("no tap on the map collapses it", shown(TestIds.ATTRIBUTION))
+        compose.onNodeWithTag(TestIds.ATTRIBUTION_BUTTON, useUnmergedTree = true).performClick()
+        pass(100)
         assertFalse(shown(TestIds.ATTRIBUTION))
+        assertTrue(shown(TestIds.ATTRIBUTION_BUTTON))
+    }
+
+    @Test
+    fun aTapOnTheButtonClosesTheCardThatIsExpandedAtLaunch() {
+        launch()
+        assertTrue(shown(TestIds.ATTRIBUTION))
+        compose.onNodeWithTag(TestIds.ATTRIBUTION_BUTTON, useUnmergedTree = true).performClick()
+        pass(100)
+        assertFalse(shown(TestIds.ATTRIBUTION))
+        compose.onNodeWithTag(TestIds.ATTRIBUTION_BUTTON, useUnmergedTree = true).performClick()
+        pass(10_000)
+        assertTrue(shown(TestIds.ATTRIBUTION))
+    }
+
+    @Test
+    fun whileTheHintShowsTheButtonOpensTheCardInItsPlace() {
+        launch(StoredSettings(lastView = interlaken))
+        assertTrue(shown(TestIds.FIRST_RUN_HINT))
+        compose.onNodeWithTag(TestIds.ATTRIBUTION_BUTTON, useUnmergedTree = true).performClick()
+        pass(100)
+        assertTrue(shown(TestIds.ATTRIBUTION))
+        assertFalse(shown(TestIds.FIRST_RUN_HINT))
+        compose.onNodeWithTag(TestIds.ATTRIBUTION_BUTTON, useUnmergedTree = true).performClick()
+        pass(100)
+        assertFalse(shown(TestIds.ATTRIBUTION))
+        assertTrue(shown(TestIds.FIRST_RUN_HINT))
     }
 
     @Test
@@ -226,7 +256,7 @@ class MapChromeTest {
         assertTrue(shown(TestIds.FIRST_RUN_HINT))
         assertTrue(shown(TestIds.ATTRIBUTION_MAP))
         assertFalse(shown(TestIds.ATTRIBUTION))
-        assertFalse(shown(TestIds.ATTRIBUTION_BUTTON))
+        assertTrue(shown(TestIds.ATTRIBUTION_BUTTON))
         assertTrue("the hint lies above the crosshair", box(TestIds.FIRST_RUN_HINT).bottom < box(TestIds.CROSSHAIR).top)
         compose.onNodeWithTag(TestIds.FIRST_RUN_HINT_GOT_IT, useUnmergedTree = true).performClick()
         compose.waitForIdle()
@@ -327,7 +357,7 @@ class MapChromeTest {
         launch()
         pass(6_000)
         assertEquals("Settings", node(TestIds.SETTINGS_BUTTON).config[SemanticsProperties.ContentDescription].single())
-        assertEquals("Map attribution", node(TestIds.ATTRIBUTION_BUTTON).config[SemanticsProperties.ContentDescription].single())
+        assertEquals("Map information", node(TestIds.ATTRIBUTION_BUTTON).config[SemanticsProperties.ContentDescription].single())
         assertNotNull(node(TestIds.ATTRIBUTION_BUTTON).children.firstOrNull())
         compose.onNodeWithTag(TestIds.SETTINGS_BUTTON, useUnmergedTree = true).performClick()
         compose.waitForIdle()

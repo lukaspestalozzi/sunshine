@@ -25,10 +25,11 @@ const TABLE: readonly (readonly [RegExp, Kind])[] = [
   [/^time-tape$/, { tag: 'div', attrs: { role: 'slider', tabindex: '0' } }],
   [/^map$/, { tag: 'div', attrs: { role: 'application', tabindex: '0' } }],
   [/^search-results$/, { tag: 'ul' }],
+  [/^search-recent-heading$/, { tag: 'h2' }],
   [/-title$/, { tag: 'h1' }],
   [/^settings-section-.+$/, { tag: 'h2' }],
   [/(-button|-back|-ok|-cancel|-got-it|-clear)$/, BUTTON],
-  [/^(details-toggle|coordinates-label|selected-time|search-result-\d+)$/, BUTTON],
+  [/^(details-toggle|coordinates-label|selected-time|search-result-\d+|search-recent-\d+)$/, BUTTON],
   [
     /^(setting-(coordinates|start-at|shade-resolution|custom-resolution|reuse-searches)|about-open-source-licences)$/,
     BUTTON,

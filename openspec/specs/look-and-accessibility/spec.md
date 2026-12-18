@@ -63,7 +63,8 @@ Sun #FFC400 MUST mean sun, and also what is selected and the primary action, alw
 
 #### Scenario: Terrain shade is drawn in Shade on the map, on the tape and in the legend
 @android @ios @web
-- GIVEN the terrain around Interlaken is:
+- GIVEN the first-run hint has been dismissed
+- AND the terrain around Interlaken is:
   | part   | from | to   | azimuths   | height |
   | ground |      |      |            | 500 m  |
   | sector | 1 km | 3 km | 0°–359.75° | 4000 m |
@@ -76,7 +77,9 @@ Sun #FFC400 MUST mean sun, and also what is selected and the primary action, alw
 - AND the overlay shows shade in the whole visible area
 - AND the pixel at (-8, -8) pt from the crosshair is #89A2C0 (±2 per channel)
 - AND the pixel at the time tape at 12:20 is #3A6496
-- AND the background of `#legend-shade-swatch` is #3A6496
+- WHEN 6 s pass
+- AND the user taps `#attribution-button`
+- THEN the background of `#legend-shade-swatch` is #3A6496
 
 #### Scenario: Night is drawn in Night on the tape and in the sun symbol
 @android @ios @web
@@ -108,12 +111,10 @@ Fog #E1E6EB MUST mean no tile, not computed yet and the ground of the unknown ha
 
 #### Scenario: The swatch of unknown is Hatch stripes on Fog
 @android @ios @web
-- GIVEN the current time is 2025-12-21 02:00
-- AND the stored settings are:
-  | setting          | value |
-  | Shade resolution | Fast  |
+- GIVEN the first-run hint has been dismissed
 - AND the app is launched showing Interlaken at map zoom 12
-- WHEN the user taps `#overlay-option-sun-shade`
+- WHEN 6 s pass
+- AND the user taps `#attribution-button`
 - THEN the hatching around the centre of `#legend-unknown-swatch` is #66717D on #E1E6EB
 
 ### Requirement: LOOK-1 Colours – positions and destructive actions
@@ -271,12 +272,10 @@ One pattern of diagonal Hatch stripes on Fog MUST mean unknown everywhere: on th
 
 #### Scenario: The legend's row Unknown shows the same stripes
 @android @ios @web
-- GIVEN the current time is 2025-12-21 02:00
-- AND the stored settings are:
-  | setting          | value |
-  | Shade resolution | Fast  |
+- GIVEN the first-run hint has been dismissed
 - AND the app is launched showing Interlaken at map zoom 12
-- WHEN the user taps `#overlay-option-sun-shade`
+- WHEN 6 s pass
+- AND the user taps `#attribution-button`
 - THEN `#legend-unknown` shows `Unknown`
 - AND the hatching around the centre of `#legend-unknown-swatch` is #66717D on #E1E6EB
 
@@ -520,7 +519,7 @@ Text contrast MUST be at least 7:1, except the destructive red, placeholders and
 - THEN the contrast of the foreground of `#delete-dialog-confirm` against its background is at least 5:1
 
 ### Requirement: LOOK-5 Accessibility – accessible names
-A control without visible text MUST have a fixed accessible name, such as `Settings`, `My location`, `Map attribution`, `Search places`, `Show details`, `Back`, `Clear` or `Delete region`.
+A control without visible text MUST have a fixed accessible name, such as `Settings`, `My location`, `Map information`, `Search places`, `Show details`, `Back`, `Clear` or `Delete region`.
 
 #### Scenario: The controls of the map screen have their accessible names
 @android @ios @web
@@ -529,7 +528,7 @@ A control without visible text MUST have a fixed accessible name, such as `Setti
 - AND 6 s pass
 - THEN the accessible name of `#settings-button` is `Settings`
 - AND the accessible name of `#location-button` is `My location`
-- AND the accessible name of `#attribution-button` is `Map attribution`
+- AND the accessible name of `#attribution-button` is `Map information`
 - AND the accessible name of `#coordinates-label` is `Search places`
 - AND the accessible name of `#details-toggle` is `Show details`
 

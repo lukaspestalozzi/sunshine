@@ -12,6 +12,7 @@ import sunshine.app.platform.Cancellable
 import sunshine.app.platform.Platform
 import sunshine.core.LatLon
 import sunshine.core.Place
+import sunshine.core.RecentEntry
 import sunshine.core.SEARCH_LIMIT
 import sunshine.core.coordinatesPlace
 import sunshine.core.distanceM
@@ -19,11 +20,13 @@ import sunshine.core.distanceText
 import sunshine.core.normalizeQuery
 import sunshine.core.parseCoords
 import sunshine.core.placesOf
+import sunshine.core.recentPlaceOf
+import sunshine.core.recentTextOf
 import sunshine.core.resultCamera
 import sunshine.core.roundedBias
 
 /**
- * The search (FIND-1 to FIND-7, NETW-7): typing with the pause of the website's decision 4 on the
+ * The search (FIND-1 to FIND-8, NETW-7): typing with the pause of the website's decision 4 on the
  * app's clock, one request at a time, saved answers by their age, the notice line, coordinates, the
  * results and choosing one.
  *
@@ -33,7 +36,7 @@ import sunshine.core.roundedBias
  *   router keeps with the page ([center], VIEW-3).
  * - **Each change** of the text, and each change between online and offline, cancels the work and
  *   the request of the previous one, so that at most one request runs, and handles the text again
- *   (FIND-2): an empty text shows nothing, online or offline; coordinates (FIND-6) show their one
+ *   (FIND-2): an empty text shows the recent entries (FIND-8), online or offline; coordinates (FIND-6) show their one
  *   entry, without a request; any other text shows the matching saved places at once, and then,
  *   online and with 3 or more characters (of the text as NETW-7 sends it), after a pause of
  *   [PAUSE_MS] on the app's clock, a saved answer to the same text and bias younger than `Reuse
@@ -50,6 +53,11 @@ import sunshine.core.roundedBias
  * - **Choosing** an entry (FIND-7) puts the camera on it at once and closes the page; the time and
  *   the overlay are not touched, and a pending move to the user's position is cancelled (the
  *   camera's `moveTo`).
+ * - **Recent entries** (FIND-8): when the page closes, the chosen entry is recorded, or, left
+ *   without a choice, the text in the field, trimmed and with its whitespace collapsed; never
+ *   coordinates, nor an empty text ([Places.record] keeps them). While the text is empty (a text
+ *   of spaces alone counts as empty, as for FIND-2), [recents] holds them; choosing a recent place
+ *   acts as FIND-7, choosing a recent text puts it into the field as if typed ([chooseRecent]).
  *
  * Every member is called on the main thread.
  */
@@ -64,7 +72,7 @@ class SearchState(
 ) : AppService {
     /** What the list shows for the current text. */
     private enum class Phase {
-        /** An empty text: nothing. */
+        /** An empty text: the recent entries. */
         NOTHING,
 
         /** Coordinates: their one entry. */
@@ -93,6 +101,7 @@ class SearchState(
     private val currentResults = mutableStateOf<List<Place>>(emptyList())
     private val currentNotice = mutableStateOf<String?>(null)
     private val currentNoneFound = mutableStateOf(false)
+    private val currentRecents = mutableStateOf<List<RecentEntry>>(emptyList())
 
     /** The search field's text (FIND-1). */
     val text: State<String> = currentText
@@ -106,7 +115,13 @@ class SearchState(
     /** Whether `No places found` stands where the list is empty (FIND-3). */
     val noneFound: State<Boolean> = currentNoneFound
 
+    /** The recent entries that the list shows, the most recent first: those of [Places] while the text is empty, else none (FIND-8). */
+    val recents: State<List<RecentEntry>> = currentRecents
+
     private var session: Any? = null
+
+    /** Whether an entry was chosen in this session: then leaving the page records no text (FIND-8). */
+    private var chosen = false
     private var phase = Phase.NOTHING
 
     /** Counts the handlings of the text: an answer to an earlier one is dropped. */
@@ -139,14 +154,19 @@ class SearchState(
         cancelWork()
         val opened = Any()
         session = opened
+        chosen = false
         currentText.value = ""
         handle()
         return opened
     }
 
-    /** The page of [opened] is no longer shown: its work stops and its field empties. */
+    /**
+     * The page of [opened] is no longer shown: left without a choice, its text is recorded as a
+     * recent entry (FIND-8); its work stops and its field empties.
+     */
     fun leave(opened: Any) {
         if (session !== opened) return
+        if (!chosen && !closed) recentTextOf(currentText.value)?.let { places.record(it) }
         session = null
         cancelWork()
         currentText.value = ""
@@ -170,8 +190,18 @@ class SearchState(
         val width = area?.widthPt?.takeIf { it > 0.0 } ?: camera.viewWidthPt
         val height = area?.heightPt?.takeIf { it > 0.0 } ?: camera.viewHeightPt
         cancelWork()
+        chosen = true
+        recentPlaceOf(place)?.let { places.record(it) }
         camera.moveTo(resultCamera(place, camera.camera.value, width, height))
         router.open(Page.MAP)
+    }
+
+    /** The user chose the recent [entry] (FIND-8): a place as [choose], a text into the field as if typed. */
+    fun chooseRecent(entry: RecentEntry) {
+        when (entry) {
+            is RecentEntry.Chosen -> choose(entry.place)
+            is RecentEntry.Typed -> type(entry.text)
+        }
     }
 
     override fun close() {
@@ -268,6 +298,7 @@ class SearchState(
     /** The saved places changed (read at the start, saved, cleared): the saved matches shown are found again. */
     private fun placesChanged() {
         if (session == null || closed) return
+        if (phase == Phase.NOTHING) currentRecents.value = places.recents
         when (phase) {
             Phase.SAVED, Phase.PAUSE, Phase.SEARCHING, Phase.FAILED, Phase.OFFLINE -> match(handling)
             Phase.NOTHING, Phase.COORDINATES, Phase.ANSWER -> {}
@@ -279,6 +310,7 @@ class SearchState(
     private fun show(next: Phase, list: List<Place>, offline: Boolean = false) {
         phase = next
         currentResults.value = list.take(SEARCH_LIMIT)
+        currentRecents.value = if (next == Phase.NOTHING && session != null) places.recents else emptyList()
         currentNotice.value = if (next == Phase.COORDINATES) (if (offline) OFFLINE else null) else noticeOf(next)
         currentNoneFound.value =
             when (next) {

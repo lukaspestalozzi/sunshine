@@ -1,6 +1,6 @@
 # Sunshine step vocabulary
 
-Version 1.3, for draft 0.12 of `spec/SPEC.md`.
+Version 1.4, for draft 0.13 of `spec/SPEC.md`.
 
 The one fixed vocabulary of the Gherkin steps that the scenarios in `openspec/specs/` use (QA-1),
 and the format in which those scenarios are written. Android, iOS and the website each implement, as
@@ -895,6 +895,7 @@ The finger, or the mouse after step 47, acts on the map; the map's content follo
 | 108 | `{target} is on/off` | A switch. | 0 | all |
 | 109 | `{target} has the keyboard focus` | — | 0 | all |
 | 110 | `the search results are:` | `#search-result-1` onwards hold exactly the rows, in order. Columns, any of: `title`, `line`, `distance`, compared with the parts `-title`, `-line` and `-distance` (section 10). | 0 | all |
+| 264 | `the recent entries are:` | `#search-recent-1` onwards hold exactly the rows, in order (FIND-8). Columns, any of: `title`, `line`, `distance`, compared with the parts `-title`, `-line` and `-distance` (section 10). | 0 | all |
 | 111 | `the address {text} is opened outside the app` | The device's browser was asked to open it (web: in a new tab), and the app's screen stays as it was. The two addresses are compared as the URL standard (WHATWG) writes them out after parsing, which browsers and the platforms do to a link's address: so `https://opentopomap.org` and `https://opentopomap.org/` are the same address. Nothing else is normalised. | 0 | all |
 | 112 | `no address has been opened outside the app` | — | 0 | all |
 | 113 | `the system settings are opened at {settings-page}` | POS-2; on iOS always the app's page (APPLE-2). | 0 | apps |
@@ -1435,6 +1436,7 @@ number is one more than the highest number in section 6 and in this list (264 at
 | 1.3 | 2026-12-14 | Added. Sections: 3.7 named positions, 3.8 comparing values, 4.8 Android on the JVM and on the emulator, 10 test ids and readable states (LOOK-6). Steps: 251 (iPad window), 252 and 253 (Android split screen and free window), 254 (force stop), 255 (iOS stops a region download), 256 (choices of the location permission dialog), 257 (a stored region), 258 (generated saved places and answers), 259 (the device's backup), 260 (a region's status), 261 (the sun symbol's fill), 262 (a request's query parameters), 263 (the lowest system version). Enumerations `{kept}` and `{region-state}`; the tolerance `(±{n})` without a unit; the device tags of the generator (2.7); what identifies a scenario (2.3); a case in the test report (2.5); captured alternatives and optional parts (3.1); answers at the same instant (4.2, 5.4); the app's own timers and the UI toolkit's clock (4.6, 5.1); what the web definitions observe for the permission prompt (4.4), a CORS preflight (step 173), the HTTP cache (4.6, step 207) and other engines (step 216); 4.6 items 15 to 17; examples in section 8 for a time zone change, a return, Android's Back and a stored region; new entries in 7.6. Test ids against the catalogue of draft 0.11: `sun-symbol`, `first-run-hint-text`, `attribution-map`, `attribution-elevation` and `about-open-source-licences` are new. |
 | 1.3 | 2026-12-14 | Changed. Step 2: a new time zone takes effect when the app returns to the front (CLOCK-1). Step 21: heights `above the ground` and `at` an angle count from the anchor's ground, in place of `above the eye` (TERR-4). Steps 51, 54, 56, 58, 59, 60, 81 and 162: what is a launch and what a return (VIEW-4, VIEW-5, ANDROID-3, APPLE-3, SITE-3). Steps 7 and 8: no working internet, and a 404 as a value (STATE-2, TERR-2). Step 27: a position needs no tap (POS-1). Step 38 and 39: the low-storage conditions of KEEP-3 and APPLE-3. Step 44: on iOS the full-screen sizes of iOS 26 simulators. Steps 92 and 93: the dialog's own controls. Step 128: the layouts by VIEW-11. Step 130 and 131: the docked panel, and the crosshair's box as the bounds of `#crosshair`. Step 132: debug lines that gave way. Step 140, new pattern `{target} shows a focus indicator`: the spec gives no thickness or contrast. Step 225, new pattern for the overlay or the horizon and with `unavailable`: the spec names no line labels. Step 230: diagonal stripes, without a direction or a width. Step 233, new pattern without `of one weight and style`. Step 169, new pattern with `each gap longer than the one before` (NETW-8). Steps 181, 182 and 184: the progress bar, a refused permission, a permission that the app defines. Step 205: no Google Play services. Step 242: only days without unknown cells. Steps 211, 212 and 216: the device is picked by a tag. The unknown class of 6.12 and step 239: Hatch stripes on Fog (LOOK-3). The placeholder `<bundle id>` in place of `<bundle identifier>` (NETW-2). The search example of section 8 checks the parameters, not their order; the manual check reads the overlay's duration. 4.6: item 1 (timers), 4 (readable states), 10 (regions), 12 (storage), 13 (icons) and 14 (the cache is the definitions' own). 5.6: "after d" without a tolerance of its own. Step 33: the cell and the step of the custom resolution as values, e.g. `2 pt` and `5 min` (OVL-9). Steps 36 and 180: the text as NETW-7 sends it, and the bias. Step 55: the user leaves the app without closing it. Step 82: a picker that is closed so changes nothing (INFO-4). Step 87: the keys that the website gives the actions (SITE-4). Step 113: on iOS always the app's page (APPLE-2). Steps 147 and 237: what they read at night (SKY-4, INFO-7). Step 202: the upper edge, the sun symbol and the badge follow the synthetic sun too. Steps 139, 147, 149, 150, 155 to 157, 159, 160 and 237 read the states of 10.3. Reworded or cited anew, with the same meaning: steps 16 (one more example header), 29, 37, 40, 46, 52, 80, 83, 110, 190, 201, 210, 213 and 248; in every other step only the rule ids changed. |
 | 1.3 | 2026-12-14 | Removed, each for lack of a rule in draft 0.12: step 189 (not announced), 191 (reading order), 192 (key shortcuts named), 208 (regions read late), 214 and 215 (Split View and Slide Over; step 251 takes their place), 217 (text spacing), 218 (the process ends while a region is deleted), 223 (underlined), 231 (same text size), 234 (the system bars' icons), 246 (not announced when it changes) and 249 (every step of a fling). 4.6: the selected time during a gesture, and the delayed read of the regions. Test ids against the catalogue of draft 0.11: `coordinates-search-icon`, `date-dialog-field`, `time-dialog-field`, `setting-browsed-limit-note`, `setting-reuse-searches-note` and `storage-limit-note` are gone. |
+| 1.4 | 2026-12-18 | For spec draft 0.13 (the first alpha test). Added: step 264 (the recent entries, FIND-8) and the test ids `search-recent-heading` and `search-recent-<n>` with its parts. Changed: the test id `overlay-legend` is the legend in the attribution card (VIEW-13, OVL-5), no longer in the status card. |
 
 ## 10 Test ids and readable states
 
@@ -1487,7 +1489,7 @@ Map screen (VIEW-1):
 | `overlay-option-sun-shade` | Its segment `Sun & shade` | OVL-1 | all |
 | `overlay-status-card` | The status card | VIEW-10, OVL-5 | all |
 | `overlay-notice` | The overlay's notice in the status card | OVL-2, OVL-6 | all |
-| `overlay-legend` | The legend in the status card | OVL-5 | all |
+| `overlay-legend` | The legend in the attribution card | VIEW-13, OVL-5 | all |
 | `legend-shade` | The legend's row `Shade` | OVL-5 | all |
 | `legend-shade-swatch` | The swatch of that row | OVL-5, LOOK-1 | all |
 | `legend-unknown` | The legend's row `Unknown` | OVL-5 | all |
@@ -1625,6 +1627,11 @@ Map screen (VIEW-1):
 | `search-result-<n>-title` | Its title | FIND-4 | all |
 | `search-result-<n>-line` | Its second line | FIND-4 | all |
 | `search-result-<n>-distance` | Its distance | FIND-4 | all |
+| `search-recent-heading` | The heading `Recent` | FIND-8 | all |
+| `search-recent-<n>` | The n-th recent entry | FIND-8 | all |
+| `search-recent-<n>-title` | Its title | FIND-8 | all |
+| `search-recent-<n>-line` | Its second line | FIND-8 | all |
+| `search-recent-<n>-distance` | Its distance | FIND-8 | all |
 | `search-attribution` | The search attribution at the end of the list | FIND-1, SRC-2 | all |
 
 ### 10.3 Readable states

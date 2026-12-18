@@ -210,6 +210,37 @@ class SearchPageTest {
     }
 
     @Test
+    fun aTextLeftWithoutAChoiceIsARecentEntryAndChoosingItPutsItIntoTheField() {
+        openSearch()
+        typeIn("46.5935, 7.9091")
+        node(TestIds.SEARCH_BACK).performClick()
+        compose.waitForIdle()
+        node(TestIds.COORDINATES_LABEL).performClick()
+        compose.waitForIdle()
+        assertFalse("coordinates are never recorded (FIND-8)", shown(TestIds.SEARCH_RECENT_HEADING))
+        typeIn("  Jungfrau   joch ")
+        node(TestIds.SEARCH_BACK).performClick()
+        compose.waitForIdle()
+        node(TestIds.COORDINATES_LABEL).performClick()
+        compose.waitForIdle()
+        assertEquals("Recent", visibleText(TestIds.SEARCH_RECENT_HEADING))
+        assertEquals("Jungfrau joch", visibleText(TestIds.searchRecentTitle(1)))
+        assertEquals("search", visibleText(TestIds.searchRecentLine(1)))
+        assertFalse(shown(TestIds.searchRecentDistance(1)))
+        assertFalse(shown(TestIds.searchRecent(2)))
+        assertFalse(shown(TestIds.SEARCH_ATTRIBUTION))
+        val heading = node(TestIds.SEARCH_RECENT_HEADING).fetchSemanticsNode().boundsInRoot
+        val entry = node(TestIds.searchRecent(1)).fetchSemanticsNode().boundsInRoot
+        assertTrue("the entry lies below the heading", entry.top >= heading.bottom)
+        assertTrue("the entry is at least 48 dp high", entry.height >= 96f)
+        node(TestIds.searchRecent(1)).performClick()
+        compose.waitForIdle()
+        assertEquals("Jungfrau joch", graph.search.text.value)
+        assertEquals(Page.SEARCH, graph.router.page.value)
+        assertFalse(shown(TestIds.SEARCH_RECENT_HEADING))
+    }
+
+    @Test
     fun theNoticeLineIsAPoliteLiveRegionThatShowsNothingWithoutANotice() {
         openSearch()
         typeIn("eig")

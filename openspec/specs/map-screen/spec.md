@@ -605,7 +605,7 @@ The setting `Start at` MUST choose the view at launch. `Last view` (default): th
 - AND no dialog is shown
 
 ### Requirement: VIEW-10 Floating elements
-Controls MUST float over the map, inside the safe area: the search pill, which shows the crosshair's coordinates in the `Coordinates` format, updated every frame and never cut off, with the Settings button beside it; the information panel (3.4); the location button (3.6) and the attribution button.
+Controls MUST float over the map, inside the safe area: the search pill, which shows the crosshair's coordinates in the `Coordinates` format, updated every frame and never cut off, with the Settings button beside it; the information panel (3.4); the location button (3.6) and the attribution button, always.
 
 #### Scenario: The search pill, the Settings button, the panel and the two buttons float inside the safe area
 @android @ios @web
@@ -675,9 +675,9 @@ Controls MUST float over the map, inside the safe area: the search pill, which s
 - THEN `#coordinates-text` shows `46.6863° N, 7.8632° E`
 
 ### Requirement: VIEW-10 Floating elements – overlay toggle and status card
-The overlay toggle `Off | Sun & shade` MUST float over the map, inside the safe area, and below it, while `Sun & shade` is selected, a status card with the overlay's notice and legend.
+The overlay toggle `Off | Sun & shade` MUST float over the map, inside the safe area, and below it, while `Sun & shade` is selected and the overlay has a notice, a status card with that notice.
 
-#### Scenario: The status card stands below the overlay toggle while Sun & shade is selected
+#### Scenario: The status card with its notice stands below the overlay toggle while Sun & shade is selected
 @android @ios @web
 - GIVEN the app is launched showing Interlaken at map zoom 10
 - THEN `#overlay-toggle` is fully visible
@@ -687,8 +687,7 @@ The overlay toggle `Off | Sun & shade` MUST float over the map, inside the safe 
 - WHEN the user taps `#overlay-option-sun-shade`
 - THEN `#overlay-status-card` is shown
 - AND `#overlay-status-card` lies below `#overlay-toggle`
-- AND `#overlay-notice` is shown
-- AND `#overlay-legend` is shown
+- AND `#overlay-notice` shows `Zoom in to see sun and shade`
 - AND every floating element lies inside the safe area, at least 0 pt from its edges
 - WHEN the user taps `#overlay-option-off`
 - THEN `#overlay-status-card` is not shown
@@ -820,7 +819,7 @@ On narrow portrait windows the controls MUST stand in a column at the top, and t
 - AND the floating elements are at least 0 pt apart and do not overlap
 
 ### Requirement: VIEW-11 Layout – giving way
-When room runs short, elements MUST give way in this order: the debug lines, then the top card scrolls, the status card scrolls, the top card hides, the status card hides. The search pill, the overlay toggle and the offline notice MUST never give way; only in a very low window may they come close to the crosshair. A hidden card MUST keep its state.
+When room runs short, elements MUST give way in this order: the debug lines, then the top card scrolls, the status card scrolls, the top card hides (not an attribution card that the button opened, VIEW-13), the status card hides. The search pill, the overlay toggle and the offline notice MUST never give way; only in a very low window may they come close to the crosshair. A hidden card MUST keep its state.
 
 #### Scenario: The search pill, the overlay toggle and the offline notice stay whole on a small phone in landscape
 @android @ios @web
@@ -947,7 +946,7 @@ From the first launch until the user taps `Got it`, the top card MUST show `Drag
 - AND `#attribution` is shown
 
 ### Requirement: VIEW-13 Attribution
-The attribution card MUST show the two lines of SRC-2 with their links. It MUST be expanded at every launch and collapse at the first gesture or tap on the map, or after 5 s, whichever comes first; taps on the card or its links MUST NOT collapse it.
+The attribution card MUST show the two lines of SRC-2 with their links, and the legend: a row `Shade` with a swatch of Shade (LOOK-1), and a row `Unknown` with the hatching (LOOK-3). It MUST be expanded at every launch and collapse at the first gesture or tap on the map, or after 5 s, whichever comes first; taps on the card or its links MUST NOT collapse it.
 
 #### Scenario: The attribution card shows the two lines of SRC-2
 @android @ios @web
@@ -956,6 +955,19 @@ The attribution card MUST show the two lines of SRC-2 with their links. It MUST 
 - THEN `#attribution` is shown
 - AND `#attribution-map` shows `Map data: © OpenStreetMap contributors, SRTM | Map style: © OpenTopoMap (CC-BY-SA)`
 - AND `#attribution-elevation` shows `Elevation: © Mapterhorn and its sources`
+
+#### Scenario: The attribution card holds the legend of Shade and Unknown, also with the overlay Off
+@android @ios @web
+- GIVEN the first-run hint has been dismissed
+- AND the app is launched
+- THEN `#attribution` is shown
+- AND `#overlay-option-off` is selected
+- AND `#overlay-legend` is shown
+- AND `#legend-shade` shows `Shade`
+- AND `#legend-shade-swatch` is shown
+- AND `#legend-unknown` shows `Unknown`
+- AND `#legend-unknown-swatch` is shown
+- AND `#overlay-status-card` is not shown
 
 #### Scenario: The links of the attribution card open their addresses and do not collapse the card
 @android @ios @web
@@ -1023,23 +1035,81 @@ The attribution card MUST show the two lines of SRC-2 with their links. It MUST 
 - THEN `#attribution` is shown
 
 ### Requirement: VIEW-13 Attribution – attribution button
-While the card is collapsed, or hidden for lack of room, an attribution button MUST open it again, and the 5 s count from that tap. After `Got it` (VIEW-12) the card MUST be collapsed.
+The attribution button, an information symbol named `Map information`, MUST always be shown. A tap MUST open the card where it is not shown and close it where it is shown, and the card MUST then stay as it is until the next tap; no gesture and no time collapses it. While the first-run hint shows, the open card MUST stand in its place. A card that the button opened MUST NOT hide for lack of room; it scrolls (VIEW-11). After `Got it` (VIEW-12) the card MUST be collapsed.
 
-#### Scenario: The attribution button opens the collapsed card again for 5 s
+#### Scenario: The attribution button is shown while the card is open and after it has collapsed
 @android @ios @web
 - GIVEN the first-run hint has been dismissed
 - AND the app is launched
-- AND the clock reaches 6 s
+- THEN `#attribution` is shown
+- AND `#attribution-button` is shown
+- WHEN 6 s pass
 - THEN `#attribution` is not shown
 - AND `#attribution-button` is shown
-- WHEN 10 s pass
-- AND the user taps `#attribution-button`
+
+#### Scenario: The attribution button opens the collapsed card, which stays open until the next tap
+@android @ios @web
+- GIVEN the first-run hint has been dismissed
+- AND the app is launched
+- AND 6 s pass
+- THEN `#attribution` is not shown
+- WHEN the user taps `#attribution-button`
 - THEN `#attribution` is shown
 - AND `#attribution-map` shows `Map data: © OpenStreetMap contributors, SRTM | Map style: © OpenTopoMap (CC-BY-SA)`
-- WHEN 4 s pass
+- WHEN 60 s pass
 - THEN `#attribution` is shown
-- WHEN 2 s pass
+- WHEN the user drags the map 50 pt left
+- THEN `#attribution` is shown
+- WHEN the user taps the map at 60 pt right of the crosshair
+- THEN `#attribution` is shown
+- WHEN the user taps `#attribution-button`
 - THEN `#attribution` is not shown
+- AND `#attribution-button` is shown
+
+#### Scenario: A tap on the attribution button closes the card that is expanded at launch
+@android @ios @web
+- GIVEN the first-run hint has been dismissed
+- AND the app is launched
+- THEN `#attribution` is shown
+- WHEN the user taps `#attribution-button`
+- THEN `#attribution` is not shown
+- WHEN the user taps `#attribution-button`
+- THEN `#attribution` is shown
+- WHEN 10 s pass
+- THEN `#attribution` is shown
+
+#### Scenario: While the first-run hint shows, the attribution button opens the card in its place
+@android @ios @web
+- GIVEN the app is launched
+- THEN `#first-run-hint` is shown
+- AND `#attribution-button` is shown
+- WHEN the user taps `#attribution-button`
+- THEN `#attribution` is shown
+- AND `#first-run-hint` is not shown
+- WHEN the user taps `#attribution-button`
+- THEN `#attribution` is not shown
+- AND `#first-run-hint` is shown
+
+#### Scenario: A card that the button opened does not hide in a low window
+@android @web
+- GIVEN the device is offline
+- AND the stored settings are:
+  | setting         | value     |
+  | First-run hint  | dismissed |
+  | Timings         | on        |
+  | Tiles           | on        |
+  | Day state       | on        |
+  | Agreement check | on        |
+- AND the window is 850 × 320 pt
+- AND the app is launched showing Interlaken at map zoom 10
+- AND the user taps `#overlay-option-sun-shade`
+- AND 6 s pass
+- WHEN the user taps `#attribution-button`
+- THEN `#attribution` is shown
+- AND `#overlay-toggle` is fully visible
+- AND `#offline-notice` is fully visible
+- AND the floating elements are at least 0 pt apart and do not overlap
+- AND no text on the screen is truncated or cut off
 
 #### Scenario: After Got it the attribution card is collapsed, and its button opens it
 @android @ios @web
