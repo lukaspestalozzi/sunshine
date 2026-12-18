@@ -100,6 +100,12 @@ object PermissionTexts {
     const val LOCATION = "Allow Sunshine to access this device’s location?"
 
     /**
+     * The location dialog for an app that asks for approximate access alone, as the emulator shows
+     * it (change `emulator-dialog-providers`, CI run 50305817047): one precision, its own text.
+     */
+    const val LOCATION_APPROXIMATE = "Allow Sunshine to access this device’s approximate location?"
+
+    /**
      * The location dialog for an app that holds approximate access and asks for precise access,
      * as the emulator shows it (round 4 of its self-test; the platform decides, risk R3).
      */
