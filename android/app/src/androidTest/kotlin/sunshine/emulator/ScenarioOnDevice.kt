@@ -91,6 +91,7 @@ class ScenarioOnDevice {
             "setup" to ready - read
         )
         phases.putAll(run.phasesMs)
+        phases.putAll(device.finishMs)
         Status.send("phases", phases)
         if (selftest) {
             val verdict = SelfTest.verdict(scenario, outcome)
