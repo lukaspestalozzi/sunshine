@@ -1,5 +1,7 @@
 package sunshine.emulator
 
+import android.os.Process
+import android.os.SystemClock
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.File
@@ -44,9 +46,11 @@ class ScenarioOnDevice {
 
     @Test
     fun scenario() {
+        val testStarted = SystemClock.elapsedRealtime()
         val root = OnDevice.root
         val selftest = OnDevice.arg("suite") == "selftest"
         val file = CompiledFile.read(if (selftest) CompiledFile.selftestFile(root) else CompiledFile.scenariosFile(root))
+        val read = SystemClock.elapsedRealtime()
         if (OnDevice.arg("afterAll") == "true") return afterAll(root, file)
 
         val id = OnDevice.scenarioId() ?: return fail("no scenario: the instrumentation needs the argument sunshine.scenario64")
@@ -60,6 +64,7 @@ class ScenarioOnDevice {
             device.process.activityClass = StubActivity::class.java
             StubApp.current = StubApp(run.world, OnDevice.appContext, scenario.tagValue("stage-"))
         }
+        val ready = SystemClock.elapsedRealtime()
         val watcher = StepWatcher(run)
         watcher.start()
         val outcome =
@@ -78,6 +83,16 @@ class ScenarioOnDevice {
             outcome.artifacts
         )
         Status.send("entry", entry.toJson())
+        // The overhead's phases (change `emulator-overhead`): the process's start up to this
+        // test, the compiled file's read, the rest of the setup, then the run's own phases.
+        val phases = linkedMapOf<String, Any?>(
+            "process" to testStarted - Process.getStartElapsedRealtime(),
+            "read" to read - testStarted,
+            "setup" to ready - read
+        )
+        phases.putAll(run.phasesMs)
+        phases.putAll(device.partsMs)
+        Status.send("phases", phases)
         if (selftest) {
             val verdict = SelfTest.verdict(scenario, outcome)
             Status.send("selftest", linkedMapOf("verdict" to verdict, "runId" to file.runId, "ran" to run.ranSteps.sorted()))
