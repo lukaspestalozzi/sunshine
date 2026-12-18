@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # The emulator probe (change `emulator-probe`): reads, on an emulator that emulator.sh started, what
-# the harness's next changes need to know about the platform, and prints it. It checks nothing and
-# never fails on a finding: every probe prints its command, its output and its exit code.
+# the harness's changes need to know about the platform, and prints it. It checks nothing and never
+# fails on a finding: every probe prints its command, its output and its exit code. No CI job runs
+# it; run it again after a new system image or emulator, by hand or in a temporary job, and compare
+# with the findings in openspec/changes/emulator-probe/design.md.
 #
 #   android/scripts/emulator-probe.sh <profile>
 #
@@ -15,8 +17,8 @@
 #   3. the emulator's controls from the guest: the gRPC discovery file on the host, and whether the
 #      guest reaches 10.0.2.2 on the console port, on the gRPC port and over `adb reverse`;
 #   4. the network: the default network's capabilities, then with the probe URLs pointed at a
-#      closed port and a re-evaluation, polled for the loss of VALIDATED (real seconds), then put
-#      back;
+#      closed port, mobile data off and Wi-Fi switched off and on, the Wi-Fi network's
+#      capabilities every 3 s for 90 s (real seconds), then put back;
 #   5. a reboot: seconds from `adb reboot` to sys.boot_completed.
 #
 # Output: stdout, and android/reports/emulator/probe-<profile>.txt. Exit codes: 0 done; 2 a usage
@@ -51,7 +53,7 @@ emu() { probe "$ADB" -s "$SERIAL" emu "$@"; }
 section "device"
 sh_ getprop ro.build.version.sdk
 sh_ getprop ro.build.fingerprint
-probe "$SDK/emulator/emulator" -version
+probe grep -m 1 "emulator version" "$LOG_DIR/emulator-$PROFILE.log"
 
 section "1 sensors"
 probe grep -i -m 5 "sensor" "$LOG_DIR/emulator-$PROFILE.log"
