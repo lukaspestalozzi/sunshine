@@ -136,11 +136,11 @@ class PointUiTest {
     }
 
     @Test
-    fun theSunLineIsAThirdOfTheShorterSideTowardsTheSunAndStopsBeforeThePanel() {
+    fun theSunLineIsTwoNinthsOfTheShorterSideTowardsTheSunAndStopsBeforeThePanel() {
         launch(horizonOf(listOf(0.0 to 0.0)), SunPosition(90.0, 20.0))
         val line = node(TestIds.SUN_LINE)
         assertEquals(90.0, line.config[SunshineSemantics.Azimuth], 1e-9)
-        assertEquals(400.0 / 3, line.config[SunshineSemantics.Length], 0.5)
+        assertEquals(400.0 * 2 / 9, line.config[SunshineSemantics.Length], 0.5)
         val crosshair = box(TestIds.CROSSHAIR)
         assertTrue(box(TestIds.SUN_SYMBOL).left > crosshair.right)
         graph.overrides.sun = SunPosition(180.0, 20.0)

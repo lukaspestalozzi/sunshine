@@ -57,6 +57,8 @@ import sunshine.app.ui.pages.RegionEntry
 import sunshine.app.ui.pages.SearchAttribution
 import sunshine.app.ui.pages.SearchClear
 import sunshine.app.ui.pages.SearchNoneFound
+import sunshine.app.ui.pages.SearchRecent
+import sunshine.app.ui.pages.SearchRecentHeading
 import sunshine.app.ui.pages.SearchResult
 import sunshine.app.ui.panel.Details
 import sunshine.app.ui.panel.WholeDayDetail
@@ -64,6 +66,7 @@ import sunshine.core.Bounds
 import sunshine.core.Camera
 import sunshine.core.LatLon
 import sunshine.core.Place
+import sunshine.core.RecentEntry
 import sunshine.core.ViewArea
 
 /**
@@ -266,6 +269,8 @@ class ShellTest {
                 SearchClear(graph)
                 SearchNoneFound(graph)
                 SearchResult(graph, 1, place)
+                SearchRecentHeading()
+                SearchRecent(graph, 1, RecentEntry.Chosen(place))
                 SearchAttribution(graph)
                 RegionEntry(graph, 1, region)
                 ClearSavedMessage(graph, result = true)
@@ -296,7 +301,11 @@ class ShellTest {
                 TestIds.searchResult(1),
                 TestIds.searchResultTitle(1),
                 TestIds.searchResultLine(1),
-                TestIds.searchResultDistance(1)
+                TestIds.searchResultDistance(1),
+                TestIds.searchRecent(1),
+                TestIds.searchRecentTitle(1),
+                TestIds.searchRecentLine(1),
+                TestIds.searchRecentDistance(1)
             ) + SettingsFormat.CHOICES.values.flatten().map { TestIds.choiceOption(it) }
 
         /** The map screen of a fresh install at the start (VIEW-1, VIEW-12): the first-run hint, no overlay, no position. */
@@ -306,7 +315,7 @@ class ShellTest {
                 TestIds.COORDINATES_LABEL, TestIds.COORDINATES_TEXT, TestIds.SETTINGS_BUTTON, TestIds.LOCATION_BUTTON,
                 TestIds.OVERLAY_TOGGLE, TestIds.OVERLAY_OPTION_OFF, TestIds.OVERLAY_OPTION_SUN_SHADE,
                 TestIds.FIRST_RUN_HINT, TestIds.FIRST_RUN_HINT_TEXT, TestIds.FIRST_RUN_HINT_GOT_IT,
-                TestIds.ATTRIBUTION_MAP, TestIds.ATTRIBUTION_ELEVATION,
+                TestIds.ATTRIBUTION_MAP, TestIds.ATTRIBUTION_ELEVATION, TestIds.ATTRIBUTION_BUTTON,
                 TestIds.SUN_PANEL, TestIds.DATE_BUTTON, TestIds.SELECTED_TIME, TestIds.NOW_BUTTON, TestIds.SUN_STATE,
                 TestIds.SUNSHINE_HEADLINE, TestIds.TIME_TAPE, TestIds.TIME_TAPE_STRIP, TestIds.TIME_TAPE_NEEDLE,
                 TestIds.TAPE_PROGRESS, TestIds.DETAILS_TOGGLE

@@ -30,7 +30,8 @@ import sunshine.core.LatLon
 /**
  * The overlay's toggle and status card (OVL-1, OVL-2, OVL-5, LOOK-1, LOOK-3, STATE-3): the
  * selected segment Sun with Ink text, a launch starting with `Off`, the notice only while there is
- * one, the legend with its Shade swatch and its hatched Unknown swatch.
+ * one; the legend, in the attribution card (VIEW-13), with its Shade swatch and its hatched
+ * Unknown swatch.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -87,17 +88,27 @@ class OverlayChromeTest {
     }
 
     @Test
-    fun theStatusCardShowsTheNoticeOnlyWhileThereIsOneAndTheLegend() {
+    fun theStatusCardShowsTheNoticeOnlyWhileThereIsOneAndNoLegend() {
         val graph = app.graph
         graph.camera.moveTo(Camera(LatLon(46.6863, 7.8632), 10.0))
         graph.overlay.onForeground()
         graph.overlay.setEnabled(true)
-        val activity = compose.showLook { StatusCard(graph) }
+        compose.showLook { StatusCard(graph) }
         assertEquals(OverlayTexts.ZOOM_IN, graph.overlay.notice.value)
         assertTrue(shown(TestIds.OVERLAY_NOTICE))
         compose.onNodeWithTag(TestIds.OVERLAY_NOTICE, useUnmergedTree = true).fetchSemanticsNode().let { node ->
             assertEquals(OverlayTexts.ZOOM_IN, node.config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text })
         }
+        assertFalse("the legend is in the attribution card (VIEW-13)", shown(TestIds.OVERLAY_LEGEND))
+        graph.overlay.setEnabled(false)
+        compose.waitForIdle()
+        assertFalse("no notice with Off", shown(TestIds.OVERLAY_NOTICE))
+    }
+
+    @Test
+    fun theAttributionCardHoldsTheLegendWithItsShadeSwatchAndItsHatchedUnknownSwatch() {
+        val activity = compose.showLook { AttributionCard(app.graph) }
+        assertFalse(app.graph.overlay.enabled.value)
         assertTrue(shown(TestIds.OVERLAY_LEGEND))
         assertTrue(shown(TestIds.LEGEND_SHADE))
         assertTrue(shown(TestIds.LEGEND_UNKNOWN))
@@ -106,8 +117,5 @@ class OverlayChromeTest {
         val hatch = swatch.count { near(it, Palette.Hatch, 6) }
         val fog = swatch.count { near(it, Palette.Fog, 6) }
         assertTrue("stripes and ground: $hatch, $fog of ${swatch.size}", hatch > swatch.size / 10 && fog > swatch.size / 2)
-        graph.overlay.setEnabled(false)
-        compose.waitForIdle()
-        assertFalse("no notice with Off", shown(TestIds.OVERLAY_NOTICE))
     }
 }

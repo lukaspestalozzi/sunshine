@@ -153,7 +153,10 @@ private object ElementsSteps {
         }
 
         // 110 `the search results are:`.
-        r.step(110) { searchResults(this) }
+        r.step(110) { searchResults(this, 110, "search-result", "search results", "results") }
+
+        // 264 `the recent entries are:` (FIND-8): as step 110, from `#search-recent-1` on.
+        r.step(264) { searchResults(this, 264, "search-recent", "recent entries", "recent entries") }
 
         // 111 `the address {text} is opened outside the app`.
         r.step(111) {
@@ -464,53 +467,57 @@ private object ElementsSteps {
         return configs.firstNotNullOfOrNull { it.getOrNull(SemanticsProperties.ToggleableState) }?.let { it == ToggleableState.On }
     }
 
-    // --- 110 ------------------------------------------------------------------------------------
+    // --- 110 and 264 ----------------------------------------------------------------------------
 
     private val RESULT_PARTS = listOf("title", "line", "distance")
 
-    private fun searchResults(c: StepContext) {
+    /**
+     * Steps 110 and 264: the entries `#<prefix>-1` onwards hold exactly the table's rows, in order,
+     * each column compared with the part `-title`, `-line` or `-distance` (STEPS section 10).
+     */
+    private fun searchResults(c: StepContext, step: Int, prefix: String, what: String, short: String) {
         val table = c.table
         val header = table.firstOrNull() ?: c.fail("the step has no table")
         val unknown = header.filter { it !in RESULT_PARTS }
         if (unknown.isNotEmpty() ||
             header.isEmpty()
         ) {
-            c.fail("the table's columns are ${quoted(header)}; step 110 has `title`, `line` and `distance`")
+            c.fail("the table's columns are ${quoted(header)}; step $step has `title`, `line` and `distance`")
         }
         val rows = table.drop(1)
-        val shown = shownResults(c)
+        val shown = shownResults(c, prefix)
         fun summary() = if (shown.isEmpty()) {
-            "no results are shown"
+            "no $short are shown"
         } else {
-            "the results shown are " +
-                shown.indices.joinToString("; ") { i -> header.joinToString(" | ") { "`${part(c, i + 1, it) ?: "-"}`" } }
+            "the $short shown are " +
+                shown.indices.joinToString("; ") { i -> header.joinToString(" | ") { "`${part(c, prefix, i + 1, it) ?: "-"}`" } }
         }
-        if (shown.size != rows.size) c.fail("${shown.size} search results are shown, expected ${rows.size}: ${summary()}")
+        if (shown.size != rows.size) c.fail("${shown.size} $what are shown, expected ${rows.size}: ${summary()}")
         for ((i, row) in rows.withIndex()) {
             for ((k, column) in header.withIndex()) {
-                val actual = part(c, i + 1, column)
+                val actual = part(c, prefix, i + 1, column)
                 if (actual != row[k]) {
                     c.fail(
-                        "`#search-result-${i + 1}-$column` ${if (actual == null) "is not shown" else "shows `$actual`"}, expected `${row[k]}`: ${summary()}"
+                        "`#$prefix-${i + 1}-$column` ${if (actual == null) "is not shown" else "shows `$actual`"}, expected `${row[k]}`: ${summary()}"
                     )
                 }
             }
         }
     }
 
-    /** The results shown, from `#search-result-1` on, until the first that is not shown. */
-    private fun shownResults(c: StepContext): List<Node> {
+    /** The entries shown, from `#<prefix>-1` on, until the first that is not shown. */
+    private fun shownResults(c: StepContext, prefix: String): List<Node> {
         val out = ArrayList<Node>()
         while (true) {
-            val node = c.run.find.oneOrNull(Target.Id("search-result-${out.size + 1}")) ?: break
+            val node = c.run.find.oneOrNull(Target.Id("$prefix-${out.size + 1}")) ?: break
             if (A11y.hiddenWithAncestors(node)) break
             out += node
         }
         return out
     }
 
-    private fun part(c: StepContext, n: Int, column: String): String? {
-        val node = c.run.find.oneOrNull(Target.Id("search-result-$n-$column")) ?: return null
+    private fun part(c: StepContext, prefix: String, n: Int, column: String): String? {
+        val node = c.run.find.oneOrNull(Target.Id("$prefix-$n-$column")) ?: return null
         if (A11y.hiddenWithAncestors(node)) return null
         return node.visibleText()
     }

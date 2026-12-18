@@ -6,7 +6,9 @@
     "sunshine-headline", "time-tape", "tape-progress", "details-day-length", "setting-start-at", "about-licence",
     "search-field", "search-attribution",
     "search-result-1", "search-result-1-title", "search-result-1-line", "search-result-1-distance",
-    "search-result-2", "search-result-2-title", "search-result-2-line", "search-result-2-distance"
+    "search-result-2", "search-result-2-title", "search-result-2-line", "search-result-2-distance",
+    "search-recent-1", "search-recent-1-title", "search-recent-1-line", "search-recent-1-distance",
+    "search-recent-2", "search-recent-2-title", "search-recent-2-line"
   ],
   "elements": {
     "settings-button": { "kind": "button", "description": "Settings" },
@@ -47,7 +49,14 @@
     "search-result-2": { "text": "" },
     "search-result-2-title": { "text": "Zinal" },
     "search-result-2-line": { "text": "Valais, Switzerland" },
-    "search-result-2-distance": { "text": "25 km" }
+    "search-result-2-distance": { "text": "25 km" },
+    "search-recent-1": { "text": "" },
+    "search-recent-1-title": { "text": "Eiger" },
+    "search-recent-1-line": { "text": "peak · Grindelwald, Bern, CH" },
+    "search-recent-1-distance": { "text": "16 km" },
+    "search-recent-2": { "text": "" },
+    "search-recent-2-title": { "text": "jungfrau joch" },
+    "search-recent-2-line": { "text": "search" }
   },
   "taps": {
     "attribution-button": [{ "open": "https://opentopomap.org" }],

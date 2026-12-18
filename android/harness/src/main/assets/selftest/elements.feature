@@ -178,6 +178,44 @@ Feature: selftest-elements
       | Zinal Rothorn | 25 km    |
 
   @android @stage-elements
+  Scenario: Step 264 reads the recent entries in order
+    Given the app is launched
+    Then the recent entries are:
+      | title         | line                         |
+      | Eiger         | peak · Grindelwald, Bern, CH |
+      | jungfrau joch | search                       |
+    And the recent entries are:
+      | title         |
+      | Eiger         |
+      | jungfrau joch |
+
+  # fails with: 2 recent entries are shown, expected 1: the recent entries shown are `Eiger`; `jungfrau joch`
+  @android @stage-elements @fails-at-2
+  Scenario: Step 264 fails on more recent entries than expected
+    Given the app is launched
+    Then the recent entries are:
+      | title |
+      | Eiger |
+
+  # fails with: `#search-recent-2-line` shows `search`, expected `peak`
+  @android @stage-elements @fails-at-2
+  Scenario: Step 264 fails on a recent entry with another second line
+    Given the app is launched
+    Then the recent entries are:
+      | title         | line                         |
+      | Eiger         | peak · Grindelwald, Bern, CH |
+      | jungfrau joch | peak                         |
+
+  # fails with: `#search-recent-2-distance` is not shown, expected `1.0 km`
+  @android @stage-elements @fails-at-2
+  Scenario: Step 264 fails on a recent text that is expected with a distance
+    Given the app is launched
+    Then the recent entries are:
+      | title         | distance |
+      | Eiger         | 16 km    |
+      | jungfrau joch | 1.0 km   |
+
+  @android @stage-elements
   Scenario: Steps 111 and 112 read the addresses opened outside the app
     Given the app is launched
     Then no address has been opened outside the app

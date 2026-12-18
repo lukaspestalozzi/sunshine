@@ -22,16 +22,16 @@ fun SettingsButton(graph: AppGraph, modifier: Modifier = Modifier) {
 }
 
 /**
- * The attribution button (VIEW-13): a floating round button named `Map attribution`, shown while
- * the attribution lines are not (the card collapsed, or hidden for lack of room); [onOpen] opens
- * the card again for 5 s.
+ * The attribution button (VIEW-13): a floating round button with an information symbol, named
+ * `Map information`, always shown; [onToggle] opens the attribution card where it is not shown and
+ * closes it where it is.
  */
 @Composable
-fun AttributionButton(graph: AppGraph, modifier: Modifier = Modifier, onOpen: () -> Unit = {}) {
+fun AttributionButton(graph: AppGraph, modifier: Modifier = Modifier, onToggle: () -> Unit = {}) {
     SymbolButton(
         Symbol.INFO,
-        "Map attribution",
-        onClick = onOpen,
+        AttributionTexts.BUTTON_NAME,
+        onClick = onToggle,
         modifier = modifier.testTag(TestIds.ATTRIBUTION_BUTTON),
         floating = true
     )

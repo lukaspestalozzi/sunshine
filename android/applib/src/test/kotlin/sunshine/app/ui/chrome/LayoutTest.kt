@@ -159,9 +159,13 @@ class LayoutTest {
     }
 
     @Test
-    fun theAttributionCardOpenedByItsButtonGoesBeforeTheStatusCard() {
-        assertEquals(Allotment(84, 100, 36), allocate(250, 10, 100, 100, 100, 72, 36, raised = true))
+    fun theAttributionCardOpenedByItsButtonScrollsButNeverHides() {
+        // VIEW-11 and VIEW-13 (draft 0.13): it scrolls first, as any top card; then the status card hides in its place.
+        assertEquals(Allotment(100, 84, 36), allocate(250, 10, 100, 100, 100, 72, 36, raised = true))
         assertEquals(Allotment(null, 100, 36), allocate(180, 10, 100, 100, 100, 72, 36, raised = true))
+        assertEquals(Allotment(null, 74, 36), allocate(130, 10, 100, 100, 100, 72, 36, raised = true))
+        // Then the debug box hides, and the card scrolls in what is left.
+        assertEquals(Allotment(null, 50, null), allocate(60, 10, 100, 100, 100, 72, 36, raised = true))
     }
 
     @Test

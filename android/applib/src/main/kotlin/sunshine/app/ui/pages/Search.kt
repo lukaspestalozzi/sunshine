@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -58,11 +59,16 @@ import sunshine.app.ui.look.Symbol
 import sunshine.app.ui.look.SymbolButton
 import sunshine.app.ui.look.TypeScale
 import sunshine.core.Place
+import sunshine.core.RECENT_TEXT_LINE
+import sunshine.core.RecentEntry
 import sunshine.core.secondLine
 
 /** The texts of the Search page. */
 object SearchTexts {
     const val TITLE = "Search"
+
+    /** The heading of the recent entries (FIND-8). */
+    const val RECENT = "Recent"
 
     /** The field's accessible name (LOOK-5); its placeholder is [SearchState.PLACEHOLDER]. */
     const val FIELD_NAME = "Search places"
@@ -210,7 +216,8 @@ fun SearchNotice(graph: AppGraph, modifier: Modifier = Modifier) {
 }
 
 /**
- * The list (FIND-4): at most 10 entries, `No places found` where it is empty after an answer, or
+ * The list (FIND-4): while the text is empty, the heading `Recent` and the recent entries
+ * (FIND-8), without the search attribution; else at most 10 entries, `No places found` where it is empty after an answer, or
  * offline or after a failure without a matching saved place (FIND-3), and the search attribution
  * at its end while it has entries (FIND-1, SRC-2). It scrolls, and starts at its top whenever its
  * entries change. All its entries are in the tree, so each can be read and tapped.
@@ -219,13 +226,94 @@ fun SearchNotice(graph: AppGraph, modifier: Modifier = Modifier) {
 fun SearchResults(graph: AppGraph, modifier: Modifier = Modifier) {
     val search = graph.search
     val results = search.results.value
+    val recents = search.recents.value
     val scroll = rememberScrollState()
-    LaunchedEffect(results) { scroll.scrollTo(0) }
+    LaunchedEffect(results, recents) { scroll.scrollTo(0) }
     Column(modifier.fillMaxWidth().verticalScroll(scroll).testTag(TestIds.SEARCH_RESULTS)) {
+        if (recents.isNotEmpty()) {
+            SearchRecentHeading()
+            recents.forEachIndexed { i, entry -> SearchRecent(graph, i + 1, entry) }
+        }
         results.forEachIndexed { i, place -> SearchResult(graph, i + 1, place) }
         if (search.noneFound.value) SearchNoneFound(graph)
         if (results.isNotEmpty()) SearchAttribution(graph)
     }
+}
+
+/** The heading `Recent` above the recent entries (FIND-8). */
+@Composable
+fun SearchRecentHeading(modifier: Modifier = Modifier) {
+    Text(
+        SearchTexts.RECENT,
+        modifier
+            .fillMaxWidth()
+            .padding(start = PageMargin, end = PageMargin, top = 12.dp, bottom = 4.dp)
+            .testTag(TestIds.SEARCH_RECENT_HEADING)
+            .semantics { heading() },
+        style = TypeScale.titleSmall,
+        color = Palette.Slate
+    )
+}
+
+/**
+ * The [n]-th recent entry, `search-recent-<n>` (FIND-8): a place as a result shows (FIND-4), with
+ * its distance from the map centre; a text as its title with `search` as its second line and no
+ * distance. At least 48 dp high (LOOK-5). A tap chooses it ([SearchState.chooseRecent]).
+ */
+@Composable
+fun SearchRecent(graph: AppGraph, n: Int, entry: RecentEntry, modifier: Modifier = Modifier) {
+    val keyboard = LocalSoftwareKeyboardController.current
+    val place = (entry as? RecentEntry.Chosen)?.place
+    Row(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = MinTouch)
+            .testTag(TestIds.searchRecent(n))
+            .clickable(role = Role.Button) {
+                if (place != null) keyboard?.hide()
+                graph.search.chooseRecent(entry)
+            }
+            .padding(horizontal = PageMargin, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Column(Modifier.weight(1f)) {
+            SearchRecentTitle(n, entry)
+            SearchRecentLine(n, entry)
+        }
+        if (place != null) SearchRecentDistance(graph, n, place)
+    }
+}
+
+/** A recent entry's title (FIND-8): a place's title (FIND-4), or the text itself. */
+@Composable
+fun SearchRecentTitle(n: Int, entry: RecentEntry, modifier: Modifier = Modifier) {
+    val title = when (entry) {
+        is RecentEntry.Chosen -> entry.place.title
+        is RecentEntry.Typed -> entry.text
+    }
+    Text(title, modifier.testTag(TestIds.searchRecentTitle(n)), style = TypeScale.bodyLarge, color = Palette.Ink)
+}
+
+/** A recent entry's second line (FIND-8): a place's as FIND-4 writes it, or `search` for a text. */
+@Composable
+fun SearchRecentLine(n: Int, entry: RecentEntry, modifier: Modifier = Modifier) {
+    val line = when (entry) {
+        is RecentEntry.Chosen -> secondLine(entry.place)
+        is RecentEntry.Typed -> RECENT_TEXT_LINE
+    }
+    Text(line, modifier.testTag(TestIds.searchRecentLine(n)), style = TypeScale.bodySmall, color = Palette.Slate)
+}
+
+/** A recent place's distance from the map centre at the page's opening (FIND-8, FIND-1); a text has none. */
+@Composable
+fun SearchRecentDistance(graph: AppGraph, n: Int, place: Place, modifier: Modifier = Modifier) {
+    Text(
+        graph.search.distance(place),
+        modifier.testTag(TestIds.searchRecentDistance(n)),
+        style = TypeScale.bodySmall,
+        color = Palette.Slate
+    )
 }
 
 /** `No places found` (FIND-3), announced politely when it appears. */

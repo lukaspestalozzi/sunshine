@@ -7,7 +7,7 @@ otherwise (GEN-3); a generation that cannot follow one reports it.
 | Platform | Folder | State | How to install, build, run and test |
 | --- | --- | --- | --- |
 | Website | `web/` | Version 0.2.0, generated from spec draft 0.12 by the change `web-app`, revised for draft 0.13 by the change `web-0-13` | [`web/README.md`](../web/README.md) |
-| Android | `android/` | Version 0.1.0, generated from spec draft 0.12 by the change `android-app`; its release package is done, the fresh review and the archive are left | [`android/README.md`](../android/README.md) |
+| Android | `android/` | Version 0.1.0, generated from spec draft 0.12 by the change `android-app`, which follows draft 0.13 by the change `android-0-13`; its release package is done, the fresh review and the archive are left | [`android/README.md`](../android/README.md) |
 | iOS | `ios/` | Not generated yet | |
 
 The design behind the website, with the alternatives considered, is
@@ -127,8 +127,8 @@ states and icon names are rendered only under the hook's switch; the test ids ar
    uses the same code on the JVM and on the emulator.
 6. HTTP through OkHttp 5.5.1 (its cache off) under the app's own scheduler, which holds the
    limits, windows, timeouts, retries and pauses of NETW-4 to NETW-9.
-7. Settings in `SharedPreferences` (read before the first frame); saved places, answers, regions
-   and the index of stored tiles in the platform's SQLite; tiles as files in internal storage
+7. Settings in `SharedPreferences` (read before the first frame); saved places, answers, recent
+   entries, regions and the index of stored tiles in the platform's SQLite; tiles as files in internal storage
    that is not backed up (PRIVACY-3 backs up the settings only).
 8. Region downloads are WorkManager 2.12.0 work, run as a data-sync foreground job with its
    notification; positions come from the platform's `LocationManager`, not from Google Play
@@ -152,7 +152,7 @@ interface, is design D3 and D4. `applib/…` stands for `android/applib/src/main
 
 | Folder | What is there |
 | --- | --- |
-| `android/core/src/main/kotlin/sunshine/core/` | Pure calculations, no Android, no clock, no I/O: Web Mercator, limits, distances and LV95 (`Earth.kt`); coordinate formats and their lenient parsing (`Coords.kt`, `CoordsParse.kt`); time zones, days, steps and the chips' formats (`Time.kt`); the sun (`Sun.kt`); Terrarium decoding (`Terrarium.kt`); terrain tiles, fallbacks and altitude (`Terrain.kt`); the horizon (`Horizon.kt`); a point's state, sun periods and day steps (`Sunshine.kt`); the overlay grid and cells (`Overlay.kt`); Photon's answers, merging and the saved places' matching (`Search.kt`); a region's tiles and estimate (`Regions.kt`); the shared types (`Types.kt`). |
+| `android/core/src/main/kotlin/sunshine/core/` | Pure calculations, no Android, no clock, no I/O: Web Mercator, limits, distances and LV95 (`Earth.kt`); coordinate formats and their lenient parsing (`Coords.kt`, `CoordsParse.kt`); time zones, days, steps and the chips' formats (`Time.kt`); the sun (`Sun.kt`); Terrarium decoding (`Terrarium.kt`); terrain tiles, fallbacks and altitude (`Terrain.kt`); the horizon (`Horizon.kt`); a point's state, sun periods and day steps (`Sunshine.kt`); the overlay grid and cells (`Overlay.kt`); Photon's answers, merging and the saved places' matching (`Search.kt`); the recent entries of search (`Recent.kt`); a region's tiles and estimate (`Regions.kt`); the shared types (`Types.kt`). |
 | `applib/…/sunshine/app/testhook/` | `TestHook` (what the app reports to a harness), `TestIds` (the test ids of STEPS 10.2), `SunshineSemantics` (the readable states of STEPS 10.3 as semantics properties). |
 | `applib/…/sunshine/app/platform/` | The seam (below): `Platform` and one file per part, each with its interface and its real implementation (`OkHttpEngine`, `AndroidConnectivity`, `AndroidLocation`, `WorkManagerWork`, `PlatformDecoder`, …). |
 | `applib/…/sunshine/app/data/` | The request scheduler (`Scheduler.kt`); online and offline (`Connectivity.kt`); the stored tiles and their index (`TileStore.kt`); elevation tiles (`ElevationStore.kt`); map tiles (`MapTiles.kt`); the Photon client (`Photon.kt`); settings (`Settings.kt`, `SettingsFormat.kt`); saved places and answers (`Places.kt`); the regions' records (`Regions.kt`); the services' life cycle (`AppService.kt`). |
@@ -288,3 +288,6 @@ the decision. The rules' sense is the spec's; each row is a detail it leaves ope
 | A19 | A region's delete button is named `Delete region`; its dialog has no title, only `Delete the offline region <name>?`. | REG-6 | pkg 31 |
 | A20 | The selected step of the overlay is computed first on all compute threads, the day's other steps on the background threads; the agreement check compares 64 cells. | OVL-7, CFG-4 | pkg 27 |
 | A21 | Only the settings follow the platform's backup and a transfer to a new device: the settings of CFG-1 with the custom resolution and the debug switches. The last view, whether the details are expanded and whether the first-run hint was dismissed persist on the device only (a preferences file of their own that the backup rules leave out), because the last view can show where the user is (PRIN-5, PRIVACY-2) and PRIVACY-3 lets only the settings follow the backup. A restored or transferred app has no last view (it starts as VIEW-9 says for none), collapsed details and the hint shown; a last view stored with the settings by an earlier version is not read. | PRIVACY-3, STATE-4, PRIN-5 | review fix (A-R3) |
+| A22 | Draft 0.13 (change `android-0-13`). The attribution button is always shown, an information symbol named `Map information`. A tap closes the attribution card where it is on the screen and opens it everywhere else, also while it is expanded at launch but the first-run hint stands in its place or it hid for lack of room. A card the button opened stays open until the next tap and stands in the hint's place; when room runs short it scrolls like any top card, then the status card hides and after it the debug box, and it scrolls in the room left. | VIEW-11, VIEW-13 | android-0-13 E1, E2 |
+| A23 | The legend (`Shade` with its Shade swatch, `Unknown` with the hatching, labelled `Legend`) stands under the two attribution lines in the attribution card, with the overlay `Off` too; the first-run hint shows the attribution lines without the legend. The status card shows only while `Sun & shade` has a notice. | VIEW-13, OVL-5, VIEW-12 | android-0-13 E3 |
+| A24 | Recent entries: the heading `Recent` in Slate, semibold; each entry at least 48 dp. A field of spaces alone counts as empty and shows them. A text is the same as a recorded one when both are equal in lower case (no folding of accents); a place, when it is the same map object; the entry keeps what it showed when first recorded. Choosing a recent place records it again at the top; choosing a recent text keeps the keyboard. They are stored in `places.db` (table `recent`) beside the saved places, out of the backup. | FIND-8, KEEP-1, PRIVACY-3 | android-0-13 E5 |

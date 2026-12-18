@@ -63,7 +63,11 @@ class TestIdPlacementTest {
                 "searchResult" to "search-result-<n>",
                 "searchResultTitle" to "search-result-<n>-title",
                 "searchResultLine" to "search-result-<n>-line",
-                "searchResultDistance" to "search-result-<n>-distance"
+                "searchResultDistance" to "search-result-<n>-distance",
+                "searchRecent" to "search-recent-<n>",
+                "searchRecentTitle" to "search-recent-<n>-title",
+                "searchRecentLine" to "search-recent-<n>-line",
+                "searchRecentDistance" to "search-recent-<n>-distance"
             )
 
     @Test

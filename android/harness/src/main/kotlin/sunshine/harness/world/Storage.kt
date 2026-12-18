@@ -118,12 +118,15 @@ enum class StorageCondition { AVAILABLE, LOW, FULL }
  * answer(id INTEGER PRIMARY KEY, text TEXT, bias_lat REAL, bias_lon REAL, received_ms INTEGER, body TEXT,
  *        UNIQUE (text, bias_lat, bias_lon))
  * answer_place(answer_id INTEGER, position INTEGER, object TEXT, PRIMARY KEY (answer_id, position))
+ * recent(position INTEGER PRIMARY KEY, kind TEXT, value TEXT)
  * ```
  *
  * `object` is the map object as `osm_type` and `osm_id` (`N31664302`); `feature` the result's
  * GeoJSON feature; `text` the text as NETW-7 sends it; the bias the rounded map centre; `body` the
  * answer's GeoJSON `FeatureCollection`; `answer_place` links an answer to its places that were not
- * dropped (FIND-4), in the answer's order.
+ * dropped (FIND-4), in the answer's order; `recent` holds the recent entries of FIND-8, the most
+ * recent at position 0, `kind` `text` with the text as `value`, or `place` with the place as a JSON
+ * object (`key`, `title`, `kind`, `place`, `region`, `countrycode`, `lat`, `lon`, `extent`).
  *
  * **Offline regions** in `noBackupFilesDir/regions.db` (user_version 1):
  *
@@ -161,7 +164,8 @@ object StoredFormats {
         "CREATE TABLE IF NOT EXISTS answer (id INTEGER PRIMARY KEY, text TEXT NOT NULL, bias_lat REAL NOT NULL, " +
             "bias_lon REAL NOT NULL, received_ms INTEGER NOT NULL, body TEXT NOT NULL, UNIQUE (text, bias_lat, bias_lon))",
         "CREATE TABLE IF NOT EXISTS answer_place (answer_id INTEGER NOT NULL, position INTEGER NOT NULL, object TEXT NOT NULL, " +
-            "PRIMARY KEY (answer_id, position))"
+            "PRIMARY KEY (answer_id, position))",
+        "CREATE TABLE IF NOT EXISTS recent (position INTEGER PRIMARY KEY, kind TEXT NOT NULL, value TEXT NOT NULL)"
     )
     private val REGION_TABLES = listOf(
         "CREATE TABLE IF NOT EXISTS region (id INTEGER PRIMARY KEY AUTOINCREMENT, center_lat REAL NOT NULL, center_lon REAL NOT NULL, " +
