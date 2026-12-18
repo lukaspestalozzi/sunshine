@@ -71,9 +71,16 @@ emu sensor set orientation 0:0:0
 section "2 location"
 sh_ "cmd location help 2>&1 | head -60"
 sh_ "cmd location providers help 2>&1 | head -60"
+sh_ appops get com.android.shell android:mock_location
+sh_ appops set com.android.shell android:mock_location allow
+sh_ appops set --uid 2000 android:mock_location allow
+sh_ appops get com.android.shell android:mock_location
 sh_ cmd location providers add-test-provider gps
 sh_ cmd location providers set-test-provider-enabled gps true
 sh_ cmd location providers set-test-provider-location gps --location 46.6863,7.8632 --accuracy 25
+sh_ cmd location providers set-test-provider-location gps --location 46.6,7.9 --accuracy 12 --time 1700000000000
+sh_ "dumpsys location | grep -i -B2 -A12 'gps provider' | head -60"
+sh_ "dumpsys location | grep -i -m 10 'mock\|test provider\|isProviderPackage\|extra location'"
 sleep 2
 sh_ "dumpsys location | grep -i -m 20 'test\|gps provider\|last location\|identity\|packageName'"
 sh_ cmd location providers remove-test-provider gps
@@ -83,6 +90,16 @@ probe sh -c "ls -la \"\$HOME/.android/avd/running\" \"\${XDG_RUNTIME_DIR:-/nonex
 probe sh -c "ss -ltnp 2>/dev/null | grep -i 'emulator\|qemu' || netstat -ltnp 2>/dev/null | grep -i 'emulator\|qemu'"
 sh_ "type nc toybox 2>&1; toybox --help 2>&1 | head -3"
 sh_ "echo help | toybox nc -w 3 10.0.2.2 5554 2>&1 | head -5; echo rc=\$?"
+if [[ -r "$HOME/.emulator_console_auth_token" ]]; then
+  echo "console token on the host: $(wc -c <"$HOME/.emulator_console_auth_token") bytes"
+  token="$(cat "$HOME/.emulator_console_auth_token")"
+  echo "\$ adb shell printf 'auth <token>\nsensor set orientation 45:0:0\nsensor get orientation\nquit\n' | nc 10.0.2.2 5554"
+  "$ADB" -s "$SERIAL" shell "printf 'auth $token\nsensor set orientation 45:0:0\nsensor get orientation\nquit\n' | toybox nc -w 3 10.0.2.2 5554" 2>&1 | grep -v -i token | head -20
+  emu sensor get orientation
+  emu sensor set orientation 0:0:0
+else
+  echo "no console token file on the host"
+fi
 sh_ "echo | toybox nc -w 3 10.0.2.2 8554 2>&1 | head -c 200; echo rc=\$?"
 sh_ "echo | toybox nc -w 3 10.0.2.2 5555 2>&1 | head -c 200; echo rc=\$?"
 # A host listener behind adb reverse answers one line.
@@ -91,6 +108,8 @@ listener=$!
 sleep 1
 probe "$ADB" -s "$SERIAL" reverse tcp:7777 tcp:7777
 sh_ "toybox nc -w 3 127.0.0.1 7777 </dev/null 2>&1 | head -3; echo rc=\$?"
+sh_ "toybox nc -w 3 localhost 7777 </dev/null 2>&1 | head -3; echo rc=\$?"
+probe "$ADB" -s "$SERIAL" reverse --list
 probe "$ADB" -s "$SERIAL" reverse --remove tcp:7777
 kill "$listener" 2>/dev/null; wait "$listener" 2>/dev/null
 
@@ -108,9 +127,15 @@ sh_ settings put global captive_portal_other_fallback_urls http://10.0.2.2:9/
 netid="$("$ADB" -s "$SERIAL" shell "dumpsys connectivity | grep -m 1 -o 'Active default network: [0-9]*' | grep -o '[0-9]*$'" | tr -d '\r')"
 echo "default network: ${netid:-none}"
 sh_ cmd connectivity reevaluate "${netid:-100}"
+sh_ "cmd network_stack help 2>&1 | head -60"
+sh_ "device_config list connectivity 2>&1 | head -40"
+sh_ svc data disable
+sh_ svc wifi disable
+sleep 3
+sh_ svc wifi enable
 start=$(date +%s)
 for _ in $(seq 1 30); do
-  caps="$("$ADB" -s "$SERIAL" shell "dumpsys connectivity | grep -m 1 -o 'Capabilities: [^]]*'" | tr -d '\r')"
+  caps="$("$ADB" -s "$SERIAL" shell "dumpsys connectivity 2>/dev/null | grep -m 1 -o 'Capabilities: [^]]*'" | tr -d '\r')"
   if ! grep -q VALIDATED <<<"$caps"; then echo "VALIDATED gone after $(( $(date +%s) - start )) s: $caps"; break; fi
   sleep 2
 done
@@ -120,6 +145,7 @@ sh_ settings delete global captive_portal_https_url
 sh_ settings delete global captive_portal_fallback_url
 sh_ settings delete global captive_portal_other_fallback_urls
 sh_ cmd connectivity reevaluate "${netid:-100}"
+sh_ svc data enable
 
 section "5 a reboot"
 start=$(date +%s)
