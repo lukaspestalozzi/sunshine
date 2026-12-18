@@ -42,6 +42,8 @@ an injection mode only when the service names the app's package.
 ### D4. The stub reads the orientation sensor where there is no heading sensor
 
 The self-test's stub listened to `TYPE_HEADING` only, which the emulator lacks.
+An injected sensor reports again and again while the device lies still, so the stub logs a
+heading once and again only when it changes; otherwise step 203's late listener saw it twice.
 
 ## Verification
 

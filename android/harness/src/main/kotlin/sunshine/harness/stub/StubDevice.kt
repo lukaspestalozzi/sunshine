@@ -39,7 +39,7 @@ import sunshine.harness.world.StoredFormats
  * - `{"location": "stop"}`: removes the requests; `{"location": "switch", "into": id}`: appends
  *   `on` or `off`; `{"location": "last", "provider": p, "into": id}`: the last known position;
  * - `{"location": "heading", "into": id}`: listens to the heading sensor (else the orientation
- *   sensor); appends `heading:<deg>`;
+ *   sensor); appends `heading:<deg>` when the heading changes;
  * - `{"storage": "read-tile"|"write-tile", "kind": "map"|"elevation", "key": "z/x/y", "into": id}`:
  *   reads or writes (100 bytes) a kept tile's file; appends `read:<n>`, `none`, `wrote` or `failed`;
  * - `{"storage": "clear-places"|"clear-tiles", "into": id}`: removes them; appends `cleared` or `failed`.
@@ -134,8 +134,15 @@ internal object StubDevice {
             "heading" -> {
                 val sensors = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
                 val listener = object : SensorEventListener {
+                    private var last: Int? = null
+
+                    // A sensor reports again and again while the device lies still: the stub
+                    // logs a heading once, and again only when it changes.
                     override fun onSensorChanged(event: SensorEvent) {
-                        append(stub, into!!, "heading:${event.values[0].toInt()}")
+                        val heading = event.values[0].toInt()
+                        if (heading == last) return
+                        last = heading
+                        append(stub, into!!, "heading:$heading")
                     }
 
                     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
