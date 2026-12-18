@@ -919,6 +919,7 @@ async function runScenario(ctx, scenario, { suite, extra = {}, first = false, ke
   const { adb, o, profile, limitS, logFile, root, warn } = ctx;
   const started = Date.now();
   const failedReset = await reset(adb, profile, scenario, warn);
+  const resetMs = Date.now() - started;
   const command = instrumentCommand({ cls: SCENARIO_CLASS, deviceRoot: o.deviceRoot ?? DEVICE_ROOT, suite, scenarioId: scenario.id, extra });
   if (failedReset) {
     const entry = { capability: scenario.capability, name: scenario.name, result: 'failed', durationMs: 0, failedStep: { index: 1, text: scenario.steps[0].text, message: `the emulator could not reset the app before the scenario: ${failedReset}` } };
@@ -929,7 +930,9 @@ async function runScenario(ctx, scenario, { suite, extra = {}, first = false, ke
     const q = await quietDevice(adb, { bound: first ? SETTLE : QUIET });
     isolation = `[emulator-run] ${scenario.timing ? 'isolation' : 'first scenario of the part'}: ${q.quiet ? 'quiet' : 'not quiet'} after ${seconds(q.ms)} s (${q.busy === null ? 'no reading of /proc/stat' : `${Math.round(q.busy * 100)} % busy`})\n`;
   }
+  const instrumentStarted = Date.now();
   const r = await adb.shell(command, { timeoutMs: limitS * 1000 });
+  const instrumentMs = Date.now() - instrumentStarted;
   if (adb.dryRun) return { entry: null, events: [], parsed: null, output: '', ms: 0 };
   let screenshot = null;
   if (r.timedOut) {
@@ -942,7 +945,9 @@ async function runScenario(ctx, scenario, { suite, extra = {}, first = false, ke
   const events = eventsOf(parsed);
   if (parsed.failed && !events.length) throw new DeviceError(`the instrumentation did not start: INSTRUMENTATION_FAILED: ${parsed.failed}\n${r.out.trim()}`);
   const ms = Date.now() - started;
+  const logcatStarted = Date.now();
   const before = await adb.run(['logcat', '-d', '-v', 'threadtime'], { timeoutMs: 60_000 });
+  const logcatMs = Date.now() - logcatStarted;
   const entry = outcomeOf(scenario, parsed, { timedOut: r.timedOut, limitS, elapsedMs: ms, crash: crashOf(before.out) });
   if (keep(entry, events)) {
     if (!screenshot && !events.some((e) => e.event === 'entry')) screenshot = (await adb.run(['exec-out', 'screencap', '-p'], { timeoutMs: 30_000 })).bytes;
@@ -957,7 +962,25 @@ async function runScenario(ctx, scenario, { suite, extra = {}, first = false, ke
       screenshot: screenshot?.length ? screenshot : null,
     });
   }
-  return { entry, events, parsed, output, ms };
+  // The overhead's phases (change `emulator-overhead`): the host's reset, the instrumentation's
+  // whole command and the log's read, and the phases that the instrumentation measured itself.
+  const phases = { reset: resetMs, instrument: instrumentMs, logcat: logcatMs, ...(events.find((e) => e.event === 'phases')?.value ?? {}) };
+  appendFileSync(logFile, `[emulator-run] phases (ms): ${JSON.stringify(phases)}\n`);
+  return { entry, events, parsed, output, ms, phases };
+}
+
+/** The mean of each phase over the results that carry phases, in ms, for the summary. */
+export function meanPhases(results) {
+  const sums = {};
+  const counts = {};
+  for (const r of results) {
+    for (const [k, v] of Object.entries(r.phases ?? {})) {
+      if (typeof v !== 'number') continue;
+      sums[k] = (sums[k] ?? 0) + v;
+      counts[k] = (counts[k] ?? 0) + 1;
+    }
+  }
+  return Object.fromEntries(Object.keys(sums).map((k) => [k, Math.round(sums[k] / counts[k])]));
 }
 
 async function compile(root, o, log) {
@@ -1067,6 +1090,8 @@ async function runEach(ctx, { name, commit, scenarios, suite, files, onResult, j
   }
   const budgetS = suite === 'selftest' ? config.selftest.partS : 12 * 60;
   const code = summary(log, name, results, startedAt, judge === judgeEntry, (mean) => `${Math.ceil((mean / 1000) * scenarios.length)} s for this run; at ${budgetS} s of scenarios a job, ${Math.ceil(((mean / 1000) * scenarios.length) / budgetS)} job(s) for these`, listed);
+  const phases = meanPhases(results);
+  if (Object.keys(phases).length) log(`mean phases a scenario (ms): ${Object.entries(phases).map(([k, v]) => `${k} ${v}`).join(', ')}`);
   log(`part: ${path.relative(root, part.file)}; log: ${path.relative(root, logFile)}`);
   return { code, results };
 }

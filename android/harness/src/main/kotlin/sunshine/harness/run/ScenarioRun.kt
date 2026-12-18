@@ -81,9 +81,21 @@ class ScenarioRun(
     /** The failing step (docs/test-report.md 2): its position from 1, its text, why it failed. */
     data class FailedStep(val index: Int, val text: String, val message: String)
 
+    /**
+     * The milliseconds of the run's phases (`start`, `steps`, `finish`), for the emulator's
+     * measurement of its overhead a scenario (change `emulator-overhead`).
+     */
+    val phasesMs = LinkedHashMap<String, Long>()
+
     /** Runs the scenario to its end or its first failure. */
     fun run(): Outcome {
         val started = System.nanoTime()
+        var mark = started
+        fun phase(name: String) {
+            val now = System.nanoTime()
+            phasesMs[name] = (now - mark) / 1_000_000
+            mark = now
+        }
         val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, e -> uncaught.add(thread.name to e) }
         var failed: FailedStep? = null
@@ -92,10 +104,12 @@ class ScenarioRun(
             device.process.app.platformFactory = { buildPlatform(it) }
             frames.start()
             device.start(world)
+            phase("start")
             for (step in scenario.steps) {
                 failed = runStep(step)
                 if (failed != null) break
             }
+            phase("steps")
             if (failed != null) artifacts = keepArtifacts(failed)
         } catch (e: Throwable) {
             failed = FailedStep(current?.index ?: 1, current?.text ?: scenario.steps.firstOrNull()?.text ?: "", "the harness failed: $e")
@@ -121,6 +135,7 @@ class ScenarioRun(
             platform?.close()
             executor?.shutdown()
             Thread.setDefaultUncaughtExceptionHandler(previousHandler)
+            phase("finish")
         }
         return Outcome(failed == null, (System.nanoTime() - started) / 1_000_000, failed, artifacts)
     }
