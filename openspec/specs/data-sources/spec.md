@@ -106,17 +106,17 @@ Web: all three servers allow requests from any web origin (CORS), which the webs
 - AND exactly 1 search request has been sent
 
 ### Requirement: SRC-2 Attribution
-The map screen's attribution card MUST show exactly two lines.
+The map screen's attribution card MUST show exactly two lines, followed by its legend (VIEW-13).
 The first is `Map data: © OpenStreetMap contributors, SRTM | Map style: © OpenTopoMap (CC-BY-SA)`, where `OpenStreetMap` links to https://www.openstreetmap.org/copyright, `OpenTopoMap` to https://opentopomap.org and `CC-BY-SA` to https://creativecommons.org/licenses/by-sa/3.0/.
 The second is `Elevation: © Mapterhorn and its sources`, where `Mapterhorn` links to https://mapterhorn.com/attribution/.
 
-#### Scenario: The attribution card shows exactly the two attribution lines
+#### Scenario: The attribution card shows exactly the two attribution lines and the legend
 @android @ios @web
 - GIVEN the first-run hint has been dismissed
 - AND the app is launched
 - THEN `#attribution-map` shows `Map data: © OpenStreetMap contributors, SRTM | Map style: © OpenTopoMap (CC-BY-SA)`
 - AND `#attribution-elevation` shows `Elevation: © Mapterhorn and its sources`
-- AND `#attribution` shows `Map data: © OpenStreetMap contributors, SRTM | Map style: © OpenTopoMap (CC-BY-SA) Elevation: © Mapterhorn and its sources`
+- AND `#attribution` shows `Map data: © OpenStreetMap contributors, SRTM | Map style: © OpenTopoMap (CC-BY-SA) Elevation: © Mapterhorn and its sources Shade Unknown`
 
 #### Scenario: The links of the map's attribution line open their addresses
 @android @ios @web
