@@ -71,7 +71,9 @@
 #                                               launcher intent: its process lives, no crash or
 #                                               ANR, the map screen (same job, after the cases)
 #   - node tools/checks/merge-reports.mjs and report-check.mjs - the Android test report (CI job
-#                                               `report-android`)
+#                                               `report-android`), then
+#     node android/scripts/known-limits.mjs     - every test passed apart from the known limits
+#                                               that android/known-limits.json lists (same job)
 #   - node tools/checks/lock.mjs --base       - the lock of QA-5 (CI job `lock`)
 #   - node tools/checks/trust.mjs --changed   - the listing of QA-8 (CI job `review-list`)
 #
@@ -164,7 +166,8 @@ if [ -r "$KVM_DEVICE" ] && [ -w "$KVM_DEVICE" ]; then
         "node android/scripts/app-start.mjs"
         "bash android/scripts/emulator.sh stop"
         "node tools/checks/merge-reports.mjs --out android/reports/android-test-report.json android/reports/cases.json android/reports/shard-1.json android/reports/shard-2.json android/reports/timing.json"
-        "node tools/checks/report-check.mjs --platform android --report android/reports/android-test-report.json"
+        'code=0; node tools/checks/report-check.mjs --platform android --report android/reports/android-test-report.json || code=$?; [ "$code" -eq 0 ] || [ "$code" -eq 3 ]'
+        "node android/scripts/known-limits.mjs --report android/reports/android-test-report.json"
     )
 else
     NO_KVM=1

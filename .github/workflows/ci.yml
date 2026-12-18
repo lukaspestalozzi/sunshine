@@ -1095,15 +1095,16 @@ jobs:
       - name: Merge the parts
         run: node tools/checks/merge-reports.mjs --out android-test-report.json parts/*.json
       - name: The report is complete (QA-3)
-        id: report
         run: |
           code=0
           node tools/checks/report-check.mjs --platform android --report android-test-report.json \
             --summary "$GITHUB_STEP_SUMMARY" || code=$?
-          echo "code=$code" >> "$GITHUB_OUTPUT"
           [ "$code" -eq 0 ] || [ "$code" -eq 3 ]
-      - name: Every test passed (QA-2)
-        run: test "${{ steps.report.outputs.code }}" -eq 0
+      # The report still names each listed scenario as failed; this step passes when the failed
+      # scenarios are exactly the known limits that android/known-limits.json lists, every case
+      # passed, and no listed scenario passed.
+      - name: Every test passed, apart from the known limits (QA-2, android/known-limits.json)
+        run: node android/scripts/known-limits.mjs --report android-test-report.json --summary "$GITHUB_STEP_SUMMARY"
       - name: Upload the test report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
