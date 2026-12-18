@@ -25,6 +25,8 @@ import {
   instrumentCommand,
   junitOf,
   lastFailed,
+  meanPhases,
+  totalPhases,
   outcomeOf,
   Part,
   parseArgs,
@@ -1223,5 +1225,22 @@ describe('a run against a fake adb', { concurrency: true }, () => {
     assert.match(big.out, /selftest-count=3\nselftest-parts=\[1,2,3\]\n$/);
     assert.match(big.err, /the self-test's 400 scenarios at 5 s each, about 34 min, in 3 parts of at most 900 s \(about 134 scenarios each\)/);
     assert.deepEqual(r.calls, []);
+  });
+});
+
+describe('meanPhases', () => {
+  it('averages each phase over the results that carry it, ignoring non-numbers', () => {
+    const results = [{ phases: { reset: 1000, instrument: 4000, read: 300 } }, { phases: { reset: 2000, instrument: 5000, read: 'x' } }, {}];
+    assert.deepEqual(meanPhases(results), { reset: 1500, instrument: 4500, read: 300 });
+  });
+  it('is empty without phases', () => {
+    assert.deepEqual(meanPhases([{}, { phases: {} }]), {});
+  });
+});
+
+describe('totalPhases', () => {
+  it('sums the phases of a prefix, largest first, with how many results carry each', () => {
+    const results = [{ phases: { 'step 51': 2000, 'step 102': 100, reset: 5 } }, { phases: { 'step 51': 1000 } }];
+    assert.deepEqual(totalPhases(results, 'step '), [['step 51', 3000, 2], ['step 102', 100, 1]]);
   });
 });

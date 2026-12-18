@@ -71,6 +71,7 @@ class EmuDevice : Device {
 
     override fun start(world: World) {
         this.world = world
+        partsMs.clear()
         // The process's zone (STEPS.md 4.1), as on the JVM: nothing of the app reads it directly
         // (it reads S's zone); set so that the platform's own formats agree. The device's own zone
         // is the emulator's (emulator.sh starts it in Europe/Zurich); step 2 changes it (EmuWindow).
@@ -157,22 +158,35 @@ class EmuDevice : Device {
         while (System.nanoTime() - until < 0 && !main.run { decor.isInTouchMode }) Thread.sleep(POLL_MS)
     }
 
+    /** The milliseconds of each timed part of the scenario, summed by name (change `emulator-overhead`). */
+    val partsMs = LinkedHashMap<String, Long>()
+
+    /** Runs [block] and adds its milliseconds to [name]'s sum in [partsMs]. */
+    fun <T> part(name: String, block: () -> T): T {
+        val started = System.nanoTime()
+        try {
+            return block()
+        } finally {
+            partsMs.merge(name, (System.nanoTime() - started) / 1_000_000, Long::plus)
+        }
+    }
+
     override fun finish() {
-        val undo = listOf<() -> Unit>(
+        val undo = listOf<Pair<String, () -> Unit>>(
             // The rotation first, while the app may still be in front (round 11, EmuWindow.leaving).
-            { window.leaving() },
-            { process.end() },
-            { jobs.finish() },
-            { files.finish() },
-            { compass.finish() },
-            { positions.finish() },
-            { opened.finish() },
-            { window.finish() }
+            "window.leaving" to { window.leaving() },
+            "process" to { process.end() },
+            "jobs" to { jobs.finish() },
+            "files" to { files.finish() },
+            "compass" to { compass.finish() },
+            "positions" to { positions.finish() },
+            "opened" to { opened.finish() },
+            "window" to { window.finish() }
         )
         var first: Throwable? = null
-        for (step in undo) {
+        for ((name, step) in undo) {
             try {
-                step()
+                part("finish.$name", step)
             } catch (e: Throwable) {
                 if (first == null) first = e else first.addSuppressed(e)
             }
