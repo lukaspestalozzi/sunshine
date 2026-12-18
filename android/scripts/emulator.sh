@@ -257,6 +257,8 @@ wait_and_setup() {
     "settings put system screen_off_timeout 2147483647"
     "settings put system time_12_24 24"
     "settings put system font_scale 1.0"
+    "settings put global window_animation_scale 0"
+    "settings put global transition_animation_scale 0"
     "svc power stayon true"
     "locksettings set-disabled true"
     "input keyevent KEYCODE_WAKEUP"
