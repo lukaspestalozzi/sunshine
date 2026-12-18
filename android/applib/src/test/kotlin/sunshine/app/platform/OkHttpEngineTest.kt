@@ -212,6 +212,20 @@ class OkHttpEngineTest {
     }
 
     @Test
+    fun theFirstByteIsToldOnlyOnceTheHeadersHaveArrived() {
+        // OkHttp reads the headers before it tells `responseHeadersStart` (review C-R19): a server
+        // that waits 1 s before its headers is heard after that second, not at once.
+        server.enqueue(MockResponse.Builder().code(200).body("x").headersDelay(1, TimeUnit.SECONDS).build())
+        val events = Recorder()
+        val sent = System.nanoTime()
+        send(events)
+        assertEquals("connected", events.next())
+        assertEquals("firstByte", events.next())
+        val waitedMs = (System.nanoTime() - sent) / 1_000_000
+        assertTrue("first byte after $waitedMs ms", waitedMs >= 900)
+    }
+
+    @Test
     fun aCallCancelledBeforeItsAnswerTellsNothing() {
         server.enqueue(MockResponse.Builder().code(200).body("late").headersDelay(2, TimeUnit.SECONDS).build())
         val events = Recorder()
