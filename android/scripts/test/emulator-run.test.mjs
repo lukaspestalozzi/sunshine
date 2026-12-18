@@ -861,6 +861,9 @@ describe('a run against a fake adb', { concurrency: true }, () => {
     assert.ok(first(/^uninstall com\.sunshine\.app$/) < first(/^install .*app-release\.apk$/));
     assert.ok(first(/^install .*app-release\.apk$/) < first(/^install .*app-release-androidTest\.apk$/));
     assert.ok(first(/^install .*androidTest/) < first(/^push /));
+    // API 37: the test APK is queryable, since the app's process calls its position feeder; the app is not.
+    assert.ok(calls.some((c) => /^install -r -t --force-queryable .*app-release-androidTest\.apk$/.test(c)));
+    assert.ok(calls.some((c) => /^install -r -t [^-].*app-release\.apk$/.test(c)));
     const pushCall = r.calls.find((c) => c[0] === 'push');
     assert.deepEqual(
       pushCall.slice(1).map((p) => p.replace(root, '<root>')),

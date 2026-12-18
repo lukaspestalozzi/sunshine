@@ -330,7 +330,13 @@ class JvmPositions(private val device: JvmDevice) :
             if (location.upgradeRefusals >= REMEMBERED) return null
             return Shown(location.name, PermissionTexts.LOCATION_UPGRADE, bothPrecisions = false, precise = true, upgrade = true)
         }
-        return Shown(location.name, PermissionTexts.LOCATION, bothPrecisions = fine, precise = fine, upgrade = false)
+        return Shown(
+            location.name,
+            if (fine) PermissionTexts.LOCATION else PermissionTexts.LOCATION_APPROXIMATE,
+            bothPrecisions = fine,
+            precise = fine,
+            upgrade = false
+        )
     }
 
     private fun answer(group: Group, shown: Shown, answer: AnswerWord) {

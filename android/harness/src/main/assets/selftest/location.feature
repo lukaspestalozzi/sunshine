@@ -304,7 +304,7 @@ Feature: selftest-location
     When the user taps `#location-button`
     Then the location permission dialog offers precise and approximate access
 
-  # fails with: the location permission dialog offers only one precision (`Allow Sunshine to access this device’s location?`), expected precise and approximate access
+  # fails with: the location permission dialog offers only one precision (`Allow Sunshine to access this device’s approximate location?`), expected precise and approximate access
   @android @stage-location @fails-at-3
   Scenario: Step 256 fails when the app asks only for approximate access
     Given the app is launched

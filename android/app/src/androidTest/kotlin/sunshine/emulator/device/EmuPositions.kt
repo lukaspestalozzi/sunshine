@@ -3,8 +3,6 @@ package sunshine.emulator.device
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
-import android.location.Criteria
-import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
@@ -29,9 +27,12 @@ import sunshine.harness.steps.PositionsPlatform
  * service, switch and permissions, and its real dialogs ([EmuDialog]).
  *
  * - **The positions.** At the scenario's start the providers `gps`, `network` and (where the
- *   platform has it) `fused` are replaced by test providers (the app op `android:mock_location`
- *   for the app, `LocationManager.addTestProvider`), so that the emulator's own satellite position
- *   reaches nothing: no position until a step gives one (STEPS.md 4.1). A position (step 27) is
+ *   platform has it) `fused` are replaced by test providers, so that the emulator's own satellite
+ *   position reaches nothing. The test APK's [PositionFeeder] adds them in its own process (the
+ *   app op `android:mock_location` for the test package), never the app: the platform records the
+ *   package that adds a provider as its owner, and the permission controller grants a request of
+ *   a provider's package for approximate access alone without its dialog (steps 29, 256).
+ *   There is no position until a step gives one (STEPS.md 4.1). A position (step 27) is
  *   set on each of them with S as its time and an elapsed time that moves with S, as the JVM's
  *   model has it (round 6), since the platform withholds a position within a request's shortest
  *   interval by the positions' elapsed times (POS-5), and S passes far faster than real time in a
@@ -65,6 +66,10 @@ class EmuPositions(private val device: EmuDevice) :
     private val testProviders = ArrayList<String>()
     private var mockOp = false
 
+    /** The test package, whose [PositionFeeder] owns the test providers. */
+    private val testPackage: String get() = device.instrumentation.context.packageName
+    private val feeder = FeederClient { app }
+
     /** The elapsed times of the scenario's positions (rounds 6 and 7). */
     private val stamps = ElapsedStamps()
 
@@ -76,7 +81,7 @@ class EmuPositions(private val device: EmuDevice) :
     fun start() {
         stamps.reset()
         try {
-            device.shell.run("appops", "set", app.packageName, "android:mock_location", "allow")
+            device.shell.run("appops", "set", testPackage, "android:mock_location", "allow")
             mockOp = true
             for (name in PROVIDERS) {
                 if (name == FUSED && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) continue
@@ -96,7 +101,7 @@ class EmuPositions(private val device: EmuDevice) :
     fun finish() {
         for (name in testProviders) {
             try {
-                manager.removeTestProvider(name)
+                feeder.remove(name)
             } catch (e: Throwable) {
                 Log.w(TAG, "the test provider $name could not be removed: $e")
             }
@@ -105,7 +110,7 @@ class EmuPositions(private val device: EmuDevice) :
         stamps.reset()
         if (mockOp) {
             mockOp = false
-            device.shell.run("appops", "set", app.packageName, "android:mock_location", "default")
+            device.shell.run("appops", "set", testPackage, "android:mock_location", "default")
         }
     }
 
@@ -187,7 +192,7 @@ class EmuPositions(private val device: EmuDevice) :
         val heard = listen(position)
         val elapsed = stamp(nowMs)
         for (name in testProviders) {
-            manager.setTestProviderLocation(name, location(name, position, accuracyM, nowMs, elapsed))
+            feeder.set(name, position.lat, position.lon, accuracyM.toFloat(), nowMs, elapsed)
         }
         if (heard != null) {
             heard.first.await(DELIVERY_MS, TimeUnit.MILLISECONDS)
@@ -227,10 +232,7 @@ class EmuPositions(private val device: EmuDevice) :
         val nowMs = device.world?.clock?.s?.nowMs() ?: System.currentTimeMillis()
         val elapsed = stamps.lastKnown(nowMs, ageMs, SystemClock.elapsedRealtimeNanos())
         for (name in testProviders) {
-            manager.setTestProviderLocation(
-                name,
-                location(name, position, DEFAULT_ACCURACY_M, nowMs - ageMs, elapsed)
-            )
+            feeder.set(name, position.lat, position.lon, DEFAULT_ACCURACY_M.toFloat(), nowMs - ageMs, elapsed)
         }
     }
 
@@ -334,31 +336,7 @@ class EmuPositions(private val device: EmuDevice) :
 
     // --- helpers ---------------------------------------------------------------------------------
 
-    @Suppress("DEPRECATION")
-    private fun addProvider(name: String) {
-        manager.addTestProvider(
-            name,
-            false,
-            name == LocationManager.GPS_PROVIDER,
-            false,
-            false,
-            true,
-            true,
-            true,
-            Criteria.POWER_LOW,
-            Criteria.ACCURACY_FINE
-        )
-        manager.setTestProviderEnabled(name, true)
-    }
-
-    private fun location(provider: String, position: Position, accuracyM: Double, timeMs: Long, elapsedNs: Long): Location =
-        Location(provider).apply {
-            latitude = position.lat
-            longitude = position.lon
-            accuracy = accuracyM.toFloat()
-            time = timeMs
-            elapsedRealtimeNanos = elapsedNs
-        }
+    private fun addProvider(name: String) = feeder.add(name)
 
     /** A listener of this process for the position, when the app may receive positions: the platform's delivery is awaited. */
     private fun listen(position: Position): Pair<CountDownLatch, LocationListener>? {

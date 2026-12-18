@@ -95,6 +95,14 @@ class JvmPositionsTest {
     }
 
     @Test
+    fun askingForApproximateAccessAloneOpensTheDialogOfOnePrecision() {
+        ask(JvmPositions.COARSE)
+        assertTrue(positions.dialog.shown())
+        assertEquals(PermissionTexts.LOCATION_APPROXIMATE, positions.dialog.text())
+        assertFalse(positions.dialog.offersBothPrecisions())
+    }
+
+    @Test
     fun approximateAccessThenAskingAgainOpensTheUpgrade() {
         askLocation()
         positions.dialog.choose(AnswerWord.ALLOWS_APPROXIMATE)
