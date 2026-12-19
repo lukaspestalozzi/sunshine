@@ -316,6 +316,38 @@ two reports' results). CI's in-process emulator jobs run on the pushes marked "p
 Stage 2 adds no entry to `known-limits.json` and changes no expected value. A scenario that
 changes its result in a commit stops the commit: the move is wrong, not the scenario.
 
+### S2-D8. As built: where commits 1 to 3 differ from S2-D1 to S2-D7
+
+- **The interfaces grow with their callers.** A member joins `UiSource` or `UiWindow` in the
+  commit that moves its first caller onto it, so that no member has a placeholder
+  implementation. After commit 3, `UiSource` has `windows()` and `behindPlatform()`, and
+  `UiWindow` has `index` and `root`. `generation` comes with the strict mode in commit 10, and
+  `AppSide` comes with commits 7 to 9. `UiNode` is complete, because commits 2 to 4 read all of
+  it.
+- **`UiNode.minTouchTargetPt`, not `minTouchTargetPx`.** It is Compose's `DpSize` as plain
+  numbers. `Boxes.touch` multiplies it by the screen's density, as it did before. Converting it
+  in `LocalNode` would need the node's own density, which is a second source for the same
+  number.
+- **`ScenarioRun.ui`.** Commit 1 gives `ScenarioRun` a `val ui: UiSource = LocalUiSource(device,
+  compose)`, and `Tree` reads its windows through it. Commit 9 replaces it with `side.ui`.
+- **`Node.contains`** compares the window's index and the `semanticsId`. Before, it compared
+  the `semanticsId` and the identity of Compose's root. Within one reading, each window has one
+  root, so the two tests agree.
+- **`Controls.placed`** delegates to `LocalNode.placed`. `PlacedTest` still tests it through
+  `Controls`. `Boxes.laidOutPx` and `Boxes.inScrolling` take a `UiNode`, and `BoxesScrollTest`
+  wraps Compose's node in a `LocalNode`.
+- **The count of `.sn` after commit 3.** The count is 0 in `Find`, `Boxes`, `Symbols`, `Notes`,
+  `Pixels`, `MapRead`, `Contrast`, `A11y`, `steps/Base` and `steps/Controls`. Some uses remain:
+  - `Tree.kt` keeps 2: the deprecated accessors `Node.sn` and `Tree.roots()` themselves (commit
+    10).
+  - `steps/Elements` and `steps/Layout` keep 1 each: the two action reads that commit 5 moves
+    (`ScrollToIndex`, `RequestFocus`).
+  - `Text` and `Fonts` keep theirs for commit 4.
+  - `ui/Controls` keeps 20 for commits 5 and 6. The table names only its actions and input, but
+    commit 5 must also move its reads: `placed(it.sn)`, `unclippedInWindow`, `scrollerAround`,
+    `scrollerOf`, `refind`/`refindSn`, `dialogWindow(roots)` and the walk over the
+    accessibility provider. `Gestures` still calls `Tree.roots()` twice (commit 6).
+
 ## 4. Stage 3: the remote side
 
 ### R1. The parts
