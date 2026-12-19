@@ -19,7 +19,9 @@ import sunshine.harness.device.Device
 import sunshine.harness.device.EmulatorOnly
 import sunshine.harness.device.NotYet
 import sunshine.harness.report.Artifacts
+import sunshine.harness.side.AppTime
 import sunshine.harness.side.UiSource
+import sunshine.harness.side.local.LocalAppTime
 import sunshine.harness.side.local.LocalUiSource
 import sunshine.harness.ui.Find
 import sunshine.harness.ui.Tree
@@ -51,8 +53,14 @@ class ScenarioRun(
 ) {
     val world = World(scenario, root)
 
+    /** The app's work in progress: the platform's pools and WorkManager's executor count here. */
+    val busy = Busy()
+
+    /** T and the app's part of idle (change emulator-driver, S2-D6). */
+    val time: AppTime = LocalAppTime(device, compose, busy)
+
     /** The app's user interface as the harness reads it (change emulator-driver, S2-D1). */
-    val ui: UiSource = LocalUiSource(device, compose) { passT(it) }
+    val ui: UiSource = LocalUiSource(device, compose, time)
     val tree = Tree(this)
     val find = Find(this)
     val idle = Idle(this)
@@ -60,9 +68,6 @@ class ScenarioRun(
 
     /** The map's launches, returns and frames as steps 235 and 238 to 242 read them (package 13, `app/Frames.kt`). */
     val frames = Frames(this)
-
-    /** The app's work in progress: the platform's pools and WorkManager's executor count here. */
-    val busy = Busy()
 
     /** The platform, once the launch has built it. */
     var platform: HarnessPlatform? = null
@@ -217,17 +222,11 @@ class ScenarioRun(
     /** Moves T, the toolkit's clock, by [ms] without moving S: Compose's main clock and the platform's own. */
     fun passT(ms: Long) {
         if (ms <= 0) return
-        appCode {
-            compose.mainClock.advanceTimeBy(ms, ignoreFrameDuration = true)
-            device.main.pass(ms)
-        }
+        appCode { time.passT(ms) }
     }
 
     /** One frame of T without moving S (design D5.3: a motion runs on real time). */
-    fun frame() {
-        compose.mainClock.advanceTimeByFrame()
-        device.main.pass(Advance.FRAME_MS)
-    }
+    fun frame() = time.frame()
 
     /** Runs the app's code: whatever it throws ends the app (STEPS.md 4.7). */
     fun <T> appCode(block: () -> T): T = try {

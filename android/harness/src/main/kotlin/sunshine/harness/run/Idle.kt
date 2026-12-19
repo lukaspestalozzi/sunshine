@@ -1,6 +1,5 @@
 package sunshine.harness.run
 
-import androidx.compose.runtime.snapshots.Snapshot
 import sunshine.harness.world.Servers
 
 /**
@@ -55,9 +54,7 @@ class Idle(private val run: ScenarioRun) {
         var previous: Reading? = null
         while (true) {
             run.throwIfAppEnded()
-            run.appCode { main.drain() }
-            if (composeBusy()) {
-                run.appCode { run.frame() }
+            if (run.appCode { run.time.settle() }) {
                 previous = null
                 checkDeadline(deadlineNanos, limitMs)
                 continue
@@ -83,7 +80,7 @@ class Idle(private val run: ScenarioRun) {
                 continue
             }
             previous = null
-            if (reading.busy > 0 && reading.looperIdle) run.busy.awaitChange(reading.changes, 5)
+            if (reading.busy > 0 && reading.looperIdle) run.time.awaitChange(reading.changes, 5)
             if (reading.platform != null) Thread.sleep(PLATFORM_POLL_MS)
             checkDeadline(deadlineNanos, limitMs)
         }
@@ -91,24 +88,21 @@ class Idle(private val run: ScenarioRun) {
 
     /** Reads every condition once, without running anything. */
     fun read(): Reading {
-        val busy = run.busy.snapshot()
+        val app = run.appCode { run.time.read() }
         return Reading(
-            busy = busy.count,
-            labels = busy.labels,
-            waiting = busy.waiting,
-            changes = busy.changes,
-            compose = composeBusy(),
-            looperIdle = run.device.main.idle(),
+            busy = app.busy,
+            labels = app.labels,
+            waiting = app.waiting,
+            changes = app.changes,
+            compose = app.compose,
+            looperIdle = app.looperIdle,
             timerDue = run.world.clock.s.hasDue(),
-            platform = run.appCode { run.device.platformMotion() }
+            platform = app.platform
         )
     }
 
     /** True while Compose has a recomposition, layout or draw pending, or a motion awaits a frame. */
-    fun composeBusy(): Boolean {
-        Snapshot.sendApplyNotifications()
-        return run.compose.hasPendingWork()
-    }
+    fun composeBusy(): Boolean = run.time.composeBusy()
 
     private fun checkDeadline(deadlineNanos: Long, limitMs: Long) {
         if (System.nanoTime() - deadlineNanos > 0) {

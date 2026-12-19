@@ -21,6 +21,7 @@ import sunshine.harness.device.Device
 import sunshine.harness.run.StepFailed
 import sunshine.harness.side.A11yAction
 import sunshine.harness.side.A11yResult
+import sunshine.harness.side.AppTime
 import sunshine.harness.side.Coverage
 import sunshine.harness.side.FontRef
 import sunshine.harness.side.TouchEvent
@@ -40,8 +41,8 @@ import sunshine.harness.ui.Fonts
 class LocalUiSource(
     private val device: Device,
     private val compose: ComposeTestRule,
-    /** T passes by the given ms: Compose's clock and the platform's own (ScenarioRun.passT). */
-    private val passT: (Long) -> Unit
+    /** T, which passes between the touches of a stroke. */
+    private val time: AppTime
 ) : UiSource {
     private val input = LocalInput(device) { roots() }
 
@@ -118,7 +119,7 @@ class LocalUiSource(
     override fun touch(window: Int, steps: List<TouchStep>) {
         var first = 0
         while (first < steps.size) {
-            passT(steps[first].afterMs)
+            time.passT(steps[first].afterMs)
             var end = first + 1
             while (end < steps.size && steps[end].afterMs == 0L) end++
             val batch = steps.subList(first, end)
