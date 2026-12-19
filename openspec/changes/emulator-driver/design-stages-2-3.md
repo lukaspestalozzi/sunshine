@@ -348,6 +348,53 @@ changes its result in a commit stops the commit: the move is wrong, not the scen
     `scrollerOf`, `refind`/`refindSn`, `dialogWindow(roots)` and the walk over the
     accessibility provider. `Gestures` still calls `Tree.roots()` twice (commit 6).
 
+**Commits 4 to 6** differ from S2-D1 to S2-D7 as follows.
+
+- **Text (commit 4).** `UiTextLayout` is as S2-D1 has it. `fontSizesPx` holds the font size of
+  the style and of every span that sets one, and `Fonts.smallestSizePt` takes the smallest.
+  `lineForOffset` is the last line that starts at or before the offset, which is Android's own
+  rule. `textLayout` calls the semantics action on the main thread and reduces the result after
+  it, as `Text` did. `Coverage` moves from `Fonts` to `side/`, because it crosses the seam.
+  `renderText` finds the files by `FontRef.name` in `Fonts.bundled(device)`, which is now a
+  companion function. It lists them again on each call and fetches the node's layout again.
+  `Fonts.textOrigin` adds `UiNode.innerOffset`.
+- **`UiAction` has three members (commit 5):** `RequestFocus`, `ScrollBy` and `ScrollToIndex`.
+  The harness taps instead of clicking, so `Click`, `LongClick`, `SetProgress`, `SetText` and
+  `Custom` have no caller. `perform` returns `Boolean?`, which is null when the node has no such
+  action, so that the callers keep their own failures ("cannot scroll").
+- **The screen reader's actions are a member of their own:**
+  `accessibilityAction(node, A11yAction): A11yResult`. They go through the window's
+  `AccessibilityNodeProvider` by label or by id, not through a semantics action. The result is
+  `Done`, `NotOffered(offered)`, `Refused` or `NoProvider`, and `Controls` words the failures as
+  before. The provider is that of the node's own window. Before, `Controls` took the view of the
+  window at the node's index, read again; the two are the same view unless the windows change
+  in between.
+- **`UiWindow.isActivity`** joins as S2-D1 has it, and `dialogWindow` takes `List<UiWindow>`.
+  `refindSn` is gone. `refind` (the same `semanticsId` and window) replaces its test of the
+  same root, for the reason given for `Node.contains`. `Controls.placed(SemanticsNode)` stays
+  for `PlacedTest` until commit 10.
+- **Touch (commit 6).** `TouchEvent.Move` has a `delayMs`, Compose's `move(delayMillis)`.
+  `Controls`' strokes advance the events' time a frame per move (`moveTo(p, FRAME_MS)`) without
+  T moving, and `Gestures` moves with 0. A step at `afterMs` 0 is injected in the same
+  `performTouchInput` as the step before it. So every group of events that one block injected
+  before is still one block: a fling's last move and its release, the lift of two fingers, and
+  `Controls`' whole stroke. `touch` reads the window's origin for each block. When the window
+  is gone it fails with "the window … is gone", but the callers check first, in their own
+  words. `LocalUiSource` takes `passT` as a function from `ScenarioRun` until `AppTime`
+  (commit 7).
+- **S2-D1's `readerTap` is `tapWindow(window, at, tapMs)`.** Its source, `Controls` line 487,
+  is the tap outside a dialog, delivered to the decor view. It is not the screen reader's tap.
+- **Not moved in commit 6:** `key`, `back` and `clearViewFocus`, and with them the typing, the
+  keyboard and the window focus, which S2-D1 does not name. These are `Controls.type`,
+  `replaceText`, `imeAction`, `connect`, `syncWindowFocus`, `keyboardShown`, `press` and
+  `deliver`, `back` and its helpers, and the focus clearing in `steps/Layout`. They import
+  nothing of `androidx.compose.ui.test`, so commit 6's check holds without them. But they read
+  the activity's views, and they share helpers (`viewOf`, `topDecor`, `syncWindowFocus`,
+  `imeShown`). So they move together, into `side/local/LocalInput.kt`, before commit 8, whose
+  check (`process.activity` in `ui/`) catches them. Until then `Controls` keeps three calls of
+  `Tree.roots()` (`rootCount`, `viewOf`, `topDecor`). Outside `side/local/`, `.sn` is left
+  only in `Tree`'s deprecated accessor and in `Tree.roots()`.
+
 ## 4. Stage 3: the remote side
 
 ### R1. The parts
