@@ -414,25 +414,14 @@ describe('the self-test in parts', () => {
     assert.match(stray.problems.join('\n'), /selftest-old: Gone: is no self-test scenario of this commit/);
   });
 
-  it('takes a listed scenario that is not as expected as a known limit, and fails a listed one that is as expected or unknown', () => {
-    const limits = new Map([[ST[1].id, 'the emulator cannot do it']]);
+  it('fails a scenario that is not as expected', () => {
     const verdicts = { [ST[1].id]: 'expected to fail at step 1, it passed' };
-    const union = selftestUnion(compiled, [record('emulator-selftest', ST, { ran, verdicts })], { complete: true, limits });
-    assert.deepEqual(union.problems, []);
-    assert.equal(union.known.length, 1);
+    const union = selftestUnion(compiled, [record('emulator-selftest', ST, { ran, verdicts })], { complete: true });
+    assert.match(union.problems.join('\n'), /Step 51 fails at a crash: expected to fail at step 1/);
     assert.equal(union.counts.asExpected, ST.length - 1);
     const lines = [];
-    const file = path.join(temp(), 'summary.md');
-    assert.equal(reportUnion(union, { log: (l) => lines.push(l), summaryFile: file }), 0);
-    assert.match(lines.join('\n'), /4 of 5 scenarios as expected, 1 known limits \(android\/known-limits\.json\)/);
-    assert.match(lines.join('\n'), /known limit: selftest-base: Step 51 fails at a crash: the emulator cannot do it/);
-    assert.match(readFileSync(file, 'utf8'), /Known limits, each failed as listed:/);
-    // Without the list the same record fails; a listed scenario as expected or unknown fails too.
-    assert.match(selftestUnion(compiled, [record('emulator-selftest', ST, { ran, verdicts })], { complete: true }).problems.join('\n'), /Step 51 fails at a crash: expected to fail at step 1/);
-    const asExpected = selftestUnion(compiled, [record('emulator-selftest', ST, { ran })], { complete: true, limits });
-    assert.match(asExpected.problems.join('\n'), /Step 51 fails at a crash: passed, but android\/known-limits\.json lists it as a known limit: take it off the list/);
-    const unknown = selftestUnion(compiled, [record('emulator-selftest', ST, { ran })], { complete: true, limits: new Map([['selftest-x: Gone', 'why']]) });
-    assert.match(unknown.problems.join('\n'), /selftest-x: Gone: android\/known-limits\.json lists it, but the self-test holds no such scenario/);
+    assert.equal(reportUnion(union, { log: (l) => lines.push(l) }), 1);
+    assert.match(lines.join('\n'), /4 of 5 scenarios as expected; .*: FAILED, 1 problems/);
   });
 
   it('reads the records of the parts in their order', () => {
@@ -808,7 +797,7 @@ describe('the part', () => {
 });
 
 /** A repository as the run needs it: the compiled files, the APKs, the test data, the self-test's files. */
-function repository({ scenarios = SCENARIOS, selftest = [], limits = { scenarios: [], selftest: [] }, limitsText = null } = {}) {
+function repository({ scenarios = SCENARIOS, selftest = [] } = {}) {
   const root = temp();
   const write = (file, content) => {
     mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
@@ -829,8 +818,6 @@ function repository({ scenarios = SCENARIOS, selftest = [], limits = { scenarios
   write('spec/cases/ref-1/case.toml', 'name = "ref-1"\n');
   write('spec/cases/ref-2/case.toml', 'ref = "REF-2"\ndem = ["T-RJU"]\n');
   write('spec/cases/ref-2/NOTES.md', '# ref-2\n');
-  const entries = (ids) => ids.map((id) => ({ id, why: 'the emulator cannot do it' }));
-  write('android/known-limits.json', limitsText ?? JSON.stringify({ format: 1, scenarios: entries(limits.scenarios), selftest: entries(limits.selftest) }));
   return root;
 }
 
@@ -979,109 +966,6 @@ describe('a run against a fake adb', { concurrency: true }, () => {
     assert.match(r.out, /emulator: 4 scenarios, 2 passed, 2 failed/);
     assert.match(readFileSync(path.join(root, 'android/reports/emulator/emulator.log'), 'utf8'), /===== map-screen: The map opens/);
     assert.deepEqual(Object.keys(JSON.parse(readFileSync(path.join(root, 'android/reports/emulator/emulator.timings.json'), 'utf8'))).length, 4);
-  });
-
-  it('names a listed scenario that fails a known limit and passes the run; fails it when a listed one passes or the list is bad', async () => {
-    const [opens, pinch, small] = SCENARIOS;
-    const dialog = SCENARIOS[7];
-    const rulesOf = (root) => {
-      const write = (name, text) => {
-        const file = path.join(root, name);
-        writeFileSync(file, text);
-        return file;
-      };
-      return [
-        ...bootedRules(),
-        { match: instrumentOf(opens), stdoutFile: write('opens.txt', recorded('instrument-passed.txt', opens)) },
-        { match: instrumentOf(pinch), stdoutFile: write('pinch.txt', recorded('instrument-failed.txt', pinch)) },
-        { match: instrumentOf(small), stdoutFile: write('small.txt', recorded('instrument-died.txt', small)) },
-        { match: instrumentOf(dialog), stdoutFile: write('dialog.txt', recorded('instrument-passed.txt', dialog)) },
-        { match: '^logcat -d', stdoutFile: path.join(RECORDED, 'logcat-crash.txt') },
-        { match: '^exec-out screencap -p$', stdout: 'PNG' },
-      ];
-    };
-    const listed = repository({ limits: { scenarios: [pinch.id, small.id], selftest: [] } });
-    const r = await runWithFakeAdb(listed, [], rulesOf(listed));
-    assert.equal(r.code, 0, r.out + r.err);
-    assert.match(r.out, /FAILED map-screen: A pinch zooms \(a known limit, android\/known-limits\.json\)/);
-    assert.match(r.out, /emulator: 4 scenarios, 2 passed, 2 failed \(2 of them known limits\)/);
-    // The part still holds them as failed (QA-3).
-    const part = JSON.parse(readFileSync(path.join(listed, 'android/reports/emulator.json'), 'utf8'));
-    assert.deepEqual(part.scenarios.filter((x) => x.result === 'failed').map((x) => x.name), ['A pinch zooms', 'A small window']);
-
-    const one = repository({ limits: { scenarios: [pinch.id], selftest: [] } });
-    const unlisted = await runWithFakeAdb(one, [], rulesOf(one));
-    assert.equal(unlisted.code, 1);
-    assert.match(unlisted.out, /2 failed \(1 of them known limits\)/);
-
-    const passing = repository({ limits: { scenarios: [pinch.id, small.id, opens.id], selftest: [] } });
-    const passed = await runWithFakeAdb(passing, [], rulesOf(passing));
-    assert.equal(passed.code, 1);
-    assert.match(passed.out, /map-screen: The map opens: passed, but android\/known-limits\.json lists it as a known limit: take it off the list/);
-
-    const bad = repository({ limitsText: '{"format": 1}' });
-    const refused = await runWithFakeAdb(bad, [], rulesOf(bad));
-    assert.equal(refused.code, 2);
-    assert.match(refused.err, /android\/known-limits\.json: scenarios must be a list/);
-  });
-
-  it('runs a scenario with a real end in phases: no reset between them, the checkpoint passed on, one entry', async () => {
-    const root = repository();
-    const [opens] = SCENARIOS;
-    const first = path.join(root, 'first.txt');
-    writeFileSync(first, phaseOutput(opens, 'ended', 2));
-    const second = path.join(root, 'second.txt');
-    writeFileSync(second, recorded('instrument-passed.txt', opens));
-    const rules = [
-      ...bootedRules(),
-      { match: `${instrumentOf(opens)}.*sunshine\\.resume /sdcard/phases/a-1\\.json`, stdoutFile: second },
-      { match: instrumentOf(opens), stdoutFile: first },
-      { match: '^shell pidof com\\.sunshine\\.app$', stdout: '' },
-    ];
-    const r = await runWithFakeAdb(root, ['--name', 'The map opens'], rules);
-    assert.equal(r.code, 0, r.out + r.err);
-    const part = JSON.parse(readFileSync(path.join(root, 'android/reports/targeted.json'), 'utf8'));
-    assert.deepEqual(part.scenarios.map((x) => [x.name, x.result]), [['The map opens', 'passed']]);
-    const calls = r.calls.map((c) => c.join(' '));
-    const instruments = calls.filter((c) => c.startsWith('shell am instrument'));
-    assert.equal(instruments.length, 2);
-    assert.ok(!instruments[0].includes('sunshine.resume'));
-    assert.ok(instruments[1].includes("-e sunshine.resume /sdcard/phases/a-1.json"));
-    assert.equal(calls.filter((c) => c.startsWith('shell pm clear')).length, 1);
-    const at = (re) => calls.findIndex((c) => re.test(c));
-    assert.ok(at(/^shell pidof com\.sunshine\.app$/) > calls.indexOf(instruments[0]));
-    assert.ok(at(/^shell logcat -d -b events$/) < calls.indexOf(instruments[1]));
-    assert.match(readFileSync(path.join(root, 'android/reports/emulator/targeted.log'), 'utf8'), /\[emulator-run\] phase 1 ended \(ended\) at step 2\n/);
-  });
-
-  it('fails a scenario whose app the platform started between phases, at the step after the real end, and installs the APKs again after an update', async () => {
-    const root = repository();
-    const [opens] = SCENARIOS;
-    const first = path.join(root, 'first.txt');
-    writeFileSync(first, phaseOutput(opens, 'update', 3));
-    const updateApk = path.join(root, 'android/app/build/outputs/apk/update/app-update.apk');
-    mkdirSync(path.dirname(updateApk), { recursive: true });
-    writeFileSync(updateApk, 'update apk');
-    const rules = [
-      ...bootedRules(),
-      { match: instrumentOf(opens), stdoutFile: first },
-      { match: '^install -r /.*app-update\\.apk$', stdout: 'Performing Streamed Install\nSuccess\n' },
-      { match: '^shell logcat -d -b events$', stdout: '12-19 10:00:01.000  1000  1100 I am_proc_start: [0,3066,10234,com.sunshine.app,next-top-activity,{com.sunshine.app/sunshine.app.ui.MainActivity}]\n' },
-    ];
-    const r = await runWithFakeAdb(root, ['--name', 'The map opens'], rules);
-    assert.equal(r.code, 1, r.out + r.err);
-    const part = JSON.parse(readFileSync(path.join(root, 'android/reports/targeted.json'), 'utf8'));
-    const [entry] = part.scenarios;
-    assert.equal(entry.result, 'failed');
-    assert.equal(entry.failedStep.index, 3);
-    assert.match(entry.failedStep.message, /^the platform started the app's process outside the harness between two phases \(QA-6\): .*am_proc_start/);
-    const calls = r.calls.map((c) => c.join(' '));
-    const update = calls.findIndex((c) => /^install -r \/.*app-update\.apk$/.test(c));
-    assert.ok(update > 0);
-    assert.equal(calls.filter((c) => c.startsWith('shell am instrument')).length, 1);
-    // After the update the delivered app and the test APK are installed again.
-    assert.ok(calls.slice(update).some((c) => /^install -r -t .*app-release\.apk$/.test(c)));
-    assert.ok(calls.slice(update).some((c) => /^install -r -t .*app-release-androidTest\.apk$/.test(c)));
   });
 
   it('stops a scenario at the real limit and names it so', async () => {

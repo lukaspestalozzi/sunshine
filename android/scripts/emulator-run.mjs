@@ -79,22 +79,15 @@
 // (from its seconds: `selftest` in emulator-images.json), and fails when a scenario would run in no
 // job or in two. --dry-run prints what would run and every adb command, without a device.
 //
-// The known limits (android/known-limits.json, read by known-limits.mjs): a listed scenario, or a
-// listed self-test scenario, that fails (is not as expected) is named a known limit in the log and
-// fails no run; one that passes (is as expected) fails the run, so that the list loses it. The
-// part still holds the listed scenario as failed (QA-3).
-//
 // adb: $ADB, else `adb` on the PATH, else $ANDROID_HOME/platform-tools/adb.
-// Exit codes: 0 every selected test passed, apart from the known limits; 1 a test failed that is
-// no known limit, a known limit passed, or the device is not ready; 2 a usage error (also an
-// unreadable list of known limits).
+// Exit codes: 0 every selected test passed; 1 a test failed or the device is not ready; 2 a usage
+// error.
 
 import { spawn, spawnSync } from 'node:child_process';
 import { accessSync, appendFileSync, constants, copyFileSync, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { byLimits, LIST as LIMITS_LIST, passedProblem, readLimits } from './known-limits.mjs';
 import { assignShards, parseShard, readWeights } from './shards.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -1116,26 +1109,15 @@ function readCompiled(root, name) {
   return JSON.parse(readFileSync(file, 'utf8'));
 }
 
-/** A result's scenario id, `<capability>: <name>` (the id of android/known-limits.json). */
-const idOf = (r) => `${r.entry.capability}: ${r.entry.name}`;
-const KNOWN = ` (a known limit, ${LIMITS_LIST})`;
-
-/**
- * Logs the run's summary. Returns the exit code: 1 when a scenario failed (or was not as expected)
- * that `listed` does not hold, or a listed one passed; the listed ones that failed are named as
- * known limits and fail nothing.
- */
-function summary(log, name, results, startedAt, byResult, shardsOf, listed) {
+/** Logs the run's summary. Returns the exit code: 1 when a scenario failed (or was not as expected). */
+function summary(log, name, results, startedAt, byResult, shardsOf) {
   const failed = results.filter((r) => !r.judged.ok);
-  const sorted = byLimits(results.map((r) => ({ id: idOf(r), ok: r.judged.ok })), listed);
   const total = Date.now() - startedAt;
   const mean = results.length ? results.reduce((n, r) => n + r.ms, 0) / results.length : 0;
   const [good, bad] = byResult ? ['passed', 'failed'] : ['as expected', 'not as expected'];
-  const known = sorted.limits.length ? ` (${sorted.limits.length} of them known limits)` : '';
-  log(`\n${name}: ${results.length} scenarios, ${results.length - failed.length} ${good}, ${failed.length} ${bad}${known}, in ${seconds(total)} s (mean ${seconds(mean)} s a scenario${shardsOf ? `; ${shardsOf(mean)}` : ''})`);
-  for (const r of failed) log(`  ${r.judged.word} ${idOf(r)}${listed.has(idOf(r)) ? KNOWN : ''}\n    ${(r.judged.why ?? '').split('\n')[0]}`);
-  for (const id of sorted.passed) log(`  ${passedProblem(id)}`);
-  return sorted.failed.length || sorted.passed.length ? 1 : 0;
+  log(`\n${name}: ${results.length} scenarios, ${results.length - failed.length} ${good}, ${failed.length} ${bad}, in ${seconds(total)} s (mean ${seconds(mean)} s a scenario${shardsOf ? `; ${shardsOf(mean)}` : ''})`);
+  for (const r of failed) log(`  ${r.judged.word} ${r.entry.capability}: ${r.entry.name}\n    ${(r.judged.why ?? '').split('\n')[0]}`);
+  return failed.length ? 1 : 0;
 }
 
 /** The scenarios of a profile, or a selection (D6.3). */
@@ -1163,14 +1145,14 @@ async function scenariosRun(o, ctx) {
   if (!o.dryRun && !COMMIT.test(commit ?? '')) throw new UsageError(`android/build/scenarios.json names no commit ("${commit}"): the report needs the commit that was tested`);
   log(`emulator: ${chosen.length} scenarios on the profile ${o.profile} into the part ${name}${o.shard ? ` (shard ${o.shard.n} of ${o.shard.m})` : ''}`);
   const sets = setsOf(chosen);
-  return runEach(ctx, { name, commit, scenarios: chosen, suite: 'scenarios', files: filesToPush(root, { mode: 'scenarios', sets, cases: casesOf(chosen) }), listed: ctx.limits.scenarios });
+  return runEach(ctx, { name, commit, scenarios: chosen, suite: 'scenarios', files: filesToPush(root, { mode: 'scenarios', sets, cases: casesOf(chosen) }) });
 }
 
 /**
  * Runs the scenarios one by one into the part `name`. `judge(scenario, r)` names each result in the
  * log ({ ok, word, why }; by default the entry's result) and `keep` which keep their artifacts.
  */
-async function runEach(ctx, { name, commit, scenarios, suite, files, onResult, judge = judgeEntry, keep, listed }) {
+async function runEach(ctx, { name, commit, scenarios, suite, files, onResult, judge = judgeEntry, keep }) {
   const { adb, o, root, config, log } = ctx;
   const profile = config.profiles[o.profile];
   await checkDevice(adb, o.profile, profile, log);
@@ -1203,14 +1185,14 @@ async function runEach(ctx, { name, commit, scenarios, suite, files, onResult, j
     onResult?.(scenario, r);
     const judged = judge(scenario, r);
     r.judged = judged;
-    log(`[${i + 1}/${scenarios.length}] ${judged.word} ${scenario.id}${!judged.ok && listed.has(scenario.id) ? KNOWN : ''} (${seconds(r.ms)} s)${judged.ok || !judged.why ? '' : `\n    ${judged.why.split('\n')[0]}`}`);
+    log(`[${i + 1}/${scenarios.length}] ${judged.word} ${scenario.id} (${seconds(r.ms)} s)${judged.ok || !judged.why ? '' : `\n    ${judged.why.split('\n')[0]}`}`);
   }
   if (adb.dryRun) {
     log(`[dry-run] ${scenarios.length} scenarios would run into android/reports/${name}.json; nothing was written`);
     return { code: 0, results };
   }
   const budgetS = suite === 'selftest' ? config.selftest.partS : 12 * 60;
-  const code = summary(log, name, results, startedAt, judge === judgeEntry, (mean) => `${Math.ceil((mean / 1000) * scenarios.length)} s for this run; at ${budgetS} s of scenarios a job, ${Math.ceil(((mean / 1000) * scenarios.length) / budgetS)} job(s) for these`, listed);
+  const code = summary(log, name, results, startedAt, judge === judgeEntry, (mean) => `${Math.ceil((mean / 1000) * scenarios.length)} s for this run; at ${budgetS} s of scenarios a job, ${Math.ceil(((mean / 1000) * scenarios.length) / budgetS)} job(s) for these`);
   const phases = meanPhases(results);
   const main = Object.entries(phases).filter(([k]) => !k.startsWith('step ') && !k.includes('.'));
   if (main.length) log(`mean phases a scenario (ms): ${main.map(([k, v]) => `${k} ${v}`).join(', ')}`);
@@ -1304,7 +1286,6 @@ async function selftestRun(o, ctx) {
       writeJson(recordFile(root, name), record);
     },
     judge,
-    listed: ctx.limits.selftest,
   });
   if (adb.dryRun) return 0;
   const ran = new Set(results.flatMap(ranOf));
@@ -1338,24 +1319,20 @@ async function selftestRun(o, ctx) {
 
   if (o.shard) {
     // A part: its own scenarios and checks; the completeness needs every part (--selftest-union).
-    const listed = ctx.limits.selftest;
-    const sorted = byLimits(record.scenarios.map((x) => ({ id: x.id, ok: !x.verdict })), listed);
-    for (const id of sorted.limits) log(`  known limit: ${id}: ${listed.get(id)}`);
     const problems = [
-      ...record.scenarios.filter((x) => x.verdict && !listed.has(x.id)).map((x) => `${x.id}: ${x.verdict}`),
-      ...sorted.passed.map(passedProblem),
+      ...record.scenarios.filter((x) => x.verdict).map((x) => `${x.id}: ${x.verdict}`),
       ...(afterAll.error ? [`the checks after the suite sent no result: ${afterAll.error}`] : afterAll.problems),
     ];
     if (problems.length) {
       log(`\nself-test on the emulator, part ${o.shard.n} of ${o.shard.m}: ${problems.length} problems`);
       for (const p of problems) log(`  ${p}`);
     } else {
-      log(`\nself-test on the emulator, part ${o.shard.n} of ${o.shard.m}: ${selected.length - sorted.limits.length} scenarios as expected${sorted.limits.length ? ` and ${sorted.limits.length} known limits (${LIMITS_LIST})` : ''}, the checks after the suite found nothing`);
+      log(`\nself-test on the emulator, part ${o.shard.n} of ${o.shard.m}: ${selected.length} scenarios as expected, the checks after the suite found nothing`);
     }
     log('the union of all parts (every scenario once, the completeness of every step): node android/scripts/emulator-run.mjs --selftest-union --complete');
     return problems.length ? 1 : 0;
   }
-  return reportUnion(selftestUnion(compiled, [record], { complete: Boolean(o.complete), limits: ctx.limits.selftest }), { log, summaryFile: o.summary });
+  return reportUnion(selftestUnion(compiled, [record], { complete: Boolean(o.complete) }), { log, summaryFile: o.summary });
 }
 
 /**
@@ -1365,18 +1342,15 @@ async function selftestRun(o, ctx) {
  * parts counts once); with `complete`, every Android step of the vocabulary has a definition (as
  * the device's registry names them) and ran in some part: on the emulator every step can run, the
  * emulator's included (SelfTest.afterAll's `--complete` with Device.Kind.EMULATOR, over the union).
- * A scenario that `limits` (android/known-limits.json's self-test scenarios, a Map of id to reason)
- * holds and that is not as expected is a known limit, no problem; one that is as expected, or that
- * the self-test does not hold, is. Returns { problems, counts, known }.
+ * Returns { problems, counts, complete }.
  */
-export function selftestUnion(compiled, records, { complete = false, limits = new Map() } = {}) {
+export function selftestUnion(compiled, records, { complete = false } = {}) {
   const problems = [];
-  const known = [];
   const steps = compiled.vocabulary?.steps ?? [];
   const counts = { parts: records.length, scenarios: compiled.scenarios.length, ran: 0, asExpected: 0, steps: steps.length, defined: null, stepsRan: null };
   if (!records.length) {
     problems.push('no run of the self-test on the emulator left a record (android/reports/emulator/emulator-selftest*.record.json): none of its scenarios ran');
-    return { problems, counts, known };
+    return { problems, counts };
   }
   for (const r of records) {
     if (r.commit !== compiled.commit) problems.push(`${r.part}: ran the commit ${r.commit}, the self-test here is the commit ${compiled.commit}`);
@@ -1408,17 +1382,11 @@ export function selftestUnion(compiled, records, { complete = false, limits = ne
     if (of.length > 1) problems.push(`${id}: ran ${of.length} times (${of.map((x) => x.part).join(', ')}): a scenario runs once (QA-3)`);
     if (of.length) counts.ran++;
     for (const x of of) {
-      if (x.verdict && limits.has(id)) known.push(`${id}: ${limits.get(id)}`);
-      else if (x.verdict) problems.push(`${id}: ${x.verdict}`);
-      else {
-        counts.asExpected++;
-        if (limits.has(id)) problems.push(passedProblem(id));
-      }
+      if (x.verdict) problems.push(`${id}: ${x.verdict}`);
+      else counts.asExpected++;
     }
   }
   for (const id of runs.keys()) if (!inSelftest.has(id)) problems.push(`${id}: is no self-test scenario of this commit`);
-  const all = new Set(compiled.scenarios.map((s) => s.id));
-  for (const id of limits.keys()) if (!all.has(id)) problems.push(`${id}: ${LIMITS_LIST} lists it, but the self-test holds no such scenario`);
 
   const seen = new Set();
   for (const r of records) {
@@ -1453,14 +1421,14 @@ export function selftestUnion(compiled, records, { complete = false, limits = ne
       }
     }
   }
-  return { problems, counts, complete, known };
+  return { problems, counts, complete };
 }
 
 /** Prints the union's result, appends it to the summary file, and returns the exit code. */
 export function reportUnion(union, { log, summaryFile } = {}) {
-  const { problems, counts, complete, known = [] } = union;
+  const { problems, counts, complete } = union;
   const parts = counts.parts > 1 ? ` in ${counts.parts} parts` : '';
-  const head = `self-test on the emulator${parts}: ${counts.asExpected} of ${counts.scenarios} scenarios as expected${known.length ? `, ${known.length} known limits (${LIMITS_LIST})` : ''}`;
+  const head = `self-test on the emulator${parts}: ${counts.asExpected} of ${counts.scenarios} scenarios as expected`;
   const steps = !complete
     ? 'the completeness of the steps was not checked (--complete)'
     : counts.defined === null
@@ -1468,13 +1436,11 @@ export function reportUnion(union, { log, summaryFile } = {}) {
       : `selftest --complete: ${counts.defined} of ${counts.steps} Android steps have a definition, ${counts.stepsRan} of ${counts.steps} ran on the emulator`;
   const verdict = problems.length ? `FAILED, ${problems.length} problems` : 'passed';
   log(`\n${head}; ${steps}: ${verdict}`);
-  for (const k of known) log(`  known limit: ${k}`);
   for (const p of problems) log(`  ${p}`);
   if (summaryFile) {
-    const passed = known.length ? '**Passed:** every other scenario as expected, the checks after the suite found nothing.' : '**Passed:** every scenario as expected, the checks after the suite found nothing.';
+    const passed = '**Passed:** every scenario as expected, the checks after the suite found nothing.';
     const lines = [`## Android: self-test on the emulator`, '', `${head}.`, '', `${steps}.`, '', problems.length ? `**${problems.length} problems:**` : passed, ''];
     for (const p of problems) lines.push(`- ${p.replaceAll('\n', ' ')}`);
-    if (known.length) lines.push('', 'Known limits, each failed as listed:', '', ...known.map((k) => `- ${k.replaceAll('\n', ' ')}`));
     appendFileSync(summaryFile, `${lines.join('\n')}\n`);
   }
   return problems.length ? 1 : 0;
@@ -1513,7 +1479,7 @@ async function selftestUnionRun(o, ctx) {
     });
     writeJson(path.join(root, 'android/reports', `${SELFTEST_PART}.json`), partObject(SELFTEST_PART, compiled.commit, unique));
   }
-  return reportUnion(selftestUnion(compiled, records, { complete: Boolean(o.complete), limits: ctx.limits.selftest }), { log, summaryFile: o.summary });
+  return reportUnion(selftestUnion(compiled, records, { complete: Boolean(o.complete) }), { log, summaryFile: o.summary });
 }
 
 /** The listing of the case scenarios of Android, for the device (it has no Node). */
@@ -1620,11 +1586,6 @@ export async function main(argv, { env = process.env, log = console.log, warn = 
     if (!config.profiles[o.profile]) throw new UsageError(`--profile is one of ${Object.keys(config.profiles).join(', ')}, found "${o.profile}"`);
     const ctx = { root, config, log, warn, o };
     if (o.plan) return await planRun(o, ctx);
-    try {
-      ctx.limits = readLimits(root);
-    } catch (e) {
-      throw new UsageError(e.message);
-    }
     if (o.selftestUnion) return await selftestUnionRun(o, ctx);
     ctx.adb = new Adb({ adb: o.dryRun ? 'adb' : findAdb(env), serial: o.serial ?? env.ANDROID_SERIAL, dryRun: o.dryRun, log });
     if (o.selftest) return await selftestRun(o, ctx);

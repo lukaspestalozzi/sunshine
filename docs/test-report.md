@@ -230,17 +230,6 @@ file. The check has no option that accepts a finding.
 5. **Android.** The emulator run in CI is the run that counts, and its report is the platform's
    (`openspec/STEPS.md` 4.8). The JVM run leaves the `@emulator` scenarios out, so its report is
    never complete; the report check has no option for that, and the JVM run is not checked by it.
-   **Known limits.** `android/known-limits.json` lists, with the reason, the scenarios and
-   self-test scenarios that fail on the emulator because it cannot do what one of their steps
-   needs (step 26, step 203 and others); the product owner approves the list (QA-8). A listed test
-   still runs as written, and its part and the report name it `failed`: the report check still
-   says "complete, but red". Only the jobs' verdict changes. `android/scripts/emulator-run.mjs`
-   passes a shard or a part of the self-test whose failures are all listed, and in the job
-   `report-android` the step "Every test passed" is
-   `node android/scripts/known-limits.mjs --report android-test-report.json`, which passes only
-   when the failed scenarios are exactly the listed ones and every case passed. A failure that is
-   not listed fails the job, and so does a listed test that passed or did not run: the list then
-   loses it.
 6. **Runs of one scenario or one case (DX-2)** write a report like any other run; it is not
    complete and is not checked.
 

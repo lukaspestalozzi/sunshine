@@ -16,7 +16,7 @@
 
 ## 4. Known limits and STEPS.md
 
-- [ ] 4.1 `android/known-limits.json`: the four entries removed; with the list empty, the gate removed (file, `known-limits.mjs`, CI, verify script, CLAUDE.md).
+- [x] 4.1 `android/known-limits.json`: the four entries removed; with the list empty, the gate removed (file, `known-limits.mjs`, CI, verify script, CLAUDE.md).
 - [ ] 4.2 STEPS.md 1.6: the bullet of 4.8 and the changelog row (D7).
 
 ## 5. Verification
