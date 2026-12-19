@@ -8,13 +8,13 @@
 
 ## 2. Stage 2: `AppSide` (design-stages-2-3.md S2-D7, ten commits)
 
-- [ ] 2.1 Interfaces, `LocalUiSource`, `LocalNode`.
-- [ ] 2.2 Readers of bounds and entries.
-- [ ] 2.3 `A11y` and the walks in the steps.
-- [ ] 2.4 Text and fonts.
-- [ ] 2.5 Actions.
-- [ ] 2.6 Input.
-- [ ] 2.7 Time and idle.
+- [x] 2.1 Interfaces, `LocalUiSource`, `LocalNode`.
+- [x] 2.2 Readers of bounds and entries.
+- [x] 2.3 `A11y` and the walks in the steps.
+- [x] 2.4 Text and fonts.
+- [x] 2.5 Actions.
+- [x] 2.6 Input.
+- [x] 2.7 Time and idle.
 - [ ] 2.8 `AppProbe`, `AppStore`.
 - [ ] 2.9 `LocalDevice`; `ScenarioRun` over `Device` and `AppSide`.
 - [ ] 2.10 The boundary rule; the strict JVM run.

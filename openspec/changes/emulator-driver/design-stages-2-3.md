@@ -395,6 +395,33 @@ changes its result in a commit stops the commit: the move is wrong, not the scen
   `Tree.roots()` (`rootCount`, `viewOf`, `topDecor`). Outside `side/local/`, `.sn` is left
   only in `Tree`'s deprecated accessor and in `Tree.roots()`.
 
+**The input that commit 6 left, and commit 7**, differ from S2-D1 to S2-D7 as follows.
+
+- **Typing, keys, back and the window focus** are `side/local/LocalInput.kt`, moved unchanged
+  from `Controls` and `steps/Layout`, behind seven members of `UiSource`: `textInput(window)`,
+  `syncWindowFocus()`, `keyboardShown()`, `key(code, meta)`, `back()`, `clearViewFocus()` and
+  `locale(window)`. `textInput` returns a `TextInput` (`imeAction`, `commit`, `replaceAll`,
+  `editorAction`): the field's input connection, held while the field keeps the focus, so that the
+  typing between two characters still waits for idle and passes a frame of T on the harness's
+  side. `syncWindowFocus` returns whether a window's focus changed, and `Controls` waits for idle
+  then, as before. `back()` holds both the emulator's key and the JVM's model; `Controls` keeps
+  the check that the app is in front and the wait for idle. `key` is S2-D1's `key(UiKey)` as the
+  key code and meta state of `Controls.KEYS`. `locale(window)` is the window's own resources' locale,
+  which the date and clock dialogs read; it is not `AppProbe.locale()`. After this commit
+  `Controls` has no `Tree.roots()`, no view and no `process.activity`.
+- **`AppTime` (commit 7)** has `passT`, `frame`, `settle()`, `composeBusy()`, `read()` and
+  `awaitChange`. `settle()` takes no budget and returns whether it ran a frame: it is today's
+  drain and today's "one frame while Compose has work", which `Idle` follows with `continue` as
+  before. The budget and a reading from `settle` wait for stage 3, where the number of calls per
+  loop is measured (R5). `AppReading` has no `generation` and no `reportsSent` yet (no caller).
+  `tMs` and `tickAmbient` have no caller yet either. `LocalAppTime(device, compose, busy)` is built
+  by `ScenarioRun`, which still takes the `ComposeTestRule` until commit 9, so commit 7's check
+  holds for `Idle` only. `LocalUiSource` takes the `AppTime` instead of a function.
+  `Idle.waitFor` still fires S's due timers with `device.main.run`; commit 9 needs an `AppSide`
+  member for that (the local one runs on the main thread, the remote one is R4's queue).
+- `run.appCode` now wraps `Idle`'s reading and its settle as a whole, so a throw in Compose's
+  apply notifications ends the app (STEPS.md 4.7) instead of failing the harness.
+
 ## 4. Stage 3: the remote side
 
 ### R1. The parts
