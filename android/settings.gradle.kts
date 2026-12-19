@@ -31,5 +31,7 @@ rootProject.name = "sunshine-android"
 
 // core: the calculations, pure Kotlin. applib: the app (a library, so that the harness can use
 // it). harness: the scenario harness for both runs. app: the manifest, the identity and the
-// entry points of the JVM and emulator runs.
-include(":core", ":applib", ":harness", ":app")
+// entry points of the JVM and emulator runs. agent: the app's side of the emulator's driver, in the
+// app's build type `agent` only. driver: the emulator's driver, a self-instrumenting test APK
+// (change emulator-driver).
+include(":core", ":applib", ":harness", ":app", ":agent", ":driver")

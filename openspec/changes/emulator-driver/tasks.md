@@ -1,0 +1,40 @@
+## 1. Stage 1: the spike
+
+- [x] 1.1 `:agent` module, build type `agent` of `:app`, `AgentApplication`; `apk.mjs`: the delivered APK holds no class of `:agent`, `:harness`, `:driver`.
+- [x] 1.2 `:driver`, self-instrumenting; its provider and the attach (D3); an agent without a driver ends its process.
+- [x] 1.3 Compose's test clock in the agent (`WindowRecomposerPolicy`); one snapshot of the semantics tree.
+- [x] 1.4 The spike green on CI on API 37 and 31 (run 50495012035): attach, the agent's recomposer took the window, T moved by 2 s on the driver's call, `#location-button` read through the agent.
+- [ ] 1.5 The probe of step 54's task removal and of the job scheduler (D6): moved to stage 4.
+
+## 2. Stage 2: `AppSide` (design-stages-2-3.md S2-D7, ten commits)
+
+- [ ] 2.1 Interfaces, `LocalUiSource`, `LocalNode`.
+- [ ] 2.2 Readers of bounds and entries.
+- [ ] 2.3 `A11y` and the walks in the steps.
+- [ ] 2.4 Text and fonts.
+- [ ] 2.5 Actions.
+- [ ] 2.6 Input.
+- [ ] 2.7 Time and idle.
+- [ ] 2.8 `AppProbe`, `AppStore`.
+- [ ] 2.9 `LocalDevice`; `ScenarioRun` over `Device` and `AppSide`.
+- [ ] 2.10 The boundary rule; the strict JVM run.
+
+## 3. Stage 3: the remote side (design-stages-2-3.md R13)
+
+- [ ] 3.1 3a: `Rpc` 2, the codec, `RemoteAppSide`, the agent's core, the seam, one queue of S, in a loopback on the JVM; the JVM suite green in loopback.
+- [ ] 3.2 3b: the driver's runner and the host's run; a capability without lifecycle green on the driver; the budget measured.
+
+## 4. Stage 4: the lifecycle for real
+
+- [ ] 4.1 D6 without restarts; the update build (version code 101); D9.
+- [ ] 4.2 D8: the lifecycle set on the driver in its own CI job; the ghosts removed; the four known limits removed.
+
+## 5. Stage 5: restarts
+
+- [ ] 5.1 D7: the driver's world saved, the host's reboot and resume; steps 60 and 219 green.
+
+## 6. Stage 6: close
+
+- [ ] 6.1 STEPS.md 1.6 (D10), approved by the product owner in the pull request.
+- [ ] 6.2 With the list empty, the known-limits gate removed (decision 4).
+- [ ] 6.3 CI on the pull request passes.

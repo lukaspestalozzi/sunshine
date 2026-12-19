@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The emulator's driver (change emulator-driver, design D2, D3): its provider is where the
+     agent build of the app attaches, before the app's graph exists. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <provider
+            android:name="sunshine.driver.WorldProvider"
+            android:authorities="com.sunshine.driver.world"
+            android:exported="true" />
+    </application>
+</manifest>

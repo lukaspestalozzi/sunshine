@@ -33,6 +33,13 @@ android {
             isShrinkResources = false
             signingConfig = signingConfigs.getByName("debug")
         }
+        // The agent build (change emulator-driver): the delivered app with the agent, whose
+        // platform reaches the world in the driver's process. Never delivered; apk.mjs checks
+        // that the release APK holds none of it.
+        create("agent") {
+            initWith(getByName("release"))
+            matchingFallbacks += listOf("release")
+        }
     }
     testBuildType = "release"
     compileOptions {
@@ -159,6 +166,8 @@ dependencies {
 
     testImplementation(project(":harness"))
     testImplementation(libs.robolectric)
+
+    "agentImplementation"(project(":agent"))
 
     androidTestImplementation(project(":harness"))
     androidTestImplementation(libs.androidx.test.runner)
