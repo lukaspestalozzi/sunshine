@@ -156,6 +156,9 @@ subprojects {
         dependsOn(testGuardJar)
         inputs.files(testGuardJar).withPropertyName("testGuard")
         jvmArgs("-javaagent:$testGuardAgent")
+        // Robolectric closes a SharedMemory's file descriptor through the JDK's internals (the
+        // large payloads of Rpc, change emulator-driver R2).
+        jvmArgs("--add-exports=java.base/jdk.internal.access=ALL-UNNAMED")
         // A test's result never comes from Gradle's build cache (QA-3): a fresh checkout, as in
         // CI, runs every test. Within one worktree an unchanged test task stays up to date.
         outputs.cacheIf { false }

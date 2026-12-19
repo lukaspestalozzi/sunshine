@@ -22,6 +22,11 @@
 ## 3. Stage 3: the remote side (design-stages-2-3.md R13)
 
 - [ ] 3.1 3a: `Rpc` 2, the codec, `RemoteAppSide`, the agent's core, the seam, one queue of S, in a loopback on the JVM; the JVM suite green in loopback.
+  - [x] 3a.1 `Rpc` 2 with its loopback through a `Parcel`, the three kinds of failure, large payloads in shared memory; the codec (S2-D3) and its two unit tests.
+  - [ ] 3a.2 `AgentCore` serving `ui`; `RemoteUiSource` (snapshot, generations, `StaleNode`); the self-test in loopback.
+  - [ ] 3a.3 `AppTime`, `AppProbe`, `AppStore` remote; errors; the JVM suite in loopback.
+  - [ ] 3a.4 The remote seam; the JVM suite with the seam in loopback.
+  - [ ] 3a.5 The view-based parts on Robolectric as far as it carries them.
 - [ ] 3.2 3b: the driver's runner and the host's run; a capability without lifecycle green on the driver; the budget measured.
 
 ## 4. Stage 4: the lifecycle for real

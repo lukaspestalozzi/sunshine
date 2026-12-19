@@ -4,18 +4,133 @@ import android.os.Binder
 import android.os.Bundle
 import android.os.IBinder
 import android.os.Parcel
+import android.os.SharedMemory
+import android.system.OsConstants
+import java.nio.ByteBuffer
+import sunshine.harness.run.AppEnded
+import sunshine.harness.run.StepFailed
 
 /**
  * The one call between the emulator's driver and the app's agent (change emulator-driver, design
- * D3): a method's name and a bundle in, a bundle out, over a Binder. Typed wrappers on both sides
- * name the methods, so that a new member needs no new interface.
+ * D3 and design-stages-2-3.md R2): a method's name and a bundle in, a bundle out. Typed wrappers on
+ * both sides name the methods, so that a new member needs no new interface.
+ *
+ * A failure of the answering side travels as data, of one of three [Kind]s, and is thrown again on
+ * the calling side as what it is: the app's exception as [AppEnded] (STEPS.md 4.7), a failed step
+ * as [StepFailed], anything else as [HarnessFailed]. Two transports carry the same calls: a Binder
+ * ([over], [Server]) between the two processes, and a loopback ([loopback]) in one process, which
+ * writes every call and every answer through a [Parcel], so that the JVM proves what crosses.
  */
 object Rpc {
     private const val CALL = IBinder.FIRST_CALL_TRANSACTION
     private const val DESCRIPTOR = "sunshine.harness.remote.Rpc"
 
-    /** Calls [method] on [binder]; a failure of the other side throws here with its message. */
-    fun call(binder: IBinder, method: String, args: Bundle = Bundle()): Bundle {
+    /** Payloads larger than this travel in shared memory, smaller ones inline (R2). */
+    const val INLINE_MAX = 256 * 1024
+
+    /** What failed on the answering side (R2, R10). */
+    enum class Kind {
+        /** The app's code threw, inside [appCode]: the app ended unexpectedly (4.7). */
+        APP,
+
+        /** A step's check failed in shared code ([StepFailed]). */
+        STEP,
+
+        /** Anything else: the harness failed. */
+        HARNESS
+    }
+
+    /** The answering side: one handler for every method. */
+    fun interface Handler {
+        fun handle(method: String, args: Bundle): Bundle
+    }
+
+    /** The calling side: [call] answers the handler's bundle or throws its failure again. */
+    fun interface Endpoint {
+        fun call(method: String, args: Bundle): Bundle
+    }
+
+    /** Runs code of the app: what it throws is the app's ([Kind.APP]), not the harness's. */
+    fun <T> appCode(block: () -> T): T = try {
+        block()
+    } catch (e: Throwable) {
+        throw AppThrew(Thread.currentThread().name, e)
+    }
+
+    /** The app's exception inside [appCode], with the thread it was thrown on. */
+    class AppThrew(val thread: String, cause: Throwable) : RuntimeException(cause)
+
+    /** The answering side failed as the harness, not as the app or a check: "the harness failed" (R10). */
+    class HarnessFailed(method: String, className: String, detail: String?, remoteStack: String) :
+        IllegalStateException("$method failed on the other side: $className: $detail\n$remoteStack")
+
+    /** An endpoint over [binder], in another process. */
+    fun over(binder: IBinder): Endpoint = Endpoint { method, args -> unwrap(method, transact(binder, method, args)) }
+
+    /** Calls [method] on [binder]. */
+    fun call(binder: IBinder, method: String, args: Bundle = Bundle()): Bundle = over(binder).call(method, args)
+
+    /**
+     * An endpoint whose handler runs on the caller's thread, in this process (O5): the call's
+     * bundle and the answer each pass through a [Parcel], as they do across Binder.
+     */
+    fun loopback(handler: Handler): Endpoint = Endpoint { method, args ->
+        val answer = answer(handler, method, throughParcel(args))
+        unwrap(method, throughParcel(answer))
+    }
+
+    /** The side that answers over Binder: [handler] runs on a Binder thread for each call. */
+    class Server(private val handler: Handler) : Binder() {
+        override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
+            if (code != CALL) return super.onTransact(code, data, reply, flags)
+            data.enforceInterface(DESCRIPTOR)
+            val method = data.readString() ?: ""
+            val args = data.readBundle(Rpc::class.java.classLoader) ?: Bundle()
+            reply?.writeBundle(answer(handler, method, args))
+            return true
+        }
+    }
+
+    /** Puts [bytes] under [key]: inline up to [INLINE_MAX], else as a shared memory region (R2). */
+    fun putBytes(bundle: Bundle, key: String, bytes: ByteArray) {
+        if (bytes.size <= INLINE_MAX) {
+            bundle.putByteArray(key, bytes)
+            return
+        }
+        val memory = SharedMemory.create(key, bytes.size)
+        val buffer = memory.mapReadWrite()
+        try {
+            buffer.put(bytes)
+        } finally {
+            SharedMemory.unmap(buffer)
+        }
+        memory.setProtect(OsConstants.PROT_READ)
+        bundle.putParcelable(key, memory)
+    }
+
+    /** The bytes that [putBytes] put under [key], or null when there are none. */
+    fun getBytes(bundle: Bundle, key: String): ByteArray? {
+        bundle.classLoader = Rpc::class.java.classLoader
+        @Suppress("DEPRECATION")
+        return when (val value = bundle.get(key)) {
+            null -> null
+
+            is ByteArray -> value
+
+            is SharedMemory -> value.use { memory ->
+                val buffer: ByteBuffer = memory.mapReadOnly()
+                try {
+                    ByteArray(memory.size).also { buffer.get(it) }
+                } finally {
+                    SharedMemory.unmap(buffer)
+                }
+            }
+
+            else -> throw IllegalStateException("$key holds ${value::class.java.name}, not bytes")
+        }
+    }
+
+    private fun transact(binder: IBinder, method: String, args: Bundle): Bundle {
         val data = Parcel.obtain()
         val reply = Parcel.obtain()
         try {
@@ -23,29 +138,70 @@ object Rpc {
             data.writeString(method)
             data.writeBundle(args)
             binder.transact(CALL, data, reply, 0)
-            reply.readException()
-            return reply.readBundle(Rpc::class.java.classLoader) ?: Bundle()
+            return reply.readBundle(Rpc::class.java.classLoader) ?: throw IllegalStateException("$method: no answer")
         } finally {
             data.recycle()
             reply.recycle()
         }
     }
 
-    /** The side that answers: [handle] runs on a Binder thread for each call. */
-    class Server(private val handle: (String, Bundle) -> Bundle) : Binder() {
-        override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
-            if (code != CALL) return super.onTransact(code, data, reply, flags)
-            data.enforceInterface(DESCRIPTOR)
-            val method = data.readString() ?: ""
-            val args = data.readBundle(Rpc::class.java.classLoader) ?: Bundle()
-            try {
-                val out = handle(method, args)
-                reply?.writeNoException()
-                reply?.writeBundle(out)
-            } catch (e: Exception) {
-                reply?.writeException(IllegalStateException("$method failed: $e"))
+    /** Runs [handler] and puts its bundle, or its failure as data, into the answer. */
+    private fun answer(handler: Handler, method: String, args: Bundle): Bundle = try {
+        Bundle().apply { putBundle(OK, handler.handle(method, args)) }
+    } catch (e: Throwable) {
+        val (kind, cause, thread) =
+            when (e) {
+                is AppThrew -> Triple(Kind.APP, e.cause ?: e, e.thread)
+                is StepFailed -> Triple(Kind.STEP, e, Thread.currentThread().name)
+                else -> Triple(Kind.HARNESS, e, Thread.currentThread().name)
             }
-            return true
+        Bundle().apply {
+            putBundle(
+                ERROR,
+                Bundle().apply {
+                    putString(KIND, kind.name)
+                    putString(CLASS, cause::class.java.name)
+                    putString(MESSAGE, cause.message)
+                    putString(STACK, cause.stackTraceToString())
+                    putString(THREAD, thread)
+                }
+            )
         }
     }
+
+    private fun unwrap(method: String, answer: Bundle): Bundle {
+        answer.classLoader = Rpc::class.java.classLoader
+        answer.getBundle(OK)?.let { return it.apply { classLoader = Rpc::class.java.classLoader } }
+        val error = answer.getBundle(ERROR) ?: throw IllegalStateException("$method: an answer without a result or an error")
+        val className = error.getString(CLASS) ?: "?"
+        val detail = error.getString(MESSAGE)
+        val stack = error.getString(STACK) ?: ""
+        throw when (Kind.valueOf(error.getString(KIND) ?: Kind.HARNESS.name)) {
+            Kind.APP -> AppEnded(error.getString(THREAD) ?: "?", className, detail, RemoteStack(stack))
+            Kind.STEP -> StepFailed(detail ?: "")
+            Kind.HARNESS -> HarnessFailed(method, className, detail, stack)
+        }
+    }
+
+    /** The other side's stack, kept as the cause of what is thrown here. */
+    class RemoteStack(stack: String) : RuntimeException("the other side's stack:\n$stack")
+
+    private fun throughParcel(bundle: Bundle): Bundle {
+        val parcel = Parcel.obtain()
+        try {
+            parcel.writeBundle(bundle)
+            parcel.setDataPosition(0)
+            return parcel.readBundle(Rpc::class.java.classLoader) ?: Bundle()
+        } finally {
+            parcel.recycle()
+        }
+    }
+
+    private const val OK = "ok"
+    private const val ERROR = "error"
+    private const val KIND = "kind"
+    private const val CLASS = "class"
+    private const val MESSAGE = "message"
+    private const val STACK = "stack"
+    private const val THREAD = "thread"
 }

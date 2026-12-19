@@ -819,6 +819,35 @@ rules of R3 are proven only in 3b.
 | 3b.5 | `StoreProvider` and the `:store` process (R9); the stub by the component factory (R11) | a `GIVEN` that stores a tile before the launch; the self-test suite without its lifecycle stages on the driver |
 | 3b.6 | The whole capability `map-screen` on the driver; the counters of R12; then the joined form | green on both API levels; the budget met or the difference reported with its cause |
 
+### Stage 3a as built
+
+**3a.1** differs from R2 and S2-D3 as follows.
+
+- **`Rpc` has two transports behind one `Endpoint`:** `Rpc.over(binder)` with `Rpc.Server` across
+  processes, and `Rpc.loopback(handler)`, which runs the handler on the caller's thread and passes
+  the call's bundle and the answer each through a `Parcel`. `Rpc.call(binder, …)` and
+  `Rpc.Server { … }` of the spike keep their shape.
+- **The failure's kind** is chosen on the answering side: `Rpc.AppThrew` (thrown by `Rpc.appCode { }`)
+  is `APP`, `StepFailed` is `STEP`, anything else `HARNESS`. The caller throws `AppEnded` with the
+  remote class, message and thread (`AppEnded` gained a constructor that takes the class's name, so
+  its sentence is the same as in one process), `StepFailed` with the sentence, or
+  `Rpc.HarnessFailed` with the remote stack, which `ScenarioRun` reports as "the harness failed".
+- **Large payloads:** `Rpc.putBytes`/`getBytes` put bytes inline up to 256 KB and in a
+  `SharedMemory` region above. Robolectric parcels the region; closing it needs
+  `--add-exports=java.base/jdk.internal.access=ALL-UNNAMED`, which every test JVM now gets
+  (`android/build.gradle.kts`). The unit test sends 3 MB both ways in loopback.
+- **The watchdog and the death link** are not in 3a.1: in loopback the handler runs on the
+  caller's thread, so nothing can be watched or die. They come with 3b.4, as R13's table has them.
+- **The codec** (`side/codec/SemanticsCodec.kt`) has S2-D3's table by key name; every value that is an
+  `AccessibilityAction` crosses as its presence and label whatever its key, so no list of actions
+  has to be kept. Each entry also carries its text as the app's process wrote it, so the tree's
+  description is the same on both sides. A copied custom action throws `NotCallable` when called.
+- **The codec's tests:** a round trip of every form through a `Parcel`, a key without a codec
+  (described, `has` true, `get` throws `NoCodec`), and a reading of `harness/src/main/` outside
+  `side/local/`, `stub/` and `app/` in which each key named as `SemanticsProperties.X`,
+  `SemanticsActions.X` or `SunshineSemantics.X` has a codec or is an action. The round trip over
+  every node of the self-test is the loopback run of 3a.2.
+
 ## 5. Risks
 
 | Risk | Seen in | If it fails |
