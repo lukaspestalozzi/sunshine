@@ -95,8 +95,14 @@ class EmuDevice : Device {
     private var motionSince = 0L
 
     override fun platformMotion(): String? {
-        val decor = process.activity?.window?.peekDecorView() ?: return null.also { motion = null }
-        val now = main.run { keyboardMotion(decor) }
+        if (process.activity == null) return null.also { motion = null }
+        // Every window of the app, not only the activity's: an open dialog's window takes the
+        // keyboard over, and a back while the keyboard hides there goes to the keyboard
+        // (selftest-controls, step 81 on CI: the dialog stayed open). Each window counts fully,
+        // also one behind the dialog that still shows the keyboard it asked away (step 97 on
+        // PR 55's first run, with only the window of the input counted fully: the tap missed the
+        // option of the dialog that the keyboard's motion was moving).
+        val now = main.run { appWindows().firstNotNullOfOrNull { keyboardMotion(it) } }
         if (now == null) {
             motion = null
             return null
@@ -107,6 +113,13 @@ class EmuDevice : Device {
         }
         // A keyboard that does not come within the bound is not waited for any longer.
         return if (System.nanoTime() - motionSince > KEYBOARD_MS * 1_000_000) null else now
+    }
+
+    /** The root views of the windows of the app's process, the activity's and its dialogs' (`WindowManagerGlobal.mViews`, hidden API); on the main thread. */
+    private fun appWindows(): List<View> {
+        val global = WINDOW_MANAGER_GLOBAL.getMethod("getInstance").invoke(null)
+        val views = ROOT_VIEWS.get(global) as List<*>
+        return views.filterIsInstance<View>()
     }
 
     /**
@@ -231,6 +244,9 @@ class EmuDevice : Device {
 
         /** How long the keyboard's motion is waited for at most (round 4: it took up to 1.5 s). */
         private const val KEYBOARD_MS = 4_000L
+
+        private val WINDOW_MANAGER_GLOBAL = Class.forName("android.view.WindowManagerGlobal")
+        private val ROOT_VIEWS = WINDOW_MANAGER_GLOBAL.getDeclaredField("mViews").also { it.isAccessible = true }
 
         /** How long a finger waits for the app's windows to be told of the touch mode. */
         private const val TOUCH_MODE_MS = 1_000L
