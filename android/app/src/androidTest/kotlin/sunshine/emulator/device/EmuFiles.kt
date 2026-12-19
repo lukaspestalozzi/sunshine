@@ -107,6 +107,9 @@ class EmuFiles(private val device: EmuDevice) :
         device.positions.reset()
     }
 
+    /** Why a real end cannot carry the storage's state (change `emulator-real-ends`), or null. */
+    fun carryProblem(): String? = if (forced) "a forced storage condition" else null
+
     /** The scenario has ended: the storage monitor follows the real storage again. */
     fun finish() {
         if (!forced) return

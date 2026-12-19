@@ -7,6 +7,7 @@ import java.time.ZoneId
 import sunshine.harness.app.SimulatedClock
 import sunshine.harness.run.DateTime
 import sunshine.harness.run.InstantSpec
+import sunshine.harness.run.JsonObject
 import sunshine.harness.run.WallTime
 
 /**
@@ -42,6 +43,35 @@ class WorldClock {
 
     /** True once S has moved from the scenario's start. */
     val moved: Boolean get() = s.nowMs() != startMs
+
+    /**
+     * What a real end of the app's process carries of the clock to the next phase (change
+     * `emulator-real-ends`): S, the app's zone, the device's zone, the scenario's start, whether the
+     * app was launched. Its timers are the app's and the servers' of the ended process: none is
+     * carried. Before the first launch a start that step 1 set is not carried (it is read again in
+     * the device's zone by step 2): it fails by name.
+     */
+    fun carry(): Map<String, Any?> {
+        if (!launched && startWall !== WallClock.DEFAULT_START) {
+            throw IllegalStateException("the scenario's start set before the first launch")
+        }
+        return linkedMapOf(
+            "s" to s.nowMs(),
+            "appZone" to s.zone().id,
+            "deviceZone" to deviceZone.id,
+            "startMs" to startMs,
+            "launched" to launched
+        )
+    }
+
+    /** The next phase takes up the clock that [carry] gave. */
+    fun resume(carried: JsonObject) {
+        deviceZone = ZoneId.of(carried.string("deviceZone"))
+        s.set(carried.long("s"))
+        s.restoreZone(ZoneId.of(carried.string("appZone")))
+        startMs = carried.long("startMs")
+        launched = carried.boolean("launched")
+    }
 
     /** The zone in which times of the steps are read: the app's (CLOCK-1), before the first launch the device's. */
     fun appZone(): ZoneId = if (launched) s.zone() else deviceZone

@@ -16,6 +16,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import sunshine.harness.device.Device
 import sunshine.harness.run.AppEnded
+import sunshine.harness.run.Carry
 import sunshine.harness.run.StepFailed
 import sunshine.harness.world.World
 
@@ -84,6 +85,33 @@ class EmuDevice : Device {
         compass.start()
         // The touch mode is the display's: a scenario before this one may have left it with keys.
         instrumentation.setInTouchMode(true)
+    }
+
+    /**
+     * What a real end of the app's process carries (change `emulator-real-ends`, D3): the last
+     * position. A part that holds what a new phase cannot take up fails by name: a changed window or
+     * setting (the next phase's start would take it for the scenario's own), a reported heading,
+     * background work of the app (WorkManager's test mode lives in this process), a refused
+     * foreground job, a forced storage condition, a network other than online. What the app asked
+     * the platform to open is the process's own, as the hook is: a new process starts without.
+     */
+    override fun carry(): Map<String, Any?> {
+        val problem = window.carryProblem()
+            ?: compass.carryProblem()
+            ?: jobs.carryProblem()
+            ?: files.carryProblem()
+            ?: radio.carryProblem()
+        if (problem != null) throw IllegalStateException(problem)
+        return linkedMapOf("positions" to positions.carry())
+    }
+
+    override fun resume(carried: Map<String, Any?>) {
+        @Suppress("UNCHECKED_CAST")
+        positions.resume(carried["positions"] as Map<String, Any?>)
+    }
+
+    override fun keptState(saved: String?) {
+        EmuGhosts.restore = saved?.let { Carry.unparcel(it, process.app.classLoader) }
     }
 
     override fun evidence(): String? = try {

@@ -75,8 +75,40 @@ class ScenarioRun(
     var current: CompiledStep? = null
         private set
 
-    /** The result of one run. */
-    data class Outcome(val passed: Boolean, val durationMs: Long, val failedStep: FailedStep?, val artifacts: List<String>)
+    /**
+     * The phase that this run is, from 1 (change `emulator-real-ends`): a real end of the app's
+     * process ends a phase, and the next goes on from its checkpoint ([resumeFrom]).
+     */
+    var phase = 1
+        private set
+
+    /** The checkpoint that this run goes on from ([Carry]), or null for a run from the first step. */
+    var resumeFrom: JsonObject? = null
+
+    /**
+     * Takes the checkpoint of a real end ([RealEnd]) before the platform ends the app's process:
+     * the emulator's run writes it and tells the host. Null on the JVM, which ends no process.
+     */
+    var onRealEnd: ((Map<String, Any?>) -> Unit)? = null
+
+    /** The real end that ended this phase, or null. */
+    var phaseEnd: RealEnd.Kind? = null
+        private set
+
+    /** After the interrupted step's run again, the app returns to the front (D4). */
+    private var returnPending = false
+
+    private var startedNanos = 0L
+    private var carriedMs = 0L
+
+    /** The result of one run; [phaseEnd] when it ended a phase at a real end, not the scenario. */
+    data class Outcome(
+        val passed: Boolean,
+        val durationMs: Long,
+        val failedStep: FailedStep?,
+        val artifacts: List<String>,
+        val phaseEnd: RealEnd.Kind? = null
+    )
 
     /** The failing step (docs/test-report.md 2): its position from 1, its text, why it failed. */
     data class FailedStep(val index: Int, val text: String, val message: String)
@@ -91,6 +123,7 @@ class ScenarioRun(
     /** Runs the scenario to its end or its first failure. */
     fun run(): Outcome {
         val started = System.nanoTime()
+        startedNanos = started
         var mark = started
         fun phase(name: String) {
             val now = System.nanoTime()
@@ -105,13 +138,23 @@ class ScenarioRun(
             device.process.app.platformFactory = { buildPlatform(it) }
             frames.start()
             device.start(world)
+            val resume = resumeFrom
+            var first = 0
+            if (resume != null) {
+                phase = resume.int("phase") + 1
+                carriedMs = resume.long("elapsedMs")
+                Carry.resume(this, resume)
+                device.keptState(resume.stringOrNull("saved"))
+                first = resume.int("next") - 1
+                returnPending = resume.boolean("returnToFront")
+            }
             phase("start")
-            for (step in scenario.steps) {
+            for (step in scenario.steps.drop(first)) {
                 val stepStarted = System.nanoTime()
                 failed = runStep(step)
                 val key = "step ${step.number}"
                 phasesMs[key] = (phasesMs[key] ?: 0L) + (System.nanoTime() - stepStarted) / 1_000_000
-                if (failed != null) break
+                if (failed != null || phaseEnd != null) break
             }
             phase("steps")
             if (failed != null) artifacts = keepArtifacts(failed)
@@ -141,7 +184,16 @@ class ScenarioRun(
             Thread.setDefaultUncaughtExceptionHandler(previousHandler)
             phase("finish")
         }
-        return Outcome(failed == null, (System.nanoTime() - started) / 1_000_000, failed, artifacts)
+        return Outcome(
+            failed == null,
+            carriedMs + (System.nanoTime() - started) / 1_000_000,
+            failed,
+            artifacts,
+            phaseEnd.takeIf {
+                failed ==
+                    null
+            }
+        )
     }
 
     private fun runStep(step: CompiledStep): FailedStep? {
@@ -157,11 +209,24 @@ class ScenarioRun(
                 ranSteps.add(step.number)
                 frames.stepStarted(step)
                 definition.body(context)
+                if (returnPending) {
+                    // D4: the user comes back from the system settings to the app that the platform ended.
+                    returnPending = false
+                    world.clock.s.refreshZone()
+                    appCode { device.process.launch() }
+                }
                 waitIdle()
                 if (context.settle && device.process.running) advance(SETTLE_MS)
                 frames.stepEnded(step)
                 checkEveryScenario()
                 null
+            } catch (e: RealEnd) {
+                try {
+                    endPhase(step, e)
+                    null
+                } catch (f: StepFailed) {
+                    f.message
+                }
             } catch (e: StepFailed) {
                 e.message
             } catch (e: NotIdle) {
@@ -178,6 +243,26 @@ class ScenarioRun(
                 "the step's definition failed: $e${e.stackTrace.firstOrNull()?.let { " at $it" } ?: ""}"
             }
         return message?.let { FailedStep(step.index, step.text, "step ${step.number}: $it") }
+    }
+
+    /**
+     * A real end of the app's process during [step] (change `emulator-real-ends`, D1): the checks
+     * of every scenario first, then the checkpoint to the host, then the platform's action. A
+     * withdrawal ends the process there; the others end this phase.
+     */
+    private fun endPhase(step: CompiledStep, end: RealEnd) {
+        val sink = onRealEnd ?: throw StepFailed("a real end of the app's process (${end.kind.word}) needs the emulator's run")
+        throwIfAppEnded()
+        val faults = world.takeFaults()
+        if (faults.isNotEmpty()) throw StepFailed(faults.joinToString("; "))
+        val elapsed = carriedMs + (System.nanoTime() - startedNanos) / 1_000_000
+        sink(Carry.checkpoint(this, step, end, elapsed))
+        end.act()
+        if (end.kind == RealEnd.Kind.ENDED) {
+            Thread.sleep(ENDED_MS)
+            throw StepFailed("the platform did not end the app's process within ${ENDED_MS / 1000} s of its ${end.kind.word} end")
+        }
+        phaseEnd = end.kind
     }
 
     /** The checks of every scenario (STEPS.md 4.7) after a step. */
@@ -229,6 +314,8 @@ class ScenarioRun(
         block()
     } catch (e: sunshine.harness.world.Servers.Yield) {
         throw e
+    } catch (e: RealEnd) {
+        throw e
     } catch (e: StepFailed) {
         throw e
     } catch (e: AppEnded) {
@@ -270,5 +357,8 @@ class ScenarioRun(
     companion object {
         /** The settle second σ (STEPS.md 5.3), in ms. */
         const val SETTLE_MS = 1_000L
+
+        /** How long a withdrawal waits for the platform to end the app's process (the probe: at once). */
+        const val ENDED_MS = 10_000L
     }
 }

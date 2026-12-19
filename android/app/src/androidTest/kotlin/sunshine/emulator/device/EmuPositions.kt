@@ -18,6 +18,7 @@ import sunshine.harness.device.Device
 import sunshine.harness.device.ElapsedStamps
 import sunshine.harness.geo.Position
 import sunshine.harness.run.AccessWord
+import sunshine.harness.run.RealEnd
 import sunshine.harness.run.StepFailed
 import sunshine.harness.steps.PlatformRequest
 import sunshine.harness.steps.PositionsPlatform
@@ -72,6 +73,11 @@ class EmuPositions(private val device: EmuDevice) :
     /** The elapsed times of the scenario's positions (rounds 6 and 7). */
     private val stamps = ElapsedStamps()
 
+    /** The last position that the device reported or holds as its last known one, at its instant of S (change `emulator-real-ends`). */
+    private var last: Last? = null
+
+    private class Last(val lat: Double, val lon: Double, val accuracyM: Double, val sMs: Long)
+
     override val dialog: Device.PermissionDialog = EmuDialog(device, DialogKind.LOCATION)
 
     override val notificationDialog: Device.PermissionDialog = EmuDialog(device, DialogKind.NOTIFICATIONS)
@@ -79,6 +85,7 @@ class EmuPositions(private val device: EmuDevice) :
     /** The scenario begins: the test providers replace the platform's own. */
     fun start() {
         stamps.reset()
+        last = null
         try {
             device.shell.run("appops", "set", testPackage, "android:mock_location", "allow")
             mockOp = true
@@ -107,6 +114,7 @@ class EmuPositions(private val device: EmuDevice) :
         }
         testProviders.clear()
         stamps.reset()
+        last = null
         if (mockOp) {
             mockOp = false
             device.shell.run("appops", "set", testPackage, "android:mock_location", "default")
@@ -193,6 +201,7 @@ class EmuPositions(private val device: EmuDevice) :
         for (name in testProviders) {
             feeder.set(name, position.lat, position.lon, accuracyM.toFloat(), nowMs, elapsed)
         }
+        last = Last(position.lat, position.lon, accuracyM, nowMs)
         if (heard != null) {
             heard.first.await(DELIVERY_MS, TimeUnit.MILLISECONDS)
             device.main.run { manager.removeUpdates(heard.second) }
@@ -233,6 +242,32 @@ class EmuPositions(private val device: EmuDevice) :
         for (name in testProviders) {
             feeder.set(name, position.lat, position.lon, DEFAULT_ACCURACY_M.toFloat(), nowMs - ageMs, elapsed)
         }
+        last = Last(position.lat, position.lon, DEFAULT_ACCURACY_M, nowMs - ageMs)
+    }
+
+    /**
+     * What a real end of the app's process carries (change `emulator-real-ends`): the last position.
+     * The permissions, the switch and the providers are the platform's and stay; the providers are
+     * added again at the next phase's start, which loses their last position: [resume] sets it
+     * again, as the platform's last known position, of its age in S.
+     */
+    fun carry(): Map<String, Any?> = linkedMapOf(
+        "last" to last?.let { linkedMapOf("lat" to it.lat, "lon" to it.lon, "accuracyM" to it.accuracyM, "sMs" to it.sMs) }
+    )
+
+    /** The next phase takes up what [carry] gave, after [start]. */
+    fun resume(carried: Map<String, Any?>) {
+        @Suppress("UNCHECKED_CAST")
+        val l = carried["last"] as Map<String, Any?>? ?: return
+        val lat = (l["lat"] as Number).toDouble()
+        val lon = (l["lon"] as Number).toDouble()
+        val accuracyM = (l["accuracyM"] as Number).toDouble()
+        val sMs = (l["sMs"] as Number).toLong()
+        if (testProviders.isEmpty()) throw StepFailed("the platform's test providers could not be added again after the real end")
+        val nowMs = device.world?.clock?.s?.nowMs() ?: throw IllegalStateException("the scenario has not begun")
+        val elapsed = stamps.lastKnown(nowMs, nowMs - sMs, SystemClock.elapsedRealtimeNanos())
+        for (name in testProviders) feeder.set(name, lat, lon, accuracyM.toFloat(), sMs, elapsed)
+        last = Last(lat, lon, accuracyM, sMs)
     }
 
     override fun none() = Unit
@@ -259,7 +294,8 @@ class EmuPositions(private val device: EmuDevice) :
                 AccessWord.APPROXIMATE -> listOf(COARSE)
                 else -> emptyList()
             }
-            withdrawable(LOCATION - grant.toSet(), "the location access ${value.words}")
+            val withdrawn = (LOCATION - grant.toSet()).filter { granted(it) }
+            if (withdrawn.isNotEmpty()) throw withdrawal(withdrawn)
             for (p in LOCATION) {
                 val flags = when {
                     p in grant -> 0
@@ -360,6 +396,23 @@ class EmuPositions(private val device: EmuDevice) :
         if (granted(permission)) return
         device.instrumentation.uiAutomation.grantRuntimePermission(app.packageName, permission)
         device.watch("the grant of $permission") { while (!granted(permission)) Thread.sleep(POLL_MS) }
+    }
+
+    /**
+     * A location permission that the app holds is withdrawn (step 26; change `emulator-real-ends`,
+     * D2, D4): the platform ends the app's process when it revokes a runtime permission, so this is
+     * a real end. The user makes the change in the system settings: an app in front goes to the
+     * background first (step 55), and returns to the front in the next phase, after the step's run
+     * again has set the rest of the access. The revocation itself is the platform's action.
+     */
+    private fun withdrawal(withdrawn: List<String>): RealEnd {
+        val process = device.process
+        val front = process.running && process.inFront
+        if (front) process.toBackground()
+        return RealEnd(RealEnd.Kind.ENDED, rerun = true, returnToFront = front, saved = process.keptState()) {
+            val automation = device.instrumentation.uiAutomation
+            for (p in withdrawn) automation.revokeRuntimePermission(app.packageName, p)
+        }
     }
 
     /** Fails when one of [permissions] is granted: the platform would end the app's process to withdraw it. */

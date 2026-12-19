@@ -82,6 +82,24 @@ interface Device {
     fun finish()
 
     /**
+     * What the device part carries across a real end of the app's process (change
+     * `emulator-real-ends`): JSON values. Throws, naming the part, when a part holds what cannot be
+     * carried. Never called on the JVM, which ends no process for real.
+     */
+    fun carry(): Map<String, Any?> = emptyMap()
+
+    /** The next phase after a real end: after [start], the device takes up what [carry] gave. */
+    fun resume(carried: Map<String, Any?>) = Unit
+
+    /**
+     * The state that the platform keeps for the app's activity across a real end (parcelled, as
+     * [sunshine.harness.run.Carry.parcel] wrote it), for the activity's next start; null for none.
+     */
+    fun keptState(saved: String?) {
+        check(saved == null) { "only the emulator carries an activity's state across a real end" }
+    }
+
+    /**
      * A finger of the harness comes down on the screen (a tap, a swipe, a drag, a held slider):
      * the platform leaves the navigation by keys and is in touch mode again, as after a real
      * touch. Nothing on the JVM, where a key of the harness never leaves touch mode. On the
