@@ -126,6 +126,8 @@ describe('the commands and their options', () => {
       '-Psunshine.shard=1/2',
     ]);
     assert.deepEqual(suiteGradleArgs('timing', {}), [':app:testReleaseUnitTest', '-Psunshine.suite=timing']);
+    assert.deepEqual(parseArgs(['scenarios', '--strict']), { command: 'scenarios', options: { strict: true } });
+    assert.deepEqual(suiteGradleArgs('selftest', { strict: true }), [':app:testReleaseUnitTest', '-Psunshine.suite=selftest', '-Psunshine.strict=true']);
   });
 
   it("runs D2's tasks for unit and build", () => {

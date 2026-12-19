@@ -35,8 +35,11 @@ class LocalAppSide(private val device: LocalDevice, compose: ComposeTestRule) : 
     private var platform: HarnessPlatform? = null
     private var executor: HarnessExecutor? = null
 
-    override val time: AppTime = LocalAppTime(device, compose, busy)
-    override val ui: UiSource = LocalUiSource(device, compose, time)
+    /** The generations of the nodes that [ui] reads (S2-D2). */
+    private val generations = Generations()
+
+    override val time: AppTime = LocalAppTime(device, compose, busy, generations)
+    override val ui: UiSource = LocalUiSource(device, compose, time, generations)
     override val probe: AppProbe = LocalAppProbe(device) { platform }
     override val store: AppStore = LocalAppStore(device)
 

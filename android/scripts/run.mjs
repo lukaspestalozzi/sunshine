@@ -17,9 +17,11 @@
 //   node android/scripts/run.mjs lint                    Android Lint, Licensee and the notices: the
 //                                                        rest of build (CI runs the two in parallel)
 //   node android/scripts/run.mjs cases [--case <name>] [--failed]
-//   node android/scripts/run.mjs selftest [--complete] [--feature <name>]
+//   node android/scripts/run.mjs selftest [--complete] [--feature <name>] [--strict]
 //   node android/scripts/run.mjs scenarios [--rule <ID>] [--name "<scenario>"] [--capability <c>]
-//                                          [--failed] [--shard n/m] [--forks n]
+//                                          [--failed] [--shard n/m] [--forks n] [--strict]
+//                                          --strict (also selftest): a node that the harness reads
+//                                          again after an action or a frame fails (S2-D2)
 //   node android/scripts/run.mjs timing
 //   node android/scripts/run.mjs app                     the emulator (KVM): install and start
 //   node android/scripts/run.mjs emulator [--profile <p>] [--shard n/m] [--rule <ID>]
@@ -67,8 +69,8 @@ const OPTIONS = {
   apks: {},
   lint: {},
   cases: { case: true, failed: false },
-  selftest: { complete: false, feature: true },
-  scenarios: { rule: true, name: true, capability: true, failed: false, shard: true, forks: true },
+  selftest: { complete: false, feature: true, strict: false },
+  scenarios: { rule: true, name: true, capability: true, failed: false, shard: true, forks: true, strict: false },
   timing: {},
   app: {},
   emulator: { profile: true, shard: true, rule: true, name: true, timing: false },
@@ -121,8 +123,9 @@ commands:
   apks                                    the APKs and the APK's checks (CI: android-build)
   lint                                    Android Lint, Licensee and the notices (CI: android-lint)
   cases [--case <name>] [--failed]        the cases of spec/cases/ on the JVM
-  selftest [--complete] [--feature <f>]   the harness against its stub
-  scenarios [--rule <ID>] [--name "<scenario>"] [--capability <c>] [--failed] [--shard n/m] [--forks n]
+  selftest [--complete] [--feature <f>] [--strict]
+                                          the harness against its stub
+  scenarios [--rule <ID>] [--name "<scenario>"] [--capability <c>] [--failed] [--shard n/m] [--forks n] [--strict]
   timing                                  the timing scenarios on the JVM (not the report's)
   app                                     start the emulator, install the APK and start it (KVM)
   emulator [--profile <p>] [--shard n/m] [--rule <ID>] [--name "<scenario>"] [--timing]

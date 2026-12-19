@@ -12,13 +12,24 @@ import sunshine.harness.side.UiNode
 
 /** A [UiNode] over Compose's own node, in the app's process: every read is Compose's, as it is now. */
 class LocalNode(
-    /** Compose's node. */
-    val sn: SemanticsNode,
-    override val window: Int
+    private val node: SemanticsNode,
+    override val window: Int,
+    /** The generations of the source that read it (S2-D2). */
+    private val generations: Generations = Generations.NONE,
+    /** The generation in which it was read. */
+    private val readAt: Long = generations.now
 ) : UiNode {
-    override val semanticsId: Int get() = sn.id
-    override val parent: UiNode? get() = sn.parent?.let { LocalNode(it, window) }
-    override val children: List<UiNode> get() = sn.children.map { LocalNode(it, window) }
+    /** Compose's node; in strict mode only within the generation in which it was read. */
+    val sn: SemanticsNode
+        get() {
+            generations.check(this, readAt)
+            return node
+        }
+
+    /** Its identity, readable in any generation: a holder finds the node again by it. */
+    override val semanticsId: Int get() = node.id
+    override val parent: UiNode? get() = sn.parent?.let { LocalNode(it, window, generations, readAt) }
+    override val children: List<UiNode> get() = sn.children.map { LocalNode(it, window, generations, readAt) }
 
     override fun <T> get(key: SemanticsPropertyKey<T>): T? = sn.config.getOrNull(key)
 
@@ -53,7 +64,7 @@ class LocalNode(
             return if (!inner.isAttached) Offset.Zero else inner.positionInRoot() - sn.positionInRoot
         }
 
-    override fun toString(): String = "LocalNode(window $window, id ${sn.id})"
+    override fun toString(): String = "LocalNode(window $window, id ${node.id})"
 
     companion object {
         /**

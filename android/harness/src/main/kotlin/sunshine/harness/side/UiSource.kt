@@ -122,6 +122,13 @@ class UiWindow(
 )
 
 /**
+ * A node read in an earlier generation was read again (S2-D2): its holder must find it again after
+ * an action, input, frame, event of S or advance. It is the harness's error, never the app's.
+ */
+class StaleNode(node: UiNode, readAt: Long, now: Long) :
+    IllegalStateException("the harness read $node of generation $readAt again in generation $now; it must find the node again (S2-D2)")
+
+/**
  * One node of a window's unmerged semantics tree: a reading, valid from the idle point at which
  * it was read until the app may have changed (S2-D2).
  */

@@ -28,6 +28,7 @@ import sunshine.harness.side.A11yResult
 import sunshine.harness.side.AppTime
 import sunshine.harness.side.Coverage
 import sunshine.harness.side.FontRef
+import sunshine.harness.side.TextInput
 import sunshine.harness.side.TouchEvent
 import sunshine.harness.side.TouchStep
 import sunshine.harness.side.UiAction
@@ -46,7 +47,9 @@ class LocalUiSource(
     private val device: LocalDevice,
     private val compose: ComposeTestRule,
     /** T, which passes between the touches of a stroke. */
-    private val time: AppTime
+    private val time: AppTime,
+    /** The generations of the nodes it reads; each action and input ends one (S2-D2). */
+    private val generations: Generations
 ) : UiSource {
     private val input = LocalInput(device) { roots() }
 
@@ -54,7 +57,7 @@ class LocalUiSource(
         val roots = roots()
         val activityDecor = if (roots.isEmpty()) null else device.process.activity?.window?.peekDecorView()
         return roots.mapIndexed { index, root ->
-            UiWindow(index, LocalNode(root, index), isActivity = viewOf(root).rootView === activityDecor)
+            UiWindow(index, LocalNode(root, index, generations), isActivity = viewOf(root).rootView === activityDecor)
         }
     }
 
@@ -110,13 +113,24 @@ class LocalUiSource(
         return device.main.run { LocalText.render(device.process.app, layout, files) }
     }
 
-    override fun perform(node: UiNode, action: UiAction): Boolean? = when (action) {
-        is UiAction.RequestFocus -> node.get(SemanticsActions.RequestFocus)?.action?.let { device.main.run { it() } }
-        is UiAction.ScrollBy -> node.get(SemanticsActions.ScrollBy)?.action?.let { device.main.run { it(action.dx, action.dy) } }
-        is UiAction.ScrollToIndex -> node.get(SemanticsActions.ScrollToIndex)?.action?.let { device.main.run { it(action.index) } }
+    override fun perform(node: UiNode, action: UiAction): Boolean? = acting {
+        when (action) {
+            is UiAction.RequestFocus -> node.get(SemanticsActions.RequestFocus)?.action?.let { device.main.run { it() } }
+            is UiAction.ScrollBy -> node.get(SemanticsActions.ScrollBy)?.action?.let { device.main.run { it(action.dx, action.dy) } }
+            is UiAction.ScrollToIndex -> node.get(SemanticsActions.ScrollToIndex)?.action?.let { device.main.run { it(action.index) } }
+        }
     }
 
-    override fun accessibilityAction(node: UiNode, wanted: A11yAction): A11yResult {
+    /** Runs an action or an input on the app, then ends the generation of the nodes read before it (S2-D2). */
+    private inline fun <T> acting(block: () -> T): T = try {
+        block()
+    } finally {
+        generations.end()
+    }
+
+    override fun accessibilityAction(node: UiNode, wanted: A11yAction): A11yResult = acting { accessibilityActionNow(node, wanted) }
+
+    private fun accessibilityActionNow(node: UiNode, wanted: A11yAction): A11yResult {
         val sn = (node as LocalNode).sn
         val view = viewOf(sn)
         val matches: (AccessibilityNodeInfo.AccessibilityAction) -> Boolean = when (wanted) {
@@ -141,7 +155,9 @@ class LocalUiSource(
         }
     }
 
-    override fun touch(window: Int, steps: List<TouchStep>) {
+    override fun touch(window: Int, steps: List<TouchStep>) = acting { touchNow(window, steps) }
+
+    private fun touchNow(window: Int, steps: List<TouchStep>) {
         var first = 0
         while (first < steps.size) {
             time.passT(steps[first].afterMs)
@@ -176,7 +192,9 @@ class LocalUiSource(
         }
     }
 
-    override fun tapWindow(window: Int, screenPx: Offset, tapMs: Long) {
+    override fun tapWindow(window: Int, screenPx: Offset, tapMs: Long) = acting { tapWindowNow(window, screenPx, tapMs) }
+
+    private fun tapWindowNow(window: Int, screenPx: Offset, tapMs: Long) {
         val root = roots().getOrNull(window) ?: throw StepFailed("the window $window is gone")
         val decor = viewOf(root).rootView
         device.main.run {
@@ -197,17 +215,27 @@ class LocalUiSource(
         }
     }
 
-    override fun textInput(window: Int) = input.textInput(window)
+    override fun textInput(window: Int): TextInput? = input.textInput(window)?.let { connected ->
+        object : TextInput {
+            override val imeAction: Int get() = connected.imeAction
 
-    override fun syncWindowFocus() = input.syncWindowFocus()
+            override fun commit(text: String): Boolean = acting { connected.commit(text) }
+
+            override fun replaceAll(text: String, knownLength: Int): Boolean = acting { connected.replaceAll(text, knownLength) }
+
+            override fun editorAction() = acting { connected.editorAction() }
+        }
+    }
+
+    override fun syncWindowFocus() = acting { input.syncWindowFocus() }
 
     override fun keyboardShown() = input.keyboardShown()
 
-    override fun key(code: Int, meta: Int) = input.key(code, meta)
+    override fun key(code: Int, meta: Int) = acting { input.key(code, meta) }
 
-    override fun back() = input.back()
+    override fun back() = acting { input.back() }
 
-    override fun clearViewFocus() = input.clearViewFocus()
+    override fun clearViewFocus() = acting { input.clearViewFocus() }
 
     override fun locale(window: Int) = input.locale(window)
 
