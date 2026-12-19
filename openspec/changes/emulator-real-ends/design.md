@@ -67,48 +67,25 @@ the decision would move them to this runner.
 The world is not serializable (lambdas, the app's callbacks in held exchanges). The checkpoint
 carries, as JSON with a parcelled bundle:
 
-- the step to go on at (D4: a withdrawal in front runs step 26 again, which finds the grants as
-  they are, then returns the app to the front);
+- the step to go on at, and what is left of the interrupted step (D4);
 - S (its time and the app's zone) and the world's clock (the device's zone, the start, launched);
-- the world's network and the request log, numbered on across processes (a new process is a new
-  number; an exchange still open at the end ends as failed, "the app's process ended");
-- the stored files and their reads, as the world's storage holds them;
-- the positions as the device part set them (the last known position, given again as the
-  platform's last known one); the grants and the location switch stay on the device;
-- the self-test's stub (its elements and taps);
+- the request log, numbered on across processes (a new process is a new number);
+- the positions as the device part set them (the access words, the last position, the switch);
+- the self-test's stub (its log and its stage);
 - the state that the platform keeps for the app's activity (D4);
-- the steps that ran, and the run's phases so far (an earlier phase's under `phase n: `).
+- the steps that ran, and the run's phases so far.
 
-A part that holds anything else at that moment fails the step: "<part> holds <what>, which cannot
-be carried across a real end of the app's process (change `emulator-real-ends`)". In the world: a
-rule (also the mobile data's), a server override, a held request, a stated terrain, horizons, a
-storage condition, a failing removal, an armed end. On the device: a changed window (language,
-time zone, animation scales, clock, screen reader, free windows, rotation, size, density, text
-size, dark mode), a reported heading, a forced storage condition, a network that is not online or
-is metered, a refusal of foreground jobs, and background work that WorkManager's test mode, which
-lives in the instrumented process, has not finished. Each such part is added when a scenario needs
-it; none is dropped.
-
-The hook's entries and the records of opened links are per life of the app's process: a phase
-starts with them empty, as the app's own memory after a real end. (They do not fail the step: a
-real end empties them on a phone too.)
-
-The checkpoint is the file `sunshine-phases/<scenario's slug>-<phase>.json` in the app's external
-files (`OnDevice.phases`); the status `phase` carries its path, its kind and the step to go on at.
-The step's device part throws `RealEnd` (`harness/run/RealEnd.kt`); `ScenarioRun` writes the
-checkpoint (`harness/run/Carry.kt`), sends the status, then does the end: a withdrawal revokes and
-waits at most 10 s for the platform to end the process (else the step fails by name); the other
-kinds end the phase, and the test ends without an entry. At a phase end the device undoes only
-what the next instrumentation sets again (the test providers, the mock location app op); the
-host's reset runs only before the first phase, so the grants, the location switch and the stored
-data stay as the scenario left them.
+A world part that holds anything else at that moment (a held answer, a rule with code, an armed
+end of the process, a stated terrain, horizons, a storage condition, entries in the hook) fails
+the step: "<part> cannot be carried across a real end of the app's process (change
+`emulator-real-ends`)". Each such part is added when a scenario needs it; none is dropped.
 
 ### D4. The kept task is carried by the harness
 
 The next phase's `am instrument` force-stops the app, which removes the task that the platform
 kept (probe). So the checkpoint carries the activity's saved state, as the platform keeps it
-(parcelled, `EmuAppProcess.keptState` and `Carry.parcel`), and the next start of the activity
-gets it (`EmuGhosts.restore`, set by `EmuDevice.keptState`), as the ghost model does today: a return after the end restores, a launch
+(parcelled, `EmuGhosts.parcelled`), and the next start of the activity gets it
+(`EmuGhosts.restore`), as the ghost model does today: a return after the end restores, a launch
 does not.
 
 Step 26 after the launch is "a change made outside the app" (STEPS.md 6.4). On Android a user makes
