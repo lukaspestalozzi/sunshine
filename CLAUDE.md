@@ -33,7 +33,11 @@ generation has done, is doing and does next. Resume from that file.
 - **No attribution line**, no `Co-Authored-By` and no link to a session, in commits, pull
   requests or files (GEN-5). Never push to `main` and never merge (GEN-5).
 - Never weaken, skip or delete a test, a tolerance or an expected value; a test that disagrees
-  with the spec stays red and is reported (QA-2, QA-3).
+  with the spec stays red and is reported (QA-2, QA-3). `android/known-limits.json` lists the
+  tests that fail on the emulator only because it cannot do what one of their steps needs; they
+  still run and the report names them failed, but CI's jobs pass on them. The product owner
+  approves every entry: propose one in a pull request with its reason, never add one to turn CI
+  green.
 - Where the spec is silent or unclear, take the reading that best fits it, record it and go on
   (GEN-6); nothing waits for approval during a run (GEN-12). Helper agents also follow
   `docs/generation/helper-rules.md`.
@@ -74,7 +78,7 @@ generation has done, is doing and does next. Resume from that file.
 | `android/applib/` | The app's code: the seam (`sunshine/app/platform/`), the hook, test ids and semantics properties (`testhook/`), `SunshineApplication` and `AppGraph`, and the layers of the design's D3. |
 | `android/app/` | The delivered app (manifest, resources, identity) and the test source sets that start the JVM's suites and the emulator's runner. |
 | `android/harness/` | The test harness: the simulated clock, the harness's application and platform, the runner, the world, the step definitions, the case runner, the report writer, the self-test's stub, and the shards' weights (`weights.json`). |
-| `android/scripts/` | `run.mjs` (every Android command; Gradle only through it), `check-boundaries.mjs` (the boundary check), `apk.mjs` (the APK's checks), `features.mjs`, `shards.mjs`, `weights.mjs`, `verify-jvm-report.mjs`, the emulator's run (`emulator.sh`, `emulator-run.mjs`, `emulator-images.json`), the delivered app's start on the emulator (`app-start.mjs`), and their tests. |
+| `android/scripts/` | `run.mjs` (every Android command; Gradle only through it), `check-boundaries.mjs` (the boundary check), `apk.mjs` (the APK's checks), `features.mjs`, `shards.mjs`, `weights.mjs`, `verify-jvm-report.mjs`, the emulator's run (`emulator.sh`, `emulator-run.mjs`, `emulator-images.json`), the known limits (`known-limits.mjs`, which reads `android/known-limits.json`), the delivered app's start on the emulator (`app-start.mjs`), and their tests. |
 
 `ios/` does not exist yet. Each platform's first change creates its folder and adds its parts to
 this table; a change that adds, moves or removes a top-level folder updates it. A package of

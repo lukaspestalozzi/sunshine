@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "scenarios": [
+    {
+      "id": "my-location: A withdrawn access found at a tap removes the dot without a notice",
+      "why": "Step 26 cannot run on the emulator: withdrawing a location permission that the app holds ends the app's process, and the instrumentation with it (design D9 gap 1). The scenario passes on the JVM."
+    },
+    {
+      "id": "my-location: An access withdrawn while the app was in the background removes the dot without a notice",
+      "why": "Step 26 cannot run on the emulator: withdrawing a location permission that the app holds ends the app's process, and the instrumentation with it (design D9 gap 1). The scenario passes on the JVM."
+    }
+  ],
+  "selftest": [
+    {
+      "id": "selftest-device: Step 209 installs a newer version over the closed app; the next start is a launch",
+      "why": "Step 209 cannot install an update with a higher version code under the running instrumentation; the self-test keeps a documented fall-back (design D9 gap 1)."
+    },
+    {
+      "id": "selftest-location: Step 29 allows access once, until the app is closed",
+      "why": "Step 29 on the emulator: the permission dialog does not come, because a grant once lives as long as the instrumentation's process (design D9 gap 1)."
+    }
+  ]
+}
