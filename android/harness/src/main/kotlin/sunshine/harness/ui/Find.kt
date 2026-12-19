@@ -3,7 +3,6 @@ package sunshine.harness.ui
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.performTouchInput
@@ -34,7 +33,7 @@ class Find(private val run: ScenarioRun) {
 
             is Target.Text -> {
                 val matches = nodes.filter { it.visibleText() == target.text }
-                matches.filter { m -> matches.none { other -> other !== m && other.sn.id != m.sn.id && m.contains(other) } }
+                matches.filter { m -> matches.none { other -> other !== m && other.semanticsId != m.semanticsId && m.contains(other) } }
             }
         }
     }
@@ -80,8 +79,7 @@ class Find(private val run: ScenarioRun) {
         if (tree.behindPlatform()) {
             throw StepFailed("the app's activity is behind a window of the platform (a permission dialog), which takes the tap")
         }
-        val roots = tree.roots()
-        val root = roots.getOrNull(window) ?: throw StepFailed("the window $window is gone")
+        val root = tree.windows().getOrNull(window)?.root ?: throw StepFailed("the window $window is gone")
         val local = screenPx - root.positionOnScreen
         run.appCode {
             run.device.fingerDown()
@@ -100,16 +98,16 @@ class Find(private val run: ScenarioRun) {
         return if (onScreen.width > 0f && onScreen.height > 0f) onScreen else null
     }
 
-    private fun refind(node: Node): Node? = tree.nodes().firstOrNull { it.sn.id == node.sn.id && it.window == node.window }
+    private fun refind(node: Node): Node? = tree.nodes().firstOrNull { it.semanticsId == node.semanticsId && it.window == node.window }
 
     /** Scrolls the nearest scrolling ancestor of [node] by the least amount that brings it into view. */
     private fun scrollIntoView(node: Node) {
-        var ancestor: SemanticsNode? = node.sn.parent
-        while (ancestor != null && !ancestor.config.contains(SemanticsActions.ScrollBy)) ancestor = ancestor.parent
+        var ancestor: Node? = node.parent
+        while (ancestor != null && !ancestor.has(SemanticsActions.ScrollBy)) ancestor = ancestor.parent
         val scroller =
             ancestor ?: throw StepFailed("$node cannot be tapped: no part of it is on the screen, and nothing scrolls it into view")
-        val viewport = scroller.boundsInWindow
-        val bounds = node.sn.positionInWindow.let { Rect(it.x, it.y, it.x + node.sn.size.width, it.y + node.sn.size.height) }
+        val viewport = scroller.ui.boundsInWindow
+        val bounds = node.ui.positionInWindow.let { Rect(it.x, it.y, it.x + node.ui.sizePx.width, it.y + node.ui.sizePx.height) }
         val dy = when {
             bounds.top < viewport.top -> bounds.top - viewport.top
             bounds.bottom > viewport.bottom -> minOf(bounds.bottom - viewport.bottom, bounds.top - viewport.top)
@@ -120,7 +118,7 @@ class Find(private val run: ScenarioRun) {
             bounds.right > viewport.right -> minOf(bounds.right - viewport.right, bounds.left - viewport.left)
             else -> 0f
         }
-        val action = scroller.config[SemanticsActions.ScrollBy].action ?: throw StepFailed("the scrolling element of $node cannot scroll")
+        val action = scroller.state(SemanticsActions.ScrollBy)?.action ?: throw StepFailed("the scrolling element of $node cannot scroll")
         // A semantics action measures and lays out: on the main thread only.
         run.appCode { run.device.main.run { action(dx, dy) } }
     }

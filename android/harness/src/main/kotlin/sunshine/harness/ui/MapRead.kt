@@ -94,13 +94,19 @@ class MapRead(private val run: ScenarioRun) {
         val margin = 2f * d
         val shapes = ArrayList<Shape>()
         fun box(id: String, extra: Float) {
-            for (n in nodes) if (n.id == id && n.sn.size.width > 0 && n.sn.size.height > 0) shapes += Shape.Box(n.visiblePx.inflate(extra))
+            for (n in nodes) {
+                if (n.id == id && n.ui.sizePx.width > 0 &&
+                    n.ui.sizePx.height > 0
+                ) {
+                    shapes += Shape.Box(n.visiblePx.inflate(extra))
+                }
+            }
         }
         box(TestIds.CROSSHAIR, margin)
         box(TestIds.SUN_SYMBOL, margin)
         box(TestIds.POSITION_DOT, margin)
         box(TestIds.POSITION_ACCURACY, margin)
-        for (line in nodes.filter { it.id == TestIds.SUN_LINE && it.sn.size.width > 0 && it.sn.size.height > 0 }) {
+        for (line in nodes.filter { it.id == TestIds.SUN_LINE && it.ui.sizePx.width > 0 && it.ui.sizePx.height > 0 }) {
             val azimuth = line.state(SunshineSemantics.Azimuth)
             val length = line.state(SunshineSemantics.Length)
             if (azimuth == null || length == null) {
@@ -157,7 +163,7 @@ class MapRead(private val run: ScenarioRun) {
     /** Whether [node] is drawn at all: it has a size and a part on the screen. */
     fun drawn(node: Node): Boolean {
         val v = node.visiblePx
-        return node.sn.size.width > 0 && node.sn.size.height > 0 && v.width > 0f && v.height > 0f
+        return node.ui.sizePx.width > 0 && node.ui.sizePx.height > 0 && v.width > 0f && v.height > 0f
     }
 
     // --- the strip, the needle, the labels -----------------------------------------------------------
