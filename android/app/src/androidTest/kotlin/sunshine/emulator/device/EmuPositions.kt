@@ -55,8 +55,7 @@ import sunshine.harness.steps.PositionsPlatform
  *   (`Request[@+1s0ms HIGH_ACCURACY, minUpdateInterval=…]` from Android 12, `Request[ACCURACY_FINE
  *   gps requested=+1s0ms fastest=…]` before); the permissions that the app asked for
  *   ([EmuOpened]) and those its manifest declares (`PackageManager`).
- * - **The heading** (step 203): the emulator's sensors are set only from its console on the host
- *   (`adb emu sensor set`), which the instrumentation cannot reach; the step fails and says so.
+ * - **The heading** (step 203): the sensor service's data injection mode ([EmuCompass]).
  */
 class EmuPositions(private val device: EmuDevice) :
     Device.Positions,
@@ -238,10 +237,7 @@ class EmuPositions(private val device: EmuDevice) :
 
     override fun none() = Unit
 
-    override fun heading(degrees: Double): Unit = throw StepFailed(
-        "the emulator's compass is set only from its console on the host (`adb emu sensor set`), which the instrumentation cannot reach: " +
-            "a heading of $degrees° cannot be reported on the emulator"
-    )
+    override fun heading(degrees: Double) = device.compass.heading(degrees)
 
     override var access: AccessWord
         get() {

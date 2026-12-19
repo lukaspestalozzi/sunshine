@@ -52,6 +52,7 @@ class EmuDevice : Device {
     override val window = EmuWindow(this)
     override val radio = EmuRadio(this)
     override val positions = EmuPositions(this)
+    val compass = EmuCompass(this)
     override val jobs = EmuJobs(this)
     override val notices = EmuNotices(this)
     override val installed = EmuInstalled(this)
@@ -80,6 +81,7 @@ class EmuDevice : Device {
         process.start()
         opened.start()
         positions.start()
+        compass.start()
         // The touch mode is the display's: a scenario before this one may have left it with keys.
         instrumentation.setInTouchMode(true)
     }
@@ -94,7 +96,10 @@ class EmuDevice : Device {
     private var motion: String? = null
     private var motionSince = 0L
 
-    override fun platformMotion(): String? {
+    override fun platformMotion(): String? = keyboard() ?: compass.motion()
+
+    /** The on-screen keyboard's motion ([keyboardMotion]) on any window of the app, bounded by [KEYBOARD_MS]. */
+    private fun keyboard(): String? {
         if (process.activity == null) return null.also { motion = null }
         // Every window of the app, not only the activity's: an open dialog's window takes the
         // keyboard over, and a back while the keyboard hides there goes to the keyboard
@@ -186,6 +191,7 @@ class EmuDevice : Device {
             "process" to { process.end() },
             "jobs" to { jobs.finish() },
             "files" to { files.finish() },
+            "compass" to { compass.finish() },
             "positions" to { positions.finish() },
             "opened" to { opened.finish() },
             "window" to { window.finish() }
