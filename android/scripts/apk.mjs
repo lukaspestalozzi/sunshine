@@ -129,6 +129,7 @@ export function check({ badging, permissions, expected, dex }) {
     if (dex.files === 0) findings.push('the APK holds no classes*.dex');
     if (!dex.app) findings.push('the APK lacks the class sunshine.app.SunshineApplication');
     if (dex.harness) findings.push('the APK holds classes of the harness (sunshine.harness): the harness is test code (D5.1)');
+    if (dex.agent) findings.push('the APK holds classes of the agent (sunshine.agent): the agent build is never delivered (change emulator-driver)');
   }
   return findings;
 }
@@ -137,7 +138,7 @@ export function check({ badging, permissions, expected, dex }) {
 export function dexOf(apk) {
   const entries = zipEntries(readFileSync(apk), (name) => /^classes\d*\.dex$/.test(name));
   const has = (needle) => entries.some((e) => e.data.includes(needle));
-  return { files: entries.length, app: has('Lsunshine/app/SunshineApplication;'), harness: has('Lsunshine/harness/') };
+  return { files: entries.length, app: has('Lsunshine/app/SunshineApplication;'), harness: has('Lsunshine/harness/'), agent: has('Lsunshine/agent/') };
 }
 
 function main(argv) {

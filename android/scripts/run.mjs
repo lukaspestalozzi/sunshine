@@ -93,7 +93,8 @@ export const UNIT_MODULES = {
 };
 export const UNIT_TASKS = [...new Set(Object.values(UNIT_MODULES).flatMap((m) => (m === null ? [] : [m.task])))];
 /** `build` is `apks` and `lint` in one Gradle run; CI runs them in two jobs (design D7). */
-export const APK_TASKS = [':app:assembleRelease', ':app:assembleReleaseAndroidTest'];
+// The agent build of the app and the driver (change emulator-driver) are built beside them.
+export const APK_TASKS = [':app:assembleRelease', ':app:assembleReleaseAndroidTest', ':app:assembleAgent', ':driver:assembleAgent'];
 export const LINT_TASKS = [':app:lintRelease', ':app:checkLicences'];
 export const BUILD_TASKS = [...APK_TASKS, ...LINT_TASKS];
 /**
@@ -105,7 +106,7 @@ export const BUILD_TASKS = [...APK_TASKS, ...LINT_TASKS];
  */
 export const SETUP_ARGS = ['--no-build-cache', 'help', 'resolveDependencies', ':applib:compileReleaseLibraryResources'];
 // The tasks whose configurations the lock files hold, beside every module's resolveDependencies.
-const LOCK_TASKS = ['resolveDependencies', ':app:assembleRelease', ':app:assembleReleaseAndroidTest', ':app:lintRelease', ':app:licenseeAndroidRelease'];
+const LOCK_TASKS = ['resolveDependencies', ':app:assembleRelease', ':app:assembleReleaseAndroidTest', ':app:assembleAgent', ':driver:assembleAgent', ':app:lintRelease', ':app:licenseeAndroidRelease'];
 
 export class UsageError extends Error {}
 

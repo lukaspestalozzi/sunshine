@@ -130,11 +130,18 @@ describe('the commands and their options', () => {
 
   it("runs D2's tasks for unit and build", () => {
     assert.deepEqual(UNIT_TASKS, [':core:test', ':applib:testReleaseUnitTest', ':harness:testReleaseUnitTest', ':app:testReleaseUnitTest']);
-    assert.deepEqual(BUILD_TASKS.slice(0, 3), [':app:assembleRelease', ':app:assembleReleaseAndroidTest', ':app:lintRelease']);
+    assert.deepEqual(BUILD_TASKS.slice(0, 5), [
+      ':app:assembleRelease',
+      ':app:assembleReleaseAndroidTest',
+      ':app:assembleAgent',
+      ':driver:assembleAgent',
+      ':app:lintRelease',
+    ]);
   });
 
   it('splits build into the APKs and the lint, which together are build (design D7)', () => {
-    assert.deepEqual(APK_TASKS, [':app:assembleRelease', ':app:assembleReleaseAndroidTest']);
+    // The agent build and the driver (change emulator-driver) are built with the APKs.
+    assert.deepEqual(APK_TASKS, [':app:assembleRelease', ':app:assembleReleaseAndroidTest', ':app:assembleAgent', ':driver:assembleAgent']);
     assert.deepEqual(LINT_TASKS, [':app:lintRelease', ':app:checkLicences']);
     assert.deepEqual([...APK_TASKS, ...LINT_TASKS], BUILD_TASKS);
     for (const argv of [['apks', '--shard', '1/2'], ['lint', '--fix']]) assert.throws(() => parseArgs(argv), UsageError, argv.join(' '));

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The agent build (change emulator-driver, design D1, D3): the delivered app with the agent's
+     application, which attaches to the driver (its provider com.sunshine.driver.world) before the app's
+     graph exists. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <queries>
+        <provider android:authorities="com.sunshine.driver.world" />
+    </queries>
+
+    <application
+        android:name="sunshine.agent.AgentApplication"
+        tools:replace="android:name" />
+</manifest>

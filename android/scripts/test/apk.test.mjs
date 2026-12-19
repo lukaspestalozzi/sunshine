@@ -35,7 +35,7 @@ application-label:'Sunshine'
 const permissionsDump = (names, own = ['com.sunshine.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION']) =>
   ['package: com.sunshine.app', ...names.map((n) => `uses-permission: name='${n}'`), ...own.flatMap((n) => [`permission: ${n}`, `uses-permission: name='${n}'`])].join('\n');
 
-const DEX = { files: 1, app: true, harness: false };
+const DEX = { files: 1, app: true, harness: false, agent: false };
 
 /** A ZIP file of the given entries, the first stored, the others deflated. */
 function zip(entries) {
@@ -128,6 +128,7 @@ describe('the checks', () => {
     const permissions = parsePermissions(permissionsDump(ANDROID_2));
     assert.match(check({ badging, permissions, expected: ANDROID_2, dex: { files: 2, app: true, harness: true } }).join(), /classes of the harness/);
     assert.match(check({ badging, permissions, expected: ANDROID_2, dex: { files: 1, app: false, harness: false } }).join(), /lacks the class/);
+    assert.match(check({ badging, permissions, expected: ANDROID_2, dex: { files: 1, app: true, harness: false, agent: true } }).join(), /classes of the agent/);
   });
 });
 
