@@ -7,6 +7,9 @@ import java.time.Duration
 import java.util.TimeZone
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowApplication
+import sunshine.app.platform.ConnectivitySource
+import sunshine.app.platform.RealTasks
+import sunshine.harness.app.HarnessApplication
 import sunshine.harness.device.Device
 import sunshine.harness.device.EmulatorOnly
 import sunshine.harness.run.AnswerWord
@@ -35,6 +38,8 @@ class JvmDevice : LocalDevice {
     override val installed: Device.Installed = EmulatorInstalled
     override val opened = JvmOpened(this)
     override val files = JvmFiles(this)
+
+    override fun connectivity(app: HarnessApplication, tasks: RealTasks): ConnectivitySource = radio.connectivity(app, tasks)
 
     /** The scenario's world, from [start] to [finish]. */
     var world: World? = null

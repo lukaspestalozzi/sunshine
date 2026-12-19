@@ -40,7 +40,8 @@ class EmuRadio(private val device: EmuDevice) : Device.Radio {
     /** On: online through mobile data (step 6); off: online through Wi-Fi again. */
     override fun metered(on: Boolean) = set(online = true, metered = on)
 
-    override fun connectivity(app: HarnessApplication, tasks: RealTasks): ConnectivitySource = SimulatedConnectivity(tasks).also {
+    /** The platform's connectivity (`LocalDevice.connectivity`). */
+    fun connectivity(app: HarnessApplication, tasks: RealTasks): ConnectivitySource = SimulatedConnectivity(tasks).also {
         it.set(online, metered)
         source = it
     }

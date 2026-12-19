@@ -1,6 +1,8 @@
 package sunshine.harness.side.local
 
 import androidx.activity.ComponentActivity
+import sunshine.app.platform.ConnectivitySource
+import sunshine.app.platform.RealTasks
 import sunshine.harness.app.HarnessApplication
 import sunshine.harness.device.Device
 
@@ -15,6 +17,14 @@ interface LocalDevice : Device {
     val main: MainThread
 
     override val process: Process
+
+    /**
+     * The connectivity that the app's platform reads (design D5.2), as [Device.radio] sets it: on
+     * the JVM the app's real `AndroidConnectivity` over Robolectric's `ConnectivityManager`; on the
+     * emulator the harness's `SimulatedConnectivity` (D9 gap 2). Called once when the launch
+     * builds the platform.
+     */
+    fun connectivity(app: HarnessApplication, tasks: RealTasks): ConnectivitySource
 
     /**
      * The main thread. On the JVM the test runs on it and must run its looper; on the emulator the

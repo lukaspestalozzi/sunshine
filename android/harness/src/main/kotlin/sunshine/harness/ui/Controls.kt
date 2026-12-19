@@ -17,7 +17,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.state.ToggleableState
@@ -51,7 +50,6 @@ import sunshine.harness.side.TouchEvent
 import sunshine.harness.side.TouchStep
 import sunshine.harness.side.UiAction
 import sunshine.harness.side.UiWindow
-import sunshine.harness.side.local.LocalNode
 
 /**
  * Typing, keys, back, sliders, switches, choices, the date and clock dialogs and scrolling (steps
@@ -786,14 +784,6 @@ class Controls(private val run: ScenarioRun) {
         /** Material 3's formats of a date skeleton (`DateFormat.getBestDateTimePattern`) in [locale]. */
         fun skeleton(skeleton: String, locale: Locale): DateTimeFormatter =
             DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, skeleton), locale)
-
-        /**
-         * Whether [node] lies where its window shows it: it and every node it lies in were placed. A
-         * lazy list composes and measures the items next to its visible ones ahead of time without
-         * placing them (the date dialog's next month, the years next to those shown); their nodes
-         * stay in the tree at the list's corner, with bounds that look visible, until they are placed.
-         */
-        fun placed(node: SemanticsNode): Boolean = LocalNode.placed(node)
 
         /**
          * How far step 92 scrolls the date dialog's list of years to show the entry of [year], in px

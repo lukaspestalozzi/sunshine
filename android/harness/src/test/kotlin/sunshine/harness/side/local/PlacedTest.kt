@@ -1,4 +1,4 @@
-package sunshine.harness.ui
+package sunshine.harness.side.local
 
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -24,10 +24,10 @@ import org.robolectric.annotation.Config
 import sunshine.harness.app.HarnessApplication
 
 /**
- * `Controls.placed`: a node that was measured but never placed, as a lazy list's items prepared
- * ahead of the visible ones (the date dialog's next month on the emulator), stays in the tree at
- * its parent's corner with bounds that look visible; the date steps (92, 95) count only placed
- * nodes, so that the next month's days do not outvote the shown month's.
+ * `LocalNode.placed` (`UiNode.placed`): a node that was measured but never placed, as a lazy
+ * list's items prepared ahead of the visible ones (the date dialog's next month on the emulator),
+ * stays in the tree at its parent's corner with bounds that look visible; the date steps (92, 95)
+ * count only placed nodes, so that the next month's days do not outvote the shown month's.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = HarnessApplication::class, qualifiers = "w400dp-h850dp-mdpi")
@@ -58,7 +58,7 @@ class PlacedTest {
     @Test
     fun aPlacedNodeIsPlaced() {
         show()
-        assertTrue(Controls.placed(node("shown")))
+        assertTrue(LocalNode.placed(node("shown")))
     }
 
     @Test
@@ -67,7 +67,7 @@ class PlacedTest {
         val ahead = node("ahead")
         val bounds = ahead.boundsInWindow
         assertTrue("it looks visible: $bounds", bounds.width > 0f && bounds.height > 0f)
-        assertFalse(Controls.placed(ahead))
-        assertFalse(Controls.placed(node("inside")))
+        assertFalse(LocalNode.placed(ahead))
+        assertFalse(LocalNode.placed(node("inside")))
     }
 }

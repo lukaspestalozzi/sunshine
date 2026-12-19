@@ -41,6 +41,8 @@ class LocalAppSide(private val device: LocalDevice, compose: ComposeTestRule) : 
     override val store: AppStore = LocalAppStore(device)
 
     override fun prepare(world: World, uncaught: (thread: String, e: Throwable) -> Unit) {
+        // Each request is tagged with the app's process that sends it (step 175).
+        world.log.process = LocalGraph.processes()
         device.process.app.platformFactory = { build(it, world, uncaught) }
     }
 
@@ -60,7 +62,7 @@ class LocalAppSide(private val device: LocalDevice, compose: ComposeTestRule) : 
                 clock = world.clock.s,
                 tasks = tasks,
                 http = SimulatedHttp(world),
-                connectivity = device.radio.connectivity(app, tasks),
+                connectivity = device.connectivity(app, tasks),
                 storage = FaultyStorage(app, world),
                 workConfiguration = configuration,
                 hook = world.hook

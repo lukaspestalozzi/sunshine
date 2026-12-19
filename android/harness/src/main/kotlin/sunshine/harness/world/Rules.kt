@@ -108,11 +108,6 @@ class Rules(private val world: World) {
     /** Whether the device's network is mobile data (step 6): the servers answer as online. */
     @Volatile var mobileData: Boolean = false
 
-    init {
-        // Each request is tagged with the app's process that sends it (step 175).
-        world.log.process = RequestChecks.processes()
-    }
-
     /** Every rule given so far, in order. */
     fun all(): List<Rule> = synchronized(this) { rules.toList() }
 

@@ -6,9 +6,6 @@ import android.content.Intent
 import android.graphics.Bitmap
 import java.io.File
 import java.time.ZoneId
-import sunshine.app.platform.ConnectivitySource
-import sunshine.app.platform.RealTasks
-import sunshine.harness.app.HarnessApplication
 import sunshine.harness.geo.Position
 import sunshine.harness.run.AccessWord
 import sunshine.harness.run.AnswerWord
@@ -231,14 +228,6 @@ interface Device {
 
         /** Online through mobile data (step 6) when on. */
         fun metered(on: Boolean)
-
-        /**
-         * The connectivity that the app's platform reads (design D5.2): on the JVM the app's real
-         * `AndroidConnectivity` over Robolectric's `ConnectivityManager`, which this part sets; on
-         * the emulator the harness's `SimulatedConnectivity` (D9 gap 2). Called once when the
-         * launch builds the platform.
-         */
-        fun connectivity(app: HarnessApplication, tasks: RealTasks): ConnectivitySource
     }
 
     /** Location (design D6.2: `Positions`; STEPS.md 4.4). */

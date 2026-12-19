@@ -49,12 +49,8 @@ class LocalAppProbe(private val device: LocalDevice, private val platform: () ->
         return lastGraphId
     }
 
-    /** The app's graph as built, without building one (`RequestChecks.GRAPH_FIELD`). */
-    private fun graphNow(): AppGraph? = try {
-        RequestChecks.GRAPH_FIELD?.get(app) as? AppGraph
-    } catch (e: ReflectiveOperationException) {
-        null
-    }
+    /** The app's graph as built, without building one. */
+    private fun graphNow(): AppGraph? = LocalGraph.of(app)
 
     override fun watchCreations(created: (launch: Boolean) -> Unit): () -> Unit {
         val application = app

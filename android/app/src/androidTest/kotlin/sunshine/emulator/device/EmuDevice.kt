@@ -14,6 +14,9 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import sunshine.app.platform.ConnectivitySource
+import sunshine.app.platform.RealTasks
+import sunshine.harness.app.HarnessApplication
 import sunshine.harness.device.Device
 import sunshine.harness.run.AppEnded
 import sunshine.harness.run.StepFailed
@@ -58,6 +61,8 @@ class EmuDevice : LocalDevice {
     override val notices = EmuNotices(this)
     override val installed = EmuInstalled(this)
     override val opened = EmuOpened(this)
+
+    override fun connectivity(app: HarnessApplication, tasks: RealTasks): ConnectivitySource = radio.connectivity(app, tasks)
     override val files = EmuFiles(this)
 
     /** The scenario's world, from [start] to [finish]. */

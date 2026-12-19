@@ -1,13 +1,11 @@
 package sunshine.harness.ui
 
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import sunshine.harness.run.ScenarioRun
 import sunshine.harness.side.UiNode
 import sunshine.harness.side.UiWindow
-import sunshine.harness.side.local.LocalNode
 
 /**
  * The semantics reader (design D6.2): the app as both runs read it, from Compose's semantics tree
@@ -19,10 +17,6 @@ import sunshine.harness.side.local.LocalNode
 class Tree(private val run: ScenarioRun) {
     /** The app's windows, in the order in which they were created (the activity's first, dialogs later). */
     fun windows(): List<UiWindow> = run.ui.windows()
-
-    /** Compose's roots of [windows]. */
-    @Deprecated("Read the windows' roots as UiNode through windows() (change emulator-driver, S2-D2).")
-    fun roots(): List<SemanticsNode> = windows().map { (it.root as LocalNode).sn }
 
     /** True when the app's activity is on the screen behind a window of the platform, which takes the taps. */
     fun behindPlatform(): Boolean = run.ui.behindPlatform()
@@ -70,10 +64,6 @@ class Node internal constructor(
     val ui: UiNode,
     private val tree: Tree
 ) {
-    /** Compose's node. */
-    @Deprecated("Read the node through ui (change emulator-driver, S2-D2).")
-    val sn: SemanticsNode get() = (ui as LocalNode).sn
-
     /** The window it belongs to, by its index in [Tree.windows]. */
     val window: Int get() = ui.window
 
