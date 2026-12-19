@@ -13,7 +13,10 @@
 //   node android/scripts/run.mjs build                   both APKs, Android Lint, Licensee and the
 //                                                        notices, then the APK's checks (apk.mjs)
 //   node android/scripts/run.mjs apks                    both APKs and the APK's checks: the part of
-//                                                        build that the emulator's jobs wait for
+//                                                        build that the emulator's jobs wait for;
+//                                                        build and apks also write the emulator
+//                                                        run's update APK (version code 101,
+//                                                        app/build/outputs/apk/update/)
 //   node android/scripts/run.mjs lint                    Android Lint, Licensee and the notices: the
 //                                                        rest of build (CI runs the two in parallel)
 //   node android/scripts/run.mjs cases [--case <name>] [--failed]
@@ -537,10 +540,31 @@ async function style(options) {
   return boundaries || ktlint;
 }
 
+/** The emulator run's update APK (change `emulator-real-ends`, D2): the app with the version code 101. */
+export const UPDATE_VERSION_CODE = '101';
+export const UPDATE_APK = 'app/build/outputs/apk/update/app-update.apk';
+
+/**
+ * Both APKs, and with them the update APK, then the APK's checks. The update APK is built first,
+ * with -Psunshine.versionCode=101, and copied aside, so that app-release.apk is the delivered app
+ * (100) when the build ends.
+ */
 async function build(tasks = BUILD_TASKS) {
+  const release = path.join(ANDROID, 'app/build/outputs/apk/release/app-release.apk');
+  const update = path.join(ANDROID, UPDATE_APK);
+  const withUpdate = tasks.includes(':app:assembleRelease');
+  if (withUpdate) {
+    const code = await gradle([':app:assembleRelease', `-Psunshine.versionCode=${UPDATE_VERSION_CODE}`]);
+    if (code !== 0) return code;
+    mkdirSync(path.dirname(update), { recursive: true });
+    writeFileSync(update, readFileSync(release));
+    console.log(`the update APK: ${path.relative(ROOT, update)}`);
+  }
   const code = await gradle(tasks);
   if (code !== 0) return code;
-  return (await exec(process.execPath, ['android/scripts/apk.mjs'])).code;
+  const checked = (await exec(process.execPath, ['android/scripts/apk.mjs'])).code;
+  if (!withUpdate || checked !== 0) return checked;
+  return (await exec(process.execPath, ['android/scripts/apk.mjs', '--apk', update, '--version-code', UPDATE_VERSION_CODE])).code;
 }
 
 async function suite(name, options) {

@@ -13,6 +13,8 @@ import { after, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
+  appStarts,
+  betweenPhases,
   busyOf,
   CONFIG,
   casesOf,
@@ -22,6 +24,7 @@ import {
   filesToPush,
   findAdb,
   fnv1a,
+  holdsOnce,
   instrumentCommand,
   junitOf,
   lastFailed,
@@ -585,6 +588,101 @@ function recorded(file, s) {
     .replaceAll('{{step2}}', j(s.steps[1].text));
 }
 
+/** The instrumentation's output of a phase that ended at a real end of `kind`, the next step `step`. */
+function phaseOutput(s, kind, step) {
+  const status = (event, json) => `INSTRUMENTATION_STATUS: sunshine.event=${event}\nINSTRUMENTATION_STATUS: sunshine.json=${JSON.stringify(json)}\nINSTRUMENTATION_STATUS_CODE: 7\n`;
+  const lines = recorded('instrument-died.txt', s).split('\n');
+  const end = lines.findIndex((l) => l.startsWith('INSTRUMENTATION_RESULT'));
+  return [...lines.slice(0, end), status('phase', { kind, checkpoint: '/sdcard/phases/a-1.json', step }).trimEnd(), ...lines.slice(end)].join('\n');
+}
+
+describe('the phases of a real end', () => {
+  const DUMP_ONCE = '    runtime permissions:\n      android.permission.ACCESS_FINE_LOCATION: granted=true, flags=[ USER_SET|USER_SENSITIVE_WHEN_GRANTED|ONE_TIME|USER_SENSITIVE_WHEN_DENIED]\n';
+  const DUMP_TAKEN = '    runtime permissions:\n      android.permission.ACCESS_FINE_LOCATION: granted=false, flags=[ USER_SET|ONE_TIME]\n      android.permission.POST_NOTIFICATIONS: granted=true, flags=[ USER_SET]\n';
+
+  it('reads a grant once from the package dump', () => {
+    assert.equal(holdsOnce(DUMP_ONCE), true);
+    assert.equal(holdsOnce(DUMP_TAKEN), false);
+    assert.equal(holdsOnce(''), false);
+  });
+
+  it("reads the app's process starts from the event log, not the test package's", () => {
+    const log = [
+      'I am_proc_start: [0,3066,10234,com.sunshine.app,next-top-activity,{com.sunshine.app/sunshine.app.ui.MainActivity}]',
+      'I am_proc_start: [0,3100,10235,com.sunshine.app.test,added application,com.sunshine.app.test]',
+      'I am_proc_died: [0,3066,com.sunshine.app,900,17]',
+    ].join('\n');
+    assert.deepEqual(appStarts(log), [log.split('\n')[0]]);
+    assert.deepEqual(appStarts(''), []);
+  });
+
+  /** A fake adb object that answers shell commands from a list per command, and records them. */
+  const fakeAdb = (answers) => {
+    const calls = [];
+    const next = (key) => {
+      const list = answers[key] ?? [''];
+      return list.length > 1 ? list.shift() : list[0];
+    };
+    return {
+      calls,
+      shell: async (cmd) => {
+        calls.push(cmd);
+        const key = Object.keys(answers).find((k) => cmd.startsWith(k));
+        return { out: key ? next(key) : '', err: '', code: 0 };
+      },
+      run: async (args) => {
+        calls.push(args.join(' '));
+        return { out: 'Success\n', err: '', code: 0 };
+      },
+    };
+  };
+  const clock = () => {
+    let t = 0;
+    return { now: () => t, sleep: async (ms) => { t += ms; } };
+  };
+
+  it('waits until the process is gone after a withdrawal, and fails by name when it stays', async () => {
+    const gone = fakeAdb({ pidof: ['4711\n', '4711\n', ''] });
+    assert.equal(await betweenPhases(gone, { kind: 'ended' }, clock()), null);
+    assert.deepEqual(gone.calls, ['pidof com.sunshine.app', 'pidof com.sunshine.app', 'pidof com.sunshine.app', 'logcat -b events -c', 'logcat -d -b events']);
+    const stays = fakeAdb({ pidof: ['4711\n'] });
+    assert.match(await betweenPhases(stays, { kind: 'ended' }, clock()), /did not end the app's process within 10 s of the withdrawal/);
+  });
+
+  it('waits until the platform took the grant once back, and fails by name when it keeps it', async () => {
+    const taken = fakeAdb({ 'dumpsys package': [DUMP_ONCE, DUMP_ONCE, DUMP_TAKEN] });
+    assert.equal(await betweenPhases(taken, { kind: 'once' }, clock()), null);
+    assert.equal(taken.calls.filter((c) => c.startsWith('dumpsys')).length, 3);
+    assert.ok(taken.calls.indexOf('logcat -b events -c') < taken.calls.indexOf('dumpsys package com.sunshine.app'));
+    const kept = fakeAdb({ 'dumpsys package': [DUMP_ONCE] });
+    assert.match(await betweenPhases(kept, { kind: 'once' }, clock()), /did not take the grant once back within 90 s/);
+  });
+
+  it('installs the update APK over the app, and refuses an unknown kind', async () => {
+    const root = temp();
+    const file = path.join(root, 'android/app/build/outputs/apk/update/app-update.apk');
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, 'update');
+    const adb = fakeAdb({});
+    assert.equal(await betweenPhases(adb, { kind: 'update' }, { ...clock(), root }), null);
+    assert.ok(adb.calls.includes(`install -r ${file}`));
+    assert.match(await betweenPhases(fakeAdb({}), { kind: 'update' }, { ...clock(), root: temp() }), /app-update\.apk is missing/);
+    assert.match(await betweenPhases(fakeAdb({}), { kind: 'later' }, clock()), /unknown kind "later"/);
+  });
+
+  it('fails when the platform started the app between the phases (QA-6)', async () => {
+    const adb = fakeAdb({ 'logcat -d': ['I am_proc_start: [0,3066,10234,com.sunshine.app,service,{x}]\n'] });
+    assert.match(await betweenPhases(adb, { kind: 'once' }, clock()), /^the platform started the app's process outside the harness between two phases \(QA-6\)/);
+  });
+
+  it("names the phase's first step when a resumed phase dies before a step", () => {
+    const s = SCENARIOS[0];
+    const died = parseInstrumentation('INSTRUMENTATION_RESULT: shortMsg=Process crashed.\nINSTRUMENTATION_CODE: 0\n');
+    assert.equal(outcomeOf(s, died, { firstStep: 3 }).failedStep.index, 3);
+    assert.equal(outcomeOf(s, died).failedStep.index, 1);
+  });
+});
+
 describe('the instrumentation output', () => {
   const s = SCENARIOS[1];
 
@@ -925,6 +1023,65 @@ describe('a run against a fake adb', { concurrency: true }, () => {
     const refused = await runWithFakeAdb(bad, [], rulesOf(bad));
     assert.equal(refused.code, 2);
     assert.match(refused.err, /android\/known-limits\.json: scenarios must be a list/);
+  });
+
+  it('runs a scenario with a real end in phases: no reset between them, the checkpoint passed on, one entry', async () => {
+    const root = repository();
+    const [opens] = SCENARIOS;
+    const first = path.join(root, 'first.txt');
+    writeFileSync(first, phaseOutput(opens, 'ended', 2));
+    const second = path.join(root, 'second.txt');
+    writeFileSync(second, recorded('instrument-passed.txt', opens));
+    const rules = [
+      ...bootedRules(),
+      { match: `${instrumentOf(opens)}.*sunshine\\.resume /sdcard/phases/a-1\\.json`, stdoutFile: second },
+      { match: instrumentOf(opens), stdoutFile: first },
+      { match: '^shell pidof com\\.sunshine\\.app$', stdout: '' },
+    ];
+    const r = await runWithFakeAdb(root, ['--name', 'The map opens'], rules);
+    assert.equal(r.code, 0, r.out + r.err);
+    const part = JSON.parse(readFileSync(path.join(root, 'android/reports/targeted.json'), 'utf8'));
+    assert.deepEqual(part.scenarios.map((x) => [x.name, x.result]), [['The map opens', 'passed']]);
+    const calls = r.calls.map((c) => c.join(' '));
+    const instruments = calls.filter((c) => c.startsWith('shell am instrument'));
+    assert.equal(instruments.length, 2);
+    assert.ok(!instruments[0].includes('sunshine.resume'));
+    assert.ok(instruments[1].includes("-e sunshine.resume /sdcard/phases/a-1.json"));
+    assert.equal(calls.filter((c) => c.startsWith('shell pm clear')).length, 1);
+    const at = (re) => calls.findIndex((c) => re.test(c));
+    assert.ok(at(/^shell pidof com\.sunshine\.app$/) > calls.indexOf(instruments[0]));
+    assert.ok(at(/^shell logcat -d -b events$/) < calls.indexOf(instruments[1]));
+    assert.match(readFileSync(path.join(root, 'android/reports/emulator/targeted.log'), 'utf8'), /\[emulator-run\] phase 1 ended \(ended\) at step 2\n/);
+  });
+
+  it('fails a scenario whose app the platform started between phases, at the step after the real end, and installs the APKs again after an update', async () => {
+    const root = repository();
+    const [opens] = SCENARIOS;
+    const first = path.join(root, 'first.txt');
+    writeFileSync(first, phaseOutput(opens, 'update', 3));
+    const updateApk = path.join(root, 'android/app/build/outputs/apk/update/app-update.apk');
+    mkdirSync(path.dirname(updateApk), { recursive: true });
+    writeFileSync(updateApk, 'update apk');
+    const rules = [
+      ...bootedRules(),
+      { match: instrumentOf(opens), stdoutFile: first },
+      { match: '^install -r /.*app-update\\.apk$', stdout: 'Performing Streamed Install\nSuccess\n' },
+      { match: '^shell logcat -d -b events$', stdout: '12-19 10:00:01.000  1000  1100 I am_proc_start: [0,3066,10234,com.sunshine.app,next-top-activity,{com.sunshine.app/sunshine.app.ui.MainActivity}]\n' },
+    ];
+    const r = await runWithFakeAdb(root, ['--name', 'The map opens'], rules);
+    assert.equal(r.code, 1, r.out + r.err);
+    const part = JSON.parse(readFileSync(path.join(root, 'android/reports/targeted.json'), 'utf8'));
+    const [entry] = part.scenarios;
+    assert.equal(entry.result, 'failed');
+    assert.equal(entry.failedStep.index, 3);
+    assert.match(entry.failedStep.message, /^the platform started the app's process outside the harness between two phases \(QA-6\): .*am_proc_start/);
+    const calls = r.calls.map((c) => c.join(' '));
+    const update = calls.findIndex((c) => /^install -r \/.*app-update\.apk$/.test(c));
+    assert.ok(update > 0);
+    assert.equal(calls.filter((c) => c.startsWith('shell am instrument')).length, 1);
+    // After the update the delivered app and the test APK are installed again.
+    assert.ok(calls.slice(update).some((c) => /^install -r -t .*app-release\.apk$/.test(c)));
+    assert.ok(calls.slice(update).some((c) => /^install -r -t .*app-release-androidTest\.apk$/.test(c)));
   });
 
   it('stops a scenario at the real limit and names it so', async () => {

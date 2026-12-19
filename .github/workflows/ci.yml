@@ -443,6 +443,12 @@ jobs:
           name: sunshine-android-test-apk
           path: android/app/build/outputs/apk/androidTest/release/app-release-androidTest.apk
           if-no-files-found: error
+      - name: Upload the update APK (version code 101, change emulator-real-ends)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sunshine-android-update-apk
+          path: android/app/build/outputs/apk/update/app-update.apk
+          if-no-files-found: error
 
   # The rest of the app's build (design D7, D8 14): Android Lint and Licensee, and the notices
   # checked against Licensee's report, on every push; `run.mjs build` locally is `apks` and this.
@@ -649,10 +655,11 @@ jobs:
       - name: Put the APKs where the run takes them
         run: |
           set -- apk/sunshine-android-*.apk
-          test "$#" -eq 1 && test -f "$1" && test -f apk/app-release-androidTest.apk
-          mkdir -p android/app/build/outputs/apk/release android/app/build/outputs/apk/androidTest/release
+          test "$#" -eq 1 && test -f "$1" && test -f apk/app-release-androidTest.apk && test -f apk/app-update.apk
+          mkdir -p android/app/build/outputs/apk/release android/app/build/outputs/apk/androidTest/release android/app/build/outputs/apk/update
           cp "$1" android/app/build/outputs/apk/release/app-release.apk
           cp apk/app-release-androidTest.apk android/app/build/outputs/apk/androidTest/release/
+          cp apk/app-update.apk android/app/build/outputs/apk/update/
       - name: Give the runner KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -738,10 +745,11 @@ jobs:
       - name: Put the APKs where the run takes them
         run: |
           set -- apk/sunshine-android-*.apk
-          test "$#" -eq 1 && test -f "$1" && test -f apk/app-release-androidTest.apk
-          mkdir -p android/app/build/outputs/apk/release android/app/build/outputs/apk/androidTest/release
+          test "$#" -eq 1 && test -f "$1" && test -f apk/app-release-androidTest.apk && test -f apk/app-update.apk
+          mkdir -p android/app/build/outputs/apk/release android/app/build/outputs/apk/androidTest/release android/app/build/outputs/apk/update
           cp "$1" android/app/build/outputs/apk/release/app-release.apk
           cp apk/app-release-androidTest.apk android/app/build/outputs/apk/androidTest/release/
+          cp apk/app-update.apk android/app/build/outputs/apk/update/
       - name: Give the runner KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -854,10 +862,11 @@ jobs:
       - name: Put the APKs where the run takes them
         run: |
           set -- apk/sunshine-android-*.apk
-          test "$#" -eq 1 && test -f "$1" && test -f apk/app-release-androidTest.apk
-          mkdir -p android/app/build/outputs/apk/release android/app/build/outputs/apk/androidTest/release
+          test "$#" -eq 1 && test -f "$1" && test -f apk/app-release-androidTest.apk && test -f apk/app-update.apk
+          mkdir -p android/app/build/outputs/apk/release android/app/build/outputs/apk/androidTest/release android/app/build/outputs/apk/update
           cp "$1" android/app/build/outputs/apk/release/app-release.apk
           cp apk/app-release-androidTest.apk android/app/build/outputs/apk/androidTest/release/
+          cp apk/app-update.apk android/app/build/outputs/apk/update/
       - name: Give the runner KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -928,10 +937,11 @@ jobs:
       - name: Put the APKs where the run takes them
         run: |
           set -- apk/sunshine-android-*.apk
-          test "$#" -eq 1 && test -f "$1" && test -f apk/app-release-androidTest.apk
-          mkdir -p android/app/build/outputs/apk/release android/app/build/outputs/apk/androidTest/release
+          test "$#" -eq 1 && test -f "$1" && test -f apk/app-release-androidTest.apk && test -f apk/app-update.apk
+          mkdir -p android/app/build/outputs/apk/release android/app/build/outputs/apk/androidTest/release android/app/build/outputs/apk/update
           cp "$1" android/app/build/outputs/apk/release/app-release.apk
           cp apk/app-release-androidTest.apk android/app/build/outputs/apk/androidTest/release/
+          cp apk/app-update.apk android/app/build/outputs/apk/update/
       - name: Give the runner KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -1027,10 +1037,11 @@ jobs:
       - name: Put the APKs where the run takes them
         run: |
           set -- apk/sunshine-android-*.apk
-          test "$#" -eq 1 && test -f "$1" && test -f apk/app-release-androidTest.apk
-          mkdir -p android/app/build/outputs/apk/release android/app/build/outputs/apk/androidTest/release
+          test "$#" -eq 1 && test -f "$1" && test -f apk/app-release-androidTest.apk && test -f apk/app-update.apk
+          mkdir -p android/app/build/outputs/apk/release android/app/build/outputs/apk/androidTest/release android/app/build/outputs/apk/update
           cp "$1" android/app/build/outputs/apk/release/app-release.apk
           cp apk/app-release-androidTest.apk android/app/build/outputs/apk/androidTest/release/
+          cp apk/app-update.apk android/app/build/outputs/apk/update/
       - name: Give the runner KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
