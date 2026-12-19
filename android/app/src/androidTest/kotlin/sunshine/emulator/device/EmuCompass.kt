@@ -151,9 +151,6 @@ class EmuCompass(private val device: EmuDevice) {
         return all
     }
 
-    /** Why a real end cannot carry the compass (change `emulator-real-ends`), or null. */
-    fun carryProblem(): String? = headingDeg?.let { "a reported heading" }
-
     /** Step 203: the device reports [degrees] from now on. */
     fun heading(degrees: Double) {
         if (!injecting) throw StepFailed("the emulator's sensor service is not in data injection mode, so the heading cannot be reported")

@@ -52,9 +52,6 @@ class EmuRadio(private val device: EmuDevice) : Device.Radio {
         device.jobs.sync()
     }
 
-    /** Why a real end cannot carry the network (change `emulator-real-ends`), or null. */
-    fun carryProblem(): String? = if (!online || metered) "a network that is not online without a metered connection" else null
-
     /** The device this part belongs to. */
     val owner: EmuDevice get() = device
 }

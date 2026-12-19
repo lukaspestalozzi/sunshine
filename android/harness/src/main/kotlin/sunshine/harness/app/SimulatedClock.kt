@@ -59,11 +59,6 @@ class SimulatedClock(startMs: Long, private val deviceZone: () -> ZoneId = { Zon
 
     override fun stopwatch(): Stopwatch = MonotonicStopwatch()
 
-    /** The app's zone as a new process of the app reads it, carried across a real end of its process (change `emulator-real-ends`). */
-    fun restoreZone(zone: ZoneId) {
-        this.zone = zone
-    }
-
     /** Sets S (step 1: before the first launch). Refused while a timer waits, since its due instant was counted from the old S. */
     fun set(nowMs: Long) {
         synchronized(lock) {

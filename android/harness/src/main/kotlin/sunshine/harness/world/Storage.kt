@@ -9,7 +9,6 @@ import java.io.IOException
 import org.json.JSONArray
 import org.json.JSONObject
 import sunshine.harness.geo.TileKeyH
-import sunshine.harness.run.JsonObject
 import sunshine.harness.run.StoredWord
 
 /**
@@ -80,35 +79,6 @@ class WorldStorage {
 
     /** The ends armed and not fired yet. */
     val armedEnds: List<ArmedEnd> get() = synchronized(lock) { ends.toList() }
-
-    /**
-     * What a real end of the app's process carries (change `emulator-real-ends`): what the
-     * scenario stored and the reads of kept tiles. A storage condition, a removal armed to fail or
-     * an armed end of the process is not carried: it fails by name.
-     */
-    fun carry(): Map<String, Any?> = synchronized(lock) {
-        when {
-            condition != StorageCondition.AVAILABLE -> throw IllegalStateException("the storage's condition ${condition.name.lowercase()}")
-            failing.isNotEmpty() -> throw IllegalStateException("a removal armed to fail")
-            ends.isNotEmpty() -> throw IllegalStateException("an armed end of the process")
-        }
-        linkedMapOf(
-            "stored" to storedList.toList(),
-            "reads" to readList.map { linkedMapOf("kind" to it.kind, "z" to it.key.z, "x" to it.key.x, "y" to it.key.y, "atMs" to it.atMs) }
-        )
-    }
-
-    /** The next phase takes up what [carry] gave. */
-    fun resume(carried: JsonObject) {
-        synchronized(lock) {
-            storedList.addAll(carried.list("stored").map { it as String })
-            for (r in carried.objects(
-                "reads"
-            )) {
-                readList.add(TileRead(r.string("kind"), TileKeyH(r.int("z"), r.int("x"), r.int("y")), r.long("atMs")))
-            }
-        }
-    }
 
     /** The armed end that a write of [target] fires, which this call takes, or null. */
     fun takeEnd(target: File): ArmedEnd? = synchronized(lock) {

@@ -14,8 +14,6 @@ import sunshine.harness.device.Device
 import sunshine.harness.report.Artifacts
 import sunshine.harness.report.ReportPart
 import sunshine.harness.run.CompiledFile
-import sunshine.harness.run.Json
-import sunshine.harness.run.JsonObject
 import sunshine.harness.run.Scenario
 import sunshine.harness.run.ScenarioRun
 import sunshine.harness.run.SelfTest
@@ -66,18 +64,6 @@ class ScenarioOnDevice {
             device.process.activityClass = StubActivity::class.java
             StubApp.current = StubApp(run.world, OnDevice.appContext, scenario.tagValue("stage-"))
         }
-        // Phases (change `emulator-real-ends`): this run may go on from a real end's checkpoint, and
-        // a real end writes one for the next phase and tells the host.
-        OnDevice.arg("resume")?.let { path -> run.resumeFrom = JsonObject.of(Json.parse(File(path).readText()), "the checkpoint $path") }
-        run.onRealEnd = { checkpoint ->
-            val dir =
-                OnDevice.phases(OnDevice.appContext)
-                    ?: throw IllegalStateException("the platform gives the app no external files for the checkpoint")
-            dir.mkdirs()
-            val file = File(dir, "${Artifacts.slug(scenario)}-${checkpoint["phase"]}.json")
-            file.writeText(Json.write(checkpoint))
-            Status.send("phase", linkedMapOf("kind" to checkpoint["kind"], "checkpoint" to file.absolutePath, "step" to checkpoint["next"]))
-        }
         val ready = SystemClock.elapsedRealtime()
         val watcher = StepWatcher(run)
         watcher.start()
@@ -88,18 +74,6 @@ class ScenarioOnDevice {
                 watcher.finish()
                 StubApp.current = null
             }
-        if (outcome.phaseEnd != null) {
-            // The phase ended at a real end: the host does its part and starts the next phase.
-            val phases = linkedMapOf<String, Any?>(
-                "process" to testStarted - Process.getStartElapsedRealtime(),
-                "read" to read - testStarted,
-                "setup" to ready - read
-            )
-            phases.putAll(run.phasesMs)
-            phases.putAll(device.partsMs)
-            Status.send("phases", phases)
-            return
-        }
         val entry = ReportPart.Entry(
             scenario.capability,
             scenario.name,

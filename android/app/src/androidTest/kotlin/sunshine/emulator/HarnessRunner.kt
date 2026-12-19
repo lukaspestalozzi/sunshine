@@ -151,12 +151,6 @@ object OnDevice {
      */
     fun reports(context: Context): File? = context.getExternalFilesDir(null)?.let { File(it, "sunshine-reports") }
 
-    /**
-     * Where a real end of the app's process writes its checkpoint for the next phase (change
-     * `emulator-real-ends`): beside [reports]. `pm clear` before the next scenario removes it.
-     */
-    fun phases(context: Context): File? = context.getExternalFilesDir(null)?.let { File(it, "sunshine-phases") }
-
     /** The app's context (the target's, not the test APK's). */
     val appContext: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
 }

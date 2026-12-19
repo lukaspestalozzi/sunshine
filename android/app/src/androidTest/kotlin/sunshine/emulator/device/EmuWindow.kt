@@ -85,33 +85,6 @@ class EmuWindow(private val device: EmuDevice) :
 
     private var before: Before? = null
 
-    /** The window's size in dp and the density as the scenario began (change `emulator-real-ends`). */
-    private var startSize: Triple<Int, Int, Int>? = null
-
-    /** A step set the text size or dark mode, which the scenario's end sets back (change `emulator-real-ends`). */
-    private var textOrDark = false
-
-    /**
-     * Why a real end of the app's process cannot carry the window (change `emulator-real-ends`), or
-     * null: the next phase's start takes the window as it finds it for the scenario's own, so a
-     * change that a step made would not be set back at the scenario's end.
-     */
-    fun carryProblem(): String? {
-        val b = before ?: return null
-        val changed = listOfNotNull(
-            "the language".takeIf { b.localeChanged || b.appLocaleChanged },
-            "the time zone".takeIf { b.zoneChanged },
-            "the animation scales".takeIf { b.scalesChanged },
-            "the clock".takeIf { b.twelveChanged },
-            "the screen reader".takeIf { b.reader },
-            "the free windows".takeIf { b.freeform != null },
-            "the rotation".takeIf { rotated || pendingRotation != null },
-            "the window's size or density".takeIf { startSize != Triple(widthDp, heightDp, dpi) },
-            "the text size or dark mode".takeIf { textOrDark }
-        )
-        return if (changed.isEmpty()) null else "a change of ${changed.joinToString(", ")}"
-    }
-
     /** What [finish] sets back. */
     private class Before(
         val sizeOverride: String?,
@@ -144,8 +117,6 @@ class EmuWindow(private val device: EmuDevice) :
         widthDp = (w * BASE_DPI / dpi).roundToInt()
         heightDp = (h * BASE_DPI / dpi).roundToInt()
         rotated = false
-        startSize = Triple(widthDp, heightDp, dpi)
-        textOrDark = false
         // The rotation 0, in the window manager itself: emulator-run.mjs put the settings back, and
         // round 9 began a scenario in landscape all the same (group R).
         userRotation(0, "the scenario's start")
@@ -349,13 +320,11 @@ class EmuWindow(private val device: EmuDevice) :
         require(percent > 0) { "a text size of $percent %" }
         val scale = BigDecimal.valueOf(percent).divide(BigDecimal(100)).stripTrailingZeros().toPlainString()
         shell.run("settings", "put", "system", "font_scale", scale)
-        textOrDark = true
         awaitConfiguration("the text size of $percent %") { abs(it.fontScale - percent / 100.0) < 0.001 }
     }
 
     override fun dark(on: Boolean) {
         shell.run("cmd", "uimode", "night", if (on) "yes" else "no")
-        textOrDark = true
         awaitConfiguration("dark mode ${if (on) "on" else "off"}") {
             (it.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES) == on
         }

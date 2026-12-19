@@ -101,29 +101,6 @@ class StubApp(private val world: World, private val context: Context, stageName:
     /** The stage's controls (package 10: `StubControls`), or null. */
     val controls: StubControls? = stage?.takeIf { it.has("controls") }?.let { StubControls(this, it) }
 
-    /**
-     * What a real end of the app's process carries of the stub (change `emulator-real-ends`): its
-     * elements and taps, which belong to the self-test and outlive the app's process.
-     */
-    fun carry(): Map<String, Any?> = linkedMapOf(
-        "elements" to elements.mapValues { (_, e) ->
-            linkedMapOf("text" to e.text, "hidden" to e.hidden, "absent" to e.absent, "states" to e.states)
-        },
-        "taps" to taps.toList()
-    )
-
-    /** The next phase takes up the stub that [carry] gave. */
-    fun resume(carried: JsonObject) {
-        val table = carried.obj("elements")
-        elements.clear()
-        for (id in table.keys()) {
-            val e = table.obj(id)
-            elements[id] = Element(e.string("text"), e.boolean("hidden"), e.boolean("absent"), e.obj("states").toMap())
-        }
-        taps.clear()
-        taps.addAll(carried.list("taps").map { it as String })
-    }
-
     /** The activity was created: the launch's actions run. */
     fun launched(platform: HarnessPlatform) {
         this.platform = platform

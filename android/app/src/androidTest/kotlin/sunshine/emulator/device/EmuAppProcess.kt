@@ -14,7 +14,6 @@ import sunshine.app.ui.MainActivity
 import sunshine.harness.app.HarnessApplication
 import sunshine.harness.app.HarnessPlatform
 import sunshine.harness.device.Device
-import sunshine.harness.run.RealEnd
 import sunshine.harness.run.StepFailed
 import sunshine.harness.stub.StubActivity
 import sunshine.harness.stub.StubApp
@@ -160,16 +159,7 @@ class EmuAppProcess(private val device: EmuDevice) : Device.AppProcess {
         }
         EmuGhosts.restore = null
         endGraph()
-        // A grant once lasts until the platform has seen the app's process end after its close
-        // (change `emulator-real-ends`, D2): this phase ends, and with it the process; the host
-        // waits until the platform has taken the grant back.
-        if (device.positions.locationGrants().any { it.once }) {
-            throw RealEnd(RealEnd.Kind.ONCE, rerun = false, returnToFront = false, saved = null) {}
-        }
     }
-
-    /** The state that the platform keeps for the app's stopped activity, or null (change `emulator-real-ends`). */
-    fun keptState(): Bundle? = if (current != null && stopped) saved else null
 
     override fun toBackground() {
         settle()
@@ -200,15 +190,9 @@ class EmuAppProcess(private val device: EmuDevice) : Device.AppProcess {
     /** D9 gap 1: a restart is the end of the process without kept state; the platform goes on with the work it owes the app. */
     override fun restartDevice() = end(keepState = false, forced = false)
 
-    /**
-     * An update while the app is closed (change `emulator-real-ends`, D2, D6): this phase ends, and
-     * the host installs a build with a higher version code over the app, as the store does, its data
-     * kept; the next phase goes on in the updated app.
-     */
     override fun update() {
         if (current != null || processRunning) end(keepState = false, forced = false)
         EmuGhosts.restore = null
-        throw RealEnd(RealEnd.Kind.UPDATE, rerun = false, returnToFront = false, saved = null) {}
     }
 
     override fun screenOff() {

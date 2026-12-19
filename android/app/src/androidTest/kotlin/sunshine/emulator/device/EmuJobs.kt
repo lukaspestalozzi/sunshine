@@ -116,23 +116,6 @@ class EmuJobs(private val device: EmuDevice) : Device.Jobs {
         }
     }
 
-    /**
-     * Why a real end cannot carry the app's background work (change `emulator-real-ends`), or null:
-     * WorkManager's test mode keeps it in this process, which ends.
-     */
-    fun carryProblem(): String? {
-        if (EmuApplication.refuseForeground || appOpChanged ||
-            forced != null
-        ) {
-            return "a refusal of foreground jobs or a forced condition of the scheduler"
-        }
-        if (attached == null) return null
-        val open = WorkManager.getInstance(app)
-            .getWorkInfos(WorkQuery.fromStates(WorkInfo.State.ENQUEUED, WorkInfo.State.RUNNING, WorkInfo.State.BLOCKED))
-            .get(JOBS_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
-        return if (open.isEmpty()) null else "background work of the app (${open.size} not finished)"
-    }
-
     /** The scenario has ended: the observers go and the app op is restored. */
     fun finish() {
         try {
@@ -297,8 +280,5 @@ class EmuJobs(private val device: EmuDevice) : Device.Jobs {
         /** The ways of step 213 (`sunshine.foregroundRefusal`). */
         const val APPOPS = "appops"
         const val INJECTED = "injected"
-
-        /** How long a real end waits for WorkManager's list of the app's work. */
-        const val JOBS_MS = 5_000L
     }
 }
