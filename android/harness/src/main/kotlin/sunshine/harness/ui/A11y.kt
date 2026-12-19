@@ -3,12 +3,10 @@ package sunshine.harness.ui
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsConfiguration
-import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import sunshine.harness.run.RoleWord
 import sunshine.harness.run.ScenarioRun
+import sunshine.harness.side.UiNode
 
 /**
  * What the platform's screen reader is told about an element (steps 120, 185 to 188, 190), read
@@ -46,53 +44,52 @@ class A11y(private val run: ScenarioRun) {
 
     /** The accessible element of [node]: the node itself, or the one node inside it that speaks for it. */
     fun element(node: Node): Node {
-        if (speaks(node.sn)) return node
-        val inside = topSpeakers(node.sn)
-        return if (inside.size == 1) Node(inside[0], node.window, run.tree) else node
+        if (speaks(node.ui)) return node
+        val inside = topSpeakers(node.ui)
+        return if (inside.size == 1) Node(inside[0], run.tree) else node
     }
 
     /** The accessible name of [node] (step 185). */
     fun name(node: Node): String {
-        val configs = merged(element(node).sn)
-        val descriptions = configs.flatMap {
-            it.getOrNull(SemanticsProperties.ContentDescription) ?: emptyList()
+        val heard = merged(element(node).ui)
+        val descriptions = heard.flatMap {
+            it.get(SemanticsProperties.ContentDescription) ?: emptyList()
         }.filter { it.isNotBlank() }
         if (descriptions.isNotEmpty()) return descriptions.joinToString(", ")
-        val texts = configs.flatMap { c ->
-            val editable = c.getOrNull(SemanticsProperties.EditableText)?.text
+        val texts = heard.flatMap { n ->
+            val editable = n.get(SemanticsProperties.EditableText)?.text
             (if (editable != null) listOf(editable) else emptyList()) +
-                (c.getOrNull(SemanticsProperties.Text)?.map { it.text } ?: emptyList())
+                (n.get(SemanticsProperties.Text)?.map { it.text } ?: emptyList())
         }.filter { it.isNotBlank() }
         return texts.joinToString(", ")
     }
 
     /** The accessible value of [node] (step 186), or null when it has none. */
     fun value(node: Node): String? {
-        val configs = merged(element(node).sn)
-        configs.firstNotNullOfOrNull { it.getOrNull(SemanticsProperties.StateDescription) }?.let { return it }
-        return configs.firstNotNullOfOrNull { it.getOrNull(SemanticsProperties.EditableText)?.text }
+        val heard = merged(element(node).ui)
+        heard.firstNotNullOfOrNull { it.get(SemanticsProperties.StateDescription) }?.let { return it }
+        return heard.firstNotNullOfOrNull { it.get(SemanticsProperties.EditableText)?.text }
     }
 
     /** Whether [node] is announced as [role] (step 187). */
     fun announcedAs(node: Node, role: RoleWord): Boolean {
-        val e = element(node)
-        val c = e.sn.config
+        val e = element(node).ui
         return when (role) {
-            RoleWord.BUTTON -> c.getOrNull(SemanticsProperties.Role) == Role.Button
+            RoleWord.BUTTON -> e.get(SemanticsProperties.Role) == Role.Button
 
-            RoleWord.SWITCH -> c.getOrNull(SemanticsProperties.Role) == Role.Switch
+            RoleWord.SWITCH -> e.get(SemanticsProperties.Role) == Role.Switch
 
-            RoleWord.SLIDER, RoleWord.ADJUSTABLE -> adjustable(c)
+            RoleWord.SLIDER, RoleWord.ADJUSTABLE -> adjustable(e)
 
-            RoleWord.LINK -> link(e.sn)
+            RoleWord.LINK -> link(e)
 
-            RoleWord.HEADING -> merged(e.sn).any { it.contains(SemanticsProperties.Heading) }
+            RoleWord.HEADING -> merged(e).any { it.has(SemanticsProperties.Heading) }
 
-            RoleWord.TEXT_FIELD -> textField(c)
+            RoleWord.TEXT_FIELD -> textField(e)
 
             // A group is a container: the node with the id carries it, whatever speaks inside.
-            RoleWord.SINGLE_CHOICES -> node.sn.config.contains(SemanticsProperties.SelectableGroup) ||
-                c.contains(SemanticsProperties.SelectableGroup)
+            RoleWord.SINGLE_CHOICES -> node.has(SemanticsProperties.SelectableGroup) ||
+                e.has(SemanticsProperties.SelectableGroup)
         }
     }
 
@@ -100,7 +97,7 @@ class A11y(private val run: ScenarioRun) {
     fun describeRole(node: Node): String {
         val e = element(node)
         val words = RoleWord.entries.filter { it != RoleWord.ADJUSTABLE && announcedAs(e, it) }.map { it.words }
-        val role = e.sn.config.getOrNull(SemanticsProperties.Role)
+        val role = e.state(SemanticsProperties.Role)
         return when {
             words.isNotEmpty() -> words.joinToString(" and ")
             role != null -> "the role $role"
@@ -110,33 +107,33 @@ class A11y(private val run: ScenarioRun) {
 
     /** The labels of the accessibility actions that [node] offers (step 188), in order. */
     fun actions(node: Node): List<String> =
-        merged(element(node).sn).flatMap { c -> c.getOrNull(SemanticsActions.CustomActions)?.map { it.label } ?: emptyList() }
+        merged(element(node).ui).flatMap { n -> n.get(SemanticsActions.CustomActions)?.map { it.label } ?: emptyList() }
 
     /**
      * The live region that announces a change of [node] (step 190): its own, else an
      * ancestor's, else that of a node inside it; null when none.
      */
     fun liveRegion(node: Node): LiveRegionMode? {
-        node.sn.config.getOrNull(SemanticsProperties.LiveRegion)?.let { return it }
-        var p: SemanticsNode? = node.sn.parent
+        node.state(SemanticsProperties.LiveRegion)?.let { return it }
+        var p: UiNode? = node.ui.parent
         while (p != null) {
-            p.config.getOrNull(SemanticsProperties.LiveRegion)?.let { return it }
+            p.get(SemanticsProperties.LiveRegion)?.let { return it }
             p = p.parent
         }
-        return node.withDescendants().firstNotNullOfOrNull { it.sn.config.getOrNull(SemanticsProperties.LiveRegion) }
+        return node.withDescendants().firstNotNullOfOrNull { it.state(SemanticsProperties.LiveRegion) }
     }
 
     /** Whether [node] reacts to a tap, can take the focus, or is announced as a control (step 120). */
     fun isControl(node: Node): Boolean {
-        val c = node.sn.config
-        if (c.contains(SemanticsActions.OnClick) || c.contains(SemanticsActions.OnLongClick)) return true
-        if (c.contains(SemanticsProperties.Focused) || c.contains(SemanticsActions.RequestFocus)) return true
-        val role = c.getOrNull(SemanticsProperties.Role)
+        val n = node.ui
+        if (n.has(SemanticsActions.OnClick) || n.has(SemanticsActions.OnLongClick)) return true
+        if (n.has(SemanticsProperties.Focused) || n.has(SemanticsActions.RequestFocus)) return true
+        val role = n.get(SemanticsProperties.Role)
         if (role != null && role in CONTROL_ROLES) return true
-        if (c.contains(SemanticsProperties.LinkTestMarker)) return true
-        val text = c.getOrNull(SemanticsProperties.Text)
+        if (n.has(SemanticsProperties.LinkTestMarker)) return true
+        val text = n.get(SemanticsProperties.Text)
         if (text != null && text.any { it.getLinkAnnotations(0, it.length).isNotEmpty() }) return true
-        return adjustable(c) || textField(c)
+        return adjustable(n) || textField(n)
     }
 
     /** Every control on the screen (step 120), in the tree's order: shown, in every window. */
@@ -146,64 +143,59 @@ class A11y(private val run: ScenarioRun) {
         return all.filter { inner ->
             all.none { outer ->
                 outer !== inner && outer.window == inner.window && outer.contains(inner) &&
-                    outer.sn.id != inner.sn.id
+                    outer.semanticsId != inner.semanticsId
             }
         }
     }
 
     /**
-     * The configurations that TalkBack hears as one element at [sn]: its own and, when it merges
-     * its descendants, those of every descendant up to the next one that merges its own (as
-     * Compose's `SemanticsNode.mergeConfig`), in the tree's order.
+     * The nodes that TalkBack hears as one element at [node]: itself and, when it merges its
+     * descendants, every descendant up to the next one that merges its own (as Compose's
+     * `SemanticsNode.mergeConfig`), in the tree's order.
      */
-    fun merged(sn: SemanticsNode): List<SemanticsConfiguration> {
-        val out = arrayListOf(sn.config)
-        if (sn.config.isMergingSemanticsOfDescendants) collect(sn, out)
+    fun merged(node: UiNode): List<UiNode> {
+        val out = arrayListOf(node)
+        if (node.mergesDescendants) collect(node, out)
         return out
     }
 
-    private fun collect(sn: SemanticsNode, out: MutableList<SemanticsConfiguration>) {
-        if (sn.config.isClearingSemantics) return
-        for (child in sn.children) {
-            if (child.config.isMergingSemanticsOfDescendants) continue
-            out.add(child.config)
+    private fun collect(node: UiNode, out: MutableList<UiNode>) {
+        if (node.clearsSemantics) return
+        for (child in node.children) {
+            if (child.mergesDescendants) continue
+            out.add(child)
             collect(child, out)
         }
     }
 
-    private fun adjustable(c: SemanticsConfiguration): Boolean =
-        c.getOrNull(SemanticsProperties.ProgressBarRangeInfo) != null && c.contains(SemanticsActions.SetProgress)
+    private fun adjustable(n: UiNode): Boolean =
+        n.get(SemanticsProperties.ProgressBarRangeInfo) != null && n.has(SemanticsActions.SetProgress)
 
-    private fun textField(c: SemanticsConfiguration): Boolean =
-        c.contains(SemanticsProperties.EditableText) || c.contains(SemanticsActions.SetText)
+    private fun textField(n: UiNode): Boolean = n.has(SemanticsProperties.EditableText) || n.has(SemanticsActions.SetText)
 
-    private fun link(sn: SemanticsNode): Boolean {
-        val all = listOf(sn) + descendants(sn)
+    private fun link(node: UiNode): Boolean {
+        val all = listOf(node) + descendants(node)
         return all.any { n ->
-            n.config.contains(SemanticsProperties.LinkTestMarker) ||
-                (n.config.getOrNull(SemanticsProperties.Text)?.any { it.getLinkAnnotations(0, it.length).isNotEmpty() } ?: false)
+            n.has(SemanticsProperties.LinkTestMarker) ||
+                (n.get(SemanticsProperties.Text)?.any { it.getLinkAnnotations(0, it.length).isNotEmpty() } ?: false)
         }
     }
 
-    private fun descendants(sn: SemanticsNode): List<SemanticsNode> = sn.children.flatMap { listOf(it) + descendants(it) }
+    private fun descendants(node: UiNode): List<UiNode> = node.children.flatMap { listOf(it) + descendants(it) }
 
-    /** Whether TalkBack would treat [sn] as an element of its own. */
-    private fun speaks(sn: SemanticsNode): Boolean {
-        val c = sn.config
-        return c.isMergingSemanticsOfDescendants ||
-            c.contains(SemanticsActions.OnClick) ||
-            c.contains(SemanticsProperties.Role) ||
-            c.contains(SemanticsProperties.ContentDescription) ||
-            c.contains(SemanticsProperties.Text) ||
-            c.contains(SemanticsProperties.EditableText) ||
-            c.contains(SemanticsProperties.StateDescription) ||
-            c.contains(SemanticsProperties.ProgressBarRangeInfo) ||
-            c.contains(SemanticsActions.CustomActions)
-    }
+    /** Whether TalkBack would treat [node] as an element of its own. */
+    private fun speaks(node: UiNode): Boolean = node.mergesDescendants ||
+        node.has(SemanticsActions.OnClick) ||
+        node.has(SemanticsProperties.Role) ||
+        node.has(SemanticsProperties.ContentDescription) ||
+        node.has(SemanticsProperties.Text) ||
+        node.has(SemanticsProperties.EditableText) ||
+        node.has(SemanticsProperties.StateDescription) ||
+        node.has(SemanticsProperties.ProgressBarRangeInfo) ||
+        node.has(SemanticsActions.CustomActions)
 
-    /** The outermost nodes inside [sn] that speak for themselves. */
-    private fun topSpeakers(sn: SemanticsNode): List<SemanticsNode> =
-        sn.children.flatMap { if (speaks(it)) listOf(it) else topSpeakers(it) }
+    /** The outermost nodes inside [node] that speak for themselves. */
+    private fun topSpeakers(node: UiNode): List<UiNode> = node.children.flatMap { if (speaks(it)) listOf(it) else topSpeakers(it) }
 
     companion object {
         private val CONTROL_ROLES = setOf(Role.Button, Role.Switch, Role.Checkbox, Role.RadioButton, Role.Tab, Role.DropdownList)
@@ -211,11 +203,10 @@ class A11y(private val run: ScenarioRun) {
         /** Hidden (step 100): the node, or one of its ancestors, is hidden. */
         fun hiddenWithAncestors(node: Node): Boolean {
             if (node.hidden) return true
-            var n = node.sn.parent
+            var n = node.ui.parent
             while (n != null) {
-                val c = n.config
                 @Suppress("DEPRECATION")
-                if (c.contains(SemanticsProperties.HideFromAccessibility) || c.contains(SemanticsProperties.InvisibleToUser)) return true
+                if (n.has(SemanticsProperties.HideFromAccessibility) || n.has(SemanticsProperties.InvisibleToUser)) return true
                 n = n.parent
             }
             return false

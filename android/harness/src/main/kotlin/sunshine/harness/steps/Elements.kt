@@ -131,7 +131,7 @@ private object ElementsSteps {
         r.step(108) {
             val target = param<Target>(0)
             val element = a11y(this).element(shown(this, target))
-            val state = a11y(this).merged(element.sn).firstNotNullOfOrNull { it.getOrNull(SemanticsProperties.ToggleableState) }
+            val state = a11y(this).merged(element.ui).firstNotNullOfOrNull { it.get(SemanticsProperties.ToggleableState) }
                 ?: fail("$target has no on/off state: it is no switch")
             val actual = when (state) {
                 ToggleableState.On -> "on"
@@ -353,9 +353,9 @@ private object ElementsSteps {
     private fun describe(c: StepContext, node: Node): String {
         node.id?.let { return "`#$it` at ${node.describeBounds()}" }
         val name = A11y(c.run).name(node).ifEmpty { node.visibleText() }
-        var p = node.sn.parent
-        while (p != null && p.config.getOrNull(SemanticsProperties.TestTag) == null) p = p.parent
-        val around = p?.config?.getOrNull(SemanticsProperties.TestTag)?.let { " in `#$it`" } ?: ""
+        var p = node.ui.parent
+        while (p != null && p.get(SemanticsProperties.TestTag) == null) p = p.parent
+        val around = p?.get(SemanticsProperties.TestTag)?.let { " in `#$it`" } ?: ""
         return "`$name`$around at ${node.describeBounds()}"
     }
 
@@ -391,29 +391,29 @@ private object ElementsSteps {
                 bounds
             )} only $shownPart is shown: the rest lies outside its scrolling element, a container or its window"
         }
-        val roots = c.tree.roots()
-        val root = roots[node.window]
+        val windows = c.tree.windows()
+        val root = windows[node.window].root
         val window = Rect(
             root.positionOnScreen.x,
             root.positionOnScreen.y,
-            root.positionOnScreen.x + root.size.width,
-            root.positionOnScreen.y + root.size.height
+            root.positionOnScreen.x + root.sizePx.width,
+            root.positionOnScreen.y + root.sizePx.height
         )
         if (!inside(window, bounds)) return "its bounds ${pt(c, bounds)} reach outside its window ${pt(c, window)}"
         val screen = Rect(0f, 0f, c.device.screen.widthPx.toFloat(), c.device.screen.heightPx.toFloat())
         if (!inside(screen, bounds)) return "its bounds ${pt(c, bounds)} reach outside the screen ${pt(c, screen)}"
-        for (k in node.window + 1 until roots.size) {
-            val above = roots[k]
+        for (k in node.window + 1 until windows.size) {
+            val above = windows[k].root
             val r = Rect(
                 above.positionOnScreen.x,
                 above.positionOnScreen.y,
-                above.positionOnScreen.x + above.size.width,
-                above.positionOnScreen.y + above.size.height
+                above.positionOnScreen.x + above.sizePx.width,
+                above.positionOnScreen.y + above.sizePx.height
             )
             if (overlaps(r, bounds)) return "it is covered by a window above it (a dialog or a popup) at ${pt(c, r)}"
         }
         val nodes = c.tree.nodes()
-        val index = nodes.indexOfFirst { it.sn.id == node.sn.id && it.window == node.window }
+        val index = nodes.indexOfFirst { it.semanticsId == node.semanticsId && it.window == node.window }
         for (other in nodes.drop(index + 1)) {
             if (other.window != node.window || other.id == null || node.contains(other)) continue
             if (A11y.hiddenWithAncestors(other)) continue
@@ -462,9 +462,9 @@ private object ElementsSteps {
     /** Whether [node] is selected (a segment's or an option's selected state, else its toggle), or null without either. */
     private fun selected(c: StepContext, node: Node): Boolean? {
         val a = A11y(c.run)
-        val configs = a.merged(a.element(node).sn)
-        configs.firstNotNullOfOrNull { it.getOrNull(SemanticsProperties.Selected) }?.let { return it }
-        return configs.firstNotNullOfOrNull { it.getOrNull(SemanticsProperties.ToggleableState) }?.let { it == ToggleableState.On }
+        val heard = a.merged(a.element(node).ui)
+        heard.firstNotNullOfOrNull { it.get(SemanticsProperties.Selected) }?.let { return it }
+        return heard.firstNotNullOfOrNull { it.get(SemanticsProperties.ToggleableState) }?.let { it == ToggleableState.On }
     }
 
     // --- 110 and 264 ----------------------------------------------------------------------------

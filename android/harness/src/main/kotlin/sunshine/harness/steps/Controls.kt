@@ -1,6 +1,5 @@
 package sunshine.harness.steps
 
-import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import java.time.LocalDate
@@ -9,6 +8,7 @@ import sunshine.harness.run.Dir
 import sunshine.harness.run.Registry
 import sunshine.harness.run.StepContext
 import sunshine.harness.run.Target
+import sunshine.harness.side.UiNode
 import sunshine.harness.ui.Controls
 import sunshine.harness.ui.Node
 import sunshine.harness.ui.Notes
@@ -128,9 +128,9 @@ private object ControlsSteps {
 
     /** σ on `#map` (steps 86, 87): the element is the map or lies in it. */
     private fun onMap(node: Node): Boolean {
-        var n: SemanticsNode? = node.sn
+        var n: UiNode? = node.ui
         while (n != null) {
-            if (n.config.getOrNull(SemanticsProperties.TestTag) == "map") return true
+            if (n.get(SemanticsProperties.TestTag) == "map") return true
             n = n.parent
         }
         return false

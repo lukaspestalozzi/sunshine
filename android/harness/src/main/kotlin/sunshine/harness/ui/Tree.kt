@@ -70,8 +70,6 @@ class Node internal constructor(
     val ui: UiNode,
     private val tree: Tree
 ) {
-    internal constructor(sn: SemanticsNode, window: Int, tree: Tree) : this(LocalNode(sn, window), tree)
-
     /** Compose's node. */
     @Deprecated("Read the node through ui (change emulator-driver, S2-D2).")
     val sn: SemanticsNode get() = (ui as LocalNode).sn

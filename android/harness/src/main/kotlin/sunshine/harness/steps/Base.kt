@@ -1,7 +1,6 @@
 package sunshine.harness.steps
 
 import android.content.Context
-import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import sunshine.harness.geo.NamedPositions
@@ -11,6 +10,7 @@ import sunshine.harness.run.Registry
 import sunshine.harness.run.StepContext
 import sunshine.harness.run.Target
 import sunshine.harness.run.TextTolerance
+import sunshine.harness.side.UiNode
 import sunshine.harness.ui.Node
 import sunshine.harness.world.RequestChecks
 
@@ -145,9 +145,9 @@ private object BaseSteps {
 
     /** σ for `#location-button` and a search result or a part of it (step 79's S column). */
     private fun settles(node: Node): Boolean {
-        var n: SemanticsNode? = node.sn
+        var n: UiNode? = node.ui
         while (n != null) {
-            val id = n.config.getOrNull(SemanticsProperties.TestTag)
+            val id = n.get(SemanticsProperties.TestTag)
             if (id == "location-button" || (id != null && SEARCH_RESULT.matches(id))) return true
             n = n.parent
         }
@@ -156,12 +156,11 @@ private object BaseSteps {
 
     private fun hiddenWithAncestors(node: Node): Boolean {
         if (node.hidden) return true
-        var n = node.sn.parent
+        var n = node.ui.parent
         while (n != null) {
-            val c = n.config
             @Suppress("DEPRECATION")
-            if (c.contains(SemanticsProperties.HideFromAccessibility) ||
-                c.contains(SemanticsProperties.InvisibleToUser)
+            if (n.has(SemanticsProperties.HideFromAccessibility) ||
+                n.has(SemanticsProperties.InvisibleToUser)
             ) {
                 return true
             }

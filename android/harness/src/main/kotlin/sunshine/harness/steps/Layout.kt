@@ -656,9 +656,9 @@ private object LayoutSteps {
 
     /** Whether a scrolling element around [node] clips it. */
     private fun insideScroller(node: Node): Boolean {
-        var p = node.sn.parent
+        var p = node.ui.parent
         while (p != null) {
-            if (p.config.contains(SemanticsActions.ScrollBy)) return true
+            if (p.has(SemanticsActions.ScrollBy)) return true
             p = p.parent
         }
         return false
@@ -669,7 +669,7 @@ private object LayoutSteps {
         val inside = panel.withDescendants().drop(1).filter {
             !A11y.hiddenWithAncestors(it) && (it.has(SemanticsActions.OnClick) || it.has(SemanticsActions.SetProgress))
         }
-        return inside.filter { i -> inside.none { o -> o !== i && o.contains(i) && o.sn.id != i.sn.id } }
+        return inside.filter { i -> inside.none { o -> o !== i && o.contains(i) && o.semanticsId != i.semanticsId } }
     }
 
     /**
@@ -724,10 +724,10 @@ private object LayoutSteps {
             view?.clearFocus()
         }
         run.waitIdle()
-        val stillFocused = run.tree.nodes().any { it.sn.id == focused.sn.id && it.state(SemanticsProperties.Focused) == true }
+        val stillFocused = run.tree.nodes().any { it.semanticsId == focused.semanticsId && it.state(SemanticsProperties.Focused) == true }
         val without = pixels.shot().pixels(box)
         val request = run.tree.nodes().firstOrNull {
-            it.sn.id == focused.sn.id
+            it.semanticsId == focused.semanticsId
         }?.sn?.config?.getOrNull(SemanticsActions.RequestFocus)?.action
         run.device.main.run { request?.invoke() }
         run.waitIdle()
