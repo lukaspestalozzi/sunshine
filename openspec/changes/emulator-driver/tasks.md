@@ -1,18 +1,28 @@
 ## 1. Stage 1: the spike
 
-- [ ] 1.1 `:agent` module, build type `agent` of `:app`, `AgentApplication`; `apk.mjs`: the delivered APK holds no class of `:agent`, `:harness`, `:driver`.
-- [ ] 1.2 `:driver`, self-instrumenting; its provider and the attach (D3); an agent without a driver ends its process.
-- [ ] 1.3 Compose's test clock in the agent (`WindowRecomposerPolicy`); one snapshot of the semantics tree.
-- [ ] 1.4 One scenario (launch, an element shown) green on CI in a job of its own; the probe of step 54's task removal and of the job scheduler (D6).
+- [x] 1.1 `:agent` module, build type `agent` of `:app`, `AgentApplication`; `apk.mjs`: the delivered APK holds no class of `:agent`, `:harness`, `:driver`.
+- [x] 1.2 `:driver`, self-instrumenting; its provider and the attach (D3); an agent without a driver ends its process.
+- [x] 1.3 Compose's test clock in the agent (`WindowRecomposerPolicy`); one snapshot of the semantics tree.
+- [x] 1.4 The spike green on CI on API 37 and 31 (run 50495012035): attach, the agent's recomposer took the window, T moved by 2 s on the driver's call, `#location-button` read through the agent.
+- [ ] 1.5 The probe of step 54's task removal and of the job scheduler (D6): moved to stage 4.
 
-## 2. Stage 2: `UiSource`
+## 2. Stage 2: `AppSide` (design-stages-2-3.md S2-D7, ten commits)
 
-- [ ] 2.1 `UiSource` and `LocalUiSource`; `harness/ui/` reads only it. JVM and in-process runs unchanged.
+- [ ] 2.1 Interfaces, `LocalUiSource`, `LocalNode`.
+- [ ] 2.2 Readers of bounds and entries.
+- [ ] 2.3 `A11y` and the walks in the steps.
+- [ ] 2.4 Text and fonts.
+- [ ] 2.5 Actions.
+- [ ] 2.6 Input.
+- [ ] 2.7 Time and idle.
+- [ ] 2.8 `AppProbe`, `AppStore`.
+- [ ] 2.9 `LocalDevice`; `ScenarioRun` over `Device` and `AppSide`.
+- [ ] 2.10 The boundary rule; the strict JVM run.
 
-## 3. Stage 3: the driver runs scenarios
+## 3. Stage 3: the remote side (design-stages-2-3.md R13)
 
-- [ ] 3.1 `RemoteUiSource`, the seam of D3, S, T and idle (D5).
-- [ ] 3.2 A capability without lifecycle green on the driver.
+- [ ] 3.1 3a: `Rpc` 2, the codec, `RemoteAppSide`, the agent's core, the seam, one queue of S, in a loopback on the JVM; the JVM suite green in loopback.
+- [ ] 3.2 3b: the driver's runner and the host's run; a capability without lifecycle green on the driver; the budget measured.
 
 ## 4. Stage 4: the lifecycle for real
 

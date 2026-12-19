@@ -1,0 +1,617 @@
+# Design of stages 2 and 3
+
+This document details stages 2 and 3 of `design.md` (D3, D4, D5, D9) and names what it would
+change in the overall design. It rests on a survey of `android/harness/` and of the spike of
+stage 1 (2026-12-19). Nothing here was run: every claim about the platform that the spike did not
+prove is listed under "Risks" with the step that checks it.
+
+## 1. What the survey found
+
+| What the harness touches in the app's process | Where | How often |
+| --- | --- | --- |
+| `SemanticsNode` members: `id`, `parent`, `children`, `root`, `config`, `size`, `positionOnScreen`, `positionInWindow`, `positionInRoot`, `boundsInWindow`, `touchBoundsInRoot`, `layoutInfo` (`isPlaced`, `viewConfiguration.minimumTouchTargetSize`, `coordinates`), `isTransparent` (reflection) | `ui/Tree`, `A11y`, `Boxes`, `Controls`, `Find`, `Fonts`, `MapRead`, `Text`; `steps/Base`, `Controls`, `Elements`, `Layout` | about 100 sites in 12 files |
+| 21 keys of `SemanticsProperties` (`TestTag`, `Text`, `EditableText`, `Role`, `Selected`, `Focused`, `ToggleableState`, `ProgressBarRangeInfo`, both `ScrollAxisRange`s, `ContentDescription`, `StateDescription`, `LiveRegion`, `CollectionInfo`, and nine that are only present or absent) | the same files | about 110 sites |
+| 12 keys of `SunshineSemantics` (strings, `Long`, `Double`, `List<String>`, `List<TapeStep>`) | `ui/MapRead`, `Symbols`, steps | about 60 sites |
+| 9 semantics actions; the lambda is called for `ScrollBy`, `ScrollToIndex`, `RequestFocus`, `OnClick`, `SetProgress`, `SetText`, `GetTextLayoutResult`; the others are only tested for presence or read for their labels (`CustomActions`) | `Find`, `Controls`, `Fonts`, `Text`, `steps/Elements`, `Layout` | about 15 calls |
+| `TextLayoutResult`: line count, tops, bottoms, lefts, rights, starts, ends, ellipsis, `getLineForOffset`, `size`, the laid-out text, font sizes of the style and of spans; and the whole `layoutInput` to lay the text out again in the bundled font files | `Text`, `Fonts`, `steps/Layout` | 3 files |
+| Compose's test rule: `onAllNodes(isRoot())` for the roots, `performTouchInput` (`click`, `down`, `moveTo`, `updatePointerTo`, `move`, `up`, `advanceEventTime`), `mainClock` | `Tree` (1), `Find` (1), `Controls` (1), `Gestures` (1), `ScenarioRun.passT`/`frame`, `Idle.composeBusy` | 6 sites |
+| The activity and its views: the roots behind a platform window, key events and the back into a decor view, a touch for the screen reader, the window's frame, the focused view, the keep-screen-on flag, the locale, the orientation, the insets | `Tree`, `Controls` (lines 272 to 545), `Boxes`, `steps/Layout`, `Map`, `Elements`, `Device`; `EmuScreen` | about 25 sites |
+| The app's graph: the camera, the overlay opacity, the router's page, the regions' state, reduced motion, the overrides (written), `works.start` and `rebuildGraph` (timing) | `Gestures`, `MapRead`, `steps/Map`, `Storage`, `Terrain`, `ui/Timing`, `app/Frames` | 9 sites |
+| The app's private files through `StoredFormats(context, …)`: tiles, saved answers, the places' database, the preferences | `steps/Storage` (11 sites), `steps/Base`, `FaultyStorage` | about 15 sites |
+| A frame shot on the main thread right after a frame, judged there (step 239) | `app/Frames.judge`, `MapRead.judgeFrame`, `EmuScreen.frameShot` | 1 path |
+| Activity lifecycle callbacks registered on the application (launches, new processes; the horizons' overrides before each activity) | `app/Frames`, `world/Horizons` | 2 |
+
+Two findings shape the design:
+
+- `UiSource` alone does not free the runner from the app's process. `ScenarioRun`, `Idle`,
+  `StepContext` and `Device` also hold a `ComposeTestRule`, a `HarnessApplication`, an activity and
+  "run this block on the app's main thread". Stage 2 has to cut all of them, or stage 3 cannot
+  compile a runner for the driver.
+- Today's `Node` is half live: its `config` is the one read when the node was fetched, its bounds
+  and children are read when asked. No code documents which it relies on.
+
+## 2. Changes to the overall design
+
+Each is a recommendation with its reason; the stages below assume them.
+
+| # | Change | Why |
+| --- | --- | --- |
+| O1 | **Stage 2 cuts the whole of the app's side, not only the reads of the user interface.** One interface `AppSide` with four parts: `ui` (D4's `UiSource`), `time` (T, frames, the app's part of idle), `probe` (the named reads of the graph and of the activity), `store` (the private files). `Device` loses `process.app`, `process.activity`, `main.run` and `radio.connectivity(app, …)`; `StepContext.compose` goes. | Without it the driver's runner needs a second `ScenarioRun`; with it the driver gets the same `ScenarioRun`, `Idle`, `Advance` and steps, which is what "one copy of every check" means. |
+| O2 | **D5: one queue of S, in the driver.** The app's timers are entries of the driver's `SimulatedClock`; their action is a call to the agent. D5's two queues merged by "the agent's first due time" go. | STEPS.md 5.4 orders everything due at one instant by the order of scheduling. Two queues lose that order between an app's timer and a server's answer at the same instant, and every idle read would need the agent's queue. With one queue `Advance`, `Idle`, `Servers` and `Servers.Yield` stay as they are. |
+| O3 | **S travels with every call that lets the app run**; there is no separate push that could be late. | The agent's copy of S can never be older than the event that it handles. |
+| O4 | **Checks that must run between two frames run in the agent**, over its own `LocalUiSource`, and send their verdict (step 239). No frame shot crosses the process for them. | A shot per frame is about 10 MB; the judgement is 40 lines of shared code that already reads only `ui/`. |
+| O5 | **A loopback mode on the JVM**: `RemoteAppSide` and the remote seam talk to the agent's code in the same process, every message through a real `Parcel`. The whole JVM suite runs in it. Stage 3 is split: 3a (loopback green on the JVM), 3b (the driver on the emulator). | The generation's machine has no emulator. Without loopback every error of the codec, of staleness, of batching and of error mapping costs a CI round of 30 minutes. |
+| O6 | **The private files are served by a provider of the agent build in a process of its own** (`android:process=":store"`) while the app's main process is not running, and by the main process while it runs. D3's "the agent serves the app's private files" covers only a running app. | A `GIVEN` writes tiles before the first launch; a `THEN` reads them after step 58. Starting the main process for that would be a start of the app that the scenario did not ask for. |
+| O7 | **The attach returns the start state** (S, connectivity, storage conditions, horizons, the self-test's stage), and **the provider answers "no scenario" at once** when no run is in progress. | Whoever starts the process, the app never runs a moment on defaults. A `ContentProvider.call` starts the driver's process when it is not running; without this answer the agent would wait 30 s on an empty driver. |
+| O8 | **`Rpc` carries failures as data** with a kind (app, step, harness) and the remote stack, not `Parcel.writeException`; calls have a watchdog. | `writeException` keeps only a few exception types and no stack; STEPS.md 4.7 needs "the app ended" told apart from a failed step and from a broken harness. |
+| O9 | **The roots come from `android.view.inspector.WindowInspector.getGlobalWindowViews()`** (public, API 29, the app's `minSdk`), not from `WindowManagerGlobal.mViews` with `hidden_api_policy 1`. | The agent build should run under the platform's default policy: a global setting that the driver must set before the platform starts the app by itself is one more way to differ from a real device. |
+| O10 | **D9: the stub's activity is swapped by an `AppComponentFactory`** of the agent build, the equivalent of `newActivity`. | It keeps the manifest's `MainActivity`, its task and its launcher intent, so the lifecycle's self-tests act on the real component. |
+| O11 | **Stage 3 keeps WorkManager's test mode in the agent** (on the harness's executor, counted by `Busy`); the real job scheduler comes with D6 in stage 4, still on an executor that `Busy` counts. | Stage 3 proves the transport on a capability without lifecycle; mixing in the job scheduler would hide which part failed. |
+
+D1, D2, D6, D7, D8 and D10 stand as written.
+
+## 3. Stage 2: `AppSide` and `LocalAppSide`
+
+### S2-D1. The interfaces
+
+They live in `android/harness/src/main/kotlin/sunshine/harness/side/`. The harness module keeps
+its dependency on `compose-ui` (the keys and value types are used as types); it loses its use of
+`compose-ui-test` outside `side/local/`.
+
+```kotlin
+/** Everything that the harness reads or does inside the app's process. */
+interface AppSide {
+    val ui: UiSource
+    val time: AppTime
+    val probe: AppProbe
+    val store: AppStore
+}
+
+interface UiSource {
+    /** Counts up whenever the app may have changed: an action, input, a frame, an advance, an event of S. */
+    val generation: Long
+    /** The app's windows that Compose draws, in the order of their creation (today's window index). */
+    fun windows(): List<UiWindow>
+    /** True when the activity is on the screen behind a window of the platform (Tree.behindPlatform). */
+    fun behindPlatform(): Boolean
+    /** The node's text layout, reduced; null when it has none. Fetched for all text nodes of a generation at once. */
+    fun textLayout(node: UiNode): UiTextLayout?
+    /** The node's text laid out again in [fonts] and drawn black on nothing: alpha per pixel (Fonts.render). */
+    fun renderText(node: UiNode, fonts: List<FontRef>): Coverage
+    /** Calls the node's semantics action on the main thread; false when the action refuses. */
+    fun perform(node: UiNode, action: UiAction): Boolean
+    /** Touch events into [window], in order; before each, T passes by its `afterMs`. Positions on the screen in px. */
+    fun touch(window: Int, steps: List<TouchStep>)
+    /** A key press and release into the top window (Controls.deliver). */
+    fun key(key: UiKey)
+    /** The back, as the platform routes it (Controls lines 300 to 450, moved unchanged). */
+    fun back(): BackResult
+    /** A touch as the screen reader's double tap sends it (Controls line 487). */
+    fun readerTap(window: Int, at: Offset)
+    /** Takes the focus from the focused view (steps/Layout line 723). */
+    fun clearViewFocus()
+    /** A copy of the app's window right after the frame just drawn, placed on the screen (EmuScreen.frameShot). */
+    fun frameShot(): Bitmap
+}
+
+class UiWindow(val index: Int, val root: UiNode, val originPx: Offset, val sizePx: IntSize,
+               val framePx: Rect, val insetsPx: Device.InsetsPx, val isActivity: Boolean)
+
+interface UiNode {
+    val window: Int
+    val semanticsId: Int
+    val parent: UiNode?
+    val children: List<UiNode>
+    fun <T> get(key: SemanticsPropertyKey<T>): T?      // for an action key: its label, the lambda is null
+    fun has(key: SemanticsPropertyKey<*>): Boolean
+    /** Every entry as name and text, for Tree.describe. */
+    val entries: List<Pair<String, String>>
+    val sizePx: IntSize
+    val positionOnScreen: Offset
+    val positionInWindow: Offset
+    val positionInRoot: Offset
+    val boundsInWindow: Rect
+    val touchBoundsInRoot: Rect
+    val placed: Boolean                 // layoutInfo and every parent isPlaced
+    val transparent: Boolean            // Compose's isTransparent
+    val minTouchTargetPx: Size          // layoutInfo.viewConfiguration.minimumTouchTargetSize
+    val mergesDescendants: Boolean
+    val clearsSemantics: Boolean
+    /** Where the node's inner layout begins, relative to the node (Fonts.textOrigin). */
+    val innerOffset: Offset
+}
+
+sealed interface UiAction {
+    data object Click : UiAction
+    data object LongClick : UiAction
+    data object RequestFocus : UiAction
+    data class ScrollBy(val dx: Float, val dy: Float) : UiAction
+    data class ScrollToIndex(val index: Int) : UiAction
+    data class SetProgress(val value: Float) : UiAction
+    data class SetText(val text: String) : UiAction
+    data class Custom(val label: String) : UiAction
+}
+
+/** One touch event; before it, T passes by [afterMs] (0 for events at one instant). */
+data class TouchStep(val afterMs: Long, val event: TouchEvent)
+sealed interface TouchEvent {
+    data class Down(val pointer: Int, val at: Offset) : TouchEvent
+    data class Move(val to: Map<Int, Offset>) : TouchEvent        // updatePointerTo for each, then one move
+    data class Up(val pointer: Int) : TouchEvent
+    data class Click(val at: Offset) : TouchEvent                 // Compose's click: down, its default pause, up
+    data class Hold(val ms: Long) : TouchEvent                    // advanceEventTime
+}
+
+class UiTextLayout(val text: String, val sizePx: IntSize, val lines: List<Line>, val fontSizesPx: List<Float>) {
+    class Line(val start: Int, val end: Int, val visibleEnd: Int,
+               val top: Float, val bottom: Float, val left: Float, val right: Float, val ellipsized: Boolean)
+    fun lineForOffset(offset: Int): Int
+}
+
+interface AppTime {
+    val tMs: Long
+    /** T passes by [ms]: Compose's clock and the platform's own (ScenarioRun.passT). */
+    fun passT(ms: Long)
+    /**
+     * Runs what the app can do without S moving (the main thread's due messages, Compose's frames
+     * on T) for at most [budgetMs] of real time, then reads the app's part of idle.
+     */
+    fun settle(budgetMs: Long): AppReading
+    /** Reads without running anything (Idle.read, for the message of a step over its limit). */
+    fun read(): AppReading
+    /** Waits until the app's work in progress changes from [changes], at most [ms]. */
+    fun awaitChange(changes: Long, ms: Long)
+    /** One frame to the motions of the harness's ambient (the location button's pulse). */
+    fun tickAmbient(frameTimeNanos: Long)
+}
+
+/** The app's part of Idle.Reading: everything but `timerDue`, which the driver reads from its own queue. */
+data class AppReading(val busy: Int, val labels: List<String>, val waiting: List<String>, val changes: Long,
+                      val compose: Boolean, val looperIdle: Boolean, val platform: String?,
+                      val generation: Long, val reportsSent: Long)
+
+interface AppProbe {
+    val state: ProcessState                       // running, inFront, activity present, finishing, started
+    fun camera(): Camera?                         // graph.camera.camera.value
+    fun overlayOpacityPercent(): Int
+    fun page(): Page?                             // without building the graph
+    fun regions(): RegionsReading                 // what steps/Storage line 526 reads of graph.regionsState
+    fun reducedMotion(): Boolean
+    fun keepsScreenOn(): Boolean
+    fun locale(): Locale
+    fun landscape(): Boolean
+    fun touchExploration(): Boolean
+    fun placeholders(): Map<String, String>       // RequestChecks.placeholders
+    fun applyHorizons(horizons: HorizonsData)     // into graph.overrides of a running app
+    fun work(request: WorkRequest): WorkResult    // the timing steps' starter; LocalAppSide only until change 7
+    /** Launches, creations and new processes since [from], as app/Frames records them. */
+    fun starts(from: Int): List<Frames.Start>
+}
+
+interface AppStore {
+    /** One operation of StoredFormats by name, with its arguments as data; the result as data. */
+    fun <R> run(op: StoreOp<R>): R
+    fun files(): List<StoredFile>                 // Device.Files.appFiles
+}
+```
+
+`StoreOp` is a sealed family with one class per function of `StoredFormats` that the steps call
+(`SaveAnswers`, `WriteTile`, `TileBytes`, `PlaceCount`, `AnswerTexts`, `CommitPreferences`, …). Each
+holds only data and has `fun apply(context: Context): R`, which is today's call. `LocalAppSide`
+applies it to the application; the remote side sends it (section 4, R9).
+
+Alternatives considered:
+- **Only `UiSource`, as D4 says.** `ScenarioRun` and `Idle` would still name the test rule and the
+  application; the driver would need copies of both. Rejected (O1).
+- **A generic "evaluate this in the app" call for the graph** (a name and a lambda registry). It
+  hides which state of the app the harness depends on. A closed list of fourteen named reads is
+  reviewable, and a boundary check can hold it closed.
+- **Nodes without Compose's key types** (strings and `Any`). It would rewrite about 170 call sites
+  and lose the types. The keys stay; only the values are copied.
+
+### S2-D2. The node model: a node is a reading
+
+A `UiNode` is valid for one **generation**: from the idle point at which it was read until the
+next action, input, frame, event of S or advance. This is the contract for both implementations:
+
+- `LocalUiSource` wraps Compose's `SemanticsNode` (`LocalNode`), reads as today and so changes no
+  behaviour. Its `generation` counts the same events. With the system property
+  `sunshine.ui.strict=true` a `LocalNode` read after its generation ended throws
+  `StaleNode(node, readAt, now)`. The JVM suite runs once in strict mode in the last step of stage
+  2, and every holder of a node across an action is changed to find its node again (`Find.tap`
+  already does, with `refind`).
+- `RemoteUiSource` (stage 3) always throws `StaleNode`.
+
+Alternative: stale nodes that look themselves up again by window and id. It would copy today's
+half-live behaviour, which nobody specified, and a node that is gone would read as its old self.
+A loud failure in a mode that the JVM can run is cheaper than a silent difference between the
+two runners.
+
+`Node` in `ui/Tree.kt` stays the element type of the harness. Its field `sn: SemanticsNode`
+becomes `ui: UiNode`; it gains `parent` and `semanticsId`, so that the walks in `steps/` read
+`node.parent` instead of `node.sn.parent`. `A11y.merged` returns the unmerged nodes that merge
+into one (`List<UiNode>`), computed from `mergesDescendants` and `clearsSemantics` as today.
+
+### S2-D3. How values are copied (used from stage 3, written in stage 2)
+
+`side/codec/SemanticsCodec.kt` holds one entry per key that the harness reads: the key, a writer
+to a `Parcel` and a reader. Keys are matched by their names.
+
+| Keys | Copied as | Rebuilt as |
+| --- | --- | --- |
+| `TestTag`, `StateDescription`, the app's `Style`, `Fill`, `State`, `Age`, `Symbol`, `Icon`, `SymbolSet` | string | the same |
+| `ContentDescription`, `HourLabels` | list of strings | the same |
+| `NeedleTime`; `Azimuth`, `Length`; `Selected`, `Focused` | long; double; boolean | the same |
+| `Steps` | pairs of long and string | `List<TapeStep>` |
+| `Text`, `EditableText` | the text only | `AnnotatedString` without spans (no reader uses spans from semantics; `Fonts` reads them from the layout, S2-D4) |
+| `Role`, `LiveRegion`, `ToggleableState` | the name | the constant |
+| `ProgressBarRangeInfo`, `CollectionInfo` | their numbers | the same class |
+| both `ScrollAxisRange`s | value, maximum, reverse | a `ScrollAxisRange` whose lambdas return the copied numbers |
+| `Heading`, `Disabled`, `IsDialog`, `SelectableGroup`, `HideFromAccessibility`, `InvisibleToUser`, `LinkTestMarker` | presence | `Unit` |
+| every action | presence and label | `AccessibilityAction(label, null)`; `CustomActions` as labels |
+| any other key | its name and `toString()` | only in `entries`; `get` of it throws `NoCodec(key)` |
+
+A JVM test encodes and decodes every node of every stage of the self-test and compares all
+entries; a second test fails when `ui/` or `steps/` names a key without a codec (it reads the
+sources, as `check-boundaries.mjs` does).
+
+### S2-D4. Text
+
+`Text`, `steps/Layout` and `Fonts.smallestSizePt` read `UiTextLayout` (S2-D1); `getLineForOffset`
+is computed from the lines' starts. The second layout in the bundled font files needs Compose's
+whole `TextLayoutInput` (style, spans, constraints, density), which does not copy well. So it
+stays where the layout is: `UiSource.renderText(node, fonts)` runs `Fonts.render` on the app's
+side and returns the `Coverage` (width, height, one float per pixel). `FontRef` names a bundled
+file as `Fonts.bundled()` lists it today. The comparison (`match`, `overlap`) stays in `Fonts`.
+
+### S2-D5. Input
+
+`LocalUiSource.touch` replays the steps on Compose's `performTouchInput` of the window's root,
+with `run.passT(afterMs)` between them: the calls that `Find.tapAt`, `Controls.touch` and
+`Gestures.inject` make today, in the same order. `Gestures` builds a whole stroke as a list and
+sends it once; locally that is the same sequence of calls, remotely it is one Binder call instead
+of two per move. `key`, `back`, `readerTap` and `clearViewFocus` are today's code of `Controls`
+and `steps/Layout`, moved to `side/local/LocalInput.kt` without change. `Device.fingerDown()` is
+called by the caller before `touch`, as today.
+
+### S2-D6. Time, idle and the device
+
+- `Idle.waitFor` keeps its loop. `main.drain()` and "a frame while Compose is busy" become
+  `time.settle(0)` in the local implementation, which does exactly those two things once;
+  `Idle.read` joins `time.read()` with `clock.hasDue()`. `ScenarioRun.passT` and `frame` call
+  `time`. `Advance` is untouched.
+- `Device.MainThread` leaves the interface: `drain`, `idle` and `pass` are parts of `AppTime`;
+  `run(block)` exists only on the local device (`LocalDevice : Device` adds `app`, `activity`,
+  `activityClass`, `main`). The JVM's and the emulator's devices implement `LocalDevice`;
+  `LocalAppSide(device: LocalDevice, compose: ComposeTestRule)` is the only code that uses it.
+- `Device.Screen.frameShot` goes to `UiSource.frameShot`; `insets` to `UiWindow`.
+- `app/Frames` no longer registers callbacks itself: `LocalAppSide` does and answers
+  `probe.starts(from)`; `Frames` reads them at each step's start and end. Its judgement of step 239
+  goes through `AppSide`: `ui.onFrame` is not needed locally, since `LocalAppSide` calls
+  `MapRead.judgeFrame` from the hook's listener as today. `MapRead`, `Pixels` and `Find` take a
+  `UiHost` (the `AppSide`, the screen's size and density, `waitIdle`) instead of `ScenarioRun`, so
+  that the agent can run them in stage 3 (O4). `ScenarioRun` implements `UiHost`.
+- `world/Horizons.reach` moves behind `probe.applyHorizons` and `LocalAppSide`.
+
+### S2-D7. The order of the commits
+
+Every commit passes `node android/scripts/run.mjs style` and
+`node android/scripts/run.mjs unit --modules harness,app`, and the JVM's report lists the same
+scenarios with the same results as before the stage (`verify-jvm-report.mjs` plus a diff of the
+two reports' results). CI's in-process emulator jobs run on the pushes marked "push".
+
+| # | Commit | Check beyond the two above |
+| --- | --- | --- |
+| 1 | `side/` interfaces, `LocalUiSource`, `LocalNode`; `Tree` builds `Node` over `UiNode`; `Node.sn` stays as a deprecated accessor of `LocalNode` | no caller changed; compiles |
+| 2 | Readers of bounds and entries: `Tree`, `Find` (reads), `Boxes`, `Symbols`, `Notes`, `Pixels`, `MapRead`, `Contrast` | `grep -c '\.sn\b'` falls in these files to 0 |
+| 3 | `A11y` (merged nodes) and the walks in `steps/Base`, `Controls`, `Elements`, `Layout` | the same count, 0 in these files |
+| 4 | `Text`, `Fonts`, `steps/Layout`: `UiTextLayout`, `renderText` | no import of `TextLayoutResult` outside `side/local/` |
+| 5 | Actions: `Find.scrollIntoView`, `Controls`, `steps/Elements` line 752, `steps/Layout` line 731 through `perform` | no `.action` of a semantics action outside `side/local/`; **push** |
+| 6 | Input: `Find.tapAt`, `Controls.touch`, `Gestures` (strokes as lists), keys, back, reader tap | no import of `androidx.compose.ui.test` in `ui/` or `steps/`; **push** |
+| 7 | Time: `AppTime`, `Idle`, `ScenarioRun.passT`/`frame`; `Device.MainThread` split | `Idle` and `ScenarioRun` import no Compose |
+| 8 | `AppProbe`, `AppStore` with `StoreOp`; `Frames`, `Horizons`, `Timing`, `steps/Storage`, `Terrain`, `Map` | no `.graph`, `process.app`, `process.activity` in `ui/`, `steps/`, `app/Frames`, `world/` |
+| 9 | `LocalDevice`; `ScenarioRun(scenario, device, side, …)`; `StepContext.compose` removed; `UiHost` | `ScenarioRun` compiles against `Device` and `AppSide` only; **push** |
+| 10 | `check-boundaries.mjs` gains the rule: outside `side/local/` and `stub/`, the harness imports no `androidx.compose.ui.test`, no `SemanticsNode`, no `ComposeTestRule`, no `sunshine.app.AppGraph`, no `HarnessApplication`; `Node.sn` removed; the codec and its two tests; one JVM run with `sunshine.ui.strict=true` and its fixes | the boundary check's own tests; strict run green; **push** |
+
+Stage 2 adds no entry to `known-limits.json` and changes no expected value. A scenario that
+changes its result in a commit stops the commit: the move is wrong, not the scenario.
+
+## 4. Stage 3: the remote side
+
+### R1. The parts
+
+```
+driver process                                   app process (agent build)
+ScenarioRun, Idle, Advance, steps, World, S      AgentApplication ── start state ──┐
+RemoteAppSide ── IAgent (Rpc) ───────────────►   AgentCore ─ LocalAppSide over views, TestClock
+WorldServer  ◄── IWorld (Rpc) ───────────────    RemotePlatform: RemoteClock, RemoteHttp, RemoteHook,
+DriverDevice (UiAutomation, UI Automator)                        FaultyStorage, SimulatedConnectivity
+                                                 process ":store": StoreProvider (R9)
+```
+
+`AgentCore`, `RemoteAppSide`, `WorldServer` and `RemotePlatform` live in
+`harness/remote/`, so that the JVM can run them in loopback (O5). `:agent` holds only
+`AgentApplication`, `TestClock`, the component factory and the providers; `:driver` the runner's
+entry, `WorldProvider` and `DriverDevice`.
+
+### R2. `Rpc`, second version
+
+- One call stays (`call(method, Bundle): Bundle`); typed wrappers on both sides name the methods.
+- The reply is `{ok: Bundle}` or `{error: {kind, class, message, stack}}`. `kind` is `APP` (thrown
+  inside the agent's `appCode { }`; the driver throws `AppEnded`), `STEP` (a `StepFailed` of shared
+  code, such as "the window 1 is gone"; thrown again as `StepFailed`) or `HARNESS` (anything else;
+  "the harness failed", with the remote stack).
+- Payloads over 256 KB (a snapshot, an answer's body, a coverage, a bitmap) travel as a
+  `SharedMemory` region in the bundle; smaller ones inline. Binder's buffer of 1 MB is never neared.
+- The driver links to the agent's death (`linkToDeath`). A `DeadObjectException` or the death
+  notice is "the app's process ended": expected inside a window that a step opened
+  (`expectEnd`, used by steps 58, 59, 61, 254, 26, 29, 209 in stage 4), else `AppEnded` (4.7).
+- A watchdog thread guards every call of the step thread with the step's deadline (5.5). On expiry
+  it asks a second Binder of the agent, served on a Binder thread, for the stacks of every thread
+  and `Busy`'s labels, fails the step with them and kills the app's process, which frees the
+  blocked call.
+
+### R3. The threads and the ordering guarantees
+
+D is the driver's step thread; M the app's main thread.
+
+1. **Only D lets the app run and only D moves S.** Every call of D that runs code of the app
+   (`fire`, `httpEvent`, `settle`, `touch`, `perform`, `key`, `connectivity`, …) carries the
+   current S; the agent sets its copy before it runs anything (O3). S changes only between two
+   such calls, so the app never sees S move under its feet.
+2. **Calls of D into the agent are synchronous** and return after M has run the handler. The
+   agent's handler posts to M and waits; M never waits for D.
+3. **Calls of the app into the world are synchronous** (`schedule`, `cancel`, `httpStart`,
+   `httpCancel`, `storageTook`, `stub`) and are served on the driver's Binder threads. A handler
+   there touches only the world's own thread-safe state (`SimulatedClock`, `Servers`, the log) and
+   never calls the agent. So there is no cycle: D waits for M, M waits for a Binder thread of the
+   driver, which waits for nobody. The order of two calls of one app thread is the order in which
+   it made them.
+4. **Reports are one-way** (`report(kind, Bundle)`: the hook's calls, reads of kept tiles, frame
+   verdicts). One-way calls to one Binder object arrive in the order sent. The agent counts what it
+   sent; `AppReading.reportsSent` carries the count, and the driver is idle only when it has
+   received as many (the barrier). A report that was sent survives the sender's death.
+5. **Events of one instant** are fired by D one at a time, in the queue's order (due instant, then
+   the order of scheduling, one sequence for the world's and the app's timers); after each, D
+   waits for idle (`Servers.Yield`, unchanged). This is STEPS.md 5.4 as today's single process
+   gives it.
+
+### R4. S: one queue in the driver
+
+```kotlin
+/** The app's clock in the agent build. */
+class RemoteClock(private val world: WorldClient) : Clock {
+    @Volatile private var s: Long                       // set by the start state and by every call of D
+    private val actions = ConcurrentHashMap<Long, () -> Unit>()
+    override fun nowMs() = s
+    override fun schedule(delayMs: Long, label: String, action: () -> Unit): Cancellable {
+        val id = ids.incrementAndGet(); actions[id] = action
+        world.schedule(id, delayMs, label)              // synchronous: the driver's queue has it on return
+        return Cancellable { if (actions.remove(id) != null) world.cancel(id) }
+    }
+    fun fire(id: Long) { actions.remove(id)?.invoke() } // on M, called by AgentCore for D
+}
+```
+
+In the driver `WorldServer.schedule` calls `world.clock.s.schedule(delayMs, "app: $label") {
+agent.fire(id, s) }`. The driver's `SimulatedClock` is today's class. When the app's process ends,
+the driver cancels the timers of that process (they carry its attach number): a timer of a dead
+process must not fire into the next one. `Advance.to` and `Idle` read `nextDueMs`, `hasDue`,
+`pending` from the local queue as today; the runaway limit of 100 000 instants is unchanged.
+
+Cost: one Binder call per timer scheduled and one per cancellation. Alternative kept in reserve if
+the measurement of step 3b.6 shows it matters: S and the sequence counter in a `SharedMemory`
+region that both processes read and increment atomically, the app's timers in a local queue,
+merged by (due, sequence). It gives the same order without calls, at the price of a second queue.
+
+### R5. Idle across both processes
+
+`Idle.waitFor` in the driver, with `time` remote:
+
+```
+loop:
+  fail if the app ended unexpectedly
+  r = time.settle(budget = 50 ms)          // one call: the agent drains M, runs Compose's frames on T
+                                           // while it has work, reads; returns early when its part
+                                           // is idle twice in a row with nothing changed
+  if clock.hasDue():  fire one event (R3.5); continue
+  if r is idle and reports received == r.reportsSent and no call of the app is being served:
+       if the previous round was idle with the same r.changes and the same count of calls served: return
+       remember r; continue
+  if r.busy > 0: time.awaitChange(r.changes, 5 ms)
+  check the step's deadline (5.5): on expiry NotIdle with r.describe() and the driver's part
+```
+
+Idle is then: the agent's part (`Busy` counts nothing, Compose has no pending work, M has no due
+message, no motion of the platform) and the driver's part (no timer of S due, which includes the
+servers' answers; every report received; no call of the app in service), read twice with nothing
+changed between. "Nothing changed" is the agent's `changes` plus the driver's count of calls
+served, since any work of the app that matters to the world shows as one of the two.
+
+Frames run inside `settle` without a round trip each. That matches today's loop, which also runs
+frames before it looks at due timers.
+
+T: `passT(ms)` is a call that moves the agent's `TestClock` and the platform's own clock;
+`Advance.to` is unchanged and makes, per slice, `passT`, the events at the instant, and the idle
+wait. A later commit of stage 3b (R12) joins `passT` into `settle`.
+
+### R6. The snapshot
+
+`RemoteUiSource` holds one snapshot per generation. `AppReading.generation` comes with every
+`settle`; the agent counts it up on every frame it ran, every layout pass, every call that ran
+code of the app, and every change of its list of windows. A read of the tree with a cached
+snapshot of the current generation costs no call, so consecutive `THEN` steps share one snapshot.
+
+- Content: per window its index, origin, size, frame, insets, whether it is the activity's and
+  resumed; per node the members of `UiNode` (S2-D1) and its entries through the codec (S2-D3).
+  Written as a flat `Parcel` (not JSON): about 200 bytes per node; a map screen with 300 nodes is
+  about 60 KB and 2 to 5 ms to build on the emulator (to be measured, R12).
+- The roots are read from the views (`WindowInspector`, O9), the activity's first, dialogs and
+  popups in the order of their creation, also while the activity is paused behind a window of the
+  platform. `behindPlatform` is "there is a root and the activity is started but not resumed and
+  has no window focus". The driver confirms it with UI Automator where a step acts on the platform's
+  dialog (D6).
+- Text layouts are not in the snapshot. The first `textLayout` of a generation fetches the layouts
+  of all text nodes in one call and caches them.
+- A node of an older generation throws `StaleNode` (S2-D2).
+
+### R7. Actions and input in the agent
+
+- `perform(window, semanticsId, action)`: the agent finds the live node in the window's
+  `semanticsOwner`, calls the action's lambda on M inside `appCode`, and answers its boolean; a
+  node that is gone answers a `STEP` failure "the element is gone".
+- `touch(window, steps)`: the agent's `ViewTouch` builds `MotionEvent`s (pointer properties and
+  coordinates per pointer, source touchscreen, `downTime` and `eventTime` in ms of T) and calls
+  `dispatchTouchEvent` on the root's view on M; between steps it moves `TestClock` by `afterMs`.
+  This is what Compose's own test input does under `performTouchInput`; the gesture detectors'
+  timeouts run on the composition's clock, which is `TestClock`, and the velocity trackers read the
+  events' times. `Click` and `Hold` use the same pauses as Compose's `click` and
+  `advanceEventTime`.
+- `key`, `back`, `readerTap`, `clearViewFocus`: `side/local/LocalInput.kt` of stage 2, run in the
+  agent. Where today's back uses the instrumentation (`sendKeyDownUpSync`), `back()` answers
+  `BackResult.NeedsPlatformKey` and the driver sends the key as the shell.
+- The platform's own windows are not the agent's: the driver reads and taps them with UI Automator.
+
+Alternative: every touch as the shell (`UiAutomation.injectInputEvent`). Its event times are real
+time, so the double-tap window and flings would no longer run on T (STEPS.md 5.1). Rejected for
+the app's windows.
+
+### R8. The seam in the agent
+
+`AgentApplication.createPlatform()` builds `HarnessPlatform` from the start state and the world's
+Binder:
+
+| Part | Agent build | Calls |
+| --- | --- | --- |
+| `clock` | `RemoteClock` (R4); the zone is the device's, which the driver sets as the shell | per timer |
+| `http` | `RemoteHttp`: `start` stores `events` under an id and calls `world.httpStart(id, url, method, headers)`; `Servers.start` runs in the driver with a proxy `HttpEvents` whose calls are `agent.httpEvent(id, event, …, s)`, run on M, synchronous (R3.2); `cancel` is `world.httpCancel(id)` | 1 per request, 1 per event |
+| `hook` | `RemoteHook`: every call is a report (R3.4) with the app's values as data (`Camera`, `DrawnTile`, `TileKey`, `Computation`, `PositionRequest` each get a writer and a reader beside the codec); the driver's `HarnessHook` records them unchanged | one-way |
+| `storage` | `FaultyStorage` over a `StorageView` instead of `World`: the conditions, the armed ends and the removal failures are pushed by the driver when a step changes them and are in the start state; taking one is local, followed by `world.storageTook(what)`; a read of a kept tile is a report. An armed end writes the part, calls `world.storageCut(target)` and kills the process (stage 4) | rare |
+| `connectivity` | `SimulatedConnectivity`; the driver's radio calls `agent.connectivity(online, metered, s)` | per change |
+| `tasks`, `ambient`, `decoder`, `location`, `device` | as today, in the agent; `Busy` and the uncaught-exception handler are the agent's | none |
+| `work` | WorkManager's test mode on `HarnessExecutor` (O11) | none |
+
+`World.network` (what the servers see) stays in the driver and is set by the same step.
+
+The start state (O7) is the bundle that `attach` returns: the world's Binder, S, the attach
+number, connectivity, the storage view, the horizons, the self-test's stage, and whether this
+start was expected. `AgentApplication.onCreate` applies it before `super.onCreate()`.
+`Horizons.reach` becomes: the agent applies the start state's horizons before each `MainActivity`
+is created; a step that sets horizons while the app runs calls `probe.applyHorizons`.
+
+### R9. The graph and the private files
+
+- **The graph**: `AppProbe` (S2-D1). Each member is one call whose answer is data; the agent runs
+  the same code as `LocalAppSide` on M. `page()` and `starts()` come with the reply of `settle`
+  when a scenario uses steps 235 to 242, so that `Frames` needs no extra call per step.
+  `probe.work` (the timing steps, 6.16) throws `NotOnDriver("the timing steps")` remotely until
+  change 7: no scenario of D8 uses them.
+- **The files**: `AppStore.run(op)` sends the `StoreOp` as data. While the app's main process runs,
+  the agent applies it there, on a pool thread, as today's in-process call does. While it does not
+  run, the driver calls `content://com.sunshine.app.store` (`StoreProvider`,
+  `android:process=":store"`, caller checked against the driver's uid and signature); the platform
+  starts that small process, whose `AgentApplication.onCreate` sees its process name and does
+  nothing but serve operations. The main process is not started. The driver ends the `:store`
+  process after each batch (`am kill` cannot target one process; the provider answers a last call
+  `exit` by ending itself), so that no second process of the app lingers when the scenario goes on.
+- Reads that need no code of the app stay in the driver: the package's version and identity for
+  `placeholders()` (the package manager), `Device.Installed`.
+
+Alternative: `run-as` as the shell. The steps write SQLite databases and preferences through
+`Context`; staging them in the driver and copying them in would need a second, different writer.
+
+### R10. Errors (STEPS.md 4.7)
+
+- **An exception of the app's code on any thread**: the agent's uncaught-exception handler sends
+  `world.appThrew(thread, class, message, stack)` synchronously, then lets the process end as an
+  app's does (no loop that keeps M alive, unlike `EmuDevice`: the process is real now). The driver
+  queues it as today's `uncaught`; `throwIfAppEnded` throws `AppEnded` with the remote class,
+  message and stack. An exception inside a call of D arrives as an `APP` failure (R2) and becomes
+  the same `AppEnded`.
+- **The process ends without a word** (a native crash, the platform's kill): the death notice
+  outside an `expectEnd` window is `AppEnded("the app's process <pid> ended unexpectedly")`.
+- **A start that nobody expected**: an `attach` while the driver expects no start is recorded as a
+  fault of the world (`world.fault`), which fails the current step by 4.7's rule.
+- **The step's limit** (5.5): the watchdog of R2; the message names what the agent was doing.
+- **A failure of the harness** in either process is "the harness failed", never a failed check.
+
+### R11. The self-test's stub (D9)
+
+- `StubApp.current` is process state of the app, set by the start state's `stage`. The agent
+  build's `AppComponentFactory` (`AgentComponentFactory : CoreComponentFactory`, declared with
+  `tools:replace="android:appComponentFactory"`) returns `StubActivity` for `MainActivity`'s class
+  name while a stage is set. The task, the intent and the manifest's entry stay `MainActivity`'s.
+- A stage's file is data; both processes read it from the agent build's assets (the driver through
+  `createPackageContext`) or from the start state.
+- The stub's actions that use the app's platform (requests, timers, pool work) run in the app, as
+  today. Its actions on the world (a server's plan, a release) and the eleven places where
+  `StubApp` reads `world.` become `world.stub(action)` calls, carried out by a `StubWorld` in the
+  driver; `Servers.override` is installed there from the stage's data.
+- `stub/Observe.kt` and `StubLifecycle.kt` record what the stub's activity saw; they keep doing so
+  in the app and show it in the stub's elements, which is how the self-test reads them.
+
+### R12. The budget
+
+Assumed costs on the emulator: 0.1 to 0.3 ms for a Binder round trip, about 1 ms for a call that
+hops to M. `ScenarioRun.phasesMs` gains `rpc.calls`, `rpc.ms`, `snapshot.count`, `snapshot.bytes`
+and `settle.count` per scenario, written to the measurement that `emulator-overhead` already
+reads.
+
+| What | Calls of D | Budget |
+| --- | --- | --- |
+| A check (`THEN`) after another check | 1 `settle`, 0 snapshots | 3 ms |
+| A check after an action | 2 `settle`, 1 snapshot (60 KB) | 10 ms |
+| A tap | `touch` (1), idle (2 to 4) | 10 ms plus σ |
+| A stroke of 60 moves | `touch` (1) | 70 ms (60 frames in the agent) |
+| The settle second σ (125 slices of 16 ms, then to the end) | first form: 3 per slice, about 375; joined form: 1 per slice, about 125 | first 0.5 s; joined 0.15 s |
+| A request of the app | 1 `httpStart`, 2 to 3 events, 2 timer calls | 5 ms |
+| A scenario of 15 steps, 6 of them with σ | joined form: about 1 000 calls | at most 1.5 s over the in-process run, and at most 20 % |
+
+"Joined form": `settle(passT, s, budget)` passes T, sets S and settles in one call. It is a commit
+of its own after the first green run (3b.6), with the measurement before and after. A further
+form, in which the agent runs the slices between two due instants by itself and stops when the app
+schedules a timer inside the span, is left to change 7's A/B: it saves calls but adds a second
+place that moves S.
+
+### R13. The steps of stage 3
+
+**3a: on the JVM, in loopback.** Check for each: `unit --modules harness,app` green in the normal
+mode, and the named run.
+
+| # | Step | Check |
+| --- | --- | --- |
+| 3a.1 | `Rpc` v2 (R2) with a loopback transport that writes each call and reply through a `Parcel`; unit tests of the three kinds of failure and of a large payload | `node android/scripts/run.mjs unit --modules harness` |
+| 3a.2 | `AgentCore` serving `ui` over a `UiSource` that it is given; `RemoteUiSource` with the snapshot, the generations and `StaleNode` | the self-test suite on the JVM with `-Dsunshine.side=loopback` |
+| 3a.3 | `AppTime`, `AppProbe`, `AppStore` remote; errors (R10) | the whole JVM suite with `-Dsunshine.side=loopback`: the same results as the normal run |
+| 3a.4 | The remote seam (R8): `RemoteClock`, `RemoteHttp`, `RemoteHook`, `StorageView`, `WorldServer`; the writers and readers of the hook's values | the whole JVM suite with `-Dsunshine.seam=loopback` too: the same results |
+| 3a.5 | The view-based parts on Robolectric as far as it carries them: roots from the views, `ViewTouch` | the gesture and control scenarios in loopback with `-Dsunshine.touch=view`; what Robolectric cannot do is recorded and left to 3b.3 |
+
+In loopback D is the JVM's main thread, so the transport calls the handlers directly; the thread
+rules of R3 are proven only in 3b.
+
+**3b: on the emulator.** Check for each: the driver's CI job on API 37 and 31.
+
+| # | Step | Check |
+| --- | --- | --- |
+| 3b.1 | The attach with the start state; "no scenario" at once (O7); `WindowInspector` (O9) | the spike's test, extended: start state applied before the graph; an app started while no run is in progress ends within 1 s |
+| 3b.2 | `DriverDevice`: the parts of `Emu*` that need no code of the app, moved to a source set that both runners compile; `ScenarioRun` over `RemoteAppSide` in `:driver`; one scenario a `am instrument`, the report part as `ScenarioOnDevice` writes it | three scenarios of `map-screen` without input pass |
+| 3b.3 | `ViewTouch`, keys, back; `TestClock` as `AppTime` with the platform's clock | the gesture scenarios of `map-screen` pass; a double tap and a single tap are told apart within σ |
+| 3b.4 | The seam on the device; the watchdog; the death link | the request scenarios of `map-screen`; a self-test stage whose tap throws fails its step as "the app ended unexpectedly" |
+| 3b.5 | `StoreProvider` and the `:store` process (R9); the stub by the component factory (R11) | a `GIVEN` that stores a tile before the launch; the self-test suite without its lifecycle stages on the driver |
+| 3b.6 | The whole capability `map-screen` on the driver; the counters of R12; then the joined form | green on both API levels; the budget met or the difference reported with its cause |
+
+## 5. Risks
+
+| Risk | Seen in | If it fails |
+| --- | --- | --- |
+| Hand-built `MotionEvent`s on T do not behave as Compose's test input (pointer ids, the click's pause, velocity) | 3a.5, 3b.3 | Copy the event sequence of Compose's `AndroidInputDispatcher` exactly; it is the reference |
+| `WindowInspector.getGlobalWindowViews()` misses a window that `mViews` shows, or orders them otherwise | 3b.1 | Keep the hidden field with the setting for this change and report it |
+| `tools:replace` of the component factory conflicts with AndroidX's | 3b.5 | Subclass `CoreComponentFactory` (planned); else a second launcher activity for the stub, with the lifecycle self-tests on it |
+| A second process `:store` changes what the platform does with the package (the stopped state, grants "only this time", the cached-process limit) | 3b.5, stage 4's probe | Serve the files from the main process only, started with a flag in the start state that builds no graph, and end it after the batch |
+| One-way reports arrive out of order or after the barrier | 3b.4 (a test sends 10 000 numbered reports from four threads) | Make reports synchronous; costs one call per frame of the map |
+| The cost of timer calls (R4) or of snapshots (R6) breaks the budget | 3b.6 | The shared-memory sequence of R4; node-level differences instead of whole snapshots |
+| Code holds nodes across actions in ways the strict run does not reach (emulator-only steps) | stage 2 step 10, then 3b | The driver fails loudly with `StaleNode`; fix the holder |
+| Stage 2 changes timing on the in-process emulator runner although the JVM is green (the main thread's hops in `settle`) | the pushes of stage 2 | `LocalAppTime.settle(0)` must make exactly today's two calls; compare `phasesMs` before and after |
+| Robolectric cannot run the view-based loopback | 3a.5 | Loopback proves the codec, the staleness and the seam; views and touch are proven in 3b only |
+| `SharedMemory` in a `Bundle` across the two packages is refused by SELinux on one API level | 3a.1 cannot see it; 3b.2 | A pipe (`ParcelFileDescriptor.createPipe`) for large payloads |
+| The stub reads the world in more places than the eleven found by `grep` | 3b.5 | Each becomes a `world.stub` call; the self-test's results name the stage |

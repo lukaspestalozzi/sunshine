@@ -25,6 +25,14 @@ the pinned process; it is replaced by this change.
 
 ## Decisions
 
+Stages 2 and 3 are designed in detail in `design-stages-2-3.md`. Its changes O1 to O11 amend
+this design where they differ: stage 2 cuts the whole of the app's side (`AppSide`: the user
+interface, T and idle, named reads of the graph, the private files), not only the reads (D4); S
+keeps one queue, in the driver, whose entries for the app's timers call the agent (D5); checks
+between two frames run in the agent (D4); a loopback mode proves the remote side on the JVM
+(stage 3a) before the emulator (3b); the stub comes by an `AppComponentFactory` (D9); the roots
+come from `WindowInspector` (D3).
+
 ### D1. Three APKs, two processes
 
 | APK | Package | Process | Holds |
@@ -164,8 +172,9 @@ One OpenSpec change, delivered in stages on PR 56; each stage green on CI before
 | Stage | What | Proves |
 | --- | --- | --- |
 | 1 | Spike: `:agent`, the build type, `:driver`, the attach, one scenario (launch, an element shown) | AGP's self-instrumenting module, the attach before the graph, Compose's clock in the app without instrumentation, one snapshot |
-| 2 | `UiSource` with `LocalUiSource`; `harness/ui/` reads only it | no change: JVM and in-process runs green |
-| 3 | `RemoteUiSource`, D5, the seam of D3 | a capability without lifecycle (e.g. `map-screen`) green on the driver |
+| 2 | `AppSide` with `LocalAppSide` (O1); the harness outside `side/local/` reads only it | no change: JVM and in-process runs green |
+| 3a | The remote side (`RemoteAppSide`, the seam of D3, one queue of S) through a loopback on the JVM (O5) | the JVM suite green in loopback |
+| 3b | The same between the driver and the agent on the emulator | a capability without lifecycle (e.g. `map-screen`) green on the driver |
 | 4 | D6 without restarts, D8, D9; the four known limits leave | the lifecycle set green on the driver; ghosts gone |
 | 5 | D7 | steps 60 and 219 green |
 | 6 | D10; the gate removed (decision 4) | CI green, STEPS text approved |
