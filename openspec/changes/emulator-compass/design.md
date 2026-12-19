@@ -36,8 +36,11 @@ Below API 34 the data injection mode is the fall-back; no compass scenario runs 
 The emulator's HAL now and then refuses the switch back to normal (`setOperationMode failed for
 SubHal`), after which the service stays in its injection mode without a package and takes no
 injected events (try 3: `Mode : HAL_BYPASS_REPLAY_DATA_INJECTION :`). The compass asks for the
-normal mode until the service reports it (at most 5 times) at the start and at the end, and takes
-an injection mode only when the service names the app's package.
+normal mode until the service reports it (5 quick requests at the end; at the start, then every
+100 ms for up to 3 s), and takes an injection mode only when the service names the app's package.
+The goldfish HAL refuses while any sensor is active (`MultihalSensors::setOperationMode`), so the
+end, while the app's listeners are still registered, may not get it; the start, after the last
+scenario's process has ended, does (PR 53's CI: five quick requests at a start were not enough).
 
 ### D4. The stub reads the orientation sensor where there is no heading sensor
 

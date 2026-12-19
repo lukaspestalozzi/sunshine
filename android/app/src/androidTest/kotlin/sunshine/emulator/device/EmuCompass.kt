@@ -49,7 +49,7 @@ class EmuCompass(private val device: EmuDevice) {
         } else {
             listOf(DATA_INJECTION to "data_injection")
         }
-        normal("start")
+        normal("start", START_NORMAL_MS)
         for ((m, arg) in tries) {
             try {
                 device.shell.run("dumpsys", "sensorservice", arg, pkg)
@@ -74,12 +74,17 @@ class EmuCompass(private val device: EmuDevice) {
     /**
      * Sets the sensor service back to its normal mode. The emulator's HAL refuses that now and then
      * (`setOperationMode failed for SubHal`; CI try 3 of change `emulator-compass`), which leaves
-     * the service in its injection mode without a package, so it is asked again.
+     * the service in its injection mode without a package, so it is asked again. The goldfish HAL
+     * refuses while any sensor is active, so at the start, while the last scenario's process and
+     * its listeners may still be going, it is asked again for up to [START_NORMAL_MS] (PR 53's CI:
+     * five quick requests all failed, and the scenario ran without injection).
      */
-    private fun normal(why: String) {
+    private fun normal(why: String, limitMs: Long = 0) {
+        val until = System.nanoTime() + limitMs * 1_000_000
         var line = modeLine()
         var n = 0
-        while (line != "Mode : NORMAL" && n < NORMAL_TRIES) {
+        while (line != "Mode : NORMAL" && (n < NORMAL_TRIES || System.nanoTime() - until < 0)) {
+            if (n >= NORMAL_TRIES) Thread.sleep(NORMAL_PAUSE_MS)
             device.shell.run("dumpsys", "sensorservice", "enable")
             n++
             line = modeLine()
@@ -227,6 +232,10 @@ class EmuCompass(private val device: EmuDevice) {
         private const val DELIVERY_MS = 50L
         private const val JOIN_MS = 1_000L
         private const val NORMAL_TRIES = 5
+
+        /** How long the start asks for the normal mode at most, and the pause between two requests after the first [NORMAL_TRIES]. */
+        private const val START_NORMAL_MS = 3_000L
+        private const val NORMAL_PAUSE_MS = 100L
         private const val LOCATION_HARDWARE = "android.permission.LOCATION_HARDWARE"
 
         /** The heading sensor's accuracy in degrees, as the JVM's model reports it. */
