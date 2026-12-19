@@ -25,6 +25,12 @@ interface UiSource {
      */
     fun activityFrame(): Pair<Rect, Rect>?
 
+    /** Where [node]'s inner layout begins, relative to the node, in px; zero when it is not attached (Fonts' text origin). */
+    fun innerOffset(node: UiNode): Offset
+
+    /** [node]'s vertical scroll position in px: the value of its `VerticalScrollAxisRange` (step 134). */
+    fun verticalScroll(node: UiNode): Float
+
     /** The node's text layout as Compose's semantics give it, reduced to what the harness reads; null when it has none. */
     fun textLayout(node: UiNode): UiTextLayout?
 
@@ -161,9 +167,6 @@ interface UiNode {
 
     /** It clears the semantics of its descendants (Compose's isClearingSemantics). */
     val clearsSemantics: Boolean
-
-    /** Where the node's inner layout begins, relative to the node; zero when it is not attached. */
-    val innerOffset: Offset
 }
 
 /** A text layout, reduced (S2-D4): the text laid out, the layout's size, its lines, and its font sizes. */

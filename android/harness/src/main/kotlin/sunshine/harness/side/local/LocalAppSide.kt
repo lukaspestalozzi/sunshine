@@ -1,0 +1,72 @@
+package sunshine.harness.side.local
+
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.work.Configuration
+import sunshine.app.platform.Busy
+import sunshine.app.platform.Platform
+import sunshine.app.platform.RealTasks
+import sunshine.harness.app.FaultyStorage
+import sunshine.harness.app.HarnessApplication
+import sunshine.harness.app.HarnessExecutor
+import sunshine.harness.app.HarnessPlatform
+import sunshine.harness.app.SimulatedHttp
+import sunshine.harness.side.AppProbe
+import sunshine.harness.side.AppSide
+import sunshine.harness.side.AppStore
+import sunshine.harness.side.AppTime
+import sunshine.harness.side.UiSource
+import sunshine.harness.world.World
+
+/**
+ * The [AppSide] of an app that runs in the harness's own process, on a [LocalDevice] under
+ * Compose's test rule (S2-D6).
+ *
+ * The app's platform is built at the process's start from the world: S, the world's servers, the
+ * app's real pools counted by [busy], WorkManager in its test mode on the harness's executor, the
+ * device's connectivity, the faulty storage and the harness's hook.
+ */
+class LocalAppSide(private val device: LocalDevice, compose: ComposeTestRule) : AppSide {
+    /** The app's work in progress: the platform's pools and WorkManager's executor count here. */
+    private val busy = Busy()
+
+    /** The platform, once the process has built it. */
+    private var platform: HarnessPlatform? = null
+    private var executor: HarnessExecutor? = null
+
+    override val time: AppTime = LocalAppTime(device, compose, busy)
+    override val ui: UiSource = LocalUiSource(device, compose, time)
+    override val probe: AppProbe = LocalAppProbe(device) { platform }
+    override val store: AppStore = LocalAppStore(device)
+
+    override fun prepare(world: World, uncaught: (thread: String, e: Throwable) -> Unit) {
+        device.process.app.platformFactory = { build(it, world, uncaught) }
+    }
+
+    override fun close() {
+        platform?.close()
+        executor?.shutdown()
+    }
+
+    private fun build(app: HarnessApplication, world: World, uncaught: (String, Throwable) -> Unit): Platform {
+        val main = Handler(Looper.getMainLooper())
+        val tasks = RealTasks(Runtime.getRuntime().availableProcessors(), main, busy)
+        val work = HarnessExecutor(busy, { thread, e -> uncaught(thread.name, e) })
+        val configuration = Configuration.Builder().setExecutor(work).setTaskExecutor(work).build()
+        val built =
+            HarnessPlatform(
+                app,
+                clock = world.clock.s,
+                tasks = tasks,
+                http = SimulatedHttp(world),
+                connectivity = device.radio.connectivity(app, tasks),
+                storage = FaultyStorage(app, world),
+                workConfiguration = configuration,
+                hook = world.hook
+            )
+        platform = built
+        executor = work
+        return built
+    }
+}

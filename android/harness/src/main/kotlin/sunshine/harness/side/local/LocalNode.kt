@@ -46,7 +46,8 @@ class LocalNode(
     override val mergesDescendants: Boolean get() = sn.config.isMergingSemanticsOfDescendants
     override val clearsSemantics: Boolean get() = sn.config.isClearingSemantics
 
-    override val innerOffset: Offset
+    /** Where the node's inner layout begins, relative to the node; read on the main thread ([LocalUiSource.innerOffset]). */
+    val innerOffset: Offset
         get() {
             val inner = sn.layoutInfo.coordinates
             return if (!inner.isAttached) Offset.Zero else inner.positionInRoot() - sn.positionInRoot

@@ -1,6 +1,5 @@
 package sunshine.harness.run
 
-import androidx.compose.ui.test.junit4.ComposeTestRule
 import sunshine.harness.device.Device
 import sunshine.harness.ui.Tree
 import sunshine.harness.world.World
@@ -19,7 +18,6 @@ class StepContext internal constructor(
 ) {
     val world: World get() = run.world
     val device: Device get() = run.device
-    val compose: ComposeTestRule get() = run.compose
     val tree: Tree get() = run.tree
 
     /**

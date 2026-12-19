@@ -16,7 +16,7 @@
 - [x] 2.6 Input.
 - [x] 2.7 Time and idle.
 - [x] 2.8 `AppProbe`, `AppStore`.
-- [ ] 2.9 `LocalDevice`; `ScenarioRun` over `Device` and `AppSide`.
+- [x] 2.9 `LocalDevice`; `ScenarioRun` over `Device` and `AppSide`.
 - [ ] 2.10 The boundary rule; the strict JVM run.
 
 ## 3. Stage 3: the remote side (design-stages-2-3.md R13)

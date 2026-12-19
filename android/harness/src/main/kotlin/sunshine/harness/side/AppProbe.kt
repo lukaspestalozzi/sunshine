@@ -78,8 +78,15 @@ interface AppProbe {
     /** The process ends: the graph is dropped and none is built until the next start. */
     fun endProcess()
 
-    /** The starter of the app's works (the timing steps; LocalAppSide only until change 7). */
+    /**
+     * The starter of the app's works, or the self-test stub's stand-in for this run's platform
+     * (the timing steps; LocalAppSide only until change 7). It starts and cancels a work on the
+     * app's main thread. Fails the step when the app's platform is not built.
+     */
     fun works(): Timing.Starter
+
+    /** The platform's reduced motion as the app reads it (step 159). */
+    fun reducedMotion(): Boolean
 }
 
 /** The activity as the steps read it. */

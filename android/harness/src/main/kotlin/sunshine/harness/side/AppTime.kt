@@ -23,6 +23,13 @@ interface AppTime {
 
     /** Waits until the app's work in progress changes from [changes], at most [ms]. */
     fun awaitChange(changes: Long, ms: Long)
+
+    /**
+     * Runs [block], which fires timers of S, where the app's timer actions must run: in the app's
+     * own process on its main thread; in the driver on the caller's thread, since each action of
+     * the app there is a call to the agent (R4).
+     */
+    fun <T> firingS(block: () -> T): T
 }
 
 /** The app's part of an idle reading (`Idle.Reading` without the timers of S). */

@@ -13,6 +13,7 @@ import sunshine.harness.app.HarnessApplication
 import sunshine.harness.device.Device
 import sunshine.harness.run.SelfTest as Check
 import sunshine.harness.run.Suites
+import sunshine.harness.side.local.LocalAppSide
 import sunshine.harness.stub.StubActivity
 import sunshine.harness.stub.StubApp
 import sunshine.jvm.device.JvmDevice
@@ -41,7 +42,7 @@ class SelfTest(private val id: String) {
         val scenario = Suites.file(Suites.Kind.SELFTEST).scenarios.first { it.id == id }
         try {
             val outcome =
-                Suites.run(Suites.Kind.SELFTEST, id, device, compose) { run ->
+                Suites.run(Suites.Kind.SELFTEST, id, device, LocalAppSide(device, compose)) { run ->
                     StubApp.current = StubApp(run.world, ApplicationProvider.getApplicationContext(), scenario.tagValue("stage-"))
                 }
             Check.verdict(scenario, outcome)?.let { fail(it) }

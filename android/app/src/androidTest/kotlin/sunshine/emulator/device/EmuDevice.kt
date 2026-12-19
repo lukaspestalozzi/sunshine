@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.AtomicLong
 import sunshine.harness.device.Device
 import sunshine.harness.run.AppEnded
 import sunshine.harness.run.StepFailed
+import sunshine.harness.side.local.LocalDevice
 import sunshine.harness.world.World
 
 /**
@@ -38,7 +39,7 @@ import sunshine.harness.world.World
  * hands the exception to the scenario's run, which fails the step as the app's end (STEPS.md
  * 4.7). The process is ended by the host after the instrumentation, as after every scenario.
  */
-class EmuDevice : Device {
+class EmuDevice : LocalDevice {
     override val kind = Device.Kind.EMULATOR
 
     val instrumentation: Instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -264,7 +265,7 @@ class EmuDevice : Device {
  * T, the toolkit's clock, is Compose's test clock as on the JVM; the platform's own clock is real
  * time, so [pass] does nothing.
  */
-class EmuMainThread : Device.MainThread {
+class EmuMainThread : LocalDevice.MainThread {
     private val looper: Looper = Looper.getMainLooper()
     private val handler = Handler(looper)
 

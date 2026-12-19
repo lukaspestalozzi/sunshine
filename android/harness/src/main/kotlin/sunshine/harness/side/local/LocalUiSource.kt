@@ -11,6 +11,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.isRoot
@@ -42,7 +43,7 @@ import sunshine.harness.ui.Fonts
  * synchronisation (the harness has its own idle, D5.3).
  */
 class LocalUiSource(
-    private val device: Device,
+    private val device: LocalDevice,
     private val compose: ComposeTestRule,
     /** T, which passes between the touches of a stroke. */
     private val time: AppTime
@@ -76,6 +77,13 @@ class LocalUiSource(
     private fun onEmulatorsMainThread(): Boolean = device.kind == Device.Kind.EMULATOR && Looper.myLooper() == Looper.getMainLooper()
 
     override fun behindPlatform(): Boolean = composeRoots().isEmpty() && behind().isNotEmpty()
+
+    override fun innerOffset(node: UiNode): Offset = device.main.run { (node as LocalNode).innerOffset }
+
+    override fun verticalScroll(node: UiNode): Float {
+        val range = node.get(SemanticsProperties.VerticalScrollAxisRange) ?: error("the node has no vertical scroll position")
+        return device.main.run { range.value() }
+    }
 
     override fun activityFrame(): Pair<Rect, Rect>? {
         val activity = device.process.activity ?: return null

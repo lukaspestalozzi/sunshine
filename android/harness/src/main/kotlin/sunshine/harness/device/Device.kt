@@ -4,7 +4,6 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.content.Intent
 import android.graphics.Bitmap
-import androidx.activity.ComponentActivity
 import java.io.File
 import java.time.ZoneId
 import sunshine.app.platform.ConnectivitySource
@@ -35,9 +34,6 @@ import sunshine.harness.world.World
 interface Device {
     /** Which run this is. */
     val kind: Kind
-
-    /** The main thread and its looper. */
-    val main: MainThread
 
     /** The app's process and its activity. */
     val process: AppProcess
@@ -109,48 +105,16 @@ interface Device {
     fun platformMotion(): String? = null
 
     /**
-     * The main thread. On the JVM the test runs on it and must run its looper; on the emulator the
-     * main thread runs by itself and the harness posts to it.
-     */
-    interface MainThread {
-        /** Runs [block] on the main thread and returns its result. */
-        fun <T> run(block: () -> T): T
-
-        /** Runs every message of the main looper that is due now (JVM); waits until it has none (emulator). */
-        fun drain()
-
-        /** True when the main looper holds no message that is due now. */
-        fun idle(): Boolean
-
-        /**
-         * Lets the platform's own clock run [ms] together with T (design D5.3), running the main
-         * looper's messages as they fall due: on the JVM Robolectric's uptime clock, which the
-         * framework's delayed messages and frames run on; on the emulator nothing, real time runs.
-         * The app never reads this clock (it reads S).
-         */
-        fun pass(ms: Long)
-    }
-
-    /**
      * The app's process and its one activity (design D6.2: `AppProcess`). Its members run the app's
      * code (the activity's lifecycle, the graph), so a step calls them inside `run.appCode { … }`:
      * whatever the app throws there ends it (STEPS.md 4.7), never the step's definition.
      */
     interface AppProcess {
-        /** The activity that a launch starts: the app's `MainActivity`, or the self-test's stub. */
-        var activityClass: Class<out ComponentActivity>
-
-        /** The app's application, the harness's `HarnessApplication`. */
-        val app: HarnessApplication
-
         /** True while the app's process runs (its object graph exists). */
         val running: Boolean
 
         /** True while the activity is resumed, in front. */
         val inFront: Boolean
-
-        /** The activity, while it exists (created and not destroyed). */
-        val activity: ComponentActivity?
 
         /** The user starts the app from its icon (step 51): a launch, or a return to a kept task. */
         fun launch()

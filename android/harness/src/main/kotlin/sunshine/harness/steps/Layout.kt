@@ -358,8 +358,7 @@ private object LayoutSteps {
             val (node, _) = Boxes(run).shown(target)
             val scroller = node.withDescendants().firstOrNull { it.has(SemanticsProperties.VerticalScrollAxisRange) }
                 ?: fail("$target does not scroll: neither it nor an element in it has a vertical scroll position")
-            val range = scroller.state(SemanticsProperties.VerticalScrollAxisRange)!!
-            val offset = run.device.main.run { range.value() } / run.tree.density
+            val offset = run.ui.verticalScroll(scroller.ui) / run.tree.density
             if (abs(offset - n) > tol) fail("$target is scrolled by ${Boxes.pt(offset)}, expected ${Boxes.pt(n)} within ±${num(tol)} pt")
         }
 

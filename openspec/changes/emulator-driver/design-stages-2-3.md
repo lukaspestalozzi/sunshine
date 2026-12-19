@@ -454,6 +454,38 @@ changes its result in a commit stops the commit: the move is wrong, not the scen
   159, reduced motion from the platform) and `run/Advance` (S's timers), with
   `Idle`'s.
 
+**Commit 9** differs from S2-D1 to S2-D7 as follows.
+
+- **`LocalDevice` is in `side/local/`**, since it names `HarnessApplication`. It holds `main`
+  (`LocalDevice.MainThread`, moved unchanged from `Device`) and `process: LocalDevice.Process`,
+  which adds `activityClass`, `app` and `activity` to `Device.AppProcess`. `JvmDevice` and
+  `EmuDevice` implement it. `Device.Radio.connectivity(app: HarnessApplication, …)` still names
+  the application: it is the platform's build, which only `LocalAppSide` calls (commit 10's rule
+  has to allow it or move it).
+- **`AppSide` has `prepare(world, uncaught)` and `close()`** besides S2-D1's four parts. The
+  platform's build moved unchanged from `ScenarioRun` into `LocalAppSide` (with `Busy` and the
+  executor); the remote side's `prepare` is the start state of O7. `ScenarioRun` has no
+  `platform` any more.
+- **S's firing is `AppTime.firingS(block)`**: `Idle` and `Advance` fire due timers through it;
+  the local one runs the block on the main thread, the remote one on the caller's thread (R4).
+- **`UiNode.innerOffset` became `UiSource.innerOffset(node)`**, and step 134's scroll position is
+  `UiSource.verticalScroll(node)`: both read Compose on the main thread.
+- **`AppProbe.works()`** now looks up the self-test stub's stand-in and starts and cancels a work
+  on the main thread; it fails the step when no platform is built, as `Timing` did.
+  `AppProbe.reducedMotion()` joins (step 159), as S2-D1 had it.
+- **`Suites.run` takes an `AppSide`**; the JVM's suites and `ScenarioOnDevice` build
+  `LocalAppSide(device, compose)`. `StepContext.compose` is gone.
+- After commit 9, `ScenarioRun` imports only `Device` and `side/` interfaces, and no
+  `device.main`, `process.app` or `process.activity` remains outside `side/local/` and the two
+  devices. Left for stage 3: `AppProbe.watchCreations` is a callback (it becomes events, R9) and
+  `Fonts.Bundled` carries a loader (it becomes names and bytes).
+- **One self-test message names another thread.** "an uncaught exception on a pool thread"
+  reported `harness-work-1` at commit 8 and `harness-work-2` at commit 9 (3 runs each), and
+  `harness-work-1` again with a log in `HarnessExecutor`. WorkManager's serial tasks alternate
+  between the pool's two threads, and the stub's work goes to whichever is idle first: a race of
+  real time, not a change of the app's behaviour. The self-test checks the failing step, and
+  the feature's `# fails with` leaves the thread's number out.
+
 ## 4. Stage 3: the remote side
 
 ### R1. The parts

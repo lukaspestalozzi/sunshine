@@ -183,7 +183,7 @@ class Fonts(private val run: ScenarioRun) {
      */
     private fun textOrigin(node: Node): Offset {
         val box = node.boundsPx.topLeft
-        return run.device.main.run { box + node.ui.innerOffset }
+        return box + run.ui.innerOffset(node.ui)
     }
 
     private fun short(layout: UiTextLayout): String {

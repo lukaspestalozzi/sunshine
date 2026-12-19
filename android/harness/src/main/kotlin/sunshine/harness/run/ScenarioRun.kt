@@ -1,32 +1,17 @@
 package sunshine.harness.run
 
-import android.os.Handler
-import android.os.Looper
-import androidx.compose.ui.test.junit4.ComposeTestRule
-import androidx.work.Configuration
 import java.io.File
 import java.util.concurrent.ConcurrentLinkedQueue
-import sunshine.app.platform.Busy
-import sunshine.app.platform.Platform
-import sunshine.app.platform.RealTasks
-import sunshine.harness.app.FaultyStorage
 import sunshine.harness.app.Frames
-import sunshine.harness.app.HarnessApplication
-import sunshine.harness.app.HarnessExecutor
-import sunshine.harness.app.HarnessPlatform
-import sunshine.harness.app.SimulatedHttp
 import sunshine.harness.device.Device
 import sunshine.harness.device.EmulatorOnly
 import sunshine.harness.device.NotYet
 import sunshine.harness.report.Artifacts
 import sunshine.harness.side.AppProbe
+import sunshine.harness.side.AppSide
 import sunshine.harness.side.AppStore
 import sunshine.harness.side.AppTime
 import sunshine.harness.side.UiSource
-import sunshine.harness.side.local.LocalAppProbe
-import sunshine.harness.side.local.LocalAppStore
-import sunshine.harness.side.local.LocalAppTime
-import sunshine.harness.side.local.LocalUiSource
 import sunshine.harness.ui.Find
 import sunshine.harness.ui.Tree
 import sunshine.harness.world.World
@@ -41,14 +26,14 @@ import sunshine.harness.world.World
  * its number, its text and the check's own sentence. A failed scenario keeps its artifacts
  * (DX-5). Nothing is ever retried (QA-3).
  *
- * The app's platform is built at the launch from the world: S, the world's servers, the app's
- * real pools counted by this run's [busy], WorkManager in its test mode on the harness's executor,
- * the device's connectivity, the faulty storage and the harness's hook.
+ * The run reaches the app only through [device] and [side] (change emulator-driver, S2-D6): the
+ * side builds the app's platform from the world whenever the app's process starts.
  */
 class ScenarioRun(
     val scenario: Scenario,
     val device: Device,
-    val compose: ComposeTestRule,
+    /** The app's process as the harness reads and drives it from inside. */
+    val side: AppSide,
     private val registry: Registry,
     /** The repository's root: the pinned test data, and `android/reports/` for the artifacts. */
     private val root: File?,
@@ -57,20 +42,17 @@ class ScenarioRun(
 ) {
     val world = World(scenario, root)
 
-    /** The app's work in progress: the platform's pools and WorkManager's executor count here. */
-    val busy = Busy()
-
     /** T and the app's part of idle (change emulator-driver, S2-D6). */
-    val time: AppTime = LocalAppTime(device, compose, busy)
+    val time: AppTime get() = side.time
 
     /** The app's user interface as the harness reads it (change emulator-driver, S2-D1). */
-    val ui: UiSource = LocalUiSource(device, compose, time)
+    val ui: UiSource get() = side.ui
 
     /** The app's graph, activity and application as the harness reads them (change emulator-driver, S2-D1). */
-    val probe: AppProbe = LocalAppProbe(device)
+    val probe: AppProbe get() = side.probe
 
     /** The app's private files (change emulator-driver, S2-D1). */
-    val store: AppStore = LocalAppStore(device)
+    val store: AppStore get() = side.store
     val tree = Tree(this)
     val find = Find(this)
     val idle = Idle(this)
@@ -79,11 +61,6 @@ class ScenarioRun(
     /** The map's launches, returns and frames as steps 235 and 238 to 242 read them (package 13, `app/Frames.kt`). */
     val frames = Frames(this)
 
-    /** The platform, once the launch has built it. */
-    var platform: HarnessPlatform? = null
-        private set
-
-    private var executor: HarnessExecutor? = null
     private val uncaught = ConcurrentLinkedQueue<Pair<String, Throwable>>()
     private val limitMs = Limits.stepMs(scenario)
     private var deadlineNanos = Long.MAX_VALUE
@@ -122,7 +99,7 @@ class ScenarioRun(
         var failed: FailedStep? = null
         var artifacts: List<String> = emptyList()
         try {
-            device.process.app.platformFactory = { buildPlatform(it) }
+            side.prepare(world) { thread, e -> uncaught(thread, e) }
             frames.start()
             device.start(world)
             phase("start")
@@ -156,8 +133,7 @@ class ScenarioRun(
                         FailedStep(scenario.steps.size, scenario.steps.lastOrNull()?.text ?: "", "the app could not be ended: $e")
                 }
             }
-            platform?.close()
-            executor?.shutdown()
+            side.close()
             Thread.setDefaultUncaughtExceptionHandler(previousHandler)
             phase("finish")
         }
@@ -249,27 +225,6 @@ class ScenarioRun(
         throw e
     } catch (e: Throwable) {
         throw AppEnded(Thread.currentThread().name, e)
-    }
-
-    private fun buildPlatform(app: HarnessApplication): Platform {
-        val main = Handler(Looper.getMainLooper())
-        val tasks = RealTasks(Runtime.getRuntime().availableProcessors(), main, busy)
-        val work = HarnessExecutor(busy, { thread, e -> uncaught(thread.name, e) })
-        val configuration = Configuration.Builder().setExecutor(work).setTaskExecutor(work).build()
-        val built =
-            HarnessPlatform(
-                app,
-                clock = world.clock.s,
-                tasks = tasks,
-                http = SimulatedHttp(world),
-                connectivity = device.radio.connectivity(app, tasks),
-                storage = FaultyStorage(app, world),
-                workConfiguration = configuration,
-                hook = world.hook
-            )
-        platform = built
-        executor = work
-        return built
     }
 
     private fun keepArtifacts(failed: FailedStep): List<String> {

@@ -28,7 +28,7 @@ import sunshine.harness.side.TextInput
  * (change emulator-driver, S2-D8). `Controls`' notes on typing, keys and back say what it models.
  */
 internal class LocalInput(
-    private val device: Device,
+    private val device: LocalDevice,
     /** The roots of the app's windows, as [LocalUiSource] reads them. */
     private val roots: () -> List<SemanticsNode>
 ) {

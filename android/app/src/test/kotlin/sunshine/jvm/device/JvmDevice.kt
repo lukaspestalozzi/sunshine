@@ -11,6 +11,7 @@ import sunshine.harness.device.Device
 import sunshine.harness.device.EmulatorOnly
 import sunshine.harness.run.AnswerWord
 import sunshine.harness.run.Kept
+import sunshine.harness.side.local.LocalDevice
 import sunshine.harness.world.World
 
 /**
@@ -21,7 +22,7 @@ import sunshine.harness.world.World
  * The test runs on the main thread (Robolectric's paused looper): the harness runs the main
  * looper's messages itself ([JvmMainThread]).
  */
-class JvmDevice : Device {
+class JvmDevice : LocalDevice {
     override val kind = Device.Kind.JVM
     override val main = JvmMainThread { process.settleFinish() }
     override val process = JvmAppProcess(this)
@@ -101,7 +102,7 @@ class JvmDevice : Device {
  * After each drain it runs [afterDrain]: what the platform would go on with, such as the end of an
  * activity that finished itself.
  */
-class JvmMainThread(private val afterDrain: () -> Unit = {}) : Device.MainThread {
+class JvmMainThread(private val afterDrain: () -> Unit = {}) : LocalDevice.MainThread {
     private val looper get() = shadowOf(Looper.getMainLooper())
 
     override fun <T> run(block: () -> T): T {

@@ -18,6 +18,7 @@ import sunshine.harness.run.Scenario
 import sunshine.harness.run.ScenarioRun
 import sunshine.harness.run.SelfTest
 import sunshine.harness.run.Suites
+import sunshine.harness.side.local.LocalAppSide
 import sunshine.harness.stub.StubActivity
 import sunshine.harness.stub.StubApp
 
@@ -59,7 +60,7 @@ class ScenarioOnDevice {
         val device = EmuDevice()
         val reports = OnDevice.reports(OnDevice.appContext)
         Status.send("started", linkedMapOf("id" to id, "slug" to Artifacts.slug(scenario), "reports" to reports?.absolutePath))
-        val run = ScenarioRun(scenario, device, compose, Suites.registry(), root, reports)
+        val run = ScenarioRun(scenario, device, LocalAppSide(device, compose), Suites.registry(), root, reports)
         if (selftest) {
             device.process.activityClass = StubActivity::class.java
             StubApp.current = StubApp(run.world, OnDevice.appContext, scenario.tagValue("stage-"))

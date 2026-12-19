@@ -49,7 +49,6 @@ class Idle(private val run: ScenarioRun) {
 
     /** Waits until the app is idle, at most until [deadlineNanos] (`System.nanoTime`). */
     fun waitFor(deadlineNanos: Long, limitMs: Long) {
-        val main = run.device.main
         val clock = run.world.clock.s
         var previous: Reading? = null
         while (true) {
@@ -62,7 +61,7 @@ class Idle(private val run: ScenarioRun) {
             if (clock.hasDue()) {
                 run.appCode {
                     try {
-                        main.run { clock.fireDue() }
+                        run.time.firingS { clock.fireDue() }
                     } catch (e: Servers.Yield) {
                         // One event of the servers was delivered; the next due one follows, and the
                         // wait for idle covers the work they start (STEPS.md 5.4).

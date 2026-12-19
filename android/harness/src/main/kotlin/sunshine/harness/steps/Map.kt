@@ -432,7 +432,7 @@ private object MapSteps {
             val read = read(run)
             val symbol = read.state(TestIds.LOCATION_BUTTON, SunshineSemantics.Symbol)
             val icon = read.state(TestIds.LOCATION_BUTTON, SunshineSemantics.Icon)
-            val reduced = run.appCode { run.device.main.run { run.platform?.device?.reducedMotion() ?: false } }
+            val reduced = run.appCode { run.probe.reducedMotion() }
             val (wantSymbol, wantIcon) = when (alt(0)) {
                 "idle" -> SunshineValues.LOCATION_SEARCHING to SunshineValues.STEADY
                 "waiting" -> SunshineValues.LOCATION_SEARCHING to if (reduced) SunshineValues.DIMMED else SunshineValues.PULSING

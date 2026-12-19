@@ -12,11 +12,13 @@ import android.view.accessibility.AccessibilityManager
 import java.lang.ref.WeakReference
 import java.util.Locale
 import sunshine.app.AppGraph
+import sunshine.app.platform.Cancellable
 import sunshine.app.state.Page
 import sunshine.app.ui.MainActivity
 import sunshine.core.Camera
+import sunshine.harness.app.HarnessPlatform
 import sunshine.harness.app.SimulatedClock
-import sunshine.harness.device.Device
+import sunshine.harness.run.StepFailed
 import sunshine.harness.side.ActivityState
 import sunshine.harness.side.AppProbe
 import sunshine.harness.ui.Fonts
@@ -25,7 +27,7 @@ import sunshine.harness.world.Horizons
 import sunshine.harness.world.RequestChecks
 
 /** [AppProbe] in the app's own process: the application, its graph and its activity read directly. */
-class LocalAppProbe(private val device: Device) : AppProbe {
+class LocalAppProbe(private val device: LocalDevice, private val platform: () -> HarnessPlatform?) : AppProbe {
     private val app get() = device.process.app
 
     private var lastGraph: WeakReference<AppGraph>? = null
@@ -129,9 +131,16 @@ class LocalAppProbe(private val device: Device) : AppProbe {
     }
 
     override fun works(): Timing.Starter {
+        val built = platform() ?: throw StepFailed("the app's platform is not built, so its works cannot run")
         val application = app
-        return Timing.Starter { w, v, done -> application.graph.works.start(w, v, done) }
+        val starter = Timing.standInFor(built) ?: Timing.Starter { w, v, done -> application.graph.works.start(w, v, done) }
+        return Timing.Starter { w, v, done ->
+            val handle = device.main.run { starter.start(w, v, done) }
+            Cancellable { device.main.run { handle.cancel() } }
+        }
     }
+
+    override fun reducedMotion(): Boolean = device.main.run { platform()?.device?.reducedMotion() ?: false }
 
     internal abstract class Callbacks : Application.ActivityLifecycleCallbacks {
         override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}

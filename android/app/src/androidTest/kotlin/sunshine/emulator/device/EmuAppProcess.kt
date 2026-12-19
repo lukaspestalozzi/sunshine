@@ -15,6 +15,7 @@ import sunshine.harness.app.HarnessApplication
 import sunshine.harness.app.HarnessPlatform
 import sunshine.harness.device.Device
 import sunshine.harness.run.StepFailed
+import sunshine.harness.side.local.LocalDevice
 import sunshine.harness.stub.StubActivity
 import sunshine.harness.stub.StubApp
 import sunshine.harness.stub.hostStubScreen
@@ -58,7 +59,7 @@ import sunshine.harness.stub.hostStubScreen
  * Every call that waits for the platform runs under [EmuDevice.watch], so that an exception of the
  * app on the main thread ends the step at once as the app's end (STEPS.md 4.7).
  */
-class EmuAppProcess(private val device: EmuDevice) : Device.AppProcess {
+class EmuAppProcess(private val device: EmuDevice) : LocalDevice.Process {
     override var activityClass: Class<out ComponentActivity> = MainActivity::class.java
 
     override val app: HarnessApplication get() = ApplicationProvider.getApplicationContext()
