@@ -28,13 +28,7 @@
 // sorted by capability and name, into android/reports/<part>.json in the format of
 // docs/test-report.md, after every scenario. An instrumentation that ends without the entry (the
 // process died, or the real limit of 5 min a scenario passed) is a failure at the step that ran
-// last, named "the process died" with the crash from the log. A scenario whose step needs the
-// platform to end the app's process for real runs in phases (change `emulator-real-ends`): the
-// device sends the status `phase` with its checkpoint, the script does its part (betweenPhases:
-// waits until the process is gone or the platform took a grant once back, or installs the update
-// APK), checks that the platform did not start the app meanwhile, and runs the next
-// instrumentation with `-e sunshine.resume <checkpoint>`, without a reset; the phases make one
-// entry, and after an update the APKs are installed again. Nothing is retried (QA-3). A failed
+// last, named "the process died" with the crash from the log. Nothing is retried (QA-3). A failed
 // scenario's artifacts (the device's, then the log and the instrumentation's output) are pulled to
 // android/reports/artifacts/<scenario>/; every instrumentation's output goes to
 // android/reports/emulator/<part>.log and the real time of each scenario to
@@ -113,8 +107,6 @@ export const DEVICE_TAG = /^@(android-\d+|no-play-services)$/;
 export const CONFIG = path.join(HERE, 'emulator-images.json');
 export const APK = 'android/app/build/outputs/apk/release/app-release.apk';
 export const TEST_APK = 'android/app/build/outputs/apk/androidTest/release/app-release-androidTest.apk';
-/** The update APK (change `emulator-real-ends`, D6): the app with a higher version code, for step 209. */
-export const UPDATE_APK = 'android/app/build/outputs/apk/update/app-update.apk';
 const SELFTEST_ASSETS = 'android/harness/src/main/assets/selftest';
 /** The self-test's part on the emulator; a part of it is `emulator-selftest-<n>`. */
 export const SELFTEST_PART = 'emulator-selftest';
@@ -130,7 +122,7 @@ export class UsageError extends Error {}
 // ---------------------------------------------------------------------------------------------
 // Options and configuration
 
-const VALUE = new Set(['profile', 'shard', 'rule', 'name', 'capability', 'part', 'serial', 'feature', 'case', 'root', 'config', 'apk', 'test-apk', 'update-apk', 'device-root', 'limit-s', 'summary']);
+const VALUE = new Set(['profile', 'shard', 'rule', 'name', 'capability', 'part', 'serial', 'feature', 'case', 'root', 'config', 'apk', 'test-apk', 'device-root', 'limit-s', 'summary']);
 const FLAG = new Set(['timing', 'failed', 'append', 'compiled', 'dry-run', 'selftest', 'selftest-union', 'complete', 'cases', 'plan']);
 
 /** The options of the command line; throws UsageError. */
@@ -544,7 +536,7 @@ export function deathReason(parsed, crash) {
  * entry, or a failure at the step that ran last when there is none ("the process died", or the
  * real limit). A device entry that passed counts as failed when JUnit's test did not pass after it.
  */
-export function outcomeOf(scenario, parsed, { timedOut = false, limitS = 300, elapsedMs = 0, crash = null, firstStep = 1 } = {}) {
+export function outcomeOf(scenario, parsed, { timedOut = false, limitS = 300, elapsedMs = 0, crash = null } = {}) {
   const events = eventsOf(parsed);
   const bad = events.find((e) => e.error);
   const entry = events.find((e) => e.event === 'entry' && !e.error)?.value;
@@ -553,7 +545,7 @@ export function outcomeOf(scenario, parsed, { timedOut = false, limitS = 300, el
     const i = Math.min(Math.max(1, index), scenario.steps.length);
     return { capability: scenario.capability, name: scenario.name, result: 'failed', durationMs: elapsedMs, failedStep: { index: i, text: scenario.steps[i - 1].text, message } };
   };
-  if (bad) return failedAt(steps.at(-1)?.value.index ?? firstStep, `the device sent a status that cannot be read: ${bad.error}`);
+  if (bad) return failedAt(steps.at(-1)?.value.index ?? 1, `the device sent a status that cannot be read: ${bad.error}`);
   if (entry) {
     if (entry.capability !== scenario.capability || entry.name !== scenario.name) {
       return failedAt(1, `the device sent the entry of "${entry.capability}: ${entry.name}" for this scenario`);
@@ -566,7 +558,7 @@ export function outcomeOf(scenario, parsed, { timedOut = false, limitS = 300, el
     }
     return entry;
   }
-  const last = steps.at(-1)?.value.index ?? firstStep;
+  const last = steps.at(-1)?.value.index ?? 1;
   if (timedOut) return failedAt(last, `the scenario did not end within ${limitS} s of real time (D6.3): the instrumentation was stopped`);
   return failedAt(last, `the process died: ${deathReason(parsed, crash)}`);
 }
@@ -925,111 +917,22 @@ async function keepArtifacts(adb, root, { id, slugName, reportsOnDevice, entry, 
   return id;
 }
 
-/** The kinds of a real end that the device names in its status `phase` (change `emulator-real-ends`, D5). */
-export const PHASE_KINDS = new Set(['ended', 'once', 'update']);
-/** How long the host waits after a real end: for the process to be gone, for the platform to take a grant once back. */
-export const PHASE_WAIT = { endedMs: 10_000, onceMs: 90_000, pollMs: 500 };
-
-/** True when `dumpsys package` of the app lists a granted permission with the platform's flag ONE_TIME. */
-export function holdsOnce(dumpsys) {
-  return /granted=true, flags=\[[^\]]*\bONE_TIME\b/.test(dumpsys);
-}
-
-/** The lines of the event log where the platform started a process of the app (not of the test package). */
-export function appStarts(events) {
-  return events.split('\n').filter((l) => /\bam_proc_start\b/.test(l) && /,com\.sunshine\.app,/.test(l));
-}
-
 /**
- * The host's part between two phases (change `emulator-real-ends`, D5); resolves null, or why the
- * scenario fails. `ended`: the app's process is gone, at most PHASE_WAIT.endedMs. `once`: the
- * platform has taken the grant once back, at most PHASE_WAIT.onceMs (real seconds: the platform
- * does it some seconds after the process ended). `update`: the update APK is installed over the app.
- * Then the event log must show no start of the app's process since the phase ended (QA-6: no
- * instrumentation, so no harness, ran in it).
+ * Runs one instrumentation of one scenario; returns { entry, events, parsed, output, ms }. A failed
+ * scenario keeps its artifacts; `keep(entry, events)` decides instead where it is given.
  */
-export async function betweenPhases(adb, phase, { root, o = {}, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), wait = PHASE_WAIT } = {}) {
-  if (!PHASE_KINDS.has(phase.kind)) return `the device ended a phase of an unknown kind "${phase.kind}"`;
-  const until = (ms) => now() + ms;
-  if (phase.kind === 'ended') {
-    const end = until(wait.endedMs);
-    while ((await adb.shell(`pidof ${APP}`)).out.trim()) {
-      if (now() >= end) return `the platform did not end the app's process within ${wait.endedMs / 1000} s of the withdrawal`;
-      await sleep(wait.pollMs);
-    }
-  }
-  await adb.shell('logcat -b events -c');
-  if (phase.kind === 'once') {
-    const end = until(wait.onceMs);
-    while (holdsOnce((await adb.shell(`dumpsys package ${APP}`)).out)) {
-      if (now() >= end) return `the platform did not take the grant once back within ${wait.onceMs / 1000} s after the app's close`;
-      await sleep(wait.pollMs);
-    }
-  }
-  if (phase.kind === 'update') {
-    const file = path.resolve(root ?? '.', o.updateApk ?? UPDATE_APK);
-    if (!adb.dryRun && !existsSync(file)) return `${file} is missing: node android/scripts/run.mjs apks makes it`;
-    const r = await adb.run(['install', '-r', file], { timeoutMs: 300_000 });
-    if (!adb.dryRun && !`${r.out}${r.err}`.includes('Success')) return `adb install of the update APK failed: ${(r.out + r.err).trim()}`;
-  }
-  const started = appStarts((await adb.shell('logcat -d -b events')).out);
-  if (started.length) return `the platform started the app's process outside the harness between two phases (QA-6): ${started[0].trim()}`;
-  return null;
-}
-
-/**
- * Runs one scenario, in one instrumentation or, after real ends, in phases; returns { entry, events,
- * parsed, output, ms }. A failed scenario keeps its artifacts; `keep(entry, events)` decides instead
- * where it is given.
- */
-async function runScenario(ctx, scenario, options) {
-  const { adb, o, root } = ctx;
-  const started = Date.now();
-  const outputs = [];
-  const events = [];
-  const phases = {};
-  let resume = null;
-  let updated = false;
-  let r;
-  for (let n = 1; ; n++) {
-    r = await runPhase(ctx, scenario, { ...options, resume });
-    if (adb.dryRun) return r;
-    outputs.push(r.output);
-    events.push(...r.events);
-    for (const [k, v] of Object.entries(r.phases ?? {})) phases[r.phase ? `phase ${n}: ${k}` : k] = v;
-    if (!r.phase || r.entry) break;
-    const problem = await betweenPhases(adb, r.phase, { root, o });
-    appendFileSync(ctx.logFile, `[emulator-run] phase ${n} ended (${r.phase.kind}) at step ${r.phase.step}${problem ? `: ${problem}` : ''}\n`);
-    updated ||= r.phase.kind === 'update';
-    if (problem) {
-      const i = Math.min(Math.max(1, r.phase.step), scenario.steps.length);
-      r.entry = { capability: scenario.capability, name: scenario.name, result: 'failed', durationMs: Date.now() - started, failedStep: { index: i, text: scenario.steps[i - 1].text, message: problem } };
-      break;
-    }
-    resume = r.phase;
-  }
-  if (updated) await install(adb, root, o, ctx.profile.api);
-  return { ...r, events, output: outputs.join('\n'), ms: Date.now() - started, phases };
-}
-
-/**
- * Runs one instrumentation of one scenario: from its start after the reset, or, with `resume`, the
- * next phase from a real end's checkpoint (no reset); returns { entry, events, parsed, output, ms,
- * phases, phase }, `phase` being the device's status `phase` when the phase ended at a real end.
- */
-async function runPhase(ctx, scenario, { suite, extra = {}, first = false, keep = (entry) => entry.result === 'failed', resume = null }) {
+async function runScenario(ctx, scenario, { suite, extra = {}, first = false, keep = (entry) => entry.result === 'failed' }) {
   const { adb, o, profile, limitS, logFile, root, warn } = ctx;
   const started = Date.now();
-  const failedReset = resume ? null : await reset(adb, profile, scenario, warn);
+  const failedReset = await reset(adb, profile, scenario, warn);
   const resetMs = Date.now() - started;
-  const more = resume ? { ...extra, 'sunshine.resume': resume.checkpoint } : extra;
-  const command = instrumentCommand({ cls: SCENARIO_CLASS, deviceRoot: o.deviceRoot ?? DEVICE_ROOT, suite, scenarioId: scenario.id, extra: more });
+  const command = instrumentCommand({ cls: SCENARIO_CLASS, deviceRoot: o.deviceRoot ?? DEVICE_ROOT, suite, scenarioId: scenario.id, extra });
   if (failedReset) {
     const entry = { capability: scenario.capability, name: scenario.name, result: 'failed', durationMs: 0, failedStep: { index: 1, text: scenario.steps[0].text, message: `the emulator could not reset the app before the scenario: ${failedReset}` } };
     return { entry, events: [], parsed: parseInstrumentation(''), output: '', ms: Date.now() - started };
   }
   let isolation = '';
-  if ((scenario.timing || first) && !adb.dryRun && !resume) {
+  if ((scenario.timing || first) && !adb.dryRun) {
     const q = await quietDevice(adb, { bound: first ? SETTLE : QUIET });
     isolation = `[emulator-run] ${scenario.timing ? 'isolation' : 'first scenario of the part'}: ${q.quiet ? 'quiet' : 'not quiet'} after ${seconds(q.ms)} s (${q.busy === null ? 'no reading of /proc/stat' : `${Math.round(q.busy * 100)} % busy`})\n`;
   }
@@ -1051,10 +954,8 @@ async function runPhase(ctx, scenario, { suite, extra = {}, first = false, keep 
   const logcatStarted = Date.now();
   const before = await adb.run(['logcat', '-d', '-v', 'threadtime'], { timeoutMs: 60_000 });
   const logcatMs = Date.now() - logcatStarted;
-  const phase = events.find((e) => e.event === 'phase' && !e.error)?.value ?? null;
-  const ended = phase && !events.some((e) => e.event === 'entry') && !r.timedOut;
-  const entry = ended ? null : outcomeOf(scenario, parsed, { timedOut: r.timedOut, limitS, elapsedMs: ms, crash: crashOf(before.out), firstStep: resume?.step ?? 1 });
-  if (entry && keep(entry, events)) {
+  const entry = outcomeOf(scenario, parsed, { timedOut: r.timedOut, limitS, elapsedMs: ms, crash: crashOf(before.out) });
+  if (keep(entry, events)) {
     if (!screenshot && !events.some((e) => e.event === 'entry')) screenshot = (await adb.run(['exec-out', 'screencap', '-p'], { timeoutMs: 30_000 })).bytes;
     const startedEvent = events.find((e) => e.event === 'started')?.value;
     await keepArtifacts(adb, root, {
@@ -1071,7 +972,7 @@ async function runPhase(ctx, scenario, { suite, extra = {}, first = false, keep 
   // whole command and the log's read, and the phases that the instrumentation measured itself.
   const phases = { reset: resetMs, instrument: instrumentMs, logcat: logcatMs, ...(events.find((e) => e.event === 'phases')?.value ?? {}) };
   appendFileSync(logFile, `[emulator-run] phases (ms): ${JSON.stringify(phases)}\n`);
-  return { entry, events, parsed, output, ms, phases, phase: ended ? phase : null };
+  return { entry, events, parsed, output, ms, phases };
 }
 
 /** The phases whose names begin with `prefix`: [name, total ms, results that carry it], the largest total first. */

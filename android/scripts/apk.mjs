@@ -8,10 +8,7 @@
 //   with tools/spec/list.mjs), a permission that the app defines for itself apart;
 // - the APK holds the app's classes and no class of the harness (sunshine.harness).
 //
-// The emulator run's update APK (change `emulator-real-ends`) is the same app with the version code
-// 101: `run.mjs apks` checks it with --version-code 101, every other check unchanged.
-//
-// Usage: node android/scripts/apk.mjs [--apk <file>] [--version-code <n>]
+// Usage: node android/scripts/apk.mjs [--apk <file>]
 // Exit codes: 0 every check passed; 1 a check failed; 2 the checks could not run.
 
 import { execFileSync } from 'node:child_process';
@@ -116,9 +113,9 @@ export function zipEntries(buffer, match) {
 }
 
 /** The findings of the checks: [] when every check passed. */
-export function check({ badging, permissions, expected, dex, versionCode = EXPECTED.versionCode }) {
+export function check({ badging, permissions, expected, dex }) {
   const findings = [];
-  for (const [key, want] of Object.entries({ ...EXPECTED, versionCode })) {
+  for (const [key, want] of Object.entries(EXPECTED)) {
     if (badging[key] !== want) findings.push(`${key} is ${badging[key] === null ? 'missing' : `'${badging[key]}'`}, expected '${want}' (ANDROID-1)`);
   }
   const own = new Set(permissions.defined.filter((p) => p.startsWith(`${EXPECTED.packageName}.`)));
@@ -145,12 +142,10 @@ export function dexOf(apk) {
 
 function main(argv) {
   let apk = DEFAULT_APK;
-  let versionCode = EXPECTED.versionCode;
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--apk' && argv[i + 1]) apk = path.resolve(argv[++i]);
-    else if (argv[i] === '--version-code' && /^\d+$/.test(argv[i + 1] ?? '')) versionCode = argv[++i];
     else {
-      console.error(`usage error: unknown option ${argv[i]}\nusage: node android/scripts/apk.mjs [--apk <file>] [--version-code <n>]`);
+      console.error(`usage error: unknown option ${argv[i]}\nusage: node android/scripts/apk.mjs [--apk <file>]`);
       return 2;
     }
   }
@@ -169,7 +164,7 @@ function main(argv) {
   const listing = JSON.parse(execFileSync(process.execPath, [path.join(ROOT, 'tools/spec/list.mjs'), '--platform', 'android', '--rule', 'ANDROID-2'], { encoding: 'utf8', maxBuffer: 1 << 26 }));
   const badging = parseBadging(badgingText);
   const permissions = parsePermissions(permissionsText);
-  const findings = check({ badging, permissions, expected: expectedPermissions(listing), dex: dexOf(apk), versionCode });
+  const findings = check({ badging, permissions, expected: expectedPermissions(listing), dex: dexOf(apk) });
   console.log(`${path.relative(ROOT, apk)} (${aapt2})`);
   console.log(`  package ${badging.packageName}, label ${badging.label}, version ${badging.versionName} (${badging.versionCode}), minSdkVersion ${badging.minSdkVersion}, targetSdkVersion ${badging.targetSdkVersion}`);
   console.log(`  permissions: ${permissions.requested.join(', ')}`);

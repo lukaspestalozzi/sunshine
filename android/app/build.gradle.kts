@@ -20,9 +20,7 @@ android {
         applicationId = "com.sunshine.app"
         minSdk = 29
         targetSdk = 37
-        // The emulator run's update APK (change `emulator-real-ends`, D2): the same app with the
-        // version code 101, built by `run.mjs apks` with -Psunshine.versionCode=101.
-        versionCode = (findProperty("sunshine.versionCode") as String?)?.toInt() ?: 100
+        versionCode = 100
         versionName = "0.1.0"
         // The emulator run's runner returns HarnessApplication (design D6.3; package 33).
         testInstrumentationRunner = "sunshine.emulator.HarnessRunner"

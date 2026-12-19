@@ -124,16 +124,6 @@ describe('the checks', () => {
     assert.match(findings.join('\n'), /minSdkVersion is '26', expected '29'/);
   });
 
-  it("check the update APK's version code 101 and nothing else differently", () => {
-    const permissions = parsePermissions(permissionsDump(ANDROID_2));
-    const update = { ...badging, versionCode: '101' };
-    assert.deepEqual(check({ badging: update, permissions, expected: ANDROID_2, dex: DEX, versionCode: '101' }), []);
-    assert.deepEqual(check({ badging: update, permissions, expected: ANDROID_2, dex: DEX }), ["versionCode is '101', expected '100' (ANDROID-1)"]);
-    assert.deepEqual(check({ badging, permissions, expected: ANDROID_2, dex: DEX, versionCode: '101' }), ["versionCode is '100', expected '101' (ANDROID-1)"]);
-    const wrong = { ...update, versionName: '0.2.0' };
-    assert.deepEqual(check({ badging: wrong, permissions, expected: ANDROID_2, dex: DEX, versionCode: '101' }), ["versionName is '0.2.0', expected '0.1.0' (ANDROID-1)"]);
-  });
-
   it("fail on the harness's classes in the APK and on a missing app", () => {
     const permissions = parsePermissions(permissionsDump(ANDROID_2));
     assert.match(check({ badging, permissions, expected: ANDROID_2, dex: { files: 2, app: true, harness: true } }).join(), /classes of the harness/);
