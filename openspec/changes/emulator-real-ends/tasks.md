@@ -4,15 +4,15 @@
 
 ## 2. Phases
 
-- [ ] 2.1 The checkpoint: what D3 lists, written and read as JSON with the parcelled bundle; a part that cannot be carried fails by name.
-- [ ] 2.2 `ScenarioOnDevice` and `ScenarioRun`: the status `phase`, the resume from `sunshine.resume`, the rest of an interrupted step.
-- [ ] 2.3 `emulator-run.mjs`: the host's part (D5), the check for a start outside the harness, the phases joined into one entry; its tests.
+- [x] 2.1 The checkpoint: what D3 lists, written and read as JSON with the parcelled bundle; a part that cannot be carried fails by name.
+- [x] 2.2 `ScenarioOnDevice` and `ScenarioRun`: the status `phase`, the resume from `sunshine.resume`, the rest of an interrupted step.
+- [x] 2.3 `emulator-run.mjs`: the host's part (D5), the check for a start outside the harness, the phases joined into one entry; its tests.
 
 ## 3. Real ends
 
-- [ ] 3.1 Step 26: a held location permission withdrawn after the launch ends the process (D4).
-- [ ] 3.2 Step 54 with a grant once held ends the phase; the host waits for the platform.
-- [ ] 3.3 Step 209: the update APK (D6) and the phase.
+- [x] 3.1 Step 26: a held location permission withdrawn after the launch ends the process (D4).
+- [x] 3.2 Step 54 with a grant once held ends the phase; the host waits for the platform.
+- [x] 3.3 Step 209: the update APK (D6) and the phase.
 
 ## 4. Known limits and STEPS.md
 
