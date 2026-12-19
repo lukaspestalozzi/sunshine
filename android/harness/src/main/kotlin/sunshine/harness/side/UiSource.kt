@@ -28,6 +28,19 @@ interface UiSource {
      * layout input, so it runs where the node is.
      */
     fun renderText(node: UiNode, fonts: List<FontRef>): Coverage
+
+    /**
+     * Calls the node's semantics [action] on the main thread (a semantics action measures and lays
+     * out): its own answer, false when it refuses; null when the node has no such action.
+     */
+    fun perform(node: UiNode, action: UiAction): Boolean?
+
+    /**
+     * Performs the accessibility action [wanted] on [node] as the platform's screen reader does,
+     * through the window's accessibility node provider: on the node as the screen reader sees it
+     * (itself, or the element it is merged into), else on the first element inside it that offers it.
+     */
+    fun accessibilityAction(node: UiNode, wanted: A11yAction): A11yResult
 }
 
 /** One window of the app that Compose draws, as read at one idle point. */
@@ -35,7 +48,9 @@ class UiWindow(
     /** Its index in [UiSource.windows]. */
     val index: Int,
     /** The root of its unmerged semantics tree. */
-    val root: UiNode
+    val root: UiNode,
+    /** It is the activity's own window, not a dialog's. */
+    val isActivity: Boolean
 )
 
 /**
@@ -121,4 +136,35 @@ data class FontRef(val name: String)
 /** Coverages 0 to 1, row by row. */
 class Coverage(val width: Int, val height: Int, val values: FloatArray) {
     fun at(x: Int, y: Int): Float = if (x in 0 until width && y in 0 until height) values[y * width + x] else 0f
+}
+
+/** A semantics action that the harness calls (S2-D1); the members join with their callers (S2-D8). */
+sealed interface UiAction {
+    data object RequestFocus : UiAction
+
+    data class ScrollBy(val dx: Float, val dy: Float) : UiAction
+
+    data class ScrollToIndex(val index: Int) : UiAction
+}
+
+/** An accessibility action as the screen reader asks for it. */
+sealed interface A11yAction {
+    /** The action of this label (a custom action). */
+    data class Labelled(val label: String) : A11yAction
+
+    /** The platform's action of this id (AccessibilityNodeInfo.ACTION_DISMISS and its kin). */
+    data class Standard(val id: Int) : A11yAction
+}
+
+/** What became of an [A11yAction]. */
+sealed interface A11yResult {
+    data object Done : A11yResult
+
+    /** The node and those inside it offer no such action; they offer [offered], by label or name. */
+    data class NotOffered(val offered: List<String>) : A11yResult
+
+    data object Refused : A11yResult
+
+    /** The window offers no accessibility nodes. */
+    data object NoProvider : A11yResult
 }

@@ -18,6 +18,7 @@ import sunshine.harness.run.Side
 import sunshine.harness.run.StepContext
 import sunshine.harness.run.Target
 import sunshine.harness.run.Tolerance
+import sunshine.harness.side.UiAction
 import sunshine.harness.side.UiTextLayout
 import sunshine.harness.ui.A11y
 import sunshine.harness.ui.Boxes
@@ -726,10 +727,7 @@ private object LayoutSteps {
         run.waitIdle()
         val stillFocused = run.tree.nodes().any { it.semanticsId == focused.semanticsId && it.state(SemanticsProperties.Focused) == true }
         val without = pixels.shot().pixels(box)
-        val request = run.tree.nodes().firstOrNull {
-            it.semanticsId == focused.semanticsId
-        }?.sn?.config?.getOrNull(SemanticsActions.RequestFocus)?.action
-        run.device.main.run { request?.invoke() }
+        run.tree.nodes().firstOrNull { it.semanticsId == focused.semanticsId }?.let { run.ui.perform(it.ui, UiAction.RequestFocus) }
         run.waitIdle()
         if (stillFocused) c.fail("$target's focus could not be cleared to compare its pixels without it")
         val changed = before.indices.count { before[it] != without[it] }

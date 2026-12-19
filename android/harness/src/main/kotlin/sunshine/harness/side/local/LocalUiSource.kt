@@ -3,6 +3,7 @@ package sunshine.harness.side.local
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -11,8 +12,11 @@ import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.lifecycle.Lifecycle
 import sunshine.harness.device.Device
+import sunshine.harness.side.A11yAction
+import sunshine.harness.side.A11yResult
 import sunshine.harness.side.Coverage
 import sunshine.harness.side.FontRef
+import sunshine.harness.side.UiAction
 import sunshine.harness.side.UiNode
 import sunshine.harness.side.UiSource
 import sunshine.harness.side.UiTextLayout
@@ -25,7 +29,17 @@ import sunshine.harness.ui.Fonts
  * synchronisation (the harness has its own idle, D5.3).
  */
 class LocalUiSource(private val device: Device, private val compose: ComposeTestRule) : UiSource {
-    override fun windows(): List<UiWindow> = roots().mapIndexed { index, root -> UiWindow(index, LocalNode(root, index)) }
+    override fun windows(): List<UiWindow> {
+        val roots = roots()
+        val activityDecor = if (roots.isEmpty()) null else device.process.activity?.window?.peekDecorView()
+        return roots.mapIndexed { index, root ->
+            UiWindow(index, LocalNode(root, index), isActivity = viewOf(root).rootView === activityDecor)
+        }
+    }
+
+    /** The Compose view that holds [node]'s window. */
+    private fun viewOf(node: SemanticsNode): View =
+        (node.root as? ViewRootForTest)?.view ?: throw IllegalStateException("the semantics node ${node.id} has no view")
 
     /**
      * The roots of the app's windows, in the order in which they were created (the activity's
@@ -53,6 +67,39 @@ class LocalUiSource(private val device: Device, private val compose: ComposeTest
         }
         return device.main.run { LocalText.render(device.process.app, layout, files) }
     }
+
+    override fun perform(node: UiNode, action: UiAction): Boolean? = when (action) {
+        is UiAction.RequestFocus -> node.get(SemanticsActions.RequestFocus)?.action?.let { device.main.run { it() } }
+        is UiAction.ScrollBy -> node.get(SemanticsActions.ScrollBy)?.action?.let { device.main.run { it(action.dx, action.dy) } }
+        is UiAction.ScrollToIndex -> node.get(SemanticsActions.ScrollToIndex)?.action?.let { device.main.run { it(action.index) } }
+    }
+
+    override fun accessibilityAction(node: UiNode, wanted: A11yAction): A11yResult {
+        val sn = (node as LocalNode).sn
+        val view = viewOf(sn)
+        val matches: (AccessibilityNodeInfo.AccessibilityAction) -> Boolean = when (wanted) {
+            is A11yAction.Labelled -> { it -> it.label?.toString() == wanted.label }
+            is A11yAction.Standard -> { it -> it.id == wanted.id }
+        }
+        val offered = ArrayList<String>()
+        return device.main.run {
+            val provider = view.accessibilityNodeProvider ?: return@run A11yResult.NoProvider
+            // The node as the screen reader sees it: itself, or the element it is merged into; then the elements inside it.
+            val candidates = generateSequence(sn) { it.parent }.toList() + sn.children.flatMap { descendants(it) }
+            for (candidate in candidates) {
+                val info = provider.createAccessibilityNodeInfo(candidate.id) ?: continue
+                val action = info.actionList.firstOrNull(matches)
+                if (action == null) {
+                    if (candidate === sn || offered.isEmpty()) offered += info.actionList.map { it.label?.toString() ?: actionName(it.id) }
+                    continue
+                }
+                return@run if (provider.performAction(candidate.id, action.id, null)) A11yResult.Done else A11yResult.Refused
+            }
+            A11yResult.NotOffered(offered)
+        }
+    }
+
+    private fun descendants(sn: SemanticsNode): List<SemanticsNode> = listOf(sn) + sn.children.flatMap { descendants(it) }
 
     /** The node's text layout, as Compose's semantics give it; read on the main thread. */
     private fun layoutOf(node: UiNode): TextLayoutResult? {
@@ -87,6 +134,20 @@ class LocalUiSource(private val device: Device, private val compose: ComposeTest
                 found.map { it.semanticsOwner.unmergedRootSemanticsNode }
             }
         }
+    }
+
+    private fun actionName(id: Int): String = when (id) {
+        AccessibilityNodeInfo.ACTION_CLICK -> "click"
+        AccessibilityNodeInfo.ACTION_LONG_CLICK -> "long click"
+        AccessibilityNodeInfo.ACTION_FOCUS -> "focus"
+        AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS -> "accessibility focus"
+        AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS -> "clear accessibility focus"
+        AccessibilityNodeInfo.ACTION_SCROLL_FORWARD -> "scroll forward"
+        AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD -> "scroll backward"
+        AccessibilityNodeInfo.ACTION_DISMISS -> "dismiss"
+        AccessibilityNodeInfo.ACTION_EXPAND -> "expand"
+        AccessibilityNodeInfo.ACTION_COLLAPSE -> "collapse"
+        else -> "action $id"
     }
 
     private fun collect(view: View, into: MutableList<ViewRootForTest>) {

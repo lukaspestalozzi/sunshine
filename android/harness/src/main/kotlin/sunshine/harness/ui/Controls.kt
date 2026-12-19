@@ -51,6 +51,10 @@ import sunshine.harness.run.Dir
 import sunshine.harness.run.ScenarioRun
 import sunshine.harness.run.StepFailed
 import sunshine.harness.run.Target
+import sunshine.harness.side.A11yAction
+import sunshine.harness.side.A11yResult
+import sunshine.harness.side.UiAction
+import sunshine.harness.side.UiWindow
 import sunshine.harness.side.local.LocalNode
 
 /**
@@ -158,8 +162,7 @@ class Controls(private val run: ScenarioRun) {
         if (node.state(SemanticsProperties.Focused) == true) return node
         val focusable = (listOf(node) + node.withDescendants()).firstOrNull { it.has(SemanticsActions.RequestFocus) }
         if (focusable != null) {
-            val action = focusable.state(SemanticsActions.RequestFocus)?.action
-            onMain { action?.invoke() }
+            run.appCode { run.ui.perform(focusable.ui, UiAction.RequestFocus) }
         } else {
             find.tap(node)
         }
@@ -455,11 +458,11 @@ class Controls(private val run: ScenarioRun) {
 
     /** A tap outside the open dialog (step 82): on the screen, outside the dialog's content. */
     fun tapOutsideDialog() {
-        val roots = tree.roots()
-        val window = dialogWindow(roots) ?: throw StepFailed("no dialog is open, so there is nothing to tap outside of")
-        val root = roots[window]
+        val windows = tree.windows()
+        val window = dialogWindow(windows) ?: throw StepFailed("no dialog is open, so there is nothing to tap outside of")
+        val root = windows[window].root
         val content =
-            Rect(root.positionOnScreen, root.size.let { androidx.compose.ui.geometry.Size(it.width.toFloat(), it.height.toFloat()) })
+            Rect(root.positionOnScreen, root.sizePx.let { androidx.compose.ui.geometry.Size(it.width.toFloat(), it.height.toFloat()) })
         val screen = run.device.screen
         val insets = screen.insets
         val safe = Rect(
@@ -498,15 +501,8 @@ class Controls(private val run: ScenarioRun) {
         run.waitIdle()
     }
 
-    /** The top window that is not the activity's own (a dialog), by its index in [Tree.roots], or null. */
-    fun dialogWindow(roots: List<SemanticsNode> = tree.roots()): Int? {
-        val activityDecor = run.device.process.activity?.window?.peekDecorView()
-        for (i in roots.indices.reversed()) {
-            val view = (roots[i].root as? ViewRootForTest)?.view ?: continue
-            if (view.rootView !== activityDecor) return i
-        }
-        return null
-    }
+    /** The top window that is not the activity's own (a dialog), by its index in [Tree.windows], or null. */
+    fun dialogWindow(windows: List<UiWindow> = tree.windows()): Int? = windows.lastOrNull { !it.isActivity }?.index
 
     // --- Drags (steps 80, 83) -----------------------------------------------------------------
 
@@ -529,7 +525,7 @@ class Controls(private val run: ScenarioRun) {
      */
     fun dismiss(node: Node) {
         if (screenReaderOn()) {
-            performAccessibility(node, "dismiss") { it.id == AccessibilityNodeInfo.ACTION_DISMISS }
+            performAccessibility(node, "dismiss", A11yAction.Standard(AccessibilityNodeInfo.ACTION_DISMISS))
             return
         }
         val part = find.tappable(node) ?: throw StepFailed("$node cannot be swiped away: no part of it is on the screen")
@@ -557,38 +553,24 @@ class Controls(private val run: ScenarioRun) {
     // --- The screen reader's actions (step 87) ------------------------------------------------
 
     /** Performs the accessibility action named [name] on [node] (step 87), as the platform's screen reader does. */
-    fun accessibilityAction(node: Node, name: String) = performAccessibility(node, "`$name`") { it.label?.toString() == name }
+    fun accessibilityAction(node: Node, name: String) = performAccessibility(node, "`$name`", A11yAction.Labelled(name))
 
-    private fun performAccessibility(node: Node, what: String, matches: (AccessibilityNodeInfo.AccessibilityAction) -> Boolean) {
-        val view = viewOf(node.window)
-        val offered = ArrayList<String>()
-        val done = onMain {
-            val provider = view.accessibilityNodeProvider ?: throw StepFailed("the window of $node offers no accessibility nodes")
-            // The node as the screen reader sees it: itself, or the element it is merged into; then the elements inside it.
-            val candidates = generateSequence(node.sn) { it.parent }.toList() + node.sn.children.flatMap { descendants(it) }
-            for (sn in candidates) {
-                val info = provider.createAccessibilityNodeInfo(sn.id) ?: continue
-                val action = info.actionList.firstOrNull(matches)
-                if (action == null) {
-                    if (sn === node.sn || offered.isEmpty()) offered += info.actionList.map { it.label?.toString() ?: actionName(it.id) }
-                    continue
-                }
-                if (!provider.performAction(sn.id, action.id, null)) throw StepFailed("the accessibility action $what on $node was refused")
-                return@onMain true
-            }
-            false
-        }
-        if (!done) {
-            throw StepFailed(
-                "$node offers no accessibility action $what; it offers ${offered.distinct().joinToString(", ") {
+    private fun performAccessibility(node: Node, what: String, wanted: A11yAction) {
+        when (val result = run.appCode { run.ui.accessibilityAction(node.ui, wanted) }) {
+            A11yResult.Done -> Unit
+
+            A11yResult.NoProvider -> throw StepFailed("the window of $node offers no accessibility nodes")
+
+            A11yResult.Refused -> throw StepFailed("the accessibility action $what on $node was refused")
+
+            is A11yResult.NotOffered -> throw StepFailed(
+                "$node offers no accessibility action $what; it offers ${result.offered.distinct().joinToString(", ") {
                     "`$it`"
                 }}"
             )
         }
         run.waitIdle()
     }
-
-    private fun descendants(sn: SemanticsNode): List<SemanticsNode> = listOf(sn) + sn.children.flatMap { descendants(it) }
 
     // --- Switches (step 88) -------------------------------------------------------------------
 
@@ -687,7 +669,7 @@ class Controls(private val run: ScenarioRun) {
 
     private fun valueText(slider: Node): String {
         val id =
-            slider.id ?: generateSequence(slider.sn) { it.parent }.firstNotNullOfOrNull { it.config.getOrNull(SemanticsProperties.TestTag) }
+            slider.id ?: generateSequence(slider) { it.parent }.firstNotNullOfOrNull { it.id }
         val shown = id?.let { tree.byId("$it-value").firstOrNull() }
         if (shown != null) return shown.visibleText()
         val fresh = refind(slider) ?: slider
@@ -734,7 +716,7 @@ class Controls(private val run: ScenarioRun) {
             }
         }
         val wanted = dayFormat.format(date)
-        val day = tree.nodes().firstOrNull { it.window == window && dayText(it) == wanted && placed(it.sn) }
+        val day = tree.nodes().firstOrNull { it.window == window && dayText(it) == wanted && it.ui.placed }
             ?: throw StepFailed("the date dialog shows no day `$wanted`")
         find.tap(day)
         run.waitIdle()
@@ -754,7 +736,7 @@ class Controls(private val run: ScenarioRun) {
      * the month after it, which the calendar's list prepares ahead without placing them, are not.
      */
     private fun shownMonth(window: Int, dayFormat: DateTimeFormatter): YearMonth {
-        val days = tree.nodes().filter { it.window == window && placed(it.sn) && find.tappable(it) != null }.mapNotNull { node ->
+        val days = tree.nodes().filter { it.window == window && it.ui.placed && find.tappable(it) != null }.mapNotNull { node ->
             dayText(node)?.let { text ->
                 try {
                     LocalDate.parse(text, dayFormat)
@@ -778,10 +760,10 @@ class Controls(private val run: ScenarioRun) {
     /** The previous and next month buttons ([monthButtonsIn]). */
     private fun monthButtons(window: Int, toggle: Node): Pair<Node, Node> {
         val buttons = tree.nodes().filter {
-            it.window == window && it.state(SemanticsProperties.Role) == Role.Button && it.sn.id != toggle.sn.id
+            it.window == window && it.state(SemanticsProperties.Role) == Role.Button && it.semanticsId != toggle.semanticsId
         }
         val rows = buttons.map {
-            RowButton(it.boundsPx, shown = placed(it.sn) && find.tappable(it) != null, selectable = it.has(SemanticsProperties.Selected))
+            RowButton(it.boundsPx, shown = it.ui.placed && find.tappable(it) != null, selectable = it.has(SemanticsProperties.Selected))
         }
         val (previous, next) = monthButtonsIn(toggle.boundsPx, rows)
             ?: throw StepFailed("the date dialog has no buttons for the previous and the next month")
@@ -801,30 +783,30 @@ class Controls(private val run: ScenarioRun) {
         repeat(YEAR_SCROLLS) {
             val items = tree.nodes().filter {
                 it.window == window && it.state(SemanticsProperties.Role) == Role.Button && it.has(SemanticsProperties.Selected) &&
-                    scrollerAround(it)?.config?.contains(SemanticsProperties.VerticalScrollAxisRange) == true && placed(it.sn)
+                    scrollerAround(it)?.has(SemanticsProperties.VerticalScrollAxisRange) == true && it.ui.placed
             }
             val item = items.firstOrNull { word.containsMatchIn(it.visibleText()) }
             if (item != null && find.tappable(item) != null) return item
             val list = items.firstOrNull()?.let { scrollerAround(it) }
                 ?: throw StepFailed("the date dialog shows no list of years")
             val entries = items.mapNotNull { node ->
-                Regex("\\d{4}").find(node.visibleText())?.value?.toInt()?.let { it to unclippedInWindow(node.sn) }
+                Regex("\\d{4}").find(node.visibleText())?.value?.toInt()?.let { it to unclippedInWindow(node) }
             }.toMap()
-            val by = yearScroll(year, entries, unclippedInWindow(list), list.boundsInWindow)
+            val by = yearScroll(year, entries, unclippedInWindow(list), list.ui.boundsInWindow)
                 ?: throw StepFailed("the date dialog's list of years shows no part of itself")
-            val action = list.config[SemanticsActions.ScrollBy].action ?: throw StepFailed("the date dialog's list of years cannot scroll")
-            onMain { action(0f, by) }
+            run.appCode { run.ui.perform(list.ui, UiAction.ScrollBy(0f, by)) }
+                ?: throw StepFailed("the date dialog's list of years cannot scroll")
             run.waitIdle()
         }
         throw StepFailed("the date dialog's list of years has no year $year")
     }
 
-    private fun unclippedInWindow(sn: SemanticsNode): Rect =
-        sn.positionInWindow.let { Rect(it.x, it.y, it.x + sn.size.width, it.y + sn.size.height) }
+    private fun unclippedInWindow(node: Node): Rect =
+        node.ui.positionInWindow.let { Rect(it.x, it.y, it.x + node.ui.sizePx.width, it.y + node.ui.sizePx.height) }
 
-    private fun scrollerAround(node: Node): SemanticsNode? {
-        var n: SemanticsNode? = node.sn.parent
-        while (n != null && !n.config.contains(SemanticsActions.ScrollBy)) n = n.parent
+    private fun scrollerAround(node: Node): Node? {
+        var n: Node? = node.parent
+        while (n != null && !n.has(SemanticsActions.ScrollBy)) n = n.parent
         return n
     }
 
@@ -918,9 +900,8 @@ class Controls(private val run: ScenarioRun) {
     fun choose(option: String, label: String) {
         val labels = tree.nodes().filter { it.window == 0 && it.ownText().any { t -> t.trim() == label } }
         val entries = labels.mapNotNull { node ->
-            generateSequence(node.sn) { it.parent }.firstOrNull { it.config.contains(SemanticsActions.OnClick) }
-                ?.let { sn -> tree.nodes().firstOrNull { it.sn.id == sn.id && it.window == node.window } }
-        }.distinctBy { it.sn.id }
+            generateSequence(node) { it.parent }.firstOrNull { it.has(SemanticsActions.OnClick) }?.let { refind(it) }
+        }.distinctBy { it.semanticsId }
         val entry = when (entries.size) {
             1 -> entries[0]
             0 -> throw StepFailed("the Settings page has no choice entry `$label`")
@@ -948,8 +929,7 @@ class Controls(private val run: ScenarioRun) {
     fun scroll(node: Node, down: Boolean, pt: Double) {
         val scroller = scrollerOf(node, null)
         val by = (pt * density).toFloat() * (if (down) 1 else -1)
-        val action = scroller.config[SemanticsActions.ScrollBy].action ?: throw StepFailed("$node cannot be scrolled")
-        onMain { action(0f, by) }
+        run.appCode { run.ui.perform(scroller.ui, UiAction.ScrollBy(0f, by)) } ?: throw StepFailed("$node cannot be scrolled")
         run.waitIdle()
     }
 
@@ -958,35 +938,33 @@ class Controls(private val run: ScenarioRun) {
         var down = true
         var turned = false
         repeat(SCROLL_TRIES) {
-            val scroller = refindSn(scrollerOf(refind(node) ?: node, target))
-            val viewport = scroller.boundsInWindow
+            val scroller = scrollerOf(refind(node) ?: node, target).let { refind(it) ?: it }
+            val viewport = scroller.ui.boundsInWindow
             val element = find.oneOrNull(target)
-            val action = scroller.config[SemanticsActions.ScrollBy].action ?: throw StepFailed("$node cannot be scrolled")
+            if (!scroller.has(SemanticsActions.ScrollBy)) throw StepFailed("$node cannot be scrolled")
             if (element != null) {
-                val bounds = element.sn.positionInWindow.let {
-                    Rect(it.x, it.y, it.x + element.sn.size.width, it.y + element.sn.size.height)
-                }
+                val bounds = unclippedInWindow(element)
                 val dy = when {
                     bounds.top < viewport.top -> bounds.top - viewport.top
                     bounds.bottom > viewport.bottom -> minOf(bounds.bottom - viewport.bottom, bounds.top - viewport.top)
                     else -> 0f
                 }
                 if (abs(dy) < 0.5f) return
-                onMain { action(0f, dy) }
+                scrollBy(scroller, dy)
                 run.waitIdle()
                 val again = find.oneOrNull(target)
                 if (again != null) {
-                    val b = again.sn.positionInWindow.let { Rect(it.x, it.y, it.x + again.sn.size.width, it.y + again.sn.size.height) }
-                    val v = refindSn(scroller).boundsInWindow
+                    val b = unclippedInWindow(again)
+                    val v = (refind(scroller) ?: scroller).ui.boundsInWindow
                     if (b.top >= v.top - 0.5f && (b.bottom <= v.bottom + 0.5f || abs(b.top - v.top) < 0.5f)) return
                 }
                 return@repeat
             }
             // Not composed yet (a lazy list): page through the content.
             val before = scrollOffset(scroller)
-            onMain { action(0f, viewport.height * 0.8f * (if (down) 1 else -1)) }
+            scrollBy(scroller, viewport.height * 0.8f * (if (down) 1 else -1))
             run.waitIdle()
-            if (scrollOffset(refindSn(scroller)) == before) {
+            if (scrollOffset(refind(scroller) ?: scroller) == before) {
                 if (turned) throw StepFailed("$target did not come into view in $node, which scrolled to both ends")
                 turned = true
                 down = !down
@@ -995,16 +973,20 @@ class Controls(private val run: ScenarioRun) {
         throw StepFailed("$target did not come into view in $node after $SCROLL_TRIES scrolls")
     }
 
-    private fun scrollOffset(scroller: SemanticsNode): Float? =
-        scroller.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value?.invoke()
+    /** Scrolls [scroller] by [dy] px (its content moves up for a positive one). */
+    private fun scrollBy(scroller: Node, dy: Float) {
+        run.appCode { run.ui.perform(scroller.ui, UiAction.ScrollBy(0f, dy)) } ?: throw StepFailed("$scroller cannot be scrolled")
+    }
+
+    private fun scrollOffset(scroller: Node): Float? = scroller.state(SemanticsProperties.VerticalScrollAxisRange)?.value?.invoke()
 
     /** The scrolling element of [node]: itself, the one inside it (that holding [target]), or the nearest around it. */
-    private fun scrollerOf(node: Node, target: Target?): SemanticsNode {
-        if (node.has(SemanticsActions.ScrollBy)) return node.sn
+    private fun scrollerOf(node: Node, target: Target?): Node {
+        if (node.has(SemanticsActions.ScrollBy)) return node
         val inside = node.withDescendants().filter { it.has(SemanticsActions.ScrollBy) }
         if (inside.isNotEmpty()) {
             val holding = target?.let { t -> find.oneOrNull(t) }?.let { element -> inside.lastOrNull { it.contains(element) } }
-            return (holding ?: inside.first()).sn
+            return holding ?: inside.first()
         }
         return scrollerAround(node)
             ?: throw StepFailed("$node does not scroll: neither it nor an element in it or around it can be scrolled")
@@ -1014,10 +996,7 @@ class Controls(private val run: ScenarioRun) {
 
     private fun inWindow(window: Int): List<Node> = tree.nodes().filter { it.window == window }
 
-    private fun refind(node: Node): Node? = tree.nodes().firstOrNull { it.sn.id == node.sn.id && it.window == node.window }
-
-    private fun refindSn(sn: SemanticsNode): SemanticsNode =
-        tree.nodes().firstOrNull { it.sn.id == sn.id && it.sn.root === sn.root }?.sn ?: sn
+    private fun refind(node: Node): Node? = tree.nodes().firstOrNull { it.semanticsId == node.semanticsId && it.window == node.window }
 
     private fun rootCount(): Int = tree.roots().size
 
@@ -1180,20 +1159,6 @@ class Controls(private val run: ScenarioRun) {
                 c = c.superclass
             }
             return values
-        }
-
-        private fun actionName(id: Int): String = when (id) {
-            AccessibilityNodeInfo.ACTION_CLICK -> "click"
-            AccessibilityNodeInfo.ACTION_LONG_CLICK -> "long click"
-            AccessibilityNodeInfo.ACTION_FOCUS -> "focus"
-            AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS -> "accessibility focus"
-            AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS -> "clear accessibility focus"
-            AccessibilityNodeInfo.ACTION_SCROLL_FORWARD -> "scroll forward"
-            AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD -> "scroll backward"
-            AccessibilityNodeInfo.ACTION_DISMISS -> "dismiss"
-            AccessibilityNodeInfo.ACTION_EXPAND -> "expand"
-            AccessibilityNodeInfo.ACTION_COLLAPSE -> "collapse"
-            else -> "action $id"
         }
 
         private fun Rect.describe(density: Float): String =

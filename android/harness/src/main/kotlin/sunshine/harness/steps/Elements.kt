@@ -24,6 +24,7 @@ import sunshine.harness.run.SettingsPage
 import sunshine.harness.run.StepContext
 import sunshine.harness.run.Target
 import sunshine.harness.run.TextTolerance
+import sunshine.harness.side.UiAction
 import sunshine.harness.ui.A11y
 import sunshine.harness.ui.Address
 import sunshine.harness.ui.Controls
@@ -749,14 +750,12 @@ private object Pickers {
         } ?: c.fail("the date dialog shows no list of months (is its year list or its text field shown?)")
         val info = pager.state(SemanticsProperties.CollectionInfo)!!
         val count = maxOf(info.rowCount, info.columnCount)
-        val scroll = pager.sn.config[SemanticsActions.ScrollToIndex].action ?: c.fail("the date dialog's list of months cannot scroll")
-        // A semantics action measures and lays out: on the main thread only (Compose's snapshot observer is not thread-safe).
         val shown = month(c, f)
-        c.run.appCode { c.run.device.main.run { scroll(0) } }
+        c.run.appCode { c.run.ui.perform(pager.ui, UiAction.ScrollToIndex(0)) } ?: c.fail("the date dialog's list of months cannot scroll")
         c.run.waitIdle()
         val first = month(c, f)
         val back = ChronoUnit.MONTHS.between(first, shown).toInt()
-        c.run.appCode { c.run.device.main.run { scroll(back) } }
+        c.run.appCode { c.run.ui.perform(pager.ui, UiAction.ScrollToIndex(back)) }
         c.run.waitIdle()
         val last = first.plusMonths(count - 1L)
         if (first > YearMonth.from(from) || last < YearMonth.from(to)) {

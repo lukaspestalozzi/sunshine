@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performTouchInput
 import sunshine.harness.run.ScenarioRun
 import sunshine.harness.run.StepFailed
 import sunshine.harness.run.Target
+import sunshine.harness.side.UiAction
 
 /**
  * Finding the elements that a `{target}` names (STEPS.md 3.2, 3.4) and tapping them (step 79).
@@ -118,8 +119,7 @@ class Find(private val run: ScenarioRun) {
             bounds.right > viewport.right -> minOf(bounds.right - viewport.right, bounds.left - viewport.left)
             else -> 0f
         }
-        val action = scroller.state(SemanticsActions.ScrollBy)?.action ?: throw StepFailed("the scrolling element of $node cannot scroll")
-        // A semantics action measures and lays out: on the main thread only.
-        run.appCode { run.device.main.run { action(dx, dy) } }
+        run.appCode { run.ui.perform(scroller.ui, UiAction.ScrollBy(dx, dy)) }
+            ?: throw StepFailed("the scrolling element of $node cannot scroll")
     }
 }
