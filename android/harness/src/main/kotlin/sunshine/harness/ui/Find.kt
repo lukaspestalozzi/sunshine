@@ -66,10 +66,11 @@ class Find(private val run: ScenarioRun) {
         var target = node
         var visible = tappable(target)
         if (visible == null) {
+            val name = node.toString()
             scrollIntoView(target)
             run.waitIdle()
-            target = refind(node) ?: throw StepFailed("$node is no longer on the screen after scrolling it into view")
-            visible = tappable(target) ?: throw StepFailed("$node cannot be tapped: no part of it is on the screen, also after scrolling")
+            target = refind(node) ?: throw StepFailed("$name is no longer on the screen after scrolling it into view")
+            visible = tappable(target) ?: throw StepFailed("$name cannot be tapped: no part of it is on the screen, also after scrolling")
         }
         tapAt(target.window, visible.center)
     }
@@ -115,7 +116,8 @@ class Find(private val run: ScenarioRun) {
             bounds.right > viewport.right -> minOf(bounds.right - viewport.right, bounds.left - viewport.left)
             else -> 0f
         }
+        val name = node.toString()
         run.appCode { run.ui.perform(scroller.ui, UiAction.ScrollBy(dx, dy)) }
-            ?: throw StepFailed("the scrolling element of $node cannot scroll")
+            ?: throw StepFailed("the scrolling element of $name cannot scroll")
     }
 }

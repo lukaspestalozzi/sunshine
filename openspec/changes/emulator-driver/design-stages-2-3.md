@@ -510,16 +510,26 @@ changes its result in a commit stops the commit: the move is wrong, not the scen
   snapshots will. A node's `window` and `semanticsId` stay readable when stale: they are the
   identity by which its holder finds it again. `UiSource` has no `generation` member: no caller
   needs it.
-- **The strict run is not green yet.** `selftest --strict` fails 11 scenarios with `StaleNode`
-  (all `selftest-controls` steps 84 to 87, 89 to 91, 93 and 99, and `selftest-elements` step
-  117); the normal self-test and the normal JVM run are unchanged. The holders found: `focus`,
-  `connect` and `press` read their node after `syncWindowFocus`, which ends the generation even
-  when it changed nothing (end it only when it returns true, and find the node again after it);
-  `performAccessibility` and `slide` name or read their node after the action (take the name
-  before it, find the slider again after each touch); `pickClock` (93), `scrollUntil` (99) and
-  `Pickers.checkRange` (117, on the main thread) hold nodes across their own actions. The JVM
-  scenarios have not run in strict mode yet. Task 2.10 stays open until both strict runs are
-  green.
+- **The strict runs are green**: `selftest --strict` passes its own check (every scenario
+  passes or fails at its step with its sentence, as in the normal run) and `scenarios --strict` 977/977. The first strict run
+  failed 11 self-test scenarios (`selftest-controls` steps 84 to 87, 89 to 91, 93 and 99,
+  `selftest-elements` step 117) on holders that read a node after an action:
+  - `LocalUiSource.syncWindowFocus` ended the generation also when no window's focus changed;
+    it now ends it only when one did (nothing reached the app otherwise). `focus` finds its node
+    again after a sync that ran, `connect` reads the field's window before the sync, and
+    `replaceText` reads the known length before it.
+  - Messages named their node after the action (`focus`, `connect`, `typeInto`,
+    `replaceText`, `performAccessibility`, `scroll`, `scrollBy`, `scrollUntil`, `Find.tap`'s
+    and `scrollIntoView`'s failures): each takes the node's name before the action, which is
+    also the name the step was given.
+  - Step 86 named the focused element to its step after the key: `press` now hands it over
+    before the key (`press(key, target) { focused -> … }`).
+  - `slide` reads the slider again after each touch through a `SliderRef` (name, window,
+    semantics id, the id of its value text); a slider that is gone fails the step.
+  - `scrollUntil` finds its node and scroller again at each try and after each scroll; one that
+    is gone fails the step instead of reading the old one. Step 117 finds the list of months
+    again before its second scroll.
+  A device's own events (rotation, a process end) still end no generation (above).
 - **The codec moved to stage 3a** (task 3.1 already names it). It copies values into the
   `Parcel` of `Rpc` v2 (3a.1), and its round trip over every node of the self-test is the
   loopback run of 3a.2; written alone in stage 2 it would have had neither its transport nor its

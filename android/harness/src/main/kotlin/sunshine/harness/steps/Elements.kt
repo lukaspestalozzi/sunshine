@@ -754,7 +754,10 @@ private object Pickers {
         c.run.waitIdle()
         val first = month(c, f)
         val back = ChronoUnit.MONTHS.between(first, shown).toInt()
-        c.run.appCode { c.run.ui.perform(pager.ui, UiAction.ScrollToIndex(back)) }
+        // The list as it is after the first scroll: the one read before it is of the state before.
+        val again = c.run.tree.nodes().firstOrNull { it.window == pager.window && it.semanticsId == pager.semanticsId }
+            ?: c.fail("the date dialog's list of months is gone after it scrolled")
+        c.run.appCode { c.run.ui.perform(again.ui, UiAction.ScrollToIndex(back)) }
         c.run.waitIdle()
         val last = first.plusMonths(count - 1L)
         if (first > YearMonth.from(from) || last < YearMonth.from(to)) {

@@ -49,8 +49,9 @@ private object ControlsSteps {
         r.step(86) {
             val target = if (has(1)) target(1) else null
             if (target != null) settle = onMap(target)
-            val focused = controls().press(param<String>(0), target)
-            if (target == null && focused != null) settle = onMap(focused)
+            controls().press(param<String>(0), target) { focused ->
+                if (target == null && focused != null) settle = onMap(focused)
+            }
         }
 
         // 87 `the user performs the accessibility action {text} on {target}` (σ on #map).

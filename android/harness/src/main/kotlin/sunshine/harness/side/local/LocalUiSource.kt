@@ -227,7 +227,16 @@ class LocalUiSource(
         }
     }
 
-    override fun syncWindowFocus() = acting { input.syncWindowFocus() }
+    /** Ends the generation only when a window's focus changed: otherwise the app saw nothing (S2-D2). */
+    override fun syncWindowFocus(): Boolean {
+        var changed = true
+        try {
+            changed = input.syncWindowFocus()
+            return changed
+        } finally {
+            if (changed) generations.end()
+        }
+    }
 
     override fun keyboardShown() = input.keyboardShown()
 

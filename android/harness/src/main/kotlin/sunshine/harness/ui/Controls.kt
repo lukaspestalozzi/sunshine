@@ -107,10 +107,11 @@ class Controls(private val run: ScenarioRun) {
     /** Replaces the whole text of [target]'s field with [text], in one change (step 85). */
     fun replaceText(target: Node, text: String) {
         val field = focus(fieldOf(target))
-        val input = connect(field)
+        val name = field.toString()
         val known = field.state(SemanticsProperties.EditableText)?.text?.length ?: 0
+        val input = connect(field, name)
         val accepted = run.appCode { input.replaceAll(text, known) }
-        if (!accepted) throw StepFailed("the field $field did not accept the text `$text`")
+        if (!accepted) throw StepFailed("the field $name did not accept the text `$text`")
         run.waitIdle()
     }
 
@@ -144,28 +145,30 @@ class Controls(private val run: ScenarioRun) {
      * it has none, by a tap. Returns the node as it is then.
      */
     fun focus(node: Node): Node {
-        syncWindowFocus()
-        if (node.state(SemanticsProperties.Focused) == true) return node
-        val focusable = (listOf(node) + node.withDescendants()).firstOrNull { it.has(SemanticsActions.RequestFocus) }
+        val name = node.toString()
+        val start = if (syncWindowFocus()) refind(node) ?: throw StepFailed("$name is gone after its window took the focus") else node
+        if (start.state(SemanticsProperties.Focused) == true) return start
+        val focusable = (listOf(start) + start.withDescendants()).firstOrNull { it.has(SemanticsActions.RequestFocus) }
         if (focusable != null) {
             run.appCode { run.ui.perform(focusable.ui, UiAction.RequestFocus) }
         } else {
-            find.tap(node)
+            find.tap(start)
         }
         run.waitIdle()
-        val now = refind(node) ?: throw StepFailed("$node is gone after it was given the keyboard focus")
+        val now = refind(start) ?: throw StepFailed("$name is gone after it was given the keyboard focus")
         val focused = now.withDescendants().any { it.state(SemanticsProperties.Focused) == true }
-        if (!focused) throw StepFailed("$node did not take the keyboard focus")
+        if (!focused) throw StepFailed("$name did not take the keyboard focus")
         return now
     }
 
     private fun typeInto(field: Node, text: String) {
-        val input = connect(field)
+        val name = field.toString()
+        val input = connect(field, name)
         val points = text.codePoints().toArray()
         for ((i, point) in points.withIndex()) {
             val character = String(Character.toChars(point))
             val accepted = run.appCode { input.commit(character) }
-            if (!accepted) throw StepFailed("the field $field did not accept the character `$character` of `$text`")
+            if (!accepted) throw StepFailed("the field $name did not accept the character `$character` of `$text`")
             run.waitIdle()
             if (i < points.size - 1) {
                 run.passT(Advance.FRAME_MS)
@@ -174,12 +177,16 @@ class Controls(private val run: ScenarioRun) {
         }
     }
 
-    /** The input connection of [field]'s window, as the on-screen keyboard gets it. */
-    private fun connect(field: Node): TextInput {
-        if (field.state(SemanticsProperties.Focused) != true) throw StepFailed("the field $field does not have the keyboard focus")
+    /**
+     * The input connection of [field]'s window, as the on-screen keyboard gets it. [field] is not
+     * read after the window's focus is set; [name] names it.
+     */
+    private fun connect(field: Node, name: String = field.toString()): TextInput {
+        if (field.state(SemanticsProperties.Focused) != true) throw StepFailed("the field $name does not have the keyboard focus")
+        val window = field.window
         syncWindowFocus()
-        return run.appCode { run.ui.textInput(field.window) }
-            ?: throw StepFailed("the field $field takes no text: its window offers no input connection")
+        return run.appCode { run.ui.textInput(window) }
+            ?: throw StepFailed("the field $name takes no text: its window offers no input connection")
     }
 
     /**
@@ -187,8 +194,10 @@ class Controls(private val run: ScenarioRun) {
      * opens and back to the activity when it closes (STEPS.md 4.8); Robolectric gives it to the
      * activity's window only. The toolkit starts text input only in a window that has it.
      */
-    private fun syncWindowFocus() {
-        if (run.appCode { run.ui.syncWindowFocus() }) run.waitIdle()
+    private fun syncWindowFocus(): Boolean {
+        val changed = run.appCode { run.ui.syncWindowFocus() }
+        if (changed) run.waitIdle()
+        return changed
     }
 
     /** Whether the on-screen keyboard is shown (step 119), as the window's insets report it (JVM: the model above). */
@@ -198,15 +207,15 @@ class Controls(private val run: ScenarioRun) {
 
     /**
      * Presses [key] (step 86) on a hardware keyboard: on [target] (focused first) or on the
-     * focused element. Returns the element that has the focus then, or null.
+     * focused element. Before the key, [focused] gets the element that has the focus then, or
+     * null; it is read in that state only.
      */
-    fun press(key: String, target: Node?): Node? {
+    fun press(key: String, target: Node?, focused: (Node?) -> Unit = {}) {
         val (code, meta) = KEYS[key] ?: throw StepFailed("step 86 has no key `$key`; it has ${KEYS.keys.joinToString(", ") { "`$it`" }}")
         if (target != null) focus(target) else syncWindowFocus()
-        val focused = tree.nodes().filter { it.state(SemanticsProperties.Focused) == true }.maxByOrNull { it.window }
+        focused(tree.nodes().filter { it.state(SemanticsProperties.Focused) == true }.maxByOrNull { it.window })
         run.appCode { run.ui.key(code, meta) }
         run.waitIdle()
-        return focused
     }
 
     // --- Back (step 81) -----------------------------------------------------------------------
@@ -303,15 +312,16 @@ class Controls(private val run: ScenarioRun) {
     fun accessibilityAction(node: Node, name: String) = performAccessibility(node, "`$name`", A11yAction.Labelled(name))
 
     private fun performAccessibility(node: Node, what: String, wanted: A11yAction) {
+        val name = node.toString()
         when (val result = run.appCode { run.ui.accessibilityAction(node.ui, wanted) }) {
             A11yResult.Done -> Unit
 
-            A11yResult.NoProvider -> throw StepFailed("the window of $node offers no accessibility nodes")
+            A11yResult.NoProvider -> throw StepFailed("the window of $name offers no accessibility nodes")
 
-            A11yResult.Refused -> throw StepFailed("the accessibility action $what on $node was refused")
+            A11yResult.Refused -> throw StepFailed("the accessibility action $what on $name was refused")
 
             is A11yResult.NotOffered -> throw StepFailed(
-                "$node offers no accessibility action $what; it offers ${result.offered.distinct().joinToString(", ") {
+                "$name offers no accessibility action $what; it offers ${result.offered.distinct().joinToString(", ") {
                     "`$it`"
                 }}"
             )
@@ -358,19 +368,23 @@ class Controls(private val run: ScenarioRun) {
         val y = track.center.y
         val ends = track.left + 1f to track.right - 1f
         var x = ends.first + fraction * (ends.second - ends.first)
-        val before = valueText(slider)
-        touch(slider.window, TouchEvent.Down(0, Offset(x, y)))
-        held[run] = Held(slider.window, Offset(x, y))
+        // The slider is read again after each touch: the one read here is of the state before it.
+        val name = node.toString()
+        val ref = SliderRef(slider.toString(), slider.window, slider.semanticsId, valueIdOf(slider))
+        val window = ref.window
+        val before = valueText(ref)
+        touch(window, TouchEvent.Down(0, Offset(x, y)))
+        held[run] = Held(window, Offset(x, y))
         try {
             run.waitIdle()
             val step = maxOf(2f, (ends.second - ends.first) / (4f * (range.steps + 1)))
             val target = number(text)
-            val now = number(valueText(slider))
+            val now = number(valueText(ref))
             var direction = if (target != null && now != null && target < now) -1f else 1f
             val seen = LinkedHashSet<String>()
             var turns = 0
             while (true) {
-                val current = valueText(slider)
+                val current = valueText(ref)
                 seen += current
                 if (current == text) break
                 val next = x + direction * step
@@ -378,7 +392,7 @@ class Controls(private val run: ScenarioRun) {
                     turns++
                     if (turns > 1) {
                         throw StepFailed(
-                            "the slider $node has no stop whose value text is `$text`: it showed ${seen.joinToString(", ") { "`$it`" }}" +
+                            "the slider $name has no stop whose value text is `$text`: it showed ${seen.joinToString(", ") { "`$it`" }}" +
                                 " (before the drag `$before`)"
                         )
                     }
@@ -386,8 +400,8 @@ class Controls(private val run: ScenarioRun) {
                     continue
                 }
                 x = next
-                touch(slider.window, TouchEvent.Move(mapOf(0 to Offset(x, y)), Advance.FRAME_MS))
-                held[run] = Held(slider.window, Offset(x, y))
+                touch(window, TouchEvent.Move(mapOf(0 to Offset(x, y)), Advance.FRAME_MS))
+                held[run] = Held(window, Offset(x, y))
                 run.waitIdle()
             }
         } catch (e: Throwable) {
@@ -413,14 +427,22 @@ class Controls(private val run: ScenarioRun) {
             ?: throw StepFailed("$node is no slider: it has no range")
     }
 
-    private fun valueText(slider: Node): String {
-        val id =
-            slider.id ?: generateSequence(slider) { it.parent }.firstNotNullOfOrNull { it.id }
-        val shown = id?.let { tree.byId("$it-value").firstOrNull() }
+    /** A slider as [slide] reads it across its touches: its name, where it is, and the id of its value text. */
+    private class SliderRef(val name: String, val window: Int, val semanticsId: Int, val valueId: String?)
+
+    /** The id whose `#<id>-value` shows [slider]'s value: the slider's own, else the nearest one around it. */
+    private fun valueIdOf(slider: Node): String? = slider.id ?: generateSequence(slider) { it.parent }.firstNotNullOfOrNull { it.id }
+
+    /** The slider's value text as it is now: that of `#<id>-value`, else the slider's state description. */
+    private fun valueText(slider: SliderRef): String {
+        val shown = slider.valueId?.let { tree.byId("$it-value").firstOrNull() }
         if (shown != null) return shown.visibleText()
-        val fresh = refind(slider) ?: slider
+        val fresh = tree.nodes().firstOrNull { it.semanticsId == slider.semanticsId && it.window == slider.window }
+            ?: throw StepFailed("the slider ${slider.name} is gone")
         return fresh.state(SemanticsProperties.StateDescription)
-            ?: throw StepFailed("the slider $slider shows no value text: no `#${id ?: "<id>"}-value` and no state description")
+            ?: throw StepFailed(
+                "the slider ${slider.name} shows no value text: no `#${slider.valueId ?: "<id>"}-value` and no state description"
+            )
     }
 
     // --- The date dialog (steps 92, 95) -------------------------------------------------------
@@ -669,21 +691,24 @@ class Controls(private val run: ScenarioRun) {
 
     /** Scrolls the scrolling element of [node] by [pt] pt, down (its content moves up) or up (step 98). */
     fun scroll(node: Node, down: Boolean, pt: Double) {
+        val name = node.toString()
         val scroller = scrollerOf(node, null)
         val by = (pt * density).toFloat() * (if (down) 1 else -1)
-        run.appCode { run.ui.perform(scroller.ui, UiAction.ScrollBy(0f, by)) } ?: throw StepFailed("$node cannot be scrolled")
+        run.appCode { run.ui.perform(scroller.ui, UiAction.ScrollBy(0f, by)) } ?: throw StepFailed("$name cannot be scrolled")
         run.waitIdle()
     }
 
     /** Scrolls the scrolling element of [node] until [target] lies wholly in its visible part, or fills it (step 99). */
     fun scrollUntil(node: Node, target: Target) {
+        // Each try reads the element and its scroller again: those read before a scroll are of the state before it.
+        val name = node.toString()
         var down = true
         var turned = false
         repeat(SCROLL_TRIES) {
-            val scroller = scrollerOf(refind(node) ?: node, target).let { refind(it) ?: it }
+            val scroller = scrollerOf(refind(node) ?: throw StepFailed("$name is gone"), target)
             val viewport = scroller.ui.boundsInWindow
             val element = find.oneOrNull(target)
-            if (!scroller.has(SemanticsActions.ScrollBy)) throw StepFailed("$node cannot be scrolled")
+            if (!scroller.has(SemanticsActions.ScrollBy)) throw StepFailed("$name cannot be scrolled")
             if (element != null) {
                 val bounds = unclippedInWindow(element)
                 val dy = when {
@@ -697,7 +722,7 @@ class Controls(private val run: ScenarioRun) {
                 val again = find.oneOrNull(target)
                 if (again != null) {
                     val b = unclippedInWindow(again)
-                    val v = (refind(scroller) ?: scroller).ui.boundsInWindow
+                    val v = (refind(scroller) ?: throw StepFailed("the scrolling element of $name is gone")).ui.boundsInWindow
                     if (b.top >= v.top - 0.5f && (b.bottom <= v.bottom + 0.5f || abs(b.top - v.top) < 0.5f)) return
                 }
                 return@repeat
@@ -706,18 +731,19 @@ class Controls(private val run: ScenarioRun) {
             val before = scrollOffset(scroller)
             scrollBy(scroller, viewport.height * 0.8f * (if (down) 1 else -1))
             run.waitIdle()
-            if (scrollOffset(refind(scroller) ?: scroller) == before) {
-                if (turned) throw StepFailed("$target did not come into view in $node, which scrolled to both ends")
+            if (scrollOffset(refind(scroller) ?: throw StepFailed("the scrolling element of $name is gone")) == before) {
+                if (turned) throw StepFailed("$target did not come into view in $name, which scrolled to both ends")
                 turned = true
                 down = !down
             }
         }
-        throw StepFailed("$target did not come into view in $node after $SCROLL_TRIES scrolls")
+        throw StepFailed("$target did not come into view in $name after $SCROLL_TRIES scrolls")
     }
 
     /** Scrolls [scroller] by [dy] px (its content moves up for a positive one). */
     private fun scrollBy(scroller: Node, dy: Float) {
-        run.appCode { run.ui.perform(scroller.ui, UiAction.ScrollBy(0f, dy)) } ?: throw StepFailed("$scroller cannot be scrolled")
+        val name = scroller.toString()
+        run.appCode { run.ui.perform(scroller.ui, UiAction.ScrollBy(0f, dy)) } ?: throw StepFailed("$name cannot be scrolled")
     }
 
     private fun scrollOffset(scroller: Node): Float? = scroller.state(SemanticsProperties.VerticalScrollAxisRange)?.value?.invoke()
