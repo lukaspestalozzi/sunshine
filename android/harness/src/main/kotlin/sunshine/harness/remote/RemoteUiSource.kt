@@ -71,10 +71,11 @@ object UiMethods {
  * generation; a node read in an earlier generation throws [StaleNode] (S2-D2). Actions and input
  * name their node by its window and id, and the agent finds the live node.
  */
-class RemoteUiSource(private val agent: Rpc.Endpoint) : UiSource {
+class RemoteUiSource(private val agent: Tracked) : UiSource {
     private var snapshot: Pair<Long, List<UiWindow>>? = null
 
-    override fun generation(): Long = agent.call(UiMethods.GENERATION, Bundle()).getLong(UiMethods.VALUE)
+    /** The generation that the agent's last answer carried (R6); a call only when it is not known. */
+    override fun generation(): Long = agent.generation ?: agent.call(UiMethods.GENERATION, Bundle()).getLong(UiMethods.VALUE)
 
     override fun windows(): List<UiWindow> {
         val now = generation()

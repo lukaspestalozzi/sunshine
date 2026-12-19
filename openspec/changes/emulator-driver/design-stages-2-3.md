@@ -878,6 +878,34 @@ rules of R3 are proven only in 3b.
   324 failing as meant), each with the same failing step and message, apart from the pool
   thread's number (the race noted under commit 9).
 
+**3a.3** differs from R5, R6, R9 and R10 as follows.
+
+- **`RemoteAppSide`** (`remote/`) holds the agent's endpoint and builds `RemoteUiSource`,
+  `RemoteAppTime`, `RemoteAppProbe` and `RemoteAppStore` over it. `AgentCore` takes the whole
+  `AppSide` and answers `time.*`, `probe.*` and `store.*` besides `ui.*`. `Sides.of` builds
+  `RemoteAppSide(Rpc.loopback(AgentCore(local)), local)` in loopback.
+- **The generation comes with every answer**, not only with `settle`: `AgentCore` puts the
+  generation after the call into each answer, and the endpoint (`Tracked`) keeps it. The
+  generation changes only inside a call of the agent, so `RemoteUiSource.generation()` and the
+  check of a node need no call. A call that fails leaves it unknown, and the next read asks.
+- **Members that do not cross as data yet** are answered by the local side, and leave the
+  generation unknown after they ran: `AppTime.firingS` (S's timers are the world's until the seam
+  crosses, 3a.4), and `AppProbe.watchCreations` (a callback; events in 3b, R9), `fonts` (loaders;
+  names and bytes in 3b), `applyHorizons`, `reachHorizons`, `rebuildGraph`, `endProcess` (the
+  world's horizons and S; the start state of 3a.4 and 3b) and `works` (the timing steps;
+  `NotOnDriver` on the driver until change 7). `prepare` and `close` stay local until 3a.4.
+- **Errors (R10):** the members whose callers run them as the app's code (`camera`,
+  `overlayOpacityPercent`, `regionStatusLines`, `reducedMotion`) run inside `Rpc.appCode` in the
+  agent, so what they throw crosses as `APP` and arrives as the same `AppEnded`. The app's
+  exceptions on its own threads still reach `prepare`'s handler locally; the remote handler
+  (`world.appThrew`) comes with the seam.
+- **`StoreOp`s cross as data** (`remote/StoreWire.kt`): each operation and its result by an
+  explicit writer and reader, a place's feature as its JSON text. `StoreWireTest` covers each
+  operation and result through a `Parcel`.
+- **Check:** the JVM scenarios in loopback, 977/977 passed both after 3a.2 and after 3a.3, as in
+  the normal run; the self-test in loopback, the same 564 results as the normal run (240 passed,
+  324 failing as meant), apart from the pool thread's number.
+
 ## 5. Risks
 
 | Risk | Seen in | If it fails |

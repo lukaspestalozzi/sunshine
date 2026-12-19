@@ -1,10 +1,9 @@
 package sunshine.harness.side.local
 
 import androidx.compose.ui.test.junit4.ComposeTestRule
-import sunshine.harness.remote.RemoteUiSource
+import sunshine.harness.remote.RemoteAppSide
 import sunshine.harness.remote.Rpc
 import sunshine.harness.side.AppSide
-import sunshine.harness.side.UiSource
 
 /**
  * The app's side of a run on the JVM (change emulator-driver, step 3a, O5): in the harness's own
@@ -19,13 +18,11 @@ object Sides {
         val local = LocalAppSide(device, compose)
         return when (MODE) {
             "local" -> local
-            "loopback" -> Loopback(local)
+
+            // The user interface, time, the graph and the files through the agent's core (3a.2, 3a.3).
+            "loopback" -> RemoteAppSide(Rpc.loopback(AgentCore(local)), local)
+
             else -> throw IllegalArgumentException("sunshine.side is local or loopback; found \"$MODE\"")
         }
-    }
-
-    /** [local] with its user interface read through the agent's core and [RemoteUiSource] (3a.2). */
-    class Loopback(local: AppSide) : AppSide by local {
-        override val ui: UiSource = RemoteUiSource(Rpc.loopback(AgentCore(local.ui)))
     }
 }

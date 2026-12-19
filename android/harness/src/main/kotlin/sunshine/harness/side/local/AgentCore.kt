@@ -3,9 +3,12 @@ package sunshine.harness.side.local
 import android.os.Bundle
 import android.os.Parcel
 import sunshine.harness.remote.Rpc
+import sunshine.harness.remote.SideMethods
+import sunshine.harness.remote.StoreWire
 import sunshine.harness.remote.UiMethods
 import sunshine.harness.remote.Wire
 import sunshine.harness.run.StepFailed
+import sunshine.harness.side.AppSide
 import sunshine.harness.side.FontRef
 import sunshine.harness.side.TextInput
 import sunshine.harness.side.UiNode
@@ -13,16 +16,96 @@ import sunshine.harness.side.UiSource
 import sunshine.harness.side.codec.SemanticsCodec
 
 /**
- * The agent's core (change emulator-driver, design-stages-2-3.md R1, R6, R7): it answers the
- * driver's calls on the app's user interface from the [UiSource] that it is given, in the app's
- * process. A node crosses as its window and id; the core finds the live node again for every call
- * that names one.
+ * The agent's core (change emulator-driver, design-stages-2-3.md R1, R5 to R9): it answers the
+ * driver's calls on the app's user interface, time, graph and files from the [AppSide] that it is
+ * given, in the app's process. A node crosses as its window and id; the core finds the live node
+ * again for every call that names one.
  */
-class AgentCore(private val ui: UiSource) : Rpc.Handler {
+class AgentCore(private val side: AppSide) : Rpc.Handler {
+    private val ui: UiSource = side.ui
     private val inputs = HashMap<Int, TextInput>()
     private var nextInput = 0
 
     override fun handle(method: String, args: Bundle): Bundle {
+        val out = if (method.startsWith("ui.")) handleUi(method, args) else handleSide(method, args)
+        // The generation after the call comes with every answer, so the driver knows it without a call (R6).
+        out.putLong(SideMethods.GENERATION, ui.generation())
+        return out
+    }
+
+    /** Time (R5), the graph (R9) and the files (R9). A member whose caller runs it as the app's code runs in [Rpc.appCode]. */
+    private fun handleSide(method: String, args: Bundle): Bundle {
+        val out = Bundle()
+        val time = side.time
+        val probe = side.probe
+        when (method) {
+            SideMethods.PASS_T -> time.passT(args.getLong(SideMethods.MS))
+
+            SideMethods.FRAME -> time.frame()
+
+            SideMethods.SETTLE -> out.putBoolean(SideMethods.VALUE, time.settle())
+
+            SideMethods.COMPOSE_BUSY -> out.putBoolean(SideMethods.VALUE, time.composeBusy())
+
+            SideMethods.READ -> time.read().let { r ->
+                out.putInt(SideMethods.BUSY, r.busy)
+                out.putStringArrayList(SideMethods.LABELS, ArrayList(r.labels))
+                out.putStringArrayList(SideMethods.WAITING, ArrayList(r.waiting))
+                out.putLong(SideMethods.CHANGES, r.changes)
+                out.putBoolean(SideMethods.COMPOSE, r.compose)
+                out.putBoolean(SideMethods.LOOPER_IDLE, r.looperIdle)
+                out.putString(SideMethods.PLATFORM, r.platform)
+            }
+
+            SideMethods.AWAIT_CHANGE -> time.awaitChange(args.getLong(SideMethods.CHANGES), args.getLong(SideMethods.MS))
+
+            SideMethods.CAMERA -> Rpc.appCode { probe.camera() }.let {
+                out.putDoubleArray(SideMethods.VALUE, doubleArrayOf(it.center.lat, it.center.lon, it.zoom))
+            }
+
+            SideMethods.OVERLAY_OPACITY -> out.putInt(SideMethods.VALUE, Rpc.appCode { probe.overlayOpacityPercent() })
+
+            SideMethods.PAGE -> out.putString(SideMethods.VALUE, probe.page()?.name)
+
+            SideMethods.GRAPH_ID -> probe.graphId()?.let { out.putLong(SideMethods.VALUE, it) }
+
+            SideMethods.REGION_STATUS_LINES -> Rpc.appCode { probe.regionStatusLines() }?.let {
+                out.putStringArrayList(SideMethods.VALUE, ArrayList(it))
+            }
+
+            SideMethods.ACTIVITY -> probe.activity()?.let {
+                out.putBooleanArray(SideMethods.VALUE, booleanArrayOf(it.finishing, it.isMain))
+            }
+
+            SideMethods.KEEPS_SCREEN_ON -> out.putBoolean(SideMethods.VALUE, probe.keepsScreenOn())
+
+            SideMethods.LOCALE -> out.putString(SideMethods.VALUE, probe.locale()?.toLanguageTag())
+
+            SideMethods.LANDSCAPE -> out.putBoolean(SideMethods.VALUE, probe.landscape())
+
+            SideMethods.TOUCH_EXPLORATION -> out.putBoolean(SideMethods.VALUE, probe.touchExploration())
+
+            SideMethods.PACKAGE_NAME -> out.putString(SideMethods.VALUE, probe.packageName())
+
+            SideMethods.PLACEHOLDERS -> probe.placeholders().let {
+                out.putStringArrayList(SideMethods.LABELS, ArrayList(it.keys))
+                out.putStringArrayList(SideMethods.VALUE, ArrayList(it.values))
+            }
+
+            SideMethods.REDUCED_MOTION -> out.putBoolean(SideMethods.VALUE, Rpc.appCode { probe.reducedMotion() })
+
+            SideMethods.STORE -> {
+                val op = Wire.read(Rpc.getBytes(args, SideMethods.BYTES)!!) { StoreWire.readOp(it) }
+                val result = side.store.run(op)
+                Rpc.putBytes(out, SideMethods.BYTES, Wire.bytes { StoreWire.writeResult(it, op, result) })
+            }
+
+            else -> throw IllegalArgumentException("the agent has no method $method")
+        }
+        return out
+    }
+
+    private fun handleUi(method: String, args: Bundle): Bundle {
         val out = Bundle()
         when (method) {
             UiMethods.WINDOWS -> Rpc.putBytes(out, UiMethods.BYTES, snapshot())
