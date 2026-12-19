@@ -9,6 +9,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.GraphicsMode
+import sunshine.harness.side.Coverage
 import sunshine.harness.stub.StubLayout
 
 /**
@@ -43,11 +44,11 @@ class SymbolsTest {
     }
 
     /** [d] drawn at [size] px into a white-on-nothing coverage of [w] × [h] px at (x, y). */
-    private fun placed(d: String, size: Int, w: Int, h: Int, x: Int, y: Int): Fonts.Coverage {
+    private fun placed(d: String, size: Int, w: Int, h: Int, x: Int, y: Int): Coverage {
         val t = Symbols.template(d, size)
         val values = FloatArray(w * h)
         for (j in 0 until size) for (i in 0 until size) values[(y + j) * w + x + i] = t[j * size + i]
-        return Fonts.Coverage(w, h, values)
+        return Coverage(w, h, values)
     }
 
     @Test
@@ -115,9 +116,9 @@ class SymbolsTest {
     @Test
     fun aTextCutOffAtItsScrollingElementIsComparedOverItsVisiblePart() {
         // A text laid out 4 × 4 px, all ink; only its top half is shown (rows 0 and 1).
-        val expected = Fonts.Coverage(4, 4, FloatArray(16) { 1f })
+        val expected = Coverage(4, 4, FloatArray(16) { 1f })
         val visible = IntBox(10, 20, 14, 22)
-        val shown = Fonts.Coverage(4, 2, FloatArray(8) { 1f })
+        val shown = Coverage(4, 2, FloatArray(8) { 1f })
         // Counted over the whole rendering, the hidden half counts against the text.
         assertEquals(0.5, Fonts.overlap(shown, visible, expected, 10, 20), 1e-9)
         // Over the visible part, the shown half agrees whole.

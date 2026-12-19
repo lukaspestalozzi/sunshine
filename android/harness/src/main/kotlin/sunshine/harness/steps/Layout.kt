@@ -6,7 +6,6 @@ import androidx.compose.ui.semantics.ScrollAxisRange
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.text.TextLayoutResult
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
@@ -19,6 +18,7 @@ import sunshine.harness.run.Side
 import sunshine.harness.run.StepContext
 import sunshine.harness.run.Target
 import sunshine.harness.run.Tolerance
+import sunshine.harness.side.UiTextLayout
 import sunshine.harness.ui.A11y
 import sunshine.harness.ui.Boxes
 import sunshine.harness.ui.Colours
@@ -272,25 +272,25 @@ private object LayoutSteps {
                 // The debug box's lines give way (VIEW-11): they do not count.
                 if (debug.any { it.contains(node) }) continue
                 texts++
-                val text = Node.normalize(layout.layoutInput.text.text)
-                for (line in 0 until layout.lineCount) {
-                    if (layout.isLineEllipsized(line)) fail("the text `$text` is truncated: its line ${line + 1} ends with an ellipsis")
+                val text = Node.normalize(layout.text)
+                for ((line, l) in layout.lines.withIndex()) {
+                    if (l.ellipsized) fail("the text `$text` is truncated: its line ${line + 1} ends with an ellipsis")
                 }
-                val shown = layout.getLineEnd(layout.lineCount - 1)
-                if (shown < layout.layoutInput.text.length && text.isNotEmpty()) {
+                val shown = layout.lines[layout.lines.size - 1].end
+                if (shown < layout.text.length && text.isNotEmpty()) {
                     fail(
-                        "the text `$text` is cut off: only its first $shown of ${layout.layoutInput.text.length} characters are laid out, in ${layout.lineCount} line(s)"
+                        "the text `$text` is cut off: only its first $shown of ${layout.text.length} characters are laid out, in ${layout.lines.size} line(s)"
                     )
                 }
                 val needs = linesBox(layout)
-                if (needs.right > layout.size.width + EPS * d || needs.bottom > layout.size.height + EPS * d || needs.left < -EPS * d ||
+                if (needs.right > layout.sizePx.width + EPS * d || needs.bottom > layout.sizePx.height + EPS * d || needs.left < -EPS * d ||
                     needs.top < -EPS * d
                 ) {
                     fail(
                         "the text `$text` is cut off: its lines need ${size(
                             needs.width / d,
                             needs.height / d
-                        )} and its box is ${size(layout.size.width / d, layout.size.height / d)}"
+                        )} and its box is ${size(layout.sizePx.width / d, layout.sizePx.height / d)}"
                     )
                 }
                 val full = node.boundsPx
@@ -605,10 +605,10 @@ private object LayoutSteps {
     // --- Helpers ----------------------------------------------------------------------------------
 
     /** The box of [layout]'s lines, in px from the layout's top left. */
-    private fun linesBox(layout: TextLayoutResult): Rect {
+    private fun linesBox(layout: UiTextLayout): Rect {
         var box: Rect? = null
-        for (i in 0 until layout.lineCount) {
-            val line = Rect(layout.getLineLeft(i), layout.getLineTop(i), layout.getLineRight(i), layout.getLineBottom(i))
+        for (l in layout.lines) {
+            val line = Rect(l.left, l.top, l.right, l.bottom)
             box =
                 box?.let { Rect(min(it.left, line.left), min(it.top, line.top), max(it.right, line.right), max(it.bottom, line.bottom)) }
                     ?: line

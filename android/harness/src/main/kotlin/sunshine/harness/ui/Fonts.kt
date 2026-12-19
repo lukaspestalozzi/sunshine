@@ -2,34 +2,22 @@ package sunshine.harness.ui
 
 import android.content.Context
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Canvas
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
-import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.TextMeasurer
-import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.font.createFontFamilyResolver
-import androidx.compose.ui.unit.LayoutDirection
 import java.io.File
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import sunshine.harness.device.Device
 import sunshine.harness.run.ScenarioRun
 import sunshine.harness.run.StepFailed
+import sunshine.harness.side.Coverage
+import sunshine.harness.side.FontRef
+import sunshine.harness.side.UiTextLayout
 import sunshine.harness.stub.StubApp
 import sunshine.harness.stub.StubLayout
 
@@ -70,11 +58,7 @@ class Fonts(private val run: ScenarioRun) {
     }
 
     /** The bundled font files (see the class). */
-    fun bundled(): List<Bundled> {
-        if (StubApp.current != null) return StubLayout.FONTS.map { fromFile(StubLayout.fontFile(it)) }
-        val context = run.device.process.app
-        return fromResources(context) + fromAssets(context)
-    }
+    fun bundled(): List<Bundled> = bundled(run.device)
 
     /** The bundled files of [family], letter case aside. */
     fun family(family: String): List<Bundled> {
@@ -149,35 +133,23 @@ class Fonts(private val run: ScenarioRun) {
         return out
     }
 
-    /** The node's own text layout, read on the main thread; null when it has none. */
-    fun textLayoutOf(node: Node): TextLayoutResult? {
+    /** The node's own text layout; null when it has none. */
+    fun textLayoutOf(node: Node): UiTextLayout? {
         if (!node.has(SemanticsProperties.Text) && !node.has(SemanticsProperties.EditableText)) return null
-        val action = node.sn.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action ?: return null
-        return run.device.main.run {
-            val results = ArrayList<TextLayoutResult>()
-            if (action(results)) results.firstOrNull() else null
-        }
+        return run.ui.textLayout(node.ui)
     }
 
     /** The smallest font size of [layout] in pt: its style's, and that of every span that sets one. */
-    fun smallestSizePt(layout: TextLayoutResult): Float {
-        val input = layout.layoutInput
-        val sizes = ArrayList<Float>()
-        with(input.density) {
-            if (input.style.fontSize.isSpecified()) sizes += input.style.fontSize.toPx()
-            for (span in input.text.spanStyles) if (span.item.fontSize.isSpecified()) sizes += span.item.fontSize.toPx()
-        }
-        if (sizes.isEmpty()) throw StepFailed("the text \"${short(layout)}\" has no font size")
-        return sizes.min() / run.tree.density
+    fun smallestSizePt(layout: UiTextLayout): Float {
+        if (layout.fontSizesPx.isEmpty()) throw StepFailed("the text \"${short(layout)}\" has no font size")
+        return layout.fontSizesPx.min() / run.tree.density
     }
 
-    private fun androidx.compose.ui.unit.TextUnit.isSpecified() = this != androidx.compose.ui.unit.TextUnit.Unspecified
-
     /** The overlap of the text's ink on the screen with the same text laid out in [files]. */
-    private fun match(node: Node, layout: TextLayoutResult, files: List<Bundled>, shot: Shot): Double {
+    private fun match(node: Node, layout: UiTextLayout, files: List<Bundled>, shot: Shot): Double {
         val origin = textOrigin(node)
-        val w = layout.size.width
-        val h = layout.size.height
+        val w = layout.sizePx.width
+        val h = layout.sizePx.height
         val laidOut = androidx.compose.ui.geometry.Rect(origin.x, origin.y, origin.x + w, origin.y + h)
         val visible = laidOut.intersect(node.visiblePx)
         // Partly scrolled out or outside the window: only the visible part is compared (see the class).
@@ -191,7 +163,7 @@ class Fonts(private val run: ScenarioRun) {
                     "the text \"${short(layout)}\" draws nothing on the screen: its box is all ${Colours.hex(ink.background)}"
                 )
         val actual = coverage(shot, box, ink.background, fg)
-        val expected = render(layout, files)
+        val expected = run.ui.renderText(node.ui, files.map { FontRef(it.name) })
         // The rendering's pixel (0, 0) lies at the layout's origin.
         val ox = Math.round(origin.x)
         val oy = Math.round(origin.y)
@@ -212,71 +184,22 @@ class Fonts(private val run: ScenarioRun) {
      */
     private fun textOrigin(node: Node): Offset {
         val box = node.boundsPx.topLeft
-        return run.device.main.run {
-            val inner = node.sn.layoutInfo.coordinates
-            if (!inner.isAttached) box else box + (inner.positionInRoot() - node.sn.positionInRoot)
-        }
+        return run.device.main.run { box + node.ui.innerOffset }
     }
 
-    /** The text laid out and drawn again in [files], black on nothing: its alpha per pixel, 0 to 1. */
-    private fun render(layout: TextLayoutResult, files: List<Bundled>): Coverage = run.device.main.run {
-        val input = layout.layoutInput
-        val family = FontFamily(fonts(files))
-        val text = AnnotatedString(
-            input.text.text,
-            input.text.spanStyles.map {
-                AnnotatedString.Range(it.item.copy(fontFamily = null, color = Color.Unspecified), it.start, it.end)
-            },
-            input.text.paragraphStyles
-        )
-        val measurer = TextMeasurer(createFontFamilyResolver(run.device.process.app), input.density, input.layoutDirection, 0)
-        val result = measurer.measure(
-            text = text,
-            style = input.style.copy(fontFamily = family, color = Color.Black),
-            overflow = input.overflow,
-            softWrap = input.softWrap,
-            maxLines = input.maxLines,
-            constraints = input.constraints,
-            layoutDirection = input.layoutDirection,
-            density = input.density,
-            skipCache = true
-        )
-        val w = max(1, result.size.width)
-        val h = max(1, result.size.height)
-        val image = ImageBitmap(w, h)
-        CanvasDrawScope().draw(input.density, LayoutDirection.Ltr, Canvas(image), Size(w.toFloat(), h.toFloat())) {
-            drawText(result, color = Color.Black)
-        }
-        val bitmap = image.asAndroidBitmap()
-        val argb = IntArray(w * h)
-        bitmap.getPixels(argb, 0, w, 0, 0, w, h)
-        Coverage(w, h, FloatArray(w * h) { (argb[it] ushr 24) / 255f })
-    }
-
-    /** Compose fonts of [files]: each at its own weight and style; a variable file at every weight of its axis. */
-    private fun fonts(files: List<Bundled>): List<Font> = files.flatMap { b ->
-        val style = if (b.file.italic) FontStyle.Italic else FontStyle.Normal
-        val axis = b.file.weightAxis
-        if (axis == null) {
-            listOf(b.font(FontWeight(b.file.weight.coerceIn(1, 1000)), style))
-        } else {
-            (100..900 step 100).filter { it.toFloat() in axis }.map { w ->
-                b.font(FontWeight(w), style, FontVariation.Settings(FontVariation.weight(w)))
-            }
-        }
-    }
-
-    private fun short(layout: TextLayoutResult): String {
-        val t = layout.layoutInput.text.text.replace('\n', ' ')
+    private fun short(layout: UiTextLayout): String {
+        val t = layout.text.replace('\n', ' ')
         return if (t.length > 40) t.take(39) + "…" else t
     }
 
-    /** Coverages 0 to 1, row by row. */
-    class Coverage(val width: Int, val height: Int, val values: FloatArray) {
-        fun at(x: Int, y: Int): Float = if (x in 0 until width && y in 0 until height) values[y * width + x] else 0f
-    }
-
     companion object {
+        /** The font files that the app on [device] ships (see the class). */
+        fun bundled(device: Device): List<Bundled> {
+            if (StubApp.current != null) return StubLayout.FONTS.map { fromFile(StubLayout.fontFile(it)) }
+            val context = device.process.app
+            return fromResources(context) + fromAssets(context)
+        }
+
         /** The overlap of the inks at which a text counts as set in the named typeface. */
         const val MIN_MATCH = 0.8
 

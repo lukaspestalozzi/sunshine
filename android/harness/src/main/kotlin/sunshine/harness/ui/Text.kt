@@ -1,10 +1,8 @@
 package sunshine.harness.ui
 
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.text.TextLayoutResult
 import sunshine.harness.run.ScenarioRun
+import sunshine.harness.side.UiTextLayout
 
 /**
  * Reading text as the element checks compare it (STEPS.md 3.4, 3.8; steps 103 to 105): the lines
@@ -30,16 +28,16 @@ class Text(private val run: ScenarioRun) {
                 out += text.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
                 continue
             }
-            val laid = layout.layoutInput.text.text
-            val top = n.sn.positionOnScreen.y
+            val laid = layout.text
+            val top = n.ui.positionOnScreen.y
             val visible = n.visiblePx
-            for (i in 0 until layout.lineCount) {
-                val lineTop = top + layout.getLineTop(i)
-                val lineBottom = top + layout.getLineBottom(i)
+            for (l in layout.lines) {
+                val lineTop = top + l.top
+                val lineBottom = top + l.bottom
                 if (lineBottom <= visible.top + 0.5f || lineTop >= visible.bottom - 0.5f) continue
-                val end = layout.getLineEnd(i, visibleEnd = true).coerceAtMost(laid.length)
-                val start = layout.getLineStart(i).coerceAtMost(end)
-                val line = laid.substring(start, end).trim() + if (layout.isLineEllipsized(i)) "…" else ""
+                val end = l.visibleEnd.coerceAtMost(laid.length)
+                val start = l.start.coerceAtMost(end)
+                val line = laid.substring(start, end).trim() + if (l.ellipsized) "…" else ""
                 if (line.isNotEmpty()) out += line
             }
         }
@@ -58,19 +56,19 @@ class Text(private val run: ScenarioRun) {
         for (n in node.withDescendants()) {
             val text = textOf(n) ?: continue
             val layout = layout(n)
-            val origin = n.sn.positionOnScreen
+            val origin = n.ui.positionOnScreen
             var offset = 0
             for (part in text.split('\n')) {
                 val at = offset
                 offset += part.length + 1
                 val clean = Node.normalize(part)
                 if (clean.isEmpty()) continue
-                if (layout != null && at <= layout.layoutInput.text.length) {
-                    val line = layout.getLineForOffset(at)
+                if (layout != null && at <= layout.text.length) {
+                    val line = layout.lines[layout.lineForOffset(at)]
                     items += Item(
-                        origin.y + layout.getLineTop(line),
-                        origin.y + layout.getLineBottom(line),
-                        origin.x + layout.getLineLeft(line),
+                        origin.y + line.top,
+                        origin.y + line.bottom,
+                        origin.x + line.left,
                         order++,
                         clean
                     )
@@ -100,19 +98,12 @@ class Text(private val run: ScenarioRun) {
 
     /** The node's own text: an editable field's text, else its text; null when it has none. */
     private fun textOf(n: Node): String? {
-        val c = n.sn.config
-        c.getOrNull(SemanticsProperties.EditableText)?.let { return it.text }
-        return c.getOrNull(SemanticsProperties.Text)?.joinToString("\n") { it.text }
+        n.state(SemanticsProperties.EditableText)?.let { return it.text }
+        return n.state(SemanticsProperties.Text)?.joinToString("\n") { it.text }
     }
 
-    /** The node's text layout, as Compose's semantics give it; read on the main thread. */
-    private fun layout(n: Node): TextLayoutResult? {
-        val action = n.sn.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action ?: return null
-        return run.device.main.run {
-            val results = ArrayList<TextLayoutResult>()
-            if (action(results)) results.firstOrNull() else null
-        }
-    }
+    /** The node's text layout, as Compose's semantics give it. */
+    private fun layout(n: Node): UiTextLayout? = run.ui.textLayout(n.ui)
 }
 
 /** One line of a text with its place on the screen, for [Text.rows]. */

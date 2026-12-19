@@ -18,6 +18,16 @@ interface UiSource {
 
     /** True when the activity is on the screen behind a window of the platform, which takes the taps. */
     fun behindPlatform(): Boolean
+
+    /** The node's text layout as Compose's semantics give it, reduced to what the harness reads; null when it has none. */
+    fun textLayout(node: UiNode): UiTextLayout?
+
+    /**
+     * The node's text laid out again in [fonts], with its own style, spans, constraints and density,
+     * and drawn black on nothing: its alpha per pixel (S2-D4). The layout needs Compose's whole
+     * layout input, so it runs where the node is.
+     */
+    fun renderText(node: UiNode, fonts: List<FontRef>): Coverage
 }
 
 /** One window of the app that Compose draws, as read at one idle point. */
@@ -77,4 +87,38 @@ interface UiNode {
 
     /** Where the node's inner layout begins, relative to the node; zero when it is not attached. */
     val innerOffset: Offset
+}
+
+/** A text layout, reduced (S2-D4): the text laid out, the layout's size, its lines, and its font sizes. */
+class UiTextLayout(
+    /** The text laid out. */
+    val text: String,
+    val sizePx: IntSize,
+    val lines: List<Line>,
+    /** The font size of the layout's style and of every span that sets one, in px, when they are given. */
+    val fontSizesPx: List<Float>
+) {
+    /** One line: its offsets in [text] and its box in px from the layout's top left. */
+    class Line(
+        val start: Int,
+        val end: Int,
+        /** The end of the part that is drawn (Compose's getLineEnd with visibleEnd). */
+        val visibleEnd: Int,
+        val top: Float,
+        val bottom: Float,
+        val left: Float,
+        val right: Float,
+        val ellipsized: Boolean
+    )
+
+    /** The line that holds [offset]: the last line that starts at or before it (Compose's getLineForOffset). */
+    fun lineForOffset(offset: Int): Int = lines.indexOfLast { it.start <= offset }.coerceAtLeast(0)
+}
+
+/** A font file that the app ships, by its name as [sunshine.harness.ui.Fonts.bundled] lists it. */
+data class FontRef(val name: String)
+
+/** Coverages 0 to 1, row by row. */
+class Coverage(val width: Int, val height: Int, val values: FloatArray) {
+    fun at(x: Int, y: Int): Float = if (x in 0 until width && y in 0 until height) values[y * width + x] else 0f
 }
