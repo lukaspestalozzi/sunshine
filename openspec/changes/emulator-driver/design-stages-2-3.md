@@ -486,6 +486,45 @@ changes its result in a commit stops the commit: the move is wrong, not the scen
   real time, not a change of the app's behaviour. The self-test checks the failing step, and
   the feature's `# fails with` leaves the thread's number out.
 
+**Commit 10** differs from S2-D2, S2-D3 and step 10 of S2-D7 as follows.
+
+- **The rule** (`check-boundaries.mjs`, `APP_SIDE_ONLY`): in `harness/src/main/` outside
+  `side/local/`, `stub/` and `app/`, no line names Compose's test API, `SemanticsNode`,
+  `AppGraph` or `SunshineApplication`, `HarnessApplication` or `HarnessPlatform`,
+  `ApplicationProvider`, or `side/local/`. `app/` is exempt as well as `stub/`: it is the
+  harness's application and platform, which run in the app's process (`Frames` there names none
+  of them). The rule reads code lines, so a fully qualified name in code counts as an import.
+- **What moved for it.** The platform's connectivity is `LocalDevice.connectivity(app, tasks)`
+  (the devices delegate to their radios); `Device.Radio` keeps only the switches. The graph
+  sampler of step 175 is `side/local/LocalGraph.processes()`, set on the world's request log by
+  `LocalAppSide.prepare` instead of `Rules`' constructor; its test moved from `RulesTest` to
+  `LocalGraphTest` unchanged. `Controls.placed` is gone: `PlacedTest` tests `LocalNode.placed`.
+  `Node.sn` and `Tree.roots()` are gone.
+- **Strict mode** is the system property `sunshine.strict=true`, given by `run.mjs scenarios
+  --strict` (and `selftest --strict`), not `sunshine.ui.strict`: every `sunshine.*` Gradle
+  property reaches the test JVM under its own name, and run.mjs's options are single words.
+  `Generations` (in `side/local/`) is shared by `LocalUiSource` and `LocalAppTime`; it ends at
+  every action, accessibility action, touch, tap on a window, key, back, focus change, text
+  commit, advance of T, frame and firing of S. A device's own events (rotation, process end) do
+  not end it: they reach the app through `Device`, which knows no nodes; the remote side's
+  snapshots will. A node's `window` and `semanticsId` stay readable when stale: they are the
+  identity by which its holder finds it again. `UiSource` has no `generation` member: no caller
+  needs it.
+- **The strict run is not green yet.** `selftest --strict` fails 11 scenarios with `StaleNode`
+  (all `selftest-controls` steps 84 to 87, 89 to 91, 93 and 99, and `selftest-elements` step
+  117); the normal self-test and the normal JVM run are unchanged. The holders found: `focus`,
+  `connect` and `press` read their node after `syncWindowFocus`, which ends the generation even
+  when it changed nothing (end it only when it returns true, and find the node again after it);
+  `performAccessibility` and `slide` name or read their node after the action (take the name
+  before it, find the slider again after each touch); `pickClock` (93), `scrollUntil` (99) and
+  `Pickers.checkRange` (117, on the main thread) hold nodes across their own actions. The JVM
+  scenarios have not run in strict mode yet. Task 2.10 stays open until both strict runs are
+  green.
+- **The codec moved to stage 3a** (task 3.1 already names it). It copies values into the
+  `Parcel` of `Rpc` v2 (3a.1), and its round trip over every node of the self-test is the
+  loopback run of 3a.2; written alone in stage 2 it would have had neither its transport nor its
+  test. The second test (a key that `ui/` or `steps/` reads without a codec) comes with it.
+
 ## 4. Stage 3: the remote side
 
 ### R1. The parts

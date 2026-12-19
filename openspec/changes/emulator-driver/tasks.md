@@ -17,7 +17,7 @@
 - [x] 2.7 Time and idle.
 - [x] 2.8 `AppProbe`, `AppStore`.
 - [x] 2.9 `LocalDevice`; `ScenarioRun` over `Device` and `AppSide`.
-- [ ] 2.10 The boundary rule; the strict JVM run.
+- [ ] 2.10 The boundary rule (done); strict mode (done); the strict self-test and JVM runs green (open: 11 self-test scenarios hold stale nodes); the codec moved to 3.1.
 
 ## 3. Stage 3: the remote side (design-stages-2-3.md R13)
 
