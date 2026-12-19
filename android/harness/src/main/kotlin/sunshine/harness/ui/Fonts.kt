@@ -12,7 +12,6 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
-import sunshine.harness.device.Device
 import sunshine.harness.run.ScenarioRun
 import sunshine.harness.run.StepFailed
 import sunshine.harness.side.Coverage
@@ -58,7 +57,7 @@ class Fonts(private val run: ScenarioRun) {
     }
 
     /** The bundled font files (see the class). */
-    fun bundled(): List<Bundled> = bundled(run.device)
+    fun bundled(): List<Bundled> = run.probe.fonts()
 
     /** The bundled files of [family], letter case aside. */
     fun family(family: String): List<Bundled> {
@@ -193,10 +192,9 @@ class Fonts(private val run: ScenarioRun) {
     }
 
     companion object {
-        /** The font files that the app on [device] ships (see the class). */
-        fun bundled(device: Device): List<Bundled> {
+        /** The font files that the app of [context] ships (see the class). */
+        fun bundled(context: Context): List<Bundled> {
             if (StubApp.current != null) return StubLayout.FONTS.map { fromFile(StubLayout.fontFile(it)) }
-            val context = device.process.app
             return fromResources(context) + fromAssets(context)
         }
 

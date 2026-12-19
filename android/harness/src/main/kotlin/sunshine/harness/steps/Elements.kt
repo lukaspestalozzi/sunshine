@@ -170,7 +170,7 @@ private object ElementsSteps {
             }
             // "The app's screen stays as it was": the app is still in front, not left or closed.
             val process = device.process
-            if (!process.running || !process.inFront || process.activity?.isFinishing != false) {
+            if (!process.running || !process.inFront || run.probe.activity()?.finishing != false) {
                 fail("`$actual` was opened, but the app's screen did not stay: the app is no longer in front")
             }
         }
@@ -192,7 +192,7 @@ private object ElementsSteps {
         // 113 `the system settings are opened at {settings-page}` (POS-2).
         r.step(113) {
             val page = param<SettingsPage>(0)
-            val app = device.process.app.packageName
+            val app = run.probe.packageName()
             val last =
                 device.opened.all().lastOrNull()
                     ?: fail("nothing has been opened outside the app, expected ${page.words} of the system settings")
@@ -448,7 +448,7 @@ private object ElementsSteps {
 
     /** The values of `<version>` and `<application id>`, read only when [text] holds one. */
     private fun placeholders(c: StepContext, text: String): Map<String, String> =
-        if (RequestChecks.KNOWN_PLACEHOLDERS.any { it in text }) RequestChecks.placeholders(c.device.process.app) else emptyMap()
+        if (RequestChecks.KNOWN_PLACEHOLDERS.any { it in text }) c.run.probe.placeholders() else emptyMap()
 
     /** The column [name] of the step's table, the rows below the header. */
     private fun column(c: StepContext, name: String): List<String> {
@@ -651,8 +651,7 @@ private object Pickers {
     private const val DAY = "yMMMMEEEEd"
     private const val MONTH = "yMMMM"
 
-    private fun locale(c: StepContext): Locale =
-        c.device.main.run { c.device.process.activity?.resources?.configuration?.locales?.get(0) } ?: Locale.getDefault()
+    private fun locale(c: StepContext): Locale = c.run.probe.locale() ?: Locale.getDefault()
 
     private fun formatter(locale: Locale, skeleton: String): DateTimeFormatter =
         DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale)

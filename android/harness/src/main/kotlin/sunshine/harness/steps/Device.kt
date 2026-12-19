@@ -1,6 +1,5 @@
 package sunshine.harness.steps
 
-import android.content.res.Configuration
 import android.os.Handler
 import android.os.Looper
 import java.time.ZoneId
@@ -84,7 +83,7 @@ private object DeviceSteps {
         // 45 `the device is rotated to portrait/landscape` (σ): width and height swap, the insets turn.
         r.step(45) {
             val landscape = alt(0) == "landscape"
-            val now = device.process.app.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            val now = run.probe.landscape()
             if (now == landscape) fail("the device is already in ${alt(0)}, so it cannot be rotated to it")
             run.appCode { device.window.rotate(landscape) }
         }

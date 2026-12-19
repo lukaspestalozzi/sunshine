@@ -15,7 +15,7 @@
 - [x] 2.5 Actions.
 - [x] 2.6 Input.
 - [x] 2.7 Time and idle.
-- [ ] 2.8 `AppProbe`, `AppStore`.
+- [x] 2.8 `AppProbe`, `AppStore`.
 - [ ] 2.9 `LocalDevice`; `ScenarioRun` over `Device` and `AppSide`.
 - [ ] 2.10 The boundary rule; the strict JVM run.
 

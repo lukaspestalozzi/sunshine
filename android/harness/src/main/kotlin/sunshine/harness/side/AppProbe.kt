@@ -1,0 +1,86 @@
+package sunshine.harness.side
+
+import java.util.Locale
+import sunshine.app.state.Page
+import sunshine.core.Camera
+import sunshine.harness.app.SimulatedClock
+import sunshine.harness.ui.Fonts
+import sunshine.harness.ui.Timing
+import sunshine.harness.world.Horizons
+
+/**
+ * What the harness reads of the app's object graph, its activity and its application, and the few
+ * things it does to them (change emulator-driver, design-stages-2-3.md S2-D1). Each member is one
+ * call whose answer is data, so that the remote side (stage 3) can send it. A member that runs the
+ * app's code is called inside `run.appCode { … }` by its caller, as before the move.
+ */
+interface AppProbe {
+    /** The map's camera now (STEPS.md 4.6 item 3); the app is running. */
+    fun camera(): Camera
+
+    /** The `Overlay opacity` stored now, in % (OVL-5); the app is running. */
+    fun overlayOpacityPercent(): Int
+
+    /** The page that the app's router shows, or null when the app has no graph; never builds one. */
+    fun page(): Page?
+
+    /**
+     * A number for the app's graph as built now, or null when it has none; never builds one. It
+     * changes only when the graph is replaced, so a new number is a new process (app/Frames).
+     */
+    fun graphId(): Long?
+
+    /**
+     * Calls [created] at each creation of an activity of the app, before it is created, with true
+     * when the activity has no saved state (a launch). Ends when the returned function is called.
+     */
+    fun watchCreations(created: (launch: Boolean) -> Unit): () -> Unit
+
+    /** Each line of the region list, from the top (step 260); null when `RegionsState` has no `statusLines()`. */
+    fun regionStatusLines(): List<String>?
+
+    /** The activity while it exists, or null. */
+    fun activity(): ActivityState?
+
+    /** True when the activity is in front and its window, or one of its shown views, keeps the screen on (CFG-2). */
+    fun keepsScreenOn(): Boolean
+
+    /** The locale of the activity's resources, or null when there is no activity. */
+    fun locale(): Locale?
+
+    /** True when the application's configuration is in landscape. */
+    fun landscape(): Boolean
+
+    /** True when the platform's accessibility is on with touch exploration (a screen reader). */
+    fun touchExploration(): Boolean
+
+    /** The app's package name. */
+    fun packageName(): String
+
+    /** The values of `<version>` and `<application id>` (STEPS.md 3.2, `RequestChecks.placeholders`). */
+    fun placeholders(): Map<String, String>
+
+    /** The font files that the app ships (`Fonts.bundled`). */
+    fun fonts(): List<Fonts.Bundled>
+
+    /** Writes what [horizons] states into the running app's graph. */
+    fun applyHorizons(horizons: Horizons)
+
+    /**
+     * Makes every later launch's graph get what [horizons] states before its activity is created,
+     * while the app's platform has the world's clock [s] (`Horizons.claimReach`: once per world).
+     */
+    fun reachHorizons(horizons: Horizons, s: SimulatedClock)
+
+    /** The process starts anew without an activity: its graph is built again, with what [horizons] states (the timing steps). */
+    fun rebuildGraph(horizons: Horizons)
+
+    /** The process ends: the graph is dropped and none is built until the next start. */
+    fun endProcess()
+
+    /** The starter of the app's works (the timing steps; LocalAppSide only until change 7). */
+    fun works(): Timing.Starter
+}
+
+/** The activity as the steps read it. */
+data class ActivityState(val finishing: Boolean, val isMain: Boolean)

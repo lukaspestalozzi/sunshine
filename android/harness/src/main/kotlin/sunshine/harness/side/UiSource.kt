@@ -19,6 +19,12 @@ interface UiSource {
     /** True when the activity is on the screen behind a window of the platform, which takes the taps. */
     fun behindPlatform(): Boolean
 
+    /**
+     * The activity's window on the screen and its insets of the system bars and the cutout (left,
+     * top, right, bottom), both in px; null when the app has no activity.
+     */
+    fun activityFrame(): Pair<Rect, Rect>?
+
     /** The node's text layout as Compose's semantics give it, reduced to what the harness reads; null when it has none. */
     fun textLayout(node: UiNode): UiTextLayout?
 

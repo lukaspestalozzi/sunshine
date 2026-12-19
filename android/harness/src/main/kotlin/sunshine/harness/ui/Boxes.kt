@@ -1,12 +1,9 @@
 package sunshine.harness.ui
 
-import android.view.View
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
@@ -117,17 +114,8 @@ class Boxes(private val run: ScenarioRun) {
 
     /** The window's frame in pt and its insets (left, top, right, bottom) in pt. */
     private fun frame(): Pair<Rect, Rect> {
-        val activity = run.device.process.activity ?: throw StepFailed("the app has no window: it is not running")
-        return run.device.main.run {
-            val decor: View = activity.window.decorView
-            val at = IntArray(2)
-            decor.getLocationOnScreen(at)
-            val window = Rect(at[0].toFloat(), at[1].toFloat(), (at[0] + decor.width).toFloat(), (at[1] + decor.height).toFloat())
-            val all = ViewCompat.getRootWindowInsets(decor)
-            val i = all?.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            val insets = if (i == null) Rect.Zero else Rect(i.left.toFloat(), i.top.toFloat(), i.right.toFloat(), i.bottom.toFloat())
-            toPt(window) to toPt(insets)
-        }
+        val (window, insets) = run.ui.activityFrame() ?: throw StepFailed("the app has no window: it is not running")
+        return toPt(window) to toPt(insets)
     }
 
     /** The floating elements that are shown, by test id, in the order of STEPS.md 6.11. */

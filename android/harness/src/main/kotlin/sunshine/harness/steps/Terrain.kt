@@ -3,7 +3,6 @@ package sunshine.harness.steps
 import java.io.File
 import java.util.WeakHashMap
 import sunshine.app.platform.PlatformDecoder
-import sunshine.app.ui.MainActivity
 import sunshine.harness.cases.Calc
 import sunshine.harness.cases.CaseCatalog
 import sunshine.harness.cases.CaseOutcome
@@ -123,11 +122,10 @@ private object TerrainSteps {
      * app's platform is this world's (its S).
      */
     private fun reachApp(c: StepContext) {
-        val process = c.device.process
-        val app = process.app
         val world = c.world
-        world.horizons.reach(app) { app.platform.clock === world.clock.s }
-        if (process.running && process.activity is MainActivity) c.run.appCode { world.horizons.applyTo(app.graph.overrides) }
+        c.run.probe.reachHorizons(world.horizons, world.clock.s)
+        val activity = c.run.probe.activity()
+        if (c.device.process.running && activity?.isMain == true) c.run.appCode { c.run.probe.applyHorizons(world.horizons) }
     }
 
     // --- Cases (6.17) ---------------------------------------------------------------------------------

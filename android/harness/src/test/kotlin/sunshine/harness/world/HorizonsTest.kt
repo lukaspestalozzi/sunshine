@@ -20,6 +20,7 @@ import sunshine.core.SunPosition
 import sunshine.harness.app.HarnessApplication
 import sunshine.harness.app.HarnessPlatform
 import sunshine.harness.geo.Position
+import sunshine.harness.side.local.LocalHorizons
 
 /**
  * The horizons of steps 23 and 24 and the sun of step 202 (STEPS.md 4.3, 4.6 items 5 and 7): read
@@ -152,8 +153,8 @@ class HorizonsTest {
         h.state(interlaken, Horizons.complete(12.0))
         h.stateSun(200.0, 15.0)
         var current = true
-        h.reach(app) { current }
-        h.reach(app) { current }
+        LocalHorizons.reach(app, h) { current }
+        LocalHorizons.reach(app, h) { current }
 
         val first = Robolectric.buildActivity(MainActivity::class.java).create()
         val overrides = app.graph.overrides

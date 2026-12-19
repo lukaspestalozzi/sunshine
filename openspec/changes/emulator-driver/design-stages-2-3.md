@@ -422,6 +422,38 @@ changes its result in a commit stops the commit: the move is wrong, not the scen
 - `run.appCode` now wraps `Idle`'s reading and its settle as a whole, so a throw in Compose's
   apply notifications ends the app (STEPS.md 4.7) instead of failing the harness.
 
+**Commit 8** differs from S2-D1 to S2-D7 as follows.
+
+- **`AppProbe` has the members that its callers need**, not S2-D1's list. `state` stays with
+  `Device.AppProcess` (`running` and `inFront` are the device's facts; the driver reads them from
+  the platform); `activity()` gives the rest (`finishing`, `isMain`). `reducedMotion()` and
+  `work(request)` are not members: step 159 reads reduced motion from `run.platform` (the
+  world's side), and the timing steps take `works()`, a `Timing.Starter`, as before
+  (LocalAppSide only until change 7). New against S2-D1: `graphId()`, `watchCreations`, `regionStatusLines()`,
+  `packageName()`, `fonts()`, `reachHorizons`, `rebuildGraph` and `endProcess` (the timing
+  steps' cold start).
+- **`app/Frames` names the graph by `graphId()`**, a number that changes when the graph is
+  replaced, instead of a weak reference to the graph; "a new process" is the same test. Its
+  watch of the activities is `watchCreations`, a callback across the seam; stage 3 turns it into
+  events that the agent records with the hook's counts (R9).
+- **`Horizons`' hook is `side/local/LocalHorizons`.** `Horizons` keeps only `claimReach()`, the
+  "once per world"; `HorizonsTest` calls `LocalHorizons.reach` with the same assertions.
+- **`StoreOp`** holds data and applies today's call: `SaveAnswers`, `WriteTile`, `TileBytes`,
+  `PlaceCount`, `AnswerTexts`, `TileState` (the file's length or null, and the index's row),
+  `NextRegionId`, `WriteRegion`, `CommitSettings` (the rows, turned into entries by the app's
+  `SettingsFormat` inside the op; with `lastViewOnly` it first reads `start_at`, step 52) and
+  `BreakSettings` (step 34). `AppStore` has no `files()` yet (no caller outside `Device.Files`).
+- **`Boxes`' window frame** is `UiSource.activityFrame()` (px; `Boxes` converts to pt), since it
+  reads the activity's views.
+- `Fonts.bundled(context)` is a companion function used by `LocalUiSource` and `LocalAppProbe`;
+  `Fonts.bundled()` goes through `probe.fonts()`. A `Bundled` carries a loader, so stage 3 sends
+  names and bytes and the remote loader is the agent's (`renderText` already runs there).
+- After commit 8, `ui/`, `steps/`, `app/Frames` and `world/` hold no `.graph`, `process.app` or
+  `process.activity`. Left for commit 9: `device.main.run` in `ui/Fonts` (the text origin),
+  `ui/Timing` (a work's start and cancel), `steps/Layout` (a range's value), `steps/Map` (step
+  159, reduced motion from the platform) and `run/Advance` (S's timers), with
+  `Idle`'s.
+
 ## 4. Stage 3: the remote side
 
 ### R1. The parts

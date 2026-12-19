@@ -447,14 +447,14 @@ private object NetworkSteps {
     private fun header(c: StepContext, i: Int): RequestChecks.HeaderSpec {
         val text = c.param<String>(i)
         return try {
-            RequestChecks.header(text, if ('<' in text) RequestChecks.placeholders(c.device.process.app) else emptyMap())
+            RequestChecks.header(text, if ('<' in text) c.run.probe.placeholders() else emptyMap())
         } catch (e: IllegalArgumentException) {
             c.fail(e.message ?: e.toString())
         }
     }
 
     private fun placeholdersIn(c: StepContext, text: String): String = try {
-        RequestChecks.substitute(text, if ('<' in text) RequestChecks.placeholders(c.device.process.app) else emptyMap())
+        RequestChecks.substitute(text, if ('<' in text) c.run.probe.placeholders() else emptyMap())
     } catch (e: IllegalArgumentException) {
         c.fail(e.message ?: e.toString())
     }

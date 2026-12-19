@@ -1,14 +1,11 @@
 package sunshine.harness.ui
 
-import android.content.Context
 import android.os.Build
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
-import android.view.View
 import android.view.WindowInsets
-import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
@@ -289,10 +286,7 @@ class Controls(private val run: ScenarioRun) {
         stroke(node.window, part.center, to, moves = SWIPE_MOVES, restMs = 0)
     }
 
-    private fun screenReaderOn(): Boolean {
-        val manager = run.device.process.app.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager ?: return false
-        return manager.isEnabled && manager.isTouchExplorationEnabled
-    }
+    private fun screenReaderOn(): Boolean = run.probe.touchExploration()
 
     /** One stroke of a finger from [from] to [to] on the screen, a move a frame, resting [restMs] before it lifts. */
     private fun stroke(window: Int, from: Offset, to: Offset, moves: Int, restMs: Long) {

@@ -7,6 +7,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -16,6 +17,8 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import sunshine.harness.device.Device
 import sunshine.harness.run.StepFailed
@@ -74,11 +77,25 @@ class LocalUiSource(
 
     override fun behindPlatform(): Boolean = composeRoots().isEmpty() && behind().isNotEmpty()
 
+    override fun activityFrame(): Pair<Rect, Rect>? {
+        val activity = device.process.activity ?: return null
+        return device.main.run {
+            val decor: View = activity.window.decorView
+            val at = IntArray(2)
+            decor.getLocationOnScreen(at)
+            val window = Rect(at[0].toFloat(), at[1].toFloat(), (at[0] + decor.width).toFloat(), (at[1] + decor.height).toFloat())
+            val all = ViewCompat.getRootWindowInsets(decor)
+            val i = all?.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val insets = if (i == null) Rect.Zero else Rect(i.left.toFloat(), i.top.toFloat(), i.right.toFloat(), i.bottom.toFloat())
+            window to insets
+        }
+    }
+
     override fun textLayout(node: UiNode): UiTextLayout? = layoutOf(node)?.let { LocalText.reduce(it) }
 
     override fun renderText(node: UiNode, fonts: List<FontRef>): Coverage {
         val layout = layoutOf(node) ?: throw IllegalStateException("$node has no text layout")
-        val bundled = Fonts.bundled(device)
+        val bundled = Fonts.bundled(device.process.app)
         val files = fonts.map { ref ->
             bundled.firstOrNull { it.name == ref.name } ?: throw IllegalArgumentException("no bundled font file $ref")
         }

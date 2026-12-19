@@ -67,7 +67,7 @@ class MapRead(private val run: ScenarioRun) {
     fun opacityPercent(): Int {
         val process = run.device.process
         if (!process.running) throw StepFailed("the app is not running, so it has no `Overlay opacity`")
-        return run.appCode { run.device.main.run { process.app.graph.settings.values.value.overlayOpacityPercent } }
+        return run.appCode { run.probe.overlayOpacityPercent() }
     }
 
     /** The map's counted pixels now, from a new shot, or from [given] (see the class's comment). */

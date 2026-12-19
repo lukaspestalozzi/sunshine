@@ -243,7 +243,7 @@ class Gestures(private val run: ScenarioRun) {
     fun camera(): Pair<Position, Double> {
         val process = run.device.process
         if (!process.running) throw StepFailed("the app is not running, so the map has no camera")
-        val camera = run.appCode { process.app.graph.camera.camera.value }
+        val camera = run.appCode { run.probe.camera() }
         return Position(camera.center.lat, camera.center.lon) to camera.zoom
     }
 

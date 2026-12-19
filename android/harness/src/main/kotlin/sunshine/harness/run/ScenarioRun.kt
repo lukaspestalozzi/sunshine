@@ -19,8 +19,12 @@ import sunshine.harness.device.Device
 import sunshine.harness.device.EmulatorOnly
 import sunshine.harness.device.NotYet
 import sunshine.harness.report.Artifacts
+import sunshine.harness.side.AppProbe
+import sunshine.harness.side.AppStore
 import sunshine.harness.side.AppTime
 import sunshine.harness.side.UiSource
+import sunshine.harness.side.local.LocalAppProbe
+import sunshine.harness.side.local.LocalAppStore
 import sunshine.harness.side.local.LocalAppTime
 import sunshine.harness.side.local.LocalUiSource
 import sunshine.harness.ui.Find
@@ -61,6 +65,12 @@ class ScenarioRun(
 
     /** The app's user interface as the harness reads it (change emulator-driver, S2-D1). */
     val ui: UiSource = LocalUiSource(device, compose, time)
+
+    /** The app's graph, activity and application as the harness reads them (change emulator-driver, S2-D1). */
+    val probe: AppProbe = LocalAppProbe(device)
+
+    /** The app's private files (change emulator-driver, S2-D1). */
+    val store: AppStore = LocalAppStore(device)
     val tree = Tree(this)
     val find = Find(this)
     val idle = Idle(this)
