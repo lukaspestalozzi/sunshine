@@ -848,6 +848,36 @@ rules of R3 are proven only in 3b.
   `SemanticsActions.X` or `SunshineSemantics.X` has a codec or is an action. The round trip over
   every node of the self-test is the loopback run of 3a.2.
 
+**3a.2** differs from R1, R6 and S2-D3 as follows.
+
+- **`AgentCore` is in `side/local/`**, not `remote/`: it runs in the app's process and writes
+  Compose's own configuration through the codec (`LocalNode.sn.config`), which the boundary rule
+  allows only there. `RemoteUiSource`, `RemoteNode`, the method names (`UiMethods`) and the wire
+  format of the values (`Wire`) are in `remote/`.
+- **`UiSource.generation()`** joins the interface: the local source answers its `Generations`, the
+  remote one asks the agent. Until `AppTime` is remote (3a.3), the driver cannot learn of a frame,
+  an advance or an event of S by itself, so every read of a `RemoteNode` asks the agent for the
+  generation (one call per read in loopback). With 3a.3 the generation comes with every `settle`
+  and every call that runs the app (R6), and the reads cost no call.
+- **A node crosses as its window and id;** for each call that names a node, the agent finds the
+  live node again in a fresh reading of that window and fails the step when it is gone (R7).
+  `RemoteUiSource` checks the node's generation before it sends the call.
+- **A text input** is kept in the agent under a number until the scenario ends; the driver's
+  `TextInput` names it.
+- **The codec keeps a text's links** (`LinkAnnotation.Url` and `Clickable`, by their ranges):
+  S2-D3 assumed that no reader uses spans from semantics, but step 120's controls and the visible
+  text read a link inside a line of text from its `LinkAnnotation` (`ui/A11y.kt`). The loopback
+  self-test found it (step 120 named an empty control instead of `Licence`).
+- **`Rpc` treats `AppEnded` as `APP`** as well as `Rpc.AppThrew`: in loopback the local source
+  already turns the app's exception into `AppEnded`, and its sentence must come out unchanged.
+- **`Sides.of(device, compose)`** builds the JVM suites' side: `LocalAppSide`, or with
+  `sunshine.side=loopback` (`run.mjs selftest|scenarios --side loopback`) the same side with its
+  `ui` replaced by `RemoteUiSource(Rpc.loopback(AgentCore(local.ui)))`. The emulator's runner
+  stays local.
+- **Check:** the self-test in loopback gives the same 564 results as the normal run (240 passed,
+  324 failing as meant), each with the same failing step and message, apart from the pool
+  thread's number (the race noted under commit 9).
+
 ## 5. Risks
 
 | Risk | Seen in | If it fails |

@@ -10,7 +10,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import sunshine.harness.app.HarnessApplication
 import sunshine.harness.run.Suites
-import sunshine.harness.side.local.LocalAppSide
+import sunshine.harness.side.local.Sides
 import sunshine.jvm.device.JvmDevice
 
 /**
@@ -31,7 +31,7 @@ class Timing(private val id: String) {
     fun scenario() {
         compose.mainClock.autoAdvance = false
         val device = JvmDevice()
-        val outcome = Suites.run(Suites.Kind.TIMING, id, device, LocalAppSide(device, compose))
+        val outcome = Suites.run(Suites.Kind.TIMING, id, device, Sides.of(device, compose))
         outcome.failedStep?.let { fail("step ${it.index} `${it.text}`: ${it.message}") }
     }
 

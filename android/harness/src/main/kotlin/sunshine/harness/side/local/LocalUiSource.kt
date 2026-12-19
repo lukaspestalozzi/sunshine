@@ -79,6 +79,8 @@ class LocalUiSource(
      */
     private fun onEmulatorsMainThread(): Boolean = device.kind == Device.Kind.EMULATOR && Looper.myLooper() == Looper.getMainLooper()
 
+    override fun generation(): Long = generations.now
+
     override fun behindPlatform(): Boolean = composeRoots().isEmpty() && behind().isNotEmpty()
 
     override fun innerOffset(node: UiNode): Offset = device.main.run { (node as LocalNode).innerOffset }

@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
 import java.io.File
 import java.lang.reflect.ParameterizedType
 import org.junit.Assert.assertEquals
@@ -42,7 +43,15 @@ class SemanticsCodecTest {
         set(SemanticsProperties.Selected, true)
         set(SemanticsProperties.Focused, false)
         set(SunshineSemantics.Steps, listOf(TapeStep(0, "sun"), TapeStep(60_000, "shade")))
-        set(SemanticsProperties.Text, listOf(AnnotatedString("Bern"), AnnotatedString("12:00")))
+        set(
+            SemanticsProperties.Text,
+            listOf(
+                AnnotatedString("Bern"),
+                AnnotatedString.Builder("Read the Licence").apply {
+                    addLink(LinkAnnotation.Url("https://example.org/"), 9, 16)
+                }.toAnnotatedString()
+            )
+        )
         set(SemanticsProperties.EditableText, AnnotatedString("Thun"))
         set(SemanticsProperties.Role, Role.Switch)
         set(SemanticsProperties.LiveRegion, LiveRegionMode.Assertive)

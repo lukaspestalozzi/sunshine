@@ -152,7 +152,12 @@ object Rpc {
         val (kind, cause, thread) =
             when (e) {
                 is AppThrew -> Triple(Kind.APP, e.cause ?: e, e.thread)
+
+                // The app ended while the answering side ran a step's call in its own process (the loopback).
+                is AppEnded -> Triple(Kind.APP, e.cause ?: e, e.thread)
+
                 is StepFailed -> Triple(Kind.STEP, e, Thread.currentThread().name)
+
                 else -> Triple(Kind.HARNESS, e, Thread.currentThread().name)
             }
         Bundle().apply {

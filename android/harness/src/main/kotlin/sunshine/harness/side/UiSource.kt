@@ -16,6 +16,12 @@ interface UiSource {
     /** The app's windows that Compose draws, in the order of their creation (the window index). */
     fun windows(): List<UiWindow>
 
+    /**
+     * The generation now (S2-D2): it moves on at every action, input, frame, event of S and advance;
+     * the nodes read in an earlier one are stale.
+     */
+    fun generation(): Long
+
     /** True when the activity is on the screen behind a window of the platform, which takes the taps. */
     fun behindPlatform(): Boolean
 

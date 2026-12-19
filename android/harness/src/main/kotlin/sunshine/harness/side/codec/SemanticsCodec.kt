@@ -12,13 +12,14 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
 import sunshine.app.testhook.SunshineSemantics
 import sunshine.app.testhook.TapeStep
 
 /**
  * How a node's semantics cross from the app's process to the driver's (change emulator-driver,
  * design-stages-2-3.md S2-D3): one entry per key that the harness reads, matched by the key's
- * name, with a writer to a [Parcel] and a reader. Every action is copied as its presence and its
+ * name, with a writer to a [Parcel] and a reader. A text keeps its links. Every action is copied as its presence and its
  * label. Any other key crosses only as its name and text, for the tree's description; reading its
  * value throws [NoCodec]. Each entry also carries its text as the app's process wrote it, so the
  * description is the same on both sides.
@@ -172,7 +173,10 @@ object SemanticsCodec {
                 }
             }
 
-            Form.TEXTS -> parcel.writeStringList((value as List<AnnotatedString>).map { it.text })
+            Form.TEXTS -> (value as List<AnnotatedString>).let { texts ->
+                parcel.writeInt(texts.size)
+                texts.forEach { writeLinked(parcel, it) }
+            }
 
             Form.TEXT -> parcel.writeString((value as AnnotatedString).text)
 
@@ -223,7 +227,7 @@ object SemanticsCodec {
 
         Form.STEPS -> List(parcel.readInt()) { TapeStep(parcel.readLong(), parcel.readString()!!) }
 
-        Form.TEXTS -> parcel.createStringArrayList()!!.map { AnnotatedString(it) }
+        Form.TEXTS -> List(parcel.readInt()) { readLinked(parcel) }
 
         Form.TEXT -> AnnotatedString(parcel.readString()!!)
 
@@ -248,6 +252,47 @@ object SemanticsCodec {
         Form.CUSTOM_ACTIONS -> parcel.createStringArrayList()!!.map { label ->
             CustomAccessibilityAction(label) { throw NotCallable(label) }
         }
+    }
+
+    /**
+     * A text with its links (step 120 and the visible text read a link inside a line of text from
+     * its `LinkAnnotation`); its other spans stay behind, since the harness reads them from the layout.
+     */
+    private fun writeLinked(parcel: Parcel, text: AnnotatedString) {
+        parcel.writeString(text.text)
+        val links = text.getLinkAnnotations(0, text.length)
+        parcel.writeInt(links.size)
+        for (link in links) {
+            parcel.writeInt(link.start)
+            parcel.writeInt(link.end)
+            when (val item = link.item) {
+                is LinkAnnotation.Url -> {
+                    parcel.writeInt(0)
+                    parcel.writeString(item.url)
+                }
+
+                is LinkAnnotation.Clickable -> {
+                    parcel.writeInt(1)
+                    parcel.writeString(item.tag)
+                }
+
+                else -> throw IllegalStateException("no codec for the link $item (S2-D3)")
+            }
+        }
+    }
+
+    private fun readLinked(parcel: Parcel): AnnotatedString {
+        val builder = AnnotatedString.Builder(parcel.readString()!!)
+        repeat(parcel.readInt()) {
+            val start = parcel.readInt()
+            val end = parcel.readInt()
+            when (val kind = parcel.readInt()) {
+                0 -> builder.addLink(LinkAnnotation.Url(parcel.readString()!!), start, end)
+                1 -> builder.addLink(LinkAnnotation.Clickable(parcel.readString()!!, linkInteractionListener = null), start, end)
+                else -> error("no link of kind $kind")
+            }
+        }
+        return builder.toAnnotatedString()
     }
 
     private fun named(value: Any?, known: List<Any>): String {
