@@ -51,6 +51,7 @@ import sunshine.harness.run.Dir
 import sunshine.harness.run.ScenarioRun
 import sunshine.harness.run.StepFailed
 import sunshine.harness.run.Target
+import sunshine.harness.side.local.LocalNode
 
 /**
  * Typing, keys, back, sliders, switches, choices, the date and clock dialogs and scrolling (steps
@@ -1099,7 +1100,7 @@ class Controls(private val run: ScenarioRun) {
          * placing them (the date dialog's next month, the years next to those shown); their nodes
          * stay in the tree at the list's corner, with bounds that look visible, until they are placed.
          */
-        fun placed(node: SemanticsNode): Boolean = generateSequence(node.layoutInfo) { it.parentInfo }.all { it.isPlaced }
+        fun placed(node: SemanticsNode): Boolean = LocalNode.placed(node)
 
         /**
          * How far step 92 scrolls the date dialog's list of years to show the entry of [year], in px
