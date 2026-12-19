@@ -49,6 +49,7 @@ import sunshine.harness.run.StepFailed
 import sunshine.harness.run.Target
 import sunshine.harness.side.A11yAction
 import sunshine.harness.side.A11yResult
+import sunshine.harness.side.TextInput
 import sunshine.harness.side.TouchEvent
 import sunshine.harness.side.TouchStep
 import sunshine.harness.side.UiAction
@@ -93,7 +94,6 @@ class Controls(private val run: ScenarioRun) {
     private val tree: Tree get() = run.tree
     private val find: Find get() = run.find
     private val density: Float get() = run.device.screen.density
-    private val onEmulator: Boolean get() = run.device.kind == Device.Kind.EMULATOR
 
     // --- Typing (steps 84, 85, 94) -------------------------------------------------------------
 
@@ -112,25 +112,18 @@ class Controls(private val run: ScenarioRun) {
     /** Replaces the whole text of [target]'s field with [text], in one change (step 85). */
     fun replaceText(target: Node, text: String) {
         val field = focus(fieldOf(target))
-        val (connection, _) = connect(field)
-        onMain {
-            connection.beginBatchEdit()
-            val length = connection.getExtractedText(ExtractedTextRequest(), 0)?.text?.length
-                ?: field.state(SemanticsProperties.EditableText)?.text?.length ?: 0
-            connection.setSelection(0, length)
-            val accepted = connection.commitText(text, 1)
-            connection.endBatchEdit()
-            if (!accepted) throw StepFailed("the field $field did not accept the text `$text`")
-        }
+        val input = connect(field)
+        val known = field.state(SemanticsProperties.EditableText)?.text?.length ?: 0
+        val accepted = run.appCode { input.replaceAll(text, known) }
+        if (!accepted) throw StepFailed("the field $field did not accept the text `$text`")
         run.waitIdle()
     }
 
     /** The keyboard's action key on the focused field: its IME action (search, done, go, …). */
     fun imeAction() {
         val field = focusedField() ?: throw StepFailed("no text field has the keyboard focus, so there is no keyboard action")
-        val (connection, info) = connect(field)
-        val action = info.imeOptions and EditorInfo.IME_MASK_ACTION
-        onMain { connection.performEditorAction(action) }
+        val input = connect(field)
+        run.appCode { input.editorAction() }
         run.waitIdle()
     }
 
@@ -172,11 +165,11 @@ class Controls(private val run: ScenarioRun) {
     }
 
     private fun typeInto(field: Node, text: String) {
-        val (connection, _) = connect(field)
+        val input = connect(field)
         val points = text.codePoints().toArray()
         for ((i, point) in points.withIndex()) {
             val character = String(Character.toChars(point))
-            val accepted = onMain { connection.commitText(character, 1) }
+            val accepted = run.appCode { input.commit(character) }
             if (!accepted) throw StepFailed("the field $field did not accept the character `$character` of `$text`")
             run.waitIdle()
             if (i < points.size - 1) {
@@ -186,18 +179,13 @@ class Controls(private val run: ScenarioRun) {
         }
     }
 
-    /** The input connection of [field]'s window, as the on-screen keyboard gets it, and the field's editor info. */
-    private fun connect(field: Node): Pair<InputConnection, EditorInfo> {
+    /** The input connection of [field]'s window, as the on-screen keyboard gets it. */
+    private fun connect(field: Node): TextInput {
         if (field.state(SemanticsProperties.Focused) != true) throw StepFailed("the field $field does not have the keyboard focus")
         syncWindowFocus()
-        val view = viewOf(field.window)
-        val info = EditorInfo()
-        val connection = onMain { view.onCreateInputConnection(info) }
+        return run.appCode { run.ui.textInput(field.window) }
             ?: throw StepFailed("the field $field takes no text: its window offers no input connection")
-        return connection to info
     }
-
-    // --- The window focus ---------------------------------------------------------------------
 
     /**
      * On the JVM: the top window has the window focus, as the platform gives it to a dialog that
@@ -205,59 +193,11 @@ class Controls(private val run: ScenarioRun) {
      * activity's window only. The toolkit starts text input only in a window that has it.
      */
     private fun syncWindowFocus() {
-        if (onEmulator || !run.device.process.inFront) return
-        val decors = (0 until rootCount()).map { viewOf(it).rootView }.distinct()
-        val top = decors.lastOrNull() ?: return
-        var changed = false
-        onMain {
-            for (decor in decors.sortedBy { if (it === top) 1 else 0 }) {
-                val want = decor === top
-                if (decor.hasWindowFocus() != want && windowFocus(decor, want)) changed = true
-            }
-        }
-        if (changed) run.waitIdle()
+        if (run.appCode { run.ui.syncWindowFocus() }) run.waitIdle()
     }
-
-    /** Tells [decor]'s window that it gained or lost the window focus, as the window manager does. */
-    private fun windowFocus(decor: View, focus: Boolean): Boolean {
-        val root = decor.parent ?: return false
-        for (method in root.javaClass.methods.filter { it.name == "windowFocusChanged" }) {
-            val types = method.parameterTypes
-            if (types.isEmpty() || types.any { it != java.lang.Boolean.TYPE }) continue
-            val args = Array<Any>(types.size) { i -> if (i == 0) focus else true }
-            try {
-                method.invoke(root, *args)
-            } catch (e: java.lang.reflect.InvocationTargetException) {
-                throw e.targetException
-            }
-            return true
-        }
-        return false
-    }
-
-    // --- The on-screen keyboard ---------------------------------------------------------------
 
     /** Whether the on-screen keyboard is shown (step 119), as the window's insets report it (JVM: the model above). */
-    fun keyboardShown(): Boolean {
-        val decor = topDecor() ?: return false
-        return onMain { imeShown(decor) }
-    }
-
-    private fun imeShown(decor: View): Boolean {
-        if (onEmulator) return ViewCompat.getRootWindowInsets(decor)?.isVisible(WindowInsetsCompat.Type.ime()) == true
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
-        val controller = decor.windowInsetsController ?: return false
-        val requested = try {
-            controller.javaClass.getMethod("getRequestedVisibleTypes").invoke(controller) as? Int
-        } catch (e: ReflectiveOperationException) {
-            null
-        } ?: return false
-        return requested and WindowInsets.Type.ime() != 0 && decor.findFocus()?.onCheckIsTextEditor() == true
-    }
-
-    private fun hideIme(decor: View) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) decor.windowInsetsController?.hide(WindowInsets.Type.ime())
-    }
+    fun keyboardShown(): Boolean = run.appCode { run.ui.keyboardShown() }
 
     // --- Keys (step 86) -----------------------------------------------------------------------
 
@@ -269,29 +209,9 @@ class Controls(private val run: ScenarioRun) {
         val (code, meta) = KEYS[key] ?: throw StepFailed("step 86 has no key `$key`; it has ${KEYS.keys.joinToString(", ") { "`$it`" }}")
         if (target != null) focus(target) else syncWindowFocus()
         val focused = tree.nodes().filter { it.state(SemanticsProperties.Focused) == true }.maxByOrNull { it.window }
-        val decor = topDecor() ?: throw StepFailed("the app shows no window, so no key reaches it")
-        val down = SystemClock.uptimeMillis()
-        for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
-            val event = KeyEvent(
-                down, SystemClock.uptimeMillis(), action, code, 0, meta, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, InputDevice.SOURCE_KEYBOARD
-            )
-            deliver(decor, event)
-        }
+        run.appCode { run.ui.key(code, meta) }
         run.waitIdle()
         return focused
-    }
-
-    /**
-     * A key event as the platform delivers it: before the IME, then to the focused view. On the
-     * emulator through the platform's key injection, unless a text field holds the focus (see
-     * the class's notes on keys).
-     */
-    private fun deliver(decor: View, event: KeyEvent) {
-        if (onEmulator && !onMain { decor.findFocus()?.onCheckIsTextEditor() == true }) {
-            run.appCode { InstrumentationRegistry.getInstrumentation().sendKeySync(event) }
-            return
-        }
-        onMain { decor.dispatchKeyEventPreIme(event) || decor.dispatchKeyEvent(event) }
     }
 
     // --- Back (step 81) -----------------------------------------------------------------------
@@ -299,157 +219,9 @@ class Controls(private val run: ScenarioRun) {
     /** The platform's back (step 81, VIEW-2, ANDROID-3). */
     fun back() {
         if (!run.device.process.inFront) throw StepFailed("the app is not in the foreground, so the user cannot go back in it")
-        if (onEmulator) {
-            awaitTopFocus()
-            val leaving = platformTakesBack()
-            run.appCode {
-                InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-                run.device.process.awaitMoves(leaving)
-            }
-            run.waitIdle()
-            return
-        }
-        val activity = run.device.process.activity ?: throw StepFailed("the app has no activity, so there is nothing to go back from")
         syncWindowFocus()
-        val decor = topDecor() ?: activity.window.decorView
-        onMain {
-            if (imeShown(decor)) {
-                if (!takesBackBeforeIme(decor, activity)) hideIme(decor)
-            } else {
-                backTo(decor, activity)
-            }
-        }
+        run.appCode { run.ui.back() }
         run.waitIdle()
-    }
-
-    /**
-     * On the emulator: waits until the app's top window has the window focus and the keyboard's
-     * motion has ended, for at most [FOCUS_MS], without failing after it (the step that reads the
-     * screen then says what differs). The platform sends the back key to the window that has the
-     * input focus: in round 10 (self-test, step 81 closes an open dialog) the key went out 25 ms
-     * after the dialog opened, while the input dispatcher had no focused window yet, and reached
-     * the activity's window, whose keyboard took it; the dialog stayed open.
-     */
-    private fun awaitTopFocus() {
-        val until = System.nanoTime() + FOCUS_MS * 1_000_000
-        while (System.nanoTime() - until < 0) {
-            val decor = topDecor()
-            if (decor != null && onMain { decor.hasWindowFocus() } && run.appCode { run.device.platformMotion() } == null) return
-            Thread.sleep(FOCUS_POLL_MS)
-        }
-    }
-
-    /**
-     * True when the app takes the back before the IME: by a callback of overlay priority, and
-     * without predictive back also in its pre-IME key handling. With predictive back (the app's
-     * `enableOnBackInvokedCallback`, the default from a target of Android 16 on) the platform
-     * sends the back to the window's back callbacks before the IME and never to the pre-IME key
-     * handling, where only a callback of overlay priority comes before the keyboard's (round 4 of
-     * the emulator's self-test, group F).
-     */
-    private fun takesBackBeforeIme(decor: View, activity: ComponentActivity): Boolean {
-        if (!predictiveBack(activity)) {
-            val down = SystemClock.uptimeMillis()
-            if (decor.dispatchKeyEventPreIme(KeyEvent(down, down, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK, 0))) {
-                decor.dispatchKeyEventPreIme(KeyEvent(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK, 0))
-                return true
-            }
-        }
-        if (decor !== activity.window.decorView) return false
-        val overlay = topCallback(activity, PRIORITY_OVERLAY) ?: return false
-        invokeCallback(overlay)
-        return true
-    }
-
-    /** Whether the app has predictive back: its opt-in as the platform reads it, else its target (Android 16 on). */
-    private fun predictiveBack(activity: ComponentActivity): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
-        val info = activity.applicationInfo
-        val optedIn = try {
-            info.javaClass.getMethod("isOnBackInvokedCallbackEnabled").invoke(info) as? Boolean
-        } catch (e: ReflectiveOperationException) {
-            null
-        }
-        return optedIn == true || info.targetSdkVersion >= ANDROID_16
-    }
-
-    /**
-     * Whether the back goes to the platform's own default (emulator, round 8): the activity's window
-     * is on top, no keyboard is shown, and the app has no back of its own, neither a callback in the
-     * window's dispatcher nor an enabled one in the activity's. The platform then moves the activity
-     * some 30 to 100 ms after the key, which the step awaits ([Device.AppProcess.awaitMoves]).
-     */
-    private fun platformTakesBack(): Boolean {
-        val activity = run.device.process.activity ?: return false
-        val decor = topDecor() ?: return false
-        return onMain {
-            decor === activity.window.decorView &&
-                !imeShown(decor) &&
-                topCallback(activity, 0) == null &&
-                !activity.onBackPressedDispatcher.hasEnabledCallbacks()
-        }
-    }
-
-    /**
-     * The back without the keyboard. Without a back of the app the platform's default (API 37)
-     * finishes the activity, also the root of its task: the emulator's rounds 6, 7 and 8 showed a
-     * `CLOSE` transition of the task with no activity left and the activity destroyed, where the
-     * model had moved a launcher's root activity to the back as Android 12 does (round 8, group
-     * T4). The app's own back finishes its activity on the map (ANDROID-3), so only the self-test
-     * meets this default.
-     */
-    private fun backTo(decor: View, activity: ComponentActivity) {
-        if (decor !== activity.window.decorView) {
-            val content = (0 until rootCount()).map { viewOf(it) }.firstOrNull { it.rootView === decor }
-            val owner = (content ?: decor).findViewTreeOnBackPressedDispatcherOwner()
-            if (owner != null && owner !== activity) {
-                owner.onBackPressedDispatcher.onBackPressed()
-            } else {
-                // A popup: its window takes the back key itself.
-                val down = SystemClock.uptimeMillis()
-                decor.dispatchKeyEvent(KeyEvent(down, down, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK, 0))
-                decor.dispatchKeyEvent(KeyEvent(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK, 0))
-            }
-            return
-        }
-        val callback = topCallback(activity, 0)
-        when {
-            callback != null -> invokeCallback(callback)
-            activity.onBackPressedDispatcher.hasEnabledCallbacks() -> activity.onBackPressedDispatcher.onBackPressed()
-            else -> activity.finish()
-        }
-    }
-
-    /**
-     * The app's top `OnBackInvokedCallback` of at least [minPriority] in the activity's window, or
-     * null: the platform's own dispatcher read by reflection (its callbacks are not public).
-     */
-    private fun topCallback(activity: ComponentActivity, minPriority: Int): Any? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
-        val dispatcher: Any = activity.onBackInvokedDispatcher
-        val actual = field(dispatcher, "mActualDispatcher") ?: dispatcher
-        val byPriority = fields(actual).firstNotNullOfOrNull { it as? java.util.TreeMap<*, *> } ?: return null
-        for ((priority, list) in byPriority.descendingMap()) {
-            val p = priority as? Int ?: continue
-            if (p < minPriority) break
-            // The platform's own callbacks (the compatibility back key, the IME's) are what the model stands for.
-            val callback = (list as? List<*>)?.lastOrNull { it != null && !it.javaClass.name.startsWith("android.") } ?: continue
-            return callback
-        }
-        return null
-    }
-
-    private fun invokeCallback(callback: Any) {
-        val method = try {
-            Class.forName("android.window.OnBackInvokedCallback").getMethod("onBackInvoked")
-        } catch (e: ReflectiveOperationException) {
-            throw StepFailed("the app's back callback ${callback.javaClass.name} cannot be invoked: $e")
-        }
-        try {
-            method.invoke(callback)
-        } catch (e: java.lang.reflect.InvocationTargetException) {
-            throw e.targetException
-        }
     }
 
     // --- Dialogs (step 82) --------------------------------------------------------------------
@@ -792,11 +564,7 @@ class Controls(private val run: ScenarioRun) {
         return n
     }
 
-    private fun localeOf(window: Int): Locale {
-        val view = viewOf(window)
-        val locales = view.resources.configuration.locales
-        return if (locales.isEmpty) Locale.getDefault() else locales[0]
-    }
+    private fun localeOf(window: Int): Locale = run.ui.locale(window)
 
     // --- The clock dialog (steps 93, 96) ------------------------------------------------------
 
@@ -980,21 +748,6 @@ class Controls(private val run: ScenarioRun) {
 
     private fun refind(node: Node): Node? = tree.nodes().firstOrNull { it.semanticsId == node.semanticsId && it.window == node.window }
 
-    private fun rootCount(): Int = tree.roots().size
-
-    /** The view of window [window]: the Compose view that holds its semantics. */
-    private fun viewOf(window: Int): View {
-        val root = tree.roots().getOrNull(window) ?: throw StepFailed("the window $window is gone")
-        return (root.root as? ViewRootForTest)?.view ?: throw StepFailed("the window $window has no view")
-    }
-
-    /** The decor view of the top window. */
-    private fun topDecor(): View? {
-        val roots = tree.roots()
-        if (roots.isEmpty()) return run.device.process.activity?.window?.peekDecorView()
-        return viewOf(roots.size - 1).rootView
-    }
-
     /** Touch [events] into the window [window], at one instant of T; the finger is let down first. */
     private fun touch(window: Int, vararg events: TouchEvent) {
         if (tree.windows().getOrNull(window) == null) throw StepFailed("the window $window is gone")
@@ -1004,21 +757,12 @@ class Controls(private val run: ScenarioRun) {
         }
     }
 
-    private fun <T> onMain(block: () -> T): T = run.appCode { run.device.main.run(block) }
-
     /** A slider held by step 90, until step 91. */
     private class Held(val window: Int, val at: Offset)
 
     private val held: MutableMap<ScenarioRun, Held> get() = HELD
 
     companion object {
-        /** Android 16's API level: from this target on, predictive back is the app's default. */
-        private const val ANDROID_16 = 36
-
-        /** How long the back waits on the emulator for the top window's focus ([awaitTopFocus]), and how often it looks. */
-        private const val FOCUS_MS = 2_000L
-        private const val FOCUS_POLL_MS = 20L
-
         /** The keys of step 86: the key code and the meta state. */
         val KEYS: Map<String, Pair<Int, Int>> = linkedMapOf(
             "Tab" to (KeyEvent.KEYCODE_TAB to 0),
@@ -1035,9 +779,6 @@ class Controls(private val run: ScenarioRun) {
             "=" to (KeyEvent.KEYCODE_EQUALS to 0),
             "-" to (KeyEvent.KEYCODE_MINUS to 0)
         )
-
-        /** `OnBackInvokedDispatcher.PRIORITY_OVERLAY`. */
-        const val PRIORITY_OVERLAY = 1_000_000
 
         private val HELD: MutableMap<ScenarioRun, Held> = java.util.Collections.synchronizedMap(WeakHashMap())
 
@@ -1102,43 +843,6 @@ class Controls(private val run: ScenarioRun) {
             Regex("[-−]?\\d+(?:[.,]\\d+)?").find(text)?.value?.replace('−', '-')?.replace(',', '.')?.toDoubleOrNull()
 
         private fun lerp(a: Offset, b: Offset, t: Float) = Offset(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
-
-        private fun field(o: Any, name: String): Any? {
-            var c: Class<*>? = o.javaClass
-            while (c != null) {
-                try {
-                    val f = c.getDeclaredField(name)
-                    f.isAccessible = true
-                    return f.get(o)
-                } catch (e: NoSuchFieldException) {
-                    c = c.superclass
-                } catch (e: ReflectiveOperationException) {
-                    return null
-                } catch (e: RuntimeException) {
-                    return null
-                }
-            }
-            return null
-        }
-
-        private fun fields(o: Any): List<Any?> {
-            val values = ArrayList<Any?>()
-            var c: Class<*>? = o.javaClass
-            while (c != null) {
-                for (f in c.declaredFields) {
-                    try {
-                        f.isAccessible = true
-                        values += f.get(o)
-                    } catch (e: ReflectiveOperationException) {
-                        // not readable
-                    } catch (e: RuntimeException) {
-                        // not readable
-                    }
-                }
-                c = c.superclass
-            }
-            return values
-        }
 
         private fun Rect.describe(density: Float): String =
             "[%.1f, %.1f, %.1f, %.1f pt]".format(Locale.ROOT, left / density, top / density, right / density, bottom / density)

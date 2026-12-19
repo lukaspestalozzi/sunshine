@@ -55,6 +55,48 @@ interface UiSource {
      * [tapMs] apart in the platform's time, as the platform delivers a tap outside a dialog's content.
      */
     fun tapWindow(window: Int, screenPx: Offset, tapMs: Long)
+
+    /**
+     * The input connection of the window [window], as the on-screen keyboard opens it, with the
+     * focused field's IME action; null when the window offers none. Valid while the field keeps the focus.
+     */
+    fun textInput(window: Int): TextInput?
+
+    /**
+     * On the JVM, gives the window focus to the top window, as the platform does when a dialog opens
+     * or closes (STEPS.md 4.8); true when a window's focus changed. The emulator's platform does it itself.
+     */
+    fun syncWindowFocus(): Boolean
+
+    /** Whether the on-screen keyboard is shown, as the top window's insets report it (the JVM: STEPS.md 4.8's model). */
+    fun keyboardShown(): Boolean
+
+    /** A key [code] with the meta state [meta] pressed and released on a hardware keyboard, into the top window. */
+    fun key(code: Int, meta: Int)
+
+    /** The platform's back, as the platform routes it (on the JVM: STEPS.md 4.8's model). */
+    fun back()
+
+    /** Clears the focus of the activity's focused view, as the platform's `clearFocus`; false when the app has no activity. */
+    fun clearViewFocus(): Boolean
+
+    /** The locale of the window [window]'s resources. */
+    fun locale(window: Int): java.util.Locale
+}
+
+/** A field's input connection as the on-screen keyboard holds it (S2-D5). */
+interface TextInput {
+    /** The field's IME action (EditorInfo's action: search, done, go, …). */
+    val imeAction: Int
+
+    /** Commits [text] as the keyboard does: one change of the field's text. False when the field refuses it. */
+    fun commit(text: String): Boolean
+
+    /** Replaces the field's whole text in one batch edit; [knownLength] is the text's length where the connection does not tell it. */
+    fun replaceAll(text: String, knownLength: Int): Boolean
+
+    /** The keyboard's action key: the field's [imeAction]. */
+    fun editorAction()
 }
 
 /** One window of the app that Compose draws, as read at one idle point. */

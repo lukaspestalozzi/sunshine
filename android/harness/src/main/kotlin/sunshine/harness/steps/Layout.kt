@@ -1,6 +1,5 @@
 package sunshine.harness.steps
 
-import android.view.View
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.ScrollAxisRange
 import androidx.compose.ui.semantics.SemanticsActions
@@ -719,11 +718,7 @@ private object LayoutSteps {
         val with = pixels.shot()
         val box = pixels.onScreen(area, with) ?: c.fail("$target shows no pixel on the screen")
         val before = with.pixels(box)
-        val activity = run.device.process.activity ?: c.fail("the app has no window: it is not running")
-        run.device.main.run {
-            val view: View? = activity.window.decorView.findFocus()
-            view?.clearFocus()
-        }
+        if (!run.ui.clearViewFocus()) c.fail("the app has no window: it is not running")
         run.waitIdle()
         val stillFocused = run.tree.nodes().any { it.semanticsId == focused.semanticsId && it.state(SemanticsProperties.Focused) == true }
         val without = pixels.shot().pixels(box)

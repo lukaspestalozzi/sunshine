@@ -43,6 +43,8 @@ class LocalUiSource(
     /** T passes by the given ms: Compose's clock and the platform's own (ScenarioRun.passT). */
     private val passT: (Long) -> Unit
 ) : UiSource {
+    private val input = LocalInput(device) { roots() }
+
     override fun windows(): List<UiWindow> {
         val roots = roots()
         val activityDecor = if (roots.isEmpty()) null else device.process.activity?.window?.peekDecorView()
@@ -168,6 +170,20 @@ class LocalUiSource(
             }
         }
     }
+
+    override fun textInput(window: Int) = input.textInput(window)
+
+    override fun syncWindowFocus() = input.syncWindowFocus()
+
+    override fun keyboardShown() = input.keyboardShown()
+
+    override fun key(code: Int, meta: Int) = input.key(code, meta)
+
+    override fun back() = input.back()
+
+    override fun clearViewFocus() = input.clearViewFocus()
+
+    override fun locale(window: Int) = input.locale(window)
 
     private fun descendants(sn: SemanticsNode): List<SemanticsNode> = listOf(sn) + sn.children.flatMap { descendants(it) }
 
