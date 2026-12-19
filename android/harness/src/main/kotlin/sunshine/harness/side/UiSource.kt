@@ -41,6 +41,20 @@ interface UiSource {
      * (itself, or the element it is merged into), else on the first element inside it that offers it.
      */
     fun accessibilityAction(node: UiNode, wanted: A11yAction): A11yResult
+
+    /**
+     * Touch events into the window [window], in order (S2-D5): before each step, T passes by its
+     * `afterMs`; the steps that follow one another at one instant (`afterMs` 0) are injected as one
+     * batch. Positions are on the screen, in px. The caller lets the finger down first
+     * ([sunshine.harness.device.Device.fingerDown]).
+     */
+    fun touch(window: Int, steps: List<TouchStep>)
+
+    /**
+     * A tap at [screenPx] delivered straight to the decor view of the window [window], down and up
+     * [tapMs] apart in the platform's time, as the platform delivers a tap outside a dialog's content.
+     */
+    fun tapWindow(window: Int, screenPx: Offset, tapMs: Long)
 }
 
 /** One window of the app that Compose draws, as read at one idle point. */
@@ -167,4 +181,25 @@ sealed interface A11yResult {
 
     /** The window offers no accessibility nodes. */
     data object NoProvider : A11yResult
+}
+
+/** One touch event; before it, T passes by [afterMs] (0 for events at one instant with the one before). */
+data class TouchStep(val afterMs: Long, val event: TouchEvent)
+
+/** A touch event, as Compose's touch injection makes it. */
+sealed interface TouchEvent {
+    /** The finger [pointer] comes down at [at]. */
+    data class Down(val pointer: Int, val at: Offset) : TouchEvent
+
+    /** Each finger of [to] is moved to its position, then one move event [delayMs] after the one before. */
+    data class Move(val to: Map<Int, Offset>, val delayMs: Long = 0) : TouchEvent
+
+    /** The finger [pointer] is lifted. */
+    data class Up(val pointer: Int) : TouchEvent
+
+    /** Compose's click at [at]: down, its default pause, up. */
+    data class Click(val at: Offset) : TouchEvent
+
+    /** The events' time advances by [ms] (Compose's advanceEventTime). */
+    data class Hold(val ms: Long) : TouchEvent
 }

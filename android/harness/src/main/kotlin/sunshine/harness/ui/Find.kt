@@ -3,12 +3,11 @@ package sunshine.harness.ui
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.click
-import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.performTouchInput
 import sunshine.harness.run.ScenarioRun
 import sunshine.harness.run.StepFailed
 import sunshine.harness.run.Target
+import sunshine.harness.side.TouchEvent
+import sunshine.harness.side.TouchStep
 import sunshine.harness.side.UiAction
 
 /**
@@ -80,13 +79,10 @@ class Find(private val run: ScenarioRun) {
         if (tree.behindPlatform()) {
             throw StepFailed("the app's activity is behind a window of the platform (a permission dialog), which takes the tap")
         }
-        val root = tree.windows().getOrNull(window)?.root ?: throw StepFailed("the window $window is gone")
-        val local = screenPx - root.positionOnScreen
+        if (tree.windows().getOrNull(window) == null) throw StepFailed("the window $window is gone")
         run.appCode {
             run.device.fingerDown()
-            run.compose.runWithoutImplicitWait {
-                run.compose.onAllNodes(isRoot(), useUnmergedTree = true)[window].performTouchInput { click(local) }
-            }
+            run.ui.touch(window, listOf(TouchStep(0, TouchEvent.Click(screenPx))))
         }
     }
 

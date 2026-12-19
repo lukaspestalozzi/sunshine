@@ -52,7 +52,7 @@ class ScenarioRun(
     val world = World(scenario, root)
 
     /** The app's user interface as the harness reads it (change emulator-driver, S2-D1). */
-    val ui: UiSource = LocalUiSource(device, compose)
+    val ui: UiSource = LocalUiSource(device, compose) { passT(it) }
     val tree = Tree(this)
     val find = Find(this)
     val idle = Idle(this)

@@ -6,7 +6,6 @@ import android.os.SystemClock
 import android.view.InputDevice
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
-import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.accessibility.AccessibilityManager
@@ -25,9 +24,6 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.test.TouchInjectionScope
-import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.performTouchInput
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.platform.app.InstrumentationRegistry
@@ -53,6 +49,8 @@ import sunshine.harness.run.StepFailed
 import sunshine.harness.run.Target
 import sunshine.harness.side.A11yAction
 import sunshine.harness.side.A11yResult
+import sunshine.harness.side.TouchEvent
+import sunshine.harness.side.TouchStep
 import sunshine.harness.side.UiAction
 import sunshine.harness.side.UiWindow
 import sunshine.harness.side.local.LocalNode
@@ -480,23 +478,9 @@ class Controls(private val run: ScenarioRun) {
         )
         val point = candidates.firstOrNull { it.second }?.first
             ?: throw StepFailed("the dialog covers the whole screen (${content.describe(density)}), so there is no place outside it to tap")
-        val decor = viewOf(window).rootView
-        run.appCode { run.device.fingerDown() }
-        onMain {
-            val at = IntArray(2)
-            decor.getLocationOnScreen(at)
-            val x = point.x - at[0]
-            val y = point.y - at[1]
-            val down = SystemClock.uptimeMillis()
-            val press = MotionEvent.obtain(down, down, MotionEvent.ACTION_DOWN, x, y, 0)
-            val release = MotionEvent.obtain(down, down + TAP_MS, MotionEvent.ACTION_UP, x, y, 0)
-            try {
-                decor.dispatchTouchEvent(press)
-                decor.dispatchTouchEvent(release)
-            } finally {
-                press.recycle()
-                release.recycle()
-            }
+        run.appCode {
+            run.device.fingerDown()
+            run.ui.tapWindow(window, point, TAP_MS)
         }
         run.waitIdle()
     }
@@ -540,13 +524,12 @@ class Controls(private val run: ScenarioRun) {
 
     /** One stroke of a finger from [from] to [to] on the screen, a move a frame, resting [restMs] before it lifts. */
     private fun stroke(window: Int, from: Offset, to: Offset, moves: Int, restMs: Long) {
-        val origin = rootOrigin(window)
-        touch(window) {
-            down(from - origin)
-            for (i in 1..moves) moveTo(lerp(from, to, i.toFloat() / moves) - origin, Advance.FRAME_MS)
-            if (restMs > 0) advanceEventTime(restMs)
-            up()
-        }
+        val events = ArrayList<TouchEvent>()
+        events += TouchEvent.Down(0, from)
+        for (i in 1..moves) events += TouchEvent.Move(mapOf(0 to lerp(from, to, i.toFloat() / moves)), Advance.FRAME_MS)
+        if (restMs > 0) events += TouchEvent.Hold(restMs)
+        events += TouchEvent.Up(0)
+        touch(window, *events.toTypedArray())
         run.waitIdle()
     }
 
@@ -611,9 +594,8 @@ class Controls(private val run: ScenarioRun) {
         val y = track.center.y
         val ends = track.left + 1f to track.right - 1f
         var x = ends.first + fraction * (ends.second - ends.first)
-        val origin = rootOrigin(slider.window)
         val before = valueText(slider)
-        touch(slider.window) { down(Offset(x, y) - origin) }
+        touch(slider.window, TouchEvent.Down(0, Offset(x, y)))
         held[run] = Held(slider.window, Offset(x, y))
         try {
             run.waitIdle()
@@ -640,7 +622,7 @@ class Controls(private val run: ScenarioRun) {
                     continue
                 }
                 x = next
-                touch(slider.window) { moveTo(Offset(x, y) - origin, Advance.FRAME_MS) }
+                touch(slider.window, TouchEvent.Move(mapOf(0 to Offset(x, y)), Advance.FRAME_MS))
                 held[run] = Held(slider.window, Offset(x, y))
                 run.waitIdle()
             }
@@ -654,7 +636,7 @@ class Controls(private val run: ScenarioRun) {
     /** Lets go of the slider that step 90 holds (step 91). */
     fun letGo() {
         val h = held.remove(run) ?: throw StepFailed("no slider is held (step 90 holds one)")
-        touch(h.window) { up() }
+        touch(h.window, TouchEvent.Up(0))
         run.waitIdle()
     }
 
@@ -1013,15 +995,12 @@ class Controls(private val run: ScenarioRun) {
         return viewOf(roots.size - 1).rootView
     }
 
-    private fun rootOrigin(window: Int): Offset = tree.roots().getOrNull(window)?.positionOnScreen
-        ?: throw StepFailed("the window $window is gone")
-
-    private fun touch(window: Int, block: TouchInjectionScope.() -> Unit) {
+    /** Touch [events] into the window [window], at one instant of T; the finger is let down first. */
+    private fun touch(window: Int, vararg events: TouchEvent) {
+        if (tree.windows().getOrNull(window) == null) throw StepFailed("the window $window is gone")
         run.appCode {
             run.device.fingerDown()
-            run.compose.runWithoutImplicitWait {
-                run.compose.onAllNodes(isRoot(), useUnmergedTree = true)[window].performTouchInput(block)
-            }
+            run.ui.touch(window, events.map { TouchStep(0, it) })
         }
     }
 

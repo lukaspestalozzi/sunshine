@@ -1,21 +1,30 @@
 package sunshine.harness.side.local
 
 import android.os.Looper
+import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.lifecycle.Lifecycle
 import sunshine.harness.device.Device
+import sunshine.harness.run.StepFailed
 import sunshine.harness.side.A11yAction
 import sunshine.harness.side.A11yResult
 import sunshine.harness.side.Coverage
 import sunshine.harness.side.FontRef
+import sunshine.harness.side.TouchEvent
+import sunshine.harness.side.TouchStep
 import sunshine.harness.side.UiAction
 import sunshine.harness.side.UiNode
 import sunshine.harness.side.UiSource
@@ -28,7 +37,12 @@ import sunshine.harness.ui.Fonts
  * of the app, unmerged, read as it is, at idle; it never waits and never triggers Compose's own
  * synchronisation (the harness has its own idle, D5.3).
  */
-class LocalUiSource(private val device: Device, private val compose: ComposeTestRule) : UiSource {
+class LocalUiSource(
+    private val device: Device,
+    private val compose: ComposeTestRule,
+    /** T passes by the given ms: Compose's clock and the platform's own (ScenarioRun.passT). */
+    private val passT: (Long) -> Unit
+) : UiSource {
     override fun windows(): List<UiWindow> {
         val roots = roots()
         val activityDecor = if (roots.isEmpty()) null else device.process.activity?.window?.peekDecorView()
@@ -96,6 +110,62 @@ class LocalUiSource(private val device: Device, private val compose: ComposeTest
                 return@run if (provider.performAction(candidate.id, action.id, null)) A11yResult.Done else A11yResult.Refused
             }
             A11yResult.NotOffered(offered)
+        }
+    }
+
+    override fun touch(window: Int, steps: List<TouchStep>) {
+        var first = 0
+        while (first < steps.size) {
+            passT(steps[first].afterMs)
+            var end = first + 1
+            while (end < steps.size && steps[end].afterMs == 0L) end++
+            val batch = steps.subList(first, end)
+            val origin = roots().getOrNull(window)?.positionOnScreen ?: throw StepFailed("the window $window is gone")
+            compose.runWithoutImplicitWait {
+                compose.onAllNodes(isRoot(), useUnmergedTree = true)[window].performTouchInput {
+                    for (step in batch) inject(step.event, origin)
+                }
+            }
+            first = end
+        }
+    }
+
+    /** One event into the window whose root lies at [origin] on the screen. */
+    private fun TouchInjectionScope.inject(event: TouchEvent, origin: Offset) {
+        when (event) {
+            is TouchEvent.Down -> down(event.pointer, event.at - origin)
+
+            is TouchEvent.Move -> {
+                for ((pointer, at) in event.to) updatePointerTo(pointer, at - origin)
+                move(event.delayMs)
+            }
+
+            is TouchEvent.Up -> up(event.pointer)
+
+            is TouchEvent.Click -> click(event.at - origin)
+
+            is TouchEvent.Hold -> advanceEventTime(event.ms)
+        }
+    }
+
+    override fun tapWindow(window: Int, screenPx: Offset, tapMs: Long) {
+        val root = roots().getOrNull(window) ?: throw StepFailed("the window $window is gone")
+        val decor = viewOf(root).rootView
+        device.main.run {
+            val at = IntArray(2)
+            decor.getLocationOnScreen(at)
+            val x = screenPx.x - at[0]
+            val y = screenPx.y - at[1]
+            val down = SystemClock.uptimeMillis()
+            val press = MotionEvent.obtain(down, down, MotionEvent.ACTION_DOWN, x, y, 0)
+            val release = MotionEvent.obtain(down, down + tapMs, MotionEvent.ACTION_UP, x, y, 0)
+            try {
+                decor.dispatchTouchEvent(press)
+                decor.dispatchTouchEvent(release)
+            } finally {
+                press.recycle()
+                release.recycle()
+            }
         }
     }
 
