@@ -96,6 +96,9 @@ class ScenarioRun(
     fun run(): Outcome {
         val started = System.nanoTime()
         var mark = started
+        // R12: the Binder calls of this scenario (none in-process and in the loopback, whose calls do not cross Binder).
+        val calls = Rpc.transacts.get()
+        val callNanos = Rpc.transactNanos.get()
         fun phase(name: String) {
             val now = System.nanoTime()
             phasesMs[name] = (now - mark) / 1_000_000
@@ -146,6 +149,11 @@ class ScenarioRun(
             side.close()
             Thread.setDefaultUncaughtExceptionHandler(previousHandler)
             phase("finish")
+            val made = Rpc.transacts.get() - calls
+            if (made > 0) {
+                phasesMs["rpc.calls"] = made
+                phasesMs["rpc.ms"] = (Rpc.transactNanos.get() - callNanos) / 1_000_000
+            }
         }
         return Outcome(failed == null, (System.nanoTime() - started) / 1_000_000, failed, artifacts)
     }

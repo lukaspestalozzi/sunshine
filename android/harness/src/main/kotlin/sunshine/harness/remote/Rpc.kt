@@ -8,6 +8,7 @@ import android.os.Parcel
 import android.os.SharedMemory
 import android.system.OsConstants
 import java.nio.ByteBuffer
+import java.util.concurrent.atomic.AtomicLong
 import sunshine.harness.run.AppEnded
 import sunshine.harness.run.StepFailed
 
@@ -173,6 +174,10 @@ object Rpc {
         }
     }
 
+    /** The calls over Binder that this process made and waited for, and their real time in ns (R12: `rpc.calls`, `rpc.ms`). */
+    val transacts = AtomicLong()
+    val transactNanos = AtomicLong()
+
     private fun transact(binder: IBinder, method: String, args: Bundle): Bundle {
         val data = Parcel.obtain()
         val reply = Parcel.obtain()
@@ -180,10 +185,14 @@ object Rpc {
             data.writeInterfaceToken(DESCRIPTOR)
             data.writeString(method)
             data.writeBundle(args)
+            val begun = System.nanoTime()
             try {
                 binder.transact(CALL, data, reply, 0)
             } catch (e: DeadObjectException) {
                 throw Ended(method, e)
+            } finally {
+                transacts.incrementAndGet()
+                transactNanos.addAndGet(System.nanoTime() - begun)
             }
             return reply.readBundle(Rpc::class.java.classLoader) ?: throw IllegalStateException("$method: no answer")
         } finally {
