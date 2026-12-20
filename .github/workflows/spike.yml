@@ -1,6 +1,7 @@
 # Temporary (branch claude/emulator-driver-spike-*, never merged): the driver's spike of change
 # emulator-driver on the emulator of each profile: step 3b.2, three map-screen scenarios from the
 # driver, and the spike's test of 3b.1. Step 3b.3: the scenarios in .github/spike-scenarios.txt.
+# Step 3b.5: map-screen gestures over files stored before the launch (the process :store).
 name: Driver spike
 on:
   push:
@@ -63,6 +64,7 @@ jobs:
           $ADB shell rm -rf /data/local/tmp/sunshine
           $ADB shell mkdir -p /data/local/tmp/sunshine/android/build /data/local/tmp/sunshine/spec/testdata
           $ADB push android/build/scenarios.json /data/local/tmp/sunshine/android/build/scenarios.json
+          $ADB push android/build/selftest.json /data/local/tmp/sunshine/android/build/selftest.json
           for f in spec/testdata/*; do [ -f "$f" ] && $ADB push "$f" "/data/local/tmp/sunshine/$f" >/dev/null; done
           RUNNER=sunshine.driver/sunshine.driver.DriverRunner
           set +e
@@ -89,5 +91,28 @@ jobs:
               $ADB logcat -d </dev/null | grep -E "SunshineAgent|AndroidRuntime|FATAL" | tail -30
             fi
           done < .github/spike-scenarios.txt
+          # Step 3b.5: every scenario of selftest-base on the stub, each checked as the self-test does: it passes,
+          # or it fails at its @fails-at step with its `# fails with` sentence.
+          node -e 'const d=require("./android/build/selftest.json");for(const s of d.scenarios){if(s.capability!=="selftest-base"||!s.tags.includes("@android"))continue;const f=s.tags.find(t=>t.startsWith("@fails-at-"));console.log([f?f.slice(10):"0",s.failsWith||"",s.id].join("\t"))}' > selftest-list.txt
+          wc -l selftest-list.txt
+          while IFS=$'\t' read -r expect sentence name; do
+            [ -z "$name" ] && continue
+            total=$((total+1))
+            id=$(printf '%s' "$name" | base64 -w0 | tr -d '=' | tr '+/' '-_')
+            $ADB shell pm clear com.sunshine.app </dev/null >/dev/null
+            $ADB logcat -c </dev/null
+            start=$(date +%s%N)
+            $ADB shell am instrument -w -r -e class sunshine.driver.DriverScenario -e sunshine.suite selftest -e sunshine.root /data/local/tmp/sunshine -e sunshine.scenario64 "$id" $RUNNER </dev/null > scenario.txt
+            wall=$(( ($(date +%s%N) - start) / 1000000 ))
+            if [ "$expect" = "0" ] && grep -q "^OK (" scenario.txt; then
+              pass=$((pass+1)); echo "PASS ($wall ms) $name"
+            elif [ "$expect" != "0" ] && grep -q "\"failedStep\":{\"index\":$expect," scenario.txt && grep -qF "$sentence" scenario.txt; then
+              pass=$((pass+1)); echo "PASS ($wall ms, fails at $expect as meant) $name"
+            else
+              failed=1; echo "FAIL ($wall ms) $name [expected: $expect $sentence]"
+              grep -o '"failedStep":{[^}]*}' scenario.txt | head -1
+              grep -E "Exception|Error" scenario.txt | grep -v "^INSTRUMENTATION_STATUS: sunshine.json" | head -4
+            fi
+          done < selftest-list.txt
           echo "driver spike: $pass of $total passed"
           exit $failed
