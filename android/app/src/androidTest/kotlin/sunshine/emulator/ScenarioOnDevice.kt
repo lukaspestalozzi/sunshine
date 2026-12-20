@@ -21,6 +21,7 @@ import sunshine.harness.run.Suites
 import sunshine.harness.side.local.LocalAppSide
 import sunshine.harness.stub.StubActivity
 import sunshine.harness.stub.StubApp
+import sunshine.harness.stub.StubWorld
 
 /**
  * One scenario on the emulator (design D6.3): the instrumentation's one test. It reads the
@@ -63,7 +64,7 @@ class ScenarioOnDevice {
         val run = ScenarioRun(scenario, device, LocalAppSide(device, compose), Suites.registry(), root, reports)
         if (selftest) {
             device.process.activityClass = StubActivity::class.java
-            StubApp.current = StubApp(run.world, OnDevice.appContext, scenario.tagValue("stage-"))
+            StubApp.current = StubApp(StubWorld.Local(run.world), OnDevice.appContext, scenario.tagValue("stage-"))
         }
         val ready = SystemClock.elapsedRealtime()
         val watcher = StepWatcher(run)

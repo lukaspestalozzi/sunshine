@@ -34,7 +34,9 @@ class DriverScenario {
     fun scenario() {
         val testStarted = SystemClock.elapsedRealtime()
         val root = OnDevice.root
-        val file = CompiledFile.read(CompiledFile.scenariosFile(root))
+        // The self-test runs on the stub (R11): its stage goes to the app's process with the start state.
+        val selftest = OnDevice.arg("suite") == "selftest"
+        val file = CompiledFile.read(if (selftest) CompiledFile.selftestFile(root) else CompiledFile.scenariosFile(root))
         val id = OnDevice.scenarioId() ?: return fail("no scenario: the instrumentation needs the argument sunshine.scenario64")
         val scenario = file.scenarios.firstOrNull { it.id == id } ?: return fail("$id is not in ${file.source}")
         val device = DriverDevice()
@@ -81,7 +83,7 @@ class DriverScenario {
                     attach = number,
                     online = device.radio.online,
                     metered = device.radio.metered,
-                    stage = null
+                    stage = if (selftest) scenario.tagValue("stage-") else null
                 )
             )
         }

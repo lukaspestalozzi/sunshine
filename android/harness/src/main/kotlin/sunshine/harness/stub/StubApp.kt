@@ -9,10 +9,7 @@ import sunshine.app.testhook.TestIds
 import sunshine.harness.app.HarnessPlatform
 import sunshine.harness.run.Json
 import sunshine.harness.run.JsonObject
-import sunshine.harness.world.Outcome
-import sunshine.harness.world.Plan
 import sunshine.harness.world.RequestChecks
-import sunshine.harness.world.World
 
 /**
  * The self-test's stand-in for the app (design D6.2, GEN-13): a table of elements, one per test
@@ -48,7 +45,7 @@ import sunshine.harness.world.World
  * `{"busy": label}` (work that never ends); `{"crash": "work"}` (an exception on WorkManager's
  * thread); `{"crash": "main"}` (on the main thread); `{"repeat": ms}` (a timer that never stops).
  */
-class StubApp(private val world: World, private val context: Context, stageName: String?) {
+class StubApp(private val world: StubWorld, private val context: Context, stageName: String?) {
     /** One element's state. */
     data class Element(
         val text: String = "",
@@ -196,27 +193,9 @@ class StubApp(private val world: World, private val context: Context, stageName:
                 p.tasks.compute(a.string("compute"), { _ -> Unit }, { run(then) })
             }
 
-            a.has("plan") -> {
-                val server = a.string("plan")
-                val outcome = a.string("outcome")
-                val delay = if (a.has("delayMs")) a.long("delayMs") else 0L
-                // A plan per server: an earlier plan for another server stays.
-                val previous = world.servers.override
-                world.servers.override = { request, released ->
-                    if (request.server != server) {
-                        previous?.invoke(request, released)
-                    } else {
-                        when (if (released) "answer" else outcome) {
-                            "held" -> Plan(Outcome.Held)
-                            "not-accepted" -> Plan(Outcome.NotAccepted)
-                            "error" -> Plan(Outcome.NetworkError())
-                            else -> Plan(world.servers.defaultAnswer(request), delay)
-                        }
-                    }
-                }
-            }
+            a.has("plan") -> world.plan(a.string("plan"), a.string("outcome"), if (a.has("delayMs")) a.long("delayMs") else 0L)
 
-            a.has("release") -> world.servers.release(a.string("release"))
+            a.has("release") -> world.release(a.string("release"))
 
             a.has("busy") -> p.tasks.busy.begin(a.string("busy"))
 

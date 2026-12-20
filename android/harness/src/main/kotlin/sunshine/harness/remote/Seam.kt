@@ -27,6 +27,7 @@ import sunshine.harness.app.StorageView
 import sunshine.harness.geo.TileKeyH
 import sunshine.harness.run.AppEnded
 import sunshine.harness.run.StoredWord
+import sunshine.harness.stub.StubWorld
 import sunshine.harness.world.Horizons
 import sunshine.harness.world.StorageCondition
 import sunshine.harness.world.World
@@ -57,6 +58,8 @@ object SeamMethods {
     const val APP_THREW = "world.appThrew"
     const val CREATED = "world.created"
     const val PLATFORM_KEY = "world.platformKey"
+    const val STUB_PLAN = "world.stubPlan"
+    const val STUB_RELEASE = "world.stubRelease"
 
     const val FIRE = "seam.fire"
     const val CONNECTIVITY = "seam.connectivity"
@@ -174,6 +177,15 @@ class WorldServer(
                 @Suppress("DEPRECATION")
                 inject(checkNotNull(args.getParcelable<KeyEvent>(SeamMethods.VALUE)) { "a key without its event" })
             }
+
+            // The self-test's stub acts on the world (R11), as it does in the harness's own process.
+            SeamMethods.STUB_PLAN -> StubWorld.Local(world).plan(
+                args.getString(SeamMethods.ID)!!,
+                args.getString(SeamMethods.VALUE)!!,
+                args.getLong(SeamMethods.DELAY)
+            )
+
+            SeamMethods.STUB_RELEASE -> StubWorld.Local(world).release(args.getString(SeamMethods.ID)!!)
 
             SeamMethods.ZONE -> out.putString(SeamMethods.VALUE, s.zone().id)
 
@@ -316,6 +328,25 @@ class AgentSeam(
     fun attach() {
         s = world.call(SeamMethods.ATTACH, Bundle()).getLong(SeamMethods.S)
     }
+
+    /** The self-test's stub's actions on the world (R11), as calls to the driver's world. */
+    val stubWorld: StubWorld =
+        object : StubWorld {
+            override fun plan(server: String, outcome: String, delayMs: Long) {
+                world.call(
+                    SeamMethods.STUB_PLAN,
+                    Bundle().apply {
+                        putString(SeamMethods.ID, server)
+                        putString(SeamMethods.VALUE, outcome)
+                        putLong(SeamMethods.DELAY, delayMs)
+                    }
+                )
+            }
+
+            override fun release(id: String) {
+                world.call(SeamMethods.STUB_RELEASE, Bundle().apply { putString(SeamMethods.ID, id) })
+            }
+        }
 
     /** What the world states about horizons and the sun now (R8). */
     fun horizons(): Horizons = HorizonsWire.read(world.call(SeamMethods.HORIZONS, Bundle()))

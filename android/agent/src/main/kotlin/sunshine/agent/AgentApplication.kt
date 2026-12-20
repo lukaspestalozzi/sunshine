@@ -14,6 +14,8 @@ import sunshine.harness.remote.Rpc
 import sunshine.harness.remote.StartState
 import sunshine.harness.side.local.AgentCore
 import sunshine.harness.side.local.LocalAppSide
+import sunshine.harness.stub.StubActivity
+import sunshine.harness.stub.StubApp
 
 /**
  * The application of the agent build (change emulator-driver, design D3). Before the app's graph
@@ -77,6 +79,11 @@ class AgentApplication : HarnessApplication() {
                 seam = AgentSeam(Rpc.over(world), { method, args -> Rpc.oneway(world, method, args) }) { block -> device.main.run(block) }
                 seam.s = start.s
                 side.seam = seam
+                // The self-test's stub (R11): its stage comes with the start state, its actions on the world go to the driver's.
+                start.stage?.let { stage ->
+                    device.process.activityClass = StubActivity::class.java
+                    StubApp.current = StubApp(seam.stubWorld, this, stage)
+                }
                 reportUncaught(seam)
                 side.prepareAgent()
                 core = AgentCore(side) { side.seam }

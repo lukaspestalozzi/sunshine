@@ -11,7 +11,8 @@
 
     <application
         android:name="sunshine.agent.AgentApplication"
-        tools:replace="android:name">
+        android:appComponentFactory="sunshine.agent.AgentComponentFactory"
+        tools:replace="android:name,android:appComponentFactory">
         <!-- The app's private files for the driver while the main process does not run (O6, R9). -->
         <provider
             android:name="sunshine.agent.StoreProvider"
