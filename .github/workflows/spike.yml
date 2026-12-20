@@ -1,0 +1,87 @@
+# Temporary (branch claude/emulator-driver-spike-*, never merged): the driver's spike of change
+# emulator-driver on the emulator of each profile: step 3b.2, three map-screen scenarios from the
+# driver, and the spike's test of 3b.1.
+name: Driver spike
+on:
+  push:
+permissions:
+  contents: read
+jobs:
+  driver-spike:
+    name: "Android: driver spike (temporary)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [default, android-12]
+    env:
+      PROFILE: ${{ matrix.profile }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up the pinned tools
+        uses: ./.github/actions/setup-tools
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Set up Gradle and its cache
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: true
+      - name: Check the toolchain and fetch the pinned dependencies
+        run: node android/scripts/run.mjs setup
+      - name: Build the APKs
+        run: node android/scripts/run.mjs apks
+      - name: Compile the scenarios
+        run: node android/scripts/features.mjs
+      - name: Give the runner KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Name the cache of the system image
+        id: image
+        run: bash android/scripts/emulator.sh cache "$PROFILE" >> "$GITHUB_OUTPUT"
+      - name: Restore the system image
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.image.outputs.path }}
+          key: ${{ steps.image.outputs.key }}
+      - name: Start the emulator of the profile
+        run: bash android/scripts/emulator.sh "$PROFILE"
+      - name: Run the spike
+        run: |
+          ADB="$ANDROID_HOME/platform-tools/adb"
+          $ADB install -r android/app/build/outputs/apk/agent/app-agent.apk
+          $ADB install -r -t android/driver/build/outputs/apk/agent/driver-agent.apk
+          $ADB shell settings delete global hidden_api_policy
+          $ADB shell rm -rf /data/local/tmp/sunshine
+          $ADB shell mkdir -p /data/local/tmp/sunshine/android/build /data/local/tmp/sunshine/spec/testdata
+          $ADB push android/build/scenarios.json /data/local/tmp/sunshine/android/build/scenarios.json
+          for f in spec/testdata/*; do [ -f "$f" ] && $ADB push "$f" "/data/local/tmp/sunshine/$f" >/dev/null; done
+          RUNNER=sunshine.driver/sunshine.driver.DriverRunner
+          set +e
+          failed=0
+          $ADB logcat -c
+          $ADB shell am instrument -w -r -e class sunshine.driver.SpikeTest $RUNNER | tee spike.txt
+          grep -q "^OK (" spike.txt || failed=1
+          for id in \
+            bWFwLXNjcmVlbjogVGhlIG1hcCBmaWxscyB0aGUgd2hvbGUgd2luZG93LCB1bmRlciB0aGUgc3lzdGVtIGJhcnMgdG9v \
+            bWFwLXNjcmVlbjogVGhlIGZpcnN0LXJ1biBoaW50J3MgdGV4dCB3cmFwcyBpbiBhIHBob25lJ3Mgd2luZG93 \
+            bWFwLXNjcmVlbjogVGhlIGZpcnN0IGxhdW5jaCBzaG93cyB0aGUgaGludCB3aXRoIGl0cyB0ZXh0LCB0aGUgYXR0cmlidXRpb24gbGluZXMgYW5kIEdvdCBpdA; do
+            $ADB shell pm clear com.sunshine.app >/dev/null
+            $ADB logcat -c
+            start=$(date +%s%N)
+            $ADB shell am instrument -w -r -e class sunshine.driver.DriverScenario -e sunshine.root /data/local/tmp/sunshine -e sunshine.scenario64 "$id" $RUNNER | tee scenario.txt
+            echo "wall: $(( ($(date +%s%N) - start) / 1000000 )) ms"
+            if ! grep -q "^OK (" scenario.txt; then
+              failed=1
+              $ADB logcat -d | grep -E "Sunshine|AndroidRuntime|FATAL|ActivityManager.*com.sunshine|TestRunner" | tail -150
+            fi
+          done
+          exit $failed
