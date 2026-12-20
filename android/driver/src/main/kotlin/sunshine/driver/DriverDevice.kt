@@ -46,7 +46,7 @@ class DriverDevice : Device {
     val location = DriverLocationApp(this)
     override val positions = EmuPositions(location)
     override val jobs: Device.Jobs = notYet("the job scheduler")
-    override val notices: Device.Notices = notYet("the notifications")
+    override val notices: Device.Notices = DriverNotices(positions)
     override val installed: Device.Installed = notYet("the installed app")
     override val opened: Device.Opened = notYet("what the app opened")
     override val files: Device.Files = notYet("the app's files")
@@ -125,6 +125,17 @@ class DriverDevice : Device {
                 )
             } as T
     }
+}
+
+/**
+ * The notifications as the driver reaches them: the platform's dialog that asks to allow them
+ * (steps 118 and 212), which is the platform's window and so the driver's to read and answer. The
+ * app's own notifications, their channels and its foreground job are the app's process's to read
+ * (the platform gives each caller only its own) and come with a later step.
+ */
+class DriverNotices(private val positions: EmuPositions) :
+    Device.Notices by DriverDevice.notYet<Device.Notices>("the app's notifications") {
+    override val notifyDialog: Device.PermissionDialog get() = positions.notificationDialog
 }
 
 /** The app's process as the driver sees it: started by the launcher's intent, attached through the provider. */

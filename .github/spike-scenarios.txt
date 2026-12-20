@@ -1,3 +1,4 @@
-my-location: A tap on the ready button with approximate access centres the map and shows the approximate notice
-my-location: A tap on the ready button with approximate access centres the map and shows the approximate notice
+my-location: A location notice does not block the map
+my-location: No location permission dialog is shown at launch or on a return to the app
+my-location: The Settings action of the refused notice opens the app's system settings
 my-location: A tap on the ready button with approximate access centres the map and shows the approximate notice

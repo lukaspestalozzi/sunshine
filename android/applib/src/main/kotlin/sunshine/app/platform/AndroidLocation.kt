@@ -94,13 +94,7 @@ class AndroidLocation(private val context: Context, private val tasks: Tasks) : 
                 .setQuality(LocationRequest.QUALITY_HIGH_ACCURACY)
                 .setMinUpdateIntervalMillis(INTERVAL_MS)
                 .build()
-            if (access == Access.APPROXIMATE) {
-                // Spike only: register 1.5 s later, after the uid's app-op state is foreground.
-                android.os.Handler(Looper.getMainLooper()).postDelayed({
-                    if (listener.active) android.util.Log.i("SunshineLoc", "app delayed fused request ok=${requestFused(m, fused, listener)}")
-                }, 1500)
-                providers += LocationManager.FUSED_PROVIDER
-            } else if (requestFused(m, fused, listener)) providers += LocationManager.FUSED_PROVIDER
+            if (requestFused(m, fused, listener)) providers += LocationManager.FUSED_PROVIDER
         } else {
             // Satellites need precise access before Android 12; the network provider gives approximate positions.
             val candidates =

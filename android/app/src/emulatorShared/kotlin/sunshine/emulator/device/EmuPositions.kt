@@ -221,6 +221,9 @@ class EmuPositions(private val device: LocationApp) :
                 val d = device.shell.run("dumpsys", "location").out
                 d.lineSequence().filter { it.contains("sunshine") || it.contains("fused") || it.contains("gps") || it.contains("network") || it.contains("last location", true) || it.contains("test", true) }
                     .take(60).forEach { Log.i("SunshineLoc", "dumpsys: $it") }
+                device.shell.run("dumpsys", "appops", "--package", device.packageName).out.lineSequence()
+                    .filter { it.contains("LOCATION") || it.contains("Uid") || it.contains("state") || it.contains("Package") }
+                    .take(40).forEach { Log.i("SunshineLoc", "appops: $it") }
             }
         } else {
             Log.i("SunshineLoc", "driver no wait mayTake=$mayTake appListens=$appListens")
