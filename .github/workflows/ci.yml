@@ -25,8 +25,7 @@
 name: CI
 
 on:
-  push:
-  pull_request:
+  # Temporary spike branch: CI's jobs do not run on its pushes (never merged).
   # DX-2: one scenario, the scenarios of a rule or of a capability, one case, or what failed in an
   # earlier run, by hand: Actions > CI > Run workflow, or
   #   gh workflow run ci.yml --ref <branch> -f select=rule -f value=VIEW-11
