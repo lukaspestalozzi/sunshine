@@ -1266,6 +1266,23 @@ N-c on 37 stays unread; the driver's own runs below answer what it asked there.
   profile's scenarios on the `android-10` image. `step 5` takes 0.1 to 0.4 s when the scenario
   only goes offline and 2.9 to 7.7 s (mostly 3.2 to 4.5 s) on API 37 when it also comes back
   online; step 7 about 0.3 s. Within 5g.7's budget: the lazy rule stays untaken.
+- **The scheduler (step 5)**, `DriverJobs.round` by 5g.5's table: no `-f`, no `timeout`, no mark
+  of a given-up start. Work that runs after a condition ended is stopped by the platform and
+  WorkManager; the round waits for the agent's report, at most 10 s, then fails the step by name
+  with the job's line of the dump. Owed, due work with a process alive gets 2 s to start by itself,
+  then the soft run; without a process the soft run comes at once and its process is expected. A
+  start that does not lead to a run within 10 s fails the step with the job's line; an answer
+  that names constraints fails at once ("the platform does not count the device's network as
+  usable"), unless it comes in the first 10 s: the job scheduler learns of a network that just
+  validated a moment after the platform's default network has it, so the soft run is tried again
+  until then. `JobDump` gained the job's line and the answer's reading, with JVM tests.
+  Measured (run 50689940427, without the retry; the 11 work scenarios and the 25 others of steps
+  5, 6, 7 and 38 in `offline-regions`, `network-etiquette`, `storage` and `platform-android`, run
+  on every profile by a spike's switch): API 37 36 of 36; API 31 34 of 36, one the notification
+  permission's (API 33), one "The platform resumes a region download after the network returns",
+  whose soft run right after step 5 `online` was refused for constraints: the race the retry
+  answers [B] until run 50692272567 on branch `claude/emulator-driver-spike-jobs-1797812000`. No
+  force stop detected on either level; `reason: 1` twice on each, after step 58 (expected, N-d).
 
 ## 6. The order of the build
 
