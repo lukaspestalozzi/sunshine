@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        profile: [default, android-12, android-10]
+        profile: [default]
     env:
       PROFILE: ${{ matrix.profile }}
     steps:

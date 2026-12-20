@@ -32,6 +32,9 @@ sh_() { echo "\$ $*"; q "$@"; echo "[exit ${PIPESTATUS[0]}]"; }
 probe() { echo "PROBE $PROFILE $*"; }
 API="$(q getprop ro.build.version.sdk)"
 
+NS=""
+jobcmd() { local verb="$1" id="$2"; if (( API >= 34 )); then sh_ cmd jobscheduler "$verb" -f -n androidx.work.systemjobscheduler "$PKG" "$id"; else sh_ cmd jobscheduler "$verb" -f "$PKG" "$id"; fi; }
+jobtimeout() { local id="$1"; if (( API >= 34 )); then sh_ cmd jobscheduler timeout -n androidx.work.systemjobscheduler "$PKG" "$id"; else sh_ cmd jobscheduler timeout "$PKG" "$id"; fi; }
 pidof_app() { q "pidof $PKG" | head -1; }
 task_lines() { q "dumpsys activity activities" | grep -E "$PKG" | grep -E "Task\{|TaskRecord|ActivityRecord|Hist" | head -6; }
 task_id() { q "dumpsys activity recents" | grep -E "$PKG" | grep -oE "(Task\{[0-9a-f]+ #|TaskRecord\{[0-9a-f]+ #)[0-9]+" | grep -oE "[0-9]+$" | head -1; }
@@ -215,11 +218,11 @@ echo "job id: $JID"
 probe "P4 enqueued: job=[$JID] $(jobs | grep -iE "unsatisfied|ready" | head -2 | tr '\n' ' ')"
 home; sleep 3
 q "logcat -c" > /dev/null
-sh_ cmd jobscheduler run -f "$PKG" "$JID"
+jobcmd run "$JID"
 sleep 3
 echo "--- 3 s after run -f"; jobs; fg
 q "logcat -d" | grep -iE "WM-|Worker|sunshine|SystemForeground|ForegroundService" | tail -25
-probe "P4 run-f: pid=[$(pidof_app)] running=[$(q "dumpsys jobscheduler $PKG" | grep -c "Running")] fg=[$(fg | grep -c isForeground=true)]"
+probe "P4 run-f: pid=[$(pidof_app)] running=[$(q "dumpsys jobscheduler $PKG" | grep -c "Running for")] fg=[$(fg | grep -c isForeground=true)]"
 sleep 8
 echo "--- 11 s after run -f"; jobs; fg
 probe "P4 run-f+11s: pid=[$(pidof_app)] state=[$(jobs | grep -iE "pending|running|backoff" | head -2 | tr '\n' ' ')]"
@@ -232,7 +235,7 @@ if [[ -n "$TID" ]]; then
 fi
 echo "--- P2 SIGKILL during the job"
 q "logcat -b events -c" > /dev/null
-sh_ cmd jobscheduler run -f "$PKG" "$JID"; sleep 3
+jobcmd run "$JID"; sleep 3
 kill9; sleep 3
 jobs
 sleep 27
@@ -243,9 +246,9 @@ echo "--- forced run with no process"
 fresh2() { q "logcat -b events -c" > /dev/null; }
 fresh2
 [[ -n "$(pidof_app)" ]] && kill9 && sleep 2
-sh_ cmd jobscheduler run -f "$PKG" "$JID"; sleep 4
+jobcmd run "$JID"; sleep 4
 probe "P4 run-f no process: pid=[$(pidof_app)] starts=[$(proc_starts 3 | tr '\n' '|')] activities=[$(task_lines | grep -c ActivityRecord)]"
-sh_ cmd jobscheduler timeout "$PKG" "$JID"; sleep 3
+jobtimeout "$JID"; sleep 3
 jobs
 probe "P4 timeout: pid=[$(pidof_app)] job=[$(job_id)] state=[$(jobs | grep -iE "pending|running|backoff|ready" | head -2 | tr '\n' ' ')]"
 echo "--- P7 install -r with work owed, app closed"
@@ -264,16 +267,16 @@ echo "--- P4b: timeout of a running forced job, job ids re-read"
 fresh; launch; sleep 6; home; sleep 2
 JID="$(job_id)"; echo "job id now: $JID"
 q "dumpsys jobscheduler $PKG" | grep -E "JOB" | head -4
-sh_ cmd jobscheduler run -f "$PKG" "$JID"; sleep 4
+jobcmd run "$JID"; sleep 4
 probe "P4b before timeout: pid=[$(pidof_app)] running=[$(q "dumpsys jobscheduler $PKG" | grep -c "Running for")]"
-sh_ cmd jobscheduler timeout "$PKG" "$JID"; sleep 4
+jobtimeout "$JID"; sleep 4
 q "logcat -d" | grep -iE "WM-|onStopJob|stopReason|DownloadWorker" | tail -10
 probe "P4b after timeout: pid=[$(pidof_app)] running=[$(q "dumpsys jobscheduler $PKG" | grep -c "Running for")] job=[$(job_id)] $(jobs | grep -iE "unsatisfied" | head -1)"
 echo "--- P4c: forced run after SIGKILL, re-read id"
 kill9; sleep 2
 JID="$(job_id)"; echo "job id after kill: $JID"
 q "logcat -b events -c" > /dev/null
-sh_ cmd jobscheduler run -f "$PKG" "$JID"; sleep 4
+jobcmd run "$JID"; sleep 4
 probe "P4c run-f after kill: id=[$JID] pid=[$(pidof_app)] starts=[$(proc_starts 2 | tr '\n' '|')] activities=[$(task_lines | grep -c ActivityRecord)]"
 if (( R3 == 0 )); then
 # ---------------------------------------------------------------- P6
