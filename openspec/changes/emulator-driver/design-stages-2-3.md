@@ -1425,6 +1425,15 @@ logged side by side).
   its own tagged scenarios in-process, so this scenario has not run on API 31 before. If the
   platform of API 31 refuses an app that holds approximate access alone its fused positions, a
   real Android 12 device does too: then the scenario stays red and is reported (QA-2).
+  At the missed position (run 50619061321) `dumpsys appops` gives the uid `state=top` and
+  COARSE_LOCATION `mode=foreground`, so the app-op allows it; what the location service's
+  `{na}` rests on is not found yet (8 of 8 runs).
+- **The notifications' dialog from the driver** (`DriverNotices`): the platform's dialog that asks
+  to allow notifications is the platform's window, so the driver reads and answers it as
+  `EmuPositions.notificationDialog`; step 118 in "A location notice does not block the map"
+  passed on API 31 and 37 (run 50619061321). The app's own notifications, their channels and its
+  foreground job are the app's process's to read (the platform gives each caller its own) and
+  still fail as not yet on the driver.
 
 **Investigation: step 259 finds no file of the settings (in-process run).** PR run 50607780295
 (at 8b4773a), job "Android: emulator, shard 6 of 13": privacy's "Saved places are left out of the
