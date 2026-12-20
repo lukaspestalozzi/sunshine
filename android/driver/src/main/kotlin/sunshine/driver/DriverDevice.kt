@@ -239,7 +239,7 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
         val shell = thread(name = "driver-launch") { out = launcherIntent() }
         val until = System.nanoTime() + LAUNCH_MS * 1_000_000
         val before = number
-        while (!(running && number != before)) {
+        while (number == before) {
             takeArrivals(POLL_MS)
             if (System.nanoTime() - until > 0) {
                 shell.join(1_000)
@@ -269,6 +269,8 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
     private fun awaitState(what: String, state: String) {
         val until = System.nanoTime() + MOVE_MS * 1_000_000
         while (state() != state) {
+            // The app ended meanwhile: the run reports its end (4.7), not this wait.
+            if (!running) return
             if (System.nanoTime() - until >
                 0
             ) {
