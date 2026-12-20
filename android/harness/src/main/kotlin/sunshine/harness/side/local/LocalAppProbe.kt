@@ -86,7 +86,9 @@ class LocalAppProbe(private val device: LocalDevice, private val platform: () ->
         return method.invoke(state) as List<String>
     }
 
-    override fun activity(): ActivityState? = device.process.activity?.let { ActivityState(it.isFinishing, it is MainActivity) }
+    override fun activity(): ActivityState? = device.process.activity?.let {
+        ActivityState(it.isFinishing, it is MainActivity, it.lifecycle.currentState.name)
+    }
 
     override fun keepsScreenOn(): Boolean {
         val process = device.process

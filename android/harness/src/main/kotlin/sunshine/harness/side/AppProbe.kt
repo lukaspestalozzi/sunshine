@@ -140,4 +140,13 @@ data class WindowState(
 )
 
 /** The activity as the steps read it. */
-data class ActivityState(val finishing: Boolean, val isMain: Boolean)
+data class ActivityState(
+    val finishing: Boolean,
+    val isMain: Boolean,
+    /**
+     * The activity's lifecycle state as AndroidX names it (`RESUMED`, `STARTED`, `CREATED`, ...):
+     * the driver reads the app's moves to the background and back from it (change emulator-driver,
+     * stage 4, L4).
+     */
+    val state: String = ""
+)

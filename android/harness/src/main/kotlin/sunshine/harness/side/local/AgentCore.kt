@@ -93,6 +93,7 @@ class AgentCore(
 
             SideMethods.ACTIVITY -> probe.activity()?.let {
                 out.putBooleanArray(SideMethods.VALUE, booleanArrayOf(it.finishing, it.isMain))
+                out.putString(SideMethods.STATE, it.state)
             }
 
             SideMethods.KEEPS_SCREEN_ON -> out.putBoolean(SideMethods.VALUE, probe.keepsScreenOn())

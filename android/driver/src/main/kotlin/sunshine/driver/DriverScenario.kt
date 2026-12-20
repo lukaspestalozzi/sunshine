@@ -13,6 +13,7 @@ import sunshine.harness.remote.RemoteAppSide
 import sunshine.harness.remote.Rpc
 import sunshine.harness.remote.SeamMethods
 import sunshine.harness.remote.StartState
+import sunshine.harness.remote.WorldServer
 import sunshine.harness.report.Artifacts
 import sunshine.harness.report.ReportPart
 import sunshine.harness.run.AppEnded
@@ -64,20 +65,37 @@ class DriverScenario {
                 }
             )
         var world: Rpc.Server? = null
+        var server: WorldServer? = null
         val side =
-            RemoteAppSide(agent, staysLocal = null, connectSeam = { server ->
-                server.platformKey = device::injectKey
-                server.permissionsAsked = device.location.asks::asked
-                server.opened = device.opened::opened
-                world = Rpc.Server(server)
-            }, attached = { device.process.running }, offlineStore = device.store, driverMotion = device.compass::motion)
+            RemoteAppSide(
+                agent,
+                staysLocal = null,
+                connectSeam = { served ->
+                    served.platformKey = device::injectKey
+                    served.permissionsAsked = device.location.asks::asked
+                    served.opened = device.opened::opened
+                    served.arrived = device.process::arrive
+                    server = served
+                    world = Rpc.Server(served)
+                },
+                attached = { device.process.running },
+                offlineStore = device.store,
+                driverMotion = device.compass::motion,
+                epoch = { device.process.number }
+            )
         device.screen.probe = side.probe
         device.appStore = side.store
         device.radio.send = side::network
         run = ScenarioRun(scenario, device, side, Suites.registry(), root, reports)
         device.process.unexpectedEnd = { what -> run.uncaught("none", AppEnded.silently(what)) }
+        // Stage 4, L2 and L3: a start that no step expected fails the step; what an ended process had in the world goes.
+        device.process.unexpectedStart = { what -> run.world.fault(what) }
+        device.process.ended = {
+            server?.processEnded()
+            side.processChanged()
+        }
         WorldProvider.begin { attaching, number ->
-            device.process.attached(attaching)
+            device.process.attached(attaching, number)
             val served = world ?: throw IllegalStateException("the app attached before the scenario's world was served")
             StartState.Answer.Run(
                 served,

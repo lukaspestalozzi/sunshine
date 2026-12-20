@@ -64,8 +64,10 @@ object SeamMethods {
     const val OPENED = "world.opened"
     const val STUB_PLAN = "world.stubPlan"
     const val STUB_RELEASE = "world.stubRelease"
+    const val ARRIVED = "world.arrived"
 
     const val FIRE = "seam.fire"
+    const val DIE = "seam.die"
     const val CONNECTIVITY = "seam.connectivity"
     const val STACKS = "seam.stacks"
     const val PROOF_REPORTS = "seam.proofReports"
@@ -149,6 +151,26 @@ class WorldServer(
      */
     @Volatile var opened: ((Intent) -> Unit)? = null
 
+    /**
+     * A process of the app has built its core and waits before any code of the app runs (stage 4,
+     * L2): the driver holds the call until its step thread takes the process ([number], [pid]).
+     * Null in the loopback, where the app's side always exists.
+     */
+    @Volatile var arrived: ((number: Int, pid: Int) -> Unit)? = null
+
+    /**
+     * The app's process ended (stage 4, L3): what it had in the world goes with it, its timers in
+     * S's queue (R4: none fires into the next process) and its requests in progress (the servers
+     * see them cancelled; the request log keeps them). The world itself stays.
+     */
+    fun processEnded() {
+        timers.values.forEach { it.cancel() }
+        timers.clear()
+        requests.values.forEach { it.cancel() }
+        requests.clear()
+        ends.clear()
+    }
+
     override fun handle(method: String, args: Bundle): Bundle {
         val out = Bundle()
         val s = world.clock.s
@@ -163,6 +185,12 @@ class WorldServer(
             }
 
             SeamMethods.CANCEL -> timers.remove(args.getLong(SeamMethods.ID))?.cancel()
+
+            // A new process counts its reports from 0 (R3.4); then the driver holds it until it takes it (L2).
+            SeamMethods.ARRIVED -> {
+                reportsReceived.set(0)
+                arrived?.invoke(args.getInt(SeamMethods.ID), args.getInt(SeamMethods.VALUE))
+            }
 
             // The start state of a process of the app (O7): for now S alone.
             SeamMethods.ATTACH -> out.putLong(SeamMethods.S, s.nowMs())
@@ -413,6 +441,20 @@ class AgentSeam(
         world.call(SeamMethods.OPENED, Bundle().apply { putParcelable(SeamMethods.VALUE, intent) })
     }
 
+    /**
+     * The process's core is built and no code of the app has run (stage 4, L2): the call returns
+     * once the driver's step thread has taken the process [number] with its [pid].
+     */
+    fun arrived(number: Int, pid: Int) {
+        world.call(
+            SeamMethods.ARRIVED,
+            Bundle().apply {
+                putInt(SeamMethods.ID, number)
+                putInt(SeamMethods.VALUE, pid)
+            }
+        )
+    }
+
     /** An activity of the app is about to be created, with the graph's id at that moment (`AppProbe.watchCreations`). */
     fun created(launch: Boolean, graph: Long?) {
         world.call(
@@ -441,6 +483,9 @@ class AgentSeam(
                 putLong(SeamMethods.VALUE, proofReports(args.getInt(SeamMethods.THREADS), args.getInt(SeamMethods.EACH)))
                 putLong(SeamMethods.EACH, Rpc.onewayRetries.get())
             }
+
+            // Steps 58 and 61 (stage 4, L4): the process ends itself by signal 9 on a Binder thread; no code of the app runs.
+            SeamMethods.DIE -> android.os.Process.sendSignal(android.os.Process.myPid(), android.os.Process.SIGNAL_KILL)
 
             // On the Binder thread, never the main thread, which may be the one that hangs (R2's watchdog).
             SeamMethods.STACKS -> return Bundle().apply { putString(SeamMethods.VALUE, mainStack()) }

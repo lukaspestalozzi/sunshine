@@ -57,6 +57,8 @@ class AgentApplication : HarnessApplication() {
         if (Application.getProcessName().endsWith(STORE_PROCESS)) return
         attach()
         TestClock.install()
+        // Stage 4, L2: the core answers now; the driver's step thread takes the process before any code of the app runs.
+        opens?.arrived(start.attach, Process.myPid())
         super.onCreate()
     }
 

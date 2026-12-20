@@ -74,7 +74,13 @@ object UiMethods {
 class RemoteUiSource(
     private val agent: Tracked,
     /** Whether a process of the app is attached; without one the app has no window (step 3b.2). */
-    private val attached: () -> Boolean = { true }
+    private val attached: () -> Boolean = { true },
+    /**
+     * The attach number of the process that answers now (stage 4, L3): a generation counts within
+     * one process, so it is read with the number in its upper half, and a node of a process that
+     * ended is stale in the next one. Always 0 in the loopback.
+     */
+    private val epoch: () -> Int = { 0 }
 ) : UiSource {
     private var snapshot: Pair<Long, List<UiWindow>>? = null
 
@@ -84,8 +90,11 @@ class RemoteUiSource(
      */
     override fun generation(): Long {
         if (!attached()) return NO_PROCESS
-        return agent.generation ?: agent.call(UiMethods.GENERATION, Bundle()).getLong(UiMethods.VALUE)
+        return inProcess(agent.generation ?: agent.call(UiMethods.GENERATION, Bundle()).getLong(UiMethods.VALUE))
     }
+
+    /** The agent's [generation] within the process that answers now. */
+    private fun inProcess(generation: Long): Long = (epoch().toLong() shl 32) + generation
 
     override fun windows(): List<UiWindow> {
         if (!attached()) {
@@ -107,7 +116,7 @@ class RemoteUiSource(
     }
 
     private fun readSnapshot(p: Parcel): Pair<Long, List<UiWindow>> {
-        val generation = p.readLong()
+        val generation = inProcess(p.readLong())
         val windows =
             List(p.readInt()) {
                 val index = p.readInt()
