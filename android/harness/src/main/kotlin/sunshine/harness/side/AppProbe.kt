@@ -96,6 +96,9 @@ interface AppProbe {
      * window reads them (`Device.Screen.insets`); all 0 without an activity or its window.
      */
     fun windowInsets(): Device.InsetsPx
+
+    /** Whether the activity's window is in touch mode, as the app's views read it; null without the activity's window. */
+    fun inTouchMode(): Boolean?
 }
 
 /** The activity as the steps read it. */

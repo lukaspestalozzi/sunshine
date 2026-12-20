@@ -12,4 +12,4 @@ place-search: Search opens with an empty field again after an earlier search
 screens-and-navigation: The platform's back leaves Settings and Search as their back arrows do
 screens-and-navigation: Back on the map screen leaves the app
 look-and-accessibility: The back arrows and the clear button of the pages have their accessible names
-map-screen: A drag to the left pans the map by the dragged distance
+look-and-accessibility: A status message leaves the focus in the search field

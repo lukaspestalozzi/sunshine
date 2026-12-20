@@ -43,6 +43,7 @@ object SideMethods {
     const val PLACEHOLDERS = "probe.placeholders"
     const val REDUCED_MOTION = "probe.reducedMotion"
     const val WINDOW_INSETS = "probe.windowInsets"
+    const val TOUCH_MODE = "probe.inTouchMode"
 
     const val APPLY_HORIZONS = "probe.applyHorizons"
     const val REBUILD_GRAPH = "probe.rebuildGraph"
@@ -284,6 +285,12 @@ class RemoteAppProbe(
     }
 
     override fun reducedMotion(): Boolean = ask(SideMethods.REDUCED_MOTION).getBoolean(SideMethods.VALUE)
+
+    override fun inTouchMode(): Boolean? {
+        if (!attached()) return null
+        val out = ask(SideMethods.TOUCH_MODE)
+        return if (out.containsKey(SideMethods.VALUE)) out.getBoolean(SideMethods.VALUE) else null
+    }
 
     override fun windowInsets(): Device.InsetsPx {
         if (!attached()) return Device.InsetsPx(0, 0, 0, 0)

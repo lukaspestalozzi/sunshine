@@ -60,7 +60,8 @@ class AgentApplication : HarnessApplication() {
             is StartState.Answer.Run -> {
                 start = answer.start
                 lateinit var seam: AgentSeam
-                val device = AgentDevice(this, { tasks -> SimulatedConnectivity(tasks).also { it.set(start.online, start.metered) } }) { seam }
+                val device =
+                    AgentDevice(this, { tasks -> SimulatedConnectivity(tasks).also { it.set(start.online, start.metered) } }) { seam }
                 side = LocalAppSide(device, TestClock, compose = null, views = true)
                 seam = AgentSeam(Rpc.over(answer.world)) { block -> device.main.run(block) }
                 seam.s = start.s

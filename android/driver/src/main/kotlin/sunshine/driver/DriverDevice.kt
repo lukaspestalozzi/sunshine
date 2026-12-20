@@ -53,6 +53,22 @@ class DriverDevice : Device {
     }
 
     /**
+     * Before a touch of the app (`Device.fingerDown`), as the in-process run's `EmuDevice` does:
+     * the platform's touch mode, which a touch through the platform's input would set, since the
+     * agent's touches reach the app's views directly. The app's window learns it on its main
+     * thread; the step waits for that briefly, without failing after it.
+     */
+    override fun fingerDown() {
+        val probe = screen.probe ?: return
+        val now = probe.inTouchMode()
+        if (now == true) return
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+        if (now == null) return
+        val until = System.nanoTime() + TOUCH_MODE_MS * 1_000_000
+        while (System.nanoTime() - until < 0 && probe.inTouchMode() == false) Thread.sleep(POLL_MS)
+    }
+
+    /**
      * A key event that only the platform's input delivers (R7): a back, or a key without a text
      * field's focus. The agent has no instrumentation; the driver injects the event as the shell
      * and returns once the platform has delivered it to the window with the input focus.
@@ -69,6 +85,11 @@ class DriverDevice : Device {
     }
 
     companion object {
+        private const val POLL_MS = 20L
+
+        /** How long a touch waits for the app's window to be in touch mode, as in the in-process run. */
+        private const val TOUCH_MODE_MS = 1_000L
+
         /** A part of [Device] that comes to the driver with a later step: each member fails with what it waits for. */
         inline fun <reified T> notYet(what: String): T =
             Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, _ ->

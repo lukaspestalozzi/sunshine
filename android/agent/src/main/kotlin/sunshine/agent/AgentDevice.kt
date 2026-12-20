@@ -87,7 +87,7 @@ class AgentDevice(
      * still shown, or its insets' animation running. The animation is watched through a callback
      * on the window's root view, which goes on to the app's own callbacks below it (public API);
      * the request is read from the window's `InsetsController` where this process may read it
-     * (hidden API), else only the animation and what is shown count.
+     * (hidden API), else a text field with the window's focus stands for it.
      */
     private fun keyboardMotion(decor: View): String? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
@@ -95,12 +95,15 @@ class AgentDevice(
         val ime = WindowInsets.Type.ime()
         val running = (imeAnimations[decor] ?: 0) > 0
         val shown = decor.rootWindowInsets?.isVisible(ime) == true
-        val requested = requested(decor)
-        val wanted = requested?.let { it and ime != 0 }
+        // Where the request cannot be read, a text field with the window's focus stands for it: the
+        // app asks for the keyboard when a field takes the focus, and a keyboard that does not come
+        // is waited for no longer than the bound.
+        val wanted =
+            requested(decor)?.let { it and ime != 0 } ?: (decor.hasWindowFocus() && decor.findFocus()?.onCheckIsTextEditor() == true)
         return when {
             running -> "the on-screen keyboard is moving"
-            wanted == true && !shown -> "the on-screen keyboard is coming"
-            wanted == false && shown -> "the on-screen keyboard is going"
+            wanted && !shown -> "the on-screen keyboard is coming"
+            !wanted && shown -> "the on-screen keyboard is going"
             else -> null
         }
     }
@@ -128,7 +131,11 @@ class AgentDevice(
                 }
 
                 override fun onEnd(animation: WindowInsetsAnimation) {
-                    if (animation.typeMask and WindowInsets.Type.ime() != 0) imeAnimations.merge(decor, -1) { a, b -> (a + b).coerceAtLeast(0) }
+                    if (animation.typeMask and WindowInsets.Type.ime() !=
+                        0
+                    ) {
+                        imeAnimations.merge(decor, -1) { a, b -> (a + b).coerceAtLeast(0) }
+                    }
                 }
 
                 override fun onProgress(insets: WindowInsets, running: MutableList<WindowInsetsAnimation>): WindowInsets = insets

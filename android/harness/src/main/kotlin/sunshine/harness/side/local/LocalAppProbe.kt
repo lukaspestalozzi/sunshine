@@ -142,6 +142,11 @@ class LocalAppProbe(private val device: LocalDevice, private val platform: () ->
 
     override fun reducedMotion(): Boolean = device.main.run { platform()?.device?.reducedMotion() ?: false }
 
+    override fun inTouchMode(): Boolean? {
+        val decor = device.process.activity?.window?.peekDecorView() ?: return null
+        return device.main.run { decor.isInTouchMode }
+    }
+
     override fun windowInsets(): Device.InsetsPx {
         val activity = device.process.activity ?: return Device.InsetsPx(0, 0, 0, 0)
         return device.main.run {
@@ -151,7 +156,12 @@ class LocalAppProbe(private val device: LocalDevice, private val platform: () ->
                 Device.InsetsPx(i.top, i.bottom, i.left, i.right)
             } else {
                 @Suppress("DEPRECATION")
-                Device.InsetsPx(root.systemWindowInsetTop, root.systemWindowInsetBottom, root.systemWindowInsetLeft, root.systemWindowInsetRight)
+                Device.InsetsPx(
+                    root.systemWindowInsetTop,
+                    root.systemWindowInsetBottom,
+                    root.systemWindowInsetLeft,
+                    root.systemWindowInsetRight
+                )
             }
         }
     }
