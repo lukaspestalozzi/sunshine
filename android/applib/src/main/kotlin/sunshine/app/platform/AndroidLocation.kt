@@ -112,6 +112,7 @@ class AndroidLocation(private val context: Context, private val tasks: Tasks) : 
             m.removeUpdates(listener)
             return Cancellable {}
         }
+        android.util.Log.i("SunshineLoc", "app requested $providers access=$access")
         val made = PositionRequest(providers.toList(), highestAccuracy = true, minIntervalMs = INTERVAL_MS)
         requested = made
         return Cancellable {
@@ -156,6 +157,7 @@ class AndroidLocation(private val context: Context, private val tasks: Tasks) : 
         var active = true
 
         override fun onLocationChanged(location: Location) {
+            android.util.Log.i("SunshineLoc", "app delivered provider=${location.provider} time=${location.time} ageMs=${(android.os.SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos) / 1_000_000} acc=${location.accuracy} active=$active")
             if (!active) return
             onPosition(Position(location.latitude, location.longitude, if (location.hasAccuracy()) location.accuracy.toDouble() else null))
         }

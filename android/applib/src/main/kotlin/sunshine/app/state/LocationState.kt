@@ -206,6 +206,7 @@ class LocationState(private val platform: Platform) : AppService {
     /** Starts or stops the updates as access, the foreground and the map screen allow (POS-5). */
     private fun follow() {
         val want = !closed && foreground && mapShown && platform.location.access() != Access.NONE
+        android.util.Log.i("SunshineLoc", "app follow want=$want closed=$closed fg=$foreground map=$mapShown updates=${updates != null}")
         if (want && updates == null) {
             updates = platform.location.start { taken(it) }
             platform.hook?.positionsRequested(
@@ -226,6 +227,7 @@ class LocationState(private val platform: Platform) : AppService {
 
     /** A position from the platform: taken unless it comes sooner than a second after the last (POS-5). */
     private fun taken(p: Position) {
+        android.util.Log.i("SunshineLoc", "app taken? closed=$closed updates=${updates != null} now=${platform.clock.nowMs()} last=$lastTakenMs")
         if (closed || updates == null) return
         val now = platform.clock.nowMs()
         val last = lastTakenMs

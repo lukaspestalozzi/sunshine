@@ -189,9 +189,11 @@ class EmuPositions(private val device: LocationApp) :
         val appListens = hook?.positionRequests?.lastOrNull()?.request != null
         val heard = if (device.listens) listen(position) else null
         val elapsed = stamp(nowMs)
+        Log.i("SunshineLoc", "driver set $testProviders at S=$nowMs elapsed=${elapsed / 1_000_000} deviceElapsed=${SystemClock.elapsedRealtime()} appListens=$appListens takenBefore=$takenBefore listens=${device.listens}")
         for (name in testProviders) {
             feeder.set(name, position.lat, position.lon, accuracyM.toFloat(), nowMs, elapsed)
         }
+        Log.i("SunshineLoc", "driver set done deviceElapsed=${SystemClock.elapsedRealtime()}")
         if (heard != null) {
             heard.first.await(DELIVERY_MS, TimeUnit.MILLISECONDS)
             device.onMain { manager.removeUpdates(heard.second) }
@@ -207,6 +209,14 @@ class EmuPositions(private val device: LocationApp) :
                 Thread.sleep(POLL_MS)
                 device.drain()
             }
+            Log.i("SunshineLoc", "driver wait end taken=${hook.positions.size - takenBefore} deviceElapsed=${SystemClock.elapsedRealtime()}")
+            if (hook.positions.size == takenBefore) {
+                val d = device.shell.run("dumpsys", "location").out
+                d.lineSequence().filter { it.contains("sunshine") || it.contains("fused") || it.contains("gps") || it.contains("network") || it.contains("last location", true) || it.contains("test", true) }
+                    .take(60).forEach { Log.i("SunshineLoc", "dumpsys: $it") }
+            }
+        } else {
+            Log.i("SunshineLoc", "driver no wait mayTake=$mayTake appListens=$appListens")
         }
     }
 
