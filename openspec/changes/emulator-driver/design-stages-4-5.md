@@ -664,7 +664,75 @@ API 37 and on API 31 but two (below). The rest:
   Not yet understood.
 - API 29 (runs 50656460566, once, and 50656621717, four times): step 54 found the task still live right after its removal; the
   task leaves the hierarchy a little after the death notice, so the check waits for it (2 s), a
-  change built after these runs: RUN29
+  change built after these runs: run 50660288792 (at 0e2ca14) API 29 53 of 73: every scenario that uses step 54 passed; what failed is what fails on API 37 and 31 (4.4, 4.6, D9, step 42, step 29's self-test), and once "An elevation tile whose writing the end of the process interrupted…" (step 177, below).
+- Step 177 on API 29 (run 50660288792) and API 31 ("A map tile whose writing…", once, above): `SQLITE_READONLY_ROLLBACK` (code 776) in `store.run`. Theory (medium confidence, not yet tested): step 61 ends the process inside the app's transaction, which leaves a hot rollback journal; the world's `Storage.read` opens the database `OPEN_READONLY`, and SQLite cannot roll a hot journal back on a read-only connection. In-process the writer's connection never died, so the journal was never hot. Proposed fix: open read-write without create, so that the check rolls the journal back as the app's next open would; for 4.5.
+
+## 5d. Stage 4.4 as built
+
+**Real jobs (L6).** The agent build initializes the real WorkManager (`HarnessPlatform(realWork = true)`,
+set by `AgentApplication` through `LocalAppSide.realWork`) on the platform's job scheduler; the
+in-process runner keeps WorkManager's test mode, `AppJobs` and `EmuJobs` unchanged, so either outcome
+of 4.8 works.
+- `AgentJobs` (agent) no longer wraps `AppJobs`: it observes WorkManager's own record
+  (`getWorkInfosLiveData`, states enqueued, running, blocked) and reports each change over the seam
+  (`world.work`: owed = any enqueued work, running = the tags of running work). It still answers
+  step 213 (refuse a foreground start) and the storage broadcasts; it no longer syncs a scheduler.
+- `DriverJobs` (driver) keeps the record across processes (`reported`, `processEnded`). Idle asks it
+  at each round (`AppProcess.scheduleRound`, null on the JVM and in-process): when work is owed,
+  none runs and the world's conditions hold (radio online, storage not low), it opens the expected
+  start (`service`) if no process lives and runs `cmd jobscheduler run -f`; when a condition ends
+  while a job runs, `cmd jobscheduler timeout`. A forced run or a timeout counts as work in progress
+  for at most 10 s, then the driver gives up and logs it.
+- The job's id is read from `dumpsys jobscheduler com.sunshine.app` before every forced run and
+  timeout (`JobDump.jobId`, the app's uid as `u0a<n>`), since it changes after a process end, a
+  timeout and a force stop (P4). The header is `JOB #u0a145/<id>:` up to API 33 and
+  `JOB androidx.work.systemjobscheduler:u0a234/<id>` from API 34, where `-n
+  androidx.work.systemjobscheduler` goes with the command. The parser's test is a JVM test
+  (`JobDumpTest`), since the parser is the driver's Kotlin.
+- The device is in airplane mode from `DriverDevice.start` on (`settings put global
+  airplane_mode_on 1`; `cmd connectivity airplane-mode enable` on API 30 and later, `svc wifi`/`svc
+  data disable` on API 29).
+- The driver does not support step-level reads of the scheduler's constraints (`constraints()`
+  fails the step): no scenario reads them on the emulator.
+
+**`RescheduleReceiver` (4.2's finding).** `pm clear` keeps a component's run-time enabled state, so
+WorkManager's `RescheduleReceiver`, enabled while work was owed, stayed enabled into later
+scenarios, whose time zone or boot broadcasts then started the app. At each scenario's start the
+driver has `:store` (the app's own uid; the shell may not call `pm default-state`) set every
+component of the app back to its manifest's state (`store.resetComponents`), as a fresh install has it.
+
+**The stub across a real end (D9).** The stub's elements and its watches live in the world, not in
+the process: each change of an element writes the whole state to `world.stubKept` (on the driver
+over the seam, `world.stubKeep`/`world.stubKept`; in-process and on the JVM the same `World`), and a
+new process's `StubApp` restores it at construction, before its first activity, and registers the
+watches again (`lifecycle`, `watch-zone`). The self-tests check the same strings as before.
+
+**Step 42 on API 29 and 31.** `EmuPositions.reset` withdraws `POST_NOTIFICATIONS` only on API 33 and later.
+
+**Results on CI (driver, spike branch `claude/emulator-driver-spike-1797790571`).** Run 50661967111 (b797261 with 16 more download scenarios,
+89 in all; cancelled once its API 37 job had shown the screen left off, below): API 37 26 of 89. Run
+50665487303 (with the screen woken at each start, f871644, spike branch only): API 31 69 of 89, API 29 14
+of 89, API 37 69 of 89 (every D9 self-test passes there, step 61's included).
+- Proven on API 31: the D9 self-tests of steps 2, 54, 58 (both), 59 and 254 pass across a real end
+  (step 61's "after part of it" reads `log` where it expects `log failed` on API 31 and 29, and passes
+  on API 37: the process ends before the writer logs, a race, open); step 42 and "Clearing the app's data…" pass; "A change of time zone takes
+  effect at the next launch" passes (the `RescheduleReceiver` start is gone); no scenario that passed
+  at 4.3 fails.
+- Not working yet: real jobs. Every download that needs the platform's job (16 scenarios, API 37, 31
+  and 29) fails the same way: the forced run does not become running work within 10 s (the launch
+  takes 14 s, then the tile is not stored or the region stays at `Downloading 42 %`). Seen in the `WM-` log (API 37,
+  run 50665487303): the forced job starts `DownloadWorker` and moves it to the foreground, and within
+  0.7 s a `StopWorkRunnable` stops it with reason 7 (`STOP_REASON_CONSTRAINT_CONNECTIVITY`): the real
+  network of airplane mode fails the work's network constraint. Which part stops it (the job's
+  `onStopJob` or WorkManager's in-process `GreedyScheduler`) is not yet known; P4's probe worker may
+  have had no constraint. A fix gives the agent's WorkManager the world's network (its `Trackers`) or
+  no greedy scheduler, whichever the log shows; for the next round of 4.4.
+- Found: a scenario that ends with the screen off (step 57) left it off for every later scenario,
+  whose launches then stopped at CREATED (all three levels). The driver now has to wake the screen at
+  each start; the spike's fix (`DriverProcess.awake`, reading `dumpsys power`) runs on API 31, but on
+  API 29 every app scenario then failed at once with an `OutOfMemoryError` in the driver (a 7.3 MB
+  allocation, heap limit 16 MB; the run before, without the fix, passed there, so probably the fix, not yet understood), so the fix is not on this branch; to redo with `PowerManager.isInteractive`.
+- Step 29's self-test on API 29 and 31 (4.5) and step 209 (4.6) fail as before.
 
 ## 6. The order of the build
 
