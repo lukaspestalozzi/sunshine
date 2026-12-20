@@ -1,0 +1,5 @@
+0|selftest-base: Harness proof: an answer that a server holds arrives when it is released
+0|selftest-base: Step 52 stores the last view in the app's own format before the launch
+1|selftest-base: Step 51 fails when the app ends during its launch
+2|selftest-base: Harness proof: an uncaught exception on a pool thread fails the scenario
+2|selftest-base: Harness proof: a request to another host fails the scenario
