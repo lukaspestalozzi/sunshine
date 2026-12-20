@@ -67,6 +67,11 @@ object SideMethods {
     const val JOBS_RUNNING = "jobs.running"
     const val JOBS_REFUSE_FOREGROUND = "jobs.refuseForeground"
 
+    /** Step 38: the agent listens for the storage monitor's broadcast [ACTION] before the driver forces it, then waits for it. */
+    const val JOBS_STORAGE_LISTEN = "jobs.storageListen"
+    const val JOBS_STORAGE_HEARD = "jobs.storageHeard"
+    const val ACTION = "action"
+
     const val APPLY_HORIZONS = "probe.applyHorizons"
     const val REBUILD_GRAPH = "probe.rebuildGraph"
     const val END_PROCESS = "probe.endProcess"

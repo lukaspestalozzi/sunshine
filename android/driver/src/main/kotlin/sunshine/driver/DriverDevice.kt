@@ -9,9 +9,9 @@ import android.util.DisplayMetrics
 import android.view.Display
 import android.view.KeyEvent
 import androidx.test.platform.app.InstrumentationRegistry
-import java.lang.reflect.Proxy
 import java.util.TimeZone
 import sunshine.emulator.device.EmuCompass
+import sunshine.emulator.device.EmuInstalled
 import sunshine.emulator.device.EmuNotices
 import sunshine.emulator.device.EmuPositions
 import sunshine.emulator.device.EmuShell
@@ -20,6 +20,7 @@ import sunshine.emulator.device.NoticesApp
 import sunshine.harness.device.Device
 import sunshine.harness.run.StepFailed
 import sunshine.harness.side.AppProbe
+import sunshine.harness.side.AppStore
 import sunshine.harness.world.World
 
 /**
@@ -33,8 +34,9 @@ import sunshine.harness.world.World
  * the keys that only the platform delivers ([injectKey]), the touch mode ([fingerDown]) and the
  * insets of the app's window; the window's size, rotation and settings are the in-process run's
  * [EmuWindow], which reads the app through the agent ([DriverWindowApp]); location and its
- * dialogs are the in-process run's [EmuPositions] over [DriverLocationApp]. The other parts fail
- * with the step that brings them; none of them is answered silently.
+ * dialogs are the in-process run's [EmuPositions] over [DriverLocationApp]; the installed app is the
+ * in-process run's [EmuInstalled] over [DriverInstalledApp], and the app's files and the storage's
+ * conditions are [DriverFiles].
  */
 class DriverDevice : Device {
     override val kind = Device.Kind.EMULATOR
@@ -55,9 +57,12 @@ class DriverDevice : Device {
     val compass = EmuCompass(DriverCompassApp(this), shell)
     override val jobs = DriverJobs(this)
     override val notices = EmuNotices(DriverNoticesApp(this), shell) { positions.notificationDialog }
-    override val installed: Device.Installed = notYet("the installed app")
+    override val installed = EmuInstalled(DriverInstalledApp { appStore }, shell)
     override val opened = DriverOpened()
-    override val files: Device.Files = notYet("the app's files")
+    override val files = DriverFiles(this) { appStore }
+
+    /** The app's files as the scenario's side reaches them: the app's process while it runs, else [store] (`DriverScenario` sets it). */
+    lateinit var appStore: AppStore
 
     /** The app's private files while no process of the app runs (O6). */
     val store = DriverStore(InstrumentationRegistry.getInstrumentation().context)
@@ -118,6 +123,7 @@ class DriverDevice : Device {
         positions.finish()
         compass.finish()
         jobs.finish()
+        files.finish()
         window.finish()
         zoneBefore?.let { TimeZone.setDefault(it) }
         world = null
@@ -128,14 +134,6 @@ class DriverDevice : Device {
 
         /** How long a touch waits for the app's window to be in touch mode, as in the in-process run. */
         private const val TOUCH_MODE_MS = 1_000L
-
-        /** A part of [Device] that comes to the driver with a later step: each member fails with what it waits for. */
-        inline fun <reified T> notYet(what: String): T =
-            Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, _ ->
-                throw UnsupportedOperationException(
-                    "$what (`${method.name}`) comes to the driver with a later step of change emulator-driver"
-                )
-            } as T
     }
 }
 

@@ -53,6 +53,7 @@ object SeamMethods {
     const val STORAGE_CUT = "world.storageCut"
     const val STORAGE_READ = "world.storageRead"
     const val STORAGE_REMOVAL_FAILS = "world.storageRemovalFails"
+    const val STORAGE_LOW = "world.storageLow"
 
     const val ATTACH = "world.attach"
     const val HORIZONS = "world.horizons"
@@ -250,6 +251,8 @@ class WorldServer(
 
             SeamMethods.STORAGE_FULL -> out.putBoolean(SeamMethods.VALUE, world.storage.condition == StorageCondition.FULL)
 
+            SeamMethods.STORAGE_LOW -> out.putBoolean(SeamMethods.VALUE, world.storage.condition == StorageCondition.LOW)
+
             SeamMethods.STORAGE_TAKE_END -> world.storage.takeEnd(File(args.getString(SeamMethods.PATH)!!))?.let { end ->
                 val id = endIds.incrementAndGet()
                 ends[id] = end
@@ -378,6 +381,9 @@ class AgentSeam(
 
     /** What the world states about horizons and the sun now (R8). */
     fun horizons(): Horizons = HorizonsWire.read(world.call(SeamMethods.HORIZONS, Bundle()))
+
+    /** Whether the world's storage is low (step 38), as the app's scheduler reads its storage-not-low constraint. */
+    fun storageLow(): Boolean = world.call(SeamMethods.STORAGE_LOW, Bundle()).getBoolean(SeamMethods.VALUE)
 
     /** An exception escaped the app's code on [thread] (R10): the world records it, as the app's process would before it ends. */
     fun appThrew(thread: String, e: Throwable) {

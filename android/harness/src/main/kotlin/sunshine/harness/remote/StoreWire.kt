@@ -7,6 +7,7 @@ import org.json.JSONObject
 import sunshine.harness.geo.TileKeyH
 import sunshine.harness.remote.Wire.readBool
 import sunshine.harness.remote.Wire.writeBool
+import sunshine.harness.run.Kept
 import sunshine.harness.side.StoreOp
 import sunshine.harness.world.StoredFormats
 
@@ -111,6 +112,15 @@ object StoreWire {
             }
 
             StoreOp.BreakSettings -> p.writeInt(9)
+
+            StoreOp.ClearCache -> p.writeInt(10)
+
+            StoreOp.AppFiles -> p.writeInt(11)
+
+            is StoreOp.BackupPlaces -> {
+                p.writeInt(12)
+                p.writeString(op.kept.name)
+            }
         }
     }
 
@@ -144,15 +154,38 @@ object StoreWire {
 
         9 -> StoreOp.BreakSettings
 
+        10 -> StoreOp.ClearCache
+
+        11 -> StoreOp.AppFiles
+
+        12 -> StoreOp.BackupPlaces(Kept.valueOf(p.readString()!!))
+
         else -> throw IllegalStateException("no operation on the app's files has the tag $tag")
     }
 
     /** Writes what [op] answered. */
     fun writeResult(p: Parcel, op: StoreOp<*>, result: Any?) {
         when (op) {
-            is StoreOp.SaveAnswers, is StoreOp.WriteTile, is StoreOp.WriteRegion, StoreOp.BreakSettings -> Unit
+            is StoreOp.SaveAnswers, is StoreOp.WriteTile, is StoreOp.WriteRegion, StoreOp.BreakSettings, StoreOp.ClearCache -> Unit
 
             is StoreOp.TileBytes, StoreOp.NextRegionId -> p.writeLong(result as Long)
+
+            StoreOp.AppFiles -> {
+                @Suppress("UNCHECKED_CAST")
+                p.writeStringList(result as List<String>)
+            }
+
+            is StoreOp.BackupPlaces -> {
+                val placed = result as StoreOp.BackupPlaces.Placed
+                p.writeStringList(placed.files)
+                p.writeString(placed.dataDir)
+                p.writeStringList(placed.never)
+                p.writeInt(placed.domains.size)
+                for ((domain, folder) in placed.domains) {
+                    p.writeString(domain)
+                    p.writeString(folder)
+                }
+            }
 
             is StoreOp.PlaceCount -> p.writeInt(result as Int)
 
@@ -185,9 +218,18 @@ object StoreWire {
     /** Reads what [op] answered, as [writeResult] wrote it. */
     @Suppress("UNCHECKED_CAST")
     fun <R> readResult(p: Parcel, op: StoreOp<R>): R = when (op) {
-        is StoreOp.SaveAnswers, is StoreOp.WriteTile, is StoreOp.WriteRegion, StoreOp.BreakSettings -> Unit
+        is StoreOp.SaveAnswers, is StoreOp.WriteTile, is StoreOp.WriteRegion, StoreOp.BreakSettings, StoreOp.ClearCache -> Unit
 
         is StoreOp.TileBytes, StoreOp.NextRegionId -> p.readLong()
+
+        StoreOp.AppFiles -> p.createStringArrayList()!!
+
+        is StoreOp.BackupPlaces -> StoreOp.BackupPlaces.Placed(
+            p.createStringArrayList()!!,
+            p.readString()!!,
+            p.createStringArrayList()!!,
+            List(p.readInt()) { p.readString()!! to p.readString() }
+        )
 
         is StoreOp.PlaceCount -> p.readInt()
 

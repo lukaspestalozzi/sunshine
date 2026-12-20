@@ -92,7 +92,7 @@ class AgentApplication : HarnessApplication() {
                             }
                         }
                     }) { seam }
-                val scheduler = AgentJobs(device.main, this) { connectivity }
+                val scheduler = AgentJobs(device.main, this, { connectivity }) { seam.storageLow() }
                 jobs = scheduler
                 side = LocalAppSide(device, TestClock, compose = null, views = true)
                 val world = answer.world

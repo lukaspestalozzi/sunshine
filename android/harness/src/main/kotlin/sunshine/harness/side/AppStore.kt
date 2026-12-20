@@ -2,8 +2,10 @@ package sunshine.harness.side
 
 import android.content.Context
 import java.io.File
+import sunshine.app.data.SettingsFormat
 import sunshine.harness.geo.NamedPositions
 import sunshine.harness.geo.TileKeyH
+import sunshine.harness.run.Kept
 import sunshine.harness.steps.AppFormat
 import sunshine.harness.world.StoredFormats
 
@@ -91,6 +93,74 @@ sealed class StoreOp<R> {
                 if (startAt != null && startAt != "last-view") return Result(startAt, null)
             }
             return Result(null, format.commit(context, entries))
+        }
+    }
+
+    /** Step 43 (KEEP-1): what the app's `cacheDir` and `code_cache` hold is deleted, and nothing else, as the platform's "Clear cache" does. */
+    object ClearCache : StoreOp<Unit>() {
+        override fun apply(context: Context) {
+            for (folder in listOf(context.cacheDir, context.codeCacheDir)) folder.listFiles()?.forEach { it.deleteRecursively() }
+        }
+    }
+
+    /** Every file of the app's data folder (`Device.Files.appFiles`), by its absolute path. */
+    object AppFiles : StoreOp<List<String>>() {
+        override fun apply(context: Context): List<String> =
+            context.dataDir.walkTopDown().filter { it.isFile }.map { it.absolutePath }.toList()
+    }
+
+    /**
+     * Step 259 (PRIVACY-3): the files that hold [kept] now and the app's folders by their backup
+     * domain, which the installed app's backup rules are applied to (`EmuInstalled`). Where the
+     * files lie: the saved places, the offline regions and the tiles in `noBackupFilesDir`
+     * (`places.db`, `regions.db`, `tiles.db`, `tiles/`), the settings in the shared preferences
+     * `settings.xml` ([StoredFormats], `SettingsFormat`).
+     */
+    class BackupPlaces(val kept: Kept) : StoreOp<BackupPlaces.Placed>() {
+        /** The files (absolute paths), the data folder, the folders that no backup takes, and each domain's folder, the most specific first. */
+        class Placed(val files: List<String>, val dataDir: String, val never: List<String>, val domains: List<Pair<String, String?>>)
+
+        override fun apply(context: Context): Placed {
+            val noBackup = context.noBackupFilesDir
+            fun database(name: String) = noBackup.listFiles()?.filter { it.isFile && it.name.startsWith(name) } ?: emptyList()
+            val files =
+                when (kept) {
+                    Kept.SAVED_PLACES -> database(StoredFormats.PLACES_DB)
+
+                    Kept.OFFLINE_REGIONS -> database(StoredFormats.REGIONS_DB)
+
+                    Kept.STORED_TILES ->
+                        database(StoredFormats.TILES_DB) + File(noBackup, StoredFormats.TILES).walkTopDown().filter { it.isFile }.toList()
+
+                    Kept.SETTINGS -> {
+                        // The app stores its settings with `apply()`, which the platform's QueuedWork writes
+                        // to the file 100 ms later or more. Where the process's preferences hold entries, an
+                        // empty `commit()` of the same instance writes them now, after any pending `apply()`;
+                        // it stores nothing that the app did not, and without entries nothing is written.
+                        val preferences = context.getSharedPreferences(SettingsFormat.PREFERENCES, Context.MODE_PRIVATE)
+                        if (preferences.all.isNotEmpty()) preferences.edit().commit()
+                        listOf(File(File(context.dataDir, "shared_prefs"), "${SettingsFormat.PREFERENCES}.xml")).filter { it.isFile }
+                    }
+                }
+            val dp = context.createDeviceProtectedStorageContext()
+            val domains =
+                listOf(
+                    "sharedpref" to File(context.dataDir, "shared_prefs"),
+                    "database" to context.getDatabasePath("x").parentFile,
+                    "file" to context.filesDir,
+                    "external" to context.getExternalFilesDir(null)?.parentFile,
+                    "device_sharedpref" to File(dp.dataDir, "shared_prefs"),
+                    "device_database" to dp.getDatabasePath("x").parentFile,
+                    "device_file" to dp.filesDir,
+                    "root" to context.dataDir,
+                    "device_root" to dp.dataDir
+                ).map { (domain, folder) -> domain to folder?.absolutePath }
+            return Placed(
+                files.map { it.absolutePath },
+                context.dataDir.absolutePath,
+                listOf(context.noBackupFilesDir, context.cacheDir, context.codeCacheDir).map { it.absolutePath },
+                domains
+            )
         }
     }
 

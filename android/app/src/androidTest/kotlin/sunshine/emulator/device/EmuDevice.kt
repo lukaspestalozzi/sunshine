@@ -62,7 +62,7 @@ class EmuDevice :
     val compass = EmuCompass(EmuCompassApp(this), shell)
     override val jobs = EmuJobs(this)
     override val notices = EmuNotices(EmuNoticesApp(this), shell) { positions.notificationDialog }
-    override val installed = EmuInstalled(this)
+    override val installed = EmuInstalled(EmuInstalledApp(this), shell)
     override val opened = EmuOpened(this)
 
     override fun connectivity(app: HarnessApplication, tasks: RealTasks): ConnectivitySource = radio.connectivity(app, tasks)

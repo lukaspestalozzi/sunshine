@@ -50,6 +50,15 @@ class DriverJobs(private val device: DriverDevice) : Device.Jobs {
 
     override fun running(): List<String> = call(SideMethods.JOBS_RUNNING).getStringArrayList(SideMethods.VALUE)!!
 
+    /** Step 38 (`DriverFiles.low`): the app's process listens for the storage monitor's broadcast [action]. */
+    fun listenStorage(action: String) {
+        call(SideMethods.JOBS_STORAGE_LISTEN, Bundle().apply { putString(SideMethods.ACTION, action) })
+    }
+
+    /** Waits up to [ms] real ms until the app's process has heard it; then its scheduler has synced. Whether it came. */
+    fun storageHeard(ms: Long): Boolean =
+        call(SideMethods.JOBS_STORAGE_HEARD, Bundle().apply { putLong(SideMethods.VALUE, ms) }).getBoolean(SideMethods.VALUE)
+
     /** The scenario has ended: the app op is restored. */
     fun finish() {
         if (!appOpChanged) return

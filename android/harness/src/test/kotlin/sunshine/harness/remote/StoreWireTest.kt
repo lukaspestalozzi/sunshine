@@ -9,6 +9,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import sunshine.harness.geo.TileKeyH
+import sunshine.harness.run.Kept
 import sunshine.harness.side.StoreOp
 import sunshine.harness.world.StoredFormats
 
@@ -86,6 +87,9 @@ class StoreWireTest {
         assertSame(StoreOp.AnswerTexts, roundTrip(StoreOp.AnswerTexts))
         assertSame(StoreOp.NextRegionId, roundTrip(StoreOp.NextRegionId))
         assertSame(StoreOp.BreakSettings, roundTrip(StoreOp.BreakSettings))
+        assertSame(StoreOp.ClearCache, roundTrip(StoreOp.ClearCache))
+        assertSame(StoreOp.AppFiles, roundTrip(StoreOp.AppFiles))
+        assertEquals(Kept.SETTINGS, (roundTrip(StoreOp.BackupPlaces(Kept.SETTINGS)) as StoreOp.BackupPlaces).kept)
     }
 
     @Test
@@ -105,5 +109,29 @@ class StoreWireTest {
         val stopped = resultOf(StoreOp.CommitSettings(emptyMap(), true), StoreOp.CommitSettings.Result("home", null))
         assertEquals(StoreOp.CommitSettings.Result("home", null), stopped)
         assertEquals(Unit, resultOf(StoreOp.BreakSettings, Unit))
+        assertEquals(Unit, resultOf(StoreOp.ClearCache, Unit))
+        assertEquals(listOf("/data/a", "/data/b"), resultOf(StoreOp.AppFiles, listOf("/data/a", "/data/b")))
+        val placed =
+            resultOf(
+                StoreOp.BackupPlaces(Kept.SAVED_PLACES),
+                StoreOp.BackupPlaces.Placed(
+                    listOf("/d/no_backup/places.db"),
+                    "/d",
+                    listOf("/d/no_backup", "/d/cache"),
+                    listOf("file" to "/d/files", "external" to null)
+                )
+            )
+        assertEquals(
+            listOf(
+                listOf("/d/no_backup/places.db"),
+                "/d",
+                listOf("/d/no_backup", "/d/cache"),
+                listOf(
+                    "file" to "/d/files",
+                    "external" to null
+                )
+            ),
+            listOf(placed.files, placed.dataDir, placed.never, placed.domains)
+        )
     }
 }

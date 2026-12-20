@@ -1,23 +1,22 @@
 package sunshine.emulator.device
 
-import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.res.XmlResourceParser
 import android.os.Build
 import java.io.File
 import org.xmlpull.v1.XmlPullParser
-import sunshine.app.data.SettingsFormat
 import sunshine.harness.device.Device
 import sunshine.harness.run.Kept
 import sunshine.harness.run.StepFailed
+import sunshine.harness.side.StoreOp
 import sunshine.harness.steps.BackupFiles
 import sunshine.harness.steps.SystemPackages
-import sunshine.harness.world.StoredFormats
 
 /**
  * The installed app as the platform holds it (design D6.2; STEPS.md 4.8: steps 183, 184, 263,
- * 259), read from `PackageManager` in the app's process:
+ * 259), read from `PackageManager` ([InstalledApp]: in the app's process in the in-process run, in the
+ * driver's from the driver):
  *
  * - **The identity** (step 183): the application id, the name (the application's label) and the
  *   version (name and code).
@@ -30,20 +29,18 @@ import sunshine.harness.world.StoredFormats
  *   the files that hold [Kept] now, by their domain (`root`, `file`, `database`, `sharedpref`,
  *   `external` and their `device_` forms) and path, as the platform's backup agent applies them:
  *   an `include` limits the backup to what it names, an `exclude` takes away; the folders
- *   `no_backup`, `cache` and `code_cache` are never taken. Where the files lie: the saved places,
- *   the offline regions and the tiles in `noBackupFilesDir` (`places.db`, `regions.db`,
- *   `tiles.db`, `tiles/`), the settings in the shared preferences `settings.xml`
- *   ([StoredFormats], `SettingsFormat`). [backupFiles] names the files of each for the step's
- *   message ([BackupFiles]).
+ *   `no_backup`, `cache` and `code_cache` are never taken. The files and the folders come from the
+ *   app's own storage ([StoreOp.BackupPlaces]). [backupFiles] names the files of each for the
+ *   step's message ([BackupFiles]).
  * - **The system image's packages** (step 212, [SystemPackages]): `pm path <package>` as the shell
  *   user, who sees every package; the app's own `PackageManager` sees from Android 11 on only the
  *   packages that its manifest queries.
  */
-class EmuInstalled(private val device: EmuDevice) :
+class EmuInstalled(private val app: InstalledApp, private val shell: EmuShell) :
     Device.Installed,
     BackupFiles,
     SystemPackages {
-    private val app: Context get() = device.process.app
+    private val info: ApplicationInfo get() = app.packageManager.getApplicationInfo(app.packageName, 0)
 
     override fun identity(): Map<String, String> {
         val pm = app.packageManager
@@ -67,63 +64,36 @@ class EmuInstalled(private val device: EmuDevice) :
         return (info.requestedPermissions?.toList() ?: emptyList()).filter { it !in own }
     }
 
-    override fun minSdk(): Int = app.applicationInfo.minSdkVersion
+    override fun minSdk(): Int = info.minSdkVersion
 
     /** Whether a cloud backup of the device, or a transfer to a new device, would take a file that holds [kept]. */
     override fun backup(kept: Kept): Boolean = backupReport(kept).let { it.cloud.isNotEmpty() || it.transfer.isNotEmpty() }
 
     override fun backupFiles(kept: Kept): BackupFiles.Taken {
         val report = backupReport(kept)
-        val root = app.dataDir.absolutePath + File.separator
+        val root = report.placed.dataDir + File.separator
         fun named(files: List<File>) = files.map { it.absolutePath.removePrefix(root) }
         return BackupFiles.Taken(named(report.files), named(report.cloud), named(report.transfer))
     }
 
     override fun installed(name: String): Boolean {
-        val out = device.shell.run("pm", "path", name)
+        val out = shell.run("pm", "path", name)
         return out.out.lineSequence().any { it.startsWith("package:") }
     }
 
     /** What a backup and a transfer would take of [kept]: the files of each, and every file that holds it. */
-    class BackupReport(val files: List<File>, val cloud: List<File>, val transfer: List<File>)
+    class BackupReport(val placed: StoreOp.BackupPlaces.Placed, val files: List<File>, val cloud: List<File>, val transfer: List<File>)
 
     fun backupReport(kept: Kept): BackupReport {
-        val files = filesOf(kept)
-        val info = app.applicationInfo
+        val placed = app.placed(kept)
+        val files = placed.files.map(::File)
+        val info = info
         val allowBackup = info.flags and ApplicationInfo.FLAG_ALLOW_BACKUP != 0
-        val (cloudRules, transferRules) = rules(info)
+        val (cloudRules, transferRules) = rules(info, placed)
         val cloud = if (allowBackup) files.filter { cloudRules.takes(it) } else emptyList()
         val transfer =
             if (allowBackup || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) files.filter { transferRules.takes(it) } else emptyList()
-        return BackupReport(files, cloud, transfer)
-    }
-
-    /** The device this part belongs to. */
-    val owner: EmuDevice get() = device
-
-    // --- the files of each kind of data ----------------------------------------------------------
-
-    private fun filesOf(kept: Kept): List<File> {
-        val noBackup = app.noBackupFilesDir
-        fun database(name: String) = noBackup.listFiles()?.filter { it.isFile && it.name.startsWith(name) } ?: emptyList()
-        return when (kept) {
-            Kept.SAVED_PLACES -> database(StoredFormats.PLACES_DB)
-
-            Kept.OFFLINE_REGIONS -> database(StoredFormats.REGIONS_DB)
-
-            Kept.STORED_TILES ->
-                database(StoredFormats.TILES_DB) + File(noBackup, StoredFormats.TILES).walkTopDown().filter { it.isFile }.toList()
-
-            Kept.SETTINGS -> {
-                // The app stores its settings with `apply()`, which the platform's QueuedWork writes
-                // to the file 100 ms later or more. Where the process's preferences hold entries, an
-                // empty `commit()` of the same instance writes them now, after any pending `apply()`;
-                // it stores nothing that the app did not, and without entries nothing is written.
-                val preferences = app.getSharedPreferences(SettingsFormat.PREFERENCES, Context.MODE_PRIVATE)
-                if (preferences.all.isNotEmpty()) preferences.edit().commit()
-                listOf(File(File(app.dataDir, "shared_prefs"), "${SettingsFormat.PREFERENCES}.xml")).filter { it.isFile }
-            }
-        }
+        return BackupReport(placed, files, cloud, transfer)
     }
 
     // --- the backup rules --------------------------------------------------------------------------
@@ -131,31 +101,31 @@ class EmuInstalled(private val device: EmuDevice) :
     private class Rule(val domain: String, val path: String)
 
     /** One section of the rules: what it includes (nothing: everything) and what it excludes. */
-    private inner class Rules(val includes: List<Rule>, val excludes: List<Rule>) {
+    private inner class Rules(val includes: List<Rule>, val excludes: List<Rule>, val placed: StoreOp.BackupPlaces.Placed) {
         fun takes(file: File): Boolean {
-            if (never(file)) return false
-            val place = placeOf(file) ?: return false
+            if (never(file, placed)) return false
+            val place = placeOf(file, placed) ?: return false
             val included = includes.isEmpty() || includes.any { matches(it, place) }
             return included && excludes.none { matches(it, place) }
         }
     }
 
     /** The cloud backup's rules and the transfer's, as the installed package declares them. */
-    private fun rules(info: ApplicationInfo): Pair<Rules, Rules> {
+    private fun rules(info: ApplicationInfo, placed: StoreOp.BackupPlaces.Placed): Pair<Rules, Rules> {
         val pm = app.packageManager
         val resources = pm.getResourcesForApplication(info)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val id = hiddenInt(info, "dataExtractionRulesRes")
             if (id > 0) {
-                val sections = parse(resources.getXml(id))
-                return (sections["cloud-backup"] ?: Rules(emptyList(), emptyList())) to
-                    (sections["device-transfer"] ?: Rules(emptyList(), emptyList()))
+                val sections = parse(resources.getXml(id), placed)
+                return (sections["cloud-backup"] ?: Rules(emptyList(), emptyList(), placed)) to
+                    (sections["device-transfer"] ?: Rules(emptyList(), emptyList(), placed))
             }
         }
         val id = hiddenInt(info, "fullBackupContent")
-        if (id < 0) return Rules(listOf(Rule("none", "")), emptyList()).let { it to it }
-        if (id == 0) return Rules(emptyList(), emptyList()).let { it to it }
-        val all = parse(resources.getXml(id))["full-backup-content"] ?: Rules(emptyList(), emptyList())
+        if (id < 0) return Rules(listOf(Rule("none", "")), emptyList(), placed).let { it to it }
+        if (id == 0) return Rules(emptyList(), emptyList(), placed).let { it to it }
+        val all = parse(resources.getXml(id), placed)["full-backup-content"] ?: Rules(emptyList(), emptyList(), placed)
         return all to all
     }
 
@@ -166,7 +136,7 @@ class EmuInstalled(private val device: EmuDevice) :
     }
 
     /** The sections of a rules file (`cloud-backup`, `device-transfer`, or the root `full-backup-content`). */
-    private fun parse(parser: XmlResourceParser): Map<String, Rules> {
+    private fun parse(parser: XmlResourceParser, placed: StoreOp.BackupPlaces.Placed): Map<String, Rules> {
         val sections = LinkedHashMap<String, Pair<MutableList<Rule>, MutableList<Rule>>>()
         var section: String? = null
         parser.use { p ->
@@ -186,33 +156,20 @@ class EmuInstalled(private val device: EmuDevice) :
                 }
             }
         }
-        return sections.mapValues { (_, v) -> Rules(v.first, v.second) }
+        return sections.mapValues { (_, v) -> Rules(v.first, v.second, placed) }
     }
 
     /** The folders that no backup takes. */
-    private fun never(file: File): Boolean {
+    private fun never(file: File, placed: StoreOp.BackupPlaces.Placed): Boolean {
         val path = file.absolutePath
-        return listOf(app.noBackupFilesDir, app.cacheDir, app.codeCacheDir).any { path.startsWith(it.absolutePath + File.separator) }
+        return placed.never.any { path.startsWith(it + File.separator) }
     }
 
     /** The file's domain and its path within it, the most specific domain first. */
-    private fun placeOf(file: File): Pair<String, String>? {
+    private fun placeOf(file: File, placed: StoreOp.BackupPlaces.Placed): Pair<String, String>? {
         val path = file.absolutePath
-        val dp = app.createDeviceProtectedStorageContext()
-        val domains = listOf(
-            "sharedpref" to File(app.dataDir, "shared_prefs"),
-            "database" to app.getDatabasePath("x").parentFile,
-            "file" to app.filesDir,
-            "external" to app.getExternalFilesDir(null)?.parentFile,
-            "device_sharedpref" to File(dp.dataDir, "shared_prefs"),
-            "device_database" to dp.getDatabasePath("x").parentFile,
-            "device_file" to dp.filesDir,
-            "root" to app.dataDir,
-            "device_root" to dp.dataDir
-        )
-        for ((domain, folder) in domains) {
-            val root = folder?.absolutePath ?: continue
-            if (path.startsWith(root + File.separator)) return domain to path.removePrefix(root + File.separator)
+        for ((domain, root) in placed.domains) {
+            if (root != null && path.startsWith(root + File.separator)) return domain to path.removePrefix(root + File.separator)
         }
         return null
     }
@@ -222,4 +179,16 @@ class EmuInstalled(private val device: EmuDevice) :
         val p = rule.path.trim('/')
         return p.isEmpty() || p == "." || place.second == p || place.second.startsWith("$p/")
     }
+}
+
+/** The installed app as [EmuInstalled] reads it: the platform's record of the package and the app's own storage. */
+interface InstalledApp {
+    /** A package manager that sees the app's package. */
+    val packageManager: PackageManager
+
+    /** The app's package. */
+    val packageName: String
+
+    /** The files that hold [kept] now and the app's folders, from the app's own storage ([StoreOp.BackupPlaces]). */
+    fun placed(kept: Kept): StoreOp.BackupPlaces.Placed
 }

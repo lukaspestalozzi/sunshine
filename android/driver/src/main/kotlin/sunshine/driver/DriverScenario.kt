@@ -72,6 +72,7 @@ class DriverScenario {
                 world = Rpc.Server(server)
             }, attached = { device.process.running }, offlineStore = device.store, driverMotion = device.compass::motion)
         device.screen.probe = side.probe
+        device.appStore = side.store
         device.radio.send = side::network
         run = ScenarioRun(scenario, device, side, Suites.registry(), root, reports)
         device.process.unexpectedEnd = { what -> run.uncaught("none", AppEnded.silently(what)) }
