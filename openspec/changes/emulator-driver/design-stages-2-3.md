@@ -1042,6 +1042,51 @@ branch, API 37 and 31) differs from O7 and R8 as follows.
   and is not started again within 3 s): `OK (2 tests)` on API 37 and 31. `StartStateTest` (3
   tests) on the JVM.
 
+**3b.2** (temporary branch `claude/emulator-driver-spike-1797736504`, CI run 50575609685, API 37
+and 31: three scenarios of `map-screen` from the driver, each `OK`) differs from the table and
+from 3a.5's hand-over as follows.
+
+- **The agent needed its side in 3b.2, not 3b.3.** No scenario runs without T and the app's part
+  of idle, so the agent now hosts `AgentCore` over a `LocalAppSide` on the views with the agent's
+  `TestClock` as its clock. `UiClock` (`side/local/UiClock.kt`) is T as the toolkit has it:
+  `RuleClock` over Compose's test rule on the JVM and in the in-process run, `TestClock` in the
+  agent. `LocalUiSource` takes the rule only for its own roots and touches (`views = false`).
+- **`LocalDevice` is no `Device` any more.** It is what the harness holds inside the app's process
+  (the main thread, the application, the activity, `running`, `inFront`, `awaitMoves`,
+  `platformMotion`, the platform's connectivity). The JVM's and the in-process emulator's devices
+  are both; the agent's `AgentDevice` is only this. `EmuMainThread` moved unchanged to
+  `side/local/LooperMainThread.kt`, which the in-process run and the agent share.
+- **The agent's platform is built over the seam** (`LocalAppSide.prepareAgent`), with S and the
+  network from the start state: `AgentApplication` is a `HarnessApplication` whose process
+  builds its platform at the start, as the delivered app does. The spike's own methods are gone;
+  `SpikeTest` keeps 3b.1's test of a start without a run.
+- **The activities' creations cross as reports** (`world.created`, `Creations`), with the graph's
+  id at that moment: `AppProbe.watchCreations` now hands `(launch, graph)`, so `Frames` no longer
+  calls the app from inside the callback, which across processes runs while the app waits (R3.3).
+  In the loopback with the seam they take the same way.
+- **Without a process of the app** the driver's side answers as the in-process side does: no T,
+  nothing in progress, no window, no graph, page or activity (`RemoteAppSide(attached = …)`). The
+  generation is then `RemoteUiSource.NO_PROCESS`. The agent is known from its attach, before the
+  launch's command returns, since the app's start already calls the world.
+- **The shared source set** `android/app/src/emulatorShared/kotlin/` holds what both runners'
+  test APKs compile and that needs no code of the app: `OnDevice` (with `takeArguments`), `Status`
+  and `EmuShell`. The rest of `Emu*` reads the app's process (the activity's configuration, the
+  insets, the keyboard's motion, PixelCopy of the window) and moves with the step that brings its
+  member to the driver.
+- **`DriverDevice`** has the launch (`am start -W` as the launcher; the attach within 30 s), the
+  process's state, the screen's size and shots, and the network before the launch. Every other
+  part fails with what it waits for (a proxy per part), never silently: the window (3b.3), the
+  network while the app runs (3b.4), the insets (3b.3), the lifecycle (stage 4).
+- **The run**: `DriverScenario` under `DriverRunner`, one scenario an instrumentation, the entry
+  and the phases as `ScenarioOnDevice` sends them. The host's run (`emulator-run.mjs`) is not yet
+  taught the driver; the spike's job pushes `scenarios.json` and the test data itself.
+- **Measured** (phases, API 37 / 31): step 51 (the launch) 6.2 to 8.5 s, against about 4.2 s in
+  the in-process run (change `emulator-overhead`); the later steps 1 to 34 ms each; the whole
+  instrumentation 8.3 to 10.0 s of wall time. The launch's cost is 3b.6's to measure and cut.
+- Not yet in the agent: the keyboard's and the compass's motions (`AgentDevice.platformMotion` is
+  null), the moves after a key or back, and a default handler for the main thread's exceptions
+  (3b.3, 3b.4).
+
 ## 5. Risks
 
 | Risk | Seen in | If it fails |

@@ -31,6 +31,7 @@
   - [x] 3a.5 The view-based parts on Robolectric as far as it carries them: the roots from the views (`WindowInspector`) and `ViewTouch`; the self-test and the JVM suite with side and seam in loopback and `--touch view`; the agent's clock, keys and back are 3b.3's.
 - [ ] 3.2 3b: the driver's runner and the host's run; a capability without lifecycle green on the driver; the budget measured.
   - [x] 3b.1 The attach with the start state (S, attach number, network, stage) applied before the platform; "no run" at once, the task removed and the process ended; the windows through `WindowInspector` without `hidden_api_policy`; the spike's test green on API 37 and 31 (design-stages-2-3.md, "Stage 3b as built").
+  - [x] 3b.2 The agent's side over the views and `TestClock`; `DriverDevice` and `DriverScenario` over `RemoteAppSide` with the seam; the creations as reports; the shared source set; three `map-screen` scenarios without input green from the driver on API 37 and 31 (design-stages-2-3.md, "Stage 3b as built").
 
 ## 4. Stage 4: the lifecycle for real
 
