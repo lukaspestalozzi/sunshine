@@ -113,6 +113,9 @@ class DriverJobs(private val device: DriverDevice) : Device.Jobs {
         }
         running = emptyList()
         stoppedAt = null
+        // The end changed the app's work: an earlier start that did not lead to a run no longer holds it back.
+        forcedAt = null
+        gaveUp = false
     }
 
     /** The world's conditions of the app's work: a network, storage not low. */
@@ -149,11 +152,16 @@ class DriverJobs(private val device: DriverDevice) : Device.Jobs {
         val due = (device.world ?: return null).clock.s.nowMs() >= dueMs
         if (owed && running.isEmpty() && holds && due && !gaveUp) {
             val id = jobId() ?: return null
+            // Marked before the start, not after it: the app's greedy scheduler may run the work in its
+            // process while the network comes up, and the agent's report of that run ([reported])
+            // clears the mark; set after it, the mark would outlive the run and hold idle, and with it
+            // S and the world's answers to the work, for FORCED_MS.
+            forcedAt = now
             if (!device.process.running) device.process.expectStart(SERVICE_START)
             device.realNetwork(true)
+            if (running.isNotEmpty()) return null
             jobscheduler("run", "-f", id)
-            forcedAt = now
-            return "the platform's job of the app's background work was started and does not run yet"
+            return forcedAt?.let { "the platform's job of the app's background work was started and does not run yet" }
         }
         return null
     }

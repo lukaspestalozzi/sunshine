@@ -1,5 +1,14 @@
+offline-regions: A download goes on by itself after the app's process ended
+platform-android: The platform resumes a region download after the process ends
+offline-regions: A deleted region disappears at once and its download stops
+offline-regions: A download that waited for the network resumes by itself when the device goes online
+offline-regions: A region downloads in the background and with the screen off
+offline-regions: A region that downloads reads Downloading with its progress
+offline-regions: An incomplete region reads that it waits for storage while storage is low
+offline-regions: The second region waits until the first is complete
+offline-regions: Without the permission to notify the region downloads anyway
+platform-android: The platform resumes a region download after storage recovers
+platform-android: The platform resumes a region download after the network returns
 my-location: Access granted in the system's settings shows the dot with the next position
 my-location: An access withdrawn while the app was in the background removes the dot without a notice
 my-location: A withdrawn access found at a tap removes the dot without a notice
-offline-regions: A download goes on by itself after the app's process ended
-platform-android: The platform resumes a region download after the process ends
