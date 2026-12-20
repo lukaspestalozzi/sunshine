@@ -1136,6 +1136,60 @@ from 3a.5's hand-over as follows.
   failed with `NoSuchMethodError` (`RequestLog`, `RequestChecks`). Both now pass `"UTF-8"`. The
   in-process run on API 31 has never run a scenario that reaches it.
 
+**3b.4** (temporary branch `claude/emulator-driver-spike-1797743675`, API 37 and 31: CI runs
+50584903129, 50587262002, 50588041288 and 50588943146) differs from R2, R3.4 and R8 as follows.
+
+- **The watchdog** is `AgentLink` (`remote/AgentLink.kt`), the driver's endpoint of the agent: a
+  call still out 5 s after the step's deadline (`ScenarioRun.stepDeadlineNanos`) asks the agent
+  for its main thread's state and stack (`seam.stacks`, answered on a Binder thread), ends the
+  app's process (`am force-stop`, which frees the blocked call) and fails the step with "the app
+  did not answer `<method>` within the step's limit of real time (STEPS.md 5.5)" and the stack.
+  The 5 s let idle's own message come first. The busy labels are not in it: reading them needs
+  the main thread. Proven on the JVM only (`AgentLinkTest`); no scenario hangs the app.
+- **The death link**: `Rpc` turns a `DeadObjectException` into `Rpc.Ended`; `AgentLink` throws the
+  exception that the agent's handler sent before the end (the world's `uncaught`), else
+  `AppEnded.silently` ("the app ended unexpectedly: its process ended while the harness called
+  ..."). `DriverProcess` links to the agent's death at each attach; a death outside an expected
+  end (`expectEnd`: the scenario's end, the watchdog's kill; stage 4's steps) queues the same
+  `AppEnded` for the step's check. `AppEnded` got a factory for an end without an exception; its
+  other messages are unchanged. Proven by `SpikeTest` (the notice within 5 s of `am force-stop`
+  and `Rpc.Ended` on the next call).
+- **One-way reports need flow control.** 10 000 reports from four threads at once (CI runs 50584903129, 50587262002) filled the
+  driver's buffer for one-way calls (about 500 KB: `binder_alloc: ... spamming oneway? 1369
+  buffers`, `BR_FAILED_REPLY ... -28 Binder buffer full`). The sender saw a
+  `DeadObjectException`, so the proof's threads ended the app; and while the buffer was full the
+  platform's own calls into the driver's process failed too (`AbstractAccessibilityServiceConnection:
+  DeadObjectException`, the connection of `UiAutomation`). So every 128th report waits, as a call
+  (`world.reportsReached`), until the world has read all but 128 of those sent (about 40 KB on
+  the way at most); the main thread may wait there, which makes no cycle, since the world reads
+  reports on its Binder threads without the agent (R3.3). A one-way call that still finds the
+  buffer full is sent again after 1 ms while the world's process lives (`Rpc.onewayRetries`);
+  the proof asserts that none was needed.
+- **The barrier**: `time.read`'s answer carries the agent's count of reports sent after the
+  reading, and `RemoteAppTime.read` waits (at most 5 s, then "the harness failed") until the
+  world's count received reaches it, so the app is idle only with every report in the world. A
+  report that the world cannot read is a finding of the world (`world.fault`), since nothing goes
+  back on a one-way call; in the loopback it is the same.
+- **The network while the app runs**: `DriverRadio` sets the app's `SimulatedConnectivity`
+  through `RemoteAppSide.network` (`seam.connectivity`, with S), as `EmuRadio` sets it in the
+  in-process run (the same values for online, offline, without internet and metered); the
+  agent's platform hands its source to the seam when it builds it. The job scheduler's sync of
+  `EmuRadio` waits for `Device.Jobs` on the driver (stage 4).
+- **Proven from the driver** (both levels): 11 of 13 request and network scenarios of
+  `network-etiquette` and `common-states`: Photon's 404 and unreadable answer, a search that
+  takes 9 s and one that does not end within 10 s, at most 1 search in progress, no places found,
+  Searching..., the offline notice when the device goes offline and its end within 5 s of the
+  network's return, without internet counts as offline, no offline regions yet. The two others
+  fail at step 118 (`no dialog is shown`), which reads `Device.Positions` (the location dialog):
+  not yet on the driver. `SpikeTest` (3 tests) `OK` on both levels in run 50588943146: 10 000 reports of 10 000
+  received, none out of its thread's order, none sent again, sent in 0.4 to 1.0 s, the barrier
+  reached 0 to 1 ms after the answer.
+- **Intermittent on API 31** (once in four runs, run 50588943146): "At most 1 search request is
+  in progress" saw 1 search request where 2 are expected (step 163); it passed in the three other
+  runs and on API 37 in all four. Not yet explained.
+- Not proven: `map-screen`'s request scenarios (they launch with a stored view, step 52, which
+  needs 3b.5) and R13's self-test stage whose tap throws (the stub on the driver is 3b.5's).
+
 ## 5. Risks
 
 | Risk | Seen in | If it fails |

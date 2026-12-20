@@ -36,6 +36,7 @@
     - [x] Keys and back through the driver's injection (`world.platformKey`), the moves after them in the agent, the keyboard's motion in the agent, the insets and the touch mode through the probe, the agent's default handler for the app's exceptions; taps, drags, typing and back green from the driver on API 37 and 31, 15 of 15 scenarios with the keyboard shown when Search opens (CI run 50581664659).
     - [ ] The map's gestures and a double tap told apart from a single tap: after 3b.5, since every such scenario stores the last view before the launch.
     - [ ] The window's size and rotation in `DriverDevice`, with a probe of the app's configuration: its own step after 3b.5.
+  - [x] 3b.4 The seam on the device: the watchdog (`AgentLink`), the death link, one-way reports with flow control and the barrier, the network while the app runs; the request and network scenarios that launch without stored files green from the driver on API 37 and 31 (design-stages-2-3.md, "Stage 3b as built", 3b.4). `map-screen`'s request scenarios and the self-test stage whose tap throws follow with 3b.5.
 
 ## 4. Stage 4: the lifecycle for real
 
