@@ -59,11 +59,32 @@ class HarnessPlatform(
     init {
         if (realWork) {
             // Once per process: the platform's job service may have started WorkManager already.
-            if (!WorkManager.isInitialized()) WorkManager.initialize(context.applicationContext, workConfiguration)
+            if (!WorkManager.isInitialized()) {
+                forceStopStamp(context.applicationContext)
+                WorkManager.initialize(context.applicationContext, workConfiguration)
+            }
         } else {
             WorkManagerTestInitHelper.initializeTestWorkManager(context.applicationContext, workConfiguration)
         }
         work = WorkManagerWork(context.applicationContext)
+    }
+
+    /**
+     * SPIKE: WorkManager's `ForceStopRunnable` stamps its last detection of a force stop with its
+     * configuration's clock, which is S, and compares it with the real timestamps of the app's exit
+     * records: every earlier force stop would count again. The stamp is set to the real time of the
+     * previous start of WorkManager in the app's data, as a device's stamp would be.
+     */
+    private fun forceStopStamp(context: Context) {
+        val prefs = context.getSharedPreferences("sunshine.harness.work", Context.MODE_PRIVATE)
+        val previous = prefs.getLong("previousStart", -1L)
+        prefs.edit().putLong("previousStart", System.currentTimeMillis()).commit()
+        val file = context.getDatabasePath("androidx.work.workdb")
+        if (previous < 0 || !file.exists()) return
+        android.database.sqlite.SQLiteDatabase.openDatabase(file.path, null, android.database.sqlite.SQLiteDatabase.OPEN_READWRITE).use {
+            it.execSQL("INSERT OR REPLACE INTO Preference (`key`, long_value) VALUES ('last_force_stop_ms', ?)", arrayOf<Any>(previous))
+        }
+        android.util.Log.i("SunshineAgent", "WorkManager's force stop stamp set to the previous start, $previous")
     }
 
     /** Ends the pools' threads at the end of a scenario. */
