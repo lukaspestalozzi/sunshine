@@ -91,6 +91,11 @@ class SpikeTest {
 
                     SeamMethods.HORIZONS -> HorizonsWire.write(out, Horizons())
 
+                    SeamMethods.REPORTS_REACHED -> {
+                        val count = args.getLong(SeamMethods.VALUE)
+                        while (received.get() < count) SystemClock.sleep(1)
+                    }
+
                     SeamMethods.REPORT -> if (args.getString(SeamMethods.KIND) == SeamMethods.PROOF) {
                         val thread = args.getInt(SeamMethods.THREAD)
                         val i = args.getInt(SeamMethods.ID)
@@ -152,6 +157,7 @@ class SpikeTest {
         assertTrue("the agent counted $sent reports, fewer than the ${THREADS * EACH} it sent", sent >= THREADS * EACH)
         assertEquals("the reports received when the barrier was reached", sent, world.received.get().toLong())
         assertEquals("reports of one thread out of their order", 0, world.outOfOrder.get())
+        assertEquals("reports sent again because the world's buffer was full (the window failed)", 0L, retries)
     }
 
     @Test

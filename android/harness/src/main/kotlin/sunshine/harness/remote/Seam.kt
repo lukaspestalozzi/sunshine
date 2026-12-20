@@ -45,6 +45,7 @@ object SeamMethods {
     const val HTTP_START = "world.httpStart"
     const val HTTP_CANCEL = "world.httpCancel"
     const val REPORT = "world.report"
+    const val REPORTS_REACHED = "world.reportsReached"
     const val STORAGE_FULL = "world.storageFull"
     const val STORAGE_TAKE_END = "world.storageTakeEnd"
     const val STORAGE_CUT = "world.storageCut"
@@ -189,6 +190,14 @@ class WorldServer(
 
             // Kept after the answer, as the app's own cancellation of a finished request reaches the servers too.
             SeamMethods.HTTP_CANCEL -> requests[args.getLong(SeamMethods.ID)]?.cancel()
+
+            // The reports' flow control (R3.4): the agent's sender waits until the world has read up to its window.
+            SeamMethods.REPORTS_REACHED -> {
+                val count = args.getLong(SeamMethods.VALUE)
+                val until = System.nanoTime() + REACHED_MS * 1_000_000
+                while (reportsReceived.get() < count && System.nanoTime() - until < 0) Thread.sleep(1)
+                out.putLong(SeamMethods.VALUE, reportsReceived.get())
+            }
 
             // One way across processes (R3.4): nothing goes back, so a failure is the world's finding.
             SeamMethods.REPORT -> try {
@@ -367,6 +376,27 @@ class AgentSeam(
     }
 
     /**
+     * Sends one report of the hook (R3.4): one way where the world is in another process, with flow
+     * control. The world's process reads one-way calls into a buffer of about 500 KB, which fills
+     * when the app reports faster than the world reads (CI run 50587262002: 10 000 reports from four
+     * threads), and while it is full every call into the driver's process fails, the platform's own
+     * among them (its accessibility connection to `UiAutomation`). So each [REPORT_WINDOW]-th report
+     * waits, as a call, until the world has read all but [REPORT_WINDOW] of those sent.
+     */
+    private fun sendReport(args: Bundle) {
+        val n = reportsSent.incrementAndGet()
+        val send = oneway
+        if (send == null) {
+            world.call(SeamMethods.REPORT, args)
+            return
+        }
+        send(SeamMethods.REPORT, args)
+        if (n % REPORT_WINDOW == 0L) {
+            world.call(SeamMethods.REPORTS_REACHED, Bundle().apply { putLong(SeamMethods.VALUE, n - REPORT_WINDOW) })
+        }
+    }
+
+    /**
      * Sends [each] numbered reports of the kind [SeamMethods.PROOF] from each of [threads] threads
      * at once, through the hook's way (R3.4); answers the count of reports sent so far.
      */
@@ -380,9 +410,7 @@ class AgentSeam(
                             putInt(SeamMethods.THREAD, t)
                             putInt(SeamMethods.ID, i)
                         }
-                    reportsSent.incrementAndGet()
-                    val send = oneway
-                    if (send != null) send(SeamMethods.REPORT, args) else world.call(SeamMethods.REPORT, args)
+                    sendReport(args)
                 }
             }, "proof-$t")
         }
@@ -488,9 +516,7 @@ class AgentSeam(
                     putString(SeamMethods.KIND, kind)
                     fill()
                 }
-            reportsSent.incrementAndGet()
-            val send = oneway
-            if (send != null) send(SeamMethods.REPORT, args) else world.call(SeamMethods.REPORT, args)
+            sendReport(args)
         }
 
         override fun frame(atMs: Long, camera: Camera, tiles: List<DrawnTile>) = report("frame") {
@@ -674,3 +700,9 @@ internal fun mainStack(): String {
 }
 
 private const val MAIN_STACK_FRAMES = 25
+
+/** The reports that may be on their way to the world at once (R3.4): about 40 KB of the world's buffer. */
+private const val REPORT_WINDOW = 128L
+
+/** How long the world waits for the reports of a window before the sender goes on (R3.4); the barrier then names what is missing. */
+private const val REACHED_MS = 5_000L
