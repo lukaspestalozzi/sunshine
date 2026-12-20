@@ -93,8 +93,9 @@ jobs:
           done < .github/spike-scenarios.txt
           # Step 3b.5: every scenario of selftest-base on the stub, each checked as the self-test does: it passes,
           # or it fails at its @fails-at step with its `# fails with` sentence.
-          node -e 'const d=require("./android/build/selftest.json");for(const s of d.scenarios){if(s.capability!=="selftest-base"||!s.tags.includes("@android"))continue;const f=s.tags.find(t=>t.startsWith("@fails-at-"));console.log([f?f.slice(10):"0",s.failsWith||"",s.id].join("\t"))}' > selftest-list.txt
+          node -e 'const d=require("./android/build/selftest.json");for(const s of d.scenarios){if(s.capability!=="selftest-base"||!s.tags.includes("@android"))continue;const f=s.tags.find(t=>t.startsWith("@fails-at-"));console.log([f?f.slice(10):"0",s.failsWith||"-",s.id].join("\t"))}' > selftest-list.txt
           wc -l selftest-list.txt
+          # A tab is whitespace to read: an empty field would vanish, so a scenario without a sentence has "-".
           while IFS=$'\t' read -r expect sentence name; do
             [ -z "$name" ] && continue
             total=$((total+1))
