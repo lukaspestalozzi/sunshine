@@ -796,6 +796,44 @@ for writing, never creating it: after step 61's cut the database has a hot rollb
 read-only connection cannot roll back (`SQLITE_READONLY_ROLLBACK`, seen on API 29, 31 and 37); the
 app's own next open rolls it back, and so does the step's read.
 
+## 5f. Stage 4.5 as built (first part)
+
+**Step 26 after the launch goes through the settings on the driver.** `LocationApp.changeInSettings`
+is the one way step 26 changes the location access once the app is launched (`EmuPositions.access`).
+On the driver (`DriverProcess.changeInSettings`) the app goes to the background first when it is in
+front (step 55), the change is made (`pm` flags, `revokeRuntimePermission`, `grantRuntimePermission`
+through the shell's identity), and the app comes back (step 56) when it was in front. A change that
+withdraws a permission the app holds ends its process: that end is expected, with the exit reason
+`PERMISSION CHANGE`, and the return to the front is then a start of a new process into the kept
+task. Every change goes this way, not only a withdrawal: a widening made while the app stays in
+front ("Access granted in the system's settings shows the dot") failed on API 31 and 37 in spike
+run 50678070214, because the app reads its access at its return, as on a device. The in-process
+runner keeps its old behaviour: a withdrawal fails the step with the old message (its known limits
+stay until 4.8).
+
+**A grant once (L7), first end only.** `DriverProcess.start` (every launch and every return that
+starts a process) first waits until the platform has taken back a location grant "only this time"
+(`EmuPositions.awaitOnceTakenBack`, at most 15 s of real time, `ONCE_MS`); its failure names the
+grants and the app's processes. Not built: the wait before a forced job, step 52 or a use of
+`:store`; the 60 s timer in the background and its self-test; L9's rules for `:store`; P7.
+
+**Spike runs.** 50678070214 (first version) and 50679667191 (as built):
+
+| Level | My-location scenarios (3) | Step 26 after the launch | Step 26 refused | Step 29 once |
+|-------|---------------------------|--------------------------|-----------------|--------------|
+| API 37 | pass | pass | pass | pass |
+| API 31 | pass | pass | pass | pass (failed once in 50678070214: the grant was still held 15 s after the end; cause not found, the message now names the processes) |
+| API 29 | pass | fails | fails | fails |
+
+The three failures on API 29 are the level's (believed, from their messages, not compared with the
+in-process runner's results on API 29): Android 10 has no approximate access, so a request with the
+coarse permission held is granted without a dialog; no access once (`Only this time` came with
+Android 11); and the refusal for good set by flags still shows the dialog (open).
+
+The known limits of the two my-location scenarios and of step 29's self-test now pass on the driver
+but still fail on the in-process runner, which PR CI's gate runs: their entries stay in
+`android/known-limits.json` until the driver's job gates them (4.7) or the switch (4.8).
+
 ## 6. The order of the build
 
 Each step is green on CI (API 37 and 31) before the next; the JVM suite stays green throughout.
