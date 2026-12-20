@@ -1326,7 +1326,7 @@ differs from R9 and R11 as follows.
   From the driver, `ScenarioRun.appCode` lets a failure other than the app's (`AppEnded`) or the
   end of its process (`Rpc.Ended`) through as the harness's, and a thread of the driver that
   throws fails the step as "the harness failed on its thread …" instead of an end of the app.
-  The JVM's runs are unchanged by construction (normal and loopback: 977/977, RESULTJVM).
+  The JVM's runs are unchanged by construction (normal and loopback with side, seam and touch: 977/977 each, `verify-jvm-report` passed; the self-test the same as before but for the known pool-thread race).
 - **Location (`Device.Positions`, step 118) is not moved yet.** Plan: the driver adds the test
   providers itself (it is the test package, never the app, so the platform does not make the
   app a provider's owner; `PositionFeeder`'s process is not needed), with `mock_location` for
