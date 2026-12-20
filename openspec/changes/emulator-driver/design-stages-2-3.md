@@ -1281,7 +1281,58 @@ differs from R9 and R11 as follows.
 - **Harness failures in driver code read as the app's end**: the 5 s timeout of `DriverStore.end`
   (an `IllegalStateException` on the instrumentation's thread) was reported as "the app ended
   unexpectedly", not as "the harness failed" (R10). Not explained or fixed here; the driver must
-  tell its own failures from the app's (3b.6).
+  tell its own failures from the app's (3b.6). Fixed in "3b (window)" below.
+
+**3b (window)**: the window's size, rotation and settings from the driver (temporary branch
+`claude/emulator-driver-spike-1797754937`, API 37 and 31: CI runs 50601419376 and 50603447727).
+
+- **`EmuWindow` is shared** (`app/src/emulatorShared/`, moved unchanged in its logic) and reads
+  the app only through `WindowApp`: the configurations of the application and of the activity
+  (copies taken on the app's main thread), whether the activity is visible, its task, its
+  multi-window mode and window bounds, the screen reader as the app's accessibility manager
+  reports it, a drain of the main thread, the return to the front, the waits, and a listener for
+  the time zone's broadcast in the app's process. The in-process run's `EmuWindowApp` does what
+  `EmuWindow` did before, on the same threads; the driver's `DriverWindowApp` asks the agent
+  through four new `AppProbe` members (`windowState`, `drainMain`, `listenZone`, `zoneHeard`).
+  Without a process of the app, the configuration is the driver's own (the platform's as it gives
+  it to a process), there is no activity, and a change of zone waits for nothing: the next start
+  reads it. The return to the front fails as stage 4's.
+- `DriverDevice` starts and ends the window as `EmuDevice` does (the rotation set back before the
+  app's end, round 11), sets the driver's own zone as the in-process run sets the harness's, and
+  checks the rotation after each launch (`EmuWindow.returned`).
+- **Proven from the driver** (both levels unless named): the rotation scenarios of `map-screen`,
+  `platform-android`, `screens-and-navigation` (the camera, the date and the typed text kept
+  across the activity's recreation) and `sun-and-shade-overlay`; dark mode; the zone before the
+  launch and while the app runs, with the platform's broadcast heard in the app's process
+  (step 2); the date dialog in landscape (step 92); step 44's, 45's, 46's, 49's and 210's
+  failures as meant. On API 37 also every self-test of steps 44, 45, 46, 49 and 210 that
+  passes, the window of 850 × 400 pt and the device's language (9 of 9 in the second run).
+- **The self-test's stub in the agent** found its activity through AndroidX's lifecycle monitor,
+  which only an instrumentation registers ("No lifecycle monitor registered" at a tap of
+  `#now-button`): the agent now names the activity (`StubApp.activityLookup`).
+- **Step 49**: `LocalePicker.updateLocales` from the driver's package was refused without
+  `WRITE_SETTINGS` (`updatePersistentConfiguration`; the message on API 31). On API 37 the
+  first run timed out with the app's configuration at `en_US`, likely the same refusal followed
+  by the fallback of the app's own language, which leaves the application's configuration
+  (inferred, not proven). `EmuWindow` now adopts `WRITE_SETTINGS` with `CHANGE_CONFIGURATION`:
+  the language is taken on both levels in the second run.
+- **API 31 only, and not a regression**: the self-test runs on `default` alone and the profile
+  `android-12` only its own scenarios (`emulator-images.json`), so these scenarios never ran on
+  API 31 before. There the app's configuration leaves the system bars out (`400x778dp` against
+  the self-test's `400x850dp`, steps 45, 46, 49, 210), and `wm size` wider than 1600 px gave a
+  display 1600 px wide (step 44: 850 × 400 pt and 820 × 1180 pt).
+- **Harness failures from the driver** (R10): `AppSide.appInThisProcess` (true in the in-process
+  runs and in the JVM's loopback, where both sides share the process; false from the driver).
+  From the driver, `ScenarioRun.appCode` lets a failure other than the app's (`AppEnded`) or the
+  end of its process (`Rpc.Ended`) through as the harness's, and a thread of the driver that
+  throws fails the step as "the harness failed on its thread …" instead of an end of the app.
+  The JVM's runs are unchanged by construction (normal and loopback: 977/977, RESULTJVM).
+- **Location (`Device.Positions`, step 118) is not moved yet.** Plan: the driver adds the test
+  providers itself (it is the test package, never the app, so the platform does not make the
+  app a provider's owner; `PositionFeeder`'s process is not needed), with `mock_location` for
+  the driver's package; the wait for the app to take a position and the permissions it asked
+  for (`EmuOpened`) need probe members; the dialogs (`EmuDialog`) are UI Automator's and move as
+  they are; the compass (`EmuCompass`) injects through the sensor service and moves with them.
 
 ## 5. Risks
 
