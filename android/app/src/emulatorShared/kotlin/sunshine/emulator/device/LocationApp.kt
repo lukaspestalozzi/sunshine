@@ -59,12 +59,13 @@ interface LocationApp {
     fun heading(degrees: Double)
 
     /**
-     * Step 26 when it withdraws [held], which the app holds: [change] is made where the user makes
-     * it, in the system settings. The platform ends the app's process for it. In the in-process
-     * run that end is the run's own, so the step fails and says so; the driver puts the app in the
-     * background first, makes the change, takes the end and brings the app back (design L4).
+     * Step 26 after the launch: [change] is made where the user makes it, in the system settings
+     * (design L4). Where it withdraws [withdrawn], which the app holds, the platform ends the app's
+     * process for it: in the in-process run that end is the run's own, so the step fails and says
+     * so. The driver puts the app in the background first when it is in front, makes the change,
+     * takes the end where there is one, and brings the app back to the front.
      */
-    fun withdraw(held: List<String>, what: String, change: () -> Unit)
+    fun changeInSettings(withdrawn: List<String>, what: String, change: () -> Unit)
 
     /** The test package's test providers of positions. */
     interface Feed {

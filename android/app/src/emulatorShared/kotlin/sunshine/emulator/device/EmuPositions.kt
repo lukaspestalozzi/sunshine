@@ -275,7 +275,7 @@ class EmuPositions(private val device: LocationApp) :
                 }
                 for (p in grant) grant(p)
             }
-            if (withdrawn.isEmpty()) change() else device.withdraw(withdrawn, "the location access ${value.words}", change)
+            device.changeInSettings(withdrawn, "the location access ${value.words}", change)
         }
 
     /** The app's data were cleared (step 42): its runtime permissions are not decided again, as `pm clear` resets them. */
@@ -386,9 +386,13 @@ class EmuPositions(private val device: LocationApp) :
         val until = System.nanoTime() + ONCE_MS * 1_000_000
         while (locationGrants().any { it.once }) {
             if (System.nanoTime() - until > 0) {
+                val processes = device.shell.run("ps", "-A", "-o", "PID,USER,NAME").out.lines()
+                    .filter { it.contains(device.packageName) }.joinToString("; ") { it.trim() }
                 throw StepFailed(
                     "the platform did not take back the access granted only this time within ${ONCE_MS / 1000} s of real time " +
-                        "after the app's process ended: ${locationGrants().joinToString()}"
+                        "after the app's process ended: ${locationGrants().joinToString()}; processes of the app: ${processes.ifEmpty {
+                            "none"
+                        }}"
                 )
             }
             Thread.sleep(POLL_MS)

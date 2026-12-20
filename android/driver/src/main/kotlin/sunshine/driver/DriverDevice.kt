@@ -681,16 +681,16 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
     }
 
     /**
-     * Step 26 after the launch (L4): a change that the user makes in the system settings and that
-     * withdraws a permission the app holds. The app goes to the background first (the user is in
-     * the settings), the change is made, the platform ends the app's process for it (reason
-     * PERMISSION CHANGE; the task and the saved state stay), and the app comes back to the front
-     * if it was there; the return restores the saved state and is no launch.
+     * Step 26 after the launch (L4): a change that the user makes in the system settings. While
+     * the app runs in front, it goes to the background first (the user is in the settings) and
+     * comes back after the change; its return is no launch, and the app reads its access there as
+     * on a device. A change that [ends] the process (a withdrawal of a permission the app holds)
+     * is an end with the reason PERMISSION CHANGE; the task and the saved state stay.
      */
-    fun changeInSettings(what: String, change: () -> Unit) {
+    fun changeInSettings(what: String, ends: Boolean, change: () -> Unit) {
         val front = inFront
         if (front) toBackground()
-        val live = running
+        val live = ends && running
         if (live) expectEnd(EndReason.PERMISSION_CHANGE)
         change()
         if (live) awaitEnd(what)

@@ -1,11 +1,3 @@
-selftest-location: Step 26 grants precise access before the launch without a dialog
 selftest-location: Step 26 after the launch is a change in the system settings
 selftest-location: Step 26 refused asks again, refused for good is remembered
-selftest-location: Step 26 refused for good shows no dialog
-selftest-location: Step 26 fails on the access that only iOS sets
-selftest-location: Step 29 allows precise access in the dialog
-selftest-location: Step 29 allows approximate access in the dialog
-selftest-location: Step 29 refuses twice, and the refusal is remembered
 selftest-location: Step 29 allows access once, until the app is closed
-selftest-device: Step 61 ends the process during the app's write of the tile, after part of it
-selftest-device: Step 61 leaves the app not running after the step that writes the tile

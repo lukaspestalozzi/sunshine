@@ -1,6 +1,5 @@
+my-location: Access granted in the system's settings shows the dot with the next position
 my-location: An access withdrawn while the app was in the background removes the dot without a notice
 my-location: A withdrawn access found at a tap removes the dot without a notice
-my-location: A new location notice replaces the old one
-my-location: Access granted in the system's settings shows the dot with the next position
 offline-regions: A download goes on by itself after the app's process ended
 platform-android: The platform resumes a region download after the process ends
