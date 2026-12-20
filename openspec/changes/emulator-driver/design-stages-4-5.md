@@ -767,8 +767,8 @@ WorkManager compared the backoff with the real clock ("Delaying execution ... be
 schedule"), so a forced run in the scenario's minutes of S did nothing. The agent's WorkManager now
 reads S (`Configuration.Builder.setClock`), `AgentJobs` reports the work's next time
 (`WorkInfo.nextScheduleTimeMillis`), and `DriverJobs` forces a run only once S has reached it. The
-run then comes at the first idle round after that time, not at the time itself (open: an entry in
-S's queue at that time).
+run then comes at the work's time: `DriverJobs` puts a timer of S there, so an advance stops at it
+and idle's round starts the job (third round, below).
 
 Alternatives considered:
 - *The agent's WorkManager with `Trackers` that follow the world.* Not possible from API 28: the
@@ -795,6 +795,36 @@ large ones (`activity`, `window`, `location`) are worth reading line by line (op
 for writing, never creating it: after step 61's cut the database has a hot rollback journal, which a
 read-only connection cannot roll back (`SQLITE_READONLY_ROLLBACK`, seen on API 29, 31 and 37); the
 app's own next open rolls it back, and so does the step's read.
+
+**The resumes after a process end (third round, open).** Built in `DriverJobs`: a run that the
+process's end cut is owed at once (the platform may start the job again by itself, which the
+process expects); the work's due time is a timer of S; the mark of a forced start is set before
+the start, not after it (the app's greedy scheduler can run the work while the device's network
+comes up, and the agent's report of that run came before the mark, which then held idle, and with
+it S and the world's answers to the work, for 10 s); a process end clears a start that was given
+up. Spike run 50681373296: "A download goes on by itself after the app's process ended" passes on
+API 37; both resumes still fail on API 31 and 29 and the platform's resume on 37; the other nine
+download scenarios pass on all three levels. Two causes remain, read in the runs' logs:
+
+- *WorkManager believes every start follows a force stop.* `ForceStopRunnable` (2.12.0, read in
+  its bytecode) compares the timestamps of the app's `ApplicationExitInfo` records of reason
+  `USER_REQUESTED` (real time) with the stamp of its last detection, which it writes from
+  `Configuration.getClock()`, which is S (5e), a year before the real time. Every earlier force
+  stop thus counts again at every start of a process: WorkManager cancels and schedules its jobs
+  again, which stops the job that the platform has just started for the process (`onStopJob`,
+  reason 1, `CANCELLED_BY_APP`); the work is then backed off. Seen on API 31 and 37 in every
+  failed resume. Options for the next round: the agent writes WorkManager's stamp
+  (`last_force_stop_ms`) in real time before WorkManager starts, from the real time of the
+  previous process's start (WorkManager's own internal key; a change of the harness's
+  `LocalAppSide`, so with the harness's checks); or a clock for WorkManager in the real epoch that
+  S moves (rejected so far: S stands still while real time passes, so the stamp falls behind
+  later force stops).
+- *The platform trims the app's empty process.* On API 31, with the device's network on for the
+  forced work, other apps start and the platform ends the app's process that the job had started
+  once it is empty (`Killing ...: empty #17`); the driver reports an end that no step expected.
+  Options: allow an end with that reason while no activity and no work of the app runs (a
+  platform's end like step 59's), or raise the platform's limit of cached processes for the run
+  (`device_config put activity_manager max_cached_processes`).
 
 ## 5f. Stage 4.5 as built (first part)
 

@@ -4,6 +4,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
+import sunshine.app.platform.Cancellable
 import sunshine.emulator.OnDevice
 import sunshine.harness.device.Device
 import sunshine.harness.device.JobDump
@@ -49,6 +50,9 @@ class DriverJobs(private val device: DriverDevice) : Device.Jobs {
     /** When the owed work is due in S (its backoff or initial delay on WorkManager's clock, which is S), as the agent last reported it. */
     @Volatile private var dueMs = Long.MAX_VALUE
 
+    /** The timer of S at [dueMs], so that an advance stops there and idle's round starts the work at its time. */
+    private var dueTimer: Cancellable? = null
+
     /** The tags of the work that runs, as the agent last reported it; none without a process. */
     @Volatile private var running: List<String> = emptyList()
 
@@ -74,12 +78,44 @@ class DriverJobs(private val device: DriverDevice) : Device.Jobs {
         this.running = running
         gaveUp = false
         if (running.isNotEmpty()) forcedAt = null else stoppedAt = null
+        // A start before the work's time: WorkManager deferred it to that time, and the start is over.
+        if (owed && running.isEmpty() && dueMs > (device.world?.clock?.s?.nowMs() ?: Long.MIN_VALUE)) forcedAt = null
+        timeDue(if (owed) dueMs else Long.MAX_VALUE)
     }
 
-    /** The app's process ended: nothing of it runs; the platform keeps the job, so the work stays owed. */
+    /**
+     * An advance of S passes the work's due time only by stopping at it (STEPS.md 5.4): the platform
+     * would start the job at that instant, so a timer of S marks it, and the wait for idle there
+     * starts the job ([round]).
+     */
+    @Synchronized
+    private fun timeDue(atMs: Long) {
+        dueTimer?.cancel()
+        dueTimer = null
+        if (atMs == Long.MAX_VALUE) return
+        val clock = (device.world ?: return).clock.s
+        val delay = atMs - clock.nowMs()
+        if (delay > 0) dueTimer = clock.schedule(delay, "the app's background work is due") {}
+    }
+
+    /**
+     * The app's process ended: nothing of it runs; the platform keeps the job, so the work stays owed,
+     * and work that the end cut is owed again. Its next time (its backoff) is in the app's WorkManager, which no
+     * process reads now: the next round starts the job, and WorkManager either runs the work or defers
+     * it to its time and reports that time ([reported]). The platform may start the cut job again by
+     * itself first, while the device's network is still on (seen on API 37): that start is expected.
+     */
     fun processEnded() {
+        if (running.isNotEmpty()) {
+            owed = true
+            dueMs = Long.MIN_VALUE
+            device.process.expectStart(SERVICE_START)
+        }
         running = emptyList()
         stoppedAt = null
+        // The end changed the app's work: an earlier start that did not lead to a run no longer holds it back.
+        forcedAt = null
+        gaveUp = false
     }
 
     /** The world's conditions of the app's work: a network, storage not low. */
@@ -116,11 +152,16 @@ class DriverJobs(private val device: DriverDevice) : Device.Jobs {
         val due = (device.world ?: return null).clock.s.nowMs() >= dueMs
         if (owed && running.isEmpty() && holds && due && !gaveUp) {
             val id = jobId() ?: return null
+            // Marked before the start, not after it: the app's greedy scheduler may run the work in its
+            // process while the network comes up, and the agent's report of that run ([reported])
+            // clears the mark; set after it, the mark would outlive the run and hold idle, and with it
+            // S and the world's answers to the work, for FORCED_MS.
+            forcedAt = now
             if (!device.process.running) device.process.expectStart(SERVICE_START)
             device.realNetwork(true)
+            if (running.isNotEmpty()) return null
             jobscheduler("run", "-f", id)
-            forcedAt = now
-            return "the platform's job of the app's background work was started and does not run yet"
+            return forcedAt?.let { "the platform's job of the app's background work was started and does not run yet" }
         }
         return null
     }
@@ -178,6 +219,7 @@ class DriverJobs(private val device: DriverDevice) : Device.Jobs {
     fun finish() {
         owed = false
         dueMs = Long.MAX_VALUE
+        timeDue(Long.MAX_VALUE)
         running = emptyList()
         forcedAt = null
         stoppedAt = null
