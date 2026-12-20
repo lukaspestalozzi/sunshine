@@ -7,6 +7,7 @@ import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
 import org.json.JSONArray
 import org.json.JSONObject
+import sunshine.harness.side.local.ViewRoots
 
 /**
  * What the agent answers the driver (change emulator-driver, design D3). Stage 1 (the spike):
@@ -32,7 +33,7 @@ object Agent {
 
     private fun snapshot(): JSONArray {
         val roots = JSONArray()
-        for (root in Roots.compose()) {
+        for (root in ViewRoots.compose()) {
             val nodes = JSONArray()
             for (node in root.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false)) nodes.put(describe(node))
             roots.put(JSONObject().put("nodes", nodes))

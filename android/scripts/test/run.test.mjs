@@ -137,6 +137,13 @@ describe('the commands and their options', () => {
       '-Psunshine.side=loopback',
       '-Psunshine.seam=loopback',
     ]);
+    assert.deepEqual(parseArgs(['selftest', '--touch', 'view']), { command: 'selftest', options: { touch: 'view' } });
+    assert.deepEqual(suiteGradleArgs('scenarios', { side: 'loopback', touch: 'view' }), [
+      ':app:testReleaseUnitTest',
+      '-Psunshine.suite=scenarios',
+      '-Psunshine.side=loopback',
+      '-Psunshine.touch=view',
+    ]);
   });
 
   it("runs D2's tasks for unit and build", () => {

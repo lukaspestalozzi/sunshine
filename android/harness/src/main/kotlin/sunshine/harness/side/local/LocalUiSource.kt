@@ -49,9 +49,26 @@ class LocalUiSource(
     /** T, which passes between the touches of a stroke. */
     private val time: AppTime,
     /** The generations of the nodes it reads; each action and input ends one (S2-D2). */
-    private val generations: Generations
+    private val generations: Generations,
+    /**
+     * The roots from the app's views and the touches by [ViewTouch], as the agent has them
+     * (`sunshine.touch=view`, step 3a.5), instead of through Compose's test API.
+     */
+    private val views: Boolean = false
 ) : UiSource {
     private val input = LocalInput(device) { roots() }
+
+    /** Touches as the agent sends them; T is Compose's test clock here. */
+    private val viewTouch =
+        ViewTouch(
+            object : ViewTouch.Clock {
+                override val nowMs: Long get() = compose.mainClock.currentTime
+
+                override fun advance(ms: Long) = compose.mainClock.advanceTimeBy(ms, ignoreFrameDuration = true)
+
+                override fun runCurrent() = compose.mainClock.advanceTimeBy(0, ignoreFrameDuration = true)
+            }
+        )
 
     override fun windows(): List<UiWindow> {
         val roots = roots()
@@ -68,9 +85,14 @@ class LocalUiSource(
     /**
      * The roots of the app's windows, in the order in which they were created (the activity's
      * first, dialogs later); those of the activity behind a window of the platform ([behind])
-     * when Compose's test API finds none.
+     * when Compose's test API finds none. With [views], every root that the app shows, read from its
+     * views ([ViewRoots]).
      */
-    private fun roots(): List<SemanticsNode> = if (onEmulatorsMainThread()) behind() else composeRoots().ifEmpty { behind() }
+    private fun roots(): List<SemanticsNode> = when {
+        views -> device.main.run { ViewRoots.shown().map { it.semanticsOwner.unmergedRootSemanticsNode } }
+        onEmulatorsMainThread() -> behind()
+        else -> composeRoots().ifEmpty { behind() }
+    }
 
     /**
      * On the emulator's main thread (step 239's judgement right after a frame, [sunshine.harness.app.Frames])
@@ -81,7 +103,15 @@ class LocalUiSource(
 
     override fun generation(): Long = generations.now
 
-    override fun behindPlatform(): Boolean = composeRoots().isEmpty() && behind().isNotEmpty()
+    override fun behindPlatform(): Boolean = if (views) viewsBehindPlatform() else composeRoots().isEmpty() && behind().isNotEmpty()
+
+    /** R6: there is a root, and the activity is started but not resumed. */
+    private fun viewsBehindPlatform(): Boolean {
+        val activity = device.process.activity ?: return false
+        return device.main.run {
+            ViewRoots.shown().isNotEmpty() && !activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        }
+    }
 
     override fun innerOffset(node: UiNode): Offset = device.main.run { (node as LocalNode).innerOffset }
 
@@ -166,6 +196,11 @@ class LocalUiSource(
             var end = first + 1
             while (end < steps.size && steps[end].afterMs == 0L) end++
             val batch = steps.subList(first, end)
+            if (views) {
+                injectByViews(window, batch)
+                first = end
+                continue
+            }
             val origin = roots().getOrNull(window)?.positionOnScreen ?: throw StepFailed("the window $window is gone")
             compose.runWithoutImplicitWait {
                 compose.onAllNodes(isRoot(), useUnmergedTree = true)[window].performTouchInput {
@@ -174,6 +209,22 @@ class LocalUiSource(
             }
             first = end
         }
+    }
+
+    /**
+     * One injection into the window's root by [ViewTouch]: each position as Compose's own makes it,
+     * in the root node's coordinates (`at - origin`) and then in the root's (its bounds' corner).
+     */
+    private fun injectByViews(window: Int, batch: List<TouchStep>) {
+        val root = roots().getOrNull(window) ?: throw StepFailed("the window $window is gone")
+        val (origin, corner) = device.main.run { root.positionOnScreen to root.boundsInRoot.topLeft }
+        viewTouch.inject(
+            viewOf(root),
+            batch.map {
+                it.event
+            },
+            { at -> if (at.isValid()) at - origin + corner else at }
+        ) { send -> device.main.run(send) }
     }
 
     /** One event into the window whose root lies at [origin] on the screen. */

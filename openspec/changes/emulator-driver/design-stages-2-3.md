@@ -972,9 +972,47 @@ follows.
   run (240 passed, 324 failing as meant), each with the same failing step and message apart from
   the pool thread's number; the JVM scenarios with side and seam in loopback, 977/977 passed, and
   the normal run 977/977.
-- **Check:** the self-test with side and seam in loopback gives the same 564 results as the normal
-  run (240 passed, 324 failing as meant), each with the same failing step and message; the JVM
-  scenarios with side and seam in loopback, 977/977 passed, as in the normal run.
+
+**3a.5** (the view-based parts) differs from R6 and R7 as follows.
+
+- **`ViewRoots`** (`side/local/`) reads the windows with `WindowInspector.getGlobalWindowViews()`
+  (O9), in the order in which they were added, and their Compose roots in the order of their
+  views; `shown()` keeps those whose view tree's lifecycle is at least started (R6: also the
+  activity's while a window of the platform pauses it). Robolectric (API 37) carries it: the roots
+  are the same, in the same order, as Compose's registry gives in every read of the controls'
+  self-test. The agent's spike reads its roots through it too; `WindowManagerGlobal.mViews` and its
+  reflection are gone from the agent. The spike's `hidden_api_policy` setting stays until 3b.1
+  proves the agent without it on the emulator.
+- **`ViewTouch`** (`side/local/`) copies Compose's `performTouchInput` (ui-test 1.13.1,
+  `InputDispatcher` and `AndroidInputDispatcher`) event for event: each injection starts at T; a
+  move first advances the events' time by its delay; a click is a down, a move 16 ms later and an
+  up; a gesture left open goes on in the next injection on the same view; the events are sent after
+  the injection's last one, each after T moved to its time with `ignoreFrameDuration`, then what is
+  due at T runs. Each event's raw position is on the screen and its position in the view
+  (`offsetLocation` by the view's place on the screen), as Compose's own: without that offset the
+  taps into a dialog, whose view does not lie at the screen's corner, missed (the first loopback
+  run of the controls' self-test). `ViewTouch.Clock` is Compose's test clock on the JVM and
+  `TestClock` in the agent. `ViewTouchTest` holds the sequence of a click and of a gesture across
+  injections with two fingers.
+- **`--touch view`** (`run.mjs selftest|scenarios`, `sunshine.touch=view`) has the local side
+  read its roots through `ViewRoots` and send its touches through `ViewTouch`; with
+  `--side loopback --seam loopback` the JVM runs what the agent will run, except Compose's test
+  clock, keys and back. `behindPlatform` is R6's rule with it: a root is shown and the activity is
+  not resumed.
+- **What Robolectric does not prove, left to 3b.3:** `TestClock` as `ViewTouch.Clock` and as
+  `AppTime` (on the JVM both are Compose's test clock); keys and back, which `LocalInput` still
+  sends through the instrumentation (`sendKeySync`, `sendKeyDownUpSync`): in the agent keys go to
+  the focused window's view and back answers `NeedsPlatformKey` (R7); the platform's own windows,
+  which the driver reads with UI Automator; the views' real frames under the Choreographer.
+- **A difference in what is read, not met by any scenario:** Compose's registry drops a root while
+  its lifecycle is not resumed and adds it again at the end when it resumes, so after a pause with
+  a dialog open it lists the dialog before the activity; the views keep the order in which the
+  windows were added. With the activity paused, Compose's registry gives none and `behind()` gives
+  the activity's roots only; the views give the dialogs' too (R6).
+- **Check:** the self-test with side and seam in loopback and `--touch view` gives the same 564
+  results as the normal run (240 passed, 324 failing as meant), each with the same failing step
+  and message apart from the pool thread's number; the JVM scenarios with side and seam in
+  loopback and `--touch view`, 977/977 passed, as in the normal run.
 
 ## 5. Risks
 

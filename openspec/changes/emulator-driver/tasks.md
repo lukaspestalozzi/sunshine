@@ -21,14 +21,14 @@
 
 ## 3. Stage 3: the remote side (design-stages-2-3.md R13)
 
-- [ ] 3.1 3a: `Rpc` 2, the codec, `RemoteAppSide`, the agent's core, the seam, one queue of S, in a loopback on the JVM; the JVM suite green in loopback.
+- [x] 3.1 3a: `Rpc` 2, the codec, `RemoteAppSide`, the agent's core, the seam, one queue of S, in a loopback on the JVM; the JVM suite green in loopback.
   - [x] 3a.1 `Rpc` 2 with its loopback through a `Parcel`, the three kinds of failure, large payloads in shared memory; the codec (S2-D3) and its two unit tests.
   - [x] 3a.2 `AgentCore` serving `ui`; `RemoteUiSource` (snapshot, generations, `StaleNode`); the self-test in loopback.
   - [x] 3a.3 `AppTime`, `AppProbe`, `AppStore` remote; errors; the JVM suite in loopback.
   - [x] 3a.4 The remote seam; the JVM suite with the seam in loopback.
     - [x] First part: S as one queue with the app's timers as calls, HTTP, the hook's reports, the storage's conditions; the self-test and the JVM suite with side and seam in loopback.
     - [x] Second part: the app's uncaught exceptions, the horizons (asked before each creation of the activity), `close`, the graph's rebuild and end across the seam; the connectivity crosses in 3b (design-stages-2-3.md, "Stage 3a as built").
-  - [ ] 3a.5 The view-based parts on Robolectric as far as it carries them.
+  - [x] 3a.5 The view-based parts on Robolectric as far as it carries them: the roots from the views (`WindowInspector`) and `ViewTouch`; the self-test and the JVM suite with side and seam in loopback and `--touch view`; the agent's clock, keys and back are 3b.3's.
 - [ ] 3.2 3b: the driver's runner and the host's run; a capability without lifecycle green on the driver; the budget measured.
 
 ## 4. Stage 4: the lifecycle for real

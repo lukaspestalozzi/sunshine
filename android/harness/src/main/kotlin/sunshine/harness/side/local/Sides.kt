@@ -18,8 +18,15 @@ object Sides {
     /** `local` (the default) or `loopback`: the platform's clock, HTTP, hook and storage reach the world through the seam's calls (3a.4). */
     val SEAM: String = System.getProperty("sunshine.seam")?.ifEmpty { null } ?: "local"
 
+    /**
+     * `compose` (the default) or `view`: the roots read from the app's views and the touches sent
+     * to them by [ViewTouch], as the agent has them (3a.5).
+     */
+    val TOUCH: String = System.getProperty("sunshine.touch")?.ifEmpty { null } ?: "compose"
+
     fun of(device: LocalDevice, compose: ComposeTestRule): AppSide {
-        val local = LocalAppSide(device, compose)
+        require(TOUCH == "compose" || TOUCH == "view") { "sunshine.touch is compose or view; found \"$TOUCH\"" }
+        val local = LocalAppSide(device, compose, views = TOUCH == "view")
         require(SEAM == "local" || SEAM == "loopback") { "sunshine.seam is local or loopback; found \"$SEAM\"" }
         require(SEAM == "local" || MODE == "loopback") { "sunshine.seam=loopback needs sunshine.side=loopback" }
         return when (MODE) {

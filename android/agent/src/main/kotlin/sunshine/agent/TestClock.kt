@@ -4,7 +4,6 @@ import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.Recomposer
 import androidx.compose.ui.InternalComposeUiApi
-import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.platform.WindowRecomposerPolicy
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.TestMonotonicFrameClock
@@ -15,6 +14,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import sunshine.harness.side.local.ViewRoots
 
 /**
  * T in the agent build (change emulator-driver, design D3, D5): one recomposer for every window of
@@ -27,7 +27,7 @@ object TestClock {
     private val scheduler = dispatcher.scheduler
     private val frameClock = TestMonotonicFrameClock(
         TestScope(dispatcher),
-        onPerformTraversals = { Roots.compose().forEach { it.measureAndLayoutForTest() } }
+        onPerformTraversals = { ViewRoots.compose().forEach { it.measureAndLayoutForTest() } }
     )
     private val scope = CoroutineScope(dispatcher + frameClock + Job())
     private val recomposer = Recomposer(scope.coroutineContext)
@@ -51,7 +51,7 @@ object TestClock {
     fun advance(ms: Long) = onMain {
         scheduler.advanceTimeBy(ms)
         scheduler.runCurrent()
-        Roots.compose().forEach { it.measureAndLayoutForTest() }
+        ViewRoots.compose().forEach { it.measureAndLayoutForTest() }
     }
 
     /** True while the recomposer has work. */
@@ -70,27 +70,4 @@ object TestClock {
     }
 
     private const val MAIN_MS = 10_000L
-}
-
-/** The app's windows that Compose draws, as the agent finds them. */
-object Roots {
-    /** Every Compose root of the app's windows (the activity's and its dialogs'). */
-    fun compose(): List<ViewRootForTest> = Windows.views().flatMap { find(it) }
-
-    private fun find(view: android.view.View): List<ViewRootForTest> {
-        if (view is ViewRootForTest) return listOf(view)
-        if (view !is android.view.ViewGroup) return emptyList()
-        return (0 until view.childCount).flatMap { find(view.getChildAt(it)) }
-    }
-}
-
-/** The root views of the process's windows (WindowManagerGlobal, hidden API). */
-object Windows {
-    @Suppress("UNCHECKED_CAST")
-    fun views(): List<android.view.View> {
-        val global = Class.forName("android.view.WindowManagerGlobal")
-        val instance = global.getMethod("getInstance").invoke(null)
-        val field = global.getDeclaredField("mViews").also { it.isAccessible = true }
-        return (field.get(instance) as List<android.view.View>).toList()
-    }
 }

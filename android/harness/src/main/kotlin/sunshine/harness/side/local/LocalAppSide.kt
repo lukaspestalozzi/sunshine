@@ -29,7 +29,12 @@ import sunshine.harness.world.World
  * app's real pools counted by [busy], WorkManager in its test mode on the harness's executor, the
  * device's connectivity, the faulty storage and the harness's hook.
  */
-class LocalAppSide(private val device: LocalDevice, compose: ComposeTestRule) : AppSide {
+class LocalAppSide(
+    private val device: LocalDevice,
+    compose: ComposeTestRule,
+    /** The roots from the views and the touches by [ViewTouch] (`sunshine.touch=view`, step 3a.5). */
+    views: Boolean = false
+) : AppSide {
     /** The app's work in progress: the platform's pools and WorkManager's executor count here. */
     private val busy = Busy()
 
@@ -50,7 +55,7 @@ class LocalAppSide(private val device: LocalDevice, compose: ComposeTestRule) : 
     private val generations = Generations()
 
     override val time: AppTime = LocalAppTime(device, compose, busy, generations)
-    override val ui: UiSource = LocalUiSource(device, compose, time, generations)
+    override val ui: UiSource = LocalUiSource(device, compose, time, generations, views)
     override val probe: AppProbe = LocalAppProbe(device) { platform }
     override val store: AppStore = LocalAppStore(device)
 
