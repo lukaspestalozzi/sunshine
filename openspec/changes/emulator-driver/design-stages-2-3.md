@@ -1404,8 +1404,8 @@ that crossed. The driver asks once per scenario. Loopback and normal JVM runs: 9
 logged side by side).
 - **The positions reach the app at once.** At this branch's head (with e2e082e: the warning
   that location is off closed after the driver's launch, and the step's wait on the app's
-  taking) the six dot scenarios and "At most one position is taken per second" pass on API 31
-  and 37: the platform delivered within 1 to 6 ms of the driver's position, the app took it in
+  taking) the five dot scenarios and "At most one position is taken per second" pass on API 31
+  and 37: the platform delivered within 6 ms of the driver's position, the app took it in
   the same millisecond, and the one-way report was in the driver's world before its first poll.
   The earlier failures of steps 157, 206, 100 and 159 (run 50613125131) came from taps that the
   warning's window blocked, not from the seam or the drain.
@@ -1414,16 +1414,17 @@ logged side by side).
   app's change (step 139: the symbol exposed, the pixels the old one's); with the wait, "The
   ready button turns idle again when the position gets old" passed 3 of 3 on each level.
 - **Open, API 31 only: approximate access gets no position from the driver** (step 141 in "A tap
-  on the ready button with approximate access centres the map…", 4 of 4 runs; it passes on API
-  37 and in the in-process run). Facts from `dumpsys location` and `appops`: COARSE granted, its
+  on the ready button with approximate access centres the map…", 7 of 7 runs; it passes on API
+  37, from the driver and in-process). Facts from `dumpsys location` and `appops`: COARSE granted, its
   app-op `foreground`, FINE denied (user set); the app's fused registration is listed `{na}
   (COARSE) Request[@+10m0s0ms LOW_POWER] (inactive)`, that is not permitted, for the whole
-  wait, while the provider's last location is the driver's. Theory (not proven): the platform
-  of API 31 evaluates the COARSE app-op when the app registers, during the launch, before the
-  uid's app-op state is foreground, and does not evaluate it again when the uid becomes
-  foreground; the in-process run's process is held at foreground-service state from its start
-  by the instrumentation, so it never meets this. If so, a real launch on Android 12 meets it
-  too, and the scenario stays red and is reported (QA-2): the harness cannot make it green.
+  wait, while the provider's last location is the driver's. Refuted (run 50618058159): that the
+  registration came too early in the launch, before the uid's app-op state was foreground; a
+  registration made 1.5 s later, with the app in front, is listed `{na}` the same way (3 of 3).
+  Not known: whether the in-process run ever met this, since the profile `android-12` runs only
+  its own tagged scenarios in-process, so this scenario has not run on API 31 before. If the
+  platform of API 31 refuses an app that holds approximate access alone its fused positions, a
+  real Android 12 device does too: then the scenario stays red and is reported (QA-2).
 
 **Investigation: step 259 finds no file of the settings (in-process run).** PR run 50607780295
 (at 8b4773a), job "Android: emulator, shard 6 of 13": privacy's "Saved places are left out of the
