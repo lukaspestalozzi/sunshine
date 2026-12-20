@@ -1,5 +1,6 @@
 package sunshine.emulator.device
 
+import android.app.Instrumentation
 import android.hardware.Sensor
 import android.hardware.SensorManager
 import android.os.Build
@@ -22,10 +23,13 @@ import sunshine.harness.run.StepFailed
  * orientation sensor, the accelerometer and the magnetometer, every [PERIOD_MS] until the
  * scenario's end, so that a listener registered later gets it too. The scenario's end stops the
  * injection and sets the service back to normal (`dumpsys sensorservice enable`).
+ *
+ * The same code in both runners (change emulator-driver, step 3b): what it needs of the app's
+ * process is [CompassApp]'s.
  */
 @Suppress("DEPRECATION") // TYPE_ORIENTATION: the emulator's compass sensor, as the stub reads it.
-class EmuCompass(private val device: EmuDevice) {
-    private val sensors: SensorManager get() = device.process.app.getSystemService(SensorManager::class.java)
+class EmuCompass(private val app: CompassApp, private val shell: EmuShell) {
+    private val sensors: SensorManager get() = app.sensors
 
     @Volatile
     private var headingDeg: Double? = null
@@ -39,7 +43,7 @@ class EmuCompass(private val device: EmuDevice) {
     fun start() {
         headingDeg = null
         injecting = false
-        val pkg = device.process.app.packageName
+        val pkg = app.modePackage
         // The HAL bypass (API 34, debug builds) keeps the HAL in its normal mode, so listeners can
         // activate their sensors; the HAL's own events are not read, only injected ones. In the
         // older data injection mode the emulator's HAL refuses to activate a sensor (CI try 1 of
@@ -52,7 +56,7 @@ class EmuCompass(private val device: EmuDevice) {
         normal("start", START_NORMAL_MS)
         for ((m, arg) in tries) {
             try {
-                device.shell.run("dumpsys", "sensorservice", arg, pkg)
+                shell.run("dumpsys", "sensorservice", arg, pkg)
                 val line = modeLine()
                 val word = if (m == HAL_BYPASS) "HAL_BYPASS_REPLAY_DATA_INJECTION" else "DATA_INJECTION"
                 // The mode counts only with the app's package: a mode left without one (a reset that
@@ -85,7 +89,7 @@ class EmuCompass(private val device: EmuDevice) {
         var n = 0
         while (line != "Mode : NORMAL" && (n < NORMAL_TRIES || System.nanoTime() - until < 0)) {
             if (n >= NORMAL_TRIES) Thread.sleep(NORMAL_PAUSE_MS)
-            device.shell.run("dumpsys", "sensorservice", "enable")
+            shell.run("dumpsys", "sensorservice", "enable")
             n++
             line = modeLine()
         }
@@ -137,19 +141,7 @@ class EmuCompass(private val device: EmuDevice) {
      * application's, the instrumentation's target context (which the self-test's stub uses; PR 53's
      * CI: its listener was not seen through the application's), and the current activity's.
      */
-    private fun listeners(): Set<Any> {
-        val managers = listOfNotNull(
-            sensors,
-            device.instrumentation.targetContext.getSystemService(SensorManager::class.java),
-            device.process.activity?.getSystemService(SensorManager::class.java)
-        ).distinct()
-        val all = HashSet<Any>()
-        for (m in managers) {
-            val map = LISTENERS.get(m) as Map<*, *>
-            synchronized(map) { map.keys.filterNotNullTo(all) }
-        }
-        return all
-    }
+    private fun listeners(): Set<Any> = app.listeners()
 
     /** Step 203: the device reports [degrees] from now on. */
     fun heading(degrees: Double) {
@@ -197,7 +189,7 @@ class EmuCompass(private val device: EmuDevice) {
     }
 
     /** The sensor service's `Mode :` line, for the log. */
-    private fun modeLine(): String = device.shell.run("dumpsys", "sensorservice").out.lineSequence()
+    private fun modeLine(): String = shell.run("dumpsys", "sensorservice").out.lineSequence()
         .firstOrNull { it.trimStart().startsWith("Mode :") }?.trim() ?: "no Mode line"
 
     /** Starts or ends this process's injection; returns null, or why it could not start. */
@@ -213,7 +205,7 @@ class EmuCompass(private val device: EmuDevice) {
     }
 
     private fun <T> asShell(block: () -> T): T {
-        val automation = device.instrumentation.uiAutomation
+        val automation = app.instrumentation.uiAutomation
         automation.adoptShellPermissionIdentity(LOCATION_HARDWARE)
         try {
             return block()
@@ -242,11 +234,6 @@ class EmuCompass(private val device: EmuDevice) {
         private const val HEADING_ACCURACY_DEG = 10f
 
         private val SUPPORTED = Sensor::class.java.getMethod("isDataInjectionSupported")
-
-        /** `SystemSensorManager.mSensorListeners`: each listener of a sensor manager and its event queue (hidden API). */
-        private val LISTENERS by lazy {
-            Class.forName("android.hardware.SystemSensorManager").getDeclaredField("mSensorListeners").also { it.isAccessible = true }
-        }
 
         /** SensorManager.DATA_INJECTION and HAL_BYPASS_REPLAY_DATA_INJECTION (system API). */
         private const val DATA_INJECTION = 1
@@ -281,4 +268,27 @@ class EmuCompass(private val device: EmuDevice) {
             }
         }
     }
+}
+
+/**
+ * The app's process as [EmuCompass] reads it: in the in-process run the app is the harness's own
+ * process (`EmuCompassApp`); from the driver the injection is the driver's and the app's
+ * listeners are read from the sensor service's record (`DriverCompassApp`).
+ */
+interface CompassApp {
+    /**
+     * The package that the sensor service's injection mode names. The service lets a connection
+     * whose package contains it ( `SensorService::isAllowListedPackage`: a substring match) take
+     * part: the app's listeners and the injecting process.
+     */
+    val modePackage: String
+
+    /** The sensor manager of the process that injects. */
+    val sensors: SensorManager
+
+    /** The instrumentation whose `UiAutomation` lends the shell's permission to inject. */
+    val instrumentation: Instrumentation
+
+    /** The app's sensor listeners now, each by an identity that stays while it stays registered. */
+    fun listeners(): Set<Any>
 }

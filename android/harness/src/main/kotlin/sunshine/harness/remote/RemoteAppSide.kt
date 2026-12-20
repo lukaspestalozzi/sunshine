@@ -142,7 +142,13 @@ class RemoteAppSide(
      */
     private val attached: () -> Boolean = { true },
     /** The app's files while no process of the app is attached (the driver's store, O6); null in the loopback. */
-    offlineStore: Rpc.Endpoint? = null
+    offlineStore: Rpc.Endpoint? = null,
+    /**
+     * A motion of the platform that the driver's own process makes and the app's window waits for
+     * on real time (STEPS.md 5.2): the compass's next reading, which the driver injects; the agent's
+     * reading names the motions it sees itself (the keyboard).
+     */
+    driverMotion: () -> String? = { null }
 ) : AppSide {
     private val agent = Tracked(endpoint)
 
@@ -158,7 +164,7 @@ class RemoteAppSide(
     }
 
     override val ui: UiSource = RemoteUiSource(agent, attached)
-    override val time: AppTime = RemoteAppTime(agent, staysLocal?.time, seamCrosses, attached)
+    override val time: AppTime = RemoteAppTime(agent, staysLocal?.time, seamCrosses, attached, driverMotion)
     override val probe: AppProbe = RemoteAppProbe(agent, staysLocal?.probe, seamCrosses, creations, attached)
     override val store: AppStore = RemoteAppStore(agent, offlineStore, attached)
 
@@ -202,7 +208,9 @@ class RemoteAppTime(
     private val staysLocal: AppTime?,
     private val seamCrosses: Boolean,
     /** Whether a process of the app is attached; without one the app has no T and nothing in progress. */
-    private val attached: () -> Boolean = { true }
+    private val attached: () -> Boolean = { true },
+    /** The motion of the platform that the driver's process makes ([RemoteAppSide]'s `driverMotion`). */
+    private val driverMotion: () -> String? = { null }
 ) : AppTime {
     override fun passT(ms: Long) {
         if (ms <= 0 || !attached()) return
@@ -232,7 +240,7 @@ class RemoteAppTime(
                 changes = getLong(SideMethods.CHANGES),
                 compose = getBoolean(SideMethods.COMPOSE),
                 looperIdle = getBoolean(SideMethods.LOOPER_IDLE),
-                platform = getString(SideMethods.PLATFORM)
+                platform = getString(SideMethods.PLATFORM) ?: driverMotion()
             )
         }
     }
