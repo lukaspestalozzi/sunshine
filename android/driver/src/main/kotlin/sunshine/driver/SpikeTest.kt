@@ -96,11 +96,14 @@ class SpikeTest {
                         while (received.get() < count) SystemClock.sleep(1)
                     }
 
-                    SeamMethods.REPORT -> if (args.getString(SeamMethods.KIND) == SeamMethods.PROOF) {
-                        val thread = args.getInt(SeamMethods.THREAD)
-                        val i = args.getInt(SeamMethods.ID)
-                        if (next.getOrDefault(thread, 0) != i) outOfOrder.incrementAndGet()
-                        next[thread] = i + 1
+                    // Every report counts for the barrier, the app's own among them (one on API 37 in CI run 50588041288).
+                    SeamMethods.REPORT -> {
+                        if (args.getString(SeamMethods.KIND) == SeamMethods.PROOF) {
+                            val thread = args.getInt(SeamMethods.THREAD)
+                            val i = args.getInt(SeamMethods.ID)
+                            if (next.getOrDefault(thread, 0) != i) outOfOrder.incrementAndGet()
+                            next[thread] = i + 1
+                        }
                         received.incrementAndGet()
                     }
                 }
