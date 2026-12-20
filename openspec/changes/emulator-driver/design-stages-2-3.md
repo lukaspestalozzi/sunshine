@@ -1456,6 +1456,76 @@ logged side by side).
   foreground job are the app's process's to read (the platform gives each caller its own) and
   still fail as not yet on the driver.
 
+**3b (opened, notices).** What the app opens outside it and its own notifications from the driver.
+- **What the app opened** (`Device.Opened`, steps 111 to 113): the in-process run's `EmuOpened`
+  is an `Instrumentation.ActivityMonitor`, which the agent's process has no instrumentation for.
+  Considered: the platform's `IActivityController` (what `am monitor` and the monkey use; it can
+  block a start) needs hidden interfaces in the driver; letting the platform open the browser or
+  the settings and reading them from `dumpsys activity` would send the app to the background and
+  change every later step, where the monitor leaves it in front; a hook on the app's
+  `Instrumentation` needs `ActivityThread` (hidden). Taken: the agent's application overrides
+  `startActivity` (public API). The app opens links and the system settings through its
+  application's context (`AndroidDeviceState.start`), so a start of an activity outside the app
+  reaches `AgentApplication.startActivity`, which reports it over the seam (`world.opened`, the
+  intent as a parcel) and does not make it, as the monitor's cancelled result does not; the app's
+  own activities go on. The driver keeps them in order (`DriverOpened`). What it does not see: a
+  start made through an activity's own context (`Activity.startActivity` goes through the
+  instrumentation, not the application); the app makes none, and a change that adds one shows
+  as a step 111 to 113 that finds nothing. Proven (spike run 50621818898): the 11 scenarios
+  that open links, the app's system settings and the location settings, 11 of 11 on API 37 and
+  on API 31.
+- **The app's notifications, channels and foreground job** (steps 181, 182, 244, 245):
+  `EmuNotices` moves to the shared source set over `NoticesApp`; what only the app's process may
+  read (its shown notifications, its channels, the types its manifest declares for its running
+  foreground service) is `AppNotices`, read by the in-process run directly (`EmuNoticesApp`) and
+  by the driver through three probe members (`progressNotification`, `notificationChannel`,
+  `declaredForegroundTypes`; `Notification` and `NotificationChannel` cross as parcels). The
+  platform's record of the services (`dumpsys activity services`) is the shell's in both runners.
+  The type names moved to `device/ForegroundTypes.kt`, unchanged. Every notification scenario
+  downloads a region, and a download runs only when the job scheduler runs WorkManager's work: in
+  spike run 50621818898, without `Device.Jobs` on the driver, the regions stayed at
+  `Downloading 0 %` and step 181 found no notification. Proven with the scheduler below (spike run
+  50623531193): the six scenarios of offline-regions' and platform-android's notifications pass
+  where their device tags put them, 5 on API 37 and the Android 12 one on API 31; on the other
+  level each fails at its first step that needs the other level (step 211, or steps 30 and 31:
+  API 31 has no notification dialog), as the device tags expect.
+- **The job scheduler** (`Device.Jobs`; steps 213 and the downloads): WorkManager runs in its
+  test mode in the agent's process as in the in-process run (`HarnessPlatform`). `EmuJobs`' core,
+  which drives WorkManager's `TestDriver` as the platform's scheduler would, moves unchanged to
+  the harness as `AppJobs` (`side/local`); `EmuJobs` keeps the in-process run's world, step 213's
+  two ways and the app op's restore around it. The agent holds an `AgentJobs` over `AppJobs`: it
+  attaches at the platform's start (`startProcess`), its network constraint follows the app's
+  `SimulatedConnectivity`, which the driver's radio sets with S (R8), and each change syncs it.
+  The driver's `DriverJobs` calls it (`jobs.constraints`, `jobs.running`,
+  `jobs.refuseForeground`, routed by `AgentCore` to the agent's handler, as `seam.` calls go to
+  the seam). Step 213's injected refusal is `AgentApplication.startForegroundService`, as
+  `EmuApplication`'s; its `appops` way runs in the driver's shell and is restored at the
+  scenario's end. Not modelled yet: storage is never low for the agent's scheduler (`Device.Files`
+  is not yet on the driver), and a process that ends ends with its scheduler, so the platform's
+  restart of the process for its work (steps 58 to 61, 209) comes with stage 4's process steps.
+- **The compass** (step 203): `EmuCompass` moves to the shared source set over `CompassApp`. The
+  sensor service lets a connection take part in an injection mode when its package contains the
+  mode's package (`SensorService::isAllowListedPackage` is `packageName.contains(mAllowListedPackage)`,
+  [android14-release](https://android.googlesource.com/platform/frameworks/native/+/refs/heads/android14-release/services/sensorservice/SensorService.cpp)):
+  in the in-process run the app's package, as before; from the driver `sunshine`, which both
+  `com.sunshine.app` (the listeners) and `sunshine.driver` (the injector) contain. The driver
+  injects through its own sensor manager with the shell's permission that its own `UiAutomation`
+  lends, as the in-process run does in its process. The app's listeners (the compass's next
+  reading on its way to a new one, `platformMotion`) are hidden fields of the app's sensor
+  managers, which the agent may not read without the hidden-API setting; the driver reads them
+  from the service's record instead (`dumpsys sensorservice`: one active connection per listener,
+  named by its package), a listener being its place among the app's connections there
+  (`DriverCompassApp`). A listener that goes while another comes in the same poll is not seen as
+  new; a step then may not wait for the new one's first reading. The driver's motion joins the
+  agent's reading of idle (`RemoteAppSide`'s `driverMotion`). Proven on API 37 (spike run
+  50622374901, with `--no-hidden-api-checks` as `emulator-run.mjs --driver` starts the driver):
+  the self-test's four scenarios of step 203, 4 of 4. On API 31 the two that read a heading fail
+  (the app's listener got none); the in-process run's android-12 profile runs no scenario of step
+  203 (its device tags are `@android-12` only), and the in-process `EmuCompass` records that the
+  emulator's HAL refuses to activate a sensor in the data injection mode, the only mode before
+  API 34. Belief, not checked (the run kept no logcat): the same refusal; confidence medium. No
+  CI job runs step 203 on API 31, so this changes nothing in CI.
+
 **Investigation: step 259 finds no file of the settings (in-process run).** PR run 50607780295
 (at 8b4773a), job "Android: emulator, shard 6 of 13": privacy's "Saved places are left out of the
 device's backup and the settings are in it" failed at step 259, "no file of the app holds the
