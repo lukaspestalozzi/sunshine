@@ -419,9 +419,15 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
         }
         val reason = endReason ?: return
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        // API 31 writes the record when the death is noted, with reason UNKNOWN, and completes it
+        // when the signal's report comes: the check waits for the record that says the reason.
+        fun fits(flat: String): Boolean {
+            val named = Regex("\\bpid=(\\d+)").find(flat)?.groupValues?.get(1)?.toIntOrNull()
+            return (named == null || named == endedPid) && reason.matches(flat)
+        }
         var record = newestRecord()
         val until = System.nanoTime() + RECORD_MS * 1_000_000
-        while ((record == null || record == recordBefore) && System.nanoTime() - until < 0) {
+        while ((record == null || record == recordBefore || !fits(record.replace(Regex("\\s+"), " "))) && System.nanoTime() - until < 0) {
             Thread.sleep(POLL_MS * 5)
             record = newestRecord()
         }
@@ -432,7 +438,7 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
         }
         val flat = record.replace(Regex("\\s+"), " ")
         val named = Regex("\\bpid=(\\d+)").find(flat)?.groupValues?.get(1)?.toIntOrNull()
-        if ((named != null && named != endedPid) || !reason.matches(flat)) {
+        if (!fits(flat)) {
             throw StepFailed(
                 "the platform ended the app's process after $action otherwise than the step says: its record is `$flat`, " +
                     "expected ${reason.label}${if (named != null && named != endedPid) " of process $endedPid" else ""}"
