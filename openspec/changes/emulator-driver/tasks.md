@@ -53,8 +53,18 @@
 
 ## 4. Stage 4: the lifecycle for real
 
-- [ ] 4.1 D6 without restarts; the update build (version code 101); D9.
-- [ ] 4.2 D8: the lifecycle set on the driver in its own CI job; the ghosts removed; the four known limits removed.
+The steps follow design-stages-4-5.md section 6 (L1 to L11), adjusted by its section 5a.
+
+- [x] 4.0 The probes P1 to P7 on API 37, 31 and 29 (design-stages-4-5.md section 5a).
+- [ ] 4.1 Arrivals (L2: `world.arrived` held until the step thread takes the process, the expected starts, an unexpected start named by its hosting type), the end window (L3: `expectEnd(reason)`, the death notice, `exit-info`), the cleanup by attach number (S's timers, requests, the snapshot's generation by process), `seam.die`. Built (design-stages-4-5.md 5b); the arrivals are proven on CI with 4.2's steps, the end window and `seam.die` only by 4.3's steps, so this stays open until then.
+- [ ] 4.2 Steps 51 on a running app, 55, 56, 57 and 252 from the driver; the freezer off (L8). The steps are built and pass on CI (API 37 all; API 31 all but the split screen's, which needs 12L); the freezer is not off: the setting applies only after a reboot (5b), which 4.7 decides.
+- [ ] 4.3 Steps 54, 58, 59, 61, 254 with the exit-reason checks.
+- [ ] 4.4 L6: the real WorkManager over the scheduler; `AppJobs` and `AgentJobs` removed.
+- [ ] 4.5 Step 26 after the launch, L7 (grant once) with its self-test, L9; three known limits removed.
+- [ ] 4.6 L10: the update build (version code 101) and step 209; the fourth known limit removed.
+- [ ] 4.7 The lifecycle set (D8) in its own CI job.
+- [ ] 4.8 L1: everything on the driver after the full A/B, if the product owner agrees (decision pending); the in-process runner and the ghosts deleted.
+- [ ] 4.9 L11: the known-limits gate removed.
 
 ## 5. Stage 5: restarts
 

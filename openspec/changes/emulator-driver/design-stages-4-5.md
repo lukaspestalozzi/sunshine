@@ -531,6 +531,79 @@ state or a grant once's end. It needs the agent build and the real once-grant di
 not fit the probe's box; P5's log shows `:store` ending (`am_proc_died`) before the main start,
 which is the order L9 needs. This probe moves into build step 4.5 as its first check.
 
+## 5b. Stage 4.1 and 4.2 as built
+
+**4.1, the arrival and the end (L2, L3).**
+- The agent calls `world.arrived(attach, pid)` after its core and `TestClock` exist and before
+  `super.onCreate()`, so no code of the app has run (`AgentApplication`, `AgentSeam.arrived`).
+  `WorldServer` sets the received reports to 0 (a new process counts its own from 0, R3.4) and
+  hands the call to `DriverProcess.arrive`, which queues it and holds the Binder thread until the
+  step thread takes it, at most 30 s (then the world's fault "the harness failed: … did not take").
+- The step thread takes arrivals in step 51's and 56's waits, in every round of `Idle.waitFor`
+  (`Device.AppProcess.takeArrivals`, nothing on the JVM and in-process) and in the lifecycle waits.
+  Taking: the hosting type from `am_proc_start` of the pid (`activity` for `activity`,
+  `top-activity`, `next-top-activity`; `service` for `service` and `bound-service`; `broadcast`;
+  `content provider`), judged against `DriverProcess.expects`; the death link; the process becomes
+  the current one (`agent`, `number`); the held call is released.
+- An arrival outside the expected starts is still served and is a fault of the world, which fails
+  the step: "the platform started the app's process for `<type>` `<component>`, which no step
+  expected". A second process while one runs is the harness's fault.
+- `am start -W` waits until the activity is displayed, which needs the arrival that the step thread
+  takes: the launch runs the command on its own thread and the step thread takes the arrival,
+  then waits for the activity's `RESUMED` (the agent's `ActivityState.state`, the AndroidX lifecycle
+  state, new in `AppProbe.activity()`).
+- The death notice of the current process runs `DriverProcess.ended`: `WorldServer.processEnded`
+  cancels the process's timers in S and its requests in progress, and `RemoteAppSide.processChanged`
+  forgets the last generation. The snapshot's generation is read with the attach number in its
+  upper 32 bits (`RemoteUiSource`'s `epoch`), so a node of an ended process is stale in the next one
+  (0 in the loopback: no change there).
+- `expectEnd(reason)` and `awaitEnd(action)` open and close the end's window: the death notice
+  within 10 s, then on API 30 and later the newest `reason=` line of `dumpsys activity exit-info`
+  must contain the reason. Used by 4.3's steps.
+- `seam.die`: the agent signals itself 9 on the Binder thread (`AgentSeam.handle`), for 4.3.
+- Check on the JVM: `ArrivalTest` (the held call returns only after the take; the reports count
+  from 0; the timers of an ended process never fire, the next process's timer with the same id
+  does).
+
+**4.2, the front and the background.**
+- Step 51 on a running app: in front nothing; in the background the launcher's intent brings the
+  task to the front with no arrival, and the step waits for `RESUMED`.
+- Step 55: the Home key, then the activity's `CREATED` (stopped) and a drain of the main thread (the
+  state is saved right after the stop).
+- The keys (Home, sleep, wake) go through the shell's `input keyevent` (`DriverDevice.pressKey`).
+  First run (spike 50645270021, run ids are of the branch `claude/emulator-driver-spike-1797781170`):
+  `UiAutomation.injectInputEvent` answered false for Home on API 31
+  and 37 (the platform's policy takes Home before any window), and on API 37 the sleep key injected
+  so did not turn the screen off; the probes P1 to P6 had used `input keyevent`.
+- The scenario's start force-stops the app after the world's settings (as before) and then drops
+  what that process left (`DriverProcess.ended`); an arrival whose process ended while held is
+  released and dropped. First run, API 37: after a scenario that ended with a download
+  owed, the next scenario's time zone broadcast started the app's process for WorkManager's
+  `RescheduleReceiver` (WorkManager enables it while work is owed); the force stop ended it, but its
+  held arrival stayed queued and step 52 took it as an unexpected `broadcast` start. Resetting the
+  receiver to its manifest's state was tried (run 50648194725): `pm default-state` is refused to the shell ("Shell
+  cannot change component state", API 31 and 37) for a package that is not test-only.
+- Step 56: fails in front; with a process, the launcher's intent; without a process but with a task
+  (`dumpsys activity recents`), a start that expects an arrival.
+- Step 57: `KEYCODE_SLEEP`/`KEYCODE_WAKEUP`, `dumpsys power`'s `mWakefulness`, then the activity's
+  state; the keyguard is dismissed as in-process.
+- Step 252: `EmuWindow.split` (shared) brings the app back over Settings through `DriverWindowApp.toForeground`, now step 56.
+- L8, not built: `device_config put activity_manager_native_boot use_freezer false` is stored but not
+  applied until the next boot. Run 50649281435: after the put, `device_config get` answers `false`
+  on API 31 and 37, and on API 31 `dumpsys activity settings` still shows the freezer's
+  `use_freezer=true` (API 37's dump shows no such line). Switching the freezer off therefore needs a
+  reboot of the emulator after its setup (P6: 26 to 28 s to `sys.boot_completed`), which 4.7
+  decides with the lifecycle set; no line went to `emulator.sh`. The steps of 4.2 passed with the
+  freezer on (API 37 and 31).
+
+**Results on CI (driver, spike branch).** Run 50649102428 (the code of these commits): API 37
+23 of 23 (SpikeTest; my-location, offline-regions in the background and with the screen off, split
+screen in portrait and landscape, the overlay in the background, the screen kept on after a return,
+two overlay scenarios after the app was left, the time zone on a return, the map under the system
+bars; the self-tests of steps 51, 55, 56, 57 and 252); API 31 19 of 23, the four others are the
+split screen's, which needs Android 12L ("this device runs API 31", the in-process run's message).
+Run 50649281435 repeated it with the freezer's state printed: the same results.
+
 ## 6. The order of the build
 
 Each step is green on CI (API 37 and 31) before the next; the JVM suite stays green throughout.
