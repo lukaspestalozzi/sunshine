@@ -1162,6 +1162,82 @@ Steps 4.5 to 4.9 follow as section 6 has them; stage 5 takes L12's change below.
 2. **Root on the emulator.** The reject rule needs `adb root` on the test images (they allow it).
    If that is not wanted, the fallback is the emulator's DNS option, which stops less.
 
+### 5g.11 As built: the probes N-a to N-c, N-e (step 1)
+
+Run 50685848984 on spike branch `claude/emulator-driver-spike-1797804130` (never merged), the
+delivered APK, `android/scripts/emulator-probe-network.sh`. [M] = measured there.
+
+- **N-a [M], all three levels.** With `captive_portal_mode 0` set in airplane mode, the network
+  that connects after airplane mode is validated and the monitor logs `Validation disabled.`;
+  no probe is logged. The default network is the emulator's cellular one (`MOBILE`). Time until
+  validated, first switch and then 10 switches (ms):
+
+  | Level | First on | On (10) | Off (10) |
+  | --- | --- | --- | --- |
+  | 37 | 10 473 | 1 943 to 6 483, mean about 3 200 | 329 to 3 840, mean about 1 000 |
+  | 31 | 2 735 | 142 to 2 356, mean about 1 060 | 79 to 1 427, mean about 670 |
+  | 29 | 1 261 | 694 to 1 687, mean about 1 160 | up to 453, mean about 220 |
+
+  So a step 5 (offline, later online) costs about 4 s of real time on API 37 and under 2 s on 31
+  and 29. 71 scenarios × 4 s is under 5 min summed over the 13 shards: 5g.7's lazy rule is not
+  taken; N-f's run times decide it again.
+- **N-b [M].** The rule (inserted first in `OUTPUT`, IPv4 and IPv6, loopback accepted) survives
+  20 switches of airplane mode; adb keeps working; the network stays validated after 2 min. The
+  REJECT rule counted 160 to 410 packets in those 2 min (the image's apps trying), while the
+  interface's sent bytes grew by 378 to 1 000 bytes (link-level traffic that does not pass
+  `OUTPUT`: DHCP and neighbour discovery). No packet left from adb's port 5555 on any level (adb
+  uses the emulator's pipe), so the rule needs no exception for adb. `toybox nc` to 1.1.1.1:443
+  and `ping` fail at once. Not probed: the location providers under the rule (the driver's own
+  scenarios cover them in step 4) and Play services' fused provider.
+- **N-c [M] on 31 and 29; API 37 not read** (the probe's job lookup found no job there; round 2).
+  - Online, the app's work starts by itself at the launch (`START … SystemJobService`).
+  - After `SIGKILL` during the work, the job waits on `TIMING_DELAY` (the backoff), and the soft
+    run (`cmd jobscheduler run` without `-f`) answers `Running job` and starts a process for the
+    job service (`am_proc_start … service`). So the soft run overrides the backoff.
+  - In airplane mode the soft run answers "has functional constraints but --force not specified":
+    the platform judges the network, as N3 needs.
+  - Airplane mode during the work: `onStopJob` and WorkManager's `reason: 7` within about 0.2 to
+    0.35 s.
+  - With the release app (real clock) the platform's own restart after the `SIGKILL` came after
+    about 3 s and was `canceled` by WorkManager at once, which then scheduled the work again under
+    a new job id: WorkManager's reconciliation at a start, on a real device too.
+  - Standby bucket 10 (active) and the emulator charging on all levels; the quota was not probed.
+- **N-e [M].** No `am_kill` of the app in these runs (no trim).
+
+Design changes from step 1: the reject rule has no exception for adb's port; nothing else.
+
+Round 2 (run 50687788757): the probe's N-c on API 37 still found no job of the release app (the
+app's work did not show in `dumpsys jobscheduler` after the launch; the soft run had no id), so
+N-c on 37 stays unread; the driver's own runs below answer what it asked there.
+
+### 5g.12 As built: N5 and N6 (step 2), the host's setup (step 3)
+
+- **N6** is in `HarnessPlatform` (not `LocalAppSide`): right after `WorkManager.initialize`, on
+  API 30 and later, a task on WorkManager's serial task executor writes the real time into
+  `PreferenceUtils.setLastForceStopEventMillis`. The platform is built in the agent's
+  `Application.onCreate`, before any component of the process, so a process that the job service
+  started takes the same path; nothing in `AgentApplication` is needed.
+- **N5** is in `LocalAppSide`'s `realWork` configuration: a `RunnableScheduler` whose delayed
+  starts are timers of the world's clock (S), labelled `WorkManager: a delayed start`.
+- **The host's setup** is in `emulator-run.mjs` (`prepareNetwork`, run with `--driver` after the
+  device's check), not in `emulator.sh`: only the driver's run uses it, and the in-process runner
+  that PR CI still runs keeps its network until the switch (4.8). As root, in airplane mode:
+  mode 0, private DNS off, the reject rules first in `OUTPUT` (once), then airplane mode off; the
+  run fails when no network is validated within 15 s or when a connection to 1.1.1.1:443 goes
+  through. The commands are tested by `node --test` (`networkCommands`, `airplaneCommand`,
+  `hasValidatedNetwork`).
+- **N-d [M] on API 37** (run 50687788757, `emulator-run.mjs --driver`, WorkManager's debug log,
+  without the mirror): the host's setup logged "validated in 2.3 to 4.1 s without a probe,
+  nothing leaves the device" before each scenario; the 11 work scenarios all passed, both resumes
+  after step 58 among them (the platform's resume was open on 37 before). WorkManager never
+  logged a force stop ("Application was forced stopped": 0 in every scenario), so N6 holds. The
+  step's literal check failed all the same: after step 58 the new process logs "Found unfinished
+  work, scheduling it" and then `StopWorkRunnable … reason: 1`. That `1` is the platform's
+  `STOP_REASON_CANCELLED_BY_APP`, not a force stop: WorkManager's reconciliation at its start
+  cancels the platform's own restart of the cut job and schedules it again under a new id, as N-c
+  measured with the release app on a real clock. A device does the same, so the check becomes
+  "no force stop detected after step 58"; `reason: 1` after a `SIGKILL` is expected.
+
 ## 6. The order of the build
 
 Each step is green on CI (API 37 and 31) before the next; the JVM suite stays green throughout.
