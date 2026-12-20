@@ -70,6 +70,7 @@ jobs:
           $ADB logcat -c </dev/null
           $ADB shell am instrument -w -r -e class sunshine.driver.SpikeTest $RUNNER | tee spike.txt
           grep -q "^OK (" spike.txt || failed=1
+          $ADB logcat -d </dev/null | grep -E "SunshineAgent|SunshineDriver|AndroidRuntime|FATAL|binder|oneway" | tail -60
           pass=0; total=0
           while IFS= read -r name; do
             [ -z "$name" ] && continue
