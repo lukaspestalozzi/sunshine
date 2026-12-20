@@ -19,17 +19,18 @@ import sunshine.harness.world.StorageCondition
  * follows the world's ([DriverDevice.mirror], 5g N1): WorkManager tracks a foreground worker's
  * network constraint itself through the platform's `ConnectivityManager` and stops it (reason 7,
  * `STOP_REASON_CONSTRAINT_CONNECTIVITY`) once the world goes offline, as on a real device. The
- * agent reports each change of the app's work over the seam ([reported]):
- * whether work is owed and what runs; the record outlives the app's process, as the platform's job
- * does. At each round of idle ([round]):
+ * agent reports each change of the app's work over the seam ([reported]): whether work is owed,
+ * when it is due and what runs; the record outlives the app's process, as the platform's job does.
+ * At each round of idle ([round]), by 5g.5's table:
  *
- * - work is owed, none runs and the world's conditions hold (the radio online, storage not low):
- *   `cmd jobscheduler run -f` on the app's job, whose id is read from `dumpsys jobscheduler` each
- *   time (the platform gives the job a new id after a process end or a stop). The platform starts a
- *   process for it if none runs, which the process expects. Until the work runs (at most
- *   [FORCED_MS]), idle counts it as work in progress.
- * - work runs and a condition stopped holding: `cmd jobscheduler timeout`, as the platform stops a
- *   job whose constraints end; WorkManager owes it again.
+ * - work runs and a condition ended: the platform and WorkManager stop it by themselves; the round
+ *   waits for the agent's report of the stop, at most [FORCED_MS], else the step fails by name.
+ * - work is owed, due on S, and the conditions hold: while a process lives the platform or the
+ *   app's in-process scheduler may start it by itself, for [BY_ITSELF_MS]; then `cmd jobscheduler
+ *   run` (soft, without `-f`: the platform still judges the constraints) on the app's job, whose id
+ *   is read from `dumpsys jobscheduler` each time. Without a process the soft run comes at once, and
+ *   the process it starts is expected. The work must run within [FORCED_MS], else the step fails and
+ *   names the job's line of the dump; an answer of unmet constraints fails at once.
  * - no job of the app is registered (after a force stop, step 254): nothing; WorkManager schedules
  *   it again at the app's next start.
  *
@@ -55,13 +56,16 @@ class DriverJobs(private val device: DriverDevice) : Device.Jobs {
     @Volatile private var running: List<String> = emptyList()
 
     /** When the driver last started the app's job (`SystemClock.elapsedRealtime`) and the work has not yet run; null otherwise. */
-    @Volatile private var forcedAt: Long? = null
+    @Volatile private var startedAt: Long? = null
 
-    /** When the driver last stopped the app's job and the work still runs; null otherwise. */
-    @Volatile private var stoppedAt: Long? = null
+    /** When a round first found the work running while a condition had ended; null otherwise. */
+    @Volatile private var stoppingSince: Long? = null
 
-    /** A start that did not lead to the work running: not tried again until the agent reports a change. */
-    @Volatile private var gaveUp = false
+    /** When a round first found the work due with a process alive and not running; null otherwise. */
+    @Volatile private var dueSince: Long? = null
+
+    /** When the platform first refused the soft run for unmet constraints while the world is online; null otherwise. */
+    @Volatile private var refusedSince: Long? = null
 
     private fun call(method: String, args: Bundle = Bundle()): Bundle {
         val agent = device.process.agent?.takeIf { device.process.running }
@@ -74,10 +78,11 @@ class DriverJobs(private val device: DriverDevice) : Device.Jobs {
         this.owed = owed
         this.dueMs = dueMs
         this.running = running
-        gaveUp = false
-        if (running.isNotEmpty()) forcedAt = null else stoppedAt = null
+        dueSince = null
+        refusedSince = null
+        if (running.isNotEmpty()) startedAt = null else stoppingSince = null
         // A start before the work's time: WorkManager deferred it to that time, and the start is over.
-        if (owed && running.isEmpty() && dueMs > (device.world?.clock?.s?.nowMs() ?: Long.MIN_VALUE)) forcedAt = null
+        if (owed && running.isEmpty() && dueMs > (device.world?.clock?.s?.nowMs() ?: Long.MIN_VALUE)) startedAt = null
         timeDue(if (owed) dueMs else Long.MAX_VALUE)
     }
 
@@ -110,10 +115,11 @@ class DriverJobs(private val device: DriverDevice) : Device.Jobs {
             device.process.expectStart(SERVICE_START)
         }
         running = emptyList()
-        stoppedAt = null
-        // The end changed the app's work: an earlier start that did not lead to a run no longer holds it back.
-        forcedAt = null
-        gaveUp = false
+        stoppingSince = null
+        dueSince = null
+        refusedSince = null
+        // The end changed the app's work: an earlier start is over with the process.
+        startedAt = null
     }
 
     /** The world's conditions of the app's work: a network, storage not low. */
@@ -125,47 +131,66 @@ class DriverJobs(private val device: DriverDevice) : Device.Jobs {
     /** One round of idle (`Device.AppProcess.scheduleRound`): what the platform still has to do, or null. */
     fun round(): String? {
         val now = SystemClock.elapsedRealtime()
-        forcedAt?.let { at ->
-            if (now - at < FORCED_MS) return "the platform's job of the app's background work was started and does not run yet"
-            Log.w(TAG, "the app's job did not run within $FORCED_MS ms of its start; not started again until the app's work changes")
-            forcedAt = null
-            gaveUp = true
-        }
-        stoppedAt?.let { at ->
-            if (now - at < FORCED_MS) return "the platform's job of the app's background work was stopped and still runs"
-            Log.w(TAG, "the app's work still runs $FORCED_MS ms after its job was stopped")
-            stoppedAt = null
-        }
+        val world = device.world ?: return null
         val holds = conditionsHold()
         if (running.isNotEmpty() && !holds) {
-            val id = jobId() ?: return null
-            jobscheduler("timeout", id)
-            stoppedAt = now
-            return "the platform's job of the app's background work was stopped and still runs"
+            val since = stoppingSince ?: now.also { stoppingSince = it }
+            if (now - since < FORCED_MS) return "the app's background work runs while ${ended()}; the platform stops it"
+            throw StepFailed("the platform did not stop the app's work within ${FORCED_MS / 1000} s of ${ended()}: ${jobLine()}")
         }
+        stoppingSince = null
         // WorkManager runs owed work only from its due time on (`WorkerWrapper`: "being executed
         // before schedule"), on its clock, which is S: a backoff after a run that the process's end
         // cut, or an initial delay. Until S reaches it, the platform would not run the job either.
-        val due = (device.world ?: return null).clock.s.nowMs() >= dueMs
-        if (owed && running.isEmpty() && holds && due && !gaveUp) {
-            val id = jobId() ?: return null
-            // Marked before the start, not after it: the app's greedy scheduler may run the work in its
-            // process while the network comes up, and the agent's report of that run ([reported])
-            // clears the mark; set after it, the mark would outlive the run and hold idle, and with it
-            // S and the world's answers to the work, for FORCED_MS.
-            forcedAt = now
-            if (!device.process.running) device.process.expectStart(SERVICE_START)
-            jobscheduler("run", "-f", id)
-            return forcedAt?.let { "the platform's job of the app's background work was started and does not run yet" }
+        if (!owed || running.isNotEmpty() || !holds || world.clock.s.nowMs() < dueMs) {
+            dueSince = null
+            refusedSince = null
+            return null
         }
-        return null
+        startedAt?.let { at ->
+            if (now - at < FORCED_MS) return "the platform's job of the app's background work was started and does not run yet"
+            throw StepFailed("the app's work did not run within ${FORCED_MS / 1000} s of the start of its job: ${jobLine()}")
+        }
+        if (device.process.running) {
+            val since = dueSince ?: now.also { dueSince = it }
+            if (now - since < BY_ITSELF_MS) return "the app's background work is due; the platform may start it by itself"
+        }
+        val id = jobId() ?: return null
+        // Marked before the start, not after it: the app's in-process scheduler may run the work at
+        // once, and the agent's report of that run ([reported]) clears the mark.
+        startedAt = now
+        val answer = jobscheduler("run", id)
+        if (JobDump.runRefused(answer)) {
+            // The job scheduler learns of a network that just validated a moment after the platform's
+            // default network has it (API 31, run 50689940427): the soft run is tried again, for a while.
+            startedAt = null
+            val since = refusedSince ?: now.also { refusedSince = it }
+            if (now - since < FORCED_MS) return "the platform's job scheduler does not count the device's network yet"
+            throw StepFailed(
+                "the platform does not count the device's network as usable ${FORCED_MS / 1000} s into an online world: " +
+                    "`cmd jobscheduler run` answered `$answer`"
+            )
+        }
+        refusedSince = null
+        // After the answer, before the next round takes the arrival (arrivals wait for this thread, L2).
+        if (!device.process.running) device.process.expectStart(SERVICE_START)
+        return startedAt?.let { "the platform's job of the app's background work was started and does not run yet" }
     }
 
-    private fun jobscheduler(vararg args: String) {
+    /** The condition of the app's work that ended, for a failure's text. */
+    private fun ended(): String = if (!device.radio.online) "the network's end" else "storage running low"
+
+    /** The app's line of `dumpsys jobscheduler` (its job, or that it has none), for a failure's text. */
+    private fun jobLine(): String = JobDump.jobLine(device.shell.run("dumpsys", "jobscheduler", WorldProvider.APP).out, uid())
+        ?: "no job of ${WorldProvider.APP} in `dumpsys jobscheduler`"
+
+    /** Runs `cmd jobscheduler <args>` on the app's job; its answer, trimmed. */
+    private fun jobscheduler(vararg args: String): String {
         val namespace = if (Build.VERSION.SDK_INT >= 34) listOf("-n", NAMESPACE) else emptyList()
         val command = listOf("cmd", "jobscheduler", args[0]) + args.drop(1).dropLast(1) + namespace + listOf(WorldProvider.APP, args.last())
-        val out = device.shell.run(*command.toTypedArray())
-        Log.i(TAG, "${command.joinToString(" ")}: ${out.toString().trim()}")
+        val answer = device.shell.run(*command.toTypedArray()).toString().trim()
+        Log.i(TAG, "${command.joinToString(" ")}: $answer")
+        return answer
     }
 
     /** The id of the app's job that WorkManager registered, from `dumpsys jobscheduler`; null when none is. */
@@ -216,9 +241,10 @@ class DriverJobs(private val device: DriverDevice) : Device.Jobs {
         dueMs = Long.MAX_VALUE
         timeDue(Long.MAX_VALUE)
         running = emptyList()
-        forcedAt = null
-        stoppedAt = null
-        gaveUp = false
+        startedAt = null
+        stoppingSince = null
+        dueSince = null
+        refusedSince = null
         if (!appOpChanged) return
         appOpChanged = false
         device.shell.run("appops", "set", WorldProvider.APP, "START_FOREGROUND", "default")
@@ -235,7 +261,10 @@ class DriverJobs(private val device: DriverDevice) : Device.Jobs {
         /** WorkManager's namespace of its jobs on API 34 and later. */
         const val NAMESPACE = "androidx.work.systemjobscheduler"
 
-        /** How long a started job may take to run its work, or a stopped one to stop it, in real ms. */
+        /** How long a started job may take to run its work, or work whose condition ended to stop, in real ms. */
         const val FORCED_MS = 10_000L
+
+        /** How long owed, due work may take to start by itself while a process of the app lives, in real ms. */
+        const val BY_ITSELF_MS = 2_000L
     }
 }

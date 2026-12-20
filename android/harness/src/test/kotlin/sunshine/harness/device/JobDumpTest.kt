@@ -1,7 +1,9 @@
 package sunshine.harness.device
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class JobDumpTest {
@@ -37,5 +39,26 @@ class JobDumpTest {
         val dump = "  JOB #u10a145/3: 1a2b com.sunshine.app/x.Service"
         assertNull(JobDump.jobId(dump, 10145))
         assertEquals("3", JobDump.jobId(dump, 1_010_145))
+    }
+
+    @Test
+    fun theJobsLineNamesItForAFailure() {
+        val dump = """
+            Registered 2 jobs:
+              JOB #u0a144/7: 1a2b com.other.app/x.Service
+              JOB androidx.work.systemjobscheduler:u0a145/4: 4d5e com.sunshine.app/androidx.work.impl.background.systemjob.SystemJobService
+        """.trimIndent()
+        assertEquals(
+            "JOB androidx.work.systemjobscheduler:u0a145/4: 4d5e com.sunshine.app/androidx.work.impl.background.systemjob.SystemJobService",
+            JobDump.jobLine(dump, 10145)
+        )
+        assertNull(JobDump.jobLine(dump, 10146))
+    }
+
+    @Test
+    fun theSoftRunsAnswers() {
+        assertTrue(JobDump.runRefused("Job not running as it has functional constraints but --force not specified"))
+        assertFalse(JobDump.runRefused("Running job"))
+        assertFalse(JobDump.runRefused("Could not find job 3 in package com.sunshine.app / user 0"))
     }
 }
