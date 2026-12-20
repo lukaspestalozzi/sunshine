@@ -1,13 +1,13 @@
 # Temporary (branch claude/emulator-driver-spike-*, never merged): N-c on API 37 and N-d (the resumes from
 # the driver with N5, N6 and the host's network setup) of change emulator-driver (5g) on API 37, 31 and 29.
-name: Stage 4 step 4, the mirror
+name: Stage 4 step 5, the soft run
 on:
   push:
 permissions:
   contents: read
 jobs:
   driver-spike:
-    name: "Android: the mirror (temporary)"
+    name: "Android: the soft run (temporary)"
     runs-on: ubuntu-latest
     timeout-minutes: 70
     permissions:
