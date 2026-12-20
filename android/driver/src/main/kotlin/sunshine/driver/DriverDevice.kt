@@ -86,9 +86,17 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
             "-f", "0x10200000", "-n", "${WorldProvider.APP}/$ACTIVITY",
             timeoutMs = LAUNCH_MS
         )
-        agent =
-            WorldProvider.awaitAgent(LAUNCH_MS)
-                ?: throw StepFailed("the app's process did not attach to the driver within ${LAUNCH_MS / 1000} s of real time: $out")
+        WorldProvider.awaitAgent(LAUNCH_MS)
+            ?: throw StepFailed("the app's process did not attach to the driver within ${LAUNCH_MS / 1000} s of real time: $out")
+    }
+
+    /**
+     * A process of the app attached with its [agent], on the provider's thread: before the
+     * launch's command returns, since the app's start already calls the world, whose answers may
+     * call the agent.
+     */
+    fun attached(agent: IBinder) {
+        this.agent = agent
     }
 
     /** The scenario ended: the process is gone with its agent. */

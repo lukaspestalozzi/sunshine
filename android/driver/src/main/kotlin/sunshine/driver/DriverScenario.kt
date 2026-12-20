@@ -50,7 +50,8 @@ class DriverScenario {
                 world = Rpc.Server(server)
             }, attached = { device.process.running })
         val run = ScenarioRun(scenario, device, side, Suites.registry(), root, reports)
-        WorldProvider.begin { _, number ->
+        WorldProvider.begin { attaching, number ->
+            device.process.attached(attaching)
             val served = world ?: throw IllegalStateException("the app attached before the scenario's world was served")
             StartState.Answer.Run(
                 served,
