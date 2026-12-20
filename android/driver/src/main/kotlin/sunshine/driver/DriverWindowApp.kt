@@ -50,8 +50,8 @@ class DriverWindowApp(private val device: DriverDevice) : WindowApp {
         probe?.drainMain()
     }
 
-    override fun toForeground() =
-        throw UnsupportedOperationException("the app's return to the foreground comes to the driver with stage 4 of change emulator-driver")
+    /** Step 56 as the driver does it (stage 4.2): the split screen brings the app back over the other app. */
+    override fun toForeground() = device.process.toForeground()
 
     /** The waits poll with limits of their own; an end of the app's process fails the call to the agent, and the step with it. */
     override fun <T> watch(what: String, block: () -> T): T = block()
