@@ -146,11 +146,10 @@ the platform meanwhile (its job scheduler after the boot) waits for the driver a
 
 ### D8. Which scenarios run on the driver
 
-Every scenario with a step that ends, restarts or updates the app's process (54, 58, 59, 60, 61,
-209, 219, 254) or that changes a held grant after the launch (26) or answers "once" (29), and
-their self-tests: today 63 scenarios plus the self-tests, in a CI job of their own
-(`emulator-run.mjs --runner driver`). The in-process runner runs the rest. The ghost model goes
-when no scenario of the in-process runner needs it. The JVM keeps its models (4.8).
+Every scenario, by the product owner's decision of 2026-12-20 (design-stages-4-5.md, L1): stage 4
+moves the lifecycle scenarios first (54, 58, 59, 60, 61, 209, 219, 254, 26 after the launch, 29
+"once") and then, after a full-suite comparison of both runners, all others; the in-process
+runner and the ghost model go. The JVM keeps its models (4.8).
 
 ### D9. The self-test on the driver
 

@@ -32,8 +32,9 @@ Off-roadmap: harness work after the platform's change; no roadmap row.
 - **Real ends**: steps 26 (a withdrawal), 29 (a grant once and its end), 54, 58, 59, 61, 209 and 254
   run on the platform for real in the driver; steps 60 and 219 restart the device, with the
   driver's world saved and taken up again by the host.
-- **The lifecycle scenarios run on the driver** in a job of their own; the in-process runner keeps
-  the others until change 7's A/B. The ghost model goes when no scenario needs it.
+- **Every scenario runs on the driver** (the product owner's decision of 2026-12-20): the lifecycle
+  scenarios first, then all others after a full-suite comparison of both runners; the in-process
+  runner and the ghost model go.
 - **Known limits**: the four entries go as their tests pass on the driver; then the gate goes
   (decision 4).
 - **STEPS.md 1.6**: 4.8 says how the emulator runs the app's lifecycle (the product owner
@@ -43,7 +44,8 @@ Off-roadmap: harness work after the platform's change; no roadmap row.
 
 - No change to the app's behaviour or to the spec. The agent build adds code beside the app's own;
   it changes none of it.
-- The A/B and a move of every scenario to the driver: change 7.
+- Two emulator runners after this change: by the product owner's decision of 2026-12-20, every
+  scenario moves to the driver in stage 4 and the in-process runner goes (design-stages-4-5.md, L1).
 
 ## Capabilities
 

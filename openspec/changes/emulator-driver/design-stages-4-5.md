@@ -734,6 +734,68 @@ of 89, API 37 69 of 89 (every D9 self-test passes there, step 61's included).
   allocation, heap limit 16 MB; the run before, without the fix, passed there, so probably the fix, not yet understood), so the fix is not on this branch; to redo with `PowerManager.isInteractive`.
 - Step 29's self-test on API 29 and 31 (4.5) and step 209 (4.6) fail as before.
 
+## 5e. Stage 4.4, second round
+
+**Who stops the forced work (read in WorkManager's source, androidx-main, the pinned 2.12.0 has the
+same parts).** Not the platform: a forced job (`run -f`) has its constraints overridden. Not the
+greedy scheduler: `GreedyScheduler.onConstraintsStateChanged` stops only work it started itself (its
+own `StartStopTokens`). It is `SystemForegroundDispatcher`: once `DownloadWorker` moves to the
+foreground, WorkManager tracks the work's constraints itself (`WorkConstraintsTracker` over
+`WorkManagerImpl.getTrackers()`) and calls `stopForegroundWork` with the reason of
+`ConstraintsNotMet`. From API 28 the network constraint is `NetworkRequestConstraintController`,
+which reads the platform's `ConnectivityManager` of `Trackers.context` directly (a network callback,
+shared from API 30) and sends `ConstraintsNotMet(STOP_REASON_CONSTRAINT_CONNECTIVITY)` 1 s after it
+heard nothing. In airplane mode that is the 0.7 to 1 s stop the log shows.
+
+**Decision: the device's own network is on while the driver runs the app's forced work in an online
+world** (`DriverDevice.realNetwork`, switched by `DriverJobs`): on, and the step waits until the
+platform has a validated network with internet (at most 15 s), right before `run -f`; off again (airplane
+mode) at the first round of idle in which no work is owed or runs, or the world's network ends,
+and at the scenario's end. A world that goes offline while the work runs thus stops it the way a
+real device does (WorkManager's own `onLost`, then the driver's `timeout`). QA-6 holds: the app's
+requests go to the world's servers (`SimulatedHttp`), whatever the device's network.
+
+The wait is for a *validated* network: `NetworkType.CONNECTED` becomes a request with
+`NET_CAPABILITY_INTERNET` and `NET_CAPABILITY_VALIDATED`, so WorkManager stops the work (reason 7)
+while the platform's own validation probe has not yet answered; the spike's first round waited for
+internet only and lost most downloads on API 31 and 37 that way. The probe is the platform's, to its
+own server; none of the app's or the test's requests leave the world.
+
+**WorkManager's clock is S, and a forced run waits for the work's time.** After a process end the
+download's next attempt is backed off (`runAttemptCount` counts the attempt that the end cut), and
+WorkManager compared the backoff with the real clock ("Delaying execution ... being executed before
+schedule"), so a forced run in the scenario's minutes of S did nothing. The agent's WorkManager now
+reads S (`Configuration.Builder.setClock`), `AgentJobs` reports the work's next time
+(`WorkInfo.nextScheduleTimeMillis`), and `DriverJobs` forces a run only once S has reached it. The
+run then comes at the first idle round after that time, not at the time itself (open: an entry in
+S's queue at that time).
+
+Alternatives considered:
+- *The agent's WorkManager with `Trackers` that follow the world.* Not possible from API 28: the
+  network controller is built from `trackers.context`'s `ConnectivityManager`, whose constructor is
+  hidden, and the agent runs with the platform's hidden-API checks.
+- *A network that is up but leads nowhere (an emulator network behind `iptables`).* Fails:
+  WorkManager asks for a validated network, and a network that leads nowhere never validates. It
+  also adds a root-only setup to every profile and changes what the platform's job scheduler sees
+  for every scenario.
+- *The device's network always following the world's radio.* The platform would then start the
+  app's work by itself, at an instant that S does not know (L6's reason for airplane mode).
+- *No foreground for the work under the harness.* Changes the app (non-goal).
+
+**The screen at each scenario's start.** `DriverProcess.awake()` wakes the screen and dismisses the
+lock screen at `DriverDevice.start` when `PowerManager.isInteractive` is false; step 57's waits read
+`isInteractive` too. Not `dumpsys power`: `EmuShell.run` reads a command's whole output into the
+driver's heap (`readBytes`), whose buffer doubles past the output's size; the 7,292,000-byte
+allocation on the android-10 profile (heap limit 16 MB) is such a buffer (believed: the same
+allocation size killed the in-process runner's Android 10 job once, in PR run 50600782386, at a
+step that also reads a `dumpsys`). Any `dumpsys` of the driver can meet it on that profile; the
+large ones (`activity`, `window`, `location`) are worth reading line by line (open).
+
+**Step 177's read after an interrupted write.** The world's `Storage.read` opens the app's database
+for writing, never creating it: after step 61's cut the database has a hot rollback journal, which a
+read-only connection cannot roll back (`SQLITE_READONLY_ROLLBACK`, seen on API 29, 31 and 37); the
+app's own next open rolls it back, and so does the step's read.
+
 ## 6. The order of the build
 
 Each step is green on CI (API 37 and 31) before the next; the JVM suite stays green throughout.
