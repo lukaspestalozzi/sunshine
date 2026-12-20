@@ -5,7 +5,7 @@
 //
 //   node android/scripts/emulator-run.mjs [--profile <p>] [--shard n/m] [--timing]
 //        [--rule <ID>] [--name "<scenario>"] [--capability <c>] [--failed]
-//        [--part <name>] [--append] [--serial <s>] [--compiled] [--dry-run]
+//        [--part <name>] [--append] [--serial <s>] [--compiled] [--dry-run] [--driver]
 //   node android/scripts/emulator-run.mjs --selftest [--complete] [--feature <f>] [--shard n/m]
 //        [--summary <file>]
 //   node android/scripts/emulator-run.mjs --selftest-union [--complete] [--summary <file>]
@@ -73,6 +73,12 @@
 // (from its seconds: `selftest` in emulator-images.json), and fails when a scenario would run in no
 // job or in two. --dry-run prints what would run and every adb command, without a device.
 //
+// --driver runs the scenarios or the self-test from the driver (change emulator-driver): it installs
+// the app's agent build and the driver (`run.mjs apks` builds both) instead of the release APK and
+// its test APK, and starts each scenario with the driver's runner and `sunshine.driver.DriverScenario`;
+// the app then runs in its own process, as the delivered app does. The resets, the pushes and the
+// part are the same.
+//
 // The known limits (android/known-limits.json, read by known-limits.mjs): a listed scenario, or a
 // listed self-test scenario, that fails (is not as expected) is named a known limit in the log and
 // fails no run; one that passes (is as expected) fails the run, so that the list loses it. The
@@ -107,6 +113,17 @@ export const DEVICE_TAG = /^@(android-\d+|no-play-services)$/;
 export const CONFIG = path.join(HERE, 'emulator-images.json');
 export const APK = 'android/app/build/outputs/apk/release/app-release.apk';
 export const TEST_APK = 'android/app/build/outputs/apk/androidTest/release/app-release-androidTest.apk';
+/**
+ * The driver's run (--driver; change emulator-driver): the app's agent build in its own process and
+ * the self-instrumenting driver, which runs each scenario from outside the app's process.
+ */
+export const DRIVER = {
+  testApp: 'sunshine.driver',
+  runner: 'sunshine.driver/sunshine.driver.DriverRunner',
+  scenarioClass: 'sunshine.driver.DriverScenario',
+  apk: 'android/app/build/outputs/apk/agent/app-agent.apk',
+  testApk: 'android/driver/build/outputs/apk/agent/driver-agent.apk',
+};
 const SELFTEST_ASSETS = 'android/harness/src/main/assets/selftest';
 /** The self-test's part on the emulator; a part of it is `emulator-selftest-<n>`. */
 export const SELFTEST_PART = 'emulator-selftest';
@@ -123,7 +140,7 @@ export class UsageError extends Error {}
 // Options and configuration
 
 const VALUE = new Set(['profile', 'shard', 'rule', 'name', 'capability', 'part', 'serial', 'feature', 'case', 'root', 'config', 'apk', 'test-apk', 'device-root', 'limit-s', 'summary']);
-const FLAG = new Set(['timing', 'failed', 'append', 'compiled', 'dry-run', 'selftest', 'selftest-union', 'complete', 'cases', 'plan']);
+const FLAG = new Set(['timing', 'failed', 'append', 'compiled', 'dry-run', 'selftest', 'selftest-union', 'complete', 'cases', 'plan', 'driver']);
 
 /** The options of the command line; throws UsageError. */
 export function parseArgs(argv) {
@@ -166,6 +183,8 @@ export function parseArgs(argv) {
   if (o.selftest && o.shard && o.part) throw new UsageError('a part of the self-test is named by its shard: no --part with --selftest --shard');
   if (o.selftest && o.shard && o.complete) throw new UsageError('the completeness needs every part of the self-test: --selftest-union --complete, not --complete with --shard');
   if (o.append && !o.part) throw new UsageError('--append needs --part');
+  if (o.driver && (o.cases || o.plan || o.selftestUnion)) throw new UsageError('--driver runs scenarios or the self-test, not --cases, --plan or --selftest-union');
+  if (o.driver && (o.apk || o.testApk)) throw new UsageError('--driver installs the agent build and the driver: no --apk or --test-apk');
   return o;
 }
 
@@ -390,14 +409,15 @@ export function scenarioArg(id) {
   return Buffer.from(id, 'utf8').toString('base64url');
 }
 
-/** The `am instrument` command of one run; `extra` are more `-e` arguments. */
-export function instrumentCommand({ cls, deviceRoot = DEVICE_ROOT, suite, scenarioId, extra = {} }) {
-  const args = { class: cls, 'sunshine.root': deviceRoot };
+/** The `am instrument` command of one run; `extra` are more `-e` arguments; `driver`: the driver's runner (--driver). */
+export function instrumentCommand({ cls, deviceRoot = DEVICE_ROOT, suite, scenarioId, extra = {}, driver = false }) {
+  const args = { class: driver ? DRIVER.scenarioClass : cls, 'sunshine.root': deviceRoot };
   if (suite) args['sunshine.suite'] = suite;
   if (scenarioId !== undefined) args['sunshine.scenario64'] = scenarioArg(scenarioId);
   Object.assign(args, extra);
   const e = Object.entries(args).flatMap(([k, v]) => ['-e', shQuote(k), shQuote(v)]);
-  return ['am', 'instrument', '-w', '-r', '--no-hidden-api-checks', ...e, RUNNER].join(' ');
+  // The hidden-API exemption is the instrumented process's: the harness's own, never the app's agent in its own process.
+  return ['am', 'instrument', '-w', '-r', '--no-hidden-api-checks', ...e, driver ? DRIVER.runner : RUNNER].join(' ');
 }
 
 /**
@@ -813,10 +833,12 @@ async function checkDevice(adb, name, profile, log) {
  * platform hides other packages from an app that does not declare them.
  */
 async function install(adb, root, o, api) {
-  const apk = path.resolve(root, o.apk ?? APK);
-  const testApk = path.resolve(root, o.testApk ?? TEST_APK);
+  const apk = path.resolve(root, o.driver ? DRIVER.apk : (o.apk ?? APK));
+  const testApk = path.resolve(root, o.driver ? DRIVER.testApk : (o.testApk ?? TEST_APK));
   for (const file of [apk, testApk]) if (!adb.dryRun && !existsSync(file)) throw new DeviceError(`${file} is missing: node android/scripts/run.mjs build makes it`);
+  // Both runs' test packages go: the other run's would answer for the app or own its test providers.
   await adb.run(['uninstall', TEST_APP]);
+  await adb.run(['uninstall', DRIVER.testApp]);
   await adb.run(['uninstall', APP]);
   for (const file of [apk, testApk]) {
     const queryable = file === testApk && api >= 30 ? ['--force-queryable'] : [];
@@ -926,7 +948,7 @@ async function runScenario(ctx, scenario, { suite, extra = {}, first = false, ke
   const started = Date.now();
   const failedReset = await reset(adb, profile, scenario, warn);
   const resetMs = Date.now() - started;
-  const command = instrumentCommand({ cls: SCENARIO_CLASS, deviceRoot: o.deviceRoot ?? DEVICE_ROOT, suite, scenarioId: scenario.id, extra });
+  const command = instrumentCommand({ cls: SCENARIO_CLASS, deviceRoot: o.deviceRoot ?? DEVICE_ROOT, suite, scenarioId: scenario.id, extra, driver: o.driver });
   if (failedReset) {
     const entry = { capability: scenario.capability, name: scenario.name, result: 'failed', durationMs: 0, failedStep: { index: 1, text: scenario.steps[0].text, message: `the emulator could not reset the app before the scenario: ${failedReset}` } };
     return { entry, events: [], parsed: parseInstrumentation(''), output: '', ms: Date.now() - started };
@@ -1224,7 +1246,7 @@ async function selftestRun(o, ctx) {
   await adb.shell(`pm clear ${APP}`);
   const extra = { 'sunshine.afterAll': 'true', 'sunshine.selected': 'android/reports/selftest.selected' };
   if (feature) extra['sunshine.feature'] = feature;
-  const command = instrumentCommand({ cls: SCENARIO_CLASS, deviceRoot: o.deviceRoot ?? DEVICE_ROOT, suite: 'selftest', extra });
+  const command = instrumentCommand({ cls: SCENARIO_CLASS, deviceRoot: o.deviceRoot ?? DEVICE_ROOT, suite: 'selftest', extra, driver: o.driver });
   const r = await adb.shell(command, { timeoutMs: (o.limitS ?? ctx.config.scenarioLimitS) * 1000 });
   appendFileSync(path.join(root, 'android/reports/emulator', `${name}.log`), `\n===== after the suite\n$ adb shell ${command}\n${r.out}${r.err}`);
   const parsedAfter = parseInstrumentation(r.out);

@@ -465,6 +465,17 @@ describe('the device commands', () => {
     assert.match(instrumentCommand({ cls: 'C', extra: { 'sunshine.case': 'ref 1' } }), /-e sunshine.case 'ref 1' com\.sunshine/);
   });
 
+  it('starts a scenario from the driver with --driver', () => {
+    const command = instrumentCommand({ cls: 'sunshine.emulator.ScenarioOnDevice', suite: 'selftest', scenarioId: 'a: b', driver: true });
+    assert.equal(
+      command,
+      `am instrument -w -r --no-hidden-api-checks -e class sunshine.driver.DriverScenario -e sunshine.root /data/local/tmp/sunshine -e sunshine.suite selftest -e sunshine.scenario64 ${scenarioArg('a: b')} sunshine.driver/sunshine.driver.DriverRunner`,
+    );
+    assert.equal(parseArgs(['--driver', '--selftest']).driver, true);
+    assert.throws(() => parseArgs(['--driver', '--cases']), /--driver/);
+    assert.throws(() => parseArgs(['--driver', '--apk', 'x.apk']), /--driver/);
+  });
+
   it('resets the window to the profile, or to the @window size at its density', () => {
     const resets = resetCommands(config.profiles.default, SCENARIOS[0]);
     assert.match(resets, /wm size reset/);
