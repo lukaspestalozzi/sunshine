@@ -92,7 +92,7 @@ class DriverDevice : Device {
         // A fresh install's components (L6): WorkManager's receivers that an earlier scenario's work
         // enabled would let this setup's broadcasts start the app; `pm clear` keeps their state.
         store.resetComponents().takeIf { it.isNotEmpty() }?.let { Log.i(TAG, "components set back to the manifest's state: $it") }
-        airplaneMode()
+        mirror(online = true)
         process.awake()
         window.start()
         zoneBefore = TimeZone.getDefault()
@@ -109,50 +109,49 @@ class DriverDevice : Device {
         compass.start()
     }
 
-    /**
-     * The device has no network outside the app's forced work (L6, QA-6): the platform never starts
-     * the app's work by itself, at an instant that S does not know. The app's network is the world's
-     * (`SimulatedConnectivity`), and its requests go to the world's servers; no test reaches a live one.
-     */
-    private fun airplaneMode() = realNetwork(false)
-
-    /** Whether the device's own network is on ([realNetwork]); null before the first setting. */
-    @Volatile private var realNetworkOn: Boolean? = null
+    /** The device's own network as [mirror] last set it; null before the first setting. */
+    @Volatile private var mirrored: Boolean? = null
 
     /**
-     * The device's own network, on only while the driver runs the app's forced work in a world that
-     * is online ([DriverJobs]): WorkManager tracks the network constraint of foreground work itself,
-     * through the platform's `ConnectivityManager` (`NetworkRequestConstraintController`), and stops
-     * the work 1 s after it learns of no network. On, the step waits until the platform has a
-     * validated network with internet, as WorkManager's request for `CONNECTED` asks
-     * (`NET_CAPABILITY_VALIDATED`), at most [NETWORK_MS]. API 29 has no `cmd connectivity airplane-mode`:
-     * its radios are switched one by one.
+     * The device's own network follows the world's (change emulator-driver 5g, N1): on while the
+     * world is online (the default of STEPS.md 4.1, so from the scenario's start to its end), airplane
+     * mode while it is offline or without internet (step 7 on the device is "no default network").
+     * The platform's job scheduler and WorkManager read it for the work's network constraint; the
+     * app's own view of the network stays the seam's (`SimulatedConnectivity`), and its requests go
+     * to the world's servers. The network validates by a setting and reaches nothing (the host's
+     * setup, `emulator-run.mjs`, N2). The call returns once the platform has the state: a validated
+     * default network with internet, or none, at most [NETWORK_MS]; else the step fails by name.
+     * API 29 has no `cmd connectivity airplane-mode`: its radios are switched one by one.
      */
-    fun realNetwork(on: Boolean) {
-        if (realNetworkOn == on) return
-        val setting = shell.run("settings", "get", "global", "airplane_mode_on").out.trim()
-        if (realNetworkOn == null && !on && setting == "1") {
-            realNetworkOn = false
-            return
+    fun mirror(online: Boolean) {
+        if (mirrored == online) return
+        if (mirrored != null || !hasState(online)) {
+            shell.run("settings", "put", "global", "airplane_mode_on", if (online) "0" else "1")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                shell.run("cmd", "connectivity", "airplane-mode", if (online) "disable" else "enable")
+            } else {
+                shell.run("svc", "wifi", if (online) "enable" else "disable")
+                shell.run("svc", "data", if (online) "enable" else "disable")
+            }
         }
-        shell.run("settings", "put", "global", "airplane_mode_on", if (on) "0" else "1")
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            shell.run("cmd", "connectivity", "airplane-mode", if (on) "disable" else "enable")
-        } else {
-            shell.run("svc", "wifi", if (on) "enable" else "disable")
-            shell.run("svc", "data", if (on) "enable" else "disable")
-        }
-        realNetworkOn = on
-        if (!on) return
         val until = System.nanoTime() + NETWORK_MS * 1_000_000
-        while (!hasValidatedInternet()) {
+        while (!hasState(online)) {
             if (System.nanoTime() - until > 0) {
-                Log.w(TAG, "the device's network did not come up within $NETWORK_MS ms")
-                return
+                mirrored = null
+                throw StepFailed(
+                    if (online) {
+                        "the device's network was not validated within $NETWORK_MS ms of airplane mode's end"
+                    } else {
+                        "the device still had a default network $NETWORK_MS ms after airplane mode began"
+                    }
+                )
             }
             Thread.sleep(POLL_MS)
         }
+        mirrored = online
     }
+
+    private fun hasState(online: Boolean): Boolean = if (online) hasValidatedInternet() else connectivity.activeNetwork == null
 
     private val connectivity: ConnectivityManager by lazy { OnDevice.appContext.getSystemService(ConnectivityManager::class.java) }
 
@@ -211,7 +210,7 @@ class DriverDevice : Device {
         positions.finish()
         compass.finish()
         jobs.finish()
-        realNetwork(false)
+        mirror(online = true)
         files.finish()
         window.finish()
         zoneBefore?.let { TimeZone.setDefault(it) }
@@ -222,7 +221,7 @@ class DriverDevice : Device {
         private const val TAG = "DriverDevice"
         private const val POLL_MS = 20L
 
-        /** How long the device's own network may take to come up ([realNetwork]), in real ms. */
+        /** How long the device's own network may take to reach the world's state ([mirror]), in real ms. */
         private const val NETWORK_MS = 15_000L
 
         /** How long a touch waits for the app's window to be in touch mode, as in the in-process run. */
@@ -897,6 +896,7 @@ class DriverRadio(private val device: DriverDevice) : Device.Radio {
     }
 
     private fun set(online: Boolean, metered: Boolean) {
+        device.mirror(online)
         this.online = online
         this.metered = metered
         if (device.process.running) checkNotNull(send) { "the driver's radio reaches the app only within a run" }(online, metered)

@@ -1,11 +1,33 @@
-offline-regions: A download goes on by itself after the app's process ended
-platform-android: The platform resumes a region download after the process ends
-offline-regions: A deleted region disappears at once and its download stops
-offline-regions: A download that waited for the network resumes by itself when the device goes online
-offline-regions: A region downloads in the background and with the screen off
-offline-regions: A region that downloads reads Downloading with its progress
-offline-regions: An incomplete region reads that it waits for storage while storage is low
-offline-regions: The second region waits until the first is complete
-offline-regions: Without the permission to notify the region downloads anyway
-platform-android: The platform resumes a region download after storage recovers
-platform-android: The platform resumes a region download after the network returns
+common-states: The notice shows when the device goes offline
+common-states: The notice is plain text on Paper, without the red of an error and without a dialog
+common-states: The notice covers no control, and the map and the search work under it
+common-states: A connection without internet access counts as offline in the apps
+common-states: The notice disappears within 5 s of the network's return
+common-states: Blank map tiles are loaded within 5 s of the network's return, without user action
+map-screen: Offline, the map's gestures, the time, the sun's times and the pages keep working
+map-screen: The offline notice floats inside the safe area while the device is offline
+map-screen: The crosshair stays clear with the status card, the offline notice and the debug box shown
+map-screen: The search pill, the overlay toggle and the offline notice stay whole on a small phone in landscape
+map-screen: The search pill, the overlay toggle and the offline notice stay whole in a very low window
+map-screen: No text of the map screen is cut off on a small phone
+map-screen: A card that the button opened does not hide in a low window
+selected-location: An unknown altitude becomes known within 5 s of the network's return
+selected-location: The altitude stays unknown after the network's return while its tile still fails
+selected-location: An altitude whose tile failed online is determined again when the network returns
+selected-location: A horizon without a ground height is computed again when the network returns
+selected-location: An incomplete horizon is computed again when the network returns
+selected-location: A complete horizon is not computed again when the network returns
+place-search: The search pill opens Search offline
+place-search: The order of the saved matches uses the map centre
+place-search: The search attribution shows with saved places offline and not without entries
+place-search: An empty text without recent entries shows nothing offline
+place-search: No request is sent offline
+place-search: The text is handled again when the device goes online
+place-search: The text is handled again when the device goes offline
+place-search: Offline the notice line says that saved places are shown
+settings: A cleared place no longer matches a search offline
+time-and-sun-information: The panel is shown offline and with Sun & shade selected
+time-and-sun-information: The headline updates when the network returns after an unknown result
+time-and-sun-information: The headline updates when the network returns after an incomplete result
+sun-and-shade-overlay: The overlay is computed again when the network returns while its cells are unknown
+sun-and-shade-overlay: A kept day with unknown cells is computed again when it is shown after the network returned

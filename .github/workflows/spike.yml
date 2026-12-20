@@ -1,13 +1,13 @@
 # Temporary (branch claude/emulator-driver-spike-*, never merged): N-c on API 37 and N-d (the resumes from
 # the driver with N5, N6 and the host's network setup) of change emulator-driver (5g) on API 37, 31 and 29.
-name: Stage 4 probes N-c, N-d
+name: Stage 4 step 4, the mirror
 on:
   push:
 permissions:
   contents: read
 jobs:
   driver-spike:
-    name: "Android: probes N-c, N-d (temporary)"
+    name: "Android: the mirror (temporary)"
     runs-on: ubuntu-latest
     timeout-minutes: 70
     permissions:
@@ -51,17 +51,7 @@ jobs:
           key: ${{ steps.image.outputs.key }}
       - name: Start the emulator of the profile
         run: bash android/scripts/emulator.sh "$PROFILE"
-      - name: "Probe N-c on API 37"
-        if: env.PROFILE == 'default'
-        continue-on-error: true
-        timeout-minutes: 15
-        env:
-          ONLY: nc
-        run: bash android/scripts/emulator-probe-network.sh "$PROFILE" android/app/build/outputs/apk/release/app-release.apk
-      - name: The PROBE lines
-        if: always()
-        run: grep -h "^PROBE" android/reports/emulator/probe-network-*.txt || true
-      - name: "N-d: the work scenarios from the driver"
+      - name: "Step 4: the scenarios of steps 5 and 7 without work, with the mirror"
         continue-on-error: true
         timeout-minutes: 40
         run: |
@@ -93,9 +83,9 @@ jobs:
             $ADB shell am instrument -w -r -e class sunshine.driver.DriverScenario -e sunshine.root /data/local/tmp/sunshine -e sunshine.scenario64 "$id" $RUNNER </dev/null > scenario.txt
             wall=$(( ($(date +%s%N) - start) / 1000000 ))
             if grep -q "^OK (" scenario.txt; then pass=$((pass+1)); r=PASS; else r=FAIL; fi
-            echo "PROBE N-d $r ($wall ms) $line"
+            echo "PROBE N-d $r ($wall ms) $line"; grep -o "\"step [57]\":[0-9]*" scenario.txt | tr "\n" " " | sed "s/^/PROBE N-d   phases: /"; echo
             [ "$r" = FAIL ] && grep -o '"failedStep":{[^}]*}' scenario.txt | head -1 | cut -c1-400 | sed 's/^/PROBE N-d   /'
-            $ADB logcat -d </dev/null | grep -E "WM-ForceStopRunnable|WM-Processor|WM-SystemJobService|WM-WorkerWrapper|WM-StopWork|reason: ?1\b|force-stop|Force stopping|DriverJobs|DriverDevice" | grep -v "Notifying with\|Moving WorkSpec" | tail -40 | cut -c1-260 | sed 's/^/ND   /'
+            $ADB logcat -d </dev/null | grep -E "WM-ForceStopRunnable|WM-Processor|WM-SystemJobService|WM-WorkerWrapper|WM-StopWork|reason: ?1\b|force-stop|Force stopping|DriverJobs|DriverDevice" | grep -v "Notifying with\|Moving WorkSpec" | tail -15 | cut -c1-260 | sed 's/^/ND   /'
             echo "PROBE N-d   force-stopped lines: $($ADB logcat -d </dev/null | grep -cE "Application was forced stopped|force-stopped")"
             $ADB logcat -b events -d </dev/null | grep -E "am_kill|am_proc_died|am_proc_start" | grep sunshine | tail -8 | sed 's/^/ND   /'
           done < .github/spike-scenarios.txt
