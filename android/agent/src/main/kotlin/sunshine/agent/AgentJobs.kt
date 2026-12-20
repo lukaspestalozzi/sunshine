@@ -32,19 +32,19 @@ import sunshine.harness.side.local.LocalDevice
 class AgentJobs(
     private val main: LocalDevice.MainThread,
     private val app: Context,
-    private val report: (owed: Boolean, running: List<String>) -> Unit
+    private val report: (owed: Boolean, running: List<String>, dueMs: Long) -> Unit
 ) : Rpc.Handler {
     /** The app's work as WorkManager holds it, observed from the platform's build on. */
     private var live: LiveData<List<WorkInfo>>? = null
 
     /** The last report, so that only changes go to the driver. */
-    private var reported: Pair<Boolean, List<String>>? = null
+    private var reported: Triple<Boolean, List<String>, Long>? = null
 
     private val observer = Observer<List<WorkInfo>> { infos ->
-        val now = owed(infos) to running(infos)
+        val now = Triple(owed(infos), running(infos), due(infos))
         if (now != reported) {
             reported = now
-            report(now.first, now.second)
+            report(now.first, now.second, now.third)
         }
     }
 
@@ -115,6 +115,10 @@ class AgentJobs(
     private companion object {
         /** Work waits for the platform's job: enqueued, its constraints or its time not yet met. */
         fun owed(infos: List<WorkInfo>): Boolean = infos.any { it.state == WorkInfo.State.ENQUEUED }
+
+        /** When the earliest owed work is due, on WorkManager's clock (S): its backoff after a run that ended, or its initial delay. */
+        fun due(infos: List<WorkInfo>): Long =
+            infos.filter { it.state == WorkInfo.State.ENQUEUED }.minOfOrNull { it.nextScheduleTimeMillis } ?: Long.MAX_VALUE
 
         fun running(infos: List<WorkInfo>): List<String> = infos.filter { it.state == WorkInfo.State.RUNNING }.flatMap { it.tags.sorted() }
     }
