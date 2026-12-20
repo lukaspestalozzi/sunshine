@@ -67,6 +67,8 @@ jobs:
           $ADB push android/build/scenarios.json /data/local/tmp/sunshine/android/build/scenarios.json
           $ADB push android/build/selftest.json /data/local/tmp/sunshine/android/build/selftest.json
           for f in spec/testdata/*; do [ -f "$f" ] && $ADB push "$f" "/data/local/tmp/sunshine/$f" >/dev/null; done
+          echo "freezer: use_freezer=[$($ADB shell device_config get activity_manager_native_boot use_freezer)]"
+          $ADB shell "dumpsys activity settings | grep -iE 'freez'; dumpsys activity | grep -ciE 'frozen'" | head -12
           RUNNER=sunshine.driver/sunshine.driver.DriverRunner
           set +e
           failed=0
