@@ -52,41 +52,46 @@ class Idle(private val run: ScenarioRun) {
         val clock = run.world.clock.s
         var previous: Reading? = null
         while (true) {
-            run.throwIfAppEnded()
-            // A process that the platform started waits for this thread before the app's code runs (stage 4, L2).
-            if (run.device.process.takeArrivals()) {
-                previous = null
-                continue
-            }
-            if (run.appCode { run.time.settle() }) {
-                previous = null
-                checkDeadline(deadlineNanos, limitMs)
-                continue
-            }
-            if (clock.hasDue()) {
-                run.appCode {
-                    try {
-                        run.time.firingS { clock.fireDue() }
-                    } catch (e: Servers.Yield) {
-                        // One event of the servers was delivered; the next due one follows, and the
-                        // wait for idle covers the work they start (STEPS.md 5.4).
+            try {
+                run.throwIfAppEnded()
+                // A process that the platform started waits for this thread before the app's code runs (stage 4, L2).
+                if (run.device.process.takeArrivals()) {
+                    previous = null
+                    continue
+                }
+                if (run.appCode { run.time.settle() }) {
+                    previous = null
+                    checkDeadline(deadlineNanos, limitMs)
+                    continue
+                }
+                if (clock.hasDue()) {
+                    run.appCode {
+                        try {
+                            run.time.firingS { clock.fireDue() }
+                        } catch (e: Servers.Yield) {
+                            // One event of the servers was delivered; the next due one follows, and the
+                            // wait for idle covers the work they start (STEPS.md 5.4).
+                        }
                     }
+                    previous = null
+                    // A timer that schedules itself again at S keeps one due: the step's limit ends it.
+                    checkDeadline(deadlineNanos, limitMs)
+                    continue
+                }
+                val reading = read()
+                if (reading.idle) {
+                    if (previous != null && previous.changes == reading.changes) return
+                    previous = reading
+                    continue
                 }
                 previous = null
-                // A timer that schedules itself again at S keeps one due: the step's limit ends it.
+                if (reading.busy > 0 && reading.looperIdle) run.time.awaitChange(reading.changes, 5)
+                if (reading.platform != null) Thread.sleep(PLATFORM_POLL_MS)
                 checkDeadline(deadlineNanos, limitMs)
-                continue
+            } catch (e: ProcessGone) {
+                // The process ended as a step meant while this round read it (steps 61, 219): the next round finds none.
+                previous = null
             }
-            val reading = read()
-            if (reading.idle) {
-                if (previous != null && previous.changes == reading.changes) return
-                previous = reading
-                continue
-            }
-            previous = null
-            if (reading.busy > 0 && reading.looperIdle) run.time.awaitChange(reading.changes, 5)
-            if (reading.platform != null) Thread.sleep(PLATFORM_POLL_MS)
-            checkDeadline(deadlineNanos, limitMs)
         }
     }
 
@@ -118,6 +123,13 @@ class Idle(private val run: ScenarioRun) {
 }
 
 private const val PLATFORM_POLL_MS = 10L
+
+/**
+ * The app's process ended, as a step meant, while the harness called it (change emulator-driver,
+ * stage 4, L3): from the driver an armed cut ends the process during the wait for idle. The next
+ * read finds no process.
+ */
+class ProcessGone(method: String) : RuntimeException("the app's process ended, as a step meant, during `$method`")
 
 /** Idle was not reached within the step's real-time limit. */
 class NotIdle(message: String) : RuntimeException(message)

@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.graphics.Bitmap
 import android.hardware.display.DisplayManager
 import android.os.Build
+import android.os.Bundle
 import android.os.IBinder
 import android.util.DisplayMetrics
 import android.view.Display
@@ -24,6 +25,8 @@ import sunshine.emulator.device.EmuShell
 import sunshine.emulator.device.EmuWindow
 import sunshine.emulator.device.NoticesApp
 import sunshine.harness.device.Device
+import sunshine.harness.remote.Rpc
+import sunshine.harness.remote.SeamMethods
 import sunshine.harness.run.StepFailed
 import sunshine.harness.side.AppProbe
 import sunshine.harness.side.AppStore
@@ -189,6 +192,15 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
     @Volatile var number: Int = 0
         private set
 
+    /** The platform's id of the process that runs now (`am_proc_start`, exit-info's `pid=`); 0 before the first. */
+    @Volatile private var pid: Int = 0
+
+    /**
+     * The thread that runs the scenario's steps (set by the run). An end that the app's own write
+     * asks for (steps 61 and 219, on a Binder thread of the world) opens its window without waiting.
+     */
+    @Volatile var stepThread: Thread? = null
+
     /**
      * Where an end of the process that no step asked for goes (R2, R10): the death notice of its
      * agent outside an expected end. Set by the run.
@@ -212,7 +224,10 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
 
     @Volatile private var endExpected = false
 
-    @Volatile private var endReason: String? = null
+    @Volatile private var endReason: EndReason? = null
+
+    /** The platform's newest record of an end of the app before the end that [expectEnd] opened (API 30 and later). */
+    @Volatile private var recordBefore: String? = null
 
     @Volatile private var endSeen = CountDownLatch(1)
 
@@ -342,6 +357,7 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
         val agent = arrival.agent
         this.agent = agent
         number = arrival.number
+        pid = arrival.pid
         agent.linkToDeath({ died(agent) }, 0)
         arrival.taken.countDown()
         return true
@@ -350,6 +366,7 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
     /** The death notice of [agent]'s process, on a Binder thread: what it had in the world goes (L3). */
     private fun died(agent: IBinder) {
         if (this.agent !== agent) return
+        endedPid = pid
         ended?.invoke()
         if (!endExpected) unexpectedEnd?.invoke("its process ended without an exception of its code")
         endSeen.countDown()
@@ -380,12 +397,21 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
      * With [reason], [awaitEnd] checks the platform's record of the end (`dumpsys activity
      * exit-info`, API 30 and later) for it.
      */
-    fun expectEnd(reason: String? = null) {
+    fun expectEnd(reason: EndReason? = null) {
+        recordBefore = if (reason != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) newestRecord() else null
         endExpected = true
         endReason = reason
     }
 
-    /** Waits for the death notice of the process whose end [expectEnd] opened, at most [END_MS], and checks the end's reason. */
+    /** Whether the process that ran last ended, or is to end, as a step asked (L3): a call that finds it gone is no failure. */
+    val endIsExpected: Boolean get() = endExpected
+
+    /**
+     * Waits for the death notice of the process whose end [expectEnd] opened, at most [END_MS], and
+     * checks the platform's record of the end: the newest record that came after the window opened,
+     * of this process where the record names its pid, must have the reason (P1, P2: each API level
+     * writes it its own way; the record may come a little after the death notice).
+     */
     fun awaitEnd(action: String) {
         if (agent == null) return
         if (!endSeen.await(END_MS, TimeUnit.MILLISECONDS)) {
@@ -393,17 +419,155 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
         }
         val reason = endReason ?: return
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
-        val record = exitReason()
-        if (record == null || !record.contains(reason, ignoreCase = true)) {
+        var record = newestRecord()
+        val until = System.nanoTime() + RECORD_MS * 1_000_000
+        while ((record == null || record == recordBefore) && System.nanoTime() - until < 0) {
+            Thread.sleep(POLL_MS * 5)
+            record = newestRecord()
+        }
+        if (record == null || record == recordBefore) {
             throw StepFailed(
-                "the platform ended the app's process after $action for another reason: ${record ?: "no record"}, expected $reason"
+                "the platform kept no record of the app's end after $action within ${RECORD_MS / 1000} s (expected ${reason.label})"
+            )
+        }
+        val flat = record.replace(Regex("\\s+"), " ")
+        val named = Regex("\\bpid=(\\d+)").find(flat)?.groupValues?.get(1)?.toIntOrNull()
+        if ((named != null && named != endedPid) || !reason.matches(flat)) {
+            throw StepFailed(
+                "the platform ended the app's process after $action otherwise than the step says: its record is `$flat`, " +
+                    "expected ${reason.label}${if (named != null && named != endedPid) " of process $endedPid" else ""}"
             )
         }
     }
 
-    /** The newest of the platform's records of the app's ends, its reason line, or null without one. */
-    private fun exitReason(): String? = device.shell.run("dumpsys", "activity", "exit-info", WorldProvider.APP).out.lineSequence()
-        .firstOrNull { it.contains("reason=") }?.trim()
+    /** The platform's id of the process whose death notice came last. */
+    @Volatile private var endedPid: Int = 0
+
+    /**
+     * The newest of the platform's records of the app's ends (`dumpsys activity exit-info`, newest
+     * first), as its lines from one `timestamp=` to the next, or null without one.
+     */
+    private fun newestRecord(): String? {
+        val lines = device.shell.run("dumpsys", "activity", "exit-info", WorldProvider.APP).out.lines()
+        val first = lines.indexOfFirst { it.contains("timestamp=") }
+        if (first < 0) return null
+        val next = (first + 1 until lines.size).firstOrNull { lines[it].contains("timestamp=") } ?: lines.size
+        return lines.subList(first, next).joinToString("\n") { it.trim() }.takeIf { it.contains("reason=") }
+    }
+
+    /**
+     * Step 54 (L4): the user leaves the app for the recent apps (the Home key), then removes its
+     * card: `am stack remove`, the `removeTask` that the launcher's swipe calls (P1), with the task's
+     * id (API 30 and later) or, on API 29, the id of the stack that holds it. The process ends with
+     * the task, unless it holds a foreground service (a download), which lives on.
+     */
+    override fun close() {
+        toBackground()
+        val task = taskId() ?: throw StepFailed("the app has no task in the recent apps, so it cannot be removed from them")
+        val target = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) task else stackOf(task)
+        val foreground = running && holdsForegroundService()
+        if (running && !foreground) expectEnd(EndReason.REMOVE_TASK)
+        val out = device.shell.run("am", "stack", "remove", "$target")
+        if (running && !foreground) awaitEnd("the removal of the app's task (`am stack remove $target`)")
+        if (taskId() !=
+            null
+        ) {
+            throw StepFailed("the app's task is still in the recent apps after `am stack remove $target`: ${out.toString().trim()}")
+        }
+    }
+
+    /**
+     * Step 58, and step 61 through [endAtCut] (L4): the process ends itself by signal 9 on a Binder
+     * thread (`seam.die`); no code of the app runs. The platform keeps what it keeps (P2): in front
+     * the activity goes, in the background the task and its saved state stay. [keepState] is the
+     * platform's to decide here, as on a device.
+     */
+    override fun endProcess(keepState: Boolean) {
+        val agent = agent?.takeIf { it.isBinderAlive } ?: throw StepFailed("the app is not running, so its process cannot end")
+        expectEnd(EndReason.SIGNALED)
+        try {
+            Rpc.oneway(agent, SeamMethods.DIE, Bundle())
+        } catch (e: Rpc.Ended) {
+            // It ended already: the death notice closes the window.
+        }
+        if (Thread.currentThread() === stepThread) awaitEnd("the end of the app's process by signal 9")
+    }
+
+    /**
+     * Step 59 (L4): the platform ends the app's process in the background, as it ends a cached
+     * process (`am kill`, P2). The task and its saved state stay.
+     */
+    override fun endInBackground() {
+        if (!running) throw StepFailed("the app is not running, so the platform cannot end it")
+        if (inFront) throw StepFailed("the app is in front; the platform ends it in the background")
+        expectEnd(EndReason.KILL_BACKGROUND)
+        device.shell.run("am", "kill", WorldProvider.APP)
+        awaitEnd("the platform's end of the app in the background (`am kill`)")
+        if (taskId() == null) throw StepFailed("the platform removed the app's task when it ended the app in the background")
+    }
+
+    /**
+     * Steps 61 and 219 (R8): the app's write reached the armed cut, on its writing thread, which
+     * waits for the world's answer. The end comes now, before that thread or any other of the app
+     * runs again: the window opens and the process ends itself on the world's Binder thread.
+     */
+    override fun endAtCut(end: () -> Unit) = end()
+
+    /**
+     * Step 254 (L4): the user force-stops the app in the system settings (the step put it in the
+     * background first): `am force-stop`, which the settings' button calls. The process ends, the
+     * task and the saved state go, the platform cancels the app's jobs and marks it stopped.
+     */
+    override fun forceStop() {
+        val live = running
+        if (live) expectEnd(EndReason.FORCE_STOP)
+        device.shell.run("am", "force-stop", WorldProvider.APP)
+        if (live) awaitEnd("the force stop (`am force-stop`)")
+        if (taskId() != null) throw StepFailed("the app's task is still in the recent apps after its force stop")
+        val stopped = device.shell.run("dumpsys", "package", WorldProvider.APP).out.lineSequence().any { it.contains("stopped=true") }
+        if (!stopped) throw StepFailed("the platform did not mark the app as stopped after its force stop")
+    }
+
+    /** The id of the app's task in the recent apps (`dumpsys activity recents`), or null without one. */
+    private fun taskId(): Int? = device.shell.run("dumpsys", "activity", "recents").out.lineSequence()
+        .filter { (it.contains("A=") && it.contains(WorldProvider.APP)) || it.contains("cmp=${WorldProvider.APP}/") }
+        .firstNotNullOfOrNull { TASK.find(it)?.groupValues?.get(1)?.toIntOrNull() }
+
+    /** API 29: the id of the stack that holds [task] (`am stack list`, P1). */
+    private fun stackOf(task: Int): Int {
+        var stack: Int? = null
+        for (line in device.shell.run("am", "stack", "list").out.lineSequence()) {
+            STACK.find(line)?.let { stack = it.groupValues[1].toInt() }
+            if (line.contains("taskId=$task:")) return stack ?: break
+        }
+        throw StepFailed("the app's task $task is in no stack of `am stack list`")
+    }
+
+    /** Whether the app's process holds a foreground service (`dumpsys activity services`). */
+    private fun holdsForegroundService(): Boolean =
+        device.shell.run("dumpsys", "activity", "services", WorldProvider.APP).out.contains("isForeground=true")
+
+    /**
+     * What the platform's record of an end must say (L3, P1, P2): each API level writes the reason
+     * its own way (one line with the subreason on 37, the reason alone with a description on 31),
+     * so a record matches when it has one of [anyOf] and none of [noneOf], case ignored.
+     */
+    class EndReason(val label: String, private val anyOf: List<String>, private val noneOf: List<String> = emptyList()) {
+        fun matches(record: String): Boolean =
+            anyOf.any { record.contains(it, ignoreCase = true) } && noneOf.none { record.contains(it, ignoreCase = true) }
+
+        companion object {
+            val REMOVE_TASK = EndReason("USER REQUESTED, remove task", listOf("remove task"))
+            val SIGNALED = EndReason("SIGNALED, signal 9", listOf("(SIGNALED)"))
+            val KILL_BACKGROUND =
+                EndReason(
+                    "USER REQUESTED (kill background)",
+                    listOf("(USER REQUESTED)"),
+                    listOf("remove task", "force stop", "stop ${WorldProvider.APP}")
+                )
+            val FORCE_STOP = EndReason("USER REQUESTED, force stop", listOf("force stop", "stop ${WorldProvider.APP}"))
+        }
+    }
 
     /** The scenario ended: the process is gone with its agent; the attach numbers go on in the next run. */
     fun ended() {
@@ -419,8 +583,6 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
         if (pid.isEmpty()) return emptyList()
         return device.shell.run("logcat", "-d", "-v", "threadtime", "--pid", pid).out.lines()
     }
-
-    override fun close() = later("closing the app")
 
     /** Step 55: the Home key, as the user presses it; the activity stops and its state is saved. */
     override fun toBackground() {
@@ -445,10 +607,6 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
     /** Whether the platform keeps a task of the app (`dumpsys activity recents`). */
     private fun hasTask(): Boolean = device.shell.run("dumpsys", "activity", "recents").out.lineSequence()
         .any { (it.contains("A=") && it.contains(WorldProvider.APP)) || it.contains("cmp=${WorldProvider.APP}/") }
-
-    override fun endProcess(keepState: Boolean) = later("the end of the app's process")
-
-    override fun forceStop() = later("a force stop")
 
     override fun restartDevice() = later("a restart of the device")
 
@@ -508,6 +666,15 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
 
         /** How long the platform may take to end the process in a step's window (L3). */
         const val END_MS = 10_000L
+
+        /** How long the platform's record of an end may come after its death notice. */
+        const val RECORD_MS = 3_000L
+
+        /** A task's id in `dumpsys activity recents` (`Task{… #12 …}`, `TaskRecord{… #12 …}`). */
+        private val TASK = Regex("(?:Task\\{|TaskRecord\\{)[0-9a-f]+ #(\\d+)")
+
+        /** A stack's header in `am stack list` (API 29). */
+        private val STACK = Regex("Stack id=(\\d+)")
 
         private const val POLL_MS = 20L
         private const val ACTIVITY_START = "activity"

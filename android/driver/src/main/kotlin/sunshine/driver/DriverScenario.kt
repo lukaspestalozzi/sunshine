@@ -62,7 +62,8 @@ class DriverScenario {
                     } catch (e: AppEnded) {
                         e
                     }
-                }
+                },
+                endExpected = { device.process.endIsExpected }
             )
         var world: Rpc.Server? = null
         var server: WorldServer? = null
@@ -88,6 +89,8 @@ class DriverScenario {
         device.radio.send = side::network
         run = ScenarioRun(scenario, device, side, Suites.registry(), root, reports)
         device.process.unexpectedEnd = { what -> run.uncaught("none", AppEnded.silently(what)) }
+        // Steps 58 and 61 (L4): an end that the app's write asks for opens its window on the world's Binder thread.
+        device.process.stepThread = Thread.currentThread()
         // Stage 4, L2 and L3: a start that no step expected fails the step; what an ended process had in the world goes.
         device.process.unexpectedStart = { what -> run.world.fault(what) }
         device.process.ended = {

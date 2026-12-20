@@ -3,8 +3,6 @@ package sunshine.harness.steps
 import android.app.Notification
 import android.app.NotificationManager
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import kotlin.math.abs
 import sunshine.harness.geo.TileKeyH
 import sunshine.harness.run.AnswerWord
@@ -189,7 +187,7 @@ private object PlatformSteps {
             if (armed != null) fail("an end is already armed for ${armed.what}")
             val process = device.process
             world.storage.armTileEnd(kind, key, powerLoss = true) {
-                Handler(Looper.getMainLooper()).postAtFrontOfQueue { process.restartDevice() }
+                process.endAtCut { process.restartDevice() }
             }
         }
 

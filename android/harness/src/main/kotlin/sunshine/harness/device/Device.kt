@@ -4,6 +4,8 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.content.Intent
 import android.graphics.Bitmap
+import android.os.Handler
+import android.os.Looper
 import java.io.File
 import java.time.ZoneId
 import sunshine.harness.geo.Position
@@ -127,6 +129,22 @@ interface Device {
 
         /** The platform ends the process (steps 58, 59); its saved instance state is kept when [keepState]. */
         fun endProcess(keepState: Boolean)
+
+        /**
+         * The platform ends the app's process in the background, as it ends a cached process (step
+         * 59, after step 55); its saved instance state is kept. Where the device has no such end of
+         * its own, it is [endProcess].
+         */
+        fun endInBackground() = endProcess(keepState = true)
+
+        /**
+         * The app's write reached an armed cut (steps 61, 219) on its writing thread: [end] ends the
+         * process. In the app's own process it comes first on the main thread, before anything
+         * queued there; from outside the app's process it comes before the write's thread runs on.
+         */
+        fun endAtCut(end: () -> Unit) {
+            Handler(Looper.getMainLooper()).postAtFrontOfQueue(end)
+        }
 
         /** The user force-stops the app (step 254): the process ends and the saved state is dropped. */
         fun forceStop()
