@@ -1,4 +1,38 @@
 offline-regions: A download goes on by itself after the app's process ended
 platform-android: The platform resumes a region download after the process ends
-platform-android: The platform resumes a region download after the network returns
+offline-regions: A deleted region disappears at once and its download stops
+offline-regions: A download that waited for the network resumes by itself when the device goes online
+offline-regions: A region downloads in the background and with the screen off
+offline-regions: A region that downloads reads Downloading with its progress
+offline-regions: An incomplete region reads that it waits for storage while storage is low
+offline-regions: The second region waits until the first is complete
+offline-regions: Without the permission to notify the region downloads anyway
 platform-android: The platform resumes a region download after storage recovers
+platform-android: The platform resumes a region download after the network returns
+network-etiquette: An elevation tile answered with 429 is not taken as missing and is read once the server answers
+network-etiquette: A failed elevation tile is requested again only at another location or when the network returns
+network-etiquette: A failed search is not retried until the network returns or the text changes
+offline-regions: Kept tiles serve the same view offline after the app was closed
+offline-regions: Offline, a kept tile is used whatever its age
+offline-regions: Tiles that cannot be stored for lack of space are used without being kept
+offline-regions: The largest area can be downloaded and full storage does not disable the button
+offline-regions: Offline inside a complete region no map tile is blank from map zoom 17 down to 5
+offline-regions: Offline inside a complete region the altitude and the sun periods are known up to its edge
+offline-regions: Offline inside a complete region the overlay of the whole day is computed
+offline-regions: A complete region holds the coarser tiles that replace unpublished elevation tiles
+offline-regions: A region downloads over mobile data
+offline-regions: Tiles stored before the device went offline are not fetched again
+offline-regions: An incomplete region reads that it waits for the network while offline
+offline-regions: The other region still works offline after a region was deleted
+offline-regions: Clear browsed tiles stays available while a download waits for the network
+offline-regions: Clear browsed tiles stays available while a download waits for storage
+platform-android: A network without validated internet access is offline
+platform-android: A launch on a network without validated internet access shows the offline notice
+storage: A download pauses while storage is low and resumes by itself when it is no longer low
+storage: On Android a download does not start while the job scheduler counts storage as low
+storage: A size is rounded half up to whole MiB and counts the data of the tile
+storage: The storage used is the sum of the tiles' data, rounded once
+storage: A complete region's size counts the data of its tiles, rounded half up
+storage: Without a stored tile the storage used reads 0 MiB
+map-screen: The last view is stored by the time the app is in the background, before a force stop
+platform-android: A start after a force stop is a launch
