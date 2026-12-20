@@ -109,12 +109,23 @@ class AgentApplication : HarnessApplication() {
         val platform = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, e ->
             try {
-                seam.appThrew(thread.name, e)
+                seam.appThrew(thread.name, unwrap(e))
             } catch (t: Throwable) {
                 Log.e(TAG, "the driver could not be told of the app's exception on ${thread.name}: $t")
             }
             platform?.uncaughtException(thread, e)
         }
+    }
+
+    /**
+     * The app's exception inside the platform's `RuntimeException("Unable to … activity …", cause)`,
+     * so that the failure names the app's own exception, as the in-process run's `MainRescue` does
+     * (CI run 50592770446: step 51 named the platform's wrapper).
+     */
+    private fun unwrap(e: Throwable): Throwable {
+        var t = e
+        while (t.javaClass == RuntimeException::class.java && t.message?.startsWith("Unable to ") == true && t.cause != null) t = t.cause!!
+        return t
     }
 
     companion object {
