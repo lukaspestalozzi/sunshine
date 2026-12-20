@@ -67,7 +67,7 @@ jobs:
           RUNNER=sunshine.driver/sunshine.driver.DriverRunner
           set +e
           failed=0
-          $ADB logcat -c
+          $ADB logcat -c </dev/null
           $ADB shell am instrument -w -r -e class sunshine.driver.SpikeTest $RUNNER | tee spike.txt
           grep -q "^OK (" spike.txt || failed=1
           pass=0; total=0
@@ -75,17 +75,17 @@ jobs:
             [ -z "$name" ] && continue
             total=$((total+1))
             id=$(printf '%s' "$name" | base64 -w0 | tr -d '=' | tr '+/' '-_')
-            $ADB shell pm clear com.sunshine.app >/dev/null
-            $ADB logcat -c
+            $ADB shell pm clear com.sunshine.app </dev/null >/dev/null
+            $ADB logcat -c </dev/null
             start=$(date +%s%N)
-            $ADB shell am instrument -w -r -e class sunshine.driver.DriverScenario -e sunshine.root /data/local/tmp/sunshine -e sunshine.scenario64 "$id" $RUNNER > scenario.txt
+            $ADB shell am instrument -w -r -e class sunshine.driver.DriverScenario -e sunshine.root /data/local/tmp/sunshine -e sunshine.scenario64 "$id" $RUNNER </dev/null > scenario.txt
             wall=$(( ($(date +%s%N) - start) / 1000000 ))
             if grep -q "^OK (" scenario.txt; then
               pass=$((pass+1)); echo "PASS ($wall ms) $name"
             else
               failed=1; echo "FAIL ($wall ms) $name"
               grep -E "StepFailed|Exception|Error|step [0-9]+|failed" scenario.txt | head -12
-              $ADB logcat -d | grep -E "SunshineAgent|AndroidRuntime|FATAL" | tail -30
+              $ADB logcat -d </dev/null | grep -E "SunshineAgent|AndroidRuntime|FATAL" | tail -30
             fi
           done < .github/spike-scenarios.txt
           echo "driver spike: $pass of $total passed"

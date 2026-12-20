@@ -1,15 +1,15 @@
-map-screen: A drag to the left pans the map by the dragged distance
-map-screen: A pinch zooms the map in and out
-map-screen: A double tap zooms in by one level about the tapped point
-map-screen: A double tap off both axes keeps the tapped point in place
-map-screen: A single tap centres the map on the tapped point
-map-screen: A single tap off both axes centres the map on the tapped point
-map-screen: The coordinates follow the finger during a drag
 map-screen: The hint hides while Sun & shade is selected and returns with Off
-map-screen: A tap on the card does not collapse it
-map-screen: A chosen search result changes the selected location
-map-screen: The search pill, the Settings button, the panel and the two buttons float inside the safe area
+map-screen: While the first-run hint shows, the attribution button opens the card in its place
+map-screen: The debug box shows only while a debug switch is on
+time-and-sun-information: Dragging the tape right moves to an earlier time on a step
+time-and-sun-information: A drag that ends with a step under the needle selects that step
+time-and-sun-information: A drag that ends between two steps selects the nearer step
 place-search: The on-screen keyboard is shown when Search opens
 place-search: A clear button appears while the field holds text
+place-search: The clear button empties the field
+place-search: A request is sent after a pause of 250 ms to 1 s
 place-search: Search opens with an empty field again after an earlier search
+screens-and-navigation: The platform's back leaves Settings and Search as their back arrows do
+screens-and-navigation: Back on the map screen leaves the app
 look-and-accessibility: The back arrows and the clear button of the pages have their accessible names
+map-screen: A drag to the left pans the map by the dragged distance
