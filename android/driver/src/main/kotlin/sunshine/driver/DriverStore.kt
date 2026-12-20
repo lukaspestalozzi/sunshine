@@ -1,0 +1,61 @@
+package sunshine.driver
+
+import android.content.Context
+import android.os.Bundle
+import android.os.IBinder
+import sunshine.harness.remote.Rpc
+import sunshine.harness.remote.StoreMethods
+import sunshine.harness.run.StepFailed
+
+/**
+ * The app's private files while no process of the app runs (change emulator-driver, O6, R9),
+ * through the agent build's `StoreProvider` in the app's process `:store`, which the platform
+ * starts for the first call. The main process is not started. [end] ends the `:store` process:
+ * before each launch of the app and at the scenario's end, so that no second process of the app
+ * runs beside the one the scenario starts.
+ *
+ * The driver holds the Binder that the provider answers, through an unstable client: a client
+ * that holds a provider stably is ended by the platform when the provider's process ends.
+ */
+class DriverStore(private val context: Context) : Rpc.Endpoint {
+    @Volatile private var store: IBinder? = null
+
+    override fun call(method: String, args: Bundle): Bundle = Rpc.over(connect()).call(method, args)
+
+    private fun connect(): IBinder {
+        store?.takeIf { it.isBinderAlive }?.let { return it }
+        val client = context.contentResolver.acquireUnstableContentProviderClient(StoreMethods.AUTHORITY)
+            ?: throw StepFailed("the app's store (${StoreMethods.AUTHORITY}) could not be reached: is the agent build installed?")
+        val answer =
+            try {
+                client.call(StoreMethods.CONNECT, null, null)
+            } finally {
+                client.close()
+            }
+        val binder = answer?.getBinder(StoreMethods.BINDER) ?: throw IllegalStateException("the app's store answered no Binder")
+        store = binder
+        return binder
+    }
+
+    /** Ends the process `:store` if it runs, and waits until it has ended. */
+    fun end() {
+        val binder = store ?: return
+        store = null
+        if (!binder.isBinderAlive) return
+        try {
+            Rpc.call(binder, StoreMethods.EXIT)
+        } catch (_: Rpc.Ended) {
+            return
+        }
+        val until = System.nanoTime() + END_MS * 1_000_000
+        while (binder.isBinderAlive) {
+            if (System.nanoTime() - until > 0) throw IllegalStateException("the app's process :store did not end within ${END_MS / 1000} s")
+            Thread.sleep(POLL_MS)
+        }
+    }
+
+    private companion object {
+        const val END_MS = 5_000L
+        const val POLL_MS = 10L
+    }
+}

@@ -119,7 +119,9 @@ class RemoteAppSide(
      * (before the launch, after its end); then the app has no part of idle and no T (step 3b.2).
      * In the loopback the app's side always exists.
      */
-    private val attached: () -> Boolean = { true }
+    private val attached: () -> Boolean = { true },
+    /** The app's files while no process of the app is attached (the driver's store, O6); null in the loopback. */
+    offlineStore: Rpc.Endpoint? = null
 ) : AppSide {
     private val agent = Tracked(endpoint)
     private val seamCrosses = connectSeam != null
@@ -134,7 +136,7 @@ class RemoteAppSide(
     override val ui: UiSource = RemoteUiSource(agent, attached)
     override val time: AppTime = RemoteAppTime(agent, staysLocal?.time, seamCrosses, attached)
     override val probe: AppProbe = RemoteAppProbe(agent, staysLocal?.probe, seamCrosses, creations, attached)
-    override val store: AppStore = RemoteAppStore(agent)
+    override val store: AppStore = RemoteAppStore(agent, offlineStore, attached)
 
     override fun prepare(world: World, uncaught: (thread: String, e: Throwable) -> Unit) {
         connectSeam?.let { connect ->
@@ -385,12 +387,20 @@ class RemoteAppProbe(
     }
 }
 
-/** [AppStore] across processes (R9): the operation and its result as data. */
-class RemoteAppStore(private val agent: Tracked) : AppStore {
+/**
+ * [AppStore] across processes (R9): the operation and its result as data. While the app's main
+ * process runs, its agent applies it; while it does not, [offline] does (the driver's store in the
+ * process `:store`, O6). Without [offline] every operation goes to the agent (the loopback).
+ */
+class RemoteAppStore(
+    private val agent: Tracked,
+    private val offline: Rpc.Endpoint? = null,
+    private val attached: () -> Boolean = { true }
+) : AppStore {
     override fun <R> run(op: StoreOp<R>): R {
         val args = Bundle()
         Rpc.putBytes(args, SideMethods.BYTES, Wire.bytes { StoreWire.writeOp(it, op) })
-        val answer = agent.call(SideMethods.STORE, args)
+        val answer = if (offline != null && !attached()) offline.call(StoreMethods.RUN, args) else agent.call(SideMethods.STORE, args)
         return Wire.read(Rpc.getBytes(answer, SideMethods.BYTES)!!) { StoreWire.readResult(it, op) }
     }
 }

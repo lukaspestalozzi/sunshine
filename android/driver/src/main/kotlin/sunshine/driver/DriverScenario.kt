@@ -66,7 +66,7 @@ class DriverScenario {
             RemoteAppSide(agent, staysLocal = null, connectSeam = { server ->
                 server.platformKey = device::injectKey
                 world = Rpc.Server(server)
-            }, attached = { device.process.running })
+            }, attached = { device.process.running }, offlineStore = device.store)
         device.screen.probe = side.probe
         device.radio.send = side::network
         run = ScenarioRun(scenario, device, side, Suites.registry(), root, reports)

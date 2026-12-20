@@ -1,6 +1,7 @@
 package sunshine.agent
 
 import android.app.ActivityManager
+import android.app.Application
 import android.net.Uri
 import android.os.Bundle
 import android.os.Process
@@ -37,6 +38,8 @@ class AgentApplication : HarnessApplication() {
     @Volatile private var core: AgentCore? = null
 
     override fun onCreate() {
+        // The process `:store` serves only the files (O6, StoreProvider): no attach, no graph, nothing of the app.
+        if (Application.getProcessName().endsWith(STORE_PROCESS)) return
         attach()
         TestClock.install()
         super.onCreate()
@@ -110,6 +113,7 @@ class AgentApplication : HarnessApplication() {
     companion object {
         private const val TAG = "SunshineAgent"
         const val AUTHORITY = "com.sunshine.driver.world"
+        private const val STORE_PROCESS = ":store"
 
         @Suppress("unused")
         val URI: Uri = Uri.parse("content://$AUTHORITY")

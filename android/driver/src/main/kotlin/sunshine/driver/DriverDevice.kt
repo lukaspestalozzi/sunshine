@@ -43,6 +43,9 @@ class DriverDevice : Device {
     override val opened: Device.Opened = notYet("what the app opened")
     override val files: Device.Files = notYet("the app's files")
 
+    /** The app's private files while no process of the app runs (O6). */
+    val store = DriverStore(InstrumentationRegistry.getInstrumentation().context)
+
     /** The scenario's world, from [start] to [finish]. */
     var world: World? = null
         private set
@@ -82,6 +85,7 @@ class DriverDevice : Device {
 
     override fun finish() {
         process.expectEnd()
+        store.end()
         shell.run("am", "force-stop", WorldProvider.APP)
         process.ended()
         world = null
@@ -125,6 +129,8 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
 
     override fun launch() {
         if (running) throw UnsupportedOperationException("a return to the running app comes to the driver with stage 4")
+        // A cold start, with no process of the app beside it (O6).
+        device.store.end()
         val out = device.shell.run(
             "am", "start", "-W", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER",
             "-f", "0x10200000", "-n", "${WorldProvider.APP}/$ACTIVITY",

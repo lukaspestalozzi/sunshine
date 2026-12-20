@@ -1,5 +1,7 @@
 package sunshine.harness.remote
 
+import android.content.Context
+import android.os.Bundle
 import android.os.Parcel
 import org.json.JSONObject
 import sunshine.harness.geo.TileKeyH
@@ -7,6 +9,45 @@ import sunshine.harness.remote.Wire.readBool
 import sunshine.harness.remote.Wire.writeBool
 import sunshine.harness.side.StoreOp
 import sunshine.harness.world.StoredFormats
+
+/**
+ * The app's store while its main process does not run (O6, R9): the provider `StoreProvider` of
+ * the agent build, in the app's process `:store`, and the methods of the Binder it answers.
+ */
+object StoreMethods {
+    const val AUTHORITY = "com.sunshine.app.store"
+
+    /** The provider's one method: answers [BINDER]. */
+    const val CONNECT = "connect"
+    const val BINDER = "store"
+
+    /** One [StoreOp], as [SideMethods.STORE] has it. */
+    const val RUN = "store.run"
+
+    /** Ends the process `:store` once the answer is sent. */
+    const val EXIT = "store.exit"
+
+    /** The only package that may use the store: the driver. */
+    const val DRIVER = "sunshine.driver"
+
+    /** The store's side: applies each [RUN] to [context], as the agent applies [SideMethods.STORE]; [EXIT] calls [exit]. */
+    fun handler(context: Context, exit: () -> Unit): Rpc.Handler = Rpc.Handler { method, args ->
+        when (method) {
+            RUN -> {
+                val op = Wire.read(Rpc.getBytes(args, SideMethods.BYTES)!!) { StoreWire.readOp(it) }
+                val result = op.apply(context)
+                Bundle().apply { Rpc.putBytes(this, SideMethods.BYTES, Wire.bytes { StoreWire.writeResult(it, op, result) }) }
+            }
+
+            EXIT -> {
+                exit()
+                Bundle()
+            }
+
+            else -> throw IllegalArgumentException("the store has no method $method")
+        }
+    }
+}
 
 /**
  * The [StoreOp]s and their results as data (change emulator-driver, design-stages-2-3.md R9): the
