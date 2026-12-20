@@ -38,7 +38,7 @@ class DriverDevice : Device {
     val shell = EmuShell()
 
     override val process = DriverProcess(this)
-    override val screen = DriverScreen()
+    override val screen = DriverScreen { process.running }
     override val radio = DriverRadio(this)
     override val window = EmuWindow(DriverWindowApp(this), shell, InstrumentationRegistry.getInstrumentation())
 
@@ -222,8 +222,16 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
     }
 }
 
-/** The screen as the platform reports it: the default display and its shots. */
-class DriverScreen : Device.Screen {
+/**
+ * The screen as the platform reports it: the default display and its shots.
+ *
+ * A shot is of a still screen, as the in-process run's `EmuScreen` takes it (STEPS.md 5.2): the
+ * app's main thread is drained first, so that its frame is drawn before the platform composes the
+ * screen, and shots are taken until two in a row are equal, for at most [STILL_MS]; then the last
+ * one is read. A single shot caught the frame before the app's last change (step 139: the symbol
+ * exposed, the pixels still the old one's).
+ */
+class DriverScreen(private val appRunning: () -> Boolean) : Device.Screen {
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
 
     private val display: Display
@@ -232,7 +240,32 @@ class DriverScreen : Device.Screen {
     @Suppress("DEPRECATION")
     private fun metrics(): DisplayMetrics = DisplayMetrics().also { display.getRealMetrics(it) }
 
-    override fun shot(): Bitmap = instrumentation.uiAutomation.takeScreenshot() ?: throw StepFailed("the platform gave no screenshot")
+    override fun shot(): Bitmap {
+        val until = System.nanoTime() + STILL_MS * 1_000_000
+        var last = take()
+        while (System.nanoTime() - until < 0) {
+            Thread.sleep(GAP_MS)
+            val next = take()
+            if (next.sameAs(last)) {
+                next.recycle()
+                return last
+            }
+            last.recycle()
+            last = next
+        }
+        return last
+    }
+
+    /** One shot of the whole display, readable pixel by pixel. */
+    private fun take(): Bitmap {
+        // The app's frame is drawn before the platform composes the screen.
+        if (appRunning()) probe?.drainMain()
+        val shot = instrumentation.uiAutomation.takeScreenshot() ?: throw StepFailed("the platform gave no screenshot")
+        // A hardware bitmap (Android 12 and newer) cannot be read pixel by pixel: copy it.
+        val readable = shot.copy(Bitmap.Config.ARGB_8888, false) ?: throw StepFailed("the screenshot could not be copied for reading")
+        if (readable !== shot) shot.recycle()
+        return readable
+    }
 
     override val widthPx: Int get() = metrics().widthPixels
     override val heightPx: Int get() = metrics().heightPixels
@@ -243,6 +276,14 @@ class DriverScreen : Device.Screen {
 
     override val insets: Device.InsetsPx
         get() = checkNotNull(probe) { "the driver's screen reads the app's insets only within a run" }.windowInsets()
+
+    private companion object {
+        /** How long a shot waits for the screen to stand still (as `EmuScreen`). */
+        const val STILL_MS = 4_000L
+
+        /** The pause between two shots of a still screen's wait. */
+        const val GAP_MS = 50L
+    }
 }
 
 /**

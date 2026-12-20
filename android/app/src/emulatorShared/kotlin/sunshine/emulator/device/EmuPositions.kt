@@ -189,6 +189,13 @@ class EmuPositions(private val device: LocationApp) :
         val appListens = hook?.positionRequests?.lastOrNull()?.request != null
         val heard = if (device.listens) listen(position) else null
         val elapsed = stamp(nowMs)
+        for (op in listOf("COARSE_LOCATION", "FINE_LOCATION")) {
+            Log.i("SunshineLoc", "appops $op: ${device.shell.run("appops", "get", device.packageName, op).out.trim()}")
+        }
+        device.shell.run("dumpsys", "package", device.packageName).out.lineSequence()
+            .filter { it.contains("LOCATION") }.take(8).forEach { Log.i("SunshineLoc", "pkg: ${it.trim()}") }
+        device.shell.run("dumpsys", "location").out.lineSequence()
+            .filter { it.contains("com.sunshine.app") }.take(8).forEach { Log.i("SunshineLoc", "before: ${it.trim()}") }
         Log.i("SunshineLoc", "driver set $testProviders at S=$nowMs elapsed=${elapsed / 1_000_000} deviceElapsed=${SystemClock.elapsedRealtime()} appListens=$appListens takenBefore=$takenBefore listens=${device.listens}")
         for (name in testProviders) {
             feeder.set(name, position.lat, position.lon, accuracyM.toFloat(), nowMs, elapsed)
