@@ -1242,7 +1242,38 @@ differs from R9 and R11 as follows.
   lifecycle stages (step 51 on an app in front, step 54): stage 4.
 - **Intermittent on API 31, again**: "At most 1 search request is in progress" saw 1 search
   request where 2 are expected (step 163) in run 50594948562; it passed in runs 50591669661 and
-  50592770446. Twice in seven runs on API 31 now, never on API 37. Not yet explained.
+  50592770446. Twice in seven runs on API 31 now, never on API 37. Investigated below.
+
+**Investigation: step 163 sees 1 search request on API 31 from the driver.**
+
+- Facts (temporary branch `claude/emulator-driver-spike-1797751708`, CI run 50596596227, the
+  scenario 12 times on API 31 with a log of the seam's calls and of each `commit` with the
+  field's text after it): it failed 2 of 12 times. In all 12 runs the first typing gives `e`,
+  `ei`, `eig`, one pause of 300 ms and the request for `eig` at 1.3 s. In the 10 passing runs the
+  second typing gives `eige`, `eiger`, two pauses and the request for `eiger` at 2.1 s. In both
+  failing runs the second typing's first commit leaves the field at `e`, then `er`: the field's
+  whole text was replaced. With 2 characters the app sends no request (NETW-7's 3), so the app
+  did what its text asked for. The cause is in the harness's typing, not in the app (no app bug
+  to report under QA-2).
+- The second typing makes a new input connection (`Controls.connect`, then
+  `LocalInput.textInput` calls `onCreateInputConnection`); `commitText` replaces the composing
+  text, or the selection, where there is one.
+- Hypotheses, not yet told apart: (a) the system's keyboard, shown since the tap (step 119),
+  set a composing region over `eig` (a keyboard does so when the cursor sits at the end of a
+  word, for its suggestions), and the harness's `commitText("e")` replaced it; API 31's
+  keyboard differs from API 37's. (b) the new connection began from a stale state of the field
+  (the input session not yet given `eig` by a frame under `TestClock`), with a selection over
+  the text.
+- Second experiment (CI run 50597390761, the same with each new connection's text and
+  selection logged): failed again (1 of the first 7 runs). In every run, the failing one
+  included, the second connection begins with `eig`, selection 3..3, as `EditorInfo` gives it;
+  in the failing run `commitText("e")` still left `e`. So (b) is ruled out. (a) stays the
+  likely cause (a composing region does not show in `ExtractedText`); not yet proven.
+- Next: log the composing span of the connection's text (`getTextBeforeCursor` with
+  `GET_TEXT_WITH_STYLES`, `BaseInputConnection.getComposingSpanStart`) before each commit to
+  prove (a); then the fix: each commit first ends any composing text the harness did not set
+  (`finishComposingText`), as a key typed on a hardware keyboard would append at the cursor.
+  The check of step 163 stays as it is.
 - **Harness failures in driver code read as the app's end**: the 5 s timeout of `DriverStore.end`
   (an `IllegalStateException` on the instrumentation's thread) was reported as "the app ended
   unexpectedly", not as "the harness failed" (R10). Not explained or fixed here; the driver must
