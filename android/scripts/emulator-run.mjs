@@ -1137,7 +1137,7 @@ async function runEach(ctx, { name, commit, scenarios, suite, files, onResult, j
   const phases = meanPhases(results);
   const main = Object.entries(phases).filter(([k]) => !k.startsWith('step ') && !k.includes('.'));
   if (main.length) log(`mean phases a scenario (ms): ${main.map(([k, v]) => `${k} ${v}`).join(', ')}`);
-  for (const group of ['finish', 'launch']) {
+  for (const group of ['finish', 'launch', 'rpc']) {
     const parts = Object.entries(phases).filter(([k]) => k.startsWith(`${group}.`));
     if (parts.length) log(`mean parts of ${group} (ms): ${parts.map(([k, v]) => `${k.slice(group.length + 1)} ${v}`).join(', ')}`);
   }
