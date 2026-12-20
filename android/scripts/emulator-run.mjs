@@ -828,6 +828,59 @@ async function checkDevice(adb, name, profile, log) {
 }
 
 /**
+ * The device's network for the driver (change emulator-driver 5g, N1 and N2), as root, in airplane
+ * mode so that no network connects before they hold: the platform counts a connected network as
+ * validated without a probe (`captive_portal_mode` 0), private DNS is off, and every packet that
+ * leaves the guest is rejected, except on loopback (adb does not use the guest's network: probe N-b
+ * counted no packet from its port). So the platform's job
+ * scheduler judges a network that reaches nothing, and no app of the image reaches a server
+ * (QA-6). The rules are added only when the reject is missing, so a second run changes nothing.
+ */
+export function networkCommands() {
+  // First in OUTPUT, before netd's own chains, which accept much of the traffic; loopback above the reject.
+  const rules = ['iptables', 'ip6tables'].map(
+    (tool) => `${tool} -C OUTPUT -j REJECT 2>/dev/null || { ${tool} -I OUTPUT 1 -j REJECT && ${tool} -I OUTPUT 1 -o lo -j ACCEPT; }`,
+  );
+  return ['settings put global captive_portal_mode 0', 'settings put global private_dns_mode off', ...rules];
+}
+
+/** The airplane mode command of the API level (`cmd connectivity` from API 30; before, the setting and its broadcast). */
+export function airplaneCommand(api, on) {
+  if (api >= 30) return `cmd connectivity airplane-mode ${on ? 'enable' : 'disable'}`;
+  return `settings put global airplane_mode_on ${on ? 1 : 0} && am broadcast -a android.intent.action.AIRPLANE_MODE --ez state ${on}`;
+}
+
+/** Whether `dumpsys connectivity` names a network agent with VALIDATED. */
+export function hasValidatedNetwork(dumpsys) {
+  return dumpsys.split('\n').some((l) => /^\s*NetworkAgentInfo/.test(l) && /VALIDATED/.test(l));
+}
+
+/**
+ * Sets the driver's network up (networkCommands) and checks it: the default network validates
+ * within 15 s, and a connection to a literal address fails at once. Fails the run otherwise.
+ */
+async function prepareNetwork(adb, api, log) {
+  const root = await adb.run(['root'], { timeoutMs: 60_000 });
+  if (!adb.dryRun && root.code !== 0) throw new DeviceError(`adb root failed: ${(root.out + root.err).trim()}`);
+  await adb.run(['wait-for-device'], { timeoutMs: 60_000 });
+  await adb.shell(airplaneCommand(api, true));
+  for (const c of networkCommands()) {
+    const r = await adb.shell(c);
+    if (!adb.dryRun && r.code !== 0) throw new DeviceError(`the network's setup failed: ${c}: ${(r.out + r.err).trim()}`);
+  }
+  await adb.shell(airplaneCommand(api, false));
+  if (adb.dryRun) return;
+  const started = Date.now();
+  while (!hasValidatedNetwork((await adb.shell('dumpsys connectivity')).out)) {
+    if (Date.now() - started > 15_000) throw new DeviceError('the device has no validated network 15 s after airplane mode ended (captive_portal_mode 0)');
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  const reach = await adb.shell('toybox nc -w 3 1.1.1.1 443 </dev/null && echo REACHED || echo REJECTED');
+  if (reach.out.includes('REACHED')) throw new DeviceError('a connection from the device to 1.1.1.1:443 went through: the reject rule does not hold');
+  log(`network: validated in ${Date.now() - started} ms without a probe, nothing leaves the device`);
+}
+
+/**
  * Installs both APKs. The test APK is installed queryable (API 30 and newer): the app's process,
  * which the instrumentation runs in, calls its position feeder (`PositionFeeder`), and the
  * platform hides other packages from an app that does not declare them.
@@ -1097,6 +1150,7 @@ async function runEach(ctx, { name, commit, scenarios, suite, files, onResult, j
   const { adb, o, root, config, log } = ctx;
   const profile = config.profiles[o.profile];
   await checkDevice(adb, o.profile, profile, log);
+  if (o.driver) await prepareNetwork(adb, profile.api, log);
   await install(adb, root, o, profile.api);
   await push(adb, root, files, o.deviceRoot ?? DEVICE_ROOT, log);
   const emuDir = path.join(root, 'android/reports/emulator');

@@ -1,13 +1,13 @@
-# Temporary (branch claude/emulator-driver-spike-*, never merged): probes N-a to N-c and N-e
-# of change emulator-driver (design-stages-4-5.md 5g.6) on API 37, 31 and 29.
-name: Stage 4 network probes
+# Temporary (branch claude/emulator-driver-spike-*, never merged): N-c on API 37 and N-d (the resumes from
+# the driver with N5, N6 and the host's network setup) of change emulator-driver (5g) on API 37, 31 and 29.
+name: Stage 4 probes N-c, N-d
 on:
   push:
 permissions:
   contents: read
 jobs:
   driver-spike:
-    name: "Android: network probes (temporary)"
+    name: "Android: probes N-c, N-d (temporary)"
     runs-on: ubuntu-latest
     timeout-minutes: 70
     permissions:
@@ -51,10 +51,35 @@ jobs:
           key: ${{ steps.image.outputs.key }}
       - name: Start the emulator of the profile
         run: bash android/scripts/emulator.sh "$PROFILE"
-      - name: "Probes N-a to N-c, N-e"
+      - name: "Probe N-c on API 37"
+        if: env.PROFILE == 'default'
         continue-on-error: true
-        timeout-minutes: 30
+        timeout-minutes: 15
+        env:
+          ONLY: nc
         run: bash android/scripts/emulator-probe-network.sh "$PROFILE" android/app/build/outputs/apk/release/app-release.apk
       - name: The PROBE lines
         if: always()
         run: grep -h "^PROBE" android/reports/emulator/probe-network-*.txt || true
+      - name: "N-d: the work scenarios from the driver"
+        continue-on-error: true
+        timeout-minutes: 40
+        run: |
+          A="$ANDROID_HOME/platform-tools/adb -s emulator-5554"
+          node android/scripts/features.mjs
+          i=0
+          while IFS= read -r line; do
+            i=$((i+1))
+            [ -z "$line" ] && continue
+            name="${line#*: }"
+            $A logcat -c </dev/null; $A logcat -b events -c </dev/null
+            start=$(date +%s)
+            node android/scripts/emulator-run.mjs --driver --compiled --profile "$PROFILE" --name "$name" --part "nd$i" </dev/null > nd.txt 2>&1
+            rc=$?
+            echo "PROBE N-d rc=$rc $(( $(date +%s) - start )) s [$name]"
+            grep -E "network:" nd.txt | head -2 | sed 's/^/PROBE N-d   /'
+            $A logcat -d </dev/null | grep -E "WM-ForceStopRunnable|WM-Processor|WM-SystemJobService|WM-WorkerWrapper|WM-StopWork|reason: ?1\b|force-stop|Force stopping|am_kill" | grep -v "Notifying with\|Moving WorkSpec" | tail -40 | sed 's/^/ND   /'
+            $A logcat -d </dev/null | grep -cE "Application was forced stopped|force-stopped" | sed 's/^/PROBE N-d   force-stopped lines: /'
+            $A logcat -b events -d </dev/null | grep -E "am_kill|am_proc_died|am_proc_start" | grep sunshine | tail -8 | sed 's/^/ND   /'
+          done < .github/spike-scenarios.txt
+          for f in android/reports/*.json; do node -e 'const r=require(require("path").resolve(process.argv[1]));for(const x of (r.scenarios||[])){console.log("PROBE N-d result",x.result,x.name,"| step",x.failedStep&&x.failedStep.index,"|",(x.failedStep&&x.failedStep.message||"").slice(0,300))}' "$f" || true; done

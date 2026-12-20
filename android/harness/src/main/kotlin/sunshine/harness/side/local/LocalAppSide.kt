@@ -4,7 +4,9 @@ import android.os.Handler
 import android.os.Looper
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.work.Configuration
+import androidx.work.RunnableScheduler
 import sunshine.app.platform.Busy
+import sunshine.app.platform.Cancellable
 import sunshine.app.platform.Clock
 import sunshine.app.platform.HttpEngine
 import sunshine.app.platform.Platform
@@ -117,10 +119,17 @@ class LocalAppSide(
                 Reach(w.clock.s, SimulatedHttp(w), WorldStorageView(w), w.hook)
             }
         // The real WorkManager counts its delays (a backoff, an initial delay) on S, as every wait
-        // of the app does (QA-6); its test mode has no clock of its own to count them.
+        // of the app does (QA-6), and its in-process scheduler's delayed starts are timers of S
+        // (5g, N5); its test mode has no clock of its own to count them.
         val configuration =
             Configuration.Builder().setExecutor(work).setTaskExecutor(work)
-                .apply { if (realWork) setClock(androidx.work.Clock { reach.clock.nowMs() }) }
+                .apply {
+                    if (realWork) {
+                        setClock(androidx.work.Clock { reach.clock.nowMs() })
+                        setRunnableScheduler(ClockRunnableScheduler(reach.clock))
+                        setMinimumLoggingLevel(android.util.Log.DEBUG) // spike only
+                    }
+                }
                 .build()
         val built =
             HarnessPlatform(
@@ -137,6 +146,24 @@ class LocalAppSide(
         platform = built
         executor = work
         return built
+    }
+
+    /** WorkManager's delayed starts as timers of [clock] (5g, N5): an advance of S fires them, and idle counts them. */
+    private class ClockRunnableScheduler(private val clock: Clock) : RunnableScheduler {
+        private val timers = HashMap<Runnable, Cancellable>()
+
+        override fun scheduleWithDelay(delayInMillis: Long, runnable: Runnable) {
+            val timer =
+                clock.schedule(delayInMillis, "WorkManager: a delayed start") {
+                    synchronized(timers) { timers.remove(runnable) }
+                    runnable.run()
+                }
+            synchronized(timers) { timers.put(runnable, timer) }?.cancel()
+        }
+
+        override fun cancel(runnable: Runnable) {
+            synchronized(timers) { timers.remove(runnable) }?.cancel()
+        }
     }
 
     /** How the platform reaches the world. */

@@ -39,7 +39,7 @@ pidof_app() { q "pidof $PKG" | head -1; }
 kill9() { local p; p="$(pidof_app)"; [[ -n "$p" ]] && q "kill -9 $p"; echo "killed $p"; }
 proc_starts() { q "logcat -b events -d" | grep -E "am_proc_start.*$PKG" | tail -${1:-5}; }
 jobs() { q "dumpsys jobscheduler $PKG" | grep -E "JOB |Required constraints|Unsatisfied|Satisfied constraints|Pending|Running|Ready|backoff|Earliest|earliest" | head -14; }
-job_id() { q "dumpsys jobscheduler $PKG" | grep -E "^ *JOB #?[^ ]*/[0-9]+:? .*$PKG" | grep -v "Pending" | head -1 | sed -E 's#^ *JOB \#?[^/ ]*/([0-9]+).*#\1#'; }
+job_id() { q "dumpsys jobscheduler" | grep -E "^ *JOB #?[^ ]*/[0-9]+:? .*$PKG" | grep -v "Pending" | head -1 | sed -E 's#^ *JOB \#?[^/ ]*/([0-9]+).*#\1#'; }
 running() { q "dumpsys jobscheduler $PKG" | grep -c "Running for\|executing"; }
 history() { q "dumpsys jobscheduler" | sed -n '/Job history/,/^ *$/p' | grep -E "$PKG|u0a" | tail -${1:-6}; }
 softrun() { local id="$1"; echo "\$ cmd jobscheduler run $NS $PKG $id"; q "cmd jobscheduler run $NS $PKG $id"; }
@@ -100,8 +100,9 @@ MS="$(await_net 1)"
 q "dumpsys connectivity" | grep -E "^ *NetworkAgentInfo|Active default" | cut -c1-300 | head -6
 q "logcat -d" | grep -iE "NetworkMonitor|captive|probe|validation" | head -15
 probe "N-a first on: ms=[$MS] validated=[$( [[ -n "$(validated)" ]] && echo yes || echo no)] probes_logged=[$(q "logcat -d" | grep -ciE "PROBE_HTTP|PROBE_DNS|isCaptivePortal|probe.*http")] disabled_line=[$(q "logcat -d" | grep -iE "Validation disabled|captive portal check disabled" | head -1 | cut -c1-120)]"
+ONLY="${ONLY:-}"
 ONS=""; OFFS=""
-for i in 1 2 3 4 5 6 7 8 9 10; do
+[[ "$ONLY" == nc ]] || for i in 1 2 3 4 5 6 7 8 9 10; do
   airplane 1; OFFS="$OFFS $(await_net 0)"
   airplane 0; ONS="$ONS $(await_net 1)"
 done
@@ -113,7 +114,7 @@ echo "rules after 20 switches:"; rules
 B0="$(ifbytes)"; R0="$(reject_count)"
 sh_ "toybox nc -w 3 1.1.1.1 443 < /dev/null"
 sh_ "ping -c 1 -W 2 8.8.8.8"
-sleep 120
+[[ "$ONLY" == nc ]] || sleep 120
 B1="$(ifbytes)"; R1="$(reject_count)"
 q "dumpsys location" | grep -iE "provider|fused|gps|network" | head -8
 probe "N-b after 2 min online: tx_bytes=[$B0 -> $B1] rejected_pkts=[$R0 -> $R1] rule_v4=[$(q "iptables -S OUTPUT" | grep -c REJECT)] adb=[$(q echo ok)] validated=[$( [[ -n "$(validated)" ]] && echo yes || echo no)]"
@@ -143,6 +144,7 @@ q "rm -f $DATA/no_backup/regions.db-wal $DATA/no_backup/regions.db-shm; cp /data
 q "logcat -c" > /dev/null; q "logcat -b events -c" > /dev/null
 echo "network: $(validated | cut -c1-100)"
 launch; sleep 8
+echo "--- the app's lines of dumpsys jobscheduler"; q "dumpsys jobscheduler" | grep -nE "$PKG" | head -12
 jobs
 q "logcat -d" | grep -iE "WM-|DownloadWorker|SystemForeground" | tail -12
 probe "N-c1 online launch: job=[$(job_id)] running=[$(running)] history=[$(history 4 | tr '\n' '|')]"
