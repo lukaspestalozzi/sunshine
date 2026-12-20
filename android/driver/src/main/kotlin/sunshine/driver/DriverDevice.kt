@@ -53,7 +53,7 @@ class DriverDevice : Device {
 
     /** The compass of step 203: injected from the driver (`DriverCompassApp`). */
     val compass = EmuCompass(DriverCompassApp(this), shell)
-    override val jobs: Device.Jobs = notYet("the job scheduler")
+    override val jobs = DriverJobs(this)
     override val notices = EmuNotices(DriverNoticesApp(this), shell) { positions.notificationDialog }
     override val installed: Device.Installed = notYet("the installed app")
     override val opened = DriverOpened()
@@ -117,6 +117,7 @@ class DriverDevice : Device {
         process.ended()
         positions.finish()
         compass.finish()
+        jobs.finish()
         window.finish()
         zoneBefore?.let { TimeZone.setDefault(it) }
         world = null

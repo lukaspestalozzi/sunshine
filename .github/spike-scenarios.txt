@@ -1,14 +1,3 @@
-data-sources: The links of the map's attribution line open their addresses
-data-sources: The link of the elevation's attribution line opens Mapterhorn's attribution page
-data-sources: The links of the search attribution open their addresses
-map-screen: The links of the attribution card open their addresses and do not collapse the card
-my-location: The Settings action of the refused notice opens the app's system settings
-my-location: The Settings action of the switched-off notice opens the location settings
-network-etiquette: A link that the user opens is opened outside the app
-place-search: The list ends with the linked search attribution while it has entries
-screens-and-navigation: A link of the attribution card opens in the external browser and leaves the map as it was
-screens-and-navigation: A link of the Search page opens in the external browser and leaves the page as it was
-settings: Each attribution in About opens its first address outside the app
 offline-regions: Android asks for the permission to notify when a download starts and shows the notification
 offline-regions: The notification follows the progress and goes when the region is complete
 offline-regions: Without the permission to notify the region downloads anyway

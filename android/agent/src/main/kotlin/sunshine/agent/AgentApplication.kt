@@ -3,9 +3,12 @@ package sunshine.agent
 import android.app.Activity
 import android.app.ActivityManager
 import android.app.Application
+import android.app.ForegroundServiceStartNotAllowedException
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Process
 import android.os.SystemClock
@@ -43,6 +46,9 @@ class AgentApplication : HarnessApplication() {
     /** Where the app's starts of activities outside it go, from the attach on (`Device.Opened`). */
     @Volatile private var opens: AgentSeam? = null
 
+    /** The scheduler of the app's work, from the attach on (`Device.Jobs`). */
+    @Volatile private var jobs: AgentJobs? = null
+
     /** The driver's calls, answered once the side exists. */
     @Volatile private var core: AgentCore? = null
 
@@ -57,6 +63,7 @@ class AgentApplication : HarnessApplication() {
     /** The platform is built at the process's start, as in the delivered app, so that work that the platform starts finds WorkManager ready. */
     override fun startProcess() {
         platform
+        jobs?.launched()
     }
 
     private fun attach() {
@@ -72,14 +79,21 @@ class AgentApplication : HarnessApplication() {
             is StartState.Answer.Run -> {
                 start = answer.start
                 lateinit var seam: AgentSeam
+                var connectivity: SimulatedConnectivity? = null
                 val device =
                     AgentDevice(this, { tasks ->
                         SimulatedConnectivity(tasks).also { network ->
                             network.set(start.online, start.metered)
-                            // The driver's radio sets it while the app runs (R8).
-                            seam.network = network::set
+                            connectivity = network
+                            // The driver's radio sets it while the app runs (R8); the scheduler's network constraint follows it.
+                            seam.network = { online, metered ->
+                                network.set(online, metered)
+                                jobs?.sync()
+                            }
                         }
                     }) { seam }
+                val scheduler = AgentJobs(device.main, this) { connectivity }
+                jobs = scheduler
                 side = LocalAppSide(device, TestClock, compose = null, views = true)
                 val world = answer.world
                 // The hook's reports go one way, in order, and idle waits for them in the driver (R3.4).
@@ -96,7 +110,7 @@ class AgentApplication : HarnessApplication() {
                 reportAsks(seam)
                 opens = seam
                 side.prepareAgent()
-                core = AgentCore(side) { side.seam }
+                core = AgentCore(side, scheduler) { side.seam }
             }
 
             else -> {
@@ -135,6 +149,21 @@ class AgentApplication : HarnessApplication() {
         intent.`package`?.let { return it == packageName }
         val resolved = packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY) ?: return false
         return resolved.activityInfo?.packageName == packageName
+    }
+
+    /**
+     * Step 213's injected refusal (`AgentJobs`), as the in-process run's `EmuApplication` makes it:
+     * the app's start of a foreground service fails as Android 12 and newer fail it for an app in
+     * the background, with `ForegroundServiceStartNotAllowedException`.
+     */
+    override fun startForegroundService(service: Intent): ComponentName? {
+        if (jobs?.refuseForeground == true) {
+            val message = "startForegroundService() not allowed due to the platform's refusal of the app's data-sync foreground jobs " +
+                "(step 213, injected by the driver's run): $service"
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) throw ForegroundServiceStartNotAllowedException(message)
+            throw IllegalStateException(message)
+        }
+        return super.startForegroundService(service)
     }
 
     /**
