@@ -37,7 +37,7 @@ import sunshine.harness.world.World
  *
  * Step 3b.2 holds what scenarios without input need: the launch, the process's state, the
  * screen's size and shots, and the network before the launch (the start state); step 3b.3 adds
- * the keys that only the platform delivers ([injectKey]), the touch mode ([fingerDown]) and the
+ * the keys that only the platform delivers ([pressKey]), the touch mode ([fingerDown]) and the
  * insets of the app's window; the window's size, rotation and settings are the in-process run's
  * [EmuWindow], which reads the app through the agent ([DriverWindowApp]); location and its
  * dialogs are the in-process run's [EmuPositions] over [DriverLocationApp]; the installed app is the
@@ -81,12 +81,15 @@ class DriverDevice : Device {
 
     override fun start(world: World) {
         this.world = world
+        // STEPS.md 4.1: the app is not running. First, so that the platform starts no process for the
+        // broadcasts of the world's settings (the time zone below): a stopped package takes none.
+        shell.run("am", "force-stop", WorldProvider.APP)
+        freshReceivers()
+        process.ended()
         window.start()
         zoneBefore = TimeZone.getDefault()
         TimeZone.setDefault(TimeZone.getTimeZone(world.clock.deviceZone))
         radio.start()
-        // STEPS.md 4.1: the app is not running.
-        shell.run("am", "force-stop", WorldProvider.APP)
         location.start()
         positions.start()
         opened.start()
@@ -110,13 +113,31 @@ class DriverDevice : Device {
     }
 
     /**
-     * A key event that only the platform's input delivers (R7): a back, or a key without a text
-     * field's focus. The agent has no instrumentation; the driver injects the event as the shell
-     * and returns once the platform has delivered it to the window with the input focus.
+     * A key that only the platform's input delivers (R7): Home, sleep, wake. The agent has no
+     * instrumentation; the driver presses it as the shell does (`input keyevent`), and the step then
+     * waits for its effect. `UiAutomation.injectInputEvent` is not used: the platform's policy takes
+     * Home before any window, and the injection answers false (API 31 and 37); on API 37 the sleep key
+     * injected so did not turn the screen off.
      */
-    fun injectKey(event: KeyEvent) {
-        val taken = InstrumentationRegistry.getInstrumentation().uiAutomation.injectInputEvent(event, true)
-        if (!taken) throw StepFailed("the platform did not take the key ${KeyEvent.keyCodeToString(event.keyCode)}")
+    fun pressKey(code: Int) {
+        val name = KeyEvent.keyCodeToString(code)
+        val out = shell.run("input", "keyevent", name)
+        if (out.err.isNotBlank()) throw StepFailed("the platform did not take the key $name: ${out.toString().trim()}")
+    }
+
+    /**
+     * WorkManager's `RescheduleReceiver` as a fresh install has it: disabled (its manifest's default).
+     * WorkManager enables it while work is owed, and `pm clear` keeps a component's state; enabled, it
+     * takes the time zone's and the time's broadcasts, and the platform starts the app's process for
+     * them (seen on API 37: the start of the next scenario's process for the broadcast, after a scenario
+     * that ended with a download owed).
+     */
+    private fun freshReceivers() {
+        val component = "${WorldProvider.APP}/$RESCHEDULE_RECEIVER"
+        val out = shell.run("pm", "default-state", component)
+        if (!out.out.contains("new state")) {
+            throw StepFailed("the platform did not reset $component: `pm default-state` answered `${out.toString().trim()}`")
+        }
     }
 
     override fun finish() {
@@ -136,6 +157,7 @@ class DriverDevice : Device {
     }
 
     companion object {
+        private const val RESCHEDULE_RECEIVER = "androidx.work.impl.background.systemalarm.RescheduleReceiver"
         private const val POLL_MS = 20L
 
         /** How long a touch waits for the app's window to be in touch mode, as in the in-process run. */
@@ -292,13 +314,14 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
     /**
      * A process arrived (`world.arrived`, on a Binder thread): held until the step thread takes it
      * ([takeArrivals]), at most [HOLD_MS]; after that the harness failed, and the app's process
-     * goes on without the driver, which the next step finds.
+     * goes on without the driver, which the next step finds. A process that ended meanwhile (the
+     * force stop at the scenario's start) is no failure.
      */
     fun arrive(number: Int, pid: Int) {
         val agent = attaching.remove(number) ?: throw IllegalStateException("the app's process $number arrived without its attach")
         val arrival = Arrival(number, pid, agent)
         arrivals.put(arrival)
-        if (!arrival.taken.await(HOLD_MS, TimeUnit.MILLISECONDS)) {
+        if (!arrival.taken.await(HOLD_MS, TimeUnit.MILLISECONDS) && agent.isBinderAlive) {
             unexpectedStart?.invoke(
                 "the harness failed: the driver did not take the app's process $number within ${HOLD_MS / 1000} s of real time"
             )
@@ -404,8 +427,7 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
     /** Step 55: the Home key, as the user presses it; the activity stops and its state is saved. */
     override fun toBackground() {
         if (!inFront) return
-        device.injectKey(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_HOME))
-        device.injectKey(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_HOME))
+        device.pressKey(KeyEvent.KEYCODE_HOME)
         awaitState("the app's move to the background", "CREATED")
         // The state is saved right after the stop (API 28 and later), in the same round of the main thread.
         device.screen.probe?.drainMain()
@@ -438,8 +460,7 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
     override fun screenOff() {
         val front = inFront
         frontAtScreenOff = front
-        device.injectKey(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SLEEP))
-        device.injectKey(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_SLEEP))
+        device.pressKey(KeyEvent.KEYCODE_SLEEP)
         awaitPower(awake = false)
         if (front) awaitState("the screen's turning off", "CREATED")
     }
@@ -448,8 +469,7 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
     override fun screenOn() {
         val back = frontAtScreenOff
         frontAtScreenOff = false
-        device.injectKey(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_WAKEUP))
-        device.injectKey(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_WAKEUP))
+        device.pressKey(KeyEvent.KEYCODE_WAKEUP)
         awaitPower(awake = true)
         device.shell.run("wm", "dismiss-keyguard")
         if (back && running) awaitState("the screen's turning on", "RESUMED")
