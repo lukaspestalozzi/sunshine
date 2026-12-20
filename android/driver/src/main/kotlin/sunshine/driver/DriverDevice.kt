@@ -81,15 +81,15 @@ class DriverDevice : Device {
 
     override fun start(world: World) {
         this.world = world
-        // STEPS.md 4.1: the app is not running. First, so that the platform starts no process for the
-        // broadcasts of the world's settings (the time zone below): a stopped package takes none.
-        shell.run("am", "force-stop", WorldProvider.APP)
-        freshReceivers()
-        process.ended()
         window.start()
         zoneBefore = TimeZone.getDefault()
         TimeZone.setDefault(TimeZone.getTimeZone(world.clock.deviceZone))
         radio.start()
+        // STEPS.md 4.1: the app is not running. After the world's settings: the platform may start the
+        // app's process for their broadcasts (the time zone's, to WorkManager's RescheduleReceiver while
+        // work is owed); that process is the setup's and goes, with any arrival of it.
+        shell.run("am", "force-stop", WorldProvider.APP)
+        process.ended()
         location.start()
         positions.start()
         opened.start()
@@ -134,21 +134,6 @@ class DriverDevice : Device {
         if (out.err.isNotBlank()) throw StepFailed("the platform did not take the key $name: ${out.toString().trim()}")
     }
 
-    /**
-     * WorkManager's `RescheduleReceiver` as a fresh install has it: disabled (its manifest's default).
-     * WorkManager enables it while work is owed, and `pm clear` keeps a component's state; enabled, it
-     * takes the time zone's and the time's broadcasts, and the platform starts the app's process for
-     * them (seen on API 37: the start of the next scenario's process for the broadcast, after a scenario
-     * that ended with a download owed).
-     */
-    private fun freshReceivers() {
-        val component = "${WorldProvider.APP}/$RESCHEDULE_RECEIVER"
-        val out = shell.run("pm", "default-state", component)
-        if (!out.out.contains("new state")) {
-            throw StepFailed("the platform did not reset $component: `pm default-state` answered `${out.toString().trim()}`")
-        }
-    }
-
     override fun finish() {
         // The rotation first, while the app may still be in front (as EmuDevice.finish, round 11).
         window.leaving()
@@ -166,7 +151,6 @@ class DriverDevice : Device {
     }
 
     companion object {
-        private const val RESCHEDULE_RECEIVER = "androidx.work.impl.background.systemalarm.RescheduleReceiver"
         private const val POLL_MS = 20L
 
         /** How long a touch waits for the app's window to be in touch mode, as in the in-process run. */
@@ -341,6 +325,11 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
 
     private fun takeArrivals(waitMs: Long): Boolean {
         val arrival = (if (waitMs > 0) arrivals.poll(waitMs, TimeUnit.MILLISECONDS) else arrivals.poll()) ?: return false
+        if (!arrival.agent.isBinderAlive) {
+            // Ended while held, before any code of the app ran: the setup's force stop (DriverDevice.start).
+            arrival.taken.countDown()
+            return false
+        }
         val (type, name) = hosting(arrival.pid)
         if (running) {
             unexpectedStart?.invoke("the harness failed: the app's process ${arrival.number} arrived while process $number runs")
