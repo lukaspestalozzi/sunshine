@@ -23,7 +23,7 @@ class DriverStore(private val context: Context) : Rpc.Endpoint {
     override fun call(method: String, args: Bundle): Bundle = Rpc.over(connect()).call(method, args)
 
     private fun connect(): IBinder {
-        store?.takeIf { it.isBinderAlive }?.let { return it }
+        store?.takeIf { it.pingBinder() }?.let { return it }
         val client = context.contentResolver.acquireUnstableContentProviderClient(StoreMethods.AUTHORITY)
             ?: throw StepFailed("the app's store (${StoreMethods.AUTHORITY}) could not be reached: is the agent build installed?")
         val answer =
@@ -41,14 +41,15 @@ class DriverStore(private val context: Context) : Rpc.Endpoint {
     fun end() {
         val binder = store ?: return
         store = null
-        if (!binder.isBinderAlive) return
+        // `isBinderAlive` learns of a death only through a death link; a ping asks the process itself.
+        if (!binder.pingBinder()) return
         try {
             Rpc.call(binder, StoreMethods.EXIT)
         } catch (_: Rpc.Ended) {
             return
         }
         val until = System.nanoTime() + END_MS * 1_000_000
-        while (binder.isBinderAlive) {
+        while (binder.pingBinder()) {
             if (System.nanoTime() - until > 0) throw IllegalStateException("the app's process :store did not end within ${END_MS / 1000} s")
             Thread.sleep(POLL_MS)
         }
