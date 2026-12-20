@@ -1,0 +1,10 @@
+map-screen: A drag to the left pans the map by the dragged distance
+map-screen: A pinch zooms the map in and out
+map-screen: A double tap zooms in by one level about the tapped point
+map-screen: A double tap at map zoom 17 does not zoom further
+map-screen: A single tap centres the map on the tapped point
+map-screen: The coordinates follow the finger during a drag
+map-screen: The hint hides while Sun & shade is selected and returns with Off
+map-screen: A tap on the card does not collapse it
+map-screen: A chosen search result changes the selected location
+map-screen: Got it dismisses the hint for good
