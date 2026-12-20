@@ -3,10 +3,8 @@ package sunshine.emulator.device
 import android.Manifest
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.AlarmManager
-import android.content.BroadcastReceiver
+import android.app.Instrumentation
 import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
 import android.content.res.Configuration
 import android.content.res.Resources
 import android.graphics.Point
@@ -15,19 +13,15 @@ import android.os.Build
 import android.os.LocaleList
 import android.provider.Settings
 import android.view.Display
-import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityWindowInfo
 import androidx.test.uiautomator.UiDevice
 import java.math.BigDecimal
 import java.time.ZoneId
 import java.util.Locale
 import java.util.TimeZone
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.roundToInt
-import sunshine.app.ui.MainActivity
 import sunshine.harness.device.Device
 import sunshine.harness.run.DeviceSetting
 import sunshine.harness.run.StepFailed
@@ -68,11 +62,14 @@ import sunshine.harness.steps.DisplayDensity
  * `emulator-run.mjs` resets only the window, the density, the font scale, the rotation, dark mode
  * and the location switch before the next scenario.
  */
-class EmuWindow(private val device: EmuDevice) :
-    Device.Window,
+class EmuWindow(
+    /** The app's process as the window's steps read it: in this process, or through the agent (WindowApp). */
+    private val host: WindowApp,
+    private val shell: EmuShell,
+    private val instrumentation: Instrumentation
+) : Device.Window,
     DisplayDensity {
-    private val app: Context get() = device.process.app
-    private val shell: EmuShell get() = device.shell
+    private val app: Context get() = host.context
 
     /** The window's size in dp at the rotation 0, and the display's density, as the scenario began or a step set them. */
     private var widthDp = 0
@@ -151,7 +148,7 @@ class EmuWindow(private val device: EmuDevice) :
         undo("the clock") { if (b.twelveChanged) shell.run("settings", "put", "system", "time_12_24", b.twelve ?: "24") }
         undo("the language") {
             if (b.localeChanged) setSystemLocales(b.locales)
-            if (b.appLocaleChanged) shell.run("cmd", "locale", "set-app-locales", app.packageName, "--locales", "")
+            if (b.appLocaleChanged) shell.run("cmd", "locale", "set-app-locales", host.packageName, "--locales", "")
         }
         undo("the time zone") {
             if (b.zoneChanged) {
@@ -187,7 +184,7 @@ class EmuWindow(private val device: EmuDevice) :
     override fun rotate(landscape: Boolean) {
         rotated = !rotated
         userRotation(if (rotated) 1 else 0, "the rotation to ${if (landscape) "landscape" else "portrait"}")
-        if (!device.process.visible) {
+        if (!host.visible) {
             // The app not in front (not launched, or in the background): the launcher in front
             // keeps the display in portrait, and the platform turns it when the app comes to the
             // front (round 4, group H): checked then.
@@ -222,7 +219,7 @@ class EmuWindow(private val device: EmuDevice) :
         var lost: String? = null
         while (lost == null && System.nanoTime() - until < 0) {
             val held = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) heldRotation() else null
-            val shown = device.main.run { app.resources.configuration.orientation }
+            val shown = host.configurations().app.orientation
             if ((held != null && held != wanted) || shown != orientation || !settingsHold(rotation)) {
                 lost = "the window manager holds `$held`, the settings ${if (settingsHold(rotation)) "hold" else "do not hold"} " +
                     "the rotation $rotation, the app's orientation is ${if (shown == orientation) "kept" else "lost"}"
@@ -283,7 +280,7 @@ class EmuWindow(private val device: EmuDevice) :
             val wasRotated = rotated
             rotated = false
             userRotation(0, "the scenario's end, before the app's")
-            if (wasRotated && device.process.visible) awaitDisplay("the rotation 0 at the scenario's end")
+            if (wasRotated && host.visible) awaitDisplay("the rotation 0 at the scenario's end")
         } catch (e: Throwable) {
             android.util.Log.w(TAG, "the rotation was not set back before the app's end: $e")
         }
@@ -347,7 +344,7 @@ class EmuWindow(private val device: EmuDevice) :
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
                 throw StepFailed("the device's language could not be set to $tag: $way")
             }
-            shell.run("cmd", "locale", "set-app-locales", app.packageName, "--locales", tag)
+            shell.run("cmd", "locale", "set-app-locales", host.packageName, "--locales", tag)
             b.appLocaleChanged = true
         }
         awaitConfiguration("the language $tag") { it.locales[0]?.toLanguageTag() == locale.toLanguageTag() }
@@ -396,12 +393,10 @@ class EmuWindow(private val device: EmuDevice) :
             dragDivider(share)
             return
         }
-        val process = device.process
-        val activity = process.activity ?: throw StepFailed("the app has no activity to show in split screen: launch it first")
-        val task = activity.taskId
+        val task = host.taskId() ?: throw StepFailed("the app has no activity to show in split screen: launch it first")
         // The other app: the system's Settings, in front, then the app again on top of it.
         shell.run("am", "start", "-W", "-a", Settings.ACTION_SETTINGS)
-        process.toForeground()
+        host.toForeground()
         val forms =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 listOf(listOf("splitscreen", "moveToSideStage"), listOf("moveToSideStage"))
@@ -412,7 +407,7 @@ class EmuWindow(private val device: EmuDevice) :
         for (form in forms) {
             val command = (form + listOf("$task", "1")).joinToString(" ")
             val out = shell.run("dumpsys", "activity", "service", "SystemUIService", "WMShell", *form.toTypedArray(), "$task", "1")
-            device.watch("the split screen") {
+            host.watch("the split screen") {
                 val until = System.nanoTime() + SETTLE_MS * 1_000_000
                 while (!inSplit() && System.nanoTime() - until < 0) Thread.sleep(POLL_MS)
             }
@@ -443,14 +438,12 @@ class EmuWindow(private val device: EmuDevice) :
             b.freeform = names.associateWith { Settings.Global.getString(app.contentResolver, it) }
             for (name in names) shell.run("settings", "put", "global", name, "1")
         }
-        val process = device.process
-        val activity = process.activity ?: throw StepFailed("the app has no activity to show in a free window: launch it first")
-        val task = activity.taskId
+        val task = host.taskId() ?: throw StepFailed("the app has no activity to show in a free window: launch it first")
         // The app's own activity as the manifest names it (in the self-test the runner makes it a stub), with the
         // launcher's intent and single top: the platform moves the app's task into the free window and keeps its
         // activity; another intent made a new activity on top of the old one, which the platform stopped later
         // (round 6: its `onStop` after the scenario's end).
-        val component = "${app.packageName}/${MainActivity::class.java.name}"
+        val component = "${host.packageName}/$MAIN_ACTIVITY"
         val started = shell.run(
             "am",
             "start",
@@ -473,7 +466,7 @@ class EmuWindow(private val device: EmuDevice) :
         awaitConfiguration("the free window of $widthPt × $heightPt pt", soft = true) {
             abs(it.screenWidthDp - widthPt) <= 1 && abs(it.screenHeightDp - heightPt) <= 1
         }
-        val c = device.main.run { process.activity?.resources?.configuration }
+        val c = host.configurations().activity
         if (c == null || abs(c.screenWidthDp - widthPt) > 1 || abs(c.screenHeightDp - heightPt) > 1) {
             throw StepFailed(
                 "the platform did not give the app a free window of $widthPt × $heightPt pt: its window is " +
@@ -483,9 +476,6 @@ class EmuWindow(private val device: EmuDevice) :
             )
         }
     }
-
-    /** The device this part belongs to. */
-    val owner: EmuDevice get() = device
 
     // --- helpers ---------------------------------------------------------------------------------
 
@@ -574,7 +564,7 @@ class EmuWindow(private val device: EmuDevice) :
         val h = ceil(heightDp * dpi / BASE_DPI).toInt()
         val (ew, eh) = if (rotated) h to w else w to h
         var last = display()
-        device.watch(what) {
+        host.watch(what) {
             val until = System.nanoTime() + SETTLE_MS * 1_000_000
             while (System.nanoTime() - until < 0) {
                 last = display()
@@ -598,21 +588,17 @@ class EmuWindow(private val device: EmuDevice) :
      */
     private fun awaitConfiguration(what: String, soft: Boolean = false, holds: (Configuration) -> Boolean) {
         var ok = false
-        device.watch(what) {
+        host.watch(what) {
             val until = System.nanoTime() + SETTLE_MS * 1_000_000
             while (System.nanoTime() - until < 0) {
-                ok = device.main.run {
-                    val process = device.process
-                    val activity = process.activity
-                    holds(app.resources.configuration) && (activity == null || !process.visible || holds(activity.resources.configuration))
-                }
+                ok = host.configurations().let { c -> holds(c.app) && (c.activity == null || !host.visible || holds(c.activity)) }
                 if (ok) break
                 Thread.sleep(POLL_MS)
             }
-            device.main.drain()
+            host.drain()
         }
         if (!ok && !soft) {
-            val c = device.main.run { (device.process.activity?.resources ?: app.resources).configuration }
+            val c = host.configurations().let { it.activity ?: it.app }
             throw StepFailed("the platform did not take $what within ${SETTLE_MS / 1000} s of real time: the app's configuration is $c")
         }
     }
@@ -621,13 +607,13 @@ class EmuWindow(private val device: EmuDevice) :
         before?.scalesChanged = true
         val value = if (on) "0" else "1"
         for (name in ANIMATION_SCALES) shell.run("settings", "put", "global", name, value)
-        device.watch("the animation scales") {
+        host.watch("the animation scales") {
             while (ANIMATION_SCALES.any { Settings.Global.getFloat(app.contentResolver, it, 1f) != value.toFloat() }) Thread.sleep(POLL_MS)
         }
     }
 
     private fun screenReader(on: Boolean) {
-        val automation = device.instrumentation.uiAutomation
+        val automation = instrumentation.uiAutomation
         val info = automation.serviceInfo ?: throw StepFailed("the instrumentation's accessibility connection gives no service info")
         info.flags =
             if (on) {
@@ -637,20 +623,22 @@ class EmuWindow(private val device: EmuDevice) :
             }
         automation.serviceInfo = info
         before?.reader = on
-        val manager = app.getSystemService(AccessibilityManager::class.java)
         var reported = false
-        device.watch("the screen reader") {
+        var state = false to false
+        host.watch("the screen reader") {
             val until = System.nanoTime() + SETTLE_MS * 1_000_000
             while (System.nanoTime() - until < 0) {
-                reported = manager.isEnabled && manager.isTouchExplorationEnabled
+                state = host.screenReader()
+                reported = state.first && state.second
                 if (reported == on) break
                 Thread.sleep(POLL_MS)
             }
         }
         if (reported != on) {
+            state = host.screenReader()
             throw StepFailed(
                 "the platform did not switch the screen reader ${if (on) "on" else "off"}: the accessibility manager reports " +
-                    "enabled=${manager.isEnabled}, touch exploration=${manager.isTouchExplorationEnabled}"
+                    "enabled=${state.first}, touch exploration=${state.second}"
             )
         }
     }
@@ -659,14 +647,14 @@ class EmuWindow(private val device: EmuDevice) :
         before?.twelveChanged = true
         val value = if (on) "12" else "24"
         shell.run("settings", "put", "system", "time_12_24", value)
-        device.watch("the clock's setting") {
+        host.watch("the clock's setting") {
             while (Settings.System.getString(app.contentResolver, Settings.System.TIME_12_24) != value) Thread.sleep(POLL_MS)
         }
     }
 
     /** The platform's locale list, as the system's settings set it (hidden `LocalePicker.updateLocales`, with the shell's permission). */
     private fun setSystemLocales(locales: LocaleList) {
-        val automation = device.instrumentation.uiAutomation
+        val automation = instrumentation.uiAutomation
         automation.adoptShellPermissionIdentity(Manifest.permission.CHANGE_CONFIGURATION)
         try {
             val picker = Class.forName("com.android.internal.app.LocalePicker")
@@ -682,16 +670,9 @@ class EmuWindow(private val device: EmuDevice) :
     private fun setZone(id: String) {
         val current = shell.run("getprop", "persist.sys.timezone").out.trim()
         if (current == id) return
-        val heard = CountDownLatch(1)
-        val receiver =
-            object : BroadcastReceiver() {
-                override fun onReceive(context: Context, intent: Intent) {
-                    if (intent.getStringExtra(EXTRA_TIME_ZONE) == id) heard.countDown()
-                }
-            }
-        app.registerReceiver(receiver, IntentFilter(Intent.ACTION_TIMEZONE_CHANGED), Context.RECEIVER_NOT_EXPORTED)
+        val heard = host.hearZone(id)
         try {
-            val automation = device.instrumentation.uiAutomation
+            val automation = instrumentation.uiAutomation
             val direct =
                 try {
                     automation.adoptShellPermissionIdentity(Manifest.permission.SET_TIME_ZONE)
@@ -710,14 +691,11 @@ class EmuWindow(private val device: EmuDevice) :
                     )
                 }
             }
-            if (!heard.await(SETTLE_MS, TimeUnit.MILLISECONDS)) {
+            if (!heard.await(SETTLE_MS)) {
                 throw StepFailed("the platform did not broadcast the time zone $id to the app within ${SETTLE_MS / 1000} s of real time")
             }
-            // The app's receivers, registered before this one, have had theirs; the main thread runs what they posted.
-            device.main.run { Unit }
-            device.main.drain()
         } finally {
-            app.unregisterReceiver(receiver)
+            heard.close()
         }
     }
 
@@ -727,11 +705,10 @@ class EmuWindow(private val device: EmuDevice) :
      * of its own (round 7: the shell entered split screen 1.3 s after the command, with the app's
      * task in the side stage at the bottom, and no divider window was listed).
      */
-    private fun inSplit(): Boolean = dividerWindow() != null ||
-        device.main.run { device.process.activity?.isInMultiWindowMode == true }
+    private fun inSplit(): Boolean = dividerWindow() != null || host.inMultiWindow()
 
     private fun dividerWindow(): AccessibilityWindowInfo? =
-        device.instrumentation.uiAutomation.windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_SPLIT_SCREEN_DIVIDER }
+        instrumentation.uiAutomation.windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_SPLIT_SCREEN_DIVIDER }
 
     /** Drags the split screen's divider so that the app (at the bottom or the right) has about [share] of the screen. */
     private fun dragDivider(share: Double) {
@@ -744,12 +721,12 @@ class EmuWindow(private val device: EmuDevice) :
                 val bounds = android.graphics.Rect().also { divider.getBoundsInScreen(it) }
                 bounds.centerX() to bounds.centerY()
             } ?: run {
-                val app = device.main.run { device.process.activity?.windowManager?.currentWindowMetrics?.bounds }
+                val app = host.windowBounds()
                     ?: throw StepFailed("the split screen shows no divider to drag, and the app has no window to find it by")
                 val half = ceil(DIVIDER_HALF_DP * dpi / BASE_DPI).toInt()
                 if (landscape) (app.left - half) to app.centerY() else app.centerX() to (app.top - half)
             }
-        val ui = UiDevice.getInstance(device.instrumentation)
+        val ui = UiDevice.getInstance(instrumentation)
         if (landscape) {
             val x = (sw * (1 - share)).roundToInt()
             ui.drag(cx, cy, x, cy, DRAG_STEPS)
@@ -759,10 +736,10 @@ class EmuWindow(private val device: EmuDevice) :
         }
         awaitConfiguration("the split screen's divider", soft = true) { true }
         Thread.sleep(SNAP_MS)
-        device.main.drain()
+        host.drain()
         // The platform snaps the divider to its own targets (the size that it gives the app): the
         // app's part of the screen is about the share, else the drag missed.
-        val window = device.main.run { device.process.activity?.windowManager?.currentWindowMetrics?.bounds }
+        val window = host.windowBounds()
             ?: throw StepFailed("the app has no window in split screen after the divider's drag")
         val part = if (landscape) window.width().toDouble() / sw else window.height().toDouble() / sh
         if (abs(part - share) > SPLIT_SLACK) {
@@ -818,7 +795,9 @@ class EmuWindow(private val device: EmuDevice) :
 
         /** How far the app's part of the screen in split screen may lie from the share (the divider's width, the snap). */
         private const val SPLIT_SLACK = 0.12
-        private const val EXTRA_TIME_ZONE = "time-zone"
+
+        /** The app's activity as its manifest names it (in the self-test the runner makes it a stub). */
+        private const val MAIN_ACTIVITY = "sunshine.app.ui.MainActivity"
 
         /** `WindowConfiguration.WINDOWING_MODE_FREEFORM`. */
         private const val WINDOWING_MODE_FREEFORM = 5

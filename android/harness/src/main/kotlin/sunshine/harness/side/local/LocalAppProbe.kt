@@ -2,7 +2,10 @@ package sunshine.harness.side.local
 
 import android.app.Activity
 import android.app.Application
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
@@ -11,8 +14,11 @@ import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityManager
+import androidx.lifecycle.Lifecycle
 import java.lang.ref.WeakReference
 import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import sunshine.app.AppGraph
 import sunshine.app.platform.Cancellable
 import sunshine.app.state.Page
@@ -24,6 +30,7 @@ import sunshine.harness.device.Device
 import sunshine.harness.run.StepFailed
 import sunshine.harness.side.ActivityState
 import sunshine.harness.side.AppProbe
+import sunshine.harness.side.WindowState
 import sunshine.harness.ui.Fonts
 import sunshine.harness.ui.Timing
 import sunshine.harness.world.Horizons
@@ -166,6 +173,49 @@ class LocalAppProbe(private val device: LocalDevice, private val platform: () ->
         }
     }
 
+    override fun windowState(): WindowState = device.main.run {
+        val a = device.process.activity
+        WindowState(
+            app = Configuration(app.resources.configuration),
+            activity = a?.resources?.configuration?.let { Configuration(it) },
+            visible = a != null && a.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED),
+            taskId = a?.taskId,
+            multiWindow = a?.isInMultiWindowMode == true,
+            bounds = if (a != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) a.windowManager.currentWindowMetrics.bounds else null
+        )
+    }
+
+    override fun drainMain() {
+        device.main.run { Unit }
+        device.main.drain()
+    }
+
+    /** The receiver of [listenZone] and the latch that it counts down. */
+    private var zone: Pair<BroadcastReceiver, CountDownLatch>? = null
+
+    override fun listenZone(id: String?) {
+        zone?.let { app.unregisterReceiver(it.first) }
+        zone = null
+        if (id == null) return
+        val heard = CountDownLatch(1)
+        val receiver =
+            object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    if (intent.getStringExtra(EXTRA_TIME_ZONE) == id) heard.countDown()
+                }
+            }
+        app.registerReceiver(receiver, IntentFilter(Intent.ACTION_TIMEZONE_CHANGED), Context.RECEIVER_NOT_EXPORTED)
+        zone = receiver to heard
+    }
+
+    override fun zoneHeard(ms: Long): Boolean {
+        val heard = zone?.second ?: return false
+        if (!heard.await(ms, TimeUnit.MILLISECONDS)) return false
+        // The app's receivers, registered before this one, have had theirs; the main thread runs what they posted.
+        drainMain()
+        return true
+    }
+
     internal abstract class Callbacks : Application.ActivityLifecycleCallbacks {
         override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
 
@@ -180,5 +230,9 @@ class LocalAppProbe(private val device: LocalDevice, private val platform: () ->
         override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
 
         override fun onActivityDestroyed(activity: Activity) {}
+    }
+
+    private companion object {
+        const val EXTRA_TIME_ZONE = "time-zone"
     }
 }
