@@ -89,6 +89,7 @@ class DriverDevice : Device {
         // enabled would let this setup's broadcasts start the app; `pm clear` keeps their state.
         store.resetComponents().takeIf { it.isNotEmpty() }?.let { Log.i(TAG, "components set back to the manifest's state: $it") }
         airplaneMode()
+        process.awake()
         window.start()
         zoneBefore = TimeZone.getDefault()
         TimeZone.setDefault(TimeZone.getTimeZone(world.clock.deviceZone))
@@ -679,6 +680,19 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
     }
 
     @Volatile private var frontAtScreenOff = false
+
+    /** STEPS.md 4.1 at a scenario's start: the screen on and no lock screen, whatever the last scenario left. */
+    fun awake() {
+        frontAtScreenOff = false
+        if (!awake(device.shell.run("dumpsys", "power").out)) {
+            device.pressKey(KeyEvent.KEYCODE_WAKEUP)
+            awaitPower(awake = true)
+        }
+        device.shell.run("wm", "dismiss-keyguard")
+    }
+
+    private fun awake(power: String): Boolean =
+        power.lineSequence().any { it.trim() == "mWakefulness=Awake" }
 
     /** Waits until the platform's power state is awake or asleep (`dumpsys power`'s wakefulness), at most [MOVE_MS]. */
     private fun awaitPower(awake: Boolean) {
