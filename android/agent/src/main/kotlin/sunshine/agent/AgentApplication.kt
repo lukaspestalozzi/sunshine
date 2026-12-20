@@ -81,22 +81,19 @@ class AgentApplication : HarnessApplication() {
             is StartState.Answer.Run -> {
                 start = answer.start
                 lateinit var seam: AgentSeam
-                var connectivity: SimulatedConnectivity? = null
                 val device =
                     AgentDevice(this, { tasks ->
                         SimulatedConnectivity(tasks).also { network ->
                             network.set(start.online, start.metered)
-                            connectivity = network
-                            // The driver's radio sets it while the app runs (R8); the scheduler's network constraint follows it.
-                            seam.network = { online, metered ->
-                                network.set(online, metered)
-                                jobs?.sync()
-                            }
+                            // The driver's radio sets it while the app runs (R8); the driver starts and stops the app's work by it (L6).
+                            seam.network = { online, metered -> network.set(online, metered) }
                         }
                     }) { seam }
-                val scheduler = AgentJobs(device.main, this, { connectivity }) { seam.storageLow() }
+                val scheduler = AgentJobs(device.main, this) { owed, running -> seam.work(owed, running) }
                 jobs = scheduler
                 side = LocalAppSide(device, TestClock, compose = null, views = true)
+                // The real WorkManager on the platform's job scheduler, which the driver drives (L6).
+                side.realWork = true
                 val world = answer.world
                 // The hook's reports go one way, in order, and idle waits for them in the driver (R3.4).
                 seam = AgentSeam(Rpc.over(world), { method, args -> Rpc.oneway(world, method, args) }) { block -> device.main.run(block) }

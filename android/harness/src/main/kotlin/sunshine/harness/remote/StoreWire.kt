@@ -1,6 +1,8 @@
 package sunshine.harness.remote
 
+import android.content.ComponentName
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Parcel
 import org.json.JSONObject
@@ -28,6 +30,15 @@ object StoreMethods {
     /** Ends the process `:store` once the answer is sent. */
     const val EXIT = "store.exit"
 
+    /**
+     * Sets every component of the app back to the state its manifest declares (stage 4, L6): the
+     * state a fresh install has. `pm clear` keeps the enabled state that the app set at run time,
+     * so WorkManager's `RescheduleReceiver`, which it enables while work is owed, would let a
+     * broadcast of a later scenario's setup (the time zone's) start the app. Answers [CHANGED].
+     */
+    const val RESET_COMPONENTS = "store.resetComponents"
+    const val CHANGED = "changed"
+
     /** The only package that may use the store: the driver. */
     const val DRIVER = "sunshine.driver"
 
@@ -45,9 +56,29 @@ object StoreMethods {
                 Bundle()
             }
 
+            RESET_COMPONENTS -> Bundle().apply { putStringArrayList(CHANGED, resetComponents(context)) }
+
             else -> throw IllegalArgumentException("the store has no method $method")
         }
     }
+}
+
+/** [StoreMethods.RESET_COMPONENTS]: the app's own components, each back to its manifest's state; answers those it changed. */
+private fun resetComponents(context: Context): ArrayList<String> {
+    val pm = context.packageManager
+    val flags =
+        PackageManager.GET_ACTIVITIES or PackageManager.GET_RECEIVERS or PackageManager.GET_SERVICES or
+            PackageManager.GET_PROVIDERS or PackageManager.MATCH_DISABLED_COMPONENTS
+    val info = pm.getPackageInfo(context.packageName, flags)
+    val names = listOfNotNull(info.activities, info.receivers, info.services, info.providers).flatMap { all -> all.map { it.name } }
+    val changed = ArrayList<String>()
+    for (name in names) {
+        val component = ComponentName(context.packageName, name)
+        if (pm.getComponentEnabledSetting(component) == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT) continue
+        pm.setComponentEnabledSetting(component, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, PackageManager.DONT_KILL_APP)
+        changed.add(name)
+    }
+    return changed
 }
 
 /**

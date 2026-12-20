@@ -37,6 +37,17 @@ class DriverStore(private val context: Context) : Rpc.Endpoint {
         return binder
     }
 
+    /**
+     * Before a scenario's setup (stage 4, L6): every component of the app back to its manifest's
+     * state, as after a fresh install ([StoreMethods.RESET_COMPONENTS]); then `:store` ends.
+     * Answers the components it changed.
+     */
+    fun resetComponents(): List<String> {
+        val changed = call(StoreMethods.RESET_COMPONENTS, Bundle()).getStringArrayList(StoreMethods.CHANGED)!!
+        end()
+        return changed
+    }
+
     /** Ends the process `:store` if it runs, and waits until it has ended. */
     fun end() {
         val binder = store ?: return

@@ -37,6 +37,13 @@ class World(
     /** What the app reported through its test hook (4.6). */
     val hook = HarnessHook(this)
 
+    /**
+     * The self-test's stub's state (its elements and watches) as its last process left it, which
+     * belongs to the self-test and outlives the app's process (`StubWorld.keep`, change
+     * emulator-driver D9); null before the stub kept any.
+     */
+    @Volatile var stubKept: String? = null
+
     /** The device's network as the servers see it (steps 5 to 7); the platform's view is the device's `Radio`. */
     @Volatile var network: Network = Network.ONLINE
 

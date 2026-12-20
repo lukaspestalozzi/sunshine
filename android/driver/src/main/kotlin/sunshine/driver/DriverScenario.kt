@@ -76,6 +76,7 @@ class DriverScenario {
                     served.permissionsAsked = device.location.asks::asked
                     served.opened = device.opened::opened
                     served.arrived = device.process::arrive
+                    served.work = device.jobs::reported
                     server = served
                     world = Rpc.Server(served)
                 },

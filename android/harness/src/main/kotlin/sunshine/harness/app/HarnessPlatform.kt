@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import androidx.work.Configuration
+import androidx.work.WorkManager
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
 import sunshine.app.platform.Ambient
@@ -46,15 +47,22 @@ class HarnessPlatform(
     override val storage: Storage = AndroidStorage(context.applicationContext),
     override val location: LocationSource = AndroidLocation(context.applicationContext, tasks),
     workConfiguration: Configuration = synchronousWork(),
+    /** The real WorkManager on the platform's job scheduler, not its test mode (the agent's, change emulator-driver L6). */
+    realWork: Boolean = false,
     override val device: DeviceState = AndroidDeviceState(context.applicationContext),
     override val decoder: TileDecoder = PlatformDecoder(),
     override val hook: TestHook = object : TestHook {}
 ) : Platform {
-    /** The real `WorkManagerWork`, over WorkManager in its test mode, started first (design D5.2). */
+    /** The real `WorkManagerWork`, over WorkManager in its test mode (or the real one), started first (design D5.2). */
     override val work: BackgroundWork
 
     init {
-        WorkManagerTestInitHelper.initializeTestWorkManager(context.applicationContext, workConfiguration)
+        if (realWork) {
+            // Once per process: the platform's job service may have started WorkManager already.
+            if (!WorkManager.isInitialized()) WorkManager.initialize(context.applicationContext, workConfiguration)
+        } else {
+            WorkManagerTestInitHelper.initializeTestWorkManager(context.applicationContext, workConfiguration)
+        }
         work = WorkManagerWork(context.applicationContext)
     }
 

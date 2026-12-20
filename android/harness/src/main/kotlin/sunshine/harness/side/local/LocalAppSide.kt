@@ -61,6 +61,12 @@ class LocalAppSide(
      */
     var seam: AgentSeam? = null
 
+    /**
+     * The real WorkManager on the platform's job scheduler instead of its test mode (stage 4, L6):
+     * the agent's, whose work the driver starts and stops through the platform's scheduler.
+     */
+    var realWork = false
+
     /** The generations of the nodes that [ui] reads (S2-D2). */
     private val generations = Generations()
 
@@ -120,6 +126,7 @@ class LocalAppSide(
                 connectivity = device.connectivity(app, tasks),
                 storage = FaultyStorage(app, reach.storage),
                 workConfiguration = configuration,
+                realWork = realWork,
                 hook = reach.hook
             )
         platform = built

@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
 import android.util.DisplayMetrics
+import android.util.Log
 import android.view.Display
 import android.view.KeyEvent
 import androidx.test.platform.app.InstrumentationRegistry
@@ -84,6 +85,10 @@ class DriverDevice : Device {
 
     override fun start(world: World) {
         this.world = world
+        // A fresh install's components (L6): WorkManager's receivers that an earlier scenario's work
+        // enabled would let this setup's broadcasts start the app; `pm clear` keeps their state.
+        store.resetComponents().takeIf { it.isNotEmpty() }?.let { Log.i(TAG, "components set back to the manifest's state: $it") }
+        airplaneMode()
         window.start()
         zoneBefore = TimeZone.getDefault()
         TimeZone.setDefault(TimeZone.getTimeZone(world.clock.deviceZone))
@@ -97,6 +102,23 @@ class DriverDevice : Device {
         positions.start()
         opened.start()
         compass.start()
+    }
+
+    /**
+     * The device has no network for the whole run (L6, QA-6): the platform never starts the app's
+     * work by itself, at an instant that S does not know, and no live path is open. The app's
+     * network is the world's (`SimulatedConnectivity`). API 29 has no `cmd connectivity
+     * airplane-mode`: its radios are switched off one by one.
+     */
+    private fun airplaneMode() {
+        if (shell.run("settings", "get", "global", "airplane_mode_on").out.trim() == "1") return
+        shell.run("settings", "put", "global", "airplane_mode_on", "1")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            shell.run("cmd", "connectivity", "airplane-mode", "enable")
+        } else {
+            shell.run("svc", "wifi", "disable")
+            shell.run("svc", "data", "disable")
+        }
     }
 
     /**
@@ -154,6 +176,7 @@ class DriverDevice : Device {
     }
 
     companion object {
+        private const val TAG = "DriverDevice"
         private const val POLL_MS = 20L
 
         /** How long a touch waits for the app's window to be in touch mode, as in the in-process run. */
@@ -338,6 +361,13 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
 
     override fun takeArrivals(): Boolean = takeArrivals(0)
 
+    override fun scheduleRound(): String? = device.jobs.round()
+
+    /** A start of the app's process for [type] (`am_proc_start`'s hosting type) that the platform will make for a step or the scheduler (L2). */
+    fun expectStart(type: String) {
+        expects.add(type)
+    }
+
     private fun takeArrivals(waitMs: Long): Boolean {
         val arrival = (if (waitMs > 0) arrivals.poll(waitMs, TimeUnit.MILLISECONDS) else arrivals.poll()) ?: return false
         if (!arrival.agent.isBinderAlive) {
@@ -367,6 +397,7 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
     private fun died(agent: IBinder) {
         if (this.agent !== agent) return
         endedPid = pid
+        device.jobs.processEnded()
         ended?.invoke()
         if (!endExpected) unexpectedEnd?.invoke("its process ended without an exception of its code")
         endSeen.countDown()

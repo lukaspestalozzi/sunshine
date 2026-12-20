@@ -64,7 +64,10 @@ object SeamMethods {
     const val OPENED = "world.opened"
     const val STUB_PLAN = "world.stubPlan"
     const val STUB_RELEASE = "world.stubRelease"
+    const val STUB_KEEP = "world.stubKeep"
+    const val STUB_KEPT = "world.stubKept"
     const val ARRIVED = "world.arrived"
+    const val WORK = "world.work"
 
     const val FIRE = "seam.fire"
     const val DIE = "seam.die"
@@ -143,6 +146,13 @@ class WorldServer(
      * in the loopback, where the harness's own process keeps them.
      */
     @Volatile var permissionsAsked: ((List<String>) -> Unit)? = null
+
+    /**
+     * Where the app's background work goes (stage 4, L6): the agent reports each change of the
+     * real WorkManager's work, whether work is owed and which runs, and the driver, the platform
+     * scheduler's clock, keeps it across the app's processes. Null in the loopback.
+     */
+    @Volatile var work: ((owed: Boolean, running: List<String>) -> Unit)? = null
 
     /**
      * Where the app's starts of activities outside it go, where the driver keeps them
@@ -224,6 +234,11 @@ class WorldServer(
                 inject(checkNotNull(args.getParcelable<KeyEvent>(SeamMethods.VALUE)) { "a key without its event" })
             }
 
+            SeamMethods.WORK -> {
+                val keep = work ?: throw IllegalStateException("this world keeps no background work of the app")
+                keep(args.getBoolean(SeamMethods.VALUE), checkNotNull(args.getStringArrayList(SeamMethods.ID)) { "work without what runs" })
+            }
+
             SeamMethods.PERMISSIONS_ASKED -> {
                 val keep = permissionsAsked ?: throw IllegalStateException("this world keeps no requests of permissions")
                 keep(checkNotNull(args.getStringArrayList(SeamMethods.VALUE)) { "a request without its permissions" })
@@ -243,6 +258,10 @@ class WorldServer(
             )
 
             SeamMethods.STUB_RELEASE -> StubWorld.Local(world).release(args.getString(SeamMethods.ID)!!)
+
+            SeamMethods.STUB_KEEP -> StubWorld.Local(world).keep(args.getString(SeamMethods.VALUE)!!)
+
+            SeamMethods.STUB_KEPT -> out.putString(SeamMethods.VALUE, StubWorld.Local(world).kept())
 
             SeamMethods.ZONE -> out.putString(SeamMethods.VALUE, s.zone().id)
 
@@ -405,6 +424,12 @@ class AgentSeam(
             override fun release(id: String) {
                 world.call(SeamMethods.STUB_RELEASE, Bundle().apply { putString(SeamMethods.ID, id) })
             }
+
+            override fun keep(state: String) {
+                world.call(SeamMethods.STUB_KEEP, Bundle().apply { putString(SeamMethods.VALUE, state) })
+            }
+
+            override fun kept(): String? = world.call(SeamMethods.STUB_KEPT, Bundle()).getString(SeamMethods.VALUE)
         }
 
     /** What the world states about horizons and the sun now (R8). */
@@ -434,6 +459,17 @@ class AgentSeam(
     /** The app asks the platform for [permissions], before the platform sees the request (`LocationApp.Asks`). */
     fun permissionsAsked(permissions: List<String>) {
         world.call(SeamMethods.PERMISSIONS_ASKED, Bundle().apply { putStringArrayList(SeamMethods.VALUE, ArrayList(permissions)) })
+    }
+
+    /** The real WorkManager's work changed: whether work is [owed] (enqueued) and the tags of what [running] runs (L6). */
+    fun work(owed: Boolean, running: List<String>) {
+        world.call(
+            SeamMethods.WORK,
+            Bundle().apply {
+                putBoolean(SeamMethods.VALUE, owed)
+                putStringArrayList(SeamMethods.ID, ArrayList(running))
+            }
+        )
     }
 
     /** The app starts an activity outside it ([intent]); the agent blocks the start (`Device.Opened`). */

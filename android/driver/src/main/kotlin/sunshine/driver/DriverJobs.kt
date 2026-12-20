@@ -1,22 +1,58 @@
 package sunshine.driver
 
+import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
+import android.util.Log
 import sunshine.emulator.OnDevice
 import sunshine.harness.device.Device
+import sunshine.harness.device.JobDump
 import sunshine.harness.remote.Rpc
 import sunshine.harness.remote.SideMethods
 import sunshine.harness.run.StepFailed
+import sunshine.harness.world.StorageCondition
 
 /**
- * The job scheduler from the driver (`Device.Jobs`): the app's WorkManager runs in its test mode in
- * the app's process, where the agent's `AgentJobs` drives it as the in-process run's `EmuJobs`
- * does; the driver asks the agent. Step 213 has the in-process run's two ways: the injected refusal
- * (the default) in the agent, or `appops set com.sunshine.app START_FOREGROUND ignore` in the
- * driver's shell (`sunshine.foregroundRefusal=appops`), restored at the scenario's end.
+ * The platform's job scheduler from the driver (`Device.Jobs`; change emulator-driver, stage 4, L6).
+ * The app's real WorkManager schedules its work as a job of the platform. The device is in airplane
+ * mode, so the platform never starts that job by itself (it needs a network): the driver is the
+ * scheduler's clock. The agent reports each change of the app's work over the seam ([reported]):
+ * whether work is owed and what runs; the record outlives the app's process, as the platform's job
+ * does. At each round of idle ([round]):
+ *
+ * - work is owed, none runs and the world's conditions hold (the radio online, storage not low):
+ *   `cmd jobscheduler run -f` on the app's job, whose id is read from `dumpsys jobscheduler` each
+ *   time (the platform gives the job a new id after a process end or a stop). The platform starts a
+ *   process for it if none runs, which the process expects. Until the work runs (at most
+ *   [FORCED_MS]), idle counts it as work in progress.
+ * - work runs and a condition stopped holding: `cmd jobscheduler timeout`, as the platform stops a
+ *   job whose constraints end; WorkManager owes it again.
+ * - no job of the app is registered (after a force stop, step 254): nothing; WorkManager schedules
+ *   it again at the app's next start.
+ *
+ * On API 34 and later WorkManager's jobs are in the namespace [NAMESPACE]. Step 213 has the
+ * in-process run's two ways: the injected refusal (the default) in the agent, or `appops set
+ * com.sunshine.app START_FOREGROUND ignore` in the driver's shell (`sunshine.foregroundRefusal=appops`),
+ * restored at the scenario's end.
  */
 class DriverJobs(private val device: DriverDevice) : Device.Jobs {
     /** The app op was changed by step 213 and is restored at the scenario's end. */
     private var appOpChanged = false
+
+    /** Whether the app's WorkManager owes work, as the agent last reported it. */
+    @Volatile private var owed = false
+
+    /** The tags of the work that runs, as the agent last reported it; none without a process. */
+    @Volatile private var running: List<String> = emptyList()
+
+    /** When the driver last started the app's job (`SystemClock.elapsedRealtime`) and the work has not yet run; null otherwise. */
+    @Volatile private var forcedAt: Long? = null
+
+    /** When the driver last stopped the app's job and the work still runs; null otherwise. */
+    @Volatile private var stoppedAt: Long? = null
+
+    /** A start that did not lead to the work running: not tried again until the agent reports a change. */
+    @Volatile private var gaveUp = false
 
     private fun call(method: String, args: Bundle = Bundle()): Bundle {
         val agent = device.process.agent?.takeIf { device.process.running }
@@ -24,9 +60,73 @@ class DriverJobs(private val device: DriverDevice) : Device.Jobs {
         return Rpc.call(agent, method, args)
     }
 
-    override fun constraints(network: Boolean, storageNotLow: Boolean) {
-        call(SideMethods.JOBS_CONSTRAINTS, Bundle().apply { putBooleanArray(SideMethods.VALUE, booleanArrayOf(network, storageNotLow)) })
+    /** The agent's report (`world.work`): the app's work changed. */
+    fun reported(owed: Boolean, running: List<String>) {
+        this.owed = owed
+        this.running = running
+        gaveUp = false
+        if (running.isNotEmpty()) forcedAt = null else stoppedAt = null
     }
+
+    /** The app's process ended: nothing of it runs; the platform keeps the job, so the work stays owed. */
+    fun processEnded() {
+        running = emptyList()
+        stoppedAt = null
+    }
+
+    /** The world's conditions of the app's work: a network, storage not low. */
+    private fun conditionsHold(): Boolean {
+        val world = device.world ?: return false
+        return device.radio.online && world.storage.condition != StorageCondition.LOW
+    }
+
+    /** One round of idle (`Device.AppProcess.scheduleRound`): what the platform still has to do, or null. */
+    fun round(): String? {
+        val now = SystemClock.elapsedRealtime()
+        forcedAt?.let { at ->
+            if (now - at < FORCED_MS) return "the platform's job of the app's background work was started and does not run yet"
+            Log.w(TAG, "the app's job did not run within $FORCED_MS ms of its start; not started again until the app's work changes")
+            forcedAt = null
+            gaveUp = true
+        }
+        stoppedAt?.let { at ->
+            if (now - at < FORCED_MS) return "the platform's job of the app's background work was stopped and still runs"
+            Log.w(TAG, "the app's work still runs $FORCED_MS ms after its job was stopped")
+            stoppedAt = null
+        }
+        val holds = conditionsHold()
+        if (running.isNotEmpty() && !holds) {
+            val id = jobId() ?: return null
+            jobscheduler("timeout", id)
+            stoppedAt = now
+            return "the platform's job of the app's background work was stopped and still runs"
+        }
+        if (owed && running.isEmpty() && holds && !gaveUp) {
+            val id = jobId() ?: return null
+            if (!device.process.running) device.process.expectStart(SERVICE_START)
+            jobscheduler("run", "-f", id)
+            forcedAt = now
+            return "the platform's job of the app's background work was started and does not run yet"
+        }
+        return null
+    }
+
+    private fun jobscheduler(vararg args: String) {
+        val namespace = if (Build.VERSION.SDK_INT >= 34) listOf("-n", NAMESPACE) else emptyList()
+        val command = listOf("cmd", "jobscheduler", args[0]) + args.drop(1).dropLast(1) + namespace + listOf(WorldProvider.APP, args.last())
+        val out = device.shell.run(*command.toTypedArray())
+        Log.i(TAG, "${command.joinToString(" ")}: ${out.toString().trim()}")
+    }
+
+    /** The id of the app's job that WorkManager registered, from `dumpsys jobscheduler`; null when none is. */
+    private fun jobId(): String? = JobDump.jobId(device.shell.run("dumpsys", "jobscheduler", WorldProvider.APP).out, uid())
+
+    private var uidCache: Int? = null
+
+    private fun uid(): Int = uidCache ?: OnDevice.appContext.packageManager.getPackageUid(WorldProvider.APP, 0).also { uidCache = it }
+
+    override fun constraints(network: Boolean, storageNotLow: Boolean): Unit =
+        throw StepFailed("the driver's scheduler follows the world's network and storage; no step states the constraints")
 
     override fun refuseForeground() {
         when (val way = OnDevice.arg("foregroundRefusal") ?: INJECTED) {
@@ -48,26 +148,42 @@ class DriverJobs(private val device: DriverDevice) : Device.Jobs {
         }
     }
 
-    override fun running(): List<String> = call(SideMethods.JOBS_RUNNING).getStringArrayList(SideMethods.VALUE)!!
+    override fun running(): List<String> =
+        if (device.process.running) call(SideMethods.JOBS_RUNNING).getStringArrayList(SideMethods.VALUE)!! else emptyList()
 
     /** Step 38 (`DriverFiles.low`): the app's process listens for the storage monitor's broadcast [action]. */
     fun listenStorage(action: String) {
         call(SideMethods.JOBS_STORAGE_LISTEN, Bundle().apply { putString(SideMethods.ACTION, action) })
     }
 
-    /** Waits up to [ms] real ms until the app's process has heard it; then its scheduler has synced. Whether it came. */
+    /** Waits up to [ms] real ms until the app's process has heard it. Whether it came. */
     fun storageHeard(ms: Long): Boolean =
         call(SideMethods.JOBS_STORAGE_HEARD, Bundle().apply { putLong(SideMethods.VALUE, ms) }).getBoolean(SideMethods.VALUE)
 
-    /** The scenario has ended: the app op is restored. */
+    /** The scenario has ended: the app op is restored, and the record of the app's work goes. */
     fun finish() {
+        owed = false
+        running = emptyList()
+        forcedAt = null
+        stoppedAt = null
+        gaveUp = false
         if (!appOpChanged) return
         appOpChanged = false
         device.shell.run("appops", "set", WorldProvider.APP, "START_FOREGROUND", "default")
     }
 
-    private companion object {
-        const val APPOPS = "appops"
-        const val INJECTED = "injected"
+    companion object {
+        private const val TAG = "DriverJobs"
+        private const val APPOPS = "appops"
+        private const val INJECTED = "injected"
+
+        /** The hosting type of a process that the platform starts for a job (`am_proc_start`: `service`, `bound-service`). */
+        const val SERVICE_START = "service"
+
+        /** WorkManager's namespace of its jobs on API 34 and later. */
+        const val NAMESPACE = "androidx.work.systemjobscheduler"
+
+        /** How long a started job may take to run its work, or a stopped one to stop it, in real ms. */
+        const val FORCED_MS = 10_000L
     }
 }

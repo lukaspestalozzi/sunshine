@@ -55,8 +55,32 @@ class StubApp(private val world: StubWorld, private val context: Context, stageN
         val states: Map<String, Any?> = emptyMap()
     )
 
-    /** The elements by test id, in the order of [ids]. */
-    val elements = mutableStateMapOf<String, Element>()
+    /** The elements by test id, in the order of [ids]; each change is kept in the world (D9). */
+    val elements = Elements { keep() }
+
+    /** The elements' state, read by the stub's views; each write is kept in the world ([StubWorld.keep]). */
+    class Elements(private val changed: () -> Unit) {
+        private val map = mutableStateMapOf<String, Element>()
+
+        operator fun get(id: String): Element? = map[id]
+
+        operator fun set(id: String, e: Element) {
+            map[id] = e
+            changed()
+        }
+
+        internal fun all(): Map<String, Element> = map.toMap()
+
+        internal fun restore(id: String, e: Element) {
+            map[id] = e
+        }
+    }
+
+    /** The watches that the stub registered (`StubLifecycle`'s `lifecycle`, `watch-zone`), as their actions, in order. */
+    private val watches = ArrayList<JsonObject>()
+
+    /** False while the stub builds its state, which is then kept once. */
+    private var keeping = false
 
     /**
      * Every id that the stub shows, in order: the stage's `only` list, where it has one, in its
@@ -88,6 +112,10 @@ class StubApp(private val world: StubWorld, private val context: Context, stageN
         stage?.takeIf { it.has("elements") }?.obj("elements")?.let { e ->
             for (id in e.keys()) elements[id] = element(Element(), e.obj(id))
         }
+        // An earlier process of this scenario kept the stub's state (D9): its elements, and its
+        // watches, registered again before the platform creates the activity of this process.
+        world.kept()?.let { restore(JsonObject.of(Json.parse(it), "the stub's kept state")) }
+        keeping = true
     }
 
     /** The stand-in for the map and the time tape, when the stage has `"gestures"` (package 09: `StubGestures`). */
@@ -237,6 +265,31 @@ class StubApp(private val world: StubWorld, private val context: Context, stageN
     private fun append(id: String, word: String) {
         val e = elements[id] ?: Element()
         elements[id] = e.copy(text = if (e.text.isEmpty()) word else "${e.text} $word")
+    }
+
+    /** A watch of `StubLifecycle` was registered: it is part of the stub's kept state. */
+    internal fun watched(action: JsonObject) {
+        watches.add(action)
+        keep()
+    }
+
+    /** Keeps the stub's state in the world (D9): the elements and the watches. */
+    private fun keep() {
+        if (!keeping) return
+        val state =
+            linkedMapOf(
+                "elements" to elements.all().mapValues { (_, e) ->
+                    linkedMapOf("text" to e.text, "hidden" to e.hidden, "absent" to e.absent, "states" to e.states)
+                },
+                "watches" to watches.map { it.toMap() }
+            )
+        world.keep(Json.write(state))
+    }
+
+    private fun restore(kept: JsonObject) {
+        val e = kept.obj("elements")
+        for (id in e.keys()) elements.restore(id, element(Element(), e.obj(id)))
+        for (w in kept.objects("watches")) StubLifecycle.rewatch(this, w, context)
     }
 
     private fun element(base: Element, o: JsonObject): Element = base.copy(

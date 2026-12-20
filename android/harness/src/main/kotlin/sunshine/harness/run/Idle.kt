@@ -59,6 +59,17 @@ class Idle(private val run: ScenarioRun) {
                     previous = null
                     continue
                 }
+                // The platform's job for the app's work, which the driver starts and stops (stage 4, L6).
+                run.device.process.scheduleRound()?.let { pending ->
+                    previous = null
+                    if (System.nanoTime() - deadlineNanos > 0) {
+                        throw NotIdle(
+                            "the app did not become idle within the step's limit of ${limitMs / 1000} s of real time (STEPS.md 5.5): $pending"
+                        )
+                    }
+                    Thread.sleep(PLATFORM_POLL_MS)
+                    continue
+                }
                 if (run.appCode { run.time.settle() }) {
                     previous = null
                     checkDeadline(deadlineNanos, limitMs)

@@ -170,6 +170,15 @@ interface Device {
          */
         fun takeArrivals(): Boolean = false
 
+        /**
+         * One round of the platform's scheduler where the driver is its clock (change
+         * emulator-driver, stage 4, L6): starts or stops the app's owed work by the world's
+         * conditions. What the platform has still to do for it (a started job not yet running),
+         * which counts as work in progress for idle, or null. Nothing where the app runs in the
+         * harness's process.
+         */
+        fun scheduleRound(): String? = null
+
         /** The screen turns off (step 57). */
         fun screenOff()
 

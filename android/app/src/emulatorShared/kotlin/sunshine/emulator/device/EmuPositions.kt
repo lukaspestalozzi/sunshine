@@ -276,8 +276,10 @@ class EmuPositions(private val device: LocationApp) :
 
     /** The app's data were cleared (step 42): its runtime permissions are not decided again, as `pm clear` resets them. */
     fun reset() {
-        withdrawable(LOCATION + NOTIFY, "clearing the app's data")
-        for (p in LOCATION + NOTIFY) updateFlags(p, FLAG_USER_SET or FLAG_USER_FIXED or FLAG_ONE_TIME, 0)
+        // POST_NOTIFICATIONS exists from API 33 on: below it the platform knows no such permission.
+        val all = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) LOCATION + NOTIFY else LOCATION
+        withdrawable(all, "clearing the app's data")
+        for (p in all) updateFlags(p, FLAG_USER_SET or FLAG_USER_FIXED or FLAG_ONE_TIME, 0)
     }
 
     /**
