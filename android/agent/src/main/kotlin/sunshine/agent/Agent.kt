@@ -10,11 +10,23 @@ import org.json.JSONObject
 import sunshine.harness.side.local.ViewRoots
 
 /**
- * What the agent answers the driver (change emulator-driver, design D3). Stage 1 (the spike):
- * the clock, frames of T, and a snapshot of the semantics trees of the app's windows.
+ * What the agent answers the driver (change emulator-driver, design D3). The spike's methods: the
+ * start state as the process applied it (3b.1), the clock, frames of T, and a snapshot of the
+ * semantics trees of the app's windows.
  */
 object Agent {
     fun handle(app: AgentApplication, method: String, args: Bundle): Bundle = when (method) {
+        "start" -> Bundle().apply {
+            val platform = app.platform
+            putLong("s", app.start.s)
+            putInt("attach", app.start.attach)
+            putString("stage", app.start.stage)
+            putBoolean("beforePlatform", app.startBeforePlatform)
+            putLong("platformS", platform.clock.nowMs())
+            putBoolean("online", platform.connectivity.online())
+            putBoolean("metered", platform.connectivity.metered())
+        }
+
         "clock" -> Bundle().apply {
             putLong("t", TestClock.nowMs)
             putInt("windows", TestClock.windows.get())

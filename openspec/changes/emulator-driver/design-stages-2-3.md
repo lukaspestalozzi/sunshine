@@ -1014,6 +1014,34 @@ follows.
   and message apart from the pool thread's number; the JVM scenarios with side and seam in
   loopback and `--touch view`, 977/977 passed, as in the normal run.
 
+### Stage 3b as built
+
+**3b.1** (the spike's test on the emulator, CI runs 50570474570 and 50572022147 on a temporary
+branch, API 37 and 31) differs from O7 and R8 as follows.
+
+- **The start state** is `StartState` (`remote/StartState.kt`): S, the attach's number within the
+  run, the network (online, metered) and the self-test's stage, with the world's Binder beside it,
+  or the answer "no run". The storage's conditions and the horizons are not in it: since 3a.4
+  the agent asks for them when it needs them, so they cannot be stale. Whether a start was
+  expected (O7) is left to stage 4, which can tell it from the attach's number.
+- **The driver's provider** answers from a `WorldProvider.Run` that the runner begins and ends;
+  with none, "no run" at once. `AgentApplication` builds the platform from the start state:
+  `SimulatedClock` at S and `SimulatedConnectivity` set to the network. The rest of the seam (R8)
+  is 3b.4's. In the loopback, `world.attach` still carries S alone: there the network is
+  Robolectric's, not the app's (3a.4).
+- **"No run" removes the task before the process ends.** A process that only ends itself is
+  started again by the platform for the top activity of its task: once on API 37, 27 times
+  within 3 s on API 31 (a loop that the platform's crash limits end). The agent now calls
+  `finishAndRemoveTask()` on its tasks and then ends: one start and one end on both levels. The
+  process ended 63 ms after the answer on API 37 and 646 ms after it on API 31, within the 1 s.
+- **No hidden API:** the spike deletes `hidden_api_policy` instead of setting it, and the agent
+  finds its one window and the Compose root (`#location-button`) through `ViewRoots`
+  (`WindowInspector`) on both levels.
+- **Checks:** `SpikeTest` (2 tests: the start state as applied, S on the platform's clock, T moved
+  2 s by the driver, the snapshot; and an app started while no run is in progress ends within 1 s
+  and is not started again within 3 s): `OK (2 tests)` on API 37 and 31. `StartStateTest` (3
+  tests) on the JVM.
+
 ## 5. Risks
 
 | Risk | Seen in | If it fails |
