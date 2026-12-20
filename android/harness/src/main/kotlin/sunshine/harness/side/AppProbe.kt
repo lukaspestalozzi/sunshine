@@ -32,9 +32,11 @@ interface AppProbe {
 
     /**
      * Calls [created] at each creation of an activity of the app, before it is created, with true
-     * when the activity has no saved state (a launch). Ends when the returned function is called.
+     * when the activity has no saved state (a launch) and the graph's [graphId] at that moment.
+     * Ends when the returned function is called. Across processes [created] runs on a thread of the
+     * driver while the app waits for it, so it must not call the app (R3.3).
      */
-    fun watchCreations(created: (launch: Boolean) -> Unit): () -> Unit
+    fun watchCreations(created: (launch: Boolean, graph: Long?) -> Unit): () -> Unit
 
     /** Each line of the region list, from the top (step 260); null when `RegionsState` has no `statusLines()`. */
     fun regionStatusLines(): List<String>?

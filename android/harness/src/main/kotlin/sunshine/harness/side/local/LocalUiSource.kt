@@ -45,7 +45,10 @@ import sunshine.harness.ui.Fonts
  */
 class LocalUiSource(
     private val device: LocalDevice,
-    private val compose: ComposeTestRule,
+    /** Compose's test rule, for its roots and touches; null in the agent, which has [views] only. */
+    private val compose: ComposeTestRule?,
+    /** T, as the toolkit's clock has it. */
+    private val clock: UiClock,
     /** T, which passes between the touches of a stroke. */
     private val time: AppTime,
     /** The generations of the nodes it reads; each action and input ends one (S2-D2). */
@@ -56,17 +59,21 @@ class LocalUiSource(
      */
     private val views: Boolean = false
 ) : UiSource {
+    init {
+        require(compose != null || views) { "without Compose's test rule the roots and touches come from the views (views = true)" }
+    }
+
     private val input = LocalInput(device) { roots() }
 
     /** Touches as the agent sends them; T is Compose's test clock here. */
     private val viewTouch =
         ViewTouch(
             object : ViewTouch.Clock {
-                override val nowMs: Long get() = compose.mainClock.currentTime
+                override val nowMs: Long get() = clock.nowMs
 
-                override fun advance(ms: Long) = compose.mainClock.advanceTimeBy(ms, ignoreFrameDuration = true)
+                override fun advance(ms: Long) = clock.advance(ms)
 
-                override fun runCurrent() = compose.mainClock.advanceTimeBy(0, ignoreFrameDuration = true)
+                override fun runCurrent() = clock.runCurrent()
             }
         )
 
@@ -202,8 +209,9 @@ class LocalUiSource(
                 continue
             }
             val origin = roots().getOrNull(window)?.positionOnScreen ?: throw StepFailed("the window $window is gone")
-            compose.runWithoutImplicitWait {
-                compose.onAllNodes(isRoot(), useUnmergedTree = true)[window].performTouchInput {
+            val rule = rule()
+            rule.runWithoutImplicitWait {
+                rule.onAllNodes(isRoot(), useUnmergedTree = true)[window].performTouchInput {
                     for (step in batch) inject(step.event, origin)
                 }
             }
@@ -312,9 +320,14 @@ class LocalUiSource(
         }
     }
 
-    private fun composeRoots(): List<SemanticsNode> = compose.runWithoutImplicitWait {
-        compose.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = false)
+    private fun composeRoots(): List<SemanticsNode> {
+        val rule = rule()
+        return rule.runWithoutImplicitWait {
+            rule.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = false)
+        }
     }
+
+    private fun rule(): ComposeTestRule = checkNotNull(compose) { "without Compose's test rule only the views are read (views = true)" }
 
     /**
      * The roots of the app's activity read from its views: on the emulator's main thread, and while

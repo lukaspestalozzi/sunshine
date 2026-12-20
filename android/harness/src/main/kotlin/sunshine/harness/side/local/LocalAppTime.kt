@@ -1,19 +1,19 @@
 package sunshine.harness.side.local
 
 import androidx.compose.runtime.snapshots.Snapshot
-import androidx.compose.ui.test.junit4.ComposeTestRule
 import sunshine.app.platform.Busy
 import sunshine.harness.run.Advance
 import sunshine.harness.side.AppReading
 import sunshine.harness.side.AppTime
 
 /**
- * The [AppTime] in the app's own process: Compose's test clock, the device's main thread and the
- * app's [busy] count, as `ScenarioRun` and `Idle` used them (S2-D6).
+ * The [AppTime] in the app's own process: the toolkit's clock ([clock]: Compose's test clock, or
+ * the agent's), the device's main thread and the app's [busy] count, as `ScenarioRun` and `Idle`
+ * used them (S2-D6).
  */
 class LocalAppTime(
     private val device: LocalDevice,
-    private val compose: ComposeTestRule,
+    private val clock: UiClock,
     private val busy: Busy,
     /** The generations of the nodes read; each advance, frame and event of S ends one (S2-D2). */
     private val generations: Generations
@@ -21,7 +21,7 @@ class LocalAppTime(
     override fun passT(ms: Long) {
         if (ms <= 0) return
         try {
-            compose.mainClock.advanceTimeBy(ms, ignoreFrameDuration = true)
+            clock.advance(ms)
             device.main.pass(ms)
         } finally {
             generations.end()
@@ -30,7 +30,7 @@ class LocalAppTime(
 
     override fun frame() {
         try {
-            compose.mainClock.advanceTimeByFrame()
+            clock.frame()
             device.main.pass(Advance.FRAME_MS)
         } finally {
             generations.end()
@@ -46,7 +46,7 @@ class LocalAppTime(
 
     override fun composeBusy(): Boolean {
         Snapshot.sendApplyNotifications()
-        return compose.hasPendingWork()
+        return clock.hasPendingWork()
     }
 
     override fun read(): AppReading {

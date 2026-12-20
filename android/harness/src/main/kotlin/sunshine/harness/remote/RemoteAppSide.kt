@@ -96,66 +96,97 @@ class Tracked(private val agent: Rpc.Endpoint) : Rpc.Endpoint {
 /**
  * The [AppSide] across processes (change emulator-driver, design-stages-2-3.md R1): each part
  * calls the agent through [agent]. The members that do not yet cross as data are answered by
- * [staysLocal] until stage 3b: the activities' creations, the fonts and the works; without the
- * seam also S's firing and the horizons' hook.
+ * [staysLocal] until stage 3b: the fonts and the works; without the seam also S's firing, the
+ * horizons' hook and the activities' creations. The driver has no [staysLocal] (step 3b.2): there
+ * such a member fails with what it waits for.
  */
 class RemoteAppSide(
     endpoint: Rpc.Endpoint,
-    private val staysLocal: AppSide,
+    private val staysLocal: AppSide?,
     /**
-     * With the seam across (step 3a.4, R8): gives the agent the world's endpoint, as the start
-     * state of an attach will (O7); null while the platform reaches the world directly.
+     * With the seam across (step 3a.4, R8): serves the world to the agent through the given
+     * [WorldServer], as the start state of an attach does (O7): in the loopback directly, in the
+     * driver as a Binder; null while the platform reaches the world directly.
      */
-    private val connectSeam: ((world: Rpc.Endpoint) -> Unit)? = null
+    private val connectSeam: ((world: WorldServer) -> Unit)? = null,
+    /**
+     * Whether a process of the app is attached now. In the driver the app's process may not run
+     * (before the launch, after its end); then the app has no part of idle and no T (step 3b.2).
+     * In the loopback the app's side always exists.
+     */
+    private val attached: () -> Boolean = { true }
 ) : AppSide {
     private val agent = Tracked(endpoint)
+    private val seamCrosses = connectSeam != null
+
+    /** The activities' creations as the agent reports them through the seam. */
+    private val creations = Creations()
+
+    init {
+        require(staysLocal != null || seamCrosses) { "without a side that stays local the seam must cross" }
+    }
 
     override val ui: UiSource = RemoteUiSource(agent)
-    override val time: AppTime = RemoteAppTime(agent, staysLocal.time, seamCrosses = connectSeam != null)
-    override val probe: AppProbe = RemoteAppProbe(agent, staysLocal.probe, seamCrosses = connectSeam != null)
+    override val time: AppTime = RemoteAppTime(agent, staysLocal?.time, seamCrosses, attached)
+    override val probe: AppProbe = RemoteAppProbe(agent, staysLocal?.probe, seamCrosses, creations)
     override val store: AppStore = RemoteAppStore(agent)
 
     override fun prepare(world: World, uncaught: (thread: String, e: Throwable) -> Unit) {
         connectSeam?.let { connect ->
             agent.s = { world.clock.s.nowMs() }
-            connect(Rpc.loopback(WorldServer(world, agent, uncaught)))
+            connect(WorldServer(world, agent, uncaught, creations))
         }
-        staysLocal.prepare(world, uncaught)
+        staysLocal?.prepare(world, uncaught)
     }
 
     override fun close() {
-        agent.call(SideMethods.CLOSE, Bundle())
+        if (attached()) agent.call(SideMethods.CLOSE, Bundle())
     }
 }
 
+/** A member that does not cross yet, where no side stays local (the driver, step 3b.2). */
+internal fun <T> notYetAcross(what: String): T =
+    throw UnsupportedOperationException("$what does not cross to the driver yet (change emulator-driver, stage 3b)")
+
 /** [AppTime] across processes (R5). */
-class RemoteAppTime(private val agent: Tracked, private val staysLocal: AppTime, private val seamCrosses: Boolean) : AppTime {
+class RemoteAppTime(
+    private val agent: Tracked,
+    private val staysLocal: AppTime?,
+    private val seamCrosses: Boolean,
+    /** Whether a process of the app is attached; without one the app has no T and nothing in progress. */
+    private val attached: () -> Boolean = { true }
+) : AppTime {
     override fun passT(ms: Long) {
-        if (ms <= 0) return
+        if (ms <= 0 || !attached()) return
         agent.call(SideMethods.PASS_T, Bundle().apply { putLong(SideMethods.MS, ms) })
     }
 
     override fun frame() {
+        if (!attached()) return
         agent.call(SideMethods.FRAME, Bundle())
     }
 
-    override fun settle(): Boolean = agent.call(SideMethods.SETTLE, Bundle()).getBoolean(SideMethods.VALUE)
+    override fun settle(): Boolean = attached() && agent.call(SideMethods.SETTLE, Bundle()).getBoolean(SideMethods.VALUE)
 
-    override fun composeBusy(): Boolean = agent.call(SideMethods.COMPOSE_BUSY, Bundle()).getBoolean(SideMethods.VALUE)
+    override fun composeBusy(): Boolean = attached() && agent.call(SideMethods.COMPOSE_BUSY, Bundle()).getBoolean(SideMethods.VALUE)
 
-    override fun read(): AppReading = with(agent.call(SideMethods.READ, Bundle())) {
-        AppReading(
-            busy = getInt(SideMethods.BUSY),
-            labels = getStringArrayList(SideMethods.LABELS)!!,
-            waiting = getStringArrayList(SideMethods.WAITING)!!,
-            changes = getLong(SideMethods.CHANGES),
-            compose = getBoolean(SideMethods.COMPOSE),
-            looperIdle = getBoolean(SideMethods.LOOPER_IDLE),
-            platform = getString(SideMethods.PLATFORM)
-        )
+    override fun read(): AppReading {
+        if (!attached()) return NO_PROCESS
+        return with(agent.call(SideMethods.READ, Bundle())) {
+            AppReading(
+                busy = getInt(SideMethods.BUSY),
+                labels = getStringArrayList(SideMethods.LABELS)!!,
+                waiting = getStringArrayList(SideMethods.WAITING)!!,
+                changes = getLong(SideMethods.CHANGES),
+                compose = getBoolean(SideMethods.COMPOSE),
+                looperIdle = getBoolean(SideMethods.LOOPER_IDLE),
+                platform = getString(SideMethods.PLATFORM)
+            )
+        }
     }
 
     override fun awaitChange(changes: Long, ms: Long) {
+        if (!attached()) return
         agent.call(
             SideMethods.AWAIT_CHANGE,
             Bundle().apply {
@@ -173,15 +204,35 @@ class RemoteAppTime(private val agent: Tracked, private val staysLocal: AppTime,
         block()
     } else {
         try {
-            staysLocal.firingS(block)
+            (staysLocal ?: notYetAcross("S's firing without the seam")).firingS(block)
         } finally {
             agent.forget()
         }
     }
+
+    companion object {
+        /** The app's part of idle while no process of the app runs: nothing in progress. */
+        val NO_PROCESS =
+            AppReading(
+                busy = 0,
+                labels = emptyList(),
+                waiting = emptyList(),
+                changes = 0,
+                compose = false,
+                looperIdle = true,
+                platform = null
+            )
+    }
 }
 
 /** [AppProbe] across processes (R9): each member that answers data is one call. */
-class RemoteAppProbe(private val agent: Tracked, private val staysLocal: AppProbe, private val seamCrosses: Boolean) : AppProbe {
+class RemoteAppProbe(
+    private val agent: Tracked,
+    private val staysLocal: AppProbe?,
+    private val seamCrosses: Boolean,
+    /** The creations that the agent reports through the seam. */
+    private val creations: Creations
+) : AppProbe {
     private fun ask(method: String): Bundle = agent.call(method, Bundle())
 
     override fun camera(): Camera {
@@ -230,7 +281,7 @@ class RemoteAppProbe(private val agent: Tracked, private val staysLocal: AppProb
      * activities is created (R8), so there is nothing to reach; without it the hook is local.
      */
     override fun reachHorizons(horizons: Horizons, s: SimulatedClock) {
-        if (!seamCrosses) local { staysLocal.reachHorizons(horizons, s) }
+        if (!seamCrosses) local { (staysLocal ?: notYetAcross("the horizons' hook without the seam")).reachHorizons(horizons, s) }
     }
 
     override fun rebuildGraph(horizons: Horizons) {
@@ -241,13 +292,20 @@ class RemoteAppProbe(private val agent: Tracked, private val staysLocal: AppProb
         agent.call(SideMethods.END_PROCESS, Bundle())
     }
 
-    // Not yet data (3b): a callback, loaders of fonts, the timing steps' works.
+    /** With the seam across, the agent reports each creation to the world (step 3b.2); without it the watch is local. */
+    override fun watchCreations(created: (launch: Boolean, graph: Long?) -> Unit): () -> Unit = if (seamCrosses) {
+        creations.watch(
+            created
+        )
+    } else {
+        (staysLocal ?: notYetAcross("the creations without the seam")).watchCreations(created)
+    }
 
-    override fun watchCreations(created: (launch: Boolean) -> Unit): () -> Unit = staysLocal.watchCreations(created)
+    // Not yet data (3b): loaders of fonts, the timing steps' works.
 
-    override fun fonts(): List<Fonts.Bundled> = staysLocal.fonts()
+    override fun fonts(): List<Fonts.Bundled> = (staysLocal ?: notYetAcross("the bundled fonts")).fonts()
 
-    override fun works(): Timing.Starter = staysLocal.works()
+    override fun works(): Timing.Starter = (staysLocal ?: notYetAcross("the timing steps' works")).works()
 
     private fun <T> local(block: () -> T): T = try {
         block()

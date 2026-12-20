@@ -252,6 +252,9 @@ export function kindOf(rel) {
   if (/^(?:core|applib)\/src\/main\/.*\.kt$/.test(rel)) return 'app';
   if (/^harness\/src\/main\/.*\.kt$/.test(rel)) return 'test';
   if (/^[^/]+\/src\/(?:test|androidTest)\/.*\.kt$/.test(rel)) return 'test';
+  // The emulator's parts that both runners compile, the agent and the driver (change emulator-driver, 3b.2).
+  if (/^app\/src\/emulatorShared\/.*\.kt$/.test(rel)) return 'test';
+  if (/^(?:agent|driver)\/src\/main\/.*\.kt$/.test(rel)) return 'test';
   return null;
 }
 

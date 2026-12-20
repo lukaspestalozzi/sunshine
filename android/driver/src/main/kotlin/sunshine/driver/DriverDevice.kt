@@ -1,0 +1,187 @@
+package sunshine.driver
+
+import android.graphics.Bitmap
+import android.hardware.display.DisplayManager
+import android.os.IBinder
+import android.util.DisplayMetrics
+import android.view.Display
+import androidx.test.platform.app.InstrumentationRegistry
+import java.lang.reflect.Proxy
+import sunshine.emulator.device.EmuShell
+import sunshine.harness.device.Device
+import sunshine.harness.run.StepFailed
+import sunshine.harness.world.World
+
+/**
+ * The device as the driver drives it (change emulator-driver, step 3b.2): the platform from
+ * outside the app's process, through the shell of `UiAutomation`, while the app runs in its own
+ * process and its agent answers for it. The launch starts the app as the launcher does; the
+ * agent attaches to [WorldProvider] before the app's graph exists.
+ *
+ * Step 3b.2 holds what scenarios without input need: the launch, the process's state, the
+ * screen's size and shots, and the network before the launch (the start state). The other parts
+ * fail with the step that brings them; none of them is answered silently.
+ */
+class DriverDevice : Device {
+    override val kind = Device.Kind.EMULATOR
+
+    /** Shell commands as the shell user. */
+    val shell = EmuShell()
+
+    override val process = DriverProcess(this)
+    override val screen = DriverScreen()
+    override val radio = DriverRadio(this)
+    override val window: Device.Window = notYet("the window")
+    override val positions: Device.Positions = notYet("location")
+    override val jobs: Device.Jobs = notYet("the job scheduler")
+    override val notices: Device.Notices = notYet("the notifications")
+    override val installed: Device.Installed = notYet("the installed app")
+    override val opened: Device.Opened = notYet("what the app opened")
+    override val files: Device.Files = notYet("the app's files")
+
+    /** The scenario's world, from [start] to [finish]. */
+    var world: World? = null
+        private set
+
+    override fun start(world: World) {
+        this.world = world
+        radio.start()
+        // STEPS.md 4.1: the app is not running.
+        shell.run("am", "force-stop", WorldProvider.APP)
+    }
+
+    override fun finish() {
+        shell.run("am", "force-stop", WorldProvider.APP)
+        process.ended()
+        world = null
+    }
+
+    companion object {
+        /** A part of [Device] that comes to the driver with a later step: each member fails with what it waits for. */
+        inline fun <reified T> notYet(what: String): T =
+            Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, _ ->
+                throw UnsupportedOperationException(
+                    "$what (`${method.name}`) comes to the driver with a later step of change emulator-driver"
+                )
+            } as T
+    }
+}
+
+/** The app's process as the driver sees it: started by the launcher's intent, attached through the provider. */
+class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
+    /** The agent of the app's process that runs now; null before the launch and after the end. */
+    @Volatile var agent: IBinder? = null
+        private set
+
+    override val running: Boolean get() = agent?.isBinderAlive == true
+
+    override val inFront: Boolean
+        get() = running && device.shell.run("dumpsys", "activity", "activities").out.lineSequence()
+            .any { it.contains("ResumedActivity") && it.contains("${WorldProvider.APP}/") }
+
+    override fun launch() {
+        if (running) throw UnsupportedOperationException("a return to the running app comes to the driver with stage 4")
+        val out = device.shell.run(
+            "am", "start", "-W", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER",
+            "-f", "0x10200000", "-n", "${WorldProvider.APP}/$ACTIVITY",
+            timeoutMs = LAUNCH_MS
+        )
+        agent =
+            WorldProvider.awaitAgent(LAUNCH_MS)
+                ?: throw StepFailed("the app's process did not attach to the driver within ${LAUNCH_MS / 1000} s of real time: $out")
+    }
+
+    /** The scenario ended: the process is gone with its agent. */
+    fun ended() {
+        agent = null
+    }
+
+    override fun log(): List<String> {
+        val pid = device.shell.run("pidof", WorldProvider.APP).out.trim()
+        if (pid.isEmpty()) return emptyList()
+        return device.shell.run("logcat", "-d", "-v", "threadtime", "--pid", pid).out.lines()
+    }
+
+    override fun close() = later("closing the app")
+
+    override fun toBackground() = later("the app's move to the background")
+
+    override fun toForeground() = later("the app's return to the foreground")
+
+    override fun endProcess(keepState: Boolean) = later("the end of the app's process")
+
+    override fun forceStop() = later("a force stop")
+
+    override fun restartDevice() = later("a restart of the device")
+
+    override fun update() = later("an update of the app")
+
+    override fun screenOff() = later("the screen's switching off")
+
+    override fun screenOn() = later("the screen's switching on")
+
+    private fun later(what: String): Nothing =
+        throw UnsupportedOperationException("$what comes to the driver with stage 4 of change emulator-driver")
+
+    companion object {
+        const val ACTIVITY = "sunshine.app.ui.MainActivity"
+
+        /** How long a launch may take, the process's start and the attach included. */
+        const val LAUNCH_MS = 30_000L
+    }
+}
+
+/** The screen as the platform reports it: the default display and its shots. */
+class DriverScreen : Device.Screen {
+    private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
+
+    private val display: Display
+        get() = instrumentation.context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
+
+    @Suppress("DEPRECATION")
+    private fun metrics(): DisplayMetrics = DisplayMetrics().also { display.getRealMetrics(it) }
+
+    override fun shot(): Bitmap = instrumentation.uiAutomation.takeScreenshot() ?: throw StepFailed("the platform gave no screenshot")
+
+    override val widthPx: Int get() = metrics().widthPixels
+    override val heightPx: Int get() = metrics().heightPixels
+    override val density: Float get() = metrics().density
+
+    override val insets: Device.InsetsPx
+        get() = throw UnsupportedOperationException("the app window's insets come to the driver with step 3b.3")
+}
+
+/**
+ * The network as the scenario states it. Before the launch it is the start state that the
+ * app's platform is built from; a change while the app runs comes with step 3b.4.
+ */
+class DriverRadio(private val device: DriverDevice) : Device.Radio {
+    @Volatile var online = true
+        private set
+
+    @Volatile var metered = false
+        private set
+
+    fun start() {
+        online = true
+        metered = false
+    }
+
+    private fun set(online: Boolean, metered: Boolean = this.metered) {
+        if (device.process.running) {
+            throw UnsupportedOperationException(
+                "a change of the network while the app runs comes to the driver with step 3b.4"
+            )
+        }
+        this.online = online
+        this.metered = metered
+    }
+
+    override fun online() = set(true)
+
+    override fun offline() = set(false)
+
+    override fun noInternet() = throw UnsupportedOperationException("connected without internet comes to the driver with step 3b.4")
+
+    override fun metered(on: Boolean) = set(online, on)
+}

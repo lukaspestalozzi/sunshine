@@ -3,43 +3,38 @@ package sunshine.agent
 import android.app.ActivityManager
 import android.net.Uri
 import android.os.Bundle
-import android.os.Handler
-import android.os.IBinder
-import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
 import android.util.Log
-import sunshine.app.SunshineApplication
-import sunshine.app.platform.Platform
-import sunshine.app.platform.RealTasks
-import sunshine.harness.app.HarnessPlatform
-import sunshine.harness.app.SimulatedClock
+import sunshine.harness.app.HarnessApplication
 import sunshine.harness.app.SimulatedConnectivity
+import sunshine.harness.remote.AgentSeam
 import sunshine.harness.remote.Rpc
 import sunshine.harness.remote.StartState
+import sunshine.harness.side.local.AgentCore
+import sunshine.harness.side.local.LocalAppSide
 
 /**
  * The application of the agent build (change emulator-driver, design D3). Before the app's graph
- * exists it attaches to the driver: it hands over its own Binder ([Agent]) and takes the world's.
- * The attach's answer is the start state (O7), which the platform is built from; without a driver,
- * or while no run is in progress, the process ends at once: the agent build never runs on its
- * own, and it has no route to a live server (QA-6).
+ * exists it attaches to the driver: it hands over its own Binder, which [AgentCore] answers, and
+ * takes the world's. The attach's answer is the start state (O7): S and the network, from which
+ * the platform is built over the seam (R8) to the driver's world. Without a driver, or while no
+ * run is in progress, the process ends at once: the agent build never runs on its own, and it has
+ * no route to a live server (QA-6).
  *
- * Step 3b.1: the platform takes S and the network from the start state; the rest of the seam
- * (R8) comes with 3b.4.
+ * Step 3b.2: the agent serves the driver's calls on the user interface, T, the graph and the files
+ * from a [LocalAppSide] over the app's views and the agent's [TestClock], in the app's process.
  */
-class AgentApplication : SunshineApplication() {
-    /** The driver's world. */
-    lateinit var world: IBinder
-        private set
-
+class AgentApplication : HarnessApplication() {
     /** What the driver gave this process at its attach (O7). */
     lateinit var start: StartState
         private set
 
-    /** Whether the start state was there when the platform was built (the spike's check of 3b.1). */
-    var startBeforePlatform = false
-        private set
+    /** The app's side as the driver reads and drives it, from the attach on. */
+    private lateinit var side: LocalAppSide
+
+    /** The driver's calls, answered once the side exists. */
+    @Volatile private var core: AgentCore? = null
 
     override fun onCreate() {
         attach()
@@ -47,19 +42,13 @@ class AgentApplication : SunshineApplication() {
         super.onCreate()
     }
 
-    override fun createPlatform(): Platform {
-        startBeforePlatform = ::start.isInitialized
-        val tasks = RealTasks(Runtime.getRuntime().availableProcessors(), Handler(Looper.getMainLooper()))
-        return HarnessPlatform(
-            this,
-            clock = SimulatedClock(start.s),
-            tasks = tasks,
-            connectivity = SimulatedConnectivity(tasks).also { it.set(start.online, start.metered) }
-        )
+    /** The platform is built at the process's start, as in the delivered app, so that work that the platform starts finds WorkManager ready. */
+    override fun startProcess() {
+        platform
     }
 
     private fun attach() {
-        val agent = Rpc.Server { method, args -> Agent.handle(this, method, args) }
+        val agent = Rpc.Server { method, args -> checkNotNull(core) { "the agent is not ready for $method" }.handle(method, args) }
         val answer =
             try {
                 contentResolver.call(AUTHORITY, "attach", null, Bundle().apply { putBinder("agent", agent) })?.let { StartState.read(it) }
@@ -69,8 +58,14 @@ class AgentApplication : SunshineApplication() {
             }
         when (answer) {
             is StartState.Answer.Run -> {
-                world = answer.world
                 start = answer.start
+                val device = AgentDevice(this) { tasks -> SimulatedConnectivity(tasks).also { it.set(start.online, start.metered) } }
+                side = LocalAppSide(device, TestClock, compose = null, views = true)
+                val seam = AgentSeam(Rpc.over(answer.world)) { block -> device.main.run(block) }
+                seam.s = start.s
+                side.seam = seam
+                side.prepareAgent()
+                core = AgentCore(side) { side.seam }
             }
 
             else -> {

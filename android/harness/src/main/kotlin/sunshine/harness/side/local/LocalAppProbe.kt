@@ -52,11 +52,11 @@ class LocalAppProbe(private val device: LocalDevice, private val platform: () ->
     /** The app's graph as built, without building one. */
     private fun graphNow(): AppGraph? = LocalGraph.of(app)
 
-    override fun watchCreations(created: (launch: Boolean) -> Unit): () -> Unit {
+    override fun watchCreations(created: (launch: Boolean, graph: Long?) -> Unit): () -> Unit {
         val application = app
         val callbacks = object : Callbacks() {
             override fun onActivityPreCreated(activity: Activity, savedInstanceState: Bundle?) {
-                created(savedInstanceState == null)
+                created(savedInstanceState == null, graphId())
             }
         }
         application.registerActivityLifecycleCallbacks(callbacks)

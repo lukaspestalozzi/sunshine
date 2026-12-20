@@ -25,8 +25,14 @@ import sunshine.harness.world.World
  * The test runs on the main thread (Robolectric's paused looper): the harness runs the main
  * looper's messages itself ([JvmMainThread]).
  */
-class JvmDevice : LocalDevice {
+class JvmDevice :
+    Device,
+    LocalDevice {
     override val kind = Device.Kind.JVM
+
+    /** No motion of the platform runs on the JVM (`Device.platformMotion`). */
+    override fun platformMotion(): String? = null
+
     override val main = JvmMainThread { process.settleFinish() }
     override val process = JvmAppProcess(this)
     override val screen = JvmScreen(this)

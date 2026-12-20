@@ -4,6 +4,7 @@ import androidx.compose.ui.test.junit4.ComposeTestRule
 import sunshine.harness.remote.AgentSeam
 import sunshine.harness.remote.RemoteAppSide
 import sunshine.harness.remote.Rpc
+import sunshine.harness.remote.WorldServer
 import sunshine.harness.side.AppSide
 
 /**
@@ -35,8 +36,14 @@ object Sides {
             // The user interface, time, the graph and the files through the agent's core (3a.2, 3a.3); with the seam (3a.4).
             "loopback" -> {
                 val core = AgentCore(local) { local.seam }
-                val connect: ((Rpc.Endpoint) -> Unit)? =
-                    if (SEAM == "loopback") { world -> local.seam = AgentSeam(world) { block -> device.main.run(block) } } else null
+                val connect: ((WorldServer) -> Unit)? =
+                    if (SEAM ==
+                        "loopback"
+                    ) {
+                        { world -> local.seam = AgentSeam(Rpc.loopback(world)) { block -> device.main.run(block) } }
+                    } else {
+                        null
+                    }
                 RemoteAppSide(Rpc.loopback(core), local, connect)
             }
 

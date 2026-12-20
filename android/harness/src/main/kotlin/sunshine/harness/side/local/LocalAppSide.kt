@@ -5,13 +5,17 @@ import android.os.Looper
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.work.Configuration
 import sunshine.app.platform.Busy
+import sunshine.app.platform.Clock
+import sunshine.app.platform.HttpEngine
 import sunshine.app.platform.Platform
 import sunshine.app.platform.RealTasks
+import sunshine.app.testhook.TestHook
 import sunshine.harness.app.FaultyStorage
 import sunshine.harness.app.HarnessApplication
 import sunshine.harness.app.HarnessExecutor
 import sunshine.harness.app.HarnessPlatform
 import sunshine.harness.app.SimulatedHttp
+import sunshine.harness.app.StorageView
 import sunshine.harness.app.WorldStorageView
 import sunshine.harness.remote.AgentSeam
 import sunshine.harness.side.AppProbe
@@ -31,10 +35,16 @@ import sunshine.harness.world.World
  */
 class LocalAppSide(
     private val device: LocalDevice,
-    compose: ComposeTestRule,
+    /** T as the toolkit's clock has it: Compose's test rule's, or the agent's (step 3b.2). */
+    clock: UiClock,
+    /** Compose's test rule for its roots and touches; null in the agent, which reads the views. */
+    compose: ComposeTestRule?,
     /** The roots from the views and the touches by [ViewTouch] (`sunshine.touch=view`, step 3a.5). */
     views: Boolean = false
 ) : AppSide {
+    /** In the app's own process under Compose's test rule (the JVM, the in-process emulator run). */
+    constructor(device: LocalDevice, compose: ComposeTestRule, views: Boolean = false) : this(device, RuleClock(compose), compose, views)
+
     /** The app's work in progress: the platform's pools and WorkManager's executor count here. */
     private val busy = Busy()
 
@@ -54,8 +64,8 @@ class LocalAppSide(
     /** The generations of the nodes that [ui] reads (S2-D2). */
     private val generations = Generations()
 
-    override val time: AppTime = LocalAppTime(device, compose, busy, generations)
-    override val ui: UiSource = LocalUiSource(device, compose, time, generations, views)
+    override val time: AppTime = LocalAppTime(device, clock, busy, generations)
+    override val ui: UiSource = LocalUiSource(device, compose, clock, time, generations, views)
     override val probe: AppProbe = LocalAppProbe(device) { platform }
     override val store: AppStore = LocalAppStore(device)
 
@@ -65,12 +75,21 @@ class LocalAppSide(
         device.process.app.platformFactory = { build(it, world, uncaught) }
     }
 
+    /**
+     * In the agent (step 3b.2): the platform is built over the [seam] alone, which must be set;
+     * the world is the driver's. An exception that escapes the app's code goes to the world.
+     */
+    fun prepareAgent() {
+        checkNotNull(seam) { "the agent's side builds its platform over the seam" }
+        device.process.app.platformFactory = { build(it, null) { thread, e -> seam!!.appThrew(thread, e) } }
+    }
+
     override fun close() {
         platform?.close()
         executor?.shutdown()
     }
 
-    private fun build(app: HarnessApplication, world: World, uncaught: (String, Throwable) -> Unit): Platform {
+    private fun build(app: HarnessApplication, world: World?, uncaught: (String, Throwable) -> Unit): Platform {
         val main = Handler(Looper.getMainLooper())
         val tasks = RealTasks(Runtime.getRuntime().availableProcessors(), main, busy)
         val remote = seam
@@ -81,20 +100,33 @@ class LocalAppSide(
         if (remote != null && followed !== app) {
             followed = app
             LocalHorizons.follow(app, { remote.horizons() }) { app.platform === platform }
+            // The creations go to the world, whose watchers are the driver's (step 3b.2).
+            probe.watchCreations { launch, graph -> remote.created(launch, graph) }
         }
+        // Over the seam the platform reaches the world through calls; otherwise directly.
+        val reach =
+            if (remote != null) {
+                Reach(remote.clock, remote.http, remote.storage, remote.hook)
+            } else {
+                val w = checkNotNull(world) { "without the seam the platform is built from the world" }
+                Reach(w.clock.s, SimulatedHttp(w), WorldStorageView(w), w.hook)
+            }
         val built =
             HarnessPlatform(
                 app,
-                clock = remote?.clock ?: world.clock.s,
+                clock = reach.clock,
                 tasks = tasks,
-                http = remote?.http ?: SimulatedHttp(world),
+                http = reach.http,
                 connectivity = device.connectivity(app, tasks),
-                storage = FaultyStorage(app, remote?.storage ?: WorldStorageView(world)),
+                storage = FaultyStorage(app, reach.storage),
                 workConfiguration = configuration,
-                hook = remote?.hook ?: world.hook
+                hook = reach.hook
             )
         platform = built
         executor = work
         return built
     }
+
+    /** How the platform reaches the world. */
+    private class Reach(val clock: Clock, val http: HttpEngine, val storage: StorageView, val hook: TestHook)
 }

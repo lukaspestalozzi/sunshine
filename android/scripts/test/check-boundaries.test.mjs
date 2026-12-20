@@ -101,6 +101,9 @@ describe('the parts of the check', () => {
     assert.equal(kindOf('harness/src/main/kotlin/sunshine/harness/app/SimulatedClock.kt'), 'test');
     assert.equal(kindOf('app/src/test/kotlin/sunshine/jvm/AppStartTest.kt'), 'test');
     assert.equal(kindOf('app/src/androidTest/kotlin/sunshine/emulator/HarnessRunner.kt'), 'test');
+    assert.equal(kindOf('app/src/emulatorShared/kotlin/sunshine/emulator/OnDevice.kt'), 'test');
+    assert.equal(kindOf('agent/src/main/kotlin/sunshine/agent/TestClock.kt'), 'test');
+    assert.equal(kindOf('driver/src/main/kotlin/sunshine/driver/DriverDevice.kt'), 'test');
     assert.equal(kindOf('app/build.gradle.kts'), null);
   });
 

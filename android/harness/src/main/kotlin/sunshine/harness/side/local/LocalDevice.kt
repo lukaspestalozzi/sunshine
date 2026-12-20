@@ -7,16 +7,21 @@ import sunshine.harness.app.HarnessApplication
 import sunshine.harness.device.Device
 
 /**
- * A device whose app runs in the harness's own process (change emulator-driver, S2-D6): the JVM's
- * and today's emulator's. It adds to [Device] what only code in the app's process can hold: the
- * main thread, the application, the activity and the activity that a launch starts. Only
+ * What the harness holds of a device inside the app's own process (change emulator-driver, S2-D6,
+ * step 3b.2): the main thread, the application, the activity and the activity that a launch
+ * starts. The JVM's and the in-process emulator's devices are a [Device] as well; the agent build
+ * has only this, since the driver's device drives the platform from outside. Only
  * [LocalAppSide] and its parts use it; the runner, the steps and the world see [Device].
  */
-interface LocalDevice : Device {
+interface LocalDevice {
+    /** Which run's platform this is: the agent's is the emulator's. */
+    val kind: Device.Kind
+
     /** The main thread and its looper. */
     val main: MainThread
 
-    override val process: Process
+    /** The app's process as it is seen from inside it. */
+    val process: Process
 
     /**
      * The connectivity that the app's platform reads (design D5.2), as [Device.radio] sets it: on
@@ -49,8 +54,23 @@ interface LocalDevice : Device {
         fun pass(ms: Long)
     }
 
+    /**
+     * Platform's motion that the harness waits out (`Device.platformMotion`): the on-screen
+     * keyboard's, or a sensor's next injection; null when nothing moves.
+     */
+    fun platformMotion(): String?
+
     /** The app's process as it is seen from inside it. */
-    interface Process : Device.AppProcess {
+    interface Process {
+        /** True while the app's process runs (`Device.AppProcess.running`). */
+        val running: Boolean
+
+        /** True while the app's activity is in the foreground (`Device.AppProcess.inFront`). */
+        val inFront: Boolean
+
+        /** Waits for the platform's moves of the activity after a key or back (`Device.AppProcess.awaitMoves`). */
+        fun awaitMoves(leaving: Boolean)
+
         /** The activity that a launch starts: the app's `MainActivity`, or the self-test's stub. */
         var activityClass: Class<out ComponentActivity>
 

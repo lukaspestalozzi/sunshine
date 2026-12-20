@@ -14,6 +14,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import sunshine.harness.run.Advance
+import sunshine.harness.side.local.UiClock
 import sunshine.harness.side.local.ViewRoots
 
 /**
@@ -22,7 +24,7 @@ import sunshine.harness.side.local.ViewRoots
  * environment does in an instrumentation. Every move runs on the main thread.
  */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class, InternalComposeUiApi::class)
-object TestClock {
+object TestClock : UiClock {
     private val dispatcher = UnconfinedTestDispatcher()
     private val scheduler = dispatcher.scheduler
     private val frameClock = TestMonotonicFrameClock(
@@ -45,17 +47,30 @@ object TestClock {
     }
 
     /** T now, in ms. */
-    val nowMs: Long get() = scheduler.currentTime
+    override val nowMs: Long get() = scheduler.currentTime
 
     /** Moves T by [ms] on the main thread and runs what became due, frames among it. */
-    fun advance(ms: Long) = onMain {
+    override fun advance(ms: Long) = onMain {
         scheduler.advanceTimeBy(ms)
         scheduler.runCurrent()
         ViewRoots.compose().forEach { it.measureAndLayoutForTest() }
     }
 
-    /** True while the recomposer has work. */
-    val pending: Boolean get() = recomposer.hasPendingWork
+    /** One frame of T, as Compose's test clock's `advanceTimeByFrame` (its frame is 16 ms). */
+    override fun frame() = advance(Advance.FRAME_MS)
+
+    override fun runCurrent() = onMain {
+        scheduler.runCurrent()
+        ViewRoots.compose().forEach { it.measureAndLayoutForTest() }
+    }
+
+    /**
+     * True while the recomposer has work, a frame is awaited, or a window has a measure or layout
+     * pending: what Compose's test rule's own check covers.
+     */
+    override fun hasPendingWork(): Boolean = onMain {
+        recomposer.hasPendingWork || frameClock.hasAwaiters || ViewRoots.compose().any { it.hasPendingMeasureOrLayout }
+    }
 
     fun <T> onMain(block: () -> T): T {
         if (Looper.myLooper() == Looper.getMainLooper()) return block()

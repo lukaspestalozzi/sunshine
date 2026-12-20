@@ -53,6 +53,7 @@ object SeamMethods {
     const val ATTACH = "world.attach"
     const val HORIZONS = "world.horizons"
     const val APP_THREW = "world.appThrew"
+    const val CREATED = "world.created"
 
     const val FIRE = "seam.fire"
     const val HTTP_EVENT = "seam.httpEvent"
@@ -96,7 +97,9 @@ class WorldServer(
     private val world: World,
     private val agent: Rpc.Endpoint,
     /** The driver's record of an exception that escaped the app's code (STEPS.md 4.7). */
-    private val uncaught: (thread: String, e: Throwable) -> Unit
+    private val uncaught: (thread: String, e: Throwable) -> Unit,
+    /** Where the creations of the app's activities go, as the agent reports them (step 3b.2). */
+    private val creations: Creations = Creations()
 ) : Rpc.Handler {
     private val timers = ConcurrentHashMap<Long, Cancellable>()
     private val requests = ConcurrentHashMap<Long, Cancellable>()
@@ -137,6 +140,12 @@ class WorldServer(
                     )
                 )
             }
+
+            // An activity of the app is about to be created (`AppProbe.watchCreations`); the app waits for the watchers.
+            SeamMethods.CREATED -> creations.fire(
+                args.getBoolean(SeamMethods.VALUE),
+                if (args.containsKey(SeamMethods.ID)) args.getLong(SeamMethods.ID) else null
+            )
 
             SeamMethods.ZONE -> out.putString(SeamMethods.VALUE, s.zone().id)
 
@@ -215,6 +224,24 @@ class WorldServer(
 }
 
 /**
+ * The watchers of the app's activities' creations on the driver's side (`AppProbe.watchCreations`
+ * across processes, step 3b.2): the agent reports each creation through the seam, and [fire] runs
+ * on the thread that serves the report, while the app waits (R3.3).
+ */
+class Creations {
+    private val watchers = java.util.concurrent.CopyOnWriteArrayList<(Boolean, Long?) -> Unit>()
+
+    fun watch(created: (launch: Boolean, graph: Long?) -> Unit): () -> Unit {
+        watchers.add(created)
+        return { watchers.remove(created) }
+    }
+
+    fun fire(launch: Boolean, graph: Long?) {
+        for (w in watchers) w(launch, graph)
+    }
+}
+
+/**
  * The app's side of the seam (R4, R8): the platform's clock, HTTP, hook and storage view over
  * the world's endpoint, and the answers to the driver's `seam.*` calls. [onMain] runs a block on
  * the app's main thread, where the timers' actions and the HTTP events run.
@@ -245,6 +272,17 @@ class AgentSeam(private val world: Rpc.Endpoint, private val onMain: (() -> Unit
                 putString(SeamMethods.CLASS, e::class.java.name)
                 putString(SeamMethods.VALUE, e.message)
                 putString(SeamMethods.STACK, e.stackTraceToString())
+            }
+        )
+    }
+
+    /** An activity of the app is about to be created, with the graph's id at that moment (`AppProbe.watchCreations`). */
+    fun created(launch: Boolean, graph: Long?) {
+        world.call(
+            SeamMethods.CREATED,
+            Bundle().apply {
+                putBoolean(SeamMethods.VALUE, launch)
+                graph?.let { putLong(SeamMethods.ID, it) }
             }
         )
     }

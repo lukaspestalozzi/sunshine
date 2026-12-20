@@ -1,29 +1,22 @@
 package sunshine.driver
 
-import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import org.json.JSONArray
 import org.junit.After
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import sunshine.harness.remote.Rpc
-import sunshine.harness.remote.StartState
 
 /**
- * The driver's spike (change emulator-driver). Stage 1: the driver starts the agent build as the
- * launcher does, the agent attaches before the app's graph exists, T stands still until the
- * driver moves it, and the driver reads the app's semantics tree through the agent. Step 3b.1:
- * the attach carries the start state, which the platform is built from; while no run is in
- * progress a started app ends within 1 s; the windows are found without hidden APIs (O9).
+ * The driver's spike (change emulator-driver). Step 3b.1: while no run is in progress a started
+ * app ends within 1 s and is not started again. Stage 1's and 3b.1's reading of the start state,
+ * T and the tree became [DriverScenario] in step 3b.2.
  */
 @RunWith(AndroidJUnit4::class)
 class SpikeTest {
@@ -44,46 +37,6 @@ class SpikeTest {
     fun end() {
         WorldProvider.end()
         shell("am force-stop ${WorldProvider.APP}")
-    }
-
-    @Test
-    fun launchAttachAndRead() {
-        // No hidden API is opened: the agent finds the windows through WindowInspector (O9).
-        shell("settings delete global hidden_api_policy")
-        shell("am force-stop ${WorldProvider.APP}")
-        WorldProvider.begin { _, number -> StartState.Answer.Run(WorldProvider.world, START.copy(attach = number)) }
-        launch(wait = true)
-        val agent = WorldProvider.awaitAgent(ATTACH_MS)
-        assertNotNull("the agent build did not attach within $ATTACH_MS ms", agent)
-        agent!!
-        val start = Rpc.call(agent, "start")
-        Log.i(
-            TAG,
-            "start state as applied: s=${start.getLong("s")} platformS=${start.getLong("platformS")} attach=${start.getInt("attach")} " +
-                "stage=${start.getString("stage")} online=${start.getBoolean("online")} metered=${start.getBoolean("metered")} " +
-                "beforePlatform=${start.getBoolean("beforePlatform")}"
-        )
-        assertTrue("the platform was built before the start state was there", start.getBoolean("beforePlatform"))
-        assertEquals("S of the start state", START.s, start.getLong("s"))
-        assertEquals("the platform's clock is not at S of the start state", START.s, start.getLong("platformS"))
-        assertEquals("the attach's number", 1, start.getInt("attach"))
-        assertEquals("the self-test's stage", START.stage, start.getString("stage"))
-        assertEquals("the platform's network: online", START.online, start.getBoolean("online"))
-        assertEquals("the platform's network: metered", START.metered, start.getBoolean("metered"))
-        val before = Rpc.call(agent, "clock")
-        Log.i(
-            TAG,
-            "clock at the start: t=${before.getLong("t")} windows=${before.getInt("windows")} pending=${before.getBoolean("pending")}"
-        )
-        assertTrue("no window took the agent's recomposer", before.getInt("windows") > 0)
-        val after = Rpc.call(agent, "advance", Bundle().apply { putLong("ms", 2_000) })
-        Log.i(TAG, "clock after 2 s of T: t=${after.getLong("t")}")
-        assertTrue("T did not move", after.getLong("t") >= before.getLong("t") + 2_000)
-        val json = Rpc.call(agent, "snapshot").getString("json")!!
-        Log.i(TAG, "snapshot: ${json.take(4000)}")
-        val roots = JSONArray(json)
-        assertTrue("no Compose root", roots.length() > 0)
-        assertTrue("no #location-button in the tree", json.contains("\"location-button\""))
     }
 
     @Test
@@ -110,8 +63,5 @@ class SpikeTest {
         private const val TAG = "SunshineDriver"
         private const val ATTACH_MS = 20_000L
         private const val ENDS_MS = 1_000L
-
-        /** A start state whose every part differs from the platform's defaults. */
-        private val START = StartState(s = 1_784_563_200_000L, attach = 1, online = false, metered = true, stage = "spike")
     }
 }

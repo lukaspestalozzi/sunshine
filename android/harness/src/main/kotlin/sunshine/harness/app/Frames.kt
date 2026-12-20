@@ -89,7 +89,7 @@ class Frames(private val run: ScenarioRun) {
 
     /** The run starts, before the app's first launch. */
     fun start() {
-        unwatch = run.probe.watchCreations { launch -> created(launch) }
+        unwatch = run.probe.watchCreations { launch, graph -> created(launch, graph) }
         if (shotsPerFrame) hook.onFrame { frame -> framed(frame) }
     }
 
@@ -147,8 +147,7 @@ class Frames(private val run: ScenarioRun) {
 
     // --- the activities ----------------------------------------------------------------------------
 
-    private fun created(launch: Boolean) {
-        val graph = run.probe.graphId()
+    private fun created(launch: Boolean, graph: Long?) {
         val previous = lastGraph
         val newProcess = previous == null || graph != previous
         if (graph != null) lastGraph = graph

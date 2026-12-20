@@ -73,14 +73,6 @@ class WorldProvider : ContentProvider() {
 
         @Volatile private var run: Run? = null
 
-        /** The world's side (stage 1: only `ping`). */
-        val world = Rpc.Server { method, _ ->
-            when (method) {
-                "ping" -> Bundle().apply { putString("pong", "driver") }
-                else -> throw IllegalArgumentException("the world has no method $method")
-            }
-        }
-
         /** A run begins: the app's processes attach to it from now on, numbered from 1. */
         fun begin(run: Run) {
             attached.clear()

@@ -21,6 +21,7 @@ import sunshine.harness.device.Device
 import sunshine.harness.run.AppEnded
 import sunshine.harness.run.StepFailed
 import sunshine.harness.side.local.LocalDevice
+import sunshine.harness.side.local.LooperMainThread
 import sunshine.harness.world.World
 
 /**
@@ -37,12 +38,14 @@ import sunshine.harness.world.World
  * scenario changed on the device, since `emulator-run.mjs` resets only part of it.
  *
  * The harness runs on the instrumentation's thread, not on the main thread, which runs by itself
- * ([EmuMainThread]). An exception of the app's code on the main thread would end the main thread's
+ * ([LooperMainThread]). An exception of the app's code on the main thread would end the main thread's
  * loop and leave every later wait of the harness hanging; [MainRescue] keeps the loop running and
  * hands the exception to the scenario's run, which fails the step as the app's end (STEPS.md
  * 4.7). The process is ended by the host after the instrumentation, as after every scenario.
  */
-class EmuDevice : LocalDevice {
+class EmuDevice :
+    Device,
+    LocalDevice {
     override val kind = Device.Kind.EMULATOR
 
     val instrumentation: Instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -50,7 +53,7 @@ class EmuDevice : LocalDevice {
     /** Shell commands as the shell user (`UiAutomation`). */
     val shell = EmuShell()
 
-    override val main = EmuMainThread()
+    override val main = LooperMainThread()
     override val process = EmuAppProcess(this)
     override val screen = EmuScreen(this)
     override val window = EmuWindow(this)
@@ -262,55 +265,6 @@ class EmuDevice : LocalDevice {
 
         /** How long a finger waits for the app's windows to be told of the touch mode. */
         private const val TOUCH_MODE_MS = 1_000L
-    }
-}
-
-/**
- * The main thread on the emulator (design D5.3): it runs by itself, and the harness posts to it.
- * T, the toolkit's clock, is Compose's test clock as on the JVM; the platform's own clock is real
- * time, so [pass] does nothing.
- */
-class EmuMainThread : LocalDevice.MainThread {
-    private val looper: Looper = Looper.getMainLooper()
-    private val handler = Handler(looper)
-
-    override fun <T> run(block: () -> T): T {
-        if (Looper.myLooper() == looper) return block()
-        val result = CompletableFuture<T>()
-        handler.post {
-            try {
-                result.complete(block())
-            } catch (e: Throwable) {
-                result.completeExceptionally(e)
-            }
-        }
-        try {
-            return result.get(RUN_MS, TimeUnit.MILLISECONDS)
-        } catch (e: ExecutionException) {
-            throw e.cause ?: e
-        } catch (e: TimeoutException) {
-            throw StepFailed(
-                "the main thread did not run the harness's call within ${RUN_MS / 1000} s of real time: the app blocks it (as for an ANR)"
-            )
-        }
-    }
-
-    /** Waits, at most [DRAIN_MS], until the main looper holds no message that is due; the wait for idle calls it again. */
-    override fun drain() {
-        if (Looper.myLooper() == looper) return
-        val until = System.nanoTime() + DRAIN_MS * 1_000_000
-        while (!idle() && System.nanoTime() - until < 0) Thread.sleep(1)
-    }
-
-    override fun idle(): Boolean = looper.queue.isIdle
-
-    override fun pass(ms: Long) = Unit
-
-    companion object {
-        /** The longest a call on the main thread may wait (the longest step limit, STEPS.md 5.5). */
-        const val RUN_MS = 300_000L
-
-        const val DRAIN_MS = 2_000L
     }
 }
 
