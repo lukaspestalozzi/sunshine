@@ -172,6 +172,7 @@ internal object StubLifecycle {
     /** The stub's activity, as the test's lifecycle monitor knows it. */
     private fun activity(): Activity? {
         check(Looper.myLooper() == Looper.getMainLooper()) { "the stub acts on the main thread" }
+        StubApp.activityLookup?.let { return it() }
         val monitor = ActivityLifecycleMonitorRegistry.getInstance()
         for (stage in listOf(Stage.RESUMED, Stage.STARTED, Stage.PAUSED, Stage.STOPPED, Stage.CREATED)) {
             monitor.getActivitiesInStage(stage).firstOrNull()?.let { return it }

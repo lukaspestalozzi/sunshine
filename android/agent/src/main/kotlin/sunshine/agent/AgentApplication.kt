@@ -83,6 +83,7 @@ class AgentApplication : HarnessApplication() {
                 start.stage?.let { stage ->
                     device.process.activityClass = StubActivity::class.java
                     StubApp.current = StubApp(seam.stubWorld, this, stage)
+                    StubApp.activityLookup = { device.process.activity }
                 }
                 reportUncaught(seam)
                 side.prepareAgent()

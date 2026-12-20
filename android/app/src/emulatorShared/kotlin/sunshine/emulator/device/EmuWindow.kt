@@ -655,7 +655,8 @@ class EmuWindow(
     /** The platform's locale list, as the system's settings set it (hidden `LocalePicker.updateLocales`, with the shell's permission). */
     private fun setSystemLocales(locales: LocaleList) {
         val automation = instrumentation.uiAutomation
-        automation.adoptShellPermissionIdentity(Manifest.permission.CHANGE_CONFIGURATION)
+        // WRITE_SETTINGS too: from the driver's own package, API 31 refused `updatePersistentConfiguration` without it.
+        automation.adoptShellPermissionIdentity(Manifest.permission.CHANGE_CONFIGURATION, Manifest.permission.WRITE_SETTINGS)
         try {
             val picker = Class.forName("com.android.internal.app.LocalePicker")
             picker.getMethod("updateLocales", LocaleList::class.java).invoke(null, locales)
