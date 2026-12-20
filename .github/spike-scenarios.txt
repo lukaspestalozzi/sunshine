@@ -1,10 +1,3 @@
 my-location: A tap on the ready button with approximate access centres the map and shows the approximate notice
-my-location: The ready button turns idle again when the position gets old
 my-location: A tap on the ready button with approximate access centres the map and shows the approximate notice
-my-location: The ready button turns idle again when the position gets old
-my-location: A tap with approximate access shows the approximate notice and still starts waiting
-my-location: Each tap with approximate access shows the approximate notice again
-my-location: A tap that the user answers with approximate access shows the approximate notice
-my-location: A tap with precise access shows no notice
 my-location: A tap on the ready button with approximate access centres the map and shows the approximate notice
-my-location: The ready button turns idle again when the position gets old
