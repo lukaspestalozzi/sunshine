@@ -103,6 +103,7 @@ class AgentCore(private val side: AppSide, private val seam: () -> AgentSeam? = 
             }
 
             SideMethods.REDUCED_MOTION -> out.putBoolean(SideMethods.VALUE, Rpc.appCode { probe.reducedMotion() })
+            SideMethods.WINDOW_INSETS -> probe.windowInsets().let { out.putIntArray(SideMethods.VALUE, intArrayOf(it.top, it.bottom, it.left, it.right)) }
 
             SideMethods.APPLY_HORIZONS -> HorizonsWire.read(args).let { Rpc.appCode { probe.applyHorizons(it) } }
 

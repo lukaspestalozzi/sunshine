@@ -1,6 +1,8 @@
 package sunshine.harness.side.local
 
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
+import androidx.test.platform.app.InstrumentationRegistry
 import sunshine.app.platform.ConnectivitySource
 import sunshine.app.platform.RealTasks
 import sunshine.harness.app.HarnessApplication
@@ -59,6 +61,21 @@ interface LocalDevice {
      * keyboard's, or a sensor's next injection; null when nothing moves.
      */
     fun platformMotion(): String?
+
+    /**
+     * A key event as the platform's input delivers it (emulator only): to the window that has the
+     * input focus, through the IME and the view root's own handling. In the app's own process the
+     * instrumentation injects it; the agent has no instrumentation, so its device asks the driver,
+     * which injects it as the shell (R7).
+     */
+    fun platformKey(event: KeyEvent) {
+        InstrumentationRegistry.getInstrumentation().sendKeySync(event)
+    }
+
+    /** The back key, down and up, as the platform's input delivers it (emulator only; see [platformKey]). */
+    fun platformBack() {
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+    }
 
     /** The app's process as it is seen from inside it. */
     interface Process {

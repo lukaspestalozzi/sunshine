@@ -4,9 +4,11 @@ import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityManager
 import java.lang.ref.WeakReference
@@ -18,6 +20,7 @@ import sunshine.app.ui.MainActivity
 import sunshine.core.Camera
 import sunshine.harness.app.HarnessPlatform
 import sunshine.harness.app.SimulatedClock
+import sunshine.harness.device.Device
 import sunshine.harness.run.StepFailed
 import sunshine.harness.side.ActivityState
 import sunshine.harness.side.AppProbe
@@ -138,6 +141,20 @@ class LocalAppProbe(private val device: LocalDevice, private val platform: () ->
     }
 
     override fun reducedMotion(): Boolean = device.main.run { platform()?.device?.reducedMotion() ?: false }
+
+    override fun windowInsets(): Device.InsetsPx {
+        val activity = device.process.activity ?: return Device.InsetsPx(0, 0, 0, 0)
+        return device.main.run {
+            val root = activity.window?.decorView?.rootWindowInsets ?: return@run Device.InsetsPx(0, 0, 0, 0)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val i = root.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                Device.InsetsPx(i.top, i.bottom, i.left, i.right)
+            } else {
+                @Suppress("DEPRECATION")
+                Device.InsetsPx(root.systemWindowInsetTop, root.systemWindowInsetBottom, root.systemWindowInsetLeft, root.systemWindowInsetRight)
+            }
+        }
+    }
 
     internal abstract class Callbacks : Application.ActivityLifecycleCallbacks {
         override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}

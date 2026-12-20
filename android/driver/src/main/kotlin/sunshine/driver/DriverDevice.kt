@@ -5,11 +5,13 @@ import android.hardware.display.DisplayManager
 import android.os.IBinder
 import android.util.DisplayMetrics
 import android.view.Display
+import android.view.KeyEvent
 import androidx.test.platform.app.InstrumentationRegistry
 import java.lang.reflect.Proxy
 import sunshine.emulator.device.EmuShell
 import sunshine.harness.device.Device
 import sunshine.harness.run.StepFailed
+import sunshine.harness.side.AppProbe
 import sunshine.harness.world.World
 
 /**
@@ -48,6 +50,16 @@ class DriverDevice : Device {
         radio.start()
         // STEPS.md 4.1: the app is not running.
         shell.run("am", "force-stop", WorldProvider.APP)
+    }
+
+    /**
+     * A key event that only the platform's input delivers (R7): a back, or a key without a text
+     * field's focus. The agent has no instrumentation; the driver injects the event as the shell
+     * and returns once the platform has delivered it to the window with the input focus.
+     */
+    fun injectKey(event: KeyEvent) {
+        val taken = InstrumentationRegistry.getInstrumentation().uiAutomation.injectInputEvent(event, true)
+        if (!taken) throw StepFailed("the platform did not take the key ${KeyEvent.keyCodeToString(event.keyCode)}")
     }
 
     override fun finish() {
@@ -155,8 +167,11 @@ class DriverScreen : Device.Screen {
     override val heightPx: Int get() = metrics().heightPixels
     override val density: Float get() = metrics().density
 
+    /** The app's side, which reads the insets of the activity's window in the app's process; set by the run. */
+    @Volatile var probe: AppProbe? = null
+
     override val insets: Device.InsetsPx
-        get() = throw UnsupportedOperationException("the app window's insets come to the driver with step 3b.3")
+        get() = checkNotNull(probe) { "the driver's screen reads the app's insets only within a run" }.windowInsets()
 }
 
 /**
