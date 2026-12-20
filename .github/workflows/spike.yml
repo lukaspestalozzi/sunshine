@@ -36,8 +36,6 @@ jobs:
         run: node android/scripts/run.mjs setup
       - name: Build the APKs
         run: node android/scripts/run.mjs apks
-      - name: Compile the scenarios
-        run: node android/scripts/features.mjs
       - name: Give the runner KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -54,7 +52,7 @@ jobs:
       - name: Start the emulator of the profile
         run: bash android/scripts/emulator.sh "$PROFILE"
       - name: "Probe P5: who starts the process before step 257's launch (driver)"
-        if: matrix.profile == 'default'
+        if: false
         continue-on-error: true
         timeout-minutes: 15
         run: |
@@ -70,6 +68,8 @@ jobs:
       - name: "Probes P1 to P7 (stage 4.0)"
         continue-on-error: true
         timeout-minutes: 30
+        env:
+          R3: "1"
         run: bash android/scripts/emulator-probe-stage4.sh "$PROFILE" android/app/build/outputs/apk/release/app-release.apk
       - name: The PROBE lines
         if: always()

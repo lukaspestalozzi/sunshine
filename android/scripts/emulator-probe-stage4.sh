@@ -39,8 +39,8 @@ stack_id() { q "am stack list" | grep -E "$PKG" -B3 | grep -oE "Stack id=[0-9]+"
 saved() { q "dumpsys activity activities" | grep -A40 "ActivityRecord{.*$PKG" | grep -oE "(haveState|state|stopped|finishing)=[A-Za-z0-9_]+" | sort -u | tr '\n' ' '; }
 exit_info() { if (( API >= 30 )); then q "dumpsys activity exit-info $PKG" | grep -E "reason=|description=|timestamp=|status=" | head -6; else echo "(no exit-info before API 30)"; fi; }
 proc_starts() { q "logcat -b events -d" | grep -E "am_proc_start.*$PKG" | tail -${1:-5}; }
-jobs() { q "dumpsys jobscheduler $PKG" | grep -E "JOB #|Required constraints|Unsatisfied|Pending|Running|Ready|enqueue|backoff|Satisfied constraints|Pending queue" | head -14; }
-job_id() { q "dumpsys jobscheduler $PKG" | grep -oE "JOB #[^/ ]+/[0-9]+: [0-9a-f]+ $PKG" | head -1 | sed -E 's#^JOB \#[^/]+/([0-9]+):.*#\1#'; }
+jobs() { q "dumpsys jobscheduler $PKG" | grep -E "JOB |Required constraints|Unsatisfied|Pending|Running|Ready|enqueue|backoff|Satisfied constraints|Pending queue" | head -14; }
+job_id() { q "dumpsys jobscheduler $PKG" | grep -E "^ *JOB #?[^ ]*/[0-9]+:? .*$PKG" | grep -v "Pending" | head -1 | sed -E 's#^ *JOB \#?[^/ ]*/([0-9]+).*#\1#'; }
 fg() { q "dumpsys activity services $PKG" | grep -E "ServiceRecord|isForeground|foregroundId|createTime" | head -6; }
 state() {
   echo "--- state: $* ($(date +%T))"
@@ -65,6 +65,8 @@ sh_ cmd connectivity airplane-mode enable
 a install -r -g "$APK" | tail -1
 sh_ appops set "$PKG" POST_NOTIFICATION allow
 
+R3="${R3:-0}"
+if (( R3 == 0 )); then
 # ---------------------------------------------------------------- P1
 section "P1 am stack remove after Home"
 fresh; launch; sleep 3; home
@@ -164,6 +166,26 @@ sleep 20
 probe "P3c after switches cached: freezeEvents=[$(q "logcat -b events -d" | grep -cE "am_freeze.*$PKG")] dumpsys=[$(q "dumpsys activity processes $PKG" | grep -ioE "isFrozen=[a-z]+|Frozen=[a-z]+" | head -2 | tr '\n' ' ')] use_freezer=[$(q "dumpsys activity" | grep -oE "use_freezer=[a-z]+" | head -1)]"
 q "input keyevent KEYCODE_HOME" > /dev/null
 
+fi
+# ---------------------------------------------------------------- P3d
+section "P3d the app cached behind two other apps"
+fresh; launch; sleep 4; home
+sh_ am start -W -a android.settings.SETTINGS
+sleep 2
+sh_ am start -W -a android.intent.action.DIAL
+sleep 2
+sh_ am start -W -a android.settings.WIFI_SETTINGS
+sleep 25
+P="$(pidof_app)"
+echo "oom adj: $(q "dumpsys activity o" | grep -E "$PKG" | head -2)"
+q "dumpsys activity processes $PKG" | grep -iE "isFrozen|earliestFreezable" | head -3
+q "logcat -b events -d" | grep -E "am_freeze|am_unfreeze" | tail -4
+START=$(date +%s%N)
+sh_ content query --uri "content://$PKG.androidx-startup"
+echo "binder call into the cached app took $(( ($(date +%s%N) - START) / 1000000 )) ms"
+sleep 3
+probe "P3d cached-behind-3: pid=[$(pidof_app)] (was $P) adj=[$(q "dumpsys activity o" | grep -E "$PKG" | head -1 | awk '{print $3,$4}')] freezeEvents=[$(q "logcat -b events -d" | grep -cE "am_freeze")] frozen=[$(q "dumpsys activity processes $PKG" | grep -ioE "isFrozen=[a-z]+" | head -1)] exit=[$(exit_info | head -3 | tr '\n' ' ')]"
+q "input keyevent KEYCODE_HOME" > /dev/null
 # ---------------------------------------------------------------- P4
 section "P4 WorkManager in airplane mode"
 fresh
@@ -185,6 +207,8 @@ q "mkdir -p $DATA/no_backup" > /dev/null
 a push "$DB" "/data/local/tmp/regions.db" | tail -1
 sh_ "rm -f $DATA/no_backup/regions.db-wal $DATA/no_backup/regions.db-shm; cp /data/local/tmp/regions.db $DATA/no_backup/regions.db && chown -R $UID_:$UID_ $DATA/no_backup && chmod 600 $DATA/no_backup/regions.db && restorecon -R $DATA/no_backup"
 launch; sleep 6
+echo "--- raw dumpsys jobscheduler (registered jobs)"
+q "dumpsys jobscheduler $PKG" | grep -nE "JOB|job|$PKG" | head -12
 jobs
 JID="$(job_id)"
 echo "job id: $JID"
@@ -236,6 +260,22 @@ sh_ am force-stop "$PKG"; sleep 2
 jobs
 probe "P4 force-stop: job=[$(job_id)] stopped=[$(q "dumpsys package $PKG" | grep -oE "stopped=[a-z]+" | head -1)]"
 
+echo "--- P4b: timeout of a running forced job, job ids re-read"
+fresh; launch; sleep 6; home; sleep 2
+JID="$(job_id)"; echo "job id now: $JID"
+q "dumpsys jobscheduler $PKG" | grep -E "JOB" | head -4
+sh_ cmd jobscheduler run -f "$PKG" "$JID"; sleep 4
+probe "P4b before timeout: pid=[$(pidof_app)] running=[$(q "dumpsys jobscheduler $PKG" | grep -c "Running for")]"
+sh_ cmd jobscheduler timeout "$PKG" "$JID"; sleep 4
+q "logcat -d" | grep -iE "WM-|onStopJob|stopReason|DownloadWorker" | tail -10
+probe "P4b after timeout: pid=[$(pidof_app)] running=[$(q "dumpsys jobscheduler $PKG" | grep -c "Running for")] job=[$(job_id)] $(jobs | grep -iE "unsatisfied" | head -1)"
+echo "--- P4c: forced run after SIGKILL, re-read id"
+kill9; sleep 2
+JID="$(job_id)"; echo "job id after kill: $JID"
+q "logcat -b events -c" > /dev/null
+sh_ cmd jobscheduler run -f "$PKG" "$JID"; sleep 4
+probe "P4c run-f after kill: id=[$JID] pid=[$(pidof_app)] starts=[$(proc_starts 2 | tr '\n' '|')] activities=[$(task_lines | grep -c ActivityRecord)]"
+if (( R3 == 0 )); then
 # ---------------------------------------------------------------- P6
 section "P6 reboot with a download owed"
 launch; sleep 6; home
@@ -254,4 +294,5 @@ q "logcat -d" | grep -iE "RescheduleReceiver|WM-" | head -8
 jobs
 probe "P6 after reboot (+20 s): reboot_s=[$(( T1 - T0 ))] pid=[$(pidof_app)] job=[$(job_id)] starts=[$(proc_starts 3 | tr '\n' '|')]"
 
+fi
 section "done"
