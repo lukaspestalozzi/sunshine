@@ -24,7 +24,12 @@ import sunshine.harness.side.codec.SemanticsCodec
  * given, in the app's process. A node crosses as its window and id; the core finds the live node
  * again for every call that names one.
  */
-class AgentCore(private val side: AppSide, private val seam: () -> AgentSeam? = { null }) : Rpc.Handler {
+class AgentCore(
+    private val side: AppSide,
+    /** The scheduler of the app's work, which the agent drives (`SideMethods.JOBS_CONSTRAINTS` and on). */
+    private val jobs: Rpc.Handler? = null,
+    private val seam: () -> AgentSeam? = { null }
+) : Rpc.Handler {
     private val ui: UiSource = side.ui
     private val inputs = HashMap<Int, TextInput>()
     private var nextInput = 0
@@ -36,6 +41,7 @@ class AgentCore(private val side: AppSide, private val seam: () -> AgentSeam? = 
         val out = when {
             method.startsWith("ui.") -> handleUi(method, args)
             method.startsWith("seam.") -> checkNotNull(seam) { "the agent has no seam for $method" }.handle(method, args)
+            method.startsWith("jobs.") -> checkNotNull(jobs) { "the agent has no scheduler for $method" }.handle(method, args)
             else -> handleSide(method, args)
         }
         // The generation after the call comes with every answer, so the driver knows it without a call (R6).
