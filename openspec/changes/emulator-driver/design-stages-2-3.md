@@ -1532,6 +1532,103 @@ logged side by side).
   API 34. Belief, not checked (the run kept no logcat): the same refusal; confidence medium. No
   CI job runs step 203 on API 31, so this changes nothing in CI.
 
+**3b (files, installed)**: the app's files, the storage's conditions and the installed app from
+the driver (temporary branch `claude/emulator-driver-spike-1797772145`, CI run 50629303688, API 37:
+`emulator-run.mjs --driver` over `storage`, `privacy` and `platform-android`).
+- **`Device.Files` is `DriverFiles`.** The cache (step 43) and the app's files are operations on
+  the app's storage (`StoreOp.ClearCache`, `StoreOp.AppFiles`), in the app's process while it
+  runs, else in `:store`. Clearing the data (step 42, the app closed) is the platform's own
+  `pm clear`, which the in-process run cannot use (it would end the instrumented process): it
+  deletes the data folder, cancels the app's jobs and resets its runtime permissions; the
+  positions' part forgets its grants as in the in-process run. Low storage (step 38) is forced
+  from the driver's shell; while the app runs, the agent listens for the monitor's broadcast before
+  the command and the step waits until the app's process heard it (`jobs.storageListen`,
+  `jobs.storageHeard`, at most 5 s, as `EmuFiles`), then the agent's scheduler syncs. The
+  scheduler's storage-not-low constraint reads the world's condition over the seam
+  (`world.storageLow`), so a process that starts later reads it at its start.
+- **`Device.Installed` is the in-process run's `EmuInstalled`, moved to the shared source set over
+  `InstalledApp`.** The package's record comes from the driver's package manager (the package is
+  visible through the driver's `<queries>` of the store's provider; its hidden `ApplicationInfo`
+  fields are read under `--no-hidden-api-checks`); the files that hold the data and the app's
+  folders by backup domain come from the app's storage (`StoreOp.BackupPlaces`, which also holds
+  the settings' flush of the step 259 investigation). The in-process run reads the same operation
+  in its own process (`EmuInstalledApp`).
+- **The agent build requested `REORDER_TASKS`** (from AndroidX Test's core library, which the
+  agent's harness brings), which the delivered app does not: step 184 from the driver failed on
+  it, since it reads the installed agent build. The agent's manifest removes it, so the agent build
+  requests exactly the delivered app's permissions; steps 183, 184 and 263 from the driver read
+  the agent build, which the release build initialises (the same id, label, version and lowest
+  level).
+- Results (API 37): `privacy` 7 of 7 (both backup scenarios: step 259); `storage` 6 of 18, the 12
+  others stop at stage 4's steps (54, 58, 60; the interrupted writes at the launch's end of the
+  process); `platform-android` 20 of 33: the lowest version, the identity, the version, the two
+  cache-clearing scenarios (step 43), the windows, the permissions' requests, the foreground job
+  and its refusal, the font scales and the 12-hour clock; the failures are stage 4's
+  steps (51 on a running app, 54, 55, 58, 59, 60, 252, 254), step 184's `REORDER_TASKS` (fixed
+  above: "The installed app requests only the permissions of the spec" passes from the driver at
+  c529840, spike run 50633067224), and two that stop at step 257 (below). The two low-storage scenarios
+  of `storage` (step 38 with the scheduler) pass.
+- **Open: "the agent is not ready for store.run" at step 257** before the launch, in "The platform
+  resumes a region download after the network returns" (step 2) and "… after the device restarts"
+  (step 1), right after "… after the process ends" failed at stage 4's step 58. Facts: the driver
+  sent the store's operation to the agent, so a process of the app had attached while no launch
+  had been made in the scenario, and the agent's core was not yet set (the agent hands its Binder
+  over in the attach, before its core exists). Hypotheses, not tested: (1) the platform started
+  the app's process by itself between scenarios (a job or a broadcast after the force stop of the
+  failed scenario's end), and it attached to the next scenario's world; (2) the attach of a process
+  that the driver did not start should be refused or held until a launch. Both belong to stage 4,
+  which owns the platform's starts of the process (steps 58 to 61, 209).
+
+**3b.6: the budget** (temporary branch `claude/emulator-driver-spike-1797771719`, CI run
+50628583453, API 37, one job: `emulator-run.mjs` in-process and then `--driver` on the same
+emulator, for `map-screen` and `time`; at 1b6b671).
+
+| | `map-screen` in-process | `map-screen` driver | `time` in-process | `time` driver |
+| --- | --- | --- | --- | --- |
+| Scenarios, passed | 91, 91 | 91, 81 | 22, 22 | 22, 20 |
+| Mean of the scenarios that passed in both runs (s) | 8.27 | 7.57 | 7.70 | 7.65 |
+| Host's reset (ms, mean over all) | 385 | 573 | 321 | 663 |
+| The instrumentation's command (ms) | 8 016 | 7 127 | 7 460 | 6 841 |
+| Of it: start, steps, finish (ms) | 150, 6 050, 633 | 158, 5 676, 740 | 129, 5 454, 809 | 185, 5 290, 817 |
+| Launch, step 51 (ms, mean) | 4 186 | 4 050 | 4 064 | 3 916 |
+| The view stored before the launch, step 52 (ms) | 3 858 | 3 708 | 3 997 | 4 119 |
+| The platform's dialogs, step 118 (ms) | 753 | 2 549 | | |
+
+- **The driver is not slower.** Over the 81 `map-screen` scenarios that pass in both runs it is
+  0.70 s a scenario faster (ratio 0.915), over the 20 of `time` 0.05 s (0.994): R12's limit (at
+  most 1.5 s and 20 % over the in-process run) holds with room. The earlier figures (11.4 s a
+  scenario, a launch of 6 to 8 s) were the spike's own loop, with an install and a cold driver per
+  scenario, not `emulator-run.mjs`; they compared different things.
+- **Where the time goes.** The launch costs the same: both start the app's process cold (in-process
+  `am instrument` starts it with the instrumentation inside the command; from the driver
+  `am start -W` starts it in step 51, while the instrumentation starts only the driver's lighter
+  process). The driver's instrumentation is 0.6 to 0.9 s shorter and its host's reset 0.2 to
+  0.3 s longer; neither is split further yet (belief, not measured: the in-process command
+  carries the app's process with the Compose test rule, the driver's reset resets two packages).
+- **The scenarios that fail only from the driver** (10 of `map-screen`, 2 of `time`) all stop at
+  stage 4's steps (54, 55, 58); none fails only in-process.
+- **No cheap cut is taken.** Candidates for change 7's A/B, with their measured size:
+  (1) step 118 from the driver, 1.8 s more each time (5 uses in `map-screen`; the platform's
+  dialogs read through UI Automator and the notices' part); (2) one instrumentation for many
+  scenarios: the driver's process is not the app's, so it could stay for a whole shard, saving
+  about 0.5 s of `am instrument` and the host's reset each (instrument minus start, steps and
+  finish: 0.55 s in `map-screen`); (3) the joined `settle` of R12. The Binder calls of a scenario
+  are counted since c529840 (`rpc.calls`, `rpc.ms` in the phases): over the 22 scenarios of `time`
+  from the driver (spike run 50634664684, 870335a, a slower runner: 11.5 s a scenario) a scenario
+  makes 2,057 calls and spends 4.7 s in them, about twice the 1,000 calls R12 assumed. The Binder
+  time overlaps the steps' own waits, so it is not 4.7 s to win; how much of it the joined
+  `settle` removes is change 7's A/B to measure, and (3) is the largest candidate by this count.
+
+**Timing: "The altitude at Interlaken is ready in under 0.1 ms with its tiles held"** (in-process
+run, job "Android: timing on the emulator (BUDGET-2)") failed once, in PR run 50625133104 at
+7f0afa8: the median 0.123 ms of the samples 0.619, 0.089, 0.036, 0.123 and 0.146 ms. It passed in
+the 18 other PR runs of this branch with a timing job (4d4429b to fb0ebaa) and in the last five
+runs on `main` (50362569779 to 50472317107). Neither the log nor the timing part records a passing
+run's median, so the margin cannot be read; the samples of the failing run spread over a factor of
+17, and the commits since the last pass (2a2e322, 3172b09, 7f0afa8: the compass, the
+scheduler's move to `AppJobs`, documents) do not touch the altitude's path. Reading: noise of a sub-millisecond measurement on the emulator, no trend seen (confidence
+medium; a record of every run's median would tell). The limit stays (QA-2).
+
 **Investigation: step 259 finds no file of the settings (in-process run).** PR run 50607780295
 (at 8b4773a), job "Android: emulator, shard 6 of 13": privacy's "Saved places are left out of the
 device's backup and the settings are in it" failed at step 259, "no file of the app holds the
