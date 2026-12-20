@@ -1,6 +1,7 @@
 # Temporary (branch claude/emulator-driver-spike-*, never merged): the driver's spike of change
 # emulator-driver on the emulator of each profile: step 3b.2, three map-screen scenarios from the
 # driver, and the spike's test of 3b.1. Step 3b.3: the scenarios in .github/spike-scenarios.txt.
+# Step 3b.5: map-screen gestures over files stored before the launch (the process :store).
 name: Driver spike
 on:
   push:

@@ -1,13 +1,15 @@
-network-etiquette: A 404 from Photon is a failure, not an empty answer
-network-etiquette: An unreadable answer from Photon is a failure
-network-etiquette: A search whose answer is not complete within 10 s fails
-network-etiquette: A search answer that takes 9 s is still shown
+map-screen: The map draws tiles that it requests from OpenTopoMap
+map-screen: A two-finger rotation does nothing
+map-screen: A drag to the left pans the map by the dragged distance
+map-screen: A drag upwards pans the map by the dragged distance
+map-screen: A pinch zooms the map in and out
+map-screen: A pinch does not zoom in beyond map zoom 17
+map-screen: A double tap zooms in by one level about the tapped point
+map-screen: A double tap off both axes keeps the tapped point in place
+map-screen: A double tap at map zoom 17 does not zoom further
+map-screen: A single tap centres the map on the tapped point
+map-screen: A single tap off both axes centres the map on the tapped point
+map-screen: Map tiles that are not published stay blank in Fog
+map-screen: A drag changes the selected location
+map-screen: A tap changes the selected location
 network-etiquette: At most 1 search request is in progress
-common-states: A search without results says No places found
-common-states: Searching… shows on the notice line while the search request runs
-common-states: A failed search shows as text on the notice line
-common-states: The notice shows when the device goes offline
-common-states: A connection without internet access counts as offline in the apps
-common-states: The notice disappears within 5 s of the network's return
-common-states: The notice is plain text on Paper, without the red of an error and without a dialog
-common-states: An empty list of offline regions says No offline regions yet
