@@ -1,0 +1,17 @@
+selftest-base: Step 54 closes the app and the next start is a launch
+selftest-base: Step 54 fails on an app that is not running
+selftest-device: Step 2 takes effect in a new process at the return after the platform ended the app
+selftest-device: Step 58 ends the process in front without telling the app; the next start is a launch without state
+selftest-device: Step 58 lets the platform go on with the app's background work
+selftest-device: Step 58 fails when the app is not running
+selftest-device: Step 59 ends the app in the background; the return restores its saved state and is no launch
+selftest-device: Step 59 fails when the app is not running
+selftest-device: Step 61 ends the process during the app's write of the tile, after part of it
+selftest-device: Step 61 leaves the app not running after the step that writes the tile
+selftest-device: Step 61 fails when the end is armed twice
+selftest-device: Step 254 stops the app from the settings: no saved state, and its work waits for the next launch
+selftest-device: Step 254 fails before the app was started
+selftest-device: Step 209 installs a newer version over the closed app; the next start is a launch
+selftest-location: Step 29 allows access once, until the app is closed
+selftest-map: Step 242 counts within each launch
+selftest-storage: Step 42 clears every stored datum, a fresh install
