@@ -261,17 +261,21 @@ class EmuPositions(private val device: LocationApp) :
                 AccessWord.APPROXIMATE -> listOf(COARSE)
                 else -> emptyList()
             }
-            withdrawable(LOCATION - grant.toSet(), "the location access ${value.words}")
-            for (p in LOCATION) {
-                val flags = when {
-                    p in grant -> 0
-                    value == AccessWord.REFUSED_FOR_GOOD -> FLAG_USER_SET or FLAG_USER_FIXED
-                    value == AccessWord.REFUSED || value == AccessWord.APPROXIMATE -> FLAG_USER_SET
-                    else -> 0
+            val withdrawn = (LOCATION - grant.toSet()).filter { granted(it) }
+            val change = {
+                for (p in withdrawn) revoke(p)
+                for (p in LOCATION) {
+                    val flags = when {
+                        p in grant -> 0
+                        value == AccessWord.REFUSED_FOR_GOOD -> FLAG_USER_SET or FLAG_USER_FIXED
+                        value == AccessWord.REFUSED || value == AccessWord.APPROXIMATE -> FLAG_USER_SET
+                        else -> 0
+                    }
+                    updateFlags(p, FLAG_USER_SET or FLAG_USER_FIXED or FLAG_ONE_TIME, flags)
                 }
-                updateFlags(p, FLAG_USER_SET or FLAG_USER_FIXED or FLAG_ONE_TIME, flags)
+                for (p in grant) grant(p)
             }
-            for (p in grant) grant(p)
+            if (withdrawn.isEmpty()) change() else device.withdraw(withdrawn, "the location access ${value.words}", change)
         }
 
     /** The app's data were cleared (step 42): its runtime permissions are not decided again, as `pm clear` resets them. */
@@ -366,6 +370,32 @@ class EmuPositions(private val device: LocationApp) :
         device.watch("the grant of $permission") { while (!granted(permission)) Thread.sleep(POLL_MS) }
     }
 
+    private fun revoke(permission: String) {
+        if (!granted(permission)) return
+        device.instrumentation.uiAutomation.revokeRuntimePermission(device.packageName, permission)
+        device.watch("the withdrawal of $permission") { while (granted(permission)) Thread.sleep(POLL_MS) }
+    }
+
+    /**
+     * Before a start of the app's process (design L7): a grant "only this time" whose app has no
+     * process left is taken back by the platform 5 s later; a start before that would find it
+     * still held. Waits until it is gone, at most [ONCE_MS] of real time.
+     */
+    fun awaitOnceTakenBack() {
+        if (locationGrants().none { it.once }) return
+        val until = System.nanoTime() + ONCE_MS * 1_000_000
+        while (locationGrants().any { it.once }) {
+            if (System.nanoTime() - until > 0) {
+                throw StepFailed(
+                    "the platform did not take back the access granted only this time within ${ONCE_MS / 1000} s of real time " +
+                        "after the app's process ended: ${locationGrants().joinToString()}"
+                )
+            }
+            Thread.sleep(POLL_MS)
+        }
+        Log.i(TAG, "the platform took back the access granted only this time")
+    }
+
     /** Fails when one of [permissions] is granted: the platform would end the app's process to withdraw it. */
     private fun withdrawable(permissions: Collection<String>, what: String) {
         val held = permissions.filter { granted(it) }
@@ -427,6 +457,9 @@ class EmuPositions(private val device: LocationApp) :
 
         /** How long a position waits for the app to take it, while the app's request runs. */
         private const val TAKE_MS = 1_000L
+
+        /** The platform takes a grant "only this time" back 5 s after its app has no process (`OneTimePermissionUserManager`); the wait allows for 15 s. */
+        private const val ONCE_MS = 15_000L
         private const val DEFAULT_ACCURACY_M = 10.0
         private const val FUSED = "fused"
         private val PROVIDERS = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, FUSED)

@@ -3,6 +3,7 @@ package sunshine.emulator.device
 import android.app.Instrumentation
 import android.content.Context
 import android.content.pm.PackageManager
+import sunshine.harness.run.StepFailed
 import sunshine.harness.world.World
 
 /**
@@ -50,4 +51,9 @@ class EmuLocationApp(private val device: EmuDevice) : LocationApp {
     override val asks: LocationApp.Asks get() = device.opened
 
     override fun heading(degrees: Double) = device.compass.heading(degrees)
+
+    override fun withdraw(held: List<String>, what: String, change: () -> Unit): Unit = throw StepFailed(
+        "$what withdraws ${held.joinToString(", ")}, which the app holds: the platform ends the app's process when it revokes a " +
+            "runtime permission, and with it the emulator's run, so the emulator cannot do it while the scenario runs"
+    )
 }

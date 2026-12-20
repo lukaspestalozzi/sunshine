@@ -121,6 +121,9 @@ class DriverLocationApp(private val device: DriverDevice) : LocationApp {
 
     override fun heading(degrees: Double) = device.compass.heading(degrees)
 
+    override fun withdraw(held: List<String>, what: String, change: () -> Unit) =
+        device.process.changeInSettings("$what (it withdraws ${held.joinToString(", ")})", change)
+
     /** The scenario begins: no request of the app is known. */
     fun start() {
         asks.start()

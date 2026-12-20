@@ -58,6 +58,14 @@ interface LocationApp {
     /** Step 203: the device reports [degrees] from now on. */
     fun heading(degrees: Double)
 
+    /**
+     * Step 26 when it withdraws [held], which the app holds: [change] is made where the user makes
+     * it, in the system settings. The platform ends the app's process for it. In the in-process
+     * run that end is the run's own, so the step fails and says so; the driver puts the app in the
+     * background first, makes the change, takes the end and brings the app back (design L4).
+     */
+    fun withdraw(held: List<String>, what: String, change: () -> Unit)
+
     /** The test package's test providers of positions. */
     interface Feed {
         fun add(name: String)

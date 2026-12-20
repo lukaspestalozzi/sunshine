@@ -332,6 +332,8 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
 
     /** Starts the app's process with the launcher's intent and takes it when it arrives; waits until the activity is resumed. */
     private fun start(what: String) {
+        // A grant "only this time" ends 5 s after the app's last process (L7): a start before that would find it held.
+        device.positions.awaitOnceTakenBack()
         expects.add(ACTIVITY_START)
         var out: EmuShell.Output? = null
         // `am start -W` returns only once the activity is displayed, which waits for the arrival that this thread takes.
@@ -659,6 +661,7 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
                     listOf("remove task", "force stop", "stop ${WorldProvider.APP}")
                 )
             val FORCE_STOP = EndReason("USER REQUESTED, force stop", listOf("force stop", "stop ${WorldProvider.APP}"))
+            val PERMISSION_CHANGE = EndReason("PERMISSION CHANGE", listOf("PERMISSION CHANGE", "permission change"))
         }
     }
 
@@ -675,6 +678,23 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
         val pid = device.shell.run("pidof", WorldProvider.APP).out.trim()
         if (pid.isEmpty()) return emptyList()
         return device.shell.run("logcat", "-d", "-v", "threadtime", "--pid", pid).out.lines()
+    }
+
+    /**
+     * Step 26 after the launch (L4): a change that the user makes in the system settings and that
+     * withdraws a permission the app holds. The app goes to the background first (the user is in
+     * the settings), the change is made, the platform ends the app's process for it (reason
+     * PERMISSION CHANGE; the task and the saved state stay), and the app comes back to the front
+     * if it was there; the return restores the saved state and is no launch.
+     */
+    fun changeInSettings(what: String, change: () -> Unit) {
+        val front = inFront
+        if (front) toBackground()
+        val live = running
+        if (live) expectEnd(EndReason.PERMISSION_CHANGE)
+        change()
+        if (live) awaitEnd(what)
+        if (front) toForeground()
     }
 
     /** Step 55: the Home key, as the user presses it; the activity stops and its state is saved. */
