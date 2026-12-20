@@ -30,6 +30,7 @@ import sunshine.emulator.device.EmuShell
 import sunshine.emulator.device.EmuWindow
 import sunshine.emulator.device.NoticesApp
 import sunshine.harness.device.Device
+import sunshine.harness.device.KillLog
 import sunshine.harness.remote.Rpc
 import sunshine.harness.remote.SeamMethods
 import sunshine.harness.run.StepFailed
@@ -444,11 +445,23 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
     private fun died(agent: IBinder) {
         if (this.agent !== agent) return
         endedPid = pid
+        // N7: the platform may end an empty process (no activity, service or provider in use) at any
+        // time; without work running that end is the platform's own, not the app's failure.
+        if (!endExpected && !device.jobs.workRuns && KillLog.trimOfEmpty(killReason(pid))) {
+            Log.i("DriverProcess", "the platform trimmed the app's empty process $number (N7)")
+            endExpected = true
+        }
         device.jobs.processEnded()
         ended?.invoke()
         if (!endExpected) unexpectedEnd?.invoke("its process ended without an exception of its code")
         endSeen.countDown()
     }
+
+    /**
+     * Why the platform ended the process [pid] (`am_kill`'s reason in the event log), or null when
+     * it logged no kill of it: the kill is logged before the signal, so it precedes the death notice.
+     */
+    private fun killReason(pid: Int): String? = KillLog.reason(device.shell.run("logcat", "-b", "events", "-d", "-s", "am_kill").out, pid)
 
     /**
      * Who started the process [pid], from the platform's event log (`am_proc_start`): the hosting

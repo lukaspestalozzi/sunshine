@@ -55,6 +55,9 @@ class DriverJobs(private val device: DriverDevice) : Device.Jobs {
     /** The tags of the work that runs, as the agent last reported it; none without a process. */
     @Volatile private var running: List<String> = emptyList()
 
+    /** Whether the app's work runs, as the agent last reported it (N7: a process with running work is not empty). */
+    val workRuns: Boolean get() = running.isNotEmpty()
+
     /** When the driver last started the app's job (`SystemClock.elapsedRealtime`) and the work has not yet run; null otherwise. */
     @Volatile private var startedAt: Long? = null
 
