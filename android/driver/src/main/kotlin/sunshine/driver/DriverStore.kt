@@ -14,16 +14,21 @@ import sunshine.harness.run.StepFailed
  * before each launch of the app and at the scenario's end, so that no second process of the app
  * runs beside the one the scenario starts.
  *
+ * It starts only once no location grant "only this time" is held (L9, [beforeStart]): it runs under
+ * the app's uid, and the platform takes such a grant back only once no process of the uid runs.
+ *
  * The driver holds the Binder that the provider answers, through an unstable client: a client
  * that holds a provider stably is ended by the platform when the provider's process ends.
  */
-class DriverStore(private val context: Context) : Rpc.Endpoint {
+class DriverStore(private val context: Context, private val beforeStart: () -> Unit) : Rpc.Endpoint {
     @Volatile private var store: IBinder? = null
 
     override fun call(method: String, args: Bundle): Bundle = Rpc.over(connect()).call(method, args)
 
     private fun connect(): IBinder {
         store?.takeIf { it.pingBinder() }?.let { return it }
+        // L9: the call starts `:store`; [beforeStart] waits until no grant "only this time" is held.
+        beforeStart()
         val client = context.contentResolver.acquireUnstableContentProviderClient(StoreMethods.AUTHORITY)
             ?: throw StepFailed("the app's store (${StoreMethods.AUTHORITY}) could not be reached: is the agent build installed?")
         val answer =

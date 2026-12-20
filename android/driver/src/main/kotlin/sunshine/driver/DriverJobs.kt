@@ -161,7 +161,9 @@ class DriverJobs(private val device: DriverDevice) : Device.Jobs {
         val id = jobId() ?: return null
         // Marked before the start, not after it: the app's in-process scheduler may run the work at
         // once, and the agent's report of that run ([reported]) clears the mark.
-        startedAt = now
+        // L7, L9: without a process, the run starts the main process: `:store` ends and a grant once is gone first.
+        if (!device.process.running) device.process.beforeStart()
+        startedAt = SystemClock.elapsedRealtime()
         val answer = jobscheduler("run", id)
         if (JobDump.runRefused(answer)) {
             // The job scheduler learns of a network that just validated a moment after the platform's

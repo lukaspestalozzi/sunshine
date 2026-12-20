@@ -81,8 +81,12 @@ class DriverDevice : Device {
     /** The app's files as the scenario's side reaches them: the app's process while it runs, else [store] (`DriverScenario` sets it). */
     lateinit var appStore: AppStore
 
-    /** The app's private files while no process of the app runs (O6). */
-    val store = DriverStore(InstrumentationRegistry.getInstrumentation().context)
+    /**
+     * The app's private files while no process of the app runs (O6). L9: `:store` runs under the
+     * app's uid, so a grant "only this time" would not end while it runs; it starts only once the
+     * platform has taken such a grant back.
+     */
+    val store = DriverStore(InstrumentationRegistry.getInstrumentation().context) { positions.awaitOnceTakenBack() }
 
     private var zoneBefore: TimeZone? = null
 
@@ -334,8 +338,7 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
 
     /** Starts the app's process with the launcher's intent and takes it when it arrives; waits until the activity is resumed. */
     private fun start(what: String) {
-        // A grant "only this time" ends 5 s after the app's last process (L7): a start before that would find it held.
-        device.positions.awaitOnceTakenBack()
+        beforeStart()
         expects.add(ACTIVITY_START)
         var out: EmuShell.Output? = null
         // `am start -W` returns only once the activity is displayed, which waits for the arrival that this thread takes.
@@ -458,6 +461,17 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
         Log.i("DriverProcess", "S reached the end of the session of the access granted only this time: the platform's end is awaited")
         expectEnd(EndReason.ONE_TIME)
         awaitEnd("the end of the session of the access granted only this time", ONCE_END_MS)
+        device.positions.awaitOnceTakenBack()
+    }
+
+    /**
+     * Before an action that starts the app's main process (a launch, a return, the soft run of a
+     * job): `:store` ends, so that no second process of the app runs beside it (L9), and a grant
+     * "only this time" is gone, which the platform takes back 5 s after the app's last process
+     * (L7): a start before that would find it held. `:store` ends first, since it is such a process.
+     */
+    fun beforeStart() {
+        device.store.end()
         device.positions.awaitOnceTakenBack()
     }
 
