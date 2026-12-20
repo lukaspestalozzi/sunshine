@@ -474,8 +474,8 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
         if (running && !foreground) expectEnd(EndReason.REMOVE_TASK)
         val out = device.shell.run("am", "stack", "remove", "$target")
         if (running && !foreground) awaitEnd("the removal of the app's task (`am stack remove $target`)")
-        if (liveStack() != null) {
-            throw StepFailed("the app's task is still in the recent apps after `am stack remove $target`: ${out.toString().trim()}")
+        if (!taskGone()) {
+            throw StepFailed("the app still has a live task after `am stack remove $target`: ${out.toString().trim()}")
         }
     }
 
@@ -526,7 +526,7 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
         if (live) expectEnd(EndReason.FORCE_STOP)
         device.shell.run("am", "force-stop", WorldProvider.APP)
         if (live) awaitEnd("the force stop (`am force-stop`)")
-        if (liveStack() != null) throw StepFailed("the app still has a task with its activities after its force stop")
+        if (!taskGone()) throw StepFailed("the app still has a live task after its force stop")
         val stopped = device.shell.run("dumpsys", "package", WorldProvider.APP).out.lineSequence().any { it.contains("stopped=true") }
         if (!stopped) throw StepFailed("the platform did not mark the app as stopped after its force stop")
     }
@@ -544,6 +544,19 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
             if (line.contains(APP_TASK)) return stack ?: throw StepFailed("`am stack list` shows the app's task in no stack:\n$line")
         }
         return null
+    }
+
+    /**
+     * Whether the app's live task is gone, within [TASK_MS]: the platform takes the task out of
+     * the hierarchy when its last activity is removed, a little after the process's death notice.
+     */
+    private fun taskGone(): Boolean {
+        val until = System.nanoTime() + TASK_MS * 1_000_000
+        while (liveStack() != null) {
+            if (System.nanoTime() - until >= 0) return false
+            Thread.sleep(POLL_MS * 5)
+        }
+        return true
     }
 
     /** Whether the app's process holds a foreground service (`dumpsys activity services`). */
@@ -672,6 +685,9 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
 
         /** How long the platform's record of an end may come after its death notice. */
         const val RECORD_MS = 3_000L
+
+        /** How long the platform may take to remove an ended task from the hierarchy. */
+        const val TASK_MS = 2_000L
 
         /** A stack's or root task's header in `am stack list` (`Stack id=3`, `RootTask id=12`). */
         private val STACK = Regex("(?:Stack|Task) id=(\\d+)")
