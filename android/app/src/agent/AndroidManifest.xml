@@ -9,6 +9,13 @@
         <provider android:authorities="com.sunshine.driver.world" />
     </queries>
 
+    <!-- AndroidX Test's core library (the agent's harness) requests it for ActivityScenario, which the
+         agent does not use. The driver's steps 183, 184 and 263 read the installed agent build, so it
+         requests exactly the delivered app's permissions. -->
+    <uses-permission
+        android:name="android.permission.REORDER_TASKS"
+        tools:node="remove" />
+
     <application
         android:name="sunshine.agent.AgentApplication"
         android:appComponentFactory="sunshine.agent.AgentComponentFactory"
