@@ -292,6 +292,9 @@ class EmuPositions(private val device: LocationApp) :
      */
     fun locationGrants(): List<Grant> = LOCATION.map { Grant(it, granted(it), flags(it)) }
 
+    /** Whether a location permission is granted "only this time" now (L7). */
+    fun onceHeld(): Boolean = locationGrants().any { it.once }
+
     /** One permission's state: [granted], and the platform's [flags]. */
     class Grant(val permission: String, val granted: Boolean, val flags: Int) {
         /** Granted once (`Only this time`): the platform's one-time flag. */

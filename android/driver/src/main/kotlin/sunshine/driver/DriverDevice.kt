@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.util.Log
 import android.view.Display
@@ -21,6 +22,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
+import sunshine.app.platform.Cancellable
 import sunshine.emulator.OnDevice
 import sunshine.emulator.device.EmuCompass
 import sunshine.emulator.device.EmuInstalled
@@ -358,6 +360,7 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
     private fun bringToFront(what: String) {
         launcherIntent()
         awaitState(what, "RESUMED")
+        cancelOnce()
     }
 
     private fun launcherIntent(): EmuShell.Output = device.shell.run(
@@ -409,7 +412,54 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
 
     override fun takeArrivals(): Boolean = takeArrivals(0)
 
-    override fun scheduleRound(): String? = device.jobs.round()
+    override fun scheduleRound(): String? {
+        if (onceDue) onceSessionEnds()
+        return device.jobs.round()
+    }
+
+    /**
+     * L7, the second end of a grant "only this time": while the app's process lives below the
+     * foreground, the platform takes the grant back, and ends the process, 60 s of real time after
+     * the app left the front. A timer of S at that time ([onceLeft]) stands for it; when an advance
+     * of S reaches it, the platform's end is awaited on real time, as an expected end.
+     */
+    @Volatile private var onceTimer: Cancellable? = null
+
+    /** The timer of [onceTimer] fired; the next round of idle awaits the platform's end. */
+    @Volatile private var onceDue = false
+
+    /** When the app left the front with a grant once held: S's time and real time (`SystemClock.elapsedRealtime`). */
+    @Volatile private var onceLeftS = 0L
+
+    @Volatile private var onceLeftReal = 0L
+
+    /** Steps 55 and 57: the app left the front; with a grant once held, the platform's session timer starts (L7). */
+    private fun onceLeft() {
+        cancelOnce()
+        if (!running || !device.positions.onceHeld()) return
+        val clock = (device.world ?: return).clock.s
+        onceLeftS = clock.nowMs()
+        onceLeftReal = SystemClock.elapsedRealtime()
+        onceTimer = clock.schedule(ONCE_SESSION_MS, "the platform takes back the access granted only this time") { onceDue = true }
+    }
+
+    /** The app is in front again, or its process ended: the session timer of L7 is off. */
+    private fun cancelOnce() {
+        onceTimer?.cancel()
+        onceTimer = null
+        onceDue = false
+    }
+
+    /** S reached the end of the grant once's session: the platform takes the grant back and ends the process (L7). */
+    private fun onceSessionEnds() {
+        onceDue = false
+        onceTimer = null
+        if (!running) return
+        Log.i("DriverProcess", "S reached the end of the session of the access granted only this time: the platform's end is awaited")
+        expectEnd(EndReason.ONE_TIME)
+        awaitEnd("the end of the session of the access granted only this time", ONCE_END_MS)
+        device.positions.awaitOnceTakenBack()
+    }
 
     /** A start of the app's process for [type] (`am_proc_start`'s hosting type) that the platform will make for a step or the scheduler (L2). */
     fun expectStart(type: String) {
@@ -451,9 +501,20 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
             Log.i("DriverProcess", "the platform trimmed the app's empty process $number (N7)")
             endExpected = true
         }
+        val onceRunning = onceTimer != null && !endExpected
+        cancelOnce()
         device.jobs.processEnded()
         ended?.invoke()
-        if (!endExpected) unexpectedEnd?.invoke("its process ended without an exception of its code")
+        if (onceRunning) {
+            // L7: 60 s of real time passed before S reached the session's end; the platform ended the process first.
+            unexpectedEnd?.invoke(
+                "the harness failed: the platform took back the access granted only this time after " +
+                    "${(SystemClock.elapsedRealtime() - onceLeftReal) / 1000} s of real time in the background, while S had moved only " +
+                    "${((device.world?.clock?.s?.nowMs() ?: onceLeftS) - onceLeftS) / 1000} s (L7)"
+            )
+        } else if (!endExpected) {
+            unexpectedEnd?.invoke("its process ended without an exception of its code")
+        }
         endSeen.countDown()
     }
 
@@ -503,10 +564,10 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
      * of this process where the record names its pid, must have the reason (P1, P2: each API level
      * writes it its own way; the record may come a little after the death notice).
      */
-    fun awaitEnd(action: String) {
+    fun awaitEnd(action: String, waitMs: Long = END_MS) {
         if (agent == null) return
-        if (!endSeen.await(END_MS, TimeUnit.MILLISECONDS)) {
-            throw StepFailed("the platform did not end the app's process within ${END_MS / 1000} s of $action")
+        if (!endSeen.await(waitMs, TimeUnit.MILLISECONDS)) {
+            throw StepFailed("the platform did not end the app's process within ${waitMs / 1000} s of $action")
         }
         val reason = endReason ?: return
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
@@ -674,6 +735,8 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
                 )
             val FORCE_STOP = EndReason("USER REQUESTED, force stop", listOf("force stop", "stop ${WorldProvider.APP}"))
             val PERMISSION_CHANGE = EndReason("PERMISSION CHANGE", listOf("PERMISSION CHANGE", "permission change"))
+            val ONE_TIME =
+                EndReason("one-time permission revoked", listOf("one-time permission", "one time permission", "PERMISSION CHANGE"))
         }
     }
 
@@ -716,6 +779,7 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
         awaitState("the app's move to the background", "CREATED")
         // The state is saved right after the stop (API 28 and later), in the same round of the main thread.
         device.screen.probe?.drainMain()
+        onceLeft()
     }
 
     /** Step 56: the launcher's intent while the app is in the background. */
@@ -744,6 +808,7 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
         device.pressKey(KeyEvent.KEYCODE_SLEEP)
         awaitPower(awake = false)
         if (front) awaitState("the screen's turning off", "CREATED")
+        if (front) onceLeft()
     }
 
     /** Step 57's return: the wake key, no lock screen (STEPS.md 4.1); the activity that was in front resumes. */
@@ -754,6 +819,7 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
         awaitPower(awake = true)
         device.shell.run("wm", "dismiss-keyguard")
         if (back && running) awaitState("the screen's turning on", "RESUMED")
+        if (back) cancelOnce()
     }
 
     @Volatile private var frontAtScreenOff = false
@@ -805,6 +871,12 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
 
         /** How long the platform may take to end the process in a step's window (L3). */
         const val END_MS = 10_000L
+
+        /** The platform's session of a grant once in the background (L7, `OneTimePermissionUserManager`'s default timeout). */
+        const val ONCE_SESSION_MS = 60_000L
+
+        /** How long the platform may take, on real time, to end that session once S reached it (measured 60 to 67 s after the app left the front). */
+        const val ONCE_END_MS = 90_000L
 
         /** How long the platform's record of an end may come after its death notice. */
         const val RECORD_MS = 3_000L
