@@ -42,7 +42,13 @@ object SideMethods {
     const val PLACEHOLDERS = "probe.placeholders"
     const val REDUCED_MOTION = "probe.reducedMotion"
 
+    const val APPLY_HORIZONS = "probe.applyHorizons"
+    const val REBUILD_GRAPH = "probe.rebuildGraph"
+    const val END_PROCESS = "probe.endProcess"
+
     const val STORE = "store.run"
+
+    const val CLOSE = "side.close"
 
     /** In every answer of the agent: the generation of its user interface after the call (R6). */
     const val GENERATION = "generation"
@@ -90,8 +96,8 @@ class Tracked(private val agent: Rpc.Endpoint) : Rpc.Endpoint {
 /**
  * The [AppSide] across processes (change emulator-driver, design-stages-2-3.md R1): each part
  * calls the agent through [agent]. The members that do not yet cross as data are answered by
- * [staysLocal] until the seam and the start state cross (step 3a.4 and stage 3b): S's firing,
- * the activities' creations, the fonts, the horizons, the graph's rebuild and end, and the works.
+ * [staysLocal] until stage 3b: the activities' creations, the fonts and the works; without the
+ * seam also S's firing and the horizons' hook.
  */
 class RemoteAppSide(
     endpoint: Rpc.Endpoint,
@@ -106,18 +112,20 @@ class RemoteAppSide(
 
     override val ui: UiSource = RemoteUiSource(agent)
     override val time: AppTime = RemoteAppTime(agent, staysLocal.time, seamCrosses = connectSeam != null)
-    override val probe: AppProbe = RemoteAppProbe(agent, staysLocal.probe)
+    override val probe: AppProbe = RemoteAppProbe(agent, staysLocal.probe, seamCrosses = connectSeam != null)
     override val store: AppStore = RemoteAppStore(agent)
 
     override fun prepare(world: World, uncaught: (thread: String, e: Throwable) -> Unit) {
         connectSeam?.let { connect ->
             agent.s = { world.clock.s.nowMs() }
-            connect(Rpc.loopback(WorldServer(world, agent)))
+            connect(Rpc.loopback(WorldServer(world, agent, uncaught)))
         }
         staysLocal.prepare(world, uncaught)
     }
 
-    override fun close() = staysLocal.close()
+    override fun close() {
+        agent.call(SideMethods.CLOSE, Bundle())
+    }
 }
 
 /** [AppTime] across processes (R5). */
@@ -173,7 +181,7 @@ class RemoteAppTime(private val agent: Tracked, private val staysLocal: AppTime,
 }
 
 /** [AppProbe] across processes (R9): each member that answers data is one call. */
-class RemoteAppProbe(private val agent: Tracked, private val staysLocal: AppProbe) : AppProbe {
+class RemoteAppProbe(private val agent: Tracked, private val staysLocal: AppProbe, private val seamCrosses: Boolean) : AppProbe {
     private fun ask(method: String): Bundle = agent.call(method, Bundle())
 
     override fun camera(): Camera {
@@ -213,19 +221,31 @@ class RemoteAppProbe(private val agent: Tracked, private val staysLocal: AppProb
 
     override fun reducedMotion(): Boolean = ask(SideMethods.REDUCED_MOTION).getBoolean(SideMethods.VALUE)
 
-    // Not yet data (3a.4, 3b): a callback, loaders of fonts, the world's horizons and S, the timing steps' works.
+    override fun applyHorizons(horizons: Horizons) {
+        agent.call(SideMethods.APPLY_HORIZONS, Bundle().apply { HorizonsWire.write(this, horizons) })
+    }
+
+    /**
+     * With the seam across, the agent asks the world what it states before each of the app's
+     * activities is created (R8), so there is nothing to reach; without it the hook is local.
+     */
+    override fun reachHorizons(horizons: Horizons, s: SimulatedClock) {
+        if (!seamCrosses) local { staysLocal.reachHorizons(horizons, s) }
+    }
+
+    override fun rebuildGraph(horizons: Horizons) {
+        agent.call(SideMethods.REBUILD_GRAPH, Bundle().apply { HorizonsWire.write(this, horizons) })
+    }
+
+    override fun endProcess() {
+        agent.call(SideMethods.END_PROCESS, Bundle())
+    }
+
+    // Not yet data (3b): a callback, loaders of fonts, the timing steps' works.
 
     override fun watchCreations(created: (launch: Boolean) -> Unit): () -> Unit = staysLocal.watchCreations(created)
 
     override fun fonts(): List<Fonts.Bundled> = staysLocal.fonts()
-
-    override fun applyHorizons(horizons: Horizons) = local { staysLocal.applyHorizons(horizons) }
-
-    override fun reachHorizons(horizons: Horizons, s: SimulatedClock) = local { staysLocal.reachHorizons(horizons, s) }
-
-    override fun rebuildGraph(horizons: Horizons) = local { staysLocal.rebuildGraph(horizons) }
-
-    override fun endProcess() = local { staysLocal.endProcess() }
 
     override fun works(): Timing.Starter = staysLocal.works()
 

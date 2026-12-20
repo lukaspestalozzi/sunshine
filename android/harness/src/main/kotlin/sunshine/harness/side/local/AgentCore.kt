@@ -3,6 +3,7 @@ package sunshine.harness.side.local
 import android.os.Bundle
 import android.os.Parcel
 import sunshine.harness.remote.AgentSeam
+import sunshine.harness.remote.HorizonsWire
 import sunshine.harness.remote.Rpc
 import sunshine.harness.remote.SeamMethods
 import sunshine.harness.remote.SideMethods
@@ -102,6 +103,14 @@ class AgentCore(private val side: AppSide, private val seam: () -> AgentSeam? = 
             }
 
             SideMethods.REDUCED_MOTION -> out.putBoolean(SideMethods.VALUE, Rpc.appCode { probe.reducedMotion() })
+
+            SideMethods.APPLY_HORIZONS -> HorizonsWire.read(args).let { Rpc.appCode { probe.applyHorizons(it) } }
+
+            SideMethods.REBUILD_GRAPH -> HorizonsWire.read(args).let { Rpc.appCode { probe.rebuildGraph(it) } }
+
+            SideMethods.END_PROCESS -> probe.endProcess()
+
+            SideMethods.CLOSE -> side.close()
 
             SideMethods.STORE -> {
                 val op = Wire.read(Rpc.getBytes(args, SideMethods.BYTES)!!) { StoreWire.readOp(it) }

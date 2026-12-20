@@ -937,9 +937,41 @@ follows.
 - **The hook's reports are synchronous calls** in loopback (R3.4's one-way reports and their
   barrier need Binder: 3b.4). `HarnessPlatform.clock` is a `Clock`, no longer a `SimulatedClock`;
   the horizons' hook (`reachHorizons`) knows its scenario's process also by the platform it built.
-- **Still in one process:** the connectivity (`agent.connectivity`), the app's uncaught
-  exceptions (`world.appThrew`), the horizons of the start state (`applyHorizons`,
+- **Still in one process after the first part:** the connectivity (`agent.connectivity`), the
+  app's uncaught exceptions (`world.appThrew`), the horizons of the start state (`applyHorizons`,
   `reachHorizons`), `close`, and the graph's rebuild and end. They are 3a.4's second part.
+
+**3a.4** (second part) differs from R8 and R10 as follows.
+
+- **The horizons are asked, not carried.** Before each `MainActivity` is created, the agent's hook
+  (`LocalHorizons.follow`, registered once per application when the seam's platform is built)
+  asks the world `world.horizons` and writes what is stated into the graph, as `Horizons.reach`
+  did in one process. R8's "the start state's horizons" would miss a horizon that a step states
+  while the process runs without a `MainActivity` (in the background, its activity destroyed):
+  nothing would push it, and the next creation would apply the old start state. Asking keeps one
+  source, the world, at one call per creation of the activity. When nothing is stated the hook
+  does not touch the graph, so the graph is built where the activity builds it, as before.
+  `probe.reachHorizons` does nothing remotely with the seam across; `applyHorizons` and
+  `rebuildGraph` send the horizons as data (`HorizonsWire`, tested by `HorizonsWireTest`) and run
+  in `Rpc.appCode`, as their callers run them as the app's code. `endProcess` and `close` are calls.
+- **The app's exceptions on its own threads go to the world** (`world.appThrew`: thread, class,
+  message, stack) from the handler of the platform's `HarnessExecutor`; the world records an
+  `AppEnded` with the app's class and message, and `throwIfAppEnded` throws one that it received
+  as it is. The message reads as in one process. In loopback only the executor's threads take
+  this way: the JVM's default handler is the harness's, shared by both sides. The agent's own
+  default handler, which takes every thread of the app's process, comes with 3b.
+- **The connectivity does not cross in the JVM.** On the JVM the device's radio is Robolectric's
+  `ConnectivityManager`, process state that the app's real `AndroidConnectivity` reads: it is the
+  device's, not the app's, so nothing crosses. `agent.connectivity(online, metered)` and the
+  connectivity of the start state serve the emulator's `SimulatedConnectivity` (D9 gap 2), whose
+  radio lives in the driver; they come with 3b, where they have their caller.
+- **Still answered locally after 3a.4:** `watchCreations` (a callback; events in 3b), `fonts`
+  (loaders; names and bytes in 3b), `works` (`NotOnDriver` in 3b) and `prepare`, whose start state
+  is 3b.1's attach.
+- **Check:** the self-test with side and seam in loopback gives the same 564 results as the normal
+  run (240 passed, 324 failing as meant), each with the same failing step and message apart from
+  the pool thread's number; the JVM scenarios with side and seam in loopback, 977/977 passed, and
+  the normal run 977/977.
 - **Check:** the self-test with side and seam in loopback gives the same 564 results as the normal
   run (240 passed, 324 failing as meant), each with the same failing step and message; the JVM
   scenarios with side and seam in loopback, 977/977 passed, as in the normal run.

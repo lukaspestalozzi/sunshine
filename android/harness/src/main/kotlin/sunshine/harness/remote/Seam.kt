@@ -24,7 +24,9 @@ import sunshine.core.TileKey
 import sunshine.harness.app.StorageEnd
 import sunshine.harness.app.StorageView
 import sunshine.harness.geo.TileKeyH
+import sunshine.harness.run.AppEnded
 import sunshine.harness.run.StoredWord
+import sunshine.harness.world.Horizons
 import sunshine.harness.world.StorageCondition
 import sunshine.harness.world.World
 import sunshine.harness.world.WorldStorage
@@ -49,6 +51,8 @@ object SeamMethods {
     const val STORAGE_REMOVAL_FAILS = "world.storageRemovalFails"
 
     const val ATTACH = "world.attach"
+    const val HORIZONS = "world.horizons"
+    const val APP_THREW = "world.appThrew"
 
     const val FIRE = "seam.fire"
     const val HTTP_EVENT = "seam.httpEvent"
@@ -77,6 +81,9 @@ object SeamMethods {
     const val LONGS = "longs"
     const val FLAGS = "flags"
     const val STRINGS = "strings"
+    const val THREAD = "thread"
+    const val CLASS = "class"
+    const val STACK = "stack"
 }
 
 /**
@@ -85,7 +92,12 @@ object SeamMethods {
  * handler touches only the world's own thread-safe state and calls the agent only from a timer
  * of S, which fires on the driver's step thread (R3.3).
  */
-class WorldServer(private val world: World, private val agent: Rpc.Endpoint) : Rpc.Handler {
+class WorldServer(
+    private val world: World,
+    private val agent: Rpc.Endpoint,
+    /** The driver's record of an exception that escaped the app's code (STEPS.md 4.7). */
+    private val uncaught: (thread: String, e: Throwable) -> Unit
+) : Rpc.Handler {
     private val timers = ConcurrentHashMap<Long, Cancellable>()
     private val requests = ConcurrentHashMap<Long, Cancellable>()
     private val ends = ConcurrentHashMap<Long, WorldStorage.ArmedEnd>()
@@ -108,6 +120,23 @@ class WorldServer(private val world: World, private val agent: Rpc.Endpoint) : R
 
             // The start state of a process of the app (O7): for now S alone.
             SeamMethods.ATTACH -> out.putLong(SeamMethods.S, s.nowMs())
+
+            // What the world states now: the agent asks before each of the app's activities is created (R8).
+            SeamMethods.HORIZONS -> HorizonsWire.write(out, world.horizons)
+
+            // The app's exception on one of its threads, with its class and message as the app had them (R10).
+            SeamMethods.APP_THREW -> {
+                val thread = args.getString(SeamMethods.THREAD)!!
+                uncaught(
+                    thread,
+                    AppEnded(
+                        thread,
+                        args.getString(SeamMethods.CLASS)!!,
+                        args.getString(SeamMethods.VALUE),
+                        Rpc.RemoteStack(args.getString(SeamMethods.STACK)!!)
+                    )
+                )
+            }
 
             SeamMethods.ZONE -> out.putString(SeamMethods.VALUE, s.zone().id)
 
@@ -202,6 +231,22 @@ class AgentSeam(private val world: Rpc.Endpoint, private val onMain: (() -> Unit
     /** A process of the app starts: it takes the start state from the world before it builds anything (O7). */
     fun attach() {
         s = world.call(SeamMethods.ATTACH, Bundle()).getLong(SeamMethods.S)
+    }
+
+    /** What the world states about horizons and the sun now (R8). */
+    fun horizons(): Horizons = HorizonsWire.read(world.call(SeamMethods.HORIZONS, Bundle()))
+
+    /** An exception escaped the app's code on [thread] (R10): the world records it, as the app's process would before it ends. */
+    fun appThrew(thread: String, e: Throwable) {
+        world.call(
+            SeamMethods.APP_THREW,
+            Bundle().apply {
+                putString(SeamMethods.THREAD, thread)
+                putString(SeamMethods.CLASS, e::class.java.name)
+                putString(SeamMethods.VALUE, e.message)
+                putString(SeamMethods.STACK, e.stackTraceToString())
+            }
+        )
     }
 
     /** Answers a `seam.*` call of the driver. */

@@ -188,7 +188,8 @@ class ScenarioRun(
     /** Throws [AppEnded] when the app's code threw on any thread. */
     fun throwIfAppEnded() {
         val first = uncaught.poll() ?: return
-        throw AppEnded(first.first, first.second)
+        // One that the world received from the app's process is already as the app threw it (R10).
+        throw first.second as? AppEnded ?: AppEnded(first.first, first.second)
     }
 
     /** Records an exception that escaped the app's code on [thread]. */

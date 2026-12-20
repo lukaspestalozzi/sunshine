@@ -37,6 +37,9 @@ class LocalAppSide(private val device: LocalDevice, compose: ComposeTestRule) : 
     private var platform: HarnessPlatform? = null
     private var executor: HarnessExecutor? = null
 
+    /** The application whose activities the horizons' hook of the seam follows, once per side. */
+    private var followed: HarnessApplication? = null
+
     /**
      * The seam across the loopback (step 3a.4, R8): when set, the platform's clock, HTTP, hook and
      * storage reach the world through it instead of directly.
@@ -65,10 +68,15 @@ class LocalAppSide(private val device: LocalDevice, compose: ComposeTestRule) : 
     private fun build(app: HarnessApplication, world: World, uncaught: (String, Throwable) -> Unit): Platform {
         val main = Handler(Looper.getMainLooper())
         val tasks = RealTasks(Runtime.getRuntime().availableProcessors(), main, busy)
-        val work = HarnessExecutor(busy, { thread, e -> uncaught(thread.name, e) })
-        val configuration = Configuration.Builder().setExecutor(work).setTaskExecutor(work).build()
         val remote = seam
+        // With the seam, the app's exception goes to the world as the agent's handler sends it (R10).
+        val work = HarnessExecutor(busy, { thread, e -> if (remote != null) remote.appThrew(thread.name, e) else uncaught(thread.name, e) })
+        val configuration = Configuration.Builder().setExecutor(work).setTaskExecutor(work).build()
         remote?.attach()
+        if (remote != null && followed !== app) {
+            followed = app
+            LocalHorizons.follow(app, { remote.horizons() }) { app.platform === platform }
+        }
         val built =
             HarnessPlatform(
                 app,

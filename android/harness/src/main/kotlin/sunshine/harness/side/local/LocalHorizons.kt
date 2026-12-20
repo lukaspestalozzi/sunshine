@@ -22,6 +22,28 @@ object LocalHorizons {
         app.registerActivityLifecycleCallbacks(Hook(app, horizons, current))
     }
 
+    /**
+     * The agent's hook (change emulator-driver, R8): before each `MainActivity` is created in
+     * [app], asks the world what it states now ([stated]) and writes it into the process's graph
+     * when anything is stated. While [current] is false the hook removes itself.
+     */
+    fun follow(app: Application, stated: () -> Horizons, current: () -> Boolean) {
+        app.registerActivityLifecycleCallbacks(
+            object : LocalAppProbe.Callbacks() {
+                override fun onActivityPreCreated(activity: Activity, savedInstanceState: Bundle?) {
+                    if (activity !is MainActivity) return
+                    if (!current()) {
+                        app.unregisterActivityLifecycleCallbacks(this)
+                        return
+                    }
+                    val horizons = stated()
+                    // Nothing stated: the graph is left to be built where the activity builds it.
+                    if (!horizons.isEmpty()) horizons.applyTo((activity.application as SunshineApplication).graph.overrides)
+                }
+            }
+        )
+    }
+
     private class Hook(private val app: Application, private val horizons: Horizons, private val current: () -> Boolean) :
         LocalAppProbe.Callbacks() {
         override fun onActivityPreCreated(activity: Activity, savedInstanceState: Bundle?) {
