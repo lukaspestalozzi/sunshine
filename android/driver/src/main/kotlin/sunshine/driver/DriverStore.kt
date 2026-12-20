@@ -20,8 +20,16 @@ import sunshine.harness.run.StepFailed
  * The driver holds the Binder that the provider answers, through an unstable client: a client
  * that holds a provider stably is ended by the platform when the provider's process ends.
  */
-class DriverStore(private val context: Context, private val beforeStart: () -> Unit) : Rpc.Endpoint {
+class DriverStore(
+    private val context: Context,
+    private val beforeStart: () -> Unit,
+    private val stopped: () -> Boolean,
+    private val stopAgain: () -> Unit
+) : Rpc.Endpoint {
     @Volatile private var store: IBinder? = null
+
+    /** The package was stopped when `:store` started, whose start cleared that (P7); [end] stops it again. */
+    @Volatile private var wasStopped = false
 
     override fun call(method: String, args: Bundle): Bundle = Rpc.over(connect()).call(method, args)
 
@@ -29,6 +37,7 @@ class DriverStore(private val context: Context, private val beforeStart: () -> U
         store?.takeIf { it.pingBinder() }?.let { return it }
         // L9: the call starts `:store`; [beforeStart] waits until no grant "only this time" is held.
         beforeStart()
+        wasStopped = wasStopped || stopped()
         val client = context.contentResolver.acquireUnstableContentProviderClient(StoreMethods.AUTHORITY)
             ?: throw StepFailed("the app's store (${StoreMethods.AUTHORITY}) could not be reached: is the agent build installed?")
         val answer =
@@ -53,10 +62,27 @@ class DriverStore(private val context: Context, private val beforeStart: () -> U
         return changed
     }
 
-    /** Ends the process `:store` if it runs, and waits until it has ended. */
+    /**
+     * Ends the process `:store` if it runs, and waits until it has ended. A package that was stopped
+     * before (a force stop, step 254, or the fresh install's state) is stopped again: the start of
+     * `:store`'s provider cleared it (P7, run 50695564898), which no step of the scenario did. With
+     * no process of the app, `am force-stop` writes no exit record; the force stop before had
+     * already cancelled the app's jobs and alarms.
+     */
     fun end() {
         val binder = store ?: return
         store = null
+        try {
+            exit(binder)
+        } finally {
+            if (wasStopped) {
+                wasStopped = false
+                stopAgain()
+            }
+        }
+    }
+
+    private fun exit(binder: IBinder) {
         // `isBinderAlive` learns of a death only through a death link; a ping asks the process itself.
         if (!binder.pingBinder()) return
         try {

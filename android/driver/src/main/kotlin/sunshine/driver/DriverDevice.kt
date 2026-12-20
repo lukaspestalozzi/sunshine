@@ -86,7 +86,13 @@ class DriverDevice : Device {
      * app's uid, so a grant "only this time" would not end while it runs; it starts only once the
      * platform has taken such a grant back.
      */
-    val store = DriverStore(InstrumentationRegistry.getInstrumentation().context) { positions.awaitOnceTakenBack() }
+    val store =
+        DriverStore(
+            InstrumentationRegistry.getInstrumentation().context,
+            beforeStart = { positions.awaitOnceTakenBack() },
+            stopped = { shell.run("dumpsys", "package", WorldProvider.APP).out.contains("stopped=true") },
+            stopAgain = { shell.run("am", "force-stop", WorldProvider.APP) }
+        )
 
     private var zoneBefore: TimeZone? = null
 
