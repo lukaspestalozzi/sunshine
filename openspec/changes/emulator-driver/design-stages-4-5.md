@@ -604,6 +604,68 @@ bars; the self-tests of steps 51, 55, 56, 57 and 252); API 31 19 of 23, the four
 split screen's, which needs Android 12L ("this device runs API 31", the in-process run's message).
 Run 50649281435 repeated it with the freezer's state printed: the same results.
 
+## 5c. Stage 4.3 as built
+
+**The steps (L4).** All in `DriverProcess` (`DriverDevice.kt`); in-process and on the JVM the
+steps run as before (`Device.AppProcess` keeps the old behaviour as its defaults).
+- Step 54: Home (step 55), then `am stack remove <id>` with the id of the stack (API 29) or root
+  task (API 30 and later, where an app's task is its own root task) that holds a live task of the
+  app, from `am stack list` (`Stack id=`/`RootTask id=` headers, `taskId=N: com.sunshine.app/`
+  lines). Without a foreground service the window expects `remove task`; afterwards no live task.
+- Steps 58 and 61: `seam.die` by a one-way call; the agent signals itself 9. Step 58 waits for the
+  end on the step thread; step 61's armed cut ends the process on the world's Binder thread before
+  the writing thread runs again (`AppProcess.endAtCut`; in-process it stays a post at the front of
+  the main queue), and the step thread meets the end in its waits.
+- Step 59: `am kill com.sunshine.app` while the app is in the background (`AppProcess.endInBackground`;
+  in-process it stays `endProcess(keepState = true)`); the live task stays.
+- Step 254: `am force-stop`; afterwards no live task, and `dumpsys package` says `stopped=true`.
+- The window: `expectEnd(reason)` notes the newest `exit-info` record, `awaitEnd(action)` waits
+  10 s for the death notice, then (API 30 and later) up to 3 s for a newer record of the ended pid
+  that says the reason: `remove task`; `(SIGNALED)`; `(USER REQUESTED)` and none of remove task or
+  force stop (`am kill`, which API 37 subtypes `KILL BACKGROUND` and API 31 does not); `force stop`
+  or `stop com.sunshine.app` (API 31's description). API 29 has no `exit-info`: the death notice alone.
+- A call to the agent that finds the process gone while an end is expected is no failure: the
+  `AgentLink` raises `ProcessGone`; `Idle.waitFor` takes the next round, a touch or a tap on a window
+  counts as delivered (`RemoteUiSource`).
+
+**Found on CI.**
+- The recent apps are no guide to the app's task: after an end in front and after a force stop they
+  keep the emptied task, and `pm clear` keeps them across scenarios. The first run (50652818465)
+  took such a stale task for step 54 (`am stack remove 101` ended nothing, API 37) and failed step
+  254's check that the task is gone. Hence `am stack list`, which lists only tasks in the hierarchy.
+- API 31 writes the record of a process that signalled itself first with `reason=0 (UNKNOWN)` and
+  completes it later; the check waits for the record that says the reason (3 s).
+- WorkManager's `RescheduleReceiver` still starts the app's process for a time zone or boot
+  broadcast in a later scenario (steps 51, 52, 257 in four scenarios, API 37): 4.2's finding, for
+  4.4 (the real WorkManager decides what is owed).
+- Step 42 fails on API 29 and 31 with "Unknown permission: android.permission.POST_NOTIFICATIONS"
+  (a permission of API 33): the driver's clearing of the data, not 4.3's; open.
+- Self-tests written for the in-process model fail from the driver where they read state that a
+  real end removes: the stub's lifecycle log after step 59 (`life started resumed` only), step 2's
+  `zone changed:` in a new process, step 61's `failed` write log (the process ends before the
+  writer logs). They need D9's decision for the driver; unchanged.
+
+**Results on CI (driver, spike branch `claude/emulator-driver-spike-1797785451`).** 56 scenarios
+that use steps 54, 58, 59, 61 or 254 and 17 self-tests of these steps. Run 50652818465 (first
+build): API 37 and 29 found the stale task and step 254's check, API 31 the record that comes as
+UNKNOWN; run 50656460566 (`am stack list`, the touch delivered). Run 50656621717 (the record
+awaited): API 37 53 of 73, API 31 52 of 73; every scenario that needs only 4.3's steps passed on
+API 37 and on API 31 but two (below). The rest:
+- Need 4.4 (real jobs): the four download resumes, "Step 58 lets the platform go on with the app's
+  background work" (`ran:net`), and on API 37 four scenarios that the `RescheduleReceiver` start
+  failed (steps 257, 52, 51).
+- Need 4.5 (step 29's grant once): its self-test. Need 4.6 (step 209): five scenarios and its self-test.
+- Self-tests of the in-process model (D9): steps 2, 54, 58 (in front), 59, 61 and 254 read the
+  stub's log across a real end, which a new process starts afresh (`life started resumed`).
+- Step 42 on API 29 and 31 (`POST_NOTIFICATIONS`, above): its scenario and self-test.
+- API 31 only, once each, passed in the first run: "A later launch opens the map screen again"
+  (step 79: the process ended unexpectedly during `time.settle`) and "A map tile whose writing the
+  end of the process interrupted…" (step 177: `SQLiteReadOnlyDatabaseException` in `store.run`).
+  Not yet understood.
+- API 29 (run 50656460566): step 54 found the task still live right after its removal once; the
+  task leaves the hierarchy a little after the death notice, so the check waits for it (2 s), a
+  change built after these runs: RUN29
+
 ## 6. The order of the build
 
 Each step is green on CI (API 37 and 31) before the next; the JVM suite stays green throughout.
