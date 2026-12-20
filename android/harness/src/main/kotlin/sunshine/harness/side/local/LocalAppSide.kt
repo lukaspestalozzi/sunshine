@@ -101,7 +101,6 @@ class LocalAppSide(
         val remote = seam
         // With the seam, the app's exception goes to the world as the agent's handler sends it (R10).
         val work = HarnessExecutor(busy, { thread, e -> if (remote != null) remote.appThrew(thread.name, e) else uncaught(thread.name, e) })
-        val configuration = Configuration.Builder().setExecutor(work).setTaskExecutor(work).build()
         remote?.attach()
         if (remote != null && followed !== app) {
             followed = app
@@ -117,6 +116,12 @@ class LocalAppSide(
                 val w = checkNotNull(world) { "without the seam the platform is built from the world" }
                 Reach(w.clock.s, SimulatedHttp(w), WorldStorageView(w), w.hook)
             }
+        // The real WorkManager counts its delays (a backoff, an initial delay) on S, as every wait
+        // of the app does (QA-6); its test mode has no clock of its own to count them.
+        val configuration =
+            Configuration.Builder().setExecutor(work).setTaskExecutor(work)
+                .apply { if (realWork) setClock(androidx.work.Clock { reach.clock.nowMs() }) }
+                .build()
         val built =
             HarnessPlatform(
                 app,

@@ -86,6 +86,9 @@ object SeamMethods {
     const val DELAY = "delay"
     const val LABEL = "label"
     const val VALUE = "value"
+
+    /** When the app's owed work is due, in S's ms (`world.work`). */
+    const val DUE = "due"
     const val URL = "url"
     const val METHOD = "method"
     const val NAMES = "names"
@@ -152,7 +155,7 @@ class WorldServer(
      * real WorkManager's work, whether work is owed and which runs, and the driver, the platform
      * scheduler's clock, keeps it across the app's processes. Null in the loopback.
      */
-    @Volatile var work: ((owed: Boolean, running: List<String>) -> Unit)? = null
+    @Volatile var work: ((owed: Boolean, running: List<String>, dueMs: Long) -> Unit)? = null
 
     /**
      * Where the app's starts of activities outside it go, where the driver keeps them
@@ -236,7 +239,11 @@ class WorldServer(
 
             SeamMethods.WORK -> {
                 val keep = work ?: throw IllegalStateException("this world keeps no background work of the app")
-                keep(args.getBoolean(SeamMethods.VALUE), checkNotNull(args.getStringArrayList(SeamMethods.ID)) { "work without what runs" })
+                keep(
+                    args.getBoolean(SeamMethods.VALUE),
+                    checkNotNull(args.getStringArrayList(SeamMethods.ID)) { "work without what runs" },
+                    args.getLong(SeamMethods.DUE, Long.MAX_VALUE)
+                )
             }
 
             SeamMethods.PERMISSIONS_ASKED -> {
@@ -461,13 +468,18 @@ class AgentSeam(
         world.call(SeamMethods.PERMISSIONS_ASKED, Bundle().apply { putStringArrayList(SeamMethods.VALUE, ArrayList(permissions)) })
     }
 
-    /** The real WorkManager's work changed: whether work is [owed] (enqueued) and the tags of what [running] runs (L6). */
-    fun work(owed: Boolean, running: List<String>) {
+    /**
+     * The real WorkManager's work changed: whether work is [owed] (enqueued), the tags of what
+     * [running] runs, and when the owed work is due in S ([dueMs], `WorkInfo.nextScheduleTimeMillis`
+     * on WorkManager's clock, which is S; `Long.MAX_VALUE` when none) (L6).
+     */
+    fun work(owed: Boolean, running: List<String>, dueMs: Long) {
         world.call(
             SeamMethods.WORK,
             Bundle().apply {
                 putBoolean(SeamMethods.VALUE, owed)
                 putStringArrayList(SeamMethods.ID, ArrayList(running))
+                putLong(SeamMethods.DUE, dueMs)
             }
         )
     }

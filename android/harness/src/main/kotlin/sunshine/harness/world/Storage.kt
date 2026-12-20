@@ -421,11 +421,17 @@ object StoredFormats {
         return db
     }
 
-    /** Runs [query] on the database [name] read-only; null when the database does not exist or lacks a table. */
+    /**
+     * Runs [query] on the database [name]; null when the database does not exist or lacks a table.
+     * Opened for writing, never created: after a process end in the middle of a write (step 61) the
+     * database has a hot rollback journal, which a read-only connection cannot roll back
+     * (`SQLITE_READONLY_ROLLBACK`); the app's own next open rolls it back, and so does this one, so
+     * the step reads what the app will find. [query] itself only reads.
+     */
     private fun <T> read(context: Context, name: String, query: (SQLiteDatabase) -> T): T? {
         val file = File(context.noBackupFilesDir, name)
         if (!file.isFile) return null
-        val db = SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY)
+        val db = SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE)
         return db.use {
             try {
                 query(it)

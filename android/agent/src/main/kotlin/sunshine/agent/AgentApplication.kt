@@ -89,7 +89,7 @@ class AgentApplication : HarnessApplication() {
                             seam.network = { online, metered -> network.set(online, metered) }
                         }
                     }) { seam }
-                val scheduler = AgentJobs(device.main, this) { owed, running -> seam.work(owed, running) }
+                val scheduler = AgentJobs(device.main, this) { owed, running, due -> seam.work(owed, running, due) }
                 jobs = scheduler
                 side = LocalAppSide(device, TestClock, compose = null, views = true)
                 // The real WorkManager on the platform's job scheduler, which the driver drives (L6).

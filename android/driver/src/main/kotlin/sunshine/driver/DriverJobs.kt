@@ -16,7 +16,11 @@ import sunshine.harness.world.StorageCondition
  * The platform's job scheduler from the driver (`Device.Jobs`; change emulator-driver, stage 4, L6).
  * The app's real WorkManager schedules its work as a job of the platform. The device is in airplane
  * mode, so the platform never starts that job by itself (it needs a network): the driver is the
- * scheduler's clock. The agent reports each change of the app's work over the seam ([reported]):
+ * scheduler's clock. While the driver runs the app's work in an online world, the device's own
+ * network is on ([DriverDevice.realNetwork]): WorkManager tracks a foreground worker's network
+ * constraint itself through the platform's `ConnectivityManager` and would stop it (reason 7,
+ * `STOP_REASON_CONSTRAINT_CONNECTIVITY`) 1 s after it learns of none. It is off again once no work
+ * is owed or runs, or the world's network ends, which stops the work as on a real device. The agent reports each change of the app's work over the seam ([reported]):
  * whether work is owed and what runs; the record outlives the app's process, as the platform's job
  * does. At each round of idle ([round]):
  *
@@ -42,6 +46,9 @@ class DriverJobs(private val device: DriverDevice) : Device.Jobs {
     /** Whether the app's WorkManager owes work, as the agent last reported it. */
     @Volatile private var owed = false
 
+    /** When the owed work is due in S (its backoff or initial delay on WorkManager's clock, which is S), as the agent last reported it. */
+    @Volatile private var dueMs = Long.MAX_VALUE
+
     /** The tags of the work that runs, as the agent last reported it; none without a process. */
     @Volatile private var running: List<String> = emptyList()
 
@@ -61,8 +68,9 @@ class DriverJobs(private val device: DriverDevice) : Device.Jobs {
     }
 
     /** The agent's report (`world.work`): the app's work changed. */
-    fun reported(owed: Boolean, running: List<String>) {
+    fun reported(owed: Boolean, running: List<String>, dueMs: Long) {
         this.owed = owed
+        this.dueMs = dueMs
         this.running = running
         gaveUp = false
         if (running.isNotEmpty()) forcedAt = null else stoppedAt = null
@@ -95,15 +103,21 @@ class DriverJobs(private val device: DriverDevice) : Device.Jobs {
             stoppedAt = null
         }
         val holds = conditionsHold()
+        if (!holds || (!owed && running.isEmpty())) device.realNetwork(false)
         if (running.isNotEmpty() && !holds) {
             val id = jobId() ?: return null
             jobscheduler("timeout", id)
             stoppedAt = now
             return "the platform's job of the app's background work was stopped and still runs"
         }
-        if (owed && running.isEmpty() && holds && !gaveUp) {
+        // WorkManager runs owed work only from its due time on (`WorkerWrapper`: "being executed
+        // before schedule"), on its clock, which is S: a backoff after a run that the process's end
+        // cut, or an initial delay. Until S reaches it, the platform would not run the job either.
+        val due = (device.world ?: return null).clock.s.nowMs() >= dueMs
+        if (owed && running.isEmpty() && holds && due && !gaveUp) {
             val id = jobId() ?: return null
             if (!device.process.running) device.process.expectStart(SERVICE_START)
+            device.realNetwork(true)
             jobscheduler("run", "-f", id)
             forcedAt = now
             return "the platform's job of the app's background work was started and does not run yet"
@@ -163,6 +177,7 @@ class DriverJobs(private val device: DriverDevice) : Device.Jobs {
     /** The scenario has ended: the app op is restored, and the record of the app's work goes. */
     fun finish() {
         owed = false
+        dueMs = Long.MAX_VALUE
         running = emptyList()
         forcedAt = null
         stoppedAt = null
