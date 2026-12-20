@@ -13,6 +13,7 @@ import sunshine.harness.remote.Wire.readIntSize
 import sunshine.harness.remote.Wire.readOffset
 import sunshine.harness.remote.Wire.readRect
 import sunshine.harness.remote.Wire.readSizePt
+import sunshine.harness.run.ProcessGone
 import sunshine.harness.side.A11yAction
 import sunshine.harness.side.A11yResult
 import sunshine.harness.side.Coverage
@@ -199,7 +200,19 @@ class RemoteUiSource(
                 putInt(UiMethods.WINDOW, window)
                 Rpc.putBytes(this, UiMethods.BYTES, Wire.bytes { Wire.writeTouch(it, steps) })
             }
-        agent.call(UiMethods.TOUCH, args)
+        delivered { agent.call(UiMethods.TOUCH, args) }
+    }
+
+    /**
+     * An input the app received, whose handling ended the app's process as a step meant (an armed
+     * cut, step 61 or 219): the input was delivered, so the action is done.
+     */
+    private inline fun delivered(call: () -> Unit) {
+        try {
+            call()
+        } catch (e: ProcessGone) {
+            // The step's end came during the input's handling; the step goes on.
+        }
     }
 
     override fun tapWindow(window: Int, screenPx: Offset, tapMs: Long) {
@@ -209,7 +222,7 @@ class RemoteUiSource(
                 putFloatArray(UiMethods.VALUE, floatArrayOf(screenPx.x, screenPx.y))
                 putLong(UiMethods.MS, tapMs)
             }
-        agent.call(UiMethods.TAP_WINDOW, args)
+        delivered { agent.call(UiMethods.TAP_WINDOW, args) }
     }
 
     override fun textInput(window: Int): TextInput? {

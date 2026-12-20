@@ -463,15 +463,12 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
      */
     override fun close() {
         toBackground()
-        val task = taskId() ?: throw StepFailed("the app has no task in the recent apps, so it cannot be removed from them")
-        val target = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) task else stackOf(task)
+        val target = liveStack() ?: throw StepFailed("the app has no task in the recent apps, so it cannot be removed from them")
         val foreground = running && holdsForegroundService()
         if (running && !foreground) expectEnd(EndReason.REMOVE_TASK)
         val out = device.shell.run("am", "stack", "remove", "$target")
         if (running && !foreground) awaitEnd("the removal of the app's task (`am stack remove $target`)")
-        if (taskId() !=
-            null
-        ) {
+        if (liveStack() != null) {
             throw StepFailed("the app's task is still in the recent apps after `am stack remove $target`: ${out.toString().trim()}")
         }
     }
@@ -503,7 +500,7 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
         expectEnd(EndReason.KILL_BACKGROUND)
         device.shell.run("am", "kill", WorldProvider.APP)
         awaitEnd("the platform's end of the app in the background (`am kill`)")
-        if (taskId() == null) throw StepFailed("the platform removed the app's task when it ended the app in the background")
+        if (liveStack() == null) throw StepFailed("the platform removed the app's task when it ended the app in the background")
     }
 
     /**
@@ -523,24 +520,24 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
         if (live) expectEnd(EndReason.FORCE_STOP)
         device.shell.run("am", "force-stop", WorldProvider.APP)
         if (live) awaitEnd("the force stop (`am force-stop`)")
-        if (taskId() != null) throw StepFailed("the app's task is still in the recent apps after its force stop")
+        if (liveStack() != null) throw StepFailed("the app still has a task with its activities after its force stop")
         val stopped = device.shell.run("dumpsys", "package", WorldProvider.APP).out.lineSequence().any { it.contains("stopped=true") }
         if (!stopped) throw StepFailed("the platform did not mark the app as stopped after its force stop")
     }
 
-    /** The id of the app's task in the recent apps (`dumpsys activity recents`), or null without one. */
-    private fun taskId(): Int? = device.shell.run("dumpsys", "activity", "recents").out.lineSequence()
-        .filter { (it.contains("A=") && it.contains(WorldProvider.APP)) || it.contains("cmp=${WorldProvider.APP}/") }
-        .firstNotNullOfOrNull { TASK.find(it)?.groupValues?.get(1)?.toIntOrNull() }
-
-    /** API 29: the id of the stack that holds [task] (`am stack list`, P1). */
-    private fun stackOf(task: Int): Int {
+    /**
+     * The id of the stack (API 29) or root task (API 30 and later, where an app's task is its own
+     * root task) that holds a live task of the app, from `am stack list`, or null without one. The
+     * recent apps are no guide: they keep an emptied task after an end in front and after a force
+     * stop, and `pm clear` keeps them across scenarios.
+     */
+    private fun liveStack(): Int? {
         var stack: Int? = null
         for (line in device.shell.run("am", "stack", "list").out.lineSequence()) {
             STACK.find(line)?.let { stack = it.groupValues[1].toInt() }
-            if (line.contains("taskId=$task:")) return stack ?: break
+            if (line.contains(APP_TASK)) return stack ?: throw StepFailed("`am stack list` shows the app's task in no stack:\n$line")
         }
-        throw StepFailed("the app's task $task is in no stack of `am stack list`")
+        return null
     }
 
     /** Whether the app's process holds a foreground service (`dumpsys activity services`). */
@@ -670,11 +667,11 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
         /** How long the platform's record of an end may come after its death notice. */
         const val RECORD_MS = 3_000L
 
-        /** A task's id in `dumpsys activity recents` (`Task{… #12 …}`, `TaskRecord{… #12 …}`). */
-        private val TASK = Regex("(?:Task\\{|TaskRecord\\{)[0-9a-f]+ #(\\d+)")
+        /** A stack's or root task's header in `am stack list` (`Stack id=3`, `RootTask id=12`). */
+        private val STACK = Regex("(?:Stack|Task) id=(\\d+)")
 
-        /** A stack's header in `am stack list` (API 29). */
-        private val STACK = Regex("Stack id=(\\d+)")
+        /** A task of the app in `am stack list` (`  taskId=12: com.sunshine.app/…`). */
+        private val APP_TASK = Regex("taskId=\\d+: ${Regex.escape(WorldProvider.APP)}/")
 
         private const val POLL_MS = 20L
         private const val ACTIVITY_START = "activity"
