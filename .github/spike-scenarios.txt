@@ -1,0 +1,60 @@
+my-location: The location button is idle at launch
+my-location: The location button is on the map screen offline and online
+my-location: The location button pulses with the same icon while it waits for a position
+my-location: A fresh position makes the idle button ready without a tap
+my-location: A fresh position makes the waiting button ready
+my-location: The ready button turns idle again when the position gets old
+my-location: A later position makes the button ready again for its own freshness
+my-location: A tap moves the button from idle to waiting and a second tap back to idle
+my-location: A tap on the ready button centres the map on the latest position at the current zoom
+my-location: A position that arrives without a tap does not move the map
+my-location: A position that arrives while the button waits does not move the map until the next tap
+my-location: A tap on the idle button with an old position starts waiting and does not move the map
+my-location: With Start at My location the map moves to the user's position once after launch
+my-location: No location permission dialog is shown at launch or on a return to the app
+my-location: No location permission dialog is shown at a launch with Start at My location
+my-location: A tap of the location button asks for location access
+my-location: Choosing My location for Start at asks for location access
+my-location: A tap asks again after a refusal that was not for good
+my-location: The app does not ask for location access in the background
+my-location: The location permission dialog offers precise and approximate access
+my-location: A tap goes on as a tap with access when the user allows access in its dialog
+my-location: A tap with access refused for good shows the notice and no dialog
+my-location: A tap after the user refused for good in the dialog shows the notice
+my-location: The Settings action of the refused notice opens the app's system settings
+my-location: A tap with the device's location switched off shows the notice
+my-location: The Settings action of the switched-off notice opens the location settings
+my-location: A tap with approximate access shows the approximate notice and still starts waiting
+my-location: Each tap with approximate access shows the approximate notice again
+my-location: A tap on the ready button with approximate access centres the map and shows the approximate notice
+my-location: A tap that the user answers with approximate access shows the approximate notice
+my-location: A tap with precise access shows no notice
+my-location: An access withdrawn while the app was in the background removes the dot without a notice
+my-location: A withdrawn access found at a tap removes the dot without a notice
+my-location: My location stays selected and Settings notes the missing access after a refusal for good
+my-location: My location stays selected and Settings notes the missing access after a refusal that is not for good
+my-location: My location stays selected without a note once access is allowed
+my-location: Settings notes the missing access while access is not decided
+my-location: A location notice stays at least 8 s
+my-location: A location notice does not block the map
+my-location: A new location notice replaces the old one
+my-location: With a screen reader on a location notice stays until the user acts
+my-location: The dot shows a reported position without a tap
+my-location: The dot moves to the latest position
+my-location: Access granted in the system's settings shows the dot with the next position
+my-location: The fresh dot is red with a circle of the reported accuracy
+my-location: A reported heading shows no direction at the dot
+my-location: There is no dot before the first position
+my-location: A last known position of the device from before the launch shows no dot
+my-location: A position stays fresh for at least 20 s and at most 60 s
+my-location: The last position is old after a return from the background until a new one arrives
+my-location: An old position is drawn grey
+my-location: Positions are received at the highest accuracy while the map screen is visible
+my-location: At most one position is taken per second
+my-location: Positions are received without network
+my-location: Position updates stop in the background and go on after the return
+my-location: Position updates stop while the screen is off
+my-location: Position updates stop on the Settings page and on the Search page
+my-location: Position updates stop on the Custom resolution page
+my-location: Position updates stop on the Offline maps page
+my-location: A position reported while a page is open is not received
