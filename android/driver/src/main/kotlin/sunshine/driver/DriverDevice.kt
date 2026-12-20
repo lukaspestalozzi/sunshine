@@ -9,6 +9,7 @@ import android.view.KeyEvent
 import androidx.test.platform.app.InstrumentationRegistry
 import java.lang.reflect.Proxy
 import java.util.TimeZone
+import sunshine.emulator.device.EmuPositions
 import sunshine.emulator.device.EmuShell
 import sunshine.emulator.device.EmuWindow
 import sunshine.harness.device.Device
@@ -26,7 +27,8 @@ import sunshine.harness.world.World
  * screen's size and shots, and the network before the launch (the start state); step 3b.3 adds
  * the keys that only the platform delivers ([injectKey]), the touch mode ([fingerDown]) and the
  * insets of the app's window; the window's size, rotation and settings are the in-process run's
- * [EmuWindow], which reads the app through the agent ([DriverWindowApp]). The other parts fail
+ * [EmuWindow], which reads the app through the agent ([DriverWindowApp]); location and its
+ * dialogs are the in-process run's [EmuPositions] over [DriverLocationApp]. The other parts fail
  * with the step that brings them; none of them is answered silently.
  */
 class DriverDevice : Device {
@@ -39,7 +41,10 @@ class DriverDevice : Device {
     override val screen = DriverScreen()
     override val radio = DriverRadio(this)
     override val window = EmuWindow(DriverWindowApp(this), shell, InstrumentationRegistry.getInstrumentation())
-    override val positions: Device.Positions = notYet("location")
+
+    /** The app as location's steps reach it: the permissions, the test providers, the app's requests. */
+    val location = DriverLocationApp(this)
+    override val positions = EmuPositions(location)
     override val jobs: Device.Jobs = notYet("the job scheduler")
     override val notices: Device.Notices = notYet("the notifications")
     override val installed: Device.Installed = notYet("the installed app")
@@ -63,6 +68,8 @@ class DriverDevice : Device {
         radio.start()
         // STEPS.md 4.1: the app is not running.
         shell.run("am", "force-stop", WorldProvider.APP)
+        location.start()
+        positions.start()
     }
 
     /**
@@ -98,6 +105,7 @@ class DriverDevice : Device {
         store.end()
         shell.run("am", "force-stop", WorldProvider.APP)
         process.ended()
+        positions.finish()
         window.finish()
         zoneBefore?.let { TimeZone.setDefault(it) }
         world = null

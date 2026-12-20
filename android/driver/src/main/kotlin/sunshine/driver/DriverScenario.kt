@@ -67,6 +67,7 @@ class DriverScenario {
         val side =
             RemoteAppSide(agent, staysLocal = null, connectSeam = { server ->
                 server.platformKey = device::injectKey
+                server.permissionsAsked = device.location.asks::asked
                 world = Rpc.Server(server)
             }, attached = { device.process.running }, offlineStore = device.store)
         device.screen.probe = side.probe

@@ -29,7 +29,9 @@ import sunshine.harness.device.Device
  * did not see (one of the platform's `Activity.requestPermissions` called directly), so that no
  * request is counted twice (round 9).
  */
-class EmuOpened(private val device: EmuDevice) : Device.Opened {
+class EmuOpened(private val device: EmuDevice) :
+    Device.Opened,
+    LocationApp.Asks {
     private val opened = CopyOnWriteArrayList<Intent>()
     private val asked = CopyOnWriteArrayList<List<String>>()
 
@@ -44,27 +46,24 @@ class EmuOpened(private val device: EmuDevice) : Device.Opened {
     @Volatile private var lastRequestNs = 0L
 
     /** The app's last request for location, with its access as the platform held it then. */
-    @Volatile private var locationAsk: LocationAsk? = null
-
-    /** A request for location: the permissions asked for, and the access before it ([EmuPositions.locationGrants]). */
-    class LocationAsk(val names: List<String>, val before: List<EmuPositions.Grant>?)
+    @Volatile private var locationAsk: LocationApp.LocationAsk? = null
 
     override fun all(): List<Intent> = opened.toList()
 
     /** Every set of permissions that the app asked the platform for, in order. */
-    fun askedPermissions(): List<List<String>> = asked.toList()
+    override fun askedPermissions(): List<List<String>> = asked.toList()
 
     /** The app's last request for location in this scenario, or null. */
-    fun lastLocationAsk(): LocationAsk? = locationAsk
+    override fun lastLocationAsk(): LocationApp.LocationAsk? = locationAsk
 
     /**
      * True while a permission request of the app may still show a dialog: asked within the last
      * seconds (the platform answers some requests without one, so a count of answers cannot tell).
      */
-    fun requestOpen(): Boolean = System.nanoTime() - lastRequestNs < OPEN_NS
+    override fun requestOpen(): Boolean = System.nanoTime() - lastRequestNs < OPEN_NS
 
     /** The user answered a dialog of the platform ([EmuDialog]). */
-    fun answered() {
+    override fun answered() {
         answers = minOf(requests, answers + 1)
     }
 
@@ -121,7 +120,7 @@ class EmuOpened(private val device: EmuDevice) : Device.Opened {
                     Log.w(TAG, "the location access before the request could not be read: $e")
                     null
                 }
-                locationAsk = LocationAsk(names, before)
+                locationAsk = LocationApp.LocationAsk(names, before)
                 Log.i(TAG, "the app asks for ${names.joinToString(", ")}; its location access before: ${before?.joinToString("; ")}")
             }
             return false

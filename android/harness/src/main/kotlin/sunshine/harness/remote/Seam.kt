@@ -58,6 +58,7 @@ object SeamMethods {
     const val APP_THREW = "world.appThrew"
     const val CREATED = "world.created"
     const val PLATFORM_KEY = "world.platformKey"
+    const val PERMISSIONS_ASKED = "world.permissionsAsked"
     const val STUB_PLAN = "world.stubPlan"
     const val STUB_RELEASE = "world.stubRelease"
 
@@ -131,6 +132,13 @@ class WorldServer(
      */
     @Volatile var platformKey: ((KeyEvent) -> Unit)? = null
 
+    /**
+     * Where the app's requests of permissions go, where the driver keeps them (step 3b): the agent
+     * reports each request before the platform sees it, so the access before it can be read. Null
+     * in the loopback, where the harness's own process keeps them.
+     */
+    @Volatile var permissionsAsked: ((List<String>) -> Unit)? = null
+
     override fun handle(method: String, args: Bundle): Bundle {
         val out = Bundle()
         val s = world.clock.s
@@ -176,6 +184,11 @@ class WorldServer(
                 val inject = platformKey ?: throw IllegalStateException("this world has no platform that injects keys")
                 @Suppress("DEPRECATION")
                 inject(checkNotNull(args.getParcelable<KeyEvent>(SeamMethods.VALUE)) { "a key without its event" })
+            }
+
+            SeamMethods.PERMISSIONS_ASKED -> {
+                val keep = permissionsAsked ?: throw IllegalStateException("this world keeps no requests of permissions")
+                keep(checkNotNull(args.getStringArrayList(SeamMethods.VALUE)) { "a request without its permissions" })
             }
 
             // The self-test's stub acts on the world (R11), as it does in the harness's own process.
@@ -367,6 +380,11 @@ class AgentSeam(
     /** A key that the platform's input must deliver (R7): the driver injects it and answers once the app's window has taken it. */
     fun platformKey(event: KeyEvent) {
         world.call(SeamMethods.PLATFORM_KEY, Bundle().apply { putParcelable(SeamMethods.VALUE, event) })
+    }
+
+    /** The app asks the platform for [permissions], before the platform sees the request (`LocationApp.Asks`). */
+    fun permissionsAsked(permissions: List<String>) {
+        world.call(SeamMethods.PERMISSIONS_ASKED, Bundle().apply { putStringArrayList(SeamMethods.VALUE, ArrayList(permissions)) })
     }
 
     /** An activity of the app is about to be created, with the graph's id at that moment (`AppProbe.watchCreations`). */

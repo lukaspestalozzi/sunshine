@@ -57,24 +57,23 @@ import sunshine.harness.steps.PositionsPlatform
  *   ([EmuOpened]) and those its manifest declares (`PackageManager`).
  * - **The heading** (step 203): the sensor service's data injection mode ([EmuCompass]).
  */
-class EmuPositions(private val device: EmuDevice) :
+class EmuPositions(private val device: LocationApp) :
     Device.Positions,
     PositionsPlatform {
-    private val app: Context get() = device.process.app
-    private val manager: LocationManager get() = app.getSystemService(LocationManager::class.java)
+    private val manager: LocationManager get() = device.context.getSystemService(LocationManager::class.java)
     private val testProviders = ArrayList<String>()
     private var mockOp = false
 
-    /** The test package, whose [PositionFeeder] owns the test providers. */
+    /** The test package, which owns the test providers ([LocationApp.feed]). */
     private val testPackage: String get() = device.instrumentation.context.packageName
-    private val feeder = FeederClient { app }
+    private val feeder: LocationApp.Feed get() = device.feed
 
     /** The elapsed times of the scenario's positions (rounds 6 and 7). */
     private val stamps = ElapsedStamps()
 
-    override val dialog: Device.PermissionDialog = EmuDialog(device, DialogKind.LOCATION)
+    override val dialog: Device.PermissionDialog = EmuDialog(device, this, DialogKind.LOCATION)
 
-    override val notificationDialog: Device.PermissionDialog = EmuDialog(device, DialogKind.NOTIFICATIONS)
+    override val notificationDialog: Device.PermissionDialog = EmuDialog(device, this, DialogKind.NOTIFICATIONS)
 
     /** The scenario begins: the test providers replace the platform's own. */
     fun start() {
@@ -121,9 +120,9 @@ class EmuPositions(private val device: EmuDevice) :
         }
         device.watch("the location switch") {
             while (manager.isLocationEnabled != on) Thread.sleep(POLL_MS)
-            device.main.drain()
+            device.drain()
         }
-        if (!on && device.process.inFront) closeLocationWarning()
+        if (!on && device.inFront) closeLocationWarning()
     }
 
     /**
@@ -159,8 +158,8 @@ class EmuPositions(private val device: EmuDevice) :
                 if (top == GMS) {
                     automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
                     device.watch("the close of the warning that location is off") {
-                        while (!device.process.inFront) Thread.sleep(POLL_MS)
-                        device.main.drain()
+                        while (!device.inFront) Thread.sleep(POLL_MS)
+                        device.drain()
                     }
                     return
                 }
@@ -195,15 +194,15 @@ class EmuPositions(private val device: EmuDevice) :
         }
         if (heard != null) {
             heard.first.await(DELIVERY_MS, TimeUnit.MILLISECONDS)
-            device.main.run { manager.removeUpdates(heard.second) }
+            device.onMain { manager.removeUpdates(heard.second) }
         }
-        device.main.drain()
+        device.drain()
         if (heard != null && appListens) {
             // The platform may withhold it from the app (POS-5), and the app may drop it: then only the wait ends.
             val until = System.nanoTime() + TAKE_MS * 1_000_000
             while (hook.positions.size == takenBefore && System.nanoTime() - until < 0) {
                 Thread.sleep(POLL_MS)
-                device.main.drain()
+                device.drain()
             }
         }
     }
@@ -237,7 +236,7 @@ class EmuPositions(private val device: EmuDevice) :
 
     override fun none() = Unit
 
-    override fun heading(degrees: Double) = device.compass.heading(degrees)
+    override fun heading(degrees: Double) = device.heading(degrees)
 
     override var access: AccessWord
         get() {
@@ -317,18 +316,15 @@ class EmuPositions(private val device: EmuDevice) :
 
     // --- PositionsPlatform ------------------------------------------------------------------------
 
-    override fun requests(): List<PlatformRequest> = parseRequests(device.shell.run("dumpsys", "location").out, app.packageName)
+    override fun requests(): List<PlatformRequest> = parseRequests(device.shell.run("dumpsys", "location").out, device.packageName)
 
-    override fun askedPermissions(): List<List<String>> = device.opened.askedPermissions()
+    override fun askedPermissions(): List<List<String>> = device.asks.askedPermissions()
 
     override fun declaredPermissions(): List<String> {
         @Suppress("DEPRECATION")
-        val info = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS)
+        val info = device.context.packageManager.getPackageInfo(device.packageName, PackageManager.GET_PERMISSIONS)
         return info.requestedPermissions?.toList() ?: emptyList()
     }
-
-    /** The device this part belongs to. */
-    val owner: EmuDevice get() = device
 
     // --- helpers ---------------------------------------------------------------------------------
 
@@ -347,18 +343,18 @@ class EmuPositions(private val device: EmuDevice) :
             }
         }
         return try {
-            device.main.run { manager.requestLocationUpdates(provider, 0L, 0f, listener, Looper.getMainLooper()) }
+            device.onMain { manager.requestLocationUpdates(provider, 0L, 0f, listener, Looper.getMainLooper()) }
             latch to listener
         } catch (e: SecurityException) {
             null
         }
     }
 
-    private fun granted(permission: String): Boolean = app.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+    private fun granted(permission: String): Boolean = device.granted(permission)
 
     private fun grant(permission: String) {
         if (granted(permission)) return
-        device.instrumentation.uiAutomation.grantRuntimePermission(app.packageName, permission)
+        device.instrumentation.uiAutomation.grantRuntimePermission(device.packageName, permission)
         device.watch("the grant of $permission") { while (!granted(permission)) Thread.sleep(POLL_MS) }
     }
 
@@ -375,13 +371,13 @@ class EmuPositions(private val device: EmuDevice) :
 
     /** The platform's flags of [permission] for the app (`PackageManager.getPermissionFlags`, a system API, with the shell's permission). */
     private fun flags(permission: String): Int = asShell {
-        val pm = app.packageManager
+        val pm = device.context.packageManager
         pm.javaClass.getMethod("getPermissionFlags", String::class.java, String::class.java, UserHandle::class.java)
-            .invoke(pm, permission, app.packageName, Process.myUserHandle()) as Int
+            .invoke(pm, permission, device.packageName, Process.myUserHandle()) as Int
     }
 
     private fun updateFlags(permission: String, mask: Int, values: Int) = asShell {
-        val pm = app.packageManager
+        val pm = device.context.packageManager
         pm.javaClass
             .getMethod(
                 "updatePermissionFlags",
@@ -390,7 +386,7 @@ class EmuPositions(private val device: EmuDevice) :
                 Int::class.javaPrimitiveType,
                 Int::class.javaPrimitiveType,
                 UserHandle::class.java
-            ).invoke(pm, permission, app.packageName, mask, values, Process.myUserHandle())
+            ).invoke(pm, permission, device.packageName, mask, values, Process.myUserHandle())
         Unit
     }
 

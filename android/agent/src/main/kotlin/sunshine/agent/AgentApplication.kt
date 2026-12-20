@@ -1,12 +1,15 @@
 package sunshine.agent
 
+import android.app.Activity
 import android.app.ActivityManager
 import android.app.Application
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.os.Process
 import android.os.SystemClock
 import android.util.Log
+import androidx.core.app.ActivityCompat
 import sunshine.harness.app.HarnessApplication
 import sunshine.harness.app.SimulatedConnectivity
 import sunshine.harness.remote.AgentSeam
@@ -86,6 +89,7 @@ class AgentApplication : HarnessApplication() {
                     StubApp.activityLookup = { device.process.activity }
                 }
                 reportUncaught(seam)
+                reportAsks(seam)
                 side.prepareAgent()
                 core = AgentCore(side) { side.seam }
             }
@@ -98,6 +102,27 @@ class AgentApplication : HarnessApplication() {
                 Process.killProcess(Process.myPid())
             }
         }
+    }
+
+    /**
+     * Each request of permissions that the app makes reaches the driver before the platform sees
+     * it (`LocationApp.Asks`), as the in-process run's `EmuOpened` keeps it: androidx's
+     * `ActivityCompat.requestPermissions`, which every request of an activity's result contract
+     * passes, asks this delegate first; it lets the request go on to the platform.
+     */
+    private fun reportAsks(seam: AgentSeam) {
+        ActivityCompat.setPermissionCompatDelegate(
+            object : ActivityCompat.PermissionCompatDelegate {
+                override fun requestPermissions(activity: Activity, permissions: Array<String>, requestCode: Int): Boolean {
+                    seam.permissionsAsked(permissions.toList())
+                    return false
+                }
+
+                // The interface's other member (deprecated in androidx): results are the activity's own.
+                @Suppress("OVERRIDE_DEPRECATION")
+                override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?): Boolean = false
+            }
+        )
     }
 
     /**

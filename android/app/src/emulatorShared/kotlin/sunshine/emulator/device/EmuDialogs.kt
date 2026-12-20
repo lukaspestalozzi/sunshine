@@ -32,7 +32,7 @@ import sunshine.harness.steps.PermissionTexts
  * A dialog appears some time after the app asked: when a request is open ([EmuOpened]),
  * [shown] waits for it up to [APPEAR_MS].
  */
-class EmuDialog(private val device: EmuDevice, private val kind: DialogKind) :
+class EmuDialog(private val device: LocationApp, private val positions: EmuPositions, private val kind: DialogKind) :
     Device.PermissionDialog,
     DialogChoices {
     private val ui: UiDevice get() = UiDevice.getInstance(device.instrumentation)
@@ -57,11 +57,11 @@ class EmuDialog(private val device: EmuDevice, private val kind: DialogKind) :
      */
     override fun whyNotShown(): String? {
         if (kind != DialogKind.LOCATION) return null
-        val ask = device.opened.lastLocationAsk() ?: return null
+        val ask = device.asks.lastLocationAsk() ?: return null
         val asked = ask.names.joinToString(", ") { it.substringAfterLast('.') }
         val before = ask.before ?: return "the app asked for $asked; its access before the request could not be read"
         val now = try {
-            device.positions.locationGrants().joinToString("; ")
+            positions.locationGrants().joinToString("; ")
         } catch (e: Throwable) {
             "not readable ($e)"
         }
@@ -114,11 +114,11 @@ class EmuDialog(private val device: EmuDevice, private val kind: DialogKind) :
                 ui.waitForIdle()
             }
         }
-        device.opened.answered()
+        device.asks.answered()
         awaitGone(text)
         // After the dialog has gone: it records its own answer after the tap, which would undo the
         // remembered refusal (review 6: the platform wrote it 50 ms after the harness).
-        if (remember) device.positions.rememberRefusal()
+        if (remember) positions.rememberRefusal()
     }
 
     /**
@@ -168,7 +168,7 @@ class EmuDialog(private val device: EmuDevice, private val kind: DialogKind) :
 
     /** The dialog's message, or null when no permission dialog is shown; waits for one while a request is open and [wait]. */
     private fun message(wait: Boolean): String? {
-        val until = System.nanoTime() + (if (wait && device.opened.requestOpen()) APPEAR_MS else 0L) * 1_000_000
+        val until = System.nanoTime() + (if (wait && device.asks.requestOpen()) APPEAR_MS else 0L) * 1_000_000
         while (true) {
             val text = textOf("permission_message") ?: byText()
             if (text != null) return text
@@ -255,7 +255,7 @@ class EmuDialog(private val device: EmuDevice, private val kind: DialogKind) :
             if (now == null || now != text) break
             Thread.sleep(POLL_MS)
         }
-        device.main.drain()
+        device.drain()
     }
 
     private companion object {
