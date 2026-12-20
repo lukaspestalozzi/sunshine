@@ -6,6 +6,7 @@ import sunshine.harness.app.Frames
 import sunshine.harness.device.Device
 import sunshine.harness.device.EmulatorOnly
 import sunshine.harness.device.NotYet
+import sunshine.harness.remote.Rpc
 import sunshine.harness.report.Artifacts
 import sunshine.harness.side.AppProbe
 import sunshine.harness.side.AppSide
@@ -62,6 +63,9 @@ class ScenarioRun(
     val frames = Frames(this)
 
     private val uncaught = ConcurrentLinkedQueue<Pair<String, Throwable>>()
+
+    /** What threads of the harness threw, from the driver (AppSide.appInThisProcess). */
+    private val harnessFaults = ConcurrentLinkedQueue<Pair<String, Throwable>>()
     private val limitMs = Limits.stepMs(scenario)
     private var deadlineNanos = Long.MAX_VALUE
 
@@ -98,7 +102,10 @@ class ScenarioRun(
             mark = now
         }
         val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
-        Thread.setDefaultUncaughtExceptionHandler { thread, e -> uncaught.add(thread.name to e) }
+        // From the driver, a thread of this process that throws is the harness's (AppSide.appInThisProcess).
+        Thread.setDefaultUncaughtExceptionHandler { thread, e ->
+            if (side.appInThisProcess || e is AppEnded) uncaught.add(thread.name to e) else harnessFaults.add(thread.name to e)
+        }
         var failed: FailedStep? = null
         var artifacts: List<String> = emptyList()
         try {
@@ -188,8 +195,9 @@ class ScenarioRun(
         if (late) throw NotIdle("the step took longer than its limit of ${limitMs / 1000} s of real time (STEPS.md 5.5)")
     }
 
-    /** Throws [AppEnded] when the app's code threw on any thread. */
+    /** Throws [AppEnded] when the app's code threw on any thread; fails the step when a thread of the harness did. */
     fun throwIfAppEnded() {
+        harnessFaults.poll()?.let { (thread, e) -> throw StepFailed("the harness failed on its thread $thread: $e") }
         val first = uncaught.poll() ?: return
         // One that the world received from the app's process is already as the app threw it (R10).
         throw first.second as? AppEnded ?: AppEnded(first.first, first.second)
@@ -228,6 +236,9 @@ class ScenarioRun(
     } catch (e: AppEnded) {
         throw e
     } catch (e: Throwable) {
+        // From the driver the app's code throws in the agent, which reports it as AppEnded; the end of the
+        // app's process during the call is the app's too. Anything else failed in the harness (AppSide.appInThisProcess).
+        if (!side.appInThisProcess && e !is Rpc.Ended) throw e
         throw AppEnded(Thread.currentThread().name, e)
     }
 

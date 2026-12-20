@@ -25,8 +25,9 @@ import sunshine.harness.world.World
  * Step 3b.2 holds what scenarios without input need: the launch, the process's state, the
  * screen's size and shots, and the network before the launch (the start state); step 3b.3 adds
  * the keys that only the platform delivers ([injectKey]), the touch mode ([fingerDown]) and the
- * insets of the app's window. The other parts fail with the step that brings them; none of them
- * is answered silently.
+ * insets of the app's window; the window's size, rotation and settings are the in-process run's
+ * [EmuWindow], which reads the app through the agent ([DriverWindowApp]). The other parts fail
+ * with the step that brings them; none of them is answered silently.
  */
 class DriverDevice : Device {
     override val kind = Device.Kind.EMULATOR

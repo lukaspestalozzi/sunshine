@@ -22,4 +22,13 @@ interface AppSide {
 
     /** After the scenario: the platform's pools and executors end. */
     fun close()
+
+    /**
+     * Whether the app's code runs in this process (the in-process runs, and the JVM's loopback,
+     * where both sides share the process): then whatever escapes on any thread, or out of a call
+     * of the app's code, is the app's (STEPS.md 4.7). From the driver only what the agent reports
+     * as the app's ([sunshine.harness.run.AppEnded]) and the end of the app's process are; any
+     * other failure is the harness's own.
+     */
+    val appInThisProcess: Boolean get() = true
 }

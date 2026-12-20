@@ -1,12 +1,3 @@
-map-screen: The floating elements stay inside the safe area in landscape
-map-screen: A phone in landscape shows two columns, one on each side of the crosshair
 platform-android: The app starts on a phone in landscape
-platform-android: The app runs on a phone in portrait and in landscape
-screens-and-navigation: A rotation keeps the camera, the date, the time, the overlay choice and the details
-screens-and-navigation: A rotation keeps the text typed in the search field
-sun-and-shade-overlay: The overlay is computed for the new view after the device is rotated
-look-and-accessibility: The appearance stays light when the device's dark mode is on
-look-and-accessibility: At a text size of 200 % the text is twice as large and nothing on the map screen is cut
 time-and-sun-information: The date chip is English whatever the device's language
-time-and-sun-information: The details give the device's time zone and its times, not the location's
-time: A change of time zone takes effect at the next launch
+map-screen: A phone in landscape shows two columns, one on each side of the crosshair

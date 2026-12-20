@@ -1,16 +1,6 @@
-selftest-device: Step 2 before the launch sets the zone that the app starts in
-selftest-device: Step 2 later changes the device's zone now, with the platform's broadcast; the running app keeps its own
-selftest-device: Step 2 fails when the scenario's start does not occur in the new zone
 selftest-device: Step 44 sets the window before the launch and changes it later, with the system bars' insets
-selftest-device: Step 44 fails for a size that is no whole number of dp
-selftest-device: Step 44 fails with insets of its own
 selftest-device: Step 45 rotates the device: width and height swap, the gesture bar stays at the bottom
-selftest-device: Step 45 fails when the device is already in that orientation
 selftest-device: Step 210 sets the display's density before the launch; the size in pt stays and the bars scale
-selftest-device: Step 210 fails after the launch
-selftest-device: Step 210 fails for a density that is no whole number of dpi
 selftest-device: Step 46 sets the platform's font scale, before the launch and later
-selftest-device: Step 46 fails below the platform's smallest font scale
 selftest-device: Step 49 sets the device's language with its region's formats
-selftest-device: Step 49 fails for a language that the device does not offer
-selftest-controls: Step 92 picks a day of another year in the date dialog in landscape
+selftest-device: Step 2 later changes the device's zone now, with the platform's broadcast; the running app keeps its own

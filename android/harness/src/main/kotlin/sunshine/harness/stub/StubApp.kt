@@ -1,6 +1,7 @@
 package sunshine.harness.stub
 
 import android.content.Context
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.work.WorkManager
 import sunshine.app.platform.HttpEvents
@@ -250,6 +251,13 @@ class StubApp(private val world: StubWorld, private val context: Context, stageN
 
         /** The stub of the scenario that runs now; the self-test sets it before the launch. */
         @Volatile var current: StubApp? = null
+
+        /**
+         * The stub's activity where no instrumentation runs in the app's process (the driver's
+         * agent, change emulator-driver): there AndroidX's lifecycle monitor is not registered.
+         * Null under instrumentation, where the monitor knows the activity.
+         */
+        @Volatile var activityLookup: (() -> ComponentActivity?)? = null
 
         /**
          * The stage [name]: from the assets of the APK under test (the emulator), else from the
