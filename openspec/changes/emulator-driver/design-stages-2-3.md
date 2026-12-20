@@ -1190,6 +1190,64 @@ from 3a.5's hand-over as follows.
 - Not proven: `map-screen`'s request scenarios (they launch with a stored view, step 52, which
   needs 3b.5) and R13's self-test stage whose tap throws (the stub on the driver is 3b.5's).
 
+**3b.5** (temporary branches `claude/emulator-driver-spike-1797748358`, `-1797749111` and
+`-1797749986`, API 37 and 31: CI runs 50591669661, 50592770446, 50593980995 and 50594948562)
+differs from R9 and R11 as follows.
+
+- **The store is a process `:store`, as O6 and R9 have it; the Risks table's fallback (the main
+  process started with a flag that builds no graph) is not taken.** The reason is stage 4: what
+  the platform does to the app's *main* process (a cold start, the exit reason of its end, a
+  once-grant taken back with the process ended, the task kept or removed) must be what it does
+  to the delivered app's, and a store that starts the main process makes every `GIVEN` before a
+  launch a start of the app that the scenario did not state, which the platform records (exit
+  reasons, the process's start time, the stopped state cleared by its own start). With `:store`
+  the main process is never started for the files; the driver ends `:store` before each launch
+  and at the scenario's end, so no second process of the app runs beside the scenario's. What
+  `:store` shares with the main process is the package's state: a provider's start also clears
+  the stopped state, exactly as the fallback would. Stage 4's probe checks that a `:store` that
+  ran and ended before the launch changes nothing of the once-grant's expiry and the exit
+  reasons of the main process; if it does, the fallback is the alternative.
+- **The parts**: `StoreProvider` (agent build, `android:process=":store"`, exported, caller
+  checked against the driver's uid) answers `connect` with a Binder (`Rpc.Server` over
+  `StoreMethods.handler`, `remote/StoreWire.kt`) that serves `store.run` (the `StoreOp` as data,
+  the same bytes as the agent's `store.run`) and `store.exit` (ends the process 50 ms after its
+  answer). `AgentApplication.onCreate` returns at once in `:store`: no attach, no graph.
+  `DriverStore` holds that Binder, not the provider: the provider comes through an *unstable*
+  client, since a client that holds a provider stably is killed by the platform when the
+  provider's process ends. `RemoteAppStore` sends each operation to the agent while a process of
+  the app is attached and to `DriverStore` otherwise; the loopback has no offline store.
+- **The end of `:store` is seen by `pingBinder`, not `isBinderAlive`**: a proxy learns of a death
+  only through a death link, so in run 50591669661 the driver waited 5 s for an end it had
+  caused, on every launch with stored files (14 of 15 failed at step 52).
+- **The stub (R11)**: `AgentComponentFactory : CoreComponentFactory` (declared with
+  `tools:replace="android:appComponentFactory"`, so AndroidX's factory is still the base: no
+  conflict, the Risks table's fallback is not needed) returns `StubActivity` for `MainActivity`
+  while `StubApp.current` is set. The agent sets it at the attach from the start state's stage
+  (`DriverScenario` sends `scenario.tagValue("stage-")` with `-e sunshine.suite selftest`). The
+  eleven reads of `world.` that R11 counted are two actions, a server's plan and a release:
+  `stub/StubWorld.kt` holds them, `StubWorld.Local` on the world itself (JVM, in-process
+  emulator, loopback) and `AgentSeam.stubWorld` as `world.stubPlan` / `world.stubRelease` calls
+  to the driver's world, which applies `StubWorld.Local`. The stage's file is read from the
+  agent build's assets, which carry the harness's.
+- **The app's own exception**: the agent's default handler now unwraps the platform's
+  `RuntimeException("Unable to … activity …")`, as `MainRescue` does in the in-process run; run
+  50592770446 named the wrapper at step 51 of the self-test stage whose launch throws.
+- **Proven from the driver** (both levels): 14 `map-screen` scenarios that launch with a stored
+  view (step 52): tiles requested and drawn, a two-finger rotation, drags, pinches and their
+  limits, double taps told apart from single taps on and off the axes, unpublished tiles in Fog,
+  a drag and a tap that change the selected location (run 50592770446, 6 to 16 s each). Of
+  `selftest-base`'s 38 scenarios, 36 pass or fail at their step with their sentence (run
+  50594948562): the world's plans and releases, step 52 before the launch, the launch that throws
+  (step 51), the pool thread's exception, a request to another host. The two others are
+  lifecycle stages (step 51 on an app in front, step 54): stage 4.
+- **Intermittent on API 31, again**: "At most 1 search request is in progress" saw 1 search
+  request where 2 are expected (step 163) in run 50594948562; it passed in runs 50591669661 and
+  50592770446. Twice in seven runs on API 31 now, never on API 37. Not yet explained.
+- **Harness failures in driver code read as the app's end**: the 5 s timeout of `DriverStore.end`
+  (an `IllegalStateException` on the instrumentation's thread) was reported as "the app ended
+  unexpectedly", not as "the harness failed" (R10). Not explained or fixed here; the driver must
+  tell its own failures from the app's (3b.6).
+
 ## 5. Risks
 
 | Risk | Seen in | If it fails |
