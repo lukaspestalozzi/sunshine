@@ -84,12 +84,13 @@ jobs:
             start=$(date +%s%N)
             $ADB shell am instrument -w -r -e class sunshine.driver.DriverScenario -e sunshine.root /data/local/tmp/sunshine -e sunshine.scenario64 "$id" $RUNNER </dev/null > scenario.txt
             wall=$(( ($(date +%s%N) - start) / 1000000 ))
+            $ADB logcat -d </dev/null | grep -E "SPIKE" | tail -60
             if grep -q "^OK (" scenario.txt; then
               pass=$((pass+1)); echo "PASS ($wall ms) $name"
             else
               failed=1; echo "FAIL ($wall ms) $name"
               grep -E "StepFailed|Exception|Error|step [0-9]+|failed" scenario.txt | head -12
-              $ADB logcat -d </dev/null | grep -E "SunshineAgent|AndroidRuntime|FATAL" | tail -30
+              $ADB logcat -d </dev/null | grep -E "SunshineAgent|AndroidRuntime|FATAL|EmuPositions|LocationManager" | tail -80
             fi
           done < .github/spike-scenarios.txt
           # The self-test scenarios of .github/spike-selftests.txt on the stub, each checked as the self-test does: it passes,

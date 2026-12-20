@@ -192,10 +192,21 @@ class EmuPositions(private val device: LocationApp) :
         for (name in testProviders) {
             feeder.set(name, position.lat, position.lon, accuracyM.toFloat(), nowMs, elapsed)
         }
+        val t0 = System.nanoTime()
+        var got = false
         if (heard != null) {
-            heard.first.await(DELIVERY_MS, TimeUnit.MILLISECONDS)
+            got = heard.first.await(DELIVERY_MS, TimeUnit.MILLISECONDS)
             device.onMain { manager.removeUpdates(heard.second) }
         }
+        Log.i(TAG, "SPIKE give: heard=${heard != null} got=$got after ${(System.nanoTime() - t0) / 1_000_000} ms; appListens=$appListens taken ${hook?.positions?.size} (before $takenBefore)")
+        for (name in testProviders) {
+            val l = try { manager.getLastKnownLocation(name) } catch (e: Throwable) { null }
+            Log.i(TAG, "SPIKE last known $name: ${l?.latitude},${l?.longitude} elapsed ${l?.elapsedRealtimeNanos} now ${SystemClock.elapsedRealtimeNanos()}")
+        }
+        Thread.sleep(3_000)
+        device.drain()
+        Log.i(TAG, "SPIKE 3 s later: taken ${hook?.positions?.size}; requests ${hook?.positionRequests?.lastOrNull()}")
+        device.shell.run("dumpsys", "location").out.lines().filter { it.contains("sunshine") || it.contains("provider") }.take(30).forEach { Log.i(TAG, "SPIKE dumpsys: $it") }
         device.drain()
         if (heard != null && appListens) {
             // The platform may withhold it from the app (POS-5), and the app may drop it: then only the wait ends.
