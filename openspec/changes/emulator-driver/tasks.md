@@ -32,6 +32,10 @@
 - [ ] 3.2 3b: the driver's runner and the host's run; a capability without lifecycle green on the driver; the budget measured.
   - [x] 3b.1 The attach with the start state (S, attach number, network, stage) applied before the platform; "no run" at once, the task removed and the process ended; the windows through `WindowInspector` without `hidden_api_policy`; the spike's test green on API 37 and 31 (design-stages-2-3.md, "Stage 3b as built").
   - [x] 3b.2 The agent's side over the views and `TestClock`; `DriverDevice` and `DriverScenario` over `RemoteAppSide` with the seam; the creations as reports; the shared source set; three `map-screen` scenarios without input green from the driver on API 37 and 31 (design-stages-2-3.md, "Stage 3b as built").
+  - [ ] 3b.3 Input from the driver (design-stages-2-3.md, "Stage 3b as built", 3b.3).
+    - [x] Keys and back through the driver's injection (`world.platformKey`), the moves after them in the agent, the keyboard's motion in the agent, the insets and the touch mode through the probe, the agent's default handler for the app's exceptions; taps, drags, typing and back green from the driver on API 37 and 31, 15 of 15 scenarios with the keyboard shown when Search opens (CI run 50581664659).
+    - [ ] The map's gestures and a double tap told apart from a single tap: after 3b.5, since every such scenario stores the last view before the launch.
+    - [ ] The window's size and rotation in `DriverDevice`, with a probe of the app's configuration: its own step after 3b.5.
 
 ## 4. Stage 4: the lifecycle for real
 

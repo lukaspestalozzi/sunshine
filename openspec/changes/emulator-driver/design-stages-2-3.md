@@ -1087,6 +1087,55 @@ from 3a.5's hand-over as follows.
   null), the moves after a key or back, and a default handler for the main thread's exceptions
   (3b.3, 3b.4).
 
+**3b.3** (temporary branch `claude/emulator-driver-spike-1797739106`, API 37 and 31: CI run
+50579282859, 13 and 12 of 15 scenarios from the driver; after the fixes below CI run 50581664659,
+15 of 15 on both levels) differs from the table as follows.
+
+- **Keys and back through the driver.** `LocalDevice.platformKey` and `platformBack` are the
+  keys that only the platform's input delivers (a back, a key without a text field's focus). In
+  the app's own process they are the instrumentation's injection, as before; the agent has no
+  instrumentation, so `AgentDevice` sends the event over the seam (`world.platformKey`, the
+  `KeyEvent` parcelled) and the driver injects it as the shell (`UiAutomation.injectInputEvent`,
+  synchronous) while the agent's thread waits. Instead of R7's `BackResult.NeedsPlatformKey`
+  answer, the agent calls the driver back: the rest of `LocalInput` (the focus wait before the
+  back, whether the platform takes it, the moves after it) then runs unchanged in the agent.
+- **`AgentProcess.awaitMoves`** is the in-process run's, over the agent's own lifecycle state;
+  what the app opened does not hold the wait yet (`Device.Opened` comes to the driver later).
+- **The keyboard's motion in the agent** reads the app's windows through `WindowInspector` and
+  the IME's animation through a `WindowInsetsAnimation.Callback` on each window's root view
+  (`DISPATCH_MODE_CONTINUE_ON_SUBTREE`, so the app's own callbacks below it still run). The
+  request (`InsetsController.getRequestedVisibleTypes`, hidden) is not readable in the agent's
+  process (logged on both levels), so a text field with the window's focus stands for it, with
+  the in-process run's bound of 4 s. The compass's next reading does not come to the agent; it
+  comes with the driver's sensors.
+- **The touch mode** (`Device.fingerDown`) is the driver's: `Instrumentation.setInTouchMode`, then a
+  wait for the app's window (`AppProbe.inTouchMode`), which the wait does not fail after.
+- **The insets** of the activity's window are read in the app's process (`AppProbe.windowInsets`,
+  the in-process run's reading); `DriverScreen.insets` asks the side.
+- **The app's exceptions** on any of its threads reach the world through the agent's default
+  handler (`world.appThrew`), then the platform's handler ends the process.
+- **Proven** (both levels, run 50581664659): taps, toggles and switches (`map-screen`), drags
+  of the time tape (`time-and-sun-information`, three scenarios), typing, `Backspace`, the clear
+  button, a search after its pause and the keyboard shown when Search opens (`place-search`), the
+  platform's back from Settings and Search and on the map screen, which leaves the app
+  (`screens-and-navigation`), a back arrow's name and a status message that leaves the focus in
+  the field (`look-and-accessibility`). A scenario takes 4.7 to 15.7 s of wall time (one
+  instrumentation each, `pm clear` before it).
+- The keyboard scenario failed in the first run on both levels (step 119, the keyboard not shown)
+  and passed after the two changes together (the request's stand-in and the touch mode); which of
+  them it needed was not isolated.
+- **Not proven yet:**
+  - The map's gestures and a double tap told apart from a single tap: every such scenario of
+    `map-screen` stores the last view before the launch (step 52), and the app's files without
+    its process come with 3b.5 (R9). So this check of 3b.3 moves to 3b.5.
+  - The window's size and rotation (`Device.Window`): `EmuWindow` reads the app's configuration
+    in the app's process throughout (its awaits, the return after a rotation in the background),
+    so it moves to the driver as its own step, with a probe of the app's and the activity's
+    configuration, after 3b.5.
+- **A harness bug found:** `URLDecoder.decode(String, Charset)` is API 33; on API 31 step 163
+  failed with `NoSuchMethodError` (`RequestLog`, `RequestChecks`). Both now pass `"UTF-8"`. The
+  in-process run on API 31 has never run a scenario that reaches it.
+
 ## 5. Risks
 
 | Risk | Seen in | If it fails |
