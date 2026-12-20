@@ -4,9 +4,12 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.graphics.Bitmap
 import android.hardware.display.DisplayManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
+import android.os.PowerManager
 import android.util.DisplayMetrics
 import android.util.Log
 import android.view.Display
@@ -18,6 +21,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
+import sunshine.emulator.OnDevice
 import sunshine.emulator.device.EmuCompass
 import sunshine.emulator.device.EmuInstalled
 import sunshine.emulator.device.EmuNotices
@@ -89,6 +93,7 @@ class DriverDevice : Device {
         // enabled would let this setup's broadcasts start the app; `pm clear` keeps their state.
         store.resetComponents().takeIf { it.isNotEmpty() }?.let { Log.i(TAG, "components set back to the manifest's state: $it") }
         airplaneMode()
+        process.awake()
         window.start()
         zoneBefore = TimeZone.getDefault()
         TimeZone.setDefault(TimeZone.getTimeZone(world.clock.deviceZone))
@@ -105,20 +110,54 @@ class DriverDevice : Device {
     }
 
     /**
-     * The device has no network for the whole run (L6, QA-6): the platform never starts the app's
-     * work by itself, at an instant that S does not know, and no live path is open. The app's
-     * network is the world's (`SimulatedConnectivity`). API 29 has no `cmd connectivity
-     * airplane-mode`: its radios are switched off one by one.
+     * The device has no network outside the app's forced work (L6, QA-6): the platform never starts
+     * the app's work by itself, at an instant that S does not know. The app's network is the world's
+     * (`SimulatedConnectivity`), and its requests go to the world's servers; no test reaches a live one.
      */
-    private fun airplaneMode() {
-        if (shell.run("settings", "get", "global", "airplane_mode_on").out.trim() == "1") return
-        shell.run("settings", "put", "global", "airplane_mode_on", "1")
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            shell.run("cmd", "connectivity", "airplane-mode", "enable")
-        } else {
-            shell.run("svc", "wifi", "disable")
-            shell.run("svc", "data", "disable")
+    private fun airplaneMode() = realNetwork(false)
+
+    /** Whether the device's own network is on ([realNetwork]); null before the first setting. */
+    @Volatile private var realNetworkOn: Boolean? = null
+
+    /**
+     * The device's own network, on only while the driver runs the app's forced work in a world that
+     * is online ([DriverJobs]): WorkManager tracks the network constraint of foreground work itself,
+     * through the platform's `ConnectivityManager` (`NetworkRequestConstraintController`), and stops
+     * the work 1 s after it learns of no network. On, the step waits until the platform has a
+     * network with internet, at most [NETWORK_MS]. API 29 has no `cmd connectivity airplane-mode`:
+     * its radios are switched one by one.
+     */
+    fun realNetwork(on: Boolean) {
+        if (realNetworkOn == on) return
+        val setting = shell.run("settings", "get", "global", "airplane_mode_on").out.trim()
+        if (realNetworkOn == null && !on && setting == "1") {
+            realNetworkOn = false
+            return
         }
+        shell.run("settings", "put", "global", "airplane_mode_on", if (on) "0" else "1")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            shell.run("cmd", "connectivity", "airplane-mode", if (on) "disable" else "enable")
+        } else {
+            shell.run("svc", "wifi", if (on) "enable" else "disable")
+            shell.run("svc", "data", if (on) "enable" else "disable")
+        }
+        realNetworkOn = on
+        if (!on) return
+        val until = System.nanoTime() + NETWORK_MS * 1_000_000
+        while (!hasInternet()) {
+            if (System.nanoTime() - until > 0) {
+                Log.w(TAG, "the device's network did not come up within $NETWORK_MS ms")
+                return
+            }
+            Thread.sleep(POLL_MS)
+        }
+    }
+
+    private val connectivity: ConnectivityManager by lazy { OnDevice.appContext.getSystemService(ConnectivityManager::class.java) }
+
+    private fun hasInternet(): Boolean {
+        val network = connectivity.activeNetwork ?: return false
+        return connectivity.getNetworkCapabilities(network)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
     }
 
     /**
@@ -169,6 +208,7 @@ class DriverDevice : Device {
         positions.finish()
         compass.finish()
         jobs.finish()
+        realNetwork(false)
         files.finish()
         window.finish()
         zoneBefore?.let { TimeZone.setDefault(it) }
@@ -178,6 +218,9 @@ class DriverDevice : Device {
     companion object {
         private const val TAG = "DriverDevice"
         private const val POLL_MS = 20L
+
+        /** How long the device's own network may take to come up ([realNetwork]), in real ms. */
+        private const val NETWORK_MS = 15_000L
 
         /** How long a touch waits for the app's window to be in touch mode, as in the in-process run. */
         private const val TOUCH_MODE_MS = 1_000L
@@ -680,17 +723,31 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
 
     @Volatile private var frontAtScreenOff = false
 
-    /** Waits until the platform's power state is awake or asleep (`dumpsys power`'s wakefulness), at most [MOVE_MS]. */
+    /**
+     * STEPS.md 4.1 at a scenario's start: the screen on and no lock screen, whatever the scenario
+     * before left (a scenario may end with step 57's screen off, and a launch then stops at CREATED).
+     */
+    fun awake() {
+        frontAtScreenOff = false
+        if (!power.isInteractive) {
+            device.pressKey(KeyEvent.KEYCODE_WAKEUP)
+            awaitPower(awake = true)
+        }
+        device.shell.run("wm", "dismiss-keyguard")
+    }
+
+    private val power: PowerManager by lazy { OnDevice.appContext.getSystemService(PowerManager::class.java) }
+
+    /**
+     * Waits until the platform's power state is interactive or not (`PowerManager.isInteractive`),
+     * at most [MOVE_MS]. Not `dumpsys power`: its whole output is read into the driver's heap, which
+     * is 16 MB on the android-10 profile.
+     */
     private fun awaitPower(awake: Boolean) {
         val until = System.nanoTime() + MOVE_MS * 1_000_000
-        while (true) {
-            val line = device.shell.run("dumpsys", "power").out.lineSequence().firstOrNull { it.trim().startsWith("mWakefulness=") }?.trim()
-            val isAwake = line == "mWakefulness=Awake"
-            if (line != null && isAwake == awake) return
-            if (System.nanoTime() - until >
-                0
-            ) {
-                throw StepFailed("the screen did not turn ${if (awake) "on" else "off"} within ${MOVE_MS / 1000} s of real time: $line")
+        while (power.isInteractive != awake) {
+            if (System.nanoTime() - until > 0) {
+                throw StepFailed("the screen did not turn ${if (awake) "on" else "off"} within ${MOVE_MS / 1000} s of real time")
             }
             Thread.sleep(POLL_MS)
         }

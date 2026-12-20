@@ -91,7 +91,7 @@ jobs:
             else
               failed=1; echo "FAIL ($wall ms) $name"
               grep -E "StepFailed|Exception|Error|step [0-9]+|failed" scenario.txt | head -12
-              $ADB logcat -d </dev/null | grep -E "SunshineAgent|AndroidRuntime|FATAL" | tail -30
+              $ADB logcat -d </dev/null | grep -E "SunshineAgent|AndroidRuntime|FATAL|DriverJobs|DriverDevice|WM-|JobScheduler" | tail -50
             fi
           done < .github/spike-scenarios.txt
           # The self-test scenarios of .github/spike-selftests.txt on the stub, each checked as the self-test does: it passes,
