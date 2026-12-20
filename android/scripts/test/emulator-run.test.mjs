@@ -13,6 +13,7 @@ import { after, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
+  airplaneCommand,
   busyOf,
   CONFIG,
   casesOf,
@@ -22,10 +23,12 @@ import {
   filesToPush,
   findAdb,
   fnv1a,
+  hasValidatedNetwork,
   instrumentCommand,
   junitOf,
   lastFailed,
   meanPhases,
+  networkCommands,
   totalPhases,
   outcomeOf,
   Part,
@@ -1236,6 +1239,29 @@ describe('a run against a fake adb', { concurrency: true }, () => {
     assert.match(big.out, /selftest-count=3\nselftest-parts=\[1,2,3\]\n$/);
     assert.match(big.err, /the self-test's 400 scenarios at 5 s each, about 34 min, in 3 parts of at most 900 s \(about 134 scenarios each\)/);
     assert.deepEqual(r.calls, []);
+  });
+});
+
+describe('the driver\'s network (change emulator-driver 5g, N2)', () => {
+  it('validates without a probe, turns private DNS off and rejects every packet but loopback\'s, first in OUTPUT and once', () => {
+    const c = networkCommands();
+    assert.deepEqual(c.slice(0, 2), ['settings put global captive_portal_mode 0', 'settings put global private_dns_mode off']);
+    for (const tool of ['iptables', 'ip6tables']) {
+      assert.ok(c.includes(`${tool} -C OUTPUT -j REJECT 2>/dev/null || { ${tool} -I OUTPUT 1 -j REJECT && ${tool} -I OUTPUT 1 -o lo -j ACCEPT; }`));
+    }
+    assert.equal(c.length, 4);
+  });
+
+  it('switches airplane mode by cmd connectivity from API 30 and by the setting and its broadcast before', () => {
+    assert.equal(airplaneCommand(37, true), 'cmd connectivity airplane-mode enable');
+    assert.equal(airplaneCommand(31, false), 'cmd connectivity airplane-mode disable');
+    assert.equal(airplaneCommand(29, true), 'settings put global airplane_mode_on 1 && am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true');
+  });
+
+  it('reads a validated network from a network agent\'s line only', () => {
+    assert.equal(hasValidatedNetwork('Current Networks:\n  NetworkAgentInfo{network{100}  handle{1} ni{WIFI CONNECTED extra: } Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_VPN}\n'), true);
+    assert.equal(hasValidatedNetwork('  NetworkAgentInfo{network{100} Capabilities: INTERNET&NOT_RESTRICTED}\nNetworkRequest [ REQUEST id=1, [ Capabilities: INTERNET&VALIDATED ] ]\n'), false);
+    assert.equal(hasValidatedNetwork(''), false);
   });
 });
 
