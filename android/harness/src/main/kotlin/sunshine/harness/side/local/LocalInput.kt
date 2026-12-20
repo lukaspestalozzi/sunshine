@@ -39,6 +39,10 @@ internal class LocalInput(
         val view = viewOf(window)
         val info = EditorInfo()
         val connection = device.main.run { view.onCreateInputConnection(info) } ?: return null
+        device.main.run {
+            val t = connection.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)
+            android.util.Log.i("SunshineSeam", "agent new connection: text=" + t?.text + " sel=" + t?.selectionStart + ".." + t?.selectionEnd + " info.initialSel=" + info.initialSelStart + ".." + info.initialSelEnd + " surrounding=" + info.getInitialTextBeforeCursor(50, 0))
+        }
         return Connected(connection, info.imeOptions and EditorInfo.IME_MASK_ACTION)
     }
 
