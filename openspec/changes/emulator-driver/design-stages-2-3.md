@@ -1428,6 +1428,27 @@ logged side by side).
   At the missed position (run 50619061321) `dumpsys appops` gives the uid `state=top` and
   COARSE_LOCATION `mode=foreground`, so the app-op allows it; what the location service's
   `{na}` rests on is not found yet (8 of 8 runs).
+- **Found: API 31's location service checks the wrong app-op for approximate access** (a fact
+  of the platform, not of the harness). `{na}` is `!isPermitted()` (`LocationProviderManager`
+  `Registration.toString`), and `isPermitted` is `LocationPermissionsHelper
+  .hasLocationPermissions(level, identity)`. In `android12-release` that ends with
+  `mAppOps.checkOpNoThrow(permissionLevel, identity)`
+  ([source](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android12-release/services/core/java/com/android/server/location/injector/LocationPermissionsHelper.java)),
+  which hands the permission level to `SystemAppOpsHelper.checkOpNoThrow(int appOp, …)` as the
+  app-op itself: `PERMISSION_COARSE` is 1, and app-op 1 is `OP_FINE_LOCATION`, not
+  `OP_COARSE_LOCATION` (0). `android12L-release` and later map it first
+  (`checkOpNoThrow(LocationPermissions.asAppOp(permissionLevel), identity)`). So on API 31 a
+  registration at the approximate level is permitted only while FINE_LOCATION's app-op allows
+  it, and with approximate access alone that app-op is `ignore` (the logs of run 50618058159:
+  `appops FINE_LOCATION: Uid mode: FINE_LOCATION: ignore`, `COARSE_LOCATION: foreground`). The
+  platform's `LocationManager` then gives an app with approximate access alone no position on a
+  real Android 12 device as well (inferred, not checked: apps that use Google Play services'
+  fused client go through its own checks and would not meet it). The scenario therefore stays red on API 31 and is
+  reported (QA-2): the in-process profile `android-12` does not run it (its tagged scenarios
+  only), so CI is unchanged; a driver run of the whole `my-location` capability on API 31 meets
+  it. Whether the app should work around it on API 31 is the product owner's question, not the
+  harness's. Confidence high: the source, the op numbers and the logged modes agree, and API 37
+  (with the mapping) passes the same scenario.
 - **The notifications' dialog from the driver** (`DriverNotices`): the platform's dialog that asks
   to allow notifications is the platform's window, so the driver reads and answers it as
   `EmuPositions.notificationDialog`; step 118 in "A location notice does not block the map"
