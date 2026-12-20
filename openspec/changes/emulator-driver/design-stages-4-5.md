@@ -662,7 +662,7 @@ API 37 and on API 31 but two (below). The rest:
   (step 79: the process ended unexpectedly during `time.settle`) and "A map tile whose writing the
   end of the process interrupted…" (step 177: `SQLiteReadOnlyDatabaseException` in `store.run`).
   Not yet understood.
-- API 29 (run 50656460566): step 54 found the task still live right after its removal once; the
+- API 29 (runs 50656460566, once, and 50656621717, four times): step 54 found the task still live right after its removal; the
   task leaves the hierarchy a little after the death notice, so the check waits for it (2 s), a
   change built after these runs: RUN29
 
