@@ -1,5 +1,6 @@
 package sunshine.agent
 
+import android.app.ActivityManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -75,6 +76,8 @@ class AgentApplication : SunshineApplication() {
             else -> {
                 val why = if (answer == null) "no driver" else "no run in progress"
                 Log.e(TAG, "$why: the agent build never runs without one; the process ends (at ${SystemClock.elapsedRealtime()} ms)")
+                // The platform starts a process again for the top activity of its task: the tasks go first.
+                getSystemService(ActivityManager::class.java).appTasks.forEach { it.finishAndRemoveTask() }
                 Process.killProcess(Process.myPid())
             }
         }

@@ -11,6 +11,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,7 +57,12 @@ class SpikeTest {
         assertNotNull("the agent build did not attach within $ATTACH_MS ms", agent)
         agent!!
         val start = Rpc.call(agent, "start")
-        Log.i(TAG, "start state as applied: $start")
+        Log.i(
+            TAG,
+            "start state as applied: s=${start.getLong("s")} platformS=${start.getLong("platformS")} attach=${start.getInt("attach")} " +
+                "stage=${start.getString("stage")} online=${start.getBoolean("online")} metered=${start.getBoolean("metered")} " +
+                "beforePlatform=${start.getBoolean("beforePlatform")}"
+        )
         assertTrue("the platform was built before the start state was there", start.getBoolean("beforePlatform"))
         assertEquals("S of the start state", START.s, start.getLong("s"))
         assertEquals("the platform's clock is not at S of the start state", START.s, start.getLong("platformS"))
@@ -94,10 +100,9 @@ class SpikeTest {
             SystemClock.sleep(20)
         }
         Log.i(TAG, "the app's process ended ${gone - answered!!} ms or less after \"no run\"")
-        // The platform does not start it again by itself: it stays ended.
-        SystemClock.sleep(3_000)
-        val again = WorldProvider.awaitNoRun(0)
-        Log.i(TAG, "attaches after the first \"no run\": ${if (again == null) "none" else "at least one"}; running: ${running()}")
+        // Its task went with it, so the platform does not start it again for the task's activity.
+        val again = WorldProvider.awaitNoRun(3_000)
+        assertNull("the platform started the app again ${again?.minus(answered)} ms after \"no run\"", again)
         assertFalse("the app runs again 3 s after it ended", running())
     }
 
