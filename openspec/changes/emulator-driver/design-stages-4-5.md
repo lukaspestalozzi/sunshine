@@ -1,0 +1,450 @@
+# Design of stages 4 and 5
+
+This document details stages 4 and 5 of `design.md` (D6, D7, D8, D9) on top of what stages 2 and 3
+built (`design-stages-2-3.md`, "as built"). Nothing here was run. Every platform fact carries its
+source: **[S]** read in AOSP's source (`android12-release` and `android16-release`, files named),
+**[M]** measured on CI (the run named), **[B]** believed and checked by a probe of section 5
+before the step that rests on it.
+
+## 1. Summary of the decisions
+
+| # | Decision | Amends |
+| --- | --- | --- |
+| L1 | **Every scenario moves to the driver in stage 4**; the in-process runner, the ghosts and the app's test APK are deleted. Change 7's A/B is no longer a gate. | D8, the proposal's non-goal |
+| L2 | **A process of the app arrives in two phases** (attach, then ready and held until the step thread takes it), whoever started it; the driver holds what may start it now. | D3, O7, R10 |
+| L3 | **An end of the process is a window that a step opens**; everything that belonged to the process is dropped by its attach number. | R2, R4, R6 |
+| L4 | **Each lifecycle step is the platform's own action** (table in 3.4). | D6 |
+| L5 | **Real time is waited for only where the platform owes an answer on its own clock**; a wait never moves S, is bounded and is named in the phases. | new |
+| L6 | **The real WorkManager on the real job scheduler, run by the driver**: the device has no real network, so the platform never starts the app's work by itself; the driver forces the job when the world's conditions hold. | D6, O11 |
+| L7 | **A grant once ends when the platform ends it**: 5 s after the app's last process is gone, or 60 s after the app left the front. | D6 |
+| L8 | **The cached-apps freezer is off on the driver's emulators.** | new |
+| L9 | **`:store` never runs while a grant once is held**, and never while the main process runs. | O6 |
+| L10 | **The update is the agent build with version code 101**, installed by the driver's shell. | D6 |
+| L11 | **Each fix removes its known limit; the last one removes the gate** in the same stage. | task 6.2 moves into stage 4 |
+| L12 | **A restart of the device is a host phase** over a checkpoint file; the agent that the boot starts waits for the resumed driver. | D7 |
+
+## 2. Platform facts
+
+| Fact | Status |
+| --- | --- |
+| `pm revoke` of a held runtime permission ends the app's processes at once (exit reason PERMISSION CHANGE). In front the task goes; in the background the task stays, the activity is destroyed and its saved state kept. The platform does not start the app again. | [M] run 50473317180, API 37 and 31 |
+| `install -r` over the closed app starts no process (no work was pending in the probe). | [M] same run |
+| `am instrument` force-stops its *target*. The driver instruments itself, so it never force-stops the app. | [M] stage 3b |
+| A grant once is a session of `OneTimePermissionUserManager`. The uid's state decides: at or above the foreground service state the session is active; below it a timer of the session's timeout runs (60 s, set by the permission controller); with **no process of the uid** the grant is revoked after the killed delay, 5 s (`DEFAULT_KILLED_DELAY_MILLIS = 5000`, DeviceConfig `permissions/one_time_permissions_killed_delay_millis`), unless a process of the uid exists again at that moment, which puts the session back on the 60 s timer. Same logic in both releases (12 by importance listeners, 16 by a uid observer). | [S] `services/core/java/com/android/server/pm/permission/OneTimePermissionUserManager.java`; the 60 to 67 s [M] |
+| `am stack remove <id>` calls `IActivityTaskManager.removeTask(taskId)` on 12 and 16; the shell holds `REMOVE_TASKS`. | [S] `ActivityManagerShellCommand.runRootTaskRemove`, `packages/Shell/AndroidManifest.xml` |
+| Removing a task ends the package's processes with the reason "remove task" (`REASON_USER_REQUESTED`, `SUBREASON_REMOVE_TASK`), at once when the process is in a background state without a running receiver or started service, else when it gets there; **not** while a process has a foreground service. A top activity that has not stopped yet delays the kill until it stopped (timeout). | [S] `ActivityTaskSupervisor.cleanUpRemovedTask`, `killTaskProcessesIfPossible`; `ActivityManagerService.killProcessesForRemovedTask` (16) |
+| On API 29 and 30 `am stack remove` takes a stack's id and removes its tasks. | [B] probe P1 on the android-10 profile |
+| A process that dies under a resumed activity (no saved state yet) loses the activity and its task; a process that dies under a stopped activity keeps both, and the task's next start restores the state. | [B] from `ActivityRecord.handleAppDied`'s rule as remembered; [M] for the stopped case after a revoke; probe P2 |
+| `am kill <package>` ends only processes that are safe to end (cached); a cached process after Home qualifies. | [M] the probe's section 5; P2 repeats it with the agent build |
+| `am force-stop` removes the task, drops the saved state, cancels the package's jobs and alarms and puts the package in the stopped state. | [M] for the task; [B] for the jobs (JobSchedulerService's package-restarted handler); probe P4 |
+| WorkManager's jobs are not persisted by the job scheduler; after a boot its `RescheduleReceiver` (enabled only while work exists) takes `BOOT_COMPLETED` and schedules the work again. | [B] WorkManager's source as remembered; probe P6 |
+| After the death of a process that ran a job, the job scheduler schedules the job again with its backoff (10 s of real time or more). | [B] probe P4 |
+| `cmd jobscheduler run -f <package> <job>` runs a pending job now, whatever its constraints and its backoff; `cmd jobscheduler timeout <package> <job>` stops a running one. | [B] probe P4, on API 29, 31 and 37 |
+| A cached process is frozen about 10 s after it became cached where the freezer is on; a synchronous Binder call into a frozen process fails, and newer releases end a frozen process that received one. | [B] probe P3 |
+| The app's work needs `NetworkType.CONNECTED` and storage not low. | read in `android/applib/.../platform/WorkManagerWork.kt` |
+
+## 3. Stage 4
+
+### 3.1 L1. Everything on the driver
+
+**Decision.** Stage 4 ends with one runner. First the lifecycle set of D8 runs on the driver in a
+job of its own, beside the in-process shards (step 4.7 below), so that the pull request stays green
+while the steps are built. Then the whole suite runs once on both runners on CI (the A/B: every
+scenario's result on the driver equals its in-process result or is explained by name), the shards
+switch to `--driver`, and the in-process runner goes: `HarnessRunner`, `ScenarioOnDevice`, the
+`Emu*` classes of `app/src/androidTest` that the shared source set does not hold, `EmuGhosts`, the
+app's test APK and its CI steps.
+
+**Why.**
+- The measurement that decision 2 of the product owner asked for exists: 113 scenarios (about one
+  shard) on one emulator, the driver 0.70 s and 0.05 s a scenario faster (3b.6). Speed no longer
+  decides.
+- Two runners mean two answers to "what does the platform do": the in-process run pins the
+  process at the instrumentation's state, so a grant once never ends, the process is never cached
+  and a start by the platform never happens. Every scenario that sends the app to the background
+  (16), turns the screen off (2) or downloads a region (69 use step 257) has a different platform
+  under it in each runner. One runner removes the question of which result counts.
+- The ghosts only go when no scenario of the in-process runner ends a process; with D8 as written
+  that is true only if the split is kept exact for ever (a new scenario with step 58 in a
+  capability of the in-process job would need the model back).
+- 3b.6 found no scenario that fails only on the driver apart from stage 4's steps.
+
+**Risks of the move, and what holds them.**
+
+| Risk | Held by |
+| --- | --- |
+| The tested binary is the agent build, not the delivered APK (another `Application`, a component factory, two providers, a second process name). | Both build types share `initWith(release)` and every class of the app; `apk.mjs` already proves that the delivered APK holds no class of the agent, and step 4.8 adds: the two APKs' manifests differ in exactly the listed entries and their `classes*.dex` differ only by the agent's packages. `app-start.mjs` keeps starting the delivered APK on the emulator. Recorded in `docs/implementation-overview.md` as a decision a user could notice (GEN-3) and in STEPS.md 4.8 (D10). |
+| The timing steps (6.16) measure inside the app; over Binder they would measure the transport. | `probe.work` runs the measurement in the agent and sends the samples (as step 239's verdict does, O4); the timing job compares its medians on both runners before the switch. |
+| The other profiles (API 29 to 36, tablets) have run nothing on the driver. | Step 4.8 runs each profile's scenarios on the driver before the switch; a profile that cannot (for example no `SharedMemory` across packages) keeps the fallback of the Risks table of stages 2 and 3. |
+| A full-suite difference that is neither a fix nor a fact of the platform. | The A/B's rule: the switch waits until every difference is explained; nothing is weakened (QA-2). |
+
+**Change 7.** Its decision (move or not) is taken here. What is left of it is speed work with
+measured candidates (3b.6: step 118's 1.8 s, one instrumentation a shard, the joined `settle`);
+it becomes an optional follow-up, not a gate. `proposal.md` (non-goal, "the in-process runner
+keeps the others") and D8 are to be updated when this design is accepted.
+
+Alternative considered: keep D8 (two runners until change 7). It costs two device parts for every
+later change of the harness, keeps the ghosts' code alive as a risk, and leaves the scenarios of
+the background on a pinned process. Not the best end state.
+
+### 3.2 L2. A process of the app arrives
+
+Today the agent hands its Binder over in `attach` before its core exists, and the driver treats
+"attached" as "ready": a process that the platform started attaches while the step thread (D) is
+elsewhere, and D's next call finds no core ("the agent is not ready for store.run", step 257).
+Who started that process is not known (section 5, P5 reads it from the event log).
+
+**The arrival, in order.**
+
+1. `attach` (as today): the provider answers at once with the start state. New in it: the attach
+   number is the process's identity for everything below, and `resuming` (L12).
+2. The agent builds its platform, its side and its core. No code of the app has run.
+3. The agent calls `world.arrived(number, pid)`, synchronously, from `Application.onCreate`. The
+   driver's Binder thread queues the arrival and **holds the call** until D takes it.
+4. D takes arrivals at its own points only: inside step 51 and 56 (where it waits for one), at
+   each round of `Idle.waitFor`, and in every real-time wait (L5). Taking is: link to the
+   process's death, read `am_proc_start` of the pid from the event log (the hosting type and name:
+   `activity`, `service`, `broadcast`, `content provider`), judge it (below), make the process the
+   current one of `RemoteAppSide`, release the held call with the current S. Only then does the
+   app's `onCreate` go on.
+5. `RemoteAppSide.attached()` is true from the taking on, never earlier; `RemoteAppStore` routes
+   by it. A call can no longer reach an agent without a core.
+
+So R3.1 still holds: only D lets the app run, also in a process that D did not start. The hold is
+milliseconds while D is in an idle loop; the platform's own limits for a start (a service's bind,
+a broadcast's delivery) are 10 s and more [B]. A hold over 5 s fails the step as the harness's
+failure and names what D was doing.
+
+**What may start the app now** is a set that the steps keep (`DriverProcess.expects`):
+
+| Expected start | Opened by | Closed by |
+| --- | --- | --- |
+| `activity` of the launcher | steps 51, 52, 56 | the arrival, or the step's limit |
+| `service` of WorkManager's job service | a forced run of `DriverJobs` (L6) | the arrival, or the job found active in a living process |
+| `service` (a restart of the foreground job's service) | a process end while a download ran, if P2 shows the platform does it | 10 s of real time |
+| `broadcast` `BOOT_COMPLETED` | the resume after a restart (L12) | the resume's first idle |
+
+An arrival outside the set is still served (the app must never run on defaults), and it is a fault
+of the world, "the platform started the app's process for `<hosting type> <name>`, which no step
+expected", which fails the current step (4.7, R10). That message is also the instrument that finds
+step 257's cause.
+
+A process that arrives while another is current is the harness's failure (one main process at a
+time); `:store` never attaches.
+
+Alternatives considered:
+- *Refuse an attach that no launch asked for* ("no run", the process ends itself). The platform's
+  start for a job is exactly what steps 58, 60 and 209 observe; refusing it tests nothing.
+- *Let the process run at once and let D find it at its next call.* The app would run while D
+  moves S or serves another step: R3.1 broken, STEPS.md 5.4's order lost.
+
+### 3.3 L3. A process ends
+
+- **The window.** A step that makes the platform end the process opens `expectEnd(reason)` before
+  its action and closes it when the death notice came (at most 10 s of real time, else the step
+  fails with "the platform did not end the app's process within 10 s of `<action>`"). The step then
+  reads the newest record of `dumpsys activity exit-info` and fails if its reason is not the one
+  expected (`PERMISSION CHANGE`, `USER REQUESTED/REMOVE TASK`, `SIGNALED 9`, `OTHER/kill
+  background`, `USER REQUESTED/force stop`): a second check that the platform did what the step
+  says, at one shell call per end. A death outside a window stays `AppEnded` (4.7).
+- **What goes with the process**, by its attach number, in the driver, before D does anything else:
+  - its timers in S's queue (R4: an entry of a dead process never fires into the next);
+  - its HTTP exchanges in progress (the servers see the connection closed, as `httpCancel`; the
+    request log keeps them);
+  - the snapshot cache and every `Node` (`RemoteUiSource` keys them by attach number and
+    generation; a node of a dead process throws `StaleNode`);
+  - reports still on the way are read first (they survive the sender, R3.4), then the hook's
+    per-process state is reset exactly where the in-process run reset it for a new process;
+  - the agent's `Busy`, T and the test frame clock die with it; `AppTime` answers "no process"
+    until the next arrival.
+- **What stays** is the world: S, the servers and their log, the radio, the storage's conditions,
+  the positions, the report. That is the reason for the driver.
+- **The ghosts go**: `EmuGhosts` and what `Device.AppProcess` kept for them (`keepState` as a
+  model). On the driver `endProcess(keepState)` becomes the two platform actions of steps 58 and
+  59; the JVM keeps its model (4.8).
+
+### 3.4 L4. The steps
+
+"Front" is: an activity of the app is resumed. D reads the app's state from the agent while a
+process is current (the lifecycle reports of 3b.2) and from `dumpsys activity activities` (the
+task's id, `haveState`) while none is.
+
+| Step | The driver does | Waits for (real time) | Self-check |
+| --- | --- | --- | --- |
+| 51, 52 | The launcher's intent, as today (`am start -W`, flags `0x10200000`). By state: *no process, no task* → expects an arrival; a launch. *No process, a task with saved state* → expects an arrival; the platform restores (the scenario checks nothing that depends on it, step 58's text). *A process in the background* → the task comes to the front, no arrival. *In front* → the platform delivers nothing; the step is its σ. | the arrival or the resumed report, 30 s | the activity is resumed |
+| 56 | The same intent; fails "the app is not in the background" when it is in front or has no task. | as 51 | as 51 |
+| 55 | The Home key (`injectInputEvent` as the shell). | the agent's report "stopped" with the state saved; `awaitMoves` | the launcher has the focus |
+| 57 | `KEYCODE_SLEEP` / `KEYCODE_WAKEUP`; the keyguard is off on the emulator (the host's setup). | `dumpsys power`'s wakefulness; the activity stopped or resumed | |
+| 54 | As the user does: the app leaves the front for the recent apps (the Home key, wait for "stopped"), then its task is removed (`am stack remove <taskId>`, the same `removeTask` that the launcher's swipe calls [B]). `expectEnd(remove task)`, unless the app holds a foreground service (a download): then the process rightly lives on and the step checks that the task is gone. | the death notice, 10 s | no task of the app in `dumpsys activity recents`; the exit reason |
+| 58 | The agent ends its own process with `SIGKILL` from a Binder thread on the one-way call `seam.die`; no code of the app runs. The platform keeps what it keeps: in front nothing (the task goes), in the background the task and the state. Owed work: L6. | the death notice | exit reason `SIGNALED`, signal 9 |
+| 59 | Step 55 if in front; then `am kill com.sunshine.app`, the platform's own end of a cached process. If the process is not yet cached, D waits for the cached state (at most 5 s), then kills. | the death notice | the task is still there with `haveState=true`; exit reason |
+| 61 | `FaultyStorage` writes the part, calls `world.storageCut(target)` and ends the process as step 58 does (R8). D learns of the cut before the death, so the window is open in time. | the death notice during the step that makes the app write | the file's bytes on the device are the part |
+| 254 | Step 55 if in front (the user is in the system settings), then `am force-stop`, which is what the settings' button calls. `DriverJobs` forgets the jobs, as the platform cancelled them (P4). | the death notice | no task; the package is stopped (`dumpsys package`, `stopped=true`) |
+| 26 after the launch | A change in the system settings: step 55 if the app is in front; `pm grant` / `pm revoke` and the flags (`user-set`, `user-fixed`, cleared for `not decided`), as `EmuPositions` sets them before a launch; where a held grant is withdrawn, `expectEnd(permission change)`; then step 56 if the app was in front. The return restores the saved state and is no launch, which is what "found at a tap" needs. A grant that only widens ends nothing. | the death notice, 10 s | the grants and flags in `dumpsys package` |
+| 29 | The platform's dialog through UI Automator (`EmuDialog`, shared since 3b). `allows access once` taps `permission_allow_one_time_button` and sets `world.onceHeld`. Its end: L7. | the dialog gone | the grant's flags |
+| 209 | Fails while the app runs (the self-test's sentence). `pm install -r /data/local/tmp/sunshine/app-agent-update.apk` through the shell (L10). Then D keeps "updated" in the status for the host's reset. | the install's `Success` (about 5 s) | `versionCode=101`; the data folder's inode unchanged |
+| 252 | `EmuWindow.split` (shared); what stage 3b missed is the task's id without a process (from `dumpsys`) and the second window's arrival through step 55-like moves. | the window's size reported twice equal | as today |
+
+Alternatives considered:
+- *Step 54 by swiping the card in the launcher with UI Automator.* It ends in the same call, but
+  it depends on the launcher of each API level and its animations; a miss would be a flaky step.
+- *Step 58 by `am kill`, `am crash` or the shell's `kill`.* `am kill` ends only cached processes
+  (step 58 also ends the app in front); `am crash` runs the app's crash handling; the shell's uid
+  may not signal the app. The signal from inside is the only end on every API level that runs no
+  code of the app; the platform sees a process that died of signal 9, as after a low-memory kill.
+- *Step 26 while the app stays in front.* The platform then removes the task [M], which no user
+  can cause from the system settings (they are in front then). The step is "a change made outside
+  the app", so the app is in the background while it happens.
+
+### 3.5 L5. Real time and S
+
+S moves only by the driver. The platform's own timers run on real time. The rule:
+
+- A real-time wait happens only where the platform owes an answer that the scenario's next step
+  depends on. It is a loop on D that polls one named condition, takes arrivals (L2), never moves
+  S, and is bounded. Its duration is a phase of the scenario (`real: <name>`), so the report shows
+  where real time went.
+- The step's real-time limit (STEPS.md 5.5) covers it; a step with the 60 s wait below has a limit
+  of 150 s, documented beside the step.
+
+| The platform's timer | Real time | Where | The driver |
+| --- | --- | --- | --- |
+| The end of a process after a withdrawal, a task's removal, a force stop, a kill | 0 to 2 s | 26, 54, 59, 254: about 55 scenarios | waits for the death notice, at most 10 s |
+| A grant once after the app's last process is gone | 5 s (+ polling) | where `onceHeld` and no process: 1 self-test today | L7: waits before the next start of the app or of `:store`, at most 15 s |
+| A grant once with the app alive in the background | 60 to 67 s | where `onceHeld` and S passes 60 s after step 55: no scenario today, 1 new self-test | L7: waits when S reaches that instant, at most 90 s |
+| An update's install; the host's reinstall of version 100 afterwards | about 5 s each | 209: 4 scenarios, 2 self-tests | waits for the command |
+| The job scheduler's backoff after a process's death | 10 s or more | 58, 59, 61 with a download | not waited for: the forced run (L6) |
+| The freezer's 10 s after the app became cached | | every step after 55 | off (L8) |
+| A restart of the device | 60 to 90 s | 60, 219: 7 scenarios, 5 self-tests | the host's phase (L12) |
+
+**CI cost.** Stage 4 adds under 1 min of real waiting over the whole suite outside the update's
+installs (about 1 min) and the new self-test (about 70 s). The lifecycle job of step 4.7 (67
+scenarios at about 10 s, the boot and the installs) is about 15 min: one job. After the switch
+(4.8) its scenarios are back in the 13 shards by weight, so the job count is unchanged. Stage 5
+adds about 12 restarts at 60 to 90 s: 12 to 18 min, in one job of its own ("Android: emulator,
+restarts"), so that a restart that hangs cannot take a shard's scenarios with it. With the Free
+plan's 20 jobs at once the plan (`emulator-run.mjs --plan`) takes that job into its count; if it
+is the 21st, the self-test's parts go from 4 to 3 once the in-process self-test is gone. Wall
+clock stays within the accepted 25 min.
+
+### 3.6 L6. Background work
+
+**Decision.** The agent build runs the real WorkManager on the platform's job scheduler (D6): no
+test mode, no `TestDriver`; `AppJobs` and `AgentJobs` go. WorkManager's executor is the harness's,
+so `Busy` counts a running worker (O11). The device is in airplane mode for the whole run of the
+driver (the host sets it before the first scenario, as the lifecycle probe did). Then:
+
+- The app's work needs a network, the device has none: the platform never starts the work by
+  itself, at no real-time instant that S does not know. WorkManager's in-process scheduler reads
+  the same real network and does not start it either.
+- The driver is the scheduler's clock. `DriverJobs` knows owed work from the seam (the agent's
+  `work` part reports each enqueue, cancel and end as `world.work…`; the record survives the
+  process) and reads the job's id once from `dumpsys jobscheduler`. At each idle round, if work is
+  owed, no job of the app is active and the world's conditions hold (the radio online, storage not
+  low, step 213 not refusing), it runs `cmd jobscheduler run -f com.sunshine.app <id>` and opens
+  the expected start (L2). The platform does the rest for real: it starts the process if there is
+  none, binds the job service, and applies its rules for a foreground job started from the
+  background.
+- When a condition ends while the job runs (steps 5 to 7, 38), the driver stops the job as the
+  platform would: `cmd jobscheduler timeout com.sunshine.app <id>`, and the job is owed again.
+- Idle (5.2) counts a forced run that has not become active as work in progress, at most 10 s.
+- Airplane mode also closes the last live path of the agent build for good (QA-6).
+
+So "the platform goes on with the background work that it owes the app" (steps 58, 60, 209) is
+the platform starting a process without an activity, and the download's progress in the files and
+in the notification is read with no user interface, which no model could give.
+
+Alternatives considered:
+- *Mirror the scenario's network into the device's real network* and let the scheduler act alone.
+  A switch takes seconds of real time on the emulator, the scheduler's backoff (10 s and more) and
+  its batching would be waited for in real time at unknown instants of S, and idle would need
+  `dumpsys jobscheduler` in every round. Kept as the fallback if a forced run does not behave as a
+  normal one (P4).
+- *Keep WorkManager's test mode and start the process for the work from the driver.* The start
+  would be the harness's, not the platform's: a ghost in another place.
+
+### 3.7 L7. A grant once
+
+`world.onceHeld` is set by step 29's answer and cleared when `dumpsys package` shows the grant
+gone. While it is set:
+
+- **No process of the app's uid** (after 54, 58 in front, 59, 61, 254): the platform takes the
+  grant back 5 s later [S]. Before the next action that starts a process of the app (steps 51, 52,
+  56, a forced job, any use of `:store`) D waits until the grant is gone, at most 15 s. The
+  self-test "Step 29 allows access once, until the app is closed" then sees the dialog again, and
+  its known limit goes.
+- **The app alive below the foreground-service state** (after 55 or 57): the platform's timer is
+  60 s of real time. The driver puts an entry in S's queue at 60 s after the step. If S reaches it
+  (an `advance` in the background), D waits in real time until the platform ends the grant and the
+  process (`expectEnd(one-time permission revoked)`, at most 90 s). If instead 60 s of real time
+  pass first, the platform ends the process while S is earlier: the death then falls outside any
+  window and the scenario fails as the harness's failure "the platform took the grant once back
+  after 60 s of real time; S had moved only `<n>` s", which names the cause.
+- The app back in front before either: the session is active again [S]; the entry is cancelled.
+
+One new self-test in `selftest/location.feature` covers the second case (about 70 s). No
+`@android` scenario of the spec answers "once" (the access is iOS's in STEPS.md 3.3; only the
+dialog's `Only this time` exists on Android), so the cost is the two self-tests.
+
+Alternative considered: shorten the platform's timers by DeviceConfig. S and real time still
+would not agree (a short timeout ends the grant before S says so), and the platform would run
+with parameters no device has.
+
+### 3.8 L8, L9. The background and `:store`
+
+- **L8.** Where the freezer is on, a cached app is frozen after about 10 s of real time; the
+  driver's next call into it fails or ends it [B]. S cannot follow a real-time freeze, and no rule
+  of the spec depends on it. The host switches the freezer off once per emulator (`settings put
+  global cached_apps_freezer disabled`, which takes effect at the next boot; the image's first
+  boot is followed by the one the host already makes, else one restart of about 40 s a job), and
+  `emulator-run.mjs` refuses to run the driver while `dumpsys activity` reports it on. P3 decides
+  the exact switch per API level; if a level has none, the agent's processes are unfrozen before
+  each call (`am unfreeze`, API 34 and later). Recorded as a model of the driver (4.8, D10).
+- **L9.** `:store` runs under the app's uid. While it runs, the uid is not gone, so a grant once
+  would not end (L7), and the driver's hold on its provider lifts its process state. Rules: never
+  while the main process is current (the agent serves the files, as today); never while
+  `onceHeld`; ended before every action that starts or expects the main process, and before every
+  process-state read. P7 checks that a `:store` that ran and ended leaves the main process's exit
+  reasons, its task and the package's stopped state as they were; if not, O6's fallback.
+
+### 3.9 L10. The update APK
+
+From the reverted commit dd3d74c: `versionCode = findProperty("sunshine.versionCode") ?: 100` in
+`app/build.gradle.kts`, `run.mjs apks` building a second APK with `-Psunshine.versionCode=101`,
+and `apk.mjs --apk … --version-code 101`. Changed: the update is the **agent** build
+(`app-agent-update.apk`), since the updated app must reach the world too; the host pushes it to
+`/data/local/tmp/sunshine/` with the test data, and the driver installs it (the app is closed, so
+nothing of the driver dies). After a scenario whose status says "updated", the host's reset
+installs version 100 again (`install -r -d`, the data cleared as in every reset). The platform
+checks the signature and keeps the data and the grants, as for a store's update.
+
+### 3.10 L11. The known limits, the self-test (D9)
+
+| Entry of `android/known-limits.json` | Removed by step |
+| --- | --- |
+| my-location: A withdrawn access found at a tap … | 4.5 |
+| my-location: An access withdrawn while the app was in the background … | 4.5 |
+| selftest-location: Step 29 allows access once, until the app is closed | 4.5 |
+| selftest-device: Step 209 installs a newer version over the closed app … | 4.6 |
+
+Each entry leaves in the commit that makes its test pass on the driver's job. Until the switch
+(4.8) the in-process shards still fail these four; the report merge takes the driver's result for
+a scenario of the lifecycle set, so the gate sees them pass. With the list empty (after 4.6 and
+the switch), step 4.9 deletes `android/known-limits.json`, `android/scripts/known-limits.mjs` and
+its test, the step in `ci.yml` and in `scripts/verify-local.sh`, the rule and the table entry in
+`CLAUDE.md`, and the entries of `docs/trust-critical-files.md`. Task 6.2 moves here.
+
+The self-test runs wholly on the driver from 4.8 on: the stub comes by `AgentComponentFactory`
+(3b.5), the lifecycle stages act on the real `MainActivity` component, and step 209's "documented
+fall-back" in the self-test's definition goes.
+
+## 4. Stage 5: a restart of the device (L12)
+
+**The phase.** At step 60, or after the armed end of step 219, the driver:
+
+1. writes the checkpoint to its own files (`files/checkpoint.json`; `Carry.kt` of 5b00707, moved
+   to the driver's run): S and the world's clock, the request log, the network, the storage's
+   record, the device part's own (positions, the window, `onceHeld`, the jobs owed), the stub's
+   state, the steps that ran, the phases. As in the salvage, a part that holds something that
+   cannot be data (a rule with a lambda, a held request, a stated terrain or horizon) fails the
+   step by name; parts become carriable when a scenario needs them. The saved-state bundle of the
+   salvage goes: the platform holds none after a restart (step 60's text);
+2. sends the status `phase` with `kind: reboot`, the next step and the checkpoint's path (not its
+   content: the salvage put it on the command line), and ends its instrumentation.
+
+The host (`emulator-run.mjs`, the salvage's `runScenario` / `runPhase` split with only the kind
+`reboot`): `adb reboot`, `adb wait-for-device`, `sys.boot_completed` (limit 180 s), then at once
+`am instrument … -e sunshine.resume true` without a reset. The resumed driver reads the
+checkpoint, restores what the platform lost (the test location providers, the forced low storage,
+the zone), checks what must have survived (airplane mode, the freezer's switch, the app's grants)
+and goes on at the next step. The phases join into one entry.
+
+**What persists where.** In the checkpoint: the world. On the device, by the platform: the app's
+files and settings, its grants, the installed version, WorkManager's database. Lost by the
+platform, on purpose: the processes, the task and its saved state, the scheduler's jobs.
+
+**The process that the boot starts.** With work owed, the platform delivers `BOOT_COMPLETED` to
+WorkManager's receiver, which starts the app's process before or after the host resumed the
+driver [B]. Its `attach` reaches the driver's provider in a process without a run; the provider
+finds the checkpoint and answers `resuming` instead of "no run". The agent then tries again every
+200 ms, at most 60 s (a background broadcast's limit is 60 s [B]), and never runs code of the app
+meanwhile. The resumed run answers the attach; the arrival is expected (`broadcast
+BOOT_COMPLETED`, L2), is taken at the resume's first idle and gets the checkpoint's S. WorkManager
+schedules its work again, the job is pending without a network, and `DriverJobs` forces it when
+the world's conditions hold: "Android then resumes a region download by itself" is observed, with
+no launch. Without owed work no process starts, and an arrival is a fault as always. The host
+never force-stops the app before the restart (that would cancel what the boot owes).
+
+**Step 219.** The armed end as step 61 (the part written, the process ended), then the phase. What
+"was written but not yet on the storage medium" is the world's cut: the agent writes only the part
+that the world says reached the medium, and the restart is a clean one. Alternative considered:
+end the emulator's process without a shutdown, which is a real loss of power. What then survives
+depends on the guest's writeback at that moment, so one scenario would have two right outcomes
+and the image could be damaged for the rest of the job. The cut stays a documented model (4.8).
+
+**The job.** "Android: emulator, restarts": the 7 scenarios and the self-tests of steps 60 and
+219, selected by their steps (`shards.mjs` leaves them out of the shards).
+
+## 5. Probes before building
+
+One CI job on a temporary branch (API 37, 31 and the android-10 profile), with the agent build and
+the driver as they are, printing and asserting nothing, as `emulator-probe-lifecycle.sh` does. The
+script is `android/scripts/emulator-probe-driver.sh`; a spike test of the driver gives the world
+so that the agent runs.
+
+| # | Question | Experiment | Decides |
+| --- | --- | --- | --- |
+| P1 | Does `am stack remove <taskId>` after Home end the process with `REMOVE TASK`, also on API 29 with a stack's id? Does a process with a foreground service live on? | launch, Home, remove; `exit-info`, `pidof`, recents; again during a download | step 54 |
+| P2 | What does the platform keep after the agent's `SIGKILL` in front, in the background, and during a download (the task, `haveState`, a restart of the service by itself within 30 s)? Does `am kill` end the agent build's cached process? | three ends, `dumpsys activity activities`, the event log | steps 58, 59, 61; the expected starts |
+| P3 | Is the app frozen in the background (`dumpsys activity` freezer lines, `am_freeze` events) and what happens to a call of the driver into it after 15 s? Which switch turns it off without a second boot? | Home, 15 s, a `settle` | L8 |
+| P4 | The real WorkManager in airplane mode: does an enqueued download stay pending; does `cmd jobscheduler run -f` start it to its end with `Busy` counting it; after `SIGKILL` during the job, is it pending again and does the forced run start a process without an activity; does `timeout` stop it and leave it owed; does a force stop cancel it? | the agent build with the real WorkManager behind a flag of the spike | L6; else the fallback (mirror the network) |
+| P5 | Who starts the process that attached before step 257's launch? | the two failing scenarios with `am_proc_start` lines printed at each attach | L2's table |
+| P6 | After `adb reboot` with a download owed: does the platform start the app by `BOOT_COMPLETED`, when relative to `sys.boot_completed`, and does the agent's wait of 60 s hold without an ANR? Time of the restart. | one restart, the event log | L12 |
+| P7 | Does a `:store` that ran and ended change the main process's exit reasons, the task, the stopped state, or a grant once's end (5 s after the last process)? Does `pm install -r` over the closed app with work owed start a process? | the probe's sections 3 to 5 with a `:store` call before each read; an update with a download owed | L9, step 209 |
+
+## 6. The order of the build
+
+Each step is green on CI (API 37 and 31) before the next; the JVM suite stays green throughout.
+
+| Step | What | Check |
+| --- | --- | --- |
+| 4.0 | The probes of section 5; their findings recorded here ("as built"). | The job's output on three API levels; every [B] of section 2 turned into [M] or the design changed |
+| 4.1 | L2 and L3 without any new step: `arrived` and the hold, `expects`, the death window, the cleanup by attach number, `seam.die`. In the loopback a "process" can end and arrive again. | JVM: tests of the arrival's order, of a dead process's timers and nodes; emulator: `SpikeTest` ends the agent, launches again, sees attach 2, no timer of attach 1 fires, an unexpected start is named with its hosting type |
+| 4.2 | The front and the background: 51 on a running app, 55, 56, 57, 252; L8. | The self-test's stages of these steps; `platform-android`'s split-screen scenarios; `my-location`'s "Position updates stop while the screen is off" |
+| 4.3 | The ends: 54, 58, 59, 61, 254, with the exit-reason checks. | Their self-tests (base and device); the 7 return scenarios of `screens-and-navigation`; `storage`'s two interrupted writes; `platform-android`'s launch and force-stop scenarios |
+| 4.4 | L6: the real WorkManager, `DriverJobs` over the scheduler, airplane mode in the host's setup; `AppJobs`, `AgentJobs` removed. | "Step 58 lets the platform go on with the app's background work"; `offline-regions` and the notification scenarios as green as in 3b; the scenarios of step 257 without "the agent is not ready" |
+| 4.5 | Step 26 after the launch; L7 with its new self-test; L9. | `my-location` 60 of 60 on API 37 (API 31 less step 141's fact); the three known limits removed |
+| 4.6 | L10: the update build, step 209, the host's reinstall, `apk.mjs`'s check. | The 4 update scenarios and the self-test; the fourth known limit removed |
+| 4.7 | The lifecycle set (D8: 67 scenarios and their self-tests) in its own CI job; the report merge prefers it for these scenarios. | The job green in the pull request's CI; `known-limits.json` lists nothing that the job passes |
+| 4.8 | L1: the timing steps in the agent, the other profiles, the cases; the full A/B (both runners, every scenario, one CI run); the shards, the self-test's parts and the timing job switch to the driver; the in-process runner, the ghosts and the test APK deleted; the weights measured again; the agent build's difference from the delivered APK checked by `apk.mjs`. | The merged report equals the last in-process report but for the differences listed by name; wall clock at most 25 min; `check-boundaries.mjs` knows no `emulator` source set of the in-process runner |
+| 4.9 | L11: the gate removed. | `verify-local.sh` and CI green without it; `trust.mjs --check` |
+| 5.1 | The checkpoint in the driver (`Carry`), each part with a round-trip test. | JVM: every part written and read back; a part that cannot be carried fails by name |
+| 5.2 | The host's phase and the resume (`emulator-run.mjs`, node tests from dd3d74c's, with the kind `reboot`). | `node --test android/scripts/`; a dry run |
+| 5.3 | The agent's wait on `resuming`; the boot's arrival. | The spike on the emulator: a restart with a download owed, the arrival taken, the download ends without a launch |
+| 5.4 | Steps 60 and 219; the job of the restarts. | The 7 scenarios and the self-tests of `platform.feature` green |
+| 6 | D10's text for STEPS.md 4.8, now "every scenario runs in a driver outside the app's process", with the driver's models named (the freezer, airplane mode with forced jobs, step 219's cut); CI green. | The product owner's approval in the pull request |
+
+## 7. Risks
+
+| Risk | Seen in | If it fails |
+| --- | --- | --- |
+| A forced job behaves unlike a normal one (WorkManager stops a worker whose network constraint it sees unmet, or the platform refuses the foreground job of a forced run) | P4, 4.4 | Mirror the radio into the device's real network for scenarios with owed work only; idle reads the scheduler's state for them |
+| The freezer cannot be switched off on a level without a boot | P3, 4.2 | One more boot a job (about 40 s); or unfreeze before each call on API 34 and later |
+| The hold of an arrival meets a platform limit (a job service's bind, a broadcast) when D is in a long step | 4.1, 5.3 | Arrivals are also taken by the watchdog thread's timer, which only releases with S while D is provably between two events |
+| `am stack remove` differs on API 29 and 30 | P1 | `IActivityTaskManager.removeTask` by reflection under the shell's identity (the driver already runs with `--no-hidden-api-checks`) |
+| The platform restarts the app by itself after `SIGKILL` in front on some level (a loop, as 3b.1 saw at the start) | P2, 4.3 | Step 58 in front removes the task first where the probe shows the restart, and records it as that level's fact |
+| The exit-reason check is too strict across levels (names changed between 12 and 16) | 4.3 | The check compares reason codes, not texts; a level without `exit-info` (29) skips it |
+| A scenario of the full A/B passes in-process only because the process was pinned | 4.8 | It stays red and is reported (QA-2); the spec binds, not the old runner |
+| `BOOT_COMPLETED` reaches the app later than the resumed driver's first steps, so the work resumes "late" in S | P6, 5.3 | The resume waits (real time, at most 60 s) for the boot's arrival when work is owed, before its first step |
+| The update build doubles the agent APK's build time in CI | 4.6 | Build it in the job that builds the APKs only, in parallel; it is a second `assembleAgent` with one property |
+| The 20-job limit with the restarts' job | 5.4 | The plan drops one self-test part or folds the restarts into the last shard by weight |
+
+## 8. Open questions for the product owner
+
+1. **L1 replaces the A/B gate of decision 2** with the measurement of 3b.6 and a full-suite
+   comparison inside stage 4. Confirm, or keep two runners until change 7.
+2. **The scenarios test the agent build**, not the delivered APK (L1's first risk); the delivered
+   APK keeps `apk.mjs`, the cases and `app-start.mjs`. Confirm that this is the report of QA-3.
+3. **Three models stay on the driver** and go into STEPS.md 4.8's text: the freezer off (L8), the
+   device without a real network and the driver as the scheduler's clock (L6), step 219's loss as
+   the world's cut (section 4). The text needs the approval D10 already asks for.
