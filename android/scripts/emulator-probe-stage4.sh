@@ -40,7 +40,7 @@ saved() { q "dumpsys activity activities" | grep -A40 "ActivityRecord{.*$PKG" | 
 exit_info() { if (( API >= 30 )); then q "dumpsys activity exit-info $PKG" | grep -E "reason=|description=|timestamp=|status=" | head -6; else echo "(no exit-info before API 30)"; fi; }
 proc_starts() { q "logcat -b events -d" | grep -E "am_proc_start.*$PKG" | tail -${1:-5}; }
 jobs() { q "dumpsys jobscheduler $PKG" | grep -E "JOB #|Required constraints|Unsatisfied|Pending|Running|Ready|enqueue|backoff|Satisfied constraints|Pending queue" | head -14; }
-job_id() { q "dumpsys jobscheduler $PKG" | grep -oE "JOB #u?[0-9]+/[0-9]+: [0-9a-f]+ $PKG" | head -1 | grep -oE "/[0-9]+" | tr -d /; }
+job_id() { q "dumpsys jobscheduler $PKG" | grep -oE "JOB #[^/ ]+/[0-9]+: [0-9a-f]+ $PKG" | head -1 | sed -E 's#^JOB \#[^/]+/([0-9]+):.*#\1#'; }
 fg() { q "dumpsys activity services $PKG" | grep -E "ServiceRecord|isForeground|foregroundId|createTime" | head -6; }
 state() {
   echo "--- state: $* ($(date +%T))"
@@ -139,7 +139,30 @@ sh_ device_config put activity_manager_native_boot use_freezer false
 sh_ settings put global cached_apps_freezer disabled
 fresh; launch; sleep 4; home; sleep 15
 probe "P3 after switches (no boot): freezeEvents=[$(q "logcat -b events -d" | grep -cE "am_freeze.*$PKG")] dumpsys=[$(q "dumpsys activity processes $PKG" | grep -ioE "frozen[^ ]*" | head -2 | tr '\n' ' ')]"
-if (( API >= 34 )); then sh_ am unfreeze --help 2>&1 | head -3; fi
+echo "--- P3b: the app cached behind another app (Settings in front)"
+sh_ device_config put activity_manager_native_boot use_freezer true
+sh_ settings delete global cached_apps_freezer
+fresh; launch; sleep 4; home
+sh_ am start -W -a android.settings.SETTINGS
+sleep 20
+P="$(pidof_app)"
+q "dumpsys activity processes $PKG" | grep -iE "frozen|freez|curAdj|setAdj|adjType" | head -6
+echo "oom adj: $(q "dumpsys activity o" | grep -E "$PKG" | head -2)"
+q "logcat -b events -d" | grep -E "am_freeze|am_unfreeze" | grep -E "$PKG|$P" | tail -4
+START=$(date +%s%N)
+sh_ content query --uri "content://$PKG.androidx-startup"
+echo "binder call into the cached app took $(( ($(date +%s%N) - START) / 1000000 )) ms"
+sleep 2
+probe "P3b cached-behind-settings: pid=[$(pidof_app)] (was $P) freezeEvents=[$(q "logcat -b events -d" | grep -E "am_freeze|am_unfreeze" | grep -cE "$PKG|$P")] dumpsys=[$(q "dumpsys activity processes $PKG" | grep -ioE "isFrozen=[a-z]+|Frozen=[a-z]+" | head -2 | tr '\n' ' ')] exit=[$(exit_info | head -3 | tr '\n' ' ')]"
+echo "--- P3c: the same after use_freezer false (no boot)"
+sh_ device_config put activity_manager_native_boot use_freezer false
+sh_ settings put global cached_apps_freezer disabled
+q "dumpsys activity" | grep -iE "use_freezer" | head -2
+fresh; launch; sleep 4; home
+sh_ am start -W -a android.settings.SETTINGS
+sleep 20
+probe "P3c after switches cached: freezeEvents=[$(q "logcat -b events -d" | grep -cE "am_freeze.*$PKG")] dumpsys=[$(q "dumpsys activity processes $PKG" | grep -ioE "isFrozen=[a-z]+|Frozen=[a-z]+" | head -2 | tr '\n' ' ')] use_freezer=[$(q "dumpsys activity" | grep -oE "use_freezer=[a-z]+" | head -1)]"
+q "input keyevent KEYCODE_HOME" > /dev/null
 
 # ---------------------------------------------------------------- P4
 section "P4 WorkManager in airplane mode"
@@ -171,7 +194,7 @@ q "logcat -c" > /dev/null
 sh_ cmd jobscheduler run -f "$PKG" "$JID"
 sleep 3
 echo "--- 3 s after run -f"; jobs; fg
-q "logcat -d" | grep -iE "WM-|Worker|sunshine" | tail -15
+q "logcat -d" | grep -iE "WM-|Worker|sunshine|SystemForeground|ForegroundService" | tail -25
 probe "P4 run-f: pid=[$(pidof_app)] running=[$(q "dumpsys jobscheduler $PKG" | grep -c "Running")] fg=[$(fg | grep -c isForeground=true)]"
 sleep 8
 echo "--- 11 s after run -f"; jobs; fg
