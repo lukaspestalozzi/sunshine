@@ -136,6 +136,9 @@ class RemoteAppSide(
     offlineStore: Rpc.Endpoint? = null
 ) : AppSide {
     private val agent = Tracked(endpoint)
+
+    /** The loopback keeps a local side and shares the app's process; the driver has none (step 3b). */
+    override val appInThisProcess: Boolean get() = staysLocal != null
     private val seamCrosses = connectSeam != null
 
     /** The activities' creations as the agent reports them through the seam. */
