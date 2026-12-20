@@ -1255,7 +1255,8 @@ describe('the driver\'s network (change emulator-driver 5g, N2)', () => {
   it('switches airplane mode by cmd connectivity from API 30 and by the setting and its broadcast before', () => {
     assert.equal(airplaneCommand(37, true), 'cmd connectivity airplane-mode enable');
     assert.equal(airplaneCommand(31, false), 'cmd connectivity airplane-mode disable');
-    assert.equal(airplaneCommand(29, true), 'settings put global airplane_mode_on 1 && am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true');
+    assert.equal(airplaneCommand(29, true), 'settings put global airplane_mode_on 1 && am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true && svc wifi disable && svc data disable');
+    assert.equal(airplaneCommand(29, false), 'settings put global airplane_mode_on 0 && am broadcast -a android.intent.action.AIRPLANE_MODE --ez state false && svc wifi enable && svc data enable');
   });
 
   it('reads a validated network from a network agent\'s line only', () => {

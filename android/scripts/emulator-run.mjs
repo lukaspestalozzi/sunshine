@@ -844,10 +844,12 @@ export function networkCommands() {
   return ['settings put global captive_portal_mode 0', 'settings put global private_dns_mode off', ...rules];
 }
 
-/** The airplane mode command of the API level (`cmd connectivity` from API 30; before, the setting and its broadcast). */
+/** The airplane mode command of the API level (`cmd connectivity` from API 30; before, the setting, its broadcast and both radios). */
 export function airplaneCommand(api, on) {
   if (api >= 30) return `cmd connectivity airplane-mode ${on ? 'enable' : 'disable'}`;
-  return `settings put global airplane_mode_on ${on ? 1 : 0} && am broadcast -a android.intent.action.AIRPLANE_MODE --ez state ${on}`;
+  // The driver switches API 29's radios one by one (DriverDevice.mirror), and a radio it left off stays off after airplane mode.
+  const radios = on ? 'disable' : 'enable';
+  return `settings put global airplane_mode_on ${on ? 1 : 0} && am broadcast -a android.intent.action.AIRPLANE_MODE --ez state ${on} && svc wifi ${radios} && svc data ${radios}`;
 }
 
 /** Whether `dumpsys connectivity` names a network agent with VALIDATED. */
@@ -857,7 +859,8 @@ export function hasValidatedNetwork(dumpsys) {
 
 /**
  * Sets the driver's network up (networkCommands) and checks it: the default network validates
- * within 15 s, and a connection to a literal address fails at once. Fails the run otherwise.
+ * within 60 s (the first switch after a boot took more than 15 s on API 37), and a connection to a
+ * literal address fails at once. Fails the run otherwise.
  */
 async function prepareNetwork(adb, api, log) {
   const root = await adb.run(['root'], { timeoutMs: 60_000 });
@@ -872,7 +875,7 @@ async function prepareNetwork(adb, api, log) {
   if (adb.dryRun) return;
   const started = Date.now();
   while (!hasValidatedNetwork((await adb.shell('dumpsys connectivity')).out)) {
-    if (Date.now() - started > 15_000) throw new DeviceError('the device has no validated network 15 s after airplane mode ended (captive_portal_mode 0)');
+    if (Date.now() - started > 60_000) throw new DeviceError('the device has no validated network 60 s after airplane mode ended (captive_portal_mode 0)');
     await new Promise((r) => setTimeout(r, 200));
   }
   const reach = await adb.shell('toybox nc -w 3 1.1.1.1 443 </dev/null && echo REACHED || echo REJECTED');
