@@ -45,6 +45,7 @@ import {
   recordFile,
   reportUnion,
   resetCommands,
+  rootAdb,
   TASK_WAIT,
   scenarioArg,
   select,
@@ -1263,6 +1264,19 @@ describe('the driver\'s network (change emulator-driver 5g, N2)', () => {
     assert.equal(hasValidatedNetwork('Current Networks:\n  NetworkAgentInfo{network{100}  handle{1} ni{WIFI CONNECTED extra: } Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_VPN}\n'), true);
     assert.equal(hasValidatedNetwork('  NetworkAgentInfo{network{100} Capabilities: INTERNET&NOT_RESTRICTED}\nNetworkRequest [ REQUEST id=1, [ Capabilities: INTERNET&VALIDATED ] ]\n'), false);
     assert.equal(hasValidatedNetwork(''), false);
+  });
+
+  it('tries adb root again after the device is back when adbd closed the connection, three times in all', async () => {
+    const fake = (codes) => {
+      const calls = [];
+      return { calls, dryRun: false, run: async (args) => { calls.push(args[0]); return args[0] === 'root' ? { code: codes.shift(), out: '', err: 'adb: unable to connect for root: closed' } : { code: 0, out: '', err: '' }; } };
+    };
+    const once = fake([1, 0]);
+    await rootAdb(once);
+    assert.deepEqual(once.calls, ['root', 'wait-for-device', 'root', 'wait-for-device']);
+    const never = fake([1, 1, 1]);
+    await assert.rejects(rootAdb(never), /adb root failed three times: adb: unable to connect for root: closed/);
+    assert.equal(never.calls.length, 6);
   });
 });
 

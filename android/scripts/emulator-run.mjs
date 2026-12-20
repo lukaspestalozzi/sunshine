@@ -858,14 +858,28 @@ export function hasValidatedNetwork(dumpsys) {
 }
 
 /**
+ * Restarts adbd as root. Right after a boot adbd can close the connection while it restarts
+ * ("unable to connect for root: closed", API 37 on CI): then it waits for the device and tries
+ * again, three times in all.
+ */
+export async function rootAdb(adb) {
+  let last = '';
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const root = await adb.run(['root'], { timeoutMs: 60_000 });
+    await adb.run(['wait-for-device'], { timeoutMs: 60_000 });
+    if (adb.dryRun || root.code === 0) return;
+    last = `${root.out}${root.err}`.trim();
+  }
+  throw new DeviceError(`adb root failed three times: ${last}`);
+}
+
+/**
  * Sets the driver's network up (networkCommands) and checks it: the default network validates
  * within 60 s (the first switch after a boot took more than 15 s on API 37), and a connection to a
  * literal address fails at once. Fails the run otherwise.
  */
 async function prepareNetwork(adb, api, log) {
-  const root = await adb.run(['root'], { timeoutMs: 60_000 });
-  if (!adb.dryRun && root.code !== 0) throw new DeviceError(`adb root failed: ${(root.out + root.err).trim()}`);
-  await adb.run(['wait-for-device'], { timeoutMs: 60_000 });
+  await rootAdb(adb);
   await adb.shell(airplaneCommand(api, true));
   for (const c of networkCommands()) {
     const r = await adb.shell(c);
