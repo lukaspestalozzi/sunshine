@@ -1278,7 +1278,8 @@ N-c on 37 stays unread; the driver's own runs below answer what it asked there.
   until then. `JobDump` gained the job's line and the answer's reading, with JVM tests.
   Measured (run 50689940427, without the retry; the 11 work scenarios and the 25 others of steps
   5, 6, 7 and 38 in `offline-regions`, `network-etiquette`, `storage` and `platform-android`, run
-  on every profile by a spike's switch): API 37 36 of 36; API 31 34 of 36, one the notification
+  on every profile by a spike's switch): API 37 36 of 36; API 29 35 of 36 (the one the notification
+  permission's, API 33), both resumes after step 58 among them; API 31 34 of 36, one the notification
   permission's (API 33), one "The platform resumes a region download after the network returns",
   whose soft run right after step 5 `online` was refused for constraints: the race the retry
   answers [B] until run 50692272567 on branch `claude/emulator-driver-spike-jobs-1797812000`. No
