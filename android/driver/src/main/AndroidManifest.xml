@@ -2,10 +2,6 @@
 <!-- The emulator's driver (change emulator-driver, design D2, D3): its provider is where the
      agent build of the app attaches, before the app's graph exists. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- The harness's listener that awaits the platform's delivery of a test position (EmuPositions). -->
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-
     <!-- The app's store while the app's main process does not run (O6). -->
     <queries>
         <provider android:authorities="com.sunshine.app.store" />

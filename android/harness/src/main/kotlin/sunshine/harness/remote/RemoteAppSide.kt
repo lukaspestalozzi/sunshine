@@ -49,6 +49,10 @@ object SideMethods {
     const val WINDOW_INSETS = "probe.windowInsets"
     const val TOUCH_MODE = "probe.inTouchMode"
     const val WINDOW_STATE = "probe.windowState"
+    const val FONTS = "probe.fonts"
+
+    /** The prefix of the keys of the font files' bytes in [FONTS]'s answer, followed by the file's index. */
+    const val FONT = "font."
     const val DRAIN_MAIN = "probe.drainMain"
     const val LISTEN_ZONE = "probe.listenZone"
     const val ZONE_HEARD = "probe.zoneHeard"
@@ -113,7 +117,7 @@ class Tracked(private val agent: Rpc.Endpoint) : Rpc.Endpoint {
 /**
  * The [AppSide] across processes (change emulator-driver, design-stages-2-3.md R1): each part
  * calls the agent through [agent]. The members that do not yet cross as data are answered by
- * [staysLocal] until stage 3b: the fonts and the works; without the seam also S's firing, the
+ * [staysLocal] until stage 3b: the works; without the seam also S's firing, the
  * horizons' hook and the activities' creations. The driver has no [staysLocal] (step 3b.2): there
  * such a member fails with what it waits for.
  */
@@ -413,9 +417,18 @@ class RemoteAppProbe(
         (staysLocal ?: notYetAcross("the creations without the seam")).watchCreations(created)
     }
 
-    // Not yet data (3b): loaders of fonts, the timing steps' works.
+    /** The bundled font files, as they crossed once in this run: the app's files do not change while it runs. */
+    @Volatile private var fonts: List<Fonts.Bundled>? = null
 
-    override fun fonts(): List<Fonts.Bundled> = (staysLocal ?: notYetAcross("the bundled fonts")).fonts()
+    /** The files cross as names and bytes (step 3b); the app's side renders with them by name (`UiSource.renderText`). */
+    override fun fonts(): List<Fonts.Bundled> = fonts ?: ask(SideMethods.FONTS).let { out ->
+        val names = checkNotNull(out.getStringArrayList(SideMethods.VALUE)) { "the bundled fonts without their names" }
+        names.mapIndexed { i, name ->
+            Fonts.Bundled.across(name, checkNotNull(Rpc.getBytes(out, SideMethods.FONT + i)) { "the bundled font $name without its bytes" })
+        }
+    }.also { fonts = it }
+
+    // Not yet data (3b): the timing steps' works.
 
     override fun works(): Timing.Starter = (staysLocal ?: notYetAcross("the timing steps' works")).works()
 

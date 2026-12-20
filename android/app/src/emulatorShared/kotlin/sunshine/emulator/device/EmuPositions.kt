@@ -187,7 +187,7 @@ class EmuPositions(private val device: LocationApp) :
         val takenBefore = hook?.positions?.size ?: 0
         // The app's request runs: the platform delivers to it as to the harness's listener.
         val appListens = hook?.positionRequests?.lastOrNull()?.request != null
-        val heard = listen(position)
+        val heard = if (device.listens) listen(position) else null
         val elapsed = stamp(nowMs)
         for (name in testProviders) {
             feeder.set(name, position.lat, position.lon, accuracyM.toFloat(), nowMs, elapsed)
@@ -197,9 +197,12 @@ class EmuPositions(private val device: LocationApp) :
             device.onMain { manager.removeUpdates(heard.second) }
         }
         device.drain()
-        if (heard != null && appListens) {
+        val mayTake = if (device.listens) heard != null else granted(COARSE)
+        if (mayTake && appListens) {
             // The platform may withhold it from the app (POS-5), and the app may drop it: then only the wait ends.
-            val until = System.nanoTime() + TAKE_MS * 1_000_000
+            // Without a listener of this process, the app's taking is the only delivery that can be seen.
+            val takeMs = if (device.listens) TAKE_MS else DELIVERY_MS
+            val until = System.nanoTime() + takeMs * 1_000_000
             while (hook.positions.size == takenBefore && System.nanoTime() - until < 0) {
                 Thread.sleep(POLL_MS)
                 device.drain()
@@ -330,7 +333,10 @@ class EmuPositions(private val device: LocationApp) :
 
     private fun addProvider(name: String) = feeder.add(name)
 
-    /** A listener of this process for the position, when the app may receive positions: the platform's delivery is awaited. */
+    /**
+     * A listener of this process for the position, when the app may receive positions: the platform's delivery is awaited.
+     * Only where this process hears deliveries ([LocationApp.listens]).
+     */
     private fun listen(position: Position): Pair<CountDownLatch, LocationListener>? {
         if (!granted(COARSE)) return null
         val provider = testProviders.firstOrNull { it == LocationManager.GPS_PROVIDER } ?: testProviders.first()
