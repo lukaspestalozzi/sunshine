@@ -129,14 +129,16 @@ class SpikeTest {
         val world = ProofWorld()
         val agent = attachUnder(world)
         val started = SystemClock.elapsedRealtime()
-        val sent = Rpc.call(
+        val answer = Rpc.call(
             agent,
             SeamMethods.PROOF_REPORTS,
             Bundle().apply {
                 putInt(SeamMethods.THREADS, THREADS)
                 putInt(SeamMethods.EACH, EACH)
             }
-        ).getLong(SeamMethods.VALUE)
+        )
+        val sent = answer.getLong(SeamMethods.VALUE)
+        val retries = answer.getLong(SeamMethods.EACH)
         val returned = SystemClock.elapsedRealtime()
         // The barrier as the driver's idle waits for it (R3.4): the count of those sent, received.
         while (world.received.get() < sent && SystemClock.elapsedRealtime() - returned < 5_000) SystemClock.sleep(1)
@@ -144,7 +146,8 @@ class SpikeTest {
         Log.i(
             TAG,
             "proof: ${world.received.get()} of $sent reports received; sent in ${returned - started} ms, " +
-                "the barrier reached ${reached - returned} ms after the answer; out of order: ${world.outOfOrder.get()}"
+                "the barrier reached ${reached - returned} ms after the answer; out of order: ${world.outOfOrder.get()}; " +
+                "sent again while the world's buffer was full: $retries"
         )
         assertTrue("the agent counted $sent reports, fewer than the ${THREADS * EACH} it sent", sent >= THREADS * EACH)
         assertEquals("the reports received when the barrier was reached", sent, world.received.get().toLong())
