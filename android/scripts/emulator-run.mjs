@@ -1144,6 +1144,7 @@ async function scenariosRun(o, ctx) {
   const compiled = readCompiled(root, 'scenarios.json');
   const weights = readWeights(path.join(root, 'android/harness/weights.json'));
   const { chosen, elsewhere, cases } = select(compiled.scenarios, o, config, { weights, failed: failedIds });
+  if (process.env.SPIKE_ANY_PROFILE) chosen.push(...elsewhere.splice(0)); // spike only
   const name = partName(o);
   if (selection(o)) {
     for (const s of elsewhere) log(`note: ${s.id} runs on the profile ${profileOf(s, config)} (--profile ${profileOf(s, config)})`);

@@ -127,6 +127,7 @@ class LocalAppSide(
                     if (realWork) {
                         setClock(androidx.work.Clock { reach.clock.nowMs() })
                         setRunnableScheduler(ClockRunnableScheduler(reach.clock))
+                        setMinimumLoggingLevel(android.util.Log.DEBUG) // spike only
                     }
                 }
                 .build()
