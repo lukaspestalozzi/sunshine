@@ -126,9 +126,9 @@ class RemoteAppSide(
         require(staysLocal != null || seamCrosses) { "without a side that stays local the seam must cross" }
     }
 
-    override val ui: UiSource = RemoteUiSource(agent)
+    override val ui: UiSource = RemoteUiSource(agent, attached)
     override val time: AppTime = RemoteAppTime(agent, staysLocal?.time, seamCrosses, attached)
-    override val probe: AppProbe = RemoteAppProbe(agent, staysLocal?.probe, seamCrosses, creations)
+    override val probe: AppProbe = RemoteAppProbe(agent, staysLocal?.probe, seamCrosses, creations, attached)
     override val store: AppStore = RemoteAppStore(agent)
 
     override fun prepare(world: World, uncaught: (thread: String, e: Throwable) -> Unit) {
@@ -231,7 +231,9 @@ class RemoteAppProbe(
     private val staysLocal: AppProbe?,
     private val seamCrosses: Boolean,
     /** The creations that the agent reports through the seam. */
-    private val creations: Creations
+    private val creations: Creations,
+    /** Whether a process of the app is attached; without one it has no graph, page or activity. */
+    private val attached: () -> Boolean = { true }
 ) : AppProbe {
     private fun ask(method: String): Bundle = agent.call(method, Bundle())
 
@@ -242,16 +244,25 @@ class RemoteAppProbe(
 
     override fun overlayOpacityPercent(): Int = ask(SideMethods.OVERLAY_OPACITY).getInt(SideMethods.VALUE)
 
-    override fun page(): Page? = ask(SideMethods.PAGE).getString(SideMethods.VALUE)?.let { Page.valueOf(it) }
+    override fun page(): Page? = if (!attached()) null else ask(SideMethods.PAGE).getString(SideMethods.VALUE)?.let { Page.valueOf(it) }
 
-    override fun graphId(): Long? = ask(SideMethods.GRAPH_ID).let {
-        if (it.containsKey(SideMethods.VALUE)) it.getLong(SideMethods.VALUE) else null
+    override fun graphId(): Long? = if (!attached()) {
+        null
+    } else {
+        ask(SideMethods.GRAPH_ID).let {
+            if (it.containsKey(SideMethods.VALUE)) it.getLong(SideMethods.VALUE) else null
+        }
     }
 
     override fun regionStatusLines(): List<String>? = ask(SideMethods.REGION_STATUS_LINES).getStringArrayList(SideMethods.VALUE)
 
-    override fun activity(): ActivityState? =
-        ask(SideMethods.ACTIVITY).getBooleanArray(SideMethods.VALUE)?.let { ActivityState(finishing = it[0], isMain = it[1]) }
+    override fun activity(): ActivityState? = if (!attached()) {
+        null
+    } else {
+        ask(SideMethods.ACTIVITY).getBooleanArray(SideMethods.VALUE)?.let {
+            ActivityState(finishing = it[0], isMain = it[1])
+        }
+    }
 
     override fun keepsScreenOn(): Boolean = ask(SideMethods.KEEPS_SCREEN_ON).getBoolean(SideMethods.VALUE)
 

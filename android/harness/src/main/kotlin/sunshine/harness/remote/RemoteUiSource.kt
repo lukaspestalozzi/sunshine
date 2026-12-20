@@ -71,13 +71,27 @@ object UiMethods {
  * generation; a node read in an earlier generation throws [StaleNode] (S2-D2). Actions and input
  * name their node by its window and id, and the agent finds the live node.
  */
-class RemoteUiSource(private val agent: Tracked) : UiSource {
+class RemoteUiSource(
+    private val agent: Tracked,
+    /** Whether a process of the app is attached; without one the app has no window (step 3b.2). */
+    private val attached: () -> Boolean = { true }
+) : UiSource {
     private var snapshot: Pair<Long, List<UiWindow>>? = null
 
-    /** The generation that the agent's last answer carried (R6); a call only when it is not known. */
-    override fun generation(): Long = agent.generation ?: agent.call(UiMethods.GENERATION, Bundle()).getLong(UiMethods.VALUE)
+    /**
+     * The generation that the agent's last answer carried (R6); a call only when it is not known.
+     * Without a process of the app, [NO_PROCESS], which no node read from a process has.
+     */
+    override fun generation(): Long {
+        if (!attached()) return NO_PROCESS
+        return agent.generation ?: agent.call(UiMethods.GENERATION, Bundle()).getLong(UiMethods.VALUE)
+    }
 
     override fun windows(): List<UiWindow> {
+        if (!attached()) {
+            snapshot = null
+            return emptyList()
+        }
         val now = generation()
         snapshot?.let { (at, windows) -> if (at == now) return windows }
         val bytes = Rpc.getBytes(agent.call(UiMethods.WINDOWS, Bundle()), UiMethods.BYTES)!!
@@ -136,9 +150,10 @@ class RemoteUiSource(private val agent: Tracked) : UiSource {
         }
     }
 
-    override fun behindPlatform(): Boolean = agent.call(UiMethods.BEHIND_PLATFORM, Bundle()).getBoolean(UiMethods.VALUE)
+    override fun behindPlatform(): Boolean = attached() && agent.call(UiMethods.BEHIND_PLATFORM, Bundle()).getBoolean(UiMethods.VALUE)
 
     override fun activityFrame(): Pair<Rect, Rect>? {
+        if (!attached()) return null
         val v = agent.call(UiMethods.ACTIVITY_FRAME, Bundle()).getFloatArray(UiMethods.VALUE) ?: return null
         return Rect(v[0], v[1], v[2], v[3]) to Rect(v[4], v[5], v[6], v[7])
     }
@@ -243,6 +258,11 @@ class RemoteUiSource(private val agent: Tracked) : UiSource {
             }
         ).getString(UiMethods.VALUE)!!
     )
+
+    companion object {
+        /** The generation while no process of the app runs. */
+        const val NO_PROCESS = -1L
+    }
 }
 
 /** A node of a snapshot (R6): its values as read at one idle point; any read after the generation ended throws [StaleNode]. */
