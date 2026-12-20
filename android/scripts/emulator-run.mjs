@@ -859,7 +859,7 @@ export function hasValidatedNetwork(dumpsys) {
  * Sets the driver's network up (networkCommands) and checks it: the default network validates
  * within 15 s, and a connection to a literal address fails at once. Fails the run otherwise.
  */
-async function prepareNetwork(adb, api, log) {
+export async function prepareNetwork(adb, api, log) {
   const root = await adb.run(['root'], { timeoutMs: 60_000 });
   if (!adb.dryRun && root.code !== 0) throw new DeviceError(`adb root failed: ${(root.out + root.err).trim()}`);
   await adb.run(['wait-for-device'], { timeoutMs: 60_000 });
