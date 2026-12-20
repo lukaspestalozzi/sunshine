@@ -1397,7 +1397,13 @@ that crossed. The driver asks once per scenario. Loopback and normal JVM runs: 9
 **3b (host)**: `emulator-run.mjs --driver` installs the agent build and the driver
 (`app-agent.apk`, `driver-agent.apk`) and starts each scenario and self-test from
 `sunshine.driver.DriverScenario` with `DriverRunner`; it refuses `--cases`, `--plan`,
-`--selftest-union`, `--apk` and `--test-apk` with it. A node test covers the command; CI has not run it yet.
+`--selftest-union`, `--apk` and `--test-apk` with it. A node test covers the command. Run on CI
+for a whole capability (spike run 50625201351, at 7f0afa8: `emulator-run.mjs --driver --compiled
+--profile default --capability my-location`): 60 scenarios in 694 s (11.4 s a scenario), 53
+passed; 5 fail at steps 55 and 57 (the app's move to the background, the screen's switching off:
+stage 4) and 2 at step 26, the known limits that the in-process run has too. The part
+(`targeted.json`) and the log came out as the in-process run writes them. The profile android-12
+has no scenario of my-location, and the script says so and fails.
 
 **3b (location, continued)** (temporary branch `claude/emulator-driver-spike-1797763664`, CI runs
 50615427494, 50616934747 and 50618058159; the app's delivery, its taking and the driver's wait
