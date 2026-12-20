@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.ActivityManager
 import android.app.Application
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.Process
@@ -38,6 +39,9 @@ class AgentApplication : HarnessApplication() {
 
     /** The app's side as the driver reads and drives it, from the attach on. */
     private lateinit var side: LocalAppSide
+
+    /** Where the app's starts of activities outside it go, from the attach on (`Device.Opened`). */
+    @Volatile private var opens: AgentSeam? = null
 
     /** The driver's calls, answered once the side exists. */
     @Volatile private var core: AgentCore? = null
@@ -90,6 +94,7 @@ class AgentApplication : HarnessApplication() {
                 }
                 reportUncaught(seam)
                 reportAsks(seam)
+                opens = seam
                 side.prepareAgent()
                 core = AgentCore(side) { side.seam }
             }
@@ -102,6 +107,34 @@ class AgentApplication : HarnessApplication() {
                 Process.killProcess(Process.myPid())
             }
         }
+    }
+
+    /**
+     * What the app asks the platform to open outside it (`Device.Opened`, steps 111 to 113), as
+     * the in-process run's `EmuOpened` keeps it with its `ActivityMonitor`, which needs an
+     * instrumentation that this process does not have: the app opens links and the system
+     * settings through its application's context (`AndroidDeviceState.start`), so the start of an
+     * activity outside the app is reported to the driver and not made, and the app's screen stays
+     * in front, as the monitor's cancelled result leaves it. The app's own activities, and the
+     * platform's permission request (which an activity starts), go on.
+     */
+    override fun startActivity(intent: Intent) = startActivity(intent, null)
+
+    override fun startActivity(intent: Intent, options: Bundle?) {
+        val seam = opens
+        if (seam == null || own(intent)) {
+            super.startActivity(intent, options)
+            return
+        }
+        seam.opened(Intent(intent))
+    }
+
+    /** True for a start of the app's own activities. */
+    private fun own(intent: Intent): Boolean {
+        intent.component?.let { return it.packageName == packageName }
+        intent.`package`?.let { return it == packageName }
+        val resolved = packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY) ?: return false
+        return resolved.activityInfo?.packageName == packageName
     }
 
     /**

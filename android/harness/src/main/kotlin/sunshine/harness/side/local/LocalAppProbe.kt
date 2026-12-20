@@ -2,6 +2,8 @@ package sunshine.harness.side.local
 
 import android.app.Activity
 import android.app.Application
+import android.app.Notification
+import android.app.NotificationChannel
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -184,6 +186,12 @@ class LocalAppProbe(private val device: LocalDevice, private val platform: () ->
             bounds = if (a != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) a.windowManager.currentWindowMetrics.bounds else null
         )
     }
+
+    override fun progressNotification(): Notification? = AppNotices.progress(app)
+
+    override fun notificationChannel(id: String): NotificationChannel? = AppNotices.channel(app, id)
+
+    override fun declaredForegroundTypes(): String? = AppNotices.declaredForegroundTypes(app)
 
     override fun drainMain() {
         device.main.run { Unit }

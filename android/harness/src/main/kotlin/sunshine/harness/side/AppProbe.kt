@@ -1,5 +1,7 @@
 package sunshine.harness.side
 
+import android.app.Notification
+import android.app.NotificationChannel
 import android.content.res.Configuration
 import android.graphics.Rect
 import java.util.Locale
@@ -113,6 +115,15 @@ interface AppProbe {
 
     /** Waits at most [ms] for the broadcast that [listenZone] listens for; then the main thread has run what it posted. */
     fun zoneHeard(ms: Long): Boolean
+
+    /** The app's shown notification with a progress bar, or null (`Device.Notices.progress`). */
+    fun progressNotification(): Notification?
+
+    /** The app's notification channel [id] as the platform holds it, or null (`Device.Notices.channel`). */
+    fun notificationChannel(id: String): NotificationChannel?
+
+    /** The types that the manifest declares for the app's service running in the foreground, "none", or null when none runs. */
+    fun declaredForegroundTypes(): String?
 }
 
 /**

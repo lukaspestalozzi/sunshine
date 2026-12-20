@@ -68,6 +68,7 @@ class DriverScenario {
             RemoteAppSide(agent, staysLocal = null, connectSeam = { server ->
                 server.platformKey = device::injectKey
                 server.permissionsAsked = device.location.asks::asked
+                server.opened = device.opened::opened
                 world = Rpc.Server(server)
             }, attached = { device.process.running }, offlineStore = device.store)
         device.screen.probe = side.probe

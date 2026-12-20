@@ -1,5 +1,7 @@
 package sunshine.harness.remote
 
+import android.app.Notification
+import android.app.NotificationChannel
 import android.content.res.Configuration
 import android.graphics.Rect
 import android.os.Bundle
@@ -54,6 +56,9 @@ object SideMethods {
     /** The prefix of the keys of the font files' bytes in [FONTS]'s answer, followed by the file's index. */
     const val FONT = "font."
     const val DRAIN_MAIN = "probe.drainMain"
+    const val PROGRESS_NOTIFICATION = "probe.progressNotification"
+    const val NOTIFICATION_CHANNEL = "probe.notificationChannel"
+    const val DECLARED_FOREGROUND_TYPES = "probe.declaredForegroundTypes"
     const val LISTEN_ZONE = "probe.listenZone"
     const val ZONE_HEARD = "probe.zoneHeard"
 
@@ -380,6 +385,15 @@ class RemoteAppProbe(
     override fun drainMain() {
         ask(SideMethods.DRAIN_MAIN)
     }
+
+    @Suppress("DEPRECATION") // getParcelable(key, class) needs API 33; Notification is the platform's own class.
+    override fun progressNotification(): Notification? = ask(SideMethods.PROGRESS_NOTIFICATION).getParcelable(SideMethods.VALUE)
+
+    @Suppress("DEPRECATION") // as above
+    override fun notificationChannel(id: String): NotificationChannel? =
+        agent.call(SideMethods.NOTIFICATION_CHANNEL, Bundle().apply { putString(SideMethods.VALUE, id) }).getParcelable(SideMethods.VALUE)
+
+    override fun declaredForegroundTypes(): String? = ask(SideMethods.DECLARED_FOREGROUND_TYPES).getString(SideMethods.VALUE)
 
     override fun listenZone(id: String?) {
         agent.call(SideMethods.LISTEN_ZONE, Bundle().apply { putString(SideMethods.VALUE, id) })

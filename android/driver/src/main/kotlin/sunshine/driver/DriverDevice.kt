@@ -1,5 +1,7 @@
 package sunshine.driver
 
+import android.app.Notification
+import android.app.NotificationChannel
 import android.graphics.Bitmap
 import android.hardware.display.DisplayManager
 import android.os.IBinder
@@ -9,9 +11,11 @@ import android.view.KeyEvent
 import androidx.test.platform.app.InstrumentationRegistry
 import java.lang.reflect.Proxy
 import java.util.TimeZone
+import sunshine.emulator.device.EmuNotices
 import sunshine.emulator.device.EmuPositions
 import sunshine.emulator.device.EmuShell
 import sunshine.emulator.device.EmuWindow
+import sunshine.emulator.device.NoticesApp
 import sunshine.harness.device.Device
 import sunshine.harness.run.StepFailed
 import sunshine.harness.side.AppProbe
@@ -46,9 +50,9 @@ class DriverDevice : Device {
     val location = DriverLocationApp(this)
     override val positions = EmuPositions(location)
     override val jobs: Device.Jobs = notYet("the job scheduler")
-    override val notices: Device.Notices = DriverNotices(positions)
+    override val notices = EmuNotices(DriverNoticesApp(this), shell) { positions.notificationDialog }
     override val installed: Device.Installed = notYet("the installed app")
-    override val opened: Device.Opened = notYet("what the app opened")
+    override val opened = DriverOpened()
     override val files: Device.Files = notYet("the app's files")
 
     /** The app's private files while no process of the app runs (O6). */
@@ -70,6 +74,7 @@ class DriverDevice : Device {
         shell.run("am", "force-stop", WorldProvider.APP)
         location.start()
         positions.start()
+        opened.start()
     }
 
     /**
@@ -128,14 +133,20 @@ class DriverDevice : Device {
 }
 
 /**
- * The notifications as the driver reaches them: the platform's dialog that asks to allow them
- * (steps 118 and 212), which is the platform's window and so the driver's to read and answer. The
- * app's own notifications, their channels and its foreground job are the app's process's to read
- * (the platform gives each caller only its own) and come with a later step.
+ * The app's notifications as the driver reads them (`EmuNotices`): the platform gives each caller
+ * only its own, so the agent reads them in the app's process (`AppNotices`) and answers through
+ * its probe. Without a process of the app the platform shows none of the app's own.
  */
-class DriverNotices(private val positions: EmuPositions) :
-    Device.Notices by DriverDevice.notYet<Device.Notices>("the app's notifications") {
-    override val notifyDialog: Device.PermissionDialog get() = positions.notificationDialog
+class DriverNoticesApp(private val device: DriverDevice) : NoticesApp {
+    override val packageName: String get() = WorldProvider.APP
+
+    private val probe: AppProbe? get() = device.screen.probe.takeIf { device.process.running }
+
+    override fun progress(): Notification? = probe?.progressNotification()
+
+    override fun channel(id: String): NotificationChannel? = probe?.notificationChannel(id)
+
+    override fun declaredForegroundTypes(): String? = probe?.declaredForegroundTypes()
 }
 
 /** The app's process as the driver sees it: started by the launcher's intent, attached through the provider. */

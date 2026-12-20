@@ -123,6 +123,13 @@ class AgentCore(private val side: AppSide, private val seam: () -> AgentSeam? = 
 
             SideMethods.DRAIN_MAIN -> probe.drainMain()
 
+            SideMethods.PROGRESS_NOTIFICATION -> probe.progressNotification()?.let { out.putParcelable(SideMethods.VALUE, it) }
+
+            SideMethods.NOTIFICATION_CHANNEL ->
+                probe.notificationChannel(args.getString(SideMethods.VALUE)!!)?.let { out.putParcelable(SideMethods.VALUE, it) }
+
+            SideMethods.DECLARED_FOREGROUND_TYPES -> out.putString(SideMethods.VALUE, probe.declaredForegroundTypes())
+
             SideMethods.FONTS -> probe.fonts().let { files ->
                 out.putStringArrayList(SideMethods.VALUE, ArrayList(files.map { it.name }))
                 files.forEachIndexed { i, f -> Rpc.putBytes(out, SideMethods.FONT + i, f.bytes) }

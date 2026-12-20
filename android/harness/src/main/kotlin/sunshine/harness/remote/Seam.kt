@@ -1,5 +1,6 @@
 package sunshine.harness.remote
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
 import java.io.File
@@ -59,6 +60,7 @@ object SeamMethods {
     const val CREATED = "world.created"
     const val PLATFORM_KEY = "world.platformKey"
     const val PERMISSIONS_ASKED = "world.permissionsAsked"
+    const val OPENED = "world.opened"
     const val STUB_PLAN = "world.stubPlan"
     const val STUB_RELEASE = "world.stubRelease"
 
@@ -139,6 +141,13 @@ class WorldServer(
      */
     @Volatile var permissionsAsked: ((List<String>) -> Unit)? = null
 
+    /**
+     * Where the app's starts of activities outside it go, where the driver keeps them
+     * (`Device.Opened`, steps 111 to 113): the agent reports each one instead of starting it. Null
+     * in the loopback, where the harness's own process watches the starts.
+     */
+    @Volatile var opened: ((Intent) -> Unit)? = null
+
     override fun handle(method: String, args: Bundle): Bundle {
         val out = Bundle()
         val s = world.clock.s
@@ -189,6 +198,12 @@ class WorldServer(
             SeamMethods.PERMISSIONS_ASKED -> {
                 val keep = permissionsAsked ?: throw IllegalStateException("this world keeps no requests of permissions")
                 keep(checkNotNull(args.getStringArrayList(SeamMethods.VALUE)) { "a request without its permissions" })
+            }
+
+            SeamMethods.OPENED -> {
+                val keep = opened ?: throw IllegalStateException("this world keeps no starts of activities outside the app")
+                @Suppress("DEPRECATION")
+                keep(checkNotNull(args.getParcelable<Intent>(SeamMethods.VALUE)) { "a start without its intent" })
             }
 
             // The self-test's stub acts on the world (R11), as it does in the harness's own process.
@@ -385,6 +400,11 @@ class AgentSeam(
     /** The app asks the platform for [permissions], before the platform sees the request (`LocationApp.Asks`). */
     fun permissionsAsked(permissions: List<String>) {
         world.call(SeamMethods.PERMISSIONS_ASKED, Bundle().apply { putStringArrayList(SeamMethods.VALUE, ArrayList(permissions)) })
+    }
+
+    /** The app starts an activity outside it ([intent]); the agent blocks the start (`Device.Opened`). */
+    fun opened(intent: Intent) {
+        world.call(SeamMethods.OPENED, Bundle().apply { putParcelable(SeamMethods.VALUE, intent) })
     }
 
     /** An activity of the app is about to be created, with the graph's id at that moment (`AppProbe.watchCreations`). */
