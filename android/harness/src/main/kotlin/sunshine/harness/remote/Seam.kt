@@ -1,6 +1,7 @@
 package sunshine.harness.remote
 
 import android.os.Bundle
+import android.view.KeyEvent
 import java.io.File
 import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
@@ -54,6 +55,7 @@ object SeamMethods {
     const val HORIZONS = "world.horizons"
     const val APP_THREW = "world.appThrew"
     const val CREATED = "world.created"
+    const val PLATFORM_KEY = "world.platformKey"
 
     const val FIRE = "seam.fire"
     const val HTTP_EVENT = "seam.httpEvent"
@@ -106,6 +108,14 @@ class WorldServer(
     private val ends = ConcurrentHashMap<Long, WorldStorage.ArmedEnd>()
     private val endIds = AtomicLong()
 
+    /**
+     * The platform's injection of key events, where the driver has one (R7): the agent has no
+     * instrumentation, so a key that the platform must deliver (a back, a key without a text
+     * field's focus) comes here and the driver injects it as the shell. Null in the loopback,
+     * where no key goes through the platform.
+     */
+    @Volatile var platformKey: ((KeyEvent) -> Unit)? = null
+
     override fun handle(method: String, args: Bundle): Bundle {
         val out = Bundle()
         val s = world.clock.s
@@ -146,6 +156,12 @@ class WorldServer(
                 args.getBoolean(SeamMethods.VALUE),
                 if (args.containsKey(SeamMethods.ID)) args.getLong(SeamMethods.ID) else null
             )
+
+            SeamMethods.PLATFORM_KEY -> {
+                val inject = platformKey ?: throw IllegalStateException("this world has no platform that injects keys")
+                @Suppress("DEPRECATION")
+                inject(checkNotNull(args.getParcelable<KeyEvent>(SeamMethods.VALUE)) { "a key without its event" })
+            }
 
             SeamMethods.ZONE -> out.putString(SeamMethods.VALUE, s.zone().id)
 
@@ -274,6 +290,11 @@ class AgentSeam(private val world: Rpc.Endpoint, private val onMain: (() -> Unit
                 putString(SeamMethods.STACK, e.stackTraceToString())
             }
         )
+    }
+
+    /** A key that the platform's input must deliver (R7): the driver injects it and answers once the app's window has taken it. */
+    fun platformKey(event: KeyEvent) {
+        world.call(SeamMethods.PLATFORM_KEY, Bundle().apply { putParcelable(SeamMethods.VALUE, event) })
     }
 
     /** An activity of the app is about to be created, with the graph's id at that moment (`AppProbe.watchCreations`). */

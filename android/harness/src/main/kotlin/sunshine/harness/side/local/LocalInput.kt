@@ -16,7 +16,6 @@ import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.test.platform.app.InstrumentationRegistry
 import java.util.Locale
 import sunshine.harness.device.Device
 import sunshine.harness.run.StepFailed
@@ -144,7 +143,7 @@ internal class LocalInput(
      */
     private fun deliver(decor: View, event: KeyEvent) {
         if (onEmulator && !device.main.run { decor.findFocus()?.onCheckIsTextEditor() == true }) {
-            InstrumentationRegistry.getInstrumentation().sendKeySync(event)
+            device.platformKey(event)
             return
         }
         device.main.run { decor.dispatchKeyEventPreIme(event) || decor.dispatchKeyEvent(event) }
@@ -156,7 +155,7 @@ internal class LocalInput(
         if (onEmulator) {
             awaitTopFocus()
             val leaving = platformTakesBack()
-            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            device.platformBack()
             device.process.awaitMoves(leaving)
             return
         }

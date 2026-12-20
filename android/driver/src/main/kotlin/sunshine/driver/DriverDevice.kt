@@ -5,11 +5,13 @@ import android.hardware.display.DisplayManager
 import android.os.IBinder
 import android.util.DisplayMetrics
 import android.view.Display
+import android.view.KeyEvent
 import androidx.test.platform.app.InstrumentationRegistry
 import java.lang.reflect.Proxy
 import sunshine.emulator.device.EmuShell
 import sunshine.harness.device.Device
 import sunshine.harness.run.StepFailed
+import sunshine.harness.side.AppProbe
 import sunshine.harness.world.World
 
 /**
@@ -19,8 +21,10 @@ import sunshine.harness.world.World
  * agent attaches to [WorldProvider] before the app's graph exists.
  *
  * Step 3b.2 holds what scenarios without input need: the launch, the process's state, the
- * screen's size and shots, and the network before the launch (the start state). The other parts
- * fail with the step that brings them; none of them is answered silently.
+ * screen's size and shots, and the network before the launch (the start state); step 3b.3 adds
+ * the keys that only the platform delivers ([injectKey]), the touch mode ([fingerDown]) and the
+ * insets of the app's window. The other parts fail with the step that brings them; none of them
+ * is answered silently.
  */
 class DriverDevice : Device {
     override val kind = Device.Kind.EMULATOR
@@ -50,6 +54,32 @@ class DriverDevice : Device {
         shell.run("am", "force-stop", WorldProvider.APP)
     }
 
+    /**
+     * Before a touch of the app (`Device.fingerDown`), as the in-process run's `EmuDevice` does:
+     * the platform's touch mode, which a touch through the platform's input would set, since the
+     * agent's touches reach the app's views directly. The app's window learns it on its main
+     * thread; the step waits for that briefly, without failing after it.
+     */
+    override fun fingerDown() {
+        val probe = screen.probe ?: return
+        val now = probe.inTouchMode()
+        if (now == true) return
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+        if (now == null) return
+        val until = System.nanoTime() + TOUCH_MODE_MS * 1_000_000
+        while (System.nanoTime() - until < 0 && probe.inTouchMode() == false) Thread.sleep(POLL_MS)
+    }
+
+    /**
+     * A key event that only the platform's input delivers (R7): a back, or a key without a text
+     * field's focus. The agent has no instrumentation; the driver injects the event as the shell
+     * and returns once the platform has delivered it to the window with the input focus.
+     */
+    fun injectKey(event: KeyEvent) {
+        val taken = InstrumentationRegistry.getInstrumentation().uiAutomation.injectInputEvent(event, true)
+        if (!taken) throw StepFailed("the platform did not take the key ${KeyEvent.keyCodeToString(event.keyCode)}")
+    }
+
     override fun finish() {
         shell.run("am", "force-stop", WorldProvider.APP)
         process.ended()
@@ -57,6 +87,11 @@ class DriverDevice : Device {
     }
 
     companion object {
+        private const val POLL_MS = 20L
+
+        /** How long a touch waits for the app's window to be in touch mode, as in the in-process run. */
+        private const val TOUCH_MODE_MS = 1_000L
+
         /** A part of [Device] that comes to the driver with a later step: each member fails with what it waits for. */
         inline fun <reified T> notYet(what: String): T =
             Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, _ ->
@@ -155,8 +190,11 @@ class DriverScreen : Device.Screen {
     override val heightPx: Int get() = metrics().heightPixels
     override val density: Float get() = metrics().density
 
+    /** The app's side, which reads the insets of the activity's window in the app's process; set by the run. */
+    @Volatile var probe: AppProbe? = null
+
     override val insets: Device.InsetsPx
-        get() = throw UnsupportedOperationException("the app window's insets come to the driver with step 3b.3")
+        get() = checkNotNull(probe) { "the driver's screen reads the app's insets only within a run" }.windowInsets()
 }
 
 /**

@@ -6,6 +6,7 @@ import sunshine.app.state.Page
 import sunshine.core.Camera
 import sunshine.core.LatLon
 import sunshine.harness.app.SimulatedClock
+import sunshine.harness.device.Device
 import sunshine.harness.side.ActivityState
 import sunshine.harness.side.AppProbe
 import sunshine.harness.side.AppReading
@@ -41,6 +42,8 @@ object SideMethods {
     const val PACKAGE_NAME = "probe.packageName"
     const val PLACEHOLDERS = "probe.placeholders"
     const val REDUCED_MOTION = "probe.reducedMotion"
+    const val WINDOW_INSETS = "probe.windowInsets"
+    const val TOUCH_MODE = "probe.inTouchMode"
 
     const val APPLY_HORIZONS = "probe.applyHorizons"
     const val REBUILD_GRAPH = "probe.rebuildGraph"
@@ -282,6 +285,18 @@ class RemoteAppProbe(
     }
 
     override fun reducedMotion(): Boolean = ask(SideMethods.REDUCED_MOTION).getBoolean(SideMethods.VALUE)
+
+    override fun inTouchMode(): Boolean? {
+        if (!attached()) return null
+        val out = ask(SideMethods.TOUCH_MODE)
+        return if (out.containsKey(SideMethods.VALUE)) out.getBoolean(SideMethods.VALUE) else null
+    }
+
+    override fun windowInsets(): Device.InsetsPx {
+        if (!attached()) return Device.InsetsPx(0, 0, 0, 0)
+        val v = ask(SideMethods.WINDOW_INSETS).getIntArray(SideMethods.VALUE)!!
+        return Device.InsetsPx(v[0], v[1], v[2], v[3])
+    }
 
     override fun applyHorizons(horizons: Horizons) {
         agent.call(SideMethods.APPLY_HORIZONS, Bundle().apply { HorizonsWire.write(this, horizons) })

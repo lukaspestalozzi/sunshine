@@ -47,8 +47,10 @@ class DriverScenario {
         var world: Rpc.Server? = null
         val side =
             RemoteAppSide(agent, staysLocal = null, connectSeam = { server ->
+                server.platformKey = device::injectKey
                 world = Rpc.Server(server)
             }, attached = { device.process.running })
+        device.screen.probe = side.probe
         val run = ScenarioRun(scenario, device, side, Suites.registry(), root, reports)
         WorldProvider.begin { attaching, number ->
             device.process.attached(attaching)

@@ -4,6 +4,7 @@ import java.util.Locale
 import sunshine.app.state.Page
 import sunshine.core.Camera
 import sunshine.harness.app.SimulatedClock
+import sunshine.harness.device.Device
 import sunshine.harness.ui.Fonts
 import sunshine.harness.ui.Timing
 import sunshine.harness.world.Horizons
@@ -89,6 +90,15 @@ interface AppProbe {
 
     /** The platform's reduced motion as the app reads it (step 159). */
     fun reducedMotion(): Boolean
+
+    /**
+     * The system bars' and the display cutout's insets of the activity's window in px, as the
+     * window reads them (`Device.Screen.insets`); all 0 without an activity or its window.
+     */
+    fun windowInsets(): Device.InsetsPx
+
+    /** Whether the activity's window is in touch mode, as the app's views read it; null without the activity's window. */
+    fun inTouchMode(): Boolean?
 }
 
 /** The activity as the steps read it. */

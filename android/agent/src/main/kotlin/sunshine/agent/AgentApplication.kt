@@ -59,11 +59,14 @@ class AgentApplication : HarnessApplication() {
         when (answer) {
             is StartState.Answer.Run -> {
                 start = answer.start
-                val device = AgentDevice(this) { tasks -> SimulatedConnectivity(tasks).also { it.set(start.online, start.metered) } }
+                lateinit var seam: AgentSeam
+                val device =
+                    AgentDevice(this, { tasks -> SimulatedConnectivity(tasks).also { it.set(start.online, start.metered) } }) { seam }
                 side = LocalAppSide(device, TestClock, compose = null, views = true)
-                val seam = AgentSeam(Rpc.over(answer.world)) { block -> device.main.run(block) }
+                seam = AgentSeam(Rpc.over(answer.world)) { block -> device.main.run(block) }
                 seam.s = start.s
                 side.seam = seam
+                reportUncaught(seam)
                 side.prepareAgent()
                 core = AgentCore(side) { side.seam }
             }
@@ -75,6 +78,24 @@ class AgentApplication : HarnessApplication() {
                 getSystemService(ActivityManager::class.java).appTasks.forEach { it.finishAndRemoveTask() }
                 Process.killProcess(Process.myPid())
             }
+        }
+    }
+
+    /**
+     * An exception that escapes the app's code on any thread of the process, the main thread among
+     * them, reaches the driver's world before the process ends (R10, STEPS.md 4.7), with its class
+     * and message as the app threw it; then the platform's own handler ends the process, as it
+     * ends the delivered app's. The harness's executor reports its threads' exceptions itself.
+     */
+    private fun reportUncaught(seam: AgentSeam) {
+        val platform = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, e ->
+            try {
+                seam.appThrew(thread.name, e)
+            } catch (t: Throwable) {
+                Log.e(TAG, "the driver could not be told of the app's exception on ${thread.name}: $t")
+            }
+            platform?.uncaughtException(thread, e)
         }
     }
 
