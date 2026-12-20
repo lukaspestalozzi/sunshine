@@ -43,7 +43,11 @@ internal class LocalInput(
     }
 
     private inner class Connected(private val connection: InputConnection, override val imeAction: Int) : TextInput {
-        override fun commit(text: String): Boolean = device.main.run { connection.commitText(text, 1) }
+        override fun commit(text: String): Boolean = device.main.run {
+            val r = connection.commitText(text, 1)
+            android.util.Log.i("SunshineSeam", "agent commit '" + text + "' -> " + r + " field=" + connection.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)?.text)
+            r
+        }
 
         override fun replaceAll(text: String, knownLength: Int): Boolean = device.main.run {
             connection.beginBatchEdit()

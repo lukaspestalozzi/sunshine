@@ -134,6 +134,7 @@ class WorldServer(
     override fun handle(method: String, args: Bundle): Bundle {
         val out = Bundle()
         val s = world.clock.s
+        if (method != SeamMethods.ZONE) android.util.Log.i("SunshineSeam", "world " + method + " S=" + s.nowMs() + " id=" + args.getLong(SeamMethods.ID) + " delay=" + args.getLong(SeamMethods.DELAY) + " " + (args.getString(SeamMethods.LABEL) ?: args.getString(SeamMethods.URL) ?: ""))
         when (method) {
             SeamMethods.SCHEDULE -> {
                 val id = args.getLong(SeamMethods.ID)
@@ -382,6 +383,7 @@ class AgentSeam(
 
     /** Answers a `seam.*` call of the driver. */
     fun handle(method: String, args: Bundle): Bundle {
+        android.util.Log.i("SunshineSeam", "agent " + method + " s=" + s + " id=" + args.getLong(SeamMethods.ID))
         when (method) {
             SeamMethods.FIRE -> clock.fire(args.getLong(SeamMethods.ID))
 
