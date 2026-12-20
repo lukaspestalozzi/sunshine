@@ -355,6 +355,7 @@ class AgentSeam(
             // The harness's proof of R3.4 (the driver's `SpikeTest`): numbered reports from several threads at once.
             SeamMethods.PROOF_REPORTS -> return Bundle().apply {
                 putLong(SeamMethods.VALUE, proofReports(args.getInt(SeamMethods.THREADS), args.getInt(SeamMethods.EACH)))
+                putLong(SeamMethods.EACH, Rpc.onewayRetries.get())
             }
 
             // On the Binder thread, never the main thread, which may be the one that hangs (R2's watchdog).

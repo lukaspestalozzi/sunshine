@@ -80,13 +80,30 @@ object Rpc {
             data.writeInterfaceToken(DESCRIPTOR)
             data.writeString(method)
             data.writeBundle(args)
-            binder.transact(CALL, data, null, IBinder.FLAG_ONEWAY)
-        } catch (e: DeadObjectException) {
-            throw Ended(method, e)
+            val until = System.nanoTime() + ONEWAY_FULL_MS * 1_000_000
+            while (true) {
+                try {
+                    binder.transact(CALL, data, null, IBinder.FLAG_ONEWAY)
+                    return
+                } catch (e: DeadObjectException) {
+                    // A small one-way call also fails so while the receiver's buffer for one-way calls is
+                    // full (CI run 50584903129: 10 000 reports from four threads at once); it was not
+                    // delivered, so it is sent again once the receiver has read some, in the same order.
+                    if (!binder.isBinderAlive || System.nanoTime() - until > 0) throw Ended(method, e)
+                    onewayRetries.incrementAndGet()
+                    Thread.sleep(1)
+                }
+            }
         } finally {
             data.recycle()
         }
     }
+
+    /** How often a one-way call of this process was sent again because the receiver's buffer was full. */
+    val onewayRetries = java.util.concurrent.atomic.AtomicLong()
+
+    /** How long a one-way call waits for room in the receiver's buffer before it counts the receiver as ended. */
+    private const val ONEWAY_FULL_MS = 10_000L
 
     /** The other side's process ended before or while it answered [method] (R2): the caller decides what that means. */
     class Ended(method: String, cause: Throwable) : RuntimeException("the other side's process ended during $method", cause)
