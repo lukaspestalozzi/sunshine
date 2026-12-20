@@ -48,6 +48,10 @@ internal class LocalInput(
 
     private inner class Connected(private val connection: InputConnection, override val imeAction: Int) : TextInput {
         override fun commit(text: String): Boolean = device.main.run {
+            val styled = connection.getTextBeforeCursor(50, InputConnection.GET_TEXT_WITH_STYLES)
+            val composing = (styled as? android.text.Spanned)?.let { android.view.inputmethod.BaseInputConnection.getComposingSpanStart(it).toString() + ".." + android.view.inputmethod.BaseInputConnection.getComposingSpanEnd(it) }
+            android.util.Log.i("SunshineSeam", "agent before commit '" + text + "': before cursor=" + styled + " composing=" + composing)
+            connection.finishComposingText()
             val r = connection.commitText(text, 1)
             android.util.Log.i("SunshineSeam", "agent commit '" + text + "' -> " + r + " field=" + connection.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)?.text)
             r
