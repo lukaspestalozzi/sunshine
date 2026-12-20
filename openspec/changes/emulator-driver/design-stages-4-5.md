@@ -402,6 +402,135 @@ so that the agent runs.
 | P6 | After `adb reboot` with a download owed: does the platform start the app by `BOOT_COMPLETED`, when relative to `sys.boot_completed`, and does the agent's wait of 60 s hold without an ANR? Time of the restart. | one restart, the event log | L12 |
 | P7 | Does a `:store` that ran and ended change the main process's exit reasons, the task, the stopped state, or a grant once's end (5 s after the last process)? Does `pm install -r` over the closed app with work owed start a process? | the probe's sections 3 to 5 with a `:store` call before each read; an update with a download owed | L9, step 209 |
 
+## 5a. Stage 4.0 probes as run
+
+Script `android/scripts/emulator-probe-stage4.sh` (kept beside `emulator-probe-lifecycle.sh`),
+run by a temporary job on spike branch `claude/emulator-driver-spike-1797777089` (never merged) on
+the profiles default (API 37), android-12 (API 31) and android-10 (API 29). It drives the delivered
+release APK from the host with `adb root` (the google_apis images are userdebug), in airplane
+mode, and prints `PROBE` lines; nothing is checked. Runs: 50637880792 (round 1), 50639459488
+(round 2, with P5 from the driver), 50641244217 (round 3), 50642356560 (round 4, API 37 only). [M] below means measured in these runs.
+
+**P1, step 54 (`am stack remove`).** [M] API 37 and 31: after Home, `am stack remove <taskId>`
+ends the process at once; the task is gone from recents and from `dumpsys activity activities`.
+Exit reason on 37: `USER REQUESTED`, subreason `REMOVE TASK`; on 31: `USER REQUESTED`,
+description `remove task`. [M] API 29: `am stack remove` takes a *stack* id (`am stack list`
+names the app's stack, id 1 in the run); with the stack's id the process and the task go; with the
+task's id nothing happens (process and task stay). API 29 has no exit-info. Not measured: a
+process holding a foreground service, because the forced download never became a foreground
+job in airplane mode (P4); during a running (non-foreground) job on 29 and 31, removing the task ended the process.
+- Confirms L4's step 54 on 30+; on 29 the driver takes the stack id from `am stack list` (the
+  fallback in section 7 is not needed). The self-check reads exit-info only on API 30+.
+
+**P2, steps 58, 59, 61 (`SIGKILL`, `am kill`).** [M] on all three levels, with the shell's root
+`kill -9` standing in for the agent's own signal:
+- In front: the process goes, the activity goes (no `ActivityRecord` left), the task's entry stays
+  in recents without activities; nothing restarts the app within 30 s. Exit reason on 31 and 37:
+  `SIGNALED`, status 9 (subreason `TOO MANY EMPTY PROCS` on 31, a label of the kill path, not a
+  cause).
+- In the background: the task and the activity stay, `state=DESTROYED`, `haveState=true` (29;
+  31 and 37 print no `haveState` line); no restart within 30 s; the next launch brings the task to
+  the front and restores ("Activity not started, its current task has been brought to the front",
+  COLD, then `RESUMED`).
+- `am kill com.sunshine.app` after Home (the process `previous`, `procState` 15 on 31): the
+  process goes, the task stays. Exit reason on 37: `USER REQUESTED`, subreason `KILL BACKGROUND`;
+  on 31: `USER REQUESTED`.
+- During a forced job (P4; 29 and 31, see P4 for 37): the process goes; within 30 s nothing restarts it (the job needs a
+  network); the work is owed again, see P4.
+- Confirms L4 for 58, 59 and 61. Step 59's self-check "exit reason" must accept `USER REQUESTED`
+  with `KILL BACKGROUND` (37) or without a subreason (31). The "process restarts by itself in
+  front" risk of section 7 did not occur on any level.
+
+**P3, the freezer (L8).** [M]
+- API 31: `use_freezer=true`, `freeze_debounce_timeout=600000` (10 min). API 37:
+  `use_freezer=true`, `freeze_debounce_timeout=10000`, `freezer_cutoff_adj=900`,
+  `freeze_binder_enabled=true`. API 29: no freezer lines.
+- After Home, 15 to 20 s, the app is the `previous` process (adj 700, below the cutoff) and is not
+  frozen on any level, also with Settings opened in front of it (round 2: `isFrozen=false`, no
+  `am_freeze` event). A Binder call into it (`content query` on its startup provider) answers in
+  about 1 s on 31 and 37.
+- `device_config put activity_manager_native_boot use_freezer false` shows `use_freezer=false` in
+  `dumpsys activity` at once, without a boot (31 and 37).
+- Round 3, the app behind three other apps (Settings, the dialer, Wi-Fi settings) for 25 s, so
+  cached (`cch`): on API 37 it **is frozen** (`isFrozen=true`, freezable since 17 s); a
+  `content query` into it answers in about 1 s and leaves it unfrozen and alive (the provider's
+  acquisition unfreezes it). On 31 (debounce 10 min) and 29 it is cached and not frozen. A
+  direct Binder transaction of the driver into a frozen agent was not tried (believed to fail
+  with `freeze_binder_enabled=true`).
+- Changes L8: the scenarios never put the app behind other apps (the driver intercepts what the
+  app opens, 3b), so the app is at most `previous` and is not frozen within a scenario; only a
+  cached app is, as on 37 behind three apps. L8 becomes: the host sets `use_freezer false` through
+  `device_config` once per emulator (`dumpsys activity` shows it at once, no boot) as insurance,
+  and `emulator-run.mjs` reads `use_freezer=false` before the driver runs; no `am unfreeze` path.
+  Whether the `device_config` switch also stops freezing without a boot on 37 is checked by 4.2's
+  first CI run (a cached agent, then a Binder call).
+
+**P4, real WorkManager in airplane mode (L6).** [M] A region left incomplete in `regions.db`
+(written by the probe as root before the launch) makes the app enqueue its work at the launch.
+- The job stays pending: `Unsatisfied constraints: CONNECTIVITY` (37 also lists `FLEXIBILITY`,
+  satisfied). All levels.
+- On 29 and 31, `cmd jobscheduler run -f com.sunshine.app <id>` runs it at once ("Running job [FORCED]"):
+  `onStartJob`, then "Starting work for sunshine.app.work.DownloadWorker"; it is still running
+  after 11 s (timeout +9 min 48 s). WorkManager does not stop the worker for the unmet network.
+  No foreground service appeared within 11 s (the worker's `setForegroundAsync` was not seen).
+- A forced run with no process starts one for the job service (29, 31): `am_proc_start ... service
+  {com.sunshine.app/androidx.work.impl.background.systemjob.SystemJobService}`, no activity.
+- After a process end during the job (29, 31), the work is owed again under a **new job id** (id 0 became
+  1, with `TIMING_DELAY` for the 10 s backoff, then `CONNECTIVITY` alone); `run -f` with the old
+  id fails ("Could not find job 0"). Nothing starts the app within 30 s.
+- `am force-stop` removes the app's jobs from the scheduler (no `JOB` line after it) and sets
+  `stopped=true`; WorkManager's own database keeps the work, and the next start schedules it
+  again (P6).
+- `cmd jobscheduler timeout com.sunshine.app <id>` on a running forced job (31, 29, round 3):
+  the job stops (`Running for` gone), the process lives on, and the work is owed again under a
+  new id, pending on `CONNECTIVITY`. After a `SIGKILL`, `run -f` with the id read again starts a
+  process for the job service (`am_proc_start ... service`).
+- **API 34 and later put WorkManager's jobs in a namespace.** On 37 the job is
+  `JOB androidx.work.systemjobscheduler:u0a234/0 ...`, and `cmd jobscheduler run -f
+  com.sunshine.app 0` answers "Could not find job 0". WorkManager also logs "Application was
+  force-stopped, rescheduling" at the next start after a force stop (its `ForceStopRunnable`).
+  Round 4 (run 50642356560, API 37 only): with `-n androidx.work.systemjobscheduler`,
+  `run -f` runs the job ("Running job [FORCED]", `onStartJob`, the worker starts), `timeout`
+  stops it ("Stopping job: androidx.work.systemjobscheduler:u0a234/1 ..."; the process lives on;
+  the work is owed again as id 2), and after a `SIGKILL` a forced run with the new id starts a
+  process (`am_proc_start ... bound-service {.../SystemJobService}`; 29 and 31 name it
+  `service`). So L6's mechanism holds on 29, 31 and 37.
+- Confirms L6, with three changes: `DriverJobs` reads the job's id (and on API 34+ its namespace)
+  from `dumpsys jobscheduler` before every forced run and every timeout, never once (WorkManager
+  schedules the work under a new id after a process end, a timeout or a reschedule); the commands
+  pass `-n androidx.work.systemjobscheduler` on API 34+; the dump's job header differs per level
+  (`JOB #u0a145/0:` on 29 and 31, `JOB <namespace>:u0a234/0:` on 37), so the parser has a node test
+  of each form.
+
+**P5, the "agent not ready for store.run" attach.** [M] round 2, from the driver on API 37, the two
+scenarios that failed so in 3b.6 ("... after the network returns", "... after the device
+restarts"): the event log shows, in order, the driver, `com.sunshine.app:store` (content
+provider, for step 257's files), its end, then the main process for `next-top-activity` (the
+launch). No process of the app starts by itself. Both scenarios now pass step 257 and stop at
+the stage-4 steps (58 and 60: `UnsupportedOperationException`). So the 3b.6 failure does not recur at
+this head; its cause was not identified (3b.5's `DriverStore` end is the likely fix, not shown); L2's arrival handling is still needed for the platform's own starts (P4, P6), but
+not for this case.
+
+**P6, reboot with work owed (L12).** [M] `adb reboot` to `sys.boot_completed=1`: 28 s (37), 26 s
+(31), 22 s (29). The platform starts the app by `BOOT_COMPLETED` through WorkManager's
+`RescheduleReceiver` (`am_proc_start ... broadcast {.../RescheduleReceiver}`), 28 s (37), 14 s
+(31) and 18 s (29) after `boot_progress_enable_screen`, so after `sys.boot_completed`. Not
+measured: a 60 s attach retry in that process (needs the agent). Believed from the platform's
+broadcast timeouts: a background broadcast's receiver gets 60 s before an ANR, and the
+application's `onCreate` runs before the receiver; so the agent's wait for a resuming driver must
+not block the main thread for 60 s. Changes L12: the agent answers `resuming` by retrying the
+attach on a background thread for at most 45 s while the main thread is not held, or (simpler)
+the resumed driver is started before the app can be: the host starts the driver right after
+`sys.boot_completed`, which the measured gap of 14 to 28 s allows; the agent's retry stays as
+the guard, bounded under the ANR limit.
+
+**P7, `:store` and `install -r` (L9, step 209).** [M] `pm install -r` of the same APK over the
+closed app with work owed: no process starts (all levels, 10 s), the job stays registered.
+Not probed: whether a `:store` that ran and ended changes exit reasons, the task, the stopped
+state or a grant once's end. It needs the agent build and the real once-grant dialog, which did
+not fit the probe's box; P5's log shows `:store` ending (`am_proc_died`) before the main start,
+which is the order L9 needs. This probe moves into build step 4.5 as its first check.
+
 ## 6. The order of the build
 
 Each step is green on CI (API 37 and 31) before the next; the JVM suite stays green throughout.
