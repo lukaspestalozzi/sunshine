@@ -11,6 +11,7 @@ import android.view.KeyEvent
 import androidx.test.platform.app.InstrumentationRegistry
 import java.lang.reflect.Proxy
 import java.util.TimeZone
+import sunshine.emulator.device.EmuCompass
 import sunshine.emulator.device.EmuNotices
 import sunshine.emulator.device.EmuPositions
 import sunshine.emulator.device.EmuShell
@@ -49,6 +50,9 @@ class DriverDevice : Device {
     /** The app as location's steps reach it: the permissions, the test providers, the app's requests. */
     val location = DriverLocationApp(this)
     override val positions = EmuPositions(location)
+
+    /** The compass of step 203: injected from the driver (`DriverCompassApp`). */
+    val compass = EmuCompass(DriverCompassApp(this), shell)
     override val jobs: Device.Jobs = notYet("the job scheduler")
     override val notices = EmuNotices(DriverNoticesApp(this), shell) { positions.notificationDialog }
     override val installed: Device.Installed = notYet("the installed app")
@@ -75,6 +79,7 @@ class DriverDevice : Device {
         location.start()
         positions.start()
         opened.start()
+        compass.start()
     }
 
     /**
@@ -111,6 +116,7 @@ class DriverDevice : Device {
         shell.run("am", "force-stop", WorldProvider.APP)
         process.ended()
         positions.finish()
+        compass.finish()
         window.finish()
         zoneBefore?.let { TimeZone.setDefault(it) }
         world = null

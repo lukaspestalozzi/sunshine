@@ -119,8 +119,7 @@ class DriverLocationApp(private val device: DriverDevice) : LocationApp {
 
     override val asks = Asks()
 
-    override fun heading(degrees: Double): Unit =
-        throw UnsupportedOperationException("the compass (`heading`) comes to the driver with a later step of change emulator-driver")
+    override fun heading(degrees: Double) = device.compass.heading(degrees)
 
     /** The scenario begins: no request of the app is known. */
     fun start() {

@@ -59,7 +59,7 @@ class EmuDevice :
     override val window = EmuWindow(EmuWindowApp(this), shell, instrumentation)
     override val radio = EmuRadio(this)
     override val positions = EmuPositions(EmuLocationApp(this))
-    val compass = EmuCompass(this)
+    val compass = EmuCompass(EmuCompassApp(this), shell)
     override val jobs = EmuJobs(this)
     override val notices = EmuNotices(EmuNoticesApp(this), shell) { positions.notificationDialog }
     override val installed = EmuInstalled(this)

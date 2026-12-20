@@ -70,7 +70,7 @@ class DriverScenario {
                 server.permissionsAsked = device.location.asks::asked
                 server.opened = device.opened::opened
                 world = Rpc.Server(server)
-            }, attached = { device.process.running }, offlineStore = device.store)
+            }, attached = { device.process.running }, offlineStore = device.store, driverMotion = device.compass::motion)
         device.screen.probe = side.probe
         device.radio.send = side::network
         run = ScenarioRun(scenario, device, side, Suites.registry(), root, reports)
