@@ -160,6 +160,8 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
             ?: throw StepFailed("the app's process did not attach to the driver within ${LAUNCH_MS / 1000} s of real time: $out")
         // A rotation made before the launch, or one the platform let go (EmuWindow.returned).
         device.window.returned()
+        // Google Play services' own warning that location is off, as in the in-process run's launch.
+        device.positions.closeLocationWarning()
     }
 
     /**

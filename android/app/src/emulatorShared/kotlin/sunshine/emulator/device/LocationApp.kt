@@ -35,6 +35,14 @@ interface LocationApp {
     /** Runs what the app's main thread has queued, up to now. */
     fun drain()
 
+    /**
+     * Whether a listener of this process hears the platform's deliveries of positions: in the
+     * in-process run it is part of the app, in front; the driver is a background process, whose
+     * listener the platform throttles to no delivery at all, so there the step waits for the app
+     * to take the position instead.
+     */
+    val listens: Boolean
+
     /** Runs [block] on the main thread of this process, where a listener of the harness's is registered. */
     fun <T> onMain(block: () -> T): T
 

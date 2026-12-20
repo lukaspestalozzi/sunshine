@@ -21,6 +21,9 @@ class EmuLocationApp(private val device: EmuDevice) : LocationApp {
 
     override val world: World? get() = device.world
 
+    /** The harness runs in the app's process, in front: its listener hears what the app hears. */
+    override val listens: Boolean get() = true
+
     override val inFront: Boolean get() = device.process.inFront
 
     override fun granted(permission: String): Boolean =
