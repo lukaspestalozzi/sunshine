@@ -1,0 +1,13 @@
+network-etiquette: A 404 from Photon is a failure, not an empty answer
+network-etiquette: An unreadable answer from Photon is a failure
+network-etiquette: A search whose answer is not complete within 10 s fails
+network-etiquette: A search answer that takes 9 s is still shown
+network-etiquette: At most 1 search request is in progress
+common-states: A search without results says No places found
+common-states: Searching… shows on the notice line while the search request runs
+common-states: A failed search shows as text on the notice line
+common-states: The notice shows when the device goes offline
+common-states: A connection without internet access counts as offline in the apps
+common-states: The notice disappears within 5 s of the network's return
+common-states: The notice is plain text on Paper, without the red of an error and without a dialog
+common-states: An empty list of offline regions says No offline regions yet
