@@ -124,6 +124,9 @@ class DriverLocationApp(private val device: DriverDevice) : LocationApp {
 
     /** The scenario begins: no request of the app is known. */
     fun start() {
+        for (p in listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) {
+            instrumentation.uiAutomation.grantRuntimePermission(context.packageName, p)
+        }
         asks.start()
     }
 
