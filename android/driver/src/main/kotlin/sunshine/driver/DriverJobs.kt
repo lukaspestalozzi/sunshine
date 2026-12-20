@@ -64,6 +64,9 @@ class DriverJobs(private val device: DriverDevice) : Device.Jobs {
     /** When a round first found the work due with a process alive and not running; null otherwise. */
     @Volatile private var dueSince: Long? = null
 
+    /** When the platform first refused the soft run for unmet constraints while the world is online; null otherwise. */
+    @Volatile private var refusedSince: Long? = null
+
     private fun call(method: String, args: Bundle = Bundle()): Bundle {
         val agent = device.process.agent?.takeIf { device.process.running }
             ?: throw StepFailed("the app's scheduler is reached from the driver only while the app runs ($method)")
@@ -76,6 +79,7 @@ class DriverJobs(private val device: DriverDevice) : Device.Jobs {
         this.dueMs = dueMs
         this.running = running
         dueSince = null
+        refusedSince = null
         if (running.isNotEmpty()) startedAt = null else stoppingSince = null
         // A start before the work's time: WorkManager deferred it to that time, and the start is over.
         if (owed && running.isEmpty() && dueMs > (device.world?.clock?.s?.nowMs() ?: Long.MIN_VALUE)) startedAt = null
@@ -113,6 +117,7 @@ class DriverJobs(private val device: DriverDevice) : Device.Jobs {
         running = emptyList()
         stoppingSince = null
         dueSince = null
+        refusedSince = null
         // The end changed the app's work: an earlier start is over with the process.
         startedAt = null
     }
@@ -139,6 +144,7 @@ class DriverJobs(private val device: DriverDevice) : Device.Jobs {
         // cut, or an initial delay. Until S reaches it, the platform would not run the job either.
         if (!owed || running.isNotEmpty() || !holds || world.clock.s.nowMs() < dueMs) {
             dueSince = null
+            refusedSince = null
             return null
         }
         startedAt?.let { at ->
@@ -153,14 +159,21 @@ class DriverJobs(private val device: DriverDevice) : Device.Jobs {
         // Marked before the start, not after it: the app's in-process scheduler may run the work at
         // once, and the agent's report of that run ([reported]) clears the mark.
         startedAt = now
-        if (!device.process.running) device.process.expectStart(SERVICE_START)
         val answer = jobscheduler("run", id)
-        if (answer.contains("constraints")) {
+        if (JobDump.runRefused(answer)) {
+            // The job scheduler learns of a network that just validated a moment after the platform's
+            // default network has it (API 31, run 50689940427): the soft run is tried again, for a while.
             startedAt = null
+            val since = refusedSince ?: now.also { refusedSince = it }
+            if (now - since < FORCED_MS) return "the platform's job scheduler does not count the device's network yet"
             throw StepFailed(
-                "the platform does not count the device's network as usable while the world is online: `cmd jobscheduler run` answered `$answer`"
+                "the platform does not count the device's network as usable ${FORCED_MS / 1000} s into an online world: " +
+                    "`cmd jobscheduler run` answered `$answer`"
             )
         }
+        refusedSince = null
+        // After the answer, before the next round takes the arrival (arrivals wait for this thread, L2).
+        if (!device.process.running) device.process.expectStart(SERVICE_START)
         return startedAt?.let { "the platform's job of the app's background work was started and does not run yet" }
     }
 
@@ -168,11 +181,8 @@ class DriverJobs(private val device: DriverDevice) : Device.Jobs {
     private fun ended(): String = if (!device.radio.online) "the network's end" else "storage running low"
 
     /** The app's line of `dumpsys jobscheduler` (its job, or that it has none), for a failure's text. */
-    private fun jobLine(): String {
-        val dump = device.shell.run("dumpsys", "jobscheduler", WorldProvider.APP).out
-        return dump.lineSequence().map { it.trim() }.firstOrNull { it.startsWith("JOB #") && it.contains(WorldProvider.APP) }
-            ?: "no job of ${WorldProvider.APP} in `dumpsys jobscheduler`"
-    }
+    private fun jobLine(): String = JobDump.jobLine(device.shell.run("dumpsys", "jobscheduler", WorldProvider.APP).out, uid())
+        ?: "no job of ${WorldProvider.APP} in `dumpsys jobscheduler`"
 
     /** Runs `cmd jobscheduler <args>` on the app's job; its answer, trimmed. */
     private fun jobscheduler(vararg args: String): String {
@@ -234,6 +244,7 @@ class DriverJobs(private val device: DriverDevice) : Device.Jobs {
         startedAt = null
         stoppingSince = null
         dueSince = null
+        refusedSince = null
         if (!appOpChanged) return
         appOpChanged = false
         device.shell.run("appops", "set", WorldProvider.APP, "START_FOREGROUND", "default")
