@@ -7,6 +7,7 @@ import sunshine.core.Camera
 import sunshine.core.LatLon
 import sunshine.harness.app.SimulatedClock
 import sunshine.harness.device.Device
+import sunshine.harness.run.StepFailed
 import sunshine.harness.side.ActivityState
 import sunshine.harness.side.AppProbe
 import sunshine.harness.side.AppReading
@@ -62,6 +63,7 @@ object SideMethods {
     const val BYTES = "bytes"
     const val BUSY = "busy"
     const val LABELS = "labels"
+    const val REPORTS = "reports"
     const val WAITING = "waiting"
     const val COMPOSE = "compose"
     const val LOOPER_IDLE = "looperIdle"
@@ -137,13 +139,30 @@ class RemoteAppSide(
     override fun prepare(world: World, uncaught: (thread: String, e: Throwable) -> Unit) {
         connectSeam?.let { connect ->
             agent.s = { world.clock.s.nowMs() }
-            connect(WorldServer(world, agent, uncaught, creations))
+            val server = WorldServer(world, agent, uncaught, creations)
+            (time as RemoteAppTime).reportsReceived = { server.reportsReceived.get() }
+            connect(server)
         }
         staysLocal?.prepare(world, uncaught)
     }
 
     override fun close() {
         if (attached()) agent.call(SideMethods.CLOSE, Bundle())
+    }
+
+    /**
+     * The device's network changed while the app runs (R8): the app's platform takes it on the
+     * agent's side, with S, as the platform's callbacks reach the delivered app.
+     */
+    fun network(online: Boolean, metered: Boolean) {
+        if (!attached()) return
+        agent.call(
+            SeamMethods.CONNECTIVITY,
+            Bundle().apply {
+                putBoolean(SeamMethods.VALUE, online)
+                putBoolean(SeamMethods.FLAGS, metered)
+            }
+        )
     }
 }
 
@@ -173,9 +192,13 @@ class RemoteAppTime(
 
     override fun composeBusy(): Boolean = attached() && agent.call(SideMethods.COMPOSE_BUSY, Bundle()).getBoolean(SideMethods.VALUE)
 
+    /** The world's count of the hook's reports received, with the seam across (R3.4); null while reports are calls. */
+    @Volatile var reportsReceived: (() -> Long)? = null
+
     override fun read(): AppReading {
         if (!attached()) return NO_PROCESS
         return with(agent.call(SideMethods.READ, Bundle())) {
+            awaitReports(getLong(SideMethods.REPORTS))
             AppReading(
                 busy = getInt(SideMethods.BUSY),
                 labels = getStringArrayList(SideMethods.LABELS)!!,
@@ -185,6 +208,25 @@ class RemoteAppTime(
                 looperIdle = getBoolean(SideMethods.LOOPER_IDLE),
                 platform = getString(SideMethods.PLATFORM)
             )
+        }
+    }
+
+    /**
+     * The barrier (R3.4): the app is idle only once the world has every report that the agent sent
+     * before it answered. One-way reports to one Binder object arrive in order and survive the
+     * sender's end, so the count is reached unless the harness lost one.
+     */
+    private fun awaitReports(sent: Long) {
+        val received = reportsReceived ?: return
+        if (received() >= sent) return
+        val until = System.nanoTime() + REPORTS_MS * 1_000_000
+        while (received() < sent) {
+            if (System.nanoTime() - until > 0) {
+                throw StepFailed(
+                    "the harness failed: ${received()} of the app's $sent reports reached the world within ${REPORTS_MS / 1000} s"
+                )
+            }
+            Thread.sleep(1)
         }
     }
 
@@ -214,6 +256,9 @@ class RemoteAppTime(
     }
 
     companion object {
+        /** How long the barrier waits for reports that the agent sent (R3.4); they take microseconds. */
+        private const val REPORTS_MS = 5_000L
+
         /** The app's part of idle while no process of the app runs: nothing in progress. */
         val NO_PROCESS =
             AppReading(

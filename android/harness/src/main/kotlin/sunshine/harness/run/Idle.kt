@@ -118,7 +118,14 @@ private const val PLATFORM_POLL_MS = 10L
 class NotIdle(message: String) : RuntimeException(message)
 
 /** The app ended unexpectedly: an uncaught exception of its code on [thread] (STEPS.md 4.7). */
-class AppEnded(val thread: String, className: String, detail: String?, cause: Throwable) :
-    RuntimeException("the app ended unexpectedly: an uncaught $className on the thread $thread: $detail", cause) {
+class AppEnded private constructor(val thread: String, message: String, cause: Throwable?) : RuntimeException(message, cause) {
+    constructor(thread: String, className: String, detail: String?, cause: Throwable) :
+        this(thread, "the app ended unexpectedly: an uncaught $className on the thread $thread: $detail", cause)
+
     constructor(thread: String, cause: Throwable) : this(thread, cause::class.java.name, cause.message, cause)
+
+    companion object {
+        /** The app's process ended without an exception of its code: a native crash, or the platform's kill (R10). */
+        fun silently(what: String): AppEnded = AppEnded("none", "the app ended unexpectedly: $what", null)
+    }
 }

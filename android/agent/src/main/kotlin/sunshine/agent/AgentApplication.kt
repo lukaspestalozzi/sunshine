@@ -61,9 +61,17 @@ class AgentApplication : HarnessApplication() {
                 start = answer.start
                 lateinit var seam: AgentSeam
                 val device =
-                    AgentDevice(this, { tasks -> SimulatedConnectivity(tasks).also { it.set(start.online, start.metered) } }) { seam }
+                    AgentDevice(this, { tasks ->
+                        SimulatedConnectivity(tasks).also { network ->
+                            network.set(start.online, start.metered)
+                            // The driver's radio sets it while the app runs (R8).
+                            seam.network = network::set
+                        }
+                    }) { seam }
                 side = LocalAppSide(device, TestClock, compose = null, views = true)
-                seam = AgentSeam(Rpc.over(answer.world)) { block -> device.main.run(block) }
+                val world = answer.world
+                // The hook's reports go one way, in order, and idle waits for them in the driver (R3.4).
+                seam = AgentSeam(Rpc.over(world), { method, args -> Rpc.oneway(world, method, args) }) { block -> device.main.run(block) }
                 seam.s = start.s
                 side.seam = seam
                 reportUncaught(seam)

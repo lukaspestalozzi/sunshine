@@ -65,6 +65,9 @@ class ScenarioRun(
     private val limitMs = Limits.stepMs(scenario)
     private var deadlineNanos = Long.MAX_VALUE
 
+    /** When the current step's real-time limit ends (STEPS.md 5.5), as `System.nanoTime`: the driver's watchdog guards its calls with it. */
+    val stepDeadlineNanos: Long get() = deadlineNanos
+
     /** The numbers of the steps whose definitions ran (for `selftest --complete`). */
     val ranSteps = HashSet<Int>()
 

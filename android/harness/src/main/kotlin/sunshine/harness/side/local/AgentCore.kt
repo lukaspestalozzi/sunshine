@@ -65,6 +65,8 @@ class AgentCore(private val side: AppSide, private val seam: () -> AgentSeam? = 
                 out.putBoolean(SideMethods.COMPOSE, r.compose)
                 out.putBoolean(SideMethods.LOOPER_IDLE, r.looperIdle)
                 out.putString(SideMethods.PLATFORM, r.platform)
+                // After the reading: what the app reported until now must reach the world before it is idle (R3.4).
+                out.putLong(SideMethods.REPORTS, seam()?.reportsSent?.get() ?: 0L)
             }
 
             SideMethods.AWAIT_CHANGE -> time.awaitChange(args.getLong(SideMethods.CHANGES), args.getLong(SideMethods.MS))

@@ -2,6 +2,7 @@ package sunshine.harness.remote
 
 import android.os.Binder
 import android.os.Bundle
+import android.os.DeadObjectException
 import android.os.IBinder
 import android.os.Parcel
 import android.os.SharedMemory
@@ -67,6 +68,29 @@ object Rpc {
     /** An endpoint over [binder], in another process. */
     fun over(binder: IBinder): Endpoint = Endpoint { method, args -> unwrap(method, transact(binder, method, args)) }
 
+    /**
+     * Sends [method] to [binder] one way (R3.4): the call returns at once and has no answer. One-way
+     * calls to one Binder object are delivered one after the other, in the order the kernel took
+     * them, so the calls of one thread arrive in the order made. A failure of the answering side
+     * cannot come back: the handler records it itself.
+     */
+    fun oneway(binder: IBinder, method: String, args: Bundle) {
+        val data = Parcel.obtain()
+        try {
+            data.writeInterfaceToken(DESCRIPTOR)
+            data.writeString(method)
+            data.writeBundle(args)
+            binder.transact(CALL, data, null, IBinder.FLAG_ONEWAY)
+        } catch (e: DeadObjectException) {
+            throw Ended(method, e)
+        } finally {
+            data.recycle()
+        }
+    }
+
+    /** The other side's process ended before or while it answered [method] (R2): the caller decides what that means. */
+    class Ended(method: String, cause: Throwable) : RuntimeException("the other side's process ended during $method", cause)
+
     /** Calls [method] on [binder]. */
     fun call(binder: IBinder, method: String, args: Bundle = Bundle()): Bundle = over(binder).call(method, args)
 
@@ -86,7 +110,9 @@ object Rpc {
             data.enforceInterface(DESCRIPTOR)
             val method = data.readString() ?: ""
             val args = data.readBundle(Rpc::class.java.classLoader) ?: Bundle()
-            reply?.writeBundle(answer(handler, method, args))
+            val answer = answer(handler, method, args)
+            // A one-way call has no reply: its handler records its own failures (R3.4).
+            if (flags and FLAG_ONEWAY == 0) reply?.writeBundle(answer)
             return true
         }
     }
@@ -137,7 +163,11 @@ object Rpc {
             data.writeInterfaceToken(DESCRIPTOR)
             data.writeString(method)
             data.writeBundle(args)
-            binder.transact(CALL, data, reply, 0)
+            try {
+                binder.transact(CALL, data, reply, 0)
+            } catch (e: DeadObjectException) {
+                throw Ended(method, e)
+            }
             return reply.readBundle(Rpc::class.java.classLoader) ?: throw IllegalStateException("$method: no answer")
         } finally {
             data.recycle()

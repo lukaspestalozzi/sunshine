@@ -81,6 +81,7 @@ class DriverDevice : Device {
     }
 
     override fun finish() {
+        process.expectEnd()
         shell.run("am", "force-stop", WorldProvider.APP)
         process.ended()
         world = null
@@ -108,6 +109,14 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
     @Volatile var agent: IBinder? = null
         private set
 
+    /**
+     * Where an end of the process that no step asked for goes (R2, R10): the death notice of its
+     * agent outside an expected end. Set by the run.
+     */
+    @Volatile var unexpectedEnd: ((what: String) -> Unit)? = null
+
+    @Volatile private var endExpected = false
+
     override val running: Boolean get() = agent?.isBinderAlive == true
 
     override val inFront: Boolean
@@ -131,7 +140,16 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
      * call the agent.
      */
     fun attached(agent: IBinder) {
+        endExpected = false
         this.agent = agent
+        agent.linkToDeath({
+            if (!endExpected && this.agent === agent) unexpectedEnd?.invoke("its process ended without an exception of its code")
+        }, 0)
+    }
+
+    /** The harness ends the process now (the scenario's end; stage 4's steps): its death is no failure. */
+    fun expectEnd() {
+        endExpected = true
     }
 
     /** The scenario ended: the process is gone with its agent. */
@@ -198,10 +216,15 @@ class DriverScreen : Device.Screen {
 }
 
 /**
- * The network as the scenario states it. Before the launch it is the start state that the
- * app's platform is built from; a change while the app runs comes with step 3b.4.
+ * The network as the scenario states it, as the in-process run's `EmuRadio` sets it: the app's
+ * `SimulatedConnectivity`, since the emulator's radio cannot be made offline or "connected without
+ * internet" within the scenario's time. Before the launch it is the start state that the app's
+ * platform is built from; while the app runs it goes to the agent with S ([send], R8).
  */
 class DriverRadio(private val device: DriverDevice) : Device.Radio {
+    /** Sends a change to the app's platform while the app runs; set by the run. */
+    @Volatile var send: ((online: Boolean, metered: Boolean) -> Unit)? = null
+
     @Volatile var online = true
         private set
 
@@ -213,21 +236,18 @@ class DriverRadio(private val device: DriverDevice) : Device.Radio {
         metered = false
     }
 
-    private fun set(online: Boolean, metered: Boolean = this.metered) {
-        if (device.process.running) {
-            throw UnsupportedOperationException(
-                "a change of the network while the app runs comes to the driver with step 3b.4"
-            )
-        }
+    private fun set(online: Boolean, metered: Boolean) {
         this.online = online
         this.metered = metered
+        if (device.process.running) checkNotNull(send) { "the driver's radio reaches the app only within a run" }(online, metered)
     }
 
-    override fun online() = set(true)
+    override fun online() = set(online = true, metered = false)
 
-    override fun offline() = set(false)
+    override fun offline() = set(online = false, metered = false)
 
-    override fun noInternet() = throw UnsupportedOperationException("connected without internet comes to the driver with step 3b.4")
+    override fun noInternet() = set(online = false, metered = false)
 
-    override fun metered(on: Boolean) = set(online, on)
+    /** On: online through mobile data (step 6); off: online through Wi-Fi again. */
+    override fun metered(on: Boolean) = set(online = true, metered = on)
 }

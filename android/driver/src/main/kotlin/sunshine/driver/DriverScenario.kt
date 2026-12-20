@@ -8,14 +8,16 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import sunshine.emulator.OnDevice
 import sunshine.emulator.Status
+import sunshine.harness.remote.AgentLink
 import sunshine.harness.remote.RemoteAppSide
 import sunshine.harness.remote.Rpc
+import sunshine.harness.remote.SeamMethods
 import sunshine.harness.remote.StartState
 import sunshine.harness.report.Artifacts
 import sunshine.harness.report.ReportPart
+import sunshine.harness.run.AppEnded
 import sunshine.harness.run.CompiledFile
 import sunshine.harness.run.ScenarioRun
-import sunshine.harness.run.StepFailed
 import sunshine.harness.run.Suites
 
 /**
@@ -39,11 +41,26 @@ class DriverScenario {
         val reports = OnDevice.reports(OnDevice.appContext)
         Status.send("started", linkedMapOf("id" to id, "slug" to Artifacts.slug(scenario), "reports" to reports?.absolutePath))
 
-        // The agent of the process that runs now; each call goes to it (one process at a time in 3b.2).
-        val agent = Rpc.Endpoint { method, args ->
-            val binder = device.process.agent ?: throw StepFailed("the app is not running, so the harness cannot read it")
-            Rpc.over(binder).call(method, args)
-        }
+        // The agent of the process that runs now; each call goes to it, guarded by the step's limit and the process's death (R2).
+        lateinit var run: ScenarioRun
+        val agent =
+            AgentLink(
+                agent = { device.process.agent?.let { Rpc.over(it) } },
+                deadlineNanos = { run.stepDeadlineNanos },
+                stacks = { device.process.agent?.let { Rpc.call(it, SeamMethods.STACKS).getString(SeamMethods.VALUE) } },
+                kill = {
+                    device.process.expectEnd()
+                    device.shell.run("am", "force-stop", WorldProvider.APP)
+                },
+                ended = {
+                    try {
+                        run.throwIfAppEnded()
+                        null
+                    } catch (e: AppEnded) {
+                        e
+                    }
+                }
+            )
         var world: Rpc.Server? = null
         val side =
             RemoteAppSide(agent, staysLocal = null, connectSeam = { server ->
@@ -51,7 +68,9 @@ class DriverScenario {
                 world = Rpc.Server(server)
             }, attached = { device.process.running })
         device.screen.probe = side.probe
-        val run = ScenarioRun(scenario, device, side, Suites.registry(), root, reports)
+        device.radio.send = side::network
+        run = ScenarioRun(scenario, device, side, Suites.registry(), root, reports)
+        device.process.unexpectedEnd = { what -> run.uncaught("none", AppEnded.silently(what)) }
         WorldProvider.begin { attaching, number ->
             device.process.attached(attaching)
             val served = world ?: throw IllegalStateException("the app attached before the scenario's world was served")

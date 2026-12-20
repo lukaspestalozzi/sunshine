@@ -58,6 +58,12 @@ object SeamMethods {
     const val PLATFORM_KEY = "world.platformKey"
 
     const val FIRE = "seam.fire"
+    const val CONNECTIVITY = "seam.connectivity"
+    const val STACKS = "seam.stacks"
+    const val PROOF_REPORTS = "seam.proofReports"
+
+    /** The kind of the reports that [PROOF_REPORTS] sends; only the driver's proof of the barrier receives them. */
+    const val PROOF = "proof"
     const val HTTP_EVENT = "seam.httpEvent"
 
     /** In every call of the driver into the agent: S as the driver has it (O3, R3.1). */
@@ -85,6 +91,8 @@ object SeamMethods {
     const val FLAGS = "flags"
     const val STRINGS = "strings"
     const val THREAD = "thread"
+    const val THREADS = "threads"
+    const val EACH = "each"
     const val CLASS = "class"
     const val STACK = "stack"
 }
@@ -107,6 +115,9 @@ class WorldServer(
     private val requests = ConcurrentHashMap<Long, Cancellable>()
     private val ends = ConcurrentHashMap<Long, WorldStorage.ArmedEnd>()
     private val endIds = AtomicLong()
+
+    /** The hook's reports received so far: the barrier of idle (R3.4) waits until the agent's count of those sent is reached. */
+    val reportsReceived = AtomicLong()
 
     /**
      * The platform's injection of key events, where the driver has one (R7): the agent has no
@@ -179,7 +190,14 @@ class WorldServer(
             // Kept after the answer, as the app's own cancellation of a finished request reaches the servers too.
             SeamMethods.HTTP_CANCEL -> requests[args.getLong(SeamMethods.ID)]?.cancel()
 
-            SeamMethods.REPORT -> HookWire.deliver(args, world.hook)
+            // One way across processes (R3.4): nothing goes back, so a failure is the world's finding.
+            SeamMethods.REPORT -> try {
+                HookWire.deliver(args, world.hook)
+            } catch (e: Throwable) {
+                world.fault("the harness failed: the hook's report `${args.getString(SeamMethods.KIND)}` could not be read: $e")
+            } finally {
+                reportsReceived.incrementAndGet()
+            }
 
             SeamMethods.STORAGE_FULL -> out.putBoolean(SeamMethods.VALUE, world.storage.condition == StorageCondition.FULL)
 
@@ -262,9 +280,23 @@ class Creations {
  * the world's endpoint, and the answers to the driver's `seam.*` calls. [onMain] runs a block on
  * the app's main thread, where the timers' actions and the HTTP events run.
  */
-class AgentSeam(private val world: Rpc.Endpoint, private val onMain: (() -> Unit) -> Unit) {
+class AgentSeam(
+    private val world: Rpc.Endpoint,
+    /**
+     * The hook's reports one way (R3.4), where the world is in another process; null in the
+     * loopback, where each report is a call that returns after the world has it.
+     */
+    private val oneway: ((method: String, args: Bundle) -> Unit)? = null,
+    private val onMain: (() -> Unit) -> Unit
+) {
     /** S as the driver's last call gave it (O3). */
     @Volatile var s: Long = 0L
+
+    /** The hook's reports sent so far; the app's part of idle carries the count (R3.4). */
+    val reportsSent = AtomicLong()
+
+    /** The platform's network, once the platform is built: the driver's radio sets it while the app runs (R8). */
+    @Volatile var network: ((online: Boolean, metered: Boolean) -> Unit)? = null
 
     val clock = RemoteClock()
     val http = RemoteHttp()
@@ -312,10 +344,50 @@ class AgentSeam(private val world: Rpc.Endpoint, private val onMain: (() -> Unit
     fun handle(method: String, args: Bundle): Bundle {
         when (method) {
             SeamMethods.FIRE -> clock.fire(args.getLong(SeamMethods.ID))
+
             SeamMethods.HTTP_EVENT -> http.event(args)
+
+            SeamMethods.CONNECTIVITY -> checkNotNull(network) { "the app's platform is not built, so it has no network to set" }(
+                args.getBoolean(SeamMethods.VALUE),
+                args.getBoolean(SeamMethods.FLAGS)
+            )
+
+            // The harness's proof of R3.4 (the driver's `SpikeTest`): numbered reports from several threads at once.
+            SeamMethods.PROOF_REPORTS -> return Bundle().apply {
+                putLong(SeamMethods.VALUE, proofReports(args.getInt(SeamMethods.THREADS), args.getInt(SeamMethods.EACH)))
+            }
+
+            // On the Binder thread, never the main thread, which may be the one that hangs (R2's watchdog).
+            SeamMethods.STACKS -> return Bundle().apply { putString(SeamMethods.VALUE, mainStack()) }
+
             else -> throw IllegalArgumentException("the agent's seam has no method $method")
         }
         return Bundle()
+    }
+
+    /**
+     * Sends [each] numbered reports of the kind [SeamMethods.PROOF] from each of [threads] threads
+     * at once, through the hook's way (R3.4); answers the count of reports sent so far.
+     */
+    private fun proofReports(threads: Int, each: Int): Long {
+        val senders = (0 until threads).map { t ->
+            Thread({
+                for (i in 0 until each) {
+                    val args =
+                        Bundle().apply {
+                            putString(SeamMethods.KIND, SeamMethods.PROOF)
+                            putInt(SeamMethods.THREAD, t)
+                            putInt(SeamMethods.ID, i)
+                        }
+                    reportsSent.incrementAndGet()
+                    val send = oneway
+                    if (send != null) send(SeamMethods.REPORT, args) else world.call(SeamMethods.REPORT, args)
+                }
+            }, "proof-$t")
+        }
+        senders.forEach { it.start() }
+        senders.forEach { it.join() }
+        return reportsSent.get()
     }
 
     private fun <T> app(block: () -> T): T {
@@ -410,13 +482,14 @@ class AgentSeam(private val world: Rpc.Endpoint, private val onMain: (() -> Unit
     /** The app's test hook (R8): every call is a report with the app's values as data. */
     inner class RemoteHook : TestHook {
         private fun report(kind: String, fill: Bundle.() -> Unit) {
-            world.call(
-                SeamMethods.REPORT,
+            val args =
                 Bundle().apply {
                     putString(SeamMethods.KIND, kind)
                     fill()
                 }
-            )
+            reportsSent.incrementAndGet()
+            val send = oneway
+            if (send != null) send(SeamMethods.REPORT, args) else world.call(SeamMethods.REPORT, args)
         }
 
         override fun frame(atMs: Long, camera: Camera, tiles: List<DrawnTile>) = report("frame") {
@@ -591,3 +664,12 @@ object HookWire {
         }
     }
 }
+
+/** The app's main thread as it is now: its state and its stack, for the watchdog's message (R2). */
+internal fun mainStack(): String {
+    val main = android.os.Looper.getMainLooper().thread
+    return "the main thread is ${main.state}" +
+        main.stackTrace.take(MAIN_STACK_FRAMES).joinToString("") { "\n    at $it" }
+}
+
+private const val MAIN_STACK_FRAMES = 25
