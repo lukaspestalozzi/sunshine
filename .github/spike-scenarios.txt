@@ -1,0 +1,10 @@
+my-location: No location permission dialog is shown at launch or on a return to the app
+offline-regions: A region downloads in the background and with the screen off
+platform-android: The app runs in split screen on a phone in portrait
+platform-android: The app runs in split screen on a phone in landscape
+platform-android: The overlay's day is computed while the app is in the background
+settings: The screen is kept on again after a return from the background
+sun-and-shade-overlay: A computed day is shown again without new work after the app was left
+sun-and-shade-overlay: The day is finished after the app was left and no step is computed twice
+time: A change of time zone takes effect when the app returns to the front
+map-screen: The map fills the whole window, under the system bars too

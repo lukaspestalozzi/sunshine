@@ -87,6 +87,9 @@ class SpikeTest {
                 when (method) {
                     SeamMethods.ATTACH -> out.putLong(SeamMethods.S, S)
 
+                    // Stage 4, L2: the proof takes each process at once.
+                    SeamMethods.ARRIVED -> Unit
+
                     SeamMethods.ZONE, SeamMethods.REFRESH_ZONE -> out.putString(SeamMethods.VALUE, "Europe/Zurich")
 
                     SeamMethods.HORIZONS -> HorizonsWire.write(out, Horizons())

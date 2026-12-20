@@ -262,6 +262,8 @@ wait_and_setup() {
     "input keyevent KEYCODE_WAKEUP"
     "wm dismiss-keyguard"
     "logcat -G 16M"
+    # The cached-apps freezer off, as insurance (change emulator-driver, L8): a frozen app's process cannot answer the driver.
+    "device_config put activity_manager_native_boot use_freezer false"
   )
   local joined="" c
   for c in "${setup[@]}"; do joined+="{ $c; } >/dev/null 2>&1 || echo 'setup failed: $c'; "; done

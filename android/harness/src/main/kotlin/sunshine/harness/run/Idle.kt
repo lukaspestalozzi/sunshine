@@ -53,6 +53,11 @@ class Idle(private val run: ScenarioRun) {
         var previous: Reading? = null
         while (true) {
             run.throwIfAppEnded()
+            // A process that the platform started waits for this thread before the app's code runs (stage 4, L2).
+            if (run.device.process.takeArrivals()) {
+                previous = null
+                continue
+            }
             if (run.appCode { run.time.settle() }) {
                 previous = null
                 checkDeadline(deadlineNanos, limitMs)

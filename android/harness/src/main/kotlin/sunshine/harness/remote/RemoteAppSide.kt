@@ -84,6 +84,7 @@ object SideMethods {
     const val GENERATION = "generation"
 
     const val VALUE = "value"
+    const val STATE = "state"
     const val MS = "ms"
     const val CHANGES = "changes"
     const val BYTES = "bytes"
@@ -158,7 +159,9 @@ class RemoteAppSide(
      * on real time (STEPS.md 5.2): the compass's next reading, which the driver injects; the agent's
      * reading names the motions it sees itself (the keyboard).
      */
-    driverMotion: () -> String? = { null }
+    driverMotion: () -> String? = { null },
+    /** The attach number of the app's process that answers now (stage 4, L3); 0 in the loopback. */
+    epoch: () -> Int = { 0 }
 ) : AppSide {
     private val agent = Tracked(endpoint)
 
@@ -173,7 +176,7 @@ class RemoteAppSide(
         require(staysLocal != null || seamCrosses) { "without a side that stays local the seam must cross" }
     }
 
-    override val ui: UiSource = RemoteUiSource(agent, attached)
+    override val ui: UiSource = RemoteUiSource(agent, attached, epoch)
     override val time: AppTime = RemoteAppTime(agent, staysLocal?.time, seamCrosses, attached, driverMotion)
     override val probe: AppProbe = RemoteAppProbe(agent, staysLocal?.probe, seamCrosses, creations, attached)
     override val store: AppStore = RemoteAppStore(agent, offlineStore, attached)
@@ -190,6 +193,11 @@ class RemoteAppSide(
 
     override fun close() {
         if (attached()) agent.call(SideMethods.CLOSE, Bundle())
+    }
+
+    /** The app's process ended or another arrived (stage 4, L3): what the last answer told of the old one is no longer known. */
+    fun processChanged() {
+        agent.forget()
     }
 
     /**
@@ -351,8 +359,9 @@ class RemoteAppProbe(
     override fun activity(): ActivityState? = if (!attached()) {
         null
     } else {
-        ask(SideMethods.ACTIVITY).getBooleanArray(SideMethods.VALUE)?.let {
-            ActivityState(finishing = it[0], isMain = it[1])
+        val out = ask(SideMethods.ACTIVITY)
+        out.getBooleanArray(SideMethods.VALUE)?.let {
+            ActivityState(finishing = it[0], isMain = it[1], state = out.getString(SideMethods.STATE) ?: "")
         }
     }
 

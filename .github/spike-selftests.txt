@@ -1,0 +1,13 @@
+selftest-base: Step 51 launches the stub and its launch's actions run once
+selftest-base: Step 51 on an app in front changes nothing
+selftest-base: Step 51 fails when the app ends during its launch
+selftest-device: Step 55 and step 56 leave the app and come back to it, with the platform's callbacks
+selftest-device: Step 55 fails before the launch
+selftest-device: Step 55 fails when the app is in the background
+selftest-device: Step 56 fails when the app is in front
+selftest-device: Step 56 fails before the app was started
+selftest-device: Step 57 stops the app in front while the screen is off, and resumes it when it turns on
+selftest-device: Step 57 leaves an app in the background there when the screen turns on
+selftest-device: Step 57 fails when the screen is already on
+selftest-platform: Step 252 shows the app in split screen with about half and one-third of the screen
+selftest-platform: Step 252 fails before the launch

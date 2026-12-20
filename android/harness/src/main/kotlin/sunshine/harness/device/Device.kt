@@ -145,6 +145,13 @@ interface Device {
          */
         fun awaitMoves(leaving: Boolean = false) = Unit
 
+        /**
+         * Takes the processes of the app that the platform started and that wait before any code
+         * of the app runs (change emulator-driver, stage 4, L2): only the step thread lets the app
+         * run. True when one was taken. Nothing where the app runs in the harness's process.
+         */
+        fun takeArrivals(): Boolean = false
+
         /** The screen turns off (step 57). */
         fun screenOff()
 

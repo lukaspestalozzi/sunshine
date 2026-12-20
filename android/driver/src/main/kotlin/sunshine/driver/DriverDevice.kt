@@ -4,12 +4,18 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.graphics.Bitmap
 import android.hardware.display.DisplayManager
+import android.os.Build
 import android.os.IBinder
 import android.util.DisplayMetrics
 import android.view.Display
 import android.view.KeyEvent
 import androidx.test.platform.app.InstrumentationRegistry
 import java.util.TimeZone
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import sunshine.emulator.device.EmuCompass
 import sunshine.emulator.device.EmuInstalled
 import sunshine.emulator.device.EmuNotices
@@ -154,10 +160,18 @@ class DriverNoticesApp(private val device: DriverDevice) : NoticesApp {
     override fun declaredForegroundTypes(): String? = probe?.declaredForegroundTypes()
 }
 
-/** The app's process as the driver sees it: started by the launcher's intent, attached through the provider. */
+/**
+ * The app's process as the driver sees it (change emulator-driver, stage 4, L2 to L4): started by
+ * the launcher's intent or by the platform, attached through the provider, and taken by the step
+ * thread before any code of the app runs; ended by the platform within a step's window.
+ */
 class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
-    /** The agent of the app's process that runs now; null before the launch and after the end. */
+    /** The agent of the app's process that runs now; null before the first arrival. */
     @Volatile var agent: IBinder? = null
+        private set
+
+    /** The attach number of the process that runs now (its identity, L3); 0 before the first. */
+    @Volatile var number: Int = 0
         private set
 
     /**
@@ -166,52 +180,215 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
      */
     @Volatile var unexpectedEnd: ((what: String) -> Unit)? = null
 
+    /** Where a start of the app's process that no step expected goes (L2); set by the run. */
+    @Volatile var unexpectedStart: ((what: String) -> Unit)? = null
+
+    /** What goes with a process that ended, before the step thread does anything else (L3); set by the run. */
+    @Volatile var ended: (() -> Unit)? = null
+
+    /** The agents that attached and have not yet arrived, by attach number. */
+    private val attaching = ConcurrentHashMap<Int, IBinder>()
+
+    /** The processes that arrived and wait for the step thread (L2). */
+    private val arrivals = LinkedBlockingQueue<Arrival>()
+
+    /** The starts that a step expects, by the platform's hosting type (L2): `activity`, `service`, `broadcast`. */
+    private val expects = ConcurrentHashMap.newKeySet<String>()
+
     @Volatile private var endExpected = false
+
+    @Volatile private var endReason: String? = null
+
+    @Volatile private var endSeen = CountDownLatch(1)
+
+    private class Arrival(val number: Int, val pid: Int, val agent: IBinder) {
+        val taken = CountDownLatch(1)
+    }
 
     override val running: Boolean get() = agent?.isBinderAlive == true
 
-    override val inFront: Boolean
-        get() = running && device.shell.run("dumpsys", "activity", "activities").out.lineSequence()
-            .any { it.contains("ResumedActivity") && it.contains("${WorldProvider.APP}/") }
+    /** The activity's lifecycle state as the agent reads it, or null without a process or an activity. */
+    private fun state(): String? = if (running) device.screen.probe?.activity()?.state else null
 
+    override val inFront: Boolean get() = state() == "RESUMED"
+
+    /**
+     * Steps 51 and 52, and 56 through [toForeground]: the launcher's intent. Without a process a
+     * process is expected and taken; with one in the background its task comes to the front; in
+     * front the platform delivers nothing and the step changes nothing (L4).
+     */
     override fun launch() {
-        if (running) throw UnsupportedOperationException("a return to the running app comes to the driver with stage 4")
+        if (running) {
+            if (!inFront) bringToFront("the app's return to the front")
+            return
+        }
         // A cold start, with no process of the app beside it (O6).
         device.store.end()
-        val out = device.shell.run(
-            "am", "start", "-W", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER",
-            "-f", "0x10200000", "-n", "${WorldProvider.APP}/$ACTIVITY",
-            timeoutMs = LAUNCH_MS
-        )
-        WorldProvider.awaitAgent(LAUNCH_MS)
-            ?: throw StepFailed("the app's process did not attach to the driver within ${LAUNCH_MS / 1000} s of real time: $out")
+        start("the launch of the app's activity")
         // A rotation made before the launch, or one the platform let go (EmuWindow.returned).
         device.window.returned()
         // Google Play services' own warning that location is off, as in the in-process run's launch.
         device.positions.closeLocationWarning()
     }
 
+    /** Starts the app's process with the launcher's intent and takes it when it arrives; waits until the activity is resumed. */
+    private fun start(what: String) {
+        expects.add(ACTIVITY_START)
+        var out: EmuShell.Output? = null
+        // `am start -W` returns only once the activity is displayed, which waits for the arrival that this thread takes.
+        val shell = thread(name = "driver-launch") { out = launcherIntent() }
+        val until = System.nanoTime() + LAUNCH_MS * 1_000_000
+        val before = number
+        while (!(running && number != before)) {
+            takeArrivals(POLL_MS)
+            if (System.nanoTime() - until > 0) {
+                shell.join(1_000)
+                throw StepFailed(
+                    "the app's process did not arrive at the driver within ${LAUNCH_MS / 1000} s of real time: ${out?.out ?: "the launch's command did not return"}"
+                )
+            }
+        }
+        expects.remove(ACTIVITY_START)
+        shell.join(LAUNCH_MS)
+        awaitState(what, "RESUMED")
+    }
+
+    /** A process that lives in the background: its task comes to the front by the launcher's intent, with no arrival. */
+    private fun bringToFront(what: String) {
+        launcherIntent()
+        awaitState(what, "RESUMED")
+    }
+
+    private fun launcherIntent(): EmuShell.Output = device.shell.run(
+        "am", "start", "-W", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER",
+        "-f", "0x10200000", "-n", "${WorldProvider.APP}/$ACTIVITY",
+        timeoutMs = LAUNCH_MS
+    )
+
+    /** Waits, on real time, until the app's activity has the lifecycle [state]; fails the step with [what] after [MOVE_MS]. */
+    private fun awaitState(what: String, state: String) {
+        val until = System.nanoTime() + MOVE_MS * 1_000_000
+        while (state() != state) {
+            if (System.nanoTime() - until >
+                0
+            ) {
+                throw StepFailed("$what did not end within ${MOVE_MS / 1000} s of real time: the activity is ${state() ?: "not there"}")
+            }
+            takeArrivals()
+            Thread.sleep(POLL_MS)
+        }
+    }
+
     /**
-     * A process of the app attached with its [agent], on the provider's thread: before the
-     * launch's command returns, since the app's start already calls the world, whose answers may
-     * call the agent.
+     * A process of the app attached with its [agent], on the provider's thread: it builds its core
+     * next, then arrives ([arrive]). The app's own calls of the world are served meanwhile.
      */
-    fun attached(agent: IBinder) {
+    fun attached(agent: IBinder, number: Int) {
+        attaching[number] = agent
+    }
+
+    /**
+     * A process arrived (`world.arrived`, on a Binder thread): held until the step thread takes it
+     * ([takeArrivals]), at most [HOLD_MS]; after that the harness failed, and the app's process
+     * goes on without the driver, which the next step finds.
+     */
+    fun arrive(number: Int, pid: Int) {
+        val agent = attaching.remove(number) ?: throw IllegalStateException("the app's process $number arrived without its attach")
+        val arrival = Arrival(number, pid, agent)
+        arrivals.put(arrival)
+        if (!arrival.taken.await(HOLD_MS, TimeUnit.MILLISECONDS)) {
+            unexpectedStart?.invoke(
+                "the harness failed: the driver did not take the app's process $number within ${HOLD_MS / 1000} s of real time"
+            )
+        }
+    }
+
+    override fun takeArrivals(): Boolean = takeArrivals(0)
+
+    private fun takeArrivals(waitMs: Long): Boolean {
+        val arrival = (if (waitMs > 0) arrivals.poll(waitMs, TimeUnit.MILLISECONDS) else arrivals.poll()) ?: return false
+        val (type, name) = hosting(arrival.pid)
+        if (running) {
+            unexpectedStart?.invoke("the harness failed: the app's process ${arrival.number} arrived while process $number runs")
+        } else if (!expects.remove(type)) {
+            unexpectedStart?.invoke("the platform started the app's process for $type $name, which no step expected")
+        }
         endExpected = false
+        endReason = null
+        endSeen = CountDownLatch(1)
+        val agent = arrival.agent
         this.agent = agent
-        agent.linkToDeath({
-            if (!endExpected && this.agent === agent) unexpectedEnd?.invoke("its process ended without an exception of its code")
-        }, 0)
+        number = arrival.number
+        agent.linkToDeath({ died(agent) }, 0)
+        arrival.taken.countDown()
+        return true
     }
 
-    /** The harness ends the process now (the scenario's end; stage 4's steps): its death is no failure. */
-    fun expectEnd() {
+    /** The death notice of [agent]'s process, on a Binder thread: what it had in the world goes (L3). */
+    private fun died(agent: IBinder) {
+        if (this.agent !== agent) return
+        ended?.invoke()
+        if (!endExpected) unexpectedEnd?.invoke("its process ended without an exception of its code")
+        endSeen.countDown()
+    }
+
+    /**
+     * Who started the process [pid], from the platform's event log (`am_proc_start`): the hosting
+     * type (`activity`, `service`, `broadcast`, `content provider`) and the component.
+     */
+    private fun hosting(pid: Int): Pair<String, String> {
+        val line = device.shell.run("logcat", "-b", "events", "-d", "-s", "am_proc_start").out.lineSequence()
+            .lastOrNull { it.contains("[") && it.substringAfter("[").split(",").getOrNull(1)?.trim() == "$pid" }
+            ?: return "unknown" to "(no am_proc_start for pid $pid)"
+        val fields = line.substringAfter("[").substringBeforeLast("]").split(",", limit = 6)
+        val raw = fields.getOrNull(4)?.trim() ?: ""
+        val type = when {
+            raw.contains("activity") -> ACTIVITY_START
+            raw.contains("service") -> "service"
+            raw.contains("broadcast") -> "broadcast"
+            raw.contains("provider") -> "content provider"
+            else -> raw
+        }
+        return type to (fields.getOrNull(5)?.trim() ?: "")
+    }
+
+    /**
+     * The harness or a step makes the platform end the process now (L3): its death is no failure.
+     * With [reason], [awaitEnd] checks the platform's record of the end (`dumpsys activity
+     * exit-info`, API 30 and later) for it.
+     */
+    fun expectEnd(reason: String? = null) {
         endExpected = true
+        endReason = reason
     }
 
-    /** The scenario ended: the process is gone with its agent. */
+    /** Waits for the death notice of the process whose end [expectEnd] opened, at most [END_MS], and checks the end's reason. */
+    fun awaitEnd(action: String) {
+        if (agent == null) return
+        if (!endSeen.await(END_MS, TimeUnit.MILLISECONDS)) {
+            throw StepFailed("the platform did not end the app's process within ${END_MS / 1000} s of $action")
+        }
+        val reason = endReason ?: return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        val record = exitReason()
+        if (record == null || !record.contains(reason, ignoreCase = true)) {
+            throw StepFailed(
+                "the platform ended the app's process after $action for another reason: ${record ?: "no record"}, expected $reason"
+            )
+        }
+    }
+
+    /** The newest of the platform's records of the app's ends, its reason line, or null without one. */
+    private fun exitReason(): String? = device.shell.run("dumpsys", "activity", "exit-info", WorldProvider.APP).out.lineSequence()
+        .firstOrNull { it.contains("reason=") }?.trim()
+
+    /** The scenario ended: the process is gone with its agent; the attach numbers go on in the next run. */
     fun ended() {
         agent = null
+        number = 0
+        attaching.clear()
+        arrivals.clear()
+        expects.clear()
     }
 
     override fun log(): List<String> {
@@ -222,9 +399,30 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
 
     override fun close() = later("closing the app")
 
-    override fun toBackground() = later("the app's move to the background")
+    /** Step 55: the Home key, as the user presses it; the activity stops and its state is saved. */
+    override fun toBackground() {
+        if (!inFront) return
+        device.injectKey(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_HOME))
+        device.injectKey(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_HOME))
+        awaitState("the app's move to the background", "CREATED")
+        // The state is saved right after the stop (API 28 and later), in the same round of the main thread.
+        device.screen.probe?.drainMain()
+    }
 
-    override fun toForeground() = later("the app's return to the foreground")
+    /** Step 56: the launcher's intent while the app is in the background. */
+    override fun toForeground() {
+        if (inFront) throw StepFailed("the app is not in the background: its activity is in front")
+        if (!running) {
+            if (!hasTask()) throw StepFailed("the app is not in the background: it has no task")
+            start("the app's return to the front")
+            return
+        }
+        bringToFront("the app's return to the front")
+    }
+
+    /** Whether the platform keeps a task of the app (`dumpsys activity recents`). */
+    private fun hasTask(): Boolean = device.shell.run("dumpsys", "activity", "recents").out.lineSequence()
+        .any { (it.contains("A=") && it.contains(WorldProvider.APP)) || it.contains("cmp=${WorldProvider.APP}/") }
 
     override fun endProcess(keepState: Boolean) = later("the end of the app's process")
 
@@ -234,9 +432,44 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
 
     override fun update() = later("an update of the app")
 
-    override fun screenOff() = later("the screen's switching off")
+    /** Step 57: the sleep key; the activity that was in front stops. */
+    override fun screenOff() {
+        val front = inFront
+        frontAtScreenOff = front
+        device.injectKey(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SLEEP))
+        device.injectKey(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_SLEEP))
+        awaitPower(awake = false)
+        if (front) awaitState("the screen's turning off", "CREATED")
+    }
 
-    override fun screenOn() = later("the screen's switching on")
+    /** Step 57's return: the wake key, no lock screen (STEPS.md 4.1); the activity that was in front resumes. */
+    override fun screenOn() {
+        val back = frontAtScreenOff
+        frontAtScreenOff = false
+        device.injectKey(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_WAKEUP))
+        device.injectKey(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_WAKEUP))
+        awaitPower(awake = true)
+        device.shell.run("wm", "dismiss-keyguard")
+        if (back && running) awaitState("the screen's turning on", "RESUMED")
+    }
+
+    @Volatile private var frontAtScreenOff = false
+
+    /** Waits until the platform's power state is awake or asleep (`dumpsys power`'s wakefulness), at most [MOVE_MS]. */
+    private fun awaitPower(awake: Boolean) {
+        val until = System.nanoTime() + MOVE_MS * 1_000_000
+        while (true) {
+            val line = device.shell.run("dumpsys", "power").out.lineSequence().firstOrNull { it.trim().startsWith("mWakefulness=") }?.trim()
+            val isAwake = line == "mWakefulness=Awake"
+            if (line != null && isAwake == awake) return
+            if (System.nanoTime() - until >
+                0
+            ) {
+                throw StepFailed("the screen did not turn ${if (awake) "on" else "off"} within ${MOVE_MS / 1000} s of real time: $line")
+            }
+            Thread.sleep(POLL_MS)
+        }
+    }
 
     private fun later(what: String): Nothing =
         throw UnsupportedOperationException("$what comes to the driver with stage 4 of change emulator-driver")
@@ -244,8 +477,20 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
     companion object {
         const val ACTIVITY = "sunshine.app.ui.MainActivity"
 
-        /** How long a launch may take, the process's start and the attach included. */
+        /** How long a launch may take, the process's start and the arrival included. */
         const val LAUNCH_MS = 30_000L
+
+        /** How long the activity's move to the front, the background or the screen's state may take. */
+        const val MOVE_MS = 10_000L
+
+        /** How long an arrival is held for the step thread at most (L2). */
+        const val HOLD_MS = 30_000L
+
+        /** How long the platform may take to end the process in a step's window (L3). */
+        const val END_MS = 10_000L
+
+        private const val POLL_MS = 20L
+        private const val ACTIVITY_START = "activity"
     }
 }
 
