@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        profile: [default, android-12, android-10]
+        profile: [android-12, android-10]
     env:
       PROFILE: ${{ matrix.profile }}
     steps:
@@ -51,53 +51,31 @@ jobs:
           key: ${{ steps.image.outputs.key }}
       - name: Start the emulator of the profile
         run: bash android/scripts/emulator.sh "$PROFILE"
-      - name: "Probe N-c on API 37"
-        if: env.PROFILE == 'default'
-        continue-on-error: true
-        timeout-minutes: 15
-        env:
-          ONLY: nc
-        run: bash android/scripts/emulator-probe-network.sh "$PROFILE" android/app/build/outputs/apk/release/app-release.apk
-      - name: The PROBE lines
-        if: always()
-        run: grep -h "^PROBE" android/reports/emulator/probe-network-*.txt || true
       - name: "N-d: the work scenarios from the driver"
         continue-on-error: true
-        timeout-minutes: 40
+        timeout-minutes: 45
+        env:
+          SPIKE_ANY_PROFILE: "1"
         run: |
           set +e
           ADB="$ANDROID_HOME/platform-tools/adb"
-          case "$PROFILE" in default) API=37;; android-12) API=31;; *) API=29;; esac
-          node -e 'import("./android/scripts/emulator-run.mjs").then(async (m) => { const adb = new m.Adb({ adb: process.argv[1], serial: "emulator-5554" }); await m.prepareNetwork(adb, Number(process.argv[2]), console.log); })' "$ADB" "$API" || echo "PROBE N-d prepareNetwork failed"
-          $ADB root >/dev/null; $ADB wait-for-device
-          $ADB shell "iptables -L OUTPUT -v -n | head -5; ip6tables -L OUTPUT -v -n | head -5" | sed 's/^/PROBE N-d iptables before: /'
           node android/scripts/features.mjs
-          $ADB install -r android/app/build/outputs/apk/agent/app-agent.apk
-          $ADB install -r -t android/driver/build/outputs/apk/agent/driver-agent.apk
-          $ADB shell settings delete global hidden_api_policy
-          $ADB shell rm -rf /data/local/tmp/sunshine
-          $ADB shell mkdir -p /data/local/tmp/sunshine/android/build /data/local/tmp/sunshine/spec/testdata
-          $ADB push android/build/scenarios.json /data/local/tmp/sunshine/android/build/scenarios.json
-          $ADB push android/build/selftest.json /data/local/tmp/sunshine/android/build/selftest.json
-          for f in spec/testdata/*; do [ -f "$f" ] && $ADB push "$f" "/data/local/tmp/sunshine/$f" >/dev/null; done
-          RUNNER=sunshine.driver/sunshine.driver.DriverRunner
-          pass=0; total=0
+          i=0
           while IFS= read -r line; do
             [ -z "$line" ] && continue
+            i=$((i+1))
             name="${line#*: }"
-            total=$((total+1))
-            id=$(printf '%s' "$name" | base64 -w0 | tr -d '=' | tr '+/' '-_')
-            $ADB shell pm clear com.sunshine.app </dev/null >/dev/null
             $ADB logcat -c </dev/null; $ADB logcat -b events -c </dev/null
-            start=$(date +%s%N)
-            $ADB shell am instrument -w -r -e class sunshine.driver.DriverScenario -e sunshine.root /data/local/tmp/sunshine -e sunshine.scenario64 "$id" $RUNNER </dev/null > scenario.txt
-            wall=$(( ($(date +%s%N) - start) / 1000000 ))
-            if grep -q "^OK (" scenario.txt; then pass=$((pass+1)); r=PASS; else r=FAIL; fi
-            echo "PROBE N-d $r ($wall ms) $line"
-            [ "$r" = FAIL ] && grep -o '"failedStep":{[^}]*}' scenario.txt | head -1 | cut -c1-400 | sed 's/^/PROBE N-d   /'
-            $ADB logcat -d </dev/null | grep -E "WM-ForceStopRunnable|WM-Processor|WM-SystemJobService|WM-WorkerWrapper|WM-StopWork|reason: ?1\b|force-stop|Force stopping|DriverJobs|DriverDevice" | grep -v "Notifying with\|Moving WorkSpec" | tail -40 | cut -c1-260 | sed 's/^/ND   /'
-            echo "PROBE N-d   force-stopped lines: $($ADB logcat -d </dev/null | grep -cE "Application was forced stopped|force-stopped")"
+            start=$(date +%s)
+            rc=0
+            node android/scripts/emulator-run.mjs --driver --compiled --profile "$PROFILE" --name "$name" --part "nd$i" </dev/null > nd.txt 2>&1 || rc=$?
+            echo "PROBE N-d rc=$rc $(( $(date +%s) - start )) s [$line]"
+            grep -E "network:|emulator-run.mjs:|Error" nd.txt | head -3 | cut -c1-300 | sed 's/^/PROBE N-d   /'
+            grep -ho '"step [57]":[0-9]*' android/reports/emulator/nd$i.log 2>/dev/null | tr '\n' ' ' | sed 's/^/PROBE N-d   phases: /'; echo
+            $ADB logcat -d </dev/null | grep -E "WM-ForceStopRunnable|WM-Processor|WM-SystemJobService|WM-StopWork|Application was forced stopped|DriverJobs|DriverDevice|AndroidRuntime" | grep -v "Notifying with\|Moving WorkSpec\|default process name\|Performing cleanup" | tail -25 | cut -c1-260 | sed 's/^/ND   /'
+            echo "PROBE N-d   force-stopped lines: $($ADB logcat -d </dev/null | grep -c "Application was forced stopped")"
             $ADB logcat -b events -d </dev/null | grep -E "am_kill|am_proc_died|am_proc_start" | grep sunshine | tail -8 | sed 's/^/ND   /'
           done < .github/spike-scenarios.txt
+          $ADB root >/dev/null; $ADB wait-for-device
           $ADB shell "iptables -L OUTPUT -v -n | head -5; ip6tables -L OUTPUT -v -n | head -5" | sed 's/^/PROBE N-d iptables after: /'
-          echo "PROBE N-d $pass of $total passed"
+          for f in android/reports/nd*.json; do node -e 'const r=require(require("path").resolve(process.argv[1]));for(const x of (r.scenarios||[])){console.log("PROBE N-d result",x.result,x.capability+": "+x.name,"| step",x.failedStep&&x.failedStep.index,"|",(x.failedStep&&x.failedStep.message||"").slice(0,300))}' "$f"; done
