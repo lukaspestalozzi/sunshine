@@ -43,10 +43,21 @@ internal class LocalInput(
     }
 
     private inner class Connected(private val connection: InputConnection, override val imeAction: Int) : TextInput {
-        override fun commit(text: String): Boolean = device.main.run { connection.commitText(text, 1) }
+        /**
+         * A character typed at the cursor, as a hardware keyboard types it. The platform's own
+         * keyboard, shown on the device, may have marked the word before the cursor as its
+         * composing text (for its suggestions), and `commitText` replaces composing text: so the
+         * composing text is ended first (change emulator-driver, "Investigation: step 163").
+         */
+        override fun commit(text: String): Boolean = device.main.run {
+            connection.finishComposingText()
+            connection.commitText(text, 1)
+        }
 
         override fun replaceAll(text: String, knownLength: Int): Boolean = device.main.run {
             connection.beginBatchEdit()
+            // As in [commit]: `commitText` would replace composing text instead of the selection.
+            connection.finishComposingText()
             val length = connection.getExtractedText(ExtractedTextRequest(), 0)?.text?.length ?: knownLength
             connection.setSelection(0, length)
             val accepted = connection.commitText(text, 1)

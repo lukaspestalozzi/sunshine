@@ -1265,15 +1265,19 @@ differs from R9 and R11 as follows.
   (the input session not yet given `eig` by a frame under `TestClock`), with a selection over
   the text.
 - Second experiment (CI run 50597390761, the same with each new connection's text and
-  selection logged): failed again (1 of the first 7 runs). In every run, the failing one
+  selection logged): failed again, 2 of 12 runs. In every run, the failing ones
   included, the second connection begins with `eig`, selection 3..3, as `EditorInfo` gives it;
-  in the failing run `commitText("e")` still left `e`. So (b) is ruled out. (a) stays the
+  in the failing runs `commitText("e")` still left `e`. So (b) is ruled out. (a) stays the
   likely cause (a composing region does not show in `ExtractedText`); not yet proven.
-- Next: log the composing span of the connection's text (`getTextBeforeCursor` with
-  `GET_TEXT_WITH_STYLES`, `BaseInputConnection.getComposingSpanStart`) before each commit to
-  prove (a); then the fix: each commit first ends any composing text the harness did not set
-  (`finishComposingText`), as a key typed on a hardware keyboard would append at the cursor.
-  The check of step 163 stays as it is.
+- Third experiment (CI run 50598575999, 20 times on API 31): each commit first ends the
+  composing text (`finishComposingText`), with the text before the cursor logged with its
+  styles: 20 of 20 passed (before: 4 failures in 24 runs; 0 in 20 at that rate has a chance of
+  about 3 %). The log could not show the composing span: Compose's connection gives the text
+  before the cursor without spans. So the fix works (confidence medium to high), and (a) stays
+  the likely mechanism, unproven.
+- Fix (in the harness, both runners): `LocalInput`'s `commit` and `replaceAll` end the
+  composing text before `commitText`, as a character typed on a hardware keyboard goes to the
+  cursor. The check of step 163 is unchanged; JVM scenarios and self-test unchanged.
 - **Harness failures in driver code read as the app's end**: the 5 s timeout of `DriverStore.end`
   (an `IllegalStateException` on the instrumentation's thread) was reported as "the app ended
   unexpectedly", not as "the harness failed" (R10). Not explained or fixed here; the driver must
