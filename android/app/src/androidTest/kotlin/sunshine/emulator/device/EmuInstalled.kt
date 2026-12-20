@@ -114,7 +114,15 @@ class EmuInstalled(private val device: EmuDevice) :
             Kept.STORED_TILES ->
                 database(StoredFormats.TILES_DB) + File(noBackup, StoredFormats.TILES).walkTopDown().filter { it.isFile }.toList()
 
-            Kept.SETTINGS -> listOf(File(File(app.dataDir, "shared_prefs"), "${SettingsFormat.PREFERENCES}.xml")).filter { it.isFile }
+            Kept.SETTINGS -> {
+                // The app stores its settings with `apply()`, which the platform's QueuedWork writes
+                // to the file 100 ms later or more. Where the process's preferences hold entries, an
+                // empty `commit()` of the same instance writes them now, after any pending `apply()`;
+                // it stores nothing that the app did not, and without entries nothing is written.
+                val preferences = app.getSharedPreferences(SettingsFormat.PREFERENCES, Context.MODE_PRIVATE)
+                if (preferences.all.isNotEmpty()) preferences.edit().commit()
+                listOf(File(File(app.dataDir, "shared_prefs"), "${SettingsFormat.PREFERENCES}.xml")).filter { it.isFile }
+            }
         }
     }
 

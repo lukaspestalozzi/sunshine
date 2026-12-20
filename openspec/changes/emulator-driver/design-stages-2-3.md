@@ -1399,6 +1399,24 @@ that crossed. The driver asks once per scenario. Loopback and normal JVM runs: 9
 `sunshine.driver.DriverScenario` with `DriverRunner`; it refuses `--cases`, `--plan`,
 `--selftest-union`, `--apk` and `--test-apk` with it. A node test covers the command; CI has not run it yet.
 
+**Investigation: step 259 finds no file of the settings (in-process run).** PR run 50607780295
+(at 8b4773a), job "Android: emulator, shard 6 of 13": privacy's "Saved places are left out of the
+device's backup and the settings are in it" failed at step 259, "no file of the app holds the
+settings now"; it passed in the four PR runs before (10.1 to 13.6 s; the failing run took 9.4 s).
+- Facts: the app stores a change of the settings with one `apply()` (`Settings.store`); the step
+  lists `shared_prefs/settings.xml` in the app's data folder (`EmuInstalled.filesOf`) and no
+  wait of the harness covers the platform's write: idle (STEPS.md 5.2) counts the app's work,
+  not the platform's `QueuedWork`. The commits between the green and the red run do not touch
+  the settings, the step or `EmuInstalled`.
+- Cause (from the platform's source, not measured on the emulator): `apply()` hands the write to
+  `QueuedWork` with a delay of 100 ms, then writes and syncs the file. The scenario's three steps
+  from the choice to step 259 can take less than that; the faster run lost the race.
+- Fix: before it lists the settings' file, the step makes an empty `commit()` of the same
+  process's preferences when they hold entries. It queues behind a pending `apply()` and returns
+  once that is on disk; with nothing pending it writes nothing new, and without entries nothing
+  is written, so "the scenario stores such data first" still fails a scenario that stored none.
+  The driver has no `BackupFiles` yet: when it gets one, the same flush runs in the agent.
+
 ## 5. Risks
 
 | Risk | Seen in | If it fails |
