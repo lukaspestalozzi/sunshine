@@ -864,6 +864,304 @@ The known limits of the two my-location scenarios and of step 29's self-test now
 but still fail on the in-process runner, which PR CI's gate runs: their entries stay in
 `android/known-limits.json` until the driver's job gates them (4.7) or the switch (4.8).
 
+## 5g. L6 revised: the app's background work
+
+This section replaces the mechanism of L6 as 5d and 5e built it (airplane mode, `run -f`, the
+device's network switched on for forced work) and settles the two open causes of 5e's third round.
+Nothing of it was run. **[S]** is read in source for this section (links at each fact; WorkManager
+is `androidx-main`, and each part marked *2.12.0* was also found in the pinned
+`work-runtime-2.12.0` classes with `javap`); **[M]** is measured in the runs that 5a to 5e name;
+**[B]** is believed and has a probe in 5g.6.
+
+### 5g.1 The decision
+
+**The device's own network follows the world's radio, validates without a probe and reaches
+nothing; the platform's job scheduler judges the network itself; the driver gives it only the
+time, S.** In parts:
+
+| # | Part | Replaces |
+| --- | --- | --- |
+| N1 | **The mirror.** The device's network is on whenever the world is online (the default of STEPS.md 4.1), from the driver's start on; step 5 `offline` is airplane mode, `online` its end; the step returns once the platform's default network has the state (validated internet, or none). | airplane mode for the whole run; `DriverDevice.realNetwork` around forced work |
+| N2 | **Validated without traffic.** `captive_portal_mode` is 0: the platform marks a connected network validated without sending a probe. A firewall in the guest rejects every packet that leaves it, so no app of the image reaches a server. | the wait for the platform's validation probe to Google's server; the image's apps downloading |
+| N3 | **A soft run, never a forced one.** `cmd jobscheduler run` without `-f` overrides the job's timing delay and backoff and nothing functional: the platform runs the job only if *it* counts the network as satisfied. The driver sends it when S has reached the work's time, never to override a condition. `cmd jobscheduler timeout` goes: a condition that ends stops the work as on a device (the platform's `onStopJob` and WorkManager's own tracking). | `run -f`, `timeout` |
+| N4 | **Idle reads the platform.** While work is owed and the world's conditions hold and S has reached its time, idle waits until the work runs: started by the platform by itself, by WorkManager's in-process scheduler, or by the driver's soft run. | the mark of a forced start |
+| N5 | **WorkManager's time is S in both of its forms**: its clock (as built) and its `RunnableScheduler` (new), so the in-process scheduler's delayed starts are timers of S. | delayed starts on the main looper's real time |
+| N6 | **The force-stop stamp is real time.** After WorkManager's `ForceStopRunnable` ran in a process, the agent writes the real time into WorkManager's own record through WorkManager's own class, on WorkManager's own serial executor. | the stamp from S (5e's first open cause) |
+| N7 | **An end of the app's empty process is the platform's own.** A process with no activity, no service and no running work may be ended by the platform at any time; the driver takes it as an expected end. | 5e's second open cause |
+
+`AppJobs` and `TestDriver` stay with the JVM (and go from the emulator with the in-process runner,
+4.8). One mechanism serves every scenario: no scenario gets a simulated scheduler on the driver.
+
+**Why this is the best end state.** The defects of 5e all come from one disagreement: the world
+says "online", the platform says "no network", and the driver overrules the platform (`-f`) for
+the job while WorkManager, which also asks the platform, cannot be overruled. Each repair so far
+kept the disagreement and patched one reader of it. With the mirror there is nothing to overrule:
+the job scheduler, WorkManager's foreground tracking and the world agree, so the code under test
+runs the paths of a device (the platform starts the job because its constraint is met, stops it
+because the constraint ended, starts a process for it after an end), and the only thing the
+harness supplies is what it must: time, because S is not the device's clock. QA-6 is untouched
+(the app's requests are `SimulatedHttp`'s, whatever the device's network) and is now also true of
+every other app on the image.
+
+### 5g.2 Which scenarios need what
+
+Counted with `node tools/spec/list.mjs --platform android` (1,247 scenarios).
+
+| Set | Scenarios | Needs |
+| --- | --- | --- |
+| A region is stored complete before the launch (most of step 257's 69) or no region at all | about 1,200 | Nothing of the scheduler: no work is ever enqueued. The mirror costs them nothing (the network is on and stays on). |
+| Work runs while the app lives: an incomplete region at the launch or a tap on `#download-button` (at least 41: `offline-regions` 22, `network-etiquette` 11, `platform-android` 5, `storage` 2, `common-states` 1); 12 of them also change the network or the storage (steps 5, 6, 7, 38), 1 uses step 213 | about 41 | The real WorkManager: its start of the worker, the foreground job and the notification, its stop when a constraint ends (reason 7, the storage broadcast), its restart when it returns. The paths that N1 to N4 make real. |
+| The platform resumes work without the app: step 58 with a download (4: `offline-regions` "A download goes on by itself after the app's process ended"; `platform-android` "The platform resumes a region download after the process ends", "… after the network returns", "… after storage recovers") | 4 | The platform's start of a process for the job, with no activity; the job scheduler's own judgement of network and storage; WorkManager's clean-up of a run that the end cut; its backoff, on S (N3, N5, N6). |
+| The same after a restart: step 60 with a download (2: `offline-regions` "… after the device restarted", `platform-android` "… after the device restarts"); the other 4 scenarios of step 60 and step 219's hold no work | 2 (+5) | `RescheduleReceiver` at `BOOT_COMPLETED`, then as above (stage 5). |
+| Ends without owed work: step 58 (1 more), 59 (7), 61 (2), 254 (2), 209 (4, regions complete), 54 (40) | about 55 | Only N6: that a start after `am kill`, a removed task or a force stop (all `USER_REQUESTED`) is seen as WorkManager sees it on a device, once, and a start after `SIGKILL` not at all. |
+| Step 5 without owed work (71 scenarios use step 5, 29 of them `goes`) | about 60 | The switch of the mirror, whose cost is real time only (5g.7). |
+
+So six scenarios test the platform's restart of work, about 41 test WorkManager while the app
+lives, and both sets need the same real parts. Option (e) below would split exactly these.
+
+### 5g.3 The facts
+
+| Fact | Status |
+| --- | --- |
+| Foreground work is tracked by WorkManager itself: `SystemForegroundDispatcher` listens with a `WorkConstraintsTracker` over `WorkManagerImpl.getTrackers()` and calls `stopForegroundWork` with the reason of `ConstraintsNotMet`. | [S] [`SystemForegroundDispatcher.java`](https://github.com/androidx/androidx/blob/androidx-main/work/work-runtime/src/main/java/androidx/work/impl/foreground/SystemForegroundDispatcher.java) (`handleStartForeground`, `onConstraintsStateChanged`) |
+| From API 28 the network controller is `NetworkRequestConstraintController(trackers.context)`: the platform's `ConnectivityManager`, `registerDefaultNetworkCallback` from API 30 (one shared callback), `registerNetworkCallback` on 28 and 29; met is `!blocked && request.canBeSatisfiedBy(capabilities)`; with no callback within 1,000 ms it sends `ConstraintsNotMet(STOP_REASON_CONSTRAINT_CONNECTIVITY)`; `onLost` sends it at once. No part of it can be replaced through `Trackers`. | [S] [`WorkConstraintsTracker.kt`](https://github.com/androidx/androidx/blob/androidx-main/work/work-runtime/src/main/java/androidx/work/impl/constraints/WorkConstraintsTracker.kt), [`Trackers.kt`](https://github.com/androidx/androidx/blob/androidx-main/work/work-runtime/src/main/java/androidx/work/impl/constraints/trackers/Trackers.kt); *2.12.0*: `SharedNetworkCallback` calls `registerDefaultNetworkCallback` and `canBeSatisfiedBy` |
+| The job's network request for `CONNECTED` carries `NET_CAPABILITY_INTERNET` and `NET_CAPABILITY_VALIDATED`. | [S] [`JobInfo.java`](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android16-release/apex/jobscheduler/framework/java/android/app/job/JobInfo.java) (`setRequiredNetworkType`); WorkManager's own request [M] 5e |
+| With `captive_portal_mode` = 0 (`CAPTIVE_PORTAL_MODE_IGNORE`) the network monitor answers its probe with success without sending one ("Validation disabled."), so the network becomes validated. The setting is read when the monitor of a network is built, so it must be set before the network connects. | [S] [`NetworkMonitor.java`](https://android.googlesource.com/platform/packages/modules/NetworkStack/+/refs/heads/main/src/com/android/server/connectivity/NetworkMonitor.java) (`getIsCaptivePortalCheckEnabled`, `isCaptivePortal`, the constructor); the same on API 29 and 31 [B], probe N-a |
+| `cmd jobscheduler run` without `-f` sets `OVERRIDE_SOFT`: charging, battery, **storage not low**, the timing delay and idle count as met; connectivity does not, and the command answers `CMD_ERR_CONSTRAINTS` when it is unmet (API 36: after waiting up to 7 s for the connectivity signal). `-f` is `OVERRIDE_FULL`: everything counts as met. Same on Android 10, 12 and 16. | [S] `JobSchedulerService.executeRunCommand`, `JobStatus.SOFT_OVERRIDE_CONSTRAINTS` in [android16-release](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android16-release/apex/jobscheduler/service/java/com/android/server/job/JobSchedulerService.java), [android12-release](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android12-release/apex/jobscheduler/service/java/com/android/server/job/JobSchedulerService.java), [android10-release](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android10-release/services/core/java/com/android/server/job/JobSchedulerService.java) |
+| A soft run still passes the implicit constraints (quota, the standby bucket, doze) before the job runs. | [B] (`isReady`), probe N-c |
+| `ForceStopRunnable.isForceStopped` (API 30 and later) is true when an exit record of the app has the reason `USER_REQUESTED` and a timestamp at or after `last_force_stop_ms`; then `rescheduleEligibleWork` cancels **all** of WorkManager's jobs (`cancelAllInAllNamespaces`), resets the scheduled state, schedules again, and the stamp is written from `Configuration.getClock()`. Below API 30 it goes by an alarm, not by the stamp. | [S] [`ForceStopRunnable.java`](https://github.com/androidx/androidx/blob/androidx-main/work/work-runtime/src/main/java/androidx/work/impl/utils/ForceStopRunnable.java), [`WorkManagerImpl.java`](https://github.com/androidx/androidx/blob/androidx-main/work/work-runtime/src/main/java/androidx/work/impl/WorkManagerImpl.java); *2.12.0*: the same calls in the bytecode |
+| The stamp is a row of WorkManager's **database** (`Preference`, key `last_force_stop_ms`, through `PreferenceUtils.setLastForceStopEventMillis`), not of the shared preferences file `androidx.work.util.preferences`, whose values are migrated into the database once. | [S] [`PreferenceUtils.java`](https://github.com/androidx/androidx/blob/androidx-main/work/work-runtime/src/main/java/androidx/work/impl/utils/PreferenceUtils.java); *2.12.0*. Likely why 5e's spike "never wrote": a write to the file is not read (believed; the spike's code is not on this branch) |
+| `WorkManagerImpl`'s constructor posts `ForceStopRunnable` to its task executor's serial executor; `getPreferenceUtils()` and `getWorkTaskExecutor()` are public members (library-group restricted, as `ExecutionListener`, which `AppJobs` uses). | [S] `WorkManagerImpl.java`; *2.12.0* |
+| `am kill` and a removed task are `USER_REQUESTED` too [M] 5a P1, P2. So on a device WorkManager also "detects a force stop" once at the first start after steps 54, 59 and 254, and not after step 58 (`SIGNALED`). | [S] + [M] |
+| WorkManager's clock is read for: the "before schedule" check of backed-off work (`WorkerWrapper`), `lastEnqueueTime`, the job's minimum latency (`SystemJobInfoConverter`: next run time minus now), the in-process scheduler's delay, and the stamp. Backed off is `ENQUEUED` with `runAttemptCount > 0`; the next time is `lastEnqueueTime` + 30 s × 2^(attempts − 1). A run that the process's end cut becomes `ENQUEUED` in `cleanUp` with its attempt counted and its enqueue time unchanged. | [S] [`WorkerWrapper.kt`](https://github.com/androidx/androidx/blob/androidx-main/work/work-runtime/src/main/java/androidx/work/impl/WorkerWrapper.kt), [`WorkSpec.kt`](https://github.com/androidx/androidx/blob/androidx-main/work/work-runtime/src/main/java/androidx/work/impl/model/WorkSpec.kt), [`SystemJobInfoConverter.java`](https://github.com/androidx/androidx/blob/androidx-main/work/work-runtime/src/main/java/androidx/work/impl/background/systemjob/SystemJobInfoConverter.java), `ForceStopRunnable.cleanUp` |
+| The in-process scheduler's delayed starts and its 90 min limit of a run go through `Configuration.getRunnableScheduler()` (the default posts to the main looper in real time); `Configuration.Builder.setRunnableScheduler` is public. | [S] [`GreedyScheduler.java`](https://github.com/androidx/androidx/blob/androidx-main/work/work-runtime/src/main/java/androidx/work/impl/background/greedy/GreedyScheduler.java), [`TimeLimiter.kt`](https://github.com/androidx/androidx/blob/androidx-main/work/work-runtime/src/main/java/androidx/work/impl/background/greedy/TimeLimiter.kt) |
+| `createWorkManager(context, configuration, …, trackers, processor, schedulersCreator)` exists in 2.12.0 (restricted): a build of WorkManager with other schedulers is possible. | [S] [`WorkManagerImplExt.kt`](https://github.com/androidx/androidx/blob/androidx-main/work/work-runtime/src/main/java/androidx/work/impl/WorkManagerImplExt.kt); *2.12.0* |
+| The emulator's images are `google_apis` (userdebug): the host has `adb root`. | [M] 5a |
+| A packet filter in the guest that rejects everything but loopback leaves `adb` working on API 29, 31 and 37. | [B] (adb comes through the emulator's pipe; on an image where it is TCP through `eth0` the rule excepts port 5555), probe N-b |
+| The platform ends the app's empty process when other apps start (`empty #17`, API 31) [M] 5e. An empty process holds no activity and no service; what it loses is memory that no scenario reads. | [M]; the exit record's reason for it per level [B], probe N-e |
+
+### 5g.4 The options
+
+**(a) Keep the real network on during forced work; fix the trims, the restarts and the stamp.**
+- Verified: the nine download scenarios pass so [M]; the stamp's fix is N6 either way [S].
+- It keeps `run -f`: the platform never judges the app's constraint, so "the platform resumes after
+  the network returns" tests the driver's reading of the world, not the platform's. It keeps the
+  flapping: each forced run is two switches of the radios, each a burst of the image's apps (the
+  trims, the timing risk), and real requests of other apps leave the machine during a test run.
+  The platform's own restart of a cut job on API 37 [M] races the driver's forced one for ever.
+- Rejected: every remaining defect is a consequence of overruling the platform.
+
+**(b) A network that the emulator validates but that reaches nothing.** Chosen (N1, N2).
+- `captive_portal_mode 0`: [S] above; one setting, no server, no root.
+- Reaching nothing: (b1) a reject rule in the guest's packet filter, set by the host as root after
+  each boot [B]; (b2) the emulator started with a DNS server that does not answer (`-dns-server`),
+  which stops what goes by name and needs no root [B]; (b3) the emulator inside a network namespace
+  of the runner, the cleanest and the most plumbing (the adb server and every adb client must be
+  inside) [B]. Chosen b1, with b2 as the fallback for an image where b1 breaks adb.
+- A local validation server (`captive_portal_http_url`, `captive_portal_https_url` pointing at the
+  host): works by [S] of the same file, but needs a server with a certificate the image trusts
+  for the HTTPS probe; mode 0 needs neither. Not needed.
+- Test networks (`cmd connectivity`, `TestNetworkManager`): they are not the default network of an
+  app, and WorkManager listens to the default network [S]. Rejected [B, not probed].
+- Risk: mode 0 behaves differently on API 29 (probe N-a). Fallback there: the local validation
+  server, HTTP only (`captive_portal_use_https 0`).
+- 5e rejected "a network that leads nowhere" because it never validates; with mode 0 it does.
+
+**(c) WorkManager's clock real, S mapped onto the delays another way.**
+- With the real clock, a run that a process end cut is backed off 30 s of *real* time from its
+  enqueue [S]: each of the six resume scenarios would wait up to 30 s (60, 120 after further
+  ends) while S says that minutes passed, and the time would not be the scenario's. A clock in the
+  real epoch moved by S (5e's rejected idea, and its mirror image, real time plus S's advance)
+  makes the work's due time depend on how fast the steps ran.
+- The clock in S is the library's public seam for exactly this (`Configuration.Builder.setClock`),
+  and its only wrong reader is the stamp, which N6 corrects at its source. `setRunnableScheduler`
+  [S] is the second, so far unused, half of the same seam (N5).
+- Chosen: clock and runnable scheduler on S; the stamp real.
+
+**(d) WorkManager's test driver, or a custom `Scheduler`, with the platform's job scheduler kept
+for the process starts.**
+- Test mode (`WorkManagerTestInitHelper`) replaces the schedulers: no job exists, so nothing of
+  the platform starts a process; the start would be the harness's (L6's old reason, still true).
+- A custom build through `createWorkManager` [S] could keep `SystemJobScheduler` and drop the
+  greedy scheduler or pass other `Trackers`; but the stop of foreground work does not go through a
+  scheduler and its network controller ignores `Trackers` from API 28 [S], so it does not remove
+  the cause, and the agent would run a WorkManager assembled by the harness from restricted parts.
+- Rejected. Kept in mind only as the place to switch the greedy scheduler off if probe N-d shows
+  that its starts cannot be made deterministic (they can by [S]: they are on S with N5).
+
+**(e) The simulated WorkManager (`AppJobs`) on the driver for most scenarios, the real scheduler
+for the few that test the platform's restart.**
+- It is L1's two-runner question again inside one runner: about 41 scenarios would test the
+  worker's foreground job, its notification and its stops against `TestDriver`'s model, the six
+  against the platform, and a difference between them would have no owner. The nine download
+  scenarios that pass on the real WorkManager today [M] show that the real one is not the
+  expensive part; the mismatch of the network is.
+- Rejected. The JVM keeps `AppJobs` as its model, as 4.8 says.
+
+### 5g.5 The design
+
+**The host, once per boot of the emulator** (`emulator.sh`; `emulator-run.mjs` refuses to start
+the driver when a check fails):
+1. Airplane mode on (so that no network connects before the settings hold).
+2. `settings put global captive_portal_mode 0`; `settings put global private_dns_mode off`.
+3. As root: reject rules for IPv4 and IPv6 on every packet leaving the guest except loopback (and
+   except adb's port where probe N-b finds adb on TCP). Check: a connection from the shell to a
+   literal address fails at once.
+4. Airplane mode off; wait until the default network is validated. Check: `dumpsys connectivity`
+   names a default network with `VALIDATED`, and no probe was sent (the monitor's log line).
+The freezer's switch (L8) stays beside these.
+
+**The driver's network (`DriverDevice`).** `mirror(state)` with the world's three states: *online*
+(airplane mode off, wait for a validated default network, at most 15 s), *offline* (airplane mode
+on, wait until there is no default network), *without internet* (step 7: offline for the device;
+see below). Called by the radio's steps before they return, at the scenario's start (the world's
+default or its first step) and at its end (back to online). The wait is a real-time wait of L5
+(`real: network`). The app's own view stays the seam's `connectivity`, pushed by the same step
+(D3): the app never waits for the platform's callback, only WorkManager and the job scheduler read
+the device.
+- Step 7 on the device is "no default network". Faithful enough for the three scenarios that use
+  it (none holds owed work; they test the app's own reading, which is the seam's). A real
+  unvalidated network (mode 1 behind the firewall) is possible later and not worth a second
+  reconnect now; recorded as a model.
+- Step 6 (mobile data): the device stays on its network; the transport is the seam's. Recorded.
+- Storage (step 38) is already the platform's: the driver forces the storage monitor, which the
+  job scheduler and WorkManager's `StorageNotLowTracker` both read.
+
+**The scheduler (`DriverJobs`), per round of idle.** Its record is as built (owed, running, due,
+from `world.work`; kept across a process end). With `holds` = the world online and storage not low:
+
+| State | The driver |
+| --- | --- |
+| nothing owed, nothing running | nothing |
+| work runs, `holds` | nothing |
+| work runs, not `holds` | waits for the agent's report that it stopped (the platform and WorkManager stop it), at most 10 s, then fails the step by name: "the platform did not stop the app's work within 10 s of `<condition>`" |
+| owed, not `holds` | nothing; an arrival is not expected |
+| owed, `holds`, S before the due time | nothing; the timer of S at the due time stands (as built) |
+| owed, `holds`, S at or after the due time, a process lives | waits up to 2 s for the work to run by itself (the in-process scheduler, or the platform's job); then `cmd jobscheduler run` (soft) with the id read from the dump; waits for the report, at most 10 s |
+| the same, no process | opens the expected start (`service`), soft run at once, waits for the arrival and the report |
+
+- The answer of the soft run is read. "Constraints not met" while the driver's mirror says online
+  is the harness's failure, named ("the platform does not count the device's network as usable"),
+  not retried in silence; "no job" after a force stop is the state "WorkManager schedules it at
+  the next start" (as built).
+- After a process end with a run cut, the due time is unknown to the driver (it is in the app's
+  database): as built, the first soft run lets WorkManager answer "before schedule" and report
+  the time. The platform's own restart of the cut job (API 37 [M]) is the same start, expected.
+- No `timeout`, no `-f`, no mark of a forced start: `gaveUp` becomes a failure of the step that
+  names the job's line of the dump, because with the mirror a start that does not happen is a
+  disagreement worth reading, not a state to carry on from.
+- Step 213 as built.
+
+**The agent's WorkManager** (`LocalAppSide` with `realWork`, `HarnessPlatform`):
+- `setClock` on S (as built); `setRunnableScheduler` on the agent's queue of the app's timers
+  (D5), so a delayed start of the in-process scheduler is an entry that `Advance` sees and idle
+  counts.
+- **The stamp (N6).** Right after `WorkManager.initialize`, the agent posts one task to
+  `WorkManagerImpl.getWorkTaskExecutor().getSerialTaskExecutor()`. It runs after
+  `ForceStopRunnable` (same serial executor, posted in the constructor [S]) and calls
+  `getPreferenceUtils().setLastForceStopEventMillis(System.currentTimeMillis())`. Why this equals
+  a device: there the stamp is the real time of the last detection, and every later process
+  checks "a `USER_REQUESTED` exit since then"; writing the real time after *each* check asks the
+  same question, because a check that found nothing has ruled out every such exit before it. When
+  WorkManager was started by the job service before the agent's platform exists, the task is
+  posted at that start (the agent's `AppComponentFactory` or `AgentApplication.onCreate`, before
+  the hold of L2 is released, so before any job can start work). API 29 has no exit records and
+  uses the alarm: nothing to do there.
+- `AgentJobs` as built (the observer and its reports); it loses nothing.
+
+**Ends that the platform makes by itself (N7, amends L3).** A death outside a window is expected
+when, at the death, the app had no activity in any state, no running work and no active job, and
+(API 30 and later) the exit record is not a crash, an ANR or a signal the driver did not send.
+The driver cleans up as for any end (L3) and goes on; a call that was in flight to the dead
+process is answered as "no process" and the caller takes the route it has without one (`:store`).
+A death with an activity, or while work runs, stays `AppEnded` as today. A self-test covers it:
+the stub in a process started for a job, then `am kill` from the test as the platform's trim.
+
+**What is a model now** (for D10's text): S is the scheduler's time (the soft run and WorkManager's
+clock); the device's network reaches nothing and validates by a setting; steps 6 and 7 do not
+change the device's transport or validation. No longer a model: whether the network constraint
+holds, who starts and stops the job, the forced run.
+
+### 5g.6 Probes first
+
+One job on a spike branch, API 37, 31 and 29, printing only, in the style of 5a; N-a to N-c need
+no agent (the delivered APK with the incomplete region of P4).
+
+| # | Question | Experiment | If not |
+| --- | --- | --- | --- |
+| N-a | Does `captive_portal_mode 0`, set in airplane mode, give a validated default network after airplane mode ends, with no probe sent, on every level? How long does the network take (10 switches each way)? | `dumpsys connectivity`, the network monitor's log, timestamps | API 29: the local validation server; a switch slower than about 5 s: 5g.7's lazy rule |
+| N-b | Does the reject rule leave adb, the test location providers and Play services' fused provider (steps 211, 212) working, and does anything of the image still reach a server (`tcpdump` on the host side or the guest's interface counters)? Does the rule survive airplane mode's switches? | the rule, then the lifecycle probe's launch; counters before and after 2 min | b2 (`-dns-server`), then b3 |
+| N-c | With the network on and validated: does the pending job run by itself at once; after a `SIGKILL` during the job, does `cmd jobscheduler run` (soft) start a process for the job service inside the backoff; does it answer "constraints" in airplane mode and with the timing delay alone pending run; do quota, the standby bucket or doze stop it 10 min after the app was last in front; in airplane mode during a run, do `onStopJob` and WorkManager's reason 7 both come, and how fast? | P4's sequence with `run` in place of `run -f` | the soft run where it works and `run -f` only on the level that refuses, with the level named; or `-s` on API 31 and later |
+| N-d | With the agent: after `initialize`, does the posted task write the stamp (print it before and after, in two processes), is "Application was force-stopped" logged exactly once after `am kill`, a removed task and a force stop and never after `SIGKILL`; does the job that the platform started survive the start? Does a delayed start of the greedy scheduler arrive through the runnable scheduler on S? | the two failing resume scenarios with WorkManager's log at debug | the stamp written from inside a wrapped `ForceStopRunnable` run of the harness's executor (the executor sees the runnable's class) |
+| N-e | Which exit reason does the trim of an empty process carry on 31 and 37, and does it still occur with the firewall and a network that stays on (3 runs of the download scenarios)? | exit-info after the runs | N7's test by the app's state alone |
+| N-f | The whole `offline-regions` capability and `platform-android`'s work scenarios, three times, on the three levels: the same result each time, the time per scenario against 5e's runs. | the driver's job | the cause by name; nothing is weakened (QA-2) |
+
+### 5g.7 Risks
+
+| Risk | Held by |
+| --- | --- |
+| The switch of the mirror is slow (seconds each way): about 71 scenarios use step 5. | N-a measures it. If the suite gains more than about 5 min: the device follows the world only from the first moment work is owed or a region is incomplete in the scenario's storage (the driver knows both before the launch), and is otherwise left online; the rule is exact because nothing but the app's work reads the device's network. |
+| The platform starts the job at a real instant between two steps. | L2 holds a new process until D takes it; in a living process the worker's start is on the harness's executor, which idle counts, and the world answers its requests only inside D's loop. What can differ is only *which* of three starters won, not the state at idle (N-f repeats to show it). |
+| The image's apps still start on every return of the network. | They reach nothing and fail at once; the network returns in few scenarios instead of around every forced run; N7 covers the trim that is left. |
+| The soft run is refused by quota or the standby bucket. | N-c; the emulator charges (no quota while charging [B]); else the bucket is set once by the host (`am set-standby-bucket com.sunshine.app active`), recorded as a model. |
+| WorkManager's restricted members change with a later version. | They are named in one file of the harness with the version beside them; the pin is 2.12.0 and a bump runs N-d's self-test (below). |
+| A restart of the device loses the reject rule. | L12: the host puts the device in airplane mode before `adb reboot`, sets the rule after the boot, and the resumed driver ends airplane mode by the mirror. |
+
+### 5g.8 The order of the build
+
+Each step is green on the driver's job (API 37, 31, 29) before the next.
+
+| Step | What | Check |
+| --- | --- | --- |
+| 1 | The probes N-a to N-c (no agent); their findings recorded here. | The job's output; every [B] of 5g.3 turned into [M] or the design changed |
+| 2 | N6 and N5 in the agent; probe N-d as a self-test of the driver: three ends (`am kill`, `SIGKILL`, a force stop), each followed by a start, reading WorkManager's stamp and its log. | The self-test; "A download goes on by itself after the app's process ended" no longer shows `reason: 1` after step 58 |
+| 3 | The host's setup (5g.5) and its checks in `emulator-run.mjs`; `node --test android/scripts/`. | The checks fail on an emulator set up the old way and pass on the new; N-b's counters at zero |
+| 4 | `DriverDevice.mirror` in place of `realNetwork` and `airplaneMode`; the radio's steps call it. | The scenarios of steps 5 and 7 without work: as green as before; the time of a switch in the phases |
+| 5 | `DriverJobs` by 5g.5's table: the soft run, the answer read, no `timeout`, no forced mark; the JVM test of the dump's parser unchanged, one more of the command's answers. | The nine download scenarios that pass today; the 12 with steps 5, 6, 7 or 38 during work |
+| 6 | N7 with its self-test. | The self-test; three runs of the downloads on API 31 without an `AppEnded` from a trim |
+| 7 | The four resumes after step 58. | Green three times in a row on the three levels (N-f) |
+| 8 | 5d, 5e and L6's text marked as superseded where they differ; D6's line on background work, the risks' first row and question 3 of section 8 updated. | `openspec validate --all --strict` |
+
+Steps 4.5 to 4.9 follow as section 6 has them; stage 5 takes L12's change below.
+
+### 5g.9 What changes in L6, L8, L12 and the code
+
+- **L6.** Its first bullet ("the device has no real network, so the platform never starts the
+  work by itself") is replaced by N1 to N4: the platform may start the work by itself whenever its
+  constraints hold, and that is expected. "The driver is the scheduler's clock" stays and becomes
+  exact: the clock, and nothing else. The bullets on `run -f`, `timeout` and "airplane mode closes
+  the last live path" go; QA-6's last path is closed by the firewall. The first alternative of L6
+  ("mirror the scenario's network") is now the decision; its two objections are answered by the
+  soft run (no real-time backoff is waited for) and by mode 0 (a switch needs no probe).
+- **L8.** Unchanged in what it decides. Its host setup gains 5g.5's four lines, and the check
+  before the driver runs reads them with `use_freezer=false`.
+- **L5.** One more row: the mirror's switch (`real: network`, at most 15 s); the row "the job
+  scheduler's backoff" reads "not waited for: the soft run".
+- **L2, L3.** The expected start `service` is open whenever work is owed and the conditions hold,
+  not only after the driver's run; N7's end.
+- **L12.** Airplane mode before the reboot and the rule after it (5g.7); the resumed driver
+  restores the mirror from the checkpoint's radio instead of checking "airplane mode survived";
+  with work owed and the world online the job may run by itself after `RescheduleReceiver`
+  scheduled it, and the resume's first idle waits for it by N4's rule.
+- **Code.** `DriverJobs.kt`: `round` by the table; `jobscheduler("run", id)` without `-f`, its
+  answer parsed; `stoppedAt`, `forcedAt` as a mark and `gaveUp` go; `processEnded` keeps its
+  record. `DriverDevice.kt`: `realNetwork` and `airplaneMode` become `mirror`; `finish` returns
+  to online. `AgentJobs.kt`: unchanged but for its header. `LocalAppSide.kt` (the `realWork`
+  branch): `setRunnableScheduler`, the stamp's task. `HarnessPlatform.kt`: unchanged.
+  `AgentApplication.kt`: the stamp's task also when the job service started WorkManager first.
+  `DriverProcess`: N7. `emulator.sh`, `emulator-run.mjs` and their tests: the setup and its
+  checks. `android/README.md` and `docs/implementation-overview.md`: the models of 5g.5. Nothing
+  of `applib/` changes: the app's `WorkManagerWork` and `DownloadWorker` are as delivered.
+
+### 5g.10 Open questions for the product owner
+
+1. **Question 3 of section 8 changes.** The model "the device without a real network and the
+   driver as the scheduler's clock" becomes "the device's network validates by a setting and
+   reaches nothing; S is the scheduler's time; steps 6 and 7 do not change the device's transport
+   or validation". The text of STEPS.md 4.8 that D10 asks approval for would say this.
+2. **Root on the emulator.** The reject rule needs `adb root` on the test images (they allow it).
+   If that is not wanted, the fallback is the emulator's DNS option, which stops less.
+
 ## 6. The order of the build
 
 Each step is green on CI (API 37 and 31) before the next; the JVM suite stays green throughout.
