@@ -1223,7 +1223,8 @@ N-c on 37 stays unread; the driver's own runs below answer what it asked there.
   device's check), not in `emulator.sh`: only the driver's run uses it, and the in-process runner
   that PR CI still runs keeps its network until the switch (4.8). As root, in airplane mode:
   mode 0, private DNS off, the reject rules first in `OUTPUT` (once), then airplane mode off; the
-  run fails when no network is validated within 15 s or when a connection to 1.1.1.1:443 goes
+  run fails when no network is validated within 60 s (the first switch after a boot took more
+  than 15 s on API 37, run 50689673471) or when a connection to 1.1.1.1:443 goes
   through. The commands are tested by `node --test` (`networkCommands`, `airplaneCommand`,
   `hasValidatedNetwork`).
 - **N-d [M] on API 37** (run 50687788757, `emulator-run.mjs --driver`, WorkManager's debug log,
@@ -1237,6 +1238,34 @@ N-c on 37 stays unread; the driver's own runs below answer what it asked there.
   cancels the platform's own restart of the cut job and schedules it again under a new id, as N-c
   measured with the release app on a real clock. A device does the same, so the check becomes
   "no force stop detected after step 58"; `reason: 1` after a `SIGKILL` is expected.
+- **N-d [M] on API 31 and 29** (run 50689687372, the same 11 scenarios run on every profile by a
+  spike's switch): on 31, 10 of 11 passed, both resumes after step 58 among them (open on 31
+  before); the eleventh is the notification permission's scenario, which needs API 33 (the
+  profile's, not the driver's). No force stop detected and no `reason: 1` on 31. On 29 the first
+  scenario passed (98 s) and every later one failed before its start: the host's setup found no
+  validated network after airplane mode. The old driver had switched API 29's radios off one by
+  one (`svc`) at the scenario's end, and airplane mode's end does not switch them on again. Fixed:
+  on API 29 the host's airplane command also switches both radios; with the mirror the driver
+  leaves the network on at the end anyway. [B] until the next run on 29.
+- **The host's setup [M]**: validated after 0.15 to 4.1 s on 37, 1.3 to 1.6 s on 31, 2.2 s on 29;
+  the reject rule counted 500 to 1 100 packets per run of 11 scenarios (the image's apps), and
+  the connection check never went through.
+- **The mirror (step 4)** is `DriverDevice.mirror(online)`, in place of `realNetwork` and
+  `airplaneMode`. The radio's four steps call it before they push the seam's state (step 7 and
+  `offline`: airplane mode; `online` and step 6: on); the scenario's start and its end set it
+  online, so a scenario without step 5 or 7 never switches. It returns once the platform has a
+  validated default network with internet, or none, at most 15 s; else the step fails by name
+  (the old `realNetwork` only logged). API 29 switches its radios one by one, as before (a shell
+  cannot send the airplane-mode broadcast). `DriverJobs` no longer touches the network; its
+  forced run stays until step 5. The time of a switch is in the phases as `step 5` and `step 7`;
+  no row of its own in L5's real waits yet.
+  Measured (run 50689673471, 33 scenarios of steps 5 and 7 without work, run on every profile by
+  a spike's switch): API 37 32 of 32 that started (the 33rd met the host's 15 s limit, since
+  60 s); API 31 31 of 33, the two failures step 44's window of a profile that is not theirs;
+  API 29 not judged: every scenario's app ran out of its 16 MB heap at step 1, the default
+  profile's scenarios on the `android-10` image. `step 5` takes 0.1 to 0.4 s when the scenario
+  only goes offline and 2.9 to 7.7 s (mostly 3.2 to 4.5 s) on API 37 when it also comes back
+  online; step 7 about 0.3 s. Within 5g.7's budget: the lazy rule stays untaken.
 
 ## 6. The order of the build
 
