@@ -123,6 +123,11 @@ class AgentCore(private val side: AppSide, private val seam: () -> AgentSeam? = 
 
             SideMethods.DRAIN_MAIN -> probe.drainMain()
 
+            SideMethods.FONTS -> probe.fonts().let { files ->
+                out.putStringArrayList(SideMethods.VALUE, ArrayList(files.map { it.name }))
+                files.forEachIndexed { i, f -> Rpc.putBytes(out, SideMethods.FONT + i, f.bytes) }
+            }
+
             SideMethods.LISTEN_ZONE -> probe.listenZone(args.getString(SideMethods.VALUE))
 
             SideMethods.ZONE_HEARD -> out.putBoolean(SideMethods.VALUE, probe.zoneHeard(args.getLong(SideMethods.MS)))

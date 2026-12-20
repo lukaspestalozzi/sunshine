@@ -50,10 +50,24 @@ import sunshine.harness.stub.StubLayout
  * mapped to a glyph by one of them.
  */
 class Fonts(private val run: ScenarioRun) {
-    /** A font file that the app ships: its name, its tables, and how Compose loads it. */
-    class Bundled(val name: String, val file: FontFile, private val load: (FontWeight, FontStyle, FontVariation.Settings) -> Font) {
-        fun font(weight: FontWeight, style: FontStyle, settings: FontVariation.Settings = FontVariation.Settings()) =
-            load(weight, style, settings)
+    /**
+     * A font file that the app ships: its name, its bytes and tables, and how Compose loads it in
+     * the app's process. A file that crossed from the app's process (change emulator-driver,
+     * `AppProbe.fonts`) has its name and bytes only: the harness reads its tables, and the app's
+     * side renders with it (`UiSource.renderText`).
+     */
+    class Bundled(val name: String, val bytes: ByteArray, private val load: ((FontWeight, FontStyle, FontVariation.Settings) -> Font)?) {
+        val file: FontFile = FontFile.read(bytes)
+
+        fun font(weight: FontWeight, style: FontStyle, settings: FontVariation.Settings = FontVariation.Settings()): Font {
+            val loader = checkNotNull(load) { "the font file $name crossed from the app's process: Compose loads it only there" }
+            return loader(weight, style, settings)
+        }
+
+        companion object {
+            /** A file as it crossed from the app's process: its name and bytes. */
+            fun across(name: String, bytes: ByteArray) = Bundled(name, bytes, null)
+        }
     }
 
     /** The bundled font files (see the class). */
@@ -247,7 +261,7 @@ class Fonts(private val run: ScenarioRun) {
 
         private fun fromFile(file: File): Bundled {
             val bytes = file.readBytes()
-            return Bundled(file.name, FontFile.read(bytes)) { w, s, v -> Font(file, w, s, v) }
+            return Bundled(file.name, bytes) { w, s, v -> Font(file, w, s, v) }
         }
 
         private fun fromResources(context: Context): List<Bundled> {
@@ -270,7 +284,7 @@ class Fonts(private val run: ScenarioRun) {
                     }
                     if (!FontFile.isFont(bytes)) continue
                     out +=
-                        Bundled("res/font/${field.name}", FontFile.read(bytes)) { w, s, v ->
+                        Bundled("res/font/${field.name}", bytes) { w, s, v ->
                             Font(resId = id, weight = w, style = s, variationSettings = v)
                         }
                 }
@@ -292,7 +306,7 @@ class Fonts(private val run: ScenarioRun) {
                     return@mapNotNull null
                 }
                 if (!FontFile.isFont(bytes)) return@mapNotNull null
-                Bundled("assets/$path", FontFile.read(bytes)) { w, s, v -> Font(path, context.assets, w, s, v) }
+                Bundled("assets/$path", bytes) { w, s, v -> Font(path, context.assets, w, s, v) }
             }
         }
 
