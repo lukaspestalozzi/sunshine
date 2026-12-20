@@ -1334,6 +1334,71 @@ differs from R9 and R11 as follows.
   for (`EmuOpened`) need probe members; the dialogs (`EmuDialog`) are UI Automator's and move as
   they are; the compass (`EmuCompass`) injects through the sensor service and moves with them.
 
+**3b (location)**: location and its dialogs from the driver (temporary branches
+`claude/emulator-driver-spike-1797759374` and `-1797761215`, API 37 and 31: CI runs
+50608422725, 50610298929, 50611349807 and 50613125131).
+
+- **`EmuPositions` and `EmuDialog` are shared** (`app/src/emulatorShared/`) and reach the app
+  only through `LocationApp`: its context and package, the shell, the world, whether it is in
+  front, its permissions as the platform holds them, a drain of its main thread, the test
+  providers (`Feed`), the app's requests of permissions (`Asks`) and the compass. The in-process
+  run's `EmuLocationApp` delegates to `EmuDevice` as `EmuPositions` did before (`PositionFeeder`,
+  `EmuOpened`, `EmuCompass`); the driver's `DriverLocationApp` adds the test providers itself,
+  since the driver is the test package and `mock_location` is set for it.
+- **The app's requests of permissions** cross as a report: the agent sets AndroidX's
+  `PermissionCompatDelegate`, which tells the driver (`world.permissionsAsked`, synchronous, so
+  the record is there before the platform's dialog) and lets the platform go on.
+- **The driver cannot listen for positions.** The first run (35 of 60 `my-location` scenarios on
+  API 37) waited 5 s at each position and showed no dot in many scenarios. The diagnostic run
+  logged, on both levels: the driver's listener heard nothing in 5 s; `getLastKnownLocation` was
+  null for gps, network and fused; `dumpsys location` showed the driver's request active for 0 ms
+  with 0 locations, the app's with its positions; the hook recorded the app's taking within the
+  following wait. The platform throttles a background process's location to nothing. So
+  `LocationApp.listens` is false in the driver: a position's step there waits for the app to
+  take it, up to 5 s while the app's request runs and it holds a permission, and the driver
+  holds no location permission (granting it back changed no result: runs 50611349807 and
+  50613125131 alike). In the in-process run the harness is part of the app, in front, and keeps
+  its listener and its 1 s wait for the app.
+- **Google Play services' warning that location is off** covered the app after the driver's
+  launch on API 37 (a tap blocked by a platform window); the driver's launch now closes it as
+  the in-process run's does.
+- **Proven from the driver**, 36 of 60 `my-location` scenarios on API 31 and 37 on API 37: the
+  button idle, waiting and ready from positions; the map centred at a tap; Start at My location;
+  the permission dialogs (asked, precise and approximate offered, allowed, refused for good,
+  asked again, not asked in the background); Settings' notes; a notice's time and its
+  replacement; no dot before the first position and none from a last known position; the
+  highest accuracy; the updates stopped on the pages. The 24 others (23 on API 37):
+  - **Open: the app's taking of a position is not seen** (8 scenarios: the dot not shown,
+    step 157, 6; no position taken, step 206; the map not centred with approximate access,
+    step 141). The step that reports a position waits its 5 s and the app's taking does not
+    reach the hook, while in the diagnostic run the hook had it after the driver's (deaf)
+    listener's 5 s. What the driver's listener could change for the app is not known;
+    competing theories: the reports of the app's taking reach the driver late (the seam's
+    one-way reports), the platform delivers to the app seconds later, or the polling's drain of
+    the app's main thread delays it. The next step logs the app's own delivery times against
+    the hook's.
+  - Not moved yet: the app in the background and the screen switched off (stage 4, steps 55
+    and 57: 6), what the app opened (step 113: 2), the notices' dialog (step 118), the compass
+    (step 203), step 26's refusal (the known limit).
+  - The approximate notice's text is not on screen (step 100, 3 scenarios) and a tap with
+    precise access shows the button steady, not pulsing (step 159); on API 31 the ready
+    button's pixels lag its symbol (step 139): likely the frames that the driver does not wait
+    for (3b.3), not proven.
+- **Not moved yet**: what the app opened (`Device.Opened.all`, step 113), the notices' dialog
+  (step 118's `getNotifyDialog`), the compass (step 203; `DriverLocationApp.heading` fails), the
+  app sent to the background (stage 4, step 55), and step 26's refusal (the known limit).
+
+**3b (fonts)**: the bundled fonts (step 138) cross as names and bytes (`probe.fonts`, the files
+as `Rpc` bytes, inline or in shared memory). `Fonts.Bundled` keeps the name, the bytes and the
+parsed file; Compose's loading of a font stays in the app's process and fails, named, for a font
+that crossed. The driver asks once per scenario. Loopback and normal JVM runs: 977/977 each, with
+`verify-jvm-report`; the self-tests as before.
+
+**3b (host)**: `emulator-run.mjs --driver` installs the agent build and the driver
+(`app-agent.apk`, `driver-agent.apk`) and starts each scenario and self-test from
+`sunshine.driver.DriverScenario` with `DriverRunner`; it refuses `--cases`, `--plan`,
+`--selftest-union`, `--apk` and `--test-apk` with it. A node test covers the command; CI has not run it yet.
+
 ## 5. Risks
 
 | Risk | Seen in | If it fails |
