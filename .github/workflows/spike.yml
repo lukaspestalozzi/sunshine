@@ -83,7 +83,7 @@ jobs:
             $ADB shell pm clear com.sunshine.app </dev/null >/dev/null
             $ADB logcat -c </dev/null
             start=$(date +%s%N)
-            $ADB shell am instrument -w -r -e class sunshine.driver.DriverScenario -e sunshine.root /data/local/tmp/sunshine -e sunshine.scenario64 "$id" $RUNNER </dev/null > scenario.txt
+            $ADB shell am instrument -w -r --no-hidden-api-checks -e class sunshine.driver.DriverScenario -e sunshine.root /data/local/tmp/sunshine -e sunshine.scenario64 "$id" $RUNNER </dev/null > scenario.txt
             wall=$(( ($(date +%s%N) - start) / 1000000 ))
             if grep -q "^OK (" scenario.txt; then
               pass=$((pass+1)); echo "PASS ($wall ms) $name"
@@ -105,7 +105,7 @@ jobs:
             $ADB shell pm clear com.sunshine.app </dev/null >/dev/null
             $ADB logcat -c </dev/null
             start=$(date +%s%N)
-            $ADB shell am instrument -w -r -e class sunshine.driver.DriverScenario -e sunshine.suite selftest -e sunshine.root /data/local/tmp/sunshine -e sunshine.scenario64 "$id" $RUNNER </dev/null > scenario.txt
+            $ADB shell am instrument -w -r --no-hidden-api-checks -e class sunshine.driver.DriverScenario -e sunshine.suite selftest -e sunshine.root /data/local/tmp/sunshine -e sunshine.scenario64 "$id" $RUNNER </dev/null > scenario.txt
             wall=$(( ($(date +%s%N) - start) / 1000000 ))
             if [ "$expect" = "0" ] && grep -q "^OK (" scenario.txt; then
               pass=$((pass+1)); echo "PASS ($wall ms) $name"
