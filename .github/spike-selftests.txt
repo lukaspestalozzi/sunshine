@@ -1,0 +1,4 @@
+selftest-location: Step 203 reports the heading to the sensors' listeners
+selftest-location: Step 203 reports the heading also to a listener that comes later
+selftest-location: Step 203 reports no heading before the step
+selftest-location: Step 203 fails on a heading that no compass reports
