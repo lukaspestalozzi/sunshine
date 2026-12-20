@@ -1,21 +1,21 @@
 # Temporary (branch claude/emulator-driver-spike-*, never merged): 5g steps 6 and 7 of change emulator-driver:
-# the four resumes after step 58 three times on API 37, 31 and 29 with N7, and android-10's own profile.
-name: Stage 4, 5g steps 6 and 7
+# P7 (a :store that ran and ended) and the four resumes with L9, on API 37 and 31.
+name: Stage 4, P7 and L9
 on:
   push:
 permissions:
   contents: read
 jobs:
   driver-spike:
-    name: "Android: resumes x3 (temporary)"
+    name: "Android: P7 and L9 (temporary)"
     runs-on: ubuntu-latest
-    timeout-minutes: 70
+    timeout-minutes: 50
     permissions:
       contents: read
     strategy:
       fail-fast: false
       matrix:
-        profile: [default, android-12, android-10]
+        profile: [default, android-12]
     env:
       PROFILE: ${{ matrix.profile }}
     steps:
@@ -51,41 +51,60 @@ jobs:
           key: ${{ steps.image.outputs.key }}
       - name: Start the emulator of the profile
         run: bash android/scripts/emulator.sh "$PROFILE"
-      - name: "5g step 7: the four resumes after step 58, three rounds"
+      - name: "L9: the four resumes once"
         continue-on-error: true
-        timeout-minutes: 50
+        timeout-minutes: 20
         env:
           SPIKE_ANY_PROFILE: "1"
         run: |
           set +e
-          ADB="$ANDROID_HOME/platform-tools/adb"
           node android/scripts/features.mjs
           i=0
-          for round in 1 2 3; do
-            while IFS= read -r line; do
-              [ -z "$line" ] && continue
-              i=$((i+1))
-              name="${line#*: }"
-              $ADB logcat -c </dev/null; $ADB logcat -b events -c </dev/null
-              start=$(date +%s)
-              rc=0
-              node android/scripts/emulator-run.mjs --driver --compiled --profile "$PROFILE" --name "$name" --part "r$i" </dev/null > r.txt 2>&1 || rc=$?
-              echo "PROBE R round=$round rc=$rc $(( $(date +%s) - start )) s [$line]"
-              grep -E "emulator-run.mjs:|Error" r.txt | head -3 | cut -c1-300 | sed 's/^/PROBE R   /'
-              echo "PROBE R   force-stopped lines: $($ADB logcat -d </dev/null | grep -c "Application was forced stopped")"
-              echo "PROBE R   N7 trims: $($ADB logcat -d </dev/null | grep -c "trimmed the app's empty process")"
-              $ADB logcat -b events -d </dev/null | grep -E "am_kill" | grep sunshine | tail -4 | sed 's/^/PROBE R   kill: /'
-              $ADB logcat -d </dev/null | grep -E "DriverJobs|DriverProcess|AndroidRuntime" | tail -8 | cut -c1-240 | sed 's/^/R   /'
-            done < .github/spike-scenarios.txt
-          done
+          while IFS= read -r line; do
+            [ -z "$line" ] && continue
+            i=$((i+1))
+            rc=0; start=$(date +%s)
+            node android/scripts/emulator-run.mjs --driver --compiled --profile "$PROFILE" --name "${line#*: }" --part "r$i" </dev/null > r.txt 2>&1 || rc=$?
+            echo "PROBE R rc=$rc $(( $(date +%s) - start )) s [$line]"
+            grep -E "emulator-run.mjs:|Error" r.txt | head -3 | cut -c1-300 | sed 's/^/PROBE R   /'
+          done < .github/spike-scenarios.txt
           for f in android/reports/r*.json; do node -e 'const r=require(require("path").resolve(process.argv[1]));for(const x of (r.scenarios||[])){console.log("PROBE R result",x.result,x.capability+": "+x.name,"| step",x.failedStep&&x.failedStep.index,"|",(x.failedStep&&x.failedStep.message||"").slice(0,300))}' "$f"; done
-      - name: "Item 3: android-10's own scenarios from the driver"
-        if: matrix.profile == 'android-10'
+      - name: "P7: a :store that ran and ended"
         continue-on-error: true
-        timeout-minutes: 30
+        timeout-minutes: 10
         run: |
           set +e
-          start=$(date +%s)
-          node android/scripts/emulator-run.mjs --driver --compiled --profile android-10 --part own </dev/null > own.txt 2>&1
-          echo "PROBE OWN rc=$? $(( $(date +%s) - start )) s"
-          grep -E "passed|failed|FAILED|emulator-run.mjs:" own.txt | tail -30 | cut -c1-300 | sed 's/^/PROBE OWN /'
+          ADB="$ANDROID_HOME/platform-tools/adb"
+          P=com.sunshine.app
+          $ADB root </dev/null; $ADB wait-for-device </dev/null
+          state() {
+            echo "PROBE P7 [$1] stopped: $($ADB shell dumpsys package $P </dev/null | grep -o 'stopped=[a-z]*' | head -1)"
+            echo "PROBE P7 [$1] processes: $($ADB shell ps -A -o PID,NAME </dev/null | grep $P | tr -s ' ' | tr '\n' ';')"
+            echo "PROBE P7 [$1] tasks: $($ADB shell dumpsys activity recents </dev/null | grep -c "A=.*$P")"
+            echo "PROBE P7 [$1] jobs: $($ADB shell dumpsys jobscheduler $P </dev/null | grep -cE '^\s*JOB #')"
+            $ADB shell dumpsys activity exit-info $P </dev/null | grep -E "ApplicationExitInfo #|process=|reason=|pid=" | head -9 | tr -s ' ' | sed "s/^/PROBE P7 [$1]   exit: /"
+          }
+          store_once() {
+            $ADB shell content call --uri content://$P.store --method connect </dev/null 2>&1 | head -1 | cut -c1-200 | sed "s/^/PROBE P7 [$1] content: /"
+            sleep 1
+            state "$1 store-running"
+            pid=$($ADB shell pidof $P:store </dev/null)
+            echo "PROBE P7 [$1] store pid: $pid"
+            [ -n "$pid" ] && $ADB shell kill -9 $pid </dev/null
+            sleep 3
+            state "$1 store-ended"
+          }
+          echo "PROBE P7 case A: after a force stop (step 254)"
+          $ADB shell am force-stop $P </dev/null; sleep 1
+          state "A before"
+          store_once A
+          echo "PROBE P7 case B: the app in the background, its process killed (step 59)"
+          $ADB shell am start -W -n $P/sunshine.app.ui.MainActivity </dev/null | head -3
+          sleep 3
+          $ADB shell input keyevent KEYCODE_HOME </dev/null; sleep 2
+          $ADB shell kill -9 $($ADB shell pidof $P </dev/null) </dev/null; sleep 3
+          state "B before"
+          store_once B
+          echo "PROBE P7 case C: a start after B's store keeps the task (a return, not a new task)"
+          $ADB shell am start -W -n $P/sunshine.app.ui.MainActivity </dev/null | grep -E "LaunchState|Status" | sed 's/^/PROBE P7 [C] /'
+          state "C after start"
