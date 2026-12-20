@@ -130,6 +130,13 @@ describe('the commands and their options', () => {
     assert.deepEqual(suiteGradleArgs('selftest', { strict: true }), [':app:testReleaseUnitTest', '-Psunshine.suite=selftest', '-Psunshine.strict=true']);
     assert.deepEqual(parseArgs(['selftest', '--side', 'loopback']), { command: 'selftest', options: { side: 'loopback' } });
     assert.deepEqual(suiteGradleArgs('scenarios', { side: 'loopback' }), [':app:testReleaseUnitTest', '-Psunshine.suite=scenarios', '-Psunshine.side=loopback']);
+    assert.deepEqual(parseArgs(['scenarios', '--side', 'loopback', '--seam', 'loopback']), { command: 'scenarios', options: { side: 'loopback', seam: 'loopback' } });
+    assert.deepEqual(suiteGradleArgs('selftest', { side: 'loopback', seam: 'loopback' }), [
+      ':app:testReleaseUnitTest',
+      '-Psunshine.suite=selftest',
+      '-Psunshine.side=loopback',
+      '-Psunshine.seam=loopback',
+    ]);
   });
 
   it("runs D2's tasks for unit and build", () => {

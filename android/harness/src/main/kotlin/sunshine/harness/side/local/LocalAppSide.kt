@@ -12,6 +12,8 @@ import sunshine.harness.app.HarnessApplication
 import sunshine.harness.app.HarnessExecutor
 import sunshine.harness.app.HarnessPlatform
 import sunshine.harness.app.SimulatedHttp
+import sunshine.harness.app.WorldStorageView
+import sunshine.harness.remote.AgentSeam
 import sunshine.harness.side.AppProbe
 import sunshine.harness.side.AppSide
 import sunshine.harness.side.AppStore
@@ -34,6 +36,12 @@ class LocalAppSide(private val device: LocalDevice, compose: ComposeTestRule) : 
     /** The platform, once the process has built it. */
     private var platform: HarnessPlatform? = null
     private var executor: HarnessExecutor? = null
+
+    /**
+     * The seam across the loopback (step 3a.4, R8): when set, the platform's clock, HTTP, hook and
+     * storage reach the world through it instead of directly.
+     */
+    var seam: AgentSeam? = null
 
     /** The generations of the nodes that [ui] reads (S2-D2). */
     private val generations = Generations()
@@ -59,16 +67,18 @@ class LocalAppSide(private val device: LocalDevice, compose: ComposeTestRule) : 
         val tasks = RealTasks(Runtime.getRuntime().availableProcessors(), main, busy)
         val work = HarnessExecutor(busy, { thread, e -> uncaught(thread.name, e) })
         val configuration = Configuration.Builder().setExecutor(work).setTaskExecutor(work).build()
+        val remote = seam
+        remote?.attach()
         val built =
             HarnessPlatform(
                 app,
-                clock = world.clock.s,
+                clock = remote?.clock ?: world.clock.s,
                 tasks = tasks,
-                http = SimulatedHttp(world),
+                http = remote?.http ?: SimulatedHttp(world),
                 connectivity = device.connectivity(app, tasks),
-                storage = FaultyStorage(app, world),
+                storage = FaultyStorage(app, remote?.storage ?: WorldStorageView(world)),
                 workConfiguration = configuration,
-                hook = world.hook
+                hook = remote?.hook ?: world.hook
             )
         platform = built
         executor = work

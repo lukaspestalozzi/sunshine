@@ -18,13 +18,16 @@
 //                                                        rest of build (CI runs the two in parallel)
 //   node android/scripts/run.mjs cases [--case <name>] [--failed]
 //   node android/scripts/run.mjs selftest [--complete] [--feature <name>] [--strict] [--side loopback]
+//                                         [--seam loopback]
 //   node android/scripts/run.mjs scenarios [--rule <ID>] [--name "<scenario>"] [--capability <c>]
 //                                          [--failed] [--shard n/m] [--forks n] [--strict]
-//                                          [--side loopback]
+//                                          [--side loopback] [--seam loopback]
 //                                          --strict (also selftest): a node that the harness reads
 //                                          again after an action or a frame fails (S2-D2)
 //                                          --side loopback (also selftest): the harness reads the
 //                                          app through the agent's calls in one process (step 3a)
+//                                          --seam loopback (with --side loopback): the app's clock,
+//                                          HTTP, hook and storage reach the world by calls (3a.4)
 //   node android/scripts/run.mjs timing
 //   node android/scripts/run.mjs app                     the emulator (KVM): install and start
 //   node android/scripts/run.mjs emulator [--profile <p>] [--shard n/m] [--rule <ID>]
@@ -72,8 +75,8 @@ const OPTIONS = {
   apks: {},
   lint: {},
   cases: { case: true, failed: false },
-  selftest: { complete: false, feature: true, strict: false, side: true },
-  scenarios: { rule: true, name: true, capability: true, failed: false, shard: true, forks: true, strict: false, side: true },
+  selftest: { complete: false, feature: true, strict: false, side: true, seam: true },
+  scenarios: { rule: true, name: true, capability: true, failed: false, shard: true, forks: true, strict: false, side: true, seam: true },
   timing: {},
   app: {},
   emulator: { profile: true, shard: true, rule: true, name: true, timing: false },
@@ -126,9 +129,9 @@ commands:
   apks                                    the APKs and the APK's checks (CI: android-build)
   lint                                    Android Lint, Licensee and the notices (CI: android-lint)
   cases [--case <name>] [--failed]        the cases of spec/cases/ on the JVM
-  selftest [--complete] [--feature <f>] [--strict] [--side loopback]
+  selftest [--complete] [--feature <f>] [--strict] [--side loopback] [--seam loopback]
                                           the harness against its stub
-  scenarios [--rule <ID>] [--name "<scenario>"] [--capability <c>] [--failed] [--shard n/m] [--forks n] [--strict] [--side loopback]
+  scenarios [--rule <ID>] [--name "<scenario>"] [--capability <c>] [--failed] [--shard n/m] [--forks n] [--strict] [--side loopback] [--seam loopback]
   timing                                  the timing scenarios on the JVM (not the report's)
   app                                     start the emulator, install the APK and start it (KVM)
   emulator [--profile <p>] [--shard n/m] [--rule <ID>] [--name "<scenario>"] [--timing]

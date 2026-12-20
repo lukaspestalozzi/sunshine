@@ -112,7 +112,8 @@ class LocalAppProbe(private val device: LocalDevice, private val platform: () ->
 
     override fun reachHorizons(horizons: Horizons, s: SimulatedClock) {
         val application = app
-        LocalHorizons.reach(application, horizons) { application.platform.clock === s }
+        // The hook is this scenario's while the process's platform is on its S, or is the one it built (the seam's clock, 3a.4).
+        LocalHorizons.reach(application, horizons) { application.platform.clock === s || application.platform === platform() }
     }
 
     override fun rebuildGraph(horizons: Horizons) {

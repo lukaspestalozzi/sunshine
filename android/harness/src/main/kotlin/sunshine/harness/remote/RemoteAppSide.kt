@@ -70,7 +70,11 @@ class Tracked(private val agent: Rpc.Endpoint) : Rpc.Endpoint {
     @Volatile var generation: Long? = null
         private set
 
+    /** S as the driver has it, sent with every call once the seam crosses (O3), else null. */
+    @Volatile var s: (() -> Long)? = null
+
     override fun call(method: String, args: Bundle): Bundle {
+        s?.let { args.putLong(SeamMethods.S, it()) }
         generation = null
         val answer = agent.call(method, args)
         if (answer.containsKey(SideMethods.GENERATION)) generation = answer.getLong(SideMethods.GENERATION)
@@ -89,21 +93,35 @@ class Tracked(private val agent: Rpc.Endpoint) : Rpc.Endpoint {
  * [staysLocal] until the seam and the start state cross (step 3a.4 and stage 3b): S's firing,
  * the activities' creations, the fonts, the horizons, the graph's rebuild and end, and the works.
  */
-class RemoteAppSide(endpoint: Rpc.Endpoint, private val staysLocal: AppSide) : AppSide {
+class RemoteAppSide(
+    endpoint: Rpc.Endpoint,
+    private val staysLocal: AppSide,
+    /**
+     * With the seam across (step 3a.4, R8): gives the agent the world's endpoint, as the start
+     * state of an attach will (O7); null while the platform reaches the world directly.
+     */
+    private val connectSeam: ((world: Rpc.Endpoint) -> Unit)? = null
+) : AppSide {
     private val agent = Tracked(endpoint)
 
     override val ui: UiSource = RemoteUiSource(agent)
-    override val time: AppTime = RemoteAppTime(agent, staysLocal.time)
+    override val time: AppTime = RemoteAppTime(agent, staysLocal.time, seamCrosses = connectSeam != null)
     override val probe: AppProbe = RemoteAppProbe(agent, staysLocal.probe)
     override val store: AppStore = RemoteAppStore(agent)
 
-    override fun prepare(world: World, uncaught: (thread: String, e: Throwable) -> Unit) = staysLocal.prepare(world, uncaught)
+    override fun prepare(world: World, uncaught: (thread: String, e: Throwable) -> Unit) {
+        connectSeam?.let { connect ->
+            agent.s = { world.clock.s.nowMs() }
+            connect(Rpc.loopback(WorldServer(world, agent)))
+        }
+        staysLocal.prepare(world, uncaught)
+    }
 
     override fun close() = staysLocal.close()
 }
 
 /** [AppTime] across processes (R5). */
-class RemoteAppTime(private val agent: Tracked, private val staysLocal: AppTime) : AppTime {
+class RemoteAppTime(private val agent: Tracked, private val staysLocal: AppTime, private val seamCrosses: Boolean) : AppTime {
     override fun passT(ms: Long) {
         if (ms <= 0) return
         agent.call(SideMethods.PASS_T, Bundle().apply { putLong(SideMethods.MS, ms) })
@@ -139,11 +157,18 @@ class RemoteAppTime(private val agent: Tracked, private val staysLocal: AppTime)
         )
     }
 
-    /** S's timers are the world's until the seam crosses (3a.4, R4): they fire where the app runs. */
-    override fun <T> firingS(block: () -> T): T = try {
-        staysLocal.firingS(block)
-    } finally {
-        agent.forget()
+    /**
+     * With the seam across, each action of the app among S's timers is a call of the agent (R4),
+     * so [block] runs on the caller's thread; until then S's timers fire where the app runs.
+     */
+    override fun <T> firingS(block: () -> T): T = if (seamCrosses) {
+        block()
+    } else {
+        try {
+            staysLocal.firingS(block)
+        } finally {
+            agent.forget()
+        }
     }
 }
 

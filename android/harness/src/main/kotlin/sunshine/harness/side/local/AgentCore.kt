@@ -2,7 +2,9 @@ package sunshine.harness.side.local
 
 import android.os.Bundle
 import android.os.Parcel
+import sunshine.harness.remote.AgentSeam
 import sunshine.harness.remote.Rpc
+import sunshine.harness.remote.SeamMethods
 import sunshine.harness.remote.SideMethods
 import sunshine.harness.remote.StoreWire
 import sunshine.harness.remote.UiMethods
@@ -21,13 +23,20 @@ import sunshine.harness.side.codec.SemanticsCodec
  * given, in the app's process. A node crosses as its window and id; the core finds the live node
  * again for every call that names one.
  */
-class AgentCore(private val side: AppSide) : Rpc.Handler {
+class AgentCore(private val side: AppSide, private val seam: () -> AgentSeam? = { null }) : Rpc.Handler {
     private val ui: UiSource = side.ui
     private val inputs = HashMap<Int, TextInput>()
     private var nextInput = 0
 
     override fun handle(method: String, args: Bundle): Bundle {
-        val out = if (method.startsWith("ui.")) handleUi(method, args) else handleSide(method, args)
+        // S travels with every call of the driver; the app's copy is set before anything runs (O3, R3.1).
+        val seam = seam()
+        if (seam != null && args.containsKey(SeamMethods.S)) seam.s = args.getLong(SeamMethods.S)
+        val out = when {
+            method.startsWith("ui.") -> handleUi(method, args)
+            method.startsWith("seam.") -> checkNotNull(seam) { "the agent has no seam for $method" }.handle(method, args)
+            else -> handleSide(method, args)
+        }
         // The generation after the call comes with every answer, so the driver knows it without a call (R6).
         out.putLong(SideMethods.GENERATION, ui.generation())
         return out

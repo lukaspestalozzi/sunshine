@@ -13,6 +13,7 @@ import sunshine.app.platform.AndroidLocation
 import sunshine.app.platform.AndroidStorage
 import sunshine.app.platform.BackgroundWork
 import sunshine.app.platform.Cancellable
+import sunshine.app.platform.Clock
 import sunshine.app.platform.ConnectivitySource
 import sunshine.app.platform.DeviceState
 import sunshine.app.platform.HttpEngine
@@ -36,7 +37,7 @@ import sunshine.core.TileDecoder
  */
 class HarnessPlatform(
     context: Context,
-    override val clock: SimulatedClock = SimulatedClock(SimulatedClock.DEFAULT_START_MS),
+    override val clock: Clock = SimulatedClock(SimulatedClock.DEFAULT_START_MS),
     override val cores: Int = Runtime.getRuntime().availableProcessors(),
     override val tasks: RealTasks = RealTasks(cores, Handler(Looper.getMainLooper())),
     override val ambient: HarnessAmbient = HarnessAmbient(),

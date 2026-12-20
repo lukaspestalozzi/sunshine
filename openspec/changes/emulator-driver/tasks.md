@@ -26,6 +26,8 @@
   - [x] 3a.2 `AgentCore` serving `ui`; `RemoteUiSource` (snapshot, generations, `StaleNode`); the self-test in loopback.
   - [x] 3a.3 `AppTime`, `AppProbe`, `AppStore` remote; errors; the JVM suite in loopback.
   - [ ] 3a.4 The remote seam; the JVM suite with the seam in loopback.
+    - [x] First part: S as one queue with the app's timers as calls, HTTP, the hook's reports, the storage's conditions; the self-test and the JVM suite with side and seam in loopback.
+    - [ ] Second part: the connectivity, the app's uncaught exceptions, the horizons of the start state, `close`, the graph's rebuild and end across the seam.
   - [ ] 3a.5 The view-based parts on Robolectric as far as it carries them.
 - [ ] 3.2 3b: the driver's runner and the host's run; a capability without lifecycle green on the driver; the budget measured.
 

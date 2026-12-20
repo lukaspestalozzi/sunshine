@@ -906,6 +906,44 @@ rules of R3 are proven only in 3b.
   the normal run; the self-test in loopback, the same 564 results as the normal run (240 passed,
   324 failing as meant), apart from the pool thread's number.
 
+**3a.4** (first part: S, HTTP, the hook and the storage's conditions) differs from R3, R4 and R8 as
+follows.
+
+- **The seam is `remote/Seam.kt`:** `WorldServer` (the world's handler of the app's calls),
+  `AgentSeam` with `RemoteClock`, `RemoteHttp`, `RemoteHook` and `RemoteStorageView` (the app's
+  side), and `HookWire` (the hook's values and the headers as data, tested by `HookWireTest`).
+  `run.mjs selftest|scenarios --side loopback --seam loopback` turns it on (`sunshine.seam`); the
+  seam needs the side in loopback, since S travels with the agent's calls.
+- **S travels with every call of the driver** (O3): `Tracked` puts S into each call's arguments
+  once the seam crosses, and `AgentCore` sets the app's copy before it runs anything. The start
+  of a process takes S from the world (`world.attach`, the first member of O7's start state)
+  before its platform is built; the rest of the start state comes with 3b.1.
+- **The app's timers keep their own labels** in S's queue, not `app: <label>` as R4 has it: the
+  messages of idle and of a runaway timer name them, and they must read as in one process.
+- **A timer of a process that ended still fires** into that process's actions, as it does in one
+  process today; R4's cancellation by attach number comes with the real process ends of stage 4.
+- **`firingS` runs on the caller's thread** once the seam crosses: each action of the app is a
+  call (`seam.fire`), and each event of a request too (`seam.httpEvent`); the agent runs both on
+  the main thread inside `Rpc.appCode`, so an exception of the app arrives as the same `AppEnded`.
+  The app's cancellation of a request reaches the servers even after its answer, as in one process.
+- **The zone is read from the world on each `zone()`** (S keeps it there), and `refreshZone` is a
+  call, since the harness also refreshes it at a launch (step 51). R8's "the device's zone, set by
+  the driver" belongs to 3b.
+- **The storage's conditions are calls**, not pushed: `full`, `takeEnd` (the armed end's action
+  runs in the world on the writing thread through `world.storageCut`), `takeRemovalFailure`, and a
+  kept tile's read with the app's S. `FaultyStorage` reads a `StorageView`; `WorldStorageView` is
+  the world's own in one process. Pushing the conditions with the start state is 3b's measure (R12)
+  if the calls cost too much.
+- **The hook's reports are synchronous calls** in loopback (R3.4's one-way reports and their
+  barrier need Binder: 3b.4). `HarnessPlatform.clock` is a `Clock`, no longer a `SimulatedClock`;
+  the horizons' hook (`reachHorizons`) knows its scenario's process also by the platform it built.
+- **Still in one process:** the connectivity (`agent.connectivity`), the app's uncaught
+  exceptions (`world.appThrew`), the horizons of the start state (`applyHorizons`,
+  `reachHorizons`), `close`, and the graph's rebuild and end. They are 3a.4's second part.
+- **Check:** the self-test with side and seam in loopback gives the same 564 results as the normal
+  run (240 passed, 324 failing as meant), each with the same failing step and message; the JVM
+  scenarios with side and seam in loopback, 977/977 passed, as in the normal run.
+
 ## 5. Risks
 
 | Risk | Seen in | If it fails |

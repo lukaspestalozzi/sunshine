@@ -1,0 +1,489 @@
+package sunshine.harness.remote
+
+import android.os.Bundle
+import java.io.File
+import java.time.ZoneId
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
+import sunshine.app.platform.Cancellable
+import sunshine.app.platform.Clock
+import sunshine.app.platform.HttpEngine
+import sunshine.app.platform.HttpEvents
+import sunshine.app.platform.HttpRequest
+import sunshine.app.platform.MonotonicStopwatch
+import sunshine.app.platform.Stopwatch
+import sunshine.app.testhook.Computation
+import sunshine.app.testhook.ComputationKind
+import sunshine.app.testhook.DrawnTile
+import sunshine.app.testhook.KeptTileKind
+import sunshine.app.testhook.PositionRequest
+import sunshine.app.testhook.TestHook
+import sunshine.core.Camera
+import sunshine.core.LatLon
+import sunshine.core.TileKey
+import sunshine.harness.app.StorageEnd
+import sunshine.harness.app.StorageView
+import sunshine.harness.geo.TileKeyH
+import sunshine.harness.run.StoredWord
+import sunshine.harness.world.StorageCondition
+import sunshine.harness.world.World
+import sunshine.harness.world.WorldStorage
+
+/**
+ * The names of the seam's calls (change emulator-driver, design-stages-2-3.md R3, R4, R8): the
+ * app's calls into the world (`world.*`, served by [WorldServer]) and the driver's calls of the
+ * app's timers and HTTP events (`seam.*`, answered by [AgentSeam] through the agent's core).
+ */
+object SeamMethods {
+    const val SCHEDULE = "world.schedule"
+    const val CANCEL = "world.cancel"
+    const val ZONE = "world.zone"
+    const val REFRESH_ZONE = "world.refreshZone"
+    const val HTTP_START = "world.httpStart"
+    const val HTTP_CANCEL = "world.httpCancel"
+    const val REPORT = "world.report"
+    const val STORAGE_FULL = "world.storageFull"
+    const val STORAGE_TAKE_END = "world.storageTakeEnd"
+    const val STORAGE_CUT = "world.storageCut"
+    const val STORAGE_READ = "world.storageRead"
+    const val STORAGE_REMOVAL_FAILS = "world.storageRemovalFails"
+
+    const val ATTACH = "world.attach"
+
+    const val FIRE = "seam.fire"
+    const val HTTP_EVENT = "seam.httpEvent"
+
+    /** In every call of the driver into the agent: S as the driver has it (O3, R3.1). */
+    const val S = "s"
+
+    const val ID = "id"
+    const val DELAY = "delay"
+    const val LABEL = "label"
+    const val VALUE = "value"
+    const val URL = "url"
+    const val METHOD = "method"
+    const val NAMES = "names"
+    const val VALUES = "values"
+    const val KIND = "kind"
+    const val STATUS = "status"
+    const val BODY = "body"
+    const val REASON = "reason"
+    const val PATH = "path"
+    const val WHAT = "what"
+    const val POWER_LOSS = "powerLoss"
+    const val KEY = "key"
+    const val AT = "at"
+    const val DOUBLES = "doubles"
+    const val LONGS = "longs"
+    const val FLAGS = "flags"
+    const val STRINGS = "strings"
+}
+
+/**
+ * The world as the app reaches it across processes (R1, R8): the app's timers in S's one queue
+ * (R4), its requests to the servers, the hook's reports and the storage's conditions. Each
+ * handler touches only the world's own thread-safe state and calls the agent only from a timer
+ * of S, which fires on the driver's step thread (R3.3).
+ */
+class WorldServer(private val world: World, private val agent: Rpc.Endpoint) : Rpc.Handler {
+    private val timers = ConcurrentHashMap<Long, Cancellable>()
+    private val requests = ConcurrentHashMap<Long, Cancellable>()
+    private val ends = ConcurrentHashMap<Long, WorldStorage.ArmedEnd>()
+    private val endIds = AtomicLong()
+
+    override fun handle(method: String, args: Bundle): Bundle {
+        val out = Bundle()
+        val s = world.clock.s
+        when (method) {
+            SeamMethods.SCHEDULE -> {
+                val id = args.getLong(SeamMethods.ID)
+                // The label stays the app's own: the messages of idle and of a runaway timer name it (5.4, 5.5).
+                timers[id] = s.schedule(args.getLong(SeamMethods.DELAY), args.getString(SeamMethods.LABEL)!!) {
+                    timers.remove(id)
+                    agent.call(SeamMethods.FIRE, Bundle().apply { putLong(SeamMethods.ID, id) })
+                }
+            }
+
+            SeamMethods.CANCEL -> timers.remove(args.getLong(SeamMethods.ID))?.cancel()
+
+            // The start state of a process of the app (O7): for now S alone.
+            SeamMethods.ATTACH -> out.putLong(SeamMethods.S, s.nowMs())
+
+            SeamMethods.ZONE -> out.putString(SeamMethods.VALUE, s.zone().id)
+
+            SeamMethods.REFRESH_ZONE -> {
+                s.refreshZone()
+                out.putString(SeamMethods.VALUE, s.zone().id)
+            }
+
+            SeamMethods.HTTP_START -> {
+                val id = args.getLong(SeamMethods.ID)
+                val request = HttpRequest(args.getString(SeamMethods.URL)!!, args.getString(SeamMethods.METHOD)!!, HookWire.readMap(args))
+                requests[id] = world.servers.start(request, ProxyEvents(id))
+            }
+
+            // Kept after the answer, as the app's own cancellation of a finished request reaches the servers too.
+            SeamMethods.HTTP_CANCEL -> requests[args.getLong(SeamMethods.ID)]?.cancel()
+
+            SeamMethods.REPORT -> HookWire.deliver(args, world.hook)
+
+            SeamMethods.STORAGE_FULL -> out.putBoolean(SeamMethods.VALUE, world.storage.condition == StorageCondition.FULL)
+
+            SeamMethods.STORAGE_TAKE_END -> world.storage.takeEnd(File(args.getString(SeamMethods.PATH)!!))?.let { end ->
+                val id = endIds.incrementAndGet()
+                ends[id] = end
+                out.putLong(SeamMethods.ID, id)
+                out.putString(SeamMethods.WHAT, end.what)
+                out.putBoolean(SeamMethods.POWER_LOSS, end.powerLoss)
+            }
+
+            // On the writing thread, as the armed end's action runs in one process (steps 61, 219).
+            SeamMethods.STORAGE_CUT -> ends.remove(args.getLong(SeamMethods.ID))!!.onCut()
+
+            SeamMethods.STORAGE_READ -> world.storage.recordRead(
+                args.getString(SeamMethods.KIND)!!,
+                args.getIntArray(SeamMethods.KEY)!!.let { TileKeyH(it[0], it[1], it[2]) },
+                args.getLong(SeamMethods.AT)
+            )
+
+            SeamMethods.STORAGE_REMOVAL_FAILS -> out.putBoolean(
+                SeamMethods.VALUE,
+                world.storage.takeRemovalFailure(StoredWord.valueOf(args.getString(SeamMethods.WHAT)!!))
+            )
+
+            else -> throw IllegalArgumentException("the world has no method $method")
+        }
+        return out
+    }
+
+    /** The events of one request of the app: each is a call of the agent, run on its main thread (R8). */
+    private inner class ProxyEvents(private val id: Long) : HttpEvents {
+        private fun send(kind: String, fill: Bundle.() -> Unit = {}) {
+            agent.call(
+                SeamMethods.HTTP_EVENT,
+                Bundle().apply {
+                    putLong(SeamMethods.ID, id)
+                    putString(SeamMethods.KIND, kind)
+                    fill()
+                }
+            )
+        }
+
+        override fun connected() = send("connected")
+
+        override fun firstByte() = send("firstByte")
+
+        override fun progress() = send("progress")
+
+        override fun done(status: Int, headers: Map<String, String>, body: ByteArray) = send("done") {
+            putInt(SeamMethods.STATUS, status)
+            HookWire.writeMap(this, headers)
+            Rpc.putBytes(this, SeamMethods.BODY, body)
+        }
+
+        override fun failed(reason: String) = send("failed") { putString(SeamMethods.REASON, reason) }
+    }
+}
+
+/**
+ * The app's side of the seam (R4, R8): the platform's clock, HTTP, hook and storage view over
+ * the world's endpoint, and the answers to the driver's `seam.*` calls. [onMain] runs a block on
+ * the app's main thread, where the timers' actions and the HTTP events run.
+ */
+class AgentSeam(private val world: Rpc.Endpoint, private val onMain: (() -> Unit) -> Unit) {
+    /** S as the driver's last call gave it (O3). */
+    @Volatile var s: Long = 0L
+
+    val clock = RemoteClock()
+    val http = RemoteHttp()
+    val hook = RemoteHook()
+    val storage = RemoteStorageView()
+
+    /** A process of the app starts: it takes the start state from the world before it builds anything (O7). */
+    fun attach() {
+        s = world.call(SeamMethods.ATTACH, Bundle()).getLong(SeamMethods.S)
+    }
+
+    /** Answers a `seam.*` call of the driver. */
+    fun handle(method: String, args: Bundle): Bundle {
+        when (method) {
+            SeamMethods.FIRE -> clock.fire(args.getLong(SeamMethods.ID))
+            SeamMethods.HTTP_EVENT -> http.event(args)
+            else -> throw IllegalArgumentException("the agent's seam has no method $method")
+        }
+        return Bundle()
+    }
+
+    private fun <T> app(block: () -> T): T {
+        var result: Result<T>? = null
+        onMain { result = runCatching { Rpc.appCode(block) } }
+        return result!!.getOrThrow()
+    }
+
+    /** S in the app's process (R4): its value is the driver's, its timers are entries of the driver's queue. */
+    inner class RemoteClock : Clock {
+        private val ids = AtomicLong()
+        private val actions = ConcurrentHashMap<Long, () -> Unit>()
+
+        override fun nowMs(): Long = s
+
+        /** The zone that S keeps in the world, which the harness refreshes at a launch as well as the app (CLOCK-1). */
+        override fun zone(): ZoneId = ZoneId.of(world.call(SeamMethods.ZONE, Bundle()).getString(SeamMethods.VALUE)!!)
+
+        override fun refreshZone() {
+            world.call(SeamMethods.REFRESH_ZONE, Bundle())
+        }
+
+        override fun schedule(delayMs: Long, label: String, action: () -> Unit): Cancellable {
+            val id = ids.incrementAndGet()
+            actions[id] = action
+            world.call(
+                SeamMethods.SCHEDULE,
+                Bundle().apply {
+                    putLong(SeamMethods.ID, id)
+                    putLong(SeamMethods.DELAY, delayMs.coerceAtLeast(0))
+                    putString(SeamMethods.LABEL, label)
+                }
+            )
+            return Cancellable {
+                if (actions.remove(id) !=
+                    null
+                ) {
+                    world.call(SeamMethods.CANCEL, Bundle().apply { putLong(SeamMethods.ID, id) })
+                }
+            }
+        }
+
+        override fun stopwatch(): Stopwatch = MonotonicStopwatch()
+
+        /** The driver's queue reached the timer [id]: its action runs on the main thread as the app's code. */
+        fun fire(id: Long) {
+            val action = actions.remove(id) ?: return
+            app(action)
+        }
+    }
+
+    /** The app's HTTP (R8): each request goes to the world's servers, its events come back as calls. */
+    inner class RemoteHttp : HttpEngine {
+        private val ids = AtomicLong()
+        private val open = ConcurrentHashMap<Long, HttpEvents>()
+
+        override fun start(request: HttpRequest, events: HttpEvents): Cancellable {
+            val id = ids.incrementAndGet()
+            open[id] = events
+            world.call(
+                SeamMethods.HTTP_START,
+                Bundle().apply {
+                    putLong(SeamMethods.ID, id)
+                    putString(SeamMethods.URL, request.url)
+                    putString(SeamMethods.METHOD, request.method)
+                    HookWire.writeMap(this, request.headers)
+                }
+            )
+            return Cancellable {
+                open.remove(id)
+                world.call(SeamMethods.HTTP_CANCEL, Bundle().apply { putLong(SeamMethods.ID, id) })
+            }
+        }
+
+        fun event(args: Bundle) {
+            val id = args.getLong(SeamMethods.ID)
+            val kind = args.getString(SeamMethods.KIND)!!
+            val events = (if (kind == "done" || kind == "failed") open.remove(id) else open[id]) ?: return
+            app {
+                when (kind) {
+                    "connected" -> events.connected()
+                    "firstByte" -> events.firstByte()
+                    "progress" -> events.progress()
+                    "done" -> events.done(args.getInt(SeamMethods.STATUS), HookWire.readMap(args), Rpc.getBytes(args, SeamMethods.BODY)!!)
+                    "failed" -> events.failed(args.getString(SeamMethods.REASON)!!)
+                    else -> throw IllegalArgumentException("no HTTP event $kind")
+                }
+            }
+        }
+    }
+
+    /** The app's test hook (R8): every call is a report with the app's values as data. */
+    inner class RemoteHook : TestHook {
+        private fun report(kind: String, fill: Bundle.() -> Unit) {
+            world.call(
+                SeamMethods.REPORT,
+                Bundle().apply {
+                    putString(SeamMethods.KIND, kind)
+                    fill()
+                }
+            )
+        }
+
+        override fun frame(atMs: Long, camera: Camera, tiles: List<DrawnTile>) = report("frame") {
+            putLong(SeamMethods.AT, atMs)
+            putDoubleArray(SeamMethods.VALUE, doubleArrayOf(camera.center.lat, camera.center.lon, camera.zoom))
+            HookWire.writeTiles(this, tiles)
+        }
+
+        override fun computationStarted(computation: Computation, atMs: Long) = report("computationStarted") {
+            putLong(SeamMethods.AT, atMs)
+            HookWire.writeComputation(this, computation)
+        }
+
+        override fun computationEnded(computation: Computation, atMs: Long, finished: Boolean) = report("computationEnded") {
+            putLong(SeamMethods.AT, atMs)
+            HookWire.writeComputation(this, computation)
+            putBoolean(SeamMethods.VALUE, finished)
+        }
+
+        override fun positionsRequested(request: PositionRequest, atMs: Long) = report("positionsRequested") {
+            putLong(SeamMethods.AT, atMs)
+            putStringArrayList(SeamMethods.STRINGS, ArrayList(request.providers))
+            putBoolean(SeamMethods.VALUE, request.highestAccuracy)
+            putLong(SeamMethods.DELAY, request.minIntervalMs)
+        }
+
+        override fun positionsStopped(atMs: Long) = report("positionsStopped") { putLong(SeamMethods.AT, atMs) }
+
+        override fun positionTaken(latDeg: Double, lonDeg: Double, accuracyM: Double?, atMs: Long) = report("positionTaken") {
+            putLong(SeamMethods.AT, atMs)
+            putDoubleArray(
+                SeamMethods.DOUBLES,
+                if (accuracyM ==
+                    null
+                ) {
+                    doubleArrayOf(latDeg, lonDeg)
+                } else {
+                    doubleArrayOf(latDeg, lonDeg, accuracyM)
+                }
+            )
+        }
+
+        override fun keptTileRead(kind: KeptTileKind, key: TileKey, atMs: Long) = report("keptTileRead") {
+            putLong(SeamMethods.AT, atMs)
+            putString(SeamMethods.WHAT, kind.name)
+            putIntArray(SeamMethods.KEY, intArrayOf(key.z, key.x, key.y))
+        }
+
+        override fun measured(label: String, nanos: Long) = report("measured") {
+            putString(SeamMethods.LABEL, label)
+            putLong(SeamMethods.AT, nanos)
+        }
+    }
+
+    /** The world's storage conditions as the app's storage reads them (R8). */
+    inner class RemoteStorageView : StorageView {
+        override fun full(): Boolean = world.call(SeamMethods.STORAGE_FULL, Bundle()).getBoolean(SeamMethods.VALUE)
+
+        override fun takeEnd(target: File): StorageEnd? {
+            val answer = world.call(SeamMethods.STORAGE_TAKE_END, Bundle().apply { putString(SeamMethods.PATH, target.path) })
+            if (!answer.containsKey(SeamMethods.ID)) return null
+            val id = answer.getLong(SeamMethods.ID)
+            return StorageEnd(answer.getString(SeamMethods.WHAT)!!, answer.getBoolean(SeamMethods.POWER_LOSS)) {
+                world.call(SeamMethods.STORAGE_CUT, Bundle().apply { putLong(SeamMethods.ID, id) })
+            }
+        }
+
+        override fun recordRead(kind: String, key: TileKeyH) {
+            world.call(
+                SeamMethods.STORAGE_READ,
+                Bundle().apply {
+                    putString(SeamMethods.KIND, kind)
+                    putIntArray(SeamMethods.KEY, intArrayOf(key.z, key.x, key.y))
+                    putLong(SeamMethods.AT, s)
+                }
+            )
+        }
+
+        override fun takeRemovalFailure(what: StoredWord): Boolean = world.call(
+            SeamMethods.STORAGE_REMOVAL_FAILS,
+            Bundle().apply {
+                putString(SeamMethods.WHAT, what.name)
+            }
+        ).getBoolean(SeamMethods.VALUE)
+    }
+}
+
+/** The hook's values and the headers as data (R8): each a writer and a reader. */
+object HookWire {
+    fun writeMap(bundle: Bundle, map: Map<String, String>) {
+        bundle.putStringArrayList(SeamMethods.NAMES, ArrayList(map.keys))
+        bundle.putStringArrayList(SeamMethods.VALUES, ArrayList(map.values))
+    }
+
+    /** The map in the order written (headers keep their order). */
+    fun readMap(bundle: Bundle): Map<String, String> {
+        val names = bundle.getStringArrayList(SeamMethods.NAMES)!!
+        val values = bundle.getStringArrayList(SeamMethods.VALUES)!!
+        return LinkedHashMap<String, String>().apply { names.indices.forEach { put(names[it], values[it]) } }
+    }
+
+    fun writeTiles(bundle: Bundle, tiles: List<DrawnTile>) {
+        bundle.putIntArray(SeamMethods.KEY, tiles.flatMap { listOf(it.key.z, it.key.x, it.key.y) }.toIntArray())
+        bundle.putDoubleArray(SeamMethods.DOUBLES, tiles.flatMap { listOf(it.leftPt, it.topPt, it.rightPt, it.bottomPt) }.toDoubleArray())
+    }
+
+    fun readTiles(bundle: Bundle): List<DrawnTile> {
+        val keys = bundle.getIntArray(SeamMethods.KEY)!!
+        val boxes = bundle.getDoubleArray(SeamMethods.DOUBLES)!!
+        return List(keys.size / 3) { i ->
+            DrawnTile(
+                TileKey(keys[3 * i], keys[3 * i + 1], keys[3 * i + 2]),
+                boxes[4 * i],
+                boxes[4 * i + 1],
+                boxes[4 * i + 2],
+                boxes[
+                    4 * i +
+                        3
+                ]
+            )
+        }
+    }
+
+    fun writeComputation(bundle: Bundle, computation: Computation) {
+        bundle.putString(SeamMethods.WHAT, computation.kind.name)
+        bundle.putString(SeamMethods.LABEL, computation.day)
+        computation.stepMs?.let { bundle.putLong(SeamMethods.LONGS, it) }
+        bundle.putBoolean(SeamMethods.FLAGS, computation.unknownCells)
+    }
+
+    fun readComputation(bundle: Bundle): Computation = Computation(
+        ComputationKind.valueOf(bundle.getString(SeamMethods.WHAT)!!),
+        bundle.getString(SeamMethods.LABEL),
+        if (bundle.containsKey(SeamMethods.LONGS)) bundle.getLong(SeamMethods.LONGS) else null,
+        bundle.getBoolean(SeamMethods.FLAGS)
+    )
+
+    /** Gives one report of the app to the driver's [hook], as the app's call would have. */
+    fun deliver(args: Bundle, hook: TestHook) {
+        val at = args.getLong(SeamMethods.AT)
+        when (val kind = args.getString(SeamMethods.KIND)!!) {
+            "frame" -> args.getDoubleArray(SeamMethods.VALUE)!!.let { c ->
+                hook.frame(at, Camera(LatLon(c[0], c[1]), c[2]), readTiles(args))
+            }
+
+            "computationStarted" -> hook.computationStarted(readComputation(args), at)
+
+            "computationEnded" -> hook.computationEnded(readComputation(args), at, args.getBoolean(SeamMethods.VALUE))
+
+            "positionsRequested" -> hook.positionsRequested(
+                PositionRequest(
+                    args.getStringArrayList(SeamMethods.STRINGS)!!.toList(),
+                    args.getBoolean(SeamMethods.VALUE),
+                    args.getLong(SeamMethods.DELAY)
+                ),
+                at
+            )
+
+            "positionsStopped" -> hook.positionsStopped(at)
+
+            "positionTaken" -> args.getDoubleArray(SeamMethods.DOUBLES)!!.let { d -> hook.positionTaken(d[0], d[1], d.getOrNull(2), at) }
+
+            "keptTileRead" -> hook.keptTileRead(
+                KeptTileKind.valueOf(args.getString(SeamMethods.WHAT)!!),
+                args.getIntArray(SeamMethods.KEY)!!.let { TileKey(it[0], it[1], it[2]) },
+                at
+            )
+
+            "measured" -> hook.measured(args.getString(SeamMethods.LABEL)!!, at)
+
+            else -> throw IllegalArgumentException("no report $kind")
+        }
+    }
+}
