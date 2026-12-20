@@ -1,5 +1,7 @@
 package sunshine.harness.side
 
+import android.content.res.Configuration
+import android.graphics.Rect
 import java.util.Locale
 import sunshine.app.state.Page
 import sunshine.core.Camera
@@ -99,7 +101,32 @@ interface AppProbe {
 
     /** Whether the activity's window is in touch mode, as the app's views read it; null without the activity's window. */
     fun inTouchMode(): Boolean?
+
+    /** The application's and the activity's window as the window's steps read them (`EmuWindow`, change emulator-driver 3b). */
+    fun windowState(): WindowState
+
+    /** Runs what the app's main thread has queued, up to now. */
+    fun drainMain()
+
+    /** Listens in the app's process for the platform's broadcast of the time zone [id]; null stops listening. */
+    fun listenZone(id: String?)
+
+    /** Waits at most [ms] for the broadcast that [listenZone] listens for; then the main thread has run what it posted. */
+    fun zoneHeard(ms: Long): Boolean
 }
+
+/**
+ * The app's configurations and its activity's window: copies, taken on the app's main thread.
+ * [activity], [taskId] and [bounds] are null without an activity; [bounds] also before Android 11.
+ */
+data class WindowState(
+    val app: Configuration,
+    val activity: Configuration?,
+    val visible: Boolean,
+    val taskId: Int?,
+    val multiWindow: Boolean,
+    val bounds: Rect?
+)
 
 /** The activity as the steps read it. */
 data class ActivityState(val finishing: Boolean, val isMain: Boolean)

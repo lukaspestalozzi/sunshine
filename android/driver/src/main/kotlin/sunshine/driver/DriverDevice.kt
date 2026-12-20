@@ -8,7 +8,9 @@ import android.view.Display
 import android.view.KeyEvent
 import androidx.test.platform.app.InstrumentationRegistry
 import java.lang.reflect.Proxy
+import java.util.TimeZone
 import sunshine.emulator.device.EmuShell
+import sunshine.emulator.device.EmuWindow
 import sunshine.harness.device.Device
 import sunshine.harness.run.StepFailed
 import sunshine.harness.side.AppProbe
@@ -35,7 +37,7 @@ class DriverDevice : Device {
     override val process = DriverProcess(this)
     override val screen = DriverScreen()
     override val radio = DriverRadio(this)
-    override val window: Device.Window = notYet("the window")
+    override val window = EmuWindow(DriverWindowApp(this), shell, InstrumentationRegistry.getInstrumentation())
     override val positions: Device.Positions = notYet("location")
     override val jobs: Device.Jobs = notYet("the job scheduler")
     override val notices: Device.Notices = notYet("the notifications")
@@ -46,12 +48,17 @@ class DriverDevice : Device {
     /** The app's private files while no process of the app runs (O6). */
     val store = DriverStore(InstrumentationRegistry.getInstrumentation().context)
 
+    private var zoneBefore: TimeZone? = null
+
     /** The scenario's world, from [start] to [finish]. */
     var world: World? = null
         private set
 
     override fun start(world: World) {
         this.world = world
+        window.start()
+        zoneBefore = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone(world.clock.deviceZone))
         radio.start()
         // STEPS.md 4.1: the app is not running.
         shell.run("am", "force-stop", WorldProvider.APP)
@@ -84,10 +91,14 @@ class DriverDevice : Device {
     }
 
     override fun finish() {
+        // The rotation first, while the app may still be in front (as EmuDevice.finish, round 11).
+        window.leaving()
         process.expectEnd()
         store.end()
         shell.run("am", "force-stop", WorldProvider.APP)
         process.ended()
+        window.finish()
+        zoneBefore?.let { TimeZone.setDefault(it) }
         world = null
     }
 
@@ -138,6 +149,8 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
         )
         WorldProvider.awaitAgent(LAUNCH_MS)
             ?: throw StepFailed("the app's process did not attach to the driver within ${LAUNCH_MS / 1000} s of real time: $out")
+        // A rotation made before the launch, or one the platform let go (EmuWindow.returned).
+        device.window.returned()
     }
 
     /**

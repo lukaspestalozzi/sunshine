@@ -112,6 +112,21 @@ class AgentCore(private val side: AppSide, private val seam: () -> AgentSeam? = 
                 out.putIntArray(SideMethods.VALUE, intArrayOf(it.top, it.bottom, it.left, it.right))
             }
 
+            SideMethods.WINDOW_STATE -> probe.windowState().let {
+                out.putParcelable(SideMethods.VALUE, it.app)
+                it.activity?.let { c -> out.putParcelable(SideMethods.ACTIVITY_CONFIGURATION, c) }
+                out.putBoolean(SideMethods.VISIBLE, it.visible)
+                it.taskId?.let { t -> out.putInt(SideMethods.TASK, t) }
+                out.putBoolean(SideMethods.MULTI_WINDOW, it.multiWindow)
+                it.bounds?.let { b -> out.putIntArray(SideMethods.BOUNDS, intArrayOf(b.left, b.top, b.right, b.bottom)) }
+            }
+
+            SideMethods.DRAIN_MAIN -> probe.drainMain()
+
+            SideMethods.LISTEN_ZONE -> probe.listenZone(args.getString(SideMethods.VALUE))
+
+            SideMethods.ZONE_HEARD -> out.putBoolean(SideMethods.VALUE, probe.zoneHeard(args.getLong(SideMethods.MS)))
+
             SideMethods.APPLY_HORIZONS -> HorizonsWire.read(args).let { Rpc.appCode { probe.applyHorizons(it) } }
 
             SideMethods.REBUILD_GRAPH -> HorizonsWire.read(args).let { Rpc.appCode { probe.rebuildGraph(it) } }

@@ -1,5 +1,7 @@
 package sunshine.harness.remote
 
+import android.content.res.Configuration
+import android.graphics.Rect
 import android.os.Bundle
 import java.util.Locale
 import sunshine.app.state.Page
@@ -16,6 +18,7 @@ import sunshine.harness.side.AppStore
 import sunshine.harness.side.AppTime
 import sunshine.harness.side.StoreOp
 import sunshine.harness.side.UiSource
+import sunshine.harness.side.WindowState
 import sunshine.harness.ui.Fonts
 import sunshine.harness.ui.Timing
 import sunshine.harness.world.Horizons
@@ -45,6 +48,10 @@ object SideMethods {
     const val REDUCED_MOTION = "probe.reducedMotion"
     const val WINDOW_INSETS = "probe.windowInsets"
     const val TOUCH_MODE = "probe.inTouchMode"
+    const val WINDOW_STATE = "probe.windowState"
+    const val DRAIN_MAIN = "probe.drainMain"
+    const val LISTEN_ZONE = "probe.listenZone"
+    const val ZONE_HEARD = "probe.zoneHeard"
 
     const val APPLY_HORIZONS = "probe.applyHorizons"
     const val REBUILD_GRAPH = "probe.rebuildGraph"
@@ -68,6 +75,11 @@ object SideMethods {
     const val COMPOSE = "compose"
     const val LOOPER_IDLE = "looperIdle"
     const val PLATFORM = "platform"
+    const val ACTIVITY_CONFIGURATION = "activityConfiguration"
+    const val VISIBLE = "visible"
+    const val TASK = "task"
+    const val MULTI_WINDOW = "multiWindow"
+    const val BOUNDS = "bounds"
 }
 
 /**
@@ -344,6 +356,30 @@ class RemoteAppProbe(
         val v = ask(SideMethods.WINDOW_INSETS).getIntArray(SideMethods.VALUE)!!
         return Device.InsetsPx(v[0], v[1], v[2], v[3])
     }
+
+    @Suppress("DEPRECATION") // getParcelable(key, class) needs API 33; Configuration is the platform's own class.
+    override fun windowState(): WindowState {
+        val out = ask(SideMethods.WINDOW_STATE)
+        return WindowState(
+            app = checkNotNull(out.getParcelable<Configuration>(SideMethods.VALUE)) { "a window's state without the app's configuration" },
+            activity = out.getParcelable<Configuration>(SideMethods.ACTIVITY_CONFIGURATION),
+            visible = out.getBoolean(SideMethods.VISIBLE),
+            taskId = if (out.containsKey(SideMethods.TASK)) out.getInt(SideMethods.TASK) else null,
+            multiWindow = out.getBoolean(SideMethods.MULTI_WINDOW),
+            bounds = out.getIntArray(SideMethods.BOUNDS)?.let { Rect(it[0], it[1], it[2], it[3]) }
+        )
+    }
+
+    override fun drainMain() {
+        ask(SideMethods.DRAIN_MAIN)
+    }
+
+    override fun listenZone(id: String?) {
+        agent.call(SideMethods.LISTEN_ZONE, Bundle().apply { putString(SideMethods.VALUE, id) })
+    }
+
+    override fun zoneHeard(ms: Long): Boolean =
+        agent.call(SideMethods.ZONE_HEARD, Bundle().apply { putLong(SideMethods.MS, ms) }).getBoolean(SideMethods.VALUE)
 
     override fun applyHorizons(horizons: Horizons) {
         agent.call(SideMethods.APPLY_HORIZONS, Bundle().apply { HorizonsWire.write(this, horizons) })

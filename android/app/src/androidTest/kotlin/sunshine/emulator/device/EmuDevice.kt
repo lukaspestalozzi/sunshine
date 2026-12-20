@@ -56,7 +56,7 @@ class EmuDevice :
     override val main = LooperMainThread()
     override val process = EmuAppProcess(this)
     override val screen = EmuScreen(this)
-    override val window = EmuWindow(this)
+    override val window = EmuWindow(EmuWindowApp(this), shell, instrumentation)
     override val radio = EmuRadio(this)
     override val positions = EmuPositions(this)
     val compass = EmuCompass(this)
