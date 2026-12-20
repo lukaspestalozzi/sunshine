@@ -37,7 +37,7 @@ import sunshine.harness.world.World
  *
  * Step 3b.2 holds what scenarios without input need: the launch, the process's state, the
  * screen's size and shots, and the network before the launch (the start state); step 3b.3 adds
- * the keys that only the platform delivers ([pressKey]), the touch mode ([fingerDown]) and the
+ * the keys that only the platform delivers ([injectKey], [pressKey]), the touch mode ([fingerDown]) and the
  * insets of the app's window; the window's size, rotation and settings are the in-process run's
  * [EmuWindow], which reads the app through the agent ([DriverWindowApp]); location and its
  * dialogs are the in-process run's [EmuPositions] over [DriverLocationApp]; the installed app is the
@@ -113,11 +113,20 @@ class DriverDevice : Device {
     }
 
     /**
-     * A key that only the platform's input delivers (R7): Home, sleep, wake. The agent has no
-     * instrumentation; the driver presses it as the shell does (`input keyevent`), and the step then
-     * waits for its effect. `UiAutomation.injectInputEvent` is not used: the platform's policy takes
-     * Home before any window, and the injection answers false (API 31 and 37); on API 37 the sleep key
-     * injected so did not turn the screen off.
+     * A key event that only the platform's input delivers (R7): a back, or a key without a text
+     * field's focus. The agent has no instrumentation; the driver injects the event as the shell
+     * and returns once the platform has delivered it to the window with the input focus.
+     */
+    fun injectKey(event: KeyEvent) {
+        val taken = InstrumentationRegistry.getInstrumentation().uiAutomation.injectInputEvent(event, true)
+        if (!taken) throw StepFailed("the platform did not take the key ${KeyEvent.keyCodeToString(event.keyCode)}")
+    }
+
+    /**
+     * A key of the platform's own (Home, sleep, wake), pressed as the shell does (`input keyevent`);
+     * the step then waits for its effect. Not [injectKey]: the platform's policy takes Home before
+     * any window, and the injection answers false (API 31 and 37); on API 37 the sleep key injected
+     * so did not turn the screen off.
      */
     fun pressKey(code: Int) {
         val name = KeyEvent.keyCodeToString(code)
