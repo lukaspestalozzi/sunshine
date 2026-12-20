@@ -3,7 +3,6 @@ package sunshine.harness.world
 import android.content.Context
 import java.math.BigDecimal
 import java.net.URLDecoder
-import java.nio.charset.StandardCharsets
 import sunshine.harness.geo.Position
 import sunshine.harness.run.RequestKind
 
@@ -229,7 +228,7 @@ object RequestChecks {
     fun seconds(ms: Long): String = "${BigDecimal.valueOf(ms).movePointLeft(3).stripTrailingZeros().toPlainString()} s"
 
     private fun decode(s: String): String? = try {
-        URLDecoder.decode(s, StandardCharsets.UTF_8)
+        URLDecoder.decode(s, "UTF-8")
     } catch (e: IllegalArgumentException) {
         null
     }

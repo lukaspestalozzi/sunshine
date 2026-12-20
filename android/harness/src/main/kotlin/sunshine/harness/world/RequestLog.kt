@@ -2,7 +2,6 @@ package sunshine.harness.world
 
 import java.net.URI
 import java.net.URLDecoder
-import java.nio.charset.StandardCharsets
 import sunshine.harness.geo.TileKeyH
 import sunshine.harness.run.RequestKind
 import sunshine.harness.run.RequestRef
@@ -171,7 +170,7 @@ class LoggedRequest internal constructor(
 
     /** Percent-decoding as a query string has it: `+` is a space, `%2B` a plus. */
     private fun decode(s: String): String = try {
-        URLDecoder.decode(s, StandardCharsets.UTF_8)
+        URLDecoder.decode(s, "UTF-8")
     } catch (e: IllegalArgumentException) {
         s
     }
