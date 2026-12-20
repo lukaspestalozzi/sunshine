@@ -1,0 +1,72 @@
+common-states: A debug switch, the expanded details and the dismissed hint are there after a restart
+common-states: A launch starts at the current time with the overlay Off
+common-states: A launch starts with the location button idle and the attribution card expanded
+common-states: Settings chosen in the app are there after a restart
+common-states: Stored values are there after an update of the app
+common-states: The custom resolution is there after a restart
+common-states: The last view is shown again after a restart, from the first map frame
+map-screen: Alps overview, chosen in Settings, is the view of the next launch
+map-screen: Got it dismisses the hint for good
+map-screen: The attribution card is expanded again at the next launch
+map-screen: The hint stays at later launches until Got it is tapped
+map-screen: The last view is kept across an update of the app
+map-screen: The last view is stored by the time the app is in the background, before a force stop
+map-screen: The last view is stored when a page opens, before the process ends
+map-screen: The top card is the first-run hint, or else the attribution card
+map-screen: The view that the app had when it went to the background is the next launch's view
+network-etiquette: A 200 to a conditional request replaces the stored tile and its validator
+network-etiquette: A max-age decides before a later Expires
+network-etiquette: A tile with an ETag and a Last-Modified is revalidated with its ETag
+network-etiquette: An expired tile with an ETag is revalidated with If-None-Match, and a 304 makes it fresh again
+network-etiquette: The answer's Age header counts towards the age of a stored tile
+offline-regions: A 404 is kept as not published and is not requested again
+offline-regions: A deleted region disappears at once and its download stops
+offline-regions: A download goes on by itself after the app's process ended
+offline-regions: A download that waited for the network resumes by itself when the device goes online
+offline-regions: A region downloads in the background and with the screen off
+offline-regions: A region downloads over mobile data
+offline-regions: A region that downloads reads Downloading with its progress
+offline-regions: An incomplete region reads that it waits for storage while storage is low
+offline-regions: An incomplete region reads that it waits for the network while offline
+offline-regions: Android asks for the permission to notify when a download starts and shows the notification
+offline-regions: Clear browsed tiles is disabled while a region downloads
+offline-regions: Kept tiles serve the same view offline after the app was closed
+offline-regions: Leaving the page does not stop a download
+offline-regions: Over the limit the least recently used browsed map tile is removed, and no tile of a region
+offline-regions: The other region still works offline after a region was deleted
+offline-regions: The second region waits until the first is complete
+offline-regions: Without the permission to notify the region downloads anyway
+place-search: A recent place shows its distance from the map centre, without the search attribution
+place-search: Choosing a recent place centres the map on it
+place-search: Recent entries stay across a restart until Clear saved places
+place-search: Saved places and answers stay whatever their age, across a restart, until Clear saved places
+platform-android: A launch asks for no permission
+platform-android: A launch that goes on with an unfinished download asks for no permission
+platform-android: A start after a force stop is a launch
+platform-android: A start after the app was removed from the recent apps is a launch
+platform-android: A start with the saved state restores the app and is no launch
+platform-android: On Android 12 a download shows its notification without asking
+platform-android: On Android 13 the permission to notify is asked only when a download starts
+platform-android: The platform resumes a region download after storage recovers
+platform-android: The platform resumes a region download after the network returns
+platform-android: The platform resumes a region download after the process ends
+principles: Tiles fetched at one launch are kept and not requested again at the next
+screens-and-navigation: A later launch opens the map screen again, at the current time and with the overlay off
+screens-and-navigation: The location button is idle after the return
+screens-and-navigation: The return restores the Custom resolution page without its unsaved values
+screens-and-navigation: The return restores the Offline maps page with the area it was opened on
+screens-and-navigation: The return restores the Search page with an empty, focused field and the area it was opened on
+screens-and-navigation: The return restores the Settings page with its open choice dialog
+screens-and-navigation: The return restores the map screen with its camera, time and overlay choice and is no launch
+storage: A map tile whose writing the end of the process interrupted is not stored and is fetched again
+storage: An elevation tile whose writing the end of the process interrupted is not stored and is fetched again
+storage: Clearing the app's data removes tiles, regions, saved places and settings
+storage: Kept tiles and regions are still there after an update
+storage: Kept tiles and regions are still there after the app was closed and started again
+storage: Kept tiles and regions are still there after the app's cache was cleared
+storage: Saved places, answers and settings are still there after an update
+storage: Saved places, answers and settings are still there after the app was closed and started again
+storage: Saved places, answers and settings are still there after the app's cache was cleared
+sun-and-shade-overlay: A new launch starts with Off after Sun & shade was selected
+time-and-sun-information: The toggle remembers its state across launches
+time: A change of time zone takes effect at the next launch
