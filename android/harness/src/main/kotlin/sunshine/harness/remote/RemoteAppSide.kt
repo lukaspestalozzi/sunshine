@@ -492,7 +492,7 @@ class RemoteAppStore(
 ) : AppStore {
     override fun <R> run(op: StoreOp<R>): R {
         val args = Bundle()
-        Rpc.putBytes(args, SideMethods.BYTES, Wire.bytes { StoreWire.writeOp(it, op) })
+        StoreWire.putOp(args, op)
         val answer = if (offline != null && !attached()) offline.call(StoreMethods.RUN, args) else agent.call(SideMethods.STORE, args)
         return Wire.read(Rpc.getBytes(answer, SideMethods.BYTES)!!) { StoreWire.readResult(it, op) }
     }
