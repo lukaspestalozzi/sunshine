@@ -1818,6 +1818,30 @@ so the next red names its cause. Then fix it in the host's wait before the resum
 device as a user finds it after a restart, on the home screen and unlocked (STEPS.md 4.1). The
 scenario's expected value stays.
 
+### 5n.2 Step 60's red: the cause, and the host's wait
+
+The host now keeps the events buffer of a scenario that fails after a restart of the device
+(`logcat-events.txt`, switch S1). The red came back in S1's PR run 50775973904, again at the first
+scenario of a fresh emulator (the part `emulator-selftest-restarts`). Its events name the cause, and
+it is H1 with a different trigger:
+
+- SystemUI started 8 s before the boot completed. Its `KeyguardService` did not answer within the
+  platform's 20 s: `am_anr … executing service com.android.systemui/.keyguard.KeyguardService,
+  waited 20005ms`, 28 s after SystemUI's start.
+- The platform ended SystemUI for it (`am_kill … user request after error`), and the restarted
+  SystemUI showed the keyguard (`wm_set_keyguard_shown: [0,1,…]`). The host had already dismissed
+  the keyguard and started the resumed phase.
+- The launched `MainActivity` was paused and stopped behind it (`wm_pause_activity … sleep`).
+  4 s later the keyguard went (`wm_set_keyguard_shown: [0,0,…]`), and the activity started and
+  resumed again: `paused stopped saved started resumed`.
+
+The fix is in the host's wait after the restart, not in the expected value. The host now waits until
+SystemUI's process has run `SYSTEMUI_SETTLE_S` (40 s) without a restart, read from
+`/proc/<pid>/stat` and `/proc/uptime`. Only then does it dismiss the keyguard. A SystemUI that an
+ANR ends starts again, and its age with it, so the wait covers the window in which the platform
+judges SystemUI's start. A user finds the device unlocked after a restart (STEPS.md 4.1). The cost
+is the part of the 40 s that the network's setup has not used, a few seconds a restart.
+
 ## 5o. The switch: the plan (4.8's second half and 4.9)
 
 Written on 2026-12-21, before any step of it is built. It follows the product owner's decisions:

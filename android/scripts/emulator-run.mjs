@@ -1221,8 +1221,39 @@ async function restartDevice(adb, profile, powerLost) {
   const booted = Date.now() - started;
   const lines = [];
   await prepareNetwork(adb, profile.api, (line) => lines.push(line));
+  lines.push(await settledSystemUi(adb, started));
   await adb.shell('input keyevent KEYCODE_WAKEUP && wm dismiss-keyguard');
   return `boot completed ${seconds(booted)} s after ${powerLost ? 'adb reboot' : 'svc power reboot'}, ready ${seconds(Date.now() - started)} s after it; ${lines.join('; ')}`;
+}
+
+/**
+ * How long SystemUI must have run before the host dismisses the keyguard after a restart, in s.
+ * At a boot on CI, SystemUI's KeyguardService did not answer within the platform's 20 s once
+ * (PR run 50775973904, design-stages-4-5.md 5n.1): the platform ended SystemUI for that ANR 28 s
+ * after SystemUI started, and the SystemUI that came back showed the keyguard over the app that
+ * the resumed phase had launched (`paused stopped saved started resumed`). A user finds the device
+ * after a restart unlocked (STEPS.md 4.1), so the host waits out that window first.
+ */
+export const SYSTEMUI_SETTLE_S = 40;
+
+/** The age of SystemUI's process in s, from `/proc/<pid>/stat`'s start time and `/proc/uptime`, or null. */
+export function systemUiAge(text) {
+  const m = /^(\d+) ([\d.]+)$/.exec(text.trim());
+  if (!m) return null;
+  return Number(m[2]) - Number(m[1]) / 100;
+}
+
+/** Waits until SystemUI has run SYSTEMUI_SETTLE_S without a restart (at most BOOT_S from `started`); returns a line for the log. */
+async function settledSystemUi(adb, started) {
+  const waited = Date.now();
+  let age = null;
+  while (Date.now() - started < BOOT_S * 1000) {
+    const r = await adb.shell('pid=$(pidof com.android.systemui) && echo "$(cut -d" " -f22 /proc/$pid/stat) $(cut -d" " -f1 /proc/uptime)"');
+    age = systemUiAge(r.out);
+    if (age !== null && age >= SYSTEMUI_SETTLE_S) return `SystemUI ran ${Math.round(age)} s, waited ${seconds(Date.now() - waited)} s`;
+    await new Promise((res) => setTimeout(res, 1000));
+  }
+  throw new DeviceError(`SystemUI did not run ${SYSTEMUI_SETTLE_S} s without a restart within ${BOOT_S} s of the restart (its age: ${age === null ? 'unread' : `${Math.round(age)} s`})`);
 }
 
 /** How long a restart of the device may take until `sys.boot_completed`, in s (P6: 22 to 28 s on CI). */

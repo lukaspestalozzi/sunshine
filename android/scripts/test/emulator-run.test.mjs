@@ -48,6 +48,8 @@ import {
   resetCommands,
   restartOf,
   restartsOf,
+  SYSTEMUI_SETTLE_S,
+  systemUiAge,
   rootAdb,
   TASK_WAIT,
   scenarioArg,
@@ -338,6 +340,11 @@ describe('the selection', () => {
     assert.equal(restartOf([{ event: 'phase', error: 'no JSON' }]), null);
     assert.equal(restartOf([]), null);
     assert.deepEqual(rebootCommands(37), ['cmd connectivity airplane-mode enable', 'svc power reboot']);
+    // After the restart the host waits until SystemUI has run 40 s (5n.1: its keyguard's ANR at the boot).
+    assert.equal(SYSTEMUI_SETTLE_S, 40);
+    assert.equal(systemUiAge('1200 52.50\n'), 40.5);
+    assert.equal(systemUiAge(''), null);
+    assert.equal(systemUiAge('pidof: no process'), null);
     assert.deepEqual(rebootCommands(37, true), ['cmd connectivity airplane-mode enable', 'reboot']);
     assert.match(rebootCommands(29)[0], /^settings put global airplane_mode_on 1/);
     const resumed = instrumentCommand({ suite: 'scenarios', scenarioId: 'a: b', extra: { 'sunshine.resume': 'true' }, driver: true, cls: 'x' });
