@@ -33,10 +33,14 @@ jobs:
           if-no-files-found: error
 
   selftest_restarts:
-    name: "Spike: the self-tests of steps 60 and 219, as built (temporary)"
+    name: "Spike: step 60 first on a fresh emulator, ${{ matrix.fresh }} (temporary)"
     needs: [build]
     runs-on: ubuntu-latest
     timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        fresh: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-tools
@@ -67,17 +71,18 @@ jobs:
           SPIKE_BOOTLOG: '1'
         run: |
           node android/scripts/features.mjs
-          for round in 1 2 3; do
+          for round in ${{ matrix.fresh }}; do
             started=$(date +%s)
             rc=0; node android/scripts/emulator-run.mjs --driver --compiled --selftest --restarts </dev/null > g$round.txt 2>&1 || rc=$?
             echo "PROBE R$round selftest rc=$rc in $(( $(date +%s) - started )) s"
             grep -E "NOT AS EXPECTED|as expected|scenarios,|problems" g$round.txt | cut -c1-500 | sed "s/^/PROBE R$round t   /" | head -20
             grep -iE "shows|step [0-9]+:" g$round.txt | cut -c1-400 | sed "s/^/PROBE R$round why /" | head -20
-            awk '/^\[spike\] (events|main) of selftest-platform: Step 60 restarts the device: the next start/{f=1} /^\[spike\] (events|main) of /&&!/Step 60 restarts the device: the next start/{f=0} f' g$round.txt | cut -c1-300 | sed "s/^/PROBE R$round ev  /" | head -150
+            awk '/^\[spike\] (events|main) of selftest-platform: Step 60 restarts the device: the next start/{f=1} /^\[spike\] (events|main) of /&&!/Step 60 restarts the device: the next start/{f=0} f' g$round.txt | cut -c1-300 | sed "s/^/PROBE R$round ev  /" | head -260
           done
 
   restarts_graceful:
     name: "Spike: the restarts set, as built (temporary)"
+    if: false
     needs: [build]
     runs-on: ubuntu-latest
     timeout-minutes: 50
