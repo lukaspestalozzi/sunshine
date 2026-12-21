@@ -1566,6 +1566,25 @@ driver calls `returned()` after each start and each return to the front. Proof, 
 times, step 45's three scenarios as expected each time (step 61's tile scenario not as expected in
 two of the three, the open question of its expected value).
 
+**O4 as built.** The reading of the screen runs where a `UiHost` is: the app's user interface
+(`UiSource`), the screen's density and insets, its shots and the `Overlay opacity`.
+`ScenarioRun` is one; `Tree` reads through it, `Locate` (the finding part of `Find`) through a
+`Tree`, and `MapPixels` (the pixel part of `MapRead`: the counted pixels, the shapes left out,
+step 239's judgement) through a host; `MapRead` keeps its steps and delegates. From the driver,
+`StartState.judgeFrames` (the scenario has step 239) tells the agent to judge: `AgentFrames`, in
+the app's process, is told of each frame after the hook's report, and the main thread's next
+message, at the front of its queue, copies the app's window (`FrameCopy`, the `PixelCopy` that
+`EmuScreen` used, now shared) and runs `MapPixels.judgeFrame` over the agent's own `LocalUiSource`;
+only the verdict crosses, as a report of its own (`frameVerdict`: the frames' instants, the
+counted pixels, the failure), ordered after the frames' reports, so `HarnessHook.judged` takes it
+for the last frames it holds and fails the harness by name where they differ. In-process and in
+the loopback (`appInThisProcess`), `Frames` judges as before. Not taken: shipping each frame's
+shot to the driver (several MB a frame, and the judgement would no longer run between two frames).
+Checks: unit, JVM normal 977 of 977 with `verify-jvm-report`, the self-test, the loopback; spike
+run 50726088045 (branch `claude/emulator-driver-spike-o4-1797826175`): the scenario passes from the
+driver in 27.3 s (70.2 s in-process), and `selftest-map` is 62 of 62 as expected on both runners,
+step 239's three self-test scenarios among them.
+
 **What the switch still needs.** (1) O4 for step 239: `judgeFrame` runs in the agent after each
 map frame on its own `LocalUiSource`, and the verdict crosses the seam; `MapRead`, `Find` and
 `Gestures` take a UI host instead of `ScenarioRun`. (2) Stage 5 for steps 60 and 219 (the seven
