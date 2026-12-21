@@ -8,6 +8,8 @@
     <!-- The app's store while the app's main process does not run (O6). -->
     <queries>
         <provider android:authorities="com.sunshine.app.store" />
+        <!-- The agent's service that starts the app's process without an activity (4.8). -->
+        <package android:name="com.sunshine.app" />
     </queries>
 
     <application>

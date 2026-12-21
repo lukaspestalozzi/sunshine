@@ -26,5 +26,10 @@
             android:authorities="com.sunshine.app.store"
             android:exported="true"
             android:process=":store" />
+        <!-- The timing steps' start without an activity: the driver's binding starts the process and
+             keeps it out of the cached state while the driver measures over the seam (4.8). -->
+        <service
+            android:name="sunshine.agent.AgentHost"
+            android:exported="true" />
     </application>
 </manifest>
