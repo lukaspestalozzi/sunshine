@@ -134,7 +134,7 @@ class DriverDevice : Device {
     /**
      * A phase after a restart of the device (stage 5, L12): as [start], without its resets and
      * without its force stop, since the app's process that the platform started for the boot (its
-     * work's rescheduling, `broadcast`) is the expected arrival; the mirror and the radio as the
+     * work's rescheduling, `broadcast`) is, with work owed, the expected arrival; the mirror and the radio as the
      * checkpoint says, the zone as the world's clock says.
      */
     override fun resume(world: World, carried: Map<String, Any?>) {
@@ -146,7 +146,10 @@ class DriverDevice : Device {
         zoneBefore = TimeZone.getDefault()
         TimeZone.setDefault(TimeZone.getTimeZone(world.clock.deviceZone))
         radio.restore(online, carried["metered"] as Boolean)
-        process.expectStart(DriverProcess.BOOT_START)
+        val workOwed = carried["workOwed"] == true
+        // Only owed work has the platform start the app's process for the boot: WorkManager's RescheduleReceiver is
+        // enabled while work is unfinished. Without it no start comes, and any start of the boot is unexpected.
+        if (workOwed) process.expectStart(DriverProcess.BOOT_START)
         location.start()
         positions.start()
         opened.start()
@@ -154,7 +157,7 @@ class DriverDevice : Device {
         // With work owed the platform starts the app's process for the boot (WorkManager's
         // RescheduleReceiver), in its own time: spike run 50742873541 saw BOOT_COMPLETED reach the
         // app 34 s after the boot, after the driver had resumed. The next step waits for it.
-        if (carried["workOwed"] == true) process.awaitBootStart(BOOT_START_MS)
+        if (workOwed) process.awaitBootStart(BOOT_START_MS)
     }
 
     /**

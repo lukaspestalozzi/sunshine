@@ -1141,7 +1141,7 @@ async function runScenario(ctx, scenario, { suite, extra = {}, first = false, ke
       break;
     }
     const rebootStarted = Date.now();
-    const boot = await restartDevice(adb, profile);
+    const boot = await restartDevice(adb, profile, reboot.power === 'lost');
     rebootMs += Date.now() - rebootStarted;
     appendFileSync(logFile, `[emulator-run] the device restarted before step ${reboot.next}: ${boot}\n`);
     next = instrumentCommand({ cls: SCENARIO_CLASS, deviceRoot: o.deviceRoot ?? DEVICE_ROOT, suite, scenarioId: scenario.id, extra: { ...extra, 'sunshine.resume': 'true' }, driver: o.driver });
@@ -1184,34 +1184,47 @@ export function restartOf(events) {
 
 /**
  * The commands of a restart of the device (L12 with 5g): airplane mode first, so that the boot
- * reaches no network before the reject rule holds again, then `adb reboot`.
+ * reaches no network before the reject rule holds again, then the restart. Step 60's restart goes
+ * through the platform's shutdown (`svc power reboot`, a shell command), which writes the package
+ * manager's pending state, such as the component that WorkManager enabled for the boot, as a
+ * user's restart does; step 219's loss of power is `adb reboot` (an adb command), which init makes
+ * without that shutdown, so state not yet written is lost, as at a loss of power.
  */
-export function rebootCommands(api) {
-  return [airplaneCommand(api, true), 'reboot'];
+export function rebootCommands(api, powerLost = false) {
+  return [airplaneCommand(api, true), powerLost ? 'reboot' : 'svc power reboot'];
 }
 
 /**
- * Restarts the device for the next phase (L12): airplane mode, `adb reboot`, the wait for the
+ * Restarts the device for the next phase (L12): airplane mode, the restart ([rebootCommands]), the wait for the
  * device and `sys.boot_completed` (at most BOOT_S), then the network as the run's start sets it
  * (adb as root, the reject rule, which a boot drops, captive_portal_mode 0) and the screen awake
  * without the keyguard. The app's process that the platform starts for the boot is the next
  * phase's arrival: no force stop, no reset, no clearing of the log. Returns a line for the log.
  */
-async function restartDevice(adb, profile) {
+async function restartDevice(adb, profile, powerLost) {
   const started = Date.now();
-  const [airplane] = rebootCommands(profile.api);
+  const [airplane, restart] = rebootCommands(profile.api, powerLost);
   await adb.shell(airplane);
-  await adb.run(['reboot'], { timeoutMs: 60_000 });
+  if (powerLost) {
+    await adb.run([restart], { timeoutMs: 60_000 });
+  } else {
+    // The shutdown returns once the device goes; the wait for the device below must not find the old boot.
+    await adb.shell(restart, { timeoutMs: 60_000 });
+    while ((await adb.run(['get-state'], { timeoutMs: 10_000 })).out.trim() === 'device') {
+      if (Date.now() - started > 60_000) throw new DeviceError('the device did not go down within 60 s of svc power reboot');
+      await new Promise((res) => setTimeout(res, 500));
+    }
+  }
   await adb.run(['wait-for-device'], { timeoutMs: BOOT_S * 1000 });
   while ((await adb.shell('getprop sys.boot_completed')).out.trim() !== '1') {
-    if (Date.now() - started > BOOT_S * 1000) throw new DeviceError(`the device did not complete its boot within ${BOOT_S} s of adb reboot`);
+    if (Date.now() - started > BOOT_S * 1000) throw new DeviceError(`the device did not complete its boot within ${BOOT_S} s of ${powerLost ? 'adb reboot' : 'svc power reboot'}`);
     await new Promise((res) => setTimeout(res, 500));
   }
   const booted = Date.now() - started;
   const lines = [];
   await prepareNetwork(adb, profile.api, (line) => lines.push(line));
   await adb.shell('input keyevent KEYCODE_WAKEUP && wm dismiss-keyguard');
-  return `boot completed ${seconds(booted)} s after adb reboot, ready ${seconds(Date.now() - started)} s after it; ${lines.join('; ')}`;
+  return `boot completed ${seconds(booted)} s after ${powerLost ? 'adb reboot' : 'svc power reboot'}, ready ${seconds(Date.now() - started)} s after it; ${lines.join('; ')}`;
 }
 
 /** How long a restart of the device may take until `sys.boot_completed`, in s (P6: 22 to 28 s on CI). */

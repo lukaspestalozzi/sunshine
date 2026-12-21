@@ -158,12 +158,14 @@ class ScenarioRun(
         var failed: FailedStep? = null
         var artifacts: List<String> = emptyList()
         val resume = resumeFrom
+        // A resumed phase (L12) starts at the step after the restart: a failure before any step runs is reported there.
+        val phaseSteps = scenario.steps.drop(resume?.int("next")?.minus(1) ?: 0)
         try {
             side.prepare(world) { thread, e -> uncaught(thread, e) }
             frames.start()
             if (resume != null) device.resume(world, Carry.device(resume).toMap()) else device.start(world)
             phase("start")
-            for (step in scenario.steps.drop(resume?.int("next")?.minus(1) ?: 0)) {
+            for (step in phaseSteps) {
                 val stepStarted = System.nanoTime()
                 failed = runStep(step)
                 val key = "step ${step.number}"
@@ -173,7 +175,8 @@ class ScenarioRun(
             phase("steps")
             if (failed != null) artifacts = keepArtifacts(failed)
         } catch (e: Throwable) {
-            failed = FailedStep(current?.index ?: 1, current?.text ?: scenario.steps.firstOrNull()?.text ?: "", "the harness failed: $e")
+            val at = current ?: phaseSteps.firstOrNull()
+            failed = FailedStep(at?.index ?: 1, at?.text ?: "", "the harness failed: $e")
         } finally {
             current = null
             try {

@@ -339,7 +339,8 @@ describe('the selection', () => {
     assert.equal(restartOf([{ event: 'phase', value: { kind: 'other' } }]), null);
     assert.equal(restartOf([{ event: 'phase', error: 'no JSON' }]), null);
     assert.equal(restartOf([]), null);
-    assert.deepEqual(rebootCommands(37), ['cmd connectivity airplane-mode enable', 'reboot']);
+    assert.deepEqual(rebootCommands(37), ['cmd connectivity airplane-mode enable', 'svc power reboot']);
+    assert.deepEqual(rebootCommands(37, true), ['cmd connectivity airplane-mode enable', 'reboot']);
     assert.match(rebootCommands(29)[0], /^settings put global airplane_mode_on 1/);
     const resumed = instrumentCommand({ suite: 'scenarios', scenarioId: 'a: b', extra: { 'sunshine.resume': 'true' }, driver: true, cls: 'x' });
     assert.match(resumed, /-e sunshine\.resume true/);

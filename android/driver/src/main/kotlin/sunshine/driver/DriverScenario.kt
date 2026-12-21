@@ -147,8 +147,10 @@ class DriverScenario {
                 WorldProvider.end()
             }
         if (outcome.restarted) {
-            // The host restarts the device and starts the next phase (emulator-run.mjs, L12).
-            Status.send("phase", linkedMapOf("kind" to "reboot", "next" to next, "path" to checkpoint.absolutePath))
+            // The host restarts the device and starts the next phase (emulator-run.mjs, L12): step 219's loss of
+            // power without the platform's shutdown, step 60's restart through it.
+            val power = if (device.process.restartPending) "lost" else "kept"
+            Status.send("phase", linkedMapOf("kind" to "reboot", "power" to power, "next" to next, "path" to checkpoint.absolutePath))
             return
         }
         val entry = ReportPart.Entry(
