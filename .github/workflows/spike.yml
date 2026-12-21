@@ -61,17 +61,20 @@ jobs:
           path: ${{ steps.image.outputs.path }}
           key: ${{ steps.image.outputs.key }}
       - run: bash android/scripts/emulator.sh prepare default && bash android/scripts/emulator.sh default
-      - name: The self-tests of steps 60 and 219 (as built)
+      - name: The self-tests of steps 60 and 219, three times, with the boot's events
         continue-on-error: true
+        env:
+          SPIKE_BOOTLOG: '1'
         run: |
           node android/scripts/features.mjs
-          started=$(date +%s)
-          rc=0; node android/scripts/emulator-run.mjs --driver --compiled --selftest --restarts </dev/null > graceful.txt 2>&1 || rc=$?
-          echo "PROBE B graceful selftest rc=$rc in $(( $(date +%s) - started )) s"
-          grep -iE "shows|step [0-9]+:" graceful.txt | cut -c1-400 | sed "s/^/PROBE B why /" | head -20
-          grep -E "NOT AS EXPECTED|as expected|scenarios,|problems" graceful.txt | cut -c1-500 | sed "s/^/PROBE B graceful t   /" | head -20
-          grep -E "restarted before|NOT AS|failed" graceful.txt | cut -c1-700 | sed "s/^/PROBE B graceful d   /" | head -30
-          "$ANDROID_HOME/platform-tools/adb" logcat -d | grep -iE "RescheduleReceiver|BOOT_COMPLETED|Start proc.*sunshine|WM-|awaitBoot|stopped" | tail -40 | cut -c1-300 | sed "s/^/PROBE B graceful lc  /"
+          for round in 1 2 3; do
+            started=$(date +%s)
+            rc=0; node android/scripts/emulator-run.mjs --driver --compiled --selftest --restarts </dev/null > g$round.txt 2>&1 || rc=$?
+            echo "PROBE R$round selftest rc=$rc in $(( $(date +%s) - started )) s"
+            grep -E "NOT AS EXPECTED|as expected|scenarios,|problems" g$round.txt | cut -c1-500 | sed "s/^/PROBE R$round t   /" | head -20
+            grep -iE "shows|step [0-9]+:" g$round.txt | cut -c1-400 | sed "s/^/PROBE R$round why /" | head -20
+            awk '/^\[spike\] (events|main) of selftest-platform: Step 60 restarts the device: the next start/{f=1} /^\[spike\] (events|main) of /&&!/Step 60 restarts the device: the next start/{f=0} f' g$round.txt | cut -c1-300 | sed "s/^/PROBE R$round ev  /" | head -150
+          done
 
   restarts_graceful:
     name: "Spike: the restarts set, as built (temporary)"

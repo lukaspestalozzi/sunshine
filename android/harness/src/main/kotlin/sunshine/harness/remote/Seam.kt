@@ -490,7 +490,7 @@ class AgentSeam(
     @Volatile var network: ((online: Boolean, metered: Boolean) -> Unit)? = null
 
     /**
-     * The end of the app's process on the writing thread at step 61's cut (the product owner, 2026-12-21): in the
+     * The end of the app's process on the writing thread at step 61's cut and step 219's loss of power (the product owner, 2026-12-21): in the
      * agent it kills the process and never returns, so no code of the app runs after the cut; null
      * in the loopback, where the harness's process is the app's.
      */
@@ -866,8 +866,8 @@ class AgentSeam(
             val powerLoss = answer.getBoolean(SeamMethods.POWER_LOSS)
             return StorageEnd(answer.getString(SeamMethods.WHAT)!!, powerLoss) {
                 world.call(SeamMethods.STORAGE_CUT, Bundle().apply { putLong(SeamMethods.ID, id) })
-                // Step 61: the world opened the end's window; the process ends here, on the writing thread.
-                if (!powerLoss) dieAtCut?.invoke()
+                // Steps 61 and 219: the world opened the end's window; the process ends here, on the writing thread.
+                dieAtCut?.invoke()
             }
         }
 

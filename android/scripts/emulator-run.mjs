@@ -1151,6 +1151,12 @@ async function runScenario(ctx, scenario, { suite, extra = {}, first = false, ke
   const logcatStarted = Date.now();
   const before = await adb.run(['logcat', '-d', '-v', 'threadtime'], { timeoutMs: 60_000 });
   const logcatMs = Date.now() - logcatStarted;
+  if (process.env.SPIKE_BOOTLOG) {
+    const ev = await adb.run(['logcat', '-b', 'events', '-d', '-v', 'time'], { timeoutMs: 60_000 });
+    const pick = /am_pause_activity|am_on_paused_called|am_resume_activity|am_on_resume_called|am_focused|wm_focus|input_focus|am_create_activity|am_restart_activity|wm_pause|wm_resume|set_resumed|am_proc_start|am_on_top_resumed|wm_on_top/;
+    process.stdout.write(`\n[spike] events of ${scenario.id}\n${ev.out.split('\n').filter((l) => pick.test(l)).slice(-60).join('\n')}\n`);
+    process.stdout.write(`[spike] main of ${scenario.id}\n${before.out.split('\n').filter((l) => /Keyguard|NotificationShade|ActivityTaskManager: (START|Displayed)|setupwizard| ANR |Input dispatching|focus/i.test(l)).slice(-50).join('\n')}\n`);
+  }
   const entry = outcomeOf(scenario, parsed, { timedOut: r.timedOut, limitS, elapsedMs: ms, crash: crashOf(before.out) });
   if (keep(entry, events)) {
     if (!screenshot && !events.some((e) => e.event === 'entry')) screenshot = (await adb.run(['exec-out', 'screencap', '-p'], { timeoutMs: 30_000 })).bytes;

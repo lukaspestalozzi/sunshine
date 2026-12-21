@@ -176,7 +176,7 @@ internal object StubDevice {
                     } catch (e: java.io.IOException) {
                         false
                     }
-                    // Step 61's cut ended the process on this thread: no code of the app runs after it (the product owner, 2026-12-21).
+                    // Step 61's cut or step 219's loss of power ended the process on this thread: no code of the app runs after it (the product owner, 2026-12-21).
                     if ((storage as? FaultyStorage)?.cut == true) return
                     append(stub, into, if (ok) "wrote" else "failed")
                 }
