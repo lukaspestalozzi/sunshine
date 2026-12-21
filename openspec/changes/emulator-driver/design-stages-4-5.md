@@ -1381,6 +1381,38 @@ not judged: the agent build, launched without the driver, ended its own process.
 
 **Step 61's self-test** is unchanged: its expected value waits for the product owner's choice.
 
+## 5i. Stage 4.6 as built: the update (L10)
+
+**The APK.** `app/build.gradle.kts` takes the version code from `sunshine.versionCode` (100 without
+it). `run.mjs apks` builds the agent build once more with `-Psunshine.versionCode=101` and keeps it
+as `app/build/outputs/apk/agent-update/app-agent-update.apk`, before the normal build writes the
+agent build of version 100 again; `apk.mjs --apk <file> --agent --version-code 101` checks it (the
+release APK's checks, the agent's classes required instead of forbidden). Both from dd3d74c, with
+the change of 3.9: the update is the agent build.
+
+**The install.** `emulator-run.mjs --driver` pushes the update APK to the device's folder with the
+test data; `DriverProcess.update` (step 209, which already fails while the app runs) ends `:store`,
+runs `pm install -r -t` on it and reads `pm list packages --show-versioncode` for 101. After every
+scenario of a driver run the host reads the installed version code and, when it is not 100,
+installs `app-agent.apk` again (`install -r -d -t`), logged as "the app's version 101 replaced by
+100 again".
+
+**Deviations from 3.9.** The host finds an update by the version code, not by an "updated" status
+of the driver (one read, and it also catches an update of a scenario that failed after step 209).
+No end window: the app is closed when step 209 runs, so nothing ends. No check of the data's
+inode: the shell cannot read the app's private folder on a release-like build; the scenarios'
+own checks (the kept tiles, places, settings and view) prove the data stayed.
+
+**On CI** (spike run 50701005415, branch `claude/emulator-driver-spike-update-1797812579`; the
+first run 50700498674 was cancelled while queued, superseded by this one): the four update
+scenarios (storage twice, common-states, map-screen) pass on API 37, 31 and 29, 19 to 71 s each,
+and the app is at version 100 after each. Step 209's self-test (`--selftest --feature device`):
+its scenario passes its steps and its `@fails-at` scenario fails at step 209 with "the app is
+running", on all three levels; the host still counts both "not as expected", since the driver
+sends no verdict yet (4.8). So the entry `selftest-device: Step 209 installs …` stays in
+`android/known-limits.json` until the self-test moves to the driver (4.8): PR CI's in-process
+self-test still runs it and still fails it.
+
 ## 6. The order of the build
 
 Each step is green on CI (API 37 and 31) before the next; the JVM suite stays green throughout.
