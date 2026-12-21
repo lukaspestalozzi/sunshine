@@ -1,0 +1,84 @@
+# Temporary (branch claude/emulator-driver-spike-*, never merged): 4.6 of change emulator-driver:
+# step 209 from the driver (the update APK, its install, the host's reinstall) on API 37, 31 and 29.
+name: Stage 4.6, the update
+on:
+  push:
+permissions:
+  contents: read
+jobs:
+  driver-spike:
+    name: "Android: update (temporary)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [default, android-12, android-10]
+    env:
+      PROFILE: ${{ matrix.profile }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up the pinned tools
+        uses: ./.github/actions/setup-tools
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Set up Gradle and its cache
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: true
+      - name: Check the toolchain and fetch the pinned dependencies
+        run: node android/scripts/run.mjs setup
+      - name: Build the APKs
+        run: node android/scripts/run.mjs apks
+      - name: Give the runner KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Name the cache of the system image
+        id: image
+        run: bash android/scripts/emulator.sh cache "$PROFILE" >> "$GITHUB_OUTPUT"
+      - name: Restore the system image
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.image.outputs.path }}
+          key: ${{ steps.image.outputs.key }}
+      - name: Start the emulator of the profile
+        run: bash android/scripts/emulator.sh "$PROFILE"
+      - name: "The update's scenarios and the device self-test"
+        continue-on-error: true
+        timeout-minutes: 40
+        env:
+          SPIKE_ANY_PROFILE: "1"
+        run: |
+          set +e
+          ADB="$ANDROID_HOME/platform-tools/adb"
+          node android/scripts/features.mjs
+          i=0
+          while IFS= read -r line; do
+            [ -z "$line" ] && continue
+            i=$((i+1))
+            $ADB logcat -c </dev/null
+            rc=0; start=$(date +%s)
+            node android/scripts/emulator-run.mjs --driver --compiled --profile "$PROFILE" --name "${line#*: }" --part "s$i" </dev/null > r.txt 2>&1 || rc=$?
+            echo "PROBE S rc=$rc $(( $(date +%s) - start )) s [$line]"
+            grep -E "emulator-run.mjs:|Error|replaced by 100" r.txt | head -4 | cut -c1-300 | sed 's/^/PROBE S   /'
+            echo "PROBE S   version after: $($ADB shell pm list packages --show-versioncode com.sunshine.app </dev/null)"
+          done < .github/spike-scenarios.txt
+          rc=0; start=$(date +%s)
+          node android/scripts/emulator-run.mjs --driver --compiled --profile "$PROFILE" --selftest --feature device --part sd </dev/null > sd.txt 2>&1 || rc=$?
+          echo "PROBE SD rc=$rc $(( $(date +%s) - start )) s"
+          grep -E "Step 209|replaced by 100|not as expected|as expected" sd.txt | cut -c1-300 | sed 's/^/PROBE SD   /' | head -80
+          for f in android/reports/s*.json; do node -e 'const r=require(require("path").resolve(process.argv[1]));for(const x of (r.scenarios||[])){console.log("PROBE S result",x.result,x.capability+": "+x.name,"| step",x.failedStep&&x.failedStep.index,"|",(x.failedStep&&x.failedStep.message||"").slice(0,300))}' "$f"; done
+      - name: Keep the reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spike-update-${{ matrix.profile }}
+          path: android/reports/

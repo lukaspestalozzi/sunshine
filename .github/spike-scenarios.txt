@@ -1,0 +1,4 @@
+storage: Kept tiles and regions are still there after an update
+storage: Saved places, answers and settings are still there after an update
+common-states: Stored values are there after an update of the app
+map-screen: The last view is kept across an update of the app
