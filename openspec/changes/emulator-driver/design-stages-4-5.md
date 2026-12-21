@@ -1997,6 +1997,44 @@ With S1 the list is empty. S4 deletes:
 | The restarts' self-test part with 5 reboots runs past 15 min | It is split by scenario into 2 parts, the same way as the self-test parts. |
 | The wall clock is over 25 min | It is reported with the measured critical path. The cases fold into timing; any further lever goes to the product owner. |
 
+### 5o.8 S1 and S2 as built
+
+**S1** (e8127d8): every emulator job of CI runs from the driver, as 5o.3 lists. Two things beyond
+the list:
+
+- `app-start.mjs` also uninstalls the driver, so that the delivered APK starts alone after the
+  cases.
+- The host keeps the events buffer of a scenario that fails after a restart of the device
+  (`logcat-events.txt`, 5n.1's next step).
+
+The self-test's union takes the restarts set's part (`restarts: true` in its record) beside the
+parts n of m. A missing part shows as its scenarios that ran in no part.
+
+PR run 50775973904 (S1):
+
+- **The report is complete:** all 1313 tests passed (1217 scenarios, 96 cases), with the known
+  limits at 0 of 0. The lifecycle set passed in the shards.
+- **The self-test's union:** 606 of 608 as expected, and 233 of 233 steps defined and run. Steps
+  209 and 29 were as expected, without a list.
+- **The two not as expected:**
+  - Step 60's red, whose cause the events buffer now names (5n.2, fixed in afd9a2f).
+  - Step 235's heading in part 3. The sensor service stayed in
+    `HAL_BYPASS_REPLAY_DATA_INJECTION` without a package through 28 requests for `NORMAL`, the
+    goldfish HAL's refusal that `EmuCompass.normal` already retries (`emulator-compass`). Seen
+    once on the driver. It is reported as a flake candidate, not fixed.
+- **Wall clock:** 31.6 min, from the first job at 10:02:44 to the last at 10:34:22 UTC.
+  - The shards took 763 s to 1383 s. Their scenario seconds ran from 597 s to 1168 s, because the
+    lifecycle set's 33 scenarios had no weight and the weights were the in-process runner's.
+  - The last shard to start (shard 2) waited 6.5 min for a runner.
+  - The self-test's parts took 736 s to 1116 s, and their scenarios averaged 6.4 s, under the 7 s
+    that sizes them.
+
+**S2:** `weights.mjs` over two rounds on the driver, spike run 50708644664 and PR run 50775973904,
+gives 1652 weights. Over the compiled scenarios they predict 776 s to 781 s of scenarios for each
+of the 13 shards, and 769 s to 770 s for each of the 5 self-test parts. The in-process weights had
+predicted 698 s to 708 s for the shards, against the 597 s to 1168 s measured. The next PR run
+checks the ±15 % and the wall clock.
+
 ## 6. The order of the build
 
 Each step is green on CI (API 37 and 31) before the next; the JVM suite stays green throughout.
