@@ -111,6 +111,11 @@ class AgentApplication : HarnessApplication() {
                 // The hook's reports go one way, in order, and idle waits for them in the driver (R3.4).
                 seam = AgentSeam(Rpc.over(world), { method, args -> Rpc.oneway(world, method, args) }) { block -> device.main.run(block) }
                 seam.s = start.s
+                // Step 61's cut (the product owner, 2026-12-21): the process dies on the writing thread; nothing of the app runs after it.
+                seam.dieAtCut = {
+                    android.os.Process.killProcess(android.os.Process.myPid())
+                    while (true) Thread.sleep(Long.MAX_VALUE)
+                }
                 side.seam = seam
                 // The self-test's stub (R11): its stage comes with the start state, its actions on the world go to the driver's.
                 start.stage?.let { stage ->

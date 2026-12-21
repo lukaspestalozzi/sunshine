@@ -271,7 +271,7 @@ Feature: selftest-device
     When the user taps `#crosshair`
     And the app is launched
     Then `#details-altitude` shows `life started resumed created started resumed`
-    And `#sunshine-headline` shows `log failed`
+    And `#sunshine-headline` shows `log`
     And the device has not stored the map tile `13/4274/2891`
 
   # fails with: the app is not running, so it cannot go to the background

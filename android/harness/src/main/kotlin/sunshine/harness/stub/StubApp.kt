@@ -7,6 +7,7 @@ import androidx.work.WorkManager
 import sunshine.app.platform.HttpEvents
 import sunshine.app.platform.HttpRequest
 import sunshine.app.testhook.TestIds
+import sunshine.harness.app.FaultyStorage
 import sunshine.harness.app.HarnessPlatform
 import sunshine.harness.run.Json
 import sunshine.harness.run.JsonObject
@@ -139,7 +140,13 @@ class StubApp(private val world: StubWorld, private val context: Context, stageN
         stage?.takeIf { it.has("taps") }?.obj("taps")?.takeIf { it.has(id) }?.let { run(it.objects(id)) }
     }
 
-    private fun run(actions: List<JsonObject>) = actions.forEach { act(it) }
+    private fun run(actions: List<JsonObject>) {
+        for (a in actions) {
+            // Step 61's cut ended the process during an earlier action: nothing of the app runs after it (the product owner, 2026-12-21).
+            if ((platform?.storage as? FaultyStorage)?.cut == true) return
+            act(a)
+        }
+    }
 
     private fun act(a: JsonObject) {
         val p = platform ?: throw IllegalStateException("the stub acts only after its launch")
