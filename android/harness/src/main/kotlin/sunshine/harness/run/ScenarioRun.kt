@@ -93,8 +93,39 @@ class ScenarioRun(
     var current: CompiledStep? = null
         private set
 
-    /** The result of one run. */
-    data class Outcome(val passed: Boolean, val durationMs: Long, val failedStep: FailedStep?, val artifacts: List<String>)
+    /** The result of one run; [restarted] when its phase ended with a restart of the device (stage 5, L12). */
+    data class Outcome(
+        val passed: Boolean,
+        val durationMs: Long,
+        val failedStep: FailedStep?,
+        val artifacts: List<String>,
+        val restarted: Boolean = false
+    )
+
+    /** The run's phase: 1, and one more after each restart of the device (change emulator-driver, stage 5, L12). */
+    var phase = 1
+
+    /** The checkpoint that this phase goes on from ([Carry]); null for a run from the first step. */
+    var resumeFrom: JsonObject? = null
+        private set
+
+    /** This phase goes on from [checkpoint] ([Carry]): the world takes it up now, before the app can attach. */
+    fun resume(checkpoint: JsonObject) {
+        Carry.resume(this, checkpoint)
+        resumeFrom = checkpoint
+    }
+
+    /** Where the checkpoint of a restart of the device goes; the driver writes it and ends the phase. */
+    var onRestart: ((Map<String, Any?>) -> Unit)? = null
+
+    /** The step that restarted the device has ended, and the phase with it. */
+    private var restarted = false
+
+    /** When this phase began, as `System.nanoTime`. */
+    private var phaseStarted = 0L
+
+    /** The real time of the scenario so far: its earlier phases' and this one's, in ms. */
+    private fun elapsedMs(): Long = (resumeFrom?.long("elapsedMs") ?: 0L) + (System.nanoTime() - phaseStarted) / 1_000_000
 
     /** The failing step (docs/test-report.md 2): its position from 1, its text, why it failed. */
     data class FailedStep(val index: Int, val text: String, val message: String)
@@ -109,6 +140,7 @@ class ScenarioRun(
     /** Runs the scenario to its end or its first failure. */
     fun run(): Outcome {
         val started = System.nanoTime()
+        phaseStarted = started
         var mark = started
         // R12: the Binder calls of this scenario (none in-process and in the loopback, whose calls do not cross Binder).
         val calls = Rpc.transacts.get()
@@ -125,17 +157,18 @@ class ScenarioRun(
         }
         var failed: FailedStep? = null
         var artifacts: List<String> = emptyList()
+        val resume = resumeFrom
         try {
             side.prepare(world) { thread, e -> uncaught(thread, e) }
             frames.start()
-            device.start(world)
+            if (resume != null) device.resume(world, Carry.device(resume).toMap()) else device.start(world)
             phase("start")
-            for (step in scenario.steps) {
+            for (step in scenario.steps.drop(resume?.int("next")?.minus(1) ?: 0)) {
                 val stepStarted = System.nanoTime()
                 failed = runStep(step)
                 val key = "step ${step.number}"
                 phasesMs[key] = (phasesMs[key] ?: 0L) + (System.nanoTime() - stepStarted) / 1_000_000
-                if (failed != null) break
+                if (failed != null || restarted) break
             }
             phase("steps")
             if (failed != null) artifacts = keepArtifacts(failed)
@@ -151,7 +184,7 @@ class ScenarioRun(
                 }
             }
             try {
-                device.finish()
+                if (restarted && failed == null) device.endPhase() else device.finish()
             } catch (e: Throwable) {
                 if (failed ==
                     null
@@ -169,7 +202,7 @@ class ScenarioRun(
                 phasesMs["rpc.ms"] = (Rpc.transactNanos.get() - callNanos) / 1_000_000
             }
         }
-        return Outcome(failed == null, (System.nanoTime() - started) / 1_000_000, failed, artifacts)
+        return Outcome(failed == null, elapsedMs(), failed, artifacts, restarted && failed == null)
     }
 
     private fun runStep(step: CompiledStep): FailedStep? {
@@ -184,8 +217,14 @@ class ScenarioRun(
                 val context = StepContext(this, step)
                 ranSteps.add(step.number)
                 frames.stepStarted(step)
-                definition.body(context)
-                waitIdle()
+                try {
+                    definition.body(context)
+                    // Step 219: the cut ended the process on the world's thread and asked for the restart.
+                    if (device.process.restartPending) throw DeviceRestarts()
+                    waitIdle()
+                } catch (e: DeviceRestarts) {
+                    return restart(step)
+                }
                 if (context.settle && device.process.running) advance(SETTLE_MS)
                 frames.stepEnded(step)
                 checkEveryScenario()
@@ -204,6 +243,28 @@ class ScenarioRun(
                 e.message
             } catch (e: Throwable) {
                 "the step's definition failed: $e${e.stackTrace.firstOrNull()?.let { " at $it" } ?: ""}"
+            }
+        return message?.let { FailedStep(step.index, step.text, "step ${step.number}: $it") }
+    }
+
+    /**
+     * Steps 60 and 219 (L12): the device restarts after [step]. The checks of every scenario run as
+     * after any step; the checkpoint goes to [onRestart], and the phase ends.
+     */
+    private fun restart(step: CompiledStep): FailedStep? {
+        val message =
+            try {
+                throwIfAppEnded()
+                val faults = world.takeFaults()
+                if (faults.isNotEmpty()) throw StepFailed(faults.joinToString("; "))
+                val sink = onRestart ?: throw StepFailed("the device restarts only on the driver, which runs the scenario in phases")
+                sink(Carry.checkpoint(this, step, elapsedMs()))
+                restarted = true
+                null
+            } catch (e: StepFailed) {
+                e.message
+            } catch (e: AppEnded) {
+                e.message
             }
         return message?.let { FailedStep(step.index, step.text, "step ${step.number}: $it") }
     }
@@ -256,6 +317,8 @@ class ScenarioRun(
     } catch (e: StepFailed) {
         throw e
     } catch (e: AppEnded) {
+        throw e
+    } catch (e: DeviceRestarts) {
         throw e
     } catch (e: Throwable) {
         // From the driver the app's code throws in the agent, which reports it as AppEnded; the end of the

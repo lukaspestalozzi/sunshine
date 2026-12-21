@@ -3,6 +3,7 @@ package sunshine.harness.world
 import java.net.URI
 import java.net.URLDecoder
 import sunshine.harness.geo.TileKeyH
+import sunshine.harness.run.JsonObject
 import sunshine.harness.run.RequestKind
 import sunshine.harness.run.RequestRef
 
@@ -27,9 +28,15 @@ class RequestLog {
      */
     @Volatile var process: () -> Int = { 0 }
 
+    /**
+     * The processes of earlier phases (change emulator-driver, stage 5): after a real end of the app's
+     * process the numbers go on after the highest one that sent a request.
+     */
+    @Volatile var processBase = 0
+
     /** Adds a request at [sentMs]; it is in progress until [LoggedRequest.end] is set. */
     fun add(sentMs: Long, url: String, method: String, headers: Map<String, String>): LoggedRequest {
-        val sender = process()
+        val sender = process().let { if (it == 0) 0 else it + processBase }
         return synchronized(entries) {
             LoggedRequest(entries.size + 1, sentMs, url, method, headers, sender, events.incrementAndGet(), events).also { entries.add(it) }
         }
@@ -44,10 +51,85 @@ class RequestLog {
     /** The request that a `{request}` names (3.6), or null when no such request has been sent. */
     fun find(ref: RequestRef): LoggedRequest? = of(ref.kind).let { if (ref.first) it.firstOrNull() else it.lastOrNull() }
 
+    /**
+     * What a restart of the device carries (change emulator-driver, stage 5): every request
+     * with its end. A request still in progress ends now, as the server sees a connection that
+     * the ended process dropped: a failure.
+     */
+    fun carry(nowMs: Long): Map<String, Any?> {
+        val all = all()
+        for (r in all) if (r.end == null) r.finish(RequestEnd.Failure("the app's process ended"), nowMs)
+        return linkedMapOf(
+            "events" to events.get(),
+            "processes" to maxOf(processBase, all.maxOfOrNull { it.process } ?: 0),
+            "entries" to all.map { r ->
+                linkedMapOf(
+                    "number" to r.number,
+                    "sentMs" to r.sentMs,
+                    "url" to r.url,
+                    "method" to r.method,
+                    "headers" to r.headers,
+                    "process" to r.process,
+                    "sentOrder" to r.sentOrder,
+                    "end" to endJson(r.end),
+                    "endMs" to r.endMs,
+                    "endOrder" to r.endOrder
+                )
+            }
+        )
+    }
+
+    /** The next phase takes up the log that [carry] gave. */
+    fun resume(carried: JsonObject) {
+        synchronized(entries) {
+            check(entries.isEmpty()) { "the log is taken up before the first request" }
+            events.set(carried.long("events"))
+            processBase = carried.int("processes")
+            for (e in carried.objects("entries")) {
+                @Suppress("UNCHECKED_CAST")
+                val headers = e.obj("headers").toMap() as Map<String, String>
+                val r =
+                    LoggedRequest(
+                        e.int("number"),
+                        e.long("sentMs"),
+                        e.string("url"),
+                        e.string("method"),
+                        headers,
+                        e.int("process"),
+                        e.long("sentOrder"),
+                        events
+                    )
+                r.restoreEnd(endOf(e.raw("end")), e.raw("endMs") as Long?, e.raw("endOrder") as Long?)
+                entries.add(r)
+            }
+        }
+    }
+
     /** The log as lines, for the artifacts of a failed scenario (DX-5). */
     fun describe(): List<String> = all().map { it.toString() }
 
     companion object {
+        private fun endJson(end: RequestEnd?): Any? = when (end) {
+            null -> null
+            is RequestEnd.Answer -> linkedMapOf("answer" to end.status)
+            is RequestEnd.Failure -> linkedMapOf("failure" to end.reason)
+            RequestEnd.Cancelled -> "cancelled"
+            RequestEnd.Offline -> "offline"
+        }
+
+        private fun endOf(value: Any?): RequestEnd? = when (value) {
+            null -> null
+
+            "cancelled" -> RequestEnd.Cancelled
+
+            "offline" -> RequestEnd.Offline
+
+            is Map<*, *> -> (value["answer"] as Long?)?.let { RequestEnd.Answer(it.toInt()) }
+                ?: RequestEnd.Failure(value["failure"] as String)
+
+            else -> throw IllegalArgumentException("a request's end cannot be read: $value")
+        }
+
         /** Whether [request] is one of the requests that [kind] counts (3.6). */
         fun matches(kind: RequestKind, request: LoggedRequest): Boolean = when (kind) {
             is RequestKind.ToServer -> request.server == kind.server
@@ -139,6 +221,15 @@ class LoggedRequest internal constructor(
 
     /** Its end's place among the log's events, after every event before it; null while in progress. */
     val endOrder: Long? get() = endAtOrder
+
+    /** Its end as an earlier phase logged it (change emulator-driver, stage 5). */
+    internal fun restoreEnd(end: RequestEnd?, atMs: Long?, order: Long?) {
+        synchronized(this) {
+            endState = end
+            endAt = atMs
+            endAtOrder = order
+        }
+    }
 
     /** Ends it once; a later end is ignored (a cancellation after the answer). */
     fun finish(end: RequestEnd, atMs: Long) {
