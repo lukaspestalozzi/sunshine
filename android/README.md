@@ -182,7 +182,8 @@ without a device. `run.mjs emulator` passes its options to `emulator-run.mjs`.
   output). CI uploads them as `android-emulator-*` artifacts, also when tests fail.
 - **The device's side** (`app/src/androidTest/`): `HarnessRunner` (the instrumentation's runner:
   the harness's application, the arguments as system properties, the statuses),
-  `ScenarioOnDevice` and `CasesOnDevice` (the instrumentation's tests), `device/` (the emulator's
+  `ScenarioOnDevice` and `CasesOnDevice` (the instrumentation's tests; `CasesOnDevice` lives in
+  `app/src/emulatorShared/`, so the driver runs it too, `--driver --cases`), `device/` (the emulator's
   `Device`: the app's process through `ActivityScenario`, the screen through `UiAutomation`, the
   shell). The test APK's own
   activities would run in another process, so the self-test's stub is shown in the app's own

@@ -1,6 +1,7 @@
 # Temporary (branch claude/emulator-driver-spike-*, never merged): 4.8 of change emulator-driver,
-# the timing steps' works across the seam: the timing scenarios and the timing self-test on the driver.
-name: Stage 4.8, the timing steps on the driver
+# the timing steps' works across the seam (the timing scenarios and the timing self-test) and the
+# cases (CasesOnDevice in the driver's process), on the driver.
+name: Stage 4.8, the timing steps and the cases on the driver
 on:
   push:
 permissions:
@@ -74,11 +75,15 @@ jobs:
           grep -E "passed|failed|scenarios," s.txt | cut -c1-400 | sed "s/^/PROBE D s   /" | head -40
           node -e 'const r=require("./android/reports/timing.json");for(const s of (r.scenarios||r.results||[]))console.log("PROBE D r   "+s.result+" "+s.durationMs+" "+s.capability+": "+s.name+(s.failedStep?" | "+s.failedStep.index+" "+String(s.failedStep.message).slice(0,300):""))' || true
           cat android/reports/emulator/timing.log 2>/dev/null | grep -E "median|ms" | cut -c1-300 | sed "s/^/PROBE D l   /" | head -60
+          rc=0; node android/scripts/emulator-run.mjs --driver --compiled --cases </dev/null > c.txt 2>&1 || rc=$?
+          echo "PROBE D cases rc=$rc"
+          grep -E "device-cases|FAILED|ended early" c.txt | cut -c1-400 | sed "s/^/PROBE D c   /" | head -30
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: driver-timing
           path: |
             android/reports/timing.json
+            android/reports/device-cases.json
             android/reports/emulator/
           if-no-files-found: warn

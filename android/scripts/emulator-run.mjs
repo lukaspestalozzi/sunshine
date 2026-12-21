@@ -76,11 +76,12 @@
 // (from its seconds: `selftest` in emulator-images.json), and fails when a scenario would run in no
 // job or in two. --dry-run prints what would run and every adb command, without a device.
 //
-// --driver runs the scenarios or the self-test from the driver (change emulator-driver): it installs
+// --driver runs the scenarios, the self-test or the cases from the driver (change emulator-driver): it installs
 // the app's agent build and the driver (`run.mjs apks` builds both) instead of the release APK and
 // its test APK, and starts each scenario with the driver's runner and `sunshine.driver.DriverScenario`;
-// the app then runs in its own process, as the delivered app does. The resets, the pushes and the
-// part are the same.
+// the app then runs in its own process, as the delivered app does. With --cases it runs
+// CasesOnDevice in the driver's own process (a case is a pure calculation and needs no app). The
+// resets, the pushes and the part are the same.
 //
 // The known limits (android/known-limits.json, read by known-limits.mjs): a listed scenario, or a
 // listed self-test scenario, that fails (is not as expected) is named a known limit in the log and
@@ -196,7 +197,7 @@ export function parseArgs(argv) {
   if (o.selftest && o.shard && o.part) throw new UsageError('a part of the self-test is named by its shard: no --part with --selftest --shard');
   if (o.selftest && o.shard && o.complete) throw new UsageError('the completeness needs every part of the self-test: --selftest-union --complete, not --complete with --shard');
   if (o.append && !o.part) throw new UsageError('--append needs --part');
-  if (o.driver && (o.cases || o.plan || o.selftestUnion)) throw new UsageError('--driver runs scenarios or the self-test, not --cases, --plan or --selftest-union');
+  if (o.driver && (o.plan || o.selftestUnion)) throw new UsageError('--driver runs scenarios, the self-test or the cases, not --plan or --selftest-union');
   if (o.driver && (o.apk || o.testApk)) throw new UsageError('--driver installs the agent build and the driver: no --apk or --test-apk');
   if (o.lifecycle && !o.driver) throw new UsageError('--lifecycle runs the lifecycle set on the driver: it needs --driver');
   if (o.lifecycle && selection(o)) throw new UsageError('--lifecycle is the whole lifecycle set: no --rule, --name, --capability or --failed');
@@ -448,7 +449,8 @@ export function scenarioArg(id) {
 
 /** The `am instrument` command of one run; `extra` are more `-e` arguments; `driver`: the driver's runner (--driver). */
 export function instrumentCommand({ cls, deviceRoot = DEVICE_ROOT, suite, scenarioId, extra = {}, driver = false }) {
-  const args = { class: driver ? DRIVER.scenarioClass : cls, 'sunshine.root': deviceRoot };
+  // The driver runs a scenario with its own class, and the cases with the same class as the test APK (it holds CasesOnDevice too).
+  const args = { class: driver && cls !== CASES_CLASS ? DRIVER.scenarioClass : cls, 'sunshine.root': deviceRoot };
   if (suite) args['sunshine.suite'] = suite;
   if (scenarioId !== undefined) args['sunshine.scenario64'] = scenarioArg(scenarioId);
   Object.assign(args, extra);
@@ -1597,7 +1599,7 @@ async function casesRun(o, ctx) {
   await push(adb, root, filesToPush(root, { mode: 'cases' }), o.deviceRoot ?? DEVICE_ROOT, log);
   await adb.shell(`pm clear ${APP} && logcat -c`);
   const extra = o.case ? { 'sunshine.case': o.case } : {};
-  const command = instrumentCommand({ cls: CASES_CLASS, deviceRoot: o.deviceRoot ?? DEVICE_ROOT, extra });
+  const command = instrumentCommand({ cls: CASES_CLASS, deviceRoot: o.deviceRoot ?? DEVICE_ROOT, extra, driver: o.driver });
   const limitS = o.limitS ?? config.casesLimitS;
   const started = Date.now();
   const r = await adb.shell(command, { timeoutMs: limitS * 1000 });
