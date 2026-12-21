@@ -1670,7 +1670,8 @@ As section 4 says, with these choices made while building:
   60 s of a broadcast's receiver), without running any code of the app; a call that the
   instrumentation's restart of the driver's process cut is asked again too.
 - **The host** (`emulator-run.mjs`): on the status `phase` of kind `reboot` it puts the device in
-  airplane mode (the boot then reaches no network before the reject rule holds), `adb reboot`,
+  airplane mode (the boot then reaches no network before the reject rule holds), `adb reboot`
+  (step 60's restart since 5n: `svc power reboot`),
   waits for the device and `sys.boot_completed` (at most 180 s), sets the network up as at the
   run's start (adb as root, the reject rule, captive_portal_mode 0, validated), wakes the screen
   without the keyguard, and starts the next phase. No reset and no clearing of the log: the
@@ -1682,17 +1683,78 @@ As section 4 says, with these choices made while building:
   `restarts`), in the CI job `android-restarts`; the shards and the lifecycle set leave them out,
   and `report-android` merges the part. `--driver --selftest --restarts` runs their self-tests,
   checked as a part of the self-test; on PR CI they stay in the in-process self-test until the
-  self-test moves to the driver (4.8), since step 219's expects the log of the failed write, as
-  step 61's, whose expected value waits for the product owner. Its own job: a scenario of the set
+  self-test moves to the driver (4.8), since step 219's expects the log of the failed write, whose
+  question is with the product owner (step 61's was decided, 5m). Its own job: a scenario of the set
   takes about 72 s on CI, the 7 scenarios 510 s and the 5 self-tests 257 s, which the lifecycle
   set's job (925 s) has no room for.
 - **On CI** (API 37): spike run 50742873541, 5 of 7 (the two download resumes waited for nothing:
   the boot's broadcast came after the resume); spike run 50746782558 with the wait, 7 of 7 in 500 s,
   and of the self-tests steps 60's two without work and step 219's armed twice as expected. Open:
   step 60's self-test of the background work (with the world offline the platform started no
-  process for the stub's owed work within 120 s of the resume: not yet understood); step 219's
-  self-test expects the log of the failed write (step 61's question to the product owner). No
+  process for the stub's owed work within 120 s of the resume: understood and fixed in 5n); step 219's
+  self-test expects the log of the failed write (its question is with the product owner; step 61's was decided, 5m). No
   restart scenario is tagged for API 31 or 29, so the set runs on `default` only.
+
+## 5m. Step 61's cut as the product owner decided (2026-12-21)
+
+The product owner decided on 2026-12-21 (07:20 UTC) that no code of the app runs after step 61's
+cut. On the driver the process dies on the writing thread. The self-test "Step 61 ends the process
+during the app's write of the tile, after part of it" expects `#sunshine-headline` to show `log`,
+not `log failed`; the tile is still not stored, and the rest of the scenario is unchanged. Step
+219's self-test is not changed: its own question is still with the product owner.
+
+As built:
+
+- **The driver**: after the cut's `STORAGE_CUT` call to the world returns, the agent kills its own
+  process on the writing thread (`AgentSeam.dieAtCut`: `Process.killProcess` of its pid, then the
+  thread sleeps), so the write's `ProcessEnded` never reaches the app's catch. Before, the one-way
+  `seam.die` raced with the cut's return to the writing thread, and on API 31 and 29 the stub's
+  catch logged `failed` first (5d). Step 219's loss of power keeps its own path (`restartDevice`
+  from the world's thread) until its self-test is decided.
+- **The JVM, the loopback and the in-process runner** cannot end the process at the write: their
+  ghosts post the end at the front of the main queue. `FaultyStorage.cut` marks that step 61's cut
+  was reached, and the stub's write action and its run of actions do nothing after it, which is
+  what a process killed on the writing thread does. So every runner reads `log`, and no runner
+  excludes the scenario until the switch deletes the in-process runner. The flag reaches only the
+  stub; the app's own scenarios with step 61 are unchanged. No known-limits entry.
+- **Proof**: the JVM self-test passes the scenario (564 results, 240 passed, the rest failing as
+  meant, as before); the harness's and the app's unit tests 415 of 415. On the driver, spike run
+  50754033018 (profile `default`, API 37): the device self-test 40 of 40 as expected, step 61's
+  three scenarios among them. Not yet run on the driver on API 31 and 29, where the race was seen;
+  that comes with the switch, when the self-test moves to the driver.
+
+## 5n. Stage 5: step 60's restart through the platform's shutdown
+
+Step 60's self-test of the background work after a restart failed on the driver: with the world
+offline, the platform started no process for the stub's owed work within 120 s of the resume.
+
+Facts (spike run 50754033018, `dumpsys package` and `dumpsys jobscheduler` read by the host before
+and after each restart):
+
+- Before the restart (by `adb reboot`), the package listed `enabledComponents:
+  RescheduleReceiver` and the job scheduler held the stub's `StubWorker` job. After the boot the
+  package listed no enabled component and the job scheduler held no job of the app; the package
+  was not stopped before or after (`stopped=false`). So the platform had no enabled receiver of
+  `BOOT_COMPLETED` in the app, and nothing rescheduled the work.
+- With `svc power reboot`, the self-test passes (75.8 s), and the restarts set passes 7 of 7 (462 s,
+  was 500 to 532 s).
+
+Inference (medium confidence, not read in the platform's source): `adb reboot` has init restart
+the device without the framework's shutdown, so the package manager's state not yet written to
+disk is lost. WorkManager enables `RescheduleReceiver` when work is enqueued, and the self-test
+restarts a few seconds after its tap; the download scenarios enqueued their work long before their
+restart, so their state was written and they passed with `adb reboot`.
+
+As built: a phase's status `phase` carries `power`: `lost` for step 219 (`restartPending`, the cut
+from the world's thread), `kept` for step 60. The host restarts with `svc power reboot` for `kept`
+(a user's restart goes through the shutdown) and waits until the device has gone before it waits
+for the new boot; for `lost` it keeps `adb reboot`, since a loss of power writes nothing more
+either (spike run 50746782558: the set's scenario of step 219 passes that way).
+
+Also built: the driver expects the boot's start of the app's process (`broadcast`) only with work
+owed, since without it no receiver of the app is enabled for the boot, and any start of the boot is
+then unexpected; and a harness failure before the first step of a resumed phase (in
+`Device.resume`, such as the wait for the boot's start) names the phase's first step, not step 1.
 
 ## 6. The order of the build
 
