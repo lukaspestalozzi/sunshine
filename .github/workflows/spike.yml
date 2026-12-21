@@ -1,6 +1,7 @@
 # Temporary (branch claude/emulator-driver-spike-*, never merged): 4.8 of change emulator-driver,
 # the timing steps' works across the seam (the timing scenarios and the timing self-test) and the
-# cases (CasesOnDevice in the driver's process), on the driver.
+# cases (CasesOnDevice in the driver's process), on the driver; the bare process held by the
+# driver's binding (AgentHost); the self-test's four parts and their union, complete.
 name: Stage 4.8, the timing steps and the cases on the driver
 on:
   push:
@@ -69,16 +70,22 @@ jobs:
           node android/scripts/features.mjs
           ADB="$ANDROID_HOME/platform-tools/adb"
           for i in 1 2 3; do
-            $ADB logcat -b events -c || true; $ADB logcat -c || true
-            rc=0; node android/scripts/emulator-run.mjs --driver --compiled --timing --name "On flat terrain the day after a pan by half a screen takes at most 80 % of a fresh day" </dev/null > s$i.txt 2>&1 || rc=$?
-            echo "PROBE P run $i rc=$rc"
-            grep -E "passed|failed|step 195" s$i.txt | cut -c1-400 | sed "s/^/PROBE P s   /" | head -10
-            $ADB logcat -b events -d | grep -E "am_kill|am_proc_died|am_freeze|am_unfreeze|am_proc_start|am_proc_bound|am_uid_" | grep -iE "sunshine|com.sunshine" | cut -c1-300 | sed "s/^/PROBE P ev  /" | tail -40
-            $ADB logcat -d | grep -iE "freez|Killing .*com.sunshine|binder.*frozen|sync.*frozen" | cut -c1-300 | sed "s/^/PROBE P lg  /" | tail -30
-            $ADB shell dumpsys activity exit-info com.sunshine.app | grep -E "ApplicationExitInfo|reason|subreason|description|importance|timestamp" | head -24 | sed "s/^/PROBE P xi  /"
+            $ADB logcat -b events -c || true
+            rc=0; node android/scripts/emulator-run.mjs --driver --compiled --timing --name "On flat terrain the day after a pan by half a screen takes at most 80 % of a fresh day" </dev/null > p$i.txt 2>&1 || rc=$?
+            echo "PROBE H pan $i rc=$rc"
+            grep -E "passed|failed" p$i.txt | cut -c1-400 | sed "s/^/PROBE H p   /" | head -6
+            $ADB logcat -b events -d | grep -E "am_kill|am_proc_died|am_proc_start" | grep -iE "com.sunshine" | cut -c1-300 | sed "s/^/PROBE H ev  /" | tail -10
           done
-          $ADB shell dumpsys activity settings | grep -iE "freez" | sed "s/^/PROBE P st  /" | head
-          $ADB shell device_config get activity_manager_native_boot use_freezer | sed "s/^/PROBE P cfg /"
+          rc=0; node android/scripts/emulator-run.mjs --driver --compiled --timing </dev/null > s.txt 2>&1 || rc=$?
+          echo "PROBE H timing rc=$rc"
+          node -e 'const r=require("./android/reports/timing.json");for(const s of (r.scenarios||r.results||[]))console.log("PROBE H r   "+s.result+" "+s.durationMs+" "+s.capability+": "+s.name+(s.failedStep?" | "+s.failedStep.index+" "+String(s.failedStep.message).slice(0,300):""))' || true
+          grep -E "passed|failed|scenarios," s.txt | cut -c1-300 | sed "s/^/PROBE H s   /" | tail -5
+          rc=0; node android/scripts/emulator-run.mjs --driver --compiled --selftest --feature timing </dev/null > t.txt 2>&1 || rc=$?
+          echo "PROBE H selftest-timing rc=$rc"
+          grep -E "NOT AS EXPECTED|as expected|scenarios," t.txt | cut -c1-300 | sed "s/^/PROBE H t   /" | head -20
+          rc=0; node android/scripts/emulator-run.mjs --driver --compiled --cases </dev/null > c.txt 2>&1 || rc=$?
+          echo "PROBE H cases rc=$rc"
+          grep -E "device-cases|FAILED|ended early" c.txt | cut -c1-300 | sed "s/^/PROBE H c   /" | head -20
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -88,3 +95,62 @@ jobs:
             android/reports/device-cases.json
             android/reports/emulator/
           if-no-files-found: warn
+
+  st:
+    name: "Driver: self-test part ${{ matrix.part }} of 4 (temporary)"
+    needs: [build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-tools
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-driver-apks
+          path: android
+      - name: Give the runner KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Name the cache of the system image
+        id: image
+        run: bash android/scripts/emulator.sh cache default >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.image.outputs.path }}
+          key: ${{ steps.image.outputs.key }}
+      - run: bash android/scripts/emulator.sh prepare default && bash android/scripts/emulator.sh default
+      - run: node android/scripts/emulator-run.mjs --driver --compiled --selftest --shard "${{ matrix.part }}/4"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: android-selftest-part-${{ matrix.part }}
+          path: |
+            android/reports/emulator-selftest-${{ matrix.part }}.json
+            android/reports/emulator/emulator-selftest-${{ matrix.part }}.record.json
+          if-no-files-found: ignore
+
+  union:
+    name: "Driver: the self-test's union, complete (temporary)"
+    if: ${{ !cancelled() }}
+    needs: [st]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-tools
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: android-selftest-part-*
+          path: android/reports
+          merge-multiple: true
+      - run: node android/scripts/emulator-run.mjs --selftest-union --complete --summary "$GITHUB_STEP_SUMMARY"

@@ -2,6 +2,10 @@ package sunshine.driver
 
 import android.app.Notification
 import android.app.NotificationChannel
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.ServiceConnection
 import android.graphics.Bitmap
 import android.hardware.display.DisplayManager
 import android.net.ConnectivityManager
@@ -340,37 +344,54 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
     }
 
     /**
-     * The timing steps' cold start (4.8): the app's process without an activity. An explicit
-     * broadcast to a receiver of the app that does nothing with it (profileinstaller's, which the
-     * delivered app holds too; the shell has its permission `DUMP`), stopped packages included,
-     * starts the process; it is taken when it arrives.
+     * The timing steps' cold start (4.8): the app's process without an activity. The driver binds
+     * the agent's [HOST] service, which starts the process; it is taken when it arrives. The binding
+     * keeps the process out of the cached state until the scenario ends or the process does. A
+     * process without an activity is cached (adj 905), and the platform freezes a cached process
+     * about 10 s after it became cached; the seam's calls of a measurement keep it from freezing,
+     * and the platform then ends it ("excessive binder traffic during cached", exit reason 9,
+     * subreason 7, seen on API 37 in spike run 50733542918). The in-process runner's
+     * instrumentation held its process out of the cached state the same way.
      */
     override fun startWithoutActivity() {
         if (running) return
         beforeStart()
-        expects.add(BROADCAST_START)
+        expects.add(SERVICE_START)
         val before = number
-        var out: EmuShell.Output? = null
-        // `am broadcast` returns once the receiver ran, which waits for the arrival that this thread takes.
-        val shell = thread(name = "driver-bare-start") {
-            out = device.shell.run(
-                "am", "broadcast", "-f", "0x00000020", "-a", "sunshine.driver.START_WITHOUT_ACTIVITY",
-                "-n", "${WorldProvider.APP}/androidx.profileinstaller.ProfileInstallReceiver"
-            )
+        val connection =
+            object : ServiceConnection {
+                override fun onServiceConnected(name: ComponentName?, service: IBinder?) = Unit
+
+                override fun onServiceDisconnected(name: ComponentName?) = Unit
+            }
+        val intent = Intent().setComponent(ComponentName(WorldProvider.APP, HOST))
+        if (!driverContext.bindService(intent, connection, Context.BIND_AUTO_CREATE)) {
+            expects.remove(SERVICE_START)
+            driverContext.unbindService(connection)
+            throw StepFailed("the platform refused the driver's binding to $HOST, which starts the app's process without an activity")
         }
+        host = connection
         val until = System.nanoTime() + LAUNCH_MS * 1_000_000
         while (number == before) {
             takeArrivals(POLL_MS)
             if (System.nanoTime() - until > 0) {
-                expects.remove(BROADCAST_START)
-                shell.join(1_000)
-                throw StepFailed(
-                    "the app's process did not arrive at the driver within ${LAUNCH_MS / 1000} s of real time after the broadcast: " +
-                        (out?.out ?: "the broadcast did not return")
-                )
+                expects.remove(SERVICE_START)
+                releaseHost()
+                throw StepFailed("the app's process did not arrive at the driver within ${LAUNCH_MS / 1000} s of real time after the binding to $HOST")
             }
         }
-        shell.join(LAUNCH_MS)
+    }
+
+    /** The driver's binding to the agent's [HOST] while a process started without an activity runs. */
+    @Volatile private var host: ServiceConnection? = null
+
+    private val driverContext: Context get() = InstrumentationRegistry.getInstrumentation().context
+
+    /** Lets the process go: the binding ends (the scenario's end, or the process's). */
+    private fun releaseHost() {
+        val connection = host ?: return
+        host = null
+        runCatching { driverContext.unbindService(connection) }
     }
 
     /** Starts the app's process with the launcher's intent and takes it when it arrives; waits until the activity is resumed. */
@@ -555,6 +576,8 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
     private fun died(agent: IBinder) {
         if (this.agent !== agent) return
         endedPid = pid
+        // A binding to a process that ended would start it again (4.8).
+        releaseHost()
         // N7: the platform may end an empty process (no activity, service or provider in use) at any
         // time; without work running that end is the platform's own, not the app's failure.
         if (!endExpected && !device.jobs.workRuns && KillLog.trimOfEmpty(killReason(pid))) {
@@ -716,6 +739,8 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
         if (!running) throw StepFailed("the app is not running, so the platform cannot end it")
         if (inFront) throw StepFailed("the app is in front; the platform ends it in the background")
         expectEnd(EndReason.KILL_BACKGROUND)
+        // `am kill` ends only a process that nothing holds: the binding of a start without an activity goes first.
+        releaseHost()
         device.shell.run("am", "kill", WorldProvider.APP)
         awaitEnd("the platform's end of the app in the background (`am kill`)")
         if (liveStack() == null) throw StepFailed("the platform removed the app's task when it ended the app in the background")
@@ -802,6 +827,7 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
 
     /** The scenario ended: the process is gone with its agent; the attach numbers go on in the next run. */
     fun ended() {
+        releaseHost()
         agent = null
         number = 0
         attaching.clear()
@@ -984,7 +1010,10 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
 
         private const val POLL_MS = 20L
         private const val ACTIVITY_START = "activity"
-        private const val BROADCAST_START = "broadcast"
+        private const val SERVICE_START = DriverJobs.SERVICE_START
+
+        /** The agent's service that a start without an activity binds (4.8). */
+        private const val HOST = "sunshine.agent.AgentHost"
     }
 }
 
