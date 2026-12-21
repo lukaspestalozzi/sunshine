@@ -6,6 +6,7 @@
 //   node android/scripts/emulator-run.mjs [--profile <p>] [--shard n/m] [--timing]
 //        [--rule <ID>] [--name "<scenario>"] [--capability <c>] [--failed]
 //        [--part <name>] [--append] [--serial <s>] [--compiled] [--dry-run] [--driver]
+//   node android/scripts/emulator-run.mjs --driver --lifecycle [--shard n/m] [--compiled]
 //   node android/scripts/emulator-run.mjs --selftest [--complete] [--feature <f>] [--shard n/m]
 //        [--summary <file>]
 //   node android/scripts/emulator-run.mjs --selftest-union [--complete] [--summary <file>]
@@ -37,11 +38,13 @@
 // Which scenarios: every scenario but the case scenarios, by profile: a scenario runs on the
 // profile of emulator-images.json whose deviceTags are exactly its device tags (STEPS.md 2.7), on
 // `default` when it has none. On `default` the @timing scenarios run only with --timing (the job
-// android-timing) and the others in shards (--shard n/m, greedy by android/harness/weights.json);
-// another profile runs all of its scenarios. --rule, --name, --capability and --failed (the failed
+// android-timing), the lifecycle set (D8 of change emulator-driver: a step 54, 58, 59, 61, 209 or
+// 254, or a step 26 after the launch, and no restart of the device; lifecycleOf) only from the
+// driver with --driver --lifecycle (the job android-driver), and the others in shards (--shard
+// n/m, greedy by android/harness/weights.json); another profile runs all of its scenarios. --rule, --name, --capability and --failed (the failed
 // scenarios of the parts in android/reports/) select among them, @timing ones included (DX-2).
 //
-// The parts: shard-<n>, timing, device-<profile>, targeted (a selection), emulator (none of these),
+// The parts: shard-<n>, timing, lifecycle (lifecycle-<n> with --shard), device-<profile>, targeted (a selection), emulator (none of these),
 // emulator-selftest (emulator-selftest-<n> for a part of it), device-cases; --part names it,
 // --append adds to it (the job android-devices writes the four profiles into `shard-<shards + 1>`).
 // Only shard-*, timing and cases make the platform's report (report-android).
@@ -142,7 +145,7 @@ const CASE_STEP = 199;
 const PART_NAME = /^[a-z0-9._-]+$/;
 const COMMIT = /^([0-9a-f]{40}|[0-9a-f]{64})$/;
 /** The parts of an emulator run whose failed scenarios --failed selects. */
-const EMULATOR_PART = /^(shard-\d+|timing|emulator|device-[a-z0-9.-]+|targeted|earlier-targeted)\.json$/;
+const EMULATOR_PART = /^(shard-\d+|timing|emulator|lifecycle|device-[a-z0-9.-]+|targeted|earlier-targeted)\.json$/;
 
 export class UsageError extends Error {}
 
@@ -150,7 +153,7 @@ export class UsageError extends Error {}
 // Options and configuration
 
 const VALUE = new Set(['profile', 'shard', 'rule', 'name', 'capability', 'part', 'serial', 'feature', 'case', 'root', 'config', 'apk', 'test-apk', 'device-root', 'limit-s', 'summary']);
-const FLAG = new Set(['timing', 'failed', 'append', 'compiled', 'dry-run', 'selftest', 'selftest-union', 'complete', 'cases', 'plan', 'driver']);
+const FLAG = new Set(['timing', 'failed', 'append', 'compiled', 'dry-run', 'selftest', 'selftest-union', 'complete', 'cases', 'plan', 'driver', 'lifecycle']);
 
 /** The options of the command line; throws UsageError. */
 export function parseArgs(argv) {
@@ -181,7 +184,7 @@ export function parseArgs(argv) {
     o.limitS = Number(o.limitS);
     if (!Number.isInteger(o.limitS) || o.limitS < 1) throw new UsageError('--limit-s is a whole number of seconds');
   }
-  const modes = ['selftest', 'selftestUnion', 'cases', 'plan', 'timing'].filter((k) => o[k]);
+  const modes = ['selftest', 'selftestUnion', 'cases', 'plan', 'timing', 'lifecycle'].filter((k) => o[k]);
   if (modes.length > 1) throw new UsageError(`${modes.map((k) => `--${k === 'selftestUnion' ? 'selftest-union' : k}`).join(' and ')} do not go together`);
   if (o.complete && !o.selftest && !o.selftestUnion) throw new UsageError('--complete goes with --selftest or --selftest-union');
   if (o.summary !== undefined && !o.selftest && !o.selftestUnion) throw new UsageError('--summary goes with --selftest or --selftest-union');
@@ -195,6 +198,9 @@ export function parseArgs(argv) {
   if (o.append && !o.part) throw new UsageError('--append needs --part');
   if (o.driver && (o.cases || o.plan || o.selftestUnion)) throw new UsageError('--driver runs scenarios or the self-test, not --cases, --plan or --selftest-union');
   if (o.driver && (o.apk || o.testApk)) throw new UsageError('--driver installs the agent build and the driver: no --apk or --test-apk');
+  if (o.lifecycle && !o.driver) throw new UsageError('--lifecycle runs the lifecycle set on the driver: it needs --driver');
+  if (o.lifecycle && selection(o)) throw new UsageError('--lifecycle is the whole lifecycle set: no --rule, --name, --capability or --failed');
+  if (o.lifecycle && o.profile !== 'default') throw new UsageError('--lifecycle runs on the profile default');
   return o;
 }
 
@@ -234,6 +240,24 @@ export function readConfig(file = CONFIG) {
 // ---------------------------------------------------------------------------------------------
 // Selection
 
+/**
+ * The steps of the lifecycle set that runs on the driver (change emulator-driver, D8, stage 4):
+ * 54, 58, 59, 61, 209 and 254, and step 26 after a launch (51, 52). Steps 60 and 219, the restart
+ * of the device, come with stage 5: a scenario with one of them stays in the in-process shards.
+ */
+const LIFECYCLE_STEPS = new Set([54, 58, 59, 61, 209, 254]);
+const DEVICE_RESTART_STEPS = new Set([60, 219]);
+const LAUNCH_STEPS = new Set([51, 52]);
+
+/** Whether a scenario is in the lifecycle set that the job android-driver runs (D8, stage 4). */
+export function lifecycleOf(scenario) {
+  const numbers = scenario.steps.map((s) => s.number);
+  if (numbers.some((n) => DEVICE_RESTART_STEPS.has(n))) return false;
+  if (numbers.some((n) => LIFECYCLE_STEPS.has(n))) return true;
+  const launch = numbers.findIndex((n) => LAUNCH_STEPS.has(n));
+  return launch >= 0 && numbers.slice(launch + 1).includes(26);
+}
+
 /** The profile that runs a scenario: the one whose device tags are exactly the scenario's. */
 export function profileOf(scenario, config) {
   const tags = scenario.tags.filter((t) => DEVICE_TAG.test(t)).sort();
@@ -267,7 +291,8 @@ export function select(scenarios, o, config, { weights = {}, failed = new Set() 
   const elsewhere = pool.filter((s) => profileOf(s, config) !== o.profile);
   let chosen = pool.filter((s) => profileOf(s, config) === o.profile);
   if (o.timing) chosen = chosen.filter((s) => s.timing);
-  else if (!selection(o) && o.profile === 'default') chosen = chosen.filter((s) => !s.timing);
+  else if (o.lifecycle) chosen = chosen.filter((s) => lifecycleOf(s) && !s.timing);
+  else if (!selection(o) && o.profile === 'default') chosen = chosen.filter((s) => !s.timing && !lifecycleOf(s));
   if (o.shard) {
     const assigned = assignShards(
       chosen.map((s) => s.id),
@@ -286,6 +311,7 @@ export function partName(o) {
   if (o.cases) return 'device-cases';
   if (selection(o)) return 'targeted';
   if (o.timing) return 'timing';
+  if (o.lifecycle) return o.shard ? `lifecycle-${o.shard.n}` : 'lifecycle';
   if (o.shard) return `shard-${o.shard.n}`;
   if (o.profile !== 'default') return `device-${o.profile}`;
   return 'emulator';
@@ -298,7 +324,7 @@ export function partName(o) {
 export function plan(scenarios, config) {
   const count = config.shards;
   const devicesPart = `shard-${count + 1}`;
-  const jobs = { shards: 0, timing: 0, devices: 0, cases: 0 };
+  const jobs = { shards: 0, timing: 0, lifecycle: 0, devices: 0, cases: 0 };
   const profiles = new Set();
   const problems = [];
   for (const s of scenarios) {
@@ -315,12 +341,13 @@ export function plan(scenarios, config) {
       continue;
     }
     const runs = [];
-    for (const o of [{ profile: 'default' }, { profile: 'default', timing: true }, ...Object.keys(config.profiles).filter((p) => p !== 'default').map((p) => ({ profile: p }))]) {
-      if (select([s], o, config).chosen.length) runs.push(o.timing ? 'timing' : o.profile === 'default' ? 'shards' : `devices (${o.profile})`);
+    for (const o of [{ profile: 'default' }, { profile: 'default', timing: true }, { profile: 'default', lifecycle: true }, ...Object.keys(config.profiles).filter((p) => p !== 'default').map((p) => ({ profile: p }))]) {
+      if (select([s], o, config).chosen.length) runs.push(o.timing ? 'timing' : o.lifecycle ? 'lifecycle' : o.profile === 'default' ? 'shards' : `devices (${o.profile})`);
     }
     if (runs.length !== 1) problems.push(`${s.id}: runs in ${runs.length ? runs.join(' and ') : 'no job'}`);
     else if (runs[0] === 'shards') jobs.shards++;
     else if (runs[0] === 'timing') jobs.timing++;
+    else if (runs[0] === 'lifecycle') jobs.lifecycle++;
     else {
       jobs.devices++;
       profiles.add(profile);
@@ -1627,7 +1654,7 @@ async function planRun(o, ctx) {
   log(`selftest-count=${st.count}`);
   log(`selftest-parts=${JSON.stringify(st.parts)}`);
   process.stderr.write(
-    `plan: ${p.jobs.shards} scenarios in ${p.count} shards on default (about ${Math.ceil(p.jobs.shards / p.count)} each), ${p.jobs.timing} timing scenarios, ${p.jobs.devices} on ${p.deviceProfiles.join(', ') || 'no other profile'} (part ${p.devicesPart}), ${p.jobs.cases} case scenarios with the cases\n` +
+    `plan: ${p.jobs.shards} scenarios in ${p.count} shards on default (about ${Math.ceil(p.jobs.shards / p.count)} each), ${p.jobs.timing} timing scenarios, ${p.jobs.lifecycle} of the lifecycle set on the driver (part lifecycle), ${p.jobs.devices} on ${p.deviceProfiles.join(', ') || 'no other profile'} (part ${p.devicesPart}), ${p.jobs.cases} case scenarios with the cases\n` +
       `plan: the self-test's ${selftest.length} scenarios at ${config.selftest.scenarioS} s each, about ${Math.ceil(st.seconds / 60)} min, in ${st.count} parts of at most ${config.selftest.partS} s (about ${Math.ceil(selftest.length / st.count)} scenarios each)\n`,
   );
   if (p.problems.length) {

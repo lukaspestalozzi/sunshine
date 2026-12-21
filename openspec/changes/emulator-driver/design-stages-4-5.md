@@ -335,8 +335,9 @@ checks the signature and keeps the data and the grants, as for a store's update.
 | selftest-device: Step 209 installs a newer version over the closed app … | 4.6 |
 
 Each entry leaves in the commit that makes its test pass on the driver's job. Until the switch
-(4.8) the in-process shards still fail these four; the report merge takes the driver's result for
-a scenario of the lifecycle set, so the gate sees them pass. With the list empty (after 4.6 and
+(4.8) the in-process runner still fails these four; the shards leave the lifecycle set to the
+driver's job, so each scenario is reported once and the gate sees it pass (5j; the merge refuses two
+different results for one scenario, so it cannot prefer one). With the list empty (after 4.6 and
 the switch), step 4.9 deletes `android/known-limits.json`, `android/scripts/known-limits.mjs` and
 its test, the step in `ci.yml` and in `scripts/verify-local.sh`, the rule and the table entry in
 `CLAUDE.md`, and the entries of `docs/trust-critical-files.md`. Task 6.2 moves here.
@@ -1412,6 +1413,48 @@ running", on all three levels; the host still counts both "not as expected", sin
 sends no verdict yet (4.8). So the entry `selftest-device: Step 209 installs …` stays in
 `android/known-limits.json` until the self-test moves to the driver (4.8): PR CI's in-process
 self-test still runs it and still fails it.
+
+## 5j. Stage 4.7 as built: the lifecycle set in its own job
+
+**The set.** `lifecycleOf` in `emulator-run.mjs`: a scenario with a step 54, 58, 59, 61, 209 or 254,
+or a step 26 after a launch (51, 52), and with no step 60 or 219. Of D8's 67 scenarios, 60; the
+seven with a restart of the device (60, 219) stay in the in-process shards until stage 5. No
+scenario of the set has a device tag, so all run on `default`; none has step 29 "once" (only the
+self-test does). `--driver --lifecycle` runs the set (part `lifecycle`, `lifecycle-<n>` with
+`--shard`); without it the shards of `default` leave the set out, a selection (`--name`, `--rule`,
+`--failed`, ...) still finds them, and `--plan` counts each scenario in exactly one job (the plan
+now reports "60 of the lifecycle set on the driver").
+
+**The job.** `android-driver` in `ci.yml`, beside the shards of `android-emulator`: the driver's
+APKs (`app-agent.apk`, `app-agent-update.apk`, `driver-agent.apk`) come from `android-build` as the
+artifact `android-driver-apks`, the emulator of `default`, `emulator-run.mjs --driver --lifecycle`,
+the part `android-report-part-lifecycle` for `report-android`, which now needs it. One job, not
+sharded: the set took 925 s of scenarios (mean about 13 s, at most 23 s) in spike run 50701005415,
+so about 20 min with the boot; the shards of `android-emulator` lose 60 scenarios. The job adds one
+to a pull request's jobs; the runner's cap of 20 queues, it does not fail. `verify-local.sh` runs
+it after the shard on the same emulator (`--compiled`) and merges `lifecycle.json`.
+
+**The merge (deviation from 3.10).** `tools/checks/merge-reports.mjs` refuses a scenario reported
+twice with different results, so the merge cannot prefer the driver's result; instead each
+scenario of the set is run and reported once, by the driver's job.
+
+**The known limits.** The set passed 60 of 60 on API 37 in the spike run, both my-location
+scenarios of step 26 among them; the run failed only because these two still stood in
+`android/known-limits.json` ("passed, but ... lists it as a known limit"). Their two entries leave
+in this commit: with them gone, `known-limits.mjs` passes on PR run 50699714564's report with the
+spike's 60 results in place of the shards'. The two self-test entries (step 29 "once", step 209)
+stay until the self-test moves to the driver (4.8). The test of the repository's list in
+`known-limits.test.mjs` asked for entries in both lists; it now asks for at least one entry,
+since the scenarios' list is empty.
+
+**L8 decided: the freezer stays on, no reboot.** `device_config` applies `use_freezer false` only
+after a reboot (5b), which costs about 30 s a job and changes the emulator from the one the other
+jobs use. It is not needed: the scenarios never put the app behind other apps, so the app is at
+most the `previous` process and is not frozen within a scenario (P3); no failure of a driver run so
+far (4.2 to 4.7, on API 37, 31 and 29) came from the freezer, and the 60 of the set passed with it on. So
+`android-driver` boots once, `emulator.sh` stays as it is, and `emulator-run.mjs` does not read
+the freezer's state. Should a frozen agent ever fail a call, the driver reports it as a failed
+step; stage 5's restart of the device (steps 60, 219) reboots anyway and can set the switch then.
 
 ## 6. The order of the build
 

@@ -46,7 +46,9 @@ const report = (scenarios, cases = [{ name: 'ref-1', result: 'passed' }]) => ({ 
 describe('the list', () => {
   it('of the repository is valid, and each of its scenarios is an Android scenario', () => {
     const limits = readLimits(ROOT);
-    assert.ok(limits.scenarios.size > 0 && limits.selftest.size > 0);
+    // The entries leave as the driver passes their tests (change emulator-driver, L11): the
+    // scenarios' list is empty since 4.7, the self-test's until 4.8.
+    assert.ok(limits.scenarios.size + limits.selftest.size > 0);
     const android = new Set(listing.map((s) => `${s.capability}: ${s.name}`));
     for (const id of limits.scenarios.keys()) assert.ok(android.has(id), id);
   });

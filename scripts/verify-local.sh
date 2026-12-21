@@ -147,7 +147,7 @@ STEPS=(
     "node tools/checks/report-check.mjs --platform android --report android/reports/cases.json --only cases"
 )
 # The emulator's steps (design D6.3, D7), in the order of CI's jobs android-emulator,
-# android-emulator-selftest with android-emulator-selftest-complete, android-timing,
+# android-driver (the lifecycle set from the driver, change emulator-driver), android-emulator-selftest with android-emulator-selftest-complete, android-timing,
 # android-devices, android-device-cases and report-android, where this machine has KVM. One
 # emulator at a time: the profile `default` runs all its scenarios as the one shard `shard-1` and
 # the whole self-test as one run, the other profiles (`emulator-run.mjs --plan`) write `shard-2`.
@@ -158,6 +158,7 @@ if [ -r "$KVM_DEVICE" ] && [ -w "$KVM_DEVICE" ]; then
     EMULATOR_STEPS=(
         "bash android/scripts/emulator.sh stop && bash android/scripts/emulator.sh default"
         "rm -f android/reports/shard-*.json; node android/scripts/emulator-run.mjs --shard 1/1"
+        "node android/scripts/emulator-run.mjs --driver --lifecycle --compiled"
         "node android/scripts/emulator-run.mjs --selftest --complete --compiled"
         "node android/scripts/emulator-run.mjs --timing --compiled"
         'code=0; for p in $(node android/scripts/emulator-run.mjs --plan --compiled | sed -n "s/^device-profiles=//p"); do bash android/scripts/emulator.sh stop; if bash android/scripts/emulator.sh "$p"; then node android/scripts/emulator-run.mjs --compiled --profile "$p" --part shard-2 --append || code=1; else code=1; fi; done; bash android/scripts/emulator.sh stop; exit "$code"'
@@ -165,7 +166,7 @@ if [ -r "$KVM_DEVICE" ] && [ -w "$KVM_DEVICE" ]; then
         "node tools/checks/report-check.mjs --platform android --report android/reports/device-cases.json --only cases"
         "node android/scripts/app-start.mjs"
         "bash android/scripts/emulator.sh stop"
-        "node tools/checks/merge-reports.mjs --out android/reports/android-test-report.json android/reports/cases.json android/reports/shard-1.json android/reports/shard-2.json android/reports/timing.json"
+        "node tools/checks/merge-reports.mjs --out android/reports/android-test-report.json android/reports/cases.json android/reports/shard-1.json android/reports/lifecycle.json android/reports/shard-2.json android/reports/timing.json"
         'code=0; node tools/checks/report-check.mjs --platform android --report android/reports/android-test-report.json || code=$?; [ "$code" -eq 0 ] || [ "$code" -eq 3 ]'
         "node android/scripts/known-limits.mjs --report android/reports/android-test-report.json"
     )
