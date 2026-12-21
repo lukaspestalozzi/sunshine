@@ -29,10 +29,17 @@ data class StartState(
         data class Run(val world: IBinder, val start: StartState) : Answer
 
         data object NoRun : Answer
+
+        /**
+         * A scenario's phase ended with a restart of the device and the next has not yet begun
+         * (change emulator-driver, stage 5, L12): the process asks again a little later.
+         */
+        data object Resuming : Answer
     }
 
     companion object {
         private const val NO_RUN = "start.noRun"
+        private const val RESUMING = "start.resuming"
         private const val WORLD = "start.world"
         private const val S = "start.s"
         private const val ATTACH = "start.attach"
@@ -44,6 +51,8 @@ data class StartState(
         fun write(answer: Answer): Bundle = Bundle().apply {
             when (answer) {
                 Answer.NoRun -> putBoolean(NO_RUN, true)
+
+                Answer.Resuming -> putBoolean(RESUMING, true)
 
                 is Answer.Run -> {
                     putBinder(WORLD, answer.world)
@@ -59,6 +68,7 @@ data class StartState(
 
         fun read(bundle: Bundle): Answer {
             if (bundle.getBoolean(NO_RUN)) return Answer.NoRun
+            if (bundle.getBoolean(RESUMING)) return Answer.Resuming
             val world = requireNotNull(bundle.getBinder(WORLD)) { "the attach's answer has neither the world nor \"no run\"" }
             require(bundle.containsKey(S) && bundle.containsKey(ATTACH)) { "the attach's answer has no start state" }
             return Answer.Run(

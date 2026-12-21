@@ -2,11 +2,13 @@ package sunshine.driver
 
 import android.content.ContentProvider
 import android.content.ContentValues
+import android.content.Context
 import android.net.Uri
 import android.os.Binder
 import android.os.Bundle
 import android.os.IBinder
 import android.os.SystemClock
+import java.io.File
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -32,6 +34,8 @@ class WorldProvider : ContentProvider() {
         val agent = extras?.getBinder("agent") ?: throw IllegalArgumentException("attach needs the agent's Binder")
         val current = run
         if (current == null) {
+            // Stage 5, L12: a phase ended with a restart of the device and the next has not yet begun.
+            if (checkpoint(context!!).exists()) return StartState.write(StartState.Answer.Resuming)
             noRuns.offer(SystemClock.elapsedRealtime())
             return StartState.write(StartState.Answer.NoRun)
         }
@@ -72,6 +76,9 @@ class WorldProvider : ContentProvider() {
         private val attaches = AtomicInteger()
 
         @Volatile private var run: Run? = null
+
+        /** The checkpoint of a scenario's phase that ended with a restart of the device (stage 5, L12). */
+        fun checkpoint(context: Context): File = File(context.filesDir, "checkpoint.json")
 
         /** A run begins: the app's processes attach to it from now on, numbered from 1. */
         fun begin(run: Run) {

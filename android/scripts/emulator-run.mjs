@@ -146,7 +146,7 @@ const CASE_STEP = 199;
 const PART_NAME = /^[a-z0-9._-]+$/;
 const COMMIT = /^([0-9a-f]{40}|[0-9a-f]{64})$/;
 /** The parts of an emulator run whose failed scenarios --failed selects. */
-const EMULATOR_PART = /^(shard-\d+|timing|emulator|lifecycle|device-[a-z0-9.-]+|targeted|earlier-targeted)\.json$/;
+const EMULATOR_PART = /^(shard-\d+|timing|emulator|lifecycle|restarts|device-[a-z0-9.-]+|targeted|earlier-targeted)\.json$/;
 
 export class UsageError extends Error {}
 
@@ -154,7 +154,7 @@ export class UsageError extends Error {}
 // Options and configuration
 
 const VALUE = new Set(['profile', 'shard', 'rule', 'name', 'capability', 'part', 'serial', 'feature', 'case', 'root', 'config', 'apk', 'test-apk', 'device-root', 'limit-s', 'summary']);
-const FLAG = new Set(['timing', 'failed', 'append', 'compiled', 'dry-run', 'selftest', 'selftest-union', 'complete', 'cases', 'plan', 'driver', 'lifecycle']);
+const FLAG = new Set(['timing', 'failed', 'append', 'compiled', 'dry-run', 'selftest', 'selftest-union', 'complete', 'cases', 'plan', 'driver', 'lifecycle', 'restarts']);
 
 /** The options of the command line; throws UsageError. */
 export function parseArgs(argv) {
@@ -185,7 +185,7 @@ export function parseArgs(argv) {
     o.limitS = Number(o.limitS);
     if (!Number.isInteger(o.limitS) || o.limitS < 1) throw new UsageError('--limit-s is a whole number of seconds');
   }
-  const modes = ['selftest', 'selftestUnion', 'cases', 'plan', 'timing', 'lifecycle'].filter((k) => o[k]);
+  const modes = ['selftest', 'selftestUnion', 'cases', 'plan', 'timing', 'lifecycle', 'restarts'].filter((k) => o[k] && !(k === 'restarts' && o.selftest));
   if (modes.length > 1) throw new UsageError(`${modes.map((k) => `--${k === 'selftestUnion' ? 'selftest-union' : k}`).join(' and ')} do not go together`);
   if (o.complete && !o.selftest && !o.selftestUnion) throw new UsageError('--complete goes with --selftest or --selftest-union');
   if (o.summary !== undefined && !o.selftest && !o.selftestUnion) throw new UsageError('--summary goes with --selftest or --selftest-union');
@@ -202,6 +202,9 @@ export function parseArgs(argv) {
   if (o.lifecycle && !o.driver) throw new UsageError('--lifecycle runs the lifecycle set on the driver: it needs --driver');
   if (o.lifecycle && selection(o)) throw new UsageError('--lifecycle is the whole lifecycle set: no --rule, --name, --capability or --failed');
   if (o.lifecycle && o.profile !== 'default') throw new UsageError('--lifecycle runs on the profile default');
+  if (o.restarts && !o.driver) throw new UsageError('--restarts runs the restarts set on the driver: it needs --driver');
+  if (o.restarts && (selection(o) || o.feature !== undefined || o.shard)) throw new UsageError('--restarts is the whole restarts set: no --rule, --name, --capability, --failed, --feature or --shard');
+  if (o.restarts && o.profile !== 'default') throw new UsageError('--restarts runs on the profile default');
   return o;
 }
 
@@ -259,6 +262,14 @@ export function lifecycleOf(scenario) {
   return launch >= 0 && numbers.slice(launch + 1).includes(26);
 }
 
+/**
+ * Whether a scenario is in the restarts set (change emulator-driver, stage 5, L12): a step 60 or
+ * 219 restarts the device, which only the driver goes on after, in phases (the job android-restarts).
+ */
+export function restartsOf(scenario) {
+  return scenario.steps.some((s) => DEVICE_RESTART_STEPS.has(s.number));
+}
+
 /** The profile that runs a scenario: the one whose device tags are exactly the scenario's. */
 export function profileOf(scenario, config) {
   const tags = scenario.tags.filter((t) => DEVICE_TAG.test(t)).sort();
@@ -293,7 +304,8 @@ export function select(scenarios, o, config, { weights = {}, failed = new Set() 
   let chosen = pool.filter((s) => profileOf(s, config) === o.profile);
   if (o.timing) chosen = chosen.filter((s) => s.timing);
   else if (o.lifecycle) chosen = chosen.filter((s) => lifecycleOf(s) && !s.timing);
-  else if (!selection(o) && o.profile === 'default') chosen = chosen.filter((s) => !s.timing && !lifecycleOf(s));
+  else if (o.restarts) chosen = chosen.filter((s) => restartsOf(s) && !s.timing);
+  else if (!selection(o) && o.profile === 'default') chosen = chosen.filter((s) => !s.timing && !lifecycleOf(s) && !restartsOf(s));
   if (o.shard) {
     const assigned = assignShards(
       chosen.map((s) => s.id),
@@ -308,11 +320,13 @@ export function select(scenarios, o, config, { weights = {}, failed = new Set() 
 /** The part's name of a run. */
 export function partName(o) {
   if (o.part) return o.part;
+  if (o.selftest && o.restarts) return `${SELFTEST_PART}-restarts`;
   if (o.selftest) return o.shard ? `${SELFTEST_PART}-${o.shard.n}` : SELFTEST_PART;
   if (o.cases) return 'device-cases';
   if (selection(o)) return 'targeted';
   if (o.timing) return 'timing';
   if (o.lifecycle) return o.shard ? `lifecycle-${o.shard.n}` : 'lifecycle';
+  if (o.restarts) return 'restarts';
   if (o.shard) return `shard-${o.shard.n}`;
   if (o.profile !== 'default') return `device-${o.profile}`;
   return 'emulator';
@@ -325,7 +339,7 @@ export function partName(o) {
 export function plan(scenarios, config) {
   const count = config.shards;
   const devicesPart = `shard-${count + 1}`;
-  const jobs = { shards: 0, timing: 0, lifecycle: 0, devices: 0, cases: 0 };
+  const jobs = { shards: 0, timing: 0, lifecycle: 0, restarts: 0, devices: 0, cases: 0 };
   const profiles = new Set();
   const problems = [];
   for (const s of scenarios) {
@@ -342,13 +356,14 @@ export function plan(scenarios, config) {
       continue;
     }
     const runs = [];
-    for (const o of [{ profile: 'default' }, { profile: 'default', timing: true }, { profile: 'default', lifecycle: true }, ...Object.keys(config.profiles).filter((p) => p !== 'default').map((p) => ({ profile: p }))]) {
-      if (select([s], o, config).chosen.length) runs.push(o.timing ? 'timing' : o.lifecycle ? 'lifecycle' : o.profile === 'default' ? 'shards' : `devices (${o.profile})`);
+    for (const o of [{ profile: 'default' }, { profile: 'default', timing: true }, { profile: 'default', lifecycle: true }, { profile: 'default', restarts: true }, ...Object.keys(config.profiles).filter((p) => p !== 'default').map((p) => ({ profile: p }))]) {
+      if (select([s], o, config).chosen.length) runs.push(o.timing ? 'timing' : o.lifecycle ? 'lifecycle' : o.restarts ? 'restarts' : o.profile === 'default' ? 'shards' : `devices (${o.profile})`);
     }
     if (runs.length !== 1) problems.push(`${s.id}: runs in ${runs.length ? runs.join(' and ') : 'no job'}`);
     else if (runs[0] === 'shards') jobs.shards++;
     else if (runs[0] === 'timing') jobs.timing++;
     else if (runs[0] === 'lifecycle') jobs.lifecycle++;
+    else if (runs[0] === 'restarts') jobs.restarts++;
     else {
       jobs.devices++;
       profiles.add(profile);
@@ -394,8 +409,8 @@ function inFeature(scenario, feature) {
  * The self-test's scenarios of a run: those of the feature, then, with a shard, the part's, greedy
  * by the weights as the scenarios' shards (every scenario in exactly one part).
  */
-export function selftestSelection(scenarios, { feature, shard } = {}, weights = {}) {
-  let chosen = scenarios.filter((s) => inFeature(s, feature));
+export function selftestSelection(scenarios, { feature, shard, restarts = false } = {}, weights = {}) {
+  let chosen = scenarios.filter((s) => inFeature(s, feature) && (!restarts || restartsOf(s)));
   if (shard) {
     const assigned = assignShards(
       chosen.map((s) => s.id),
@@ -1093,19 +1108,44 @@ async function runScenario(ctx, scenario, { suite, extra = {}, first = false, ke
     const q = await quietDevice(adb, { bound: first ? SETTLE : QUIET });
     isolation = `[emulator-run] ${scenario.timing ? 'isolation' : 'first scenario of the part'}: ${q.quiet ? 'quiet' : 'not quiet'} after ${seconds(q.ms)} s (${q.busy === null ? 'no reading of /proc/stat' : `${Math.round(q.busy * 100)} % busy`})\n`;
   }
-  const instrumentStarted = Date.now();
-  const r = await adb.shell(command, { timeoutMs: limitS * 1000 });
-  const instrumentMs = Date.now() - instrumentStarted;
-  if (adb.dryRun) return { entry: null, events: [], parsed: null, output: '', ms: 0 };
+  // Stage 5 of change emulator-driver (L12): a phase that ends with a restart of the device sends
+  // the status `phase` of kind `reboot`; the host restarts the device and starts the next phase
+  // (`sunshine.resume`), which goes on from the driver's checkpoint. Only the last phase sends the entry.
+  let r;
+  let parsed;
+  let output = '';
+  const events = [];
+  let instrumentMs = 0;
+  let rebootMs = 0;
+  let next = command;
   let screenshot = null;
-  if (r.timedOut) {
-    screenshot = (await adb.run(['exec-out', 'screencap', '-p'], { timeoutMs: 30_000 })).bytes;
-    await adb.shell(`am force-stop ${APP}`);
+  for (let phase = 1; ; phase++) {
+    const instrumentStarted = Date.now();
+    r = await adb.shell(next, { timeoutMs: limitS * 1000 });
+    instrumentMs += Date.now() - instrumentStarted;
+    if (adb.dryRun) return { entry: null, events: [], parsed: null, output: '', ms: 0 };
+    if (r.timedOut) {
+      screenshot = (await adb.run(['exec-out', 'screencap', '-p'], { timeoutMs: 30_000 })).bytes;
+      await adb.shell(`am force-stop ${APP}`);
+    }
+    const phaseOutput = r.out + (r.err ? `\n[stderr]\n${r.err}` : '');
+    output += phase > 1 ? `\n[emulator-run] phase ${phase}\n${phaseOutput}` : phaseOutput;
+    appendFileSync(logFile, `${phase === 1 ? `\n===== ${scenario.id}\n${isolation}` : `\n----- phase ${phase}\n`}$ adb shell ${next}\n${phaseOutput}${r.timedOut ? `\n[emulator-run] stopped after ${limitS} s\n` : ''}`);
+    parsed = parseInstrumentation(`${r.out}\n${r.err}`);
+    const phaseEvents = eventsOf(parsed);
+    events.push(...phaseEvents);
+    const reboot = restartOf(phaseEvents);
+    if (r.timedOut || !reboot) break;
+    if (phase >= MAX_PHASES) {
+      appendFileSync(logFile, `[emulator-run] a phase ${phase + 1} is not started: at most ${MAX_PHASES} phases a scenario\n`);
+      break;
+    }
+    const rebootStarted = Date.now();
+    const boot = await restartDevice(adb, profile);
+    rebootMs += Date.now() - rebootStarted;
+    appendFileSync(logFile, `[emulator-run] the device restarted before step ${reboot.next}: ${boot}\n`);
+    next = instrumentCommand({ cls: SCENARIO_CLASS, deviceRoot: o.deviceRoot ?? DEVICE_ROOT, suite, scenarioId: scenario.id, extra: { ...extra, 'sunshine.resume': 'true' }, driver: o.driver });
   }
-  const output = r.out + (r.err ? `\n[stderr]\n${r.err}` : '');
-  appendFileSync(logFile, `\n===== ${scenario.id}\n${isolation}$ adb shell ${command}\n${output}${r.timedOut ? `\n[emulator-run] stopped after ${limitS} s\n` : ''}`);
-  const parsed = parseInstrumentation(`${r.out}\n${r.err}`);
-  const events = eventsOf(parsed);
   if (parsed.failed && !events.length) throw new DeviceError(`the instrumentation did not start: INSTRUMENTATION_FAILED: ${parsed.failed}\n${r.out.trim()}`);
   const ms = Date.now() - started;
   const logcatStarted = Date.now();
@@ -1127,10 +1167,55 @@ async function runScenario(ctx, scenario, { suite, extra = {}, first = false, ke
   }
   // The overhead's phases (change `emulator-overhead`): the host's reset, the instrumentation's
   // whole command and the log's read, and the phases that the instrumentation measured itself.
-  const phases = { reset: resetMs, instrument: instrumentMs, logcat: logcatMs, ...(events.find((e) => e.event === 'phases')?.value ?? {}) };
+  const phases = { reset: resetMs, instrument: instrumentMs, logcat: logcatMs, ...(rebootMs ? { reboot: rebootMs } : {}), ...(events.find((e) => e.event === 'phases')?.value ?? {}) };
   appendFileSync(logFile, `[emulator-run] phases (ms): ${JSON.stringify(phases)}\n`);
   return { entry, events, parsed, output, ms, phases };
 }
+
+/** At most this many phases of one scenario: no scenario restarts the device more than once. */
+const MAX_PHASES = 3;
+
+/** The restart of the device that a phase asked for (its status `phase` of kind `reboot`), or null. */
+export function restartOf(events) {
+  if (events.some((e) => e.event === 'entry')) return null;
+  const phase = events.find((e) => e.event === 'phase' && !e.error)?.value;
+  return phase?.kind === 'reboot' ? phase : null;
+}
+
+/**
+ * The commands of a restart of the device (L12 with 5g): airplane mode first, so that the boot
+ * reaches no network before the reject rule holds again, then `adb reboot`.
+ */
+export function rebootCommands(api) {
+  return [airplaneCommand(api, true), 'reboot'];
+}
+
+/**
+ * Restarts the device for the next phase (L12): airplane mode, `adb reboot`, the wait for the
+ * device and `sys.boot_completed` (at most BOOT_S), then the network as the run's start sets it
+ * (adb as root, the reject rule, which a boot drops, captive_portal_mode 0) and the screen awake
+ * without the keyguard. The app's process that the platform starts for the boot is the next
+ * phase's arrival: no force stop, no reset, no clearing of the log. Returns a line for the log.
+ */
+async function restartDevice(adb, profile) {
+  const started = Date.now();
+  const [airplane] = rebootCommands(profile.api);
+  await adb.shell(airplane);
+  await adb.run(['reboot'], { timeoutMs: 60_000 });
+  await adb.run(['wait-for-device'], { timeoutMs: BOOT_S * 1000 });
+  while ((await adb.shell('getprop sys.boot_completed')).out.trim() !== '1') {
+    if (Date.now() - started > BOOT_S * 1000) throw new DeviceError(`the device did not complete its boot within ${BOOT_S} s of adb reboot`);
+    await new Promise((res) => setTimeout(res, 500));
+  }
+  const booted = Date.now() - started;
+  const lines = [];
+  await prepareNetwork(adb, profile.api, (line) => lines.push(line));
+  await adb.shell('input keyevent KEYCODE_WAKEUP && wm dismiss-keyguard');
+  return `boot completed ${seconds(booted)} s after adb reboot, ready ${seconds(Date.now() - started)} s after it; ${lines.join('; ')}`;
+}
+
+/** How long a restart of the device may take until `sys.boot_completed`, in s (P6: 22 to 28 s on CI). */
+const BOOT_S = 180;
 
 /** The phases whose names begin with `prefix`: [name, total ms, results that carry it], the largest total first. */
 export function totalPhases(results, prefix) {
@@ -1321,8 +1406,8 @@ async function selftestRun(o, ctx) {
   const compiled = readCompiled(root, 'selftest.json');
   const feature = o.feature;
   const weights = readWeights(path.join(root, 'android/harness/weights.json'));
-  if (!selftestSelection(compiled.scenarios, { feature }).length) throw new UsageError(`no self-test scenario of the feature "${feature}"`);
-  const selected = selftestSelection(compiled.scenarios, { feature, shard: o.shard }, weights);
+  if (!selftestSelection(compiled.scenarios, { feature, restarts: o.restarts }).length) throw new UsageError(`no self-test scenario of the feature "${feature}"`);
+  const selected = selftestSelection(compiled.scenarios, { feature, shard: o.shard, restarts: o.restarts }, weights);
   const name = partName(o);
   const commit = compiled.commit;
   if (!o.dryRun && !COMMIT.test(commit ?? '')) throw new UsageError(`android/build/selftest.json names no commit ("${commit}")`);
@@ -1656,7 +1741,7 @@ async function planRun(o, ctx) {
   log(`selftest-count=${st.count}`);
   log(`selftest-parts=${JSON.stringify(st.parts)}`);
   process.stderr.write(
-    `plan: ${p.jobs.shards} scenarios in ${p.count} shards on default (about ${Math.ceil(p.jobs.shards / p.count)} each), ${p.jobs.timing} timing scenarios, ${p.jobs.lifecycle} of the lifecycle set on the driver (part lifecycle), ${p.jobs.devices} on ${p.deviceProfiles.join(', ') || 'no other profile'} (part ${p.devicesPart}), ${p.jobs.cases} case scenarios with the cases\n` +
+    `plan: ${p.jobs.shards} scenarios in ${p.count} shards on default (about ${Math.ceil(p.jobs.shards / p.count)} each), ${p.jobs.timing} timing scenarios, ${p.jobs.lifecycle} of the lifecycle set on the driver (part lifecycle), ${p.jobs.restarts} of the restarts set on the driver (part restarts), ${p.jobs.devices} on ${p.deviceProfiles.join(', ') || 'no other profile'} (part ${p.devicesPart}), ${p.jobs.cases} case scenarios with the cases\n` +
       `plan: the self-test's ${selftest.length} scenarios at ${config.selftest.scenarioS} s each, about ${Math.ceil(st.seconds / 60)} min, in ${st.count} parts of at most ${config.selftest.partS} s (about ${Math.ceil(selftest.length / st.count)} scenarios each)\n`,
   );
   if (p.problems.length) {

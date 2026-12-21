@@ -77,6 +77,19 @@ interface Device {
     fun finish()
 
     /**
+     * The device part's own of a checkpoint (change emulator-driver, stage 5, L12): what a resumed
+     * phase restores after the restart of the device. None by default.
+     */
+    fun carry(): Map<String, Any?> = emptyMap()
+
+    /** A phase after a restart of the device begins in [world], with the device part's own [carried]: the app is not running. */
+    fun resume(world: World, carried: Map<String, Any?>): Unit =
+        throw UnsupportedOperationException("only the driver goes on after a restart of the device")
+
+    /** The phase ended with a restart of the device: the app's process is left to the restart, and nothing else is undone. */
+    fun endPhase(): Unit = throw UnsupportedOperationException("only the driver ends a phase with a restart of the device")
+
+    /**
      * A finger of the harness comes down on the screen (a tap, a swipe, a drag, a held slider):
      * the platform leaves the navigation by keys and is in touch mode again, as after a real
      * touch. Nothing on the JVM, where a key of the harness never leaves touch mode. On the
@@ -158,6 +171,9 @@ interface Device {
 
         /** The device restarts (step 60): emulator only on Android (STEPS.md 4.8). */
         fun restartDevice()
+
+        /** Step 219's cut asked for a restart of the device from a thread of the world; the step's end restarts it (L12). */
+        val restartPending: Boolean get() = false
 
         /** The app is updated to a newer version while it is closed (step 209): the data are kept. */
         fun update()
