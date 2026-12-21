@@ -42,6 +42,7 @@ class HarnessHook(private val world: World) : TestHook {
     private val keptList = ArrayList<KeptRead>()
     private val measurementList = ArrayList<Measurement>()
     private val frameListeners = ArrayList<(Frame) -> Unit>()
+    private val judgedListeners = ArrayList<(List<Frame>, Int, String?) -> Unit>()
 
     val frames: List<Frame> get() = synchronized(lock) { frameList.toList() }
     val computations: List<ComputationEvent> get() = synchronized(lock) { computationList.toList() }
@@ -53,6 +54,27 @@ class HarnessHook(private val world: World) : TestHook {
     /** Calls [listener] for each frame from now on (steps 238, 239: a shot after each frame). */
     fun onFrame(listener: (Frame) -> Unit) {
         synchronized(lock) { frameListeners.add(listener) }
+    }
+
+    /** Calls [listener] for each verdict of step 239 that the app's process sends (the driver's run, change emulator-driver O4). */
+    fun onJudged(listener: (frames: List<Frame>, counted: Int, failure: String?) -> Unit) {
+        synchronized(lock) { judgedListeners.add(listener) }
+    }
+
+    /**
+     * Step 239's verdict from the app's process on its frames drawn at [atMs]: the last frames
+     * reported, since the app reports its frames and the verdict on its main thread, in order.
+     */
+    fun judged(atMs: LongArray, counted: Int, failure: String?) {
+        val (frames, listeners) = synchronized(lock) {
+            val last = frameList.takeLast(atMs.size)
+            check(last.map { it.atMs } == atMs.toList()) {
+                val seen = last.map { it.atMs }
+                "the harness failed: step 239's verdict on the frames at ${atMs.toList()} ms does not follow them; the last frames are at $seen ms"
+            }
+            last to judgedListeners.toList()
+        }
+        listeners.forEach { it(frames, counted, failure) }
     }
 
     override fun frame(atMs: Long, camera: Camera, tiles: List<DrawnTile>) {

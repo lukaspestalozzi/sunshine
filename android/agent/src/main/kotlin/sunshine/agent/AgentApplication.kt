@@ -20,6 +20,7 @@ import sunshine.harness.remote.AgentSeam
 import sunshine.harness.remote.Rpc
 import sunshine.harness.remote.StartState
 import sunshine.harness.side.local.AgentCore
+import sunshine.harness.side.local.AgentFrames
 import sunshine.harness.side.local.LocalAppSide
 import sunshine.harness.stub.StubActivity
 import sunshine.harness.stub.StubApp
@@ -104,6 +105,11 @@ class AgentApplication : HarnessApplication() {
                     device.process.activityClass = StubActivity::class.java
                     StubApp.current = StubApp(seam.stubWorld, this, stage)
                     StubApp.activityLookup = { device.process.activity }
+                }
+                // Step 239 (O4): each frame of the map is judged here, between two frames; only the verdict crosses.
+                if (start.judgeFrames) {
+                    val frames = AgentFrames(device, side.ui, side.probe, seam::frameVerdict)
+                    seam.onFrame = frames::framed
                 }
                 reportUncaught(seam)
                 reportAsks(seam)

@@ -3,7 +3,6 @@ package sunshine.harness.ui
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsPropertyKey
-import sunshine.harness.run.ScenarioRun
 import sunshine.harness.side.UiNode
 import sunshine.harness.side.UiWindow
 
@@ -14,12 +13,12 @@ import sunshine.harness.side.UiWindow
  * turned into pt by the screen's density. It reads the tree as it is, at idle; it never waits and
  * never triggers Compose's own synchronisation (the harness has its own idle, D5.3).
  */
-class Tree(private val run: ScenarioRun) {
+class Tree(private val host: UiHost) {
     /** The app's windows, in the order in which they were created (the activity's first, dialogs later). */
-    fun windows(): List<UiWindow> = run.ui.windows()
+    fun windows(): List<UiWindow> = host.ui.windows()
 
     /** True when the app's activity is on the screen behind a window of the platform, which takes the taps. */
-    fun behindPlatform(): Boolean = run.ui.behindPlatform()
+    fun behindPlatform(): Boolean = host.ui.behindPlatform()
 
     /** Every node of every window, depth first, in the tree's order (the reading order). */
     fun nodes(): List<Node> = windows().flatMap { Node(it.root, this).withDescendants() }
@@ -28,7 +27,7 @@ class Tree(private val run: ScenarioRun) {
     fun byId(id: String): List<Node> = nodes().filter { it.id == id }
 
     /** px per pt. */
-    val density: Float get() = run.device.screen.density
+    val density: Float get() = host.density
 
     /** The tree as text, for the artifacts of a failed scenario (DX-5). */
     fun describe(): String = buildString {

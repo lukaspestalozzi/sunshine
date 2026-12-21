@@ -113,7 +113,9 @@ class DriverScenario {
                     attach = number,
                     online = device.radio.online,
                     metered = device.radio.metered,
-                    stage = if (selftest) scenario.tagValue("stage-") else null
+                    stage = if (selftest) scenario.tagValue("stage-") else null,
+                    // Step 239 is judged in the app's process, between two frames; only the verdict crosses (O4).
+                    judgeFrames = run.frames.shotsPerFrame
                 )
             )
         }

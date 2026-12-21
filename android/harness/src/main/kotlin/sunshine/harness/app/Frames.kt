@@ -34,7 +34,8 @@ import sunshine.harness.ui.MapRead
  *   on the render thread, which runs the copy after the frame that it is drawing), and the tree is
  *   read from the activity's views ([sunshine.harness.ui.Tree]). A frame that the shot itself
  *   draws (the JVM composes it from the views) is not judged again. Scenarios without step 239
- *   take no shot per frame.
+ *   take no shot per frame. From the driver (change emulator-driver, O4) the app's process takes the
+ *   shot and judges the frame alike (`AgentFrames`), and only the verdict crosses the seam.
  */
 class Frames(private val run: ScenarioRun) {
     /** One creation of an activity of the app. */
@@ -90,7 +91,15 @@ class Frames(private val run: ScenarioRun) {
     /** The run starts, before the app's first launch. */
     fun start() {
         unwatch = run.probe.watchCreations { launch, graph -> created(launch, graph) }
-        if (shotsPerFrame) hook.onFrame { frame -> framed(frame) }
+        if (!shotsPerFrame) return
+        if (run.side.appInThisProcess) {
+            hook.onFrame { frame -> framed(frame) }
+        } else {
+            // The driver's run (change emulator-driver, O4): the app's process judges each frame and sends the verdict.
+            hook.onJudged { frames, counted, failure ->
+                if (!closed) synchronized(lock) { frames.forEach { verdictList.add(Verdict(it, counted, failure)) } }
+            }
+        }
     }
 
     /** Step [step] starts. */

@@ -15,6 +15,7 @@ import sunshine.harness.side.AppTime
 import sunshine.harness.side.UiSource
 import sunshine.harness.ui.Find
 import sunshine.harness.ui.Tree
+import sunshine.harness.ui.UiHost
 import sunshine.harness.world.World
 
 /**
@@ -40,14 +41,27 @@ class ScenarioRun(
     private val root: File?,
     /** Where the artifacts of a failed scenario go; null keeps none. */
     private val artifactsDir: File? = root?.let { File(it, "android/reports") }
-) {
+) : UiHost {
     val world = World(scenario, root)
 
     /** T and the app's part of idle (change emulator-driver, S2-D6). */
     val time: AppTime get() = side.time
 
     /** The app's user interface as the harness reads it (change emulator-driver, S2-D1). */
-    val ui: UiSource get() = side.ui
+    override val ui: UiSource get() = side.ui
+
+    override val density: Float get() = device.screen.density
+
+    override val insets: Device.InsetsPx get() = device.screen.insets
+
+    override fun shot(): android.graphics.Bitmap = device.screen.shot()
+
+    override fun frameShot(): android.graphics.Bitmap = device.screen.frameShot()
+
+    override fun overlayOpacityPercent(): Int {
+        if (!device.process.running) throw StepFailed("the app is not running, so it has no `Overlay opacity`")
+        return appCode { probe.overlayOpacityPercent() }
+    }
 
     /** The app's graph, activity and application as the harness reads them (change emulator-driver, S2-D1). */
     val probe: AppProbe get() = side.probe
