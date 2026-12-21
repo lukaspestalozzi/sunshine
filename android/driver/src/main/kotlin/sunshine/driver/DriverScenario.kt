@@ -20,6 +20,8 @@ import sunshine.harness.report.Artifacts
 import sunshine.harness.report.ReportPart
 import sunshine.harness.run.AppEnded
 import sunshine.harness.run.CompiledFile
+import sunshine.harness.run.Json
+import sunshine.harness.run.JsonObject
 import sunshine.harness.run.Scenario
 import sunshine.harness.run.ScenarioRun
 import sunshine.harness.run.SelfTest
@@ -103,6 +105,22 @@ class DriverScenario {
             server?.processEnded()
             side.processChanged()
         }
+        // Stage 5, L12: a phase that ends with a restart of the device leaves its checkpoint here;
+        // the next phase (`sunshine.resume`) takes it up before the app's process can attach.
+        val checkpoint = WorldProvider.checkpoint(OnDevice.appContext)
+        val resumed = OnDevice.arg("resume") == "true"
+        if (resumed) {
+            if (!checkpoint.exists()) return fail("sunshine.resume: the driver holds no checkpoint ($checkpoint)")
+            @Suppress("UNCHECKED_CAST")
+            run.resume(JsonObject(Json.parse(checkpoint.readText()) as Map<String, Any?>, "the checkpoint"))
+        } else {
+            checkpoint.delete()
+        }
+        var next: Any? = null
+        run.onRestart = { carried ->
+            checkpoint.writeText(Json.write(carried))
+            next = carried["next"]
+        }
         WorldProvider.begin { attaching, number ->
             device.process.attached(attaching, number)
             val served = world ?: throw IllegalStateException("the app attached before the scenario's world was served")
@@ -119,6 +137,8 @@ class DriverScenario {
                 )
             )
         }
+        // From here the provider answers the app's attach with the run: the checkpoint has done its part.
+        if (resumed) checkpoint.delete()
         val ready = SystemClock.elapsedRealtime()
         val outcome =
             try {
@@ -126,6 +146,11 @@ class DriverScenario {
             } finally {
                 WorldProvider.end()
             }
+        if (outcome.restarted) {
+            // The host restarts the device and starts the next phase (emulator-run.mjs, L12).
+            Status.send("phase", linkedMapOf("kind" to "reboot", "next" to next, "path" to checkpoint.absolutePath))
+            return
+        }
         val entry = ReportPart.Entry(
             scenario.capability,
             scenario.name,

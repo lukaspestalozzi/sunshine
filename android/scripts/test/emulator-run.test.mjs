@@ -45,7 +45,10 @@ import {
   readRecords,
   recordFile,
   reportUnion,
+  rebootCommands,
   resetCommands,
+  restartOf,
+  restartsOf,
   rootAdb,
   TASK_WAIT,
   scenarioArg,
@@ -269,7 +272,7 @@ describe('the selection', () => {
     assert.equal(p.devicesPart, 'shard-11');
     assert.deepEqual(plan(SCENARIOS, config).shards.length, config.shards);
     assert.deepEqual(p.deviceProfiles, ['android-10', 'no-play']);
-    assert.deepEqual(p.jobs, { shards: 4, timing: 1, lifecycle: 0, devices: 2, cases: 1 });
+    assert.deepEqual(p.jobs, { shards: 4, timing: 1, lifecycle: 0, restarts: 0, devices: 2, cases: 1 });
     assert.deepEqual(p.problems, []);
     const odd = plan([...SCENARIOS, scenario('x', 'eleven', { tags: ['@android-11'] })], { ...config, shards: 4 });
     assert.equal(odd.devicesPart, 'shard-5');
@@ -293,18 +296,53 @@ describe('the selection', () => {
     for (const n of [58, 59, 61, 254]) assert.equal(lifecycleOf(withSteps(`step ${n}`, [52, n])), true, `step ${n}`);
     const all = [...SCENARIOS, restart, update, withdrawn, before, reboot, power, elsewhere];
     assert.deepEqual(ids(select(all, parseArgs(['--driver', '--lifecycle']), config)), ['A restart', 'An update', 'Access withdrawn after the launch']);
-    assert.deepEqual(ids(select(all, parseArgs([]), config)), ['The map opens', 'A pinch zooms', 'A small window', 'The dialog shows', 'Access set before the launch', 'A restart of the device', 'A power loss']);
+    assert.deepEqual(ids(select(all, parseArgs([]), config)), ['The map opens', 'A pinch zooms', 'A small window', 'The dialog shows', 'Access set before the launch']);
+    assert.deepEqual(ids(select(all, parseArgs(['--driver', '--restarts']), config)), ['A restart of the device', 'A power loss']);
     assert.deepEqual(ids(select(all, parseArgs(['--profile', 'android-10']), config)), ['Android 10 works', 'On Android 10']);
     assert.deepEqual(ids(select(all, parseArgs(['--name', 'An update']), config)), ['An update']);
     assert.equal(partName(parseArgs(['--driver', '--lifecycle'])), 'lifecycle');
     assert.equal(partName(parseArgs(['--driver', '--lifecycle', '--shard', '2/2'])), 'lifecycle-2');
     const p = plan(all, config);
     assert.deepEqual(p.problems, []);
-    assert.deepEqual(p.jobs, { shards: 7, timing: 1, lifecycle: 3, devices: 3, cases: 1 });
+    assert.deepEqual(p.jobs, { shards: 5, timing: 1, lifecycle: 3, restarts: 2, devices: 3, cases: 1 });
     assert.throws(() => parseArgs(['--lifecycle']), /needs --driver/);
     assert.throws(() => parseArgs(['--driver', '--lifecycle', '--name', 'x']), /whole lifecycle set/);
     assert.throws(() => parseArgs(['--driver', '--lifecycle', '--profile', 'android-10']), /profile default/);
     assert.throws(() => parseArgs(['--driver', '--lifecycle', '--timing']), /do not go together/);
+  });
+
+  it('runs the restarts set only from the driver, with --driver --restarts (change emulator-driver, stage 5)', () => {
+    const withSteps = (name, numbers, opts) => {
+      const s = scenario('restarts', name, opts);
+      s.steps = numbers.map((number, i) => ({ index: i + 1, keyword: 'And', text: `step ${number}`, number, args: [] }));
+      return s;
+    };
+    const reboot = withSteps('A restart of the device', [52, 60, 52]);
+    const power = withSteps('A power loss', [219, 52, 141]);
+    const end = withSteps('An end', [52, 61]);
+    assert.deepEqual([reboot, power, end].map(restartsOf), [true, true, false]);
+    assert.deepEqual(ids(select([reboot, power, end], parseArgs(['--driver', '--restarts']), config)), ['A restart of the device', 'A power loss']);
+    assert.equal(partName(parseArgs(['--driver', '--restarts'])), 'restarts');
+    assert.equal(partName(parseArgs(['--driver', '--restarts', '--selftest'])), 'emulator-selftest-restarts');
+    assert.deepEqual(selftestSelection([reboot, power, end], { restarts: true }).map((s) => s.name), ['A restart of the device', 'A power loss']);
+    assert.throws(() => parseArgs(['--restarts']), /needs --driver/);
+    assert.throws(() => parseArgs(['--driver', '--restarts', '--name', 'x']), /whole restarts set/);
+    assert.throws(() => parseArgs(['--driver', '--restarts', '--shard', '1/2']), /whole restarts set/);
+    assert.throws(() => parseArgs(['--driver', '--restarts', '--profile', 'android-10']), /profile default/);
+    assert.throws(() => parseArgs(['--driver', '--restarts', '--lifecycle']), /do not go together/);
+  });
+
+  it('restarts the device when a phase asks for it, and only then (L12)', () => {
+    const phase = { event: 'phase', value: { kind: 'reboot', next: 4, path: '/data/user/0/sunshine.driver/files/checkpoint.json' } };
+    assert.deepEqual(restartOf([{ event: 'started', value: {} }, phase]), phase.value);
+    assert.equal(restartOf([phase, { event: 'entry', value: {} }]), null);
+    assert.equal(restartOf([{ event: 'phase', value: { kind: 'other' } }]), null);
+    assert.equal(restartOf([{ event: 'phase', error: 'no JSON' }]), null);
+    assert.equal(restartOf([]), null);
+    assert.deepEqual(rebootCommands(37), ['cmd connectivity airplane-mode enable', 'reboot']);
+    assert.match(rebootCommands(29)[0], /^settings put global airplane_mode_on 1/);
+    const resumed = instrumentCommand({ suite: 'scenarios', scenarioId: 'a: b', extra: { 'sunshine.resume': 'true' }, driver: true, cls: 'x' });
+    assert.match(resumed, /-e sunshine\.resume true/);
   });
 
   it('names the tile sets that the steps use', () => {

@@ -96,7 +96,7 @@ file takes 2 to 15 s with Gradle's daemon running.
 
 The emulator's run is the Android test report (design D6.3, docs/test-report.md 6.5). It needs
 KVM (`/dev/kvm`) and the SDK's command-line tools; CI runs it for pull requests and `main` (jobs
-`android-emulator`, `android-driver`, `android-emulator-selftest`,
+`android-emulator`, `android-driver`, `android-restarts`, `android-emulator-selftest`,
 `android-emulator-selftest-complete`, `android-devices`, `android-device-cases`, `android-timing`, `report-android`). Without KVM,
 `./scripts/verify-local.sh` says so in a `[NOTE]` and leaves it to CI.
 
@@ -107,6 +107,8 @@ android/scripts/emulator.sh stop
 node android/scripts/emulator-run.mjs [--profile <p>] [--shard n/m] [--timing]
      [--rule <ID>] [--name "<scenario>"] [--capability <c>] [--failed] [--part <name> [--append]]
 node android/scripts/emulator-run.mjs --driver --lifecycle   # the lifecycle set from the driver
+node android/scripts/emulator-run.mjs --driver --restarts    # the restarts set (steps 60, 219) from the driver
+node android/scripts/emulator-run.mjs --driver --selftest --restarts  # the self-tests of steps 60 and 219
 node android/scripts/emulator-run.mjs --selftest [--complete] [--feature <f>] [--summary <file>]
 node android/scripts/emulator-run.mjs --selftest --shard n/m      # part n of the self-test
 node android/scripts/emulator-run.mjs --selftest-union --complete # the union of the parts

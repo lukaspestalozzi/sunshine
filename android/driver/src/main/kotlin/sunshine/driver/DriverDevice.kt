@@ -40,6 +40,7 @@ import sunshine.harness.device.Device
 import sunshine.harness.device.KillLog
 import sunshine.harness.remote.Rpc
 import sunshine.harness.remote.SeamMethods
+import sunshine.harness.run.DeviceRestarts
 import sunshine.harness.run.StepFailed
 import sunshine.harness.side.AppProbe
 import sunshine.harness.side.AppStore
@@ -125,6 +126,50 @@ class DriverDevice : Device {
         positions.start()
         opened.start()
         compass.start()
+    }
+
+    /** The device part's own of a checkpoint (stage 5, L12): the radio's state, which the mirror follows. */
+    override fun carry(): Map<String, Any?> = linkedMapOf("online" to radio.online, "metered" to radio.metered, "workOwed" to jobs.owesWork)
+
+    /**
+     * A phase after a restart of the device (stage 5, L12): as [start], without its resets and
+     * without its force stop, since the app's process that the platform started for the boot (its
+     * work's rescheduling, `broadcast`) is the expected arrival; the mirror and the radio as the
+     * checkpoint says, the zone as the world's clock says.
+     */
+    override fun resume(world: World, carried: Map<String, Any?>) {
+        this.world = world
+        val online = carried["online"] as Boolean
+        mirror(online)
+        process.awake()
+        window.start()
+        zoneBefore = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone(world.clock.deviceZone))
+        radio.restore(online, carried["metered"] as Boolean)
+        process.expectStart(DriverProcess.BOOT_START)
+        location.start()
+        positions.start()
+        opened.start()
+        compass.start()
+        // With work owed the platform starts the app's process for the boot (WorkManager's
+        // RescheduleReceiver), in its own time: spike run 50742873541 saw BOOT_COMPLETED reach the
+        // app 34 s after the boot, after the driver had resumed. The next step waits for it.
+        if (carried["workOwed"] == true) process.awaitBootStart(BOOT_START_MS)
+    }
+
+    /**
+     * The phase ended with a restart of the device (L12): the app's process is left to the restart,
+     * which the host makes next (`emulator-run.mjs`), and so are the network, the components and
+     * the app's files; the positions' and the compass's providers go, as at [finish].
+     */
+    override fun endPhase() {
+        if (process.restartPending) process.awaitEnd("the loss of power")
+        positions.finish()
+        compass.finish()
+        files.finish()
+        window.finish()
+        zoneBefore?.let { TimeZone.setDefault(it) }
+        world = null
     }
 
     /** The device's own network as [mirror] last set it; null before the first setting. */
@@ -238,6 +283,9 @@ class DriverDevice : Device {
     companion object {
         private const val TAG = "DriverDevice"
         private const val POLL_MS = 20L
+
+        /** How long the platform may take after the resume to start the app's process for its owed work (L12), in real ms. */
+        private const val BOOT_START_MS = 120_000L
 
         /** How long the device's own network may take to reach the world's state ([mirror]), in real ms. */
         private const val NETWORK_MS = 15_000L
@@ -483,6 +531,19 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
     }
 
     override fun takeArrivals(): Boolean = takeArrivals(0)
+
+    /**
+     * Stage 5 (L12): after a restart with work owed, the platform's start of the app's process for
+     * the boot, awaited at most [waitMs] and taken as an expected arrival.
+     */
+    fun awaitBootStart(waitMs: Long) {
+        if (!takeArrivals(waitMs)) {
+            throw StepFailed(
+                "the platform did not start the app's process for its owed work within ${waitMs / 1000} s " +
+                    "of the resume after the restart of the device"
+            )
+        }
+    }
 
     override fun scheduleRound(): String? {
         if (onceDue) onceSessionEnds()
@@ -885,7 +946,21 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
     private fun hasTask(): Boolean = device.shell.run("dumpsys", "activity", "recents").out.lineSequence()
         .any { (it.contains("A=") && it.contains(WorldProvider.APP)) || it.contains("cmp=${WorldProvider.APP}/") }
 
-    override fun restartDevice() = later("a restart of the device")
+    /**
+     * Steps 60 and 219 (L12): the device restarts after the step. On the step thread (step 60) the
+     * step's phase ends there ([DeviceRestarts]); from the world's thread (step 219's cut, through
+     * [endAtCut]) the power is gone at once: the process ends by signal 9, as at step 61's cut, and
+     * the step's end restarts the device.
+     */
+    override fun restartDevice() {
+        if (Thread.currentThread() === stepThread) throw DeviceRestarts()
+        pending = true
+        endProcess(keepState = false)
+    }
+
+    @Volatile private var pending = false
+
+    override val restartPending: Boolean get() = pending
 
     /**
      * Step 209 (L10): the app is updated while it is closed. The driver's shell installs the
@@ -970,9 +1045,6 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
         }
     }
 
-    private fun later(what: String): Nothing =
-        throw UnsupportedOperationException("$what comes to the driver with stage 4 of change emulator-driver")
-
     companion object {
         const val ACTIVITY = "sunshine.app.ui.MainActivity"
 
@@ -1012,6 +1084,9 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
 
         private const val POLL_MS = 20L
         private const val ACTIVITY_START = "activity"
+
+        /** The start of the app's process after the boot: WorkManager's RescheduleReceiver (P6). */
+        const val BOOT_START = "broadcast"
         private const val SERVICE_START = DriverJobs.SERVICE_START
 
         /** The agent's service that a start without an activity binds (4.8). */
@@ -1102,6 +1177,12 @@ class DriverRadio(private val device: DriverDevice) : Device.Radio {
     fun start() {
         online = true
         metered = false
+    }
+
+    /** A resumed phase (stage 5): the radio as the checkpoint says; the mirror follows it already. */
+    fun restore(online: Boolean, metered: Boolean) {
+        this.online = online
+        this.metered = metered
     }
 
     private fun set(online: Boolean, metered: Boolean) {

@@ -71,13 +71,25 @@ class AgentApplication : HarnessApplication() {
 
     private fun attach() {
         val agent = Rpc.Server { method, args -> checkNotNull(core) { "the agent is not ready for $method" }.handle(method, args) }
-        val answer =
-            try {
-                contentResolver.call(AUTHORITY, "attach", null, Bundle().apply { putBinder("agent", agent) })?.let { StartState.read(it) }
-            } catch (e: Exception) {
-                Log.e(TAG, "the driver could not be reached: $e")
-                null
+        fun ask(): StartState.Answer? = try {
+            contentResolver.call(AUTHORITY, "attach", null, Bundle().apply { putBinder("agent", agent) })?.let { StartState.read(it) }
+        } catch (e: Exception) {
+            Log.e(TAG, "the driver could not be reached: $e")
+            null
+        }
+        var answer = ask()
+        // Stage 5, L12: after a restart of the device the driver's next phase comes within seconds of
+        // the boot (the host starts it at once); the process asks again, without running any code of
+        // the app, at most RESUME_MS, under the platform's limit of 60 s for a broadcast's receiver.
+        // The instrumentation's start restarts the driver's process: a call that it cut is asked again too.
+        if (answer == StartState.Answer.Resuming) {
+            val until = SystemClock.elapsedRealtime() + RESUME_MS
+            while ((answer == StartState.Answer.Resuming || answer == null) && SystemClock.elapsedRealtime() < until) {
+                SystemClock.sleep(RESUME_POLL_MS)
+                answer = ask()
             }
+            Log.i(TAG, "resuming: the driver answered ${answer?.javaClass?.simpleName} at ${SystemClock.elapsedRealtime()} ms")
+        }
         when (answer) {
             is StartState.Answer.Run -> {
                 start = answer.start
@@ -119,7 +131,15 @@ class AgentApplication : HarnessApplication() {
             }
 
             else -> {
-                val why = if (answer == null) "no driver" else "no run in progress"
+                val why = if (answer ==
+                    null
+                ) {
+                    "no driver"
+                } else if (answer == StartState.Answer.Resuming) {
+                    "no resumed run in time"
+                } else {
+                    "no run in progress"
+                }
                 Log.e(TAG, "$why: the agent build never runs without one; the process ends (at ${SystemClock.elapsedRealtime()} ms)")
                 // The platform starts a process again for the top activity of its task: the tasks go first.
                 getSystemService(ActivityManager::class.java).appTasks.forEach { it.finishAndRemoveTask() }
@@ -225,6 +245,10 @@ class AgentApplication : HarnessApplication() {
         private const val TAG = "SunshineAgent"
         const val AUTHORITY = "com.sunshine.driver.world"
         private const val STORE_PROCESS = ":store"
+
+        /** How long a process that the boot started asks the driver again while its phase resumes (stage 5, L12). */
+        private const val RESUME_MS = 45_000L
+        private const val RESUME_POLL_MS = 200L
 
         @Suppress("unused")
         val URI: Uri = Uri.parse("content://$AUTHORITY")
