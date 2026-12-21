@@ -1701,7 +1701,7 @@ The product owner decided on 2026-12-21 (07:20 UTC) that no code of the app runs
 cut. On the driver the process dies on the writing thread. The self-test "Step 61 ends the process
 during the app's write of the tile, after part of it" expects `#sunshine-headline` to show `log`,
 not `log failed`; the tile is still not stored, and the rest of the scenario is unchanged. Step
-219's self-test is not changed: its own question is still with the product owner.
+219's self-test was decided the same way on 2026-12-21 (07:56 UTC); see "Step 219" below.
 
 As built:
 
@@ -1722,6 +1722,25 @@ As built:
   50754033018 (profile `default`, API 37): the device self-test 40 of 40 as expected, step 61's
   three scenarios among them. Not yet run on the driver on API 31 and 29, where the race was seen;
   that comes with the switch, when the self-test moves to the driver.
+
+**Step 219, as the product owner decided (2026-12-21, 07:56 UTC).** Step 219's self-test
+changes the same way as step 61's. The scenario "Step 219 loses power during the app's write of
+the tile: the app ends, the tile is not stored" expects `log`, not `log failed`, and the rest is
+unchanged.
+
+As built:
+
+- **The driver**: the power loss kills the process on the writing thread, the same way as step
+  61's cut. `StorageEnd`'s cut calls `dieAtCut` for both. The world's thread still restarts the
+  device (`restartPending`, then the host's `adb reboot`, 5n).
+- **The other runners**: `FaultyStorage.cut` is now set by the loss of power too.
+- **Proof**:
+  - Spike run 50764439849 (profile `default`, API 37) ran the restarts' self-tests three times
+    on one emulator. Each round was 5 of 5 as expected, and step 219's scenario read `log` each
+    time (64 s, 63 s, 65 s). The restarts set passed 7 of 7 (454 s), with the power loss of
+    `storage`'s elevation tile among them.
+  - On the JVM: the harness's and the app's unit tests 415 of 415, and the self-test unchanged
+    (564 results; the scenario is emulator-only). The JVM suite 977 of 977, normal and loopback.
 
 ## 5n. Stage 5: step 60's restart through the platform's shutdown
 
@@ -1755,6 +1774,204 @@ Also built: the driver expects the boot's start of the app's process (`broadcast
 owed, since without it no receiver of the app is enabled for the boot, and any start of the boot is
 then unexpected; and a harness failure before the first step of a resumed phase (in
 `Device.resume`, such as the wait for the boot's start) names the phase's first step, not step 1.
+
+### 5n.1 Step 60's red at the job's first scenario (open)
+
+In spike run 50761010392 (1d834ad), "Step 60 restarts the device: the next start is a launch
+without state" read `life started resumed created started resumed paused stopped saved started
+resumed`. The launched activity was stopped once, its state saved, and then it came back. This was
+the first scenario on a fresh emulator. The same scenario passed in the two runs before it.
+
+Facts from spike runs 50764439849 and 50770161870, both at the step 219 change. Each logged the
+events buffer and the main buffer from the restart to the scenario's end:
+
+- **Not reproduced in 9 further runs.** Three rounds ran on one emulator, the first of them on a
+  fresh emulator. Then 6 more fresh emulators each ran the scenario first. In
+  every run, after the boot, the launcher was resumed and focused, the app was launched, and the
+  app's `MainActivity` was resumed. No event paused or stopped the app's activity before the
+  scenario's end.
+- **The keyguard settles seconds after `sys.boot_completed`, at no fixed point.** SystemUI's
+  boot transition (`KeyguardTransitionRepository`, `from=OFF, to=GONE`, owner `boot`) started
+  from 2 s before to 6 s after the host's `wm dismiss-keyguard`. Once it started 3 s after the
+  app's launch, when the app was already displayed (round 3 of 50764439849). That run still
+  passed, because the transition went to `GONE`.
+- In the failing run, `BOOT_COMPLETED`'s broadcast took 30 s to complete (`completeLatency:29986`).
+  That is the last scenario's boot, not the failing one's: the failing scenario's events were not
+  logged.
+
+Hypotheses, none confirmed:
+
+- **H1, likeliest (low to medium).** The keyguard's boot transition sometimes goes to the lock
+  screen before `GONE`, when the host's dismissal comes before SystemUI is ready. A lock screen
+  over the app stops the activity and saves its state, and the next `wm dismiss-keyguard` brings
+  it back. The driver's `awake()` sends that dismissal at a scenario's start and at a phase's
+  resume. This fits `paused stopped saved started resumed` exactly.
+- **H2.** Another task's full-screen activity started late after the boot and then finished: a
+  setup or first-run screen, or a late start of home. Not seen in any logged run.
+- **H3.** The driver itself stops and resumes the activity (for example a check of its own
+  after the resume). Unlikely: the same code passed 11 of 12 times.
+
+Not fixed. Every fix in view would act on a guess: waiting for the keyguard's boot transition is
+specific to SystemUI's log on API 37, and waiting for the launcher's focus did not cover round 3.
+The next step is to make the host log the boot's events of a scenario that fails after a resume,
+so the next red names its cause. Then fix it in the host's wait before the resumed phase: the
+device as a user finds it after a restart, on the home screen and unlocked (STEPS.md 4.1). The
+scenario's expected value stays.
+
+## 5o. The switch: the plan (4.8's second half and 4.9)
+
+Written on 2026-12-21, before any step of it is built. It follows the product owner's decisions:
+one runner, every scenario on the driver, then the in-process runner, its ghosts and the app's
+test APK deleted (2026-12-20, 18:13 UTC); with the known-limits list empty, the gate deleted
+(decision 4). Each step is one or more commits on the change's branch. A step starts only when
+the pull request's CI of the step before it is green. No commit leaves CI red for a reason the
+step does not name.
+
+### 5o.1 The facts it starts from
+
+Measured, not estimated:
+
+- **PR run 50705225485** (in-process, the A/B's base). The first job starts at 01:06:40 UTC and
+  the last emulator job ends at 01:34:22 (28 min). The APKs are built after 5.5 min, and every
+  emulator job starts from then on. The emulator jobs:
+  - the 13 shards: 736 s to 983 s;
+  - the 4 self-test parts: 911 s to 1275 s (already over the 900 s budget);
+  - the lifecycle set: 1025 s;
+  - timing: 454 s;
+  - the cases: 253 s;
+  - the other profiles: 519 s.
+
+  The free plan's 20 concurrent jobs queue the last shards by up to 7.5 min (shard 13 started at
+  01:19:53), because the JVM's 2 shards and the web's 6 run at the same time.
+- **Spike run 50708644664** (every scenario on the driver). The 13 shards take 753 s to 1066 s,
+  11 593 s in all. The 4 self-test parts take 957 s to 1320 s, 4605 s in all. The profiles take
+  467 s.
+- **The restarts set** (PR job `android-restarts`): 7 scenarios in about 590 s. Its 5 self-test
+  scenarios, with a reboot each, take about 75 s to 90 s each.
+- An emulator job spends about 3 min before its first scenario (the boot and the installs).
+
+Emulator work after the switch, in job-seconds:
+
+| Part | Job-seconds |
+| --- | --- |
+| Shards | 11 600 |
+| Self-test parts | 4600 |
+| Restarts, with their self-tests | 1300 |
+| Timing | 450 |
+| Cases | 250 |
+| Profiles | 470 |
+| **Total** | **about 18 700** |
+
+The emulator phase has about 16 slots in its first 10 minutes and more after. So, with perfect
+packing, the phase lasts at least about 19 min, and the run about 25 min. The 25 min target
+holds only if the jobs are of about equal length and the longest start first. The switch
+measures the run's wall clock and reports it. Shortening the boot of each job is the lever if it
+is missed. That is a decision for the product owner, not part of this plan.
+
+### 5o.2 The steps
+
+| # | What | Check |
+| --- | --- | --- |
+| S1 | **CI's jobs to the driver** (`ci.yml`, `emulator-run.mjs`, `verify-local.sh`, their node tests); see the list below. The selftest entries of steps 209 and 29 leave `known-limits.json` in the same commit: both pass on the driver (spike runs 50701005415, 50695230291, 50737741283), and the gate fails a listed scenario that passes (`passedProblem`). The list is then empty. | `node --test android/scripts/` (291+, the new plan's tests among them); `emulator-run.mjs --plan` lists 13 shards, 5 self-test parts and 2 restarts parts, and the plan's counts add up to every scenario exactly once; `verify-local.sh --quick`; the PR's CI green, every emulator job on the driver (its log names `driver-agent.apk`), the merged report complete with no failure and the self-test union "as expected" |
+| S2 | **The weights measured again** from S1's PR run: `weights.mjs` over the shards', parts' and jobs' records into `android/harness/weights.json`. | `node --test android/scripts/`; the next PR run: shard and part durations within ±15 % of their mean, the run's wall clock reported (target 25 min) |
+| S3 | **The in-process runner deleted**; see the file list below. | `style`, `node --test android/scripts/`, `unit` (all modules), `apks`, `lint` (Lint, Licensee, the notices), the JVM suite 977 of 977 normal and loopback, the JVM self-test, `verify-local.sh --quick`; `grep -rn "androidTest\|HarnessRunner\|EmuDevice\|EmuGhosts\|TEST_APK" android/ .github/ scripts/` finds nothing but history; the PR's CI green |
+| S4 | **The gate deleted (4.9, decision 4)**; see the list below. | `node --test android/scripts/`; `verify-local.sh` (full); `trust.mjs --check`; the PR's CI green; a deliberately red scenario on a spike branch turns `report-android` red (the gate's deletion must not let a red through) |
+| S5 | **The documents** (GEN-3, GEN-10); see the list below. | `openspec validate emulator-driver --strict`; `trust.mjs --check`; `verify-local.sh --quick`; `grep -rn "known-limits\|known limits\|in-process\|androidTest" CLAUDE.md docs/*.md android/README.md` finds only history or the driver's own words |
+
+S4 and S5 may share a commit where a document states the gate's rule (CLAUDE.md, test-report.md).
+Then CLAUDE.md never names a file that no longer exists.
+
+### 5o.3 S1: the jobs
+
+`--driver` becomes what every emulator command does. `emulator-run.mjs` keeps the flag for S1
+only, so that CI's commands name it; S3 removes the flag together with the in-process path.
+
+| Job | After the switch |
+| --- | --- |
+| `android-emulator` | `--driver --shard n/13`. The lifecycle set returns to the shards: it had its own job only because the in-process runner could not run it. `plan()` stops counting a `lifecycle` job, and `lifecycleOf`, `--lifecycle` and its node tests go. The restarts set stays out of the shards, since a reboot in a shard would cost the shard's next scenarios the device's state. |
+| `android-driver` (the lifecycle set) | Deleted; `report-android`'s `needs` loses it. |
+| `android-restarts` | A matrix of 2 parts: `--driver --restarts` (the set) and `--driver --selftest --restarts` (step 60's and 219's 5 self-test scenarios). Each part takes about 10 min. The self-test part's report goes to `android-emulator-selftest-complete`. |
+| `android-emulator-selftest` | `--driver --selftest --shard n/m`, leaving out the restarts' self-test scenarios (`selftestSelection` without `restartsOf`). `selftest.scenarioS` in `emulator-images.json` goes from 5 to 7 (4605 s on the driver over 608 scenarios, less 4 boots, is about 6.4 s each). With `partS` 900 that makes 5 parts of about 13 min each. `selftest-complete` reads 5 + 1 parts. |
+| `android-timing` | `--driver --timing` (BUDGET-2 on the driver: 25 of 25 and the timing self-test 9 of 9 in spike run 50736489851). |
+| `android-device-cases` | `--driver --cases` (96 of 96 in spike run 50736489851). |
+| `android-devices` | `--driver --profile <p> --part shard-14 --append` for android-10, android-12, android-13 and no-play. |
+| `android-targeted` | `--driver` before its selection, for a scenario, a rule, a capability or `--failed`. |
+| `report-android` | Unchanged but for its `needs`. Its known-limits step goes in S4. |
+
+The emulator jobs are 13 + 5 + 2 + 1 + 1 + 1 = 23, one more than now (22). If S2's run shows the
+queue past 25 min, the cases fold into the timing job (one boot fewer, about 12 min). That is
+measured, then decided.
+
+### 5o.4 S3: what goes, what moves
+
+Goes:
+
+- `android/app/src/androidTest/`: its manifest, the empty `java/` tree, and in
+  `kotlin/sunshine/emulator/` `HarnessRunner.kt`, `ScenarioOnDevice.kt` and `EmuApplication.kt`,
+  and `device/` (`EmuAppProcess`, `EmuCompassApp`, `EmuDevice`, `EmuFiles`, `EmuGhosts`,
+  `EmuInstalledApp`, `EmuJobs`, `EmuLocationApp`, `EmuNoticesApp`, `EmuOpened`, `EmuRadio`,
+  `EmuScreen`, `EmuWindowApp`, `FeederClient`).
+- `android/app/build.gradle.kts`: the `androidTest` source set's `emulatorShared` directory,
+  `testInstrumentationRunner`, and the `androidTestImplementation` lines. The locks are written
+  again (`run.mjs`'s lock mode), so that no `androidTest` configuration is left; a catalog entry
+  that only they used goes (`uiautomator` stays: the driver uses it).
+- `emulator-run.mjs`: `TEST_APP`, `RUNNER`, `TEST_APK`, `--apk`, `--test-apk`, the in-process
+  `am instrument` and its statuses, and `--driver` itself. `run.mjs apks` no longer builds
+  `assembleReleaseAndroidTest`; `apk.mjs` drops the test APK's checks. 4.8's last item comes
+  with it: `apk.mjs` checks the agent build's difference from the delivered APK (the agent's
+  code and manifest entries only).
+- The harness's code that only the in-process runner used. The JVM's and the loopback's ghosts
+  stay, and so does `FaultyStorage.cut` (they run on the JVM). Its KDoc no longer names the
+  in-process runner.
+
+Moves: `android/app/src/emulatorShared/kotlin/sunshine/emulator/` (`CasesOnDevice`, `OnDevice`,
+and `device/` `EmuCompass`, `EmuDialogs`, `EmuInstalled`, `EmuNotices`, `EmuPositions`,
+`EmuShell`, `EmuWindow`, `LocationApp`, `WindowApp`) goes by `git mv` to
+`android/driver/src/main/kotlin/sunshine/emulator/`. Only the driver compiles it now. The
+driver's `srcDir("../app/src/emulatorShared/kotlin")` goes, and so does `check-boundaries.mjs`'s
+`emulatorShared` rule, with its test changed to the driver's path. Package names stay, so no
+import changes.
+
+### 5o.5 S4: the gate
+
+With S1 the list is empty. S4 deletes:
+
+- `android/known-limits.json`, `android/scripts/known-limits.mjs` and
+  `android/scripts/test/known-limits.test.mjs`;
+- in `emulator-run.mjs`: `readLimits`, `byLimits`, `passedProblem` and `ctx.limits`. A failed
+  scenario is then simply failed. The self-test union expects each scenario's own tag, with no
+  list;
+- `report-android`'s step "Every test passed, apart from the known limits". The report check's
+  step no longer accepts exit code 3 (`EXIT.red`), so a red test fails the job, as on the web;
+- the step in `verify-local.sh` (lines 75 and 173);
+- CLAUDE.md's paragraph "`android/known-limits.json` lists the tests …". The rule before it
+  ("Never weaken, skip or delete a test …") stays.
+
+### 5o.6 S5: the documents
+
+- `android/README.md`: the emulator run (the driver only; the commands without `--driver`), the
+  rows of `app/src/androidTest/` and `app/src/emulatorShared/` (gone, moved to `driver/`), the
+  known limits.
+- `CLAUDE.md`: the table's rows of `android/app/` ("the test source sets that start the JVM's
+  suites and the emulator's runner" becomes the JVM's suites only), `android/harness/` and
+  `android/scripts/` (no `known-limits.mjs`); the gate's rule (S4).
+- `docs/implementation-overview.md`: the emulator's runner is the driver in its own APK.
+- `docs/trust-critical-files.md`: the deleted files' rows go and the moved files' paths change
+  (`trust.mjs --check` holds the list complete).
+- `docs/test-report.md`: its known-limits section goes. The report names every red as failed,
+  and CI fails on it.
+- Not changed: STEPS.md 4.8's text. It is section 6's last step (stage 6) and needs the product
+  owner's approval. Other open changes that name known limits (`emulator-probe`,
+  `emulator-dialog-providers`, `emulator-compass`, `steps-position-accuracy`,
+  `emulator-overhead`) record history and stay as they are.
+
+### 5o.7 Risks of the switch
+
+| Risk | If it happens |
+| --- | --- |
+| The driver's step 61 cut on API 31 and 29 (the race of 5d) has not yet run on the driver's other profiles | S1's run shows it. A red stays red and is reported (QA-2), and the kill at the write is checked again on that level. |
+| The restarts' self-test part with 5 reboots runs past 15 min | It is split by scenario into 2 parts, the same way as the self-test parts. |
+| The wall clock is over 25 min | It is reported with the measured critical path. The cases fold into timing; any further lever goes to the product owner. |
 
 ## 6. The order of the build
 
