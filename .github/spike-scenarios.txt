@@ -1,3 +1,0 @@
-my-location: A tap with the device's location switched off shows the notice
-my-location: The Settings action of the switched-off notice opens the location settings
-my-location: A tap with the device's location switched off shows the notice

@@ -74,8 +74,9 @@ jobs:
             echo "PROBE W rc=$rc [$line]"
             grep -E "step [0-9]+|passed|failed" r.txt | head -3 | cut -c1-300 | sed 's/^/PROBE W   /'
           done < .github/spike-scenarios.txt
-          for f in device location; do
+          for f in device; do
             rc=0; node android/scripts/emulator-run.mjs --driver --compiled --selftest --feature $f </dev/null > r.txt 2>&1 || rc=$?
             echo "PROBE W selftest $f rc=$rc"
-            grep -E "not as expected|as expected|expected to" r.txt | head -8 | cut -c1-300 | sed 's/^/PROBE W   /'
+            grep -E "not as expected|Step 45|selftest-device:|problem" r.txt | cut -c1-400 | sed 's/^/PROBE W   /'
+            tail -5 r.txt | cut -c1-400 | sed 's/^/PROBE W   /'
           done
