@@ -1585,6 +1585,33 @@ run 50726088045 (branch `claude/emulator-driver-spike-o4-1797826175`): the scena
 driver in 27.3 s (70.2 s in-process), and `selftest-map` is 62 of 62 as expected on both runners,
 step 239's three self-test scenarios among them.
 
+**The timing steps and the cases from the driver (spike, not yet on this branch).** Built on
+branch `claude/emulator-driver-spike-timing-1797826344` (5484008, over the O4 code): (a) the works
+cross the seam: `RemoteAppProbe.works` starts each work in the agent (`probe.workStart`, the work
+and the timed view as data, `WorkWire`), the agent runs and measures it with the app's own
+stopwatch, and its end comes back as a report (`workDone`, kept by number in `WorkRuns`),
+ordered after the reads of its tiles; a cancel is `probe.workCancel`. (b) The cold start of a
+measurement without a running app starts the app's process without an activity
+(`Device.AppProcess.startWithoutActivity`, a no-op where the app's code is in the harness's
+process): the driver sends an explicit broadcast, stopped packages included, to profileinstaller's
+receiver, which the delivered app holds and which ignores the action (the shell holds its
+permission `DUMP`), on its own thread as the launch does, and takes the arrival (hosting type
+`broadcast`). (c) `CasesOnDevice` moved to `app/src/emulatorShared/`, so the driver holds it, and
+`emulator-run.mjs --driver --cases` runs it with the driver's runner in the driver's own process (a
+case needs no app). `--driver --timing` already started `DriverScenario`: the remark above that it
+would run the in-process class was wrong. Spike run 50731472071 against PR run 50724911732
+(2fa0ad0): the timing self-test 9 of 9 as expected on the driver; the timing scenarios 24 of 25 on
+the driver, 25 of 25 in-process; the cases 96 of 96 and their 185 scenarios on both (66.9 s on the
+driver, 113.1 s in-process). The one red: "On flat terrain the day after a pan by half a screen
+takes at most 80 % of a fresh day" (180 s in-process) failed at step 3 after 14.4 s, "its process
+ended while the harness called `time.awaitChange`"; the kill's reason was not captured. Theory
+(medium confidence): the platform ends or freezes the bare process, which is cached and busy, as it
+does not the in-process runner's instrumented process; to check, read `am_kill` for its pid and
+keep the process above cached while a measurement runs. Not yet run on this branch's checks (unit,
+JVM normal and loopback, which run `Timing` and the seam). Rejected for the bare start: an exported
+component of the agent build only (`apk.mjs` checks the agent build's difference from the
+delivered APK), until the receiver proves insufficient.
+
 **What the switch still needs.** (1) O4 for step 239: `judgeFrame` runs in the agent after each
 map frame on its own `LocalUiSource`, and the verdict crosses the seam; `MapRead`, `Find` and
 `Gestures` take a UI host instead of `ScenarioRun`. (2) Stage 5 for steps 60 and 219 (the seven
