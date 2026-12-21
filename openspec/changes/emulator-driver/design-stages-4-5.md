@@ -1456,6 +1456,77 @@ far (4.2 to 4.7, on API 37, 31 and 29) came from the freezer, and the 60 of the 
 the freezer's state. Should a frozen agent ever fail a call, the driver reports it as a failed
 step; stage 5's restart of the device (steps 60, 219) reboots anyway and can set the switch then.
 
+## 5k. Stage 4.8: the full comparison as run
+
+**What ran.** Spike run 50708644664 (branch `claude/emulator-driver-spike-compare-1797818000`, from
+fd774ab, never merged): the build's driver APKs, then each emulator scenario of PR CI's plan and
+the self-test from the driver, sharded as PR CI shards them: `--driver --shard n/13` on `default`
+(the 938 scenarios outside the lifecycle set), `--driver --selftest --shard n/4` (608), and the
+part `shard-14` with `--profile` android-10, android-12, android-13 and no-play (9). The lifecycle
+set (60) already runs on the driver in PR CI. The in-process side is PR run 50705225485 (head
+aeeb3de; its android-10 job failed once with the known OutOfMemoryError at step 1 and passed on
+its one re-run). Compared per scenario by name, and per self-test scenario by its verdict. Not
+compared: the timing scenarios (25) and the cases on the emulator (185): `--driver` refuses
+`--cases`, and `--timing` would run them through the in-process class; both stay to do before the
+switch. Shard 13 died before its first scenario (sdkmanager's "Error reading Zip content", an
+infrastructure fault) and passed its setup on its one re-run.
+
+**Counts.** Scenarios: in-process 1007 of 1007 passed (shards 1 to 14 and the lifecycle part);
+driver 936 of 947 passed (the same scenarios without the lifecycle part). Self-test: in-process 606 of 608 as expected, driver 593 of 608. Every difference:
+
+| Scenario | In-process | Driver | Cause | What follows |
+| --- | --- | --- | --- | --- |
+| map-screen: The last view is kept across a restart of the device | passed | failed, step 60 | stage 5 (L12): the driver refuses a restart of the device | stage 5 |
+| offline-regions: A download goes on by itself after the device restarted | passed | failed, step 60 | stage 5 | stage 5 |
+| platform-android: A start after a device restart is a launch | passed | failed, step 60 | stage 5 | stage 5 |
+| platform-android: The platform resumes a region download after the device restarts | passed | failed, step 60 | stage 5 | stage 5 |
+| storage: Kept tiles and regions are still there after a device restart | passed | failed, step 60 | stage 5 | stage 5 |
+| storage: Saved places, answers and settings are still there after a device restart | passed | failed, step 60 | stage 5 | stage 5 |
+| storage: An elevation tile whose writing a power loss interrupted is not stored and is fetched again | passed | failed, step 52 (`world.storageCut`) | stage 5: the cut is step 219's power loss, a restart | stage 5 |
+| my-location: A tap with the device's location switched off shows the notice | passed | failed, step 51: the activity STARTED after 10 s | driver bug: Google Play services' warning that location is off pauses the new activity, and the driver closed it only after the wait for RESUMED | fixed in 6fbcb94; spike run 50711006961: both my-location scenarios 5 of 5 |
+| my-location: The Settings action of the switched-off notice opens the location settings | passed | failed, step 51, the same | the same driver bug | fixed in 6fbcb94 |
+| offline-regions: Map tiles and elevation tiles each have the limit for themselves | passed | failed, step 37: `OutOfMemoryError` in `Parcel.nativeMarshall`, 125829320 bytes, growth limit 192 MiB | driver bug: step 37's tile of 120 MiB crosses the seam inside `StoreWire`'s parcel, so the driver holds the body and its marshalled copy (and the agent would hold the shared memory's copy, the parcel and the body); in-process the body exists once | open: the tile's body crosses outside the parcel (its own shared memory region, read once into the body), or the agent builds the answer from its size; harness code (remote/), so the JVM runs and the loopback run check it |
+| sun-and-shade-overlay: Cell edges stay crisp at a shadow edge and no frame blends two overlays | passed | failed, step 239: `StaleNode` | driver gap: O4 (2-3) is not built; `Frames` judges a frame in the driver, on the driver's main looper, through remote reads that race the next frame | O4: the frame's check in the agent |
+| selftest-map: Step 239 fails on a frame that blends two overlays | as expected | "the map has drawn no frame since S + 1 s" | the same gap: the driver sees no frame of the agent's map | O4 |
+| selftest-map: Step 239 passes on the frames after a blended one | as expected | the same | the same | O4 |
+| selftest-platform: Step 60 (three scenarios) and Step 219 loses power … | as expected | step 60, step 79 (`storageCut`) refused | stage 5 | stage 5 |
+| selftest-timing: Steps 194 to 198 (seven scenarios) | as expected | step 195: "the timing steps' works does not cross to the driver yet" | driver gap: `RemoteAppSide.works` (3b) is not built | the timing steps' works across the seam, with the timing scenarios |
+| selftest-location: Step 25 switches location off and on as the platform reports it | as expected | step 51, the activity STARTED | the warning's driver bug | fixed in 6fbcb94 |
+| selftest-device: Step 45 in the background reaches the app when it returns | as expected | portrait kept after the return | driver bug: a return to the front (step 56, step 51 on a running app) does not call `EmuWindow.returned()`, as the in-process start does, so nothing awaits or sets again a rotation made in the background | open: with the call added (spike run 50714575251, not committed) the scenario fails at step 56 instead: "the platform did not take the rotation to landscape: the display is 800 × 1700 px"; the display lets the rotation go at the return from the driver's side, which `returned()`'s second try does not cover (its round 10) |
+| selftest-location: Step 29 allows access once, until the app is closed | not as expected (known limit) | as expected | platform fact the in-process runner cannot reach (L7) | the entry leaves with the switch |
+| selftest-device: Step 209 installs a newer version over the closed app … | not as expected (known limit) | as expected | platform fact (L10) | the entry leaves with the switch |
+
+No scenario failed in-process only. No difference is a platform fact that the in-process runner
+hid: every red on the driver is a part of the driver that is not built (stage 5, O4, the timing
+steps' works) or a bug of the driver (three: the warning fixed, the rotation at the return and the
+120 MiB tile open). The self-test's checks after the suite (fd774ab:
+the driver sends the verdict and runs `afterAll`) ran on each part; their five problems are the failing steps
+that four timing scenarios and one step-60 scenario name (the same gaps).
+
+**Timing.** Wall time of a job's run, with the emulator's start, in s (in-process: PR run
+50705225485's steps "Start the emulator" and "Run ..."; driver: the spike's run step, which also
+starts the emulator):
+
+| Part | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | self-test 1 | 2 | 3 | 4 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| in-process | 699 | 653 | 807 | 787 | 842 | 851 | 722 | 751 | 902 | 825 | 841 | 774 | 781 | 356 | 839 | 1093 | 1194 | 874 |
+| driver | 862 | 819 | 1026 | 702 | 730 | 899 | 882 | 682 | 855 | 905 | 863 | 907 | 720 | 317 | 956 | 1250 | 1219 | 915 |
+
+Shards 1 to 13: 10235 s in-process, 10772 s on the driver (5 % more); the sum of the scenarios'
+own durations 7647 s and 8355 s (9 % more). The self-test: 4000 s and 4340 s (9 % more). Two of
+the driver's failed scenarios waited out the launch's 10 s; the rest of the difference is the seam's calls. A switch keeps PR CI's job count (13 shards, 4
+self-test parts, the profiles, the lifecycle job); no shard nears its time-out.
+
+**What the switch still needs.** (0) Step 37's large tile across the seam and step 45's rotation
+at the return (above). (1) O4 for step 239: `judgeFrame` runs in the agent after each
+map frame on its own `LocalUiSource`, and the verdict crosses the seam; `MapRead`, `Find` and
+`Gestures` take a UI host instead of `ScenarioRun`. (2) Stage 5 for steps 60 and 219 (the seven
+scenarios and four self-test scenarios). (3) The timing steps' works across the seam, then
+`--driver --timing` with the driver's class, and the timing scenarios compared. (4) The cases on
+the driver (`--driver --cases`), compared. (5) `--selftest-union --complete` over the driver's
+four parts. Then the in-process runner, the ghosts and the app's test APK go (L1), and with them
+the two self-test entries of `android/known-limits.json`.
+
 ## 6. The order of the build
 
 Each step is green on CI (API 37 and 31) before the next; the JVM suite stays green throughout.
