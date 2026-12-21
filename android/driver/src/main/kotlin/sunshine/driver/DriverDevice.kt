@@ -129,7 +129,8 @@ class DriverDevice : Device {
     }
 
     /** The device part's own of a checkpoint (stage 5, L12): the radio's state, which the mirror follows. */
-    override fun carry(): Map<String, Any?> = linkedMapOf("online" to radio.online, "metered" to radio.metered)
+    override fun carry(): Map<String, Any?> =
+        linkedMapOf("online" to radio.online, "metered" to radio.metered, "workOwed" to jobs.owesWork)
 
     /**
      * A phase after a restart of the device (stage 5, L12): as [start], without its resets and
@@ -151,6 +152,10 @@ class DriverDevice : Device {
         positions.start()
         opened.start()
         compass.start()
+        // With work owed the platform starts the app's process for the boot (WorkManager's
+        // RescheduleReceiver), in its own time: spike run 50742873541 saw BOOT_COMPLETED reach the
+        // app 34 s after the boot, after the driver had resumed. The next step waits for it.
+        if (carried["workOwed"] == true) process.awaitBootStart(BOOT_START_MS)
     }
 
     /**
@@ -279,6 +284,9 @@ class DriverDevice : Device {
     companion object {
         private const val TAG = "DriverDevice"
         private const val POLL_MS = 20L
+
+        /** How long the platform may take after the resume to start the app's process for its owed work (L12), in real ms. */
+        private const val BOOT_START_MS = 120_000L
 
         /** How long the device's own network may take to reach the world's state ([mirror]), in real ms. */
         private const val NETWORK_MS = 15_000L
@@ -524,6 +532,19 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
     }
 
     override fun takeArrivals(): Boolean = takeArrivals(0)
+
+    /**
+     * Stage 5 (L12): after a restart with work owed, the platform's start of the app's process for
+     * the boot, awaited at most [waitMs] and taken as an expected arrival.
+     */
+    fun awaitBootStart(waitMs: Long) {
+        if (!takeArrivals(waitMs)) {
+            throw StepFailed(
+                "the platform did not start the app's process for its owed work within ${waitMs / 1000} s " +
+                    "of the resume after the restart of the device"
+            )
+        }
+    }
 
     override fun scheduleRound(): String? {
         if (onceDue) onceSessionEnds()

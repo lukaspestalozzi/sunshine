@@ -58,6 +58,9 @@ class DriverJobs(private val device: DriverDevice) : Device.Jobs {
     /** Whether the app's work runs, as the agent last reported it (N7: a process with running work is not empty). */
     val workRuns: Boolean get() = running.isNotEmpty()
 
+    /** Whether the app's WorkManager owes work or runs it, as the agent last reported it: a restart of the device keeps it owed (L12). */
+    val owesWork: Boolean get() = owed || running.isNotEmpty()
+
     /** When the driver last started the app's job (`SystemClock.elapsedRealtime`) and the work has not yet run; null otherwise. */
     @Volatile private var startedAt: Long? = null
 

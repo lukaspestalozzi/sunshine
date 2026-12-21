@@ -1482,8 +1482,9 @@ async function selftestRun(o, ctx) {
   writeJson(recordFile(root, name), record);
   log(`record: ${path.relative(root, recordFile(root, name))}`);
 
-  if (o.shard) {
-    // A part: its own scenarios and checks; the completeness needs every part (--selftest-union).
+  if (o.shard || o.restarts) {
+    // A part (or the self-tests of the restarts set): its own scenarios and checks; the completeness needs every part (--selftest-union).
+    const label = o.shard ? `part ${o.shard.n} of ${o.shard.m}` : 'the self-tests of steps 60 and 219';
     const listed = ctx.limits.selftest;
     const sorted = byLimits(record.scenarios.map((x) => ({ id: x.id, ok: !x.verdict })), listed);
     for (const id of sorted.limits) log(`  known limit: ${id}: ${listed.get(id)}`);
@@ -1493,12 +1494,12 @@ async function selftestRun(o, ctx) {
       ...(afterAll.error ? [`the checks after the suite sent no result: ${afterAll.error}`] : afterAll.problems),
     ];
     if (problems.length) {
-      log(`\nself-test on the emulator, part ${o.shard.n} of ${o.shard.m}: ${problems.length} problems`);
+      log(`\nself-test on the emulator, ${label}: ${problems.length} problems`);
       for (const p of problems) log(`  ${p}`);
     } else {
-      log(`\nself-test on the emulator, part ${o.shard.n} of ${o.shard.m}: ${selected.length - sorted.limits.length} scenarios as expected${sorted.limits.length ? ` and ${sorted.limits.length} known limits (${LIMITS_LIST})` : ''}, the checks after the suite found nothing`);
+      log(`\nself-test on the emulator, ${label}: ${selected.length - sorted.limits.length} scenarios as expected${sorted.limits.length ? ` and ${sorted.limits.length} known limits (${LIMITS_LIST})` : ''}, the checks after the suite found nothing`);
     }
-    log('the union of all parts (every scenario once, the completeness of every step): node android/scripts/emulator-run.mjs --selftest-union --complete');
+    if (o.shard) log('the union of all parts (every scenario once, the completeness of every step): node android/scripts/emulator-run.mjs --selftest-union --complete');
     return problems.length ? 1 : 0;
   }
   return reportUnion(selftestUnion(compiled, [record], { complete: Boolean(o.complete), limits: ctx.limits.selftest }), { log, summaryFile: o.summary });
