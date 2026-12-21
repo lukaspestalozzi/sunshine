@@ -11,7 +11,7 @@ jobs:
   build:
     name: "Build the driver's APKs (temporary)"
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-tools
@@ -34,10 +34,10 @@ jobs:
           if-no-files-found: error
 
   run:
-    name: "Driver: the warning at the launch (temporary)"
+    name: "Driver: the warning and step 45 (temporary)"
     needs: [build]
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-tools
@@ -74,3 +74,8 @@ jobs:
             echo "PROBE W rc=$rc [$line]"
             grep -E "step [0-9]+|passed|failed" r.txt | head -3 | cut -c1-300 | sed 's/^/PROBE W   /'
           done < .github/spike-scenarios.txt
+          for f in device location; do
+            rc=0; node android/scripts/emulator-run.mjs --driver --compiled --selftest --feature $f </dev/null > r.txt 2>&1 || rc=$?
+            echo "PROBE W selftest $f rc=$rc"
+            grep -E "not as expected|as expected|expected to" r.txt | head -8 | cut -c1-300 | sed 's/^/PROBE W   /'
+          done
