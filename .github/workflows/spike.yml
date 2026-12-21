@@ -67,17 +67,18 @@ jobs:
         run: |
           bash android/scripts/emulator.sh prepare default && bash android/scripts/emulator.sh default
           node android/scripts/features.mjs
-          rc=0; node android/scripts/emulator-run.mjs --driver --compiled --selftest --feature timing </dev/null > t.txt 2>&1 || rc=$?
-          echo "PROBE D selftest rc=$rc"
-          grep -E "NOT AS EXPECTED|as expected|scenarios," t.txt | cut -c1-400 | sed "s/^/PROBE D t   /" | head -30
-          rc=0; node android/scripts/emulator-run.mjs --driver --compiled --timing </dev/null > s.txt 2>&1 || rc=$?
-          echo "PROBE D timing rc=$rc"
-          grep -E "passed|failed|scenarios," s.txt | cut -c1-400 | sed "s/^/PROBE D s   /" | head -40
-          node -e 'const r=require("./android/reports/timing.json");for(const s of (r.scenarios||r.results||[]))console.log("PROBE D r   "+s.result+" "+s.durationMs+" "+s.capability+": "+s.name+(s.failedStep?" | "+s.failedStep.index+" "+String(s.failedStep.message).slice(0,300):""))' || true
-          cat android/reports/emulator/timing.log 2>/dev/null | grep -E "median|ms" | cut -c1-300 | sed "s/^/PROBE D l   /" | head -60
-          rc=0; node android/scripts/emulator-run.mjs --driver --compiled --cases </dev/null > c.txt 2>&1 || rc=$?
-          echo "PROBE D cases rc=$rc"
-          grep -E "device-cases|FAILED|ended early" c.txt | cut -c1-400 | sed "s/^/PROBE D c   /" | head -30
+          ADB="$ANDROID_HOME/platform-tools/adb"
+          for i in 1 2 3; do
+            $ADB logcat -b events -c || true; $ADB logcat -c || true
+            rc=0; node android/scripts/emulator-run.mjs --driver --compiled --timing --name "On flat terrain the day after a pan by half a screen takes at most 80 % of a fresh day" </dev/null > s$i.txt 2>&1 || rc=$?
+            echo "PROBE P run $i rc=$rc"
+            grep -E "passed|failed|step 195" s$i.txt | cut -c1-400 | sed "s/^/PROBE P s   /" | head -10
+            $ADB logcat -b events -d | grep -E "am_kill|am_proc_died|am_freeze|am_unfreeze|am_proc_start|am_proc_bound|am_uid_" | grep -iE "sunshine|com.sunshine" | cut -c1-300 | sed "s/^/PROBE P ev  /" | tail -40
+            $ADB logcat -d | grep -iE "freez|Killing .*com.sunshine|binder.*frozen|sync.*frozen" | cut -c1-300 | sed "s/^/PROBE P lg  /" | tail -30
+            $ADB shell dumpsys activity exit-info com.sunshine.app | grep -E "ApplicationExitInfo|reason|subreason|description|importance|timestamp" | head -24 | sed "s/^/PROBE P xi  /"
+          done
+          $ADB shell dumpsys activity settings | grep -iE "freez" | sed "s/^/PROBE P st  /" | head
+          $ADB shell device_config get activity_manager_native_boot use_freezer | sed "s/^/PROBE P cfg /"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
