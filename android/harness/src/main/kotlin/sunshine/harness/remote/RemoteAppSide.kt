@@ -6,6 +6,7 @@ import android.content.res.Configuration
 import android.graphics.Rect
 import android.os.Bundle
 import java.util.Locale
+import sunshine.app.platform.Cancellable
 import sunshine.app.state.Page
 import sunshine.core.Camera
 import sunshine.core.LatLon
@@ -75,6 +76,8 @@ object SideMethods {
     const val APPLY_HORIZONS = "probe.applyHorizons"
     const val REBUILD_GRAPH = "probe.rebuildGraph"
     const val END_PROCESS = "probe.endProcess"
+    const val WORK_START = "probe.workStart"
+    const val WORK_CANCEL = "probe.workCancel"
 
     const val STORE = "store.run"
 
@@ -172,19 +175,22 @@ class RemoteAppSide(
     /** The activities' creations as the agent reports them through the seam. */
     private val creations = Creations()
 
+    /** The timing steps' works in progress, whose ends the agent reports through the seam. */
+    private val workRuns = WorkRuns()
+
     init {
         require(staysLocal != null || seamCrosses) { "without a side that stays local the seam must cross" }
     }
 
     override val ui: UiSource = RemoteUiSource(agent, attached, epoch)
     override val time: AppTime = RemoteAppTime(agent, staysLocal?.time, seamCrosses, attached, driverMotion)
-    override val probe: AppProbe = RemoteAppProbe(agent, staysLocal?.probe, seamCrosses, creations, attached)
+    override val probe: AppProbe = RemoteAppProbe(agent, staysLocal?.probe, seamCrosses, creations, attached, workRuns)
     override val store: AppStore = RemoteAppStore(agent, offlineStore, attached)
 
     override fun prepare(world: World, uncaught: (thread: String, e: Throwable) -> Unit) {
         connectSeam?.let { connect ->
             agent.s = { world.clock.s.nowMs() }
-            val server = WorldServer(world, agent, uncaught, creations)
+            val server = WorldServer(world, agent, uncaught, creations, workRuns)
             (time as RemoteAppTime).reportsReceived = { server.reportsReceived.get() }
             connect(server)
         }
@@ -333,7 +339,9 @@ class RemoteAppProbe(
     /** The creations that the agent reports through the seam. */
     private val creations: Creations,
     /** Whether a process of the app is attached; without one it has no graph, page or activity. */
-    private val attached: () -> Boolean = { true }
+    private val attached: () -> Boolean = { true },
+    /** The timing steps' works in progress, whose ends the agent reports through the seam. */
+    private val workRuns: WorkRuns = WorkRuns()
 ) : AppProbe {
     private fun ask(method: String): Bundle = agent.call(method, Bundle())
 
@@ -469,9 +477,27 @@ class RemoteAppProbe(
         }
     }.also { fonts = it }
 
-    // Not yet data (3b): the timing steps' works.
-
-    override fun works(): Timing.Starter = (staysLocal ?: notYetAcross("the timing steps' works")).works()
+    /**
+     * With the seam across (change emulator-driver, 4.8): each work starts in the agent, which runs
+     * and measures it with the app's own stopwatch in the app's process, and only its end crosses
+     * back, as a report of the hook ([WorkRuns]); a measurement over Binder would measure the
+     * transport. Without the seam the works stay local.
+     */
+    override fun works(): Timing.Starter {
+        if (!seamCrosses) return (staysLocal ?: notYetAcross("the timing steps' works without the seam")).works()
+        return Timing.Starter { work, view, done ->
+            val id = workRuns.add(done)
+            try {
+                agent.call(SideMethods.WORK_START, Bundle().apply { WorkWire.writeStart(this, id, work, view) })
+            } catch (e: Throwable) {
+                workRuns.remove(id)
+                throw e
+            }
+            Cancellable {
+                if (workRuns.remove(id) && attached()) agent.call(SideMethods.WORK_CANCEL, Bundle().apply { putLong(SideMethods.VALUE, id) })
+            }
+        }
+    }
 
     private fun <T> local(block: () -> T): T = try {
         block()

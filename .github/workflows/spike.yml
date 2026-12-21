@@ -1,6 +1,6 @@
 # Temporary (branch claude/emulator-driver-spike-*, never merged): 4.8 of change emulator-driver,
-# O4: step 239 judged in the app's process from the driver, beside the in-process run.
-name: Stage 4.8, O4 step 239 on the driver
+# the timing steps' works across the seam: the timing scenarios and the timing self-test on the driver.
+name: Stage 4.8, the timing steps on the driver
 on:
   push:
 permissions:
@@ -34,7 +34,7 @@ jobs:
           if-no-files-found: error
 
   drv:
-    name: "Driver: step 239 (temporary)"
+    name: "Driver: the timing scenarios and their self-test (temporary)"
     needs: [build]
     runs-on: ubuntu-latest
     timeout-minutes: 55
@@ -66,50 +66,19 @@ jobs:
         run: |
           bash android/scripts/emulator.sh prepare default && bash android/scripts/emulator.sh default
           node android/scripts/features.mjs
-          rc=0; node android/scripts/emulator-run.mjs --driver --compiled --name "Cell edges stay crisp at a shadow edge and no frame blends two overlays" </dev/null > s.txt 2>&1 || rc=$?
-          echo "PROBE D scenario rc=$rc"
-          grep -E "passed|failed|Step 239|scenarios," s.txt | cut -c1-400 | sed "s/^/PROBE D s   /" | head -20
-          rc=0; node android/scripts/emulator-run.mjs --driver --compiled --selftest --feature map </dev/null > t.txt 2>&1 || rc=$?
+          rc=0; node android/scripts/emulator-run.mjs --driver --compiled --selftest --feature timing </dev/null > t.txt 2>&1 || rc=$?
           echo "PROBE D selftest rc=$rc"
-          grep -E "239|NOT AS EXPECTED|scenarios," t.txt | cut -c1-400 | sed "s/^/PROBE D t   /" | head -30
-          cat android/reports/artifacts/*239*/failure.txt 2>/dev/null | cut -c1-600 | sed "s/^/PROBE D f   /" | head -20
-  inp:
-    name: "In-process: step 239 (temporary)"
-    needs: [build]
-    runs-on: ubuntu-latest
-    timeout-minutes: 55
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/setup-tools
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+          grep -E "NOT AS EXPECTED|as expected|scenarios," t.txt | cut -c1-400 | sed "s/^/PROBE D t   /" | head -30
+          rc=0; node android/scripts/emulator-run.mjs --driver --compiled --timing </dev/null > s.txt 2>&1 || rc=$?
+          echo "PROBE D timing rc=$rc"
+          grep -E "passed|failed|scenarios," s.txt | cut -c1-400 | sed "s/^/PROBE D s   /" | head -40
+          node -e 'const r=require("./android/reports/timing.json");for(const s of (r.scenarios||r.results||[]))console.log("PROBE D r   "+s.result+" "+s.durationMs+" "+s.capability+": "+s.name+(s.failedStep?" | "+s.failedStep.index+" "+String(s.failedStep.message).slice(0,300):""))' || true
+          cat android/reports/emulator/timing.log 2>/dev/null | grep -E "median|ms" | cut -c1-300 | sed "s/^/PROBE D l   /" | head -60
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
         with:
-          distribution: temurin
-          java-version: '21'
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: android-driver-apks
-          path: android
-      - name: Give the runner KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - name: Name the cache of the system image
-        id: image
-        run: bash android/scripts/emulator.sh cache default >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.image.outputs.path }}
-          key: ${{ steps.image.outputs.key }}
-      - name: The runs
-        continue-on-error: true
-        run: |
-          bash android/scripts/emulator.sh prepare default && bash android/scripts/emulator.sh default
-          node android/scripts/features.mjs
-          rc=0; node android/scripts/emulator-run.mjs  --compiled --name "Cell edges stay crisp at a shadow edge and no frame blends two overlays" </dev/null > s.txt 2>&1 || rc=$?
-          echo "PROBE I scenario rc=$rc"
-          grep -E "passed|failed|Step 239|scenarios," s.txt | cut -c1-400 | sed "s/^/PROBE I s   /" | head -20
-          rc=0; node android/scripts/emulator-run.mjs  --compiled --selftest --feature map </dev/null > t.txt 2>&1 || rc=$?
-          echo "PROBE I selftest rc=$rc"
-          grep -E "239|NOT AS EXPECTED|scenarios," t.txt | cut -c1-400 | sed "s/^/PROBE I t   /" | head -30
-          cat android/reports/artifacts/*239*/failure.txt 2>/dev/null | cut -c1-600 | sed "s/^/PROBE I f   /" | head -20
+          name: driver-timing
+          path: |
+            android/reports/timing.json
+            android/reports/emulator/
+          if-no-files-found: warn
