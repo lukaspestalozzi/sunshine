@@ -199,10 +199,21 @@ class EmuWindow(
      * reached it, and the display keeps it. Round 10 (self-test, step 45): the app took the rotation
      * with its return (the fixed rotation of the open transition), and about 0.5 s later, once the
      * transition had ended, the display turned back to portrait, with the window manager's user
-     * rotation and the settings at 0 again although nothing of the harness had written them. So
-     * the rotation is watched for [RETURN_HOLD_MS]; where the display or the window manager lets
-     * it go, what the window manager holds is logged and the rotation is set again, through the
-     * other one, and awaited.
+     * rotation and the settings at 0 again although nothing of the harness had written them.
+     * Stage 4.8 (in-process in 5 of 37 PR runs, and on the driver in spike run 50714575251): the
+     * same let-go came before the display had taken the rotation at all, and the first wait
+     * failed with the display in portrait. The cause, read in AOSP's source and not yet seen in a
+     * log of the window manager, is its rotation reversion (`DisplayRotationReversionController`, slot
+     * `REVERSION_TYPE_NOSENSOR`): while the launcher, which asks for no sensor, is the top
+     * full-screen activity, the window manager saves the user rotation that holds then; when it
+     * leaves the top, `revertOverride` sets that saved rotation again through `setUserRotation`
+     * (settings included), over the rotation set meanwhile. Whether the slot was taken depends on
+     * whether an orientation update ran while the launcher was on top, hence a flake in-process.
+     * So until the app shows the rotation and [RETURN_HOLD_MS] after it, the window manager, the
+     * settings and, once taken, the app's orientation are watched; where any lets the rotation
+     * go, before or after the app took it, what the window manager holds is logged and the
+     * rotation is set again, through the other one: the slot is free by then, so it holds. Then
+     * the rotation is awaited.
      */
     fun returned() {
         val landscape = pendingRotation
@@ -211,27 +222,34 @@ class EmuWindow(
             return
         }
         pendingRotation = null
-        awaitRotation(landscape)
         val rotation = if (rotated) 1 else 0
         val wanted = "lock $rotation"
         val orientation = if (landscape) Configuration.ORIENTATION_LANDSCAPE else Configuration.ORIENTATION_PORTRAIT
-        val until = System.nanoTime() + RETURN_HOLD_MS * 1_000_000
+        // Until the display takes the rotation (at most [SETTLE_MS]), then [RETURN_HOLD_MS] more.
+        var until = System.nanoTime() + SETTLE_MS * 1_000_000
+        var taken = false
         var lost: String? = null
         while (lost == null && System.nanoTime() - until < 0) {
             val held = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) heldRotation() else null
             val shown = host.configurations().app.orientation
-            if ((held != null && held != wanted) || shown != orientation || !settingsHold(rotation)) {
+            if (shown == orientation && !taken) {
+                taken = true
+                until = System.nanoTime() + RETURN_HOLD_MS * 1_000_000
+            }
+            if ((held != null && held != wanted) || (taken && shown != orientation) || !settingsHold(rotation)) {
                 lost = "the window manager holds `$held`, the settings ${if (settingsHold(rotation)) "hold" else "do not hold"} " +
-                    "the rotation $rotation, the app's orientation is ${if (shown == orientation) "kept" else "lost"}"
+                    "the rotation $rotation, the app's orientation was ${if (taken) "taken" else "not taken yet"} and is " +
+                    if (shown == orientation) "kept" else "not shown"
             } else {
                 Thread.sleep(POLL_MS)
             }
         }
-        if (lost == null) return
-        val to = if (landscape) "landscape" else "portrait"
-        android.util.Log.w(TAG, "after the return the rotation to $to was let go: $lost; ${rotationState()}")
-        shell.run("wm", "user-rotation", "lock", "${(rotation + 1) % 2}")
-        userRotation(rotation, "the rotation again after the return")
+        if (lost != null) {
+            val to = if (landscape) "landscape" else "portrait"
+            android.util.Log.w(TAG, "after the return the rotation to $to was let go: $lost; ${rotationState()}")
+            shell.run("wm", "user-rotation", "lock", "${(rotation + 1) % 2}")
+            userRotation(rotation, "the rotation again after the return")
+        }
         awaitRotation(landscape)
     }
 
@@ -270,7 +288,7 @@ class EmuWindow(
      * the rotation 0 with the launcher in front. The launcher asks for no sensor
      * (`lastOrientation=5`), and the platform appears to keep the user rotation that held when it
      * came to the front and to put it back when an app comes to the front, over what was set
-     * meanwhile (likely AOSP's rotation reversion of `NOSENSOR` activities; not confirmed). So the
+     * meanwhile (AOSP's rotation reversion of `NOSENSOR` activities, see [returned]). So the
      * rotation 0 is set before the launcher comes to the front. It never fails: what it cannot do
      * is logged, and the scenario's start and the launch check the rotation again.
      */

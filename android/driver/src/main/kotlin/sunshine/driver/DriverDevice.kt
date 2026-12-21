@@ -337,8 +337,6 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
         // A cold start, with no process of the app beside it (O6).
         device.store.end()
         start("the launch of the app's activity")
-        // A rotation made before the launch, or one the platform let go (EmuWindow.returned).
-        device.window.returned()
     }
 
     /** Starts the app's process with the launcher's intent and takes it when it arrives; waits until the activity is resumed. */
@@ -366,6 +364,8 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
         // RESUMED (4.8's comparison: the activity stayed STARTED behind it for the step's 10 s).
         device.positions.closeLocationWarning()
         awaitState(what, "RESUMED")
+        // A rotation made before the start, or one the platform let go (EmuWindow.returned).
+        device.window.returned()
     }
 
     /** A process that lives in the background: its task comes to the front by the launcher's intent, with no arrival. */
@@ -373,6 +373,9 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
         launcherIntent()
         awaitState(what, "RESUMED")
         cancelOnce()
+        // A rotation made in the background reaches the app with its return, as in the in-process
+        // run's start (4.8's comparison: step 45's self-test in the background kept portrait).
+        device.window.returned()
     }
 
     private fun launcherIntent(): EmuShell.Output = device.shell.run(

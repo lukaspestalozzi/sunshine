@@ -1,7 +1,7 @@
 # Temporary (branch claude/emulator-driver-spike-*, never merged): 4.8 of change emulator-driver:
-# step 37's 120 MiB tile across the seam from the driver, and step 45's return in the background,
-# 30 times in-process with the window manager's orientation log.
-name: Stage 4.8, step 37's large tile and step 45's return
+# step 45's return after AOSP's rotation reversion, on the driver (the device self-test three
+# times) and in-process (self-test part 2, where PR CI failed it); EmuWindow's warnings logged.
+name: Stage 4.8, step 45's return after the rotation reversion
 on:
   push:
 permissions:
@@ -34,8 +34,8 @@ jobs:
             android/app/build/outputs/apk/androidTest/release/app-release-androidTest.apk
           if-no-files-found: error
 
-  tile:
-    name: "Driver: offline-regions with step 37's 120 MiB tile (temporary)"
+  drv:
+    name: "Driver: the device self-test three times, step 45's return (temporary)"
     needs: [build]
     runs-on: ubuntu-latest
     timeout-minutes: 55
@@ -62,68 +62,55 @@ jobs:
         with:
           path: ${{ steps.image.outputs.path }}
           key: ${{ steps.image.outputs.key }}
-      - name: The scenarios
+      - name: The runs
         continue-on-error: true
         run: |
           bash android/scripts/emulator.sh prepare default && bash android/scripts/emulator.sh default
           node android/scripts/features.mjs
-          rc=0; node android/scripts/emulator-run.mjs --driver --compiled --capability offline-regions </dev/null > r.txt 2>&1 || rc=$?
-          echo "PROBE T rc=$rc"
-          grep -E "FAILED|limit for themselves|scenarios|passed in|failed" r.txt | cut -c1-400 | sed 's/^/PROBE T   /' | head -40
-  rot:
-    name: "In-process: step 45's return, 30 times with the window manager's orientation log (temporary)"
-    needs: [build]
-    runs-on: ubuntu-latest
-    timeout-minutes: 55
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/setup-tools
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: '21'
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: android-driver-apks
-          path: android
-      - name: Give the runner KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - name: Name the cache of the system image
-        id: image
-        run: bash android/scripts/emulator.sh cache default >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.image.outputs.path }}
-          key: ${{ steps.image.outputs.key }}
-      - name: The loop
-        continue-on-error: true
-        run: |
-          bash android/scripts/emulator.sh prepare default && bash android/scripts/emulator.sh default
-          node android/scripts/features.mjs
-          rc=0; node android/scripts/emulator-run.mjs --compiled --selftest --feature device </dev/null > r.txt 2>&1 || rc=$?
-          echo "PROBE R setup rc=$rc"; grep -E "Step 45" r.txt | cut -c1-300 | sed 's/^/PROBE R   /'
-          A="$ANDROID_HOME/platform-tools/adb"
-          $A shell cmd window logging enable-text WM_DEBUG_ORIENTATION 2>&1 | sed 's/^/PROBE R log: /'
-          cmd() { node -e "import('./android/scripts/emulator-run.mjs').then(m=>console.log(m.instrumentCommand({cls:'sunshine.emulator.ScenarioOnDevice', suite:'selftest', scenarioId:process.argv[1]})))" "$1"; }
-          reset() { node -e "import('./android/scripts/emulator-run.mjs').then(m=>{const p=JSON.parse(require('fs').readFileSync('android/scripts/emulator-images.json','utf8')); const prof=(p.profiles||p).default||Object.values(p.profiles||p)[0]; console.log(m.resetCommands(prof,{tags:[]}))})"; }
-          PRE=$(cmd "selftest-device: Step 45 rotates the device: width and height swap, the gesture bar stays at the bottom")
-          TGT=$(cmd "selftest-device: Step 45 in the background reaches the app when it returns")
-          RS=$(reset) || RS="settings put system accelerometer_rotation 0 && settings put system user_rotation 0; logcat -c"
-          for i in $(seq 1 30); do
-            $A shell "pm clear com.sunshine.app >/dev/null; $RS" </dev/null >/dev/null 2>&1
-            $A shell "$PRE" </dev/null > pre.txt 2>&1
-            $A shell "pm clear com.sunshine.app >/dev/null; $RS" </dev/null >/dev/null 2>&1
-            $A shell "$TGT" </dev/null > t.txt 2>&1
-            if grep -q "did not take the rotation" t.txt; then
-              echo "PROBE R $i FAILED"
-              grep -oE "did not take[^\\]{0,300}" t.txt | head -2 | sed 's/^/PROBE R   m: /'
-              $A shell "wm user-rotation; dumpsys window displays | grep -iE 'mRotation|mUserRotation|mLastOrientation|mCurrentFocus|mFocusedApp|mIgnoreOrientation|ignoreOrientationRequest|mFixedToUser|isRotationFrozen|mDeferredRotation'" </dev/null | sed 's/^/PROBE R   d: /'
-              $A logcat -d | grep -iE "orientation|rotation|DisplayRotation|setRotation" | grep -v "Transition requested" | tail -60 | cut -c1-300 | sed 's/^/PROBE R   l: /'
-            else
-              ok=$(grep -c "OK (1 test)" t.txt); echo "PROBE R $i ok=$ok"
-              $A logcat -d | grep -iE "DisplayRotation|updateRotation|rotation.*for orientation|rotationForOrientation" | tail -8 | cut -c1-300 | sed 's/^/PROBE R   l: /'
-            fi
+          "$ANDROID_HOME/platform-tools/adb" logcat -v time EmuWindow:W '*:S' > wlog.txt 2>&1 &
+          for i in 1 2 3; do
+            rc=0; node android/scripts/emulator-run.mjs --driver --compiled --selftest --feature device </dev/null > r$i.txt 2>&1 || rc=$?
+            echo "PROBE D $i rc=$rc"
+            grep -E "Step 45|NOT AS EXPECTED|scenarios," r$i.txt | cut -c1-300 | sed "s/^/PROBE D $i   /" | head -20
           done
+          grep -E "let go|again after|other rotation" wlog.txt | cut -c1-600 | sed 's/^/PROBE D w: /' | head -40
+  inp:
+    name: "In-process: self-test part 2 of 4, step 45's return (temporary)"
+    needs: [build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-tools
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-driver-apks
+          path: android
+      - name: Give the runner KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Name the cache of the system image
+        id: image
+        run: bash android/scripts/emulator.sh cache default >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.image.outputs.path }}
+          key: ${{ steps.image.outputs.key }}
+      - name: The runs
+        continue-on-error: true
+        run: |
+          bash android/scripts/emulator.sh prepare default && bash android/scripts/emulator.sh default
+          node android/scripts/features.mjs
+          "$ANDROID_HOME/platform-tools/adb" logcat -v time EmuWindow:W '*:S' > wlog.txt 2>&1 &
+          for i in 1; do
+            rc=0; node android/scripts/emulator-run.mjs --compiled --selftest --shard 2/4 </dev/null > r$i.txt 2>&1 || rc=$?
+            echo "PROBE I $i rc=$rc"
+            grep -E "Step 45|NOT AS EXPECTED|scenarios," r$i.txt | cut -c1-300 | sed "s/^/PROBE I $i   /" | head -20
+          done
+          grep -E "let go|again after|other rotation" wlog.txt | cut -c1-600 | sed 's/^/PROBE I w: /' | head -40
