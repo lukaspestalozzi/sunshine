@@ -118,6 +118,13 @@ interface Device {
         /** The user starts the app from its icon (step 51): a launch, or a return to a kept task. */
         fun launch()
 
+        /**
+         * The timing steps' cold start (STEPS.md 6.16): the app's process starts without an
+         * activity, where it does not run in the harness's own process (the driver, change
+         * emulator-driver 4.8); in the harness's process the app's code is there already.
+         */
+        fun startWithoutActivity() {}
+
         /** The user removes the app from the recent apps (step 54): the next start is a launch. */
         fun close()
 

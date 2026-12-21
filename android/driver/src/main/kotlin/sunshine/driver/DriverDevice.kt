@@ -339,6 +339,31 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
         start("the launch of the app's activity")
     }
 
+    /**
+     * The timing steps' cold start (4.8): the app's process without an activity. An explicit
+     * broadcast to a receiver of the app that does nothing with it (profileinstaller's, which the
+     * delivered app holds too; the shell has its permission `DUMP`), stopped packages included,
+     * starts the process; it is taken when it arrives.
+     */
+    override fun startWithoutActivity() {
+        if (running) return
+        beforeStart()
+        expects.add(BROADCAST_START)
+        val before = number
+        val out = device.shell.run(
+            "am", "broadcast", "-f", "0x00000020", "-a", "sunshine.driver.START_WITHOUT_ACTIVITY",
+            "-n", "${WorldProvider.APP}/androidx.profileinstaller.ProfileInstallReceiver"
+        )
+        val until = System.nanoTime() + LAUNCH_MS * 1_000_000
+        while (number == before) {
+            takeArrivals(POLL_MS)
+            if (System.nanoTime() - until > 0) {
+                expects.remove(BROADCAST_START)
+                throw StepFailed("the app's process did not arrive at the driver within ${LAUNCH_MS / 1000} s of real time after the broadcast: ${out.out}")
+            }
+        }
+    }
+
     /** Starts the app's process with the launcher's intent and takes it when it arrives; waits until the activity is resumed. */
     private fun start(what: String) {
         beforeStart()
@@ -950,6 +975,7 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
 
         private const val POLL_MS = 20L
         private const val ACTIVITY_START = "activity"
+        private const val BROADCAST_START = "broadcast"
     }
 }
 
