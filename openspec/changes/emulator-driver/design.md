@@ -128,13 +128,16 @@ T moves only by the driver's `passT` and `frame`, carried out by the agent.
 | 61, 219 | the armed end: the agent writes the part of the tile, then kills its process; 219 then restarts the device (D7) |
 | 254 | `am force-stop` |
 | 26 | `pm grant` / `pm revoke` and the flags; a withdrawal is the platform's end of the process |
-| 29 | the platform's dialog through UI Automator; a grant once ends when the platform ends it (the driver waits, at most 90 s of real time, where a step needs it gone) |
+| 29 | the platform's dialog through UI Automator; a grant once ends when the platform ends it: 5 s after the app's last process, or 60 s after the app left the front with its process alive, which ends the process (the driver waits, at most 90 s of real time, where a step or S's advance needs it gone; L7) |
 | 209 | `pm install -r` of the agent build with version code 101, while the app is closed |
 | 60 | the device restarts (D7) |
 
-Background work: the real `WorkManager` on the platform's job scheduler; the driver runs a due
-job when S reaches its time (`cmd jobscheduler run -f`) and sets the constraints the scenario
-states (STEPS.md 4.1); no test mode in the agent build. The probe of the first stage checks this.
+Background work: the real `WorkManager` on the platform's job scheduler, on S's clock; the
+device's own network mirrors the scenario's (validated without a probe, nothing leaves the
+device), and the platform's scheduler decides by its own rules; the driver only runs a job that is
+due and owed with the soft `cmd jobscheduler run` (no `-f`, no `timeout`), and expects the
+platform's trim of the app's empty process (design-stages-4-5.md 5g, which replaces the forced runs
+and airplane mode first planned here); no test mode in the agent build.
 
 ### D7. A restart of the device is a phase of the host
 

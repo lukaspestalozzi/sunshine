@@ -229,6 +229,13 @@ clock stays within the accepted 25 min.
 
 ### 3.6 L6. Background work
 
+> Superseded in part by 5g (stage 4.4, as built): the device is not in airplane mode, and the
+> driver forces no run. The device's own network mirrors the world's (validated without a probe,
+> nothing leaves it), the platform's scheduler starts the work by its own rules, WorkManager's
+> clock is S, and the driver runs only due, owed work with the soft `cmd jobscheduler run`, with no
+> `timeout` and no forced mark (5g.5, 5g.12). The record of owed work across processes and idle's
+> count of a start that has not run hold. The first alternative below is what 5g took.
+
 **Decision.** The agent build runs the real WorkManager on the platform's job scheduler (D6): no
 test mode, no `TestDriver`; `AppJobs` and `AgentJobs` go. WorkManager's executor is the harness's,
 so `Busy` counts a running worker (O11). The device is in airplane mode for the whole run of the
@@ -669,6 +676,10 @@ API 37 and on API 31 but two (below). The rest:
 
 ## 5d. Stage 4.4 as built
 
+> Superseded in part by 5g: airplane mode from `DriverDevice.start`, the forced runs (`run -f`),
+> `cmd jobscheduler timeout` and the job's id read before each of them are gone (5g.5, 5g.12).
+> The real WorkManager, `AgentJobs`' report of its record and `DriverJobs`' record hold.
+
 **Real jobs (L6).** The agent build initializes the real WorkManager (`HarnessPlatform(realWork = true)`,
 set by `AgentApplication` through `LocalAppSide.realWork`) on the platform's job scheduler; the
 in-process runner keeps WorkManager's test mode, `AppJobs` and `EmuJobs` unchanged, so either outcome
@@ -735,6 +746,11 @@ of 89, API 37 69 of 89 (every D9 self-test passes there, step 61's included).
 - Step 29's self-test on API 29 and 31 (4.5) and step 209 (4.6) fail as before.
 
 ## 5e. Stage 4.4, second round
+
+> Superseded in part by 5g: the network switched on only for forced work, the forced run's wait
+> for the work's due time and the forced start's mark are replaced by the mirror and the soft run
+> (5g.5, 5g.12). The reading of WorkManager's source, S as its clock, step 177's read and the
+> screen's wake by `PowerManager.isInteractive` hold; the force-stop stamp is N6.
 
 **Who stops the forced work (read in WorkManager's source, androidx-main, the pinned 2.12.0 has the
 same parts).** Not the platform: a forced job (`run -f`) has its constraints overridden. Not the
@@ -844,8 +860,9 @@ stay until 4.8).
 **A grant once (L7), first end only.** `DriverProcess.start` (every launch and every return that
 starts a process) first waits until the platform has taken back a location grant "only this time"
 (`EmuPositions.awaitOnceTakenBack`, at most 15 s of real time, `ONCE_MS`); its failure names the
-grants and the app's processes. Not built: the wait before a forced job, step 52 or a use of
-`:store`; the 60 s timer in the background and its self-test; L9's rules for `:store`; P7.
+grants and the app's processes. Not built here: the wait before a forced job, step 52 or a use of
+`:store`; the 60 s timer in the background and its self-test; L9's rules for `:store`; P7 (5h
+builds them; step 52 is step 51 after a stored view, so it takes the launch's wait).
 
 **Spike runs.** 50678070214 (first version) and 50679667191 (as built):
 
@@ -1285,6 +1302,85 @@ N-c on 37 stays unread; the driver's own runs below answer what it asked there.
   answers [B] until run 50692272567 on branch `claude/emulator-driver-spike-jobs-1797812000`. No
   force stop detected on either level; `reason: 1` twice on each, after step 58 (expected, N-d).
 
+### 5g.13 As built: the retry (step 5), N7 (step 6), the resumes (step 7), step 8
+
+- **The soft run's retry [M]** (run 50692272567, the 36 scenarios of step 5's run on every
+  profile by a spike's switch): API 31 35 of 36, "The platform resumes a region download after the
+  network returns" among them; API 29 35 of 36; API 37 35 of 35 that started. The one failure on
+  31 and 29 is the notification permission's scenario (API 33, the profile's). On 37 the first
+  scenario did not start: right after the boot `adb root` answered "unable to connect for root:
+  closed" while adbd restarted. `emulator-run.mjs` now tries `adb root` three times, each followed
+  by `wait-for-device` (`rootAdb`, with a node test).
+- **N7 (step 6)** is in `DriverProcess.died`: a death outside a window is the platform's own end
+  when the event log's newest `am_kill` of the process's pid gives the reason `empty #<n>` (the
+  platform's own class of a process with no activity, service or provider) and no work of the app
+  runs by the agent's last report (`DriverJobs.workRuns`); it is then expected, and logged as "the
+  platform trimmed the app's empty process". `KillLog` parses the event log (JVM tests: the
+  newest kill by pid; the reason before the fields that newer levels add; only `empty` counts).
+  Not built as 5g.5 planned: the self-test with `am kill` from the test, since `am kill` logs
+  "kill background", not "empty", and a real trim on demand needs the platform's cached-process
+  limit changed. N7 is covered by the parser's tests and by the spike's count of trims taken
+  (0 in the 36 runs of step 7). An in-flight call that meets the death before `died` runs still ends as
+  `AppEnded`; nothing runs in an empty process, so it is not expected.
+- **The four resumes after step 58 (step 7)**, three rounds on each level (run 50694674328):
+  12 of 12 on API 37, 31 and 29 each, with N7 and without a retry of a run: green three times in
+  a row on the three levels (N-f). The platform's trim of the empty process did not occur in these
+  runs (0 taken by N7). A second run with L9 (run 50695564898) passed the four once more on 37 and 31.
+- **The mirror's scenarios without work on API 29 by their own profile** (`android-10`, run
+  50694674328, without the spike's switch): 3 of 3 (the level's own scenarios: the app runs on Android 10, the request names precise and
+  approximate access, back on the map makes the next start a launch). None of them uses step 5 or
+  7: on API 29 the mirror is judged by the work scenarios of step 5's run (35 of 36, above) and
+  the resumes (12 of 12). The default profile's scenarios stay unjudged on the `android-10` image
+  (its 16 MB heap, 5g.12).
+- **Step 8**: the superseded parts of 3.6 (L6), 5d and 5e are marked; D6's line on background
+  work, the first risk of section 7 and question 3 of section 8 follow 5g.
+
+## 5h. Stage 4.5 as built (second part)
+
+**L7's second end.** `DriverProcess.onceLeft` runs when the app leaves the front (step 55, step 57
+in front) with a location grant "only this time" held (`EmuPositions.onceHeld`): it puts a timer of
+S at 60 s (`ONCE_SESSION_MS`, the platform's `OneTimePermissionUserManager` default), labelled "the
+platform takes back the access granted only this time". The app's return to the front (step 56,
+the screen on again) or the process's end cancels it. When an advance of S reaches it, the next
+round of idle expects the end (`one-time permission revoked`; the record's reason as each level
+writes it), waits for the death on real time, at most 90 s (`ONCE_END_MS`; measured 60 to 67 s
+after the app left the front), and then for the grant's end. When the platform ends the process
+first (60 s of real time while S moved less), the scenario fails as the harness's failure "the
+platform took back the access granted only this time after <n> s of real time in the background,
+while S had moved only <m> s (L7)". The self-test (3.7) is on a spike branch only, run 50695230291
+(branch `claude/emulator-driver-spike-l7-1797809513`): the scenario passed on API 37 and 31, twice
+each, in 72 to 92 s; step 3's two minutes took 60 s of real time, the platform's record was
+`one-time permission revoked` (`am_kill`, adj 700 and 900; exit reason 8, `PERMISSION CHANGE`), and
+after step 56's new process the dialog was shown again. The host counted it "not as expected" with
+"no verdict from the device: it passed without one": the driver does not send the self-test's
+verdict yet (the self-test's switch to the driver is 4.8). It joins `selftest/location.feature` with the switch (4.8): the in-process runner, which
+PR CI still runs, cannot pass it, and a known limit for it would need the product owner's approval.
+It needs `@limit-100s`, since the platform's 60 to 67 s exceed a step's 60 s.
+
+**L9.** `:store` starts only once no grant "only this time" is held (`DriverStore`'s `beforeStart`,
+the wait of L7's first end), and ends before every action that starts the main process
+(`DriverProcess.beforeStart`: the launch and step 52 through it, the return without a process,
+the soft run of a job without a process); it already never ran beside the main process (the agent serves the files then)
+and ended at the scenario's end and before `pm clear`. So a `:store` never holds a grant once
+alive, and P7's question about the grant's end does not arise. Before every process-state read is
+not built: no such read happens without a step that first ends `:store`.
+
+**P7, the part not probed before** (run 50695564898, API 37 and 31; a `:store` started by `content
+call` and ended by `SIGKILL`, as `Process.killProcess` ends it) [M]: the start of `:store` clears the
+package's stopped state (after a force stop: `stopped=true`, then `false` while `:store` runs and
+after it ended), as design-stages-2-3's O6 note expected; the task stays (1 before, 1 after); no job
+appears; the exit records gain one of `com.sunshine.app:store` (`SIGNALED`; on API 31 with the
+subreason `TOO MANY EMPTY PROCS`), and the main process's records stay as they were. The driver's
+exit check reads the record by the main process's pid, so it is not affected. The stopped state
+is a change that no step makes: `DriverStore.end` now stops the package again (`am force-stop`,
+which with no process of the app writes no exit record) when it was stopped before `:store`
+started, e.g. after step 254 or before the first launch. Proven on step 5's 36 scenarios and step
+254's two in run 50696825025 (branch `claude/emulator-driver-spike-store-1797810499`): API 37 38 of 38; API 31 37 of 38, the one the notification permission's
+(API 33). The probe's cases after a `SIGKILL` in the background were
+not judged: the agent build, launched without the driver, ended its own process.
+
+**Step 61's self-test** is unchanged: its expected value waits for the product owner's choice.
+
 ## 6. The order of the build
 
 Each step is green on CI (API 37 and 31) before the next; the JVM suite stays green throughout.
@@ -1295,7 +1391,7 @@ Each step is green on CI (API 37 and 31) before the next; the JVM suite stays gr
 | 4.1 | L2 and L3 without any new step: `arrived` and the hold, `expects`, the death window, the cleanup by attach number, `seam.die`. In the loopback a "process" can end and arrive again. | JVM: tests of the arrival's order, of a dead process's timers and nodes; emulator: `SpikeTest` ends the agent, launches again, sees attach 2, no timer of attach 1 fires, an unexpected start is named with its hosting type |
 | 4.2 | The front and the background: 51 on a running app, 55, 56, 57, 252; L8. | The self-test's stages of these steps; `platform-android`'s split-screen scenarios; `my-location`'s "Position updates stop while the screen is off" |
 | 4.3 | The ends: 54, 58, 59, 61, 254, with the exit-reason checks. | Their self-tests (base and device); the 7 return scenarios of `screens-and-navigation`; `storage`'s two interrupted writes; `platform-android`'s launch and force-stop scenarios |
-| 4.4 | L6: the real WorkManager, `DriverJobs` over the scheduler, airplane mode in the host's setup; `AppJobs`, `AgentJobs` removed. | "Step 58 lets the platform go on with the app's background work"; `offline-regions` and the notification scenarios as green as in 3b; the scenarios of step 257 without "the agent is not ready" |
+| 4.4 | L6 as 5g revised it: the real WorkManager on S, `DriverJobs`' soft run, the network's mirror and the host's setup (no airplane mode); `AppJobs`, `AgentJobs` removed. | "Step 58 lets the platform go on with the app's background work"; `offline-regions` and the notification scenarios as green as in 3b; the scenarios of step 257 without "the agent is not ready" |
 | 4.5 | Step 26 after the launch; L7 with its new self-test; L9. | `my-location` 60 of 60 on API 37 (API 31 less step 141's fact); the three known limits removed |
 | 4.6 | L10: the update build, step 209, the host's reinstall, `apk.mjs`'s check. | The 4 update scenarios and the self-test; the fourth known limit removed |
 | 4.7 | The lifecycle set (D8: 67 scenarios and their self-tests) in its own CI job; the report merge prefers it for these scenarios. | The job green in the pull request's CI; `known-limits.json` lists nothing that the job passes |
@@ -1311,7 +1407,7 @@ Each step is green on CI (API 37 and 31) before the next; the JVM suite stays gr
 
 | Risk | Seen in | If it fails |
 | --- | --- | --- |
-| A forced job behaves unlike a normal one (WorkManager stops a worker whose network constraint it sees unmet, or the platform refuses the foreground job of a forced run) | P4, 4.4 | Mirror the radio into the device's real network for scenarios with owed work only; idle reads the scheduler's state for them |
+| ~~A forced job behaves unlike a normal one~~ Happened (5e: WorkManager stopped the forced work, reason 7); 5g took the mirror and the soft run. Left: the platform's scheduler starts work at a real-time instant that S does not know | P4, 4.4, 5g | The soft run starts only due, owed work; a start that S did not expect fails by name with the job's line; the platform's own trim of an empty process is expected (N7) |
 | The freezer cannot be switched off on a level without a boot | P3, 4.2 | One more boot a job (about 40 s); or unfreeze before each call on API 34 and later |
 | The hold of an arrival meets a platform limit (a job service's bind, a broadcast) when D is in a long step | 4.1, 5.3 | Arrivals are also taken by the watchdog thread's timer, which only releases with S while D is provably between two events |
 | `am stack remove` differs on API 29 and 30 | P1 | `IActivityTaskManager.removeTask` by reflection under the shell's identity (the driver already runs with `--no-hidden-api-checks`) |
@@ -1329,5 +1425,6 @@ Each step is green on CI (API 37 and 31) before the next; the JVM suite stays gr
 2. **The scenarios test the agent build**, not the delivered APK (L1's first risk); the delivered
    APK keeps `apk.mjs`, the cases and `app-start.mjs`. Confirm that this is the report of QA-3.
 3. **Three models stay on the driver** and go into STEPS.md 4.8's text: the freezer off (L8), the
-   device without a real network and the driver as the scheduler's clock (L6), step 219's loss as
-   the world's cut (section 4). The text needs the approval D10 already asks for.
+   device's network as a mirror of the world's, validated without a probe and reaching nothing,
+   with WorkManager on S's clock and the soft run of due work (L6 as 5g revised it), step 219's
+   loss as the world's cut (section 4). The text needs the approval D10 already asks for.
