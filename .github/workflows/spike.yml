@@ -2,7 +2,7 @@
 # the whole emulator suite and the self-test on the driver, sharded as PR CI runs them in-process,
 # for the comparison of both runners. The jobs go on when scenarios fail (continue-on-error); the
 # reports are kept for the comparison.
-name: Stage 4.8, the comparison
+name: Stage 4.8, the location warning at the launch
 on:
   push:
 permissions:
@@ -34,16 +34,10 @@ jobs:
           if-no-files-found: error
 
   run:
-    name: "Driver: ${{ matrix.what }} (temporary)"
+    name: "Driver: the warning at the launch (temporary)"
     needs: [build]
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        what: [s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13, t1, t2, t3, t4, profiles]
-    env:
-      WHAT: ${{ matrix.what }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-tools
@@ -60,45 +54,23 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Name the caches of the system images
+      - name: Name the cache of the system image
         id: image
-        run: |
-          if [ "$WHAT" = profiles ]; then bash android/scripts/emulator.sh cache android-10 android-12 android-13 no-play >> "$GITHUB_OUTPUT"; else bash android/scripts/emulator.sh cache default >> "$GITHUB_OUTPUT"; fi
+        run: bash android/scripts/emulator.sh cache default >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.image.outputs.path }}
           key: ${{ steps.image.outputs.key }}
-      - name: Run from the driver
+      - name: The scenarios
         continue-on-error: true
-        timeout-minutes: 40
         run: |
-          start=$(date +%s); rc=0
-          case "$WHAT" in
-            s*)
-              bash android/scripts/emulator.sh prepare default && bash android/scripts/emulator.sh default
-              node android/scripts/emulator-run.mjs --driver --shard "${WHAT#s}/13" || rc=$? ;;
-            t*)
-              bash android/scripts/emulator.sh prepare default && bash android/scripts/emulator.sh default
-              node android/scripts/emulator-run.mjs --driver --selftest --shard "${WHAT#t}/4" || rc=$? ;;
-            profiles)
-              for profile in android-10 android-12 android-13 no-play; do
-                bash android/scripts/emulator.sh prepare "$profile"
-                if bash android/scripts/emulator.sh "$profile"; then
-                  node android/scripts/emulator-run.mjs --driver --profile "$profile" --part shard-14 --append || rc=1
-                else echo "PROBE C emulator $profile did not start"; rc=1; fi
-                bash android/scripts/emulator.sh stop
-              done ;;
-          esac
-          echo "PROBE C $WHAT rc=$rc $(( $(date +%s) - start )) s"
-      - name: Stop the emulator
-        if: always()
-        run: bash android/scripts/emulator.sh stop
-      - name: Keep the reports
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: compare-${{ matrix.what }}
-          path: |
-            android/reports/*.json
-            android/reports/emulator/
-          if-no-files-found: ignore
+          bash android/scripts/emulator.sh prepare default && bash android/scripts/emulator.sh default
+          node android/scripts/features.mjs
+          i=0
+          while IFS= read -r line; do
+            [ -z "$line" ] && continue
+            i=$((i+1)); rc=0
+            node android/scripts/emulator-run.mjs --driver --compiled --name "${line#*: }" --part "w$i" </dev/null > r.txt 2>&1 || rc=$?
+            echo "PROBE W rc=$rc [$line]"
+            grep -E "step [0-9]+|passed|failed" r.txt | head -3 | cut -c1-300 | sed 's/^/PROBE W   /'
+          done < .github/spike-scenarios.txt

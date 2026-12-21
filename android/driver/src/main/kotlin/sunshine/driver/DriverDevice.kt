@@ -339,8 +339,6 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
         start("the launch of the app's activity")
         // A rotation made before the launch, or one the platform let go (EmuWindow.returned).
         device.window.returned()
-        // Google Play services' own warning that location is off, as in the in-process run's launch.
-        device.positions.closeLocationWarning()
     }
 
     /** Starts the app's process with the launcher's intent and takes it when it arrives; waits until the activity is resumed. */
@@ -363,6 +361,10 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
         }
         expects.remove(ACTIVITY_START)
         shell.join(LAUNCH_MS)
+        // Google Play services' own warning that location is off, as in the in-process run's launch.
+        // It comes over the app's new activity and pauses it, so it is closed before the wait for
+        // RESUMED (4.8's comparison: the activity stayed STARTED behind it for the step's 10 s).
+        device.positions.closeLocationWarning()
         awaitState(what, "RESUMED")
     }
 
