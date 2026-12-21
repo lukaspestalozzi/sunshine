@@ -27,7 +27,6 @@ import {
   instrumentCommand,
   junitOf,
   lastFailed,
-  lifecycleOf,
   meanPhases,
   networkCommands,
   totalPhases,
@@ -125,6 +124,13 @@ const SCENARIOS = [
   scenario('notifications', 'The dialog shows', { tags: ['@NOTE-1', '@emulator'], emulator: true }),
 ];
 
+/** A self-test scenario of the restarts set: its second step restarts the device (60) or loses the power (219). */
+function restartScenario(name, step = 60) {
+  const s = scenario('selftest-device', name);
+  s.steps[1] = { ...s.steps[1], text: `step ${step}`, number: step };
+  return s;
+}
+
 describe('the options', () => {
   it('reads the shard, the profile and the flags', () => {
     const o = parseArgs(['--shard', '2/10', '--profile', 'android-10', '--dry-run']);
@@ -190,7 +196,7 @@ describe('the profiles', () => {
     assert.equal(config.profiles['android-13'].image, 'system-images;android-33;google_apis;x86_64');
     assert.equal(config.profiles['no-play'].image, 'system-images;android-37.0;default;x86_64');
     assert.equal(config.profiles['no-play'].playServices, false);
-    assert.deepEqual(config.selftest, { scenarioS: 5, partS: 900 });
+    assert.deepEqual(config.selftest, { scenarioS: 7, partS: 900 });
   });
 
   it('refuses a configuration that is not one', () => {
@@ -272,14 +278,14 @@ describe('the selection', () => {
     assert.equal(p.devicesPart, 'shard-11');
     assert.deepEqual(plan(SCENARIOS, config).shards.length, config.shards);
     assert.deepEqual(p.deviceProfiles, ['android-10', 'no-play']);
-    assert.deepEqual(p.jobs, { shards: 4, timing: 1, lifecycle: 0, restarts: 0, devices: 2, cases: 1 });
+    assert.deepEqual(p.jobs, { shards: 4, timing: 1, restarts: 0, devices: 2, cases: 1 });
     assert.deepEqual(p.problems, []);
     const odd = plan([...SCENARIOS, scenario('x', 'eleven', { tags: ['@android-11'] })], { ...config, shards: 4 });
     assert.equal(odd.devicesPart, 'shard-5');
     assert.match(odd.problems.join('\n'), /x: eleven: no profile/);
   });
 
-  it('runs the lifecycle set only from the driver, with --driver --lifecycle (change emulator-driver, D8)', () => {
+  it('runs the lifecycle set in the shards, and the restarts set alone (change emulator-driver, the switch)', () => {
     const withSteps = (name, numbers, opts) => {
       const s = scenario('lifecycle', name, opts);
       s.steps = numbers.map((number, i) => ({ index: i + 1, keyword: 'And', text: `step ${number}`, number, args: [] }));
@@ -288,27 +294,19 @@ describe('the selection', () => {
     const restart = withSteps('A restart', [52, 54, 157]);
     const update = withSteps('An update', [52, 209]);
     const withdrawn = withSteps('Access withdrawn after the launch', [26, 52, 27, 26, 79]);
-    const before = withSteps('Access set before the launch', [26, 51, 79]);
     const reboot = withSteps('A restart of the device', [52, 60, 54]);
     const power = withSteps('A power loss', [52, 61, 219]);
     const elsewhere = withSteps('On Android 10', [52, 54], { tags: ['@android-10'] });
-    assert.deepEqual([restart, update, withdrawn, before, reboot, power].map(lifecycleOf), [true, true, true, false, false, false]);
-    for (const n of [58, 59, 61, 254]) assert.equal(lifecycleOf(withSteps(`step ${n}`, [52, n])), true, `step ${n}`);
-    const all = [...SCENARIOS, restart, update, withdrawn, before, reboot, power, elsewhere];
-    assert.deepEqual(ids(select(all, parseArgs(['--driver', '--lifecycle']), config)), ['A restart', 'An update', 'Access withdrawn after the launch']);
-    assert.deepEqual(ids(select(all, parseArgs([]), config)), ['The map opens', 'A pinch zooms', 'A small window', 'The dialog shows', 'Access set before the launch']);
+    const all = [...SCENARIOS, restart, update, withdrawn, reboot, power, elsewhere];
+    assert.deepEqual(ids(select(all, parseArgs(['--driver']), config)), ['The map opens', 'A pinch zooms', 'A small window', 'The dialog shows', 'A restart', 'An update', 'Access withdrawn after the launch']);
     assert.deepEqual(ids(select(all, parseArgs(['--driver', '--restarts']), config)), ['A restart of the device', 'A power loss']);
-    assert.deepEqual(ids(select(all, parseArgs(['--profile', 'android-10']), config)), ['Android 10 works', 'On Android 10']);
-    assert.deepEqual(ids(select(all, parseArgs(['--name', 'An update']), config)), ['An update']);
-    assert.equal(partName(parseArgs(['--driver', '--lifecycle'])), 'lifecycle');
-    assert.equal(partName(parseArgs(['--driver', '--lifecycle', '--shard', '2/2'])), 'lifecycle-2');
+    assert.deepEqual(ids(select(all, parseArgs(['--driver', '--profile', 'android-10']), config)), ['Android 10 works', 'On Android 10']);
+    const shards = [1, 2, 3].flatMap((n) => ids(select(all, parseArgs(['--driver', '--shard', `${n}/3`]), config)));
+    assert.deepEqual([...shards].sort(), ids(select(all, parseArgs(['--driver']), config)).sort());
     const p = plan(all, config);
     assert.deepEqual(p.problems, []);
-    assert.deepEqual(p.jobs, { shards: 5, timing: 1, lifecycle: 3, restarts: 2, devices: 3, cases: 1 });
-    assert.throws(() => parseArgs(['--lifecycle']), /needs --driver/);
-    assert.throws(() => parseArgs(['--driver', '--lifecycle', '--name', 'x']), /whole lifecycle set/);
-    assert.throws(() => parseArgs(['--driver', '--lifecycle', '--profile', 'android-10']), /profile default/);
-    assert.throws(() => parseArgs(['--driver', '--lifecycle', '--timing']), /do not go together/);
+    assert.deepEqual(p.jobs, { shards: 7, timing: 1, restarts: 2, devices: 3, cases: 1 });
+    assert.throws(() => parseArgs(['--driver', '--lifecycle']), /unknown argument "--lifecycle"/);
   });
 
   it('runs the restarts set only from the driver, with --driver --restarts (change emulator-driver, stage 5)', () => {
@@ -329,7 +327,7 @@ describe('the selection', () => {
     assert.throws(() => parseArgs(['--driver', '--restarts', '--name', 'x']), /whole restarts set/);
     assert.throws(() => parseArgs(['--driver', '--restarts', '--shard', '1/2']), /whole restarts set/);
     assert.throws(() => parseArgs(['--driver', '--restarts', '--profile', 'android-10']), /profile default/);
-    assert.throws(() => parseArgs(['--driver', '--restarts', '--lifecycle']), /do not go together/);
+    assert.throws(() => parseArgs(['--driver', '--restarts', '--timing']), /do not go together/);
   });
 
   it('restarts the device when a phase asks for it, and only then (L12)', () => {
@@ -366,7 +364,7 @@ function selftestFile(scenarios, steps = [7, 51, 100, 199]) {
 }
 
 /** A run's record as emulator-run.mjs writes it. */
-function record(part, scenarios, { shard = null, verdicts = {}, ran = {}, defined = [7, 51, 100, 199], problems = [], error = null, commit = COMMIT } = {}) {
+function record(part, scenarios, { shard = null, restarts = false, verdicts = {}, ran = {}, defined = [7, 51, 100, 199], problems = [], error = null, commit = COMMIT } = {}) {
   return {
     format: 1,
     part,
@@ -375,6 +373,7 @@ function record(part, scenarios, { shard = null, verdicts = {}, ran = {}, define
     vocabulary: '1.3',
     feature: null,
     shard,
+    restarts,
     scenarios: scenarios.map((s) => ({ id: s.id, verdict: verdicts[s.id] ?? null, ran: ran[s.id] ?? [51] })),
     afterAll: error ? { error } : { problems, defined },
   };
@@ -406,14 +405,47 @@ describe('the self-test in parts', () => {
   it('plans as many parts as the seconds of its scenarios need', () => {
     const many = (n) => Array.from({ length: n }, (_, i) => scenario('selftest-x', `s${i}`));
     const eight = { ...config, selftest: { scenarioS: 8, partS: 600 } };
-    assert.deepEqual(selftestPlan(many(558), eight), { count: 8, parts: [1, 2, 3, 4, 5, 6, 7, 8], seconds: 4464 });
+    assert.deepEqual(selftestPlan(many(558), eight), { count: 8, parts: [1, 2, 3, 4, 5, 6, 7, 8], seconds: 4464, restarts: 0 });
     assert.equal(selftestPlan(many(75), eight).count, 1);
     assert.equal(selftestPlan(many(76), eight).count, 2);
     assert.equal(selftestPlan([], eight).count, 1);
-    // The configuration of today: 601 self-test scenarios of 5 s in parts of 900 s make 4 parts.
-    assert.deepEqual(selftestPlan(many(601), config), { count: 4, parts: [1, 2, 3, 4], seconds: 3005 });
-    assert.equal(selftestPlan(many(180), config).count, 1);
-    assert.equal(selftestPlan(many(181), config).count, 2);
+    // The configuration of today: 603 self-test scenarios outside the restarts set, of 7 s on the
+    // driver, in parts of 900 s make 5 parts.
+    assert.deepEqual(selftestPlan(many(603), config), { count: 5, parts: [1, 2, 3, 4, 5], seconds: 4221, restarts: 0 });
+    assert.equal(selftestPlan(many(128), config).count, 1);
+    assert.equal(selftestPlan(many(129), config).count, 2);
+    // The scenarios of the restarts set run in their own part, and the parts are sized without them.
+    const reboots = Array.from({ length: 5 }, (_, i) => restartScenario(`r${i}`));
+    assert.deepEqual(selftestPlan([...many(128), ...reboots], config), { count: 1, parts: [1], seconds: 896, restarts: 5 });
+  });
+
+  it('runs the restarts set\'s self-test scenarios in their own part, and the union takes it with the parts', () => {
+    const reboot = restartScenario('Step 60 restarts the device');
+    const power = restartScenario('Step 219 loses the power', 219);
+    const all = [...ST, reboot, power];
+    const withRestarts = selftestFile(all);
+    for (const m of [1, 2, 3]) {
+      const parts = [];
+      for (let n = 1; n <= m; n++) parts.push(...selftestSelection(all, { shard: { n, m } }).map((s) => s.id));
+      assert.deepEqual([...parts].sort(), ST.map((s) => s.id).sort(), `${m} parts`);
+    }
+    assert.deepEqual(selftestSelection(all, { restarts: true }), [reboot, power]);
+    assert.deepEqual(selftestSelection(all, {}), all);
+    const allRan = { ...ran, [reboot.id]: [60], [power.id]: [219] };
+    const one = selftestSelection(all, { shard: { n: 1, m: 2 } });
+    const two = selftestSelection(all, { shard: { n: 2, m: 2 } });
+    const parts = [record('emulator-selftest-1', one, { shard: { n: 1, m: 2 }, ran: allRan }), record('emulator-selftest-2', two, { shard: { n: 2, m: 2 }, ran: allRan })];
+    const restarts = record('emulator-selftest-restarts', [reboot, power], { restarts: true, ran: allRan });
+    const union = selftestUnion(withRestarts, [...parts, restarts]);
+    assert.deepEqual(union.problems, []);
+    assert.deepEqual(union.counts.asExpected, all.length);
+    // Without its part, its scenarios ran nowhere; twice, it is named; with a whole run, it ran twice.
+    const missing = selftestUnion(withRestarts, parts).problems;
+    assert.deepEqual(missing, [`${reboot.id}: ran in no part`, `${power.id}: ran in no part`]);
+    assert.match(selftestUnion(withRestarts, [...parts, restarts, restarts]).problems.join('\n'), /2 records of the restarts set's self-test/);
+    assert.match(selftestUnion(withRestarts, [record('emulator-selftest', all, { ran: allRan }), restarts]).problems.join('\n'), /mix a whole run with parts/);
+    // Alone, the part of the restarts set holds only its scenarios.
+    assert.match(selftestUnion(withRestarts, [restarts]).problems.join('\n'), /Step 51 launches the stub: ran in no part/);
   });
 
   it('names the cases that the steps use, and the tile sets of a case', () => {
@@ -510,14 +542,15 @@ describe('the self-test in parts', () => {
 
   it('reads the records of the parts in their order', () => {
     const root = temp();
-    for (const n of [10, 2, 1]) {
+    for (const n of [10, 2, 1, 'restarts']) {
       mkdirSync(path.dirname(recordFile(root, `emulator-selftest-${n}`)), { recursive: true });
       writeFileSync(recordFile(root, `emulator-selftest-${n}`), JSON.stringify({ part: `emulator-selftest-${n}` }));
     }
     writeFileSync(path.join(root, 'android/reports/emulator/emulator-selftest-1.log'), '');
+    writeFileSync(recordFile(root, 'lifecycle'), '{}');
     assert.deepEqual(
       readRecords(root).map((r) => r.part),
-      ['emulator-selftest-1', 'emulator-selftest-2', 'emulator-selftest-10'],
+      ['emulator-selftest-1', 'emulator-selftest-2', 'emulator-selftest-10', 'emulator-selftest-restarts'],
     );
     assert.deepEqual(readRecords(temp()), []);
   });
@@ -1314,9 +1347,9 @@ describe('a run against a fake adb', { concurrency: true }, () => {
     assert.equal(r.out, 'count=13\nshards=[1,2,3,4,5,6,7,8,9,10,11,12,13]\ndevices-part=shard-14\ndevice-profiles=android-10 no-play\nselftest-count=1\nselftest-parts=[1]\n');
     assert.match(r.err, /plan: 4 scenarios in 13 shards on default/);
     const many = Array.from({ length: 400 }, (_, i) => scenario('selftest-x', `s${i}`));
-    const big = await runWithFakeAdb(repository({ selftest: many }), ['--plan'], []);
-    assert.match(big.out, /selftest-count=3\nselftest-parts=\[1,2,3\]\n$/);
-    assert.match(big.err, /the self-test's 400 scenarios at 5 s each, about 34 min, in 3 parts of at most 900 s \(about 134 scenarios each\)/);
+    const big = await runWithFakeAdb(repository({ selftest: [...many, restartScenario('r1'), restartScenario('r2', 219)] }), ['--plan'], []);
+    assert.match(big.out, /selftest-count=4\nselftest-parts=\[1,2,3,4\]\n$/);
+    assert.match(big.err, /the self-test's 400 scenarios outside the restarts set at 7 s each, about 47 min, in 4 parts of at most 900 s \(about 100 scenarios each\), and its 2 scenarios of the restarts set in the part emulator-selftest-restarts/);
     assert.deepEqual(r.calls, []);
   });
 });

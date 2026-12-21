@@ -96,7 +96,7 @@ file takes 2 to 15 s with Gradle's daemon running.
 
 The emulator's run is the Android test report (design D6.3, docs/test-report.md 6.5). It needs
 KVM (`/dev/kvm`) and the SDK's command-line tools; CI runs it for pull requests and `main` (jobs
-`android-emulator`, `android-driver`, `android-restarts`, `android-emulator-selftest`,
+`android-emulator`, `android-restarts`, `android-emulator-selftest`,
 `android-emulator-selftest-complete`, `android-devices`, `android-device-cases`, `android-timing`, `report-android`). Without KVM,
 `./scripts/verify-local.sh` says so in a `[NOTE]` and leaves it to CI.
 
@@ -106,7 +106,6 @@ android/scripts/emulator.sh <profile>          # installs the image, makes the A
 android/scripts/emulator.sh stop
 node android/scripts/emulator-run.mjs [--profile <p>] [--shard n/m] [--timing]
      [--rule <ID>] [--name "<scenario>"] [--capability <c>] [--failed] [--part <name> [--append]]
-node android/scripts/emulator-run.mjs --driver --lifecycle   # the lifecycle set from the driver
 node android/scripts/emulator-run.mjs --driver --restarts    # the restarts set (steps 60, 219) from the driver
 node android/scripts/emulator-run.mjs --driver --selftest --restarts  # the self-tests of steps 60 and 219
 node android/scripts/emulator-run.mjs --selftest [--complete] [--feature <f>] [--summary <file>]
@@ -126,7 +125,7 @@ without a device. `run.mjs emulator` passes its options to `emulator-run.mjs`.
   (`@android-10`, `@no-play-services`, …), on `default` without one; a `@window-<w>x<h>` scenario
   gets that size by `wm size` at the profile's density. The file also holds the number of
   shards of `android-emulator` (13), the real limit of a scenario (300 s) and of the cases (900 s),
-  the seconds that size the self-test's parts (`selftest`: 5 s a scenario, at most 900 s of
+  the seconds that size the self-test's parts (`selftest`: 7 s a scenario, at most 900 s of
   scenarios a part), and the images' and the emulator's revisions: null until the first CI run
   prints them as notices; a pinned revision that differs fails `emulator.sh`.
 - **A run**: the scenarios are compiled (`features.mjs`; `--compiled` takes `build/` as it is),

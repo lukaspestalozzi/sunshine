@@ -2,7 +2,7 @@
 // The delivered app's own start on the emulator (design D7, review finding A-R5): no scenario runs
 // the release APK with its real platform, since every scenario runs in the harness's
 // instrumentation with the simulated clock, servers and connectivity. This check installs the
-// delivered APK alone (the test APK and the harness are uninstalled), turns the emulator's network
+// delivered APK alone (the test APK, the driver and the harness are uninstalled), turns the emulator's network
 // off before the start (QA-6: no live server is reached), starts the app by its launcher intent
 // without instrumentation, as a user's tap on its icon does, and checks within a bounded time:
 //
@@ -33,7 +33,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { Adb, APK, APP, findAdb, ROOT, TEST_APP } from './emulator-run.mjs';
+import { Adb, APK, APP, DRIVER, findAdb, ROOT, TEST_APP } from './emulator-run.mjs';
 
 export class UsageError extends Error {}
 
@@ -145,6 +145,7 @@ export async function appStart(adb, { apk, bounds = START, log = () => {}, recor
   if (waited.code !== 0 || waited.timedOut) return { ok: false, problems: [`no device answers adb: start it with android/scripts/emulator.sh default`] };
   if (!adb.dryRun && (await answer('getprop sys.boot_completed')).out.trim() !== '1') return { ok: false, problems: ['the device has not finished booting'] };
   await adb.run(['uninstall', TEST_APP]);
+  await adb.run(['uninstall', DRIVER.testApp]);
   await adb.run(['uninstall', APP]);
   const installed = await adb.run(['install', '-r', apk], { timeoutMs: 300_000 });
   record('log', `$ adb install -r ${apk}\n${installed.out}${installed.err}\n`);

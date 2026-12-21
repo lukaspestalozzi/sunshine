@@ -175,6 +175,7 @@ describe('a run against a fake adb', { concurrency: true }, () => {
     assert.match(r.out, /passed: the delivered app started offline, showed the map screen/);
     const c = r.calls;
     assert.ok(index(c, /^uninstall com\.sunshine\.app\.test$/) >= 0, 'the test APK is uninstalled');
+    assert.ok(index(c, /^uninstall sunshine\.driver$/) >= 0, 'the driver is uninstalled');
     assert.ok(index(c, /^install -r .*app-release\.apk$/) >= 0, 'the delivered APK is installed');
     assert.ok(!c.some((x) => /androidTest|instrument/.test(x)), 'no test APK and no instrumentation');
     const off = index(c, /airplane-mode enable; svc wifi disable; svc data disable/);

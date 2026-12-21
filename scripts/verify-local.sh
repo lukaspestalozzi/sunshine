@@ -58,15 +58,19 @@
 #   and does not fail on it: `[NOTE] no KVM: the emulator run, which is the Android test report,
 #   runs in CI only`:
 #   - android/scripts/emulator.sh default     - the emulator of the profile `default`
-#   - node android/scripts/emulator-run.mjs --shard 1/1 - its scenarios as one part `shard-1`
-#                                               (CI job `android-emulator`, in shards)
-#   - node android/scripts/emulator-run.mjs --selftest --complete - the harness's whole self-test
-#                                               on it and its checks with `--complete` (CI jobs
-#                                               `android-emulator-selftest`, in parts, and
+#   every scenario, the self-test and the cases from the driver (`--driver`, change emulator-driver):
+#   - node android/scripts/emulator-run.mjs --driver --shard 1/1 - its scenarios as one part
+#                                               `shard-1` (CI job `android-emulator`, in shards)
+#   - node android/scripts/emulator-run.mjs --driver --restarts - the restarts set, whose scenarios
+#                                               restart the device (CI job `android-restarts`)
+#   - node android/scripts/emulator-run.mjs --driver --selftest --complete - the harness's whole
+#                                               self-test on it and its checks with `--complete`
+#                                               (CI jobs `android-emulator-selftest`, in parts,
+#                                               `android-restarts`, its restarts set's part, and
 #                                               `android-emulator-selftest-complete`, their union)
-#   - node android/scripts/emulator-run.mjs --timing - the timing scenarios (CI job `android-timing`)
+#   - node android/scripts/emulator-run.mjs --driver --timing - the timing scenarios (CI job `android-timing`)
 #   - the other profiles one after another, into the part `shard-2` (CI job `android-devices`)
-#   - node android/scripts/emulator-run.mjs --cases and its report check (CI job `android-device-cases`)
+#   - node android/scripts/emulator-run.mjs --driver --cases and its report check (CI job `android-device-cases`)
 #   - node android/scripts/app-start.mjs      - the delivered APK alone, started offline by its
 #                                               launcher intent: its process lives, no crash or
 #                                               ANR, the map screen (same job, after the cases)
@@ -146,9 +150,9 @@ STEPS=(
     "node android/scripts/run.mjs cases"
     "node tools/checks/report-check.mjs --platform android --report android/reports/cases.json --only cases"
 )
-# The emulator's steps (design D6.3, D7), in the order of CI's jobs android-emulator,
-# android-driver (the lifecycle set from the driver, change emulator-driver), android-restarts (the
-# restarts set from the driver), android-emulator-selftest with android-emulator-selftest-complete, android-timing,
+# The emulator's steps (design D6.3, D7), every one from the driver (change emulator-driver), in the
+# order of CI's jobs android-emulator, android-restarts (the restarts set), android-emulator-selftest
+# with android-emulator-selftest-complete, android-timing,
 # android-devices, android-device-cases and report-android, where this machine has KVM. One
 # emulator at a time: the profile `default` runs all its scenarios as the one shard `shard-1` and
 # the whole self-test as one run, the other profiles (`emulator-run.mjs --plan`) write `shard-2`.
@@ -158,17 +162,16 @@ NO_KVM=0
 if [ -r "$KVM_DEVICE" ] && [ -w "$KVM_DEVICE" ]; then
     EMULATOR_STEPS=(
         "bash android/scripts/emulator.sh stop && bash android/scripts/emulator.sh default"
-        "rm -f android/reports/shard-*.json; node android/scripts/emulator-run.mjs --shard 1/1"
-        "node android/scripts/emulator-run.mjs --driver --lifecycle --compiled"
+        "rm -f android/reports/shard-*.json; node android/scripts/emulator-run.mjs --driver --shard 1/1"
         "node android/scripts/emulator-run.mjs --driver --restarts --compiled"
-        "node android/scripts/emulator-run.mjs --selftest --complete --compiled"
-        "node android/scripts/emulator-run.mjs --timing --compiled"
-        'code=0; for p in $(node android/scripts/emulator-run.mjs --plan --compiled | sed -n "s/^device-profiles=//p"); do bash android/scripts/emulator.sh stop; if bash android/scripts/emulator.sh "$p"; then node android/scripts/emulator-run.mjs --compiled --profile "$p" --part shard-2 --append || code=1; else code=1; fi; done; bash android/scripts/emulator.sh stop; exit "$code"'
-        "bash android/scripts/emulator.sh default && node android/scripts/emulator-run.mjs --cases"
+        "node android/scripts/emulator-run.mjs --driver --selftest --complete --compiled"
+        "node android/scripts/emulator-run.mjs --driver --timing --compiled"
+        'code=0; for p in $(node android/scripts/emulator-run.mjs --plan --compiled | sed -n "s/^device-profiles=//p"); do bash android/scripts/emulator.sh stop; if bash android/scripts/emulator.sh "$p"; then node android/scripts/emulator-run.mjs --driver --compiled --profile "$p" --part shard-2 --append || code=1; else code=1; fi; done; bash android/scripts/emulator.sh stop; exit "$code"'
+        "bash android/scripts/emulator.sh default && node android/scripts/emulator-run.mjs --driver --cases"
         "node tools/checks/report-check.mjs --platform android --report android/reports/device-cases.json --only cases"
         "node android/scripts/app-start.mjs"
         "bash android/scripts/emulator.sh stop"
-        "node tools/checks/merge-reports.mjs --out android/reports/android-test-report.json android/reports/cases.json android/reports/shard-1.json android/reports/lifecycle.json android/reports/restarts.json android/reports/shard-2.json android/reports/timing.json"
+        "node tools/checks/merge-reports.mjs --out android/reports/android-test-report.json android/reports/cases.json android/reports/shard-1.json android/reports/restarts.json android/reports/shard-2.json android/reports/timing.json"
         'code=0; node tools/checks/report-check.mjs --platform android --report android/reports/android-test-report.json || code=$?; [ "$code" -eq 0 ] || [ "$code" -eq 3 ]'
         "node android/scripts/known-limits.mjs --report android/reports/android-test-report.json"
     )
