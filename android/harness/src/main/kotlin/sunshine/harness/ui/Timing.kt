@@ -100,6 +100,7 @@ class Timing(private val run: ScenarioRun) {
         val process = run.device.process
         val probe = run.probe
         if (!process.running) {
+            process.startWithoutActivity()
             run.appCode { probe.rebuildGraph(run.world.horizons) }
             if (!dropAtEnd) {
                 dropAtEnd = true

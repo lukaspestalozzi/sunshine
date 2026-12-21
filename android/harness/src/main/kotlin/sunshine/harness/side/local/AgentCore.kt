@@ -2,6 +2,8 @@ package sunshine.harness.side.local
 
 import android.os.Bundle
 import android.os.Parcel
+import java.util.concurrent.ConcurrentHashMap
+import sunshine.app.platform.Cancellable
 import sunshine.harness.remote.AgentSeam
 import sunshine.harness.remote.HorizonsWire
 import sunshine.harness.remote.Rpc
@@ -10,6 +12,7 @@ import sunshine.harness.remote.SideMethods
 import sunshine.harness.remote.StoreWire
 import sunshine.harness.remote.UiMethods
 import sunshine.harness.remote.Wire
+import sunshine.harness.remote.WorkWire
 import sunshine.harness.run.StepFailed
 import sunshine.harness.side.AppSide
 import sunshine.harness.side.FontRef
@@ -33,6 +36,9 @@ class AgentCore(
     private val ui: UiSource = side.ui
     private val inputs = HashMap<Int, TextInput>()
     private var nextInput = 0
+
+    /** The timing steps' works in progress, by the driver's number. */
+    private val works = ConcurrentHashMap<Long, Cancellable>()
 
     override fun handle(method: String, args: Bundle): Bundle {
         // S travels with every call of the driver; the app's copy is set before anything runs (O3, R3.1).
@@ -151,6 +157,20 @@ class AgentCore(
             SideMethods.REBUILD_GRAPH -> HorizonsWire.read(args).let { Rpc.appCode { probe.rebuildGraph(it) } }
 
             SideMethods.END_PROCESS -> probe.endProcess()
+
+            // The timing steps' works (4.8): run and measured here, in the app's process; only the end crosses, as a report.
+            SideMethods.WORK_START -> {
+                val reply = checkNotNull(seam()) { "the agent has no seam for the timing steps' works" }
+                val (id, work, view) = WorkWire.readStart(args)
+                works[id] = Rpc.appCode {
+                    probe.works().start(work, view) { result ->
+                        works.remove(id)
+                        reply.workDone(id, result)
+                    }
+                }
+            }
+
+            SideMethods.WORK_CANCEL -> works.remove(args.getLong(SideMethods.VALUE))?.cancel()
 
             SideMethods.CLOSE -> side.close()
 

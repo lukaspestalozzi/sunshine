@@ -26,6 +26,10 @@ import sunshine.harness.cases.Json
  * not a part of the platform's report (D6.1). The case scenarios come from the listing that the
  * host pushed (`android/build/case-scenarios.json`, `tools/spec/list.mjs --kind case`): the device
  * has no Node. `sunshine.case` runs one case (DX-2). Nothing is retried (QA-3).
+ *
+ * The test APK and the driver hold it alike (change emulator-driver 4.8: `emulator-run.mjs
+ * --driver --cases` runs it with the driver's runner, in the driver's process, which holds the
+ * same calculations and decoder; a case never needs the app's process).
  */
 @RunWith(AndroidJUnit4::class)
 class CasesOnDevice {

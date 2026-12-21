@@ -509,7 +509,13 @@ describe('the device commands', () => {
       `am instrument -w -r --no-hidden-api-checks -e class sunshine.driver.DriverScenario -e sunshine.root /data/local/tmp/sunshine -e sunshine.suite selftest -e sunshine.scenario64 ${scenarioArg('a: b')} sunshine.driver/sunshine.driver.DriverRunner`,
     );
     assert.equal(parseArgs(['--driver', '--selftest']).driver, true);
-    assert.throws(() => parseArgs(['--driver', '--cases']), /--driver/);
+    assert.equal(parseArgs(['--driver', '--cases']).cases, true);
+    assert.throws(() => parseArgs(['--driver', '--plan']), /--driver/);
+    assert.throws(() => parseArgs(['--driver', '--selftest-union']), /--driver/);
+    assert.equal(
+      instrumentCommand({ cls: 'sunshine.emulator.CasesOnDevice', driver: true }),
+      'am instrument -w -r --no-hidden-api-checks -e class sunshine.emulator.CasesOnDevice -e sunshine.root /data/local/tmp/sunshine sunshine.driver/sunshine.driver.DriverRunner',
+    );
     assert.throws(() => parseArgs(['--driver', '--apk', 'x.apk']), /--driver/);
   });
 

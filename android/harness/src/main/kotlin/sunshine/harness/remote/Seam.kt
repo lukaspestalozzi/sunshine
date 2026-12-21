@@ -7,6 +7,10 @@ import java.io.File
 import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
+import sunshine.app.data.Resolution
+import sunshine.app.engine.TimedView
+import sunshine.app.engine.Work
+import sunshine.app.engine.WorkRun
 import sunshine.app.platform.Cancellable
 import sunshine.app.platform.Clock
 import sunshine.app.platform.HttpEngine
@@ -125,7 +129,9 @@ class WorldServer(
     /** The driver's record of an exception that escaped the app's code (STEPS.md 4.7). */
     private val uncaught: (thread: String, e: Throwable) -> Unit,
     /** Where the creations of the app's activities go, as the agent reports them (step 3b.2). */
-    private val creations: Creations = Creations()
+    private val creations: Creations = Creations(),
+    /** Where the ends of the timing steps' works go, as the agent reports them (4.8). */
+    private val workRuns: WorkRuns = WorkRuns()
 ) : Rpc.Handler {
     private val timers = ConcurrentHashMap<Long, Cancellable>()
     private val requests = ConcurrentHashMap<Long, Cancellable>()
@@ -296,14 +302,16 @@ class WorldServer(
 
             // One way across processes (R3.4): nothing goes back, so a failure is the world's finding.
             SeamMethods.REPORT -> try {
-                if (args.getString(SeamMethods.KIND) == FRAME_VERDICT) {
-                    world.hook.judged(
+                when (args.getString(SeamMethods.KIND)) {
+                    FRAME_VERDICT -> world.hook.judged(
                         args.getLongArray(SeamMethods.VALUE)!!,
                         args.getInt(SeamMethods.ID),
                         args.getString(SeamMethods.LABEL)
                     )
-                } else {
-                    HookWire.deliver(args, world.hook)
+
+                    WORK_DONE -> WorkWire.readDone(args).let { (id, result) -> workRuns.done(id, result) }
+
+                    else -> HookWire.deliver(args, world.hook)
                 }
             } catch (e: Throwable) {
                 world.fault("the harness failed: the hook's report `${args.getString(SeamMethods.KIND)}` could not be read: $e")
@@ -372,6 +380,75 @@ class WorldServer(
 }
 
 /**
+ * The timing steps' works in progress on the driver's side (`AppProbe.works` across processes,
+ * 4.8): each start keeps its `done` under a number; the agent reports the work's end through the
+ * seam, and [done] runs it on the thread that serves the report. A cancelled work's end is dropped.
+ */
+class WorkRuns {
+    private val ids = AtomicLong()
+    private val pending = ConcurrentHashMap<Long, (Result<WorkRun>) -> Unit>()
+
+    fun add(done: (Result<WorkRun>) -> Unit): Long = ids.incrementAndGet().also { pending[it] = done }
+
+    /** True when [id] was still in progress. */
+    fun remove(id: Long): Boolean = pending.remove(id) != null
+
+    fun done(id: Long, result: Result<WorkRun>) {
+        pending.remove(id)?.invoke(result)
+    }
+}
+
+/** A timing steps' work as data (4.8): its start (the work and the timed view) and its end (the run, or why it failed). */
+object WorkWire {
+    private const val ID = "work.id"
+    private const val WORK = "work.work"
+    private const val VIEW = "work.view"
+    private const val INSTANT = "work.instant"
+    private const val RESOLUTION = "work.resolution"
+    private const val NANOS = "work.nanos"
+    private const val TILES = "work.tiles"
+    private const val FAILURE = "work.failure"
+
+    fun writeStart(bundle: Bundle, id: Long, work: Work, view: TimedView) {
+        bundle.putLong(ID, id)
+        bundle.putString(WORK, work.name)
+        bundle.putDoubleArray(VIEW, doubleArrayOf(view.widthPt, view.heightPt, view.zoom, view.center.lat, view.center.lon))
+        bundle.putLong(INSTANT, view.instantMs)
+        bundle.putIntArray(RESOLUTION, intArrayOf(view.resolution.cellPt, view.resolution.stepMinutes))
+    }
+
+    fun readStart(bundle: Bundle): Triple<Long, Work, TimedView> {
+        val v = bundle.getDoubleArray(VIEW)!!
+        val resolution = bundle.getIntArray(RESOLUTION)!!.let { Resolution(it[0], it[1]) }
+        val view = TimedView(v[0], v[1], v[2], LatLon(v[3], v[4]), bundle.getLong(INSTANT), resolution)
+        return Triple(bundle.getLong(ID), Work.valueOf(bundle.getString(WORK)!!), view)
+    }
+
+    /** A failure crosses as its message, or as the exception's text where it has none, as step 195 names it. */
+    fun writeDone(bundle: Bundle, id: Long, result: Result<WorkRun>) {
+        bundle.putLong(ID, id)
+        result.fold(
+            { run ->
+                bundle.putLong(NANOS, run.nanos)
+                bundle.putIntArray(TILES, run.tilesRead.flatMap { listOf(it.z, it.x, it.y) }.toIntArray())
+            },
+            { e -> bundle.putString(FAILURE, e.message ?: e.toString()) }
+        )
+    }
+
+    fun readDone(bundle: Bundle): Pair<Long, Result<WorkRun>> {
+        val id = bundle.getLong(ID)
+        bundle.getString(FAILURE)?.let { return id to Result.failure(WorkFailed(it)) }
+        val t = bundle.getIntArray(TILES)!!
+        val tiles = (0 until t.size / 3).map { TileKey(t[3 * it], t[3 * it + 1], t[3 * it + 2]) }.toSet()
+        return id to Result.success(WorkRun(bundle.getLong(NANOS), tiles))
+    }
+
+    /** A work that failed in the app's process, with its message as the app's exception had it. */
+    class WorkFailed(message: String) : RuntimeException(message)
+}
+
+/**
  * The watchers of the app's activities' creations on the driver's side (`AppProbe.watchCreations`
  * across processes, step 3b.2): the agent reports each creation through the seam, and [fire] runs
  * on the thread that serves the report, while the app waits (R3.3).
@@ -414,6 +491,14 @@ class AgentSeam(
 
     /** Step 239's judge in the app's process (O4), told of each frame after its report; null where the scenario has no step 239. */
     @Volatile var onFrame: ((atMs: Long) -> Unit)? = null
+
+    /** The end of the timing steps' work [id] (4.8): a report, so that it reaches the world after the reads of the work's tiles. */
+    fun workDone(id: Long, result: Result<WorkRun>) = sendReport(
+        Bundle().apply {
+            putString(SeamMethods.KIND, WORK_DONE)
+            WorkWire.writeDone(this, id, result)
+        }
+    )
 
     /** Step 239's verdict on the frames drawn at [frames] (O4): a report, so that it reaches the world after theirs. */
     fun frameVerdict(frames: LongArray, counted: Int, failure: String?) = sendReport(
@@ -895,6 +980,9 @@ private const val MAIN_STACK_FRAMES = 25
 
 /** The report of step 239's verdict from the app's process (O4), which the driver's hook takes beside the app's own reports. */
 private const val FRAME_VERDICT = "frameVerdict"
+
+/** The report of the end of a timing steps' work from the app's process (4.8). */
+private const val WORK_DONE = "workDone"
 
 /** The reports that may be on their way to the world at once (R3.4): about 40 KB of the world's buffer. */
 private const val REPORT_WINDOW = 128L
