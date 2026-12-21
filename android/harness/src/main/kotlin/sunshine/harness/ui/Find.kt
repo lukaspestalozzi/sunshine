@@ -24,35 +24,16 @@ import sunshine.harness.side.UiAction
  */
 class Find(private val run: ScenarioRun) {
     private val tree: Tree get() = run.tree
+    private val locate: Locate get() = Locate(tree)
 
     /** Every element that [target] names, inside [within] when given; for an id, every carrier. */
-    fun all(target: Target, within: Node? = null): List<Node> {
-        val nodes = within?.withDescendants() ?: tree.nodes()
-        return when (target) {
-            is Target.Id -> nodes.filter { it.id == target.id }
-
-            is Target.Text -> {
-                val matches = nodes.filter { it.visibleText() == target.text }
-                matches.filter { m -> matches.none { other -> other !== m && other.semanticsId != m.semanticsId && m.contains(other) } }
-            }
-        }
-    }
+    fun all(target: Target, within: Node? = null): List<Node> = locate.all(target, within)
 
     /** The one element that [target] names, or null when there is none; fails when there are several. */
-    fun oneOrNull(target: Target, within: Node? = null): Node? {
-        val found = all(target, within)
-        if (found.size > 1) {
-            throw StepFailed(
-                "$target names ${found.size} elements${within?.let { " in $it" } ?: ""}, and must name one: " +
-                    found.joinToString("; ") { "${it.id?.let { id -> "#$id " } ?: ""}at ${it.describeBounds()}" }
-            )
-        }
-        return found.firstOrNull()
-    }
+    fun oneOrNull(target: Target, within: Node? = null): Node? = locate.oneOrNull(target, within)
 
     /** The one element that [target] names; fails when there is none or several. */
-    fun one(target: Target, within: Node? = null): Node =
-        oneOrNull(target, within) ?: throw StepFailed("no element $target${within?.let { " in $it" } ?: ""} on the screen")
+    fun one(target: Target, within: Node? = null): Node = locate.one(target, within)
 
     /** The element of `{target}( in {target})`. */
     fun resolve(target: Target, inTarget: Target?): Node = one(target, inTarget?.let { one(it) })
@@ -120,4 +101,39 @@ class Find(private val run: ScenarioRun) {
         run.appCode { run.ui.perform(scroller.ui, UiAction.ScrollBy(dx, dy)) }
             ?: throw StepFailed("the scrolling element of $name cannot scroll")
     }
+}
+
+/**
+ * The targets' resolution over one reading of the tree (STEPS.md 3.3): what [Find] does without
+ * touching the app, so that the agent can resolve targets too (change emulator-driver, O4).
+ */
+class Locate(private val tree: Tree) {
+    /** Every element that [target] names, inside [within] when given; for an id, every carrier. */
+    fun all(target: Target, within: Node? = null): List<Node> {
+        val nodes = within?.withDescendants() ?: tree.nodes()
+        return when (target) {
+            is Target.Id -> nodes.filter { it.id == target.id }
+
+            is Target.Text -> {
+                val matches = nodes.filter { it.visibleText() == target.text }
+                matches.filter { m -> matches.none { other -> other !== m && other.semanticsId != m.semanticsId && m.contains(other) } }
+            }
+        }
+    }
+
+    /** The one element that [target] names, or null when there is none; fails when there are several. */
+    fun oneOrNull(target: Target, within: Node? = null): Node? {
+        val found = all(target, within)
+        if (found.size > 1) {
+            throw StepFailed(
+                "$target names ${found.size} elements${within?.let { " in $it" } ?: ""}, and must name one: " +
+                    found.joinToString("; ") { "${it.id?.let { id -> "#$id " } ?: ""}at ${it.describeBounds()}" }
+            )
+        }
+        return found.firstOrNull()
+    }
+
+    /** The one element that [target] names; fails when there is none or several. */
+    fun one(target: Target, within: Node? = null): Node =
+        oneOrNull(target, within) ?: throw StepFailed("no element $target${within?.let { " in $it" } ?: ""} on the screen")
 }

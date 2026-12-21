@@ -26,7 +26,7 @@ class StartStateTest {
     @Test
     fun aRunCarriesTheWorldAndEveryPartOfTheStartState() {
         val world = Binder()
-        val start = StartState(s = 1_752_000_000_123L, attach = 3, online = false, metered = true, stage = "base")
+        val start = StartState(s = 1_752_000_000_123L, attach = 3, online = false, metered = true, stage = "base", judgeFrames = true)
 
         val read = through(StartState.Answer.Run(world, start)) as StartState.Answer.Run
 
@@ -38,7 +38,9 @@ class StartStateTest {
     fun noRunIsItsOwnAnswerAndAStartStateOutsideTheSelfTestHasNoStage() {
         assertSame(StartState.Answer.NoRun, through(StartState.Answer.NoRun))
         val start = StartState(s = 0L, attach = 1, online = true, metered = false, stage = null)
-        assertEquals(start, (through(StartState.Answer.Run(Binder(), start)) as StartState.Answer.Run).start)
+        val read = (through(StartState.Answer.Run(Binder(), start)) as StartState.Answer.Run).start
+        assertEquals(start, read)
+        assertEquals(false, read.judgeFrames)
     }
 
     @Test(expected = IllegalArgumentException::class)

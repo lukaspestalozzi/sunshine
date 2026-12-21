@@ -20,7 +20,9 @@ data class StartState(
     val online: Boolean,
     val metered: Boolean,
     /** The self-test's stage, or null outside the self-test. */
-    val stage: String?
+    val stage: String?,
+    /** True where the scenario has step 239: the app's process judges each frame of the map (O4). */
+    val judgeFrames: Boolean = false
 ) {
     /** The answer of an attach: the world's Binder and the start state, or no run ([Answer.NoRun]). */
     sealed interface Answer {
@@ -37,6 +39,7 @@ data class StartState(
         private const val ONLINE = "start.online"
         private const val METERED = "start.metered"
         private const val STAGE = "start.stage"
+        private const val JUDGE_FRAMES = "start.judgeFrames"
 
         fun write(answer: Answer): Bundle = Bundle().apply {
             when (answer) {
@@ -49,6 +52,7 @@ data class StartState(
                     putBoolean(ONLINE, answer.start.online)
                     putBoolean(METERED, answer.start.metered)
                     putString(STAGE, answer.start.stage)
+                    putBoolean(JUDGE_FRAMES, answer.start.judgeFrames)
                 }
             }
         }
@@ -64,7 +68,8 @@ data class StartState(
                     attach = bundle.getInt(ATTACH),
                     online = bundle.getBoolean(ONLINE),
                     metered = bundle.getBoolean(METERED),
-                    stage = bundle.getString(STAGE)
+                    stage = bundle.getString(STAGE),
+                    judgeFrames = bundle.getBoolean(JUDGE_FRAMES)
                 )
             )
         }

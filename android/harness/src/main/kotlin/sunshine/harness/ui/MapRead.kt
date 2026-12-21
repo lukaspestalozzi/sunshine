@@ -47,6 +47,7 @@ import sunshine.harness.run.WallTime
  */
 class MapRead(private val run: ScenarioRun) {
     private val gestures = Gestures(run)
+    private val pixels = MapPixels(run)
     private val d: Float get() = run.device.screen.density
 
     /** The camera's centre and map zoom, from AppGraph (STEPS.md 4.6 item 3). */
@@ -64,83 +65,19 @@ class MapRead(private val run: ScenarioRun) {
     // --- the overlay's pixels ----------------------------------------------------------------
 
     /** The `Overlay opacity` stored now, in %, from the app's settings (OVL-5). */
-    fun opacityPercent(): Int {
-        val process = run.device.process
-        if (!process.running) throw StepFailed("the app is not running, so it has no `Overlay opacity`")
-        return run.appCode { run.probe.overlayOpacityPercent() }
-    }
+    fun opacityPercent(): Int = run.overlayOpacityPercent()
 
     /** The map's counted pixels now, from a new shot, or from [given] (see the class's comment). */
-    fun counted(given: Bitmap? = null): Counted {
-        val map = gestures.mapNode()
-        val screen = run.device.screen
-        val shot = given ?: screen.shot()
-        val insets = screen.insets
-        val screenBox = Rect(
-            insets.left.toFloat(),
-            insets.top.toFloat(),
-            (shot.width - insets.right).toFloat(),
-            (shot.height - insets.bottom).toFloat()
-        )
-        val box = map.visiblePx.intersect(screenBox)
-        val counted = Counted(shot, box)
-        for (shape in leftOut()) counted.leaveOut(shape)
-        return counted
-    }
+    fun counted(given: Bitmap? = null): Counted = pixels.counted(given)
 
     /** What 6.12 leaves out of the counted pixels now, on the screen in px. */
-    fun leftOut(): List<Shape> {
-        val nodes = run.tree.nodes()
-        val margin = 2f * d
-        val shapes = ArrayList<Shape>()
-        fun box(id: String, extra: Float) {
-            for (n in nodes) {
-                if (n.id == id && n.ui.sizePx.width > 0 &&
-                    n.ui.sizePx.height > 0
-                ) {
-                    shapes += Shape.Box(n.visiblePx.inflate(extra))
-                }
-            }
-        }
-        box(TestIds.CROSSHAIR, margin)
-        box(TestIds.SUN_SYMBOL, margin)
-        box(TestIds.POSITION_DOT, margin)
-        box(TestIds.POSITION_ACCURACY, margin)
-        for (line in nodes.filter { it.id == TestIds.SUN_LINE && it.ui.sizePx.width > 0 && it.ui.sizePx.height > 0 }) {
-            val azimuth = line.state(SunshineSemantics.Azimuth)
-            val length = line.state(SunshineSemantics.Length)
-            if (azimuth == null || length == null) {
-                shapes += Shape.Box(line.visiblePx.inflate(margin))
-            } else {
-                val from = crosshair()
-                shapes += Shape.Segment(from, lineEnd(from, azimuth, length * d), margin + SUN_LINE_HALF_WIDTH_PT * d)
-            }
-        }
-        for (id in FLOATING) box(id, SHADOW_PT * d)
-        return shapes
-    }
+    fun leftOut(): List<Shape> = pixels.leftOut()
 
     /**
      * Step 239's judgement of the frame just drawn ([sunshine.harness.device.Device.Screen.frameShot], on the main
      * thread): its counted pixels, and the first one of no class.
      */
-    fun judgeFrame(): FrameJudgement {
-        val palette = Palette(opacityPercent())
-        val counted = counted(run.device.screen.frameShot())
-        var n = 0
-        var failure: String? = null
-        counted.forEach { x, y, c ->
-            n++
-            if (failure == null && palette.classOf(c) == null) {
-                failure = "the pixel at ${counted.ptOf(x, y, d)} is ${hex(c)}, which is neither sun (${hex(SUN)}), shade " +
-                    "(${hex(palette.shade)}) nor the unknown hatching (a mix of ${hex(palette.fog)} and ${hex(palette.hatch)}), " +
-                    "±$CHANNEL " +
-                    "per channel at an `Overlay opacity` of ${palette.opacityPercent} %"
-            }
-        }
-        if (n == 0) failure = "no pixel of the map is counted (6.12): nothing of the map is drawn outside what 6.12 leaves out"
-        return FrameJudgement(n, failure)
-    }
+    fun judgeFrame(): FrameJudgement = pixels.judgeFrame()
 
     /** Step 239's judgement of one frame. */
     data class FrameJudgement(val counted: Int, val failure: String?)

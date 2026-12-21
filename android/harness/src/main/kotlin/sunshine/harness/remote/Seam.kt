@@ -296,7 +296,15 @@ class WorldServer(
 
             // One way across processes (R3.4): nothing goes back, so a failure is the world's finding.
             SeamMethods.REPORT -> try {
-                HookWire.deliver(args, world.hook)
+                if (args.getString(SeamMethods.KIND) == FRAME_VERDICT) {
+                    world.hook.judged(
+                        args.getLongArray(SeamMethods.VALUE)!!,
+                        args.getInt(SeamMethods.ID),
+                        args.getString(SeamMethods.LABEL)
+                    )
+                } else {
+                    HookWire.deliver(args, world.hook)
+                }
             } catch (e: Throwable) {
                 world.fault("the harness failed: the hook's report `${args.getString(SeamMethods.KIND)}` could not be read: $e")
             } finally {
@@ -403,6 +411,19 @@ class AgentSeam(
 
     /** The platform's network, once the platform is built: the driver's radio sets it while the app runs (R8). */
     @Volatile var network: ((online: Boolean, metered: Boolean) -> Unit)? = null
+
+    /** Step 239's judge in the app's process (O4), told of each frame after its report; null where the scenario has no step 239. */
+    @Volatile var onFrame: ((atMs: Long) -> Unit)? = null
+
+    /** Step 239's verdict on the frames drawn at [frames] (O4): a report, so that it reaches the world after theirs. */
+    fun frameVerdict(frames: LongArray, counted: Int, failure: String?) = sendReport(
+        Bundle().apply {
+            putString(SeamMethods.KIND, FRAME_VERDICT)
+            putLongArray(SeamMethods.VALUE, frames)
+            putInt(SeamMethods.ID, counted)
+            failure?.let { putString(SeamMethods.LABEL, it) }
+        }
+    )
 
     val clock = RemoteClock()
     val http = RemoteHttp()
@@ -687,10 +708,13 @@ class AgentSeam(
             sendReport(args)
         }
 
-        override fun frame(atMs: Long, camera: Camera, tiles: List<DrawnTile>) = report("frame") {
-            putLong(SeamMethods.AT, atMs)
-            putDoubleArray(SeamMethods.VALUE, doubleArrayOf(camera.center.lat, camera.center.lon, camera.zoom))
-            HookWire.writeTiles(this, tiles)
+        override fun frame(atMs: Long, camera: Camera, tiles: List<DrawnTile>) {
+            report("frame") {
+                putLong(SeamMethods.AT, atMs)
+                putDoubleArray(SeamMethods.VALUE, doubleArrayOf(camera.center.lat, camera.center.lon, camera.zoom))
+                HookWire.writeTiles(this, tiles)
+            }
+            onFrame?.invoke(atMs)
         }
 
         override fun computationStarted(computation: Computation, atMs: Long) = report("computationStarted") {
@@ -868,6 +892,9 @@ internal fun mainStack(): String {
 }
 
 private const val MAIN_STACK_FRAMES = 25
+
+/** The report of step 239's verdict from the app's process (O4), which the driver's hook takes beside the app's own reports. */
+private const val FRAME_VERDICT = "frameVerdict"
 
 /** The reports that may be on their way to the world at once (R3.4): about 40 KB of the world's buffer. */
 private const val REPORT_WINDOW = 128L
