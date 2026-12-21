@@ -3,11 +3,13 @@ package sunshine.driver
 import android.os.Process
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import java.io.File
 import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 import sunshine.emulator.OnDevice
 import sunshine.emulator.Status
+import sunshine.harness.device.Device
 import sunshine.harness.remote.AgentLink
 import sunshine.harness.remote.RemoteAppSide
 import sunshine.harness.remote.Rpc
@@ -18,7 +20,9 @@ import sunshine.harness.report.Artifacts
 import sunshine.harness.report.ReportPart
 import sunshine.harness.run.AppEnded
 import sunshine.harness.run.CompiledFile
+import sunshine.harness.run.Scenario
 import sunshine.harness.run.ScenarioRun
+import sunshine.harness.run.SelfTest
 import sunshine.harness.run.Suites
 
 /**
@@ -38,6 +42,7 @@ class DriverScenario {
         // The self-test runs on the stub (R11): its stage goes to the app's process with the start state.
         val selftest = OnDevice.arg("suite") == "selftest"
         val file = CompiledFile.read(if (selftest) CompiledFile.selftestFile(root) else CompiledFile.scenariosFile(root))
+        if (OnDevice.arg("afterAll") == "true") return afterAll(root, file)
         val id = OnDevice.scenarioId() ?: return fail("no scenario: the instrumentation needs the argument sunshine.scenario64")
         val scenario = file.scenarios.firstOrNull { it.id == id } ?: return fail("$id is not in ${file.source}")
         val device = DriverDevice()
@@ -131,6 +136,36 @@ class DriverScenario {
         val phases = linkedMapOf<String, Any?>("process" to testStarted - Process.getStartElapsedRealtime(), "setup" to ready - testStarted)
         phases.putAll(run.phasesMs)
         Status.send("phases", phases)
-        outcome.failedStep?.let { fail("step ${it.index} `${it.text}`: ${it.message}") }
+        if (selftest) {
+            // The self-test's verdict, as `ScenarioOnDevice` sends it (step 4.8): the host judges by it.
+            val verdict = SelfTest.verdict(scenario, outcome)
+            Status.send("selftest", linkedMapOf("verdict" to verdict, "runId" to file.runId, "ran" to run.ranSteps.sorted()))
+            verdict?.let { fail(it) }
+        } else {
+            outcome.failedStep?.let { fail("step ${it.index} `${it.text}`: ${it.message}") }
+        }
     }
+
+    /** The self-test's checks after the suite, as `ScenarioOnDevice` runs them, over the registry the driver's steps use. */
+    private fun afterAll(root: File, file: CompiledFile) {
+        val feature = OnDevice.arg("feature")
+        val only = OnDevice.arg("selected")?.let { name -> File(root, name).readLines().filter { it.isNotEmpty() }.toSet() }
+        val selected = file.scenarios.filter { inFeature(it, feature) && (only == null || it.id in only) }
+        val registry = Suites.registry()
+        val problems =
+            SelfTest.afterAll(
+                file,
+                registry,
+                File(root, "android/reports"),
+                Device.Kind.EMULATOR,
+                complete = OnDevice.arg("complete") == "true",
+                selected = selected
+            )
+        Status.send("afterAll", linkedMapOf("problems" to problems, "defined" to registry.all.keys.sorted(), "selected" to selected.size))
+        if (problems.isNotEmpty()) fail("the self-test's checks after the suite:\n" + problems.joinToString("\n"))
+    }
+
+    /** The self-test's `--feature`, as the JVM's selection reads it (`Selection.feature`). */
+    private fun inFeature(s: Scenario, feature: String?): Boolean =
+        feature == null || File(s.file).name.removeSuffix(".feature") == feature || s.capability == feature
 }
