@@ -34,10 +34,10 @@ import sunshine.harness.world.World
  */
 class FaultyStorage(private val context: Context, private val view: StorageView) : AndroidStorage(context) {
     /**
-     * Step 61's cut was reached (the product owner, 2026-12-21): the process ended on the writing
-     * thread, so no code of the app runs after it. Where the process cannot end on that thread (the
-     * JVM, the in-process runner, the loopback), the self-test's stub reads this and does nothing
-     * more. Step 219's power loss does not set it until the product owner decides its self-test.
+     * Step 61's cut or step 219's loss of power was reached (the product owner, 2026-12-21, for
+     * both): the process ended on the writing thread, so no code of the app runs after it. Where the
+     * process cannot end on that thread (the JVM, the in-process runner, the loopback), the
+     * self-test's stub reads this and does nothing more.
      */
     @Volatile var cut: Boolean = false
         private set
@@ -54,7 +54,7 @@ class FaultyStorage(private val context: Context, private val view: StorageView)
                 out.flush()
             }
         }
-        if (!end.powerLoss) cut = true
+        cut = true
         end.onCut()
         throw ProcessEnded("the process ended while it wrote $target (${end.what}): ${temporary.length()} bytes written")
     }

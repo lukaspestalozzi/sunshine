@@ -142,7 +142,7 @@ class StubApp(private val world: StubWorld, private val context: Context, stageN
 
     private fun run(actions: List<JsonObject>) {
         for (a in actions) {
-            // Step 61's cut ended the process during an earlier action: nothing of the app runs after it (the product owner, 2026-12-21).
+            // Step 61's cut or step 219's loss of power ended the process during an earlier action: nothing of the app runs after it (the product owner, 2026-12-21).
             if ((platform?.storage as? FaultyStorage)?.cut == true) return
             act(a)
         }
