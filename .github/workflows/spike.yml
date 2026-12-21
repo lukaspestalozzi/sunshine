@@ -37,6 +37,8 @@ jobs:
 
   drv:
     name: "Driver: the timing scenarios and their self-test (temporary)"
+    # Ran in run 50736489851 (2415b9a); this commit only repeats the self-test's parts.
+    if: ${{ false }}
     needs: [build]
     runs-on: ubuntu-latest
     timeout-minutes: 55
@@ -129,7 +131,7 @@ jobs:
           path: ${{ steps.image.outputs.path }}
           key: ${{ steps.image.outputs.key }}
       - run: bash android/scripts/emulator.sh prepare default && bash android/scripts/emulator.sh default
-      - run: node android/scripts/emulator-run.mjs --driver --compiled --selftest --shard "${{ matrix.part }}/4"
+      - run: node android/scripts/features.mjs && node android/scripts/emulator-run.mjs --driver --compiled --selftest --shard "${{ matrix.part }}/4"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
