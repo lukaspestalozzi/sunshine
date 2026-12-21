@@ -1485,21 +1485,21 @@ driver 936 of 947 passed (the same scenarios without the lifecycle part). Self-t
 | storage: An elevation tile whose writing a power loss interrupted is not stored and is fetched again | passed | failed, step 52 (`world.storageCut`) | stage 5: the cut is step 219's power loss, a restart | stage 5 |
 | my-location: A tap with the device's location switched off shows the notice | passed | failed, step 51: the activity STARTED after 10 s | driver bug: Google Play services' warning that location is off pauses the new activity, and the driver closed it only after the wait for RESUMED | fixed in 6fbcb94; spike run 50711006961: both my-location scenarios 5 of 5 |
 | my-location: The Settings action of the switched-off notice opens the location settings | passed | failed, step 51, the same | the same driver bug | fixed in 6fbcb94 |
-| offline-regions: Map tiles and elevation tiles each have the limit for themselves | passed | failed, step 37: `OutOfMemoryError` in `Parcel.nativeMarshall`, 125829320 bytes, growth limit 192 MiB | driver bug: step 37's tile of 120 MiB crosses the seam inside `StoreWire`'s parcel, so the driver holds the body and its marshalled copy (and the agent would hold the shared memory's copy, the parcel and the body); in-process the body exists once | open: the tile's body crosses outside the parcel (its own shared memory region, read once into the body), or the agent builds the answer from its size; harness code (remote/), so the JVM runs and the loopback run check it |
+| offline-regions: Map tiles and elevation tiles each have the limit for themselves | passed | failed, step 37: `OutOfMemoryError` in `Parcel.nativeMarshall`, 125829320 bytes, growth limit 192 MiB | driver bug: step 37's tile of 120 MiB crosses the seam inside `StoreWire`'s parcel, so the driver holds the body and its marshalled copy (and the agent would hold the shared memory's copy, the parcel and the body); in-process the body exists once | fixed in 17bc85e: the body crosses beside the parcel ("Step 37's tile" below); spike run 50718009984: the scenario passes from the driver |
 | sun-and-shade-overlay: Cell edges stay crisp at a shadow edge and no frame blends two overlays | passed | failed, step 239: `StaleNode` | driver gap: O4 (2-3) is not built; `Frames` judges a frame in the driver, on the driver's main looper, through remote reads that race the next frame | O4: the frame's check in the agent |
 | selftest-map: Step 239 fails on a frame that blends two overlays | as expected | "the map has drawn no frame since S + 1 s" | the same gap: the driver sees no frame of the agent's map | O4 |
 | selftest-map: Step 239 passes on the frames after a blended one | as expected | the same | the same | O4 |
 | selftest-platform: Step 60 (three scenarios) and Step 219 loses power … | as expected | step 60, step 79 (`storageCut`) refused | stage 5 | stage 5 |
 | selftest-timing: Steps 194 to 198 (seven scenarios) | as expected | step 195: "the timing steps' works does not cross to the driver yet" | driver gap: `RemoteAppSide.works` (3b) is not built | the timing steps' works across the seam, with the timing scenarios |
 | selftest-location: Step 25 switches location off and on as the platform reports it | as expected | step 51, the activity STARTED | the warning's driver bug | fixed in 6fbcb94 |
-| selftest-device: Step 45 in the background reaches the app when it returns | as expected | portrait kept after the return | driver bug: a return to the front (step 56, step 51 on a running app) does not call `EmuWindow.returned()`, as the in-process start does, so nothing awaits or sets again a rotation made in the background | open: with the call added (spike run 50714575251, not committed) the scenario fails at step 56 instead: "the platform did not take the rotation to landscape: the display is 800 × 1700 px"; the display lets the rotation go at the return from the driver's side, which `returned()`'s second try does not cover (its round 10) |
+| selftest-device: Step 45 in the background reaches the app when it returns | as expected | portrait kept after the return | driver bug: a return to the front (step 56, step 51 on a running app) did not call `EmuWindow.returned()`; with the call, AOSP's rotation reversion let the rotation go before the display took it ("Step 45's return" below), which also fails the in-process runner now and then | fixed in 38f25d5 for both runners |
 | selftest-location: Step 29 allows access once, until the app is closed | not as expected (known limit) | as expected | platform fact the in-process runner cannot reach (L7) | the entry leaves with the switch |
 | selftest-device: Step 209 installs a newer version over the closed app … | not as expected (known limit) | as expected | platform fact (L10) | the entry leaves with the switch |
 
 No scenario failed in-process only. No difference is a platform fact that the in-process runner
 hid: every red on the driver is a part of the driver that is not built (stage 5, O4, the timing
-steps' works) or a bug of the driver (three: the warning fixed, the rotation at the return and the
-120 MiB tile open). The self-test's checks after the suite (fd774ab:
+steps' works) or a bug of the driver (three, all fixed: the warning in 6fbcb94, the 120 MiB tile in
+17bc85e, the rotation at the return in 38f25d5, which also ends the in-process runner's flake). The self-test's checks after the suite (fd774ab:
 the driver sends the verdict and runs `afterAll`) ran on each part; their five problems are the failing steps
 that four timing scenarios and one step-60 scenario name (the same gaps).
 
@@ -1517,8 +1517,56 @@ own durations 7647 s and 8355 s (9 % more). The self-test: 4000 s and 4340 s (9 
 the driver's failed scenarios waited out the launch's 10 s; the rest of the difference is the seam's calls. A switch keeps PR CI's job count (13 shards, 4
 self-test parts, the profiles, the lifecycle job); no shard nears its time-out.
 
-**What the switch still needs.** (0) Step 37's large tile across the seam and step 45's rotation
-at the return (above). (1) O4 for step 239: `judgeFrame` runs in the agent after each
+**Step 37's tile.** `StoreWire.putOp` writes the operation into the parcel with an empty marker
+for a tile's body and puts the body beside it with `Rpc.putBytes` (inline up to 256 KiB, else its
+own `SharedMemory` region); `getOp` reads it back once. A 120 MiB tile now exists once on each
+side plus the region, and the parcel stays small (`StoreWireTest`: under 1 KiB for a body of
+1 MiB). Not taken: the agent building the answer from the size, because the body comes from the
+world's rules and servers in the driver, and a second, size-only path would test less of the seam.
+Checks: unit, the JVM scenarios normal and loopback, the self-test; spike run 50718009984
+(`--driver --capability offline-regions`): 56 of 57, the 120 MiB scenario passed in 10.4 s, the one
+red is step 60 (stage 5).
+
+**Step 45's return.** Facts:
+- In-process the scenario failed in 5 of 37 PR CI runs of this branch (50524962226, 50569997176,
+  50685554323, 50712610516, 50716814474), always at [23/152] of self-test part 2, after "Step 45
+  rotates the device", in about 15 s with "the platform did not take the rotation to landscape:
+  the display is 800 × 1700 px". The runs before and after the first failure run the same
+  in-process code (aeeb3de passed, 6fbcb94 failed; nothing between them touches the in-process
+  path), so no commit caused it. On `main` it passed in 9 of 9 recent runs.
+- 30 repetitions of the two step-45 scenarios alone, with the runner's resets between (spike run
+  50718009984, job `rot`), all passed: the failure needs the part's history or its timing.
+- The failure's log (run 50712610516): the harness wrote `user_rotation=1` 110 ms before the app's
+  return; no warning of `userRotation`, so the window manager reported `lock 1` before the return.
+  The display then stayed in portrait for 10 s.
+- AOSP's `DisplayRotationReversionController` (read in the source, main branch): while the top
+  full-screen activity asks for `NOSENSOR` (the launcher, `lastOrientation=5`), the window manager
+  saves the user rotation; when that activity leaves the top, `revertOverride` sets the saved
+  rotation again through `setUserRotation`, settings included. It is on where the display has a
+  camera compatibility policy, a fold controller, or ignores orientation requests.
+- Round 10 saw exactly this write: the user rotation and the settings back at 0 after the return,
+  written by nothing of the harness. Round 11's note on `leaving()` named it as likely.
+
+Cause (high confidence): the launcher's reversion slot was taken while the app was in the
+background, with the user rotation 0, and the return reverted the rotation set meanwhile. Whether
+the slot is taken depends on whether an orientation update ran while the launcher was on top, so
+in-process it failed now and then. Confirmed with the fix below in spike run 50721199823: in-process
+self-test part 2 (the order of PR CI's) logged at step 45's return "the window manager holds
+`lock 0`, the settings do not hold the rotation 1, the app's orientation was taken and is kept",
+with nothing of the harness writing them, then set the rotation again, and the scenario passed.
+Rejected: the settings-only reset (the window manager held `lock 1` before the return); a commit of
+this branch (see above).
+
+Fix, for both runners (`EmuWindow` is shared): `returned()` no longer waits for the display first.
+Until the app shows the rotation, and 2 s after, it watches the window manager, the settings and
+the app's orientation; where any lets the rotation go, it logs what the window manager holds and
+sets the rotation again through the other one (the slot is free by then), then awaits it. The
+driver calls `returned()` after each start and each return to the front. Proof, spike run
+50721199823: in-process part 2, 152 of 152 as expected; on the driver the device self-test three
+times, step 45's three scenarios as expected each time (step 61's tile scenario not as expected in
+two of the three, the open question of its expected value).
+
+**What the switch still needs.** (1) O4 for step 239: `judgeFrame` runs in the agent after each
 map frame on its own `LocalUiSource`, and the verdict crosses the seam; `MapRead`, `Find` and
 `Gestures` take a UI host instead of `ScenarioRun`. (2) Stage 5 for steps 60 and 219 (the seven
 scenarios and four self-test scenarios). (3) The timing steps' works across the seam, then
