@@ -155,7 +155,7 @@ class AgentCore(
             SideMethods.CLOSE -> side.close()
 
             SideMethods.STORE -> {
-                val op = Wire.read(Rpc.getBytes(args, SideMethods.BYTES)!!) { StoreWire.readOp(it) }
+                val op = StoreWire.getOp(args)
                 val result = side.store.run(op)
                 Rpc.putBytes(out, SideMethods.BYTES, Wire.bytes { StoreWire.writeResult(it, op, result) })
             }

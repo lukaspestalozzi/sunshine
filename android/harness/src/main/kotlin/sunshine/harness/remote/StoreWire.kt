@@ -46,7 +46,7 @@ object StoreMethods {
     fun handler(context: Context, exit: () -> Unit): Rpc.Handler = Rpc.Handler { method, args ->
         when (method) {
             RUN -> {
-                val op = Wire.read(Rpc.getBytes(args, SideMethods.BYTES)!!) { StoreWire.readOp(it) }
+                val op = StoreWire.getOp(args)
                 val result = op.apply(context)
                 Bundle().apply { Rpc.putBytes(this, SideMethods.BYTES, Wire.bytes { StoreWire.writeResult(it, op, result) }) }
             }
@@ -87,6 +87,28 @@ private fun resetComponents(context: Context): ArrayList<String> {
  * result, which the driver reads by the same operation.
  */
 object StoreWire {
+    /** A tile's body, which crosses beside the operation's parcel (stage 4.8). */
+    private const val BODY = "body"
+
+    /**
+     * Puts [op] into [args]: the operation as a parcel's bytes, and a tile's body under a key of its
+     * own, so a large body crosses once, in a shared memory region of its own ([Rpc.putBytes]),
+     * and is never also marshalled into the parcel (step 37's tile of 120 MiB, section 5k).
+     */
+    fun putOp(args: Bundle, op: StoreOp<*>) {
+        Rpc.putBytes(args, SideMethods.BYTES, Wire.bytes { writeOp(it, op) })
+        if (op is StoreOp.WriteTile) op.answer.body?.let { Rpc.putBytes(args, BODY, it) }
+    }
+
+    /** The operation that [putOp] put into [args]. */
+    fun getOp(args: Bundle): StoreOp<*> {
+        val op = Wire.read(Rpc.getBytes(args, SideMethods.BYTES)!!) { readOp(it) }
+        if (op !is StoreOp.WriteTile || op.answer.body == null) return op
+        val body = Rpc.getBytes(args, BODY) ?: throw IllegalStateException("the tile ${op.key} came without its body")
+        return StoreOp.WriteTile(op.kind, op.key, StoredFormats.TileAnswer(body, op.answer.headers), op.receivedMs, op.claimBy)
+    }
+
+    /** Writes [op] without a tile's body, which [putOp] sends beside it; a body is marked by an empty array. */
     fun writeOp(p: Parcel, op: StoreOp<*>) {
         when (op) {
             is StoreOp.SaveAnswers -> {
@@ -104,7 +126,7 @@ object StoreWire {
                 p.writeInt(1)
                 p.writeString(op.kind)
                 writeKey(p, op.key)
-                p.writeByteArray(op.answer.body)
+                p.writeByteArray(op.answer.body?.let { ByteArray(0) })
                 writeMap(p, op.answer.headers)
                 p.writeLong(op.receivedMs)
                 writeLongOrNull(p, op.claimBy)

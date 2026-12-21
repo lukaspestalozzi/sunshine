@@ -1,10 +1,12 @@
 package sunshine.harness.remote
 
+import android.os.Bundle
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -16,7 +18,7 @@ import sunshine.harness.world.StoredFormats
 /** The operations on the app's files and their results through a `Parcel` (design-stages-2-3.md R9, step 3a.3). */
 @RunWith(RobolectricTestRunner::class)
 class StoreWireTest {
-    private fun roundTrip(op: StoreOp<*>): StoreOp<*> = Wire.read(Wire.bytes { StoreWire.writeOp(it, op) }) { StoreWire.readOp(it) }
+    private fun roundTrip(op: StoreOp<*>): StoreOp<*> = StoreWire.getOp(Bundle().also { StoreWire.putOp(it, op) })
 
     private fun <R> resultOf(op: StoreOp<R>, result: R): R =
         Wire.read(Wire.bytes { StoreWire.writeResult(it, op, result) }) { StoreWire.readResult(it, op) }
@@ -34,6 +36,17 @@ class StoreWireTest {
         assertEquals("Bern", answer.places.single().title)
         assertEquals(1, answer.places.single().feature.getInt("n"))
         assertEquals("o1" to 7L, read.extraPlaces.single().let { it.first.obj to it.second })
+    }
+
+    @Test
+    fun aLargeTileBodyCrossesBesideTheParcelOnce() {
+        val body = ByteArray(Rpc.INLINE_MAX * 4) { (it % 251).toByte() }
+        val args = Bundle().also {
+            StoreWire.putOp(it, StoreOp.WriteTile("terrain", TileKeyH(12, 1, 2), StoredFormats.TileAnswer(body, emptyMap()), 0L))
+        }
+        // The operation's own bytes stay small: the body is not marshalled into them.
+        assertTrue(Rpc.getBytes(args, SideMethods.BYTES)!!.size < 1024)
+        assertArrayEquals(body, (StoreWire.getOp(args) as StoreOp.WriteTile).answer.body)
     }
 
     @Test
