@@ -350,18 +350,27 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
         beforeStart()
         expects.add(BROADCAST_START)
         val before = number
-        val out = device.shell.run(
-            "am", "broadcast", "-f", "0x00000020", "-a", "sunshine.driver.START_WITHOUT_ACTIVITY",
-            "-n", "${WorldProvider.APP}/androidx.profileinstaller.ProfileInstallReceiver"
-        )
+        var out: EmuShell.Output? = null
+        // `am broadcast` returns once the receiver ran, which waits for the arrival that this thread takes.
+        val shell = thread(name = "driver-bare-start") {
+            out = device.shell.run(
+                "am", "broadcast", "-f", "0x00000020", "-a", "sunshine.driver.START_WITHOUT_ACTIVITY",
+                "-n", "${WorldProvider.APP}/androidx.profileinstaller.ProfileInstallReceiver"
+            )
+        }
         val until = System.nanoTime() + LAUNCH_MS * 1_000_000
         while (number == before) {
             takeArrivals(POLL_MS)
             if (System.nanoTime() - until > 0) {
                 expects.remove(BROADCAST_START)
-                throw StepFailed("the app's process did not arrive at the driver within ${LAUNCH_MS / 1000} s of real time after the broadcast: ${out.out}")
+                shell.join(1_000)
+                throw StepFailed(
+                    "the app's process did not arrive at the driver within ${LAUNCH_MS / 1000} s of real time after the broadcast: " +
+                        (out?.out ?: "the broadcast did not return")
+                )
             }
         }
+        shell.join(LAUNCH_MS)
     }
 
     /** Starts the app's process with the launcher's intent and takes it when it arrives; waits until the activity is resumed. */
