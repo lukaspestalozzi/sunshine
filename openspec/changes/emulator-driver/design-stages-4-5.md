@@ -375,7 +375,7 @@ platform, on purpose: the processes, the task and its saved state, the scheduler
 WorkManager's receiver, which starts the app's process before or after the host resumed the
 driver [B]. Its `attach` reaches the driver's provider in a process without a run; the provider
 finds the checkpoint and answers `resuming` instead of "no run". The agent then tries again every
-200 ms, at most 60 s (a background broadcast's limit is 60 s [B]), and never runs code of the app
+200 ms, at most 45 s (under a background broadcast's limit of 60 s [B]), and never runs code of the app
 meanwhile. The resumed run answers the attach; the arrival is expected (`broadcast
 BOOT_COMPLETED`, L2), is taken at the resume's first idle and gets the checkpoint's S. WorkManager
 schedules its work again, the job is pending without a network, and `DriverJobs` forces it when
@@ -390,8 +390,8 @@ end the emulator's process without a shutdown, which is a real loss of power. Wh
 depends on the guest's writeback at that moment, so one scenario would have two right outcomes
 and the image could be damaged for the rest of the job. The cut stays a documented model (4.8).
 
-**The job.** "Android: emulator, restarts": the 7 scenarios and the self-tests of steps 60 and
-219, selected by their steps (`shards.mjs` leaves them out of the shards).
+**The job.** `android-restarts` ("Android: the restarts set on the driver"): the 7 scenarios and
+the self-tests of steps 60 and 219, selected by their steps (the shards leave them out; 5l).
 
 ## 5. Probes before building
 
@@ -1637,6 +1637,62 @@ are the entries of steps 209 and 29 in `android/known-limits.json`, which now pa
 switch. Parts 2 and 3 took 1123 s and 1119 s, over the 900 s a part; the switch measures the
 weights again (4.8) and may need more parts. Then the in-process runner, the ghosts and the app's test APK go (L1), and with them
 the two self-test entries of `android/known-limits.json`.
+
+## 5l. Stage 5 as built: a restart of the device (L12)
+
+As section 4 says, with these choices made while building:
+
+- **The checkpoint** (`harness/run/Carry.kt`, format 2): S and the world's clock, the request log
+  (an open request ends as failed: the process that sent it is gone; the next phase's processes are
+  numbered after the earlier ones), the storage's record, the terrain if it is a plain of step 20
+  (its height), the stub's state as the world keeps it (`World.stubKept`, D9), the network, the
+  steps that ran, the phases (an earlier phase's as `phase <n>: <name>`), the real time so far,
+  and the device part's own (`Device.carry`): the driver's radio and whether the app's work is
+  owed. A servers' rule, a held request, a horizon, any other terrain, a storage condition or an
+  armed end fails the step by name. No saved state (the platform holds none after a restart).
+- **The run's phases** (`ScenarioRun`): `DeviceRestarts` ends the phase after its step. Step 60
+  throws it on the step thread; step 219's cut runs on the world's Binder thread, where
+  `DriverProcess.restartDevice` ends the process by signal 9 (as step 61's cut) and marks the
+  restart pending, and the step's end throws it. The checks of every scenario run, the checkpoint
+  goes to `onRestart` (the driver writes `files/checkpoint.json`), and the device's `endPhase`
+  leaves the app's process, the network, the components and the files to the restart (no force
+  stop: it would put the app in the stopped state, which no broadcast reaches). The driver sends
+  the status `phase` (`kind: reboot`, the next step, the checkpoint's path) and no entry.
+- **The resumed phase** (`-e sunshine.resume true`): the driver takes the checkpoint up before the
+  provider answers any attach (`ScenarioRun.resume`), deletes it once the provider serves the run,
+  and starts the device with `Device.resume`: no reset, no force stop, the mirror and the radio as
+  carried, the zone, the location and compass providers again; the arrival of the boot's start
+  (`broadcast`) is expected. With work owed it waits for that start, at most 120 s: in spike run
+  50742873541 `BOOT_COMPLETED` reached the app 34 s after the boot, 8 s after the driver had
+  resumed, so the resume cannot rely on the start coming first.
+- **The boot's start before the driver**: the provider, in a driver process without a run, finds
+  the checkpoint and answers `resuming`; the agent asks again every 200 ms, at most 45 s (under the
+  60 s of a broadcast's receiver), without running any code of the app; a call that the
+  instrumentation's restart of the driver's process cut is asked again too.
+- **The host** (`emulator-run.mjs`): on the status `phase` of kind `reboot` it puts the device in
+  airplane mode (the boot then reaches no network before the reject rule holds), `adb reboot`,
+  waits for the device and `sys.boot_completed` (at most 180 s), sets the network up as at the
+  run's start (adb as root, the reject rule, captive_portal_mode 0, validated), wakes the screen
+  without the keyguard, and starts the next phase. No reset and no clearing of the log: the
+  driver reads the boot's `am_proc_start`. At most three phases a scenario. The log shows each
+  phase; the phases' times join, with `reboot` for the host's part. Measured on CI (API 37): boot
+  completed 24 to 28 s after `adb reboot`, ready 37 to 46 s after it (the network's validation
+  takes 9 to 16 s after a boot).
+- **The restarts set**: `--driver --restarts` (the scenarios with a step 60 or 219, part
+  `restarts`), in the CI job `android-restarts`; the shards and the lifecycle set leave them out,
+  and `report-android` merges the part. `--driver --selftest --restarts` runs their self-tests,
+  checked as a part of the self-test; on PR CI they stay in the in-process self-test until the
+  self-test moves to the driver (4.8), since step 219's expects the log of the failed write, as
+  step 61's, whose expected value waits for the product owner. Its own job: a scenario of the set
+  takes about 72 s on CI, the 7 scenarios 510 s and the 5 self-tests 257 s, which the lifecycle
+  set's job (925 s) has no room for.
+- **On CI** (API 37): spike run 50742873541, 5 of 7 (the two download resumes waited for nothing:
+  the boot's broadcast came after the resume); spike run 50746782558 with the wait, 7 of 7 in 500 s,
+  and of the self-tests steps 60's two without work and step 219's armed twice as expected. Open:
+  step 60's self-test of the background work (with the world offline the platform started no
+  process for the stub's owed work within 120 s of the resume: not yet understood); step 219's
+  self-test expects the log of the failed write (step 61's question to the product owner). No
+  restart scenario is tagged for API 31 or 29, so the set runs on `default` only.
 
 ## 6. The order of the build
 

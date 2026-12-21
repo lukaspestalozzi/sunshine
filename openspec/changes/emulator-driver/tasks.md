@@ -68,7 +68,11 @@ The steps follow design-stages-4-5.md section 6 (L1 to L11), adjusted by its sec
 
 ## 5. Stage 5: restarts
 
-- [ ] 5.1 D7: the driver's world saved, the host's reboot and resume; steps 60 and 219 green.
+- [ ] 5.1 D7: the driver's world saved, the host's reboot and resume; steps 60 and 219 green. Built in four parts (design-stages-4-5.md, 5l), on a spike branch first.
+- [x] 5.1.1 The checkpoint: `Carry.kt` (the clock, the request log, the storage's record, a plain of step 20, the stub's state, the network, the device part's own: the radio and whether work is owed; no saved state), with the world's parts of 5b00707; a round trip of each part through JSON (`CarryTest`).
+- [x] 5.1.2 The host's phase in `emulator-run.mjs --driver`: the status `phase` of kind `reboot`, airplane mode, `adb reboot`, `sys.boot_completed` (180 s), the network set up again, the screen woken, the next phase with `sunshine.resume`; the phases join into one entry; node tests.
+- [x] 5.1.3 The boot's start: the provider answers `resuming` while a checkpoint waits; the agent asks again every 200 ms, at most 45 s; with work owed the resumed driver awaits the platform's start of the app (`broadcast`) as an expected arrival.
+- [ ] 5.1.4 Steps 60 and 219 on the driver, their self-tests (`--driver --selftest --restarts`; on PR CI still in-process until 4.8's switch), the restarts set in the CI job `android-restarts` (the shards leave it out). Spike run 50742873541: 5 of 7 scenarios; the two download resumes failed because the boot's broadcast reached the app after the driver had resumed. Spike run 50746782558 (the resume awaits the boot's start with work owed): the 7 scenarios pass on API 37 (500 s), the self-tests 3 of 5. Open: step 60's self-test of the background work (the platform started no process for the stub's owed work within 120 s of the resume, world offline); step 219's self-test expects `log failed`, as step 61's, which waits for the product owner; a failure of the resumed start names step 1 instead of the next step (`ScenarioRun`'s harness failure).
 
 ## 6. Stage 6: close
 
