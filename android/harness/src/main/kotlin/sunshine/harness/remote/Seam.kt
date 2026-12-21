@@ -414,12 +414,12 @@ object WorkWire {
         bundle.putString(WORK, work.name)
         bundle.putDoubleArray(VIEW, doubleArrayOf(view.widthPt, view.heightPt, view.zoom, view.center.lat, view.center.lon))
         bundle.putLong(INSTANT, view.instantMs)
-        bundle.putString(RESOLUTION, view.resolution.name)
+        bundle.putIntArray(RESOLUTION, intArrayOf(view.resolution.cellPt, view.resolution.stepMinutes))
     }
 
     fun readStart(bundle: Bundle): Triple<Long, Work, TimedView> {
         val v = bundle.getDoubleArray(VIEW)!!
-        val resolution = Resolution.valueOf(bundle.getString(RESOLUTION)!!)
+        val resolution = bundle.getIntArray(RESOLUTION)!!.let { Resolution(it[0], it[1]) }
         val view = TimedView(v[0], v[1], v[2], LatLon(v[3], v[4]), bundle.getLong(INSTANT), resolution)
         return Triple(bundle.getLong(ID), Work.valueOf(bundle.getString(WORK)!!), view)
     }
