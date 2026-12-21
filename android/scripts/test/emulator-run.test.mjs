@@ -27,6 +27,7 @@ import {
   instrumentCommand,
   junitOf,
   lastFailed,
+  lifecycleOf,
   meanPhases,
   networkCommands,
   totalPhases,
@@ -268,11 +269,42 @@ describe('the selection', () => {
     assert.equal(p.devicesPart, 'shard-11');
     assert.deepEqual(plan(SCENARIOS, config).shards.length, config.shards);
     assert.deepEqual(p.deviceProfiles, ['android-10', 'no-play']);
-    assert.deepEqual(p.jobs, { shards: 4, timing: 1, devices: 2, cases: 1 });
+    assert.deepEqual(p.jobs, { shards: 4, timing: 1, lifecycle: 0, devices: 2, cases: 1 });
     assert.deepEqual(p.problems, []);
     const odd = plan([...SCENARIOS, scenario('x', 'eleven', { tags: ['@android-11'] })], { ...config, shards: 4 });
     assert.equal(odd.devicesPart, 'shard-5');
     assert.match(odd.problems.join('\n'), /x: eleven: no profile/);
+  });
+
+  it('runs the lifecycle set only from the driver, with --driver --lifecycle (change emulator-driver, D8)', () => {
+    const withSteps = (name, numbers, opts) => {
+      const s = scenario('lifecycle', name, opts);
+      s.steps = numbers.map((number, i) => ({ index: i + 1, keyword: 'And', text: `step ${number}`, number, args: [] }));
+      return s;
+    };
+    const restart = withSteps('A restart', [52, 54, 157]);
+    const update = withSteps('An update', [52, 209]);
+    const withdrawn = withSteps('Access withdrawn after the launch', [26, 52, 27, 26, 79]);
+    const before = withSteps('Access set before the launch', [26, 51, 79]);
+    const reboot = withSteps('A restart of the device', [52, 60, 54]);
+    const power = withSteps('A power loss', [52, 61, 219]);
+    const elsewhere = withSteps('On Android 10', [52, 54], { tags: ['@android-10'] });
+    assert.deepEqual([restart, update, withdrawn, before, reboot, power].map(lifecycleOf), [true, true, true, false, false, false]);
+    for (const n of [58, 59, 61, 254]) assert.equal(lifecycleOf(withSteps(`step ${n}`, [52, n])), true, `step ${n}`);
+    const all = [...SCENARIOS, restart, update, withdrawn, before, reboot, power, elsewhere];
+    assert.deepEqual(ids(select(all, parseArgs(['--driver', '--lifecycle']), config)), ['A restart', 'An update', 'Access withdrawn after the launch']);
+    assert.deepEqual(ids(select(all, parseArgs([]), config)), ['The map opens', 'A pinch zooms', 'A small window', 'The dialog shows', 'Access set before the launch', 'A restart of the device', 'A power loss']);
+    assert.deepEqual(ids(select(all, parseArgs(['--profile', 'android-10']), config)), ['Android 10 works', 'On Android 10']);
+    assert.deepEqual(ids(select(all, parseArgs(['--name', 'An update']), config)), ['An update']);
+    assert.equal(partName(parseArgs(['--driver', '--lifecycle'])), 'lifecycle');
+    assert.equal(partName(parseArgs(['--driver', '--lifecycle', '--shard', '2/2'])), 'lifecycle-2');
+    const p = plan(all, config);
+    assert.deepEqual(p.problems, []);
+    assert.deepEqual(p.jobs, { shards: 7, timing: 1, lifecycle: 3, devices: 3, cases: 1 });
+    assert.throws(() => parseArgs(['--lifecycle']), /needs --driver/);
+    assert.throws(() => parseArgs(['--driver', '--lifecycle', '--name', 'x']), /whole lifecycle set/);
+    assert.throws(() => parseArgs(['--driver', '--lifecycle', '--profile', 'android-10']), /profile default/);
+    assert.throws(() => parseArgs(['--driver', '--lifecycle', '--timing']), /do not go together/);
   });
 
   it('names the tile sets that the steps use', () => {
