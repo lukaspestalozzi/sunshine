@@ -13,7 +13,10 @@
 //   node android/scripts/run.mjs build                   both APKs, Android Lint, Licensee and the
 //                                                        notices, then the APK's checks (apk.mjs)
 //   node android/scripts/run.mjs apks                    both APKs and the APK's checks: the part of
-//                                                        build that the emulator's jobs wait for
+//                                                        build that the emulator's jobs wait for;
+//                                                        build and apks also write the driver's
+//                                                        update APK (the agent build, version code
+//                                                        101, app/build/outputs/apk/agent-update/)
 //   node android/scripts/run.mjs lint                    Android Lint, Licensee and the notices: the
 //                                                        rest of build (CI runs the two in parallel)
 //   node android/scripts/run.mjs cases [--case <name>] [--failed]
@@ -47,7 +50,7 @@
 
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -549,10 +552,31 @@ async function style(options) {
   return boundaries || ktlint;
 }
 
+/** The emulator driver's update APK (change emulator-driver, L10): the agent build with the version code 101. */
+export const UPDATE_VERSION_CODE = '101';
+export const UPDATE_APK = 'app/build/outputs/apk/agent-update/app-agent-update.apk';
+
+/**
+ * The APKs, then the APK's checks. With the agent build, the update APK is built first with
+ * -Psunshine.versionCode=101 and copied aside, so that app-agent.apk is version 100 when the build
+ * ends.
+ */
 async function build(tasks = BUILD_TASKS) {
+  const agent = path.join(ANDROID, 'app/build/outputs/apk/agent/app-agent.apk');
+  const update = path.join(ANDROID, UPDATE_APK);
+  const withUpdate = tasks.includes(':app:assembleAgent');
+  if (withUpdate) {
+    const code = await gradle([':app:assembleAgent', `-Psunshine.versionCode=${UPDATE_VERSION_CODE}`]);
+    if (code !== 0) return code;
+    mkdirSync(path.dirname(update), { recursive: true });
+    copyFileSync(agent, update);
+    console.log(`the update APK: ${path.relative(ROOT, update)}`);
+  }
   const code = await gradle(tasks);
   if (code !== 0) return code;
-  return (await exec(process.execPath, ['android/scripts/apk.mjs'])).code;
+  const checked = (await exec(process.execPath, ['android/scripts/apk.mjs'])).code;
+  if (!withUpdate || checked !== 0) return checked;
+  return (await exec(process.execPath, ['android/scripts/apk.mjs', '--apk', update, '--agent', '--version-code', UPDATE_VERSION_CODE])).code;
 }
 
 async function suite(name, options) {

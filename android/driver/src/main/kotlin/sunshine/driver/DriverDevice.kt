@@ -16,6 +16,7 @@ import android.util.Log
 import android.view.Display
 import android.view.KeyEvent
 import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
 import java.util.TimeZone
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
@@ -819,7 +820,35 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
 
     override fun restartDevice() = later("a restart of the device")
 
-    override fun update() = later("an update of the app")
+    /**
+     * Step 209 (L10): the app is updated while it is closed. The driver's shell installs the
+     * update APK (the agent build with the version code 101, which the host pushed beside the test
+     * data) over it, as a store's update does: the platform checks the signature and keeps the
+     * data and the grants. `:store` ends first (L9), so no process of the app runs during the
+     * install; the step has checked that the app's process does not run. After the scenario the
+     * host installs version 100 again (emulator-run.mjs).
+     */
+    override fun update() {
+        device.store.end()
+        val apk = File(OnDevice.root, UPDATE_APK).path
+        val r = device.shell.run("pm", "install", "-r", "-t", apk)
+        if (!r.out.contains(
+                "Success"
+            )
+        ) {
+            throw StepFailed("the update could not be installed (`pm install -r $apk`): ${(r.out + r.err).trim()}")
+        }
+        val code = device.shell.run("pm", "list", "packages", "--show-versioncode", WorldProvider.APP).out
+        val installed = Regex(
+            "^package:${Regex.escape(WorldProvider.APP)} versionCode:(\\d+)",
+            RegexOption.MULTILINE
+        ).find(code)?.groupValues?.get(1)
+        if (installed !=
+            UPDATE_VERSION_CODE
+        ) {
+            throw StepFailed("after the update the platform names the app's version code $installed, expected $UPDATE_VERSION_CODE")
+        }
+    }
 
     /** Step 57: the sleep key; the activity that was in front stops. */
     override fun screenOff() {
@@ -879,6 +908,10 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
 
     companion object {
         const val ACTIVITY = "sunshine.app.ui.MainActivity"
+
+        /** The update APK in the device's folder (L10; emulator-run.mjs pushes it) and its version code. */
+        const val UPDATE_APK = "app-agent-update.apk"
+        const val UPDATE_VERSION_CODE = "101"
 
         /** How long a launch may take, the process's start and the arrival included. */
         const val LAUNCH_MS = 30_000L

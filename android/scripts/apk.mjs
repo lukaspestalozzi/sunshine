@@ -8,7 +8,11 @@
 //   with tools/spec/list.mjs), a permission that the app defines for itself apart;
 // - the APK holds the app's classes and no class of the harness (sunshine.harness).
 //
-// Usage: node android/scripts/apk.mjs [--apk <file>]
+// The emulator driver's update APK (change emulator-driver, L10) is the agent build with the
+// version code 101: `run.mjs apks` checks it with --agent --version-code 101. An agent build holds
+// the agent's and the harness's classes and is never delivered; every other check is the same.
+//
+// Usage: node android/scripts/apk.mjs [--apk <file>] [--agent] [--version-code <n>]
 // Exit codes: 0 every check passed; 1 a check failed; 2 the checks could not run.
 
 import { execFileSync } from 'node:child_process';
@@ -113,9 +117,9 @@ export function zipEntries(buffer, match) {
 }
 
 /** The findings of the checks: [] when every check passed. */
-export function check({ badging, permissions, expected, dex }) {
+export function check({ badging, permissions, expected, dex, versionCode = EXPECTED.versionCode, agent = false }) {
   const findings = [];
-  for (const [key, want] of Object.entries(EXPECTED)) {
+  for (const [key, want] of Object.entries({ ...EXPECTED, versionCode })) {
     if (badging[key] !== want) findings.push(`${key} is ${badging[key] === null ? 'missing' : `'${badging[key]}'`}, expected '${want}' (ANDROID-1)`);
   }
   const own = new Set(permissions.defined.filter((p) => p.startsWith(`${EXPECTED.packageName}.`)));
@@ -128,8 +132,12 @@ export function check({ badging, permissions, expected, dex }) {
   if (dex !== undefined) {
     if (dex.files === 0) findings.push('the APK holds no classes*.dex');
     if (!dex.app) findings.push('the APK lacks the class sunshine.app.SunshineApplication');
-    if (dex.harness) findings.push('the APK holds classes of the harness (sunshine.harness): the harness is test code (D5.1)');
-    if (dex.agent) findings.push('the APK holds classes of the agent (sunshine.agent): the agent build is never delivered (change emulator-driver)');
+    if (agent) {
+      if (!dex.agent) findings.push('the agent build lacks the classes of the agent (sunshine.agent)');
+    } else {
+      if (dex.harness) findings.push('the APK holds classes of the harness (sunshine.harness): the harness is test code (D5.1)');
+      if (dex.agent) findings.push('the APK holds classes of the agent (sunshine.agent): the agent build is never delivered (change emulator-driver)');
+    }
   }
   return findings;
 }
@@ -143,10 +151,14 @@ export function dexOf(apk) {
 
 function main(argv) {
   let apk = DEFAULT_APK;
+  let versionCode = EXPECTED.versionCode;
+  let agent = false;
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--apk' && argv[i + 1]) apk = path.resolve(argv[++i]);
+    else if (argv[i] === '--version-code' && /^\d+$/.test(argv[i + 1] ?? '')) versionCode = argv[++i];
+    else if (argv[i] === '--agent') agent = true;
     else {
-      console.error(`usage error: unknown option ${argv[i]}\nusage: node android/scripts/apk.mjs [--apk <file>]`);
+      console.error(`usage error: unknown option ${argv[i]}\nusage: node android/scripts/apk.mjs [--apk <file>] [--agent] [--version-code <n>]`);
       return 2;
     }
   }
@@ -165,7 +177,7 @@ function main(argv) {
   const listing = JSON.parse(execFileSync(process.execPath, [path.join(ROOT, 'tools/spec/list.mjs'), '--platform', 'android', '--rule', 'ANDROID-2'], { encoding: 'utf8', maxBuffer: 1 << 26 }));
   const badging = parseBadging(badgingText);
   const permissions = parsePermissions(permissionsText);
-  const findings = check({ badging, permissions, expected: expectedPermissions(listing), dex: dexOf(apk) });
+  const findings = check({ badging, permissions, expected: expectedPermissions(listing), dex: dexOf(apk), versionCode, agent });
   console.log(`${path.relative(ROOT, apk)} (${aapt2})`);
   console.log(`  package ${badging.packageName}, label ${badging.label}, version ${badging.versionName} (${badging.versionCode}), minSdkVersion ${badging.minSdkVersion}, targetSdkVersion ${badging.targetSdkVersion}`);
   console.log(`  permissions: ${permissions.requested.join(', ')}`);
@@ -174,7 +186,7 @@ function main(argv) {
     for (const f of findings) console.log(`FAIL ${f}`);
     return 1;
   }
-  console.log("The APK's checks passed: identity, version, Android 10 and newer, the permissions of ANDROID-2, no harness.");
+  console.log(`The APK's checks passed: identity, version, Android 10 and newer, the permissions of ANDROID-2, ${agent ? 'the agent build' : 'no harness'}.`);
   return 0;
 }
 

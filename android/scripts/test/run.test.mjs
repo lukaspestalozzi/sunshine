@@ -23,6 +23,8 @@ import {
   missedOffline,
   parseArgs,
   pinFiles,
+  UPDATE_APK,
+  UPDATE_VERSION_CODE,
   proxyArgs,
   SETUP_ARGS,
   SUITES,
@@ -162,6 +164,9 @@ describe('the commands and their options', () => {
     assert.deepEqual(APK_TASKS, [':app:assembleRelease', ':app:assembleReleaseAndroidTest', ':app:assembleAgent', ':driver:assembleAgent']);
     assert.deepEqual(LINT_TASKS, [':app:lintRelease', ':app:checkLicences']);
     assert.deepEqual([...APK_TASKS, ...LINT_TASKS], BUILD_TASKS);
+    // The driver's update APK (L10): the agent build with the version code 101, beside the others.
+    assert.equal(UPDATE_VERSION_CODE, '101');
+    assert.equal(UPDATE_APK, 'app/build/outputs/apk/agent-update/app-agent-update.apk');
     for (const argv of [['apks', '--shard', '1/2'], ['lint', '--fix']]) assert.throws(() => parseArgs(argv), UsageError, argv.join(' '));
   });
 

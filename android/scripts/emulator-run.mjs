@@ -123,7 +123,17 @@ export const DRIVER = {
   scenarioClass: 'sunshine.driver.DriverScenario',
   apk: 'android/app/build/outputs/apk/agent/app-agent.apk',
   testApk: 'android/driver/build/outputs/apk/agent/driver-agent.apk',
+  // Step 209 (L10): the agent build with the version code 101, which the driver installs from the
+  // device's folder; after a scenario that installed it, the host installs version 100 again.
+  updateApk: 'android/app/build/outputs/apk/agent-update/app-agent-update.apk',
+  updateOnDevice: 'app-agent-update.apk',
 };
+
+/** The version code in the answer of `pm list packages --show-versioncode <app>`, or null. */
+export function versionCodeOf(text, app = APP) {
+  const m = new RegExp(`^package:${app.replace(/\./g, '\\.')} versionCode:(\\d+)`, 'm').exec(text);
+  return m ? m[1] : null;
+}
 const SELFTEST_ASSETS = 'android/harness/src/main/assets/selftest';
 /** The self-test's part on the emulator; a part of it is `emulator-selftest-<n>`. */
 export const SELFTEST_PART = 'emulator-selftest';
@@ -917,6 +927,32 @@ async function install(adb, root, o, api) {
   }
 }
 
+/** Pushes the driver's update APK (L10) beside the test data, where step 209 installs it from. */
+async function pushUpdate(adb, root, deviceRoot) {
+  const file = path.resolve(root, DRIVER.updateApk);
+  if (!adb.dryRun && !existsSync(file)) throw new DeviceError(`${file} is missing: node android/scripts/run.mjs apks makes it`);
+  const target = `${deviceRoot}/${DRIVER.updateOnDevice}`;
+  const r = await adb.run(['push', file, target], { timeoutMs: 300_000 });
+  if (!adb.dryRun && r.code !== 0) throw new DeviceError(`adb push ${path.basename(file)} failed: ${(r.out + r.err).trim()}`);
+  await adb.shell(`chmod 644 ${shQuote(target)}`);
+}
+
+/**
+ * After a scenario on the driver: when step 209 left the update (version 101) installed, installs
+ * the agent build (100) again over it, so that the next scenario starts from the app under test.
+ * The reset clears the data as before every scenario.
+ */
+async function restoreVersion(adb, root, log) {
+  if (adb.dryRun) return;
+  const listed = await adb.shell(`pm list packages --show-versioncode ${APP}`);
+  const code = versionCodeOf(listed.out);
+  if (code === null) throw new DeviceError(`the app is not installed after the scenario: ${(listed.out + listed.err).trim()}`);
+  if (code === '100') return;
+  const r = await adb.run(['install', '-r', '-d', '-t', path.resolve(root, DRIVER.apk)], { timeoutMs: 300_000 });
+  if (!`${r.out}${r.err}`.includes('Success')) throw new DeviceError(`the reinstall of version 100 over version ${code} failed: ${(r.out + r.err).trim()}`);
+  log(`  the app's version ${code} replaced by 100 again`);
+}
+
 async function push(adb, root, files, deviceRoot, log) {
   const dir = path.join(root, 'android/build/emulator-push');
   const bytes = files.reduce((n, f) => n + statSync(path.join(root, f)).size, 0);
@@ -1170,6 +1206,7 @@ async function runEach(ctx, { name, commit, scenarios, suite, files, onResult, j
   if (o.driver) await prepareNetwork(adb, profile.api, log);
   await install(adb, root, o, profile.api);
   await push(adb, root, files, o.deviceRoot ?? DEVICE_ROOT, log);
+  if (o.driver) await pushUpdate(adb, root, o.deviceRoot ?? DEVICE_ROOT);
   const emuDir = path.join(root, 'android/reports/emulator');
   const logFile = path.join(emuDir, `${name}.log`);
   if (!adb.dryRun) {
@@ -1185,6 +1222,7 @@ async function runEach(ctx, { name, commit, scenarios, suite, files, onResult, j
   const run = { ...ctx, profile, logFile, limitS: o.limitS ?? config.scenarioLimitS };
   for (const [i, scenario] of scenarios.entries()) {
     const r = await runScenario(run, scenario, { suite, first: i === 0, ...(keep ? { keep } : {}) });
+    if (o.driver) await restoreVersion(adb, root, log);
     if (adb.dryRun) {
       log(`[dry-run] would run ${scenario.id}`);
       continue;

@@ -58,6 +58,7 @@ import {
   shQuote,
   slug,
   tilesOf,
+  versionCodeOf,
   UsageError,
   windowOf,
 } from '../emulator-run.mjs';
@@ -1294,5 +1295,14 @@ describe('totalPhases', () => {
   it('sums the phases of a prefix, largest first, with how many results carry each', () => {
     const results = [{ phases: { 'step 51': 2000, 'step 102': 100, reset: 5 } }, { phases: { 'step 51': 1000 } }];
     assert.deepEqual(totalPhases(results, 'step '), [['step 51', 3000, 2], ['step 102', 100, 1]]);
+  });
+});
+
+describe("the driver's update (change emulator-driver, L10)", () => {
+  it('reads the installed version code from pm list packages', () => {
+    assert.equal(versionCodeOf('package:com.sunshine.app versionCode:101\n'), '101');
+    assert.equal(versionCodeOf('package:com.sunshine.app.test versionCode:1\npackage:com.sunshine.app versionCode:100\n'), '100');
+    assert.equal(versionCodeOf('package:com.sunshine.app.test versionCode:1\n'), null);
+    assert.equal(versionCodeOf(''), null);
   });
 });

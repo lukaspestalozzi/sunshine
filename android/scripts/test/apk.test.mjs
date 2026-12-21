@@ -130,6 +130,15 @@ describe('the checks', () => {
     assert.match(check({ badging, permissions, expected: ANDROID_2, dex: { files: 1, app: false, harness: false } }).join(), /lacks the class/);
     assert.match(check({ badging, permissions, expected: ANDROID_2, dex: { files: 1, app: true, harness: false, agent: true } }).join(), /classes of the agent/);
   });
+
+  it("check the driver's update APK: the agent build with the version code 101 (L10)", () => {
+    const permissions = parsePermissions(permissionsDump(ANDROID_2));
+    const agentDex = { files: 2, app: true, harness: true, agent: true };
+    const update = { ...badging, versionCode: '101' };
+    assert.deepEqual(check({ badging: update, permissions, expected: ANDROID_2, dex: agentDex, versionCode: '101', agent: true }), []);
+    assert.match(check({ badging, permissions, expected: ANDROID_2, dex: agentDex, versionCode: '101', agent: true }).join(), /versionCode is '100', expected '101'/);
+    assert.match(check({ badging: update, permissions, expected: ANDROID_2, dex: DEX, versionCode: '101', agent: true }).join(), /lacks the classes of the agent/);
+  });
 });
 
 describe('the reading of the APK', () => {
