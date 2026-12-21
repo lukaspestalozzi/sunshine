@@ -489,6 +489,13 @@ class AgentSeam(
     /** The platform's network, once the platform is built: the driver's radio sets it while the app runs (R8). */
     @Volatile var network: ((online: Boolean, metered: Boolean) -> Unit)? = null
 
+    /**
+     * The end of the app's process on the writing thread at step 61's cut (Q, 2026-12-21): in the
+     * agent it kills the process and never returns, so no code of the app runs after the cut; null
+     * in the loopback, where the harness's process is the app's.
+     */
+    @Volatile var dieAtCut: (() -> Unit)? = null
+
     /** Step 239's judge in the app's process (O4), told of each frame after its report; null where the scenario has no step 239. */
     @Volatile var onFrame: ((atMs: Long) -> Unit)? = null
 
@@ -856,8 +863,11 @@ class AgentSeam(
             val answer = world.call(SeamMethods.STORAGE_TAKE_END, Bundle().apply { putString(SeamMethods.PATH, target.path) })
             if (!answer.containsKey(SeamMethods.ID)) return null
             val id = answer.getLong(SeamMethods.ID)
-            return StorageEnd(answer.getString(SeamMethods.WHAT)!!, answer.getBoolean(SeamMethods.POWER_LOSS)) {
+            val powerLoss = answer.getBoolean(SeamMethods.POWER_LOSS)
+            return StorageEnd(answer.getString(SeamMethods.WHAT)!!, powerLoss) {
                 world.call(SeamMethods.STORAGE_CUT, Bundle().apply { putLong(SeamMethods.ID, id) })
+                // Step 61: the world opened the end's window; the process ends here, on the writing thread.
+                if (!powerLoss) dieAtCut?.invoke()
             }
         }
 

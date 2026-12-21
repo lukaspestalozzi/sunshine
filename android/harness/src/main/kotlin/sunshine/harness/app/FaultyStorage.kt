@@ -33,6 +33,15 @@ import sunshine.harness.world.World
  * The low-storage condition is the platform's (the job scheduler's): it changes nothing here.
  */
 class FaultyStorage(private val context: Context, private val view: StorageView) : AndroidStorage(context) {
+    /**
+     * Step 61's cut was reached (Q, 2026-12-21): the process ended on the writing thread, so no code
+     * of the app runs after it. Where the process cannot end on that thread (the JVM, the in-process
+     * runner, the loopback), the self-test's stub reads this and does nothing more. Step 219's power
+     * loss does not set it until the product owner decides its self-test.
+     */
+    @Volatile var cut: Boolean = false
+        private set
+
     override fun writeWhole(target: File, bytes: ByteArray) {
         if (view.full()) throw IOException("ENOSPC (No space left on device): $target (the storage is full)")
         val end = view.takeEnd(target) ?: return super.writeWhole(target, bytes)
@@ -45,6 +54,7 @@ class FaultyStorage(private val context: Context, private val view: StorageView)
                 out.flush()
             }
         }
+        if (!end.powerLoss) cut = true
         end.onCut()
         throw ProcessEnded("the process ended while it wrote $target (${end.what}): ${temporary.length()} bytes written")
     }

@@ -1201,13 +1201,27 @@ async function restartDevice(adb, profile) {
   const started = Date.now();
   const [airplane] = rebootCommands(profile.api);
   await adb.shell(airplane);
-  await adb.run(['reboot'], { timeoutMs: 60_000 });
+  const diag = async (when) => {
+    const pkg = (await adb.shell(`dumpsys package ${APP}`)).out.split('\n').filter((l) => /stopped=|RescheduleReceiver|enabledComponents|disabledComponents|^ *androidx\.work/.test(l)).map((l) => l.trim()).join(' | ');
+    const jobs = (await adb.shell(`dumpsys jobscheduler`)).out.split('\n').filter((l) => l.includes(APP) && /JOB #|u0a|SystemJobService/.test(l)).slice(0, 6).map((l) => l.trim()).join(' | ');
+    process.stderr.write(`[boot-diag] ${when}: package: ${pkg}\n[boot-diag] ${when}: jobs: ${jobs}\n`);
+  };
+  await diag('before');
+  if (process.env.SUNSHINE_REBOOT === 'graceful') {
+    await adb.shell('svc power reboot', { timeoutMs: 60_000 });
+    const gone = Date.now();
+    while ((await adb.run(['get-state'], { timeoutMs: 10_000 })).out.trim() === 'device' && Date.now() - gone < 60_000) await new Promise((res) => setTimeout(res, 500));
+    process.stderr.write(`[boot-diag] graceful: the device went away after ${Date.now() - gone} ms\n`);
+  } else {
+    await adb.run(['reboot'], { timeoutMs: 60_000 });
+  }
   await adb.run(['wait-for-device'], { timeoutMs: BOOT_S * 1000 });
   while ((await adb.shell('getprop sys.boot_completed')).out.trim() !== '1') {
     if (Date.now() - started > BOOT_S * 1000) throw new DeviceError(`the device did not complete its boot within ${BOOT_S} s of adb reboot`);
     await new Promise((res) => setTimeout(res, 500));
   }
   const booted = Date.now() - started;
+  await diag('after');
   const lines = [];
   await prepareNetwork(adb, profile.api, (line) => lines.push(line));
   await adb.shell('input keyevent KEYCODE_WAKEUP && wm dismiss-keyguard');
