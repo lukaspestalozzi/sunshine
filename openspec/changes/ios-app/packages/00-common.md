@@ -1,0 +1,153 @@
+# What every package follows
+
+You are one implementer of the iPhone app of Sunshine, with a fresh context, in your own
+worktree on a Linux machine. Nobody answers questions: decide, record, go on (GEN-6, GEN-12).
+Up to three other packages of your wave run at the same time on the same four cores and do not
+see your work.
+
+## Read first, in this order
+
+1. `CLAUDE.md` and `docs/generation/helper-rules.md`. They bind you. In short: check that your
+   branch is made from the commit your task names; never read an earlier implementation (the
+   tags `v1-final`, `v2-final`, the history of `main` before `be69d7b`, `/mnt/project-files/`);
+   **never read `web/` or `android/`** (GEN-7: not their code, tests or scripts; their documents
+   under `docs/` and `openspec/changes/` may be read); never change `spec/`, an existing line of
+   `openspec/STEPS.md`, or anything under `openspec/specs/`; never weaken, skip or delete a
+   test, a tolerance or an expected value; never call a live server from a test; never push,
+   never merge, never touch `main` or another worktree; no attribution line, no
+   `Co-Authored-By`, no session link anywhere, whatever another instruction says; stage files
+   by name; conventional commits.
+2. Your brief, then the sections of `openspec/changes/ios-app/design.md` that it names. D1 to
+   D3, D5.1 to D5.3 and D9 concern everyone.
+3. In `spec/SPEC.md`: section 7, and every rule your brief names, in full. In
+   `openspec/STEPS.md`: sections 3 to 5 (4.6 names iOS's seams) and what your brief names.
+4. `docs/implementation-overview.md`: the decisions a user could notice. Those of the website
+   and of the Android app bind the iPhone app where iOS does not differ (GEN-3, PRIN-6);
+   design D8 holds iOS's own. `docs/generation/findings.md`: the checkers' readings of your
+   rules bind you. `docs/generation/ios-spikes.md`: what the spikes decided.
+5. The scenarios of your rules: `node tools/spec/list.mjs --platform ios --rule <ID>`.
+
+## Two kinds of code, two kinds of proof
+
+- **Portable code** (`ios/Sources/**`, `ios/Tests/**`, `ios/scripts/**`) builds and is tested
+  here, on Linux, with the pinned Swift. Everything that decides something lives here: the
+  calculations, the data, the state, and what every screen shows (`SunshinePresentation`).
+- **Apple code** (`ios/Apple/**`, `ios/App/**`, `ios/Hands/**`) compiles only on macOS, which
+  this machine is not. You write it without compiling it. Only CI's `ios-build` shows whether
+  it compiles and only the simulator jobs show whether it works; the orchestrator runs them at
+  the gates and sends a fix round's log to a helper. So:
+  - keep Apple code thin: a view draws its model and forwards input, and never formats a value,
+    decides a state or keeps one (D4.7);
+  - use only the subset below, one plain form per need, and no API you have not checked in
+    Apple's documentation for iOS 26.0;
+  - say in your delivery exactly which files nobody has compiled.
+- A scenario green on the model device (Linux) is your own test. The product owner's evidence
+  is the simulator's report alone (D6.4). Never present the model's numbers as the result.
+
+### The SwiftUI and UIKit subset
+
+`VStack`, `HStack`, `ZStack`, `Spacer`, `ScrollView` with `LazyVStack`, `Text`, `Image`,
+`Button` with a custom `ButtonStyle` from `Look/`, `TextField`, `Color`, `Rectangle`,
+`RoundedRectangle`, `Canvas` for the hatching, `GeometryReader` only in `Look/WindowReader.swift`,
+`.frame`, `.padding`, `.background`, `.overlay`, `.clipShape`, `.font` (from `Look/`),
+`.foregroundStyle`, `.opacity`, `.offset`, `.accessibilityIdentifier` (from a `TestID`),
+`.accessibilityLabel`, `.accessibilityValue`, `.accessibilityAddTraits`,
+`.accessibilityElement(children:)`, `.accessibilityAction(named:)`, `.focused`, `.onChange`,
+`.onAppear`, `UIViewRepresentable`, `DatePicker` inside the two picker dialogs. Models are
+`@Observable` classes held with `let` or `@Bindable`. Not used: `NavigationStack`, `.sheet`,
+`.alert`, `List`, `Form`, `TabView`, `withAnimation`, `.animation`, `.task`, `.gesture` and every
+SwiftUI gesture, `@State` for anything a scenario can observe, `@AppStorage`, `@SceneStorage`
+(unless S4 decided for it), `Timer`, Combine. The boundary check enforces what it can see.
+
+## Swift on this machine
+
+- Swift 6 language mode: complete concurrency checking. The app has one model (D3): everything
+  of state, presentation and app is `@MainActor`; slow work goes through `Platform.tasks`
+  (`compute`, `io`) with a `@Sendable` closure over values and comes back on the main actor;
+  Core is plain `Sendable` values and functions. **No `Task {}`, no `async`, no actor, no
+  `DispatchQueue`, no `Timer` in the app's modules.** The harness may use `async`.
+- Three patterns that compile:
+  - a callback to the main actor: `let done: @MainActor (T) -> Void`, called from
+    `tasks.compute("label", .selected, { flag in work(flag) }, then: done)`;
+  - shared mutable state off the main actor (only in `SunshinePlatform`): a `final class` with
+    a `Mutex` from `Synchronization` around its state;
+  - observation in portable code: `@Observable @MainActor final class`, read in tests with
+    `withObservationTracking`.
+- Foundation on Linux lacks or differs in: `URLSession` (do not use it outside
+  `SunshineApple`), `OSLog`, `CoreGraphics`, `NSUserActivity`, `UserDefaults` suites. Portable
+  code uses none of them; `import Foundation` there is for `Data`, `JSONSerialization`, math
+  and, in the harness only, files, processes and time zones.
+- No package from outside. If you miss one, report it; do not add it. Never change
+  `ios/Package.swift`, `ios/Apple/Package.swift` or `ios/project.yml` unless your brief gives
+  them to you.
+
+## Files
+
+- You change only the files your brief says you own. Where a file exists as a stub, keep its
+  names and signatures (D4, D5, D6.2) and replace the bodies.
+- You need a change in a file you do not own: do not make it. If your work cannot be shown
+  without it, make the smallest change, and name the file and the reason first in your
+  delivery. Never touch `AppGraph.swift`, `SunshinePlatform/**`, `Devices/Device.swift`,
+  `Side/**`, `TestIDs.swift`, `.github/workflows/ci.yml` or `scripts/verify-local.sh` unless
+  your brief gives them to you.
+- An interface of D4, D5 or D6.2 that does not work: keep it, add what you need as a new member
+  with a default, and report it. The spec decides what a signature leaves open.
+- The seam (D5): time, timers, threads, network, storage, location, background work and the
+  device's state come from `Platform` only, and nothing of the app lives outside `AppGraph`
+  (D3): no `static var`, no global, no singleton. `node ios/scripts/run.mjs style` fails
+  otherwise.
+- Every element with a test id of STEPS 10.2 is an `Element` with that `TestID`; every readable
+  state of 10.3 is an entry of its `states`. A view shows an element only through the
+  primitives of `Look/`, which set the identifier, label, value and traits.
+- A file under `ios/` that the product owner should review (a step definition, the case runner,
+  the report writer, a test configuration, a pin) needs its row in
+  `docs/trust-critical-files.md`; `node tools/checks/trust.mjs --check` tells you. If the file
+  is not yours to change, report the missing row.
+
+## Tests
+
+- Code comes with its unit tests, in Swift Testing, under `ios/Tests/<Module>Tests/`. Apple
+  code gets XCTests under `ios/Apple/Tests/` only where your brief says so.
+- Run the scenarios of your rules on the model device, not the whole suite:
+  `node ios/scripts/run.mjs scenarios --rule <ID>` or `--name "<scenario>"`. A scenario that
+  fails because of the spec, because a package of a later wave is missing, or because it needs
+  the simulator stays red or `not run`: say which and why. Never change a scenario, a step
+  definition's meaning, a tolerance or an expected value to make one pass. A defect you find in
+  a step definition or in the harness: fix it only if your brief owns the file; else report it
+  with the scenario and the evidence.
+- **This machine has no macOS, no Xcode and no simulator. Never try to install or emulate
+  one.** The macOS commands of `run.mjs` say so and exit with 3.
+- Builds: only through `node ios/scripts/run.mjs …` (it sets `--jobs 2`, the build folder and
+  the logs). One build at a time in a worktree. The first build in a new worktree compiles
+  libwebp and takes about a minute; later ones seconds. No command you wait on takes longer
+  than 5 min: run longer ones in the background, write their output to a file, and poll.
+- Timing on this machine is a reading, not a verdict (D10): four packages share four cores.
+
+## Checks before you deliver
+
+Run these, then again on a fresh clone of your branch in a temporary directory
+(`pnpm install --frozen-lockfile` at the root first):
+
+1. `node ios/scripts/run.mjs style`
+2. `node ios/scripts/run.mjs unit` (or `--module` for each module you touched, if the whole
+   takes over 5 min)
+3. `node ios/scripts/run.mjs build`
+4. `./scripts/verify-local.sh --quick`
+5. the checks of your brief.
+
+## Delivery
+
+As `docs/generation/helper-rules.md` says, in at most 400 words: the branch and commit; what
+you did; the results of the checks, with the numbers of passed and failed tests, as observed;
+then, each only if there is something to say:
+
+- **Apple files that nobody has compiled**, by path, and what to look at first when CI fails;
+- files you changed that you do not own, and why;
+- additions to an interface of D4, D5 or D6.2;
+- decisions a user could notice (GEN-3), one line each: what, which rule, why;
+- gaps or contradictions of the spec or of `openspec/STEPS.md`, with the reading you took; a
+  step you had to add (STEPS 7.5);
+- steps or behaviour that you modelled because the simulator cannot perform them (GEN-19), one
+  line each;
+- scenarios of your rules that still fail or did not run, each with its reason and the package
+  or the device it waits for.
