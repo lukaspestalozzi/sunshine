@@ -1,5 +1,6 @@
 // The page `Search` (FIND-1, FIND-3, FIND-4, FIND-8): the field in the top bar, and under it the
-// notice line and a list that scrolls.
+// notice line and the list, which scroll together: at the largest text a low window has no room for the
+// line beside the list (LOOK-5).
 import SunshinePresentation
 import SwiftUI
 
@@ -10,9 +11,9 @@ struct SearchPage: View {
     ElementPage(model.root) {
       VStack(alignment: .leading, spacing: 0) {
         bar
-        SearchLine(model.notice)
         ScrollView {
           VStack(alignment: .leading, spacing: 0) {
+            SearchLine(model.notice)
             SearchLine(model.noneFound)
             heading
             entries

@@ -19,6 +19,8 @@ import SunshineState
 
   /// What the views have measured, also of what is not shown now.
   private var sizes: [FloatingElement: LayoutSize] = [:]
+  /// What the panel takes for its chips and a line below them.
+  private var panelHead = 0.0
   /// The height of a line of the debug box, and of how many lines it was taken.
   private var debugLine = 0.0
   @ObservationIgnored private var debugLinesDrawn = 0
@@ -48,7 +50,7 @@ import SunshineState
     return chromeLayout(
       ChromeInput(
         window: window, insets: insets, sizes: shown, topCardStays: topCard.attribution.isOpenedByButton,
-        debugLines: lines))
+        debugLines: lines, panelHead: panelHead))
   }
 
   /// How wide each element may get: what the views measure at.
@@ -73,6 +75,14 @@ import SunshineState
     }
     guard sizes[element] != size else { return }
     sizes[element] = size
+  }
+
+  /// The panel's view has measured its row of chips at the panel's width. `line`: the height of a line of
+  /// the headline.
+  public func measuredChips(_ height: Double, line: Double) {
+    let inset = layout.kind == .compact ? insets.bottom : 0
+    let head = 2 * Metrics.panelPadding + height + Metrics.gap + line + inset
+    if panelHead != head { panelHead = head }
   }
 
   /// The elements in reading order; the panel follows them.

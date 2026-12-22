@@ -90,6 +90,28 @@ struct ChromeModelTests {
     #expect(!chrome.topCard.attribution.card.isShown)
   }
 
+  /// A phone on its side at the largest text: with 24 pt around them, 8 pt and a line of 73 pt under them the
+  /// chips of 226 pt need 331 pt.
+  @Test func thePanelScrollsWholeWhereItsChipsHaveNoRoom() {
+    let graph = launch()
+    defer { shutDown(graph) }
+    graph.screen.windowChanged(LayoutSize(width: 667, height: 375), insets: LayoutInsets())
+    let chrome = graph.screen.map.chrome
+    chrome.measured(.searchPill, LayoutSize(width: 225.5, height: 210))
+    chrome.measured(.overlayToggle, LayoutSize(width: 279, height: 20))
+    #expect(!chrome.layout.panelScrollsWhole, "nothing is known of the chips")
+    chrome.measuredChips(226, line: 73)
+    #expect(chrome.layout.panelRoom == 359 && !chrome.layout.panelScrollsWhole)
+    chrome.measured(.overlayToggle, LayoutSize(width: 279, height: 160))
+    #expect(chrome.layout.panelRoom == 191 && chrome.layout.panelScrollsWhole)
+    // The part of the window under the safe area belongs to the docked panel, not to its room.
+    graph.screen.windowChanged(LayoutSize(width: 400, height: 850), insets: LayoutInsets(top: 59, bottom: 34))
+    chrome.measuredChips(226, line: 73)
+    #expect(chrome.layout.panelRoom == 389 && !chrome.layout.panelScrollsWhole)
+    chrome.measuredChips(270, line: 73)
+    #expect(chrome.layout.panelScrollsWhole)
+  }
+
   /// The sizes that the simulator showed on an iPhone 17: at the first start the hint leaves 39 pt over the
   /// crosshair. The latest horizon's counts, a line of two rows, have to stand there (CFG-4, VIEW-11).
   @Test func theDebugBoxHasRoomUnderTheHint() throws {

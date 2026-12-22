@@ -24,18 +24,17 @@ struct ChromeView: View {
   /// In reading order; what is not shown draws nothing.
   @ViewBuilder private func controls(_ layout: ChromeLayout) -> some View {
     SearchPill(model: model.buttons)
-      .modifier(Measured(place: place(.searchPill, layout)))
+      .modifier(Kept(place: place(.searchPill, layout)))
       .modifier(Placed(place: place(.searchPill, layout)))
     ElementButton(model.buttons.settings, .edged)
       .modifier(Measured(place: place(.settingsButton, layout)))
       .modifier(Placed(place: place(.settingsButton, layout)))
     OverlayToggleView(model: model.toggle)
-      .modifier(Measured(place: place(.overlayToggle, layout)))
+      .modifier(Kept(place: place(.overlayToggle, layout)))
       .modifier(Placed(place: place(.overlayToggle, layout)))
     StatusCardView(model: model.status, place: place(.statusCard, layout))
       .modifier(Placed(place: place(.statusCard, layout)))
-    OfflineNotice(element: model.offline)
-      .modifier(Measured(place: place(.offlineNotice, layout)))
+    OfflineNotice(element: model.offline, place: place(.offlineNotice, layout))
       .modifier(Placed(place: place(.offlineNotice, layout)))
     TopCardView(model: model.topCard, place: place(.topCard, layout))
       .modifier(Placed(place: place(.topCard, layout)))
@@ -52,9 +51,9 @@ struct ChromeView: View {
       .modifier(Measured(place: place(.locationButton, layout)))
       .modifier(Placed(place: place(.locationButton, layout)))
     NoticeView(model: model.notice)
-      .modifier(Measured(place: place(.locationNotice, layout)))
+      .modifier(Kept(place: place(.locationNotice, layout)))
       .modifier(Placed(place: place(.locationNotice, layout)))
-    PanelView(model: panel)
+    PanelView(model: panel, scrollsWhole: layout.panelScrollsWhole, chrome: model)
       .environment(\.panelInset, layout.kind == .compact ? CGFloat(model.insets.bottom) : 0)
       .modifier(MeasuredPanel(place: place(.panel, layout), room: layout.panelRoom))
   }
@@ -101,6 +100,24 @@ struct Measured: ViewModifier {
       } action: { drawn in
         place.measured(drawn.size, lines: drawn.lines)
       }
+  }
+}
+
+/// Measures an element that never hides. At the largest text sizes a small or low window may have less room
+/// than it takes: then it scrolls (LOOK-5).
+private struct Kept: ViewModifier {
+  let place: ChromePlace
+
+  func body(content: Content) -> some View {
+    if place.scrolls {
+      ScrollView(.vertical) {
+        content
+          .modifier(Measured(place: place))
+          .frame(maxWidth: .infinity, alignment: .leading)
+      }
+    } else {
+      content.modifier(Measured(place: place))
+    }
   }
 }
 
@@ -180,27 +197,44 @@ struct ChromeCard<Content: View>: View {
     VStack(alignment: .leading, spacing: CGFloat(Metrics.gap)) {
       content()
     }
-    // As the panel's.
-    .padding(12)
+    .padding(CGFloat(Metrics.panelPadding))
     .frame(maxWidth: .infinity, alignment: .leading)
     .modifier(Measured(place: place))
   }
 }
 
-/// `You are offline. Map tiles may be missing.` (STATE-2): plain text on Paper.
+/// `You are offline. Map tiles may be missing.` (STATE-2): plain text on Paper. Where it has less room than it
+/// takes, the text scrolls and its ground stays in place.
 private struct OfflineNotice: View {
   let element: Element
+  let place: ChromePlace
 
   var body: some View {
     if element.isShown {
-      Text(element.visibleText)
-        .typeset(.small)
-        .drawn(in: .plain)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.horizontal, CGFloat(Metrics.padding))
-        .padding(.vertical, CGFloat(Metrics.smallPadding))
+      parts
+        .frame(height: place.scrolls ? place.frame.map { CGFloat($0.height) } : nil)
         .floating()
         .described(by: element)
     }
+  }
+
+  @ViewBuilder private var parts: some View {
+    if place.scrolls {
+      ScrollView(.vertical) {
+        text.frame(maxWidth: .infinity, alignment: .leading)
+      }
+    } else {
+      text
+    }
+  }
+
+  private var text: some View {
+    Text(element.visibleText)
+      .typeset(.small)
+      .drawn(in: .plain)
+      .fixedSize(horizontal: false, vertical: true)
+      .padding(.horizontal, CGFloat(Metrics.padding))
+      .padding(.vertical, CGFloat(Metrics.smallPadding))
+      .modifier(Measured(place: place))
   }
 }

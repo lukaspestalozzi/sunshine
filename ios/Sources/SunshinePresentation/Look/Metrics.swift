@@ -10,6 +10,8 @@ public enum Metrics {
   /// Inside a card, a row or a page, from its edge to its text.
   public static let padding = 16.0
   public static let smallPadding = 8.0
+  /// Inside the information panel and the cards over the map.
+  public static let panelPadding = 12.0
   /// Over and under the lines of the debug box: with it a line of two rows stands between the first-run
   /// hint and the crosshair of an iPhone of 402 × 874 pt.
   public static let debugPadding = 3.0

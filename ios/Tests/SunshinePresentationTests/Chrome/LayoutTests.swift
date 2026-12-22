@@ -41,6 +41,15 @@ struct TestWindow: Sendable, CustomTestStringConvertible {
   /// From the smallest to the largest Dynamic Type size (APPLE-3).
   static let texts = [0.8, 1.0, 1.35, 2.0, 2.35, 3.1]
   static let allAtEveryText = all.flatMap { window in texts.map { window.at($0) } }
+  /// Where the largest text leaves the least room: the smallest iPhone upright and turned, with its display
+  /// zoomed, a 6.1-inch iPhone turned, and a narrow window of an iPad.
+  static let tight = [
+    TestWindow(width: 375, height: 667, insets: LayoutInsets(top: 20)),
+    TestWindow(width: 667, height: 375),
+    TestWindow(width: 852, height: 393, insets: LayoutInsets(left: 59, bottom: 21, right: 59)),
+    TestWindow(width: 320, height: 568, insets: LayoutInsets(top: 20)),
+    TestWindow(width: 410, height: 1180, insets: LayoutInsets(top: 32, bottom: 20)),
+  ]
 
   // MARK: Sizes
 
@@ -123,6 +132,16 @@ struct TestWindow: Sendable, CustomTestStringConvertible {
       }
     }
     return sizes
+  }
+
+  /// What the panel takes for its chips, as `ChipsView` sets them, and a line of the headline.
+  var panelHead: Double {
+    let width = chromeWidths(window: size, insets: insets)[.panel]! - 24
+    let chips = ["Tue, 22 Dec 2026", "12:00", "Now"].map { padded(text($0, 16, in: .infinity), 16, 8) }
+    let row = chips[1].width + 8 + chips[2].width
+    let rows = chips[0].width + 8 + row <= width ? 1.0 : row <= width ? 2 : 3
+    let date = padded(text("Tue, 22 Dec 2026", 16, in: width - 32), 16, 8)
+    return date.height + (rows - 1) * (chips[1].height + 8) + 8 + 18 * 1.3 * text + 24 + insets.bottom
   }
 }
 
@@ -340,6 +359,158 @@ struct LayoutTests {
     #expect(narrow(234).frames[.overlayToggle] == LayoutRect(x: 8, y: 130, width: 300, height: 234))
     #expect(narrow(234).frames[.searchPill]?.y == 25)
     #expect(narrow(260).frames[.overlayToggle] == LayoutRect(x: 8, y: 120, width: 300, height: 260))
+  }
+
+  // MARK: The largest text in small and low windows
+
+  /// The heights are computed from the typeface's metrics (a line is 1.3 of its size, which is 3.1 times
+  /// the usual one), not measured. `higher`: with a line more in the toggle and in the offline notice.
+  private func tight(
+    _ window: TestWindow, _ more: Set<FloatingElement>, coordinates: String = decimal, stays: Bool = false,
+    higher: Bool = false
+  ) -> ChromeInput {
+    var tight = input(window.at(3.1), more, coordinates: coordinates, details: true, stays: stays)
+    // What the attribution card hides without the button that opened it.
+    if !stays { tight.sizes[.topCard] = nil }
+    if higher {
+      tight.sizes[.overlayToggle]?.height += 16 * 1.3 * 3.1
+      tight.sizes[.offlineNotice]?.height += 14 * 1.3 * 3.1
+    }
+    tight.panelHead = window.at(3.1).panelHead
+    return tight
+  }
+
+  /// Nothing leaves the window or covers another element, what is lower than its content scrolls, and what
+  /// never gives way is there. What lies over the crosshair's box.
+  private func standsApart(_ input: ChromeInput, _ window: TestWindow, _ place: SourceLocation = #_sourceLocation)
+    -> Set<FloatingElement>
+  {
+    let layout = chromeLayout(input)
+    let comment = Comment(rawValue: "\(window) \(input.sizes.keys.map(\.rawValue).sorted()) \(layout)")
+    let crosshair = LayoutRect(x: input.window.width / 2 - 12, y: input.window.height / 2 - 12, width: 24, height: 24)
+    var over: Set<FloatingElement> = []
+    for (element, frame) in layout.frames {
+      let isDocked = element == .panel && layout.kind == .compact
+      #expect(frame.y >= input.insets.top - 0.01, "\(element): \(comment)", sourceLocation: place)
+      let bottom = input.window.height - (isDocked ? 0 : input.insets.bottom + 8)
+      #expect(frame.maxY <= bottom + 0.01, "\(element): \(comment)", sourceLocation: place)
+      for (other, its) in layout.frames where other != element {
+        #expect(!frame.meets(its), "\(element) and \(other): \(comment)", sourceLocation: place)
+      }
+      // The debug box loses whole lines instead.
+      if element != .debugBox, frame.height < input.sizes[element]!.height - 0.5 {
+        #expect(layout.scrolling.contains(element), "\(element): \(comment)", sourceLocation: place)
+      }
+      if frame.meets(crosshair) { over.insert(element) }
+    }
+    let mayHide: Set<FloatingElement> =
+      input.topCardStays ? [.statusCard, .debugBox] : [.statusCard, .debugBox, .topCard]
+    #expect(layout.hidden.isSubset(of: mayHide), comment, sourceLocation: place)
+    for (element, least) in [
+      (FloatingElement.searchPill, 96.0), (.overlayToggle, 72), (.offlineNotice, 72), (.locationNotice, 72),
+      (.topCard, 48),
+    ] {
+      guard let size = input.sizes[element], let frame = layout.frames[element] else { continue }
+      #expect(frame.height >= min(size.height, least) - 0.01, comment, sourceLocation: place)
+    }
+    #expect(layout.frames[.panel]!.height >= 48 + (layout.kind == .compact ? input.insets.bottom : 0), comment)
+    return over
+  }
+
+  @Test(arguments: TestWindow.tight)
+  func standApartAtTheLargestText(_ window: TestWindow) {
+    // The smallest iPhone has no room for the pill and the toggle over the crosshair, and with its display
+    // zoomed none under it for the rest.
+    let mayCover: Set<FloatingElement> =
+      switch window.width {
+      case 375: [.searchPill, .overlayToggle]
+      case 320: Set(FloatingElement.allCases)
+      default: []
+      }
+    for coordinates in [Self.decimal, Self.dms] {
+      for more in [[], [.offlineNotice], [.locationNotice], [.offlineNotice, .locationNotice]] as [Set<FloatingElement>]
+      {
+        for stays in [false, true] {
+          for higher in [false, true] {
+            let input = tight(
+              window, more.union([.statusCard, .debugBox]), coordinates: coordinates, stays: stays, higher: higher)
+            let over = standsApart(input, window)
+            #expect(over.isSubset(of: mayCover), "\(more) \(coordinates) \(stays) \(higher): \(over)")
+          }
+        }
+      }
+    }
+  }
+
+  /// At 100 % and at 200 % everything that never gives way stands whole, and the chips keep their place.
+  @Test(arguments: (TestWindow.all + TestWindow.tight).flatMap { [$0, $0.at(2)] })
+  func keepWhatStaysWholeAtUsualTextSizes(_ window: TestWindow) {
+    for more in [[], [.offlineNotice], [.offlineNotice, .statusCard, .debugBox]] as [Set<FloatingElement>] {
+      for details in [false, true] {
+        var input = input(window, more, details: details)
+        input.panelHead = window.panelHead
+        let layout = chromeLayout(input)
+        #expect(layout.scrolling.isSubset(of: [.topCard, .statusCard, .panel]), "\(window) \(layout)")
+        #expect(!layout.panelScrollsWhole && layout.panelRoom >= 96, "\(window) \(layout)")
+        #expect(standsApart(input, window).isEmpty)
+      }
+    }
+  }
+
+  /// The smallest iPhone at 310 %, where the pill and the toggle end at 302 pt, 5 pt inside the crosshair's
+  /// margin: the offline notice stands under the crosshair and scrolls, the row beside it.
+  @Test func putTheNoticeUnderTheCrosshair() {
+    var sizes: [FloatingElement: LayoutSize] = [
+      .searchPill: LayoutSize(width: 303, height: 145), .settingsButton: LayoutSize(width: 48, height: 48),
+      .overlayToggle: LayoutSize(width: 280, height: 137), .offlineNotice: LayoutSize(width: 359, height: 243),
+      .attributionButton: LayoutSize(width: 48, height: 48), .locationButton: LayoutSize(width: 48, height: 48),
+      .panel: LayoutSize(width: 375, height: 600),
+    ]
+    func layout() -> ChromeLayout {
+      let window = LayoutSize(width: 375, height: 667)
+      return chromeLayout(
+        ChromeInput(window: window, insets: LayoutInsets(top: 20), sizes: sizes, panelHead: 295))
+    }
+    let offline = layout()
+    #expect(offline.frames[.overlayToggle] == LayoutRect(x: 8, y: 165, width: 280, height: 137))
+    #expect(offline.frames[.attributionButton] == LayoutRect(x: 8, y: 313.5, width: 48, height: 48))
+    #expect(offline.frames[.offlineNotice] == LayoutRect(x: 8, y: 369.5, width: 359, height: 72))
+    #expect(offline.frames[.panel] == LayoutRect(x: 0, y: 449.5, width: 375, height: 217.5))
+    #expect(offline.scrolling == [.offlineNotice, .panel] && offline.panelScrollsWhole)
+    // A panel that needs less leaves the notice more.
+    sizes[.panel]?.height = 150
+    #expect(layout().frames[.offlineNotice] == LayoutRect(x: 8, y: 369.5, width: 359, height: 139.5))
+    sizes[.offlineNotice] = nil
+    #expect(layout().panelRoom == 297.5 && !layout().panelScrollsWhole)
+  }
+
+  /// Over the crosshair the notice scrolls, with the usual distances, before it leaves its place; and it
+  /// stands whole as long as smaller distances and the crosshair's margin give it the room.
+  @Test func scrollTheNoticeOverTheCrosshair() {
+    func layout(_ notice: Double) -> ChromeLayout {
+      let sizes: [FloatingElement: LayoutSize] = [
+        .searchPill: LayoutSize(width: 300, height: 145), .overlayToggle: LayoutSize(width: 390, height: 145),
+        .offlineNotice: LayoutSize(width: 380, height: notice),
+      ]
+      return chromeLayout(
+        ChromeInput(window: LayoutSize(width: 410, height: 1180), insets: LayoutInsets(top: 32), sizes: sizes))
+    }
+    // The room is 554 − 32 − 290 = 232 pt without distances, and 24 pt more up to the crosshair.
+    #expect(layout(208).frames[.offlineNotice] == LayoutRect(x: 8, y: 346, width: 380, height: 208))
+    #expect(layout(220).frames[.offlineNotice] == LayoutRect(x: 8, y: 334, width: 380, height: 220))
+    #expect(layout(250).frames[.offlineNotice] == LayoutRect(x: 8, y: 322, width: 380, height: 250))
+    let scrolled = layout(260)
+    #expect(scrolled.frames[.offlineNotice] == LayoutRect(x: 8, y: 346, width: 394, height: 208))
+    #expect(scrolled.scrolling == [.offlineNotice])
+  }
+
+  /// A phone on its side at 310 %: the toggle takes so much of the panel's column that the panel is lower
+  /// than its chips and a line, and scrolls as a whole.
+  @Test func scrollTheWholePanelWhereItsChipsHaveNoRoom() {
+    for window in [TestWindow.tight[1], TestWindow.tight[2]] {
+      let layout = chromeLayout(tight(window, []))
+      #expect(layout.panelScrollsWhole && layout.panelRoom >= 96, "\(window) \(layout)")
+    }
   }
 
   @Test func placeNothingThatIsNotMeasured() {
