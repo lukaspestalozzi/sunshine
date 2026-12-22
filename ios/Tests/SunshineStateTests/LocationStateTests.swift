@@ -169,6 +169,27 @@ struct LocationStateTests {
     #expect(location.notice == nil && !fake.clock.waiting.contains("location notice"))
   }
 
+  /// The user has given what the notice asks for, in the Settings app, and returns before its 8 s end.
+  @Test(arguments: [
+    (LocationNotice.accessOff, LocationAccess.whenInUse(precise: false)), (.locationOff, .denied),
+    (.approximateOnly, .whenInUse(precise: true)),
+  ])
+  func aNoticeGoesWhenTheUserHasActedOnIt(_ notice: LocationNotice, _ next: LocationAccess) {
+    let access: LocationAccess = notice == .approximateOnly ? .whenInUse(precise: false) : .denied
+    start(access, servicesEnabled: notice != .locationOff)
+    location.tapButton()
+    #expect(location.notice == notice)
+    location.enteredBackground()
+    fake.advance(1000)
+    location.enteredForeground()
+    fake.location.change()
+    #expect(location.notice == notice, "nothing has changed")
+    fake.location.change(access: next, servicesEnabled: true)
+    #expect(location.notice == nil)
+    fake.advance(10_000)
+    #expect(location.notice == nil)
+  }
+
   @Test func withAScreenReaderItStaysUntilTheUserActs() {
     start(.denied)
     fake.system.change(screenReaderOn: true)
