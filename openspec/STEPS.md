@@ -593,19 +593,26 @@ model beside the step that uses it.
   delivered app with an agent added and nothing else changed (its code, manifest and library
   versions); wherever the platform starts its process (a launch, a job, the boot, an update), the
   app's platform reaches the world through the agent. So the platform itself ends, restarts and
-  updates the app and takes back its permissions (steps 26, 29, 54, 58 to 61, 209, 219 and 254),
-  and the definitions observe what follows. Where the emulator cannot be the world, these models
-  remain, each documented beside its step:
-  - The device's network follows the world: connected while the world is online, airplane mode
-    while it is offline (step 5). It counts as validated without a probe, and no packet leaves the
-    device, so no app reaches a server (QA-6).
-  - The platform's job scheduler judges the network and the storage itself; only its time is S.
-    When S reaches a job's time, the driver asks the scheduler to run it, without overriding a
-    condition.
-  - The platform freezes and ends cached processes as on a device.
-  - Step 60 restarts the device through the platform's own shutdown, and step 219 through a loss
-    of power that ends the app's process at the write it cuts; the world and S are kept outside
-    the device and go on after the boot.
+  updates the app and takes back its permissions (steps 26, 29, 54, 59, 60, 209 and 254), and
+  the definitions observe what follows. Cached processes are frozen and ended as on a device.
+  Where the emulator cannot be the world, models remain, each documented beside its step. The
+  main ones:
+  - The app's own view of the network (steps 5 to 7) is the simulated world's, and its requests
+    go to the simulated servers. The device's network follows for the platform's own services:
+    connected while the world is online, airplane mode while it is offline or without internet.
+    It counts as validated without a probe, and no packet leaves the device, so no app reaches a
+    server (QA-6).
+  - The platform's job scheduler judges the network itself. The time of a job is S, and the
+    driver judges the storage by the world (step 38): when both hold, it asks the scheduler to
+    run the job.
+  - The refusal of a foreground job (step 213) is made in the app's process, with the exception
+    that the platform throws.
+  - What the app opens outside itself (steps 111 to 113) is recorded and not started.
+  - Where a step ends the process at an instant that the platform would not choose (steps 58, 61
+    and 219), the process is killed from within, without telling the app.
+  - Step 60 restarts the device through the platform's own shutdown. Step 219 restarts it without
+    one after the write that it cuts, whose lost bytes the simulated storage takes away. The world
+    and S are kept outside the device and go on after the boot.
 - **Which run counts.** The emulator run in CI runs every `@android` scenario, and its results are
   the platform's test report (QA-3). The JVM run is the fast local loop: a scenario whose result
   rests on a model passes there only as far as the model is right.
@@ -1459,7 +1466,7 @@ number is one more than the highest number in section 6 and in this list (264 at
 | 1.3 | 2026-12-14 | Removed, each for lack of a rule in draft 0.12: step 189 (not announced), 191 (reading order), 192 (key shortcuts named), 208 (regions read late), 214 and 215 (Split View and Slide Over; step 251 takes their place), 217 (text spacing), 218 (the process ends while a region is deleted), 223 (underlined), 231 (same text size), 234 (the system bars' icons), 246 (not announced when it changes) and 249 (every step of a fling). 4.6: the selected time during a gesture, and the delayed read of the regions. Test ids against the catalogue of draft 0.11: `coordinates-search-icon`, `date-dialog-field`, `time-dialog-field`, `setting-browsed-limit-note`, `setting-reuse-searches-note` and `storage-limit-note` are gone. |
 | 1.4 | 2026-12-18 | For spec draft 0.13 (the first alpha test). Added: step 264 (the recent entries, FIND-8) and the test ids `search-recent-heading` and `search-recent-<n>` with its parts. Changed: the test id `overlay-legend` is the legend in the attribution card (VIEW-13, OVL-5), no longer in the status card. |
 | 1.5 | 2026-12-18 | Removed: the value `without an accuracy` of `{accuracy}` (step 27). No platform reports a position without an accuracy: Android drops one from every provider (`Location.isComplete`), iOS takes a negative accuracy as an invalid position and the web always gives one. |
-| 1.6 | 2026-12-22 | Changed: 4.8 says how the emulator runs a scenario: in a driver outside the app's process, against the delivered app with an agent, so that the platform's own ends, restarts, updates and permission changes are what the steps observe; and the models that remain (the device's network, the job scheduler's time, the restarts of steps 60 and 219). |
+| 1.6 | 2026-12-22 | Changed: 4.8 says how the emulator runs a scenario: in a driver outside the app's process, against the delivered app with an agent, so that the platform's own ends, restarts, updates and permission changes are what the steps observe; and the main models that remain (the network, a job's time and storage, the refusal of step 213, what the app opens, the ends of steps 58, 61 and 219). |
 
 ## 10 Test ids and readable states
 
