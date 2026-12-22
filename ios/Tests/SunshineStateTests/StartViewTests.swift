@@ -1,0 +1,50 @@
+import SunshineCore
+import SunshineData
+import SunshinePlatform
+import Testing
+
+@testable import SunshineState
+
+/// The view of a launch and the last view (VIEW-9). The move to the first position waits for package 29,
+/// which receives positions.
+@MainActor
+struct StartViewTests {
+  private let fake = FakePlatform()
+  private let interlaken = StoredView(centre: LatLon(lat: 46.6863, lon: 7.8632), zoom: 12)
+
+  /// The services of a new process on the same storage.
+  private func start() -> (view: StartView, camera: CameraState, settings: Settings) {
+    let settings = Settings(platform: fake.platform)
+    let camera = CameraState(platform: fake.platform)
+    let location = LocationState(platform: fake.platform, settings: settings, camera: camera, router: Router())
+    let view = StartView(platform: fake.platform, settings: settings, camera: camera, location: location)
+    view.launch()
+    return (view, camera, settings)
+  }
+
+  @Test func withoutALastViewItIsTheAlpsOverview() {
+    let (_, camera, _) = start()
+    #expect(camera.camera == .alpsOverview && camera.isAtRest && camera.isPlaced)
+  }
+
+  @Test(arguments: [(SunshineData.StartAt.lastView, true), (.myLocation, true), (.alpsOverview, false)])
+  func theSettingChooses(_ startAt: SunshineData.StartAt, _ isLast: Bool) {
+    let settings = Settings(platform: fake.platform)
+    settings.set(.lastView, interlaken)
+    settings.set(.startAt, startAt)
+    let (_, camera, _) = start()
+    #expect(camera.camera == (isLast ? Camera(centre: interlaken.centre, zoom: 12) : .alpsOverview))
+    #expect(!camera.isInMotion)
+  }
+
+  @Test func storesWhereTheMapIsOrGoes() {
+    let (view, camera, settings) = start()
+    camera.set(Camera(centre: interlaken.centre, zoom: 12.4), animated: false)
+    view.store()
+    #expect(settings.values.lastView == StoredView(centre: interlaken.centre, zoom: 12.4))
+    camera.zoomIn()
+    view.store()
+    let next = start().camera
+    #expect(next.camera == camera.destination && abs(next.camera.zoom - 13.4) < 1e-9)
+  }
+}

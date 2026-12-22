@@ -1,21 +1,66 @@
-// Everything that the map view draws, in pt of the view (design D4.5, D4.7). Stub: package 22 writes
-// the body.
+// Everything that the map view draws, in pt of the view (design D4.5, D4.7). The scene follows the
+// camera and the tiles once per display frame, and says so to the hook (D10).
+import Foundation
 import Observation
 import SunshineCore
+import SunshinePlatform
+import SunshineState
 
 /// A map tile to draw; those of a lower zoom that stand in come first (VIEW-6).
 public struct SceneTile: Sendable, Hashable, Identifiable {
+  /// The tile whose place it fills: once in a scene.
+  public var place: TileKey
+  /// The tile whose image it is: `place` itself, or the one that stands in for it.
   public var key: TileKey
   public var frame: LayoutRect
   public var image: MapTileImage
-  public var id: TileKey { key }
+  /// The part of the image that is drawn, in shares of its width and height.
+  public var part: LayoutRect
+  public var id: TileKey { place }
 
-  public init(key: TileKey, frame: LayoutRect, image: MapTileImage) {
+  public init(
+    key: TileKey, frame: LayoutRect, image: MapTileImage, place: TileKey? = nil,
+    part: LayoutRect = LayoutRect(x: 0, y: 0, width: 1, height: 1)
+  ) {
+    self.place = place ?? key
     self.key = key
     self.frame = frame
     self.image = image
+    self.part = part
+  }
+
+  /// The bounds that the whole image has at this size.
+  var whole: LayoutRect {
+    let (width, height) = (frame.width / part.width, frame.height / part.height)
+    return LayoutRect(x: frame.x - part.x * width, y: frame.y - part.y * height, width: width, height: height)
   }
 }
+
+/// The map in one display frame.
+struct MapFrame {
+  let camera: Camera
+  let widthPt, heightPt: Double
+
+  /// Where a position is drawn, in pt of the view.
+  func point(of p: LatLon) -> (x: Double, y: Double) {
+    let (x, y) = camera.offset(of: p)
+    return (widthPt / 2 + x, heightPt / 2 + y)
+  }
+}
+
+/// A layer over the tiles that lies on the terrain. It takes its place in the same frame as they do: a
+/// model writes its own `place`, and the scene calls it.
+@MainActor protocol MapLayerModel: AnyObject {
+  func place(in frame: MapFrame)
+}
+
+extension MapLayerModel {
+  func place(in frame: MapFrame) {}
+}
+
+extension OverlayLayerModel: MapLayerModel {}
+extension SunLineModel: MapLayerModel {}
+extension PositionDotModel: MapLayerModel {}
 
 @MainActor @Observable public final class MapSceneModel {
   /// One element with the actions `Zoom in` and `Zoom out` (LOOK-5).
@@ -29,9 +74,15 @@ public struct SceneTile: Sendable, Hashable, Identifiable {
   public let position: PositionDotModel
 
   @ObservationIgnored private let app: AppState
+  @ObservationIgnored private let pictures: TilePictures
+  @ObservationIgnored private var nextFrame: Cancel?
+  @ObservationIgnored private var asked: [TileKey] = []
+  @ObservationIgnored private var isDrawing = false
+  @ObservationIgnored private var watchesOverlay = false
 
   public init(_ app: AppState) {
     self.app = app
+    pictures = TilePictures(app)
     centre = app.camera.camera.centre
     zoom = app.camera.camera.zoom
     overlay = OverlayLayerModel(app)
@@ -40,11 +91,20 @@ public struct SceneTile: Sendable, Hashable, Identifiable {
     position = PositionDotModel(app)
     map.actions = ["Zoom in", "Zoom out"]
     map.onAction = { [app] in $0 == "Zoom in" ? app.camera.zoomIn() : app.camera.zoomOut() }
+    app.camera.onMove { [weak self] _ in self?.redraw() }
+    app.camera.onRest { [weak self] _ in
+      // Also a tile that is asked for already may have to be asked for again.
+      self?.asked = []
+      self?.redraw()
+    }
+    app.mapTiles.onChange = { [weak self] in self?.redraw() }
+    pictures.onReady = { [weak self] in self?.redraw() }
   }
 
   /// The map view has this size, bars and controls included.
   public func viewChanged(widthPt: Double, heightPt: Double) {
     app.camera.viewChanged(widthPt: widthPt, heightPt: heightPt)
+    redraw()
   }
 
   /// The touches on the map view.
@@ -55,10 +115,129 @@ public struct SceneTile: Sendable, Hashable, Identifiable {
     TouchSample(id: id, phase: phase, x: x, y: y, at: app.platform.clock.now, realMs: realMs)
   }
 
+  /// How the map view makes a picture of a tile's file; the scene calls it off the main thread, and
+  /// shows a tile once its picture is there. Without one, as on the model device, the file is enough.
+  public func decode(_ decoder: @escaping @Sendable (Data) -> (any Sendable)?) {
+    pictures.decoder = decoder
+    redraw()
+  }
+
+  /// The picture of a tile of `tiles`; nil: there is none.
+  public func picture(of key: TileKey) -> (any Sendable)? { pictures.picture(of: key) }
+
   /// The elements on the map, from the lowest to the top one.
   public var elements: [Element] {
     [
       map, overlay.element, sunLine.line, sunLine.symbol, position.accuracy, position.dot, crosshair.element,
     ]
+  }
+
+  // MARK: Frames
+
+  /// Draws the next display frame anew, once however often it is called.
+  func redraw() {
+    guard nextFrame == nil else { return }
+    nextFrame = app.platform.clock.onFrame { [weak self] in
+      self?.nextFrame = nil
+      self?.draw()
+    }
+  }
+
+  private func draw() {
+    isDrawing = true
+    defer { isDrawing = false }
+    let state = app.camera
+    guard state.isPlaced, state.widthPt > 0, state.heightPt > 0 else { return }
+    let frame = MapFrame(camera: state.camera, widthPt: state.widthPt, heightPt: state.heightPt)
+    centre = frame.camera.centre
+    zoom = frame.camera.zoom
+    let layout = tileLayout(frame.camera, widthPt: frame.widthPt, heightPt: frame.heightPt)
+    ask(for: layout.map(\.key))
+    tiles = scene(of: layout)
+    crosshair.x = frame.widthPt / 2
+    crosshair.y = frame.heightPt / 2
+    for layer in [overlay, sunLine, position] as [any MapLayerModel] { layer.place(in: frame) }
+    watchOverlay()
+    report(frame)
+  }
+
+  /// During a motion only its end is worth a request (NETW-3); a finger may stop anywhere.
+  private func ask(for keys: [TileKey]) {
+    guard !app.camera.isInMotion, keys != asked else { return }
+    asked = keys
+    app.mapTiles.setVisible(keys)
+  }
+
+  private func scene(of layout: [PlacedTile]) -> [SceneTile] {
+    var standIns: [SceneTile] = []
+    var own: [SceneTile] = []
+    pictures.beginFrame()
+    for tile in layout {
+      let frame = LayoutRect(x: tile.x, y: tile.y, width: tile.width, height: tile.height)
+      let image = app.mapTiles.image(tile.key)
+      // Nothing stands in for a tile that failed or is not published: it is Fog (overview decision 23).
+      if image == .blank { continue }
+      if case .png(let file) = image, pictures.isReady(tile.key, file) {
+        own.append(SceneTile(key: tile.key, frame: frame, image: image))
+      } else if let standIn = standIn(for: tile.key, in: frame) {
+        standIns.append(standIn)
+      }
+    }
+    pictures.endFrame()
+    return standIns + own
+  }
+
+  /// The part of the nearest tile of up to 4 lower zooms (overview A12) that lies in a tile's place. As
+  /// `MapTiles.standIn`, but also while the tile's own file is there and its picture is not.
+  private func standIn(for key: TileKey, in frame: LayoutRect) -> SceneTile? {
+    for step in 1...4 where key.z >= step {
+      let lower = TileKey(z: key.z - step, x: key.x >> step, y: key.y >> step)
+      let image = app.mapTiles.image(lower)
+      guard case .png(let file) = image, pictures.isReady(lower, file) else { continue }
+      let share = exp2(Double(-step))
+      let part = LayoutRect(
+        x: Double(key.x - lower.x << step) * share, y: Double(key.y - lower.y << step) * share, width: share,
+        height: share)
+      return SceneTile(key: lower, frame: frame, image: image, place: key, part: part)
+    }
+    return nil
+  }
+
+  private func report(_ frame: MapFrame) {
+    guard let hook = app.platform.hook else { return }
+    var drawn: [DrawnTile] = []
+    for tile in tiles {
+      let whole = tile.whole
+      // A tile that stands in for several is one image.
+      guard tile.place == tile.key || !drawn.contains(where: { $0.key == tile.key }) else { continue }
+      drawn.append(DrawnTile(key: tile.key, x: whole.x, y: whole.y, width: whole.width, height: whole.height))
+    }
+    var overlays: [DrawnOverlay] = []
+    if overlay.image != nil {
+      let place = overlay.frame
+      overlays.append(
+        DrawnOverlay(
+          x: place.x, y: place.y, width: place.width, height: place.height, opacity: overlay.opacity, hardEdges: true))
+    }
+    hook.frame(
+      FrameReport(
+        at: app.platform.clock.now, centre: frame.camera.centre, zoom: frame.camera.zoom, tiles: drawn,
+        overlays: overlays))
+  }
+
+  /// Another overlay is another frame of the map, also while the camera stands.
+  private func watchOverlay() {
+    guard !watchesOverlay else { return }
+    watchesOverlay = true
+    withObservationTracking {
+      _ = (overlay.image?.version, overlay.opacity)
+    } onChange: { [weak self] in
+      MainActor.assumeIsolated {
+        guard let self else { return }
+        // The next frame watches again: it draws every change until then.
+        self.watchesOverlay = false
+        if !self.isDrawing { self.redraw() }
+      }
+    }
   }
 }
