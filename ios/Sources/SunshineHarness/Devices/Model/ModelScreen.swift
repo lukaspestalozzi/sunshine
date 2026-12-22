@@ -36,11 +36,13 @@ final class ModelScreen: Screen {
     root.role = "window"
     root.frame = ScreenRect(x: 0, y: 0, width: window.width, height: window.height)
     var all = [Placed(element: nil, snapshot: root)]
-    var list = List(y: window.top, app: app, window: window)
-    // The page, then the dialog over it: its rows follow the page's.
-    let roots = app.hostedRoots.map { add($0, to: &all, &list, isShown: true) }
-    all[0].snapshot.children = roots
-    if let page = roots.first { scroll(page, &all, contentEnd: list.y, window) }
+    // The page, and the dialog over it: each is a list of its own from the window's top.
+    for root in app.hostedRoots {
+      var list = List(y: window.top, app: app, window: window)
+      let index = add(root, to: &all, &list, isShown: true)
+      all[0].snapshot.children.append(index)
+      scroll(index, &all, contentEnd: list.y, window)
+    }
     return all
   }
 
@@ -107,13 +109,10 @@ final class ModelScreen: Screen {
     }
   }
 
-  /// Scrolls the page by so many pt towards its end.
-  func scroll(by distance: Double) throws {
-    guard let page = try read().first(where: { $0.snapshot.scroll != nil }), let scroll = page.snapshot.scroll else {
-      return
-    }
-    let hidden = scroll.contentHeight - scroll.visibleHeight
-    offsets[page.snapshot.id] = min(max(scroll.offset + distance, 0), hidden)
+  /// Scrolls a page or dialog, as `read` gave it, by so many pt towards its end.
+  func scroll(_ page: ElementSnapshot, by distance: Double) {
+    guard let scroll = page.scroll else { return }
+    offsets[page.id] = min(max(scroll.offset + distance, 0), scroll.contentHeight - scroll.visibleHeight)
   }
 
   /// `Element.Role` in the words of STEPS 3.3.

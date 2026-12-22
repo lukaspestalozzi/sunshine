@@ -59,6 +59,8 @@ public final class StubApp: HostedApp {
   }
 
   public let root: StubElement
+  /// The open dialog, over the page.
+  public private(set) var dialog: StubElement?
   public private(set) var fills: [Fill] = []
   public private(set) var camera = CameraReading(centre: LatLon(lat: 46.8182, lon: 8.2275), zoom: 10)
   /// The stub's window is drawn again after this is called.
@@ -131,7 +133,7 @@ public final class StubApp: HostedApp {
 
   // MARK: HostedApp
 
-  public var hostedRoots: [any HostedElement] { [root] }
+  public var hostedRoots: [any HostedElement] { [root] + (dialog.map { [$0] } ?? []) }
 
   public func hostedStart(restoring saved: Data?) {
     let parts = (platform.storage.local.value("view")?.text ?? "").split(separator: " ").compactMap { Double($0) }
@@ -179,7 +181,7 @@ public final class StubApp: HostedApp {
 
   public func hostedTouch(_ id: String, _ fingers: [[TimedPoint]]) { find(id).onTouch(fingers) }
   public func hostedBack() { log("back") }
-  public func hostedTapOutsideDialog() { root.children.removeAll { $0.hostedRole == "dialog" } }
+  public func hostedTapOutsideDialog() { dialog = nil }
   public func hostedKey(_ name: String) -> Bool {
     log("key \(name)")
     return true
@@ -273,12 +275,11 @@ public final class StubApp: HostedApp {
     case "settings": platform.system.openAppSettings()
     case "awake": platform.system.keepScreenOn(target == "on")
     case "dialog":
-      let dialog = StubElement("choice-dialog", "dialog", rest(1))
       let button = StubElement("dialog-ok", "button", "OK")
-      button.onActivate = { [weak self] in self?.root.remove("choice-dialog") }
-      dialog.children = [button]
-      root.children.append(dialog)
-    case "close": root.remove("choice-dialog")
+      button.onActivate = { [weak self] in self?.dialog = nil }
+      dialog = StubElement("choice-dialog", "dialog", rest(1))
+      dialog?.children = [button]
+    case "close": dialog = nil
     case "task":
       let task = platform.background.begin(title: rest(1)) { [weak self] in self?.log("the task was stopped") }
       if task == nil { log("the task was refused") }
@@ -294,7 +295,7 @@ public final class StubApp: HostedApp {
 
   /// The element with the id; made at the end of the page when there is none.
   private func find(_ id: String) -> StubElement {
-    if let element = root.all.first(where: { $0.hostedID == id }) { return element }
+    if let element = (root.all + (dialog?.all ?? [])).first(where: { $0.hostedID == id }) { return element }
     let element = StubElement(id, "text")
     root.children.append(element)
     return element

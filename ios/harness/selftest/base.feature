@@ -157,6 +157,26 @@ When the user taps `OK`
 Then `#choice-dialog` is not shown
 
 @ios
+Scenario: Step 79 reaches a dialog over a page that scrolls
+Given the app is launched
+And the stub does `text far-1 1`
+And the stub does `text far-2 2`
+And the stub does `text far-3 3`
+And the stub does `text far-4 4`
+And the stub does `text far-5 5`
+And the stub does `text far-6 6`
+And the stub does `dialog A question`
+When the user taps `#dialog-ok`
+Then `#choice-dialog` is not shown
+
+@ios
+@expect-fail: is on the screen, but no part of it can be tapped
+Scenario: Step 79 fails for a button under a dialog
+Given the app is launched
+And the stub does `dialog A question`
+When the user taps `Now`
+
+@ios
 Scenario: Step 79 gives a disabled button nothing
 Given the app is launched
 And the stub does `disable now-button`

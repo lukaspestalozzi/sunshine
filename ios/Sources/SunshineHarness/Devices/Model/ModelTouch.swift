@@ -83,7 +83,7 @@ final class ModelTouch: Touch {
         let stop = min(max(Int((share * Double(s.stops.count - 1)).rounded()), 0), s.stops.count - 1)
         return element.hostedMoveSlider(to: stop, letGo: true)
       }
-      if s.scroll != nil { return try screen.scroll(by: -dy) }
+      if s.scroll != nil { return screen.scroll(s, by: -dy) }
     }
   }
 

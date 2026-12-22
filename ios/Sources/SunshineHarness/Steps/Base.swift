@@ -171,6 +171,10 @@ extension Snapshot {
   /// Where a finger reaches the element: the centre of the part of its touch area that lies in the
   /// window and in the visible part of every scrolling element around it.
   func tappablePoint(of i: Int) -> ScreenPoint? {
+    // An open dialog takes every touch.
+    if let dialog = elements.lastIndex(where: { $0.role == "dialog" && $0.isShown }) {
+      guard sequence(first: i, next: { parent(of: $0) }).contains(dialog) else { return nil }
+    }
     var visible: ScreenRect? = elements[i].touchFrame ?? elements[i].frame
     var at = scroller(of: i)
     while let s = at {
