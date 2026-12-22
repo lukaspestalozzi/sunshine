@@ -80,7 +80,11 @@ import SunshineState
   /// Shows what the search has now.
   private func show() {
     let search = app.search
-    if field.text != search.text { field.text = search.text }
+    if field.text != search.text {
+      field.text = search.text
+      // What assistive technology reads of a field, as the system's own says it.
+      field.value = search.text.isEmpty ? nil : search.text
+    }
     clear.isShown = !search.text.isEmpty
     notice.text = search.notice.map(Self.text(of:)) ?? ""
     notice.isShown = search.notice != nil
