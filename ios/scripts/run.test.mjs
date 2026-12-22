@@ -2,11 +2,14 @@
 // The commands themselves are shown by CI and scripts/verify-local.sh, which run them.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { describe, test } from 'node:test';
+import { after, describe, test } from 'node:test';
+import { pathToFileURL } from 'node:url';
 import { DEFAULT_ROOT, UsageError } from '../../tools/spec/lib/cli.mjs';
-import { COMMANDS, jobs, needsMacOS, parseCommand, programOptions, swiftVersion, testFilter, testResult, testTargets, verifySteps } from './run.mjs';
+import { COMMANDS, install, jobs, needsMacOS, parseCommand, programOptions, swiftVersion, testFilter, testResult, testTargets, verifySteps } from './run.mjs';
 
 const read = (file) => readFileSync(path.join(DEFAULT_ROOT, file), 'utf8');
 const command = (...args) => spawnSync('node', ['ios/scripts/run.mjs', ...args], { cwd: DEFAULT_ROOT, encoding: 'utf8' });
@@ -109,6 +112,40 @@ describe('verify', () => {
   test('finds the steps of the real script', () => {
     const steps = verifySteps(read('scripts/verify-local.sh'));
     for (const name of ['setup', 'style', 'build', 'unit']) assert.ok(steps.includes(`node ios/scripts/run.mjs ${name}`), name);
+  });
+});
+
+describe('a pinned download', () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'run-'));
+  const before = process.env.XDG_CACHE_HOME;
+  process.env.XDG_CACHE_HOME = path.join(dir, 'cache');
+  after(() => {
+    if (before === undefined) delete process.env.XDG_CACHE_HOME;
+    else process.env.XDG_CACHE_HOME = before;
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const archive = path.join(dir, 'tool');
+  writeFileSync(archive, 'the tool');
+  const url = pathToFileURL(archive).href;
+  const unpack = (file, out) => ['cp', file, path.join(out, 'program')];
+  const installed = () => readdirSync(path.join(dir, 'cache', 'sunshine'));
+
+  test('is refused when its SHA-256 is another, and leaves nothing', async () => {
+    await assert.rejects(install({ name: 'tool-1', url, sha256: '0'.repeat(64) }, unpack), /its SHA-256 is .*, ios\/tools\.json has 0{64}/);
+    assert.deepEqual(installed(), []);
+  });
+  test('is refused when it cannot be fetched or unpacked, and leaves nothing', async () => {
+    const sha256 = createHash('sha256').update('the tool').digest('hex');
+    await assert.rejects(install({ name: 'tool-1', url: `${url}-gone`, sha256 }, unpack), /the download failed/);
+    await assert.rejects(install({ name: 'tool-1', url, sha256 }, () => ['false']), /could not be unpacked/);
+    assert.deepEqual(installed(), []);
+  });
+  test('is unpacked into the cache once', async () => {
+    const sha256 = createHash('sha256').update('the tool').digest('hex');
+    const folder = await install({ name: 'tool-1', url, sha256 }, unpack);
+    assert.equal(readFileSync(path.join(folder, 'program'), 'utf8'), 'the tool');
+    assert.deepEqual(installed(), ['tool-1']);
+    assert.equal(await install({ name: 'tool-1', url: `${url}-gone`, sha256 }, unpack), folder);
   });
 });
 

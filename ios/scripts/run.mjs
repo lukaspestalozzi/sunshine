@@ -232,7 +232,7 @@ const cache = () => path.join(process.env.XDG_CACHE_HOME || path.join(os.homedir
  * Downloads a pinned archive, checks its SHA-256, unpacks it and gives its folder in the cache.
  * The folder appears only when it is whole, so an interrupted run leaves nothing half done.
  */
-async function install({ name, url, sha256: wanted }, unpack) {
+export async function install({ name, url, sha256: wanted }, unpack) {
   const dir = path.join(cache(), name);
   if (existsSync(dir)) return dir;
   mkdirSync(cache(), { recursive: true });

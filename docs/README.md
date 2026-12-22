@@ -29,6 +29,7 @@ the same commit.
 | [`../web/README.md`](../web/README.md) | The website: how to install, build, run and test it (DX-1), its targeted runs locally and on CI (DX-2), its published site on GitHub Pages (DX-6), how to run its manual checks (QA-7: build, devices, debug timings, timing records), its scenario harness, its seam, its boundary check and its fake platform for unit tests. |
 | [`../web/tests/cases/README.md`](../web/tests/cases/README.md) | The website's case runner (QA-4): its command, what fails a case, how a case kind is written. |
 | [`../android/README.md`](../android/README.md) | The Android app: how to install, build, run and test it (DX-1), its commands (`android/scripts/run.mjs`), the emulator's run, the APK of CI (DX-6), what CI runs and its targeted runs (DX-2), how to run its manual checks and the checks CI cannot make (QA-7), and what is where. |
+| [`../ios/README.md`](../ios/README.md) | The iPhone app, in work: how to install, build and test its portable package on Linux, its commands (`ios/scripts/run.mjs`), its pins, its modules and their boundaries, and how to write code and unit tests against its seam. |
 
 ## The generation
 
@@ -46,8 +47,8 @@ the same commit.
 
 ## Still to be written
 
-Each generation writes these as its work needs them (GEN-10): how to build, install, run and test
-the iOS app (the website's is `web/README.md`, Android's `android/README.md`), its parts in
+Each generation writes these as its work needs them (GEN-10): how to install and run the iOS app
+on a simulator (`ios/README.md` says so far how to build and test it on Linux), its parts in
 `implementation-overview.md`, and the generation's report under `generation/`
 (`generation/<platform>-report.md`; the website's and Android's are written). Each platform's generation adds its paths to
 `trust-critical-files.md` and, where its report differs in more than its paths, its part to

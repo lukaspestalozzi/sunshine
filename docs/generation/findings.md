@@ -162,3 +162,28 @@ that built the lock ran it once against that ref before noticing; the run printe
 the old `openspec/STEPS.md` and some old scenario and file names. The helper reports that it used
 none of it. The local ref was then moved to `origin/main` (`39c980c`). To report to the product
 owner (GEN-7).
+
+## iPhone app: contradictions and gaps found by the design
+
+The rows G1 to G16 of `openspec/changes/ios-app/design.md` (D9), with the reading that the
+packages follow (GEN-6). D-numbers and S1 to S6 (the spikes) are the design's; G3, G6, G7 and G13
+wait for the spikes' measurements, G16 for the first full run of CI.
+
+| # | What | Reading taken |
+| --- | --- | --- |
+| G1 | APPLE-3 and STEPS 4.6 item 16 expect iOS to discard the scene's state when the user closes the app. The probe saw the state survive a swipe on iOS 26. | The scenarios mean item 16: closed = process ended and state discarded. S4 measures the real swipe again, with a start from the icon. If the state survives, the app cannot tell the two ends apart; the product owner hears it with the numbers, and the app is not bent to fake it. |
+| G2 | APPLE-3 asks for a continued-processing task; the simulator refuses it on both versions. | Seam `BackgroundWork` (step 255, STEPS 4.6 item 17); the real task is compiled, reviewed and a manual check. Without an iPhone in this run it is never executed: stated in the report. |
+| G3 | Approximate access cannot be set by any command the probe found. | S3; fall-back the seam (D6.6). |
+| G4 | Positions with accuracy, age and S cannot come from the simulator. | The seam gives positions; the permission is real. |
+| G5 | Steps 42 ("clears the app's data") and 60 ("the device restarts") have no iOS meaning in the spec. | 42 = the app is removed and installed again (how an iPhone's user clears data). 60 = the simulator shuts down and boots, the app is started from its icon; what is restored is what iOS restores. |
+| G6 | "Allow Once" ends when iOS says the session has ended, which is not an instant a test can state. | The scenario's next launch after a process end asks again, as iOS does; S3 confirms. |
+| G7 | A stated window may have no device on a runtime (375 × 667 on iOS 27). | `not run` with the reason on that runtime; never a scaled window, which would prove nothing about the device. |
+| G8 | DX-1 asks that a new session can run the app locally; an iOS app needs a Mac with Xcode 27, and this run's machine is Linux. | `ios/README.md` gives both: everything on Linux (build, unit, cases, model run) and the Mac's commands; CI's artifact is the runnable app. |
+| G9 | GEN-9's local check cannot run the macOS jobs on Linux. | `verify-local.sh` runs every Linux step and lists the skipped macOS steps by name; a pull request is ready only when CI is green, as GEN-9 says anyway. |
+| G10 | 6.15's steps read what a screen reader would announce; VoiceOver cannot run in the simulator. | The accessibility tree is read (real); "the screen reader is on" is a seam value. VoiceOver itself is a manual check. |
+| G11 | STEPS 4.6 item 15 asks that the UI toolkit's clock be S; UIKit has none to set. | The app times nothing through UIKit (D5.2); what remains on real time is drawing, as STEPS 5.1 allows. |
+| G12 | 16 steps on iOS are used by no iOS scenario. | They get definitions and self-test scenarios: the vocabulary is the contract (QA-1), and the next spec may use them. |
+| G13 | Step 86's keys assume a hardware keyboard on a phone. | Return/Search on the software keyboard; other keys through a connected hardware keyboard as the simulator has it (S5). |
+| G14 | Real touches cannot reach a point that a floating element covers; some scenarios state map points near the panel. | The step fails with "covered by <test id>" rather than tapping through: a user could not tap there either. If a spec scenario does that, it is reported, not worked around. |
+| G15 | The time zone of step 2 cannot be set per app on a simulator. | The clock seam gives the zone (D5.2). |
+| G16 | DX-3's 20 min for a pull request's checks. | Not met on this plan (D7.1): reported with the numbers after the first full run. |
