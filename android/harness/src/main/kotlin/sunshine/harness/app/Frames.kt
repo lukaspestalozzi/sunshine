@@ -1,20 +1,14 @@
 package sunshine.harness.app
 
-import android.app.Activity
-import android.app.Application
 import android.graphics.Bitmap
-import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.ui.geometry.Offset
-import java.lang.ref.WeakReference
-import sunshine.app.AppGraph
 import sunshine.app.state.Page
 import sunshine.harness.device.Device
 import sunshine.harness.run.CompiledStep
 import sunshine.harness.run.ScenarioRun
 import sunshine.harness.ui.MapRead
-import sunshine.harness.world.RequestChecks
 
 /**
  * What the map's steps read beyond the hook's own records (package 13; STEPS.md 4.6 items 9 and
@@ -40,7 +34,8 @@ import sunshine.harness.world.RequestChecks
  *   on the render thread, which runs the copy after the frame that it is drawing), and the tree is
  *   read from the activity's views ([sunshine.harness.ui.Tree]). A frame that the shot itself
  *   draws (the JVM composes it from the views) is not judged again. Scenarios without step 239
- *   take no shot per frame.
+ *   take no shot per frame. From the driver (change emulator-driver, O4) the app's process takes the
+ *   shot and judges the frame alike (`AgentFrames`), and only the verdict crosses the seam.
  */
 class Frames(private val run: ScenarioRun) {
     /** One creation of an activity of the app. */
@@ -76,8 +71,8 @@ class Frames(private val run: ScenarioRun) {
     private val verdictList = ArrayList<Verdict>()
     private val pending = ArrayList<HarnessHook.Frame>()
     private val closers = ArrayList<() -> Unit>()
-    private var lastGraph: WeakReference<AppGraph>? = null
-    private var app: Application? = null
+    private var lastGraph: Long? = null
+    private var unwatch: (() -> Unit)? = null
     private var shooting = false
     private var closed = false
 
@@ -93,33 +88,18 @@ class Frames(private val run: ScenarioRun) {
     val shotsPerFrame: Boolean = run.scenario.steps.any { it.number == 239 }
     private val referenceAt27: Boolean = run.scenario.steps.any { it.number == 235 }
 
-    private val callbacks =
-        object : Application.ActivityLifecycleCallbacks {
-            override fun onActivityPreCreated(activity: Activity, savedInstanceState: Bundle?) {
-                created(savedInstanceState == null)
-            }
-
-            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
-
-            override fun onActivityStarted(activity: Activity) {}
-
-            override fun onActivityResumed(activity: Activity) {}
-
-            override fun onActivityPaused(activity: Activity) {}
-
-            override fun onActivityStopped(activity: Activity) {}
-
-            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
-
-            override fun onActivityDestroyed(activity: Activity) {}
-        }
-
     /** The run starts, before the app's first launch. */
     fun start() {
-        val application = run.device.process.app
-        app = application
-        application.registerActivityLifecycleCallbacks(callbacks)
-        if (shotsPerFrame) hook.onFrame { frame -> framed(frame) }
+        unwatch = run.probe.watchCreations { launch, graph -> created(launch, graph) }
+        if (!shotsPerFrame) return
+        if (run.side.appInThisProcess) {
+            hook.onFrame { frame -> framed(frame) }
+        } else {
+            // The driver's run (change emulator-driver, O4): the app's process judges each frame and sends the verdict.
+            hook.onJudged { frames, counted, failure ->
+                if (!closed) synchronized(lock) { frames.forEach { verdictList.add(Verdict(it, counted, failure)) } }
+            }
+        }
     }
 
     /** Step [step] starts. */
@@ -144,7 +124,7 @@ class Frames(private val run: ScenarioRun) {
     /** The run ends: the watch of the activities ends, and what was registered with [atClose] runs. */
     fun close() {
         closed = true
-        app?.unregisterActivityLifecycleCallbacks(callbacks)
+        unwatch?.invoke()
         val actions = synchronized(lock) { closers.toList().also { closers.clear() } }
         var first: Throwable? = null
         for (action in actions) {
@@ -176,28 +156,20 @@ class Frames(private val run: ScenarioRun) {
 
     // --- the activities ----------------------------------------------------------------------------
 
-    private fun created(launch: Boolean) {
-        val graph = graphNow()
-        val previous = lastGraph?.get()
-        val newProcess = previous == null || graph !== previous
-        if (graph != null) lastGraph = WeakReference(graph)
+    private fun created(launch: Boolean, graph: Long?) {
+        val previous = lastGraph
+        val newProcess = previous == null || graph != previous
+        if (graph != null) lastGraph = graph
         val start = Start(launch, newProcess, hook.frames.size, hook.computations.size, run.world.clock.s.nowMs())
         synchronized(lock) { startList.add(start) }
     }
 
     private fun sampleGraph() {
-        graphNow()?.let { lastGraph = WeakReference(it) }
-    }
-
-    /** The app's graph as built, without building one (`RequestChecks.GRAPH_FIELD`). */
-    private fun graphNow(): AppGraph? = try {
-        RequestChecks.GRAPH_FIELD?.get(run.device.process.app) as? AppGraph
-    } catch (e: ReflectiveOperationException) {
-        null
+        run.probe.graphId()?.let { lastGraph = it }
     }
 
     /** The page that the app's router shows, or null when the app has no graph. */
-    private fun page(): Page? = graphNow()?.let { g -> run.device.main.run { g.router.page.value } }
+    private fun page(): Page? = run.probe.page()
 
     // --- step 235 ----------------------------------------------------------------------------------
 

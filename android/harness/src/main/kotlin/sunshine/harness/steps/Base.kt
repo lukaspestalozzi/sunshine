@@ -1,16 +1,16 @@
 package sunshine.harness.steps
 
 import android.content.Context
-import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import sunshine.harness.geo.NamedPositions
 import sunshine.harness.run.DateTime
 import sunshine.harness.run.InstantSpec
 import sunshine.harness.run.Registry
 import sunshine.harness.run.StepContext
 import sunshine.harness.run.Target
 import sunshine.harness.run.TextTolerance
+import sunshine.harness.side.StoreOp
+import sunshine.harness.side.UiNode
 import sunshine.harness.ui.Node
 import sunshine.harness.world.RequestChecks
 
@@ -93,7 +93,7 @@ private object BaseSteps {
             // `<version>` and the like stand for their values (STEPS.md 3.2).
             val written = param<String>(1)
             val expected = if (RequestChecks.KNOWN_PLACEHOLDERS.any { it in written }) {
-                RequestChecks.substitute(written, RequestChecks.placeholders(device.process.app))
+                RequestChecks.substitute(written, run.probe.placeholders())
             } else {
                 written
             }
@@ -145,9 +145,9 @@ private object BaseSteps {
 
     /** σ for `#location-button` and a search result or a part of it (step 79's S column). */
     private fun settles(node: Node): Boolean {
-        var n: SemanticsNode? = node.sn
+        var n: UiNode? = node.ui
         while (n != null) {
-            val id = n.config.getOrNull(SemanticsProperties.TestTag)
+            val id = n.get(SemanticsProperties.TestTag)
             if (id == "location-button" || (id != null && SEARCH_RESULT.matches(id))) return true
             n = n.parent
         }
@@ -156,12 +156,11 @@ private object BaseSteps {
 
     private fun hiddenWithAncestors(node: Node): Boolean {
         if (node.hidden) return true
-        var n = node.sn.parent
+        var n = node.ui.parent
         while (n != null) {
-            val c = n.config
             @Suppress("DEPRECATION")
-            if (c.contains(SemanticsProperties.HideFromAccessibility) ||
-                c.contains(SemanticsProperties.InvisibleToUser)
+            if (n.has(SemanticsProperties.HideFromAccessibility) ||
+                n.has(SemanticsProperties.InvisibleToUser)
             ) {
                 return true
             }
@@ -179,14 +178,10 @@ private object BaseSteps {
      */
     private fun storeLastView(c: StepContext, position: String, zoom: String) {
         if (c.device.process.running) c.fail("the last view can be stored only while the app is not running")
-        val format = AppFormat.settings()
         val rows = mapOf("Last view" to "$position at map zoom $zoom")
-        val names: (String) -> Pair<Double, Double>? = { name -> NamedPositions.byName[name]?.let { it.lat to it.lon } }
-        val entries = format.toEntries(rows, names)
-        val app = c.device.process.app
-        val startAt = app.getSharedPreferences(format.preferencesName, Context.MODE_PRIVATE).all["start_at"]
-        if (startAt != null && startAt != "last-view") c.fail("`Start at` is stored as `$startAt`, and step 52 needs `Last view` (VIEW-9)")
-        format.commit(app, entries)?.let { c.fail("the preferences `$it` were not written") }
+        val result = c.run.store.run(StoreOp.CommitSettings(rows, lastViewOnly = true))
+        result.startAt?.let { c.fail("`Start at` is stored as `$it`, and step 52 needs `Last view` (VIEW-9)") }
+        result.notWritten?.let { c.fail("the preferences `$it` were not written") }
     }
 
     private val SEARCH_RESULT = Regex("^search-result-\\d+(-.+)?$")

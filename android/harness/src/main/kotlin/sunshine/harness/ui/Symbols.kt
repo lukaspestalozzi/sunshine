@@ -12,6 +12,7 @@ import kotlin.math.sqrt
 import sunshine.app.testhook.SunshineSemantics
 import sunshine.harness.run.ScenarioRun
 import sunshine.harness.run.StepFailed
+import sunshine.harness.side.Coverage
 
 /**
  * Icons (steps 139 and 233, LOOK-2): what an icon exposes (STEPS.md 4.6, 10.3: `symbol` and
@@ -102,7 +103,7 @@ class Symbols(private val run: ScenarioRun) {
         return Ink.read(shot.pixels(middle(box))).foreground != null
     }
 
-    private fun coverageOf(node: Node, box: IntBox, shot: Shot): Fonts.Coverage {
+    private fun coverageOf(node: Node, box: IntBox, shot: Shot): Coverage {
         val ink = Ink.read(shot.pixels(middle(box)))
         val fg = ink.foreground ?: throw StepFailed("$node draws no icon: the middle of its box is all ${Colours.hex(ink.background)}")
         return Fonts.coverage(shot, box, ink.background, fg)
@@ -115,7 +116,7 @@ class Symbols(private val run: ScenarioRun) {
      * and every place, first on a grid of 2 px and then at every pixel around the best of it;
      * near [around] when given (±[NEAR_PX] px).
      */
-    private fun search(coverage: Fonts.Coverage, name: String, sizes: IntRange, around: Place?): Place {
+    private fun search(coverage: Coverage, name: String, sizes: IntRange, around: Place?): Place {
         if (around != null) {
             val cx = around.x + around.size / 2
             val cy = around.y + around.size / 2
@@ -137,7 +138,7 @@ class Symbols(private val run: ScenarioRun) {
         (centre - s / 2 - reach).coerceAtLeast(0)..(centre - s / 2 + reach).coerceAtMost(extent - s)
 
     private fun scan(
-        coverage: Fonts.Coverage,
+        coverage: Coverage,
         name: String,
         sizes: IntProgression,
         stride: Int,
@@ -218,8 +219,8 @@ class Symbols(private val run: ScenarioRun) {
         }
 
         /** [coverage] with its ground and its ink swapped: each pixel's place counted from the other end. */
-        fun swapped(coverage: Fonts.Coverage): Fonts.Coverage =
-            Fonts.Coverage(coverage.width, coverage.height, FloatArray(coverage.values.size) { 1f - coverage.values[it] })
+        fun swapped(coverage: Coverage): Coverage =
+            Coverage(coverage.width, coverage.height, FloatArray(coverage.values.size) { 1f - coverage.values[it] })
 
         /** The middle square of [box] whose side is [MIDDLE] of its smaller side (at least 1 px). */
         fun middle(box: IntBox): IntBox {
@@ -230,7 +231,7 @@ class Symbols(private val run: ScenarioRun) {
         }
 
         /** The normalised cross-correlation of [t] (a square of [s] px) with [a] at (x, y); 0 when either is flat. */
-        fun correlation(a: Fonts.Coverage, t: FloatArray, s: Int, x: Int, y: Int): Double {
+        fun correlation(a: Coverage, t: FloatArray, s: Int, x: Int, y: Int): Double {
             val n = s * s
             var sa = 0.0
             var st = 0.0

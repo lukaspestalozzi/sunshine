@@ -1,13 +1,9 @@
 package sunshine.harness.ui
 
-import android.view.View
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
@@ -15,6 +11,7 @@ import sunshine.app.testhook.TestIds
 import sunshine.harness.run.ScenarioRun
 import sunshine.harness.run.StepFailed
 import sunshine.harness.run.Target
+import sunshine.harness.side.UiNode
 
 /**
  * Boxes on the screen (steps 124 to 133, 226 to 229), in pt (1 pt is 1 dp, SPEC 0.2), on the
@@ -68,7 +65,7 @@ class Boxes(private val run: ScenarioRun) {
      * entries of a page taller than the window, such as `Settings` at 400 × 850 pt, can be read
      * without scrolling it. An element in view has the same box either way.
      */
-    fun laidOut(node: Node): Rect = toPt(laidOutPx(node.sn))
+    fun laidOut(node: Node): Rect = toPt(laidOutPx(node.ui))
 
     /** The one element of [target], shown, with its box as step 124 compares it ([laidOut]). */
     fun shownLaidOut(target: Target): Pair<Node, Rect> {
@@ -85,29 +82,26 @@ class Boxes(private val run: ScenarioRun) {
             node
         } else {
             val inside = node.withDescendants().drop(1).filter { touchable(it) && !A11y.hiddenWithAncestors(it) }
-            val outer = inside.filter { i -> inside.none { o -> o !== i && o.contains(i) && o.sn.id != i.sn.id } }
+            val outer = inside.filter { i -> inside.none { o -> o !== i && o.contains(i) && o.semanticsId != i.semanticsId } }
             if (outer.size == 1) outer[0] else node
         }
-        val sn = toucher.sn
-        val offset = sn.positionOnScreen - sn.positionInRoot
-        val inRoot = sn.touchBoundsInRoot
+        val ui = toucher.ui
+        val offset = ui.positionOnScreen - ui.positionInRoot
+        val inRoot = ui.touchBoundsInRoot
         if (inRoot.width > 0f && inRoot.height > 0f) return toPt(inRoot.translate(offset))
         // Out of view (scrolled away): Compose gives no touch bounds; its bounds grown as Compose
         // grows them, to the platform's minimum touch target, centred, when it reacts to a touch.
         val b = toucher.boundsPx
         if (!touchable(toucher)) return toPt(b)
-        val min = sn.layoutInfo.viewConfiguration.minimumTouchTargetSize
-        val dw = max(0f, (min.width.value * density - b.width) / 2)
-        val dh = max(0f, (min.height.value * density - b.height) / 2)
+        val min = ui.minTouchTargetPt
+        val dw = max(0f, (min.width * density - b.width) / 2)
+        val dh = max(0f, (min.height * density - b.height) / 2)
         return toPt(Rect(b.left - dw, b.top - dh, b.right + dw, b.bottom + dh))
     }
 
     /** Whether [node] reacts to a touch of its own. */
-    private fun touchable(node: Node): Boolean {
-        val c = node.sn.config
-        return c.contains(SemanticsActions.OnClick) || c.contains(SemanticsActions.OnLongClick) ||
-            c.contains(SemanticsActions.SetProgress) || c.contains(SemanticsActions.ScrollBy)
-    }
+    private fun touchable(node: Node): Boolean = node.has(SemanticsActions.OnClick) || node.has(SemanticsActions.OnLongClick) ||
+        node.has(SemanticsActions.SetProgress) || node.has(SemanticsActions.ScrollBy)
 
     /** The app's window on the screen, in pt. */
     fun window(): Rect = frame().first
@@ -120,17 +114,8 @@ class Boxes(private val run: ScenarioRun) {
 
     /** The window's frame in pt and its insets (left, top, right, bottom) in pt. */
     private fun frame(): Pair<Rect, Rect> {
-        val activity = run.device.process.activity ?: throw StepFailed("the app has no window: it is not running")
-        return run.device.main.run {
-            val decor: View = activity.window.decorView
-            val at = IntArray(2)
-            decor.getLocationOnScreen(at)
-            val window = Rect(at[0].toFloat(), at[1].toFloat(), (at[0] + decor.width).toFloat(), (at[1] + decor.height).toFloat())
-            val all = ViewCompat.getRootWindowInsets(decor)
-            val i = all?.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            val insets = if (i == null) Rect.Zero else Rect(i.left.toFloat(), i.top.toFloat(), i.right.toFloat(), i.bottom.toFloat())
-            toPt(window) to toPt(insets)
-        }
+        val (window, insets) = run.ui.activityFrame() ?: throw StepFailed("the app has no window: it is not running")
+        return toPt(window) to toPt(insets)
     }
 
     /** The floating elements that are shown, by test id, in the order of STEPS.md 6.11. */
@@ -157,8 +142,7 @@ class Boxes(private val run: ScenarioRun) {
         var union: Rect? = null
         for (n in panel.withDescendants().drop(1)) {
             if (A11y.hiddenWithAncestors(n)) continue
-            val c = n.sn.config
-            val own = n.id != null || n.ownText().isNotEmpty() || c.contains(SemanticsActions.OnClick) || A11y(run).isControl(n)
+            val own = n.id != null || n.ownText().isNotEmpty() || n.has(SemanticsActions.OnClick) || A11y(run).isControl(n)
             if (!own) continue
             val b = box(n)
             if (b.width <= 0f || b.height <= 0f) continue
@@ -214,14 +198,13 @@ class Boxes(private val run: ScenarioRun) {
             kotlin.math.abs(a.right - b.right) <= EPS && kotlin.math.abs(a.bottom - b.bottom) <= EPS
 
         /**
-         * Whether [sn] lies inside a scrolling element: one of its ancestors has a scroll range
+         * Whether [node] lies inside a scrolling element: one of its ancestors has a scroll range
          * (Compose's `verticalScroll`, `horizontalScroll` and lazy lists give one).
          */
-        fun inScrolling(sn: SemanticsNode): Boolean {
-            var p = sn.parent
+        fun inScrolling(node: UiNode): Boolean {
+            var p = node.parent
             while (p != null) {
-                val c = p.config
-                if (c.contains(SemanticsProperties.VerticalScrollAxisRange) || c.contains(SemanticsProperties.HorizontalScrollAxisRange)) {
+                if (p.has(SemanticsProperties.VerticalScrollAxisRange) || p.has(SemanticsProperties.HorizontalScrollAxisRange)) {
                     return true
                 }
                 p = p.parent
@@ -233,10 +216,10 @@ class Boxes(private val run: ScenarioRun) {
          * [laidOut] in px on the screen: the node's bounds unclipped ([Node.boundsPx]) when it lies
          * inside a scrolling element, else its visible bounds ([Node.visiblePx]).
          */
-        fun laidOutPx(sn: SemanticsNode): Rect {
-            val p = sn.positionOnScreen
-            if (inScrolling(sn)) return Rect(p.x, p.y, p.x + sn.size.width, p.y + sn.size.height)
-            return sn.boundsInWindow.translate(p - sn.positionInWindow)
+        fun laidOutPx(node: UiNode): Rect {
+            val p = node.positionOnScreen
+            if (inScrolling(node)) return Rect(p.x, p.y, p.x + node.sizePx.width, p.y + node.sizePx.height)
+            return node.boundsInWindow.translate(p - node.positionInWindow)
         }
 
         /** `[left, top, right, bottom pt]`. */

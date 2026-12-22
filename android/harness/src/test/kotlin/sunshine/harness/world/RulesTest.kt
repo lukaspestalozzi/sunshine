@@ -367,18 +367,4 @@ class RulesTest {
             assertTrue("$allocated bytes allocated", allocated < size + 1024 * 1024)
         }
     }
-
-    @Test
-    fun theProcessOfARequestIsTheAppsGraph() {
-        val app = ApplicationProvider.getApplicationContext<HarnessApplication>()
-        assertNotNull("SunshineApplication holds its graph in a field of type AppGraph", RequestChecks.GRAPH_FIELD)
-        assertEquals(0, send(mapTile).process)
-        app.graph
-        assertEquals(1, send(mapTile).process)
-        assertEquals(1, send(mapTile).process)
-        app.rebuildGraph()
-        assertEquals(2, send(mapTile).process)
-        app.endProcess()
-        assertEquals(0, send(mapTile).process)
-    }
 }

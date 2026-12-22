@@ -1,13 +1,8 @@
 package sunshine.harness.world
 
 import android.content.Context
-import androidx.test.core.app.ApplicationProvider
 import java.math.BigDecimal
 import java.net.URLDecoder
-import java.nio.charset.StandardCharsets
-import java.util.IdentityHashMap
-import sunshine.app.AppGraph
-import sunshine.app.SunshineApplication
 import sunshine.harness.geo.Position
 import sunshine.harness.run.RequestKind
 
@@ -17,32 +12,6 @@ import sunshine.harness.run.RequestKind
  * the logged requests, so that its unit test holds it apart from the steps. Trust-critical (QA-8).
  */
 object RequestChecks {
-    /**
-     * The sampler of the app's process (step 175 "within each launch"; [RequestLog.process]): the
-     * app's object graph, the one thing that a process end drops and a new launch builds again
-     * (`SunshineApplication`, design D3), numbered from 1 in the order in which requests meet them.
-     * It reads the graph without building it. 0 where no app runs (a unit test without one) or no
-     * graph is built yet; all such requests count as one launch, which makes the window stricter,
-     * never looser.
-     */
-    fun processes(): () -> Int {
-        val numbers = IdentityHashMap<Any, Int>()
-        return sample@{
-            val app =
-                try {
-                    ApplicationProvider.getApplicationContext<Context>() as? SunshineApplication
-                } catch (e: IllegalStateException) {
-                    null
-                } ?: return@sample 0
-            val graph = GRAPH_FIELD?.get(app) ?: return@sample 0
-            synchronized(numbers) { numbers.getOrPut(graph) { numbers.size + 1 } }
-        }
-    }
-
-    /** `SunshineApplication`'s field that holds the built graph, read without building one. */
-    internal val GRAPH_FIELD: java.lang.reflect.Field? =
-        SunshineApplication::class.java.declaredFields.firstOrNull { it.type == AppGraph::class.java }?.also { it.isAccessible = true }
-
     // --- 163 -------------------------------------------------------------------------------------
 
     /**
@@ -259,7 +228,7 @@ object RequestChecks {
     fun seconds(ms: Long): String = "${BigDecimal.valueOf(ms).movePointLeft(3).stripTrailingZeros().toPlainString()} s"
 
     private fun decode(s: String): String? = try {
-        URLDecoder.decode(s, StandardCharsets.UTF_8)
+        URLDecoder.decode(s, "UTF-8")
     } catch (e: IllegalArgumentException) {
         null
     }

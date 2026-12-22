@@ -12,6 +12,7 @@ import sunshine.app.ui.MainActivity
 import sunshine.harness.app.HarnessApplication
 import sunshine.harness.device.Device
 import sunshine.harness.device.EmulatorOnly
+import sunshine.harness.side.local.LocalDevice
 
 /**
  * The app's process and its activity on the JVM (design D5.2, D6.2; STEPS.md 4.8): a model of
@@ -42,7 +43,9 @@ import sunshine.harness.device.EmulatorOnly
  *   the platform destroys it at once ([settleFinish], from the main thread's drain); the process
  *   and its graph stay, nothing is kept, and the next start is a launch.
  */
-class JvmAppProcess(private val device: JvmDevice) : Device.AppProcess {
+class JvmAppProcess(private val device: JvmDevice) :
+    Device.AppProcess,
+    LocalDevice.Process {
     override var activityClass: Class<out ComponentActivity> = MainActivity::class.java
 
     override val app: HarnessApplication get() = ApplicationProvider.getApplicationContext()
@@ -64,6 +67,9 @@ class JvmAppProcess(private val device: JvmDevice) : Device.AppProcess {
     override val running: Boolean get() = processRunning
 
     override val inFront: Boolean get() = resumed
+
+    /** The JVM's platform makes no moves of its own after a key or back. */
+    override fun awaitMoves(leaving: Boolean) = Unit
 
     override val activity: ComponentActivity? get() = controller?.get()
 

@@ -10,16 +10,33 @@
 //                                                        node --test android/scripts/ (`scripts`);
 //                                                        --modules names some of them (CI's three
 //                                                        jobs, design D7)
-//   node android/scripts/run.mjs build                   both APKs, Android Lint, Licensee and the
+//   node android/scripts/run.mjs build                   the APKs, Android Lint, Licensee and the
 //                                                        notices, then the APK's checks (apk.mjs)
-//   node android/scripts/run.mjs apks                    both APKs and the APK's checks: the part of
+//   node android/scripts/run.mjs apks                    the APKs and the APK's checks: the part of
 //                                                        build that the emulator's jobs wait for
+//                                                        (the delivered APK, the app's agent build
+//                                                        and the driver);
+//                                                        build and apks also write the driver's
+//                                                        update APK (the agent build, version code
+//                                                        101, app/build/outputs/apk/agent-update/)
+//                                                        and check the agent build against the
+//                                                        delivered APK (apk.mjs --delivered)
 //   node android/scripts/run.mjs lint                    Android Lint, Licensee and the notices: the
 //                                                        rest of build (CI runs the two in parallel)
 //   node android/scripts/run.mjs cases [--case <name>] [--failed]
-//   node android/scripts/run.mjs selftest [--complete] [--feature <name>]
+//   node android/scripts/run.mjs selftest [--complete] [--feature <name>] [--strict] [--side loopback]
+//                                         [--seam loopback] [--touch view]
 //   node android/scripts/run.mjs scenarios [--rule <ID>] [--name "<scenario>"] [--capability <c>]
-//                                          [--failed] [--shard n/m] [--forks n]
+//                                          [--failed] [--shard n/m] [--forks n] [--strict]
+//                                          [--side loopback] [--seam loopback] [--touch view]
+//                                          --strict (also selftest): a node that the harness reads
+//                                          again after an action or a frame fails (S2-D2)
+//                                          --side loopback (also selftest): the harness reads the
+//                                          app through the agent's calls in one process (step 3a)
+//                                          --seam loopback (with --side loopback): the app's clock,
+//                                          HTTP, hook and storage reach the world by calls (3a.4)
+//                                          --touch view (also selftest): the roots from the app's
+//                                          views and touches as MotionEvents, as the agent (3a.5)
 //   node android/scripts/run.mjs timing
 //   node android/scripts/run.mjs app                     the emulator (KVM): install and start
 //   node android/scripts/run.mjs emulator [--profile <p>] [--shard n/m] [--rule <ID>]
@@ -37,7 +54,7 @@
 
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -67,8 +84,8 @@ const OPTIONS = {
   apks: {},
   lint: {},
   cases: { case: true, failed: false },
-  selftest: { complete: false, feature: true },
-  scenarios: { rule: true, name: true, capability: true, failed: false, shard: true, forks: true },
+  selftest: { complete: false, feature: true, strict: false, side: true, seam: true, touch: true },
+  scenarios: { rule: true, name: true, capability: true, failed: false, shard: true, forks: true, strict: false, side: true, seam: true, touch: true },
   timing: {},
   app: {},
   emulator: { profile: true, shard: true, rule: true, name: true, timing: false },
@@ -93,7 +110,8 @@ export const UNIT_MODULES = {
 };
 export const UNIT_TASKS = [...new Set(Object.values(UNIT_MODULES).flatMap((m) => (m === null ? [] : [m.task])))];
 /** `build` is `apks` and `lint` in one Gradle run; CI runs them in two jobs (design D7). */
-export const APK_TASKS = [':app:assembleRelease', ':app:assembleReleaseAndroidTest'];
+// The agent build of the app and the driver (change emulator-driver) are built beside them.
+export const APK_TASKS = [':app:assembleRelease', ':app:assembleAgent', ':driver:assembleAgent'];
 export const LINT_TASKS = [':app:lintRelease', ':app:checkLicences'];
 export const BUILD_TASKS = [...APK_TASKS, ...LINT_TASKS];
 /**
@@ -105,7 +123,7 @@ export const BUILD_TASKS = [...APK_TASKS, ...LINT_TASKS];
  */
 export const SETUP_ARGS = ['--no-build-cache', 'help', 'resolveDependencies', ':applib:compileReleaseLibraryResources'];
 // The tasks whose configurations the lock files hold, beside every module's resolveDependencies.
-const LOCK_TASKS = ['resolveDependencies', ':app:assembleRelease', ':app:assembleReleaseAndroidTest', ':app:lintRelease', ':app:licenseeAndroidRelease'];
+const LOCK_TASKS = ['resolveDependencies', ':app:assembleRelease', ':app:assembleAgent', ':driver:assembleAgent', ':app:lintRelease', ':app:licenseeAndroidRelease'];
 
 export class UsageError extends Error {}
 
@@ -120,8 +138,9 @@ commands:
   apks                                    the APKs and the APK's checks (CI: android-build)
   lint                                    Android Lint, Licensee and the notices (CI: android-lint)
   cases [--case <name>] [--failed]        the cases of spec/cases/ on the JVM
-  selftest [--complete] [--feature <f>]   the harness against its stub
-  scenarios [--rule <ID>] [--name "<scenario>"] [--capability <c>] [--failed] [--shard n/m] [--forks n]
+  selftest [--complete] [--feature <f>] [--strict] [--side loopback] [--seam loopback] [--touch view]
+                                          the harness against its stub
+  scenarios [--rule <ID>] [--name "<scenario>"] [--capability <c>] [--failed] [--shard n/m] [--forks n] [--strict] [--side loopback] [--seam loopback] [--touch view]
   timing                                  the timing scenarios on the JVM (not the report's)
   app                                     start the emulator, install the APK and start it (KVM)
   emulator [--profile <p>] [--shard n/m] [--rule <ID>] [--name "<scenario>"] [--timing]
@@ -537,10 +556,35 @@ async function style(options) {
   return boundaries || ktlint;
 }
 
+/** The emulator driver's update APK (change emulator-driver, L10): the agent build with the version code 101. */
+export const UPDATE_VERSION_CODE = '101';
+export const UPDATE_APK = 'app/build/outputs/apk/agent-update/app-agent-update.apk';
+
+/**
+ * The APKs, then the APK's checks. With the agent build, the update APK is built first with
+ * -Psunshine.versionCode=101 and copied aside, so that app-agent.apk is version 100 when the build
+ * ends.
+ */
 async function build(tasks = BUILD_TASKS) {
+  const agent = path.join(ANDROID, 'app/build/outputs/apk/agent/app-agent.apk');
+  const update = path.join(ANDROID, UPDATE_APK);
+  const withUpdate = tasks.includes(':app:assembleAgent');
+  if (withUpdate) {
+    const code = await gradle([':app:assembleAgent', `-Psunshine.versionCode=${UPDATE_VERSION_CODE}`]);
+    if (code !== 0) return code;
+    mkdirSync(path.dirname(update), { recursive: true });
+    copyFileSync(agent, update);
+    console.log(`the update APK: ${path.relative(ROOT, update)}`);
+  }
   const code = await gradle(tasks);
   if (code !== 0) return code;
-  return (await exec(process.execPath, ['android/scripts/apk.mjs'])).code;
+  const checked = (await exec(process.execPath, ['android/scripts/apk.mjs'])).code;
+  if (!withUpdate || checked !== 0) return checked;
+  // The agent build, which the scenarios on the emulator test, differs from the delivered APK only by the agent (4.8).
+  const delivered = path.join(ANDROID, 'app/build/outputs/apk/release/app-release.apk');
+  const compared = (await exec(process.execPath, ['android/scripts/apk.mjs', '--apk', agent, '--agent', '--delivered', delivered])).code;
+  if (compared !== 0) return compared;
+  return (await exec(process.execPath, ['android/scripts/apk.mjs', '--apk', update, '--agent', '--version-code', UPDATE_VERSION_CODE])).code;
 }
 
 async function suite(name, options) {

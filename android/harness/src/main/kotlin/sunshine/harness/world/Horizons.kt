@@ -1,13 +1,8 @@
 package sunshine.harness.world
 
-import android.app.Activity
-import android.app.Application
-import android.os.Bundle
 import kotlin.math.abs
 import kotlin.math.roundToLong
-import sunshine.app.SunshineApplication
 import sunshine.app.engine.Overrides
-import sunshine.app.ui.MainActivity
 import sunshine.core.Horizon
 import sunshine.core.LatLon
 import sunshine.core.SunPosition
@@ -98,44 +93,17 @@ class Horizons {
         sun?.let { overrides.sun = SunPosition(it.azimuthDeg, it.elevationDeg) }
     }
 
-    private var hook: Hook? = null
+    private var reached = false
 
     /**
-     * From now on, before each of the app's activities (`MainActivity`, not the self-test's stub)
-     * is created in [app], writes what is stated into the graph of the process (which this builds,
-     * as the activity would a moment later): so every graph that a launch builds, also after a
-     * process end, has it before the app can compute anything. Once per world; while [current]
-     * is false (a hook left from another scenario in the same process) the hook removes itself.
+     * True once per world: the first caller makes every later launch's graph get what is stated
+     * (`AppProbe.reachHorizons`), and the later callers do nothing.
      */
     @Synchronized
-    fun reach(app: Application, current: () -> Boolean) {
-        if (hook != null) return
-        hook = Hook(app, current).also { app.registerActivityLifecycleCallbacks(it) }
-    }
-
-    private inner class Hook(private val app: Application, private val current: () -> Boolean) : Application.ActivityLifecycleCallbacks {
-        override fun onActivityPreCreated(activity: Activity, savedInstanceState: Bundle?) {
-            if (activity !is MainActivity) return
-            if (!current()) {
-                app.unregisterActivityLifecycleCallbacks(this)
-                return
-            }
-            applyTo((activity.application as SunshineApplication).graph.overrides)
-        }
-
-        override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
-
-        override fun onActivityStarted(activity: Activity) {}
-
-        override fun onActivityResumed(activity: Activity) {}
-
-        override fun onActivityPaused(activity: Activity) {}
-
-        override fun onActivityStopped(activity: Activity) {}
-
-        override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
-
-        override fun onActivityDestroyed(activity: Activity) {}
+    fun claimReach(): Boolean {
+        if (reached) return false
+        reached = true
+        return true
     }
 
     companion object {

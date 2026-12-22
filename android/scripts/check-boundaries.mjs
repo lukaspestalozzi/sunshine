@@ -2,8 +2,8 @@
 // The boundary check of the Android app (design D3, D5.6). Trust-critical (QA-8).
 //
 // Reads every Kotlin file of the app (android/core/src/main/, android/applib/src/main/) and of the
-// tests (android/*/src/test/, android/*/src/androidTest/, and android/harness/src/main/, which is
-// test code), and fails, naming file, line and rule, on:
+// tests (android/*/src/test/, and android/harness/src/main/, android/agent/src/main/ and
+// android/driver/src/main/, which are test code), and fails, naming file, line and rule, on:
 //
 // - an import across the layers of D3 in the wrong direction. The layers, from the bottom:
 //   core, testhook, platform, data, engine, state, ui, work, app. A file imports only from its own
@@ -18,6 +18,13 @@
 // - anywhere in the app: a Kotlin object or companion with a var, a var or lateinit var at the
 //   top level (an extension property aside), ViewModel, SnackbarHost, rememberInfiniteTransition;
 // - in the tests: @Ignore, assumeTrue, assumeFalse, Assume., a retry rule, @FlakyTest (QA-3).
+// - in the harness (android/harness/src/main/) outside side/local/, stub/ and app/: a name that
+//   reaches into the app's process (change emulator-driver, S2-D6): Compose's test API, Compose's
+//   SemanticsNode, the app's graph and application, the harness's application and platform,
+//   ApplicationProvider and side/local/ itself. The runner, the steps and the world read the app
+//   only through side/'s interfaces, so that the driver can run them outside the app's process.
+//   side/local/ is the app's side in the app's own process, stub/ the self-test's app, app/ the
+//   harness's application and platform, which run in the app's process.
 //
 // Comments and the text of strings are not read; the code inside a string's ${...} is.
 // There is no way to accept a finding.
@@ -97,6 +104,24 @@ export const NOWHERE_IN_TESTS = [
   ['Assume.', /\bAssum(?:e|ptions)\b/],
   ['@FlakyTest', /@(?:[\w.]+\.)?FlakyTest\b/],
 ].map(([id, re]) => ({ id, re }));
+
+/**
+ * What the harness outside side/local/, stub/ and app/ never names (change emulator-driver,
+ * S2-D6): each reaches into the app's process.
+ */
+export const APP_SIDE_ONLY = [
+  ['compose-test', /\bandroidx\.compose\.ui\.test\b/],
+  ['SemanticsNode', /\bandroidx\.compose\.ui\.semantics\.(?:SemanticsNode\b|\*)/],
+  ['AppGraph', /\bsunshine\.app\.(?:AppGraph\b|SunshineApplication\b|\*)/],
+  ['HarnessApplication', /\bsunshine\.harness\.app\.(?:HarnessApplication\b|HarnessPlatform\b|\*)/],
+  ['ApplicationProvider', /\bandroidx\.test\.core\.app\.(?:ApplicationProvider\b|\*)/],
+  ['side/local', /\bsunshine\.harness\.side\.local\b/],
+].map(([id, re]) => ({ id, re }));
+
+/** True for a file of the harness that may reach into the app's process (APP_SIDE_ONLY). */
+export function appSide(rel) {
+  return /^harness\/src\/main\/(?:kotlin|java)\/sunshine\/harness\/(?:side\/local|stub|app)\//.test(rel);
+}
 
 /**
  * The code of a Kotlin file with comments and the text of strings and characters replaced by
@@ -226,7 +251,9 @@ export function layerOfImport(name) {
 export function kindOf(rel) {
   if (/^(?:core|applib)\/src\/main\/.*\.kt$/.test(rel)) return 'app';
   if (/^harness\/src\/main\/.*\.kt$/.test(rel)) return 'test';
-  if (/^[^/]+\/src\/(?:test|androidTest)\/.*\.kt$/.test(rel)) return 'test';
+  if (/^[^/]+\/src\/test\/.*\.kt$/.test(rel)) return 'test';
+  // The agent and the driver, with the emulator's parts (change emulator-driver).
+  if (/^(?:agent|driver)\/src\/main\/.*\.kt$/.test(rel)) return 'test';
   return null;
 }
 
@@ -244,7 +271,14 @@ export function checkFile(rel, text) {
       for (const r of NOWHERE_IN_TESTS) if (r.re.test(line)) add(n, r.id, `${r.id} in a test: every test runs as written (QA-3)`);
     });
     retryRules(lines).forEach((n) => add(n, 'retry rule', 'a retry rule in a test: no test is retried (QA-3)'));
-    return findings;
+    if (/^harness\/src\/main\//.test(rel) && !appSide(rel)) {
+      lines.forEach((line, n) => {
+        for (const r of APP_SIDE_ONLY) {
+          if (r.re.test(line)) add(n, r.id, `${r.id} outside side/local/, stub/ and app/: the harness reads the app through side/ (emulator-driver S2-D6)`);
+        }
+      });
+    }
+    return findings.sort((a, b) => a.line - b.line);
   }
 
   const layer = layerOf(rel);

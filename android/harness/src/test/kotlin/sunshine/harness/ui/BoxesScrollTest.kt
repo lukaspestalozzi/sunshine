@@ -12,7 +12,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
@@ -26,6 +25,8 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import sunshine.harness.app.HarnessApplication
+import sunshine.harness.side.UiNode
+import sunshine.harness.side.local.LocalNode
 
 /**
  * Step 124's box of an element in a scrolled-out part of a page (`Boxes.laidOut`): on a page
@@ -53,7 +54,7 @@ class BoxesScrollTest {
         compose.waitForIdle()
     }
 
-    private fun node(tag: String): SemanticsNode = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode()
+    private fun node(tag: String): UiNode = LocalNode(compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode(), 0)
 
     @Test
     fun anEntryBelowTheFoldLiesBelowTheOneAboveIt() {

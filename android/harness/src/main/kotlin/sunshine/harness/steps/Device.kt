@@ -1,8 +1,5 @@
 package sunshine.harness.steps
 
-import android.content.res.Configuration
-import android.os.Handler
-import android.os.Looper
 import java.time.ZoneId
 import java.util.Locale
 import java.util.WeakHashMap
@@ -84,7 +81,7 @@ private object DeviceSteps {
         // 45 `the device is rotated to portrait/landscape` (σ): width and height swap, the insets turn.
         r.step(45) {
             val landscape = alt(0) == "landscape"
-            val now = device.process.app.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            val now = run.probe.landscape()
             if (now == landscape) fail("the device is already in ${alt(0)}, so it cannot be rotated to it")
             run.appCode { device.window.rotate(landscape) }
         }
@@ -164,7 +161,7 @@ private object DeviceSteps {
             if (!process.running) fail("the app is not running, so the platform cannot end it")
             run.appCode {
                 if (process.inFront) process.toBackground()
-                process.endProcess(keepState = true)
+                process.endInBackground()
             }
         }
 
@@ -178,10 +175,8 @@ private object DeviceSteps {
             if (armed != null) fail("an end is already armed for ${armed.what}")
             val process = device.process
             world.storage.armTileEnd(kind, key, powerLoss = false) {
-                // On the writing thread: the end comes first on the main thread, before anything that is queued there.
-                Handler(Looper.getMainLooper()).postAtFrontOfQueue {
-                    if (process.running) process.endProcess(keepState = true)
-                }
+                // On the writing thread: the end comes before the app runs on (Device.AppProcess.endAtCut).
+                process.endAtCut { if (process.running) process.endProcess(keepState = true) }
             }
         }
 

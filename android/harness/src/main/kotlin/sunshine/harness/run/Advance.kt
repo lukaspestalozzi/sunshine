@@ -43,7 +43,7 @@ class Advance(private val run: ScenarioRun) {
             }
             run.passT(next - now)
             try {
-                run.appCode { run.device.main.run { clock.advanceTo(next) } }
+                run.appCode { run.time.firingS { clock.advanceTo(next) } }
             } catch (e: Servers.Yield) {
                 // One event of the servers was delivered; the rest at this instant follow while waiting for idle.
             }

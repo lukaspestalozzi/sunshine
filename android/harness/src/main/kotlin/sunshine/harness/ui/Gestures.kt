@@ -2,9 +2,6 @@ package sunshine.harness.ui
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.test.TouchInjectionScope
-import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.performTouchInput
 import java.time.Instant
 import java.time.LocalDate
 import kotlin.math.PI
@@ -25,12 +22,14 @@ import sunshine.harness.run.ScenarioRun
 import sunshine.harness.run.StepFailed
 import sunshine.harness.run.Target
 import sunshine.harness.run.WallTime
+import sunshine.harness.side.TouchEvent
+import sunshine.harness.side.TouchStep
 
 /**
  * The gestures on the map and the time tape (steps 62 to 72 and 74 to 78, STEPS.md 6.7 and 6.8):
  * drags, flings, pinches, taps, double taps, two-finger rotations and tilts and a finger held
- * down, injected as touches into the root of the topmost window through Compose's test input, at
- * screen positions computed here, never through an element's own actions (design D6.2): a
+ * down, injected as touches into the root of the topmost window (UiSource.touch, one list a
+ * stroke), at screen positions computed here, never through an element's own actions (design D6.2): a
  * gesture at a point acts there, whatever element lies under it (STEPS.md 3.5).
  *
  * **Timing.** Every event is injected on its own, at the current instant of T, the UI toolkit's
@@ -61,6 +60,9 @@ class Gestures(private val run: ScenarioRun) {
 
     /** The window that the fingers touch: the topmost when the first finger came down. */
     private var window = 0
+
+    /** The events of the stroke being built, sent at once at the end of each gesture ([send], S2-D5). */
+    private val pending = ArrayList<TouchStep>()
 
     /** True while a finger is held down (steps 70 and 76, until step 72). */
     val holding: Boolean get() = fingers.isNotEmpty()
@@ -112,14 +114,11 @@ class Gestures(private val run: ScenarioRun) {
         down(listOf(fromPx))
         for (k in 1 until FLING_MOVES) moveTo(listOf(fromPx + unit * (perFramePx * k)))
         // The last move and the release at one instant: nothing slows the finger down before it leaves.
-        run.passT(FRAME_MS)
         val last = fromPx + unit * (perFramePx * FLING_MOVES)
-        inject { origin ->
-            updatePointerTo(0, last - origin)
-            move(0)
-            up(0)
-        }
+        pending += TouchStep(FRAME_MS, TouchEvent.Move(mapOf(0 to last)))
+        pending += TouchStep(0, TouchEvent.Up(0))
         fingers.clear()
+        send()
     }
 
     /** The length of a fling's swipe in pt at [speedPtPerS]. */
@@ -130,9 +129,9 @@ class Gestures(private val run: ScenarioRun) {
         requireOnScreen(listOf(p))
         begin()
         down(listOf(p))
-        run.passT(TAP_MS)
-        inject { up(0) }
+        pending += TouchStep(TAP_MS, TouchEvent.Up(0))
         fingers.clear()
+        send()
     }
 
     /** A double tap at [p]: two taps, the second [DOUBLE_TAP_GAP_MS] after the first is lifted. */
@@ -209,6 +208,7 @@ class Gestures(private val run: ScenarioRun) {
         begin()
         down(listOf(p))
         moveTo(listOf(p + firstMovePx))
+        send()
     }
 
     /** The held finger moves by [byPx], at most [STEP_PT] a frame (step 71). */
@@ -217,6 +217,7 @@ class Gestures(private val run: ScenarioRun) {
         val targets = fingers.values.map { it + byPx }
         requireOnScreen(targets)
         glide(targets)
+        send()
     }
 
     /** The held finger rests and is lifted, without a fling (step 72). */
@@ -242,7 +243,7 @@ class Gestures(private val run: ScenarioRun) {
     fun camera(): Pair<Position, Double> {
         val process = run.device.process
         if (!process.running) throw StepFailed("the app is not running, so the map has no camera")
-        val camera = run.appCode { process.app.graph.camera.camera.value }
+        val camera = run.appCode { run.probe.camera() }
         return Position(camera.center.lat, camera.center.lon) to camera.zoom
     }
 
@@ -493,20 +494,17 @@ class Gestures(private val run: ScenarioRun) {
 
     /** Fingers 0, 1, … come down at [points], at one instant of T, in the topmost window. */
     private fun down(points: List<Offset>) {
-        window = run.tree.roots().lastIndex
+        check(pending.isEmpty()) { "a stroke was not sent" }
+        window = run.tree.windows().lastIndex
         if (window < 0) throw StepFailed("the app shows no window to touch")
         run.appCode { run.device.fingerDown() }
-        inject { origin -> points.forEachIndexed { i, p -> down(i, p - origin) } }
+        points.forEachIndexed { i, p -> pending += TouchStep(0, TouchEvent.Down(i, p)) }
         points.forEachIndexed { i, p -> fingers[i] = p }
     }
 
     /** One frame of T later, the fingers are at [points] (one move event). */
     private fun moveTo(points: List<Offset>) {
-        run.passT(FRAME_MS)
-        inject { origin ->
-            points.forEachIndexed { i, p -> updatePointerTo(i, p - origin) }
-            move(0)
-        }
+        pending += TouchStep(FRAME_MS, TouchEvent.Move(points.withIndex().associate { (i, p) -> i to p }))
         points.forEachIndexed { i, p -> fingers[i] = p }
     }
 
@@ -531,24 +529,23 @@ class Gestures(private val run: ScenarioRun) {
         repeat((REST_MS / FRAME_MS).toInt()) { moveTo(still) }
     }
 
-    /** One frame of T later, every finger is lifted at once. */
+    /** One frame of T later, every finger is lifted at once; the stroke is sent. */
     private fun lift() {
-        run.passT(FRAME_MS)
         val ids = fingers.keys.toList()
-        inject { ids.reversed().forEach { up(it) } }
+        ids.reversed().forEachIndexed { k, id -> pending += TouchStep(if (k == 0) FRAME_MS else 0, TouchEvent.Up(id)) }
         fingers.clear()
+        send()
     }
 
-    /** Injects one event, built by [block] at the current instant of T, into the window the fingers touch. */
-    private fun inject(block: TouchInjectionScope.(origin: Offset) -> Unit) {
-        val roots = run.tree.roots()
-        val root = roots.getOrNull(window) ?: throw StepFailed("the window that the finger touches is gone")
-        val origin = root.positionOnScreen
-        run.appCode {
-            run.compose.runWithoutImplicitWait {
-                run.compose.onAllNodes(isRoot(), useUnmergedTree = true)[window].performTouchInput { block(origin) }
-            }
-        }
+    /**
+     * Sends the stroke built since the last one into the window the fingers touch: each event at
+     * its instant of T, those at one instant together (UiSource.touch).
+     */
+    private fun send() {
+        val steps = pending.toList()
+        pending.clear()
+        if (run.tree.windows().getOrNull(window) == null) throw StepFailed("the window that the finger touches is gone")
+        run.appCode { run.ui.touch(window, steps) }
     }
 
     // --- Geometry ------------------------------------------------------------------------------

@@ -28,7 +28,7 @@ const failsWith = (text, pattern) => {
 test('the real STEPS.md: 251 steps, 28 types, 20 enumerations, 142 test ids', () => {
   const json = vocabularyJson(vocabulary);
   assert.deepEqual(json.counts, { steps: 251, types: 28, enumerations: 20, testIds: 142, namedPositions: 12 });
-  assert.equal(json.version, '1.5');
+  assert.equal(json.version, '1.6');
   assert.equal(json.specDraft, '0.13');
   assert.equal(json.retiredNumbers.length, 13);
   assert.equal(Math.max(...json.steps.map((s) => s.number)), 264);

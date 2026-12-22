@@ -92,21 +92,9 @@ internal object StubLifecycle {
 
             "refresh-zone" -> platform.clock.refreshZone()
 
-            "watch-zone" -> once(stub, what) {
-                val receiver =
-                    object : BroadcastReceiver() {
-                        override fun onReceive(c: Context, intent: Intent) {
-                            if (StubApp.current === stub) append(stub, into!!, "changed:${intent.getStringExtra("time-zone")}")
-                        }
-                    }
-                context.applicationContext.registerReceiver(
-                    receiver,
-                    IntentFilter(Intent.ACTION_TIMEZONE_CHANGED),
-                    Context.RECEIVER_NOT_EXPORTED
-                )
-            }
+            "watch-zone" -> once(stub, what, a) { registerZone(stub, into!!, context) }
 
-            "lifecycle" -> once(stub, what) {
+            "lifecycle" -> once(stub, what, a) {
                 val app = context.applicationContext as Application
                 app.registerActivityLifecycleCallbacks(Recorder(app, stub, into!!))
             }
@@ -164,14 +152,48 @@ internal object StubLifecycle {
             "${if (night) "night" else "day"},${locale.toLanguageTag()},${if (land) "land" else "port"}"
     }
 
-    private fun once(stub: StubApp, what: String, register: () -> Unit) {
+    private fun once(stub: StubApp, what: String, action: JsonObject?, register: () -> Unit) {
         val done = watches.getOrPut(stub) { HashSet() }
-        if (done.add(what)) register()
+        if (!done.add(what)) return
+        register()
+        // A watch outlives the app's process with the stub's state (D9): a new process registers it again.
+        action?.let { stub.watched(it) }
+    }
+
+    /** Appends `changed:<zone>` to [into] for each broadcast of a new time zone while [stub] is the self-test's stub. */
+    private fun registerZone(stub: StubApp, into: String, context: Context) {
+        val receiver =
+            object : BroadcastReceiver() {
+                override fun onReceive(c: Context, intent: Intent) {
+                    if (StubApp.current === stub) append(stub, into, "changed:${intent.getStringExtra("time-zone")}")
+                }
+            }
+        context.applicationContext.registerReceiver(receiver, IntentFilter(Intent.ACTION_TIMEZONE_CHANGED), Context.RECEIVER_NOT_EXPORTED)
+    }
+
+    /**
+     * A watch that an earlier process of the scenario registered ([action]), registered again in
+     * this process's new stub (change emulator-driver D9): before its activity is created, as the
+     * JVM's stub keeps its watches across the end that the model makes.
+     */
+    fun rewatch(stub: StubApp, action: JsonObject, context: Context) {
+        val into = action.string("into")
+        when (val what = action.string("device")) {
+            "watch-zone" -> once(stub, what, null) { registerZone(stub, into, context) }
+
+            "lifecycle" -> once(stub, what, null) {
+                val app = context.applicationContext as Application
+                app.registerActivityLifecycleCallbacks(Recorder(app, stub, into))
+            }
+
+            else -> throw IllegalArgumentException("the stub keeps no watch $what")
+        }
     }
 
     /** The stub's activity, as the test's lifecycle monitor knows it. */
     private fun activity(): Activity? {
         check(Looper.myLooper() == Looper.getMainLooper()) { "the stub acts on the main thread" }
+        StubApp.activityLookup?.let { return it() }
         val monitor = ActivityLifecycleMonitorRegistry.getInstance()
         for (stage in listOf(Stage.RESUMED, Stage.STARTED, Stage.PAUSED, Stage.STOPPED, Stage.CREATED)) {
             monitor.getActivitiesInStage(stage).firstOrNull()?.let { return it }

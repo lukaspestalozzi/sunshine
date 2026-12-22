@@ -1,9 +1,9 @@
 package sunshine.harness.run
 
-import androidx.compose.ui.test.junit4.ComposeTestRule
 import java.io.File
 import sunshine.harness.device.Device
 import sunshine.harness.report.ReportPart
+import sunshine.harness.side.AppSide
 
 /**
  * The suites of the JVM and the emulator (design D2, D6.2): which compiled scenarios a suite holds,
@@ -76,11 +76,11 @@ object Suites {
      * Runs the scenario [id] of the suite [kind] on [device] and adds its entry to the suite's part.
      * [prepare] runs after the world exists and before the first step (the self-test's stub).
      */
-    fun run(kind: Kind, id: String, device: Device, compose: ComposeTestRule, prepare: (ScenarioRun) -> Unit = {}): ScenarioRun.Outcome {
+    fun run(kind: Kind, id: String, device: Device, side: AppSide, prepare: (ScenarioRun) -> Unit = {}): ScenarioRun.Outcome {
         val file = file(kind)
         val scenario =
             file.scenarios.firstOrNull { it.id == id } ?: throw IllegalStateException("$id is not in the compiled ${kind.name.lowercase()}")
-        val run = ScenarioRun(scenario, device, compose, registry(), root)
+        val run = ScenarioRun(scenario, device, side, registry(), root)
         prepare(run)
         val outcome = run.run()
         ReportPart.add(

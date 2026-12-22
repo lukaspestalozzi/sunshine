@@ -6,7 +6,7 @@ const APP = 'applib/src/main/kotlin/sunshine/app';
 const CORE = 'core/src/main/kotlin/sunshine/core';
 const HARNESS = 'harness/src/main/kotlin/sunshine/harness/run';
 const UNIT = 'app/src/test/kotlin/sunshine/jvm';
-const EMULATOR = 'app/src/androidTest/kotlin/sunshine/emulator';
+const EMULATOR = 'driver/src/main/kotlin/sunshine/emulator';
 
 /** A file of the data layer that does one thing outside platform/. */
 const data = (rule, line) => ({ rule, dir: `${APP}/data`, code: `package sunshine.app.data\n\nfun fixture() {\n    ${line}\n}\n` });
@@ -105,6 +105,22 @@ export const FAILING = [
   { rule: '@FlakyTest', dir: EMULATOR, code: 'package sunshine.emulator\n\nclass FixtureTest {\n    @FlakyTest\n    @Test\n    fun x() {}\n}\n' },
   { rule: 'retry rule', dir: UNIT, code: 'package sunshine.jvm\n\nclass FixtureTest {\n    @get:Rule\n    val retry = RetryRule(times = 3)\n}\n' },
   { rule: 'retry rule', dir: EMULATOR, code: 'package sunshine.emulator\n\nclass FixtureTest {\n    @Rule @JvmField val again = RepeatRule()\n}\n' },
+
+  // The harness outside side/local/, stub/ and app/ reads the app only through side/ (emulator-driver S2-D6).
+  imports('compose-test', `${HARNESS}`, 'sunshine.harness.run', 'androidx.compose.ui.test.junit4.ComposeTestRule'),
+  imports('compose-test', 'harness/src/main/kotlin/sunshine/harness/ui', 'sunshine.harness.ui', 'androidx.compose.ui.test.onRoot'),
+  imports('SemanticsNode', 'harness/src/main/kotlin/sunshine/harness/ui', 'sunshine.harness.ui', 'androidx.compose.ui.semantics.SemanticsNode'),
+  imports('AppGraph', 'harness/src/main/kotlin/sunshine/harness/world', 'sunshine.harness.world', 'sunshine.app.AppGraph'),
+  imports('AppGraph', 'harness/src/main/kotlin/sunshine/harness/steps', 'sunshine.harness.steps', 'sunshine.app.SunshineApplication'),
+  imports('HarnessApplication', 'harness/src/main/kotlin/sunshine/harness/device', 'sunshine.harness.device', 'sunshine.harness.app.HarnessApplication'),
+  imports('HarnessApplication', 'harness/src/main/kotlin/sunshine/harness/side', 'sunshine.harness.side', 'sunshine.harness.app.HarnessPlatform'),
+  imports('ApplicationProvider', 'harness/src/main/kotlin/sunshine/harness/world', 'sunshine.harness.world', 'androidx.test.core.app.ApplicationProvider'),
+  imports('side/local', `${HARNESS}`, 'sunshine.harness.run', 'sunshine.harness.side.local.LocalNode'),
+  {
+    rule: 'AppGraph',
+    dir: 'harness/src/main/kotlin/sunshine/harness/steps',
+    code: 'package sunshine.harness.steps\n\nfun graphOf(app: Any) = app as sunshine.app.SunshineApplication\n',
+  },
 ];
 
 /** Files that hold no finding, each a trap for a careless rule. */
@@ -283,4 +299,11 @@ export const PASSING = [
       '',
     ].join('\n'),
   },
+  // The app's side, the stub and the harness's application may reach into the app's process.
+  imports(null, 'harness/src/main/kotlin/sunshine/harness/side/local', 'sunshine.harness.side.local', 'androidx.compose.ui.semantics.SemanticsNode'),
+  imports(null, 'harness/src/main/kotlin/sunshine/harness/stub', 'sunshine.harness.stub', 'sunshine.app.AppGraph'),
+  imports(null, 'harness/src/main/kotlin/sunshine/harness/app', 'sunshine.harness.app', 'sunshine.app.SunshineApplication'),
+  imports(null, 'app/src/test/kotlin/sunshine/jvm/device', 'sunshine.jvm.device', 'sunshine.harness.side.local.LocalDevice'),
+  imports(null, `${HARNESS}`, 'sunshine.harness.run', 'sunshine.harness.side.UiSource'),
+  imports(null, 'harness/src/main/kotlin/sunshine/harness/ui', 'sunshine.harness.ui', 'androidx.compose.ui.semantics.SemanticsProperties'),
 ];

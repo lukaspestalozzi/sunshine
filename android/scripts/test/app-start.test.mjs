@@ -174,7 +174,7 @@ describe('a run against a fake adb', { concurrency: true }, () => {
     assert.equal(r.code, 0, r.out + r.err);
     assert.match(r.out, /passed: the delivered app started offline, showed the map screen/);
     const c = r.calls;
-    assert.ok(index(c, /^uninstall com\.sunshine\.app\.test$/) >= 0, 'the test APK is uninstalled');
+    assert.ok(index(c, /^uninstall sunshine\.driver$/) >= 0, 'the driver is uninstalled');
     assert.ok(index(c, /^install -r .*app-release\.apk$/) >= 0, 'the delivered APK is installed');
     assert.ok(!c.some((x) => /androidTest|instrument/.test(x)), 'no test APK and no instrumentation');
     const off = index(c, /airplane-mode enable; svc wifi disable; svc data disable/);
@@ -242,6 +242,6 @@ describe('a run against a fake adb', { concurrency: true }, () => {
     const r = await runWithFakeAdb(root, ['--dry-run', '--hold-s', '0'], []);
     assert.equal(r.code, 0, r.err);
     assert.deepEqual(r.calls, []);
-    for (const command of ['uninstall com.sunshine.app.test', 'install -r', 'airplane-mode enable', 'am start -W', 'logcat -d', 'airplane-mode disable']) assert.ok(r.out.includes(command), command);
+    for (const command of ['uninstall sunshine.driver', 'install -r', 'airplane-mode enable', 'am start -W', 'logcat -d', 'airplane-mode disable']) assert.ok(r.out.includes(command), command);
   });
 });

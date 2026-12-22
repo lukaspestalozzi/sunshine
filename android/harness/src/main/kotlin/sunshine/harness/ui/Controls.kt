@@ -1,15 +1,11 @@
 package sunshine.harness.ui
 
-import android.content.Context
 import android.os.Build
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
-import android.view.MotionEvent
-import android.view.View
 import android.view.WindowInsets
-import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
@@ -21,13 +17,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.test.TouchInjectionScope
-import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.performTouchInput
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.platform.app.InstrumentationRegistry
@@ -51,6 +43,13 @@ import sunshine.harness.run.Dir
 import sunshine.harness.run.ScenarioRun
 import sunshine.harness.run.StepFailed
 import sunshine.harness.run.Target
+import sunshine.harness.side.A11yAction
+import sunshine.harness.side.A11yResult
+import sunshine.harness.side.TextInput
+import sunshine.harness.side.TouchEvent
+import sunshine.harness.side.TouchStep
+import sunshine.harness.side.UiAction
+import sunshine.harness.side.UiWindow
 
 /**
  * Typing, keys, back, sliders, switches, choices, the date and clock dialogs and scrolling (steps
@@ -90,7 +89,6 @@ class Controls(private val run: ScenarioRun) {
     private val tree: Tree get() = run.tree
     private val find: Find get() = run.find
     private val density: Float get() = run.device.screen.density
-    private val onEmulator: Boolean get() = run.device.kind == Device.Kind.EMULATOR
 
     // --- Typing (steps 84, 85, 94) -------------------------------------------------------------
 
@@ -109,25 +107,19 @@ class Controls(private val run: ScenarioRun) {
     /** Replaces the whole text of [target]'s field with [text], in one change (step 85). */
     fun replaceText(target: Node, text: String) {
         val field = focus(fieldOf(target))
-        val (connection, _) = connect(field)
-        onMain {
-            connection.beginBatchEdit()
-            val length = connection.getExtractedText(ExtractedTextRequest(), 0)?.text?.length
-                ?: field.state(SemanticsProperties.EditableText)?.text?.length ?: 0
-            connection.setSelection(0, length)
-            val accepted = connection.commitText(text, 1)
-            connection.endBatchEdit()
-            if (!accepted) throw StepFailed("the field $field did not accept the text `$text`")
-        }
+        val name = field.toString()
+        val known = field.state(SemanticsProperties.EditableText)?.text?.length ?: 0
+        val input = connect(field, name)
+        val accepted = run.appCode { input.replaceAll(text, known) }
+        if (!accepted) throw StepFailed("the field $name did not accept the text `$text`")
         run.waitIdle()
     }
 
     /** The keyboard's action key on the focused field: its IME action (search, done, go, …). */
     fun imeAction() {
         val field = focusedField() ?: throw StepFailed("no text field has the keyboard focus, so there is no keyboard action")
-        val (connection, info) = connect(field)
-        val action = info.imeOptions and EditorInfo.IME_MASK_ACTION
-        onMain { connection.performEditorAction(action) }
+        val input = connect(field)
+        run.appCode { input.editorAction() }
         run.waitIdle()
     }
 
@@ -153,29 +145,30 @@ class Controls(private val run: ScenarioRun) {
      * it has none, by a tap. Returns the node as it is then.
      */
     fun focus(node: Node): Node {
-        syncWindowFocus()
-        if (node.state(SemanticsProperties.Focused) == true) return node
-        val focusable = (listOf(node) + node.withDescendants()).firstOrNull { it.has(SemanticsActions.RequestFocus) }
+        val name = node.toString()
+        val start = if (syncWindowFocus()) refind(node) ?: throw StepFailed("$name is gone after its window took the focus") else node
+        if (start.state(SemanticsProperties.Focused) == true) return start
+        val focusable = (listOf(start) + start.withDescendants()).firstOrNull { it.has(SemanticsActions.RequestFocus) }
         if (focusable != null) {
-            val action = focusable.state(SemanticsActions.RequestFocus)?.action
-            onMain { action?.invoke() }
+            run.appCode { run.ui.perform(focusable.ui, UiAction.RequestFocus) }
         } else {
-            find.tap(node)
+            find.tap(start)
         }
         run.waitIdle()
-        val now = refind(node) ?: throw StepFailed("$node is gone after it was given the keyboard focus")
+        val now = refind(start) ?: throw StepFailed("$name is gone after it was given the keyboard focus")
         val focused = now.withDescendants().any { it.state(SemanticsProperties.Focused) == true }
-        if (!focused) throw StepFailed("$node did not take the keyboard focus")
+        if (!focused) throw StepFailed("$name did not take the keyboard focus")
         return now
     }
 
     private fun typeInto(field: Node, text: String) {
-        val (connection, _) = connect(field)
+        val name = field.toString()
+        val input = connect(field, name)
         val points = text.codePoints().toArray()
         for ((i, point) in points.withIndex()) {
             val character = String(Character.toChars(point))
-            val accepted = onMain { connection.commitText(character, 1) }
-            if (!accepted) throw StepFailed("the field $field did not accept the character `$character` of `$text`")
+            val accepted = run.appCode { input.commit(character) }
+            if (!accepted) throw StepFailed("the field $name did not accept the character `$character` of `$text`")
             run.waitIdle()
             if (i < points.size - 1) {
                 run.passT(Advance.FRAME_MS)
@@ -184,112 +177,45 @@ class Controls(private val run: ScenarioRun) {
         }
     }
 
-    /** The input connection of [field]'s window, as the on-screen keyboard gets it, and the field's editor info. */
-    private fun connect(field: Node): Pair<InputConnection, EditorInfo> {
-        if (field.state(SemanticsProperties.Focused) != true) throw StepFailed("the field $field does not have the keyboard focus")
+    /**
+     * The input connection of [field]'s window, as the on-screen keyboard gets it. [field] is not
+     * read after the window's focus is set; [name] names it.
+     */
+    private fun connect(field: Node, name: String = field.toString()): TextInput {
+        if (field.state(SemanticsProperties.Focused) != true) throw StepFailed("the field $name does not have the keyboard focus")
+        val window = field.window
         syncWindowFocus()
-        val view = viewOf(field.window)
-        val info = EditorInfo()
-        val connection = onMain { view.onCreateInputConnection(info) }
-            ?: throw StepFailed("the field $field takes no text: its window offers no input connection")
-        return connection to info
+        return run.appCode { run.ui.textInput(window) }
+            ?: throw StepFailed("the field $name takes no text: its window offers no input connection")
     }
-
-    // --- The window focus ---------------------------------------------------------------------
 
     /**
      * On the JVM: the top window has the window focus, as the platform gives it to a dialog that
      * opens and back to the activity when it closes (STEPS.md 4.8); Robolectric gives it to the
      * activity's window only. The toolkit starts text input only in a window that has it.
      */
-    private fun syncWindowFocus() {
-        if (onEmulator || !run.device.process.inFront) return
-        val decors = (0 until rootCount()).map { viewOf(it).rootView }.distinct()
-        val top = decors.lastOrNull() ?: return
-        var changed = false
-        onMain {
-            for (decor in decors.sortedBy { if (it === top) 1 else 0 }) {
-                val want = decor === top
-                if (decor.hasWindowFocus() != want && windowFocus(decor, want)) changed = true
-            }
-        }
+    private fun syncWindowFocus(): Boolean {
+        val changed = run.appCode { run.ui.syncWindowFocus() }
         if (changed) run.waitIdle()
+        return changed
     }
-
-    /** Tells [decor]'s window that it gained or lost the window focus, as the window manager does. */
-    private fun windowFocus(decor: View, focus: Boolean): Boolean {
-        val root = decor.parent ?: return false
-        for (method in root.javaClass.methods.filter { it.name == "windowFocusChanged" }) {
-            val types = method.parameterTypes
-            if (types.isEmpty() || types.any { it != java.lang.Boolean.TYPE }) continue
-            val args = Array<Any>(types.size) { i -> if (i == 0) focus else true }
-            try {
-                method.invoke(root, *args)
-            } catch (e: java.lang.reflect.InvocationTargetException) {
-                throw e.targetException
-            }
-            return true
-        }
-        return false
-    }
-
-    // --- The on-screen keyboard ---------------------------------------------------------------
 
     /** Whether the on-screen keyboard is shown (step 119), as the window's insets report it (JVM: the model above). */
-    fun keyboardShown(): Boolean {
-        val decor = topDecor() ?: return false
-        return onMain { imeShown(decor) }
-    }
-
-    private fun imeShown(decor: View): Boolean {
-        if (onEmulator) return ViewCompat.getRootWindowInsets(decor)?.isVisible(WindowInsetsCompat.Type.ime()) == true
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
-        val controller = decor.windowInsetsController ?: return false
-        val requested = try {
-            controller.javaClass.getMethod("getRequestedVisibleTypes").invoke(controller) as? Int
-        } catch (e: ReflectiveOperationException) {
-            null
-        } ?: return false
-        return requested and WindowInsets.Type.ime() != 0 && decor.findFocus()?.onCheckIsTextEditor() == true
-    }
-
-    private fun hideIme(decor: View) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) decor.windowInsetsController?.hide(WindowInsets.Type.ime())
-    }
+    fun keyboardShown(): Boolean = run.appCode { run.ui.keyboardShown() }
 
     // --- Keys (step 86) -----------------------------------------------------------------------
 
     /**
      * Presses [key] (step 86) on a hardware keyboard: on [target] (focused first) or on the
-     * focused element. Returns the element that has the focus then, or null.
+     * focused element. Before the key, [focused] gets the element that has the focus then, or
+     * null; it is read in that state only.
      */
-    fun press(key: String, target: Node?): Node? {
+    fun press(key: String, target: Node?, focused: (Node?) -> Unit = {}) {
         val (code, meta) = KEYS[key] ?: throw StepFailed("step 86 has no key `$key`; it has ${KEYS.keys.joinToString(", ") { "`$it`" }}")
         if (target != null) focus(target) else syncWindowFocus()
-        val focused = tree.nodes().filter { it.state(SemanticsProperties.Focused) == true }.maxByOrNull { it.window }
-        val decor = topDecor() ?: throw StepFailed("the app shows no window, so no key reaches it")
-        val down = SystemClock.uptimeMillis()
-        for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
-            val event = KeyEvent(
-                down, SystemClock.uptimeMillis(), action, code, 0, meta, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, InputDevice.SOURCE_KEYBOARD
-            )
-            deliver(decor, event)
-        }
+        focused(tree.nodes().filter { it.state(SemanticsProperties.Focused) == true }.maxByOrNull { it.window })
+        run.appCode { run.ui.key(code, meta) }
         run.waitIdle()
-        return focused
-    }
-
-    /**
-     * A key event as the platform delivers it: before the IME, then to the focused view. On the
-     * emulator through the platform's key injection, unless a text field holds the focus (see
-     * the class's notes on keys).
-     */
-    private fun deliver(decor: View, event: KeyEvent) {
-        if (onEmulator && !onMain { decor.findFocus()?.onCheckIsTextEditor() == true }) {
-            run.appCode { InstrumentationRegistry.getInstrumentation().sendKeySync(event) }
-            return
-        }
-        onMain { decor.dispatchKeyEventPreIme(event) || decor.dispatchKeyEvent(event) }
     }
 
     // --- Back (step 81) -----------------------------------------------------------------------
@@ -297,168 +223,20 @@ class Controls(private val run: ScenarioRun) {
     /** The platform's back (step 81, VIEW-2, ANDROID-3). */
     fun back() {
         if (!run.device.process.inFront) throw StepFailed("the app is not in the foreground, so the user cannot go back in it")
-        if (onEmulator) {
-            awaitTopFocus()
-            val leaving = platformTakesBack()
-            run.appCode {
-                InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-                run.device.process.awaitMoves(leaving)
-            }
-            run.waitIdle()
-            return
-        }
-        val activity = run.device.process.activity ?: throw StepFailed("the app has no activity, so there is nothing to go back from")
         syncWindowFocus()
-        val decor = topDecor() ?: activity.window.decorView
-        onMain {
-            if (imeShown(decor)) {
-                if (!takesBackBeforeIme(decor, activity)) hideIme(decor)
-            } else {
-                backTo(decor, activity)
-            }
-        }
+        run.appCode { run.ui.back() }
         run.waitIdle()
-    }
-
-    /**
-     * On the emulator: waits until the app's top window has the window focus and the keyboard's
-     * motion has ended, for at most [FOCUS_MS], without failing after it (the step that reads the
-     * screen then says what differs). The platform sends the back key to the window that has the
-     * input focus: in round 10 (self-test, step 81 closes an open dialog) the key went out 25 ms
-     * after the dialog opened, while the input dispatcher had no focused window yet, and reached
-     * the activity's window, whose keyboard took it; the dialog stayed open.
-     */
-    private fun awaitTopFocus() {
-        val until = System.nanoTime() + FOCUS_MS * 1_000_000
-        while (System.nanoTime() - until < 0) {
-            val decor = topDecor()
-            if (decor != null && onMain { decor.hasWindowFocus() } && run.appCode { run.device.platformMotion() } == null) return
-            Thread.sleep(FOCUS_POLL_MS)
-        }
-    }
-
-    /**
-     * True when the app takes the back before the IME: by a callback of overlay priority, and
-     * without predictive back also in its pre-IME key handling. With predictive back (the app's
-     * `enableOnBackInvokedCallback`, the default from a target of Android 16 on) the platform
-     * sends the back to the window's back callbacks before the IME and never to the pre-IME key
-     * handling, where only a callback of overlay priority comes before the keyboard's (round 4 of
-     * the emulator's self-test, group F).
-     */
-    private fun takesBackBeforeIme(decor: View, activity: ComponentActivity): Boolean {
-        if (!predictiveBack(activity)) {
-            val down = SystemClock.uptimeMillis()
-            if (decor.dispatchKeyEventPreIme(KeyEvent(down, down, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK, 0))) {
-                decor.dispatchKeyEventPreIme(KeyEvent(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK, 0))
-                return true
-            }
-        }
-        if (decor !== activity.window.decorView) return false
-        val overlay = topCallback(activity, PRIORITY_OVERLAY) ?: return false
-        invokeCallback(overlay)
-        return true
-    }
-
-    /** Whether the app has predictive back: its opt-in as the platform reads it, else its target (Android 16 on). */
-    private fun predictiveBack(activity: ComponentActivity): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
-        val info = activity.applicationInfo
-        val optedIn = try {
-            info.javaClass.getMethod("isOnBackInvokedCallbackEnabled").invoke(info) as? Boolean
-        } catch (e: ReflectiveOperationException) {
-            null
-        }
-        return optedIn == true || info.targetSdkVersion >= ANDROID_16
-    }
-
-    /**
-     * Whether the back goes to the platform's own default (emulator, round 8): the activity's window
-     * is on top, no keyboard is shown, and the app has no back of its own, neither a callback in the
-     * window's dispatcher nor an enabled one in the activity's. The platform then moves the activity
-     * some 30 to 100 ms after the key, which the step awaits ([Device.AppProcess.awaitMoves]).
-     */
-    private fun platformTakesBack(): Boolean {
-        val activity = run.device.process.activity ?: return false
-        val decor = topDecor() ?: return false
-        return onMain {
-            decor === activity.window.decorView &&
-                !imeShown(decor) &&
-                topCallback(activity, 0) == null &&
-                !activity.onBackPressedDispatcher.hasEnabledCallbacks()
-        }
-    }
-
-    /**
-     * The back without the keyboard. Without a back of the app the platform's default (API 37)
-     * finishes the activity, also the root of its task: the emulator's rounds 6, 7 and 8 showed a
-     * `CLOSE` transition of the task with no activity left and the activity destroyed, where the
-     * model had moved a launcher's root activity to the back as Android 12 does (round 8, group
-     * T4). The app's own back finishes its activity on the map (ANDROID-3), so only the self-test
-     * meets this default.
-     */
-    private fun backTo(decor: View, activity: ComponentActivity) {
-        if (decor !== activity.window.decorView) {
-            val content = (0 until rootCount()).map { viewOf(it) }.firstOrNull { it.rootView === decor }
-            val owner = (content ?: decor).findViewTreeOnBackPressedDispatcherOwner()
-            if (owner != null && owner !== activity) {
-                owner.onBackPressedDispatcher.onBackPressed()
-            } else {
-                // A popup: its window takes the back key itself.
-                val down = SystemClock.uptimeMillis()
-                decor.dispatchKeyEvent(KeyEvent(down, down, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK, 0))
-                decor.dispatchKeyEvent(KeyEvent(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK, 0))
-            }
-            return
-        }
-        val callback = topCallback(activity, 0)
-        when {
-            callback != null -> invokeCallback(callback)
-            activity.onBackPressedDispatcher.hasEnabledCallbacks() -> activity.onBackPressedDispatcher.onBackPressed()
-            else -> activity.finish()
-        }
-    }
-
-    /**
-     * The app's top `OnBackInvokedCallback` of at least [minPriority] in the activity's window, or
-     * null: the platform's own dispatcher read by reflection (its callbacks are not public).
-     */
-    private fun topCallback(activity: ComponentActivity, minPriority: Int): Any? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
-        val dispatcher: Any = activity.onBackInvokedDispatcher
-        val actual = field(dispatcher, "mActualDispatcher") ?: dispatcher
-        val byPriority = fields(actual).firstNotNullOfOrNull { it as? java.util.TreeMap<*, *> } ?: return null
-        for ((priority, list) in byPriority.descendingMap()) {
-            val p = priority as? Int ?: continue
-            if (p < minPriority) break
-            // The platform's own callbacks (the compatibility back key, the IME's) are what the model stands for.
-            val callback = (list as? List<*>)?.lastOrNull { it != null && !it.javaClass.name.startsWith("android.") } ?: continue
-            return callback
-        }
-        return null
-    }
-
-    private fun invokeCallback(callback: Any) {
-        val method = try {
-            Class.forName("android.window.OnBackInvokedCallback").getMethod("onBackInvoked")
-        } catch (e: ReflectiveOperationException) {
-            throw StepFailed("the app's back callback ${callback.javaClass.name} cannot be invoked: $e")
-        }
-        try {
-            method.invoke(callback)
-        } catch (e: java.lang.reflect.InvocationTargetException) {
-            throw e.targetException
-        }
     }
 
     // --- Dialogs (step 82) --------------------------------------------------------------------
 
     /** A tap outside the open dialog (step 82): on the screen, outside the dialog's content. */
     fun tapOutsideDialog() {
-        val roots = tree.roots()
-        val window = dialogWindow(roots) ?: throw StepFailed("no dialog is open, so there is nothing to tap outside of")
-        val root = roots[window]
+        val windows = tree.windows()
+        val window = dialogWindow(windows) ?: throw StepFailed("no dialog is open, so there is nothing to tap outside of")
+        val root = windows[window].root
         val content =
-            Rect(root.positionOnScreen, root.size.let { androidx.compose.ui.geometry.Size(it.width.toFloat(), it.height.toFloat()) })
+            Rect(root.positionOnScreen, root.sizePx.let { androidx.compose.ui.geometry.Size(it.width.toFloat(), it.height.toFloat()) })
         val screen = run.device.screen
         val insets = screen.insets
         val safe = Rect(
@@ -476,36 +254,15 @@ class Controls(private val run: ScenarioRun) {
         )
         val point = candidates.firstOrNull { it.second }?.first
             ?: throw StepFailed("the dialog covers the whole screen (${content.describe(density)}), so there is no place outside it to tap")
-        val decor = viewOf(window).rootView
-        run.appCode { run.device.fingerDown() }
-        onMain {
-            val at = IntArray(2)
-            decor.getLocationOnScreen(at)
-            val x = point.x - at[0]
-            val y = point.y - at[1]
-            val down = SystemClock.uptimeMillis()
-            val press = MotionEvent.obtain(down, down, MotionEvent.ACTION_DOWN, x, y, 0)
-            val release = MotionEvent.obtain(down, down + TAP_MS, MotionEvent.ACTION_UP, x, y, 0)
-            try {
-                decor.dispatchTouchEvent(press)
-                decor.dispatchTouchEvent(release)
-            } finally {
-                press.recycle()
-                release.recycle()
-            }
+        run.appCode {
+            run.device.fingerDown()
+            run.ui.tapWindow(window, point, TAP_MS)
         }
         run.waitIdle()
     }
 
-    /** The top window that is not the activity's own (a dialog), by its index in [Tree.roots], or null. */
-    fun dialogWindow(roots: List<SemanticsNode> = tree.roots()): Int? {
-        val activityDecor = run.device.process.activity?.window?.peekDecorView()
-        for (i in roots.indices.reversed()) {
-            val view = (roots[i].root as? ViewRootForTest)?.view ?: continue
-            if (view.rootView !== activityDecor) return i
-        }
-        return null
-    }
+    /** The top window that is not the activity's own (a dialog), by its index in [Tree.windows], or null. */
+    fun dialogWindow(windows: List<UiWindow> = tree.windows()): Int? = windows.lastOrNull { !it.isActivity }?.index
 
     // --- Drags (steps 80, 83) -----------------------------------------------------------------
 
@@ -528,7 +285,7 @@ class Controls(private val run: ScenarioRun) {
      */
     fun dismiss(node: Node) {
         if (screenReaderOn()) {
-            performAccessibility(node, "dismiss") { it.id == AccessibilityNodeInfo.ACTION_DISMISS }
+            performAccessibility(node, "dismiss", A11yAction.Standard(AccessibilityNodeInfo.ACTION_DISMISS))
             return
         }
         val part = find.tappable(node) ?: throw StepFailed("$node cannot be swiped away: no part of it is on the screen")
@@ -536,58 +293,41 @@ class Controls(private val run: ScenarioRun) {
         stroke(node.window, part.center, to, moves = SWIPE_MOVES, restMs = 0)
     }
 
-    private fun screenReaderOn(): Boolean {
-        val manager = run.device.process.app.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager ?: return false
-        return manager.isEnabled && manager.isTouchExplorationEnabled
-    }
+    private fun screenReaderOn(): Boolean = run.probe.touchExploration()
 
     /** One stroke of a finger from [from] to [to] on the screen, a move a frame, resting [restMs] before it lifts. */
     private fun stroke(window: Int, from: Offset, to: Offset, moves: Int, restMs: Long) {
-        val origin = rootOrigin(window)
-        touch(window) {
-            down(from - origin)
-            for (i in 1..moves) moveTo(lerp(from, to, i.toFloat() / moves) - origin, Advance.FRAME_MS)
-            if (restMs > 0) advanceEventTime(restMs)
-            up()
-        }
+        val events = ArrayList<TouchEvent>()
+        events += TouchEvent.Down(0, from)
+        for (i in 1..moves) events += TouchEvent.Move(mapOf(0 to lerp(from, to, i.toFloat() / moves)), Advance.FRAME_MS)
+        if (restMs > 0) events += TouchEvent.Hold(restMs)
+        events += TouchEvent.Up(0)
+        touch(window, *events.toTypedArray())
         run.waitIdle()
     }
 
     // --- The screen reader's actions (step 87) ------------------------------------------------
 
     /** Performs the accessibility action named [name] on [node] (step 87), as the platform's screen reader does. */
-    fun accessibilityAction(node: Node, name: String) = performAccessibility(node, "`$name`") { it.label?.toString() == name }
+    fun accessibilityAction(node: Node, name: String) = performAccessibility(node, "`$name`", A11yAction.Labelled(name))
 
-    private fun performAccessibility(node: Node, what: String, matches: (AccessibilityNodeInfo.AccessibilityAction) -> Boolean) {
-        val view = viewOf(node.window)
-        val offered = ArrayList<String>()
-        val done = onMain {
-            val provider = view.accessibilityNodeProvider ?: throw StepFailed("the window of $node offers no accessibility nodes")
-            // The node as the screen reader sees it: itself, or the element it is merged into; then the elements inside it.
-            val candidates = generateSequence(node.sn) { it.parent }.toList() + node.sn.children.flatMap { descendants(it) }
-            for (sn in candidates) {
-                val info = provider.createAccessibilityNodeInfo(sn.id) ?: continue
-                val action = info.actionList.firstOrNull(matches)
-                if (action == null) {
-                    if (sn === node.sn || offered.isEmpty()) offered += info.actionList.map { it.label?.toString() ?: actionName(it.id) }
-                    continue
-                }
-                if (!provider.performAction(sn.id, action.id, null)) throw StepFailed("the accessibility action $what on $node was refused")
-                return@onMain true
-            }
-            false
-        }
-        if (!done) {
-            throw StepFailed(
-                "$node offers no accessibility action $what; it offers ${offered.distinct().joinToString(", ") {
+    private fun performAccessibility(node: Node, what: String, wanted: A11yAction) {
+        val name = node.toString()
+        when (val result = run.appCode { run.ui.accessibilityAction(node.ui, wanted) }) {
+            A11yResult.Done -> Unit
+
+            A11yResult.NoProvider -> throw StepFailed("the window of $name offers no accessibility nodes")
+
+            A11yResult.Refused -> throw StepFailed("the accessibility action $what on $name was refused")
+
+            is A11yResult.NotOffered -> throw StepFailed(
+                "$name offers no accessibility action $what; it offers ${result.offered.distinct().joinToString(", ") {
                     "`$it`"
                 }}"
             )
         }
         run.waitIdle()
     }
-
-    private fun descendants(sn: SemanticsNode): List<SemanticsNode> = listOf(sn) + sn.children.flatMap { descendants(it) }
 
     // --- Switches (step 88) -------------------------------------------------------------------
 
@@ -628,20 +368,23 @@ class Controls(private val run: ScenarioRun) {
         val y = track.center.y
         val ends = track.left + 1f to track.right - 1f
         var x = ends.first + fraction * (ends.second - ends.first)
-        val origin = rootOrigin(slider.window)
-        val before = valueText(slider)
-        touch(slider.window) { down(Offset(x, y) - origin) }
-        held[run] = Held(slider.window, Offset(x, y))
+        // The slider is read again after each touch: the one read here is of the state before it.
+        val name = node.toString()
+        val ref = SliderRef(slider.toString(), slider.window, slider.semanticsId, valueIdOf(slider))
+        val window = ref.window
+        val before = valueText(ref)
+        touch(window, TouchEvent.Down(0, Offset(x, y)))
+        held[run] = Held(window, Offset(x, y))
         try {
             run.waitIdle()
             val step = maxOf(2f, (ends.second - ends.first) / (4f * (range.steps + 1)))
             val target = number(text)
-            val now = number(valueText(slider))
+            val now = number(valueText(ref))
             var direction = if (target != null && now != null && target < now) -1f else 1f
             val seen = LinkedHashSet<String>()
             var turns = 0
             while (true) {
-                val current = valueText(slider)
+                val current = valueText(ref)
                 seen += current
                 if (current == text) break
                 val next = x + direction * step
@@ -649,7 +392,7 @@ class Controls(private val run: ScenarioRun) {
                     turns++
                     if (turns > 1) {
                         throw StepFailed(
-                            "the slider $node has no stop whose value text is `$text`: it showed ${seen.joinToString(", ") { "`$it`" }}" +
+                            "the slider $name has no stop whose value text is `$text`: it showed ${seen.joinToString(", ") { "`$it`" }}" +
                                 " (before the drag `$before`)"
                         )
                     }
@@ -657,8 +400,8 @@ class Controls(private val run: ScenarioRun) {
                     continue
                 }
                 x = next
-                touch(slider.window) { moveTo(Offset(x, y) - origin, Advance.FRAME_MS) }
-                held[run] = Held(slider.window, Offset(x, y))
+                touch(window, TouchEvent.Move(mapOf(0 to Offset(x, y)), Advance.FRAME_MS))
+                held[run] = Held(window, Offset(x, y))
                 run.waitIdle()
             }
         } catch (e: Throwable) {
@@ -671,7 +414,7 @@ class Controls(private val run: ScenarioRun) {
     /** Lets go of the slider that step 90 holds (step 91). */
     fun letGo() {
         val h = held.remove(run) ?: throw StepFailed("no slider is held (step 90 holds one)")
-        touch(h.window) { up() }
+        touch(h.window, TouchEvent.Up(0))
         run.waitIdle()
     }
 
@@ -684,14 +427,22 @@ class Controls(private val run: ScenarioRun) {
             ?: throw StepFailed("$node is no slider: it has no range")
     }
 
-    private fun valueText(slider: Node): String {
-        val id =
-            slider.id ?: generateSequence(slider.sn) { it.parent }.firstNotNullOfOrNull { it.config.getOrNull(SemanticsProperties.TestTag) }
-        val shown = id?.let { tree.byId("$it-value").firstOrNull() }
+    /** A slider as [slide] reads it across its touches: its name, where it is, and the id of its value text. */
+    private class SliderRef(val name: String, val window: Int, val semanticsId: Int, val valueId: String?)
+
+    /** The id whose `#<id>-value` shows [slider]'s value: the slider's own, else the nearest one around it. */
+    private fun valueIdOf(slider: Node): String? = slider.id ?: generateSequence(slider) { it.parent }.firstNotNullOfOrNull { it.id }
+
+    /** The slider's value text as it is now: that of `#<id>-value`, else the slider's state description. */
+    private fun valueText(slider: SliderRef): String {
+        val shown = slider.valueId?.let { tree.byId("$it-value").firstOrNull() }
         if (shown != null) return shown.visibleText()
-        val fresh = refind(slider) ?: slider
+        val fresh = tree.nodes().firstOrNull { it.semanticsId == slider.semanticsId && it.window == slider.window }
+            ?: throw StepFailed("the slider ${slider.name} is gone")
         return fresh.state(SemanticsProperties.StateDescription)
-            ?: throw StepFailed("the slider $slider shows no value text: no `#${id ?: "<id>"}-value` and no state description")
+            ?: throw StepFailed(
+                "the slider ${slider.name} shows no value text: no `#${slider.valueId ?: "<id>"}-value` and no state description"
+            )
     }
 
     // --- The date dialog (steps 92, 95) -------------------------------------------------------
@@ -733,7 +484,7 @@ class Controls(private val run: ScenarioRun) {
             }
         }
         val wanted = dayFormat.format(date)
-        val day = tree.nodes().firstOrNull { it.window == window && dayText(it) == wanted && placed(it.sn) }
+        val day = tree.nodes().firstOrNull { it.window == window && dayText(it) == wanted && it.ui.placed }
             ?: throw StepFailed("the date dialog shows no day `$wanted`")
         find.tap(day)
         run.waitIdle()
@@ -753,7 +504,7 @@ class Controls(private val run: ScenarioRun) {
      * the month after it, which the calendar's list prepares ahead without placing them, are not.
      */
     private fun shownMonth(window: Int, dayFormat: DateTimeFormatter): YearMonth {
-        val days = tree.nodes().filter { it.window == window && placed(it.sn) && find.tappable(it) != null }.mapNotNull { node ->
+        val days = tree.nodes().filter { it.window == window && it.ui.placed && find.tappable(it) != null }.mapNotNull { node ->
             dayText(node)?.let { text ->
                 try {
                     LocalDate.parse(text, dayFormat)
@@ -777,10 +528,10 @@ class Controls(private val run: ScenarioRun) {
     /** The previous and next month buttons ([monthButtonsIn]). */
     private fun monthButtons(window: Int, toggle: Node): Pair<Node, Node> {
         val buttons = tree.nodes().filter {
-            it.window == window && it.state(SemanticsProperties.Role) == Role.Button && it.sn.id != toggle.sn.id
+            it.window == window && it.state(SemanticsProperties.Role) == Role.Button && it.semanticsId != toggle.semanticsId
         }
         val rows = buttons.map {
-            RowButton(it.boundsPx, shown = placed(it.sn) && find.tappable(it) != null, selectable = it.has(SemanticsProperties.Selected))
+            RowButton(it.boundsPx, shown = it.ui.placed && find.tappable(it) != null, selectable = it.has(SemanticsProperties.Selected))
         }
         val (previous, next) = monthButtonsIn(toggle.boundsPx, rows)
             ?: throw StepFailed("the date dialog has no buttons for the previous and the next month")
@@ -800,38 +551,34 @@ class Controls(private val run: ScenarioRun) {
         repeat(YEAR_SCROLLS) {
             val items = tree.nodes().filter {
                 it.window == window && it.state(SemanticsProperties.Role) == Role.Button && it.has(SemanticsProperties.Selected) &&
-                    scrollerAround(it)?.config?.contains(SemanticsProperties.VerticalScrollAxisRange) == true && placed(it.sn)
+                    scrollerAround(it)?.has(SemanticsProperties.VerticalScrollAxisRange) == true && it.ui.placed
             }
             val item = items.firstOrNull { word.containsMatchIn(it.visibleText()) }
             if (item != null && find.tappable(item) != null) return item
             val list = items.firstOrNull()?.let { scrollerAround(it) }
                 ?: throw StepFailed("the date dialog shows no list of years")
             val entries = items.mapNotNull { node ->
-                Regex("\\d{4}").find(node.visibleText())?.value?.toInt()?.let { it to unclippedInWindow(node.sn) }
+                Regex("\\d{4}").find(node.visibleText())?.value?.toInt()?.let { it to unclippedInWindow(node) }
             }.toMap()
-            val by = yearScroll(year, entries, unclippedInWindow(list), list.boundsInWindow)
+            val by = yearScroll(year, entries, unclippedInWindow(list), list.ui.boundsInWindow)
                 ?: throw StepFailed("the date dialog's list of years shows no part of itself")
-            val action = list.config[SemanticsActions.ScrollBy].action ?: throw StepFailed("the date dialog's list of years cannot scroll")
-            onMain { action(0f, by) }
+            run.appCode { run.ui.perform(list.ui, UiAction.ScrollBy(0f, by)) }
+                ?: throw StepFailed("the date dialog's list of years cannot scroll")
             run.waitIdle()
         }
         throw StepFailed("the date dialog's list of years has no year $year")
     }
 
-    private fun unclippedInWindow(sn: SemanticsNode): Rect =
-        sn.positionInWindow.let { Rect(it.x, it.y, it.x + sn.size.width, it.y + sn.size.height) }
+    private fun unclippedInWindow(node: Node): Rect =
+        node.ui.positionInWindow.let { Rect(it.x, it.y, it.x + node.ui.sizePx.width, it.y + node.ui.sizePx.height) }
 
-    private fun scrollerAround(node: Node): SemanticsNode? {
-        var n: SemanticsNode? = node.sn.parent
-        while (n != null && !n.config.contains(SemanticsActions.ScrollBy)) n = n.parent
+    private fun scrollerAround(node: Node): Node? {
+        var n: Node? = node.parent
+        while (n != null && !n.has(SemanticsActions.ScrollBy)) n = n.parent
         return n
     }
 
-    private fun localeOf(window: Int): Locale {
-        val view = viewOf(window)
-        val locales = view.resources.configuration.locales
-        return if (locales.isEmpty) Locale.getDefault() else locales[0]
-    }
+    private fun localeOf(window: Int): Locale = run.ui.locale(window)
 
     // --- The clock dialog (steps 93, 96) ------------------------------------------------------
 
@@ -917,9 +664,8 @@ class Controls(private val run: ScenarioRun) {
     fun choose(option: String, label: String) {
         val labels = tree.nodes().filter { it.window == 0 && it.ownText().any { t -> t.trim() == label } }
         val entries = labels.mapNotNull { node ->
-            generateSequence(node.sn) { it.parent }.firstOrNull { it.config.contains(SemanticsActions.OnClick) }
-                ?.let { sn -> tree.nodes().firstOrNull { it.sn.id == sn.id && it.window == node.window } }
-        }.distinctBy { it.sn.id }
+            generateSequence(node) { it.parent }.firstOrNull { it.has(SemanticsActions.OnClick) }?.let { refind(it) }
+        }.distinctBy { it.semanticsId }
         val entry = when (entries.size) {
             1 -> entries[0]
             0 -> throw StepFailed("the Settings page has no choice entry `$label`")
@@ -945,65 +691,70 @@ class Controls(private val run: ScenarioRun) {
 
     /** Scrolls the scrolling element of [node] by [pt] pt, down (its content moves up) or up (step 98). */
     fun scroll(node: Node, down: Boolean, pt: Double) {
+        val name = node.toString()
         val scroller = scrollerOf(node, null)
         val by = (pt * density).toFloat() * (if (down) 1 else -1)
-        val action = scroller.config[SemanticsActions.ScrollBy].action ?: throw StepFailed("$node cannot be scrolled")
-        onMain { action(0f, by) }
+        run.appCode { run.ui.perform(scroller.ui, UiAction.ScrollBy(0f, by)) } ?: throw StepFailed("$name cannot be scrolled")
         run.waitIdle()
     }
 
     /** Scrolls the scrolling element of [node] until [target] lies wholly in its visible part, or fills it (step 99). */
     fun scrollUntil(node: Node, target: Target) {
+        // Each try reads the element and its scroller again: those read before a scroll are of the state before it.
+        val name = node.toString()
         var down = true
         var turned = false
         repeat(SCROLL_TRIES) {
-            val scroller = refindSn(scrollerOf(refind(node) ?: node, target))
-            val viewport = scroller.boundsInWindow
+            val scroller = scrollerOf(refind(node) ?: throw StepFailed("$name is gone"), target)
+            val viewport = scroller.ui.boundsInWindow
             val element = find.oneOrNull(target)
-            val action = scroller.config[SemanticsActions.ScrollBy].action ?: throw StepFailed("$node cannot be scrolled")
+            if (!scroller.has(SemanticsActions.ScrollBy)) throw StepFailed("$name cannot be scrolled")
             if (element != null) {
-                val bounds = element.sn.positionInWindow.let {
-                    Rect(it.x, it.y, it.x + element.sn.size.width, it.y + element.sn.size.height)
-                }
+                val bounds = unclippedInWindow(element)
                 val dy = when {
                     bounds.top < viewport.top -> bounds.top - viewport.top
                     bounds.bottom > viewport.bottom -> minOf(bounds.bottom - viewport.bottom, bounds.top - viewport.top)
                     else -> 0f
                 }
                 if (abs(dy) < 0.5f) return
-                onMain { action(0f, dy) }
+                scrollBy(scroller, dy)
                 run.waitIdle()
                 val again = find.oneOrNull(target)
                 if (again != null) {
-                    val b = again.sn.positionInWindow.let { Rect(it.x, it.y, it.x + again.sn.size.width, it.y + again.sn.size.height) }
-                    val v = refindSn(scroller).boundsInWindow
+                    val b = unclippedInWindow(again)
+                    val v = (refind(scroller) ?: throw StepFailed("the scrolling element of $name is gone")).ui.boundsInWindow
                     if (b.top >= v.top - 0.5f && (b.bottom <= v.bottom + 0.5f || abs(b.top - v.top) < 0.5f)) return
                 }
                 return@repeat
             }
             // Not composed yet (a lazy list): page through the content.
             val before = scrollOffset(scroller)
-            onMain { action(0f, viewport.height * 0.8f * (if (down) 1 else -1)) }
+            scrollBy(scroller, viewport.height * 0.8f * (if (down) 1 else -1))
             run.waitIdle()
-            if (scrollOffset(refindSn(scroller)) == before) {
-                if (turned) throw StepFailed("$target did not come into view in $node, which scrolled to both ends")
+            if (scrollOffset(refind(scroller) ?: throw StepFailed("the scrolling element of $name is gone")) == before) {
+                if (turned) throw StepFailed("$target did not come into view in $name, which scrolled to both ends")
                 turned = true
                 down = !down
             }
         }
-        throw StepFailed("$target did not come into view in $node after $SCROLL_TRIES scrolls")
+        throw StepFailed("$target did not come into view in $name after $SCROLL_TRIES scrolls")
     }
 
-    private fun scrollOffset(scroller: SemanticsNode): Float? =
-        scroller.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value?.invoke()
+    /** Scrolls [scroller] by [dy] px (its content moves up for a positive one). */
+    private fun scrollBy(scroller: Node, dy: Float) {
+        val name = scroller.toString()
+        run.appCode { run.ui.perform(scroller.ui, UiAction.ScrollBy(0f, dy)) } ?: throw StepFailed("$name cannot be scrolled")
+    }
+
+    private fun scrollOffset(scroller: Node): Float? = scroller.state(SemanticsProperties.VerticalScrollAxisRange)?.value?.invoke()
 
     /** The scrolling element of [node]: itself, the one inside it (that holding [target]), or the nearest around it. */
-    private fun scrollerOf(node: Node, target: Target?): SemanticsNode {
-        if (node.has(SemanticsActions.ScrollBy)) return node.sn
+    private fun scrollerOf(node: Node, target: Target?): Node {
+        if (node.has(SemanticsActions.ScrollBy)) return node
         val inside = node.withDescendants().filter { it.has(SemanticsActions.ScrollBy) }
         if (inside.isNotEmpty()) {
             val holding = target?.let { t -> find.oneOrNull(t) }?.let { element -> inside.lastOrNull { it.contains(element) } }
-            return (holding ?: inside.first()).sn
+            return holding ?: inside.first()
         }
         return scrollerAround(node)
             ?: throw StepFailed("$node does not scroll: neither it nor an element in it or around it can be scrolled")
@@ -1013,39 +764,16 @@ class Controls(private val run: ScenarioRun) {
 
     private fun inWindow(window: Int): List<Node> = tree.nodes().filter { it.window == window }
 
-    private fun refind(node: Node): Node? = tree.nodes().firstOrNull { it.sn.id == node.sn.id && it.window == node.window }
+    private fun refind(node: Node): Node? = tree.nodes().firstOrNull { it.semanticsId == node.semanticsId && it.window == node.window }
 
-    private fun refindSn(sn: SemanticsNode): SemanticsNode =
-        tree.nodes().firstOrNull { it.sn.id == sn.id && it.sn.root === sn.root }?.sn ?: sn
-
-    private fun rootCount(): Int = tree.roots().size
-
-    /** The view of window [window]: the Compose view that holds its semantics. */
-    private fun viewOf(window: Int): View {
-        val root = tree.roots().getOrNull(window) ?: throw StepFailed("the window $window is gone")
-        return (root.root as? ViewRootForTest)?.view ?: throw StepFailed("the window $window has no view")
-    }
-
-    /** The decor view of the top window. */
-    private fun topDecor(): View? {
-        val roots = tree.roots()
-        if (roots.isEmpty()) return run.device.process.activity?.window?.peekDecorView()
-        return viewOf(roots.size - 1).rootView
-    }
-
-    private fun rootOrigin(window: Int): Offset = tree.roots().getOrNull(window)?.positionOnScreen
-        ?: throw StepFailed("the window $window is gone")
-
-    private fun touch(window: Int, block: TouchInjectionScope.() -> Unit) {
+    /** Touch [events] into the window [window], at one instant of T; the finger is let down first. */
+    private fun touch(window: Int, vararg events: TouchEvent) {
+        if (tree.windows().getOrNull(window) == null) throw StepFailed("the window $window is gone")
         run.appCode {
             run.device.fingerDown()
-            run.compose.runWithoutImplicitWait {
-                run.compose.onAllNodes(isRoot(), useUnmergedTree = true)[window].performTouchInput(block)
-            }
+            run.ui.touch(window, events.map { TouchStep(0, it) })
         }
     }
-
-    private fun <T> onMain(block: () -> T): T = run.appCode { run.device.main.run(block) }
 
     /** A slider held by step 90, until step 91. */
     private class Held(val window: Int, val at: Offset)
@@ -1053,13 +781,6 @@ class Controls(private val run: ScenarioRun) {
     private val held: MutableMap<ScenarioRun, Held> get() = HELD
 
     companion object {
-        /** Android 16's API level: from this target on, predictive back is the app's default. */
-        private const val ANDROID_16 = 36
-
-        /** How long the back waits on the emulator for the top window's focus ([awaitTopFocus]), and how often it looks. */
-        private const val FOCUS_MS = 2_000L
-        private const val FOCUS_POLL_MS = 20L
-
         /** The keys of step 86: the key code and the meta state. */
         val KEYS: Map<String, Pair<Int, Int>> = linkedMapOf(
             "Tab" to (KeyEvent.KEYCODE_TAB to 0),
@@ -1077,9 +798,6 @@ class Controls(private val run: ScenarioRun) {
             "-" to (KeyEvent.KEYCODE_MINUS to 0)
         )
 
-        /** `OnBackInvokedDispatcher.PRIORITY_OVERLAY`. */
-        const val PRIORITY_OVERLAY = 1_000_000
-
         private val HELD: MutableMap<ScenarioRun, Held> = java.util.Collections.synchronizedMap(WeakHashMap())
 
         private const val TAP_MS = 50L
@@ -1092,14 +810,6 @@ class Controls(private val run: ScenarioRun) {
         /** Material 3's formats of a date skeleton (`DateFormat.getBestDateTimePattern`) in [locale]. */
         fun skeleton(skeleton: String, locale: Locale): DateTimeFormatter =
             DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, skeleton), locale)
-
-        /**
-         * Whether [node] lies where its window shows it: it and every node it lies in were placed. A
-         * lazy list composes and measures the items next to its visible ones ahead of time without
-         * placing them (the date dialog's next month, the years next to those shown); their nodes
-         * stay in the tree at the list's corner, with bounds that look visible, until they are placed.
-         */
-        fun placed(node: SemanticsNode): Boolean = generateSequence(node.layoutInfo) { it.parentInfo }.all { it.isPlaced }
 
         /**
          * How far step 92 scrolls the date dialog's list of years to show the entry of [year], in px
@@ -1143,57 +853,6 @@ class Controls(private val run: ScenarioRun) {
             Regex("[-−]?\\d+(?:[.,]\\d+)?").find(text)?.value?.replace('−', '-')?.replace(',', '.')?.toDoubleOrNull()
 
         private fun lerp(a: Offset, b: Offset, t: Float) = Offset(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
-
-        private fun field(o: Any, name: String): Any? {
-            var c: Class<*>? = o.javaClass
-            while (c != null) {
-                try {
-                    val f = c.getDeclaredField(name)
-                    f.isAccessible = true
-                    return f.get(o)
-                } catch (e: NoSuchFieldException) {
-                    c = c.superclass
-                } catch (e: ReflectiveOperationException) {
-                    return null
-                } catch (e: RuntimeException) {
-                    return null
-                }
-            }
-            return null
-        }
-
-        private fun fields(o: Any): List<Any?> {
-            val values = ArrayList<Any?>()
-            var c: Class<*>? = o.javaClass
-            while (c != null) {
-                for (f in c.declaredFields) {
-                    try {
-                        f.isAccessible = true
-                        values += f.get(o)
-                    } catch (e: ReflectiveOperationException) {
-                        // not readable
-                    } catch (e: RuntimeException) {
-                        // not readable
-                    }
-                }
-                c = c.superclass
-            }
-            return values
-        }
-
-        private fun actionName(id: Int): String = when (id) {
-            AccessibilityNodeInfo.ACTION_CLICK -> "click"
-            AccessibilityNodeInfo.ACTION_LONG_CLICK -> "long click"
-            AccessibilityNodeInfo.ACTION_FOCUS -> "focus"
-            AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS -> "accessibility focus"
-            AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS -> "clear accessibility focus"
-            AccessibilityNodeInfo.ACTION_SCROLL_FORWARD -> "scroll forward"
-            AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD -> "scroll backward"
-            AccessibilityNodeInfo.ACTION_DISMISS -> "dismiss"
-            AccessibilityNodeInfo.ACTION_EXPAND -> "expand"
-            AccessibilityNodeInfo.ACTION_COLLAPSE -> "collapse"
-            else -> "action $id"
-        }
 
         private fun Rect.describe(density: Float): String =
             "[%.1f, %.1f, %.1f, %.1f pt]".format(Locale.ROOT, left / density, top / density, right / density, bottom / density)

@@ -1,6 +1,5 @@
 package sunshine.harness.steps
 
-import java.io.File
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.cos
@@ -12,7 +11,6 @@ import sunshine.core.LatLon
 import sunshine.core.ViewArea
 import sunshine.harness.device.NotYet
 import sunshine.harness.geo.Mercator
-import sunshine.harness.geo.NamedPositions
 import sunshine.harness.geo.Position
 import sunshine.harness.geo.TileKeyH
 import sunshine.harness.run.Count
@@ -24,6 +22,7 @@ import sunshine.harness.run.StepContext
 import sunshine.harness.run.StoredWord
 import sunshine.harness.run.Target
 import sunshine.harness.run.Tolerance
+import sunshine.harness.side.StoreOp
 import sunshine.harness.world.LoggedRequest
 import sunshine.harness.world.Outcome
 import sunshine.harness.world.Servers
@@ -70,16 +69,7 @@ private object StorageSteps {
         // 34 `the stored settings cannot be read as a whole`: before the launch (STATE-4).
         r.step(34) {
             beforeLaunch(this, "the stored settings")
-            val app = device.process.app
-            // Every file of the app's preferences: the settings' and that of the last view, the
-            // details' state and the hint's (SettingsFormat.FILES).
-            for (name in AppFormat.settings().files) {
-                app.deleteSharedPreferences(name)
-                val file = File(app.dataDir, "shared_prefs/$name.xml")
-                file.parentFile?.mkdirs()
-                // Not XML: the platform's reader of the preferences cannot read the file.
-                file.writeBytes(byteArrayOf(0x3C, 0x3F, 0x78, 0x00, 0x7F, 0x13) + "map><string name=\"".toByteArray())
-            }
+            run.store.run(StoreOp.BreakSettings)
             world.storage.store("settings that cannot be read")
         }
 
@@ -101,7 +91,7 @@ private object StorageSteps {
                 places,
                 receivedMs
             )
-            StoredFormats.saveAnswers(device.process.app, listOf(answer))
+            run.store.run(StoreOp.SaveAnswers(listOf(answer)))
             world.storage.store("the answer to `$text` with ${places.size} places")
         }
 
@@ -119,7 +109,7 @@ private object StorageSteps {
                 if (name.isEmpty()) fail("the header `$header` has no name")
                 answer = StoredFormats.TileAnswer(answer.body, answer.headers + (name to header.substringAfter(':').trim()))
             }
-            StoredFormats.writeTile(device.process.app, kind, key, answer, receivedMs)
+            run.store.run(StoreOp.WriteTile(kind, key, answer, receivedMs))
             world.storage.store("the $kind tile ${key.z}/${key.x}/${key.y}${if (notPublished) " as not published" else ""}")
         }
 
@@ -174,7 +164,7 @@ private object StorageSteps {
         r.step(178) {
             val kind = if (alt(0) == "map") StoredFormats.MAP else StoredFormats.ELEVATION
             val expected = param<Double>(0)
-            val bytes = StoredFormats.tileBytes(device.process.app, kind)
+            val bytes = run.store.run(StoreOp.TileBytes(kind))
             val actual = bytes / MIB
             val tolerance = if (has(1)) param<Tolerance>(1) else null
             val allowed = when {
@@ -194,7 +184,7 @@ private object StorageSteps {
         r.step(179) {
             val count = param<Count>(0)
             val title = if (has(1)) param<String>(1) else null
-            val actual = StoredFormats.placeCount(device.process.app, title)
+            val actual = run.store.run(StoreOp.PlaceCount(title))
             if (!count.holds(actual)) fail("the app has saved $actual place(s)${title?.let { " titled `$it`" } ?: ""}, expected $count")
         }
 
@@ -202,7 +192,7 @@ private object StorageSteps {
         r.step(180) {
             val not = opt(0)
             val text = sent(param<String>(0))
-            val texts = StoredFormats.answerTexts(device.process.app)
+            val texts = run.store.run(StoreOp.AnswerTexts)
             val saved = text in texts
             if (not && saved) fail("the app has saved an answer to `$text`, expected it not to")
             if (!not &&
@@ -241,10 +231,7 @@ private object StorageSteps {
 
     private fun storeSettings(c: StepContext, rows: Map<String, String>) {
         beforeLaunch(c, "the settings")
-        val format = AppFormat.settings()
-        val names: (String) -> Pair<Double, Double>? = { name -> NamedPositions.byName[name]?.let { it.lat to it.lon } }
-        val entries = format.toEntries(rows, names)
-        format.commit(c.device.process.app, entries)?.let { c.fail("the preferences `$it` were not written") }
+        c.run.store.run(StoreOp.CommitSettings(rows)).notWritten?.let { c.fail("the preferences `$it` were not written") }
         c.world.storage.store("settings: ${rows.entries.joinToString { "${it.key} = ${it.value}" }}")
     }
 
@@ -328,7 +315,7 @@ private object StorageSteps {
         val saved = (1..answers).map { i ->
             StoredFormats.Answer("generated $i", 46.8, 8.2, empty, emptyList(), newestMs - (answers - i) * 1000L)
         }
-        StoredFormats.saveAnswers(c.device.process.app, saved, generated)
+        c.run.store.run(StoreOp.SaveAnswers(saved, generated))
         c.world.storage.store("$places generated places and $answers generated answers")
     }
 
@@ -382,20 +369,18 @@ private object StorageSteps {
         val key = c.param<TileKeyH>(0)
         val not = c.opt(0)
         val asNotPublished = c.opt(1)
-        val app = c.device.process.app
-        val file = StoredFormats.tileFile(app, kind, key)
-        val row = StoredFormats.tileRow(app, kind, key)
+        val (fileBytes, row) = c.run.store.run(StoreOp.TileState(kind, key))
         val name = "the ${c.alt(0)} tile `${key.z}/${key.x}/${key.y}`"
         val actual = when {
-            file.isFile -> "stored (${file.length()} bytes${if (row == null) ", without a row in the index" else ""})"
+            fileBytes != null -> "stored ($fileBytes bytes${if (row == null) ", without a row in the index" else ""})"
             row?.notPublished == true -> "stored as not published"
             row != null -> "in the index without its file"
             else -> "not stored"
         }
-        val holds = if (asNotPublished) !file.isFile && row?.notPublished == true else file.isFile
+        val holds = if (asNotPublished) fileBytes == null && row?.notPublished == true else fileBytes != null
         val expected = if (asNotPublished) "stored as not published" else "stored"
         if (not && holds) {
-            val detail = if (asNotPublished) " as not published" else " (${file.length()} bytes)"
+            val detail = if (asNotPublished) " as not published" else " ($fileBytes bytes)"
             c.fail("the device has stored $name$detail, expected it not to")
         }
         if (!not && !holds) c.fail("$name is $actual on the device, expected it $expected")
@@ -423,25 +408,25 @@ private object StorageSteps {
         }
         val completedMs = (state as? RegionState.Complete)?.let { now - it.agoMs }
         val receivedMs = completedMs ?: now
-        val app = c.device.process.app
-        val id = StoredFormats.nextRegionId(app)
+        val id = c.run.store.run(StoreOp.NextRegionId)
         var bytes = 0L
         list.take(done).forEach { (kind, key) ->
             val answer = answerForRegion(c, kind, key)
             bytes += answer.body?.size?.toLong() ?: 0L
-            StoredFormats.writeTile(app, kind, key, answer, receivedMs, claimBy = id)
+            c.run.store.run(StoreOp.WriteTile(kind, key, answer, receivedMs, claimBy = id))
         }
         val tiles = list.mapIndexed { i, (kind, key) -> Triple(kind, key, i < done) }
-        StoredFormats.writeRegion(
-            app,
-            id,
-            StoredFormats.Region(
-                centre.lat, centre.lon, zoom, widthPt, heightPt,
-                bounds.south, bounds.west, bounds.north, bounds.east,
-                addedMs = completedMs ?: now,
-                bytes = bytes,
-                completedMs = completedMs,
-                tiles = tiles
+        c.run.store.run(
+            StoreOp.WriteRegion(
+                id,
+                StoredFormats.Region(
+                    centre.lat, centre.lon, zoom, widthPt, heightPt,
+                    bounds.south, bounds.west, bounds.north, bounds.east,
+                    addedMs = completedMs ?: now,
+                    bytes = bytes,
+                    completedMs = completedMs,
+                    tiles = tiles
+                )
             )
         )
         c.world.storage.store("the offline region $id of ${c.arg(0).text} at map zoom ${c.arg(1).text}: $done of ${list.size} tiles")
@@ -522,16 +507,8 @@ internal object RegionCode {
     fun doneFor(percent: Int, total: Int): Int? = (0 until total).firstOrNull { it * 100 / total == percent }
 
     /** Each line of the app's region list, from the top, read through the app (step 260; 4.6 item 10). */
-    fun statusLines(c: StepContext): List<String> {
-        val state = c.device.process.app.graph.regionsState
-        val method = try {
-            state.javaClass.getMethod("statusLines")
-        } catch (e: NoSuchMethodException) {
-            throw NotYet("the regions' status lines while the list is not on the screen (`RegionsState.statusLines()`)", "31")
-        }
-        @Suppress("UNCHECKED_CAST")
-        return c.run.appCode { method.invoke(state) as List<String> }
-    }
+    fun statusLines(c: StepContext): List<String> = c.run.appCode { c.run.probe.regionStatusLines() }
+        ?: throw NotYet("the regions' status lines while the list is not on the screen (`RegionsState.statusLines()`)", "31")
 
     private fun cover(b: Bounds, z: Int): List<TileKeyH> {
         val nw = Mercator.tileOf(Position(b.north, b.west), z)

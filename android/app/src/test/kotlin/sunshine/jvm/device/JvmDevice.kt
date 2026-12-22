@@ -7,10 +7,14 @@ import java.time.Duration
 import java.util.TimeZone
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowApplication
+import sunshine.app.platform.ConnectivitySource
+import sunshine.app.platform.RealTasks
+import sunshine.harness.app.HarnessApplication
 import sunshine.harness.device.Device
 import sunshine.harness.device.EmulatorOnly
 import sunshine.harness.run.AnswerWord
 import sunshine.harness.run.Kept
+import sunshine.harness.side.local.LocalDevice
 import sunshine.harness.world.World
 
 /**
@@ -21,8 +25,14 @@ import sunshine.harness.world.World
  * The test runs on the main thread (Robolectric's paused looper): the harness runs the main
  * looper's messages itself ([JvmMainThread]).
  */
-class JvmDevice : Device {
+class JvmDevice :
+    Device,
+    LocalDevice {
     override val kind = Device.Kind.JVM
+
+    /** No motion of the platform runs on the JVM (`Device.platformMotion`). */
+    override fun platformMotion(): String? = null
+
     override val main = JvmMainThread { process.settleFinish() }
     override val process = JvmAppProcess(this)
     override val screen = JvmScreen(this)
@@ -34,6 +44,8 @@ class JvmDevice : Device {
     override val installed: Device.Installed = EmulatorInstalled
     override val opened = JvmOpened(this)
     override val files = JvmFiles(this)
+
+    override fun connectivity(app: HarnessApplication, tasks: RealTasks): ConnectivitySource = radio.connectivity(app, tasks)
 
     /** The scenario's world, from [start] to [finish]. */
     var world: World? = null
@@ -101,7 +113,7 @@ class JvmDevice : Device {
  * After each drain it runs [afterDrain]: what the platform would go on with, such as the end of an
  * activity that finished itself.
  */
-class JvmMainThread(private val afterDrain: () -> Unit = {}) : Device.MainThread {
+class JvmMainThread(private val afterDrain: () -> Unit = {}) : LocalDevice.MainThread {
     private val looper get() = shadowOf(Looper.getMainLooper())
 
     override fun <T> run(block: () -> T): T {

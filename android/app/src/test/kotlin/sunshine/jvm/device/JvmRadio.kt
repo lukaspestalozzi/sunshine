@@ -50,7 +50,8 @@ class JvmRadio(private val device: JvmDevice) : Device.Radio {
     /** On: online through mobile data (step 6); off: online through Wi-Fi again. */
     override fun metered(on: Boolean) = JvmConnectivityShadow.connect(wifi = !on, validated = true)
 
-    override fun connectivity(app: HarnessApplication, tasks: RealTasks): ConnectivitySource {
+    /** The platform's connectivity (`LocalDevice.connectivity`). */
+    fun connectivity(app: HarnessApplication, tasks: RealTasks): ConnectivitySource {
         JvmConnectivityShadow.verify(app)
         return AndroidConnectivity(app, tasks)
     }

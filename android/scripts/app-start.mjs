@@ -2,7 +2,7 @@
 // The delivered app's own start on the emulator (design D7, review finding A-R5): no scenario runs
 // the release APK with its real platform, since every scenario runs in the harness's
 // instrumentation with the simulated clock, servers and connectivity. This check installs the
-// delivered APK alone (the test APK and the harness are uninstalled), turns the emulator's network
+// delivered APK alone (the driver and the agent build with the harness are uninstalled), turns the emulator's network
 // off before the start (QA-6: no live server is reached), starts the app by its launcher intent
 // without instrumentation, as a user's tap on its icon does, and checks within a bounded time:
 //
@@ -20,7 +20,7 @@
 // process must then keep running (5 s), --network-s the wait for the network to be off (15 s).
 //
 // The emulator runs already (android/scripts/emulator.sh default); CI runs this at the end of the
-// job android-device-cases. What it saw goes to android/reports/emulator/: app-start.log (each
+// job android-timing, after the cases. What it saw goes to android/reports/emulator/: app-start.log (each
 // command's answer), app-start.ui.xml (the last dump of the UI) and app-start.logcat.txt (the log
 // from the start on). The network is turned on again at the end. --dry-run prints every adb
 // command without a device.
@@ -33,7 +33,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { Adb, APK, APP, findAdb, ROOT, TEST_APP } from './emulator-run.mjs';
+import { Adb, APK, APP, DRIVER, findAdb, ROOT } from './emulator-run.mjs';
 
 export class UsageError extends Error {}
 
@@ -144,7 +144,7 @@ export async function appStart(adb, { apk, bounds = START, log = () => {}, recor
   const waited = await adb.run(['wait-for-device'], { timeoutMs: 60_000 });
   if (waited.code !== 0 || waited.timedOut) return { ok: false, problems: [`no device answers adb: start it with android/scripts/emulator.sh default`] };
   if (!adb.dryRun && (await answer('getprop sys.boot_completed')).out.trim() !== '1') return { ok: false, problems: ['the device has not finished booting'] };
-  await adb.run(['uninstall', TEST_APP]);
+  await adb.run(['uninstall', DRIVER.testApp]);
   await adb.run(['uninstall', APP]);
   const installed = await adb.run(['install', '-r', apk], { timeoutMs: 300_000 });
   record('log', `$ adb install -r ${apk}\n${installed.out}${installed.err}\n`);

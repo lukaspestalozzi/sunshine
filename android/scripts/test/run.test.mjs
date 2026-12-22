@@ -23,6 +23,8 @@ import {
   missedOffline,
   parseArgs,
   pinFiles,
+  UPDATE_APK,
+  UPDATE_VERSION_CODE,
   proxyArgs,
   SETUP_ARGS,
   SUITES,
@@ -126,17 +128,44 @@ describe('the commands and their options', () => {
       '-Psunshine.shard=1/2',
     ]);
     assert.deepEqual(suiteGradleArgs('timing', {}), [':app:testReleaseUnitTest', '-Psunshine.suite=timing']);
+    assert.deepEqual(parseArgs(['scenarios', '--strict']), { command: 'scenarios', options: { strict: true } });
+    assert.deepEqual(suiteGradleArgs('selftest', { strict: true }), [':app:testReleaseUnitTest', '-Psunshine.suite=selftest', '-Psunshine.strict=true']);
+    assert.deepEqual(parseArgs(['selftest', '--side', 'loopback']), { command: 'selftest', options: { side: 'loopback' } });
+    assert.deepEqual(suiteGradleArgs('scenarios', { side: 'loopback' }), [':app:testReleaseUnitTest', '-Psunshine.suite=scenarios', '-Psunshine.side=loopback']);
+    assert.deepEqual(parseArgs(['scenarios', '--side', 'loopback', '--seam', 'loopback']), { command: 'scenarios', options: { side: 'loopback', seam: 'loopback' } });
+    assert.deepEqual(suiteGradleArgs('selftest', { side: 'loopback', seam: 'loopback' }), [
+      ':app:testReleaseUnitTest',
+      '-Psunshine.suite=selftest',
+      '-Psunshine.side=loopback',
+      '-Psunshine.seam=loopback',
+    ]);
+    assert.deepEqual(parseArgs(['selftest', '--touch', 'view']), { command: 'selftest', options: { touch: 'view' } });
+    assert.deepEqual(suiteGradleArgs('scenarios', { side: 'loopback', touch: 'view' }), [
+      ':app:testReleaseUnitTest',
+      '-Psunshine.suite=scenarios',
+      '-Psunshine.side=loopback',
+      '-Psunshine.touch=view',
+    ]);
   });
 
   it("runs D2's tasks for unit and build", () => {
     assert.deepEqual(UNIT_TASKS, [':core:test', ':applib:testReleaseUnitTest', ':harness:testReleaseUnitTest', ':app:testReleaseUnitTest']);
-    assert.deepEqual(BUILD_TASKS.slice(0, 3), [':app:assembleRelease', ':app:assembleReleaseAndroidTest', ':app:lintRelease']);
+    assert.deepEqual(BUILD_TASKS.slice(0, 4), [
+      ':app:assembleRelease',
+      ':app:assembleAgent',
+      ':driver:assembleAgent',
+      ':app:lintRelease',
+    ]);
   });
 
   it('splits build into the APKs and the lint, which together are build (design D7)', () => {
-    assert.deepEqual(APK_TASKS, [':app:assembleRelease', ':app:assembleReleaseAndroidTest']);
+    // The agent build and the driver (change emulator-driver) are built with the APKs.
+    assert.deepEqual(APK_TASKS, [':app:assembleRelease', ':app:assembleAgent', ':driver:assembleAgent']);
     assert.deepEqual(LINT_TASKS, [':app:lintRelease', ':app:checkLicences']);
     assert.deepEqual([...APK_TASKS, ...LINT_TASKS], BUILD_TASKS);
+    // The driver's update APK (L10): the agent build with the version code 101, beside the others.
+    assert.equal(UPDATE_VERSION_CODE, '101');
+    assert.equal(UPDATE_APK, 'app/build/outputs/apk/agent-update/app-agent-update.apk');
     for (const argv of [['apks', '--shard', '1/2'], ['lint', '--fix']]) assert.throws(() => parseArgs(argv), UsageError, argv.join(' '));
   });
 

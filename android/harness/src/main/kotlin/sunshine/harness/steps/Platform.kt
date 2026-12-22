@@ -3,8 +3,6 @@ package sunshine.harness.steps
 import android.app.Notification
 import android.app.NotificationManager
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import kotlin.math.abs
 import sunshine.harness.geo.TileKeyH
 import sunshine.harness.run.AnswerWord
@@ -20,7 +18,7 @@ import sunshine.harness.world.StoredFormats
  * 184, 263) and the device's backup (259), the device and its system image (211, 212), a refused
  * foreground job (213), split screen and free windows (252, 253), the restart (60) and the loss of
  * power (219). Each is registered emulator only: the JVM run never runs one, and the emulator's
- * device (`app/src/androidTest/kotlin/sunshine/emulator/device/`) reads and drives the platform
+ * device (`driver/src/main/kotlin/sunshine/driver/`) reads and drives the platform
  * itself. Checks read the state at idle and never wait.
  *
  * Where `Device` has no member for what a step reads, the emulator's part implements an interface of
@@ -189,7 +187,7 @@ private object PlatformSteps {
             if (armed != null) fail("an end is already armed for ${armed.what}")
             val process = device.process
             world.storage.armTileEnd(kind, key, powerLoss = true) {
-                Handler(Looper.getMainLooper()).postAtFrontOfQueue { process.restartDevice() }
+                process.endAtCut { process.restartDevice() }
             }
         }
 

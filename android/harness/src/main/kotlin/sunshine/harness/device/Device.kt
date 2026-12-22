@@ -4,12 +4,10 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.content.Intent
 import android.graphics.Bitmap
-import androidx.activity.ComponentActivity
+import android.os.Handler
+import android.os.Looper
 import java.io.File
 import java.time.ZoneId
-import sunshine.app.platform.ConnectivitySource
-import sunshine.app.platform.RealTasks
-import sunshine.harness.app.HarnessApplication
 import sunshine.harness.geo.Position
 import sunshine.harness.run.AccessWord
 import sunshine.harness.run.AnswerWord
@@ -20,7 +18,7 @@ import sunshine.harness.world.World
 /**
  * What stands for the device in a scenario run (design D6.2): everything of design D5.2's table
  * that differs between the JVM run (Robolectric, `JvmDevice` in `:app`'s `src/test`) and the
- * emulator run (`EmuDevice` in `src/androidTest`), and nothing else. The runner, the world and the
+ * emulator run (`DriverDevice` in `:driver`), and nothing else. The runner, the world and the
  * step definitions are the same code in both runs and reach the device only through this
  * interface. It names no class of the JVM run (no Robolectric), so that the emulator implements
  * it as it is.
@@ -35,9 +33,6 @@ import sunshine.harness.world.World
 interface Device {
     /** Which run this is. */
     val kind: Kind
-
-    /** The main thread and its looper. */
-    val main: MainThread
 
     /** The app's process and its activity. */
     val process: AppProcess
@@ -82,6 +77,19 @@ interface Device {
     fun finish()
 
     /**
+     * The device part's own of a checkpoint (change emulator-driver, stage 5, L12): what a resumed
+     * phase restores after the restart of the device. None by default.
+     */
+    fun carry(): Map<String, Any?> = emptyMap()
+
+    /** A phase after a restart of the device begins in [world], with the device part's own [carried]: the app is not running. */
+    fun resume(world: World, carried: Map<String, Any?>): Unit =
+        throw UnsupportedOperationException("only the driver goes on after a restart of the device")
+
+    /** The phase ended with a restart of the device: the app's process is left to the restart, and nothing else is undone. */
+    fun endPhase(): Unit = throw UnsupportedOperationException("only the driver ends a phase with a restart of the device")
+
+    /**
      * A finger of the harness comes down on the screen (a tap, a swipe, a drag, a held slider):
      * the platform leaves the navigation by keys and is in touch mode again, as after a real
      * touch. Nothing on the JVM, where a key of the harness never leaves touch mode. On the
@@ -109,51 +117,26 @@ interface Device {
     fun platformMotion(): String? = null
 
     /**
-     * The main thread. On the JVM the test runs on it and must run its looper; on the emulator the
-     * main thread runs by itself and the harness posts to it.
-     */
-    interface MainThread {
-        /** Runs [block] on the main thread and returns its result. */
-        fun <T> run(block: () -> T): T
-
-        /** Runs every message of the main looper that is due now (JVM); waits until it has none (emulator). */
-        fun drain()
-
-        /** True when the main looper holds no message that is due now. */
-        fun idle(): Boolean
-
-        /**
-         * Lets the platform's own clock run [ms] together with T (design D5.3), running the main
-         * looper's messages as they fall due: on the JVM Robolectric's uptime clock, which the
-         * framework's delayed messages and frames run on; on the emulator nothing, real time runs.
-         * The app never reads this clock (it reads S).
-         */
-        fun pass(ms: Long)
-    }
-
-    /**
      * The app's process and its one activity (design D6.2: `AppProcess`). Its members run the app's
      * code (the activity's lifecycle, the graph), so a step calls them inside `run.appCode { … }`:
      * whatever the app throws there ends it (STEPS.md 4.7), never the step's definition.
      */
     interface AppProcess {
-        /** The activity that a launch starts: the app's `MainActivity`, or the self-test's stub. */
-        var activityClass: Class<out ComponentActivity>
-
-        /** The app's application, the harness's `HarnessApplication`. */
-        val app: HarnessApplication
-
         /** True while the app's process runs (its object graph exists). */
         val running: Boolean
 
         /** True while the activity is resumed, in front. */
         val inFront: Boolean
 
-        /** The activity, while it exists (created and not destroyed). */
-        val activity: ComponentActivity?
-
         /** The user starts the app from its icon (step 51): a launch, or a return to a kept task. */
         fun launch()
+
+        /**
+         * The timing steps' cold start (STEPS.md 6.16): the app's process starts without an
+         * activity, where it does not run in the harness's own process (the driver, change
+         * emulator-driver 4.8); in the harness's process the app's code is there already.
+         */
+        fun startWithoutActivity() {}
 
         /** The user removes the app from the recent apps (step 54): the next start is a launch. */
         fun close()
@@ -167,11 +150,30 @@ interface Device {
         /** The platform ends the process (steps 58, 59); its saved instance state is kept when [keepState]. */
         fun endProcess(keepState: Boolean)
 
+        /**
+         * The platform ends the app's process in the background, as it ends a cached process (step
+         * 59, after step 55); its saved instance state is kept. Where the device has no such end of
+         * its own, it is [endProcess].
+         */
+        fun endInBackground() = endProcess(keepState = true)
+
+        /**
+         * The app's write reached an armed cut (steps 61, 219) on its writing thread: [end] ends the
+         * process. In the app's own process it comes first on the main thread, before anything
+         * queued there; from outside the app's process it comes before the write's thread runs on.
+         */
+        fun endAtCut(end: () -> Unit) {
+            Handler(Looper.getMainLooper()).postAtFrontOfQueue(end)
+        }
+
         /** The user force-stops the app (step 254): the process ends and the saved state is dropped. */
         fun forceStop()
 
         /** The device restarts (step 60): emulator only on Android (STEPS.md 4.8). */
         fun restartDevice()
+
+        /** Step 219's cut asked for a restart of the device from a thread of the world; the step's end restarts it (L12). */
+        val restartPending: Boolean get() = false
 
         /** The app is updated to a newer version while it is closed (step 209): the data are kept. */
         fun update()
@@ -183,6 +185,22 @@ interface Device {
          * platform takes (the app has no back of its own there), so a move is first awaited to begin.
          */
         fun awaitMoves(leaving: Boolean = false) = Unit
+
+        /**
+         * Takes the processes of the app that the platform started and that wait before any code
+         * of the app runs (change emulator-driver, stage 4, L2): only the step thread lets the app
+         * run. True when one was taken. Nothing where the app runs in the harness's process.
+         */
+        fun takeArrivals(): Boolean = false
+
+        /**
+         * One round of the platform's scheduler where the driver is its clock (change
+         * emulator-driver, stage 4, L6): starts or stops the app's owed work by the world's
+         * conditions. What the platform has still to do for it (a started job not yet running),
+         * which counts as work in progress for idle, or null. Nothing where the app runs in the
+         * harness's process.
+         */
+        fun scheduleRound(): String? = null
 
         /** The screen turns off (step 57). */
         fun screenOff()
@@ -267,14 +285,6 @@ interface Device {
 
         /** Online through mobile data (step 6) when on. */
         fun metered(on: Boolean)
-
-        /**
-         * The connectivity that the app's platform reads (design D5.2): on the JVM the app's real
-         * `AndroidConnectivity` over Robolectric's `ConnectivityManager`, which this part sets; on
-         * the emulator the harness's `SimulatedConnectivity` (D9 gap 2). Called once when the
-         * launch builds the platform.
-         */
-        fun connectivity(app: HarnessApplication, tasks: RealTasks): ConnectivitySource
     }
 
     /** Location (design D6.2: `Positions`; STEPS.md 4.4). */

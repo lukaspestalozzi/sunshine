@@ -1,6 +1,5 @@
 package sunshine.harness.run
 
-import androidx.compose.runtime.snapshots.Snapshot
 import sunshine.harness.world.Servers
 
 /**
@@ -50,65 +49,80 @@ class Idle(private val run: ScenarioRun) {
 
     /** Waits until the app is idle, at most until [deadlineNanos] (`System.nanoTime`). */
     fun waitFor(deadlineNanos: Long, limitMs: Long) {
-        val main = run.device.main
         val clock = run.world.clock.s
         var previous: Reading? = null
         while (true) {
-            run.throwIfAppEnded()
-            run.appCode { main.drain() }
-            if (composeBusy()) {
-                run.appCode { run.frame() }
-                previous = null
-                checkDeadline(deadlineNanos, limitMs)
-                continue
-            }
-            if (clock.hasDue()) {
-                run.appCode {
-                    try {
-                        main.run { clock.fireDue() }
-                    } catch (e: Servers.Yield) {
-                        // One event of the servers was delivered; the next due one follows, and the
-                        // wait for idle covers the work they start (STEPS.md 5.4).
+            try {
+                run.throwIfAppEnded()
+                // A process that the platform started waits for this thread before the app's code runs (stage 4, L2).
+                if (run.device.process.takeArrivals()) {
+                    previous = null
+                    continue
+                }
+                // The platform's job for the app's work, which the driver starts and stops (stage 4, L6).
+                run.device.process.scheduleRound()?.let { pending ->
+                    previous = null
+                    if (System.nanoTime() - deadlineNanos > 0) {
+                        throw NotIdle(
+                            "the app did not become idle within the step's limit of ${limitMs / 1000} s of real time (STEPS.md 5.5): $pending"
+                        )
                     }
+                    Thread.sleep(PLATFORM_POLL_MS)
+                    continue
+                }
+                if (run.appCode { run.time.settle() }) {
+                    previous = null
+                    checkDeadline(deadlineNanos, limitMs)
+                    continue
+                }
+                if (clock.hasDue()) {
+                    run.appCode {
+                        try {
+                            run.time.firingS { clock.fireDue() }
+                        } catch (e: Servers.Yield) {
+                            // One event of the servers was delivered; the next due one follows, and the
+                            // wait for idle covers the work they start (STEPS.md 5.4).
+                        }
+                    }
+                    previous = null
+                    // A timer that schedules itself again at S keeps one due: the step's limit ends it.
+                    checkDeadline(deadlineNanos, limitMs)
+                    continue
+                }
+                val reading = read()
+                if (reading.idle) {
+                    if (previous != null && previous.changes == reading.changes) return
+                    previous = reading
+                    continue
                 }
                 previous = null
-                // A timer that schedules itself again at S keeps one due: the step's limit ends it.
+                if (reading.busy > 0 && reading.looperIdle) run.time.awaitChange(reading.changes, 5)
+                if (reading.platform != null) Thread.sleep(PLATFORM_POLL_MS)
                 checkDeadline(deadlineNanos, limitMs)
-                continue
+            } catch (e: ProcessGone) {
+                // The process ended as a step meant while this round read it (steps 61, 219): the next round finds none.
+                previous = null
             }
-            val reading = read()
-            if (reading.idle) {
-                if (previous != null && previous.changes == reading.changes) return
-                previous = reading
-                continue
-            }
-            previous = null
-            if (reading.busy > 0 && reading.looperIdle) run.busy.awaitChange(reading.changes, 5)
-            if (reading.platform != null) Thread.sleep(PLATFORM_POLL_MS)
-            checkDeadline(deadlineNanos, limitMs)
         }
     }
 
     /** Reads every condition once, without running anything. */
     fun read(): Reading {
-        val busy = run.busy.snapshot()
+        val app = run.appCode { run.time.read() }
         return Reading(
-            busy = busy.count,
-            labels = busy.labels,
-            waiting = busy.waiting,
-            changes = busy.changes,
-            compose = composeBusy(),
-            looperIdle = run.device.main.idle(),
+            busy = app.busy,
+            labels = app.labels,
+            waiting = app.waiting,
+            changes = app.changes,
+            compose = app.compose,
+            looperIdle = app.looperIdle,
             timerDue = run.world.clock.s.hasDue(),
-            platform = run.appCode { run.device.platformMotion() }
+            platform = app.platform
         )
     }
 
     /** True while Compose has a recomposition, layout or draw pending, or a motion awaits a frame. */
-    fun composeBusy(): Boolean {
-        Snapshot.sendApplyNotifications()
-        return run.compose.hasPendingWork()
-    }
+    fun composeBusy(): Boolean = run.time.composeBusy()
 
     private fun checkDeadline(deadlineNanos: Long, limitMs: Long) {
         if (System.nanoTime() - deadlineNanos > 0) {
@@ -121,9 +135,25 @@ class Idle(private val run: ScenarioRun) {
 
 private const val PLATFORM_POLL_MS = 10L
 
+/**
+ * The app's process ended, as a step meant, while the harness called it (change emulator-driver,
+ * stage 4, L3): from the driver an armed cut ends the process during the wait for idle. The next
+ * read finds no process.
+ */
+class ProcessGone(method: String) : RuntimeException("the app's process ended, as a step meant, during `$method`")
+
 /** Idle was not reached within the step's real-time limit. */
 class NotIdle(message: String) : RuntimeException(message)
 
 /** The app ended unexpectedly: an uncaught exception of its code on [thread] (STEPS.md 4.7). */
-class AppEnded(val thread: String, cause: Throwable) :
-    RuntimeException("the app ended unexpectedly: an uncaught ${cause::class.java.name} on the thread $thread: ${cause.message}", cause)
+class AppEnded private constructor(val thread: String, message: String, cause: Throwable?) : RuntimeException(message, cause) {
+    constructor(thread: String, className: String, detail: String?, cause: Throwable) :
+        this(thread, "the app ended unexpectedly: an uncaught $className on the thread $thread: $detail", cause)
+
+    constructor(thread: String, cause: Throwable) : this(thread, cause::class.java.name, cause.message, cause)
+
+    companion object {
+        /** The app's process ended without an exception of its code: a native crash, or the platform's kill (R10). */
+        fun silently(what: String): AppEnded = AppEnded("none", "the app ended unexpectedly: $what", null)
+    }
+}

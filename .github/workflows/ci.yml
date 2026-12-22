@@ -395,8 +395,9 @@ jobs:
           path: android/*/build/reports/tests/
           if-no-files-found: ignore
 
-  # The Android app's APKs (design D7, DX-6): the APK and the test APK, then the APK's checks
-  # (identity, version, the permissions of ANDROID-2). The APK is a debug-signed build of the
+  # The Android app's APKs (design D7, DX-6): the delivered APK, the app's agent build and the
+  # driver, then the APK's checks (identity, version, the permissions of ANDROID-2, the agent
+  # build's difference from the delivered APK). The APK is a debug-signed build of the
   # release type (ANDROID-1); each runner signs with its own debug key. The emulator's jobs wait
   # for this job alone, so Android Lint and Licensee run beside it in `android-lint` (DX-3:
   # together they took 8 min of the critical path, the APKs alone take about 4.5).
@@ -421,7 +422,7 @@ jobs:
           cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/claude/android-generation' }}
       - name: Check the toolchain and fetch the pinned dependencies
         run: node android/scripts/run.mjs setup
-      - name: Build both APKs and check the APK
+      - name: Build the APKs and check them
         run: node android/scripts/run.mjs apks
       - name: Name the APK by its version
         id: apk
@@ -437,11 +438,16 @@ jobs:
           name: sunshine-android-${{ steps.apk.outputs.version }}.apk
           path: apk/sunshine-android-${{ steps.apk.outputs.version }}.apk
           if-no-files-found: error
-      - name: Upload the test APK
+      # The driver's APKs (change emulator-driver): the agent build, its update (version code 101,
+      # step 209) and the driver, under android/ as the build wrote them.
+      - name: Upload the driver's APKs
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: sunshine-android-test-apk
-          path: android/app/build/outputs/apk/androidTest/release/app-release-androidTest.apk
+          name: android-driver-apks
+          path: |
+            android/app/build/outputs/apk/agent/app-agent.apk
+            android/app/build/outputs/apk/agent-update/app-agent-update.apk
+            android/driver/build/outputs/apk/agent/driver-agent.apk
           if-no-files-found: error
 
   # The rest of the app's build (design D7, D8 14): Android Lint and Licensee, and the notices
@@ -612,7 +618,9 @@ jobs:
         run: node android/scripts/emulator-run.mjs --plan >> "$GITHUB_OUTPUT"
 
   # The scenarios of the profile `default` in shards (D7: about 12 min of scenarios each), every
-  # scenario in an instrumentation of its own on the APKs of `android-build`. The self-test of the
+  # scenario from the driver (change emulator-driver: the app's agent build in its own process, the
+  # driver in its own APK), on the driver's APKs of `android-build`. The lifecycle set runs in the
+  # shards; the restarts set and the timing scenarios run in jobs of their own. The self-test of the
   # harness runs in jobs of its own (`android-emulator-selftest`). Each shard uploads its part,
   # and for a failure the artifacts (screenshot, tree, request log, the app's log, logcat, the
   # instrumentation's output) and the emulator's log, also when scenarios fail (DX-5). KVM comes
@@ -640,19 +648,16 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Download the APKs of android-build
+      - name: Download the driver's APKs of android-build
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: sunshine-android-*
-          path: apk
-          merge-multiple: true
-      - name: Put the APKs where the run takes them
+          name: android-driver-apks
+          path: android
+      - name: The driver's APKs are where the run takes them
         run: |
-          set -- apk/sunshine-android-*.apk
-          test "$#" -eq 1 && test -f "$1" && test -f apk/app-release-androidTest.apk
-          mkdir -p android/app/build/outputs/apk/release android/app/build/outputs/apk/androidTest/release
-          cp "$1" android/app/build/outputs/apk/release/app-release.apk
-          cp apk/app-release-androidTest.apk android/app/build/outputs/apk/androidTest/release/
+          test -f android/app/build/outputs/apk/agent/app-agent.apk
+          test -f android/app/build/outputs/apk/agent-update/app-agent-update.apk
+          test -f android/driver/build/outputs/apk/agent/driver-agent.apk
       - name: Give the runner KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -700,16 +705,132 @@ jobs:
             android/reports/emulator/
           if-no-files-found: ignore
 
-  # The self-test of the harness on the emulator (design D6.2, D7, GEN-13), in parts that run in
-  # parallel: the plan sizes them from the self-test's seconds (D7: about 13 min of scenarios a
-  # part; in round 1 the whole self-test did not fit one job). Each part runs its scenarios, each
-  # judged by its @fails-at tag, and the checks after the suite over them on the device; it uploads
-  # its part and its record for the union below, and the artifacts of the scenarios that are not as
-  # expected with the logs (DX-5), also when the part fails.
-  android-emulator-selftest:
-    name: "Android: self-test on the emulator, part ${{ matrix.part }} of ${{ needs.android-emulator-plan.outputs.selftest-count }}"
+  # The emulator's shards take the free runners first (DX-3). GitHub gives them to the waiting jobs
+  # in the order in which they became ready, and jobs that become ready together get them in no order
+  # of this file: in PR runs 50982321933 and 50992974534 shards, which take longest, waited 10 min
+  # behind shorter jobs and were the run's tail. This job becomes ready with the shards and does
+  # nothing; the self-test's parts, android-restarts, android-timing and android-devices wait for
+  # it, so they are queued after every shard. They run also when it fails, and not when the APKs
+  # failed.
+  android-shards-queued:
+    name: "Android: the emulator's shards are queued first"
     if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     needs: [android-build, android-emulator-plan]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: The shards are in the queue
+        run: "true"
+
+  # The restarts set (change emulator-driver, stage 5, L12) from the driver, on the profile
+  # `default`: the scenarios with a step 60 or 219, which restart the device (`restartsOf` in
+  # emulator-run.mjs), in two parts: `set`, the scenarios, into the report's part `restarts`, and
+  # `selftest`, the self-test's scenarios of the set, into the self-test's part
+  # `emulator-selftest-restarts`, which android-emulator-selftest-complete takes with the self-test's
+  # parts. The scenario runs in phases: at the restart the driver writes its checkpoint and ends,
+  # the host restarts the emulator (step 60 by `svc power reboot`, step 219 by `adb reboot`, about
+  # 25 s), sets the network up again and starts the next phase, which goes on from the checkpoint.
+  # The shards and the self-test's parts leave these scenarios out, so each runs once: a restart in
+  # a shard would cost the shard's next scenarios the device's state.
+  # It waits for `android-shards-queued` (DX-3).
+  android-restarts:
+    name: "Android: the restarts set on the driver, ${{ matrix.part }}"
+    if: ${{ !cancelled() && needs.android-build.result == 'success' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
+    needs: [android-build, android-shards-queued]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [set, selftest]
+    env:
+      PART: ${{ matrix.part }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up the pinned tools
+        uses: ./.github/actions/setup-tools
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Download the driver's APKs of android-build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-driver-apks
+          path: android
+      - name: The driver's APKs are where the run takes them
+        run: |
+          test -f android/app/build/outputs/apk/agent/app-agent.apk
+          test -f android/app/build/outputs/apk/agent-update/app-agent-update.apk
+          test -f android/driver/build/outputs/apk/agent/driver-agent.apk
+      - name: Give the runner KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Name the cache of the system image
+        id: image
+        run: bash android/scripts/emulator.sh cache default >> "$GITHUB_OUTPUT"
+      - name: Restore the system image
+        id: restore
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.image.outputs.path }}
+          key: ${{ steps.image.outputs.key }}
+      - name: Install the system image and make the AVD (prints the revisions to pin)
+        run: bash android/scripts/emulator.sh prepare default
+      - name: Start the emulator
+        run: bash android/scripts/emulator.sh default
+      - name: Run the part of the restarts set from the driver
+        run: |
+          if [ "$PART" = selftest ]; then
+            node android/scripts/emulator-run.mjs --selftest --restarts
+          else
+            node android/scripts/emulator-run.mjs --restarts
+          fi
+      - name: Stop the emulator
+        if: always()
+        run: bash android/scripts/emulator.sh stop
+      - name: Upload the report part
+        if: always() && matrix.part == 'set'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-report-part-restarts
+          path: android/reports/restarts.json
+          if-no-files-found: ignore
+      - name: Upload the self-test's part and its record for the union
+        if: always() && matrix.part == 'selftest'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-selftest-part-restarts
+          path: |
+            android/reports/emulator-selftest-restarts.json
+            android/reports/emulator/emulator-selftest-restarts.record.json
+          if-no-files-found: ignore
+      - name: Upload the artifacts of failed scenarios and the logs (DX-5)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-emulator-restarts-${{ matrix.part }}
+          path: |
+            android/reports/artifacts/
+            android/reports/emulator/
+          if-no-files-found: ignore
+
+  # The self-test of the harness on the emulator (design D6.2, D7, GEN-13) from the driver, in parts
+  # that run in parallel: the plan sizes them from the self-test's seconds (D7: about 13 min of
+  # scenarios a part; in round 1 the whole self-test did not fit one job). Its scenarios of the
+  # restarts set run in android-restarts. Each part runs its scenarios, each
+  # judged by its @fails-at tag, and the checks after the suite over them on the device; it uploads
+  # its part and its record for the union below, and the artifacts of the scenarios that are not as
+  # expected with the logs (DX-5), also when the part fails. It waits for
+  # `android-shards-queued` (DX-3).
+  android-emulator-selftest:
+    name: "Android: self-test on the emulator, part ${{ matrix.part }} of ${{ needs.android-emulator-plan.outputs.selftest-count }}"
+    if: ${{ !cancelled() && needs.android-build.result == 'success' && needs.android-emulator-plan.result == 'success' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
+    needs: [android-build, android-emulator-plan, android-shards-queued]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -729,19 +850,16 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Download the APKs of android-build
+      - name: Download the driver's APKs of android-build
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: sunshine-android-*
-          path: apk
-          merge-multiple: true
-      - name: Put the APKs where the run takes them
+          name: android-driver-apks
+          path: android
+      - name: The driver's APKs are where the run takes them
         run: |
-          set -- apk/sunshine-android-*.apk
-          test "$#" -eq 1 && test -f "$1" && test -f apk/app-release-androidTest.apk
-          mkdir -p android/app/build/outputs/apk/release android/app/build/outputs/apk/androidTest/release
-          cp "$1" android/app/build/outputs/apk/release/app-release.apk
-          cp apk/app-release-androidTest.apk android/app/build/outputs/apk/androidTest/release/
+          test -f android/app/build/outputs/apk/agent/app-agent.apk
+          test -f android/app/build/outputs/apk/agent-update/app-agent-update.apk
+          test -f android/driver/build/outputs/apk/agent/driver-agent.apk
       - name: Give the runner KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -787,11 +905,12 @@ jobs:
   # self-test scenario ran in exactly one part and as expected, every part's checks after the suite
   # found nothing, and `selftest --complete` on the emulator: every one of the Android steps of the
   # vocabulary has a definition and ran, the emulator's steps included. A missing part shows as
-  # its missing scenarios. The result is this job's summary, with each failing step listed.
+  # its missing scenarios, the part of the restarts set's self-test scenarios (android-restarts)
+  # included. The result is this job's summary, with each failing step listed.
   android-emulator-selftest-complete:
     name: "Android: self-test on the emulator, complete (selftest --complete)"
     if: ${{ !cancelled() && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
-    needs: [android-emulator-selftest]
+    needs: [android-emulator-selftest, android-restarts]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -817,21 +936,20 @@ jobs:
             android/reports/emulator/
           if-no-files-found: ignore
 
-  # The timing scenarios on the emulator (BUDGET-2, D6.3), one after another in a job of their own,
-  # one such job at a time.
-  # It waits only for `android-build` and stands before `android-devices` and `android-device-cases`
-  # (DX-3, emulator round 6): GitHub gives the free runners to the waiting jobs in the order in which
-  # they became ready, and in round 6 the jobs that became ready together got them in the order of
-  # this file. So the shards and the self-test's parts, defined above, take the free runners first,
-  # this job next, and the other profiles and the device cases, which wait also for `android-lint`,
-  # last: in round 6 it waited 12 min behind them for a runner and was the run's tail. It runs also
-  # when the lint fails, and not when the APKs failed.
+  # The timing scenarios on the emulator (BUDGET-2, D6.3) from the driver, one after another, one
+  # such job at a time; then, on the same emulator, the cases (design D6.1): the same case runner on
+  # ART with the platform's own WebP decoder, in the driver's process. Their part `device-cases` is
+  # checked complete with `--only cases`; it is a check of CI, not a part of the platform's report,
+  # which takes the cases of `android-cases`. After them the delivered app's own start, offline
+  # (`app-start.mjs`, design D7). The cases run here, after the timing scenarios, so that they cost
+  # no boot and no runner of their own (switch, 5o.3: the 20 runners are the wall clock's limit).
+  # It waits for `android-shards-queued` (DX-3).
   android-timing:
-    name: "Android: timing on the emulator (BUDGET-2)"
+    name: "Android: timing and cases on the emulator (BUDGET-2)"
     if: ${{ !cancelled() && needs.android-build.result == 'success' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
-    needs: [android-build]
+    needs: [android-build, android-shards-queued]
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     concurrency:
       group: android-timing-${{ github.ref }}
       cancel-in-progress: false
@@ -845,19 +963,28 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Download the APKs of android-build
+      - name: Download the driver's APKs of android-build
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: sunshine-android-*
+          name: android-driver-apks
+          path: android
+      - name: The driver's APKs are where the run takes them
+        run: |
+          test -f android/app/build/outputs/apk/agent/app-agent.apk
+          test -f android/app/build/outputs/apk/agent-update/app-agent-update.apk
+          test -f android/driver/build/outputs/apk/agent/driver-agent.apk
+      - name: Download the delivered APK of android-build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: sunshine-android-*.apk
           path: apk
           merge-multiple: true
-      - name: Put the APKs where the run takes them
+      - name: Put the delivered APK where app-start.mjs takes it
         run: |
           set -- apk/sunshine-android-*.apk
-          test "$#" -eq 1 && test -f "$1" && test -f apk/app-release-androidTest.apk
-          mkdir -p android/app/build/outputs/apk/release android/app/build/outputs/apk/androidTest/release
+          test "$#" -eq 1 && test -f "$1"
+          mkdir -p android/app/build/outputs/apk/release
           cp "$1" android/app/build/outputs/apk/release/app-release.apk
-          cp apk/app-release-androidTest.apk android/app/build/outputs/apk/androidTest/release/
       - name: Give the runner KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -875,6 +1002,19 @@ jobs:
         run: bash android/scripts/emulator.sh default
       - name: Run the timing scenarios
         run: node android/scripts/emulator-run.mjs --timing
+      - name: Run the cases on the emulator
+        if: ${{ !cancelled() }}
+        run: node android/scripts/emulator-run.mjs --cases
+      - name: The part of the cases on the emulator is complete (QA-3)
+        if: ${{ !cancelled() }}
+        run: node tools/checks/report-check.mjs --platform android --report android/reports/device-cases.json --only cases
+      # The delivered APK alone, started offline by its launcher intent without instrumentation
+      # (review finding A-R5, design D7): its process lives, the log has no crash and no ANR of
+      # it, and the map screen is shown; its record goes to android/reports/emulator/.
+      - name: The delivered app starts on the emulator, offline
+        if: ${{ !cancelled() }}
+        timeout-minutes: 3
+        run: node android/scripts/app-start.mjs
       - name: Stop the emulator
         if: always()
         run: bash android/scripts/emulator.sh stop
@@ -894,16 +1034,23 @@ jobs:
             android/reports/artifacts/
             android/reports/emulator/
           if-no-files-found: ignore
+      - name: Upload the part of the cases and the logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-device-cases
+          path: |
+            android/reports/device-cases.json
+            android/reports/emulator/
+          if-no-files-found: ignore
 
-  # The scenarios of the other profiles (D6.3: Android 10, 12 and 13, no Google Play services),
-  # one emulator after another, into one part named after the shards (`shard-<count + 1>`).
-  # It waits also for `android-lint` (DX-3): the shards and the self-test's parts, which take
-  # longest, get the free runners first; it runs also when the lint fails, and not when the APKs
-  # or the plan failed.
+  # The scenarios of the other profiles (D6.3: Android 10, 12 and 13, no Google Play services) from
+  # the driver, one emulator after another, into one part named after the shards (`shard-<count + 1>`).
+  # It waits for `android-shards-queued` (DX-3).
   android-devices:
     name: "Android: the other profiles (part ${{ needs.android-emulator-plan.outputs.devices-part }})"
     if: ${{ !cancelled() && needs.android-build.result == 'success' && needs.android-emulator-plan.result == 'success' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
-    needs: [android-build, android-emulator-plan, android-lint]
+    needs: [android-build, android-emulator-plan, android-shards-queued]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
@@ -919,19 +1066,16 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Download the APKs of android-build
+      - name: Download the driver's APKs of android-build
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: sunshine-android-*
-          path: apk
-          merge-multiple: true
-      - name: Put the APKs where the run takes them
+          name: android-driver-apks
+          path: android
+      - name: The driver's APKs are where the run takes them
         run: |
-          set -- apk/sunshine-android-*.apk
-          test "$#" -eq 1 && test -f "$1" && test -f apk/app-release-androidTest.apk
-          mkdir -p android/app/build/outputs/apk/release android/app/build/outputs/apk/androidTest/release
-          cp "$1" android/app/build/outputs/apk/release/app-release.apk
-          cp apk/app-release-androidTest.apk android/app/build/outputs/apk/androidTest/release/
+          test -f android/app/build/outputs/apk/agent/app-agent.apk
+          test -f android/app/build/outputs/apk/agent-update/app-agent-update.apk
+          test -f android/driver/build/outputs/apk/agent/driver-agent.apk
       - name: Give the runner KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -995,82 +1139,6 @@ jobs:
             android/reports/emulator/
           if-no-files-found: ignore
 
-  # The cases on the emulator (design D6.1): the same case runner on ART with the platform's own
-  # WebP decoder. Its part `device-cases` is checked complete with `--only cases`; it is a check
-  # of CI, not a part of the platform's report, which takes the cases of `android-cases`. After
-  # them the delivered app's own start, offline (`app-start.mjs`, design D7).
-  # It waits also for `android-lint` (DX-3): the shards and the self-test's parts, which take
-  # longest, get the free runners first; it runs also when the lint fails, and not when the APKs
-  # failed.
-  android-device-cases:
-    name: "Android: cases on the emulator"
-    if: ${{ !cancelled() && needs.android-build.result == 'success' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
-    needs: [android-build, android-lint]
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - name: Check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Set up the pinned tools
-        uses: ./.github/actions/setup-tools
-      - name: Set up JDK 21
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: '21'
-      - name: Download the APKs of android-build
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: sunshine-android-*
-          path: apk
-          merge-multiple: true
-      - name: Put the APKs where the run takes them
-        run: |
-          set -- apk/sunshine-android-*.apk
-          test "$#" -eq 1 && test -f "$1" && test -f apk/app-release-androidTest.apk
-          mkdir -p android/app/build/outputs/apk/release android/app/build/outputs/apk/androidTest/release
-          cp "$1" android/app/build/outputs/apk/release/app-release.apk
-          cp apk/app-release-androidTest.apk android/app/build/outputs/apk/androidTest/release/
-      - name: Give the runner KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - name: Name the cache of the system image
-        id: image
-        run: bash android/scripts/emulator.sh cache default >> "$GITHUB_OUTPUT"
-      - name: Restore the system image
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.image.outputs.path }}
-          key: ${{ steps.image.outputs.key }}
-      - name: Start the emulator
-        run: bash android/scripts/emulator.sh default
-      - name: Run the cases on the emulator
-        run: node android/scripts/emulator-run.mjs --cases
-      - name: The part of the cases on the emulator is complete (QA-3)
-        if: ${{ !cancelled() }}
-        run: node tools/checks/report-check.mjs --platform android --report android/reports/device-cases.json --only cases
-      # The delivered APK alone, started offline by its launcher intent without instrumentation
-      # (review finding A-R5, design D7): its process lives, the log has no crash and no ANR of
-      # it, and the map screen is shown; its record goes to android/reports/emulator/.
-      - name: The delivered app starts on the emulator, offline
-        if: ${{ !cancelled() }}
-        timeout-minutes: 3
-        run: node android/scripts/app-start.mjs
-      - name: Stop the emulator
-        if: always()
-        run: bash android/scripts/emulator.sh stop
-      - name: Upload the part and the logs
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: android-device-cases
-          path: |
-            android/reports/device-cases.json
-            android/reports/emulator/
-          if-no-files-found: ignore
-
   # QA-3, as docs/test-report.md 6.3 writes it: the cases of `android-cases` (JVM), the emulator's
   # shards, its other profiles and its timing scenarios, merged and checked: the Android test
   # report (STEPS.md 4.8, docs/test-report.md 6.5). It runs also when a job before it failed, so
@@ -1078,7 +1146,7 @@ jobs:
   report-android:
     name: Android test report (QA-3)
     if: ${{ !cancelled() && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
-    needs: [android-cases, android-emulator, android-devices, android-timing]
+    needs: [android-cases, android-emulator, android-restarts, android-devices, android-timing]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -1095,16 +1163,15 @@ jobs:
       - name: Merge the parts
         run: node tools/checks/merge-reports.mjs --out android-test-report.json parts/*.json
       - name: The report is complete (QA-3)
+        id: report
         run: |
           code=0
           node tools/checks/report-check.mjs --platform android --report android-test-report.json \
             --summary "$GITHUB_STEP_SUMMARY" || code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
           [ "$code" -eq 0 ] || [ "$code" -eq 3 ]
-      # The report still names each listed scenario as failed; this step passes when the failed
-      # scenarios are exactly the known limits that android/known-limits.json lists, every case
-      # passed, and no listed scenario passed.
-      - name: Every test passed, apart from the known limits (QA-2, android/known-limits.json)
-        run: node android/scripts/known-limits.mjs --report android-test-report.json --summary "$GITHUB_STEP_SUMMARY"
+      - name: Every test passed (QA-2)
+        run: test "${{ steps.report.outputs.code }}" -eq 0
       - name: Upload the test report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1171,7 +1238,7 @@ jobs:
           merge-multiple: true
           run-id: ${{ inputs.value }}
           github-token: ${{ github.token }}
-      - name: Build both APKs
+      - name: Build the APKs
         if: env.SCENARIOS == 'true'
         run: node android/scripts/run.mjs apks
       - name: Give the runner KVM

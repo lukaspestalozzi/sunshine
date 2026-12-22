@@ -13,7 +13,9 @@ import { after, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
+  airplaneCommand,
   busyOf,
+  CASES_CLASS,
   CONFIG,
   casesOf,
   crashOf,
@@ -22,10 +24,12 @@ import {
   filesToPush,
   findAdb,
   fnv1a,
+  hasValidatedNetwork,
   instrumentCommand,
   junitOf,
   lastFailed,
   meanPhases,
+  networkCommands,
   totalPhases,
   outcomeOf,
   Part,
@@ -41,8 +45,15 @@ import {
   readRecords,
   recordFile,
   reportUnion,
+  rebootCommands,
   resetCommands,
+  restartOf,
+  restartsOf,
+  SYSTEMUI_SETTLE_S,
+  systemUiAge,
+  rootAdb,
   TASK_WAIT,
+  SCENARIO_CLASS,
   scenarioArg,
   select,
   SETTLE,
@@ -54,6 +65,7 @@ import {
   shQuote,
   slug,
   tilesOf,
+  versionCodeOf,
   UsageError,
   windowOf,
 } from '../emulator-run.mjs';
@@ -115,6 +127,13 @@ const SCENARIOS = [
   scenario('platform', 'Without Play services', { tags: ['@PLAT-2', '@no-play-services'] }),
   scenario('notifications', 'The dialog shows', { tags: ['@NOTE-1', '@emulator'], emulator: true }),
 ];
+
+/** A self-test scenario of the restarts set: its second step restarts the device (60) or loses the power (219). */
+function restartScenario(name, step = 60) {
+  const s = scenario('selftest-device', name);
+  s.steps[1] = { ...s.steps[1], text: `step ${step}`, number: step };
+  return s;
+}
 
 describe('the options', () => {
   it('reads the shard, the profile and the flags', () => {
@@ -181,7 +200,7 @@ describe('the profiles', () => {
     assert.equal(config.profiles['android-13'].image, 'system-images;android-33;google_apis;x86_64');
     assert.equal(config.profiles['no-play'].image, 'system-images;android-37.0;default;x86_64');
     assert.equal(config.profiles['no-play'].playServices, false);
-    assert.deepEqual(config.selftest, { scenarioS: 5, partS: 900 });
+    assert.deepEqual(config.selftest, { scenarioS: 7, partS: 900 });
   });
 
   it('refuses a configuration that is not one', () => {
@@ -263,11 +282,75 @@ describe('the selection', () => {
     assert.equal(p.devicesPart, 'shard-11');
     assert.deepEqual(plan(SCENARIOS, config).shards.length, config.shards);
     assert.deepEqual(p.deviceProfiles, ['android-10', 'no-play']);
-    assert.deepEqual(p.jobs, { shards: 4, timing: 1, devices: 2, cases: 1 });
+    assert.deepEqual(p.jobs, { shards: 4, timing: 1, restarts: 0, devices: 2, cases: 1 });
     assert.deepEqual(p.problems, []);
     const odd = plan([...SCENARIOS, scenario('x', 'eleven', { tags: ['@android-11'] })], { ...config, shards: 4 });
     assert.equal(odd.devicesPart, 'shard-5');
     assert.match(odd.problems.join('\n'), /x: eleven: no profile/);
+  });
+
+  it('runs the lifecycle set in the shards, and the restarts set alone (change emulator-driver, the switch)', () => {
+    const withSteps = (name, numbers, opts) => {
+      const s = scenario('lifecycle', name, opts);
+      s.steps = numbers.map((number, i) => ({ index: i + 1, keyword: 'And', text: `step ${number}`, number, args: [] }));
+      return s;
+    };
+    const restart = withSteps('A restart', [52, 54, 157]);
+    const update = withSteps('An update', [52, 209]);
+    const withdrawn = withSteps('Access withdrawn after the launch', [26, 52, 27, 26, 79]);
+    const reboot = withSteps('A restart of the device', [52, 60, 54]);
+    const power = withSteps('A power loss', [52, 61, 219]);
+    const elsewhere = withSteps('On Android 10', [52, 54], { tags: ['@android-10'] });
+    const all = [...SCENARIOS, restart, update, withdrawn, reboot, power, elsewhere];
+    assert.deepEqual(ids(select(all, parseArgs([]), config)), ['The map opens', 'A pinch zooms', 'A small window', 'The dialog shows', 'A restart', 'An update', 'Access withdrawn after the launch']);
+    assert.deepEqual(ids(select(all, parseArgs(['--restarts']), config)), ['A restart of the device', 'A power loss']);
+    assert.deepEqual(ids(select(all, parseArgs(['--profile', 'android-10']), config)), ['Android 10 works', 'On Android 10']);
+    const shards = [1, 2, 3].flatMap((n) => ids(select(all, parseArgs(['--shard', `${n}/3`]), config)));
+    assert.deepEqual([...shards].sort(), ids(select(all, parseArgs([]), config)).sort());
+    const p = plan(all, config);
+    assert.deepEqual(p.problems, []);
+    assert.deepEqual(p.jobs, { shards: 7, timing: 1, restarts: 2, devices: 3, cases: 1 });
+    assert.throws(() => parseArgs(['--lifecycle']), /unknown argument "--lifecycle"/);
+    assert.throws(() => parseArgs(['--driver']), /unknown argument "--driver"/);
+  });
+
+  it('runs the restarts set alone, with --restarts (change emulator-driver, stage 5)', () => {
+    const withSteps = (name, numbers, opts) => {
+      const s = scenario('restarts', name, opts);
+      s.steps = numbers.map((number, i) => ({ index: i + 1, keyword: 'And', text: `step ${number}`, number, args: [] }));
+      return s;
+    };
+    const reboot = withSteps('A restart of the device', [52, 60, 52]);
+    const power = withSteps('A power loss', [219, 52, 141]);
+    const end = withSteps('An end', [52, 61]);
+    assert.deepEqual([reboot, power, end].map(restartsOf), [true, true, false]);
+    assert.deepEqual(ids(select([reboot, power, end], parseArgs(['--restarts']), config)), ['A restart of the device', 'A power loss']);
+    assert.equal(partName(parseArgs(['--restarts'])), 'restarts');
+    assert.equal(partName(parseArgs(['--restarts', '--selftest'])), 'emulator-selftest-restarts');
+    assert.deepEqual(selftestSelection([reboot, power, end], { restarts: true }).map((s) => s.name), ['A restart of the device', 'A power loss']);
+    assert.throws(() => parseArgs(['--restarts', '--name', 'x']), /whole restarts set/);
+    assert.throws(() => parseArgs(['--restarts', '--shard', '1/2']), /whole restarts set/);
+    assert.throws(() => parseArgs(['--restarts', '--profile', 'android-10']), /profile default/);
+    assert.throws(() => parseArgs(['--restarts', '--timing']), /do not go together/);
+  });
+
+  it('restarts the device when a phase asks for it, and only then (L12)', () => {
+    const phase = { event: 'phase', value: { kind: 'reboot', next: 4, path: '/data/user/0/sunshine.driver/files/checkpoint.json' } };
+    assert.deepEqual(restartOf([{ event: 'started', value: {} }, phase]), phase.value);
+    assert.equal(restartOf([phase, { event: 'entry', value: {} }]), null);
+    assert.equal(restartOf([{ event: 'phase', value: { kind: 'other' } }]), null);
+    assert.equal(restartOf([{ event: 'phase', error: 'no JSON' }]), null);
+    assert.equal(restartOf([]), null);
+    assert.deepEqual(rebootCommands(37), ['cmd connectivity airplane-mode enable', 'svc power reboot']);
+    // After the restart the host waits until SystemUI has run 40 s (5n.1: its keyguard's ANR at the boot).
+    assert.equal(SYSTEMUI_SETTLE_S, 40);
+    assert.equal(systemUiAge('1200 52.50\n'), 40.5);
+    assert.equal(systemUiAge(''), null);
+    assert.equal(systemUiAge('pidof: no process'), null);
+    assert.deepEqual(rebootCommands(37, true), ['cmd connectivity airplane-mode enable', 'reboot']);
+    assert.match(rebootCommands(29)[0], /^settings put global airplane_mode_on 1/);
+    const resumed = instrumentCommand({ suite: 'scenarios', scenarioId: 'a: b', extra: { 'sunshine.resume': 'true' }, cls: 'x' });
+    assert.match(resumed, /-e sunshine\.resume true/);
   });
 
   it('names the tile sets that the steps use', () => {
@@ -290,7 +373,7 @@ function selftestFile(scenarios, steps = [7, 51, 100, 199]) {
 }
 
 /** A run's record as emulator-run.mjs writes it. */
-function record(part, scenarios, { shard = null, verdicts = {}, ran = {}, defined = [7, 51, 100, 199], problems = [], error = null, commit = COMMIT } = {}) {
+function record(part, scenarios, { shard = null, restarts = false, verdicts = {}, ran = {}, defined = [7, 51, 100, 199], problems = [], error = null, commit = COMMIT } = {}) {
   return {
     format: 1,
     part,
@@ -299,6 +382,7 @@ function record(part, scenarios, { shard = null, verdicts = {}, ran = {}, define
     vocabulary: '1.3',
     feature: null,
     shard,
+    restarts,
     scenarios: scenarios.map((s) => ({ id: s.id, verdict: verdicts[s.id] ?? null, ran: ran[s.id] ?? [51] })),
     afterAll: error ? { error } : { problems, defined },
   };
@@ -330,14 +414,47 @@ describe('the self-test in parts', () => {
   it('plans as many parts as the seconds of its scenarios need', () => {
     const many = (n) => Array.from({ length: n }, (_, i) => scenario('selftest-x', `s${i}`));
     const eight = { ...config, selftest: { scenarioS: 8, partS: 600 } };
-    assert.deepEqual(selftestPlan(many(558), eight), { count: 8, parts: [1, 2, 3, 4, 5, 6, 7, 8], seconds: 4464 });
+    assert.deepEqual(selftestPlan(many(558), eight), { count: 8, parts: [1, 2, 3, 4, 5, 6, 7, 8], seconds: 4464, restarts: 0 });
     assert.equal(selftestPlan(many(75), eight).count, 1);
     assert.equal(selftestPlan(many(76), eight).count, 2);
     assert.equal(selftestPlan([], eight).count, 1);
-    // The configuration of today: 601 self-test scenarios of 5 s in parts of 900 s make 4 parts.
-    assert.deepEqual(selftestPlan(many(601), config), { count: 4, parts: [1, 2, 3, 4], seconds: 3005 });
-    assert.equal(selftestPlan(many(180), config).count, 1);
-    assert.equal(selftestPlan(many(181), config).count, 2);
+    // The configuration of today: 603 self-test scenarios outside the restarts set, of 7 s on the
+    // driver, in parts of 900 s make 5 parts.
+    assert.deepEqual(selftestPlan(many(603), config), { count: 5, parts: [1, 2, 3, 4, 5], seconds: 4221, restarts: 0 });
+    assert.equal(selftestPlan(many(128), config).count, 1);
+    assert.equal(selftestPlan(many(129), config).count, 2);
+    // The scenarios of the restarts set run in their own part, and the parts are sized without them.
+    const reboots = Array.from({ length: 5 }, (_, i) => restartScenario(`r${i}`));
+    assert.deepEqual(selftestPlan([...many(128), ...reboots], config), { count: 1, parts: [1], seconds: 896, restarts: 5 });
+  });
+
+  it('runs the restarts set\'s self-test scenarios in their own part, and the union takes it with the parts', () => {
+    const reboot = restartScenario('Step 60 restarts the device');
+    const power = restartScenario('Step 219 loses the power', 219);
+    const all = [...ST, reboot, power];
+    const withRestarts = selftestFile(all);
+    for (const m of [1, 2, 3]) {
+      const parts = [];
+      for (let n = 1; n <= m; n++) parts.push(...selftestSelection(all, { shard: { n, m } }).map((s) => s.id));
+      assert.deepEqual([...parts].sort(), ST.map((s) => s.id).sort(), `${m} parts`);
+    }
+    assert.deepEqual(selftestSelection(all, { restarts: true }), [reboot, power]);
+    assert.deepEqual(selftestSelection(all, {}), all);
+    const allRan = { ...ran, [reboot.id]: [60], [power.id]: [219] };
+    const one = selftestSelection(all, { shard: { n: 1, m: 2 } });
+    const two = selftestSelection(all, { shard: { n: 2, m: 2 } });
+    const parts = [record('emulator-selftest-1', one, { shard: { n: 1, m: 2 }, ran: allRan }), record('emulator-selftest-2', two, { shard: { n: 2, m: 2 }, ran: allRan })];
+    const restarts = record('emulator-selftest-restarts', [reboot, power], { restarts: true, ran: allRan });
+    const union = selftestUnion(withRestarts, [...parts, restarts]);
+    assert.deepEqual(union.problems, []);
+    assert.deepEqual(union.counts.asExpected, all.length);
+    // Without its part, its scenarios ran nowhere; twice, it is named; with a whole run, it ran twice.
+    const missing = selftestUnion(withRestarts, parts).problems;
+    assert.deepEqual(missing, [`${reboot.id}: ran in no part`, `${power.id}: ran in no part`]);
+    assert.match(selftestUnion(withRestarts, [...parts, restarts, restarts]).problems.join('\n'), /2 records of the restarts set's self-test/);
+    assert.match(selftestUnion(withRestarts, [record('emulator-selftest', all, { ran: allRan }), restarts]).problems.join('\n'), /mix a whole run with parts/);
+    // Alone, the part of the restarts set holds only its scenarios.
+    assert.match(selftestUnion(withRestarts, [restarts]).problems.join('\n'), /Step 51 launches the stub: ran in no part/);
   });
 
   it('names the cases that the steps use, and the tile sets of a case', () => {
@@ -411,37 +528,29 @@ describe('the self-test in parts', () => {
     assert.match(stray.problems.join('\n'), /selftest-old: Gone: is no self-test scenario of this commit/);
   });
 
-  it('takes a listed scenario that is not as expected as a known limit, and fails a listed one that is as expected or unknown', () => {
-    const limits = new Map([[ST[1].id, 'the emulator cannot do it']]);
+  it('fails a scenario that is not as expected, and says so in the log and the summary', () => {
     const verdicts = { [ST[1].id]: 'expected to fail at step 1, it passed' };
-    const union = selftestUnion(compiled, [record('emulator-selftest', ST, { ran, verdicts })], { complete: true, limits });
-    assert.deepEqual(union.problems, []);
-    assert.equal(union.known.length, 1);
+    const union = selftestUnion(compiled, [record('emulator-selftest', ST, { ran, verdicts })], { complete: true });
+    assert.match(union.problems.join('\n'), /Step 51 fails at a crash: expected to fail at step 1, it passed/);
     assert.equal(union.counts.asExpected, ST.length - 1);
     const lines = [];
     const file = path.join(temp(), 'summary.md');
-    assert.equal(reportUnion(union, { log: (l) => lines.push(l), summaryFile: file }), 0);
-    assert.match(lines.join('\n'), /4 of 5 scenarios as expected, 1 known limits \(android\/known-limits\.json\)/);
-    assert.match(lines.join('\n'), /known limit: selftest-base: Step 51 fails at a crash: the emulator cannot do it/);
-    assert.match(readFileSync(file, 'utf8'), /Known limits, each failed as listed:/);
-    // Without the list the same record fails; a listed scenario as expected or unknown fails too.
-    assert.match(selftestUnion(compiled, [record('emulator-selftest', ST, { ran, verdicts })], { complete: true }).problems.join('\n'), /Step 51 fails at a crash: expected to fail at step 1/);
-    const asExpected = selftestUnion(compiled, [record('emulator-selftest', ST, { ran })], { complete: true, limits });
-    assert.match(asExpected.problems.join('\n'), /Step 51 fails at a crash: passed, but android\/known-limits\.json lists it as a known limit: take it off the list/);
-    const unknown = selftestUnion(compiled, [record('emulator-selftest', ST, { ran })], { complete: true, limits: new Map([['selftest-x: Gone', 'why']]) });
-    assert.match(unknown.problems.join('\n'), /selftest-x: Gone: android\/known-limits\.json lists it, but the self-test holds no such scenario/);
+    assert.equal(reportUnion(union, { log: (l) => lines.push(l), summaryFile: file }), 1);
+    assert.match(lines.join('\n'), /4 of 5 scenarios as expected; .*: FAILED, 1 problems/);
+    assert.match(readFileSync(file, 'utf8'), /\*\*1 problems:\*\*/);
   });
 
   it('reads the records of the parts in their order', () => {
     const root = temp();
-    for (const n of [10, 2, 1]) {
+    for (const n of [10, 2, 1, 'restarts']) {
       mkdirSync(path.dirname(recordFile(root, `emulator-selftest-${n}`)), { recursive: true });
       writeFileSync(recordFile(root, `emulator-selftest-${n}`), JSON.stringify({ part: `emulator-selftest-${n}` }));
     }
     writeFileSync(path.join(root, 'android/reports/emulator/emulator-selftest-1.log'), '');
+    writeFileSync(recordFile(root, 'lifecycle'), '{}');
     assert.deepEqual(
       readRecords(root).map((r) => r.part),
-      ['emulator-selftest-1', 'emulator-selftest-2', 'emulator-selftest-10'],
+      ['emulator-selftest-1', 'emulator-selftest-2', 'emulator-selftest-10', 'emulator-selftest-restarts'],
     );
     assert.deepEqual(readRecords(temp()), []);
   });
@@ -453,16 +562,23 @@ describe('the device commands', () => {
     assert.equal(shQuote("it's here"), `'it'\\''s here'`);
   });
 
-  it('passes the scenario as base64url, the runner and the class', () => {
+  it('passes the scenario as base64url, the driver\'s runner and the class', () => {
     const id = "map-screen: The map's “first” frame — 5 °";
-    const command = instrumentCommand({ cls: 'sunshine.emulator.ScenarioOnDevice', suite: 'scenarios', scenarioId: id });
+    const command = instrumentCommand({ cls: SCENARIO_CLASS, suite: 'scenarios', scenarioId: id });
     assert.equal(Buffer.from(scenarioArg(id), 'base64url').toString('utf8'), id);
     assert.match(scenarioArg(id), /^[A-Za-z0-9_-]+$/);
     assert.equal(
       command,
-      `am instrument -w -r --no-hidden-api-checks -e class sunshine.emulator.ScenarioOnDevice -e sunshine.root /data/local/tmp/sunshine -e sunshine.suite scenarios -e sunshine.scenario64 ${scenarioArg(id)} com.sunshine.app.test/sunshine.emulator.HarnessRunner`,
+      `am instrument -w -r --no-hidden-api-checks -e class sunshine.driver.DriverScenario -e sunshine.root /data/local/tmp/sunshine -e sunshine.suite scenarios -e sunshine.scenario64 ${scenarioArg(id)} sunshine.driver/sunshine.driver.DriverRunner`,
     );
-    assert.match(instrumentCommand({ cls: 'C', extra: { 'sunshine.case': 'ref 1' } }), /-e sunshine.case 'ref 1' com\.sunshine/);
+    assert.match(instrumentCommand({ cls: 'C', extra: { 'sunshine.case': 'ref 1' } }), /-e sunshine.case 'ref 1' sunshine\.driver/);
+    // The cases run CasesOnDevice in the driver's own process.
+    assert.equal(
+      instrumentCommand({ cls: CASES_CLASS }),
+      'am instrument -w -r --no-hidden-api-checks -e class sunshine.emulator.CasesOnDevice -e sunshine.root /data/local/tmp/sunshine sunshine.driver/sunshine.driver.DriverRunner',
+    );
+    // The driver is the only runner: the in-process runner's options are gone.
+    for (const argv of [['--driver'], ['--apk', 'x.apk'], ['--test-apk', 'x.apk']]) assert.throws(() => parseArgs(argv), /unknown argument/, argv.join(' '));
   });
 
   it('resets the window to the profile, or to the @window size at its density', () => {
@@ -625,6 +741,10 @@ describe('the instrumentation output', () => {
     assert.equal(outcomeOf(s, parsed).failedStep.message, 'the process died: Process crashed.');
     assert.equal(outcomeOf(s, parseInstrumentation('')).failedStep.index, 1);
     assert.match(outcomeOf(s, parseInstrumentation(''), { timedOut: true, limitS: 300 }).failedStep.message, /did not end within 300 s/);
+    // The entry that the driver still sends after the app was stopped at the limit: the limit is named first.
+    const late = outcomeOf(s, parseInstrumentation(recorded('instrument-failed.txt', s)), { timedOut: true, limitS: 300 });
+    assert.equal(late.failedStep.index, 2);
+    assert.match(late.failedStep.message, /^the scenario did not end within 300 s .*the app was stopped, then: expected the text "Off", found "On"$/);
   });
 
   it('counts a passed entry as failed when JUnit\'s test did not pass after it', () => {
@@ -644,7 +764,7 @@ describe('the instrumentation output', () => {
 
   it('reads an instrumentation that cannot start', () => {
     const parsed = parseInstrumentation(readFileSync(path.join(RECORDED, 'instrument-not-found.txt'), 'utf8'));
-    assert.equal(parsed.failed, 'com.sunshine.app.test/sunshine.emulator.HarnessRunner');
+    assert.equal(parsed.failed, 'sunshine.driver/sunshine.driver.DriverRunner');
     assert.equal(junitOf(parsed), null);
     assert.deepEqual(eventsOf(parsed), []);
   });
@@ -710,7 +830,7 @@ describe('the part', () => {
 });
 
 /** A repository as the run needs it: the compiled files, the APKs, the test data, the self-test's files. */
-function repository({ scenarios = SCENARIOS, selftest = [], limits = { scenarios: [], selftest: [] }, limitsText = null } = {}) {
+function repository({ scenarios = SCENARIOS, selftest = [] } = {}) {
   const root = temp();
   const write = (file, content) => {
     mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
@@ -719,8 +839,9 @@ function repository({ scenarios = SCENARIOS, selftest = [], limits = { scenarios
   const compiled = (source, list) => JSON.stringify({ ...selftestFile(list), source });
   write('android/build/scenarios.json', compiled('features', scenarios));
   write('android/build/selftest.json', compiled('selftest', selftest));
-  write('android/app/build/outputs/apk/release/app-release.apk', 'apk');
-  write('android/app/build/outputs/apk/androidTest/release/app-release-androidTest.apk', 'test apk');
+  write('android/app/build/outputs/apk/agent/app-agent.apk', 'agent apk');
+  write('android/driver/build/outputs/apk/agent/driver-agent.apk', 'driver apk');
+  write('android/app/build/outputs/apk/agent-update/app-agent-update.apk', 'update apk');
   write('android/harness/src/main/assets/selftest/stages/base.json', '{}');
   write('android/harness/src/main/assets/selftest/base.feature', 'Feature: selftest-base\n');
   write('spec/testdata/manifest.csv', 'z,x,y,status,bytes,sha256,sets\n12,1,1,200,3,x,T-INT T-LAU\n12,1,2,404,0,,T-INT\n12,2,2,200,3,x,T-RJU\n12,3,3,200,3,x,T-INT-O\n');
@@ -731,8 +852,6 @@ function repository({ scenarios = SCENARIOS, selftest = [], limits = { scenarios
   write('spec/cases/ref-1/case.toml', 'name = "ref-1"\n');
   write('spec/cases/ref-2/case.toml', 'ref = "REF-2"\ndem = ["T-RJU"]\n');
   write('spec/cases/ref-2/NOTES.md', '# ref-2\n');
-  const entries = (ids) => ids.map((id) => ({ id, why: 'the emulator cannot do it' }));
-  write('android/known-limits.json', limitsText ?? JSON.stringify({ format: 1, scenarios: entries(limits.scenarios), selftest: entries(limits.selftest) }));
   return root;
 }
 
@@ -802,6 +921,11 @@ function bootedRules({ sdk = '37', gms = true } = {}) {
     { match: '^shell pm path com.google.android.gms$', stdout: gms ? 'package:/product/priv-app/PrebuiltGmsCore/PrebuiltGmsCore.apk\n' : '' },
     { match: '^uninstall ', stdout: 'Success\n' },
     { match: '^install -r -t ', stdout: 'Performing Streamed Install\nSuccess\n' },
+    // The driver's network (prepareNetwork): validated at once, nothing leaves the device.
+    { match: '^shell dumpsys connectivity$', stdout: '  NetworkAgentInfo{network{100} handle{1} ni{WIFI CONNECTED} Score{VALIDATED}}\n' },
+    { match: '^shell toybox nc ', stdout: 'REJECTED\n' },
+    // After each scenario: the agent build (version 100) is still installed (restoreVersion).
+    { match: '^shell pm list packages --show-versioncode com.sunshine.app$', stdout: 'package:com.sunshine.app versionCode:100\n' },
     { match: '^shell pm clear com.sunshine.app$', stdout: 'Success\n' },
     { match: '^shell \\{ wm size', stdout: 'reset failed: the dark mode\n' },
   ];
@@ -855,17 +979,23 @@ describe('a run against a fake adb', { concurrency: true }, () => {
     assert.deepEqual(readdirSync(smallDir).sort(), ['instrumentation.txt', 'logcat.txt', 'screenshot.png']);
     assert.match(readFileSync(path.join(smallDir, 'instrumentation.txt'), 'utf8'), /shortMsg=Process crashed\./);
 
-    // The order of the device's commands: the device checked, the APKs installed, the files pushed,
-    // then for each scenario pm clear, the resets and the instrumentation.
+    // The order of the device's commands: the device checked, the network set up as root, the
+    // agent build and the driver installed, the files and the update APK pushed, then for each
+    // scenario pm clear, the resets and the instrumentation.
     const calls = r.calls.map((c) => c.join(' '));
     const first = (re) => calls.findIndex((c) => re.test(c));
-    assert.ok(first(/^wait-for-device/) < first(/^uninstall com\.sunshine\.app\.test/));
-    assert.ok(first(/^uninstall com\.sunshine\.app$/) < first(/^install .*app-release\.apk$/));
-    assert.ok(first(/^install .*app-release\.apk$/) < first(/^install .*app-release-androidTest\.apk$/));
-    assert.ok(first(/^install .*androidTest/) < first(/^push /));
-    // API 37: the test APK is queryable, since the app's process calls its position feeder; the app is not.
-    assert.ok(calls.some((c) => /^install -r -t --force-queryable .*app-release-androidTest\.apk$/.test(c)));
-    assert.ok(calls.some((c) => /^install -r -t [^-].*app-release\.apk$/.test(c)));
+    assert.ok(first(/^shell getprop sys\.boot_completed/) < first(/^root$/));
+    assert.ok(first(/^root$/) < first(/^shell settings put global captive_portal_mode 0$/));
+    assert.ok(first(/^shell toybox nc /) < first(/^uninstall sunshine\.driver$/));
+    assert.ok(first(/^uninstall sunshine\.driver$/) < first(/^uninstall com\.sunshine\.app$/));
+    assert.ok(first(/^uninstall com\.sunshine\.app$/) < first(/^install .*app-agent\.apk$/));
+    assert.ok(first(/^install .*app-agent\.apk$/) < first(/^install .*driver-agent\.apk$/));
+    assert.ok(first(/^install .*driver-agent\.apk$/) < first(/^push .*emulator-push/));
+    assert.ok(first(/^push .*emulator-push/) < first(/^push .*app-agent-update\.apk \/data\/local\/tmp\/sunshine\/app-agent-update\.apk$/));
+    assert.ok(!calls.some((c) => /com\.sunshine\.app\.test|androidTest|app-release/.test(c)), 'no test APK of the app and no release APK');
+    // API 37: the driver is queryable; the app is not.
+    assert.ok(calls.some((c) => /^install -r -t --force-queryable .*driver-agent\.apk$/.test(c)));
+    assert.ok(calls.some((c) => /^install -r -t [^-].*app-agent\.apk$/.test(c)));
     const pushCall = r.calls.find((c) => c[0] === 'push');
     assert.deepEqual(
       pushCall.slice(1).map((p) => p.replace(root, '<root>')),
@@ -883,7 +1013,7 @@ describe('a run against a fake adb', { concurrency: true }, () => {
     assert.deepEqual(Object.keys(JSON.parse(readFileSync(path.join(root, 'android/reports/emulator/emulator.timings.json'), 'utf8'))).length, 4);
   });
 
-  it('names a listed scenario that fails a known limit and passes the run; fails it when a listed one passes or the list is bad', async () => {
+  it('fails the run on a failed scenario and names it, with no list that excuses it', async () => {
     const [opens, pinch, small] = SCENARIOS;
     const dialog = SCENARIOS[7];
     const rulesOf = (root) => {
@@ -902,29 +1032,16 @@ describe('a run against a fake adb', { concurrency: true }, () => {
         { match: '^exec-out screencap -p$', stdout: 'PNG' },
       ];
     };
-    const listed = repository({ limits: { scenarios: [pinch.id, small.id], selftest: [] } });
-    const r = await runWithFakeAdb(listed, [], rulesOf(listed));
-    assert.equal(r.code, 0, r.out + r.err);
-    assert.match(r.out, /FAILED map-screen: A pinch zooms \(a known limit, android\/known-limits\.json\)/);
-    assert.match(r.out, /emulator: 4 scenarios, 2 passed, 2 failed \(2 of them known limits\)/);
-    // The part still holds them as failed (QA-3).
-    const part = JSON.parse(readFileSync(path.join(listed, 'android/reports/emulator.json'), 'utf8'));
+    const root = repository();
+    const r = await runWithFakeAdb(root, [], rulesOf(root));
+    assert.equal(r.code, 1, r.out + r.err);
+    assert.match(r.out, /\[2\/4\] FAILED map-screen: A pinch zooms \(/);
+    assert.match(r.out, /emulator: 4 scenarios, 2 passed, 2 failed, in/);
+    assert.match(r.out, /\n {2}FAILED map-screen: A pinch zooms\n/);
+    assert.doesNotMatch(r.out + r.err, /known limit/);
+    // The part holds them as failed (QA-3).
+    const part = JSON.parse(readFileSync(path.join(root, 'android/reports/emulator.json'), 'utf8'));
     assert.deepEqual(part.scenarios.filter((x) => x.result === 'failed').map((x) => x.name), ['A pinch zooms', 'A small window']);
-
-    const one = repository({ limits: { scenarios: [pinch.id], selftest: [] } });
-    const unlisted = await runWithFakeAdb(one, [], rulesOf(one));
-    assert.equal(unlisted.code, 1);
-    assert.match(unlisted.out, /2 failed \(1 of them known limits\)/);
-
-    const passing = repository({ limits: { scenarios: [pinch.id, small.id, opens.id], selftest: [] } });
-    const passed = await runWithFakeAdb(passing, [], rulesOf(passing));
-    assert.equal(passed.code, 1);
-    assert.match(passed.out, /map-screen: The map opens: passed, but android\/known-limits\.json lists it as a known limit: take it off the list/);
-
-    const bad = repository({ limitsText: '{"format": 1}' });
-    const refused = await runWithFakeAdb(bad, [], rulesOf(bad));
-    assert.equal(refused.code, 2);
-    assert.match(refused.err, /android\/known-limits\.json: scenarios must be a list/);
   });
 
   it('stops a scenario at the real limit and names it so', async () => {
@@ -935,7 +1052,10 @@ describe('a run against a fake adb', { concurrency: true }, () => {
     const part = JSON.parse(readFileSync(path.join(root, 'android/reports/targeted.json'), 'utf8'));
     assert.match(part.scenarios[0].failedStep.message, /did not end within 1 s of real time/);
     const calls = r.calls.map((c) => c.join(' '));
-    assert.ok(calls.indexOf('exec-out screencap -p') < calls.indexOf('shell am force-stop com.sunshine.app'));
+    // The app is stopped first and the driver may end by itself; then the driver is stopped too.
+    const stops = calls.filter((c) => c.startsWith('shell am force-stop'));
+    assert.deepEqual(stops, ['shell am force-stop com.sunshine.app', 'shell am force-stop sunshine.driver; am force-stop com.sunshine.app']);
+    assert.ok(calls.indexOf('exec-out screencap -p') < calls.indexOf(stops[0]));
     assert.ok(existsSync(path.join(root, 'android/reports/artifacts', slug(SCENARIOS[0]), 'screenshot.png')));
   });
 
@@ -994,7 +1114,7 @@ describe('a run against a fake adb', { concurrency: true }, () => {
     const rules = [...bootedRules(), { match: 'am instrument', stdoutFile: path.join(RECORDED, 'instrument-not-found.txt') }];
     const r = await runWithFakeAdb(root, ['--shard', '1/1'], rules);
     assert.equal(r.code, 1);
-    assert.match(r.err, /the instrumentation did not start: INSTRUMENTATION_FAILED: com\.sunshine\.app\.test\/sunshine\.emulator\.HarnessRunner/);
+    assert.match(r.err, /the instrumentation did not start: INSTRUMENTATION_FAILED: sunshine\.driver\/sunshine\.driver\.DriverRunner/);
     assert.equal(r.calls.filter((c) => c[1]?.startsWith('am instrument')).length, 1);
   });
 
@@ -1038,7 +1158,7 @@ describe('a run against a fake adb', { concurrency: true }, () => {
     const r = await runWithFakeAdb(root, ['--dry-run', '--shard', '1/2'], [], { path: false });
     assert.equal(r.code, 0, r.err);
     assert.match(r.out, /\[dry-run\] adb wait-for-device/);
-    assert.match(r.out, /\[dry-run\] adb shell "am instrument -w -r --no-hidden-api-checks -e class sunshine\.emulator\.ScenarioOnDevice/);
+    assert.match(r.out, /\[dry-run\] adb shell "am instrument -w -r --no-hidden-api-checks -e class sunshine\.driver\.DriverScenario/);
     assert.match(r.out, /\[dry-run\] would run /);
     assert.match(r.out, /\[dry-run\] 2 scenarios would run into android\/reports\/shard-1\.json; nothing was written/);
     assert.ok(!existsSync(path.join(root, 'android/reports')));
@@ -1091,7 +1211,8 @@ describe('a run against a fake adb', { concurrency: true }, () => {
     assert.equal(readFileSync(path.join(root, 'android/build/emulator-selftest/.selftest.steps'), 'utf8'), 'run-1\n7 51 100 199\n');
     assert.equal(readFileSync(path.join(root, 'android/build/emulator-selftest/selftest.selected'), 'utf8'), `${SELFTEST.map((s) => s.id).join('\n')}\n`);
     const pushed = r.calls.filter((c) => c[0] === 'push').map((c) => c.at(-1));
-    assert.deepEqual(pushed.slice(1), ['/data/local/tmp/sunshine/android/reports/selftest.json', '/data/local/tmp/sunshine/android/reports/.selftest.steps', '/data/local/tmp/sunshine/android/reports/selftest.selected']);
+    // The compiled files, the driver's update APK (L10), then the self-test's files for the checks after the suite.
+    assert.deepEqual(pushed.slice(1), ['/data/local/tmp/sunshine/app-agent-update.apk', '/data/local/tmp/sunshine/android/reports/selftest.json', '/data/local/tmp/sunshine/android/reports/.selftest.steps', '/data/local/tmp/sunshine/android/reports/selftest.selected']);
     const afterAll = r.calls.find((c) => c.join(' ').includes('sunshine.afterAll')).join(' ');
     assert.match(afterAll, /-e sunshine.suite selftest -e sunshine.afterAll true -e sunshine.selected android\/reports\/selftest.selected /);
     assert.doesNotMatch(afterAll, /sunshine.complete/);
@@ -1221,10 +1342,47 @@ describe('a run against a fake adb', { concurrency: true }, () => {
     assert.equal(r.out, 'count=13\nshards=[1,2,3,4,5,6,7,8,9,10,11,12,13]\ndevices-part=shard-14\ndevice-profiles=android-10 no-play\nselftest-count=1\nselftest-parts=[1]\n');
     assert.match(r.err, /plan: 4 scenarios in 13 shards on default/);
     const many = Array.from({ length: 400 }, (_, i) => scenario('selftest-x', `s${i}`));
-    const big = await runWithFakeAdb(repository({ selftest: many }), ['--plan'], []);
-    assert.match(big.out, /selftest-count=3\nselftest-parts=\[1,2,3\]\n$/);
-    assert.match(big.err, /the self-test's 400 scenarios at 5 s each, about 34 min, in 3 parts of at most 900 s \(about 134 scenarios each\)/);
+    const big = await runWithFakeAdb(repository({ selftest: [...many, restartScenario('r1'), restartScenario('r2', 219)] }), ['--plan'], []);
+    assert.match(big.out, /selftest-count=4\nselftest-parts=\[1,2,3,4\]\n$/);
+    assert.match(big.err, /the self-test's 400 scenarios outside the restarts set at 7 s each, about 47 min, in 4 parts of at most 900 s \(about 100 scenarios each\), and its 2 scenarios of the restarts set in the part emulator-selftest-restarts/);
     assert.deepEqual(r.calls, []);
+  });
+});
+
+describe('the driver\'s network (change emulator-driver 5g, N2)', () => {
+  it('validates without a probe, turns private DNS off and rejects every packet but loopback\'s, first in OUTPUT and once', () => {
+    const c = networkCommands();
+    assert.deepEqual(c.slice(0, 2), ['settings put global captive_portal_mode 0', 'settings put global private_dns_mode off']);
+    for (const tool of ['iptables', 'ip6tables']) {
+      assert.ok(c.includes(`${tool} -C OUTPUT -j REJECT 2>/dev/null || { ${tool} -I OUTPUT 1 -j REJECT && ${tool} -I OUTPUT 1 -o lo -j ACCEPT; }`));
+    }
+    assert.equal(c.length, 4);
+  });
+
+  it('switches airplane mode by cmd connectivity from API 30 and by the setting and its broadcast before', () => {
+    assert.equal(airplaneCommand(37, true), 'cmd connectivity airplane-mode enable');
+    assert.equal(airplaneCommand(31, false), 'cmd connectivity airplane-mode disable');
+    assert.equal(airplaneCommand(29, true), 'settings put global airplane_mode_on 1 && am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true && svc wifi disable && svc data disable');
+    assert.equal(airplaneCommand(29, false), 'settings put global airplane_mode_on 0 && am broadcast -a android.intent.action.AIRPLANE_MODE --ez state false && svc wifi enable && svc data enable');
+  });
+
+  it('reads a validated network from a network agent\'s line only', () => {
+    assert.equal(hasValidatedNetwork('Current Networks:\n  NetworkAgentInfo{network{100}  handle{1} ni{WIFI CONNECTED extra: } Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_VPN}\n'), true);
+    assert.equal(hasValidatedNetwork('  NetworkAgentInfo{network{100} Capabilities: INTERNET&NOT_RESTRICTED}\nNetworkRequest [ REQUEST id=1, [ Capabilities: INTERNET&VALIDATED ] ]\n'), false);
+    assert.equal(hasValidatedNetwork(''), false);
+  });
+
+  it('tries adb root again after the device is back when adbd closed the connection, three times in all', async () => {
+    const fake = (codes) => {
+      const calls = [];
+      return { calls, dryRun: false, run: async (args) => { calls.push(args[0]); return args[0] === 'root' ? { code: codes.shift(), out: '', err: 'adb: unable to connect for root: closed' } : { code: 0, out: '', err: '' }; } };
+    };
+    const once = fake([1, 0]);
+    await rootAdb(once);
+    assert.deepEqual(once.calls, ['root', 'wait-for-device', 'root', 'wait-for-device']);
+    const never = fake([1, 1, 1]);
+    await assert.rejects(rootAdb(never), /adb root failed three times: adb: unable to connect for root: closed/);
+    assert.equal(never.calls.length, 6);
   });
 });
 
@@ -1242,5 +1400,14 @@ describe('totalPhases', () => {
   it('sums the phases of a prefix, largest first, with how many results carry each', () => {
     const results = [{ phases: { 'step 51': 2000, 'step 102': 100, reset: 5 } }, { phases: { 'step 51': 1000 } }];
     assert.deepEqual(totalPhases(results, 'step '), [['step 51', 3000, 2], ['step 102', 100, 1]]);
+  });
+});
+
+describe("the driver's update (change emulator-driver, L10)", () => {
+  it('reads the installed version code from pm list packages', () => {
+    assert.equal(versionCodeOf('package:com.sunshine.app versionCode:101\n'), '101');
+    assert.equal(versionCodeOf('package:com.sunshine.app.test versionCode:1\npackage:com.sunshine.app versionCode:100\n'), '100');
+    assert.equal(versionCodeOf('package:com.sunshine.app.test versionCode:1\n'), null);
+    assert.equal(versionCodeOf(''), null);
   });
 });

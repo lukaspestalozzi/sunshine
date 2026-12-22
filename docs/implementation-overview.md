@@ -166,8 +166,13 @@ interface, is design D3 and D4. `applib/…` stands for `android/applib/src/main
 The unit tests are beside their modules (`*/src/test/`). The harness is `android/harness/`
 (design D6): the simulated clock, the world, the runner, the step definitions, the case runner,
 the report writer and the self-test's stub; the JVM's suites and device are in
-`android/app/src/test/`, the emulator's runner and device in `android/app/src/androidTest/`
-(`android/README.md`, "What is where").
+`android/app/src/test/`. On the emulator the runner is the driver in its own APK
+(`android/driver/`, change `emulator-driver`): a self-instrumenting test APK outside the app's
+process that holds the world, the clock and the scenario, and drives the app's agent build. The
+agent (`android/agent/`) is the agent build's part in the app's process; the harness reaches the
+app only through its `side/` interfaces. The scenarios on the emulator therefore test the app
+through the platform's real process life: a process that ends, a permission taken back, an
+update, a restart of the device (`android/README.md`, "What is where").
 
 ### The seam
 
@@ -191,13 +196,14 @@ Every effect that a test must control goes through one object, `Platform`
 
 Two implementations exist. The delivered app builds `RealPlatform`. A scenario run starts the
 harness's application instead (`HarnessApplication`: by Robolectric's configuration on the JVM,
-by the instrumentation's runner `HarnessRunner` on the emulator), whose platform gives the
+in the agent build on the emulator, as `AgentApplication`), whose platform gives the
 simulated clock S of `openspec/STEPS.md` section 5, the simulated servers, storage that can
 fail, and the hook; the other parts are the real ones, over Robolectric's model of the platform
 on the JVM and over the device's own on the emulator, where only connectivity is simulated at
 the seam (design D5.2, D9 gap 2). Every wait, age, window and timeout of the app runs on
-`clock`, so it runs on S under test (QA-6); only the app's own work takes real time. The harness
-ends "the process" by dropping the graph and building it again (design D3, D9 gap 1).
+`clock`, so it runs on S under test (QA-6); only the app's own work takes real time. On the JVM the harness
+ends "the process" by dropping the graph and building it again (design D3, D9 gap 1); on the
+emulator the platform ends the app's own process.
 
 What the seam keeps out: no file outside `platform/` reads the time or the zone, starts a thread
 or a timer, uses coroutines' dispatchers or `delay`, names OkHttp, `java.net`, `android.net`,

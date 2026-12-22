@@ -9,14 +9,14 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { checkFile, checkTree, codeOnly, kindOf, layerOf, layerOfImport, NOWHERE_IN_APP, NOWHERE_IN_TESTS, PLATFORM_ONLY } from '../check-boundaries.mjs';
+import { APP_SIDE_ONLY, appSide, checkFile, checkTree, codeOnly, kindOf, layerOf, layerOfImport, NOWHERE_IN_APP, NOWHERE_IN_TESTS, PLATFORM_ONLY } from '../check-boundaries.mjs';
 import { FAILING, PASSING } from './fixtures/boundaries.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../check-boundaries.mjs', import.meta.url));
 const ANDROID = fileURLToPath(new URL('../..', import.meta.url));
 
 const STRUCTURE = ['layer', 'core-android', 'core-file', 'harness-in-app', 'object var', 'top-level var', 'top-level lateinit var', 'retry rule'];
-const EVERY_RULE = [...STRUCTURE, ...PLATFORM_ONLY.map((r) => r.id), ...NOWHERE_IN_APP.map((r) => r.id), ...NOWHERE_IN_TESTS.map((r) => r.id)];
+const EVERY_RULE = [...STRUCTURE, ...PLATFORM_ONLY.map((r) => r.id), ...NOWHERE_IN_APP.map((r) => r.id), ...NOWHERE_IN_TESTS.map((r) => r.id), ...APP_SIDE_ONLY.map((r) => r.id)];
 
 const fileOf = (fixture, index) => `${fixture.dir}/Fixture${index}.kt`;
 
@@ -100,8 +100,20 @@ describe('the parts of the check', () => {
     assert.equal(kindOf('applib/src/main/kotlin/sunshine/app/ui/MainActivity.kt'), 'app');
     assert.equal(kindOf('harness/src/main/kotlin/sunshine/harness/app/SimulatedClock.kt'), 'test');
     assert.equal(kindOf('app/src/test/kotlin/sunshine/jvm/AppStartTest.kt'), 'test');
-    assert.equal(kindOf('app/src/androidTest/kotlin/sunshine/emulator/HarnessRunner.kt'), 'test');
+    assert.equal(kindOf('driver/src/main/kotlin/sunshine/emulator/OnDevice.kt'), 'test');
+    assert.equal(kindOf('agent/src/main/kotlin/sunshine/agent/TestClock.kt'), 'test');
+    assert.equal(kindOf('driver/src/main/kotlin/sunshine/driver/DriverDevice.kt'), 'test');
     assert.equal(kindOf('app/build.gradle.kts'), null);
+  });
+
+  it('knows the parts of the harness that may reach into the app (emulator-driver S2-D6)', () => {
+    assert.ok(appSide('harness/src/main/kotlin/sunshine/harness/side/local/LocalNode.kt'));
+    assert.ok(appSide('harness/src/main/kotlin/sunshine/harness/stub/StubMap.kt'));
+    assert.ok(appSide('harness/src/main/kotlin/sunshine/harness/app/HarnessApplication.kt'));
+    assert.ok(!appSide('harness/src/main/kotlin/sunshine/harness/side/UiSource.kt'));
+    assert.ok(!appSide('harness/src/main/kotlin/sunshine/harness/side/localish/X.kt'));
+    assert.ok(!appSide('harness/src/main/kotlin/sunshine/harness/ui/Tree.kt'));
+    assert.ok(!appSide('app/src/test/kotlin/sunshine/harness/side/local/X.kt'));
   });
 });
 

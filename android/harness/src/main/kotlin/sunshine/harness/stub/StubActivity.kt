@@ -48,17 +48,6 @@ class StubActivity : ComponentActivity() {
 }
 
 /**
- * Shows the stub's screen in [activity]: the emulator run hosts it in the app's own activity
- * (`EmuAppProcess`). It is compiled here, where the Compose compiler runs; the app module's test
- * sources have none, and a Compose lambda compiled there calls a `setContent` that does not exist
- * (`NoSuchMethodError`, emulator round 1).
- */
-fun hostStubScreen(activity: ComponentActivity, stub: StubApp) {
-    keepKeyboard(activity, stub)
-    activity.setContent { StubScreen(stub) }
-}
-
-/**
  * Where a field of the stage shows the keyboard at its first frame, the window keeps the keyboard's
  * state when it takes the focus. With the state unspecified the platform hides the keyboard of a
  * window that takes the focus while no text field has it yet, and that hiding can come after the
@@ -72,12 +61,9 @@ private fun keepKeyboard(activity: ComponentActivity, stub: StubApp) {
     )
 }
 
-/**
- * The stub's screen. Public, because the emulator run hosts it in the app's own activity: the
- * test APK's activities do not run in the app's process (`EmuAppProcess`, design D6.3).
- */
+/** The stub's screen. */
 @Composable
-fun StubScreen(stub: StubApp) {
+private fun StubScreen(stub: StubApp) {
     // The items of the layout's stage (package 12).
     stub.layout?.let {
         it.Screen()

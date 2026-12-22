@@ -24,6 +24,7 @@ import sunshine.harness.run.SettingsPage
 import sunshine.harness.run.StepContext
 import sunshine.harness.run.Target
 import sunshine.harness.run.TextTolerance
+import sunshine.harness.side.UiAction
 import sunshine.harness.ui.A11y
 import sunshine.harness.ui.Address
 import sunshine.harness.ui.Controls
@@ -131,7 +132,7 @@ private object ElementsSteps {
         r.step(108) {
             val target = param<Target>(0)
             val element = a11y(this).element(shown(this, target))
-            val state = a11y(this).merged(element.sn).firstNotNullOfOrNull { it.getOrNull(SemanticsProperties.ToggleableState) }
+            val state = a11y(this).merged(element.ui).firstNotNullOfOrNull { it.get(SemanticsProperties.ToggleableState) }
                 ?: fail("$target has no on/off state: it is no switch")
             val actual = when (state) {
                 ToggleableState.On -> "on"
@@ -169,7 +170,7 @@ private object ElementsSteps {
             }
             // "The app's screen stays as it was": the app is still in front, not left or closed.
             val process = device.process
-            if (!process.running || !process.inFront || process.activity?.isFinishing != false) {
+            if (!process.running || !process.inFront || run.probe.activity()?.finishing != false) {
                 fail("`$actual` was opened, but the app's screen did not stay: the app is no longer in front")
             }
         }
@@ -191,7 +192,7 @@ private object ElementsSteps {
         // 113 `the system settings are opened at {settings-page}` (POS-2).
         r.step(113) {
             val page = param<SettingsPage>(0)
-            val app = device.process.app.packageName
+            val app = run.probe.packageName()
             val last =
                 device.opened.all().lastOrNull()
                     ?: fail("nothing has been opened outside the app, expected ${page.words} of the system settings")
@@ -353,9 +354,9 @@ private object ElementsSteps {
     private fun describe(c: StepContext, node: Node): String {
         node.id?.let { return "`#$it` at ${node.describeBounds()}" }
         val name = A11y(c.run).name(node).ifEmpty { node.visibleText() }
-        var p = node.sn.parent
-        while (p != null && p.config.getOrNull(SemanticsProperties.TestTag) == null) p = p.parent
-        val around = p?.config?.getOrNull(SemanticsProperties.TestTag)?.let { " in `#$it`" } ?: ""
+        var p = node.ui.parent
+        while (p != null && p.get(SemanticsProperties.TestTag) == null) p = p.parent
+        val around = p?.get(SemanticsProperties.TestTag)?.let { " in `#$it`" } ?: ""
         return "`$name`$around at ${node.describeBounds()}"
     }
 
@@ -391,29 +392,29 @@ private object ElementsSteps {
                 bounds
             )} only $shownPart is shown: the rest lies outside its scrolling element, a container or its window"
         }
-        val roots = c.tree.roots()
-        val root = roots[node.window]
+        val windows = c.tree.windows()
+        val root = windows[node.window].root
         val window = Rect(
             root.positionOnScreen.x,
             root.positionOnScreen.y,
-            root.positionOnScreen.x + root.size.width,
-            root.positionOnScreen.y + root.size.height
+            root.positionOnScreen.x + root.sizePx.width,
+            root.positionOnScreen.y + root.sizePx.height
         )
         if (!inside(window, bounds)) return "its bounds ${pt(c, bounds)} reach outside its window ${pt(c, window)}"
         val screen = Rect(0f, 0f, c.device.screen.widthPx.toFloat(), c.device.screen.heightPx.toFloat())
         if (!inside(screen, bounds)) return "its bounds ${pt(c, bounds)} reach outside the screen ${pt(c, screen)}"
-        for (k in node.window + 1 until roots.size) {
-            val above = roots[k]
+        for (k in node.window + 1 until windows.size) {
+            val above = windows[k].root
             val r = Rect(
                 above.positionOnScreen.x,
                 above.positionOnScreen.y,
-                above.positionOnScreen.x + above.size.width,
-                above.positionOnScreen.y + above.size.height
+                above.positionOnScreen.x + above.sizePx.width,
+                above.positionOnScreen.y + above.sizePx.height
             )
             if (overlaps(r, bounds)) return "it is covered by a window above it (a dialog or a popup) at ${pt(c, r)}"
         }
         val nodes = c.tree.nodes()
-        val index = nodes.indexOfFirst { it.sn.id == node.sn.id && it.window == node.window }
+        val index = nodes.indexOfFirst { it.semanticsId == node.semanticsId && it.window == node.window }
         for (other in nodes.drop(index + 1)) {
             if (other.window != node.window || other.id == null || node.contains(other)) continue
             if (A11y.hiddenWithAncestors(other)) continue
@@ -447,7 +448,7 @@ private object ElementsSteps {
 
     /** The values of `<version>` and `<application id>`, read only when [text] holds one. */
     private fun placeholders(c: StepContext, text: String): Map<String, String> =
-        if (RequestChecks.KNOWN_PLACEHOLDERS.any { it in text }) RequestChecks.placeholders(c.device.process.app) else emptyMap()
+        if (RequestChecks.KNOWN_PLACEHOLDERS.any { it in text }) c.run.probe.placeholders() else emptyMap()
 
     /** The column [name] of the step's table, the rows below the header. */
     private fun column(c: StepContext, name: String): List<String> {
@@ -462,9 +463,9 @@ private object ElementsSteps {
     /** Whether [node] is selected (a segment's or an option's selected state, else its toggle), or null without either. */
     private fun selected(c: StepContext, node: Node): Boolean? {
         val a = A11y(c.run)
-        val configs = a.merged(a.element(node).sn)
-        configs.firstNotNullOfOrNull { it.getOrNull(SemanticsProperties.Selected) }?.let { return it }
-        return configs.firstNotNullOfOrNull { it.getOrNull(SemanticsProperties.ToggleableState) }?.let { it == ToggleableState.On }
+        val heard = a.merged(a.element(node).ui)
+        heard.firstNotNullOfOrNull { it.get(SemanticsProperties.Selected) }?.let { return it }
+        return heard.firstNotNullOfOrNull { it.get(SemanticsProperties.ToggleableState) }?.let { it == ToggleableState.On }
     }
 
     // --- 110 and 264 ----------------------------------------------------------------------------
@@ -650,8 +651,7 @@ private object Pickers {
     private const val DAY = "yMMMMEEEEd"
     private const val MONTH = "yMMMM"
 
-    private fun locale(c: StepContext): Locale =
-        c.device.main.run { c.device.process.activity?.resources?.configuration?.locales?.get(0) } ?: Locale.getDefault()
+    private fun locale(c: StepContext): Locale = c.run.probe.locale() ?: Locale.getDefault()
 
     private fun formatter(locale: Locale, skeleton: String): DateTimeFormatter =
         DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale)
@@ -749,14 +749,15 @@ private object Pickers {
         } ?: c.fail("the date dialog shows no list of months (is its year list or its text field shown?)")
         val info = pager.state(SemanticsProperties.CollectionInfo)!!
         val count = maxOf(info.rowCount, info.columnCount)
-        val scroll = pager.sn.config[SemanticsActions.ScrollToIndex].action ?: c.fail("the date dialog's list of months cannot scroll")
-        // A semantics action measures and lays out: on the main thread only (Compose's snapshot observer is not thread-safe).
         val shown = month(c, f)
-        c.run.appCode { c.run.device.main.run { scroll(0) } }
+        c.run.appCode { c.run.ui.perform(pager.ui, UiAction.ScrollToIndex(0)) } ?: c.fail("the date dialog's list of months cannot scroll")
         c.run.waitIdle()
         val first = month(c, f)
         val back = ChronoUnit.MONTHS.between(first, shown).toInt()
-        c.run.appCode { c.run.device.main.run { scroll(back) } }
+        // The list as it is after the first scroll: the one read before it is of the state before.
+        val again = c.run.tree.nodes().firstOrNull { it.window == pager.window && it.semanticsId == pager.semanticsId }
+            ?: c.fail("the date dialog's list of months is gone after it scrolled")
+        c.run.appCode { c.run.ui.perform(again.ui, UiAction.ScrollToIndex(back)) }
         c.run.waitIdle()
         val last = first.plusMonths(count - 1L)
         if (first > YearMonth.from(from) || last < YearMonth.from(to)) {

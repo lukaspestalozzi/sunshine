@@ -1,8 +1,5 @@
 package sunshine.harness.steps
 
-import android.view.View
-import android.view.ViewGroup
-import android.view.WindowManager
 import androidx.compose.ui.geometry.Rect
 import java.time.Instant
 import kotlin.math.abs
@@ -435,7 +432,7 @@ private object MapSteps {
             val read = read(run)
             val symbol = read.state(TestIds.LOCATION_BUTTON, SunshineSemantics.Symbol)
             val icon = read.state(TestIds.LOCATION_BUTTON, SunshineSemantics.Icon)
-            val reduced = run.appCode { run.device.main.run { run.platform?.device?.reducedMotion() ?: false } }
+            val reduced = run.appCode { run.probe.reducedMotion() }
             val (wantSymbol, wantIcon) = when (alt(0)) {
                 "idle" -> SunshineValues.LOCATION_SEARCHING to SunshineValues.STEADY
                 "waiting" -> SunshineValues.LOCATION_SEARCHING to if (reduced) SunshineValues.DIMMED else SunshineValues.PULSING
@@ -506,12 +503,7 @@ private object MapSteps {
         // or one of its shown views keeps the screen on (CFG-2).
         r.step(161) {
             val process = device.process
-            val activity = process.activity
-            val keeps = process.running && process.inFront && activity != null && run.device.main.run {
-                val window = activity.window
-                window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0 ||
-                    keepsOn(window.peekDecorView())
-            }
+            val keeps = run.probe.keepsScreenOn()
             val want = !opt(0)
             expect(keeps == want) {
                 if (want) {
@@ -529,7 +521,7 @@ private object MapSteps {
         // 162 `the app is( not) in the foreground`: its activity is resumed (STEPS.md 4.8 on the JVM: as `JvmAppProcess` models it).
         r.step(162) {
             val process = device.process
-            val inFront = process.running && process.inFront && process.activity != null
+            val inFront = process.running && process.inFront && run.probe.activity() != null
             val want = !opt(0)
             expect(inFront == want) {
                 if (want) {
@@ -539,13 +531,6 @@ private object MapSteps {
                 }
             }
         }
-    }
-
-    private fun keepsOn(view: View?): Boolean {
-        if (view == null || !view.isShown) return false
-        if (view.keepScreenOn) return true
-        if (view is ViewGroup) for (i in 0 until view.childCount) if (keepsOn(view.getChildAt(i))) return true
-        return false
     }
 
     // --- 238 to 240: the frames ----------------------------------------------------------------------
@@ -726,8 +711,7 @@ private object MapSteps {
      * tilt, or each such member is 0; else what turns it.
      */
     private fun turned(run: ScenarioRun): String? {
-        val process = run.device.process
-        val camera = run.appCode { run.device.main.run { process.app.graph.camera.camera.value } }
+        val camera = run.appCode { run.probe.camera() }
         for (f in Camera::class.java.declaredFields) {
             val name = f.name.lowercase()
             if (!TURNS.any { name.contains(it) }) continue

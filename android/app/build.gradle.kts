@@ -1,7 +1,8 @@
 // :app, the delivered app (design D1, D2): its manifest, identity, version, backup rules and
-// launcher icon; the app's code is :applib. Its test source sets hold the entry points of the
-// JVM run (src/test) and of the emulator run (src/androidTest). Trust-critical (QA-8): it decides
-// which tests run, with which forks, heap and properties.
+// launcher icon; the app's code is :applib. Its test source set holds the entry points of the
+// JVM run (src/test); the emulator run is :driver's. Trust-critical (QA-8): it decides which
+// tests run, with which forks, heap and properties.
+import com.android.build.api.variant.DeviceTestBuilder
 import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
 
@@ -20,10 +21,10 @@ android {
         applicationId = "com.sunshine.app"
         minSdk = 29
         targetSdk = 37
-        versionCode = 100
+        // The emulator driver's update APK (change emulator-driver, L10): the agent build with the
+        // version code 101, built by `run.mjs apks` with -Psunshine.versionCode=101.
+        versionCode = (findProperty("sunshine.versionCode") as String?)?.toInt() ?: 100
         versionName = "0.1.0"
-        // The emulator run's runner returns HarnessApplication (design D6.3; package 33).
-        testInstrumentationRunner = "sunshine.emulator.HarnessRunner"
     }
     buildTypes {
         // The one delivered build (ANDROID-1, DX-6): release, signed with the debug key, not
@@ -32,6 +33,13 @@ android {
             isMinifyEnabled = false
             isShrinkResources = false
             signingConfig = signingConfigs.getByName("debug")
+        }
+        // The agent build (change emulator-driver): the delivered app with the agent, whose
+        // platform reaches the world in the driver's process. Never delivered; apk.mjs checks
+        // that the release APK holds none of it.
+        create("agent") {
+            initWith(getByName("release"))
+            matchingFallbacks += listOf("release")
         }
     }
     testBuildType = "release"
@@ -55,6 +63,9 @@ android {
 
 androidComponents {
     beforeVariants(selector().withBuildType("debug")) { it.enable = false }
+    // No instrumented test APK: the emulator's runner is the driver in an APK of its own (:driver,
+    // change emulator-driver). The unit tests of the test build type stay.
+    beforeVariants { it.deviceTests[DeviceTestBuilder.ANDROID_TEST_TYPE]?.enable = false }
 }
 
 // --- Licences (design D1, D8 14) ----------------------------------------------------------------
@@ -160,7 +171,11 @@ dependencies {
     testImplementation(project(":harness"))
     testImplementation(libs.robolectric)
 
-    androidTestImplementation(project(":harness"))
-    androidTestImplementation(libs.androidx.test.runner)
-    androidTestImplementation(libs.uiautomator)
+    "agentImplementation"(project(":agent"))
+}
+
+// The agent build runs the delivered app's libraries in the versions that the delivered APK has:
+// what the agent and the harness bring may not move them (`apk.mjs --delivered` checks it).
+configurations.configureEach {
+    if (name == "agentRuntimeClasspath") shouldResolveConsistentlyWith(configurations.getByName("releaseRuntimeClasspath"))
 }

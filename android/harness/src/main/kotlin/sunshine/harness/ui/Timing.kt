@@ -98,28 +98,22 @@ class Timing(private val run: ScenarioRun) {
     /** The starter of a measurement, after the graph is built anew when the app is not running. */
     private fun coldStart(): Starter {
         val process = run.device.process
-        val app = process.app
+        val probe = run.probe
         if (!process.running) {
-            run.appCode {
-                run.device.main.run {
-                    val graph = app.rebuildGraph()
-                    run.world.horizons.applyTo(graph.overrides)
-                }
-            }
+            process.startWithoutActivity()
+            run.appCode { probe.rebuildGraph(run.world.horizons) }
             if (!dropAtEnd) {
                 dropAtEnd = true
-                run.frames.atClose { if (!process.running) run.device.main.run { app.endProcess() } }
+                run.frames.atClose { if (!process.running) probe.endProcess() }
             }
         }
-        val platform = run.platform ?: throw StepFailed("the app's platform is not built, so its works cannot run")
-        standInFor(platform)?.let { return it }
-        return Starter { w, v, done -> app.graph.works.start(w, v, done) }
+        return probe.works()
     }
 
     /** One run of [work]: started on the main thread, waited for at idle, S advanced while it waits for tiles. */
     private fun once(work: Work, timed: TimedView, starter: Starter, text: String): WorkRun {
         var result: Result<WorkRun>? = null
-        val handle = run.appCode { run.device.main.run { starter.start(work, timed) { result = it } } }
+        val handle = run.appCode { starter.start(work, timed) { result = it } }
         val clock = run.world.clock.s
         val start = clock.nowMs()
         while (true) {
@@ -129,7 +123,7 @@ class Timing(private val run: ScenarioRun) {
             }
             val due = clock.nextDueMs()
             if (due == null || due - start > MAX_WAIT_MS) {
-                run.appCode { run.device.main.run { handle.cancel() } }
+                run.appCode { handle.cancel() }
                 throw StepFailed(
                     "$text did not end: the app is idle" +
                         (if (due == null) " with nothing due on S" else " and nothing ends it within ${MAX_WAIT_MS / 1000} s of S")
@@ -156,7 +150,7 @@ class Timing(private val run: ScenarioRun) {
             synchronized(standIns) { standIns[platform] = starter }
         }
 
-        private fun standInFor(platform: Platform): Starter? = synchronized(standIns) { standIns[platform] }
+        internal fun standInFor(platform: Platform): Starter? = synchronized(standIns) { standIns[platform] }
 
         /** The work of a `{work}` text (STEPS.md 6.16), in the order of `Params.WORKS`. */
         fun workOf(text: String): Work {

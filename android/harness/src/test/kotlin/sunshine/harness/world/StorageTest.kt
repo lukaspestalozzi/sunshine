@@ -19,6 +19,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import sunshine.harness.app.FaultyStorage
 import sunshine.harness.app.HarnessApplication
+import sunshine.harness.app.WorldStorageView
 import sunshine.harness.geo.TileKeyH
 import sunshine.harness.run.Scenario
 import sunshine.harness.run.StoredWord
@@ -40,7 +41,7 @@ class StorageTest {
 
     @Before
     fun start() {
-        storage = FaultyStorage(context, world)
+        storage = FaultyStorage(context, WorldStorageView(world))
         world.clock.s.set(1_766_000_000_000L)
     }
 

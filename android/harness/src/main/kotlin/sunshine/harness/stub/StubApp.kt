@@ -1,18 +1,17 @@
 package sunshine.harness.stub
 
 import android.content.Context
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.work.WorkManager
 import sunshine.app.platform.HttpEvents
 import sunshine.app.platform.HttpRequest
 import sunshine.app.testhook.TestIds
+import sunshine.harness.app.FaultyStorage
 import sunshine.harness.app.HarnessPlatform
 import sunshine.harness.run.Json
 import sunshine.harness.run.JsonObject
-import sunshine.harness.world.Outcome
-import sunshine.harness.world.Plan
 import sunshine.harness.world.RequestChecks
-import sunshine.harness.world.World
 
 /**
  * The self-test's stand-in for the app (design D6.2, GEN-13): a table of elements, one per test
@@ -48,7 +47,7 @@ import sunshine.harness.world.World
  * `{"busy": label}` (work that never ends); `{"crash": "work"}` (an exception on WorkManager's
  * thread); `{"crash": "main"}` (on the main thread); `{"repeat": ms}` (a timer that never stops).
  */
-class StubApp(private val world: World, private val context: Context, stageName: String?) {
+class StubApp(private val world: StubWorld, private val context: Context, stageName: String?) {
     /** One element's state. */
     data class Element(
         val text: String = "",
@@ -57,8 +56,32 @@ class StubApp(private val world: World, private val context: Context, stageName:
         val states: Map<String, Any?> = emptyMap()
     )
 
-    /** The elements by test id, in the order of [ids]. */
-    val elements = mutableStateMapOf<String, Element>()
+    /** The elements by test id, in the order of [ids]; each change is kept in the world (D9). */
+    val elements = Elements { keep() }
+
+    /** The elements' state, read by the stub's views; each write is kept in the world ([StubWorld.keep]). */
+    class Elements(private val changed: () -> Unit) {
+        private val map = mutableStateMapOf<String, Element>()
+
+        operator fun get(id: String): Element? = map[id]
+
+        operator fun set(id: String, e: Element) {
+            map[id] = e
+            changed()
+        }
+
+        internal fun all(): Map<String, Element> = map.toMap()
+
+        internal fun restore(id: String, e: Element) {
+            map[id] = e
+        }
+    }
+
+    /** The watches that the stub registered (`StubLifecycle`'s `lifecycle`, `watch-zone`), as their actions, in order. */
+    private val watches = ArrayList<JsonObject>()
+
+    /** False while the stub builds its state, which is then kept once. */
+    private var keeping = false
 
     /**
      * Every id that the stub shows, in order: the stage's `only` list, where it has one, in its
@@ -90,6 +113,10 @@ class StubApp(private val world: World, private val context: Context, stageName:
         stage?.takeIf { it.has("elements") }?.obj("elements")?.let { e ->
             for (id in e.keys()) elements[id] = element(Element(), e.obj(id))
         }
+        // An earlier process of this scenario kept the stub's state (D9): its elements, and its
+        // watches, registered again before the platform creates the activity of this process.
+        world.kept()?.let { restore(JsonObject.of(Json.parse(it), "the stub's kept state")) }
+        keeping = true
     }
 
     /** The stand-in for the map and the time tape, when the stage has `"gestures"` (package 09: `StubGestures`). */
@@ -113,7 +140,13 @@ class StubApp(private val world: World, private val context: Context, stageName:
         stage?.takeIf { it.has("taps") }?.obj("taps")?.takeIf { it.has(id) }?.let { run(it.objects(id)) }
     }
 
-    private fun run(actions: List<JsonObject>) = actions.forEach { act(it) }
+    private fun run(actions: List<JsonObject>) {
+        for (a in actions) {
+            // Step 61's cut or step 219's loss of power ended the process during an earlier action: nothing of the app runs after it (the product owner, 2026-12-21).
+            if ((platform?.storage as? FaultyStorage)?.cut == true) return
+            act(a)
+        }
+    }
 
     private fun act(a: JsonObject) {
         val p = platform ?: throw IllegalStateException("the stub acts only after its launch")
@@ -196,27 +229,9 @@ class StubApp(private val world: World, private val context: Context, stageName:
                 p.tasks.compute(a.string("compute"), { _ -> Unit }, { run(then) })
             }
 
-            a.has("plan") -> {
-                val server = a.string("plan")
-                val outcome = a.string("outcome")
-                val delay = if (a.has("delayMs")) a.long("delayMs") else 0L
-                // A plan per server: an earlier plan for another server stays.
-                val previous = world.servers.override
-                world.servers.override = { request, released ->
-                    if (request.server != server) {
-                        previous?.invoke(request, released)
-                    } else {
-                        when (if (released) "answer" else outcome) {
-                            "held" -> Plan(Outcome.Held)
-                            "not-accepted" -> Plan(Outcome.NotAccepted)
-                            "error" -> Plan(Outcome.NetworkError())
-                            else -> Plan(world.servers.defaultAnswer(request), delay)
-                        }
-                    }
-                }
-            }
+            a.has("plan") -> world.plan(a.string("plan"), a.string("outcome"), if (a.has("delayMs")) a.long("delayMs") else 0L)
 
-            a.has("release") -> world.servers.release(a.string("release"))
+            a.has("release") -> world.release(a.string("release"))
 
             a.has("busy") -> p.tasks.busy.begin(a.string("busy"))
 
@@ -259,6 +274,31 @@ class StubApp(private val world: World, private val context: Context, stageName:
         elements[id] = e.copy(text = if (e.text.isEmpty()) word else "${e.text} $word")
     }
 
+    /** A watch of `StubLifecycle` was registered: it is part of the stub's kept state. */
+    internal fun watched(action: JsonObject) {
+        watches.add(action)
+        keep()
+    }
+
+    /** Keeps the stub's state in the world (D9): the elements and the watches. */
+    private fun keep() {
+        if (!keeping) return
+        val state =
+            linkedMapOf(
+                "elements" to elements.all().mapValues { (_, e) ->
+                    linkedMapOf("text" to e.text, "hidden" to e.hidden, "absent" to e.absent, "states" to e.states)
+                },
+                "watches" to watches.map { it.toMap() }
+            )
+        world.keep(Json.write(state))
+    }
+
+    private fun restore(kept: JsonObject) {
+        val e = kept.obj("elements")
+        for (id in e.keys()) elements.restore(id, element(Element(), e.obj(id)))
+        for (w in kept.objects("watches")) StubLifecycle.rewatch(this, w, context)
+    }
+
     private fun element(base: Element, o: JsonObject): Element = base.copy(
         text = if (o.has("text")) o.string("text") else base.text,
         hidden = if (o.has("hidden")) o.boolean("hidden") else base.hidden,
@@ -271,6 +311,13 @@ class StubApp(private val world: World, private val context: Context, stageName:
 
         /** The stub of the scenario that runs now; the self-test sets it before the launch. */
         @Volatile var current: StubApp? = null
+
+        /**
+         * The stub's activity where no instrumentation runs in the app's process (the driver's
+         * agent, change emulator-driver): there AndroidX's lifecycle monitor is not registered.
+         * Null under instrumentation, where the monitor knows the activity.
+         */
+        @Volatile var activityLookup: (() -> ComponentActivity?)? = null
 
         /**
          * The stage [name]: from the assets of the APK under test (the emulator), else from the
