@@ -70,6 +70,16 @@ private final class EdgeSwipeRecogniser: UIGestureRecognizer {
     delaysTouchesEnded = false
   }
 
+  // A row or a button under the edge holds its finger from the first moment and would keep it: it waits
+  // until the swipe has failed, which a touch that does not begin at the edge does at once.
+  override func shouldBeRequiredToFail(by other: UIGestureRecognizer) -> Bool { true }
+  override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
+
+  override func reset() {
+    super.reset()
+    pages.fingerLeft()
+  }
+
   override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) { forward(touches, .began) }
   override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) { forward(touches, .moved) }
   override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { forward(touches, .ended) }

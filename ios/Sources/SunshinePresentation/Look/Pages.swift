@@ -95,6 +95,12 @@ public struct PageLayer: Sendable, Hashable, Identifiable {
   /// Whether a finger is down that may become the swipe.
   public var isWatching: Bool { swipe != nil }
 
+  /// The platform has taken the finger away, also without a last sample: a swipe that has not gone back
+  /// yet does not.
+  public func fingerLeft() {
+    if swipe != nil { giveUp() }
+  }
+
   /// A sample of a finger at the clock's time.
   public func sample(id: Int, phase: TouchPhase, x: Double, y: Double, realMs: Double) -> TouchSample {
     TouchSample(id: id, phase: phase, x: x, y: y, at: platform.clock.now, realMs: realMs)

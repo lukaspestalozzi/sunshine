@@ -129,6 +129,26 @@ struct PageHostTests {
     fake.cleanUp()
   }
 
+  /// UIKit can give the finger to another recogniser without a last sample: the page goes back to its
+  /// place, and the next swipe is a new one.
+  @Test func givesUpWhenThePlatformTakesTheFinger() {
+    graph.router.open(.settings)
+    fake.settle()
+    _ = swipe([(4, 400), (200, 400)], letGo: false)
+    #expect(pages.isWatching && pages.layers.count == 2)
+    pages.fingerLeft()
+    fake.settle()
+    #expect(!pages.isWatching && graph.screen.page == .settings)
+    #expect(pages.layers == [PageLayer(page: .settings, offset: 0, isCurrent: true)])
+    _ = swipe([(2, 437), (100, 437), (320, 437)])
+    fake.settle()
+    #expect(graph.screen.page == .map)
+    // After a swipe that has gone back there is nothing to give up.
+    pages.fingerLeft()
+    #expect(pages.layers == [PageLayer(page: .map, offset: 0, isCurrent: true)])
+    fake.cleanUp()
+  }
+
   @Test func givesUpAtASecondFinger() {
     graph.router.open(.settings)
     fake.settle()
