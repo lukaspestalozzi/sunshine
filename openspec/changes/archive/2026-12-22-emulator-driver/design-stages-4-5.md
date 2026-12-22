@@ -2133,7 +2133,95 @@ the cause:
 **Fix.** The wait moves from the host into the driver (`DriverProcess.awaitSystemUi`). The host
 starts the resumed phase as soon as the network is set up (11 to 19 s after the boot completed in
 that run). The driver takes the boot's start first, then waits until SystemUI has run 40 s, then
-dismisses the keyguard. No step runs earlier than before.
+dismisses the keyguard. No step runs earlier than before. (Not enough: 5o.13.)
+
+### 5o.13 The same scenario again: the network's setup, too, came before the driver
+
+After 5o.12's fix the scenario still failed in 2 of 15 restarts of a stress run on CI (51051366757):
+"its process ended while the harness called `probe.graphId`". The host still set the network up
+before it started the resumed phase, which took until 11 to 21 s after the boot completed, so the
+process that the boot started could reach the platform's 15 s before the driver answered it. (The
+kernel's log shows a process ending about 15 s after the app's probable start; that it was this limit
+is inferred, the events buffer of these runs was not kept.)
+
+**Fix.** After a restart the host sets only what keeps the device off the network (airplane mode and
+the reject rule, `isolateNetwork`) and starts the resumed phase at once, 1 to 3 s after the boot
+completed. The driver takes the boot's start, then ends airplane mode and waits for the network
+(`DriverDevice.resume`), then for SystemUI. In 12 runs of the restarts' set (51061547611, 84
+scenarios) all passed.
+
+### 5o.14 A restart that never completes: the emulator's graphics fences
+
+Main's run 51028978147: "the device did not complete its boot within 180 s of svc power reboot", in
+both restart jobs; 1 of 146 restarts of the stress run 51051366757. The guest's kernel log of that
+one names the cause:
+
+- The guest's graphics hand their fences to the kernel driver `goldfish_sync`. Its queue holds 32
+  commands (`GOLDFISH_SYNC_MAX_CMDS`), which a kernel worker empties. When the worker is late, the
+  33rd command only raises a warning (`goldfish_sync.c:408`) and is written behind the queue, over
+  its counter and its lock.
+- RenderEngine's next fence then waits for that lock for ever, with a processor of its own. The
+  boot stands still.
+
+Every window of every process adds fences, because the emulator offers the guest asynchronous
+buffer swaps (its feature `GLAsyncSwap`).
+
+**Fix.** `emulator.sh` starts the emulator with `-feature -GLAsyncSwap`. The driver's interrupts
+until a restart's boot completed fell from about 300 to 4, until the first boot completed from about 700
+to 23 (run 51070415351); the restarts' set takes as long as before. What is left comes from the
+display's composer, one fence for each frame shown. The platform waits for a frame's fence before
+it shows many more, so 33 at once are not expected; this is read from the sources, not proven. The
+emulator now also writes the guest's kernel log into its own log (`-show-kernel`), which CI keeps, so
+that another hang names its cause.
+
+### 5o.15 The sensor service that froze, and the platform with it
+
+PR run 51073368079, part 3 of the self-test: "the app is not installed after the scenario: cmd: Can't
+find service: package". The driver's switch into the injection mode (`dumpsys sensorservice
+hal_bypass_replay_data_injection`, `EmuCompass.start`) never returned; 66 s later the platform's
+watchdog ended the system process. Run 51098235718 repeated the self-test's compass scenarios on
+eight emulators for 17 min and kept the threads' stacks: seven of the eight froze, after 26 to 117
+scenarios each.
+
+**Cause**, from the stacks and the AOSP source:
+
+- The thread `batchThread` of the emulator's sensors HAL (goldfish `MultihalSensors`) runs without
+  end and holds the HAL's lock. The service's next call to the HAL waits for that lock and holds the
+  service's own; the platform's threads that call the service wait behind it.
+- `batchThread` posts an event that is due, adds the sensor's sampling period to its time, and
+  goes on until the time is in the future. A period of `INT64_MAX` overflows the time to a
+  negative one, so the event is always due.
+- The sensor service asks for that period when it turns all sensors on again
+  (`SensorDevice::enableAllSensors`) and the only client of a sensor belongs to an idle app:
+  `selectBatchParams` leaves idle clients out and keeps its default, `INT64_MAX`.
+- The driver made that state at the end of a scenario. It ended the app and then closed its
+  injection, which sets the service back to its normal mode and turns all sensors on again. In
+  between, the ended app counts as idle until the service has let go of its listeners.
+
+**Proof.** Run 51118179009 made the state on purpose: a listener of the driver on the magnetometer,
+which no other client held, its uid set idle (`cmd sensorservice set-uid-state`), then the injection
+closed. The next switch froze the platform at the first try. The control, the same with the
+listener unregistered before the injection was closed, passed 138 scenarios. On that run's four
+other frozen emulators, the scenario before the freeze had reported a heading, with the app the only
+client of the orientation sensor.
+
+**Fix.** `EmuCompass` waits until the service's record lists no listener of the ended app before it
+closes the injection or switches the mode (`CompassApp.awaitReleased`).
+
+**The record's wording.** The driver had never found a listener of the app in the record, so a step
+never waited for the compass's reading on its way to a new listener (`EmuCompass.motion`). Two
+reasons: the record names a connection by its listener's class, not by the app's package, and
+since Android 16 it says `N open event connections` where it said `N active connections`. The driver now
+finds the listeners by the app's uid and reads both wordings; a record with neither fails the
+scenario. This corrects the compass's paragraph in design-stages-2-3.md ("named by its package").
+
+**Checked.** Run 51126240107 repeated the compass scenarios on eight emulators for 17 min: no freeze
+in 1595 scenarios. The wait found a listener still held 34 times. The same loop without a working
+wait had frozen 13 times in 2306 scenarios (runs 51098235718, 51107558037 and 51118179009).
+
+An earlier version of this fix kept the injection mode between the scenarios. It did not cure the
+fault: closing the injection sets the service back to its normal mode by itself. Should the platform's
+system process still end, the scenario's artifacts hold the watchdog's traces (`/data/anr`).
 
 ## 6. The order of the build
 

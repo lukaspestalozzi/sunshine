@@ -135,14 +135,14 @@ class DriverDevice : Device {
      * A phase after a restart of the device (stage 5, L12): as [start], without its resets and
      * without its force stop, since the app's process that the platform started for the boot (its
      * work's rescheduling, `broadcast`) is, with work owed, the expected arrival; the mirror and the radio as the
-     * checkpoint says, the zone as the world's clock says. That start is taken first and the device's
-     * boot awaited after it: the platform ends a process that has not completed its startup after
-     * 15 s, and gives the broadcast up after the second one.
+     * checkpoint says, the zone as the world's clock says. That start is taken first; the network and
+     * the device's boot are awaited after it: the platform ends a process that has not completed its
+     * startup after 15 s, and gives the broadcast up after the second one. Until [mirror] the device
+     * is in airplane mode, as the host restarted it, so none of the app's owed work runs before.
      */
     override fun resume(world: World, carried: Map<String, Any?>) {
         this.world = world
         val online = carried["online"] as Boolean
-        mirror(online)
         window.start()
         zoneBefore = TimeZone.getDefault()
         TimeZone.setDefault(TimeZone.getTimeZone(world.clock.deviceZone))
@@ -159,6 +159,7 @@ class DriverDevice : Device {
         // RescheduleReceiver), in its own time: spike run 50742873541 saw BOOT_COMPLETED reach the
         // app 34 s after the boot, after the driver had resumed. The next step waits for it.
         if (workOwed) process.awaitBootStart(BOOT_START_MS)
+        mirror(online)
         process.awaitSystemUi()
         process.awake()
     }
@@ -292,8 +293,8 @@ class DriverDevice : Device {
         /** How long the platform may take after the resume to start the app's process for its owed work (L12), in real ms. */
         private const val BOOT_START_MS = 120_000L
 
-        /** How long the device's own network may take to reach the world's state ([mirror]), in real ms. */
-        private const val NETWORK_MS = 15_000L
+        /** How long the device's own network may take to reach the world's state ([mirror]), in real ms: the first switch after a boot takes up to 21 s. */
+        private const val NETWORK_MS = 60_000L
 
         /** How long a touch waits for the app's window to be in touch mode. */
         private const val TOUCH_MODE_MS = 1_000L

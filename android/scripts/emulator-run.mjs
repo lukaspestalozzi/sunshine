@@ -901,18 +901,23 @@ export async function rootAdb(adb) {
   throw new DeviceError(`adb root failed three times: ${last}`);
 }
 
-/**
- * Sets the driver's network up (networkCommands) and checks it: the default network validates
- * within 60 s (the first switch after a boot took more than 15 s on API 37), and a connection to a
- * literal address fails at once. Fails the run otherwise.
- */
-async function prepareNetwork(adb, api, log) {
+/** Airplane mode, then the driver's network rules (networkCommands), which need adb as root. The device stays in airplane mode. */
+async function isolateNetwork(adb, api) {
   await rootAdb(adb);
   await adb.shell(airplaneCommand(api, true));
   for (const c of networkCommands()) {
     const r = await adb.shell(c);
     if (!adb.dryRun && r.code !== 0) throw new DeviceError(`the network's setup failed: ${c}: ${(r.out + r.err).trim()}`);
   }
+}
+
+/**
+ * Sets the driver's network up (isolateNetwork) and checks it: the default network validates
+ * within 60 s (the first switch after a boot took more than 15 s on API 37), and a connection to a
+ * literal address fails at once. Fails the run otherwise.
+ */
+async function prepareNetwork(adb, api, log) {
+  await isolateNetwork(adb, api);
   await adb.shell(airplaneCommand(api, false));
   if (adb.dryRun) return;
   const started = Date.now();
@@ -1039,9 +1044,13 @@ async function reset(adb, profile, scenario, warn) {
   return null;
 }
 
+/** What `am instrument` prints when the platform's system process ended under it. */
+const SYSTEM_CRASHED = 'INSTRUMENTATION_ABORTED: System has crashed';
+
 /**
  * Pulls the artifacts of a failed scenario and adds the host's: the log and the instrumentation's
- * output, and after a restart of the device the events buffer since the boot (`bootEvents`).
+ * output, and after a restart of the device the events buffer since the boot (`bootEvents`), and after
+ * the end of the platform's system process its watchdog's traces, which name the thread that hung.
  */
 async function keepArtifacts(adb, root, { id, slugName, reportsOnDevice, entry, output, log, screenshot, bootEvents = null }) {
   const reports = path.join(root, 'android/reports');
@@ -1054,6 +1063,10 @@ async function keepArtifacts(adb, root, { id, slugName, reportsOnDevice, entry, 
   writeFileSync(path.join(dir, 'logcat.txt'), log);
   if (bootEvents !== null) writeFileSync(path.join(dir, 'logcat-events.txt'), bootEvents);
   if (screenshot && !existsSync(path.join(dir, 'screenshot.png'))) writeFileSync(path.join(dir, 'screenshot.png'), screenshot);
+  if (output.includes(SYSTEM_CRASHED)) {
+    const traces = (await adb.shell('ls -t /data/anr', { timeoutMs: 10_000 })).out.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 3);
+    for (const t of traces) await adb.run(['pull', `/data/anr/${t}`, path.join(dir, `${t}.txt`)], { timeoutMs: 60_000 });
+  }
   const kept = readdirSync(dir)
     .sort()
     .map((n) => `artifacts/${slugName}/${n}`);
@@ -1201,12 +1214,12 @@ export function rebootCommands(api, powerLost = false) {
 
 /**
  * Restarts the device for the next phase (L12): airplane mode, the restart ([rebootCommands]), the wait for the
- * device and `sys.boot_completed` (at most BOOT_S), then the network as the run's start sets it
- * (adb as root, the reject rule, which a boot drops, captive_portal_mode 0). The app's process that
+ * device and `sys.boot_completed` (at most BOOT_S), then the network's rules as at the run's start
+ * (isolateNetwork; a boot drops the reject rule). The app's process that
  * the platform starts for the boot is the next phase's arrival: no force stop, no reset, no
  * clearing of the log. The next phase starts at once, since the platform ends a process that waits
- * for the driver longer than 15 s; the driver itself waits for SystemUI and dismisses the keyguard
- * (`DriverProcess.awaitSystemUi`). Returns a line for the log.
+ * for the driver longer than 15 s; the driver itself ends airplane mode, waits for the network and for
+ * SystemUI and dismisses the keyguard (`DriverDevice.resume`). Returns a line for the log.
  */
 async function restartDevice(adb, profile, powerLost) {
   const started = Date.now();
@@ -1228,9 +1241,8 @@ async function restartDevice(adb, profile, powerLost) {
     await new Promise((res) => setTimeout(res, 500));
   }
   const booted = Date.now() - started;
-  const lines = [];
-  await prepareNetwork(adb, profile.api, (line) => lines.push(line));
-  return `boot completed ${seconds(booted)} s after ${powerLost ? 'adb reboot' : 'svc power reboot'}, ready ${seconds(Date.now() - started)} s after it; ${lines.join('; ')}`;
+  await isolateNetwork(adb, profile.api);
+  return `boot completed ${seconds(booted)} s after ${powerLost ? 'adb reboot' : 'svc power reboot'}, the driver's next phase starts ${seconds(Date.now() - started)} s after it`;
 }
 
 /** How long a restart of the device may take until `sys.boot_completed`, in s (P6: 22 to 28 s on CI). */
