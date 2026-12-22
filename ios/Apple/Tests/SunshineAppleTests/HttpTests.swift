@@ -1,0 +1,170 @@
+// The real HTTP engine against a server on the loopback (design D5.7).
+import SunshineApple
+import SunshinePlatform
+import XCTest
+
+final class HttpTests: XCTestCase {
+  /// What a request was told, and the end of waiting for it.
+  @MainActor private final class Receiver {
+    private(set) var events: [HttpEvent] = []
+    let ended = XCTestExpectation(description: "the request ended")
+    var onEvent: (HttpEvent) -> Void = { _ in }
+
+    func take(_ event: HttpEvent) {
+      events.append(event)
+      onEvent(event)
+      switch event {
+      case .done, .failed: ended.fulfill()
+      default: break
+      }
+    }
+    var status: Int? {
+      for case .headers(let status, _) in events { return status }
+      return nil
+    }
+    var body: String? {
+      if case .done(let data) = events.last { String(decoding: data, as: UTF8.self) } else { nil }
+    }
+  }
+
+  private static func head(_ status: String, _ length: Int, _ more: String = "") -> String {
+    "HTTP/1.1 \(status)\r\nContent-Length: \(length)\r\n\(more)\r\n"
+  }
+
+  @MainActor private func get(
+    _ http: DeviceHttp, _ address: String, _ headers: [String: String] = [:]
+  ) -> Receiver {
+    let receiver = Receiver()
+    _ = http.start(HttpRequest(url: address, headers: headers)) { receiver.take($0) }
+    XCTAssertTrue(receiver.events.isEmpty, "an event came inside the call")
+    wait(for: [receiver.ended], timeout: 20)
+    return receiver
+  }
+
+  @MainActor func testTheEventsComeInOrderAndTheHeadersBeforeTheBody() throws {
+    // The server holds the body back until the client has heard of the headers.
+    let headersCame = DispatchSemaphore(value: 0)
+    let server = try LoopbackServer { _, write in
+      write(Self.head("200 OK", 6, "ETag: \"a\"\r\n"))
+      guard headersCame.wait(timeout: .now() + 10) == .success else { return }
+      write("abc")
+      Thread.sleep(forTimeInterval: 0.2)
+      write("def")
+    }
+    defer { server.stop() }
+    let http = DeviceHttp()
+    let receiver = Receiver()
+    receiver.onEvent = { if case .headers = $0 { headersCame.signal() } }
+    _ = http.start(HttpRequest(url: server.address)) { receiver.take($0) }
+    wait(for: [receiver.ended], timeout: 20)
+
+    XCTAssertEqual(receiver.events.first, .connected)
+    guard receiver.events.count > 1, case .headers(let status, let headers) = receiver.events[1] else {
+      return XCTFail("no headers after the connection: \(receiver.events)")
+    }
+    XCTAssertEqual(status, 200)
+    XCTAssertEqual(headers.first { $0.key.lowercased() == "etag" }?.value, "\"a\"")
+    XCTAssertEqual(receiver.events.last, .done(Data("abcdef".utf8)))
+    let counts = receiver.events.dropFirst(2).dropLast()
+    XCTAssertEqual(counts.last, .progress(bytes: 6))
+    XCTAssertEqual(counts.count, receiver.events.count - 3)
+  }
+
+  @MainActor func testNoEventComesAfterTheCancel() throws {
+    let headersCame = DispatchSemaphore(value: 0)
+    let server = try LoopbackServer { _, write in
+      write(Self.head("200 OK", 3))
+      guard headersCame.wait(timeout: .now() + 10) == .success else { return }
+      write("abc")
+    }
+    defer { server.stop() }
+    let http = DeviceHttp()
+    let receiver = Receiver()
+    let cancelled = expectation(description: "cancelled")
+    var request: Cancel?
+    receiver.onEvent = { event in
+      guard case .headers = event else { return }
+      request?.cancel()
+      headersCame.signal()
+      cancelled.fulfill()
+    }
+    request = http.start(HttpRequest(url: server.address)) { receiver.take($0) }
+    wait(for: [cancelled], timeout: 20)
+    let quiet = expectation(description: "a while later")
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { quiet.fulfill() }
+    wait(for: [quiet], timeout: 20)
+    XCTAssertEqual(receiver.events.count, 2, "\(receiver.events)")
+  }
+
+  @MainActor func testEveryRequestGoesToTheServerWithTheAppsHeadersAlone() throws {
+    let server = try LoopbackServer { _, write in
+      write(Self.head("200 OK", 2, "Cache-Control: max-age=3600\r\nETag: \"a\"\r\nSet-Cookie: a=b\r\n") + "ok")
+    }
+    defer { server.stop() }
+    let http = DeviceHttp()
+    for _ in 0..<2 {
+      XCTAssertEqual(get(http, server.address, ["User-Agent": "Sunshine/0 (iOS; test)"]).body, "ok")
+    }
+    XCTAssertEqual(server.requests.count, 2, "an answer came from a cache")
+    for request in server.requests.map({ $0.lowercased() }) {
+      XCTAssertTrue(request.contains("\r\nuser-agent: sunshine/0 (ios; test)"), request)
+      XCTAssertFalse(request.contains("\r\ncookie:"), request)
+      XCTAssertFalse(request.contains("\r\nif-none-match:"), request)
+    }
+  }
+
+  @MainActor func testAnErrorStatusIsAnAnswerAndABrokenOneAFailure() throws {
+    let server = try LoopbackServer { head, write in
+      if head.hasPrefix("GET /missing ") { write(Self.head("404 Not Found", 0)) }
+      if head.hasPrefix("GET /unchanged ") { write("HTTP/1.1 304 Not Modified\r\n\r\n") }
+      if head.hasPrefix("GET /short ") {
+        write(Self.head("200 OK", 100) + "abc")
+      }
+    }
+    let http = DeviceHttp()
+    let missing = get(http, server.address + "/missing")
+    XCTAssertEqual(missing.status, 404)
+    XCTAssertEqual(missing.body, "")
+    XCTAssertEqual(get(http, server.address + "/unchanged", ["If-None-Match": "\"a\""]).status, 304)
+    XCTAssertEqual(get(http, server.address + "/broken").events.last, .failed(.network))
+    server.stop()
+    XCTAssertEqual(get(http, "http://localhost:1/").events, [.failed(.network)])
+    XCTAssertEqual(get(http, "no address").events, [.failed(.network)])
+  }
+
+  @MainActor func testARedirectIsFollowedOnTheSameServerOnly() throws {
+    let server = try LoopbackServer { head, write in
+      if head.hasPrefix("GET /here ") {
+        write(Self.head("302 Found", 0, "Location: /there\r\n"))
+      } else if head.hasPrefix("GET /away ") {
+        write(Self.head("302 Found", 0, "Location: http://elsewhere.invalid/\r\n"))
+      } else {
+        write(Self.head("200 OK", 2) + "ok")
+      }
+    }
+    defer { server.stop() }
+    let http = DeviceHttp()
+    XCTAssertEqual(get(http, server.address + "/here").body, "ok")
+    let away = get(http, server.address + "/away")
+    XCTAssertEqual(away.status, 302)
+    if case .done = away.events.last {} else { XCTFail("\(away.events)") }
+  }
+
+  /// NETW-6: a slow answer over a connection that stands is not a missing connection.
+  @MainActor func testARequestOverAnOpenConnectionIsConnectedBeforeItsAnswer() throws {
+    let connectedCame = DispatchSemaphore(value: 0)
+    let server = try LoopbackServer { head, write in
+      if head.hasPrefix("GET /slow "), connectedCame.wait(timeout: .now() + 10) != .success { return }
+      write(Self.head("200 OK", 2) + "ok")
+    }
+    defer { server.stop() }
+    let http = DeviceHttp()
+    XCTAssertEqual(get(http, server.address + "/first").body, "ok")
+    let receiver = Receiver()
+    receiver.onEvent = { if $0 == .connected { connectedCame.signal() } }
+    _ = http.start(HttpRequest(url: server.address + "/slow")) { receiver.take($0) }
+    wait(for: [receiver.ended], timeout: 20)
+    XCTAssertEqual(receiver.body, "ok", "\(receiver.events)")
+    XCTAssertEqual(receiver.events.filter { $0 == .connected }.count, 1)
+  }
+}

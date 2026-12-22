@@ -4,8 +4,8 @@ import SunshineEngine
 import SunshineState
 
 extension AppGraph {
-  /// Where the user is now.
-  func savedState() -> SavedState {
+  /// Where the user is now; it changes nothing.
+  public func savedState() -> SavedState {
     let area: OverlayArea? =
       switch router.page {
       case .map: nil

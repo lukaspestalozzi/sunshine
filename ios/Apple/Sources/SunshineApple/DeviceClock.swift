@@ -1,88 +1,76 @@
-// The device's time, timers and display frames (design D5.7).
+// The device's time and timers (design D5.7).
 import Foundation
 import SunshineCore
 import SunshinePlatform
-import Synchronization
-import UIKit
 
-final class DeviceClock: Clock {
-  private let device = Mutex<DeviceZone>(DeviceZone(zone: TimeZone.current))
+public final class DeviceClock: Clock {
+  private let device = Guarded(DeviceZone(TimeZone.current))
+  private let timers = DeviceTimers()
 
-  var now: Instant { Instant(ms: Int64((Date().timeIntervalSince1970 * 1000).rounded(.down))) }
-  var zone: any ZoneRules { device.withLock { $0 } }
+  public init() {}
 
-  func refreshZone() {
+  public var now: Instant { Instant(ms: Int64((Date().timeIntervalSince1970 * 1000).rounded(.down))) }
+  public var zone: any ZoneRules { device.with { $0 } }
+
+  public func refreshZone() {
     NSTimeZone.resetSystemTimeZone()
-    let zone = DeviceZone(zone: TimeZone.current)
-    device.withLock { $0 = zone }
+    let zone = DeviceZone(TimeZone.current)
+    device.with { $0 = zone }
   }
 
-  func after(_ ms: Int64, _ label: String, _ fire: @escaping @MainActor () -> Void) -> Cancel {
-    let isCancelled = Guarded(false)
-    DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(Int(max(0, ms)))) {
-      MainActor.assumeIsolated { if !isCancelled.with({ $0 }) { fire() } }
-    }
-    return Cancel { isCancelled.with { $0 = true } }
+  @discardableResult
+  public func after(_ ms: Int64, _ label: String, _ fire: @escaping @MainActor () -> Void) -> Cancel {
+    timers.after(ms, label, fire)
   }
 
-  func animate(_ ms: Int64, _ label: String, _ frame: @escaping @MainActor (_ progress: Double) -> Void) -> Cancel {
+  public func animate(
+    _ ms: Int64, _ label: String, _ frame: @escaping @MainActor (_ progress: Double) -> Void
+  ) -> Cancel {
     let isCancelled = Guarded(false)
     onMain { DisplayFrames(ms: Double(ms), isCancelled: isCancelled, frame).start() }
     return Cancel { isCancelled.with { $0 = true } }
   }
 
-  func onFrame(_ f: @escaping @MainActor () -> Void) -> Cancel {
+  public func onFrame(_ f: @escaping @MainActor () -> Void) -> Cancel {
     animate(0, "a display frame") { _ in f() }
   }
 
-  func stopwatch() -> @Sendable () -> Double { monotonicStopwatch() }
+  public func stopwatch() -> @Sendable () -> Double { monotonicStopwatch() }
 }
 
-/// Calls a motion's frames from the display's refresh, the last one with the progress 1. The display
-/// link keeps it until then.
-@MainActor private final class DisplayFrames: NSObject {
-  private let ms: Double
-  private let isCancelled: Guarded<Bool>
-  private let frame: @MainActor (Double) -> Void
-  private let elapsed = monotonicStopwatch()
+/// The entries of `after`. They are in one queue, as those of the simulated clock are, so that two
+/// that are due together fire in the order in which they were scheduled.
+private final class DeviceTimers: Sendable {
+  private let queue = Guarded(TimerQueue())
+  /// The queue counts milliseconds of the device's uptime from here: a change of the device's date
+  /// moves no timer.
+  private let origin = DispatchTime.now().uptimeNanoseconds
 
-  init(ms: Double, isCancelled: Guarded<Bool>, _ frame: @escaping @MainActor (Double) -> Void) {
-    self.ms = ms
-    self.isCancelled = isCancelled
-    self.frame = frame
+  func after(_ ms: Int64, _ label: String, _ fire: @escaping @MainActor () -> Void) -> Cancel {
+    // The next whole millisecond: a timer fires late by a moment, never early.
+    let start = Instant(ms: uptime() + 1)
+    let id = queue.with { $0.after(ms, from: start, label, fire) }
+    wake(at: start + max(0, ms))
+    return Cancel { [queue] in queue.with { $0.cancel(id) } }
   }
 
-  func start() {
-    CADisplayLink(target: self, selector: #selector(refresh(_:))).add(to: .main, forMode: .common)
-  }
+  private func uptime() -> Int64 { Int64((DispatchTime.now().uptimeNanoseconds - origin) / 1_000_000) }
 
-  @objc private func refresh(_ link: CADisplayLink) {
-    if isCancelled.with({ $0 }) { return link.invalidate() }
-    let progress = ms > 0 ? min(1, elapsed() / ms) : 1
-    if progress == 1 { link.invalidate() }
-    frame(progress)
-  }
-}
-
-/// The rules of the device's zone.
-struct DeviceZone: ZoneRules {
-  let zone: TimeZone
-
-  var id: String { zone.identifier }
-
-  func offsetSeconds(at t: Instant) -> Int { zone.secondsFromGMT(for: date(t)) }
-
-  func transitions(from: Instant, to: Instant) -> [Instant] {
-    var found: [Instant] = []
-    // The next transition after an instant: one at `from` itself comes after the millisecond before.
-    var at = date(from - 1)
-    while let next = zone.nextDaylightSavingTimeTransition(after: at), next < date(to) {
-      if offsetSeconds(at: instant(next)) != offsetSeconds(at: instant(next) - 1) { found.append(instant(next)) }
-      at = next
+  private func wake(at due: Instant) {
+    // A tenth of a millisecond more: the system may round a deadline down to its own ticks.
+    let deadline = DispatchTime(uptimeNanoseconds: origin + UInt64(due.ms) * 1_000_000 + 100_000)
+    nonisolated(unsafe) let timer = DispatchSource.makeTimerSource(queue: .main)
+    timer.schedule(deadline: deadline, leeway: .milliseconds(1))
+    // The handler keeps the timer until it has fired.
+    timer.setEventHandler { [self] in
+      timer.cancel()
+      MainActor.assumeIsolated { fireDue() }
     }
-    return found
+    timer.resume()
   }
 
-  private func date(_ t: Instant) -> Date { Date(timeIntervalSince1970: Double(t.ms) / 1000) }
-  private func instant(_ d: Date) -> Instant { Instant(ms: Int64((d.timeIntervalSince1970 * 1000).rounded())) }
+  @MainActor private func fireDue() {
+    let now = Instant(ms: uptime())
+    while let entry = queue.with({ $0.takeDue(at: now) }) { entry.call() }
+  }
 }
