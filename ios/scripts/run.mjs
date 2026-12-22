@@ -172,8 +172,8 @@ export function verifySteps(script) {
   return steps;
 }
 
-/** Whether a step of the verify script needs macOS. */
-export const needsMacOS = (step) => Object.keys(COMMANDS).some((c) => COMMANDS[c].macOS && new RegExp(`run\\.mjs ${c}\\b`).test(step));
+/** Whether a step of the verify script needs macOS: a simulator, or the report of its runs. */
+export const needsMacOS = (step) => /\bios-test-report\.json\b/.test(step) || Object.keys(COMMANDS).some((c) => COMMANDS[c].macOS && new RegExp(`run\\.mjs ${c}\\b`).test(step));
 
 // --- running programs ------------------------------------------------------------------------
 

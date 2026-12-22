@@ -10,7 +10,8 @@ import UIKit
   private var frames = 0
   /// The display frame at which nothing was left to do; nil while something is.
   private var calmSince: Int?
-  private var keyboardMoves = false
+  /// When the keyboard began to move; one that never says that it has arrived counts for a second.
+  private var keyboardSince: Double?
   private var anchor: UIView?
 
   init(window: UIWindow) {
@@ -30,8 +31,8 @@ import UIKit
   }
 
   @objc private func refresh() { frames += 1 }
-  @objc private func keyboardBegins() { keyboardMoves = true }
-  @objc private func keyboardEnds() { keyboardMoves = false }
+  @objc private func keyboardBegins() { keyboardSince = CACurrentMediaTime() }
+  @objc private func keyboardEnds() { keyboardSince = nil }
 
   // MARK: Idle
 
@@ -46,7 +47,7 @@ import UIKit
     window.layoutIfNeeded()
     CATransaction.flush()
     var left: [String] = []
-    if keyboardMoves { left.append("the keyboard moves") }
+    if let keyboardSince, CACurrentMediaTime() - keyboardSince < 1 { left.append("the keyboard moves") }
     if isInTransition(window.rootViewController) { left.append("a view controller is in a transition") }
     if isScrolling(window) { left.append("a scroll view moves") }
     if let name = animation(in: window.layer) { left.append("the animation \(name)") }
@@ -100,7 +101,7 @@ import UIKit
 
   /// The window as it is drawn, in sRGB (spike S2, in-process).
   func pixels(_ area: PixelArea) throws -> PixelBlock {
-    let scale = window.traitCollection.displayScale
+    let scale = Double(window.traitCollection.displayScale)
     let frame = area.frame
     let width = Int((frame.width * scale).rounded())
     let height = Int((frame.height * scale).rounded())
@@ -118,7 +119,7 @@ import UIKit
     UIGraphicsPopContext()
     guard isDrawn, let data = context.data else { throw SideError(.broken, "the window could not be drawn") }
     return PixelBlock(
-      width: width, height: height, scale: Double(scale), rgba: Blob(Data(bytes: data, count: width * height * 4)))
+      width: width, height: height, scale: scale, rgba: Blob(Data(bytes: data, count: width * height * 4)))
   }
 
   // MARK: The pinch

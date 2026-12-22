@@ -106,7 +106,7 @@ describe('verify', () => {
     assert.deepEqual(verifySteps(script), ['node ios/scripts/run.mjs setup', 'node --test ios/scripts/', 'rm -f ios/reports/a.json; node ios/scripts/run.mjs scenarios', 'node ios/scripts/run.mjs app']);
   });
   test('knows the steps that need macOS', () => {
-    for (const step of ['node ios/scripts/run.mjs app', 'node ios/scripts/run.mjs sim cases', 'node ios/scripts/run.mjs run']) assert.ok(needsMacOS(step), step);
+    for (const step of ['node ios/scripts/run.mjs app', 'node ios/scripts/run.mjs sim cases', 'node ios/scripts/run.mjs run', 'node tools/checks/report-check.mjs --platform ios --report ios/reports/ios-test-report.json']) assert.ok(needsMacOS(step), step);
     for (const step of ['node ios/scripts/run.mjs setup', 'node ios/scripts/run.mjs scenarios', 'node --test ios/scripts/']) assert.ok(!needsMacOS(step), step);
   });
   test('finds the steps of the real script', () => {
