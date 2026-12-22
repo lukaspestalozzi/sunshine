@@ -39,6 +39,7 @@ import Synchronization
 ///     frame-drawn               reports a frame of the map to the hook
 ///     leak <graph|timer|job|request>  the end of the app leaves it behind
 ///     run-away                  a timer that sets itself again without a wait
+/// The commands of the gestures, the pages and the pickers are in `StubGestures.swift`.
 @MainActor
 public final class StubApp: HostedApp {
   public static let factory = AppFactory(
@@ -61,14 +62,16 @@ public final class StubApp: HostedApp {
 
   public let root: StubElement
   /// The open dialog, over the page.
-  public private(set) var dialog: StubElement?
+  public internal(set) var dialog: StubElement?
   public private(set) var fills: [Fill] = []
-  public private(set) var camera = CameraReading(centre: LatLon(lat: 46.8182, lon: 8.2275), zoom: 10)
+  public internal(set) var camera = CameraReading(centre: LatLon(lat: 46.8182, lon: 8.2275), zoom: 10)
   /// The stub's window is drawn again after this is called.
   public var onChange: @MainActor () -> Void = {}
 
-  private let platform: Platform
-  private var window: WindowMetrics
+  let platform: Platform
+  private(set) var window: WindowMetrics
+  /// What the gestures, pages and pickers need of their own (`StubGestures.swift`).
+  var gestures = Gestures()
   private var cancels: [Cancel] = []
   private var requests: [Cancel] = []
   private var leaks: Set<String> = []
@@ -112,7 +115,7 @@ public final class StubApp: HostedApp {
     let tape = element("time-tape")
     tape.states = ["needle-time": "\(platform.clock.now.ms)", "hour-labels": "0 6 12 18"]
     tape.actions = ["Earlier", "Later"]
-    tape.onTouch = { [weak self] in self?.log("dragged the tape \(Self.moved($0)) pt") }
+    tape.onTouch = { [weak self] in self?.touchedTape($0) }
     tape.onAction = { [weak self] in self?.log("action \($0)") }
     element("stub-line").links = ["Example", "CC-BY"]
     element("stub-line").onLink = { [weak self] in self?.platform.system.open("https://example.org/\($0)") }
@@ -134,7 +137,7 @@ public final class StubApp: HostedApp {
 
   // MARK: HostedApp
 
-  public var hostedRoots: [any HostedElement] { [root] + (dialog.map { [$0] } ?? []) }
+  public var hostedRoots: [any HostedElement] { [gestures.page ?? root] + (dialog.map { [$0] } ?? []) }
 
   public func hostedStart(restoring saved: Data?) {
     let parts = (platform.storage.local.value("view")?.text ?? "").split(separator: " ").compactMap { Double($0) }
@@ -181,7 +184,8 @@ public final class StubApp: HostedApp {
   }
 
   public func hostedTouch(_ id: String, _ fingers: [[TimedPoint]]) { find(id).onTouch(fingers) }
-  public func hostedBack() { log("back") }
+  public func hostedBack() { wentBack() }
+  public func hostedDismiss(_ element: any HostedElement) { dismissed(element) }
   public func hostedTapOutsideDialog() { dialog = nil }
   public func hostedKey(_ name: String) -> Bool {
     log("key \(name)")
@@ -195,6 +199,7 @@ public final class StubApp: HostedApp {
       let (x, y) = Self.world(place, camera.zoom)
       let (cx, cy) = Self.world(camera.centre, camera.zoom)
       return .point(ScreenPoint(x: window.width / 2 + x - cx, y: window.height / 2 + y - cy))
+    case .other("tape", _): return tapeReading
     default: return nil
     }
   }
@@ -289,25 +294,32 @@ public final class StubApp: HostedApp {
         ComputationEvent(kind: .horizon, phase: target == "started" ? .started : .ended, at: platform.clock.now))
     case "frame-drawn": drawn()
     case "leak" where ["graph", "timer", "job", "request"].contains(target): leaks.insert(target)
-    default: throw SideError(.refused, "the stub does not know: \(command)")
+    default:
+      guard try gesturesCommand(words) else { throw SideError(.refused, "the stub does not know: \(command)") }
     }
     onChange()
   }
 
   /// The element with the id; made at the end of the page when there is none.
-  private func find(_ id: String) -> StubElement {
-    if let element = (root.all + (dialog?.all ?? [])).first(where: { $0.hostedID == id }) { return element }
+  func find(_ id: String) -> StubElement {
+    if let element = (root.all + (gestures.page?.all ?? []) + (dialog?.all ?? [])).first(where: { $0.hostedID == id }) {
+      return element
+    }
     let element = StubElement(id, "text")
-    root.children.append(element)
+    (gestures.page ?? root).children.append(element)
     return element
   }
 
-  private func log(_ text: String) {
+  /// The log is on the map screen, whatever page is open.
+  func log(_ text: String) {
+    if !root.all.contains(where: { $0.hostedID == "stub-log" }) {
+      root.children.append(StubElement("stub-log", "text"))
+    }
     find("stub-log").text = text
     onChange()
   }
 
-  private func moved() {
+  func moved() {
     find("coordinates-text").text = Self.written(camera.centre)
     drawn()
     onChange()
@@ -317,17 +329,6 @@ public final class StubApp: HostedApp {
     platform.hook?.frame(
       FrameReport(
         at: platform.clock.now, centre: camera.centre, zoom: camera.zoom, bearing: camera.bearing, tilt: camera.tilt))
-  }
-
-  /// A drag moves the map's content with the finger.
-  private func touchedMap(_ fingers: [[TimedPoint]]) {
-    guard fingers.count == 1, let from = fingers[0].first, let to = fingers[0].last, from.x != to.x || from.y != to.y
-    else {
-      return log("touched the map")
-    }
-    let (x, y) = Self.world(camera.centre, camera.zoom)
-    camera.centre = Self.place(x - (to.x - from.x), y - (to.y - from.y), camera.zoom)
-    moved()
   }
 
   private func runAway() {
@@ -389,12 +390,7 @@ public final class StubApp: HostedApp {
 
   // MARK: Numbers
 
-  private static func moved(_ fingers: [[TimedPoint]]) -> String {
-    guard let from = fingers.first?.first, let to = fingers.first?.last else { return "0" }
-    return short(to.x - from.x)
-  }
-
-  private static func short(_ n: Double) -> String { n == n.rounded() ? "\(Int(n))" : "\(n)" }
+  static func short(_ n: Double) -> String { n == n.rounded() ? "\(Int(n))" : "\(n)" }
 
   static func written(_ p: LatLon) -> String {
     let lat = String(format: "%.4f", abs(p.lat))
@@ -403,13 +399,13 @@ public final class StubApp: HostedApp {
   }
 
   /// Web Mercator in pt at a map zoom of 256 pt per tile.
-  private static func world(_ p: LatLon, _ zoom: Double) -> (Double, Double) {
+  static func world(_ p: LatLon, _ zoom: Double) -> (Double, Double) {
     let size = 256 * pow(2, zoom)
     let phi = p.lat * .pi / 180
     return ((p.lon + 180) / 360 * size, (1 - asinh(tan(phi)) / .pi) / 2 * size)
   }
 
-  private static func place(_ x: Double, _ y: Double, _ zoom: Double) -> LatLon {
+  static func place(_ x: Double, _ y: Double, _ zoom: Double) -> LatLon {
     let size = 256 * pow(2, zoom)
     return LatLon(lat: atan(sinh(.pi * (1 - 2 * y / size))) * 180 / .pi, lon: x / size * 360 - 180)
   }
@@ -436,6 +432,8 @@ public final class StubElement: HostedElement {
   public var actions: [String] = []
   public var links: [String] = []
   public var stops: [String] = []
+  /// A slider that no finger moves.
+  var isStiff = false
   /// Its bounds where a command states them.
   public var frame: ScreenRect?
   public var children: [StubElement] = []
@@ -443,6 +441,7 @@ public final class StubElement: HostedElement {
   var onAction: @MainActor (String) -> Void = { _ in }
   var onLink: @MainActor (String) -> Void = { _ in }
   var onTouch: @MainActor ([[TimedPoint]]) -> Void = { _ in }
+  var onChange: @MainActor (String) -> Void = { _ in }
 
   init(_ id: String, _ role: String, _ text: String = "") {
     hostedID = id
@@ -474,6 +473,11 @@ public final class StubElement: HostedElement {
   public func hostedActivate() { onActivate() }
   public func hostedPerform(_ action: String) { onAction(action) }
   public func hostedOpenLink(_ text: String) { onLink(text) }
-  public func hostedChangeText(_ text: String) { value = text }
-  public func hostedMoveSlider(to stop: Int, letGo: Bool) { value = stops[stop] }
+  public func hostedChangeText(_ text: String) {
+    value = text
+    onChange(text)
+  }
+  public func hostedMoveSlider(to stop: Int, letGo: Bool) {
+    if !isStiff { value = stops[stop] }
+  }
 }

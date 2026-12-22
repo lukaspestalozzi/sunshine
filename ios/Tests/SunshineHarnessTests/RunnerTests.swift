@@ -35,7 +35,11 @@ struct RunnerTests {
   @Test("a step without a definition fails by its number, after the steps before it")
   func missing() async throws {
     let rig = try Rig()
-    let result = await rig.runner.run(
+    var registry = Registry()
+    registry.base()
+    let book = try StepBook(vocabulary: Repository.vocabulary(), registry: registry, allowMissing: true)
+    let runner = Runner(device: rig.device, book: book, modes: StepModes(), options: Runner.Options())
+    let result = await runner.run(
       try Rig.scenario("Given the app is launched\nWhen the user drags the time tape until the needle is at 10:00"))
     guard case .failed(let step) = result.outcome else {
       Issue.record("\(result.outcome)")
