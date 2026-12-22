@@ -166,7 +166,8 @@ class Hands {
 async function withSimulator({ tools, window, major, name = `sunshine-${window}`, keep = false }, use) {
   const type = table().devices[window];
   if (!type) throw new UsageError(`ios/harness/simulators.json has no device of the window ${window}`);
-  const simctl = (...args) => call([tools.xcrun, 'simctl', ...args]);
+  // Right after the first boot a call can take minutes (the spikes).
+  const simctl = (...args) => call([tools.xcrun, 'simctl', ...args], { seconds: 300 });
   const runtime = chooseRuntime(JSON.parse(call([tools.xcrun, 'simctl', 'list', 'runtimes', '--json'], { quiet: true, seconds: 300 })), major);
   const types = JSON.parse(call([tools.xcrun, 'simctl', 'list', 'devicetypes', '--json'], { quiet: true, seconds: 300 })).devicetypes;
   const udid = simctl('create', name, deviceType(types, type), runtime.identifier).trim().split('\n').at(-1);
@@ -176,6 +177,8 @@ async function withSimulator({ tools, window, major, name = `sunshine-${window}`
     // The first boot took up to 8 min on GitHub's runners (the spikes).
     call([tools.xcrun, 'simctl', 'bootstatus', udid, '-b'], { seconds: 900 });
     console.log(`  booted after ${Math.round((Date.now() - start) / 1000)} s`);
+    // Every picture shows the same time in the status bar; the app does not read it.
+    spawnSync(tools.xcrun, ['simctl', 'status_bar', udid, 'override', '--time', '09:41'], { timeout: 60_000 });
     return await use({ udid, type, runtime: runtime.name, window, simctl });
   } finally {
     if (!keep) {

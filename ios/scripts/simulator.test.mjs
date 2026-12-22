@@ -128,12 +128,12 @@ describe('a run with programs in place of Xcode\'s', () => {
       *"list devicetypes"*) echo '{"devicetypes": [{"name": "iPhone 17", "identifier": "t17"}, {"name": "iPad (A16)", "identifier": "tpad"}]}' ;;
       *"simctl create"*) echo UDID ;;
     esac`);
-    const xcodebuild = program('xcodebuild', 'echo "Executed 3 tests"; sleep 1');
+    const xcodebuild = program('xcodebuild', 'echo "Executed 3 tests"; sleep 0.2');
     return simulate([...argv, '--runtime', '27'], { xcrun, xcodebuild });
   };
 
   test('the self-test: a new simulator, the XCTests, Hands, the driver with the stub, and the end of it', async () => {
-    const code = await run(['selftest'], `cp "$SUNSHINE_SIMULATOR" "${folder}/settings.json"; sleep 0.3`);
+    const code = await run(['selftest'], `cp "$SUNSHINE_SIMULATOR" "${folder}/settings.json"`);
     assert.equal(code, 0);
     const lines = log();
     const at = (pattern) => {
