@@ -12,21 +12,15 @@ final class MapView: UIView {
   private let sunLineLayer = SunLineLayer()
   private let positionDotLayer = PositionDotLayer()
   private let crosshairLayer = CrosshairLayer()
-  private let crosshairMark: MapMark
-  private let overlayMark: MapMark
-  private let sunLineMark: MapMark
-  private let sunSymbolMark: MapMark
-  private let dotMark: MapMark
-  private let accuracyMark: MapMark
+  private let crosshairMark = MapMark()
+  private let overlayMark = MapMark()
+  private let sunLineMark = MapMark()
+  private let sunSymbolMark = MapMark()
+  private let dotMark = MapMark()
+  private let accuracyMark = MapMark()
 
   init(scene: MapSceneModel) {
     self.scene = scene
-    crosshairMark = MapMark(scene.crosshair.element)
-    overlayMark = MapMark(scene.overlay.element)
-    sunLineMark = MapMark(scene.sunLine.line)
-    sunSymbolMark = MapMark(scene.sunLine.symbol)
-    dotMark = MapMark(scene.position.dot)
-    accuracyMark = MapMark(scene.position.accuracy)
     super.init(frame: .zero)
     // A tile that is not there is Fog (VIEW-6).
     backgroundColor = UIColor(Palette.fog)
@@ -123,7 +117,7 @@ extension CGRect {
 /// Where an element lies that a layer of the map draws: a place without a picture of its own. For
 /// assistive technology the map stays one element.
 final class MapMark: UIView {
-  init(_ element: Element) {
+  init() {
     super.init(frame: .zero)
     isUserInteractionEnabled = false
     isHidden = true

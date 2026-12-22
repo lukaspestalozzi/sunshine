@@ -15,16 +15,14 @@ final class TimeTapeView: UIView {
   }
 
   private let model: TapeModel
-  private let stripMark: MapMark
-  private let needleMark: MapMark
+  private let stripMark = MapMark()
+  private let needleMark = MapMark()
   /// The panel's scroll view, when it scrolls.
   private weak var scroller: UIScrollView?
 
   init(model: TapeModel, font: UIFont) {
     self.model = model
     labelFont = font
-    stripMark = MapMark(model.strip.strip)
-    needleMark = MapMark(model.needle)
     super.init(frame: .zero)
     backgroundColor = UIColor(Palette.paper)
     contentMode = .redraw
