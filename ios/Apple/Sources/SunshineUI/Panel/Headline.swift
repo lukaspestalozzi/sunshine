@@ -44,7 +44,8 @@ private struct Flow: Layout {
     for i in places.indices {
       subviews[i].place(
         at: CGPoint(x: bounds.minX + places[i].minX, y: bounds.minY + places[i].minY), anchor: .topLeading,
-        proposal: ProposedViewSize(places[i].size))
+        // A whole pt more than the text took: its lines do not break anew by a rounding.
+        proposal: ProposedViewSize(width: places[i].width.rounded(.up) + 1, height: nil))
     }
   }
 

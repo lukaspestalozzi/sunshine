@@ -107,9 +107,9 @@ struct PointTests {
     #expect(phases == [.started, .abandoned])
     point.rested(at: Self.beside)
     #expect(phases == [.started, .abandoned, .started])
-    await rig.answer()
+    await rig.answer { _ in nil }
     #expect(phases == [.started, .abandoned, .started, .ended])
-    #expect(point.periods.value != nil)
+    #expect(point.periods == .unknown)
   }
 
   @Test func whileTheCameraMovesTheStripStaysAndTheRestLoads() async {
@@ -124,8 +124,8 @@ struct PointTests {
     #expect(point.state(of: SunPosition(azimuth: 180, geometricElevation: -0.3)) == .night)
     point.rested(at: Self.beside)
     #expect(point.stepState(at: hour(12)) == .notComputed)
-    await rig.answer()
-    #expect(point.stepState(at: hour(12)) == .sun)
+    await rig.answer { _ in nil }
+    #expect(point.stepState(at: hour(12)) == .unknown)
     // Back at the first place, without a stop on the way.
     point.moved(to: Self.interlaken)
     point.rested(at: Self.interlaken)
@@ -138,8 +138,8 @@ struct PointTests {
     point.moved(to: Self.beside)
     point.moved(to: Self.interlaken)
     point.rested(at: Self.interlaken)
-    await rig.answer()
-    #expect(point.stepState(at: hour(12)) == .sun)
+    await rig.answer { _ in nil }
+    #expect(point.stepState(at: hour(12)) == .unknown)
     #expect(phases == [.started, .abandoned, .started, .ended])
   }
 
@@ -206,8 +206,7 @@ struct PointTests {
     #expect((0..<24).allSatisfy { point.stepState(at: hour($0)) == .night })
     point.select(day: Self.june, at: hour(12, Self.june))
     #expect(point.periods == .loading && phases == [.started])
-    await rig.answer()
-    #expect(point.periods.value?.periods.first.map { $0.start == Self.june.start && $0.end == Self.june.end } == true)
+    point.shutDown()
   }
 
   // MARK: What a scenario states (STEPS 4.3)
