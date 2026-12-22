@@ -216,8 +216,15 @@ async function calendar(rig) {
       if (!arrow.exists) throw new Error('the calendar has no arrow for the month');
       shown = month;
     }
-    const cell = { type: 'button', has: `${day} ${month === 11 ? 'December' : 'January'}` };
-    if (!(await rig.hands('wait', { ...cell, seconds: 2 })).exists) throw new Error(`no day "${cell.has}"`);
+    const name = month === 11 ? 'December' : 'January';
+    // "Wednesday, December 10" on iOS 27.2, whatever the picker's locale; the known form comes first.
+    let cell = null;
+    for (const has of [`${name} ${day}`, `${day} ${name}`]) {
+      cell = { type: 'button', has };
+      if ((await rig.hands('wait', { ...cell, seconds: 1 })).exists) break;
+      cell = null;
+    }
+    if (!cell) throw new Error(`no day ${day} of ${name}`);
     await rig.hands('touch', cell);
     const ms = Date.now() - start;
     await rig.sleep(300);
@@ -273,8 +280,9 @@ async function iPadWindows(rig) {
       if (near(w, width) && near(h, height)) return;
       if (round === 4) throw new Error(`the window is ${w} x ${h} pt at ${x}, ${y} instead of ${name}`);
       await rig.hands('drag', {
-        in: 'board', x: x + w - 3, y: y + h - 3, press: 0.3, velocity: 'default', hold: 0.3,
-        toX: Math.min(x + width, screen[2]) - 3, toY: Math.min(y + height, screen[3]) - 3,
+        // On the corner's handle: the corner is round, and 3 pt from its edges is beside the window.
+        in: 'board', x: x + w - 15, y: y + h - 15, press: 0.3, velocity: 'default', hold: 0.3,
+        toX: Math.min(x + width, screen[2]) - 15, toY: Math.min(y + height, screen[3]) - 15,
       });
       await rig.sleep(1200);
     }

@@ -244,7 +244,7 @@ export class FakePhone {
   }
   hands_drag({ in: place, x, y, toX, toY }) {
     if (place !== 'board') return this.gesture([[x, y], [toX, toY]]);
-    if (this.app?.name === 'device') this.window = [0, 0, toX + 3, toY + 3];
+    if (this.app?.name === 'device') this.window = [0, 0, toX + 15, toY + 15];
     else this.front = 'switcher';
   }
   hands_pinch() {
@@ -305,7 +305,7 @@ export class FakePhone {
       this.access = has === 'Don' ? 2 : 4;
       this.alert = false;
     } else if (/December|January/.test(has ?? '')) {
-      const [day, month] = has.split(' ');
+      const [month, day] = has.split(' ');
       this.date = Date.UTC(month === 'December' ? 2025 : 2026, month === 'December' ? 11 : 0, Number(day), 12) / 1000;
     }
     return { exists: true };

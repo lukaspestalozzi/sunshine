@@ -433,7 +433,8 @@ export class Rig {
   async launchApp(args = [], bundle = this.bundle) {
     this.bundle = bundle;
     const start = Date.now();
-    const hello = this.nextHello('app', 60).then((peer) => ({ peer, ms: Date.now() - start }));
+    // `simctl launch` alone took 116 s in a simulator that had just booted.
+    const hello = this.nextHello('app', 240).then((peer) => ({ peer, ms: Date.now() - start }));
     hello.catch(() => {});
     await this.must('xcrun', ['simctl', 'launch', '--terminate-running-process', this.device, bundle, ...args]);
     const { peer, ms } = await hello;
