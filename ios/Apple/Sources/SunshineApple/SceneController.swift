@@ -1,5 +1,6 @@
 // The app in its scene (design D5.6): builds the platform and the graph, begins with a launch or a
-// return, and gives the system what it keeps of the scene (APPLE-3, VIEW-4).
+// return, and gives the system what it keeps of the scene (APPLE-3, VIEW-4; decided by spike S4).
+import Foundation
 import SunshineApp
 import SunshinePlatform
 import UIKit
@@ -7,7 +8,8 @@ import UIKit
 @MainActor public final class SceneController {
   private let makeRoot: @MainActor (AppGraph) -> UIViewController
   private var graph: AppGraph?
-  /// What the system keeps: made when the app leaves the front, until it is back.
+  private var isInBackground = false
+  /// What the system keeps of the scene: made when the app went to the background.
   private var kept: NSUserActivity?
 
   /// `makeRoot`: the screen over the graph.
@@ -21,6 +23,11 @@ import UIKit
     graph.start(SceneActivity.data(of: activity).flatMap { start(from: $0, Start.return) } ?? .launch)
     window.rootViewController = makeRoot(graph)
     window.makeKeyAndVisible()
+    _ = NotificationCenter.default.addObserver(
+      forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: nil
+    ) { [weak self] _ in
+      onMain { [weak self] in self?.graph?.memoryWarning() }
+    }
   }
 
   /// The return with the state that the data hold; nil when they do not decode.
@@ -28,37 +35,28 @@ import UIKit
     (try? JSONDecoder().decode(State.self, from: data)).map(make)
   }
 
-  public func enteredBackground() { _ = restorationActivity() }
+  public func enteredBackground() {
+    guard !isInBackground, let graph else { return }
+    isInBackground = true
+    kept = activity(of: graph.enteredBackground())
+  }
 
   public func enteredForeground() {
     // The scene also comes to the front when it connects.
-    guard kept != nil else { return }
+    guard isInBackground else { return }
+    isInBackground = false
     kept = nil
     graph?.enteredForeground()
   }
 
-  /// The system asks when the scene leaves the front, before or after it says so.
+  /// The system asks when the scene leaves the front, and may ask before it says so: the app then goes
+  /// on, and only its state is read.
   public func restorationActivity() -> NSUserActivity? {
-    if kept == nil, let graph, let data = try? JSONEncoder().encode(graph.enteredBackground()) {
-      kept = SceneActivity.make(data)
-    }
-    return kept
-  }
-}
-
-/// The activity that carries the saved state; its type is in the `Info.plist` (ios/project.yml).
-public enum SceneActivity {
-  public static let type = "com.sunshine.app.state"
-  private static let key = "state"
-
-  public static func make(_ data: Data) -> NSUserActivity {
-    let activity = NSUserActivity(activityType: type)
-    activity.addUserInfoEntries(from: [key: data])
-    return activity
+    if isInBackground { return kept }
+    return graph.flatMap { activity(of: $0.savedState()) }
   }
 
-  public static func data(of activity: NSUserActivity?) -> Data? {
-    guard let activity, activity.activityType == type else { return nil }
-    return activity.userInfo?[key] as? Data
+  private func activity(of state: some Encodable) -> NSUserActivity? {
+    (try? JSONEncoder().encode(state)).map { SceneActivity.make($0) }
   }
 }
