@@ -346,6 +346,53 @@ struct ElevationStoreTests {
     #expect(app.fake.http.open.isEmpty)
   }
 
+  /// C-R17: with one compute thread, a background job that waits for a slow tile holds up nothing.
+  @Test func aSlowTileOfTheBackgroundDoesNotHoldUpWhatTheUserWaitsFor() async throws {
+    let app = try App(threads: ThreadTasks(cores: 2))
+    var read: [String] = []
+    func start(_ need: NeedID, _ lane: Lane, _ key: TileKey) {
+      let reader = app.reader(need)
+      _ = app.fake.platform.tasks.compute(
+        need.name, lane, { _ in Self.text(reader.heights(key)) }, then: { read.append("\(need.name) \($0)") })
+    }
+    start(.agreement, .background, Self.fine)
+    await app.fake.settled()
+    start(.altitude, .selected, Self.near)
+    await app.fake.settled()
+    app.fake.http.open.last?.answer(body: Self.tile(500))
+    await app.fake.settled()
+    #expect(read == ["altitude 500"])
+    app.fake.http.open[0].answer(body: Self.tile(700))
+    await app.fake.settled()
+    #expect(read == ["altitude 500", "agreement 700"])
+  }
+
+  /// The altitude and the horizon of Interlaken from the pinned tiles, as the app will compute them.
+  @Test func aHorizonIsTracedOverTheStoreWithOneRequestForEachTile() async throws {
+    let app = try App(threads: ThreadTasks(cores: 4))
+    let folder = URL(filePath: #filePath).appending(path: "../../../../spec/testdata/mapterhorn").standardized
+    app.fake.http.answer { request in
+      let name = request.url.dropFirst("https://tiles.mapterhorn.com/".count)
+      return (try? Data(contentsOf: folder.appending(path: String(name)))).map { .answer(body: $0) }
+        ?? .answer(status: 500)
+    }
+    let place = LatLon(lat: 46.6863, lon: 7.8632)
+    var height: Double?
+    var horizon: Horizon?
+    for _ in 1...2 {
+      let (near, far) = (app.reader(.altitude), app.reader(.horizon))
+      _ = app.fake.platform.tasks.compute(
+        "altitude", .selected, { _ in altitude(at: place, near) }, then: { height = $0 })
+      _ = app.fake.platform.tasks.compute(
+        "horizon", .selected, { traceHorizon(at: place, far, towards: nil, cancel: $0) }, then: { horizon = $0 })
+      await app.fake.settled()
+      #expect(abs((height ?? 0) - 568) < 1.5)
+      #expect(horizon != nil && horizon?.upper == nil)
+      let urls = app.fake.http.calls.map { $0.request.url }
+      #expect(urls.count > 20 && Set(urls).count == urls.count)
+    }
+  }
+
   @Test func memoryHoldsTheTilesUsedLast() throws {
     let app = try App(memoryLimit: 2 << 20)
     let body = Self.tile(500)

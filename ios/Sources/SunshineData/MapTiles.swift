@@ -282,8 +282,9 @@ public enum MapTileImage: Sendable, Hashable {
 }
 
 /// Whether a file is a whole tile of the map: a PNG of 256 × 256 px (SRC-1) with every chunk up to
-/// its end. It reads the chunks' frames only; the view decodes the pixels.
-func isMapTile(_ file: Data) -> Bool {
+/// its end. It reads the frames of the chunks only; the view decodes the pixels. Every answer for a map
+/// tile that fails it is unreadable (NETW-6), also one for a region.
+public func isMapTile(_ file: Data) -> Bool {
   file.withUnsafeBytes { bytes in
     func number(at offset: Int) -> Int { (0..<4).reduce(0) { $0 << 8 | Int(bytes[offset + $1]) } }
     let signature: [UInt8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]
