@@ -12,21 +12,15 @@ final class MapView: UIView {
   private let sunLineLayer = SunLineLayer()
   private let positionDotLayer = PositionDotLayer()
   private let crosshairLayer = CrosshairLayer()
-  private let crosshairMark: MapMark
-  private let overlayMark: MapMark
-  private let sunLineMark: MapMark
-  private let sunSymbolMark: MapMark
-  private let dotMark: MapMark
-  private let accuracyMark: MapMark
+  private let crosshairMark = MapMark()
+  private let overlayMark = MapMark()
+  private let sunLineMark = MapMark()
+  private let sunSymbolMark = MapMark()
+  private let dotMark = MapMark()
+  private let accuracyMark = MapMark()
 
   init(scene: MapSceneModel) {
     self.scene = scene
-    crosshairMark = MapMark(scene.crosshair.element)
-    overlayMark = MapMark(scene.overlay.element)
-    sunLineMark = MapMark(scene.sunLine.line)
-    sunSymbolMark = MapMark(scene.sunLine.symbol)
-    dotMark = MapMark(scene.position.dot)
-    accuracyMark = MapMark(scene.position.accuracy)
     super.init(frame: .zero)
     // A tile that is not there is Fog (VIEW-6).
     backgroundColor = UIColor(Palette.fog)
@@ -87,18 +81,13 @@ final class MapView: UIView {
     positionDotLayer.mark(scene.position, dot: dotMark, accuracy: accuracyMark)
     crosshairLayer.show(scene.crosshair)
     CATransaction.commit()
-    overlayMark.show(scene.overlay.element, scene.overlay.frame, in: bounds)
+    overlayMark.show(scene.overlay.element, CGRect(scene.overlay.frame).intersection(bounds))
     let size = CrosshairModel.size
-    crosshairMark.frame = CGRect(
-      x: scene.crosshair.x - size / 2, y: scene.crosshair.y - size / 2, width: size, height: size)
-    place(sunLineMark, scene.sunLine.line, scene.sunLine.lineFrame)
-    place(sunSymbolMark, scene.sunLine.symbol, scene.sunLine.symbolFrame)
-  }
-
-  /// A mark that is not shown is no element for the tests either.
-  private func place(_ mark: MapMark, _ element: Element, _ frame: LayoutRect) {
-    mark.isHidden = !element.isShown
-    mark.frame = CGRect(x: frame.x, y: frame.y, width: frame.width, height: frame.height)
+    crosshairMark.show(
+      scene.crosshair.element,
+      CGRect(x: scene.crosshair.x - size / 2, y: scene.crosshair.y - size / 2, width: size, height: size))
+    sunLineMark.show(scene.sunLine.line, CGRect(scene.sunLine.lineFrame))
+    sunSymbolMark.show(scene.sunLine.symbol, CGRect(scene.sunLine.symbolFrame))
   }
 
   // MARK: Touches
@@ -119,21 +108,29 @@ final class MapView: UIView {
   }
 }
 
+extension CGRect {
+  fileprivate init(_ frame: LayoutRect) {
+    self.init(x: frame.x, y: frame.y, width: frame.width, height: frame.height)
+  }
+}
+
 /// Where an element lies that a layer of the map draws: a place without a picture of its own. For
 /// assistive technology the map stays one element.
 final class MapMark: UIView {
-  init(_ element: Element) {
+  init() {
     super.init(frame: .zero)
     isUserInteractionEnabled = false
-    accessibilityIdentifier = element.id.raw
-    accessibilityLabel = element.accessibleName
+    isHidden = true
   }
 
-  /// Marks the part of a frame that lies in the map view, while its element is shown.
-  func show(_ element: Element, _ frame: LayoutRect, in view: CGRect) {
-    isHidden = !element.isShown
-    let part = CGRect(x: frame.x, y: frame.y, width: frame.width, height: frame.height).intersection(view)
-    self.frame = part.isNull ? .zero : part
+  /// Marks the frame of an element while it is shown. Otherwise the mark has neither a place nor a name:
+  /// the tests' tree also holds a hidden view of the map, where it last was.
+  func show(_ element: Element, _ frame: CGRect) {
+    let isShown = element.isShown && !frame.isNull
+    isHidden = !isShown
+    self.frame = isShown ? frame : .zero
+    accessibilityIdentifier = isShown ? element.id.raw : nil
+    accessibilityLabel = isShown ? element.accessibleName : nil
   }
 
   @available(*, unavailable)

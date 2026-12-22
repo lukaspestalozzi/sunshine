@@ -825,6 +825,36 @@ struct SimulatorTests {
     #expect(all[6].links.first?.frame == ScreenRect(x: 50, y: 300, width: 60, height: 20))
   }
 
+  @Test("lines of the debug box without room can be read, and do not count as shown")
+  func givenWay() throws {
+    func e(_ type: String, _ id: String, _ label: String, _ frame: [Double], in parent: Int) -> HandsElement {
+      HandsElement(
+        type: type, identifier: id, label: label, value: "", placeholder: "", frame: frame, enabled: true,
+        selected: false, focus: false, parent: parent)
+    }
+    var reading = ScreenReading()
+    reading.givenWay = ["Horizon tiles: network 0, storage 5, memory 0, unavailable 0", "Memory: 1.0 MiB"]
+    let window = e("application", "", "Sunshine", [0, 0, 402, 874], in: -1)
+    var none = SimulatorScreen.snapshots([window])
+    SimulatorScreen.add(reading, to: &none)
+    var snapshot = Snapshot(none)
+    #expect(try snapshot.find(.id("debug-box")) == nil && snapshot.visibleText(0).isEmpty)
+    let hidden = try #require(none.firstIndex { $0.id == "debug-box" })
+    #expect(DebugTiles.count("storage", for: "horizon", in: DebugTiles.text(of: hidden, in: none)) == 5)
+
+    var cut = SimulatorScreen.snapshots([
+      window, e("other", "debug-box", "", [8, 360, 386, 37], in: 0),
+      e("text", "", "Overlay tiles: network 2, storage 0, memory 0, unavailable 0", [16, 363, 370, 31], in: 1),
+    ])
+    SimulatorScreen.add(reading, to: &cut)
+    snapshot = Snapshot(cut)
+    let box = try snapshot.element(.id("debug-box"))
+    #expect(snapshot.visibleText(box) == cut[2].text)
+    let text = DebugTiles.text(of: box, in: cut)
+    #expect(DebugTiles.count("network", for: "overlay", in: text) == 2)
+    #expect(DebugTiles.count("network", for: "horizon", in: text) == 0)
+  }
+
   @Test("a list's position belongs to XCTest's own list, not to the page with its header")
   func listOfAPage() {
     func e(_ type: String, _ id: String, _ frame: [Double], in parent: Int) -> HandsElement {

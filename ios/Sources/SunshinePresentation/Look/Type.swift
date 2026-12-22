@@ -45,7 +45,7 @@ public enum TypeStyle: String, Sendable, CaseIterable {
   case small
   /// The hour labels of the tape and the progress in the footer.
   case tiny
-  /// The debug box.
+  /// The debug box: the least that LOOK-2 allows, because its lines give way first (VIEW-11).
   case mono
 
   public var typeface: Typeface { self == .mono ? .mono : .text }
@@ -57,7 +57,8 @@ public enum TypeStyle: String, Sendable, CaseIterable {
     case .heading: 18
     case .body, .label: 16
     case .small: 14
-    case .tiny, .mono: 13
+    case .tiny: 13
+    case .mono: 12
     }
   }
 

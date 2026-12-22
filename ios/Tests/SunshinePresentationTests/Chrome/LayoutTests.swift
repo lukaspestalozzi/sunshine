@@ -112,7 +112,7 @@ struct TestWindow: Sendable, CustomTestStringConvertible {
           + text("Elevation: © Mapterhorn and its sources", 14, in: width - 32).height
         let rest = isHint ? text(hint, 16, in: width - 32).height + 48 + 8 : 24 * text
         sizes[element] = LayoutSize(width: width, height: link + rest + 48)
-      case .debugBox: sizes[element] = LayoutSize(width: width, height: 16 + Double(lines) * 17 * text)
+      case .debugBox: sizes[element] = LayoutSize(width: width, height: 6 + Double(lines) * 15.6 * text)
       case .locationNotice:
         let words = text(
           "Approximate location only. Allow precise location for your exact position.", 16, in: width - 32)
@@ -252,12 +252,12 @@ struct LayoutTests {
   }
 
   @Test func cutTheDebugBoxByWholeLinesFirst() {
-    let sizes: [FloatingElement: Double] = [.overlayToggle: 100, .statusCard: 60, .topCard: 100, .debugBox: 116]
+    let sizes: [FloatingElement: Double] = [.overlayToggle: 100, .statusCard: 60, .topCard: 100, .debugBox: 106]
     let all = column(sizes, debugLines: 5)
-    #expect(all.debugLines == nil && all.frames[.debugBox]?.height == 116 && all.scrolling.isEmpty)
-    // 14 pt are missing: one line of 20 pt goes.
+    #expect(all.debugLines == nil && all.frames[.debugBox]?.height == 106 && all.scrolling.isEmpty)
+    // 4 pt are missing: one line of 20 pt goes.
     let cut = column(sizes.merging([.topCard: 120]) { $1 }, debugLines: 5)
-    #expect(cut.debugLines == 4 && cut.frames[.debugBox]?.height == 96 && cut.scrolling.isEmpty)
+    #expect(cut.debugLines == 4 && cut.frames[.debugBox]?.height == 86 && cut.scrolling.isEmpty)
     // Without a line the box is not there, and the card has its room.
     let none = column(sizes.merging([.topCard: 220]) { $1 }, debugLines: 5)
     #expect(none.debugLines == 0 && none.hidden == [.debugBox] && none.frames[.topCard]?.height == 220)

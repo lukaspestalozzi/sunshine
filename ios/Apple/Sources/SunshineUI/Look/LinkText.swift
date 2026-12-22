@@ -16,6 +16,7 @@ struct LinkText: UIViewRepresentable {
 
   func updateUIView(_ view: LinkTextView, context: Context) {
     view.onOpen = { [element] address in element.onOpen?(address) }
+    view.isOnlyMeasured = context.environment.isOnlyMeasured
     view.show(pieces, font: font, spacing: spacing)
   }
 
@@ -48,6 +49,10 @@ final class LinkTextView: UIView {
   }
 
   var onOpen: ((String) -> Void)?
+  /// Without room it is no element, and neither are its links (`Described.swift`).
+  var isOnlyMeasured = false {
+    didSet { if isOnlyMeasured != oldValue { offerElements() } }
+  }
 
   /// The whole line, which has the element's id; its links follow it, each an element of its own.
   private lazy var whole = UIAccessibilityElement(accessibilityContainer: self)
@@ -199,7 +204,12 @@ final class LinkTextView: UIView {
       access.onActivate = { [weak self] in self?.open(index) }
       return access
     }
+    offerElements()
+  }
+
+  private func offerElements() {
     accessibilityElements = [whole] + accesses
+    if isOnlyMeasured { accessibilityElements = [] }
   }
 
   private func place() {

@@ -26,13 +26,12 @@ final class PositionDotLayer: CALayer {
 
   /// Puts the places of the two elements where the discs are drawn.
   @MainActor func mark(_ position: PositionDotModel, dot: MapMark, accuracy: MapMark) {
-    dot.isHidden = !position.dot.isShown
-    accuracy.isHidden = !position.accuracy.isShown
-    guard let centre = position.centre else { return }
-    let reach = PositionDotModel.size / 2
-    let wide = position.accuracyRadiusPt
-    dot.frame = CGRect(x: centre.x - reach, y: centre.y - reach, width: 2 * reach, height: 2 * reach)
-    accuracy.frame = CGRect(x: centre.x - wide, y: centre.y - wide, width: 2 * wide, height: 2 * wide)
+    func around(_ reach: Double) -> CGRect {
+      guard let centre = position.centre else { return .null }
+      return CGRect(x: centre.x - reach, y: centre.y - reach, width: 2 * reach, height: 2 * reach)
+    }
+    dot.show(position.dot, around(PositionDotModel.size / 2))
+    accuracy.show(position.accuracy, around(position.accuracyRadiusPt))
   }
 
   @MainActor private func addDiscs() {

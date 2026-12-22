@@ -120,6 +120,11 @@ extension ScreenAgent {
       }
       reading.items.append(item)
     }
+    if let box = declared["debug-box"] {
+      let drawn = Set(nodes.compactMap { $0.accessibilityLabel })
+      reading.givenWay = box.hostedChildren.filter { $0.hostedIsShown && !drawn.contains($0.hostedText) }
+        .map { $0.hostedText }
+    }
     return reading
   }
 
