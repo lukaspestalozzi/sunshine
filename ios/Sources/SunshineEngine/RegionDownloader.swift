@@ -225,8 +225,8 @@ public struct RegionProgress: Sendable, Hashable, Identifiable {
     case .network: attempt(download)
     case nil:
       nextAttempt = nil
-      // The map's tiles come before the elevation's (overview A17), unless their server has trouble: the
-      // other one is not to wait for it (NETW-9).
+      // First the map's tiles, then the elevation's (overview A17); but these do not wait for a map
+      // server that has trouble (NETW-9).
       for kind in TileKind.allCases where kind == .map || download.lanes[.map]?.goesWell != true {
         while hold == nil, let key = download.lanes[kind]?.take(at: platform.clock.now, atOnce: Self.tilesAtOnce) {
           fetch(kind, key, download)
@@ -502,8 +502,8 @@ private struct Lane {
 
   var count: Int { untried.count + toRetry.count + active.count }
 
-  /// New tiles are left, and none has failed that is still missing.
-  var goesWell: Bool { !untried.isEmpty && failures.isEmpty }
+  /// Tiles are missing, and none of them has failed.
+  var goesWell: Bool { count > 0 && failures.isEmpty }
 
   /// The next tile, a failed one whose wait has ended before a new one; nil: none may start.
   mutating func take(at now: Instant, atOnce limit: Int) -> TileKey? {

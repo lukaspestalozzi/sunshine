@@ -142,7 +142,7 @@ struct RegionDownloaderTests {
     fake.advance(999)
     #expect(rig.requests.count == 5)
     fake.advance(1)
-    #expect(rig.requests.firstIndex(of: "elevation 0") ?? 0 >= 7)
+    #expect(rig.requests == (0..<10).map { "map \($0)" } + (0..<4).map { "elevation \($0)" })
     #expect(rig.statuses == [.complete(on: Self.today, bytes: 10 * Self.map + 4 * Self.elevation)])
     #expect(!rig.downloader.isDownloading)
     #expect(rig.requests.count == 14 && Set(rig.requests).count == 14)
@@ -150,11 +150,14 @@ struct RegionDownloaderTests {
   }
 
   @Test func atMostTwoRequestsAreInProgressAtAServer() {
-    fake.http.answer { _ in nil }
-    rig.add(0..<2, 0..<10)
-    fake.advance(3000)
-    #expect(rig.requests.sorted() == ["elevation 0", "elevation 1", "map 0", "map 1"])
+    fake.http.answer { $0.url.hasSuffix(".png") ? nil : DownloadRig.normally($0) }
+    rig.add(0..<10, 0..<10)
+    fake.advance(9900)
+    #expect(rig.requests == ["map 0", "map 1"])
     #expect(rig.statuses == [.downloading(percent: 0)])
+    // NETW-6: the map's server has given no answer for 10 s.
+    fake.advance(200)
+    #expect(rig.requests.count { $0.hasPrefix("map") } == 4 && rig.requests.contains("elevation 0"))
   }
 
   /// NETW-9: the other server's requests go on.
@@ -490,9 +493,9 @@ struct RegionDownloaderTests {
       hasDeleted.withLock { $0 = true }
       MainActor.assumeIsolated { downloader.delete(region) }
     }
-    for call in fake.http.open { call.answer(body: DownloadRig.elevationTile) }
+    for call in fake.http.open { call.answer(body: DownloadRig.mapTile) }
     fake.settle()
-    #expect(rig.downloader.regions.isEmpty)
+    #expect(hasDeleted.withLock { $0 } && rig.downloader.regions.isEmpty)
     #expect(rig.sizes() == [.map: 0, .elevation: 0])
     let database = try fake.storage.database("tiles.sqlite")
     #expect(try database.query("SELECT COUNT(*) FROM claims") { $0[0].integer } == [0])
