@@ -111,7 +111,13 @@ struct OverlayModelTests {
     graph.camera.set(Camera(centre: Self.north, zoom: 13), animated: false)
     fake.clock.drawFrame()
     #expect(!status.card.isShown && abs(scene.overlay.frame.width - 2 * before.width) < 1e-6)
+    // Away and back to the same place: there is nothing to compute, and no notice either.
     graph.camera.set(Camera(centre: west, zoom: 12), animated: false)
+    graph.camera.set(Camera(centre: Self.north, zoom: 12), animated: false)
+    fake.advance(1000)
+    #expect(!status.card.isShown && scene.overlay.image?.version == version)
+    graph.camera.set(Camera(centre: west, zoom: 12), animated: false)
+    #expect(status.card.isShown)
     fake.advance(1000)
     #expect(!status.card.isShown && scene.overlay.image?.version != version)
   }

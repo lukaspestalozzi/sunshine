@@ -111,7 +111,8 @@ final class MapMark: UIView {
   /// Marks the part of a frame that lies in the map view, while its element is shown.
   func show(_ element: Element, _ frame: LayoutRect, in view: CGRect) {
     isHidden = !element.isShown
-    self.frame = CGRect(x: frame.x, y: frame.y, width: frame.width, height: frame.height).intersection(view)
+    let part = CGRect(x: frame.x, y: frame.y, width: frame.width, height: frame.height).intersection(view)
+    self.frame = part.isNull ? .zero : part
   }
 
   @available(*, unavailable)

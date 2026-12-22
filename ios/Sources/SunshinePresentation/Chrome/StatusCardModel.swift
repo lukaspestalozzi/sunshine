@@ -16,6 +16,7 @@ import SunshineState
     app.overlay.observe { [weak self] in self?.follow() }
     app.selection.onChange { [weak self] in self?.follow() }
     app.camera.onMove { [weak self] _ in self?.follow() }
+    app.camera.onRest { [weak self] _ in self?.follow() }
     follow()
   }
 
