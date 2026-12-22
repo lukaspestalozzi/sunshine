@@ -78,12 +78,12 @@ reads the screen through Hands.
 
 On every push, on Linux: `ios-checks`, `ios-unit-core`, `ios-unit-app`, `ios-unit-harness`,
 `ios-cases` and `ios-model-selftest`. For a pull request and on `main` also `ios-model`, and on macOS
-`ios-build`, which builds everything once and runs the harness's self-test on the simulator, and the
-jobs that wait for it alone: `ios-scenarios`, `ios-process`, `ios-timing`, `ios-devices` and `ios26`; `report-ios` makes the test
-report of them.
+`ios-build`, which builds everything once, and the jobs that wait for it alone: `ios-selftest` (the
+harness's self-test on the simulator, in four parts), `ios-scenarios`, `ios-process`, `ios-timing`,
+`ios-devices` and `ios26`; `report-ios` makes the test report of the last five.
 
 `harness/ci.json` says which of these run: a job is off until its scenarios can pass, and its log says
-so. To switch one on, add its name there: `cases`, `model`, `selftest-complete`, `scenarios`,
+so. To switch one on, add its name there: `cases`, `model`, `selftest`, `selftest-complete`, `scenarios`,
 `process`, `timing`, `devices`, `ios26`. `report-ios` runs with `scenarios` and is complete only with
 `cases`, `process`, `timing`, `devices` and `ios26` too.
 

@@ -149,6 +149,15 @@ describe('a run with programs in place of Xcode\'s', () => {
     assert.deepEqual([settings.udid, settings.runtime, settings.type, settings.width, settings.height, settings.isStub], ['UDID', 'iOS 27.1', 'iPhone 17', 402, 874, true]);
   });
 
+  test('the first part of the self-test has the XCTests, the others have not', async () => {
+    for (const [shard, count] of [['1/2', 1], ['2/2', 0]]) {
+      assert.equal(await run(['selftest', '--shard', shard, '--complete'], ':'), 0);
+      const lines = log();
+      assert.equal(lines.filter((l) => /SunshineAppleTests/.test(l)).length, count);
+      assert.ok(lines.includes(`sunshine-test selftest --shard ${shard} --complete --device simulator`), lines.join('\n'));
+    }
+  });
+
   test('a failure of the driver is the result, with the logs taken before the simulator goes', async () => {
     assert.equal(await run(['selftest'], 'exit 1'), 1);
     const lines = log();

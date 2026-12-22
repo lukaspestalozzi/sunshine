@@ -77,8 +77,9 @@ import UIKit
   }
 
   /// The first animation of the tree that ends; one that repeats for ever, such as a text cursor's, is
-  /// decoration.
+  /// decoration, and so is everything of the cursor itself.
   private func animation(in layer: CALayer) -> String? {
+    if layer.delegate is any UITextCursorView { return nil }
     for key in layer.animationKeys() ?? [] {
       let count = layer.animation(forKey: key)?.repeatCount ?? 0
       if count < 1_000_000 { return key }
@@ -91,13 +92,12 @@ import UIKit
 
   // MARK: The window
 
-  /// Its width, height, insets (top, bottom, left, right) and pixels per pt.
-  func metrics() -> [String] {
+  func metrics() -> WindowMetrics {
     let size = window.bounds.size
     let insets = window.safeAreaInsets
-    let scale = window.traitCollection.displayScale
-    let all = [size.width, size.height, insets.top, insets.bottom, insets.left, insets.right, scale]
-    return all.map { "\(Double($0))" }
+    return WindowMetrics(
+      width: Double(size.width), height: Double(size.height), top: Double(insets.top), bottom: Double(insets.bottom),
+      left: Double(insets.left), right: Double(insets.right), scale: Double(window.traitCollection.displayScale))
   }
 
   /// The window as it is drawn, in sRGB (spike S2, in-process).

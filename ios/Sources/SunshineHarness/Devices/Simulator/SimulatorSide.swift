@@ -1,10 +1,18 @@
 import Foundation
 import SunshineAgent
+import SunshinePlatform
 import Synchronization
 
 /// The agent in the app's process, over the connection of the process that runs now.
 final class SimulatorSide: Side {
   private let link = Mutex<LinkSide?>(nil)
+  /// How long the app may take for an answer beyond the time that the message itself allows it. An app
+  /// that hangs, or that the system has stopped, would hold up the run for good.
+  private let limitMs: Int
+
+  private enum Wait { case open, over, late }
+
+  init(limitMs: Int = 60_000) { self.limitMs = limitMs }
 
   /// Whether a process is connected, as far as the last message has shown.
   var isOpen: Bool { link.withLock { $0 != nil } }
@@ -20,12 +28,26 @@ final class SimulatorSide: Side {
 
   func send(_ r: SideRequest) async throws -> SideResponse {
     guard let side = link.withLock({ $0 }) else { throw LinkError.closed }
+    var limitMs = limitMs
+    if case .idle(let own) = r { limitMs += own }
+    let wait = Guarded(Wait.open)
+    DispatchQueue.global().asyncAfter(deadline: .now() + .milliseconds(limitMs)) {
+      let isLate = wait.with { wait -> Bool in
+        guard wait == .open else { return false }
+        wait = .late
+        return true
+      }
+      if isLate { side.close() }
+    }
+    defer { wait.with { if $0 == .open { $0 = .over } } }
     do {
       return try await side.send(r)
     } catch let error as LinkError {
       // The process has gone, or its messages are out of step: the next start makes a new one.
       close()
-      throw error
+      guard wait.with({ $0 }) == .late else { throw error }
+      let name = Mirror(reflecting: r).children.first?.label ?? "\(r)"
+      throw SideError(.broken, "the app did not answer \(name) within \(limitMs / 1000) s")
     }
   }
 

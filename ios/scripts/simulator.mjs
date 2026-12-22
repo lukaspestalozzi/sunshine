@@ -4,7 +4,8 @@
 //
 //   node ios/scripts/simulator.mjs <what> [--runtime <major>] [options of the test program]
 //
-//   selftest    ios/Apple's XCTests, then the self-test of the harness against the stub
+//   selftest    ios/Apple's XCTests, then the self-test of the harness against the stub; with
+//               --shard i/n a part of it, the first one with the XCTests
 //   scenarios   the scenarios that no other job has; with --runtime 26 those of
 //               ios/harness/ios26.txt; with --only or --failed-in the chosen ones of every job, each
 //               on the device of its window (DX-2)
@@ -303,6 +304,9 @@ async function scenarios({ tools, products, what, major, runtime, selection, res
   return code;
 }
 
+/** The XCTests run once: with the whole self-test or with its first part. */
+const hasAppleTests = ({ rest }) => !rest.includes('--shard') || rest[rest.indexOf('--shard') + 1].startsWith('1/');
+
 /** ios/Apple's XCTests, in the simulator that the self-test uses. */
 async function appleTests(tools, products, { udid }) {
   const r = await execute([tools.xcodebuild, 'test-without-building', '-xctestrun', path.join(products, 'Harness.xctestrun'), '-destination', `platform=iOS Simulator,id=${udid}`, '-only-testing:SunshineAppleTests'], { log: 'apple-tests.log' });
@@ -378,7 +382,7 @@ export async function simulate(argv, tools = TOOLS) {
     const products = unpack();
     switch (read.what) {
       case 'selftest':
-        return await drive({ ...read, products, isStub: true, before: (device) => appleTests(tools, products, device) }, ['selftest', ...read.selection, ...read.rest]);
+        return await drive({ ...read, products, isStub: true, before: hasAppleTests(read) ? (device) => appleTests(tools, products, device) : undefined }, ['selftest', ...read.selection, ...read.rest]);
       case 'timing':
         return await drive({ ...read, products }, ['timing', ...read.selection, ...read.rest]);
       case 'cases':

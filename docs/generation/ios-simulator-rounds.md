@@ -1,9 +1,9 @@
 # iOS: the harness on the simulator, round by round
 
-Each round of the jobs `ios-build` and `ios-selftest` (since round 4 the self-test is a step of `ios-build`; and later of the scenario jobs) on GitHub's
-macOS runners: the run, the commit, the counts, the causes of what failed, and the fixes. A
-self-test problem is a scenario that did not end as its tag `@expect-fail` says. What the spikes
-measured is in [`ios-spikes.md`](ios-spikes.md).
+Each round of the jobs `ios-build` and `ios-selftest` (in rounds 4 and 5 the self-test was a step of
+`ios-build`; and later of the scenario jobs) on GitHub's macOS runners: the run, the commit, the
+counts, the causes of what failed, and the fixes. A self-test problem is a scenario that did not end
+as its tag `@expect-fail` says. What the spikes measured is in [`ios-spikes.md`](ios-spikes.md).
 
 ## Rounds 1 and 2: the build alone
 
@@ -62,8 +62,39 @@ declarations, which finds mistakes of the language and not of the real interface
 | The driver took the middle of a list's whole frame, also where its insets or its end hid it. | 79, 80, 84, 86, 88, 89 | The scrolling element's visible area (`Scroll.area`). |
 | The stub's screen had no page edge, no dialog card, no pickers, no notice to swipe and no keys, and each change built it anew, so its field lost the focus. | 62 to 69, 81 to 84, 86, 92, 93, 95, 96 | `StubScreen.swift` has them, replaces only the rows that changed, and gives the field its focus once it is in a window. |
 
+## Round 5: run 51117209155 on `e09bfbda`
+
+`ios-build` got a runner (`macos-26-intel`) after 33 s and ran for 16 min. **Everything under
+`ios/Apple/`, the app, the harness app and Hands compiled, and the checks of the delivered app were
+green.** Then the driver `sunshine-test` did not compile, so no scenario ran.
+
+| Part of `ios-build` | Time |
+|---|---|
+| Wait for the runner | 33 s |
+| Tools, Xcode, project | 91 s |
+| `xcodebuild` of the app | 305 s |
+| `xcodebuild` of the harness app and Hands | 294 s |
+| `swift build` of the driver, until its errors | 283 s |
+
+| Cause | Fix |
+|---|---|
+| Xcode 26.6's compiler is older than the 6.4.4 that Linux uses: three expressions took it too long to type-check (`LayoutPixelsColour.swift:52` and `:99`, `NetworkFiles.swift:146`), and in `Snapshot.swift:65` it took a closure's `parents` for the constant being declared. | The expressions have types and fewer parts; the constant has another name. The whole driver now also builds with Swift 6.3.3 on Linux, with `swift build -c release --product sunshine-test` and a `--scratch-path` of its own: worth doing before a round, since a round finds such an error only after 16 min. |
+
+Changed with it, found by reading and **not yet seen on a simulator**:
+
+| Cause | Fix |
+|---|---|
+| The self-test in the build's job made a round's first result wait for the whole of both. | `ios-selftest` is a job of its own again, in four parts (`selftest --shard i/4`); the first one also runs the XCTests of `ios/Apple`. |
+| An app that hangs would have held a step without end. | Every message to the agent has a limit in real time (`SimulatorSide`). |
+| A process start, and the wait for Hands after a restart of the device, counted against the 60 s of a step. | A start has its own limit (`World.startProcess`); the restart waits until Hands answers. |
+| The agent took the window that the driver assumes, 400 × 850 pt, for the real one, 402 × 874 pt, so points on the stub's map were off by up to 12 pt. | The agent reports the screen's own window. |
+| XCTest gives a button's label a second time as its child text. | Such a text counts as empty (`SimulatorScreen`). |
+| The cursor of a text field blinks, so the screen would never have been still. | `ScreenAgent.animation(in:)` leaves the cursor out. |
+| Two scenarios of `layout-pixels.feature` (steps 128 and 130) expect a message that names the window, and named the model's 400 × 850 pt. | They state the window that they mean, 402 × 874 pt with its own insets, on both devices; the failures that they demand are the same. |
+
 ## What the next round should look at first
 
-1. `ios-build`: errors in `ios/Apple/Sources/SunshineAgentApple/StubScreen.swift`, then in
-   `AgentController.swift`, `ScreenReadings.swift` and `ios/Apple/Sources/SunshineApple/DeviceClock.swift`.
-2. `ios-selftest`: whether Hands connects and the first scenario starts, then the failures by cause.
+1. `ios-build`: errors in the changed lines of `AgentController.swift` and `ScreenAgent.swift`
+   (`ios/Apple/Sources/SunshineAgentApple/`); then whether the driver builds, and its time.
+2. `ios-selftest`: whether Hands connects and the first scenario starts, the seconds per scenario,
+   then the failures by cause.

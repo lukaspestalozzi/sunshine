@@ -986,10 +986,12 @@ workflow, which needs no rule's consent; (5) more concurrent macOS jobs, which o
 owner can buy.
 
 **As built (22 December 2026):** macOS runners were so scarce on the first day (a job waited 5 to 46
-min, and about half of them were dropped) that the plan above changed in two points. The self-test
-runs inside `ios-build`, so a round needs one runner and not two. The jobs run on the image that
-gets runners, `ios/.xcode-version` and `runs-on` in `ci.yml`; which one the final run uses is
-decided before wave 6 closes and is written here.
+min, and about half of them were dropped) that the jobs run on the image that gets runners,
+`ios/.xcode-version` and `runs-on` in `ci.yml`; which one the final run uses is decided before wave 6
+closes and is written here. The self-test, about 500 scenarios, is a job of its own after
+`ios-build`, `ios-selftest`, in four parts (`sim selftest --shard i/4`): inside `ios-build` one
+simulator had to run all of them, and a round showed nothing before its end. Intel runners start
+within seconds, so the parts cost no wait.
 
 Why build once: the simulator jobs download one artifact (the two `.app` folders, the
 `Hands-Runner.app` with its `.xctestrun`, the driver's binary) and run `xcodebuild
