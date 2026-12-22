@@ -12,8 +12,13 @@ and Android's.
   and reads macOS CI for them.
 - Done: phase 1. Wave 0: the design (i00, Fable) merged: `design.md` D1 to D10, `tasks.md` with 7
   waves, 43 package briefs in `packages/`.
-- In progress: wave 1: packages 01 `toolchain-seam` and 01b `spikes`.
-- Next: gate 1.3 (Linux), gate 1.4 (the spikes on macOS CI, results in `ios-spikes.md`), wave 2.
+- Wave 1: 01 `toolchain-seam` and 01b `spikes` merged. Gate 1.3 on this machine: the quick check
+  and every iOS step pass (90 unit tests, 131 script tests). The Android steps of the full
+  `verify-local.sh` did not run here (no Android SDK installed; no Android file changed): CI runs
+  them; the SDK is installed before the final gate.
+- In progress: gate 1.4 (the spikes on macOS CI, results in `ios-spikes.md`) beside wave 2's Linux
+  packages 02 `scenario-harness`, 03 `case-runner`, 04 `app-skeleton`.
+- Next: gate 2.4 (Linux), 05 `simulator-run`, macOS round 1.
 - Machine state outside the repository: Swift 6.4.4 in `/opt/swift-6.4.4` (from swift.org, linked
   as `/usr/local/bin/swift`), Node 22.23.5 in `/opt/node-22.23.5` (linked in `/root/.local/bin`).
 

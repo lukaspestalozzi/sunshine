@@ -23,8 +23,8 @@ against a stub and a skeleton, on Linux and on the simulator, and with the harne
 
 ## 1. Wave 1: toolchain, seam and spikes (2 in parallel)
 
-- [ ] 1.1 Package 01 `toolchain-seam`: the portable package with every target, the pins, vendored libwebp, the seam with `ThreadTasks` and SQLite, the simulated clock, the boundary check, `run.mjs`, the jobs `ios-checks` and `ios-unit-core`. Verify: the checks of `packages/01-toolchain-seam.md`.
-- [ ] 1.2 Package 01b `spikes`: the scripts of S1 to S6 and the workflow `ios-spike.yml`. Verify: the checks of its brief.
+- [x] 1.1 Package 01 `toolchain-seam`: the portable package with every target, the pins, vendored libwebp, the seam with `ThreadTasks` and SQLite, the simulated clock, the boundary check, `run.mjs`, the jobs `ios-checks` and `ios-unit-core`. Verify: the checks of `packages/01-toolchain-seam.md`.
+- [x] 1.2 Package 01b `spikes`: the scripts of S1 to S6 and the workflow `ios-spike.yml`. Verify: the checks of its brief.
 - [ ] 1.3 Gate, Linux: merge 01 and 01b; `./scripts/verify-local.sh` passes with the iOS steps; the orchestrator pushes the generation branch and opens the draft pull request. Verify: the script's last line reads `[PASS]`, and `ios-checks` and `ios-unit-core` are green on the push.
 - [ ] 1.4 Gate, spikes: the orchestrator runs `ios-spike.yml` for S1 to S6 on the runners that design D6.9 names, and writes each `DECISION` line with the run's id into `docs/generation/ios-spikes.md`. A spike whose script fails goes back to 01b with the log, at most 3 rounds; a spike still without a decision then takes its fall-back, and the file says so. If S4 shows that a user's close keeps the scene's state, the orchestrator notes it for the product owner (design G1) and the run goes on. Verify: the file has a decision for each of S1 to S6.
 

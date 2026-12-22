@@ -60,6 +60,7 @@ is `shared`, `web`, `android` or `ios`. The kinds `Step definitions`, `Case runn
 | `ios/Sources/SunshineHarness/**` | Case runner, with its comparison of values (QA-4): the command `cases` of the driver | ios |
 | `ios/Sources/SunshineHarness/**` | Report writer: the code that writes the test report (`docs/test-report.md`), in the driver | ios |
 | `ios/scripts/**`, `ios/Package.swift`, `ios/.swift-version`, `ios/.xcode-version`, `ios/.swift-format`, `ios/tools.json`, `ios/Vendor/libwebp/VENDOR.json` | Test configuration: what decides which tests run (`ios/scripts/run.mjs`), the platform's own check scripts (the boundary check, the licence notices, the check of the vendored sources), with the files that pin the Swift toolchain, Xcode, XcodeGen, the package's targets and settings, the formatter's rules and every vendored file of libwebp | ios |
+| `ios/spikes/**` | Test configuration: the throwaway measurements on macOS runners that decide the simulator harness (design D6.9 of the change `ios-app`), with the package file of one of them; removed with the change's release package | ios |
 
 A platform's files that pin tools and dependencies need no row of their own kind here, but each
 must be matched by a glob of the list: the check names any that is not.
