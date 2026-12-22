@@ -16,9 +16,12 @@ Since `aed99a6f` the jobs ask for `macos-26` with Xcode 26.6 and iOS 26.5.
 
 ## Round 3: run 51093992027 on `aed99a6f`
 
-**No result of the simulator.** Attempt 1 was cancelled after 6 s. In attempt 2, from 15:21:58 UTC,
-`ios-build` waited for a runner at every look until 15:47 UTC on 22 December 2026, and
-`ios-selftest` waits for `ios-build`. So no scenario of the self-test has run on a simulator yet.
+**No result of the simulator: no job got a runner.** Attempt 1 was cancelled after 6 s. In attempt 2
+`ios-build` waited from 15:21:58 to 15:55:09 UTC on 22 December 2026; then GitHub gave it up ("The job
+was not acquired by Runner of type hosted even after multiple attempts", with a note on the capacity
+of macOS arm64 runners), and `ios-selftest` was skipped. So the label `macos-26` can fail as
+`xcode-27` did, and no scenario of the self-test has run on a simulator yet. The next round should
+run on a commit that has the repairs below, not on `aed99a6f` again.
 
 The run's jobs on Linux:
 
