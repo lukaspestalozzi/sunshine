@@ -1,5 +1,6 @@
 import Foundation
 import SunshineCore
+import SunshineData
 import SunshinePlatform
 import SunshinePresentation
 import SunshineState
@@ -164,6 +165,23 @@ struct RestorationTests {
     #expect(fourth.screen.page == .map && fourth.screen.map.chrome.topCard.attribution.card.isShown)
     shutDown(fourth)
     fake.cleanUp()
+  }
+
+  /// The user leaves the app while the map still moves to a tapped point: the map returns where it was
+  /// going, as the last view has it (VIEW-9).
+  @Test func aMotionThatTheUserLeftEndsAtItsPlace() throws {
+    defer { fake.cleanUp() }
+    let first = start(.launch)
+    first.camera.set(Self.interlaken, animated: false)
+    fake.settle()
+    let tapped = Camera(centre: LatLon(lat: 46.7, lon: 7.9), zoom: 10.5)
+    first.camera.set(tapped, animated: true)
+    fake.advance(100)
+    #expect(first.camera.isInMotion && first.camera.camera != tapped)
+    let (second, saved) = try returned(from: first)
+    defer { shutDown(second) }
+    #expect(saved.camera == tapped && second.camera.camera == tapped)
+    #expect(second.settings.values.lastView == StoredView(centre: tapped.centre, zoom: tapped.zoom))
   }
 
   /// A rotation, and an iPad window of another size: only the layout and the visible area change.

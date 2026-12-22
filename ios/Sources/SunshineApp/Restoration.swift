@@ -12,8 +12,9 @@ extension AppGraph {
       case .search: search.area
       case .settings, .customResolution, .offlineMaps: regions.area
       }
+    // A motion that still runs counts as ended, as for the last view.
     return SavedState(
-      page: router.page, dialog: router.dialog, camera: camera.camera, selected: selection.selected,
+      page: router.page, dialog: router.dialog, camera: camera.destination, selected: selection.selected,
       overlay: selection.overlay, pageArea: area,
       pickedDate: router.dialog == .date ? screen.datePicker.date : nil,
       pickedTime: router.dialog == .clock ? screen.clockPicker.time : nil)
