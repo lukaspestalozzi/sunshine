@@ -1,4 +1,7 @@
+s2 xcode-27
 s3 xcode-27
 s3 macos-26
+s4 xcode-27
+s4 macos-26
 s5 xcode-27
 s5 macos-26

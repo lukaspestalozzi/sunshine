@@ -81,6 +81,35 @@ SwiftUI gesture, `@State` for anything a scenario can observe, `@AppStorage`, `@
   `ios/Package.swift`, `ios/Apple/Package.swift` or `ios/project.yml` unless your brief gives
   them to you.
 
+## What the merged packages added to the design
+
+Kept by the orchestrator, newest last. These names exist in the code; use them.
+
+- **01:** `Tasks.io(_:_ database:_:then:)` (one ordered thread per database), `Clock.decorate`
+  (endless decoration that never counts as busy), `Latch` (wait for a tile), `Guarded` (state
+  shared between compute threads), `ThreadTasks.whenQuiet`, `end`, `busyLabels`, `TimerQueue`.
+  `TileKind` is in Core. A call with two closures writes the second as `then:`; the format lint
+  refuses a trailing closure there. ThreadSanitizer on Linux reports false races for `Mutex`.
+- **02:** the agent sees an app through `HostedApp` and `HostedElement`; `Side` has the one
+  requirement `send`, D6.2's members are extensions, app events arrive in `IdleReport.events`.
+  D6's `Point` and `Rect` are `ScreenPoint` and `ScreenRect`; `Device` also has `resume`,
+  `resize`, `touches` and `stub`. Harness code outside `Devices/Model/` names only the agent's
+  types in `Side/` and `Link/`. `ios/harness/steps/<area>.json` holds, per step,
+  `{ "model": bool, "row": text or null }`. At one instant timers fire before answers. The model
+  computes no bounds: elements without app layout stand in 44 pt rows, so a bounds check proves
+  nothing there.
+- **03:** `SunshineCore/Stated.swift`: `StatedTerrain` (package 15's sampler and horizon and
+  package 20's overlay take heights from `groundHeight` when the reader is one, and ask for no
+  tile), `SizedTiles` (package 15 takes N from `tileSize`), `CellLattice` (package 20 conforms
+  `OverlayGrid` to it). A case names the function that is still a stub (`no calculation: …`).
+- **04:** `Service` (background, foreground, memory and `shutDown` hooks: a package ends its own
+  timers there, not in `AppGraph`), `Observers`, `Databases` (opens each file once), `Identity`,
+  `AppState` (what every screen model receives), `Wiring.swift` (camera, selection, settings,
+  network and pages drive the engines; a package that needs another wire makes the smallest change
+  and reports it), `Shared.swift` in State and Presentation (typealiases, because D3 bars
+  Presentation from Data and Engine and the UI from State), `ScreenModel.roots` and `shown(_:)`,
+  `LayoutSize`, `LayoutRect`, `LayoutInsets`. `SettingsFormat.entries` gives `StoredValue`.
+
 ## Files
 
 - You change only the files your brief says you own. Where a file exists as a stub, keep its

@@ -16,9 +16,18 @@ and Android's.
   and every iOS step pass (90 unit tests, 131 script tests). The Android steps of the full
   `verify-local.sh` did not run here (no Android SDK installed; no Android file changed): CI runs
   them; the SDK is installed before the final gate.
-- In progress: gate 1.4 (the spikes on macOS CI, results in `ios-spikes.md`) beside wave 2's Linux
-  packages 02 `scenario-harness`, 03 `case-runner`, 04 `app-skeleton`.
-- Next: gate 2.4 (Linux), 05 `simulator-run`, macOS round 1.
+- Wave 2, Linux: 02 `scenario-harness`, 03 `case-runner`, 04 `app-skeleton` merged (13:05 UTC), with
+  02's stand-in app replaced by one over `AppGraph` and steps 199 to 201 registered. Gate 2.4: 227
+  unit tests pass; self-test 32 passed, 19 failed as they must, 2 not run (step 54, simulator);
+  96 cases run, `ref-25` passes, 95 `no calculation`; a VIEW-1 scenario launches the skeleton and
+  stops at step 118, which has no definition yet.
+- First push (`3987173f`): both iOS jobs were red because `ubuntu-latest` is 26.04 and the pinned
+  Swift is built for 24.04; the iOS jobs now run on `ubuntu-24.04`.
+- Spikes, run 51054875075: 3 of 11 jobs evaluated, 4 dropped without a runner; what runs again is
+  in `ios/spikes/run.txt`.
+- In progress: 05 `simulator-run`; beside it, from wave 3, packages that need only waves 1 and 2:
+  06, 14, 15.
+- Next: macOS round 1 (gate 2.6), then the rest of wave 3.
 - Machine state outside the repository: Swift 6.4.4 in `/opt/swift-6.4.4` (from swift.org, linked
   as `/usr/local/bin/swift`), Node 22.23.5 in `/opt/node-22.23.5` (linked in `/root/.local/bin`).
 
