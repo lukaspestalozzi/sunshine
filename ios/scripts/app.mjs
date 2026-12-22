@@ -58,6 +58,8 @@ export function checkInfo(info, wanted) {
   same('UIDeviceFamily', [1, 2]);
   same('ITSAppUsesNonExemptEncryption', false);
   same('UIBackgroundModes', ['processing']);
+  same('BGTaskSchedulerPermittedIdentifiers', [`${wanted.bundleID}.download.*`]);
+  same('NSUserActivityTypes', [`${wanted.bundleID}.state`]);
   same('NSLocationWhenInUseUsageDescription', PURPOSE);
   if (info.UIApplicationSceneManifest?.UIApplicationSupportsMultipleScenes !== false) findings.push('Info.plist: multiple scenes are not off');
   for (const key of ['UISupportedInterfaceOrientations', 'UISupportedInterfaceOrientations~ipad']) {

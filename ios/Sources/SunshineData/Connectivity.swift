@@ -12,18 +12,28 @@ enum NetworkSign {
   case noConnection
 }
 
+/// What came of the wish to ask a server for something (`Connectivity.onCheck`).
+public enum Asked: Sendable {
+  case sent
+  /// What the app needs of the server is all on its way already.
+  case underway
+  case needsNothing
+}
+
 /// Online while the system has a usable path, and nothing says that no internet is behind it. iOS does
 /// not tell a network without internet from another one, so the app's own requests do: it counts as
 /// offline when requests to two servers have failed without a word from them and no server has answered
 /// since the first of them. One silent server may be down itself; its failures are told where they
-/// matter. From then on, every 4 s, one map tile in view is asked for; the first answer of any server
-/// says that the internet is back. So nothing is sent only to see, and no server gets a request while
-/// none can be reached.
+/// matter. From then on, every 4 s, one server is asked for one thing that waits for it: a map tile in view,
+/// an elevation tile, the text of the search (`onCheck`). The servers take turns, first the one whose
+/// failure came last: it worked a moment ago. The first answer of any server says that the internet is
+/// back, so one that is down does not keep the app offline while another works. And nothing is sent only
+/// to see.
 ///
 /// The 4 s do not grow, as the waits of a tile do (NETW-8): the return has to show within 5 s
-/// (STATE-2), however long the internet was missing. Each check asks for the tile that failed longest
-/// ago, so a single tile waits longer the more of them are in view. Nothing is asked for without a path,
-/// in the background, or while nothing on the screen waits for the internet (`isAwaited`).
+/// (STATE-2), however long the internet was missing. Each check asks for the tile that was asked for
+/// longest ago, so a single tile waits longer the more of them are needed. Nothing is asked for without a
+/// path, in the background, or while nothing on the screen waits for the internet (`isAwaited`).
 @MainActor public final class Connectivity: Service {
   private let platform: Platform
   private let changes = Observers<Bool>()
@@ -33,8 +43,12 @@ enum NetworkSign {
   private var lacksInternet = false
   private var check: Cancel?
   private var isInFront = true
-  /// Asks a server for one thing that the app needs anyway; false: it needs nothing.
-  var onCheck: (@MainActor () -> Bool)?
+  private struct Asker {
+    let server: String?
+    let ask: @MainActor () -> Asked
+  }
+  /// The next one to be asked first.
+  private var askers: [Asker] = []
 
   private var checkedAt: Instant?
   /// Whether the screen or a download waits for the internet. `needChanged` follows each change of it.
@@ -54,6 +68,12 @@ enum NetworkSign {
   /// Calls `f` with the new state at every change, in the order in which the listeners were added.
   public func onChange(_ f: @escaping @MainActor (Bool) -> Void) { changes.add(f) }
 
+  /// While the internet seems to be missing, calls `ask` when it is the turn of this class's server: it sends
+  /// one request for something that the app needs anyway.
+  public func onCheck(_ c: RequestClass, _ ask: @escaping @MainActor () -> Asked) {
+    askers.append(Asker(server: Source.host(of: c), ask: ask))
+  }
+
   /// How a request to a server went.
   func heard(_ sign: NetworkSign, from server: String) {
     // Without a path a failure says nothing of the internet, and the next path begins anew.
@@ -64,8 +84,8 @@ enum NetworkSign {
       assume(internet: true)
     case .silence:
       silent.insert(server)
-      if silent.count > 1 { assume(internet: false) }
-    case .noConnection: assume(internet: false)
+      if silent.count > 1 { lost(by: server) }
+    case .noConnection: lost(by: server)
     }
   }
 
@@ -88,7 +108,7 @@ enum NetworkSign {
 
   public func shutDown() {
     endCheck()
-    onCheck = nil
+    askers = []
     changes.removeAll()
   }
 
@@ -98,6 +118,13 @@ enum NetworkSign {
     lacksInternet = false
     endCheck()
     tell()
+  }
+
+  private func lost(by server: String) {
+    if !lacksInternet, let place = askers.firstIndex(where: { $0.server == server }) {
+      askers.insert(askers.remove(at: place), at: 0)
+    }
+    assume(internet: false)
   }
 
   private func assume(internet: Bool) {
@@ -128,7 +155,16 @@ enum NetworkSign {
     guard isAwaited() else { return endCheck() }
     checkedAt = platform.clock.now
     checkLater()
-    if platform.connectivity.isOnline, onCheck?() != true { assume(internet: true) }
+    guard platform.connectivity.isOnline else { return }
+    var isUnderway = false
+    for (place, asker) in askers.enumerated() {
+      switch asker.ask() {
+      case .sent: return askers.append(askers.remove(at: place))
+      case .underway: isUnderway = true
+      case .needsNothing: break
+      }
+    }
+    if !isUnderway { assume(internet: true) }
   }
 
   private func endCheck() {

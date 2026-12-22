@@ -1,5 +1,6 @@
 // The gestures of the time tape (INFO-5, design D5.5): one finger drags, flings and taps it. The strip
 // moves under a needle that stands in the middle.
+import Foundation
 import SunshineCore
 import SunshineData
 import SunshinePlatform
@@ -18,6 +19,35 @@ public struct TapeGeometry: Sendable, Hashable {
   /// The instant that lies so far right of the needle, to the ms.
   public func time(at x: Double, needle: Instant) -> Instant {
     needle + Int64((x / ptPerHour * 3_600_000).rounded())
+  }
+}
+
+/// How the strip runs on after a fling: as `UIScrollView` slows down at its normal rate, where each
+/// millisecond leaves 0.998 of the speed, so the way that is left shrinks in the same measure.
+struct TapeGlide {
+  /// The shares of the speed that a millisecond leaves: `UIScrollView.DecelerationRate.normal`.
+  static let rate = 0.998
+  /// The strip stands when no more than this of its way is left: nobody sees it move any more.
+  static let restPt = 1.0
+
+  /// How far the strip runs on at a speed of so many pt/s, if nothing stops it.
+  static func way(at speed: Double) -> Double { -speed / 1000 / log(rate) }
+
+  /// The share of its whole way that the strip has made at the end.
+  private let whole: Double
+  let ms: Double
+
+  /// `way`: the whole one of the speed. `cut`: the share of it after which the day ends; the strip stops
+  /// there, as fast as it is then.
+  init(way: Double, cut: Double = 1) {
+    whole = max(0, min(cut, 1 - Self.restPt / max(abs(way), 2 * Self.restPt)))
+    ms = max(1, log(1 - whole) / log(Self.rate))
+  }
+
+  /// The share of the way from the start to the end that is behind the strip.
+  func share(at progress: Double) -> Double {
+    guard progress < 1, whole > 0 else { return 1 }
+    return min(1, (1 - pow(Self.rate, max(0, progress) * ms)) / whole)
   }
 }
 
@@ -52,9 +82,6 @@ public struct TapeGeometry: Sendable, Hashable {
   private var fling: Cancel?
   /// While the tape itself changes the selection.
   private var isSelecting = false
-
-  /// The map's (overview decision 6); LOOK-4 lets no motion be longer.
-  nonisolated static let flingMs = CameraState.flingMs
 
   public init(platform: Platform, selection: Selection) {
     self.platform = platform
@@ -156,25 +183,26 @@ public struct TapeGeometry: Sendable, Hashable {
 
   // MARK: What it means
 
-  /// The strip runs on with the finger's speed, slows down evenly to the third power and stops with a
-  /// step under the needle; with reduced motion it is there at once.
+  /// The strip runs on with the finger's speed, slows down like the platform's lists and stops with a step
+  /// under the needle: the step nearest to where it would stop is its end from the start, and its way is
+  /// stretched to that. With reduced motion it is there at once.
   private func glide(_ speed: Double) {
     let start = needle
-    let way = -speed * Double(Self.flingMs) / 1000 / 3
-    let end = step(at: geometry.time(at: way, needle: start))
+    let way = TapeGlide.way(at: -speed)
+    let landing = geometry.time(at: way, needle: start)
+    let end = step(at: landing)
     guard end != start, !platform.system.reduceMotion else { return stand(on: end) }
-    // The motion's speed at its start is three times its way over its time: a way that ends earlier, at
-    // an end of the day, takes less time.
-    let ms = 3 * abs(geometry.x(of: end, needle: start)) / abs(speed) * 1000
-    let length = min(max(Int64(ms.rounded()), 1), Self.flingMs)
-    fling = platform.clock.animate(length, "time tape") { [weak self] progress in
+    let isCut = onDay(landing) != landing
+    let glide = TapeGlide(way: way, cut: isCut ? geometry.x(of: end, needle: start) / way : 1)
+    // It takes longer than a step's settle second (STEPS 5.3): as a transition it has ended in the step that
+    // flings.
+    fling = platform.clock.transition(Int64(glide.ms.rounded(.up)), "time tape") { [weak self] progress in
       guard let self else { return }
       guard progress < 1 else {
         fling = nil
         return stand(on: end)
       }
-      let left = 1 - max(0, progress)
-      move(to: start + Int64((Double(end - start) * (1 - left * left * left)).rounded()))
+      move(to: start + Int64((Double(end - start) * glide.share(at: progress)).rounded()))
     }
   }
 

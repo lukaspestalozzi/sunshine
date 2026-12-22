@@ -6,8 +6,8 @@ import SunshinePlatform
 
 public struct DeviceBackgroundWork: BackgroundWork {
   /// Each task has a name of its own below this one, which the `Info.plist` permits
-  /// (`com.sunshine.app.download.*` in ios/project.yml): a name may be registered once only.
-  private static let names = "com.sunshine.app.download."
+  /// (ios/project.yml): a name may be registered once only.
+  private static let names = bundleName("download.")
 
   public init() {}
 

@@ -48,11 +48,12 @@ targetTemplates:
         ITSAppUsesNonExemptEncryption: false
         # APPLE-2's text; no other location key (step 204).
         NSLocationWhenInUseUsageDescription: Sunshine shows where you are on the map and can move the map there.
-        # The download of a region goes on in the background (APPLE-3).
-        BGTaskSchedulerPermittedIdentifiers: [com.sunshine.app.download.*]
+        # The download of a region goes on in the background (APPLE-3). The system takes a task only under a
+        # name that begins with the bundle identifier; SunshineApple builds the same names (`bundleName`).
+        BGTaskSchedulerPermittedIdentifiers: ["$(PRODUCT_BUNDLE_IDENTIFIER).download.*"]
         UIBackgroundModes: [processing]
         # The state of the scene that the system keeps (VIEW-4, design D5.6).
-        NSUserActivityTypes: [com.sunshine.app.state]
+        NSUserActivityTypes: ["$(PRODUCT_BUNDLE_IDENTIFIER).state"]
         UILaunchScreen: { UIColorName: LaunchBackground }
         # LOOK-2's fonts, and LOOK-1's one appearance.
         UIAppFonts: [AtkinsonHyperlegibleNext.ttf, AtkinsonHyperlegibleMono.ttf, NotoSansMarks.ttf]

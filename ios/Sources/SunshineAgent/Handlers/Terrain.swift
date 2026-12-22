@@ -61,7 +61,7 @@ enum TerrainHandlers {
         try? write(height.map { "\(short(Double($0))) m" } ?? "no tile", to: "stub-height", stub)
       case .done: try? write("HTTP \(status)", to: "stub-height", stub)
       case .failed(let failure): try? write("failed: \(failure.rawValue)", to: "stub-height", stub)
-      case .connected, .progress: break
+      case .connected, .mayBeConnected, .progress: break
       }
     }
   }

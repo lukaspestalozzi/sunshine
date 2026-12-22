@@ -161,6 +161,79 @@ struct SearchStateTests {
     fake.cleanUp()
   }
 
+  /// A network without internet behind it, as `Connectivity` learns it: two servers are silent. The map's
+  /// tiles say so, as in the app.
+  private func loseTheInternet() -> MapTiles {
+    let scheduler = Scheduler(platform: fake.platform)
+    let tiles = TileStore(platform: fake.platform, database: try? fake.storage.database("tiles.sqlite"))
+    let maps = MapTiles(platform: fake.platform, tiles: tiles, scheduler: scheduler, connectivity: connectivity)
+    maps.setVisible([TileKey(z: 12, x: 2137, y: 1451)])
+    fake.settle()
+    fake.http.open[0].fail(.offline)
+    fake.settle()
+    #expect(!connectivity.isOnline && search.notice == .offline)
+    return maps
+  }
+
+  private var searches: [ScriptedHttp.Call] { fake.http.calls.filter { $0.request.url.contains("photon") } }
+
+  /// Decision I7: the text that waits asks whether the internet is back, one request at a time and with no
+  /// word of it on the page.
+  @Test func withoutInternetTheTextIsAskedForUntilAServerAnswers() throws {
+    save([Self.eiger], to: "other")
+    let maps = loseTheInternet()
+    // At 4 s the map's tile was asked for, and is on its way.
+    fake.advance(7900)
+    type("eig")
+    fake.advance(200)
+    #expect(searches.isEmpty, "the pause after the last character holds (FIND-2)")
+    fake.advance(4000)
+    try #require(searches.count == 1)
+    #expect(search.notice == .offline && titles == ["Eiger"])
+    fake.advance(4000)
+    #expect(searches.count == 1, "one at a time")
+    searches[0].fail(.network)
+    fake.settle()
+    #expect(search.notice == .offline && titles == ["Eiger"] && !search.noneFound)
+    fake.advance(4000)
+    try #require(searches.count == 2)
+    // Another server says that the internet is back: the request goes on.
+    fake.http.open.first { $0.request.url.contains("opentopomap") }?.answer(404)
+    fake.settle()
+    #expect(connectivity.isOnline && search.notice == .searching)
+    searches[1].answer(body: Self.answer)
+    fake.advance(10_000)
+    #expect(search.notice == nil && titles == ["Eiger", "Eigerstrasse"] && searches.count == 2)
+    maps.shutDown()
+    fake.cleanUp()
+  }
+
+  @Test func aRequestOfBeforeTheReturnThatFailsIsAskedAnew() throws {
+    let maps = loseTheInternet()
+    type("eig", waitMs: 8000)
+    try #require(searches.count == 1)
+    fake.http.open.first { $0.request.url.contains("opentopomap") }?.answer(404)
+    searches[0].fail(.network)
+    fake.advance(300)
+    try #require(searches.count == 2)
+    #expect(search.notice == .searching)
+    searches[1].answer(500)
+    fake.advance(60_000)
+    #expect(search.notice == .unavailable && searches.count == 2)
+    maps.shutDown()
+    fake.cleanUp()
+  }
+
+  /// FIND-5: offline a saved answer is not shown, but it is there for the return.
+  @Test func aTextWithASavedAnswerAsksForNothingOffline() {
+    save([Self.eiger], to: "eig")
+    let maps = loseTheInternet()
+    type("eig", waitMs: 20_000)
+    #expect(searches.isEmpty && search.notice == .offline)
+    maps.shutDown()
+    fake.cleanUp()
+  }
+
   // MARK: Choosing (FIND-7)
 
   @Test func aPlaceMovesTheMapAtOnceAndClosesThePage() {

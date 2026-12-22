@@ -25,6 +25,27 @@ final class ClockTests: XCTestCase {
     XCTAssertEqual(fired, ["at once", "first of two", "second of two", "last"])
   }
 
+  /// NETW-9: a wait of a minute has passed when the device has slept for an hour.
+  @MainActor func testATimerThatBecameDueInASleepFiresAtTheReturn() {
+    let real = continuousStopwatch()
+    let slept = Guarded(0.0)
+    let clock = DeviceClock(elapsed: { real() + slept.with { $0 } })
+    var fired: [String] = []
+    let due = expectation(description: "the timers that are due")
+    clock.after(60_000, "a pause") { fired.append("a pause") }
+    clock.after(3_000_000, "a later one") {
+      fired.append("a later one")
+      due.fulfill()
+    }
+    let after = clock.after(7_200_000, "not yet") { fired.append("not yet") }
+    slept.with { $0 = 3_600_000 }
+    clock.refreshZone()
+    XCTAssertEqual(fired, [], "a timer fired inside the call")
+    wait(for: [due], timeout: 10)
+    XCTAssertEqual(fired, ["a pause", "a later one"])
+    after.cancel()
+  }
+
   func testNowIsTheDevicesTime() {
     let before = Date().timeIntervalSince1970 * 1000
     let now = Double(DeviceClock().now.ms)

@@ -21,6 +21,8 @@ const good = {
   UIDeviceFamily: [1, 2],
   ITSAppUsesNonExemptEncryption: false,
   UIBackgroundModes: ['processing'],
+  BGTaskSchedulerPermittedIdentifiers: ['com.sunshine.app.download.*'],
+  NSUserActivityTypes: ['com.sunshine.app.state'],
   NSLocationWhenInUseUsageDescription: 'Sunshine shows where you are on the map and can move the map there.',
   UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false },
   UISupportedInterfaceOrientations: every,
@@ -40,6 +42,23 @@ test('the project has the identity of the code', () => {
   line(`NSLocationWhenInUseUsageDescription: ${good.NSLocationWhenInUseUsageDescription}`);
 });
 
+// APPLE-1 lets the product owner name another bundle identifier, and the system refuses a task whose name
+// does not begin with it.
+test('the names of the background task and of the saved state follow the bundle identifier', () => {
+  const project = read('project.yml').split('\n').map((x) => x.trim());
+  assert.ok(project.includes('BGTaskSchedulerPermittedIdentifiers: ["$(PRODUCT_BUNDLE_IDENTIFIER).download.*"]'));
+  assert.ok(project.includes('NSUserActivityTypes: ["$(PRODUCT_BUNDLE_IDENTIFIER).state"]'));
+  assert.equal(project.filter((x) => /com\.sunshine\.app(?!le)/.test(x)).join(), 'PRODUCT_BUNDLE_IDENTIFIER: com.sunshine.app');
+  const code = (name) => read(`Apple/Sources/SunshineApple/${name}.swift`);
+  assert.match(code('BundleName'), /Bundle\.main\.bundleIdentifier/);
+  assert.match(code('DeviceBackgroundWork'), / = bundleName\("download\."\)\n/);
+  assert.match(code('SceneActivity'), / = bundleName\("state"\)\n/);
+  for (const name of ['DeviceBackgroundWork', 'SceneActivity']) assert.doesNotMatch(code(name), /com\.sunshine/);
+  // Another identifier takes both along.
+  const other = { ...good, CFBundleIdentifier: 'org.example.sun' };
+  assert.equal(checkInfo(other, { ...wanted, bundleID: 'org.example.sun' }).length, 2);
+});
+
 test('accepts the wanted Info.plist and finds each thing that is wrong', () => {
   assert.deepEqual(checkInfo(good, wanted), []);
   const finds = (change, pattern) => {
@@ -52,6 +71,8 @@ test('accepts the wanted Info.plist and finds each thing that is wrong', () => {
   finds({ MinimumOSVersion: '27.0' }, /MinimumOSVersion/);
   finds({ UIDeviceFamily: [1] }, /UIDeviceFamily/);
   finds({ UIBackgroundModes: ['processing', 'location'] }, /UIBackgroundModes/);
+  finds({ BGTaskSchedulerPermittedIdentifiers: ['org.example.download.*'] }, /BGTaskSchedulerPermittedIdentifiers/);
+  finds({ NSUserActivityTypes: undefined }, /NSUserActivityTypes/);
   finds({ NSLocationAlwaysAndWhenInUseUsageDescription: 'x' }, /asks for nothing but/);
   finds({ NSCameraUsageDescription: 'x' }, /NSCameraUsageDescription/);
   finds({ UISupportedInterfaceOrientations: every.slice(1) }, /every orientation/);

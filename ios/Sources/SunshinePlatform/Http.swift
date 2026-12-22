@@ -9,7 +9,8 @@ public protocol HttpEngine: Sendable {
   func start(_ r: HttpRequest, _ events: @escaping @MainActor (HttpEvent) -> Void) -> Cancel
 }
 
-/// A GET request. The scheduler sets the User-Agent among the headers (NETW-2).
+/// A GET request. The scheduler sets the User-Agent (NETW-2) and the Accept-Language among the headers: an
+/// engine that adds one of its own where there is none would send the languages of the device.
 public struct HttpRequest: Sendable, Hashable, Codable {
   public var url: String
   public var headers: [String: String]
@@ -23,6 +24,10 @@ public struct HttpRequest: Sendable, Hashable, Codable {
 public enum HttpEvent: Sendable, Equatable {
   /// A connection stands (NETW-6: 10 s); also when an open one is used again.
   case connected
+  /// In place of `connected`, or before it: the engine may use a connection for the request that it has kept
+  /// open. So the lack of one is no reason to fail it (NETW-6), and its silence does not show whether the
+  /// server was reached.
+  case mayBeConnected
   /// The status and the headers, their names as the server wrote them.
   case headers(status: Int, [String: String])
   /// So many bytes of the body have arrived in all.

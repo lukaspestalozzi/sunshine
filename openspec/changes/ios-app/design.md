@@ -82,7 +82,7 @@ them are trust-critical (QA-8, D7.6).
 Identity: name `Sunshine`, bundle identifier `com.sunshine.app`, version `0.1.0`, build `100`
 (D8 row 1). `Info.plist`, written by XcodeGen from `project.yml`: `NSLocationWhenInUseUsageDescription`
 with APPLE-2's text and no other location key (step 204); `BGTaskSchedulerPermittedIdentifiers`
-`com.sunshine.app.download.*` with `UIBackgroundModes: [processing]`;
+`<bundle id>.download.*` with `UIBackgroundModes: [processing]`;
 `UIApplicationSceneManifest` with one scene configuration and multiple scenes off;
 `UIAppFonts`; every orientation on both idioms; `UIRequiresFullScreen` absent (iPad windows);
 `ITSAppUsesNonExemptEncryption: false`; a launch screen of plain Fog. `PrivacyInfo.xcprivacy`
@@ -546,7 +546,8 @@ threads under test are the delivered ones.
   on S: a step without σ takes no S (STEPS 5.1), and a dialog that waits for S would lie outside
   the window for the next step. Under test the idle wait drives a transition's frames to its end
   without moving S, and the app is busy until then. The camera's motions stay on `animate`: the
-  steps that start them have a σ.
+  steps that start them have a σ. The tape's glide after a fling is a transition too: it slows down
+  as the platform's lists do (INFO-5), which takes longer than σ, and has to end in its step.
 - **The UI toolkit's clock (STEPS 4.6 item 15).** UIKit and SwiftUI have no clock that a test can
   advance. The app therefore gives them nothing to time: its own recognisers for the map and the
   tape, its own motions, its own notices. What is left on real time is what STEPS 5.1 allows:
@@ -1164,7 +1165,7 @@ expects, and where the Android app took a reading of the same sentence, the same
 | I4 | The map moves under the finger with the app's own drag, fling, pinch, double tap and two-finger tap; it never rotates or tilts. | VIEW-7, VIEW-8; overview decisions 6 and 7 for the timings. |
 | I5 | No haptics, no sounds, no notifications; the app asks for no notification permission. | The spec names none; step 182. |
 | I6 | Links open in the default browser; "Open settings" opens Sunshine's page in the Settings app. | APPLE-2. |
-| I7 | The device is online while iOS reports a usable network path and nothing says that no internet is behind it. It counts as offline when requests to two of the three servers have failed without a word from them and none has answered since (one silent server may be down itself), or when a request finds no connection. From then on the app, while in front, asks for one map tile in view every 4 s, each time the one that failed longest ago; the first answer of any server, or a change of the path, ends it. | STATE-2: "offline" is no working internet, and the notice goes within 5 s of the return; iOS does not tell such a network from another, and says nothing when its internet returns. No request is sent only to see, and none reaches a server while there is no internet (NETW-8). |
+| I7 | The device is online while iOS reports a usable network path and nothing says that no internet is behind it. It counts as offline when requests to two of the three servers have failed without a word from them and none has answered since (one silent server may be down itself), or when a request finds no connection. From then on the app, while in front, asks every 4 s for one thing that waits (a map tile in view, a missing elevation tile, the text of the search), the servers and the tiles in turn, first the server that failed last; the first answer of any server, or a change of the path, ends it. | STATE-2: "offline" is no working internet, and the notice goes within 5 s of the return; iOS does not tell such a network from another, and says nothing when its internet returns. No request is sent only to see, and none reaches a server while there is no internet (NETW-8). |
 | I8 | After the system ended the app in the background, the next start returns to where the user was (page, camera, selected time, open dialog). After the user closed it, it starts fresh (S4, G1). | VIEW-4, VIEW-5, APPLE-3. |
 | I9 | A region download goes on in the background as a continued-processing task that iOS shows with its progress; if iOS refuses or stops it, the download pauses and goes on when the user returns. | APPLE-3, REG-5. |
 | I10 | Location: "While Using the App" only; with approximate access the app shows what APPLE-2 says; the dot never shows a direction. | APPLE-2, POS-4. |

@@ -115,6 +115,11 @@ public enum RequestFailure: Error, Sendable, Hashable {
   /// NETW-2's User-Agent.
   static let userAgent = "\(Identity.name)/\(Identity.version) (iOS; \(Identity.bundleID))"
 
+  /// Any language, on every request. Without this header the system adds one with the languages of the
+  /// device: Photon would name the places in the first of them, though a search asks for no language
+  /// (NETW-7), and every server would learn them (PRIVACY-2).
+  static let acceptLanguage = "*"
+
   public init(platform: Platform) {
     self.platform = platform
   }
@@ -278,6 +283,7 @@ public enum RequestFailure: Error, Sendable, Hashable {
     }
     var headers = request.headers
     headers["User-Agent"] = Self.userAgent
+    headers["Accept-Language"] = Self.acceptLanguage
     startTimeouts(request, server)
     request.sent = platform.http.start(HttpRequest(url: request.url, headers: headers)) { [weak self] event in
       self?.received(event, request, server)
@@ -326,6 +332,8 @@ public enum RequestFailure: Error, Sendable, Hashable {
     switch event {
     case .connected:
       request.isConnected = true
+      if request.c != .search { request.timers[1].cancel() }
+    case .mayBeConnected:
       if request.c != .search { request.timers[1].cancel() }
     case .headers(let status, let headers):
       request.status = status
@@ -451,6 +459,16 @@ enum Source {
     switch kind {
     case .map: "\(map)\(key).png"
     case .elevation: "\(elevation)\(key).webp"
+    }
+  }
+
+  /// The server of a class of requests; nil for a region's, which go to two.
+  static func host(of c: RequestClass) -> String? {
+    switch c {
+    case .mapTile: host(of: map)
+    case .elevationTile: host(of: elevation)
+    case .search: host(of: search)
+    case .regionTile: nil
     }
   }
 

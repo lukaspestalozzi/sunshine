@@ -65,6 +65,8 @@ public struct TileCounts: Sendable, Hashable {
   /// By tile; a tile that is `open` has at most one, so it is requested once (NETW-3).
   private var loads: [TileKey: Load] = [:]
   private var reads: [NeedID: Read] = [:]
+  /// The tile that `askForOne` asked for last.
+  private var lastAsked: TileKey?
   private var hasEnded = false
 
   /// How many decoded tiles stay in memory at most, whatever a view needs. The largest one, an iPad Pro in
@@ -84,6 +86,7 @@ public struct TileCounts: Sendable, Hashable {
     self.connectivity = connectivity
     shared = Guarded(Shared(memoryLimit: memoryLimit, mostMemory: mostMemory))
     connectivity.onChange { [weak self] in $0 ? self?.networkReturned() : self?.scheduler.wentOffline() }
+    connectivity.onCheck(.elevationTile) { [weak self] in self?.askForOne() ?? .needsNothing }
   }
 
   /// The tiles as a computation for this need reads them, from a compute thread. A reader serves the
@@ -177,6 +180,25 @@ public struct TileCounts: Sendable, Hashable {
     shared.with { $0.forgetFailures() }
   }
 
+  /// No internet seems to be there: asks for one of the tiles that a need could not have, each in turn; its
+  /// answer is kept like any other.
+  private func askForOne() -> Asked {
+    let missed = shared.with { $0.missed }.sorted(by: Self.order)
+    guard !hasEnded, !missed.isEmpty else { return .needsNothing }
+    let idle = missed.filter { loads[$0] == nil }
+    let next = lastAsked.flatMap { last in idle.first { Self.order(last, $0) } }
+    guard let key = next ?? idle.first else { return .underway }
+    lastAsked = key
+    let load = Load()
+    loads[key] = load
+    tiles.read(.elevation, key) { [weak self] in
+      guard let self, !hasEnded else { return }
+      load.kept = $0
+      ask(key, load)
+    }
+    return .sent
+  }
+
   /// Compute threads wait for these tiles, or will soon.
   private func load(_ keys: [TileKey]) {
     for key in keys where !hasEnded && loads[key] == nil && !gaveUp(key) {
@@ -207,6 +229,10 @@ public struct TileCounts: Sendable, Hashable {
   private func request(_ key: TileKey, _ load: Load) {
     // Also behind a network without internet, where a request would wait for its timeout (decision I7).
     guard connectivity.isOnline else { return failed(key, load) }
+    ask(key, load)
+  }
+
+  private func ask(_ key: TileKey, _ load: Load) {
     load.ticket = scheduler.ask(
       Source.address(.elevation, key), .elevationTile, headers: load.kept?.conditions ?? [:]
     ) { [weak self] in
@@ -392,6 +418,9 @@ private struct Shared: Sendable {
     failures[key] != nil || open[key]?.keys.allSatisfy { wasJustRead(key, by: $0, now) } == true
   }
 
+  /// The tiles that a need could not have, or only an expired one of.
+  var missed: [TileKey] { failures.filter { !$0.value.met.isEmpty }.map(\.key) }
+
   /// Whether one of the tiles is still to come for the need.
   func isAwaited(_ keys: [TileKey], by need: NeedID) -> Bool { keys.contains { open[$0]?[need] != nil } }
 
@@ -420,7 +449,9 @@ private struct Shared: Sendable {
   ) -> [Latch<TileHeights>] {
     let waiting = open.removeValue(forKey: key) ?? [:]
     let isUnavailable = if case .unavailable = heights { true } else { false }
-    failures[key] = afterFailure ? Failure(met: Set(waiting.keys), hasKept: !isUnavailable) : nil
+    // Those that met an earlier failure still lack the tile.
+    let met = Set(waiting.keys).union(failures[key]?.met ?? [])
+    failures[key] = afterFailure ? Failure(met: met, hasKept: !isUnavailable) : nil
     for need in waiting.keys {
       readAt[need]?[key] = nil
       note(key, need, now, source)
