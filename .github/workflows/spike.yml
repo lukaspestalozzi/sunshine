@@ -44,7 +44,7 @@ jobs:
           $adb root || true; sleep 3; $adb wait-for-device
           $adb shell 'getprop ro.build.fingerprint; settings put system accelerometer_rotation 1'
           cat > /tmp/loop.sh <<'S'
-end=$(( $(date +%s) + 720 )); n=0; refused=0; full=0
+          end=$(( $(date +%s) + 720 )); n=0; refused=0; full=0
           stacks() {
             echo "HUNG after $n rounds in: $1"
             echo "##### system_server"; debuggerd -b $(pidof system_server)
