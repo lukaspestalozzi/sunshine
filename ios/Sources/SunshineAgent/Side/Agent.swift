@@ -246,6 +246,9 @@ public final class Agent {
   /// agent is of no use afterwards. Gives what did not end.
   public func endProcess() async -> [String] {
     parts.storage.endProcess()
+    // A real process takes its threads along. Here one that waits for a tile ends only with the app;
+    // the storage is closed to it, so what it does on the way leaves nothing behind.
+    _ = await shutDown()
     let left = parts.tasks.end(timeoutMs: teardownLimitMs)
     parts.storage.closeAll()
     app = nil

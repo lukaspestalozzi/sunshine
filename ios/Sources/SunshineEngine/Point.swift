@@ -164,9 +164,14 @@ import SunshinePlatform
     show()
   }
 
+  /// The tests' sun, which stands where it is stated whatever the day (STEPS 4.3).
+  private var statedSun: SunPosition? {
+    overrides.sun.map { SunPosition(azimuth: $0.azimuth, geometricElevation: $0.geometricElevation) }
+  }
+
   /// At night no terrain is read (SKY-4).
   private var isDarkAllDay: Bool {
-    guard let place, let day else { return false }
+    guard let place, let day, statedSun.map(isNight) ?? true else { return false }
     return sunPeriods(of: day, at: place, horizon: nil) != nil
   }
 
@@ -192,8 +197,7 @@ import SunshinePlatform
     let reader = TimedReader(elevation.reader(for: .horizon), platform.clock.stopwatch())
     report(.started)
     guard let selected else { return traceAll(at: place, reader) }
-    let sun = overrides.sun.map { SunPosition(azimuth: $0.azimuth, geometricElevation: $0.geometricElevation) }
-    let towards = sun ?? sunPosition(at: selected, place)
+    let towards = statedSun ?? sunPosition(at: selected, place)
     guard stateAtRest(of: towards) == .notComputed else { return traceAll(at: place, reader) }
     let azimuth = towards.azimuth
     _ = compute.run(

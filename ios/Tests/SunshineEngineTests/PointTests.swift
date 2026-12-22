@@ -220,6 +220,14 @@ struct PointTests {
     #expect(phases.isEmpty)
   }
 
+  /// The stated sun may be up on a day without daylight: then the horizon is needed.
+  @Test func aStatedSunIsUpAlsoOnADarkDay() async {
+    hook.stateSun(StatedSun(azimuth: 0, geometricElevation: 10))
+    begin(at: Self.longyearbyen)
+    #expect(phases == [.started])
+    point.shutDown()
+  }
+
   @Test func nothingGoesOnAfterTheEnd() async {
     begin(at: Self.interlaken)
     await rig.fake.settled()

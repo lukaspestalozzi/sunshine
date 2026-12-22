@@ -145,23 +145,23 @@ extension Registry {
   // MARK: Stored data (6.14)
 
   private mutating func storedDataChecks() {
-    define(177, "key") { _, device, args in
+    define(177, "key") { world, _, args in
       let kind: TileKind = args.word(0) == "map" ? .map : .elevation
-      guard case .storedTile(let tile) = try await device.side.read(.storedTile(kind, try args.key(0))) else {
+      guard case .storedTile(let tile) = try await world.storedData().read(.storedTile(kind, try args.key(0))) else {
         throw StepError("the agent gives no stored tile")
       }
       try LocationStorageChecks.tile(tile, isStored: !args.hasPart(0), asNotPublished: args.hasPart(1))
     }
-    define(178, "n", "tolerance") { _, device, args in
+    define(178, "n", "tolerance") { world, _, args in
       let kind: TileKind = args.word(0) == "map" ? .map : .elevation
-      guard case .number(let bytes) = try await device.side.read(.storedBytes(kind)) else {
+      guard case .number(let bytes) = try await world.storedData().read(.storedBytes(kind)) else {
         throw StepError("the agent gives no size")
       }
       try LocationStorageChecks.size(
         bytes: bytes, mib: try args.number(0), args.has(1) ? try args.tolerance(1) : nil)
     }
-    define(179, "count", "text") { _, device, args in
-      guard case .texts(let titles) = try await device.side.read(.savedPlaces) else {
+    define(179, "count", "text") { world, _, args in
+      guard case .texts(let titles) = try await world.storedData().read(.savedPlaces) else {
         throw StepError("the agent gives no saved places")
       }
       try LocationStorageChecks.places(titles, try args.count(0), titled: args.has(1) ? try args.text(1) : nil)

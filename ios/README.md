@@ -87,6 +87,9 @@ so. To switch one on, add its name there: `cases`, `model`, `selftest`, `selftes
 `process`, `timing`, `devices`, `ios26`. `report-ios` runs with `scenarios` and is complete only with
 `cases`, `process`, `timing`, `devices` and `ios26` too.
 
+One round of every macOS job, without the other platforms (`-f select=suite -f value=all -f
+platform=ios`): what a pull request runs there, started by hand.
+
 A macOS job can wait 15 min and be dropped without a runner. `node ios/scripts/ci-rerun.mjs <run>`
 starts such jobs again, and refuses when a job really failed.
 

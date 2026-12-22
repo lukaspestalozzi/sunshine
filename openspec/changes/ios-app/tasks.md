@@ -69,7 +69,7 @@ Start 42, 19, 06 and 14 first: 42 and 19 need the most macOS rounds. Packages 06
 - [x] 4.5 Package 21 `engine`: compute jobs, altitude, statistics, the works that need no sunshine. Verify: its brief's checks.
 - [x] 4.6 Package 23 `settings`: `Settings`, `Custom resolution`, About, licences, keep screen on. Verify: its brief's checks.
 - [x] 4.7 Package 25 `search`: the search page, saved places and answers, recent entries. Verify: its brief's checks.
-- [ ] 4.8 Gate, Linux: merge all 7. `run.mjs cases`: 96 of 96; the model run of the rules of waves 3 and 4 (`run.mjs scenarios`, in the background, both shards): the counts per rule go into `docs/generation/progress.md`. Verify: the outputs.
+- [x] 4.8 Gate, Linux: merge all 7. `run.mjs cases`: 96 of 96; the model run of the rules of waves 3 and 4 (`run.mjs scenarios`, in the background, both shards): the counts per rule go into `docs/generation/progress.md`. Verify: the outputs.
 - [ ] 4.9 Gate, macOS round 3: push. Verify, from CI: `ios-build` green; `sim cases` 96 of 96 in the simulator (`cases-simulator`); the scenario shards and `ios-process` run to their end and write their parts (failures are expected: wave 5 is missing); every scenario's real time is in the report, and `weights.mjs` writes the first measured weights; `ios-timing` gives its first measurements, compared with design D10 and S6. Compile errors go back to the view's package.
 
 ## 5. Wave 5: the features that need them (7, 4 at a time)
@@ -77,11 +77,11 @@ Start 42, 19, 06 and 14 first: 42 and 19 need the most macOS rounds. Packages 06
 - [x] 5.1 Package 27 `point-sunshine`: horizon and periods of the crosshair, strip, badge, headline, sun line. Verify: its brief's checks.
 - [x] 5.2 Package 28 `overlay`: the toggle, the overlay's steps and day, kept days, resolutions. Verify: its brief's checks.
 - [x] 5.3 Package 29 `location`: the button, permission, notices, the dot, updates. Verify: its brief's checks.
-- [ ] 5.4 Package 31 `region-download`: the queue, interruptions, the background task. Verify: its brief's checks.
-- [ ] 5.5 Package 32 `offline-maps-page`: adding, listing and deleting regions, browsed tiles. Verify: its brief's checks.
-- [ ] 5.6 Package 33 `adaptive-restoration`: nothing lost on window changes and returns; iPad windows; the largest text sizes. Verify: its brief's checks.
+- [x] 5.4 Package 31 `region-download`: the queue, interruptions, the background task. Verify: its brief's checks.
+- [x] 5.5 Package 32 `offline-maps-page`: adding, listing and deleting regions, browsed tiles. Verify: its brief's checks.
+- [x] 5.6 Package 33 `adaptive-restoration`: nothing lost on window changes and returns; iPad windows; the largest text sizes. Verify: its brief's checks.
 - [x] 5.7 Package 30 `debug-box`: the debug switches and the box. Verify: its brief's checks.
-- [ ] 5.8 Gate, Linux: merge all 7. The whole model run and `verify-model-report.mjs`: every scenario that the model can run has run. Verify: the report's counts per capability in `docs/generation/progress.md`.
+- [x] 5.8 Gate, Linux: merge all 7. The whole model run and `verify-model-report.mjs`: every scenario that the model can run has run. Verify: the report's counts per capability in `docs/generation/progress.md`.
 - [ ] 5.9 Gate, macOS round 4: push. Verify, from CI: every simulator job runs to its end and `report-ios` merges the parts (it may be red for failed scenarios, not for missing ones); the orchestrator lists the failures per capability for the closers, with the artifacts' names.
 
 ## 6. Wave 6: closing (7, 4 at a time)

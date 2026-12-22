@@ -66,8 +66,19 @@ and Android's.
 - First run of the scenarios on the model (18:08 UTC, about 2 min on 4 cores): 644 passed, 59 failed,
   169 need the simulator. 56 of the failures wait for regions (31, 32); the other 3 (the crosshair's
   centre, the map after a return from Settings and from Search) went to package 33.
-- In progress: 31, 32, 33; helper h3 on the simulator's rounds (it may push to the branch).
-- Next: gate 5.8, then the closers 34 to 40.
+- 31 `region-download`, 32 `offline-maps-page`, 33 `adaptive-restoration` and six repairs of an early
+  review merged (19:20 UTC). Gates 4.8 and 5.8 hold: 1019 unit tests; on the model 784 scenarios pass,
+  0 fail, 185 need the simulator (`verify-model-report.mjs`: complete).
+- macOS round 6: the harness ran on the simulator, 60 of 507 as expected; nearly all failures came
+  from the app's icon on another Home Screen page, repaired. Round 7 (run 51138048946 on `330b7271`)
+  runs the self-test and the real scenarios.
+- The waits for a Mac came in part from our own runs: a pull request's run starts about 20 Android and
+  web jobs, and GitHub runs 20 jobs of the account at once. While only iOS changes, push with
+  `[skip ci]` in the head commit's message and start the iPhone app's jobs alone:
+  `gh api -X POST repos/lukaspestalozzi/sunshine/actions/workflows/ci.yml/dispatches` with `ref` the
+  branch and the inputs `platform` ios, `select` suite, `value` all. The last commit runs everything.
+- In progress: round 7; a second early review; iOS's part of the documents; performance on Linux.
+- Next: the closers 34 to 40 by what the simulator shows.
 - `/home/user/bin/watch-ci.mjs` (container only) starts CI jobs again that got no runner; its log is
   `/tmp/watch-ci.log`.
 - Machine state outside the repository: Swift 6.4.4 in `/opt/swift-6.4.4` (from swift.org, linked
