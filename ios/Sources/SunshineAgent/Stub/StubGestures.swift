@@ -196,6 +196,12 @@ extension StubApp {
     }
   }
 
+  /// The date and the time of S in the app's zone: what the pickers begin with.
+  public var wallClock: (date: CivilDate, time: WallTime) {
+    let (now, zone) = (platform.clock.now, platform.clock.zone)
+    return (civilDate(of: now, in: zone), wallTime(of: now, in: zone).0)
+  }
+
   private func openPicker(_ id: String) {
     gestures.picked = "nothing"
     let ok = StubElement("\(id)-ok", "button", "OK")
