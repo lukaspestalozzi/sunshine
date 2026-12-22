@@ -6,6 +6,10 @@ struct SettingsPage: View {
   let model: SettingsPageModel
 
   var body: some View {
-    ScrollView { ElementView(model.root) }
+    ElementPage(model.root) {
+      ScrollView {
+        VStack(alignment: .leading, spacing: 0) { ElementViews(elements: model.root.children) }
+      }
+    }
   }
 }
