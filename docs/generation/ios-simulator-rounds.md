@@ -107,12 +107,17 @@ was green after 10 min; the four parts of the self-test got theirs within 1 to 5
 | Install of the app, right after the boot | 110 s | 149 s | 180 s | 80 s |
 | Whole job | 31 min | 32 min | 27 min | 33 min |
 
-**Seconds per scenario:** 1.0 s in the median (0.6 to 2.4 s) for the 19 that stayed in one process, and
-9.4 s in the median for the 36 that had to start the process anew. Two starts from the icon that never
-came took 6 min each. Hands was ready 2 to 3 min after its start, in part 4 only after 9 min.
+**Seconds per scenario:** 1.0 s in the median (0.6 to 2.4 s) for the 19 that ran in the process that was
+there and did not change the device; 9.4 s in the median (4.4 to 82 s) for the 28 that got a new process
+because the one before had left something behind; 4 to 21 s for the 8 that turn the device, leave the app
+or change what a process reads at its start, or that came early on a busy Mac. The first scenario of each
+part waited for Hands: 38 s after the XCTests, else 2 to 8.5 min. Two starts from the icon that never came
+took 6 min each, in every part.
 
 Of the 507 scenarios, 60 ended as expected and 444 did not. Nearly all of the 444 did not run at all:
 the harness gave the app up after two starts that had failed (first row below).
+
+The causes are read from the logs, the last screen and the code; that a fix works is for round 7 to show.
 
 | Cause | Fix |
 |---|---|
@@ -125,19 +130,29 @@ the harness gave the app up after two starts that had failed (first row below).
 | 2 of the 19 XCTests of `ios/Apple` failed (`HttpTests`): the test's server stated no content type, and URLSession then holds the headers back until it has seen more of the body. | The server states a type, as the app's servers do. |
 | A job's log had every line of the driver at its end. | The driver writes each result at once; the self-test keeps a picture of the screen for a failure that nobody expected. |
 
-## Round 7
+## Round 7: run 51138048946 on `330b7271`
 
-Has the fixes above, packages 25 and 27 to 30, whose Apple files no Mac has compiled yet, and the build of
-the driver beside the two `xcodebuild` runs (`ios/scripts/app.mjs`). The job `scenarios` is switched on
-in `ios/harness/ci.json`, so that the round shows the time and the failures of the real scenarios too: in
-round 6 every self-test that had an app ended as expected but two, both repaired. **No result yet.**
+Has the fixes above and packages 25 and 27 to 30. `ios-build` (`macos-26-intel`) waited 30 s and was
+green after 12 min: **the Apple files of those packages compiled at the first try**, and so did the driver.
+All iOS jobs on Linux were green.
 
-## What the next round should look at first
+| Part of `ios-build` | Time |
+|---|---|
+| `xcodebuild` of the app | 349 s |
+| `xcodebuild` of the harness app and Hands | 139 s |
+| `swift build` of the driver, beside them | 617 s, 129 s of them after the last `xcodebuild` |
 
-1. `ios-build`: errors in the Apple files of packages 25 and 27 to 30, and its time.
-2. The self-test: whether steps 58, 59, 61 and 219 start the app from its icon; whether the notes still
+The job `scenarios` is switched on in `ios/harness/ci.json`, so that the round shows the time and the
+failures of the real scenarios too: in round 6 every self-test that had an app ended as expected but
+two, both with a cause named above. The four parts of the self-test and the four of the scenarios waited
+for their runners from 18:48:53 UTC when this was written: **no result of the simulator yet**. The job
+`report-ios` will be red, because the jobs `process`, `timing`, `devices` and `ios26` are switched off.
+
+## What to look at first in round 7's results
+
+1. The self-test: whether steps 58, 59, 61 and 219 start the app from its icon; whether the notes still
    say "the app's graph is still alive" (then it is a leak and not a delay); the failures by cause.
-3. `ios-scenarios`: the seconds per scenario of the real app, then its classes of failures. The scenarios
+2. `ios-scenarios`: the seconds per scenario of the real app, then its classes of failures. The scenarios
    of packages 31 to 33 fail there as on the model.
-4. The self-test's three scenarios for the iPad's window (820 × 1180 pt) are "not run"; no job runs the
+3. The self-test's three scenarios for the iPad's window (820 × 1180 pt) are "not run"; no job runs the
    self-test on another device.
