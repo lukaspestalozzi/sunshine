@@ -17,6 +17,7 @@ import SunshineState
     self.app = app
     button.onActivate = { [app] in app.location.tapButton() }
     app.location.onChange { [weak self] in self?.show() }
+    app.router.onPage { [weak self] _ in self?.show() }
     app.router.onShutDown { [weak self] in self?.endPulse() }
     show()
   }
@@ -32,6 +33,8 @@ import SunshineState
     }
     guard !app.platform.system.reduceMotion else { return dim() }
     write("icon", "pulsing")
+    // Under another page nobody sees it, and each beat would cost a frame.
+    guard app.router.page == .map else { return endPulse() }
     guard pulse == nil else { return }
     let start = app.platform.clock.now
     pulse = app.platform.clock.decorate { [weak self] in self?.beat(since: start) }

@@ -54,6 +54,52 @@ struct LocationTests {
     #expect(model.button.accessibleName == "My location")
   }
 
+  /// The fake clock, which draws no decoration, counts those that run.
+  private struct CountingClock: Clock {
+    let inner: ManualClock
+    let running = Guarded(0)
+    var now: Instant { inner.now }
+    var zone: any ZoneRules { inner.zone }
+    func refreshZone() { inner.refreshZone() }
+    func after(_ ms: Int64, _ label: String, _ fire: @escaping @MainActor () -> Void) -> Cancel {
+      inner.after(ms, label, fire)
+    }
+    func animate(_ ms: Int64, _ label: String, _ frame: @escaping @MainActor (Double) -> Void) -> Cancel {
+      inner.animate(ms, label, frame)
+    }
+    func transition(_ ms: Int64, _ label: String, _ frame: @escaping @MainActor (Double) -> Void) -> Cancel {
+      inner.transition(ms, label, frame)
+    }
+    func onFrame(_ f: @escaping @MainActor () -> Void) -> Cancel { inner.onFrame(f) }
+    func decorate(_ f: @escaping @MainActor () -> Void) -> Cancel {
+      running.with { $0 += 1 }
+      return Cancel { [running] in running.with { $0 -= 1 } }
+    }
+    func stopwatch() -> @Sendable () -> Double { inner.stopwatch() }
+  }
+
+  /// No frame is drawn for a pulse that another page covers.
+  @Test func thePulseRestsWhileAnotherPageCoversTheMap() {
+    let clock = CountingClock(inner: fake.clock)
+    fake.location.change(access: .whenInUse(precise: true))
+    var platform = fake.platform
+    platform.clock = clock
+    let graph = AppGraph(platform: platform)
+    defer { shutDown(graph) }
+    graph.start(.launch)
+    fake.settle()
+    var pulses: Int { clock.running.with { $0 } }
+    #expect(pulses == 0)
+    graph.screen.map.chrome.location.button.activate()
+    #expect(pulses == 1)
+    graph.router.open(.settings)
+    #expect(pulses == 0)
+    graph.router.open(.map)
+    #expect(graph.location.button == .waiting && pulses == 1)
+    graph.screen.map.chrome.location.button.activate()
+    #expect(pulses == 0)
+  }
+
   @Test func withReducedMotionTheWaitingIconIsDimmed() {
     fake.system.change(reduceMotion: true)
     let graph = launch()
