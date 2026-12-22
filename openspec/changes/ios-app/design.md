@@ -562,7 +562,8 @@ The app is idle (STEPS 5.2) when all of these hold, read twice with one turn of 
 between the readings. The app's drawing ends with its commit, which each reading flushes. Where S
 does not move on at once, the driver also waits for one display frame of the simulator, so that a
 touch or a picture that follows meets what the app drew; at every due instant inside an advance
-that frame would cost more than the work.
+that frame would cost more than the work. A step that only read asks the app again whether it is
+idle, and for no further frame unless the app has worked since.
 
 1. `ThreadTasks`' busy count is 0: no compute or I/O job runs or waits to run, no result waits for
    the main thread, no `main` post is pending, no `BusyToken` is held. A compute thread inside
@@ -741,7 +742,12 @@ probe measured a coordinate tap at 0.4 s and a query by identifier at more.
   with a hold, so no fling follows; flings: without the hold. The app stamps samples with S and
   keeps their real spacing (D5.5), so a real drag's velocity is real.
 - A drag "until the needle is at" a time (step 75), "pans the map to" (64) and the slider (89)
-  are closed loops: drag, read, correct, at most 6 rounds, then fail.
+  are closed loops: drag, read, correct, at most 6 rounds, then fail. A slider's thumb is taken where
+  UIKit has it, rested on, moved slowly and held before it is let go (round 8): iOS lets a thumb go on
+  that is let go in motion.
+- The driver notes everything that can change the screen: a message, a command of Hands, a call of
+  `simctl`, a wait in which the app worked. Until the next such thing a second reading of the screen is
+  the first one, if the app's process still says the same of its elements (`Stillness`).
 - Pinch (66): `pinch(withScale:velocity:)` on an element; "about {point}" needs the pinch
   centred there. `SunshineAgentApple` therefore adds, in the harness app only, a transparent
   accessibility element that the driver places and sizes around the point; Hands pinches on it.

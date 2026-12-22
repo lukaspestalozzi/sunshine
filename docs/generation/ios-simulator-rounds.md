@@ -187,13 +187,74 @@ the status bar, 0.5 to 2 min for the install and 5 to 6 min until Hands answered
 | Self-test: the clock where nothing is stated | found `12-hour` |
 | Self-test 67, 86 and 89 | a double tap seen as a tap; `-` for `ei-`; a slider that stays at 10 % |
 
-## Round 8: run 51156077434 on `aa3e26bc`, not read yet: what to look at first
+## Round 8: run 51156077434 on `aa3e26bc`
 
-1. `<part>.times.txt` of the scenarios: how much of a scenario is the app's idle. Every message to the agent
-   begins the wait for a still screen anew, so each due instant of an advance costs a display frame; to wait
-   for it only at a step's last idle is the next thing to try.
-2. Whether the classes above with a fix are gone, and what the scenarios 1/4 and 4/4 show.
-3. The scenarios are too slow for five jobs: without a gain of about 2, `ios/harness/ci.json` needs more
-   parts. The jobs `process`, `devices`, `timing` and `ios26` are still switched off, so `report-ios` is red.
-4. The self-test's three scenarios for the iPad's window (820 × 1180 pt) are "not run"; no job runs the
-   self-test on another device.
+Has the fixes of round 7. Read from the artifacts of the scenarios 1/4 and 4/4 and of the self-test 3/4 and
+4/4. GitHub lost the runner of the self-test 2/4 ("The hosted runner lost communication with the server").
+
+| Part | Ran | Outcome | Seconds per scenario |
+|---|---|---|---|
+| Self-test 3/4 | 137 | 135 as expected, 1 with another outcome, 1 not run | 0.8 in the median, 90 % within 7.8 |
+| Self-test 4/4 | 123 | 117 as expected, 6 with another outcome | 0.7, 90 % within 7.3 |
+| Scenarios 1/4, out of time | 146 of 243 | **139 passed, 7 failed** | 8.1, 75 % within 13.4, 90 % within 30.6 |
+| Scenarios 4/4, out of time | 222 | **214 passed, 8 failed** | 6.1, 75 % within 10.5, 90 % within 18.3 |
+
+**Seconds.** The 368 scenarios took 4753 s; without the waits for Hands and the first start of the app
+10.4 s each in the mean. Before its first scenario a job spent 12 to 14 min.
+
+| Where the 4753 s went | Seconds | How often, how long |
+|---|---|---|
+| the app's idle | 851 | 19 680 × 43 ms |
+| the wait for Hands, not a scenario's own | 796 | 5 × |
+| taps | 705 | 426 × 1.65 s |
+| readings of the screen | 550 | 1368 × 0.4 s |
+| drags | 297 | 137 × 2.2 s |
+| deliveries of the servers' answers | 224 | 59 351 × 4 ms |
+| the clock's wheels | 169 | 60 × 2.8 s |
+
+| Cause (scenarios that failed) | Fix, **not seen on a simulator yet** |
+|---|---|
+| The slider's drags (3). In the log of Hands a drag by one stop moved the thumb by none or by two. A likely reading: at 1000 pt/s the finger had arrived before the list around the slider gave the slider the touch (150 ms), and iOS 26 lets a thumb go on that is let go in motion. | The thumb's real places come from UIKit (`harness-slider`). The finger rests 350 ms on the thumb, moves at 200 pt/s and rests 500 ms. After a miss it is slower; only what two drags miss alike is made up for, by whole stops. |
+| "Not idle within 60 s", where XCTest itself waited 60 s after a tap (1), or 63 s for the system's question (1). The app's main thread stood still for 66 s in UIKit's first load of the keyboard (the app's log, 20:36:36 to 20:37:42); the first look at SpringBoard's alerts took over a minute. Neither an animation nor a display link kept XCTest waiting. | The first process after a boot loads the keyboard and both pickers before it connects (`--warm-up`), and Hands looks at SpringBoard before it greets. The step's limit counts only the waits for idle, since `e434a0f4` and what followed it. |
+| Self-test 67 (2): the stub's map handed over each tap alone. | A tap on it waits 0.6 s for a second one, and is busy so long. |
+| Self-test 140 (1): the stub's controller takes Tab before the system would move the focus, and only noted it. No scenario of the app uses Tab or step 140 on iOS. | Tab takes the focus from the stub's field and Shift+Tab gives it back; the field has a border while it has the focus, because its cursor blinks. |
+| Self-test 115 (1): "the list is not there any more" after three drags. **The cause is not found**: the log shows no touch on a control. | The list is looked for by its place when its number among the elements has changed, and the message says what scrolls. |
+| Self-test: the clock where nothing is stated (1), and the text of step 79 under a dialog (1). | Repaired before this package. |
+
+**Changed for the time**
+
+| What | Expected |
+|---|---|
+| The display frame is waited for at a step's last idle alone (`e434a0f4`), and not at all after a step that only read. | 350 s of 4753 |
+| The answers of one instant, and the connections of the requests that came together, go in one message, in the same order. | 180 s |
+| The screen's tree is read again only after a message, a touch, a `simctl` call or a wait in which the app worked (`Stillness`), or when the app's process says something else than before. | 220 s |
+| A list is dragged at 500 pt/s, rests 500 ms, and the 10 pt that UIKit keeps are added to the first drag: until now most ways took three drags. | 80 s |
+| A wheel that stands at its value is not turned. | 50 s |
+
+So about 8 s per scenario. The scenarios run in **five** parts and the self-test in two (design D7.1): by the
+durations of round 8 a part has 31 min of scenarios, by the expected ones 24 min, after 14 min of preparation.
+
+**Failures without a fix here**
+
+| Class | Example |
+|---|---|
+| The debug box counts no tiles of the horizon (4) | "The tiles of a first horizon are counted as read from the network" |
+| Overlaps on the map screen (2) | `#first-run-hint` over `#coordinates-label` at the largest text size; `#debug-box` over it |
+| Not idle: "decode an elevation tile ×5" (1) | "A stored view beyond the southern limit opens at the nearest valid latitude" |
+| The dot stays after an access was withdrawn in the background (1) | "An access withdrawn while the app was in the background ..." |
+| The way back from Custom resolution (1) | "The platform's back goes up one level from Custom resolution" |
+| The keyboard is there and the results are not (1) | "An entry chosen below map zoom 13 is shown at zoom 13" |
+| Self-test 130: a label stated at y = 70 is read at y = 67 (1) | "Step 130 sees the safe area" |
+| A lost runner | self-test 2/4 |
+
+## Round 9: what to look at first
+
+1. The three scenarios of the opacity slider, and `hands drag` in their times: one drag per stop.
+2. The first lines of `<part>.times.txt`: the first start of the app is longer by the warm-up (at least 5 s),
+   and no later tap on `#search-field` or on a time takes over 10 s.
+3. Whether a scenario fails that passed in round 8 with a text or an element that is out of date: that would
+   be `Stillness`. `still: still` in `SimulatorDevice.swift` switches it on; without it every reading is new.
+4. `app deliver` is gone from the times, `app deliverAll` stands there with far fewer calls.
+5. Self-test 67, 115 and 140.
+6. When each part ends: five parts after about 40 min. The jobs `process`, `devices`, `timing` and `ios26` are
+   still switched off, so `report-ios` is red.
