@@ -1,0 +1,28 @@
+name: Spike
+options: { bundleIdPrefix: com.sunshine.spike, deploymentTarget: { iOS: "26.0" } }
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGNING_ALLOWED: "NO"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    ARCHS: arm64
+    GENERATE_INFOPLIST_FILE: "YES"
+packages:
+  Loop: { path: ../../s6/Loop }
+targets:
+  SpikeEmpty:
+    type: application
+    platform: iOS
+    sources: [Empty]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: com.sunshine.spike.empty } }
+  SpikeWebP:
+    type: application
+    platform: iOS
+    sources: [WebP]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: com.sunshine.spike.webp } }
+    dependencies: [{ package: Loop, product: Loop }]
+schemes:
+  Empty:
+    build: { targets: { SpikeEmpty: all } }
+  WebP:
+    build: { targets: { SpikeWebP: all } }
