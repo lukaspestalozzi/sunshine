@@ -207,7 +207,10 @@ final class LinkTextView: UIView {
     offerElements()
   }
 
-  private func offerElements() { accessibilityElements = isOnlyMeasured ? [] : [whole] + accesses }
+  private func offerElements() {
+    accessibilityElements = [whole] + accesses
+    if isOnlyMeasured { accessibilityElements = [] }
+  }
 
   private func place() {
     whole.accessibilityFrameInContainerSpace = bounds.insetBy(dx: 0, dy: CGFloat(setting.layout.margin))
