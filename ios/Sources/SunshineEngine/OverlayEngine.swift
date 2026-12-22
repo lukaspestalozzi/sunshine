@@ -303,7 +303,7 @@ public enum OverlayNotice: Sendable, Hashable {
     // Unknown cells that are tried again are on the screen: the other steps need not wait for them.
     guard day.computed[selected] != nil else { return }
     while hasPlaceInBackground(), let next = nextStep(from: selected, of: day) { computeInBackground(next, of: day) }
-    if running == nil, background.isEmpty, let time = dayTime {
+    if background.isEmpty, let time = dayTime, !day.steps.indices.contains(where: { isMissing($0, of: day) }) {
       dayTime = nil
       stats.timings.wholeDay = time()
     }

@@ -156,6 +156,8 @@ struct OverlayEngineTests {
     #expect(ready > 0 && ready < 24)
     show(2, Self.nextDay)
     await rig.fake.settled()
+    // The day before it waits for a tile and holds the background's thread: no day is done.
+    #expect(engine.notice == nil && stats.timings.wholeDay == nil)
     show(2)
     #expect(engine.notice == nil && engine.readySteps == ready && isUniform(.shade))
     await rig.answer()
