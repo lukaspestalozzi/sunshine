@@ -1,3 +1,5 @@
+import Foundation
+import SunshineCore
 import SunshinePlatform
 import Testing
 
@@ -35,5 +37,124 @@ struct ConnectivityTests {
     connectivity.onChange { _ in count += 1 }
     source.listener.with { $0 }?(true)
     #expect(count == 0)
+  }
+}
+
+/// STATE-2 and decision I7: a network without internet behind it counts as offline, and the app learns
+/// of the return by asking for one tile that it needs.
+@MainActor
+struct WithoutInternetTests {
+  private let fake = FakePlatform()
+  private let connectivity: Connectivity
+  private let scheduler: Scheduler
+  private let maps: MapTiles
+  private let log = Log()
+
+  private final class Log { var states: [Bool] = [] }
+
+  init() {
+    connectivity = Connectivity(platform: fake.platform)
+    scheduler = Scheduler(platform: fake.platform)
+    let tiles = TileStore(platform: fake.platform, database: try? fake.storage.database("tiles.sqlite"))
+    maps = MapTiles(platform: fake.platform, tiles: tiles, scheduler: scheduler, connectivity: connectivity)
+    connectivity.onChange { [log] in log.states.append($0) }
+  }
+
+  private func elevation() -> Cancel {
+    scheduler.request("https://tiles.mapterhorn.com/12/2137/1451.webp", .elevationTile) { _ in }
+  }
+
+  /// Shows three map tiles and asks for an elevation tile; everything fails without an answer.
+  private func lose(_ failure: HttpFailure = .network) {
+    fake.http.answer { _ in .failure(failure) }
+    maps.setVisible((0..<3).map { TileKey(z: 12, x: 2137 + $0, y: 1451) })
+    fake.settle()
+    _ = elevation()
+    fake.settle()
+  }
+
+  @Test func requestsThatFailAtTwoServersMeanNoInternet() {
+    fake.http.answer { _ in .failure(.network) }
+    maps.setVisible([TileKey(z: 12, x: 2137, y: 1451)])
+    fake.settle()
+    #expect(connectivity.isOnline && log.states.isEmpty, "one server may be down")
+    _ = elevation()
+    fake.settle()
+    #expect(!connectivity.isOnline && log.states == [false])
+    fake.cleanUp()
+  }
+
+  @Test func anAnswerBetweenSaysThatTheInternetIsThere() {
+    fake.http.answer {
+      $0.url.contains("opentopomap") ? .failure(.network) : .answer(status: 500, headers: [:], body: Data())
+    }
+    maps.setVisible([TileKey(z: 12, x: 2137, y: 1451)])
+    fake.settle()
+    _ = elevation()
+    fake.settle()
+    fake.http.answer { _ in .failure(.network) }
+    _ = scheduler.request("https://photon.komoot.io/api/?q=eiger", .search) { _ in }
+    fake.settle()
+    #expect(connectivity.isOnline && log.states.isEmpty)
+    fake.cleanUp()
+  }
+
+  /// A server that takes the connection and stays silent is slow, not away; one that cannot be reached
+  /// may be.
+  @Test(arguments: [true, false])
+  func aTimeoutCountsWithoutAConnection(_ isConnected: Bool) {
+    maps.setVisible([TileKey(z: 12, x: 2137, y: 1451)])
+    fake.settle()
+    _ = elevation()
+    if isConnected { for call in fake.http.open { call.send(.connected) } }
+    fake.advance(20_000)
+    #expect(connectivity.isOnline == isConnected)
+    fake.cleanUp()
+  }
+
+  @Test func oneTileAtATimeIsAskedForUntilOneIsAnswered() {
+    lose()
+    #expect(!connectivity.isOnline)
+    fake.advance(2000)
+    let before = fake.http.calls.count
+    fake.advance(12_000)
+    let asked = fake.http.calls.dropFirst(before).map(\.request.url)
+    // Every 4 s, each time another tile.
+    #expect(asked.count == 3 && Set(asked).count == 3 && asked.allSatisfy { $0.contains("opentopomap") })
+
+    fake.http.answer { _ in .answer(status: 404, headers: [:], body: Data()) }
+    fake.advance(5000)
+    #expect(connectivity.isOnline && log.states == [false, true])
+    let after = fake.http.calls.count
+    #expect(after == before + 3 + 3, "each tile once: none is asked for only to see")
+    fake.advance(20_000)
+    #expect(fake.http.calls.count == after)
+    fake.cleanUp()
+  }
+
+  @Test func nothingIsAskedForInTheBackground() {
+    lose()
+    connectivity.enteredBackground()
+    maps.enteredBackground()
+    let before = fake.http.calls.count
+    fake.advance(60_000)
+    #expect(fake.http.calls.count == before)
+    fake.http.answer { _ in .answer(status: 404, headers: [:], body: Data()) }
+    connectivity.enteredForeground()
+    maps.enteredForeground()
+    fake.settle()
+    #expect(connectivity.isOnline)
+    fake.cleanUp()
+  }
+
+  @Test func theSystemsWordBeginsAnew() {
+    lose(.offline)
+    #expect(!connectivity.isOnline && log.states == [false])
+    fake.connectivity.set(online: false)
+    #expect(log.states == [false])
+    fake.connectivity.set(online: true)
+    #expect(connectivity.isOnline && log.states == [false, true])
+    connectivity.shutDown()
+    fake.cleanUp()
   }
 }

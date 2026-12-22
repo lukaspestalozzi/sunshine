@@ -71,6 +71,7 @@ public enum RequestFailure: Error, Sendable, Hashable {
     var receivedAt: Instant?
     /// The search's one timeout; a tile's timeouts for data and for the connection.
     var timers: [Cancel] = []
+    var isConnected = false
     var isCancelled = false
 
     init(
@@ -98,6 +99,8 @@ public enum RequestFailure: Error, Sendable, Hashable {
   private var timers: [UInt64: Cancel] = [:]
   private var lastID: UInt64 = 0
   private var hasEnded = false
+  /// What a request says of the internet, before its `done` (STATE-2). One receiver: `Connectivity`.
+  var onSign: (@MainActor (NetworkSign, _ server: String) -> Void)?
 
   /// NETW-2's User-Agent.
   static let userAgent = "\(Identity.name)/\(Identity.version) (iOS; \(Identity.bundleID))"
@@ -160,6 +163,7 @@ public enum RequestFailure: Error, Sendable, Hashable {
 
   public func shutDown() {
     hasEnded = true
+    onSign = nil
     for server in servers.values {
       server.pause?.end.cancel()
       for request in server.inProgress.values.joined() {
@@ -261,6 +265,7 @@ public enum RequestFailure: Error, Sendable, Hashable {
     guard isInProgress(request, server) else { return }
     switch event {
     case .connected:
+      request.isConnected = true
       if request.c != .search { request.timers[1].cancel() }
     case .headers(let status, let headers):
       request.status = status
@@ -268,6 +273,7 @@ public enum RequestFailure: Error, Sendable, Hashable {
       request.receivedAt = platform.clock.now
       dataArrived(request, server)
       if let end = pauseEnd(status, headers) { pause(server, until: end) }
+      onSign?(.answer, Source.host(of: request.url) ?? "")
     case .progress:
       dataArrived(request, server)
     case .done(let body):
@@ -310,8 +316,21 @@ public enum RequestFailure: Error, Sendable, Hashable {
   private func end(_ request: Request, _ server: Server, _ result: Result<Answer, RequestFailure>) {
     guard isInProgress(request, server) else { return }
     takeOut(request, server)
-    request.done(result)
+    if let sign = sign(of: request, result) { onSign?(sign, Source.host(of: request.url) ?? "") }
+    // Who heard of the sign may have given the request up.
+    if !request.isCancelled { request.done(result) }
     sendWaiting(server)
+  }
+
+  /// What a failure without an answer says. A server that was reached and stays silent is slow, not away.
+  private func sign(of request: Request, _ result: Result<Answer, RequestFailure>) -> NetworkSign? {
+    guard request.status == 0, case .failure(let why) = result else { return nil }
+    switch why {
+    case .offline: return .noConnection
+    case .timeout: return request.isConnected ? nil : .silence
+    case .network: return .silence
+    case .status, .dropped: return nil
+    }
   }
 
   private func takeOut(_ request: Request, _ server: Server) {
