@@ -213,8 +213,14 @@ start() {
   fi
   prepare
   run mkdir -p "$LOG_DIR"
+  # -feature -GLAsyncSwap: with it, the guest's graphics hand their fences to the kernel driver
+  # goldfish_sync, whose queue holds 32 commands; the 33rd is written over the queue's own lock, a
+  # processor then waits for it for ever, and the boot never completes (1 of 146 restarts on CI).
+  # -show-kernel: the guest's kernel log, in the emulator's log, names the cause of such a hang.
+  # Both: design-stages-4-5.md 5o.14 of the change emulator-driver.
   local cmd=("$SDK/emulator/emulator" -avd "$AVD" -port "$PORT" -no-window -no-audio -no-boot-anim -no-snapshot
-    -gpu swiftshader_indirect -camera-back none -camera-front none -timezone Europe/Zurich -accel on -memory "$P_RAM" -show-kernel ${EMULATOR_FEATURE:+-feature "$EMULATOR_FEATURE"})
+    -gpu swiftshader_indirect -camera-back none -camera-front none -timezone Europe/Zurich -accel on -memory "$P_RAM"
+    -feature -GLAsyncSwap -show-kernel)
   echo "\$ $(printf '%q ' "${cmd[@]}")> $log 2>&1 &"
   started="$(date +%s)"
   if [[ $DRY_RUN -eq 1 ]]; then

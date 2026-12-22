@@ -5,20 +5,36 @@ permissions:
   contents: read
 jobs:
   reboots:
-    name: "Spike: sensor backlog, runner ${{ matrix.n }}"
+    name: "Spike: compass loop, runner ${{ matrix.n }}"
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     env:
-      EMULATOR_FEATURE: "${{ matrix.n > 3 && '-GLAsyncSwap' || '' }}"
+      SPIKE_LOOP: '1'
     strategy:
       fail-fast: false
       matrix:
-        n: [1, 2, 3, 4, 5, 6]
+        n: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up the pinned tools
         uses: ./.github/actions/setup-tools
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Set up Gradle and its cache
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: true
+      - name: Check the toolchain and fetch the pinned dependencies
+        run: node android/scripts/run.mjs setup
+      - name: The old compass on the runners 1 to 5
+        if: matrix.n <= 5
+        run: cp android/scripts/spike-EmuCompass-old.kt.txt android/driver/src/main/kotlin/sunshine/emulator/device/EmuCompass.kt
+      - name: Build the APKs
+        run: node android/scripts/run.mjs apks
       - name: Give the runner KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -37,50 +53,28 @@ jobs:
         run: bash android/scripts/emulator.sh prepare default
       - name: Start the emulator
         run: bash android/scripts/emulator.sh default
-      - name: Switch the sensor service's mode until it hangs
+      - name: Run the compass scenarios for 17 minutes
         run: |
           mkdir -p android/reports/emulator
           adb="$ANDROID_HOME/platform-tools/adb -s emulator-5554"
-          $adb root || true; sleep 3; $adb wait-for-device
-          $adb shell 'getprop ro.build.fingerprint; settings put system accelerometer_rotation 1'
-          cat > /tmp/loop.sh <<'S'
-          end=$(( $(date +%s) + 720 )); n=0; refused=0; full=0
-          stacks() {
-            echo "HUNG after $n rounds in: $1"
-            echo "##### system_server"; debuggerd -b $(pidof system_server)
-            for p in $(ps -A -o PID,NAME | grep -i sensor | while read a b; do echo $a; done); do echo "##### $p"; debuggerd -b $p; done
-            exit 3
-          }
-          mode() {
+          cat > /tmp/watch.sh <<'S'
+          while true; do
             s=$(date +%s)
-            timeout 20 dumpsys -t 15 sensorservice $1 >/dev/null 2>&1
-            [ $(( $(date +%s) - s )) -lt 14 ] || stacks "$1"
-          }
-          while [ $(date +%s) -lt $end ]; do
-            mode "hal_bypass_replay_data_injection com.android.settings"
-            settings put system accelerometer_rotation 0; sleep 1; settings put system accelerometer_rotation 1
-            sleep 30
-            logcat -d -t 400 | grep -q "after blockingWrite failed" && full=$((full+1))
-            i=0
-            while [ $i -lt 12 ]; do
-              mode enable
-              mode "hal_bypass_replay_data_injection com.android.settings"
-              i=$((i+1)); n=$((n+1))
-            done
-            mode enable
-            timeout 20 dumpsys -t 15 sensorservice | grep -q 'Mode : NORMAL' || { refused=$((refused+1)); sleep 2; mode enable; }
+            timeout 14 dumpsys -t 12 sensorservice >/dev/null 2>&1
+            if [ $(( $(date +%s) - s )) -ge 11 ] && [ -n "$(pidof system_server)" ]; then
+              echo "HUNG at $(date)"
+              echo "##### system_server"; debuggerd -b $(pidof system_server)
+              for p in $(ps -A -o PID,NAME | grep -i sensor | while read a b; do echo $a; done); do echo "##### $p"; debuggerd -b $p; done
+              exit 3
+            fi
+            sleep 10
           done
-          dumpsys sensorservice | grep -A12 "Active sensors"
-          echo "backlog seen in $full fillings"
-          echo "no hang in $n rounds; normal mode refused $refused times"
           S
-          $adb push /tmp/loop.sh /data/local/tmp/loop.sh
-          (while sleep 7; do $adb shell am start -a android.settings.SETTINGS >/dev/null 2>&1; sleep 3; $adb shell input keyevent HOME >/dev/null 2>&1; done) &
-          bg=$!
-          code=0; $adb shell sh /data/local/tmp/loop.sh > android/reports/emulator/loop.txt 2>&1 || code=$?
-          kill $bg || true
-          grep -E "HUNG|no hang|#####|backlog" android/reports/emulator/loop.txt || tail -5 android/reports/emulator/loop.txt
-          $adb logcat -d > android/reports/emulator/logcat.txt || true
+          $adb root || true; sleep 3; $adb wait-for-device
+          $adb push /tmp/watch.sh /data/local/tmp/watch.sh
+          $adb shell sh /data/local/tmp/watch.sh > android/reports/emulator/watch.txt 2>&1 &
+          code=0; node android/scripts/emulator-run.mjs --selftest --capability selftest-location || code=$?
+          grep -E "HUNG|#####" android/reports/emulator/watch.txt || echo "no hang seen"
           exit $code
       - name: Upload the logs
         if: always()
@@ -89,3 +83,4 @@ jobs:
           name: spike-reboots-${{ matrix.n }}
           path: |
             android/reports/emulator/
+            android/reports/artifacts/
