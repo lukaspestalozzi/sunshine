@@ -1,5 +1,5 @@
-// What a return after the system ended the app restores (VIEW-4). Stub: packages 18 and 33 complete
-// it.
+// What a return after the system ended the app restores (VIEW-4). Package 33 completes it: what the
+// open page and dialog need beside it.
 import SunshineCore
 import SunshineEngine
 

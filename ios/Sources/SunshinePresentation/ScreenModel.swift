@@ -15,6 +15,10 @@ import SunshineState
   public let delete: DeleteDialogModel
   public let licences: LicencesDialogModel
 
+  /// How the page and the dialog in front are drawn while they come and go (LOOK-4).
+  public let pages: PagesModel
+  public let sheet: SheetModel
+
   @ObservationIgnored private let app: AppState
 
   public init(_ app: AppState) {
@@ -29,6 +33,8 @@ import SunshineState
     choice = ChoiceDialogModel(app)
     delete = DeleteDialogModel(app)
     licences = LicencesDialogModel(app)
+    pages = PagesModel(app)
+    sheet = SheetModel(app)
     app.router.onDialog { [weak self] in
       if let dialog = $0 { self?.model(of: dialog).opened() }
     }
