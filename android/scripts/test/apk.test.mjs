@@ -9,7 +9,7 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { deflateRawSync } from 'node:zlib';
 
-import { agentDifference, check, dexClasses, EXPECTED, expectedPermissions, libraryDifference, parseBadging, parsePermissions, parseXmltree, zipEntries } from '../apk.mjs';
+import { agentDifference, check, dexClasses, EXPECTED, expectedPermissions, parseBadging, parsePermissions, parseXmltree, zipEntries } from '../apk.mjs';
 
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 
@@ -231,7 +231,6 @@ describe("the agent build's difference from the delivered APK (change emulator-d
     const extra = component('provider', 'sunshine.agent.StoreProvider') + component('service', 'sunshine.agent.AgentHost') + component('activity', 'androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity');
     const agent = { classes: new Set(agentClasses), manifest: agentManifest({ extra }) };
     assert.deepEqual(agentDifference({ delivered, agent }), []);
-    assert.deepEqual(libraryDifference({ delivered, agent }), []);
   });
 
   it('fails on any other difference of the code or the manifest', () => {
@@ -243,9 +242,6 @@ describe("the agent build's difference from the delivered APK (change emulator-d
     assert.match(of(agentClasses, agentManifest({ permissions: [] })).join(), /lacks AndroidManifest.xml > manifest > uses-permission android.permission.INTERNET/);
     assert.match(of(agentClasses, agentManifest({ extra: component('service', 'sunshine.app.work.Other') })).join(), /adds AndroidManifest.xml > manifest > application sunshine.app.SunshineApplication > service sunshine.app.work.Other, which is not the agent's/);
     assert.match(of(agentClasses, agentManifest({ app: 'sunshine.app.Other' })).join(), /application sunshine.app.SunshineApplication android:name="sunshine.app.Other", the delivered APK.s "sunshine.app.SunshineApplication"/);
-    // A library in another version is named, not failed.
-    const lib = { classes: new Set(agentClasses.filter((c) => !c.startsWith('Landroidx/core/'))), manifest: agentManifest() };
-    assert.deepEqual(agentDifference({ delivered, agent: lib }), []);
-    assert.deepEqual(libraryDifference({ delivered, agent: lib }), ['Landroidx/core/app/CoreComponentFactory;']);
+    assert.match(of(agentClasses.filter((c) => !c.startsWith('Landroidx/core/')), agentManifest()).join(), /lacks 1 library classes of the delivered APK \(a library in another version\): Landroidx\/core\/app\/CoreComponentFactory;/);
   });
 });

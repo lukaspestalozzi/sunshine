@@ -16,8 +16,9 @@
 // every scenario on the emulator tests, differs from the delivered APK only by the agent:
 // - it holds every class of the app's code (sunshine.*) of the delivered APK, and besides only
 //   the agent's and the harness's (sunshine.agent, sunshine.harness) and those of libraries;
-//   the libraries' classes that differ (another version that the agent's dependencies resolve)
-//   are named, not failed (`libraryDifference`);
+//   it holds every library class of the delivered APK too, so no library runs in another
+//   version than delivered (app/build.gradle.kts resolves the agent's classpath consistently
+//   with the release's);
 // - its manifest (aapt2 dump xmltree) is the delivered APK's but for the application's class and
 //   component factory, which are the agent's, and elements the agent adds: `queries`, and the
 //   components of sunshine.agent and of AndroidX Test (androidx.test).
@@ -237,17 +238,14 @@ function compareElements(delivered, agent, where, findings) {
   for (const a of left) if (!agentAdds(a)) findings.push(`the agent build's manifest adds ${where} > ${labelOf(a)}, which is not the agent's`);
 }
 
-/** The library classes (outside sunshine) of the delivered APK that the agent build lacks: another version of a library. */
-export function libraryDifference({ delivered, agent }) {
-  return [...delivered.classes].filter((c) => !agent.classes.has(c) && !c.startsWith('Lsunshine/'));
-}
-
 /** The findings of the agent build against the delivered APK: [] when it differs only by the agent. */
 export function agentDifference({ delivered, agent }) {
   const findings = [];
   const missing = [...delivered.classes].filter((c) => !agent.classes.has(c) && c.startsWith('Lsunshine/'));
   if (missing.length > 0) findings.push(`the agent build lacks ${missing.length} classes of the app's code: ${missing.slice(0, 5).join(', ')}`);
   const foreign = [...agent.classes].filter((c) => !delivered.classes.has(c) && c.startsWith('Lsunshine/') && !/^Lsunshine\/(agent|harness)\//.test(c));
+  const libraries = [...delivered.classes].filter((c) => !agent.classes.has(c) && !c.startsWith('Lsunshine/'));
+  if (libraries.length > 0) findings.push(`the agent build lacks ${libraries.length} library classes of the delivered APK (a library in another version): ${libraries.slice(0, 5).join(', ')}`);
   if (foreign.length > 0) findings.push(`the agent build holds ${foreign.length} classes of sunshine that are neither the delivered APK's nor the agent's or the harness's: ${foreign.slice(0, 5).join(', ')}`);
   compareElements({ tag: 'manifest file', attrs: {}, children: delivered.manifest }, { tag: 'manifest file', attrs: {}, children: agent.manifest }, 'AndroidManifest.xml', findings);
   return findings;
@@ -297,8 +295,6 @@ function main(argv) {
     });
     const pair = { delivered: read(delivered), agent: read(apk) };
     findings.push(...agentDifference(pair));
-    const libraries = libraryDifference(pair);
-    if (libraries.length > 0) console.log(`  note: the agent build lacks ${libraries.length} library classes of the delivered APK (another version of a library): ${libraries.slice(0, 5).join(', ')}`);
   }
   console.log(`${path.relative(ROOT, apk)} (${aapt2})`);
   console.log(`  package ${badging.packageName}, label ${badging.label}, version ${badging.versionName} (${badging.versionCode}), minSdkVersion ${badging.minSdkVersion}, targetSdkVersion ${badging.targetSdkVersion}`);

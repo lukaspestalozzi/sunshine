@@ -173,3 +173,9 @@ dependencies {
 
     "agentImplementation"(project(":agent"))
 }
+
+// The agent build runs the delivered app's libraries in the versions that the delivered APK has:
+// what the agent and the harness bring may not move them (`apk.mjs --delivered` checks it).
+configurations.configureEach {
+    if (name == "agentRuntimeClasspath") shouldResolveConsistentlyWith(configurations.getByName("releaseRuntimeClasspath"))
+}
