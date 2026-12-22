@@ -1,4 +1,4 @@
-// The overlay toggle `Off | Sun & shade` (OVL-1). Stub: package 28 writes the body.
+// The overlay toggle `Off | Sun & shade` (OVL-1).
 import Observation
 import SunshineState
 

@@ -1,4 +1,4 @@
-// The card with the overlay's notice (OVL-2, OVL-6). Skeleton: package 28 writes it.
+// The card with the overlay's notice (OVL-2, OVL-6); without a notice there is none (OVL-5).
 import SunshinePresentation
 import SwiftUI
 
