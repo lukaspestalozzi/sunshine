@@ -33,6 +33,9 @@ struct TapeGesturesTests {
     event(phase, 100 + rest, 180 + way)
   }
 
+  /// Draws so many display frames, 1/60 s each to the nearest ms: a glide moves with them. 3 are 50 ms.
+  private func frames(_ count: Int) { for _ in 0..<count { fake.clock.drawFrame() } }
+
   @Test func followsTheFingerFromItsFirstPtAndSelectsTheNearestStep() {
     event(.began, 0, 180)
     event(.moved, 10, 187)
@@ -76,21 +79,61 @@ struct TapeGesturesTests {
     #expect(tape.isGliding)
     var last = released
     var ways: [Int64] = []
-    for _ in 1...10 {
-      fake.advance(50)
+    while tape.isGliding, ways.count < 1000 {
+      frames(3)
       ways.append(tape.needle - last)
       last = tape.needle
       #expect(selection.selected == nearestStep(to: tape.needle, of: selection.day, stepMinutes: 5))
     }
-    #expect(ways == ways.sorted(by: >) && ways.last! > 0)
-    // 1000 pt/s for 0.5 s, slowing down to the third power: a third of the way of the speed.
-    #expect(!tape.isGliding && abs(last - released - Int64(500.0 / 3 * 60_000)) <= 150_000)
-    #expect(last == selection.selected)
+    #expect(ways == ways.sorted(by: >) && ways.last! >= 0)
+    // As a list's: 1000 pt/s are 47.6 pt in the first 50 ms, a second later 0.998^1000 of that, and all the
+    // way is half a second of the first speed, to the nearest step.
+    #expect(abs(Double(ways[0]) / 60_000 - 47.6) < 0.3)
+    #expect(abs(Double(ways[20]) / Double(ways[0]) - 0.135) < 0.001)
+    #expect(abs(last - released - Int64(499.5 * 60_000)) <= 150_000)
+    #expect(last == selection.selected && (56...70).contains(ways.count), "about 3 s: \(ways.count) × 50 ms")
+  }
+
+  /// At the end of the day the strip stops, and runs until there as if the day went on.
+  @Test func aFlingEndsAtTheEndOfTheDay() {
+    selection.pick(time: WallTime(hour: 20, minute: 0))
+    drag(-100, rest: 0)
+    let released = tape.needle
+    frames(1)
+    #expect(abs(Double(tape.needle - released) / 60_000 - 1000.0 / 60) < 0.6)
+    var count = 1
+    while tape.isGliding, count < 1000 {
+      frames(1)
+      count += 1
+    }
+    // 135 of 499.5 pt: 1 - 0.998^t of them after 157 ms.
+    #expect(tape.needle == minutes(715) && selection.selected == minutes(715) && (9...11).contains(count))
+  }
+
+  /// Slow or fast, and with long steps: from the finger's speed, without a jump, onto a step.
+  @Test(arguments: [15.5, 40, 100, 300, 480], [5, 30])
+  func aGlideNeverJumps(_ pt: Double, _ stepMinutes: Int) {
+    settings.set(.shadeResolution, .custom)
+    settings.set(.customStepMinutes, stepMinutes)
+    selection.choose(.sunShade)
+    selection.pick(time: WallTime(hour: 0, minute: 0))
+    drag(-pt, rest: 0)
+    #expect(tape.isGliding)
+    var (last, before) = (tape.needle, pt / 2 * 60_000 * 1.25)
+    while tape.isGliding {
+      frames(3)
+      let way = Double(tape.needle - last)
+      #expect(way >= 0 && way <= before + 1, "no faster than before")
+      (last, before) = (tape.needle, way)
+    }
+    #expect(last == nearestStep(to: last, of: selection.day, stepMinutes: stepMinutes))
+    #expect(before <= 60_000 || last == selection.lastStep, "it comes to rest, but at the end of the day")
   }
 
   @Test func aFingerHoldsAGlidingTapeAndIsNoTap() {
     drag(-100, rest: 0)
-    fake.advance(100)
+    frames(6)
+    #expect(tape.isGliding)
     event(.began, 1000, 20)
     let held = tape.needle
     fake.advance(1000)
@@ -151,7 +194,8 @@ struct TapeGesturesTests {
 
   @Test func anotherSelectionEndsTheFling() {
     drag(-100, rest: 0)
-    fake.advance(100)
+    frames(6)
+    #expect(tape.isGliding)
     selection.now()
     fake.advance(1000)
     #expect(selection.selected == noon && tape.needle == noon && !tape.isGliding)
@@ -159,7 +203,8 @@ struct TapeGesturesTests {
 
   @Test func standsOnAStepWhenTheAppLeavesTheFront() {
     drag(-100, rest: 0)
-    fake.advance(100)
+    frames(6)
+    #expect(tape.isGliding)
     tape.enteredBackground()
     #expect(!tape.isGliding && tape.needle == selection.selected)
     fake.advance(1000)
