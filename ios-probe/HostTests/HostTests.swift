@@ -3,7 +3,7 @@ import UIKit
 import SwiftUI
 @testable import Probe
 
-final class HostTests: XCTestCase {
+@MainActor final class HostTests: XCTestCase {
   // In the app's process: how fast can a fresh root be shown, laid out and read, 100 times.
   func testInProcessRoots() throws {
     let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)

@@ -1,6 +1,6 @@
 import XCTest
 
-final class UITests: XCTestCase {
+@MainActor final class UITests: XCTestCase {
   let app = XCUIApplication()
   let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
   override func setUp() { continueAfterFailure = true }

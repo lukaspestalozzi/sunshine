@@ -2,10 +2,12 @@ import SwiftUI
 import CoreLocation
 import BackgroundTasks
 
-@Observable final class Model: NSObject, CLLocationManagerDelegate {
+@MainActor @Observable final class Model: NSObject, CLLocationManagerDelegate {
   static let shared = Model()
-  var access = "none", position = "none", heading = "none", task = "none"
-  let manager = CLLocationManager()
+  var access = "none"
+  var position = "none"
+  var task = "none"
+  @ObservationIgnored let manager = CLLocationManager()
   override init() { super.init(); manager.delegate = self }
   nonisolated func locationManagerDidChangeAuthorization(_ m: CLLocationManager) {
     let s = "\(m.authorizationStatus.rawValue)/\(m.accuracyAuthorization.rawValue)"
