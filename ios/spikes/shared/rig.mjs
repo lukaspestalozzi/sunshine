@@ -95,7 +95,7 @@ export class Rig {
     this.work = env.SPIKE_WORK ?? join(folder, 'work');
     this.runner = env.SPIKE_RUNNER ?? 'local';
     this.copy = env.SPIKE_COPY ?? '';
-    this.end = Number(env.SPIKE_END ?? 0) * 1000 || Date.now() + 40 * 60_000;
+    this.end = Number(env.SPIKE_END ?? 0) * 1000 || Date.now() + 55 * 60_000;
     this.hurry = env.SPIKE_HURRY === '1'; // the dry run on Linux: no pauses
     this.port = Number(env.SPIKE_PORT ?? 8097); // as in Link.swift
     this.peers = { app: null, hands: null };
