@@ -83,9 +83,13 @@ and Android's.
   scenarios passed, 16.7 s for one in the mean; a whole run needs about half of that.
 - The timing tests crashed on Linux after 15 of 25 scenarios: a closure that lies bare in a `Mutex` is
   wrapped once more by every access (`Guarded.swift`), here once for every tile. Repaired with a test.
-- In progress: round 8 (run 51156077434 on `aa3e26bc`), the time of a scenario on the simulator.
-- Next: the closers 34 to 40 by what the simulator shows; then the jobs `process`, `devices`, `timing`
-  and `ios26` in `ios/harness/ci.json`.
+- Round 8 (run 51156077434): 548 of 567 real scenarios passed in the three parts read, 367 of 383 of the
+  self-test as expected (`docs/generation/ios-simulator-rounds.md`). Ten findings of the early reviews and
+  the causes of round 8 are repaired and merged (21:42 UTC).
+- In progress: round 9 (run 51177349697 on `5bcf8187`), the first with every simulator job but `ios26`; the
+  fresh reviews.
+- Next: what round 9 shows, by capability; then package 41's second half, the audit with
+  `--fresh-process`, the Android SDK for `verify-local.sh`, the normal run of the pull request.
 - `/home/user/bin/watch-ci.mjs` (container only) starts CI jobs again that got no runner; its log is
   `/tmp/watch-ci.log`.
 - Machine state outside the repository: Swift 6.4.4 in `/opt/swift-6.4.4` (from swift.org, linked

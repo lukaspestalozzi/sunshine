@@ -198,6 +198,8 @@ Has the fixes of round 7. Read from the artifacts of the scenarios 1/4 and 4/4 a
 | Self-test 4/4 | 123 | 117 as expected, 6 with another outcome | 0.7, 90 % within 7.3 |
 | Scenarios 1/4, out of time | 146 of 243 | **139 passed, 7 failed** | 8.1, 75 % within 13.4, 90 % within 30.6 |
 | Scenarios 4/4, out of time | 222 | **214 passed, 8 failed** | 6.1, 75 % within 10.5, 90 % within 18.3 |
+| Self-test 1/4, read later | 123 | 115 as expected, 7 with another outcome, 1 not run | |
+| Scenarios 3/4, read later, out of time | 199 | **195 passed, 4 failed** | 6.2, 75 % within 11.8, 90 % within 23.8 |
 
 **Seconds.** The 368 scenarios took 4753 s; without the waits for Hands and the first start of the app
 10.4 s each in the mean. Before its first scenario a job spent 12 to 14 min.
@@ -234,20 +236,33 @@ Has the fixes of round 7. Read from the artifacts of the scenarios 1/4 and 4/4 a
 So about 8 s per scenario. The scenarios run in **five** parts and the self-test in two (design D7.1): by the
 durations of round 8 a part has 31 min of scenarios, by the expected ones 24 min, after 14 min of preparation.
 
-**Failures without a fix here**
+**Repaired beside it** (packages of the app after round 8, not seen on a simulator yet)
+
+| Cause (scenarios that failed) | Fix |
+|---|---|
+| The debug box's line `Horizon tiles` wrapped and had no room, so the box was not drawn (5). | Smaller text and padding; its lines without room are read as not shown. |
+| What the layout had hidden stayed in the accessibility tree at (0, 0) (2), and so did the marks of the map, such as the position's dot (2). | A hidden element is no element. |
+| The swipe back from the edge lost against the row under the finger (2). | The other recognisers wait for it to fail. |
+| Near the pole a horizon reads 3200 elevation tiles (1), about a minute on these Macs. | A step waits up to 120 s for idle (STEPS 5.5 asks for 60 s at least). |
+| `#details-toggle` was read with the name that VoiceOver says (1). | What is drawn is the text. |
+| Self-test 130 and 144: the frames were stated for a window 850 pt high. | They fit both windows. |
+
+**Failures without a fix**
 
 | Class | Example |
 |---|---|
-| The debug box counts no tiles of the horizon (4) | "The tiles of a first horizon are counted as read from the network" |
-| Overlaps on the map screen (2) | `#first-run-hint` over `#coordinates-label` at the largest text size; `#debug-box` over it |
-| Not idle: "decode an elevation tile ×5" (1) | "A stored view beyond the southern limit opens at the nearest valid latitude" |
-| The dot stays after an access was withdrawn in the background (1) | "An access withdrawn while the app was in the background ..." |
-| The way back from Custom resolution (1) | "The platform's back goes up one level from Custom resolution" |
-| The keyboard is there and the results are not (1) | "An entry chosen below map zoom 13 is shown at zoom 13" |
-| Self-test 130: a label stated at y = 70 is read at y = 67 (1) | "Step 130 sees the safe area" |
+| The keyboard is there and the results are not (1): iOS typed 8 s late, probably for the keyboard's first load. | "An entry chosen below map zoom 13 is shown at zoom 13" |
+| Self-test 115, 92, 93, 95 and 117 (5): the list of the stub's `controls` is lost while it is dragged. | "Step 95 selects a date" |
+| Self-test 116 (1): the wheels show 12:00 and not the stated 15:30. | "Step 116 reads the clock dialog" |
+| Self-test 64 (1): the map did not move in six rounds of drags. | "Step 64 converges where a drag loses its first pt" |
 | A lost runner | self-test 2/4 |
 
-## Round 9: what to look at first
+**A run by hand between the rounds** (51170573809 on `6e74c3b5`, capability `look-and-accessibility`): the
+Apple files of the VoiceOver, link and scene work compiled at the first try; 48 of 50 passed, 6.7 s in the
+median. The two failures were readings (a link counted for its line and for the view that holds it, and
+`#details-toggle`), repaired.
+
+## Round 9: run 51177349697 on `5bcf8187`, what to look at first
 
 1. The three scenarios of the opacity slider, and `hands drag` in their times: one drag per stop.
 2. The first lines of `<part>.times.txt`: the first start of the app is longer by the warm-up (at least 5 s),
@@ -256,5 +271,5 @@ durations of round 8 a part has 31 min of scenarios, by the expected ones 24 min
    be `Stillness`. `still: still` in `SimulatorDevice.swift` switches it on; without it every reading is new.
 4. `app deliver` is gone from the times, `app deliverAll` stands there with far fewer calls.
 5. Self-test 67, 115 and 140.
-6. When each part ends: five parts after about 40 min. The jobs `process`, `devices`, `timing` and `ios26` are
-   still switched off, so `report-ios` is red.
+6. When each part ends: five parts after about 40 min.
+7. The jobs `process`, `timing` and `devices` run for the first time; `ios26` is switched off.
