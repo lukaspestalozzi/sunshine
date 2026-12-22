@@ -2060,6 +2060,44 @@ all-sensor privacy, `SensorPrivacyManager.setAllSensorPrivacy`, under the shell'
 for up to 3 s, and the sensors are turned on again. A refusal logs the active sensors, so a red
 that remains names the client. The same code runs in both runners.
 
+### 5o.10 As built: S3 to S5, the last reds, the review
+
+- **S3** (0ca026b): the in-process runner, its ghosts and the test APK are deleted; the driver
+  holds `emulatorShared`. Found on the way (7443e0b): the agent build had
+  `androidx.concurrent:concurrent-futures` 1.2.0 where the app delivers 1.1.0. Its classpath now
+  resolves consistently with the release's.
+- **S4** (45fe929): the known-limits list, its gate and its rule in `CLAUDE.md` are deleted.
+  `report-android` fails on any test that did not pass. Checked with a real report in which one
+  test was set to failed: the step "Every test passed (QA-2)" fails, the completeness check passes.
+- **S5** (13d1d47, 0b2484a): the documents, and STEPS.md 1.6 for approval.
+- **Runs:** 50969786958 and 50976162954 passed (1313 of 1313 tests, the self-test 608 of 608).
+  50982321933 failed on step 253 alone. 50992974534 passed.
+- **Step 253:** the platform's log shows the free window's start about 100 ms after
+  `enable_freeform_support` was written, and the task stayed full screen. The window manager reads
+  that setting in an observer, after the write has returned; that the start came first is inferred
+  from the log, not observed. `EmuWindow.free` repeats the start, three times at most, until the
+  activity is in a multi-window mode (12cd5f9).
+- **Wall clock:** 31.8, 32.0, 34.2 and 31.4 min; the jobs add up to 400 min, so 20 runners need at
+  least 20 min. Shards that wait for a runner are the tail: in 50992974534 four of the 13 started at
+  13 to 16 min, behind shorter jobs that became ready at the same moment. The job
+  `android-shards-queued` becomes ready with the shards, and the shorter jobs wait for it.
+
+**The review** of the pull request by an agent that had not seen the work (2026-12-22, head
+d638fd3) found no false green. What it found and what became of it:
+
+| Finding | Result |
+| --- | --- |
+| STEPS.md 4.8 said that the job scheduler judges the storage. `cmd jobscheduler run` is a soft run, which passes over the storage (`JobStatus.SOFT_OVERRIDE_CONSTRAINTS`, read in `android12-release` and `main`); `conditionsHold` judges it | The text and `DriverJobs`' comment corrected |
+| 4.8's models read as a full list and lacked the app's own view of the network, steps 111 to 113, 213, and the kills of 58, 61 and 219 | Added, and named as the main ones |
+| Every request had the process 0, so step 175 counted across launches (stricter than STEPS.md, never looser) | The driver's side tags each request with the process's number; a unit test and a self-test scenario with a second launch |
+| `apk.mjs --delivered` compared class names and the manifest only | It compares every other file, every resource by name, and the library versions of the lockfile. The code inside a class is not compared |
+| After the real limit the host stopped the app but not the driver, and changed settings stayed | The host stops the app at the limit, gives the driver 30 s to fail its step and set the device back, then stops the driver |
+| `AgentApplication.startActivity` skipped the platform's check of `FLAG_ACTIVITY_NEW_TASK` | It makes the check |
+| A restart of the device dropped the window's settings without a word | `Carry` fails the step and names the step whose state is lost |
+| A restart step did not check the step's real-time limit | It runs the checks of every step |
+| Code and comments left from the deleted runner | Removed (`SpikeTest`, its seam methods, the harness's own position listener, comments) |
+| Suspected: a report of an ended process, read after the next process arrived, counts for the new one | Left. The next process arrives after a cold start of over a second, and the reports of the ended one would have to wait that long in the driver's queue; no log shows it |
+
 ## 6. The order of the build
 
 Each step is green on CI (API 37 and 31) before the next; the JVM suite stays green throughout.
