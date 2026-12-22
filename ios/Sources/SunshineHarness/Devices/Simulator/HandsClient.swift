@@ -56,6 +56,9 @@ final class HandsClient: Sendable {
   private struct State {
     var socket: StreamSocket?
     var last = 0
+    /// How often in a row Hands did not come. After two times nobody waits for it any more, so that
+    /// a run without Hands ends with its report and not at the job's limit.
+    var misses = 0
   }
   private let listener: ListeningSocket
   private let bundle: String
@@ -111,15 +114,20 @@ final class HandsClient: Sendable {
 
   private func connected() throws -> StreamSocket {
     if let socket = state.withLock({ $0.socket }) { return socket }
+    guard state.withLock({ $0.misses < 2 }) else { throw SideError(.broken, "Hands is gone for good") }
     let end = Date(timeIntervalSinceNow: connectSeconds)
     while true {
       let left = end.timeIntervalSinceNow
       guard left > 0, let socket = try? listener.accept(timeoutMs: Int32(left * 1000)) else {
+        state.withLock { $0.misses += 1 }
         throw SideError(.broken, "Hands did not connect within \(Int(connectSeconds)) s")
       }
       // The connection of a Hands that has ended since may still wait here.
       guard (try? Self.read(socket))?.hello != nil else { continue }
-      state.withLock { $0.socket = socket }
+      state.withLock {
+        $0.socket = socket
+        $0.misses = 0
+      }
       return socket
     }
   }

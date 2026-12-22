@@ -8,10 +8,12 @@ struct Simctl: Sendable {
   var tool = ["/usr/bin/xcrun", "simctl"]
   var udid: String
 
-  /// `simctl <command> <udid> <arguments>`.
+  /// `simctl <command> <options> <udid> <arguments>`.
   @discardableResult
-  func run(_ command: String, _ arguments: [String] = [], seconds: Double = 60) async throws -> Data {
-    let line = tool + [command, udid] + arguments
+  func run(
+    _ command: String, options: [String] = [], _ arguments: [String] = [], seconds: Double = 60
+  ) async throws -> Data {
+    let line = tool + [command] + options + [udid] + arguments
     return try await blocking { try Self.execute(line, seconds: seconds) }
   }
 

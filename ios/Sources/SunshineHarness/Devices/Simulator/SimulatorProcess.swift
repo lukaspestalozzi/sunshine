@@ -17,6 +17,9 @@ actor SimulatorProcess: AppProcess {
   private let listener: ListeningSocket
   private let limit: Double
   private var next = Next.fresh
+  /// How often in a row a started process did not connect: after two times no further one is started,
+  /// so that an app that crashes at its start gives a report and not the job's limit.
+  private var misses = 0
 
   /// `limit`: the first start on a fresh simulator took up to 116 s (the spikes).
   init(
@@ -35,6 +38,7 @@ actor SimulatorProcess: AppProcess {
 
   func start() async throws {
     guard !link.isOpen else { return }
+    guard misses < 2 else { throw SideError(.broken, "the harness app does not start: see its log and crash reports") }
     // The start of Hands installs the app again, which would end a process that already runs.
     try await hands.send(HandsCommand("ping"))
     switch next {
@@ -42,7 +46,7 @@ actor SimulatorProcess: AppProcess {
       var arguments = ["--port", "\(listener.port)", "--discard-restoration"]
       if settings.isStub { arguments.append("--stub") }
       try await simctl.run(
-        "launch", ["--terminate-running-process", settings.bundle] + arguments, seconds: limit)
+        "launch", options: ["--terminate-running-process"], [settings.bundle] + arguments, seconds: limit)
     case .fromIcon: try await touchIcon()
     }
     try await connect()
@@ -66,7 +70,10 @@ actor SimulatorProcess: AppProcess {
     let end = Date(timeIntervalSinceNow: limit)
     while true {
       let left = end.timeIntervalSinceNow
-      guard left > 0 else { throw SideError(.broken, "the harness app did not connect within \(Int(limit)) s") }
+      guard left > 0 else {
+        misses += 1
+        throw SideError(.broken, "the harness app did not connect within \(Int(limit)) s")
+      }
       let socket: StreamSocket
       do {
         socket = try await blocking { [listener] in try listener.accept(timeoutMs: Int32(left * 1000)) }
@@ -75,6 +82,7 @@ actor SimulatorProcess: AppProcess {
       // The connection of a process that has ended since may still wait here.
       do {
         guard case .hello = try await link.send(.hello) else { throw SideError(.broken, "the agent does not greet") }
+        misses = 0
         return
       } catch is LinkError { continue }
     }

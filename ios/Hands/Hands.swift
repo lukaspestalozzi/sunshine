@@ -234,8 +234,8 @@ private func numbers(_ rect: CGRect) -> [Double] {
   private func snapshot(_ m: Message) -> Message {
     guard let top = try? app(m).snapshot() else { return ["error": "the app has no accessibility tree"] }
     var elements: [Message] = []
-    var open: [(element: any XCUIElementSnapshot, parent: Int)] = [(top, -1)]
-    while let (element, parent) = open.popLast() {
+    var waiting: [(element: any XCUIElementSnapshot, parent: Int)] = [(top, -1)]
+    while let (element, parent) = waiting.popLast() {
       let index = elements.count
       elements.append([
         "type": typeName(element.elementType), "identifier": element.identifier, "label": element.label,
@@ -243,7 +243,7 @@ private func numbers(_ rect: CGRect) -> [Double] {
         "frame": numbers(element.frame), "enabled": element.isEnabled, "selected": element.isSelected,
         "focus": element.hasFocus, "parent": parent,
       ])
-      open.append(contentsOf: element.children.reversed().map { ($0, index) })
+      waiting.append(contentsOf: element.children.reversed().map { ($0, index) })
     }
     return ["elements": elements]
   }

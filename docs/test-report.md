@@ -244,6 +244,9 @@ file. The check has no option that accepts a finding.
    | --- | --- | --- |
    | `cases` | `node ios/scripts/run.mjs cases`, on Linux | `report-check.mjs --only cases` |
    | `shard-<n>` | `node ios/scripts/run.mjs sim scenarios --shard <n>/<count>`, on the simulator | after the merge, `report-check.mjs`: this report is the platform's (QA-3) |
+   | `process`, `devices` or `devices-<window>`, `timing` | `node ios/scripts/run.mjs sim process`, `sim devices`, `sim timing` | with the shards: they are parts of the same report |
+   | `ios26` | `sim scenarios --runtime 26`, the scenarios of `ios/harness/ios26.txt` | `node ios/scripts/verify-ios26-report.mjs <part>`; not merged, because the report holds a scenario once |
+   | `cases-simulator` | `sim cases` | `report-check.mjs --only cases`, by the command itself; not merged |
    | `model`, `model-shard-<n>` | `node ios/scripts/run.mjs scenarios`, on Linux without a simulator | `node ios/scripts/verify-model-report.mjs <parts>`; never merged into the platform's report |
    | `targeted`, `targeted-…` | a run of one rule, scenario or capability, or of what failed | not checked (point 6) |
    | `selftest` | `node ios/scripts/run.mjs selftest` | by itself: it fails unless every scenario of `ios/harness/selftest/` ends as its tag says; an expected failure is written as `passed` |

@@ -145,6 +145,9 @@ struct SimulatorTests {
     let phone = try FakePhone(limit: 0.3)
     let error = await #expect(throws: SideError.self) { try await phone.hands.send(HandsCommand("ping")) }
     #expect(error?.description == "Hands did not connect within 0 s")
+    await #expect(throws: SideError.self) { try await phone.hands.send(HandsCommand("ping")) }
+    let third = await #expect(throws: SideError.self) { try await phone.hands.send(HandsCommand("ping")) }
+    #expect(third?.description == "Hands is gone for good")
   }
 
   @Test("the first start is simctl's with the port and without a saved state")
@@ -156,7 +159,7 @@ struct SimulatorTests {
     try await phone.process.start()
     #expect(await phone.process.isRunning)
     let call = try #require(try phone.calls().first)
-    #expect(call.hasPrefix("launch U1 --terminate-running-process com.sunshine.app --port "))
+    #expect(call.hasPrefix("launch --terminate-running-process U1 com.sunshine.app --port "))
     #expect(call.hasSuffix(" --discard-restoration --stub"))
     app.close()
     // The process has gone: a message says so, and the next start makes a new one.
@@ -184,7 +187,7 @@ struct SimulatorTests {
     try await phone.process.start()
     #expect(
       phone.commands.withLock { $0.map(\.command) } == ["ping", "ping", "home", "look", "swipe", "look", "touch"])
-    #expect(try phone.calls().map { $0.prefix(9) } == ["launch U1", "terminate"])
+    #expect(try phone.calls().map { $0.prefix(9) } == ["launch --", "terminate"])
     try await phone.process.end(.closedByUser)
     let third = try phone.appConnects()
     try await phone.process.start()
@@ -198,6 +201,10 @@ struct SimulatorTests {
     try phone.handsConnects { _ in HandsAnswer(ms: 1) }
     let error = await #expect(throws: SideError.self) { try await phone.process.start() }
     #expect(error?.description.contains("did not connect") == true)
+    await #expect(throws: SideError.self) { try await phone.process.start() }
+    let third = await #expect(throws: SideError.self) { try await phone.process.start() }
+    #expect(third?.description.contains("does not start") == true)
+    #expect(try phone.calls().filter { $0.hasPrefix("launch") }.count == 2)
   }
 
   @Test("the app leaves the front by the Home button and comes back, each until the scene says so")
