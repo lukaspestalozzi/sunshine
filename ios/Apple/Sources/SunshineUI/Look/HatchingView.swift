@@ -32,17 +32,20 @@ struct HatchingView: View {
   }
 }
 
-/// The swatch of a legend's row: a colour, or the pattern.
+/// The swatch of a legend's row: a colour, or the pattern. It has no name, the row's text says it all:
+/// VoiceOver passes it by.
 struct ElementSwatch: View {
   let element: Element
   /// nil: the pattern of unknown.
   let colour: Colour?
+  @Environment(\.accessibilityVoiceOverEnabled) private var hasVoiceOver
 
   var body: some View {
     if element.isShown {
       ground
         .frame(width: CGFloat(Metrics.icon), height: CGFloat(Metrics.icon))
         .described(by: element)
+        .accessibilityHidden(hasVoiceOver)
     }
   }
 
