@@ -98,7 +98,8 @@ private final class CornerView: UIView {
   override func layoutSubviews() {
     super.layoutSubviews()
     // Only the iPad's windows have controls.
-    let controls = traitCollection.userInterfaceIdiom == .pad ? Double(free.frame.minY) : 0
+    guard let window, traitCollection.userInterfaceIdiom == .pad else { return }
+    let controls = Double(convert(free.frame, to: window).minY)
     guard controls != readings.controls else { return }
     readings.controls = controls
     readings.tell(screen)

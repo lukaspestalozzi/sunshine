@@ -124,7 +124,7 @@ struct ChromeAreas {
 
   /// Whether the overlay toggle stands over the panel: on a wide window that is too low for it under the
   /// pill. `first`: the height of the pill's row.
-  func togglesColumn(first: Double?, _ sizes: [FloatingElement: LayoutSize]) -> Bool {
+  func toggleStandsBeside(first: Double?, _ sizes: [FloatingElement: LayoutSize]) -> Bool {
     guard kind == .wide, let toggle = sizes[.overlayToggle], toggle.width <= panelWidth else { return false }
     let heights = [first, toggle.height, sizes[.offlineNotice]?.height].compactMap { $0 }
     return top + heights.reduce(-Metrics.gap) { $0 + $1 + Metrics.gap } > bottom
@@ -182,7 +182,7 @@ public func chromeLayout(_ input: ChromeInput) -> ChromeLayout {
   // What never gives way, at the largest text sizes in the smallest windows. On a wide window the overlay
   // toggle then stands over the panel, in the other column; on a narrow one the distances shrink before
   // anything comes near the crosshair.
-  let toggleIsBeside = areas.togglesColumn(first: first, sizes)
+  let toggleIsBeside = areas.toggleStandsBeside(first: first, sizes)
   let fixed = [toggleIsBeside ? nil : sizes[.overlayToggle]?.height, sizes[.offlineNotice]?.height]
     .compactMap { $0 }
   let gap = areas.gap(first: first, fixed: fixed)
