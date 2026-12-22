@@ -2177,25 +2177,51 @@ that another hang names its cause.
 ### 5o.15 The sensor service that froze, and the platform with it
 
 PR run 51073368079, part 3 of the self-test: "the app is not installed after the scenario: cmd: Can't
-find service: package". The log names what happened:
+find service: package". The driver's switch into the injection mode (`dumpsys sensorservice
+hal_bypass_replay_data_injection`, `EmuCompass.start`) never returned; 66 s later the platform's
+watchdog ended the system process. Run 51098235718 repeated the self-test's compass scenarios on
+eight emulators for 17 min and kept the threads' stacks: seven of the eight froze, after 26 to 117
+scenarios each.
 
-- At the scenario's start the driver asked the sensor service for its injection mode (`dumpsys
-  sensorservice hal_bypass_replay_data_injection`, `EmuCompass.start`). The command never returned,
-  and no command to the service did after it. From the same moment the sensors' HAL found nobody
-  to read its events.
-- When the driver then turned all sensors off to reach the normal mode, the platform's thread
-  `android.fg` called the frozen service and waited too. After 66 s the platform's watchdog ended the
-  system process.
+**Cause**, from the stacks and the AOSP source:
 
-So the switch into the mode, or something at the same moment, locked the service. Which lock is not
-known: the threads' stacks were not kept. Switching alone does not do it: 25 288 switches in and
-out on six emulators passed (run 51079516485).
+- The thread `batchThread` of the emulator's sensors HAL (goldfish `MultihalSensors`) runs without
+  end and holds the HAL's lock. The service's next call to the HAL waits for that lock and holds the
+  service's own; the platform's threads that call the service wait behind it.
+- `batchThread` posts an event that is due, adds the sensor's sampling period to its time, and
+  goes on until the time is in the future. A period of `INT64_MAX` overflows the time to a
+  negative one, so the event is always due.
+- The sensor service asks for that period when it turns all sensors on again
+  (`SensorDevice::enableAllSensors`) and the only client of a sensor belongs to an idle app:
+  `selectBatchParams` leaves idle clients out and keeps its default, `INT64_MAX`.
+- The driver made that state at the end of a scenario. It ended the app and then closed its
+  injection, which sets the service back to its normal mode and turns all sensors on again. In
+  between, the ended app counts as idle until the service has let go of its listeners.
 
-**Fix.** The driver switched the mode twice in every scenario. Now it switches once: the service stays
-in the injection mode between the scenarios, and `start` only checks that it is there. That is one
-switch for each start of the device instead of about two hundred for a shard. Should the
-platform's system process still end, the scenario's artifacts now hold the watchdog's traces
-(`/data/anr`), which name the locks.
+**Proof.** Run 51118179009 made the state on purpose: a listener of the driver on the magnetometer,
+which no other client held, its uid set idle (`cmd sensorservice set-uid-state`), then the injection
+closed. The next switch froze the platform at the first try. The control, the same with the
+listener unregistered before the injection was closed, passed 138 scenarios. On that run's four
+other frozen emulators, the scenario before the freeze had reported a heading, with the app the only
+client of the orientation sensor.
+
+**Fix.** `EmuCompass` waits until the service's record lists no listener of the ended app before it
+closes the injection or switches the mode (`CompassApp.awaitReleased`).
+
+**The record's wording.** The driver had never found a listener of the app in the record, so a step
+never waited for the compass's reading on its way to a new listener (`EmuCompass.motion`). Two
+reasons: the record names a connection by its listener's class, not by the app's package, and
+since Android 16 it says `N open event connections` where it said `N active connections`. The driver now
+finds the listeners by the app's uid and reads both wordings; a record with neither fails the
+scenario. This corrects the compass's paragraph in design-stages-2-3.md ("named by its package").
+
+**Checked.** Run 51126240107 repeated the compass scenarios on eight emulators for 17 min: no freeze
+in 1595 scenarios. The wait found a listener still held 34 times. The same loop without a working
+wait had frozen 13 times in 2306 scenarios (runs 51098235718, 51107558037 and 51118179009).
+
+An earlier version of this fix kept the injection mode between the scenarios. It did not cure the
+fault: closing the injection sets the service back to its normal mode by itself. Should the platform's
+system process still end, the scenario's artifacts hold the watchdog's traces (`/data/anr`).
 
 ## 6. The order of the build
 
