@@ -1,6 +1,6 @@
 # Sunshine — Product Specification
 
-Draft 0.13. A distilled rewrite of draft 0.11, revised after the first alpha test: what Sunshine does, the limits it works within, and how AI agents build it.
+Draft 0.14. A distilled rewrite of draft 0.11, revised after the first alpha test and for the iOS generation: what Sunshine does, the limits it works within, and how AI agents build it.
 
 ## 0 About this spec
 
@@ -599,13 +599,13 @@ Two checks guard this. The scenario check fails when a runnable copy of a scenar
 
 **GEN-8 Repository.** One repository, `lukaspestalozzi/sunshine` on GitHub, holds `spec/` (the product owner's), `openspec/` (the requirements, scenarios, step vocabulary and changes), `android/`, `ios/` and `web/` (one implementation each, with its build, tests, case runner and test report) and `docs/`. `main` is protected so that only the product owner merges.
 
-**GEN-9 CI and the local check.** GitHub Actions runs on every pull request and on `main`, and builds and tests every implementation it can; iOS needs a macOS machine, else the product owner's Mac builds and tests it. One script runs locally every check that CI runs, with the same pinned tools and browser builds. An agent opens a pull request, or pushes to a branch that has one, only after that script passes for the platforms the change touches. Branches without a pull request are pushed often.
+**GEN-9 CI and the local check.** GitHub Actions runs on every pull request and on `main`, and builds and tests every implementation, iOS on its macOS runners. One script runs locally every check of CI that the machine can run, with the same pinned tools and browser builds. An agent opens a pull request as a draft once the checks of what it changed pass locally (the quick check and the targeted tests of the touched parts); CI on the draft runs every check. The agent marks a pull request ready for review only when CI passes on its last commit, apart from conflicts with the spec (QA-2). Branches are pushed often.
 
 **GEN-10 Documents.** Each generation writes or updates, in `docs/`, how to build, install, run and test each implementation, read its test report and run the manual checks, all linked from one index. Three have fixed names: `implementation-overview.md` (the parts of each implementation, where they are, and the decisions a user could notice, GEN-3), `trust-critical-files.md` (QA-8) and `manual-checks.md` (QA-7). A change that alters an implementation updates them in the same pull request.
 
 ### 7.4 A generation
 
-**GEN-11 What goes in.** A generation starts from `main`: this spec, the test data, the cases and the step vocabulary `openspec/STEPS.md` (QA-1). Before the first accepted generation, `main` holds only these, the licence and a short README. A later generation also takes the approved specs and scenarios, the checks, CI and the documents, but not another platform's code. The base branch stays unchanged from the go until the generation's pull request is merged or closed, or a probe has reported.
+**GEN-11 What goes in.** A generation starts from `main`: this spec, the test data, the cases and the step vocabulary `openspec/STEPS.md` (QA-1). Before the first accepted generation, `main` holds only these, the licence and a short README. A later generation also takes the approved specs and scenarios, the checks, CI and the documents, but not another platform's code. From the go until the generation's pull request is merged or closed, or a probe has reported, the base branch takes only changes that concern other platforms alone: their folders, their OpenSpec changes and documents, and their CI jobs.
 
 **GEN-12 Phase 1: ready to run alone.** With the product owner, the agent names the tools it needs and checks, by trying, its access to the repository and to CI results, its session's permissions and each tool. It notes everything in the spec that is missing, unclear or contradictory and that would change what it builds. It asks for the run's budget (time, usage and CI minutes) and anything else the spec leaves to the product owner, such as the base branch or the iOS bundle identifier. It puts all of it in one message, each question with the answer it recommends, and waits for the go. After the go, nothing waits for approval: the approved spec approves the run.
 
@@ -641,7 +641,7 @@ A check that neither the agent nor CI can run, or a build that CI cannot make, s
 
 ### 7.5 Setup
 
-**GEN-19 The working environment.** Agents run as Claude Code, in a cloud session or on the product owner's machine, with OpenSpec and a way to open pull requests (such as `gh`); further tools follow the agent's choices. An iOS generation runs where Xcode runs: on the product owner's Mac, directly or through Remote Control. Android scenarios run on the JVM locally, for example with Robolectric, because a cloud session has no emulator, and on an emulator in CI; the step definitions say which steps need the emulator. A session may use every tool and every git command without asking; the protection of `main` is the boundary. The network is needed only for package registries and GitHub's API; tests need none.
+**GEN-19 The working environment.** Agents run as Claude Code, in a cloud session or on the product owner's machine, with OpenSpec and a way to open pull requests (such as `gh`); further tools follow the agent's choices. An iOS generation runs in a cloud session too: the code that needs no Apple framework builds and is tested there with Swift on Linux, and GitHub's macOS runners build the app and run its scenarios on the simulator. The step definitions say which steps the simulator cannot perform and what they model instead. Android scenarios run on the JVM locally, for example with Robolectric, because a cloud session has no emulator, and on an emulator in CI; the step definitions say which steps need the emulator. A session may use every tool and every git command without asking; the protection of `main` is the boundary. The network is needed only for package registries and GitHub's API; tests need none.
 
 **GEN-20 The first prompt.** A run starts with this spec, access to the repository and this prompt, with `<platform>` and `<run>` filled in:
 
@@ -707,10 +707,10 @@ How to work
   session: stop your helpers, and resume from the record later.
 - Keep a wake-up for every job running in the background instead of
   ending your turn.
-- Push branches often. Run the local check before you open the pull
-  request or push to a branch that has one (GEN-9). Open it at the
-  end, ready for review, not as a draft (a probe opens none). Never
-  merge, and never push to main.
+- Push branches often. Open the pull request as a draft once the
+  checks of what you changed pass locally, and mark it ready for
+  review at the end, when CI passes on its last commit (GEN-9; a
+  probe opens none). Never merge, and never push to main.
 - Where this prompt and the spec-driven-setup skill differ, this
   prompt wins.
 - Commits and pull requests carry no attribution line and no link to
