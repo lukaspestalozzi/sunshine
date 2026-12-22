@@ -164,7 +164,8 @@ private final class AppStores {
       let kept = try await Self.add(centre: centre, zoom: zoom, window, platform, databases.tiles) { id, regions in
         if let completedAt { regions.complete(id, on: civilDate(of: completedAt, in: zone)) }
       }
-      guard kept.tiles - kept.missing.count == keptTiles else {
+      // An earlier step may have stored some of the region's tiles too.
+      guard kept.tiles - kept.missing.count >= keptTiles else {
         throw SideError(
           .broken, "the app misses \(kept.missing.count) of the region's \(kept.tiles) tiles; \(keptTiles) were stored")
       }

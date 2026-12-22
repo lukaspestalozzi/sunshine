@@ -15,7 +15,8 @@
 #     if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
 # - A targeted run (DX-2) is a `workflow_dispatch` of this workflow: only `web-targeted` runs,
 #   and `android-targeted` with the input `platform` set to android, or `ios-targeted` alone with
-#   ios. Its inputs reach a script through the environment, never inside the script's text.
+#   ios. Its inputs reach a script through the environment, never inside the script's text. With
+#   `platform` ios and `select` suite the iPhone app's jobs on macOS run instead, all of them.
 # - The iPhone app's jobs on macOS wait for `ios-build` alone, and ios/harness/ci.json switches them
 #   on (ios/scripts/ci-plan.mjs).
 # - A job that compares a pull request with its base branch (`lock`, `review-list`) runs only
@@ -36,16 +37,17 @@ on:
     inputs:
       select:
         description: >-
-          What to run: the scenarios of a rule, of a name or of a capability; one case; or the
-          scenarios or the cases that failed in an earlier run of this workflow
+          What to run: the scenarios of a rule, of a name or of a capability; one case; the
+          scenarios or the cases that failed in an earlier run of this workflow; or, iOS only, the
+          suite: every job on macOS as a pull request runs it, without waiting for other platforms
         type: choice
-        options: [rule, name, capability, case, failed-scenarios, failed-cases]
+        options: [rule, name, capability, case, failed-scenarios, failed-cases, suite]
         default: rule
       value:
         description: >-
           The rule id (VIEW-11), the scenario's exact name, the capability (map-screen) or the
           case's id, its folder name (ref-60); for failed-scenarios and failed-cases the id of the
-          run whose report parts name the failures (the number in the run's address)
+          run whose report parts name the failures (the number in the run's address); for suite: all
         type: string
         required: true
       platform:
@@ -1450,7 +1452,9 @@ jobs:
   # `node ios/scripts/ci-rerun.mjs <run>`.
   ios-build:
     name: "iOS: build and check the app"
-    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    if: >-
+      github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+      || (github.event_name == 'workflow_dispatch' && inputs.platform == 'ios' && inputs.select == 'suite')
     runs-on: macos-26-intel
     timeout-minutes: 40
     outputs:
@@ -1667,7 +1671,7 @@ jobs:
   # Its part is not complete and is not checked (docs/test-report.md 6).
   ios-targeted:
     name: "iOS: targeted run (DX-2)"
-    if: github.event_name == 'workflow_dispatch' && inputs.platform == 'ios'
+    if: github.event_name == 'workflow_dispatch' && inputs.platform == 'ios' && inputs.select != 'suite'
     runs-on: ${{ (inputs.select == 'case' || inputs.select == 'failed-cases') && 'ubuntu-24.04' || 'macos-26-intel' }}
     timeout-minutes: 90
     permissions:
