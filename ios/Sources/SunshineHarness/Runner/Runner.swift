@@ -77,7 +77,7 @@ public final class Runner {
       do { calls.append(try book.call(step)) } catch { return failed(i, "\(error)") }
     }
     if device.kind.isModel, let call = calls.first(where: { modes.needsSimulator($0.number) }) {
-      return .notRun("needs the simulator: step \(call.number), \(modes.reason(call.number))")
+      return .notRun("needs the simulator for step \(call.number) (D6.6: \(modes.reason(call.number)))")
     }
 
     let world: World
