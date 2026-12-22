@@ -1,6 +1,7 @@
 import Foundation
 import SunshineAgent
 import SunshineCore
+import SunshinePlatform
 
 // The overlay checks of STEPS 6.12: which class each counted pixel of the map has. The simulator gives
 // the window's pixels. The model draws nothing: there the app's cells stand in for them, painted on a
@@ -65,6 +66,29 @@ struct OverlayJudge {
   }
 }
 
+/// The `Overlay opacity` that a step has chosen, 0 to 1, and how many frames of the map the app had drawn by
+/// then. S stands still while a step chooses it: at that instant there are frames of the old value, those that
+/// the thumb passed on its way, and frames of the new one.
+struct ChosenOpacity: Equatable {
+  var value: Double
+  var frames: Int
+
+  /// Whether the map may have drawn its overlay so in its `index`th frame.
+  func allows(_ frame: FrameReport, at index: Int) -> Bool {
+    index < frames || frame.overlays.allSatisfy { abs($0.opacity - value) < 0.005 }
+  }
+
+  /// The slider's stop after an arrow key; nil: no key that moves it.
+  func percent(after key: Key) -> Int? {
+    let now = Int((value * 100).rounded())
+    return switch key {
+    case .arrowRight, .arrowUp: min(now + 10, 90)
+    case .arrowLeft, .arrowDown: max(now - 10, 20)
+    default: nil
+    }
+  }
+}
+
 extension World {
   /// Steps 144 and 145.
   func checkOverlay(_ expected: OverlayClass, in area: ScreenRect) async throws {
@@ -77,21 +101,31 @@ extension World {
   /// The colours at the `Overlay opacity` that the scenario has chosen: the app is never asked for it.
   func overlayColours() -> OverlayColours { OverlayColours(opacity: overlayOpacity.value) }
 
-  /// The `Overlay opacity` that the scenario's own steps have led to, 0 to 1, and since when: 60 % until one
-  /// says otherwise (CFG-1).
-  var overlayOpacity: (value: Double, since: Instant) {
-    (extras["map-opacity"] as? Double ?? Self.standardOpacity, extras["map-opacity-since"] as? Instant ?? start)
+  /// The `Overlay opacity` that the scenario's own steps have led to: 60 % until one says otherwise (CFG-1).
+  var overlayOpacity: ChosenOpacity {
+    extras["map-opacity"] as? ChosenOpacity ?? ChosenOpacity(value: Self.standardOpacity, frames: 0)
   }
   static let standardOpacity = 0.6
   static let opacitySetting = "Overlay opacity"
 
-  /// A step has chosen a value of the setting (33, 89) or put it back (34, 42; nil). One that is not among the
-  /// slider's stops counts as not stored (STATE-4).
-  func choosesOpacity(_ written: String?) {
+  /// A step has chosen a value of the setting (33, 86, 89) or put it back (34, 42; nil). One that is not among
+  /// the slider's stops counts as not stored (STATE-4). `frames`: how many the app has drawn by then, where it
+  /// runs.
+  func choosesOpacity(_ written: String?, after frames: Int? = nil) {
     let percent = (written?.wholeMatch(of: /(\d+) %/)).flatMap { Int($0.1) }
     let isStop = percent.map { (20...90).contains($0) && $0 % 10 == 0 } ?? false
-    extras["map-opacity"] = isStop ? Double(percent ?? 0) / 100 : Self.standardOpacity
-    extras["map-opacity-since"] = now
+    extras["map-opacity"] = ChosenOpacity(
+      value: isStop ? Double(percent ?? 0) / 100 : Self.standardOpacity, frames: frames ?? earlierRecords.frames.count)
+  }
+
+  static func isOpacity(_ target: Target?) -> Bool {
+    target == .id("setting-overlay-opacity") || target == .text(opacitySetting)
+  }
+
+  /// An arrow key has moved the slider by a stop (step 86); it stays at its ends.
+  func movesOpacity(by key: Key) async throws {
+    guard let next = overlayOpacity.percent(after: key) else { return }
+    choosesOpacity("\(next) %", after: try await records().frames.count)
   }
 
   /// Gives every counted pixel of the map in an area, in bands: a whole window is millions of them.

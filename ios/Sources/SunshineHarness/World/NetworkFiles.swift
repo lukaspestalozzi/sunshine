@@ -67,8 +67,11 @@ struct TileFiles {
     guard times > 0, case .tile(let kind, _) = subject else { return body }
     return try once(.changed(kind, times: times), body) {
       if kind == .map {
-        let grey = UInt8(255 - 16 * min(times, 15))
-        return TileImages.map(red: grey, green: grey, blue: grey)
+        // 16 shades of each colour: another image for each of 4096 changes, the first 15 of them grey.
+        guard times < 4096 else { throw StepError("a map tile has no content of its own for \(times) changes") }
+        let shade = { (steps: Int) in UInt8(255 - 16 * (steps % 16)) }
+        return TileImages.map(
+          red: shade(times), green: shade(times + times / 16), blue: shade(times + times / 256))
       }
       let heights = try Self.heights(body)
       return TileImages.elevation { x, y in heights[y * ElevationTile.side + x] + Double(times) }

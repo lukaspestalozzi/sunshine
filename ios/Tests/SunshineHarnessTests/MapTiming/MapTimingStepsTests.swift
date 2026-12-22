@@ -128,6 +128,30 @@ struct MapTimingStepsTests {
     }
   }
 
+  @Test("frames drawn before a step chose the opacity may have the old one, also at the same instant")
+  func opacityOfFrames() async throws {
+    func frame(_ opacity: Double) -> FrameReport {
+      var frame = FrameReport(
+        at: Instant(ms: 0), centre: LatLon(lat: 46, lon: 8), zoom: 12, tiles: [], widthPt: 402, heightPt: 874)
+      frame.overlays = [DrawnOverlay(x: 0, y: 0, width: 402, height: 874, opacity: opacity, hardEdges: true)]
+      return frame
+    }
+    let chosen = ChosenOpacity(value: 0.8, frames: 2)
+    #expect(chosen.allows(frame(0.6), at: 0) && chosen.allows(frame(0.7), at: 1))
+    #expect(!chosen.allows(frame(0.6), at: 2) && chosen.allows(frame(0.8), at: 2))
+    #expect(chosen.percent(after: .arrowRight) == 90 && chosen.percent(after: .arrowDown) == 70)
+    #expect(chosen.percent(after: .tab) == nil)
+    #expect(ChosenOpacity(value: 0.9, frames: 0).percent(after: .arrowUp) == 90)
+    #expect(ChosenOpacity(value: 0.2, frames: 0).percent(after: .arrowLeft) == 20)
+    let world = try await launched(try Rig(), [])
+    try await world.movesOpacity(by: .arrowLeft)
+    #expect(world.overlayOpacity == ChosenOpacity(value: 0.5, frames: try await world.records().frames.count))
+    try await world.movesOpacity(by: .escape)
+    #expect(world.overlayOpacity.value == 0.5)
+    #expect(World.isOpacity(.id("setting-overlay-opacity")) && World.isOpacity(.text("Overlay opacity")))
+    #expect(!World.isOpacity(.id("time-tape")) && !World.isOpacity(nil))
+  }
+
   @Test("a frame is astray where something glides, or a drawn tile is not where the camera puts it")
   func astray() {
     let centre = LatLon(lat: 46.6863, lon: 7.8632)

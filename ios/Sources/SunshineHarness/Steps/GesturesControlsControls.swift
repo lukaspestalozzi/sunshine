@@ -16,8 +16,19 @@ extension Registry {
     define(86, "text", "target") { world, device, args in
       let name = try args.text(0)
       guard let key = Key(rawValue: name) else { throw StepError("no key of step 86: \(name)") }
-      if args.has(1) { try await world.focusForKeys(try args.target(1)) }
+      let target = args.has(1) ? try args.target(1) : nil
+      if let target { try await world.focusForKeys(target) }
+      var movesOpacity = World.isOpacity(target)
+      if target == nil, world.overlayOpacity.percent(after: key) != nil {
+        movesOpacity = try await Snapshot(of: world).elements.contains {
+          $0.hasFocus && $0.id == "setting-overlay-opacity"
+        }
+      }
       try await device.touch.key(key)
+      if movesOpacity {
+        try await world.settle()
+        try await world.movesOpacity(by: key)
+      }
       if args.has(1), try args.target(1) == .id("map") { try await world.settleSecond() }
     }
     define(87, "text", "target") { world, device, args in
@@ -112,7 +123,7 @@ extension Registry {
     define(89, "target", "text") { world, _, args in
       let (slider, text) = (try args.target(0), try args.text(1))
       try await world.moveSlider(slider, to: text)
-      if [.id("setting-overlay-opacity"), .text(World.opacitySetting)].contains(slider) { world.choosesOpacity(text) }
+      if World.isOpacity(slider) { world.choosesOpacity(text, after: try await world.records().frames.count) }
     }
     define(97, "text", "text") { world, _, args in
       let label = try args.text(1)

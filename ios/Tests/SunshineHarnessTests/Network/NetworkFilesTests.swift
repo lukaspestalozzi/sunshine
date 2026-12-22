@@ -27,6 +27,15 @@ struct NetworkFilesTests {
     }
   }
 
+  @Test("a map tile that changes has another image each time, also after its 15 shades of grey")
+  func changes() throws {
+    var files = TileFiles()
+    let all = try (0...300).map { try files.changed(Data(), .tile(.map, key), times: $0) }
+    #expect(Set(all).count == all.count)
+    #expect(all[15] == TileImages.map(red: 15, green: 15, blue: 15))
+    #expect(throws: StepError.self) { try files.changed(Data(), .tile(.map, key), times: 4096) }
+  }
+
   @Test("an image of another size is a WebP or a PNG of that size")
   func sizes() throws {
     var files = TileFiles()

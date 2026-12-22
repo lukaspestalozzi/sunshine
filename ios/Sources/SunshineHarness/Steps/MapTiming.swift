@@ -208,7 +208,7 @@ extension Registry {
       guard let since = try world.instant(try args.instant(0)) else { throw StepError("the instant has not come yet") }
       let all = try await world.records().frames
       guard !all.isEmpty else { throw StepError("the app has reported no frame of the map") }
-      for frame in all where frame.at >= since {
+      for (index, frame) in all.enumerated() where frame.at >= since {
         guard frame.overlays.count <= 1 else {
           throw StepError("the frame at \(world.describe(frame.at)) draws \(frame.overlays.count) overlays")
         }
@@ -219,9 +219,7 @@ extension Registry {
           throw StepError("the frame at \(world.describe(frame.at)) blends or moves what it draws: \(reason)")
         }
         // An image that fades in or out has colours of no class.
-        let expected = world.overlayOpacity
-        guard frame.at < expected.since || frame.overlays.allSatisfy({ abs($0.opacity - expected.value) < 0.005 })
-        else {
+        guard world.overlayOpacity.allows(frame, at: index) else {
           throw StepError(
             "the frame at \(world.describe(frame.at)) draws the overlay at the opacity \(frame.overlays[0].opacity)")
         }
