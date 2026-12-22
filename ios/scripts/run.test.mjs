@@ -22,7 +22,7 @@ describe('the command line', () => {
     assert.deepEqual(parseCommand(['setup']), { command: 'setup', what: null, options: {} });
     assert.deepEqual(parseCommand(['style', '--fix']).options, { fix: true });
     assert.deepEqual(parseCommand(['unit', '--module', 'SunshineCore,CWebP', '--filter', 'tile']).options, { module: 'SunshineCore,CWebP', filter: 'tile' });
-    assert.deepEqual(parseCommand(['sim', 'scenarios', '--rule', 'VIEW-1', '--runtime', '26']), { command: 'sim', what: 'scenarios', options: { rule: 'VIEW-1', runtime: '26' } });
+    assert.deepEqual(parseCommand(['sim', 'scenarios', '--rule', 'VIEW-1', '--runtime', '27']), { command: 'sim', what: 'scenarios', options: { rule: 'VIEW-1', runtime: '27' } });
     assert.deepEqual(parseCommand(['scenarios', '--name', 'The map -- and "the" rest', '--allow-missing', '--seed', '7']).options, { name: 'The map -- and "the" rest', 'allow-missing': true, seed: '7' });
   });
   for (const argv of [[], ['test'], ['toString'], ['build', '--fast'], ['build', 'release'], ['unit', '--module'], ['unit', '--module', '--filter'], ['sim'], ['sim', 'all'], ['scenarios', 'VIEW-1'], ['scenarios', '--rule', 'VIEW-1', '--name', 'x'], ['scenarios', '--shard', '3/2'], ['scenarios', '--shard', '0/2'], ['scenarios', '--shard', '1'], ['cases', '--rule', 'VIEW-1']]) {

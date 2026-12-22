@@ -19,8 +19,9 @@
 //                                 the scenarios on the model device
 //   timing                        the timing scenarios on the model device: a reading, no verdict
 //   app                           macOS: both apps and Hands, the delivered app checked and zipped
-//   sim <what>                    macOS: cases, selftest, scenarios, timing, devices, process or
-//                                 gallery on the simulator; the same selectors, --runtime 27
+//   sim <what>                    macOS: cases, selftest, scenarios, timing, devices, process,
+//                                 gallery or start (the delivered app alone, offline) on the
+//                                 simulator; the same selectors, --runtime 27
 //   run                           macOS: builds the delivered app and opens it in a simulator
 //   verify                        every iOS step of scripts/verify-local.sh that this machine can run
 //
@@ -54,7 +55,7 @@ const LOGS = path.join(IOS, 'build', 'logs');
 
 const PASSED_ON = { values: ['seed'], flags: ['allow-missing', 'fresh-process', 'list', 'list-missing'] };
 const SELECTORS = ['rule', 'name', 'capability', 'failed', 'shard'];
-const SIM = ['cases', 'selftest', 'scenarios', 'timing', 'devices', 'process', 'gallery'];
+const SIM = ['cases', 'selftest', 'scenarios', 'timing', 'devices', 'process', 'gallery', 'start'];
 
 /** What each command takes. `macOS`: it needs Xcode. */
 export const COMMANDS = {

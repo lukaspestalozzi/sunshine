@@ -100,8 +100,9 @@
 #                                               (CI jobs `ios-build`, `ios-scenarios`,
 #                                               `ios-process`, `ios-timing`, `ios-devices`)
 #   - node tools/checks/merge-reports.mjs and report-check.mjs - the iOS test report (CI job
-#                                               `report-ios`). The job `ios26` needs another Xcode and
-#                                               runs in CI only
+#                                               `report-ios`). The job `ios27` needs another Xcode, and
+#                                               the delivered app's start (`sim start`, CI job
+#                                               `ios-devices`) a machine without the map servers: CI only
 #   - node tools/checks/lock.mjs --base       - the lock of QA-5 (CI job `lock`)
 #   - node tools/checks/trust.mjs --changed   - the listing of QA-8 (CI job `review-list`)
 #

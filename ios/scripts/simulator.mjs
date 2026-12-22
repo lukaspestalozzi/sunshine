@@ -14,6 +14,8 @@
 //   timing      the timing scenarios
 //   cases       the cases, with the code of the simulator's build
 //   gallery     a picture of every view of ios/harness/gallery.json, in ios/build/gallery/
+//   start       the delivered app alone, without the harness, starts twice with no way to the map servers:
+//               its process lives and its screen shows something (app-start.mjs)
 //   run         builds the delivered app and opens it in a simulator that stays
 //
 // It takes what `node ios/scripts/run.mjs app` built (ios/build/products/test-products.tar). For
@@ -30,6 +32,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DEFAULT_ROOT, run, UsageError } from '../../tools/spec/lib/cli.mjs';
 import { loadVocabulary } from '../../tools/spec/lib/steps-doc.mjs';
+import { cutOff, isRunning, pidOf, reached, serversOf, SOURCES, watch } from './app-start.mjs';
 import { FOLDER, isBehaviour, readFeatures, stepNumbers } from './features.mjs';
 import { EXIT, execute, writeInputs, xcodeVersion } from './run.mjs';
 
@@ -42,7 +45,7 @@ const HANDS_PORT = 8097;
 export const IOS27 = 'ios/harness/ios27.txt';
 const GALLERY = 'ios/harness/gallery.json';
 
-const WHAT = ['cases', 'devices', 'gallery', 'process', 'run', 'scenarios', 'selftest', 'timing'];
+const WHAT = ['cases', 'devices', 'gallery', 'process', 'run', 'scenarios', 'selftest', 'start', 'timing'];
 /** Options that choose scenarios out of every job's. */
 const CHOOSING = ['--only', '--failed-in'];
 const VALUES = [...CHOOSING, '--runtime', '--seed', '--shard'];
@@ -117,7 +120,7 @@ export function deviceType(types, name) {
 }
 
 /** The programs; a test puts its own in their place. */
-export const TOOLS = { xcrun: 'xcrun', xcodebuild: 'xcodebuild' };
+export const TOOLS = { xcrun: 'xcrun', xcodebuild: 'xcodebuild', ditto: 'ditto', ps: 'ps', lsof: 'lsof' };
 
 function call(argv, { seconds = 60, quiet = false } = {}) {
   if (!quiet) console.log(`$ ${argv.join(' ')}`);
@@ -371,6 +374,65 @@ async function gallery({ tools, products, major, rest }) {
   return code;
 }
 
+/** What `start` asks of the network, its folders and how long it watches; a test puts its own in their place. */
+export const START = { cutOff, reached, products: path.join(BUILD, 'products'), folder: path.join(BUILD, 'start'), times: {}, pause: 5000 };
+
+/** The delivered app of ios-build, on a new simulator that cannot reach the app's servers. */
+async function startDelivered({ tools, window, major, start }) {
+  const { products, folder, times, pause } = start;
+  const zip = path.join(products, 'Sunshine-simulator.zip');
+  if (!existsSync(zip)) throw new UsageError('no delivered app: node ios/scripts/run.mjs app');
+  rmSync(folder, { recursive: true, force: true });
+  mkdirSync(folder, { recursive: true });
+  const hosts = serversOf(readFileSync(path.join(DEFAULT_ROOT, SOURCES), 'utf8'));
+  const { addresses, findings } = await start.cutOff(hosts, { folder });
+  const isCutOff = async () => {
+    const left = [...findings, ...(await start.reached(hosts, addresses))];
+    for (const l of left) console.log(`FAIL ${l}`);
+    if (left.length > 0) console.log('the app is not started: a test calls no live server (QA-6)');
+    else console.log(`ok   no way to ${hosts.join(', ')}`);
+    return left.length === 0;
+  };
+  // Before the boot, which takes minutes, and again before each start.
+  if (!(await isCutOff())) return EXIT.failed;
+  call([tools.ditto, '-x', '-k', zip, folder]);
+  return withSimulator({ tools, window, major, name: 'sunshine-delivered' }, async ({ udid, simctl }) => {
+    const since = Date.now();
+    simctl('install', udid, path.join(folder, 'Sunshine.app'));
+    const starts = async (name) => {
+      if (!(await isCutOff())) return false;
+      const pid = pidOf(simctl('launch', '--terminate-running-process', udid, BUNDLE));
+      // A simulator's processes are the Mac's own.
+      const ask = (argv) => spawnSync(argv[0], argv.slice(1), { encoding: 'utf8', timeout: 60_000 }).stdout ?? '';
+      const wrong = await watch({
+        isAlive: () => isRunning(ask([tools.ps, '-p', String(pid), '-o', 'stat=', '-o', 'comm='])),
+        connections: () => ask([tools.lsof, '-nP', '-a', '-i', '-p', String(pid)]),
+        screenshot: () => {
+          const file = path.join(folder, `${name}.png`);
+          simctl('io', udid, 'screenshot', file);
+          return file;
+        },
+      }, { ...times, refused: addresses });
+      console.log(wrong ? `FAIL the ${name}: ${wrong}` : `ok   the ${name}: the delivered app lives and shows its screen`);
+      return wrong === null;
+    };
+    let isFine = false;
+    try {
+      isFine = await starts('first-start');
+      if (isFine) {
+        // Another app in front: Sunshine goes to the background and stores what it shows, as when a user leaves it.
+        simctl('launch', udid, 'com.apple.Preferences');
+        await new Promise((resolve) => setTimeout(resolve, pause));
+        simctl('terminate', udid, BUNDLE);
+        isFine = await starts('second-start');
+      }
+    } finally {
+      if (!isFine) collect(tools, { udid, window: 'delivered' }, since);
+    }
+    return isFine ? EXIT.fine : EXIT.failed;
+  });
+}
+
 /** The delivered app in a simulator that stays, for whoever wants to see it. */
 async function open({ tools, window, major }) {
   const built = await execute(['node', 'ios/scripts/app.mjs', '--delivered']);
@@ -390,10 +452,11 @@ async function open({ tools, window, major }) {
 }
 
 /** Runs one command; `tools` are the programs of Xcode. */
-export async function simulate(argv, tools = TOOLS) {
-  const read = { ...readArguments(argv), tools, window: table().default };
+export async function simulate(argv, tools = TOOLS, start = START) {
+  const read = { ...readArguments(argv), tools, start, window: table().default };
   try {
     if (read.what === 'run') return await open(read);
+    if (read.what === 'start') return await startDelivered(read);
     const inputs = await writeInputs();
     if (inputs !== EXIT.fine) return inputs;
     const products = unpack();

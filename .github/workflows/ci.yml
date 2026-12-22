@@ -1577,22 +1577,40 @@ jobs:
           part: timing
           minutes: '28'
 
+  # Its last command starts the delivered app, which no scenario does, with no way to the map servers
+  # (ios/scripts/app-start.mjs, QA-6): it changes this machine's /etc/hosts and packet filter for good, so
+  # nothing may follow it that needs those servers. It is here and not in ios-build because it boots a
+  # simulator (1 to 5 min), and every other job on macOS waits for ios-build.
   ios-devices:
-    name: "iOS: other windows, restarts of the device, the gallery"
+    name: "iOS: other windows, restarts of the device, the gallery, the delivered app's start"
     needs: ios-build
     if: contains(needs.ios-build.outputs.jobs, ',devices,')
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
-    timeout-minutes: 60
+    timeout-minutes: 70
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Download the delivered app
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ios-simulator-app
+          path: ios/build/products
       - name: Run on the simulator
         uses: ./.github/actions/ios-simulator
         with:
           command: |
             devices
             gallery
+            start
           part: devices
+      - name: Upload the delivered app's screen after each start
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-app-start
+          path: ios/build/start/*.png
+          if-no-files-found: ignore
+          retention-days: 30
       - name: Upload the gallery
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
