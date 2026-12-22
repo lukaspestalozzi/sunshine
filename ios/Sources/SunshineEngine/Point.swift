@@ -14,16 +14,19 @@ import SunshinePlatform
   private let elevation: ElevationStore
   private let overrides: Overrides
   private let point: PointAltitude
+  private let stats: Stats
   private let changes = Observers<Void>()
 
   public init(
-    platform: Platform, compute: Compute, elevation: ElevationStore, overrides: Overrides, altitude: PointAltitude
+    platform: Platform, compute: Compute, elevation: ElevationStore, overrides: Overrides, altitude: PointAltitude,
+    stats: Stats
   ) {
     self.platform = platform
     self.compute = compute
     self.elevation = elevation
     self.overrides = overrides
     point = altitude
+    self.stats = stats
     altitude.observe { [weak self] in self?.changes.tell() }
   }
 

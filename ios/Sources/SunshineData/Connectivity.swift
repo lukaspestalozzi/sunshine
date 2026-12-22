@@ -8,6 +8,7 @@ import SunshinePlatform
 
   public init(platform: Platform) {
     self.platform = platform
+    platform.connectivity.onChange { [weak self] in self?.changes.tell($0) }
   }
 
   public var isOnline: Bool { platform.connectivity.isOnline }

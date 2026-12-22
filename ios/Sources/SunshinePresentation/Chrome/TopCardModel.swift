@@ -17,9 +17,9 @@ import Observation
     let dismissed = app.settings.values.hintDismissed
     hint.isShown = !dismissed
     attribution.card.isShown = dismissed
-    gotIt.onActivate = { [app, hint] in
+    gotIt.onActivate = { [app, weak hint] in
       app.settings.set(.hintDismissed, true)
-      hint.isShown = false
+      hint?.isShown = false
     }
   }
 }

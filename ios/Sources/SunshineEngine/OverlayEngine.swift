@@ -54,13 +54,16 @@ public enum OverlayNotice: Sendable, Hashable {
   private let compute: Compute
   private let elevation: ElevationStore
   private let connectivity: Connectivity
+  private let stats: Stats
   private let changes = Observers<Void>()
 
-  public init(platform: Platform, compute: Compute, elevation: ElevationStore, connectivity: Connectivity) {
+  public init(platform: Platform, compute: Compute, elevation: ElevationStore, connectivity: Connectivity, stats: Stats)
+  {
     self.platform = platform
     self.compute = compute
     self.elevation = elevation
     self.connectivity = connectivity
+    self.stats = stats
   }
 
   /// Shows the day of an area at rest: the selected step first, then the rest in the background. The

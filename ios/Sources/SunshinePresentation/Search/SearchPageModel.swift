@@ -49,11 +49,11 @@ import Observation
     for hidden in [clear, notice, noneFound, recentHeading, attribution] { hidden.isShown = false }
     notice.isAnnounced = true
     noneFound.isAnnounced = true
-    field.onChange = { [app, field, clear] in
-      field.text = $0
+    field.onChange = { [app, weak field, clear] in
+      field?.text = $0
       clear.isShown = !$0.isEmpty
       app.search.type($0)
     }
-    clear.onActivate = { [field] in field.onChange?("") }
+    clear.onActivate = { [weak field] in field?.onChange?("") }
   }
 }

@@ -81,7 +81,8 @@ import SunshineState
     }
     for (element, key) in switches {
       element.isOn = app.settings.values[keyPath: key.path]
-      element.onActivate = { [app, element] in
+      element.onActivate = { [app, weak element] in
+        guard let element else { return }
         let on = !(element.isOn ?? false)
         element.isOn = on
         app.settings.set(key, on)
