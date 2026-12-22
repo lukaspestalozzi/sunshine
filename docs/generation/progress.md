@@ -58,8 +58,16 @@ and Android's.
 - 13 `steps-map-timing`, 21 `engine`, 23 `settings`, 24 `time-panel`, 26 `map-chrome` merged
   (17:05 UTC): 842 unit tests; gate 3.16 holds: every step has a definition and `selftest --complete`
   has 207 and 248 as expected, 0 with another outcome, 52 need the simulator.
-- In progress: macOS round 5 (gates 2.6 and 3.17); 25, 27, 28, 29.
-- Next: 30, 31, 32, 33; gate 4.8.
+- macOS rounds 5 and 6 (`docs/generation/ios-simulator-rounds.md`): a runner after 33 s and 14 min;
+  round 6 (run 51122854684 on `1b75598a`) built everything in 10 min and runs the self-test in four
+  jobs, the first scenarios on a simulator.
+- 25 `search`, 27 `point-sunshine`, 28 `overlay`, 29 `location`, 30 `debug-box` merged (18:10 UTC): 950
+  unit tests. Offline is also inferred from failed requests (STATE-2, design I7).
+- First run of the scenarios on the model (18:08 UTC, about 2 min on 4 cores): 644 passed, 59 failed,
+  169 need the simulator. 56 of the failures wait for regions (31, 32); the other 3 (the crosshair's
+  centre, the map after a return from Settings and from Search) went to package 33.
+- In progress: 31, 32, 33; helper h3 on the simulator's rounds (it may push to the branch).
+- Next: gate 5.8, then the closers 34 to 40.
 - `/home/user/bin/watch-ci.mjs` (container only) starts CI jobs again that got no runner; its log is
   `/tmp/watch-ci.log`.
 - Machine state outside the repository: Swift 6.4.4 in `/opt/swift-6.4.4` (from swift.org, linked

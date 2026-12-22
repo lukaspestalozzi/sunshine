@@ -90,7 +90,9 @@ extension Registry {
       guard args.table.first == ["setting", "value"], args.table.count > 1 else {
         throw StepError("the settings are a table with the columns setting and value")
       }
-      for row in args.table.dropFirst() { try world.keep(.seed(.setting(name: row[0], value: row[1]))) }
+      for row in args.table.dropFirst() {
+        try world.keep(.seed(.setting(name: row[0], value: row[0] == "Last view" ? Self.lastView(row[1]) : row[1])))
+      }
     }
     define(34) { world, _, _ in try world.keep(.seed(.unreadableSettings)) }
     define(35) { world, _, _ in try world.keep(.seed(.setting(name: "First-run hint", value: "dismissed"))) }
@@ -200,6 +202,15 @@ extension Registry {
     define(263, "text") { _, device, args in
       try LocationStorageChecks.lowestSystem(try await device.system.installedApp(), is: try args.text(0))
     }
+  }
+
+  /// `Lauterbrunnen at map zoom 13` with the place's coordinates, which the app stores (step 33). A
+  /// value that is not allowed stays as it is written.
+  static func lastView(_ written: String) -> String {
+    let parts = written.components(separatedBy: " at map zoom ")
+    guard parts.count == 2, let place = StepValues.places[parts[0]] else { return written }
+    let (lat, lon) = (place.lat < 0 ? "S" : "N", place.lon < 0 ? "W" : "E")
+    return "\(abs(place.lat))° \(lat), \(abs(place.lon))° \(lon) at map zoom \(parts[1])"
   }
 }
 

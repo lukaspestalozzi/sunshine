@@ -169,6 +169,20 @@ Kept by the orchestrator, newest last. These names exist in the code; use them.
   element is measured at the width that `chromeLayout` gives it (`ChromePlace`); 28 uses
   `ChromeCard` for the status card, 30 draws only `lines` rows, 33 calls
   `AttributionModel.collapse()` on a return. The docked panel keeps `panelInset` free below.
+- **25:** `Connectivity.isOnline` can be false while the system's path is up: two silent servers, or a
+  request that finds no connection, count as offline, and in front one map tile every 4 s asks for the
+  return. In the background nothing asks: a downloader keeps its own retries, and any server's answer
+  restores online. `SearchState.onChange`.
+- **27:** a whole `AppGraph` over `FakePlatform()` without threads needs `.withStatedHorizon()`
+  (`StatedHorizon.swift`, in the tests of `SunshinePresentation` and `SunshineApp`) or `threads:`;
+  without it the trace waits for a tile on the test's own thread and the test hangs.
+  `PointEngine.state(of:)`, `select(day:at:)`, `version`.
+- **28:** below map zoom 11 a whole-app test computes no overlay. `OverlayEngine.stepState(at:)`,
+  `readySteps`, `lowestZoom`; the shown day and 4 more are always kept.
+- **29, 30:** `LocationState.onChange`; `Agreement.cells`; `DebugBoxModel.rows(in:)`. Queued parts of
+  `runParts` count as busy: do not wait for tiles on the background lane with them.
+- **h2:** the driver must compile with Xcode's Swift 6.3 too (`/opt/swift-6.3.3` on the generation's
+  machine): Linux's 6.4.4 accepts more.
 
 ## Files
 

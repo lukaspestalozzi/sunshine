@@ -46,6 +46,15 @@ struct LocationStorageStepsTests {
     }
   }
 
+  @Test("a last view at a named place is stored with its coordinates, and any other value as written")
+  func lastView() throws {
+    let place = try StepValues.position("Lauterbrunnen")
+    #expect(Registry.lastView("Lauterbrunnen at map zoom 13") == "\(place.lat)° N, \(place.lon)° E at map zoom 13")
+    for written in ["46.6863° N, 7.8632° E at map zoom 12", "unreadable", "Nowhere at map zoom 12"] {
+      #expect(Registry.lastView(written) == written)
+    }
+  }
+
   /// A check that cannot read its text would say so; what it says of an app without data is that
   /// something is missing.
   @Test("every action and check that a scenario writes is understood")
