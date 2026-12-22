@@ -86,10 +86,20 @@ and Android's.
 - Round 8 (run 51156077434): 548 of 567 real scenarios passed in the three parts read, 367 of 383 of the
   self-test as expected (`docs/generation/ios-simulator-rounds.md`). Ten findings of the early reviews and
   the causes of round 8 are repaired and merged (21:42 UTC).
-- In progress: round 9 (run 51177349697 on `5bcf8187`), the first with every simulator job but `ios26`; the
-  fresh reviews.
-- Next: what round 9 shows, by capability; then package 41's second half, the audit with
-  `--fresh-process`, the Android SDK for `verify-local.sh`, the normal run of the pull request.
+- Round 9 (run 51177349697): 886 of 892 scenarios, 54 of 63 of the process, 24 of 25 of the timing and
+  the 96 cases passed; 9 scenarios of the iPad and the largest iPhone did not run. Causes and fixes:
+  `docs/generation/ios-simulator-rounds.md`.
+- Five fresh reviews (22 December, 21:45 to 22:50 UTC; Fable) read the app and the tests: no wrong
+  result, loss of data or crash in the app. Their findings are repaired and merged, among them the offline
+  latch when one server is down, a fixed `Accept-Language`, 310 % text in small windows, the frames and
+  the attitude of the map read from the view, and the start of the delivered app in CI. The small job of the
+  other iOS version is now `ios27` (the main run is on iOS 26.5).
+- Open cause: after iOS ended the app in the background, the return is a launch in the simulator (7
+  scenarios). Round 10's messages say where the state is lost.
+- In progress: round 10, with all repairs and for the first time `ios27`, `ios-restarts` and the start of the
+  delivered app.
+- Next: what round 10 shows; then package 41's second half, the audit with `--fresh-process`, the Android
+  SDK for `verify-local.sh`, the normal run of the pull request.
 - `/home/user/bin/watch-ci.mjs` (container only) starts CI jobs again that got no runner; its log is
   `/tmp/watch-ci.log`.
 - Machine state outside the repository: Swift 6.4.4 in `/opt/swift-6.4.4` (from swift.org, linked

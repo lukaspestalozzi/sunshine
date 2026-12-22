@@ -262,17 +262,34 @@ Apple files of the VoiceOver, link and scene work compiled at the first try; 48 
 median. The two failures were readings (a link counted for its line and for the view that holds it, and
 `#details-toggle`), repaired.
 
-## Round 9: run 51177349697 on `5bcf8187`, what to look at first
+## Round 9: run 51177349697 on `5bcf8187`
 
-1. The three scenarios of the opacity slider, and `hands drag` in their times: one drag per stop.
-2. The first lines of `<part>.times.txt`: the first start of the app is longer by the warm-up (at least 5 s),
-   and no later tap on `#search-field` or on a time takes over 10 s.
-3. Whether a scenario fails that passed in round 8 with a text or an element that is out of date: that would
-   be `Stillness`. `still: still` in `SimulatorDevice.swift` switches it on; without it every reading is new.
-4. `app deliver` is gone from the times, `app deliverAll` stands there with far fewer calls.
-5. Self-test 67, 115 and 140.
-6. When each part ends: five parts after about 40 min.
-7. The jobs `process`, `timing` and `devices` run for the first time; `ios26` is switched off.
+On `macos-26-intel` with Xcode 26.6 and iOS 26.5; every job but `ios26`.
+
+| Job | Began to end (UTC) | Passed | Failed |
+|---|---|---|---|
+| `ios-build` | 21:42 to 21:55 | the first Apple files with links, wheels and warm-up compiled | |
+| Scenarios 1 to 5 | 21:56 to 23:24, 27 to 52 min each | 176, 176, 177, 179, 178 of 892 | 6 |
+| `ios-process` | 21:56 to 22:44 | 54 of 63 | 9 |
+| `ios-timing` | 21:56 to 22:15 | 24 of 25, and the 96 cases in the simulator's build | 1 |
+| `ios-devices` | 21:56 to 22:58, ended by its limit | 5 of 14: the four restarts of the device and the smallest iPhone | the other 9 did not run |
+
+A scenario took 6.5 s in the mean (10.4 s in round 8), half of them under 3.6 s: the kept readings
+(`Stillness`) and the joined answers. No failure points to a reading that was out of date.
+
+| What failed | Cause | Fix |
+|---|---|---|
+| "The debug box does not scroll … in a low window" | The drag on the box also moved the map, and the element stood at another place of the next snapshot: the step looked for it by its number. | It is found by its id again. |
+| "The row of date, time and Now stays in place …" | The details, scrolled out of the panel's list, still have a frame, which "lay over" the date chip. | What a list hides covers nothing. |
+| "On flat terrain the day after a pan …" (timing) | 314 s of work: the limit of a scenario was 240 s. | A timing scenario has 600 s. |
+| "A stored view beyond the southern limit …" | 3200 elevation tiles took over 120 s, the limit of a step. | 240 s for a step, 360 s for a scenario. |
+| "A clear button appears …" | The step with Backspace went on before the app had heard of the key. | The driver waits until the field has lost a character. |
+| "The selected segment of the overlay toggle is Sun …" | The pixels were read while SwiftUI still showed the button pressed. | Pixels are read 500 ms after the last touch at the earliest. |
+| "A download pauses while storage is low …" | XCTest waited four times 60 s for "animations complete" in a process that it had lost sight of. Once in about 1300 taps. | The longer limit covers it. |
+
+The restarts take 5 to 7 min each until Hands is back, and each new device 8 min until its first scenario:
+the devices and the restarts are now two jobs, and the gallery is made on the simulators that they have.
+`ios-process` runs in two parts. The self-test's results are not read yet.
 
 ### Round 9: the failures of the process
 
