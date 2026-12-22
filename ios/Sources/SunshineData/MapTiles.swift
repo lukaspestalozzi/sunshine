@@ -78,6 +78,8 @@ public enum MapTileImage: Sendable, Hashable {
     self.connectivity = connectivity
     self.memoryLimit = memoryLimit
     connectivity.onChange { [weak self] in $0 ? self?.networkReturned() : self?.scheduler.wentOffline() }
+    scheduler.onSign = { [weak connectivity] in connectivity?.heard($0, from: $1) }
+    connectivity.onCheck = { [weak self] in self?.askForOne() ?? false }
   }
 
   /// What there is of a tile now; never starts a request.
@@ -184,6 +186,10 @@ public enum MapTileImage: Sendable, Hashable {
       let wait = min(whole, failedAt + whole - platform.clock.now)
       if wait > 0 { return retry(entry, in: wait) }
     }
+    ask(entry)
+  }
+
+  private func ask(_ entry: Entry) {
     entry.isBusy = true
     entry.ticket = scheduler.ask(
       Source.address(.map, entry.key), .mapTile, headers: entry.kept?.conditions ?? [:]
@@ -244,6 +250,15 @@ public enum MapTileImage: Sendable, Hashable {
       entry.retry = nil
     }
     loadVisible()
+  }
+
+  /// No internet seems to be there: asks for the one tile in view that failed longest ago, else for
+  /// one that is shown; its answer is kept like any other. false: no tile is in view.
+  private func askForOne() -> Bool {
+    guard !hasEnded, !visible.isEmpty else { return false }
+    let idle = visible.compactMap { entries[$0] }.filter { $0.wasRead && !$0.isBusy }
+    if let entry = idle.min(by: { $0.failedAt?.ms ?? .max < $1.failedAt?.ms ?? .max }) { ask(entry) }
+    return true
   }
 
   private func retry(_ entry: Entry, in ms: Int64) {

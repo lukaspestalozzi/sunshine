@@ -80,7 +80,8 @@ final class ModelTouch: Touch {
     for placed in hit {
       let s = placed.snapshot
       if Self.doors.contains(s.id) { return try await door(over: s).path(fingers) }
-      if s.role == "slider", s.stops.count > 1, let element = placed.element {
+      // A finger that goes up or down scrolls the page under it, also from a slider.
+      if s.role == "slider", s.stops.count > 1, abs(last.x - first.x) >= abs(dy), let element = placed.element {
         let share = (last.x - s.frame.x) / s.frame.width
         let stop = min(max(Int((share * Double(s.stops.count - 1)).rounded()), 0), s.stops.count - 1)
         return element.hostedMoveSlider(to: stop, letGo: true)
