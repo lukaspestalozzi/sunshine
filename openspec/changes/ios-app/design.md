@@ -599,7 +599,10 @@ and the fall-back of D6.3), and a step's meaning does not depend on which.
 #### D5.6 Process, scene and restoration
 
 `App/main.swift` holds the `UIApplicationDelegate` and the `UIWindowSceneDelegate`. The scene
-delegate calls `SceneController` (`SunshineApple`), which builds the platform and the graph and
+delegate calls the application's one `SceneController` (`SunshineApple`), which hands what UIKit says
+to `AppHost` (`SunshineApp`, portable). `AppHost` holds the only graph of the process: the same scene
+that connects again shows the graph that still runs; a scene of another name comes after the user
+closed the app, and the old graph ends before the next begins. It builds the graph and
 calls `AppGraph.start(.launch)` or `.return(saved)`: a return when the scene session carries a
 state restoration activity with a `SavedState` that decodes, else a launch (APPLE-3, VIEW-4).
 `sceneDidEnterBackground` stores `AppGraph.enteredBackground()` in the scene's

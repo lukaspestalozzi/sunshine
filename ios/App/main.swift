@@ -12,6 +12,15 @@ import UIKit
 #endif
 
 final class AppDelegate: UIResponder, UIApplicationDelegate {
+  #if !HARNESS
+    /// One for the process, whichever scene shows it.
+    let app = SceneController { graph in UIHostingController(rootView: RootView(screen: graph.screen)) }
+
+    func application(_ application: UIApplication, didDiscardSceneSessions sessions: Set<UISceneSession>) {
+      app.discarded(sessions)
+    }
+  #endif
+
   func application(
     _ application: UIApplication, configurationForConnecting session: UISceneSession,
     options: UIScene.ConnectionOptions
@@ -25,21 +34,36 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
   var window: UIWindow?
   #if HARNESS
-    private let app = AgentController { app in UIHostingController(rootView: RootView(screen: app.graph.screen)) }
+    private let app: AgentController? = AgentController { app in
+      UIHostingController(rootView: RootView(screen: app.graph.screen))
+    }
   #else
-    private let app = SceneController { graph in UIHostingController(rootView: RootView(screen: graph.screen)) }
+    private var app: SceneController? { (UIApplication.shared.delegate as? AppDelegate)?.app }
   #endif
 
   func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
     guard let scene = scene as? UIWindowScene else { return }
     let window = UIWindow(windowScene: scene)
     self.window = window
-    app.begin(in: window, restoring: session.stateRestorationActivity)
+    #if HARNESS
+      app?.begin(in: window, restoring: session.stateRestorationActivity)
+    #else
+      app?.begin(in: window, session: session)
+    #endif
   }
 
-  func sceneDidEnterBackground(_ scene: UIScene) { app.enteredBackground() }
-  func sceneWillEnterForeground(_ scene: UIScene) { app.enteredForeground() }
-  func stateRestorationActivity(for scene: UIScene) -> NSUserActivity? { app.restorationActivity() }
+  func sceneDidEnterBackground(_ scene: UIScene) { app?.enteredBackground() }
+  func sceneWillEnterForeground(_ scene: UIScene) { app?.enteredForeground() }
+  func stateRestorationActivity(for scene: UIScene) -> NSUserActivity? { app?.restorationActivity() }
+
+  #if !HARNESS
+    /// The views go with the scene; the app stays (VIEW-4).
+    func sceneDidDisconnect(_ scene: UIScene) {
+      app?.disconnected()
+      window?.rootViewController = nil
+      window = nil
+    }
+  #endif
 }
 
 UIApplicationMain(CommandLine.argc, CommandLine.unsafeArgv, nil, NSStringFromClass(AppDelegate.self))
