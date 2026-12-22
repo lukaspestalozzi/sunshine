@@ -26,16 +26,19 @@ public struct ChromeInput: Sendable, Hashable {
   public var topCardStays: Bool
   /// How many lines the debug box has; its size is the one with all of them.
   public var debugLines: Int
+  /// What the panel needs to show its chips and a line below them; 0: not measured.
+  public var panelHead: Double
 
   public init(
     window: LayoutSize, insets: LayoutInsets, sizes: [FloatingElement: LayoutSize], topCardStays: Bool = false,
-    debugLines: Int = 0
+    debugLines: Int = 0, panelHead: Double = 0
   ) {
     self.window = window
     self.insets = insets
     self.sizes = sizes
     self.topCardStays = topCardStays
     self.debugLines = debugLines
+    self.panelHead = panelHead
   }
 }
 
@@ -58,6 +61,8 @@ public struct ChromeLayout: Sendable, Hashable {
   public var scrolling: Set<FloatingElement> = []
   /// The most height that the panel may take; it scrolls inside by itself (INFO-3).
   public var panelRoom = 0.0
+  /// Whether the panel's chips scroll with the rest, because its room is too low for them and a line.
+  public var panelScrollsWhole = false
 
   public init(
     kind: Kind, frames: [FloatingElement: LayoutRect], hidden: Set<FloatingElement> = [], debugLines: Int? = nil
@@ -79,6 +84,11 @@ enum ChromeMetrics {
   static let clear = 24.0
   /// The least height in which a card or the panel scrolls; with less room a card hides.
   static let leastCard = 2 * Metrics.touchTarget
+  /// The least height in which a notice scrolls: a line of the largest text and the beginning of the next.
+  static let leastNotice = 1.5 * Metrics.touchTarget
+  /// What stays takes at least this where nothing else can give way: the card that the attribution button
+  /// opened, and the panel.
+  static let least = Metrics.touchTarget
   /// What the debug box takes beside its lines.
   static let debugPadding = 2 * Metrics.debugPadding
   /// Measured sizes are rounded to the display's pixels.
@@ -130,22 +140,109 @@ struct ChromeAreas {
     return top + heights.reduce(-Metrics.gap) { $0 + $1 + Metrics.gap } > bottom
   }
 
-  /// The distance to the safe area and between the controls of the column: 8 pt, and less where what
-  /// never gives way (`fixed`, under the pill's row) would come near the crosshair on a narrow window.
-  func gap(first: Double?, fixed: [Double]) -> Double {
-    let heights = ([first] + fixed).compactMap { $0 }
-    guard kind == .compact, !heights.isEmpty else { return Metrics.gap }
-    let room = clearTop - (top - Metrics.gap) - heights.reduce(0, +)
-    return min(Metrics.gap, max(0, room / Double(heights.count)))
+  /// How far down the elements of the column may reach that never give way: on a narrow window to what is
+  /// kept clear around the crosshair, on a wide one to the safe area's edge.
+  var columnEnd: Double { kind == .compact ? clearTop : bottom }
+
+  /// The room of the panel and of what stands over it. `above`: how far down reaches what is over that.
+  func foot(below above: Double) -> Double { panelBottom - max(kind == .compact ? clearBottom : top, above) }
+
+  /// What the docked panel has under the safe area's edge.
+  var panelInset: Double { kind == .compact ? panelBottom - bottom - Metrics.gap : 0 }
+}
+
+/// The heights of what never gives way (VIEW-11), and of the card that the attribution button opened
+/// (VIEW-13), which stays too. They have what they need at every usual text size, in the smallest windows
+/// with less distance between them. At the largest sizes in small and low windows, in this order: the
+/// offline notice scrolls; on a narrow window it goes under the crosshair, over the panel; the panel gets
+/// lower than a card; and last the search pill scrolls, then the toggle. So nothing covers another
+/// control, and all of it can be reached.
+private struct ChromeStays {
+  /// Between the elements of the column, and from the first to the safe area's edge.
+  private(set) var gap = Metrics.gap
+  private(set) var pill, toggle, notice, card: Double?
+  /// Whether they stand under the crosshair, over the panel.
+  private(set) var noticeIsLow = false
+  private(set) var cardIsLow = false
+  /// How far down reaches what stays over the crosshair or in the column of a wide window.
+  private(set) var end = 0.0
+  /// Whether the row of the two buttons stands at the foot of the column of a wide window.
+  private(set) var rowIsInColumn = false
+  /// How far down the overlay toggle reaches over the panel, with its distance; 0: it stands in the column.
+  private(set) var besideEnd = 0.0
+
+  private let areas: ChromeAreas
+  private let settings: Double?
+  private let toggleIsBeside: Bool
+
+  /// `rowRoom`: what the two buttons and their distance take. `others`: the least of the short notice, with
+  /// its distance.
+  init(_ input: ChromeInput, _ areas: ChromeAreas, toggleIsBeside: Bool, rowRoom: Double, others: Double) {
+    self.areas = areas
+    self.toggleIsBeside = toggleIsBeside
+    let isNarrow = areas.kind == .compact
+    pill = input.sizes[.searchPill]?.height
+    settings = input.sizes[.settingsButton]?.height
+    toggle = input.sizes[.overlayToggle]?.height
+    let whole = input.sizes[.offlineNotice]?.height
+    let leastNotice = whole.map { min($0, ChromeMetrics.leastNotice) }
+    let leastCard = input.topCardStays ? input.sizes[.topCard].map { min($0.height, ChromeMetrics.least) } : nil
+
+    // Whole, the notice may come close to the crosshair on a narrow window, but not over it.
+    let isWhole = room(over: [whole, leastCard].compactMap { $0 }, gap: 0) >= (isNarrow ? -ChromeMetrics.clear : 0)
+    if isNarrow {
+      if let leastNotice { noticeIsLow = !isWhole && room(over: [leastNotice, leastCard ?? 0], gap: 0) < 0 }
+      if leastCard != nil { cardIsLow = room(over: [], gap: 0) < 0 }
+    }
+    let stays = [noticeIsLow ? nil : isWhole ? whole : leastNotice, cardIsLow ? nil : leastCard].compactMap { $0 }
+    // On a narrow window the opened card alone may come close to the crosshair too: the distances hold.
+    let counted = isNarrow && whole == nil ? [] : stays
+    let count = Double([first, columnToggle].compactMap { $0 }.count + counted.count)
+    if count > 0 { gap = min(Metrics.gap, max(0, room(over: counted, gap: 0) / count)) }
+
+    (notice, card) = (isWhole ? whole : leastNotice, leastCard)
+    if !isWhole, !noticeIsLow, let whole, let least = leastNotice {
+      notice = min(whole, least + max(0, room(over: stays, gap: gap)))
+    }
+    setEnds(rowRoom)
+    // What is still missing is the pill's, then the toggle's.
+    let low = [noticeIsLow ? notice : nil, cardIsLow ? card : nil].compactMap { $0 }
+    let foot = low.reduce(others + ChromeMetrics.least + areas.panelInset) { $0 + $1 + Metrics.gap }
+    func missing() -> Double { isNarrow ? end + gap + rowRoom + foot - areas.panelBottom : end - areas.bottom }
+    pill = pill.map { lower($0, by: missing(), to: ChromeMetrics.leastCard) }
+    setEnds(rowRoom)
+    if toggleIsBeside {
+      let missing = besideEnd + (rowIsInColumn ? 0 : rowRoom) + foot - areas.bottom
+      toggle = toggle.map { lower($0, by: missing, to: ChromeMetrics.leastNotice) }
+    } else {
+      toggle = toggle.map { lower($0, by: missing(), to: ChromeMetrics.leastNotice) }
+    }
+    setEnds(rowRoom)
   }
 
-  /// The most that the panel takes, so that the crosshair, what never gives way and what stands over the
-  /// panel keep their places. `fixedEnd`: how far down reaches what never gives way over it.
-  func panelRoom(above: Double, fixedEnd: Double) -> Double {
-    let edge = max(kind == .compact ? clearBottom : top, fixedEnd)
-    // What is docked needs the least height above the safe area's edge.
-    let below = kind == .compact ? panelBottom - bottom - Metrics.gap : 0
-    return max(panelBottom - edge - above, ChromeMetrics.leastCard + below)
+  /// The height of the pill's row.
+  var first: Double? { [pill, settings].compactMap { $0 }.max() }
+  /// Where the column begins under the pill's row.
+  var columnTop: Double { areas.top - Metrics.gap + gap + (first.map { $0 + gap } ?? 0) }
+
+  /// The toggle's height where it stands in the column.
+  private var columnToggle: Double? { toggleIsBeside ? nil : toggle }
+
+  private func lower(_ height: Double, by missing: Double, to least: Double) -> Double {
+    missing > ChromeMetrics.tolerance ? max(min(height, least), height - missing) : height
+  }
+
+  /// What the column has left when these stand under the pill and the toggle.
+  private func room(over heights: [Double], gap: Double) -> Double {
+    let all = [first, columnToggle].compactMap { $0 } + heights
+    return areas.columnEnd - (areas.top - Metrics.gap) - all.reduce(0) { $0 + $1 + gap }
+  }
+
+  private mutating func setEnds(_ rowRoom: Double) {
+    let below = [columnToggle, noticeIsLow ? nil : notice, cardIsLow ? nil : card].compactMap { $0 }
+    end = columnTop + below.reduce(-gap) { $0 + $1 + gap }
+    rowIsInColumn = areas.kind == .wide && end + rowRoom <= areas.bottom
+    besideEnd = toggleIsBeside ? areas.top + (toggle ?? 0) + Metrics.gap : 0
   }
 }
 
@@ -168,95 +265,131 @@ public func chromeWidths(window: LayoutSize, insets: LayoutInsets) -> [FloatingE
 /// The place of every measured element. From the bottom up: the panel, the row of the two buttons (on a
 /// wide window at the foot of the controls' column) and the short notice. From the top down: the search pill with the Settings button, the
 /// overlay toggle, the status card, the offline notice, the top card and the debug box, in the room
-/// that is left over the crosshair or over the buttons.
+/// that is left over the crosshair or over the buttons. What has no room there at the largest text and must
+/// not hide stands over the panel, under the crosshair (`ChromeStays`).
 public func chromeLayout(_ input: ChromeInput) -> ChromeLayout {
   let areas = ChromeAreas(window: input.window, insets: input.insets)
   let widths = chromeWidths(window: input.window, insets: input.insets)
   let sizes = input.sizes
   var layout = ChromeLayout(kind: areas.kind, frames: [:])
+  func place(_ element: FloatingElement, x: Double, y: Double, width: Double, height: Double) {
+    layout.frames[element] = LayoutRect(x: x, y: y, width: width, height: height)
+    if element != .debugBox, height < (sizes[element]?.height ?? 0) - ChromeMetrics.tolerance {
+      layout.scrolling.insert(element)
+    }
+  }
 
-  let first = [sizes[.searchPill]?.height, sizes[.settingsButton]?.height].compactMap { $0 }.max()
   let buttons = [sizes[.locationButton]?.height, sizes[.attributionButton]?.height].compactMap { $0 }.max() ?? 0
   let rowRoom = buttons > 0 ? buttons + Metrics.gap : 0
+  let shortNotice = sizes[.locationNotice]?.height
+  let leastShortNotice = shortNotice.map { min($0, ChromeMetrics.leastNotice) + Metrics.gap } ?? 0
 
   // What never gives way, at the largest text sizes in the smallest windows. On a wide window the overlay
-  // toggle then stands over the panel, in the other column; on a narrow one the distances shrink before
-  // anything comes near the crosshair.
+  // toggle then stands over the panel, in the other column.
+  let first = [sizes[.searchPill]?.height, sizes[.settingsButton]?.height].compactMap { $0 }.max()
   let toggleIsBeside = areas.toggleStandsBeside(first: first, sizes)
-  let fixed = [toggleIsBeside ? nil : sizes[.overlayToggle]?.height, sizes[.offlineNotice]?.height]
-    .compactMap { $0 }
-  let gap = areas.gap(first: first, fixed: fixed)
-  let top = areas.top - Metrics.gap + gap
-  let columnTop = top + (first.map { $0 + gap } ?? 0)
-  let fixedEnd = columnTop + fixed.reduce(-gap) { $0 + $1 + gap }
+  let stays = ChromeStays(
+    input, areas, toggleIsBeside: toggleIsBeside, rowRoom: rowRoom, others: leastShortNotice)
+  let gap = stays.gap
   // The row of the two buttons stands over the panel, on a wide window at the foot of the controls'
   // column. There it leaves the column where the text is so large that what never gives way needs it.
-  let rowIsInColumn = areas.kind == .wide && fixedEnd + rowRoom <= areas.bottom
-  let besideEnd = toggleIsBeside ? areas.top + (sizes[.overlayToggle]?.height ?? 0) + Metrics.gap : 0
+  let rowIsInColumn = stays.rowIsInColumn
+
+  // The room of the panel and of what stands over it. On a narrow window the row may stand beside the
+  // crosshair, at the window's sides, but never over what is above it.
+  let foot =
+    areas.kind == .compact
+    ? areas.foot(below: stays.end + gap + rowRoom)
+    : areas.foot(below: stays.besideEnd) - (rowIsInColumn ? 0 : rowRoom)
+  var low: [(element: FloatingElement, height: Double)] = []
+  if stays.noticeIsLow, let height = stays.notice { low.append((.offlineNotice, height)) }
+  let leastPanel = ChromeMetrics.leastCard + areas.panelInset
+  if stays.cardIsLow, let height = stays.card {
+    // Under the crosshair it is as high as another card that scrolls, where the panel stays as high too.
+    let free = low.reduce(foot - leastShortNotice - leastPanel - Metrics.gap) { $0 - $1.height - Metrics.gap }
+    low.append((.topCard, max(height, min(sizes[.topCard]?.height ?? 0, ChromeMetrics.leastCard, free))))
+  }
+  let lowRoom = low.reduce(0) { $0 + $1.height + Metrics.gap }
+  // The short notice scrolls before the panel gets lower than a card.
+  let shortHeight = shortNotice.map {
+    min($0, max(ChromeMetrics.leastNotice, foot - lowRoom - leastPanel - Metrics.gap))
+  }
+  let shortRoom = shortHeight.map { $0 + Metrics.gap } ?? 0
 
   // The panel. Without one its place is the safe area's edge.
-  let noticeRoom = sizes[.locationNotice].map { $0.height + Metrics.gap } ?? 0
-  // On a narrow window the row may stand beside the crosshair, at the window's sides.
-  layout.panelRoom = areas.panelRoom(
-    above: noticeRoom + (areas.kind == .compact || rowIsInColumn ? 0 : rowRoom),
-    fixedEnd: areas.kind == .compact ? fixedEnd + gap + rowRoom : besideEnd)
+  layout.panelRoom = max(foot - lowRoom - shortRoom, ChromeMetrics.least + areas.panelInset)
+  layout.panelScrollsWhole = layout.panelRoom < input.panelHead - ChromeMetrics.tolerance
   var panelTop = areas.bottom + Metrics.gap
   if let panel = sizes[.panel] {
     let height = min(panel.height, layout.panelRoom)
     panelTop = areas.panelBottom - height
-    layout.frames[.panel] = LayoutRect(x: areas.panelLeft, y: panelTop, width: areas.panelWidth, height: height)
-    if height < panel.height - ChromeMetrics.tolerance { layout.scrolling.insert(.panel) }
+    place(.panel, x: areas.panelLeft, y: panelTop, width: areas.panelWidth, height: height)
   }
 
   var row = rowIsInColumn ? areas.bottom - buttons : panelTop - rowRoom
-  if let size = sizes[.locationNotice] {
-    var y = (rowIsInColumn ? panelTop : row) - noticeRoom
-    if areas.kind == .compact, y < areas.clearBottom {
+  if let size = sizes[.locationNotice], let height = shortHeight {
+    var y = (rowIsInColumn ? panelTop : row) - shortRoom
+    if areas.kind == .compact, !low.isEmpty || y < areas.clearBottom {
       // The notice needs the width, so it takes the place over the panel and the row goes above it.
-      y = panelTop - noticeRoom
+      y = panelTop - shortRoom
       row = y - rowRoom
     }
     let x = areas.kind == .compact ? areas.left : areas.panelLeft
-    layout.frames[.locationNotice] = LayoutRect(x: x, y: y, width: size.width, height: size.height)
+    place(.locationNotice, x: x, y: y, width: size.width, height: height)
+  }
+  if !low.isEmpty {
+    // What the panel leaves over is theirs, the first one's first.
+    var free = max(0, foot - lowRoom - shortRoom - (areas.panelBottom - panelTop))
+    for i in low.indices {
+      let more = min(free, max(0, (sizes[low[i].element]?.height ?? 0) - low[i].height))
+      low[i].height += more
+      free -= more
+    }
+    var y = panelTop - shortRoom
+    for (element, height) in low.reversed() {
+      y -= height + Metrics.gap
+      place(element, x: areas.left, y: y, width: areas.width, height: height)
+    }
+    row = y - rowRoom
   }
   let (rowLeft, rowRight) = rowIsInColumn ? (areas.left, areas.left + areas.width) : (areas.rowLeft, areas.right)
   if let size = sizes[.attributionButton] {
-    layout.frames[.attributionButton] = LayoutRect(x: rowLeft, y: row, width: size.width, height: size.height)
+    place(.attributionButton, x: rowLeft, y: row, width: size.width, height: size.height)
   }
   if let size = sizes[.locationButton] {
-    layout.frames[.locationButton] = LayoutRect(
-      x: rowRight - size.width, y: row, width: size.width, height: size.height)
+    place(.locationButton, x: rowRight - size.width, y: row, width: size.width, height: size.height)
   }
 
   // The column.
-  if let pill = sizes[.searchPill] {
-    layout.frames[.searchPill] = LayoutRect(
-      x: areas.left, y: top, width: widths[.searchPill] ?? 0, height: pill.height)
+  let top = areas.top - Metrics.gap + gap
+  if let height = stays.pill {
+    place(.searchPill, x: areas.left, y: top, width: widths[.searchPill] ?? 0, height: height)
   }
-  if let settings = sizes[.settingsButton] {
-    layout.frames[.settingsButton] = LayoutRect(
-      x: areas.left + areas.width - settings.width, y: top, width: settings.width, height: settings.height)
+  if let size = sizes[.settingsButton] {
+    place(
+      .settingsButton, x: areas.left + areas.width - size.width, y: top, width: size.width, height: size.height)
   }
   if toggleIsBeside, let toggle = sizes[.overlayToggle] {
-    layout.frames[.overlayToggle] = LayoutRect(
-      x: areas.panelLeft, y: areas.top, width: toggle.width, height: toggle.height)
+    place(.overlayToggle, x: areas.panelLeft, y: areas.top, width: toggle.width, height: stays.toggle ?? 0)
   }
   let end =
     switch areas.kind {
     case .compact: min(areas.clearTop, row - Metrics.gap)
     case .wide: rowIsInColumn ? areas.bottom - rowRoom : areas.bottom
     }
-  let column = ChromeColumn(input, without: toggleIsBeside ? .overlayToggle : nil, room: end - columnTop, gap: gap)
-  var y = columnTop
+  var elsewhere = Set(low.map(\.element))
+  if toggleIsBeside { elsewhere.insert(.overlayToggle) }
+  let column = ChromeColumn(input, stays, without: elsewhere, room: end - stays.columnTop)
+  var y = stays.columnTop
   layout.hidden = column.hidden
   if sizes[.debugBox] != nil, column.heights[.debugBox] == nil { layout.hidden.insert(.debugBox) }
   layout.debugLines = column.debugLines
   for element in ChromeColumn.order {
     guard let height = column.heights[element], let size = sizes[element] else { continue }
-    // A card is as wide as the column; what is shorter than a line is as wide as its text.
-    let width = ChromeColumn.cards.contains(element) ? areas.width : min(size.width, areas.width)
-    layout.frames[element] = LayoutRect(x: areas.left, y: y, width: width, height: height)
-    if element != .debugBox, height < size.height - ChromeMetrics.tolerance { layout.scrolling.insert(element) }
+    // A card is as wide as the column, and so is what scrolls; what is shorter than a line is as wide as
+    // its text.
+    let isWide = ChromeColumn.cards.contains(element) || height < size.height - ChromeMetrics.tolerance
+    place(element, x: areas.left, y: y, width: isWide ? areas.width : min(size.width, areas.width), height: height)
     y += height + gap
   }
   return layout
@@ -273,14 +406,16 @@ private struct ChromeColumn {
 
   private let input: ChromeInput
   private let elements: [FloatingElement]
+  private let stays: ChromeStays
   private let room, gap: Double
 
-  /// `without`: an element that stands elsewhere.
-  init(_ input: ChromeInput, without: FloatingElement?, room: Double, gap: Double) {
+  /// `without`: what stands elsewhere.
+  init(_ input: ChromeInput, _ stays: ChromeStays, without: Set<FloatingElement>, room: Double) {
     self.input = input
+    self.stays = stays
     self.room = room
-    self.gap = gap
-    elements = Self.order.filter { $0 != without }
+    gap = stays.gap
+    elements = Self.order.filter { !without.contains($0) }
     fit()
     if isTooHigh, heights[.topCard] != nil, !input.topCardStays { hide(.topCard) }
     if isTooHigh, heights[.statusCard] != nil { hide(.statusCard) }
@@ -304,6 +439,8 @@ private struct ChromeColumn {
   private mutating func fit() {
     heights = [:]
     for element in elements where !hidden.contains(element) { heights[element] = input.sizes[element]?.height }
+    if heights[.overlayToggle] != nil { heights[.overlayToggle] = stays.toggle }
+    if heights[.offlineNotice] != nil { heights[.offlineNotice] = stays.notice }
     debugLines = nil
     cutDebugLines()
     shrink(.topCard, to: ChromeMetrics.leastCard)

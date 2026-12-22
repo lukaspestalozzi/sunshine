@@ -11,8 +11,7 @@ struct NoticeView: View {
   var body: some View {
     ElementGroup(model.notice) {
       parts
-        // As the panel's.
-        .padding(12)
+        .padding(CGFloat(Metrics.panelPadding))
         .frame(maxWidth: .infinity, alignment: .leading)
         // Behind the text, which lets the touches through, and beside the button, which takes its own.
         .background { NoticeSwipe(model: model).accessibilityHidden(true) }
