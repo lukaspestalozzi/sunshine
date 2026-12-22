@@ -165,6 +165,19 @@ struct MapGesturesTests {
     expectCentre(46.691010, 7.876933)
   }
 
+  /// Decision I39: VIEW-6 names no exception for a map that still runs on after a fling.
+  @Test func aTapThatStopsAFlingCentresTheMapToo() {
+    drag(-100, 0, rest: 0)
+    fake.advance(100)
+    #expect(camera.isInMotion)
+    let held = camera.camera
+    tap(80, -40, at: 1000)
+    let point = held.position(right: 80, below: -40)
+    #expect(camera.camera == held && !camera.isInMotion)
+    fake.advance(1000)
+    expectCentre(point.lat, point.lon)
+  }
+
   @Test func aDoubleTapZoomsInAboutItsPoint() {
     tap(80, -40)
     tap(82, -40, at: 150, id: 2)
