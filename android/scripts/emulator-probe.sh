@@ -3,7 +3,7 @@
 # the harness's changes need to know about the platform, and prints it. It checks nothing and never
 # fails on a finding: every probe prints its command, its output and its exit code. No CI job runs
 # it; run it again after a new system image or emulator, by hand or in a temporary job, and compare
-# with the findings in openspec/changes/emulator-probe/design.md.
+# with the findings in openspec/changes/archive/2026-12-22-emulator-probe/design.md.
 #
 #   android/scripts/emulator-probe.sh <profile>
 #

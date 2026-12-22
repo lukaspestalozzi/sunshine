@@ -38,6 +38,7 @@ import sunshine.emulator.device.EmuWindow
 import sunshine.emulator.device.NoticesApp
 import sunshine.harness.device.Device
 import sunshine.harness.device.KillLog
+import sunshine.harness.device.SystemUi
 import sunshine.harness.remote.Rpc
 import sunshine.harness.remote.SeamMethods
 import sunshine.harness.run.DeviceRestarts
@@ -134,13 +135,14 @@ class DriverDevice : Device {
      * A phase after a restart of the device (stage 5, L12): as [start], without its resets and
      * without its force stop, since the app's process that the platform started for the boot (its
      * work's rescheduling, `broadcast`) is, with work owed, the expected arrival; the mirror and the radio as the
-     * checkpoint says, the zone as the world's clock says.
+     * checkpoint says, the zone as the world's clock says. That start is taken first and the device's
+     * boot awaited after it: the platform ends a process that has not completed its startup after
+     * 15 s, and gives the broadcast up after the second one.
      */
     override fun resume(world: World, carried: Map<String, Any?>) {
         this.world = world
         val online = carried["online"] as Boolean
         mirror(online)
-        process.awake()
         window.start()
         zoneBefore = TimeZone.getDefault()
         TimeZone.setDefault(TimeZone.getTimeZone(world.clock.deviceZone))
@@ -157,6 +159,8 @@ class DriverDevice : Device {
         // RescheduleReceiver), in its own time: spike run 50742873541 saw BOOT_COMPLETED reach the
         // app 34 s after the boot, after the driver had resumed. The next step waits for it.
         if (workOwed) process.awaitBootStart(BOOT_START_MS)
+        process.awaitSystemUi()
+        process.awake()
     }
 
     /**
@@ -542,6 +546,38 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
                 "the platform did not start the app's process for its owed work within ${waitMs / 1000} s " +
                     "of the resume after the restart of the device"
             )
+        }
+    }
+
+    /**
+     * After a restart of the device: waits until SystemUI has run [SystemUi.SETTLE_S] without a
+     * restart, so that no keyguard comes back over the app that the next step launches. The app's
+     * starts meanwhile are taken as in any wait.
+     */
+    fun awaitSystemUi() {
+        val from = SystemClock.elapsedRealtime()
+        while (true) {
+            val pid = device.shell.run("pidof", SystemUi.PROCESS).out.trim()
+            val age = if (pid.isEmpty()) {
+                null
+            } else {
+                SystemUi.ageS(
+                    device.shell.run("cat", "/proc/$pid/stat").out,
+                    SystemClock.elapsedRealtime()
+                )
+            }
+            val waited = SystemClock.elapsedRealtime() - from
+            if (age != null && age >= SystemUi.SETTLE_S) {
+                Log.i(TAG, "SystemUI ran ${age.toInt()} s, waited $waited ms")
+                return
+            }
+            if (waited > SYSTEM_UI_MS) {
+                throw StepFailed(
+                    "SystemUI did not run ${SystemUi.SETTLE_S} s without a restart within ${SYSTEM_UI_MS / 1000} s " +
+                        "of the resume after the restart of the device (its age: ${age ?: "unread"} s)"
+                )
+            }
+            takeArrivals(SYSTEM_UI_POLL_MS)
         }
     }
 
@@ -1060,6 +1096,11 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
 
         /** How long an arrival is held for the step thread at most (L2). */
         const val HOLD_MS = 30_000L
+
+        /** How long SystemUI may take after the resume to have run [SystemUi.SETTLE_S], in real ms. */
+        const val SYSTEM_UI_MS = 120_000L
+        private const val TAG = "DriverProcess"
+        private const val SYSTEM_UI_POLL_MS = 500L
 
         /** How long the platform may take to end the process in a step's window (L3). */
         const val END_MS = 10_000L

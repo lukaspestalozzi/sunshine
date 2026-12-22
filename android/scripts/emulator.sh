@@ -19,7 +19,8 @@
 # window, audio, boot animation or snapshot, in the time zone Europe/Zurich; returns once
 # sys.boot_completed is 1 and the package manager answers (at most $BOOT_TIMEOUT s, 600 by
 # default), and sets the device up: provisioned, no setup wizard, no lock screen, the screen on,
-# no verification of installs, no crash dialogs, the 24-hour clock, a log of 16 MB. The animation
+# no verification of installs, no crash dialogs, the 24-hour clock, a log of 16 MB. On Android 10 it
+# restarts the platform's runtime once before that (restart_runtime). The animation
 # scales stay 1: the app's motions run on Compose's test clock. An emulator of the same profile
 # that runs already is reused; another one is an error. The emulator's output goes to
 # android/reports/emulator/emulator-<profile>.log.
@@ -227,6 +228,37 @@ start() {
   wait_and_setup "$adb" "$log" "$pid" "$started"
 }
 
+# Android 10's image gives the platform's runtime its heap limit too late now and then: init starts
+# the zygote (`zygote-start`) before it sets `dalvik.vm.heapsize` (`on boot`, init.ranchu.rc), and a
+# zygote that reads no limit takes 16 MB for every app (AndroidRuntime.cpp). In CI run 51009559873 all
+# scenarios of the profile failed so. The property stands once the device has booted, so the runtime
+# is restarted then, and its zygote reads it. The zygote's heap is printed before and after.
+restart_runtime() {
+  local adb="$1" log="$2" pid="$3" deadline="$4" restarted
+  local heap="grep -m1 'dalvik-main space' /proc/\$(pidof zygote64)/maps"
+  local restart="stop && setprop sys.boot_completed 0 && start"
+  echo "\$ $adb -s $SERIAL root; $adb -s $SERIAL shell \"$restart\"  # Android 10: the heap limit"
+  [[ $DRY_RUN -eq 0 ]] || return 0
+  restarted="$(date +%s)"
+  "$adb" -s "$SERIAL" root >/dev/null
+  "$adb" -s "$SERIAL" wait-for-device
+  echo "emulator.sh: dalvik.vm.heapsize $("$adb" -s "$SERIAL" shell getprop dalvik.vm.heapsize | tr -d '\r'), the zygote's heap: $("$adb" -s "$SERIAL" shell "$heap" | tr -d '\r')"
+  "$adb" -s "$SERIAL" shell "$restart" || boot_failed "$log" "the platform's runtime could not be restarted"
+  wait_booted "$adb" "$log" "$pid" "$deadline"
+  echo "emulator.sh: the runtime restarted in $(($(date +%s) - restarted)) s, the zygote's heap: $("$adb" -s "$SERIAL" shell "$heap" | tr -d '\r')"
+}
+
+# Waits until the platform has booted and its package manager answers.
+wait_booted() {
+  local adb="$1" log="$2" pid="$3" deadline="$4"
+  until [[ "$("$adb" -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == "1" ]] &&
+    grep -q '^package:' <<<"$("$adb" -s "$SERIAL" shell pm path android 2>/dev/null)"; do
+    [[ -z "$pid" ]] || kill -0 "$pid" 2>/dev/null || boot_failed "$log" "the emulator ended during its boot"
+    (($(date +%s) < deadline)) || boot_failed "$log" "$SERIAL did not boot within $BOOT_TIMEOUT s"
+    sleep 2
+  done
+}
+
 wait_and_setup() {
   local adb="$1" log="$2" pid="$3" started="$4" deadline booted
   if [[ $DRY_RUN -eq 1 ]]; then
@@ -238,15 +270,12 @@ wait_and_setup() {
       (($(date +%s) < deadline)) || boot_failed "$log" "adb did not see $SERIAL within $BOOT_TIMEOUT s"
       sleep 2
     done
-    until [[ "$("$adb" -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == "1" ]] &&
-      grep -q '^package:' <<<"$("$adb" -s "$SERIAL" shell pm path android 2>/dev/null)"; do
-      [[ -z "$pid" ]] || kill -0 "$pid" 2>/dev/null || boot_failed "$log" "the emulator ended during its boot"
-      (($(date +%s) < deadline)) || boot_failed "$log" "$SERIAL did not boot within $BOOT_TIMEOUT s"
-      sleep 2
-    done
+    wait_booted "$adb" "$log" "$pid" "$deadline"
     booted=$(($(date +%s) - started))
     echo "emulator.sh: $AVD booted in $booted s"
   fi
+  # A running emulator that is used again (no pid) has had its restart.
+  if [[ "$P_API" -eq 29 && ($DRY_RUN -eq 1 || -n "$pid") ]]; then restart_runtime "$adb" "$log" "$pid" "${deadline:-0}"; fi
   local setup=(
     "settings put global device_provisioned 1"
     "settings put secure user_setup_complete 1"
