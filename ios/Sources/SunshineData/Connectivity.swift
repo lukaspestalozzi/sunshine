@@ -12,14 +12,23 @@ enum NetworkSign {
   case noConnection
 }
 
+/// What came of the wish to ask a server for something (`Connectivity.onCheck`).
+public enum Asked: Sendable {
+  case sent
+  /// What the app needs of the server is all on its way already.
+  case underway
+  case needsNothing
+}
+
 /// Online while the system has a usable path, and nothing says that no internet is behind it. iOS does
 /// not tell a network without internet from another one, so the app's own requests do: it counts as
 /// offline when requests to two servers have failed without a word from them and no server has answered
 /// since the first of them. One silent server may be down itself; its failures are told where they
-/// matter. From then on, every 4 s, each server is asked for one thing that waits for it: a map tile in
-/// view, an elevation tile, the text of the search (`onCheck`). The first answer of any server says that
-/// the internet is back, so one that is down keeps the app offline no longer than all the others are. And
-/// nothing is sent only to see.
+/// matter. From then on, every 4 s, one server is asked for one thing that waits for it: a map tile in view,
+/// an elevation tile, the text of the search (`onCheck`). The servers take turns, first the one whose
+/// failure came last: it worked a moment ago. The first answer of any server says that the internet is
+/// back, so one that is down does not keep the app offline while another works. And nothing is sent only
+/// to see.
 ///
 /// The 4 s do not grow, as the waits of a tile do (NETW-8): the return has to show within 5 s
 /// (STATE-2), however long the internet was missing. Each check asks for the tile that was asked for
@@ -34,7 +43,12 @@ enum NetworkSign {
   private var lacksInternet = false
   private var check: Cancel?
   private var isInFront = true
-  private var askers: [@MainActor () -> Bool] = []
+  private struct Asker {
+    let server: String?
+    let ask: @MainActor () -> Asked
+  }
+  /// The next one to be asked first.
+  private var askers: [Asker] = []
 
   private var checkedAt: Instant?
   /// Whether the screen or a download waits for the internet. `needChanged` follows each change of it.
@@ -54,9 +68,11 @@ enum NetworkSign {
   /// Calls `f` with the new state at every change, in the order in which the listeners were added.
   public func onChange(_ f: @escaping @MainActor (Bool) -> Void) { changes.add(f) }
 
-  /// While the internet seems to be missing, calls `ask` every 4 s: it sends its server one request for
-  /// something that the app needs anyway, unless one is still on its way; false: it needs nothing.
-  public func onCheck(_ ask: @escaping @MainActor () -> Bool) { askers.append(ask) }
+  /// While the internet seems to be missing, calls `ask` when it is the turn of this class's server: it sends
+  /// one request for something that the app needs anyway.
+  public func onCheck(_ c: RequestClass, _ ask: @escaping @MainActor () -> Asked) {
+    askers.append(Asker(server: Source.host(of: c), ask: ask))
+  }
 
   /// How a request to a server went.
   func heard(_ sign: NetworkSign, from server: String) {
@@ -68,8 +84,8 @@ enum NetworkSign {
       assume(internet: true)
     case .silence:
       silent.insert(server)
-      if silent.count > 1 { assume(internet: false) }
-    case .noConnection: assume(internet: false)
+      if silent.count > 1 { lost(by: server) }
+    case .noConnection: lost(by: server)
     }
   }
 
@@ -104,6 +120,13 @@ enum NetworkSign {
     tell()
   }
 
+  private func lost(by server: String) {
+    if !lacksInternet, let place = askers.firstIndex(where: { $0.server == server }) {
+      askers.insert(askers.remove(at: place), at: 0)
+    }
+    assume(internet: false)
+  }
+
   private func assume(internet: Bool) {
     guard lacksInternet == internet else { return }
     lacksInternet = !internet
@@ -133,9 +156,15 @@ enum NetworkSign {
     checkedAt = platform.clock.now
     checkLater()
     guard platform.connectivity.isOnline else { return }
-    // Every one is asked, also after one that needs something.
-    let needs = askers.map { $0() }
-    if !needs.contains(true) { assume(internet: true) }
+    var isUnderway = false
+    for (place, asker) in askers.enumerated() {
+      switch asker.ask() {
+      case .sent: return askers.append(askers.remove(at: place))
+      case .underway: isUnderway = true
+      case .needsNothing: break
+      }
+    }
+    if !isUnderway { assume(internet: true) }
   }
 
   private func endCheck() {

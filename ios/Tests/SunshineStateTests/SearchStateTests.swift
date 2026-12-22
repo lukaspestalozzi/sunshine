@@ -182,7 +182,8 @@ struct SearchStateTests {
   @Test func withoutInternetTheTextIsAskedForUntilAServerAnswers() throws {
     save([Self.eiger], to: "other")
     let maps = loseTheInternet()
-    fake.advance(3900)
+    // At 4 s the map's tile was asked for, and is on its way.
+    fake.advance(7900)
     type("eig")
     fake.advance(200)
     #expect(searches.isEmpty, "the pause after the last character holds (FIND-2)")

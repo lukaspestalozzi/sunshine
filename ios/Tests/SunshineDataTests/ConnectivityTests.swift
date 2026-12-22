@@ -263,38 +263,52 @@ struct OneServerDownTests {
     #expect(!connectivity.isOnline && log.states == [false])
   }
 
-  @Test(arguments: [map, heights])
-  func theAnswerOfAnyServerEndsIt(_ stillDown: String) {
+  /// The map's server is down, and one elevation tile was lost on the way: that server is asked first.
+  @Test func aLostRequestBesideAServerThatIsDown() {
     lose()
-    fake.advance(60_000)
-    #expect(!connectivity.isOnline)
-    fails(stillDown)
+    fails(Self.map)
     fake.advance(5000)
     #expect(connectivity.isOnline && log.states == [false, true], "within 5 s (STATE-2)")
-    #expect(hasHeights == (stillDown == Self.map))
+    #expect(hasHeights)
 
     // The one that is down says nothing of the internet while another has answered since, and its tiles
     // wait longer each time (NETW-8): 1, 2, 4 s and so on in place of every 4 s.
     let before = calls(Self.map).count
     fake.advance(600_000)
     #expect(connectivity.isOnline && log.states == [false, true])
-    let asked = calls(Self.map).count - before
-    #expect(stillDown == Self.map ? (21...30).contains(asked) : asked == 0)
+    #expect((21...30).contains(calls(Self.map).count - before))
     fake.cleanUp()
   }
 
-  /// Every 4 s each server gets one request, for a tile that a need could not have, each in turn.
+  /// However long the internet was missing: within 5 s of its return, and where one server stays down as soon
+  /// as it is the turn of the other.
+  @Test(arguments: [(nil, 5000), (map, 9000), (heights, 9000)] as [(String?, Int64)])
+  func theAnswerOfAnyServerEndsIt(_ stillDown: String?, _ within: Int64) {
+    lose()
+    fake.advance(60_000)
+    #expect(!connectivity.isOnline)
+    fails(stillDown ?? "none")
+    fake.advance(within)
+    #expect(connectivity.isOnline && log.states == [false, true])
+    #expect(hasHeights == (stillDown != Self.heights))
+    fake.advance(600_000)
+    #expect(connectivity.isOnline && log.states == [false, true])
+    fake.cleanUp()
+  }
+
+  /// One request every 4 s, of the servers and of their tiles each in turn, for what a need could not have.
   @Test func eachServerIsAskedForWhatWaitsForIt() {
     lose()
-    let before = (calls(Self.map).count, calls(Self.heights).count)
-    fake.advance(12_000)
-    let asked = (calls(Self.map).dropFirst(before.0), calls(Self.heights).dropFirst(before.1))
-    #expect(asked.0.count == 3 && Set(asked.0).count == 3)
-    #expect(asked.1.count == 3 && Set(asked.1).count == 3)
+    let before = fake.http.calls.count
+    fake.advance(24_000)
+    let asked = fake.http.calls.dropFirst(before).map(\.request.url)
+    #expect(asked.count == 6 && Set(asked).count == 6)
+    #expect(asked.map { $0.contains(Self.heights) } == [true, false, true, false, true, false])
     // Nobody needs these heights any more.
     elevation.needChanged(.altitude)
     fake.advance(12_000)
-    #expect(calls(Self.map).count == before.0 + 6 && calls(Self.heights).count == before.1 + 3)
+    let after = fake.http.calls.dropFirst(before + 6).map(\.request.url)
+    #expect(after.count == 3 && after.allSatisfy { $0.contains(Self.map) })
     fake.cleanUp()
   }
 
@@ -304,7 +318,8 @@ struct OneServerDownTests {
     fake.advance(20_000)
     #expect(!hasHeights)
     fails(Self.map)
-    fake.advance(5000)
+    // Two servers take turns.
+    fake.advance(9000)
     #expect(connectivity.isOnline && hasHeights)
     // The tile whose answer said so is kept: each was asked for once after the return at most.
     let asked = calls(Self.heights).count

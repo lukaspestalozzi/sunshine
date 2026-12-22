@@ -462,6 +462,16 @@ enum Source {
     }
   }
 
+  /// The server of a class of requests; nil for a region's, which go to two.
+  static func host(of c: RequestClass) -> String? {
+    switch c {
+    case .mapTile: host(of: map)
+    case .elevationTile: host(of: elevation)
+    case .search: host(of: search)
+    case .regionTile: nil
+    }
+  }
+
   /// The server of an address; nil when it is none of the three (NETW-1).
   static func host(of url: String) -> String? {
     [map, elevation, search].first { url.hasPrefix($0) }.map { String($0.dropFirst("https://".count).dropLast()) }

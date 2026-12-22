@@ -89,7 +89,7 @@ public enum SearchNotice: Sendable, Hashable {
       guard let self, isOpen else { return }
       networkChanged()
     }
-    connectivity.onCheck { [weak self] in self?.askWhileOffline() ?? false }
+    connectivity.onCheck(.search) { [weak self] in self?.askWhileOffline() ?? .needsNothing }
   }
 
   /// Calls `f` after every change of what the page shows.
@@ -176,13 +176,13 @@ public enum SearchNotice: Sendable, Hashable {
     changes.tell()
   }
 
-  /// No internet seems to be there: asks for the text as it stands, once a time (decision I7). false: the
-  /// text needs no answer.
-  private func askWhileOffline() -> Bool {
-    guard isOpen, let waiting else { return false }
-    guard request == nil else { return true }
+  /// No internet seems to be there: asks for the text as it stands, one request at a time
+  /// (decision I7).
+  private func askWhileOffline() -> Asked {
+    guard isOpen, let waiting else { return .needsNothing }
+    guard request == nil else { return .underway }
     findOnline(waiting.query, waiting.bias)
-    return true
+    return .sent
   }
 
   /// Begins anew with the text and the network as they are now.

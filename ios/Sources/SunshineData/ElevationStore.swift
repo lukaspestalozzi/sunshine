@@ -86,7 +86,7 @@ public struct TileCounts: Sendable, Hashable {
     self.connectivity = connectivity
     shared = Guarded(Shared(memoryLimit: memoryLimit, mostMemory: mostMemory))
     connectivity.onChange { [weak self] in $0 ? self?.networkReturned() : self?.scheduler.wentOffline() }
-    connectivity.onCheck { [weak self] in self?.askForOne() ?? false }
+    connectivity.onCheck(.elevationTile) { [weak self] in self?.askForOne() ?? .needsNothing }
   }
 
   /// The tiles as a computation for this need reads them, from a compute thread. A reader serves the
@@ -181,13 +181,13 @@ public struct TileCounts: Sendable, Hashable {
   }
 
   /// No internet seems to be there: asks for one of the tiles that a need could not have, each in turn; its
-  /// answer is kept like any other. false: every need has its tiles.
-  private func askForOne() -> Bool {
+  /// answer is kept like any other.
+  private func askForOne() -> Asked {
     let missed = shared.with { $0.missed }.sorted(by: Self.order)
-    guard !hasEnded, !missed.isEmpty else { return false }
+    guard !hasEnded, !missed.isEmpty else { return .needsNothing }
     let idle = missed.filter { loads[$0] == nil }
     let next = lastAsked.flatMap { last in idle.first { Self.order(last, $0) } }
-    guard let key = next ?? idle.first else { return true }
+    guard let key = next ?? idle.first else { return .underway }
     lastAsked = key
     let load = Load()
     loads[key] = load
@@ -196,7 +196,7 @@ public struct TileCounts: Sendable, Hashable {
       load.kept = $0
       ask(key, load)
     }
-    return true
+    return .sent
   }
 
   /// Compute threads wait for these tiles, or will soon.
