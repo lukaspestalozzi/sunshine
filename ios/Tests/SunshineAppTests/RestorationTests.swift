@@ -184,6 +184,26 @@ struct RestorationTests {
     #expect(second.settings.values.lastView == StoredView(centre: tapped.centre, zoom: tapped.zoom))
   }
 
+  /// The list says that there is no region only when it knows (STATE-1, PRIN-2).
+  @Test func theOfflineMapsPageDoesNotDenyARegionThatIsNotReadYet() throws {
+    defer { fake.cleanUp() }
+    let first = start(.launch)
+    first.camera.set(Camera(centre: Self.interlaken.centre, zoom: 13), animated: false)
+    first.screen.map.scene.viewChanged(widthPt: Self.phone.width, heightPt: Self.phone.height)
+    fake.settle()
+    first.router.open(.settings)
+    first.router.open(.offlineMaps)
+    fake.settle()
+    #expect(first.screen.offlineMaps.noRegions.isShown)
+    first.regions.addArea()
+    fake.settle()
+    let (second, _) = try returned(from: first)
+    defer { shutDown(second) }
+    #expect(second.regions.regions.isEmpty && !second.screen.offlineMaps.noRegions.isShown)
+    show(second)
+    #expect(second.regions.regions.count == 1 && !second.screen.offlineMaps.noRegions.isShown)
+  }
+
   /// A rotation, and an iPad window of another size: only the layout and the visible area change.
   @Test func anotherWindowSizeLosesNothing() {
     let graph = start(.launch)
