@@ -8,6 +8,8 @@ import SunshineState
 
 @MainActor final class Wiring {
   private var page = Page.map
+  /// The limit that the tile store has been given.
+  private var browsedLimitMiB: Int?
 
   func connect(_ app: AppGraph) {
     // Every closure holds the graph weakly: the services outlive no graph.
@@ -22,8 +24,9 @@ import SunshineState
       app.point.select(day: app.selection.day)
       Self.showOverlay(app)
     }
-    app.settings.observe { [weak app] in
-      guard let app else { return }
+    app.settings.observe { [weak self, weak app] in
+      guard let self, let app else { return }
+      limitBrowsedTiles(app)
       app.agreement.isOn = app.settings.values.debugAgreement
       Self.showOverlay(app)
     }
@@ -38,6 +41,15 @@ import SunshineState
       changed(to: $0, app)
     }
     app.agreement.isOn = app.settings.values.debugAgreement
+    limitBrowsedTiles(app)
+  }
+
+  /// `Browsed tiles limit` (CFG-1): a lower one removes tiles at once (REG-7).
+  private func limitBrowsedTiles(_ app: AppGraph) {
+    let limit = app.settings.values.browsedLimitMiB
+    guard limit != browsedLimitMiB else { return }
+    browsedLimitMiB = limit
+    app.tiles.setLimit(mib: limit)
   }
 
   /// `Search` and `Settings` work on the map as it was when they were opened (VIEW-3).

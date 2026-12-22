@@ -1,4 +1,5 @@
-// The page `Settings` with About (CFG-1 to CFG-4, REG-2). Stub: package 23 writes the body.
+// The page `Settings` with About (CFG-1 to CFG-4, REG-2). It shows what the store holds: a tap changes
+// the store, and the store tells the page.
 import Observation
 import SunshineState
 
@@ -18,8 +19,8 @@ import SunshineState
   public let startAtNote = Element(
     .settingStartAtNote, .text, text: "Location access is off: the map opens at the last view.")
   public let opacity = SliderElement(
-    .settingOverlayOpacity, name: "Overlay opacity", stops: (2...9).map { "\($0 * 10) %" }, index: 4)
-  public let opacityValue = Element(.settingOverlayOpacityValue, .text, text: "60 %")
+    .settingOverlayOpacity, name: "Overlay opacity", stops: opacities.map { "\($0) %" })
+  public let opacityValue = Element(.settingOverlayOpacityValue, .text)
 
   public let calculation = Element(.settingsSectionCalculation, .heading, text: "Calculation")
   public let shadeResolution = RowElement(.settingShadeResolution, .button, label: "Shade resolution")
@@ -41,27 +42,31 @@ import SunshineState
 
   public let about = Element(.settingsSectionAbout, .heading, text: "About")
   public let version = Element(.aboutVersion, .text, text: "\(Identity.name) \(Identity.version)")
-  public let licence: LinkLineElement
-  public let mapAttribution: LinkLineElement
-  public let elevationAttribution: LinkLineElement
-  public let searchAttribution: LinkLineElement
+  /// The licence and the three attributions: each line is one link, to its first address (CFG-3).
+  public let licence: Element
+  public let mapAttribution: Element
+  public let elevationAttribution: Element
+  public let searchAttribution: Element
   public let icons = Element(.aboutIcons, .text, text: "Icons: Material Symbols (Apache License 2.0)")
   public let font = Element(
     .aboutFont, .text, text: "Font: Atkinson Hyperlegible Next and Mono (SIL Open Font License 1.1)")
   public let licences = Element(.aboutOpenSourceLicences, .button, text: "Open-source licences")
 
   @ObservationIgnored private let app: AppState
+  /// What the last clearing said, until the page opens again.
+  @ObservationIgnored private var browsedResult: String?
+  @ObservationIgnored private var isWatching = false
 
   public init(_ app: AppState) {
     self.app = app
     back = app.backButton(.settingsBack)
-    licence = app.linkLine(
+    licence = app.lineAsLink(
       .aboutLicence,
       AttributionLine(
         text: "Licence: Apache-2.0", links: [("Apache-2.0", "https://www.apache.org/licenses/LICENSE-2.0")]))
-    mapAttribution = app.linkLine(.aboutMapAttribution, .map)
-    elevationAttribution = app.linkLine(.aboutElevationAttribution, .elevation)
-    searchAttribution = app.linkLine(.aboutSearchAttribution, .search)
+    mapAttribution = app.lineAsLink(.aboutMapAttribution, .map)
+    elevationAttribution = app.lineAsLink(.aboutElevationAttribution, .elevation)
+    searchAttribution = app.lineAsLink(.aboutSearchAttribution, .search)
     root = Element(.settingsPage, .page)
     root.children = [
       back, title, offlineMaps,
@@ -72,29 +77,30 @@ import SunshineState
       debug, timings, tiles, dayState, agreement,
       about, version, licence, mapAttribution, elevationAttribution, searchAttribution, icons, font, licences,
     ]
+    for message in [clearBrowsedMessage, clearSavedMessage] { message.isAnnounced = true }
 
-    startAtNote.isShown = false
-    customResolution.isShown = app.settings.values.shadeResolution == .custom
-    for message in [clearBrowsedMessage, clearSavedMessage] {
-      message.isShown = false
-      message.isAnnounced = true
+    for (element, name) in choices {
+      element.onActivate = { [app] in app.router.present(.choice(name)) }
     }
     for (element, key) in switches {
-      element.isOn = app.settings.values[keyPath: key.path]
-      element.onActivate = { [app, weak element] in
-        guard let element else { return }
-        let on = !(element.isOn ?? false)
-        element.isOn = on
-        app.settings.set(key, on)
-      }
+      element.onActivate = { [app] in app.settings.set(key, !app.settings.values[keyPath: key.path]) }
     }
-    for (element, setting) in choices {
-      element.onActivate = { [app] in app.router.present(.choice(setting)) }
-    }
+    // Each stop takes effect at once, also one that a screen reader sets without letting go.
+    opacity.onMove = { [app] stop, _ in app.settings.set(.overlayOpacityPercent, Self.opacities[stop]) }
     offlineMaps.onActivate = { [app] in app.router.open(.offlineMaps) }
     customResolution.onActivate = { [app] in app.router.open(.customResolution) }
     licences.onActivate = { [app] in app.router.present(.licences) }
+    clearBrowsed.onActivate = { [weak self] in self?.clearBrowsedTiles() }
+    clearSaved.onActivate = { [weak self] in self?.clearSavedPlaces() }
+
+    app.settings.observe { [weak self] in self?.show() }
+    app.router.onPage { [weak self] in
+      if $0 == .settings { self?.opened() }
+    }
+    opened()
   }
+
+  private static let opacities = Array(stride(from: 20, through: 90, by: 10))
 
   private var switches: [(Element, SettingKey<Bool>)] {
     [
@@ -103,10 +109,87 @@ import SunshineState
     ]
   }
 
-  private var choices: [(Element, SettingName)] {
+  private var choices: [(RowElement, SettingName)] {
     [
       (coordinates, .coordinates), (startAt, .startAt), (shadeResolution, .shadeResolution),
       (browsedLimit, .browsedLimit), (reuseSearches, .reuseSearches),
     ]
+  }
+
+  /// The page opens: what an earlier clearing said is gone.
+  private func opened() {
+    browsedResult = nil
+    say(nil, in: clearSavedMessage)
+    show()
+  }
+
+  /// Shows every value as it is now.
+  private func show() {
+    let values = app.settings.values
+    for (element, name) in choices { element.detail.text = SettingChoice(name, app.settings).value }
+    for (element, key) in switches { element.isOn = values[keyPath: key.path] }
+    opacity.index = Self.opacities.firstIndex(of: values.overlayOpacityPercent) ?? 0
+    opacityValue.text = opacity.stops[opacity.index]
+    customResolution.isShown = values.shadeResolution == .custom
+    customResolution.detail.text = "\(Int(values.custom.cellPt.rounded())) pt, \(values.custom.stepMinutes) min"
+    showState()
+  }
+
+  /// What the location and the downloads say; it also changes while the page is open.
+  private func showState() {
+    watch()
+    startAtNote.isShown = app.settings.values.startAt == .myLocation && app.location.isAccessMissing
+    let isDownloading = app.regions.isDownloading
+    clearBrowsed.isEnabled = !isDownloading
+    say(isDownloading ? "Not available while a region is downloading" : browsedResult, in: clearBrowsedMessage)
+  }
+
+  /// Calls `showState` after the next change of what it reads.
+  private func watch() {
+    guard !isWatching else { return }
+    isWatching = true
+    withObservationTracking {
+      _ = (app.location.isAccessMissing, app.regions.isDownloading)
+    } onChange: { [weak self, tasks = app.platform.tasks] in
+      // This comes just before the change.
+      tasks.main("settings page") {
+        self?.isWatching = false
+        self?.showState()
+      }
+    }
+  }
+
+  private func clearBrowsedTiles() {
+    browsedResult = nil
+    showState()
+    app.regions.clearBrowsed { [weak self] isDone in
+      self?.browsedResult = isDone ? "Browsed tiles cleared" : "Browsed tiles could not be cleared"
+      self?.showState()
+    }
+  }
+
+  private func clearSavedPlaces() {
+    // The same answer again is a new message: it is read out again.
+    say(nil, in: clearSavedMessage)
+    app.search.clearSaved { [weak self] isDone in
+      guard let self else { return }
+      say(isDone ? "Saved places cleared" : "Saved places could not be cleared. Try again.", in: clearSavedMessage)
+    }
+  }
+
+  private func say(_ text: String?, in message: Element) {
+    message.text = text ?? ""
+    message.isShown = text != nil
+  }
+}
+
+extension AppState {
+  /// A line of About that is one link, to the first of its addresses.
+  fileprivate func lineAsLink(_ id: TestID, _ line: AttributionLine) -> Element {
+    let element = Element(id, .link, text: line.text)
+    element.onActivate = { [platform] in
+      if let link = line.links.first { platform.system.open(link.address) }
+    }
+    return element
   }
 }
