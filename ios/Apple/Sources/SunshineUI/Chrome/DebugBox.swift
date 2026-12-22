@@ -1,4 +1,4 @@
-// The debug box (CFG-4). Skeleton: package 30 writes it.
+// The debug box (CFG-4): its lines in the Mono cut, as many as have room (VIEW-11). It never scrolls.
 import SunshinePresentation
 import SwiftUI
 
@@ -10,7 +10,7 @@ struct DebugBoxView: View {
   var body: some View {
     ElementGroup(model.box) {
       VStack(alignment: .leading, spacing: 0) {
-        ForEach(Array(model.box.rows.prefix(lines ?? model.box.rows.count).enumerated()), id: \.offset) { child in
+        ForEach(Array(model.rows(in: lines).enumerated()), id: \.offset) { child in
           ElementText(child.element, .mono)
         }
       }
