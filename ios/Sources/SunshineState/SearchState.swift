@@ -65,7 +65,8 @@ public enum SearchNotice: Sendable, Hashable {
   @ObservationIgnored private var turn = 0
   @ObservationIgnored private var pause: Cancel?
   @ObservationIgnored private var request: Cancel?
-  /// What the text would be asked for if the internet were there.
+  /// What the text would be asked for if the internet were there; nil also where a saved answer is there
+  /// for its return: such a text takes no turn of the checks.
   @ObservationIgnored private var waiting: (query: String, bias: LatLon)?
 
   /// From the last change of the text to the request (FIND-2; overview decision 4).
@@ -181,7 +182,7 @@ public enum SearchNotice: Sendable, Hashable {
   private func askWhileOffline() -> Asked {
     guard isOpen, let waiting else { return .needsNothing }
     guard request == nil else { return .underway }
-    findOnline(waiting.query, waiting.bias)
+    ask(waiting.query, waiting.bias)
     return .sent
   }
 
@@ -219,25 +220,23 @@ public enum SearchNotice: Sendable, Hashable {
     pause = platform.clock.after(Self.pauseMs, "search pause") { [weak self] in
       guard let self else { return }
       pause = nil
-      if connectivity.isOnline { findOnline(query, area.centre) } else { waiting = (query, area.centre) }
+      find(query, area.centre)
     }
   }
 
-  /// A saved answer that may be reused, else a request.
-  private func findOnline(_ query: String, _ bias: LatLon) {
+  /// A saved answer that may be reused, else a request; without internet the text waits for one. A saved
+  /// answer is not shown offline (FIND-5), and nothing has to be asked for then.
+  private func find(_ query: String, _ bias: LatLon) {
     let turn = turn
     let maxAge = Int64(settings.values.reuseSearchesHours) * 3_600_000
     places.answer(to: query, bias: bias, maxAgeMs: maxAge) { [weak self] saved in
-      guard let self, turn == self.turn, request == nil else { return }
-      if connectivity.isOnline {
-        if let saved { answered(saved) } else { ask(query, bias) }
-        changes.tell()
-      } else if saved == nil {
-        ask(query, bias)
-      } else {
-        // It is not shown offline (FIND-5), and nothing has to be asked for when the internet is back.
-        waiting = nil
+      guard let self, turn == self.turn else { return }
+      guard connectivity.isOnline else {
+        if saved == nil { waiting = (query, bias) }
+        return
       }
+      if let saved { answered(saved) } else { ask(query, bias) }
+      changes.tell()
     }
   }
 

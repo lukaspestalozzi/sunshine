@@ -234,6 +234,21 @@ struct SearchStateTests {
     fake.cleanUp()
   }
 
+  /// Decision I7: such a text takes no turn of the checks, or the return would show 4 s later (STATE-2).
+  @Test func aTextWithASavedAnswerTakesNoTurnOfTheChecks() throws {
+    save([Self.eiger], to: "eig")
+    let maps = loseTheInternet()
+    var tiles: [ScriptedHttp.Call] { fake.http.calls.filter { $0.request.url.contains("opentopomap") } }
+    type("eig", waitMs: 4000)
+    try #require(tiles.count == 2)
+    tiles[1].fail(.offline)
+    fake.advance(4000)
+    #expect(tiles.count == 3, "the second check asks for the map's tile again, because the text needs nothing")
+    #expect(searches.isEmpty && !connectivity.isOnline)
+    maps.shutDown()
+    fake.cleanUp()
+  }
+
   // MARK: Choosing (FIND-7)
 
   @Test func aPlaceMovesTheMapAtOnceAndClosesThePage() {
