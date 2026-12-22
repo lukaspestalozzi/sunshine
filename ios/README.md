@@ -150,8 +150,7 @@ The step definitions run the app on the simulator as a user would. Some things t
 do, so the harness simulates them, and some it reads in the app instead of on the screen (GEN-19).
 "Simulated" means that the app's seam (`Platform`) answers in place of iOS. "Read in the app" means that
 the harness's part in the app's process takes it from the app's own objects. The full list, with the
-reasons, is the table of design D6.6 (`openspec/changes/ios-app/design.md`); this one has the same rows,
-shorter.
+reasons, is the table of design D6.6 (`openspec/changes/ios-app/design.md`); this one is shorter.
 
 | What | How the scenarios do it | What stays unproved |
 | --- | --- | --- |

@@ -863,8 +863,7 @@ How isolation is proven rather than assumed:
 states it; "host" means `simctl` from the driver; "read in the app" means that the agent reads it in
 the app's process, from the app's own objects, and that the step does not see it on the screen by
 itself. **This table is the one full list of what is modelled or read in the app (GEN-19).**
-`ios/README.md`, "What the simulator cannot show", has the same rows shorter, for whoever judges a
-result; `docs/generation/ios-report.md` 6.2 names the most important; `docs/test-report.md` 7 points
+`ios/README.md`, "What the simulator cannot show", has it shorter, for whoever judges a result; `docs/generation/ios-report.md` 6.2 names the most important; `docs/test-report.md` 7 points
 here. A change of a row changes the README in the same commit. A step's real counterpart is a manual
 check of QA-7 where the spec has one.
 
@@ -873,8 +872,8 @@ check of QA-7 where the spec has one.
 | 1 to 4 time, 2 zone | seam (S, `TableZone`) | The simulator has the host's clock and zone. Unproven: the real clock and `TimeZone`; covered by `SunshineApple`'s unit tests on macOS CI. |
 | 5 to 19 network | seam (`HttpEngine`, `ConnectivitySource`) | STEPS 4.1. Unproven: `URLSession` and `NWPathMonitor`; `SunshineApple`'s tests run them against a local server on macOS CI. |
 | 25 location off | seam | No command switches Location Services off in the simulator. |
-| 26 access | real: host `simctl privacy grant/revoke/reset location`; `precise`/`approximate`: S3 | Revoking ends the process on a real system; the driver sets access before the launch of a scenario, and a change in mid-scenario follows S3's finding. |
-| 29, 31, 256 permission dialog | real: the system's alert, read and tapped by Hands | "Allow Once" is real. If S3 finds that the alert does not appear on a runner, the seam models the dialog and the three steps are listed as modelled. |
+| 26 access | real: host `simctl privacy grant/revoke/reset location`, but approximate access (below) | Revoking ends the process on a real system; in the simulator the process goes on (S3, 0 of 5 ended). |
+| 29, 31 permission dialog | real: the system's alert, read and tapped by Hands (S3: 20 of 20) | "Allow Once" is real. |
 | Approximate access (26, 29) | seam (S3): `access` reports `whenInUse(precise: false)` and positions carry the reduced accuracy that the world states | The alert has no Precise switch in the simulator, and the way through Settings took over 15 s. Unproven: that iOS reports reduced accuracy as the app expects. |
 | 256 the dialog offers both | read from the harness app's bundle: it does not ask for reduced accuracy by default | The switch does not appear in the simulator (S3). Unproven: what iOS's dialog offers. |
 | 27, 28 positions | seam | `simctl location set` gives no accuracy, no time under S and no last known position. The request itself is real code up to `LocationSystem`. |
@@ -1035,14 +1034,13 @@ run uses `macos-26-intel`**: Xcode 26.6 (`ios/.xcode-version`) and iOS 26.5, of 
 Every scenario of the platform's report comes from there; `ios27` alone runs on `xcode-27`. The
 workflow's input `runner` can name `macos-26` for a run by hand, for every job but `ios27`.
 
-The self-test, about 500 scenarios, is a job of its own after
-`ios-build`, `ios-selftest`, in two parts (`sim selftest --shard i/2`): inside `ios-build` one
-simulator had to run all of them, and a round showed nothing before its end. The price: each part
+The self-test, about 500 scenarios, is a job of its own after `ios-build`, `ios-selftest`, in two
+parts (`sim selftest --shard i/2`): inside `ios-build` one simulator had to run all of them, and a round showed nothing before its end. The price: each part
 waits for a runner of its own, on 22 December between 33 s and 14 min for an Intel one.
 
 Round 8 measured the scenarios at 10.4 s each in the mean, after 12 to 14 min of preparation (the
-boot, the install, the start of Hands). With the 892 scenarios of `ios-scenarios` that is 155 min: five parts of 31 min, which take the five places that GitHub
-gives at once and end after about 45 min. The two parts of the self-test and the other jobs follow
+boot, the install, the start of Hands). With the 892 scenarios of `ios-scenarios` that is 155 min:
+five parts of 31 min, which take the five places that GitHub gives at once and end after about 45 min. The two parts of the self-test and the other jobs follow
 in the places that become free. Six parts would end 5 min sooner each, but one of them would wait
 for a place. No scenario begins after 50 min, and GitHub ends the job after 65: between them lie the
 last scenario, the logs and the upload.
