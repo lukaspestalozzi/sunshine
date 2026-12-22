@@ -450,7 +450,7 @@ public final class FakeStorage: Storage {
 
   public func database(_ name: String) throws -> SQLiteDatabase {
     try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
-    let database = try SQLiteDatabase(path: "\(folder)/\(name)")
+    let database = try SQLiteDatabase.openOrReplace(path: "\(folder)/\(name)")
     state.withLock { $0.databases.append(database) }
     return database
   }

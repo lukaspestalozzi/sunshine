@@ -4,7 +4,8 @@ import SunshinePlatform
 
 @MainActor public final class Databases {
   /// Kept tiles, regions and their claims; nil when it cannot be opened: the app then works without
-  /// keeping anything (REG-1, STATE-4).
+  /// keeping anything (REG-1, STATE-4). A damaged file has been made anew: the regions went with their
+  /// tiles, so the list claims none that is lost.
   public let tiles: SQLiteDatabase?
   /// Saved places, answers and recent entries.
   public let places: SQLiteDatabase?

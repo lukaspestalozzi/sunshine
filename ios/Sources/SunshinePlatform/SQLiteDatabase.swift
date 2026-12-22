@@ -19,27 +19,61 @@ public final class SQLiteDatabase: @unchecked Sendable {
   private var prepared: [String: OpaquePointer] = [:]
   private var transactionDepth = 0
 
+  /// Whether the file has been opened: from then on `failure` marks a damaged one for the next opening.
+  private var isOpen = false
+
   /// Opens the file, and creates it when it is missing; its folder must exist.
   public init(path: String) throws {
     self.path = path
     name = (path as NSString).lastPathComponent
-    // One connection behind our own lock: SQLite needs none.
-    let flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_NOMUTEX
-    let code = sqlite3_open_v2(path, &connection, flags, nil)
     do {
-      guard code == SQLITE_OK else { throw failure(code, "open \(path)") }
-      sqlite3_extended_result_codes(connection, 1)
-      sqlite3_busy_timeout(connection, 5000)
-      let mode = try query("PRAGMA journal_mode = WAL") { $0[0].text ?? "" }
-      guard mode == ["wal"] else {
-        throw SQLiteError(code: SQLITE_CANTOPEN, message: "the journal mode is \(mode), not wal", sql: "open \(path)")
-      }
-      // Apple's fsync leaves the order of writes to the disk; a checkpoint must not.
-      try execute("PRAGMA synchronous = FULL; PRAGMA checkpoint_fullfsync = ON")
+      try open()
+      isOpen = true
     } catch {
       close()
       throw error
     }
+  }
+
+  /// Opens the app's own file. A file that is no database any more, or whose damage a statement found
+  /// before, would stay of no use for ever: it is removed with all that it held, and made anew, once
+  /// (STATE-4). Every other failure may pass, such as a locked device, a full disk, another user of the
+  /// file or an error of the disk: it is thrown, and the file stays as it is.
+  public static func openOrReplace(path: String) throws -> SQLiteDatabase {
+    if FileManager.default.fileExists(atPath: mark(of: path)) { try remove(path) }
+    do {
+      return try SQLiteDatabase(path: path)
+    } catch let error as SQLiteError where error.isDamage {
+      try remove(path)
+      return try SQLiteDatabase(path: path)
+    }
+  }
+
+  /// The empty file that says that the database beside it is damaged.
+  private static func mark(of path: String) -> String { path + "-damaged" }
+
+  /// Removes the database, its log and its mark; the mark last, so that an interruption is made good.
+  private static func remove(_ path: String) throws {
+    for file in [path, path + "-wal", path + "-shm", mark(of: path)]
+    where FileManager.default.fileExists(atPath: file) {
+      try FileManager.default.removeItem(atPath: file)
+    }
+  }
+
+  private func open() throws {
+    // One connection behind our own lock: SQLite needs none.
+    let flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_NOMUTEX
+    let code = sqlite3_open_v2(path, &connection, flags, nil)
+    guard code == SQLITE_OK else { throw failure(code, "open \(path)") }
+    sqlite3_extended_result_codes(connection, 1)
+    sqlite3_busy_timeout(connection, 5000)
+    let mode = try query("PRAGMA journal_mode = WAL") { $0[0].text ?? "" }
+    guard mode == ["wal"] else {
+      throw SQLiteError(code: SQLITE_CANTOPEN, message: "the journal mode is \(mode), not wal", sql: "open \(path)")
+    }
+    // Apple's fsync leaves the order of writes to the disk; a checkpoint must not. The last statement
+    // reads the schema, so that damage there shows now.
+    try execute("PRAGMA synchronous = FULL; PRAGMA checkpoint_fullfsync = ON; SELECT COUNT(*) FROM sqlite_master")
   }
 
   deinit { close() }
@@ -184,7 +218,10 @@ public final class SQLiteDatabase: @unchecked Sendable {
 
   private func failure(_ code: Int32, _ sql: String) -> SQLiteError {
     let message = connection.map { String(cString: sqlite3_errmsg($0)) } ?? String(cString: sqlite3_errstr(code))
-    return SQLiteError(code: code, message: message, sql: sql)
+    let error = SQLiteError(code: code, message: message, sql: sql)
+    // Not now: other statements still use the file.
+    if isOpen, error.isDamage { FileManager.default.createFile(atPath: Self.mark(of: path), contents: nil) }
+    return error
   }
 }
 
@@ -268,6 +305,10 @@ public struct SQLiteError: Error, Hashable, Sendable, CustomStringConvertible {
   /// Whether the write failed for lack of space. The extended codes of a full disk are kinds of
   /// `SQLITE_FULL`, whose number is their low byte.
   public var isDiskFull: Bool { code & 0xff == SQLITE_FULL }
+
+  /// Whether the file is no database, or a damaged one: that does not pass. No other code says so, not
+  /// even an error of the disk.
+  public var isDamage: Bool { [SQLITE_NOTADB, SQLITE_CORRUPT].contains(code & 0xff) }
 
   public var description: String { "SQLite error \(code): \(message) (\(sql))" }
 }
