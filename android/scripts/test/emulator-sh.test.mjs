@@ -129,7 +129,7 @@ describe('emulator.sh', { concurrency: true }, () => {
     assert.match(r.out, /\$ yes \| \S+sdkmanager +--install emulator platform-tools system-images\\;android-37\.0\\;google_apis\\;x86_64/);
     assert.match(r.out, /avdmanager create avd --force --name sunshine-default --package 'system-images;android-37.0;google_apis;x86_64'/);
     assert.match(r.out, /hw\.lcd\.width=800 hw\.lcd\.height=1700 hw\.lcd\.density=320 hw\.ramSize=4096/);
-    assert.match(r.out, /emulator\/emulator -avd sunshine-default -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back none -camera-front none -timezone Europe\/Zurich -accel on -memory 4096/);
+    assert.match(r.out, /emulator\/emulator -avd sunshine-default -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back none -camera-front none -timezone Europe\/Zurich -accel on -memory 4096 -feature -GLAsyncSwap -show-kernel/);
     assert.match(r.out, /getprop sys\.boot_completed.*at most 600 s/);
     assert.match(r.out, /settings put global device_provisioned 1/);
     assert.match(r.out, /locksettings set-disabled true/);
@@ -221,7 +221,7 @@ describe('emulator.sh', { concurrency: true }, () => {
     const r = await sh(f, ['default'], rules);
     assert.equal(r.code, 0, r.err);
     const emulator = r.calls.find((c) => c[0] === 'emulator');
-    assert.deepEqual(emulator.slice(1), ['-avd', 'sunshine-default', '-port', '5554', '-no-window', '-no-audio', '-no-boot-anim', '-no-snapshot', '-gpu', 'swiftshader_indirect', '-camera-back', 'none', '-camera-front', 'none', '-timezone', 'Europe/Zurich', '-accel', 'on', '-memory', '4096']);
+    assert.deepEqual(emulator.slice(1), ['-avd', 'sunshine-default', '-port', '5554', '-no-window', '-no-audio', '-no-boot-anim', '-no-snapshot', '-gpu', 'swiftshader_indirect', '-camera-back', 'none', '-camera-front', 'none', '-timezone', 'Europe/Zurich', '-accel', 'on', '-memory', '4096', '-feature', '-GLAsyncSwap', '-show-kernel']);
     assert.match(r.out, /sunshine-default booted in \d+ s/);
     assert.match(r.out, /emulator-5554: Android 17 \(API 37\), Physical size: 800x1700 Physical density: 320/);
     assert.match(r.err, /setup failed: locksettings set-disabled true/);

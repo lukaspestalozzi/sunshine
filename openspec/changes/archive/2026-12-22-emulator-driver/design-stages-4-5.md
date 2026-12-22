@@ -2133,7 +2133,46 @@ the cause:
 **Fix.** The wait moves from the host into the driver (`DriverProcess.awaitSystemUi`). The host
 starts the resumed phase as soon as the network is set up (11 to 19 s after the boot completed in
 that run). The driver takes the boot's start first, then waits until SystemUI has run 40 s, then
-dismisses the keyguard. No step runs earlier than before.
+dismisses the keyguard. No step runs earlier than before. (Not enough: 5o.13.)
+
+### 5o.13 The same scenario again: the network's setup, too, came before the driver
+
+After 5o.12's fix the scenario still failed in 2 of 15 restarts of a stress run on CI (51051366757):
+"its process ended while the harness called `probe.graphId`". The host still set the network up
+before it started the resumed phase, which took until 11 to 21 s after the boot completed, so the
+process that the boot started could reach the platform's 15 s before the driver answered it. (The
+kernel's log shows a process ending about 15 s after the app's probable start; that it was this limit
+is inferred, the events buffer of these runs was not kept.)
+
+**Fix.** After a restart the host sets only what keeps the device off the network (airplane mode and
+the reject rule, `isolateNetwork`) and starts the resumed phase at once, 1 to 3 s after the boot
+completed. The driver takes the boot's start, then ends airplane mode and waits for the network
+(`DriverDevice.resume`), then for SystemUI. In 12 runs of the restarts' set (51061547611, 84
+scenarios) all passed.
+
+### 5o.14 A restart that never completes: the emulator's graphics fences
+
+Main's run 51028978147: "the device did not complete its boot within 180 s of svc power reboot", in
+both restart jobs; 1 of 146 restarts of the stress run 51051366757. The guest's kernel log of that
+one names the cause:
+
+- The guest's graphics hand their fences to the kernel driver `goldfish_sync`. Its queue holds 32
+  commands (`GOLDFISH_SYNC_MAX_CMDS`), which a kernel worker empties. When the worker is late, the
+  33rd command only raises a warning (`goldfish_sync.c:408`) and is written behind the queue, over
+  its counter and its lock.
+- RenderEngine's next fence then waits for that lock for ever, with a processor of its own. The
+  boot stands still.
+
+Every window of every process adds fences, because the emulator offers the guest asynchronous
+buffer swaps (its feature `GLAsyncSwap`).
+
+**Fix.** `emulator.sh` starts the emulator with `-feature -GLAsyncSwap`. The driver's interrupts
+until a restart's boot completed fell from about 300 to 4, until the first boot completed from about 700
+to 23 (run 51070415351); the restarts' set takes as long as before. What is left comes from the
+display's composer, one fence for each frame shown. The platform waits for a frame's fence before
+it shows many more, so 33 at once are not expected; this is read from the sources, not proven. The
+emulator now also writes the guest's kernel log into its own log (`-show-kernel`), which CI keeps, so
+that another hang names its cause.
 
 ## 6. The order of the build
 
