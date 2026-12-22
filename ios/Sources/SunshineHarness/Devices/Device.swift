@@ -150,7 +150,10 @@ public struct ElementSnapshot: Sendable, Hashable {
     public var offset: Double
     public var contentHeight: Double
     public var visibleHeight: Double
-    public init(offset: Double, contentHeight: Double, visibleHeight: Double) {
+    /// Where the list shows its rows, where the device knows it: the element that scrolls may be larger.
+    public var area: ScreenRect?
+    public init(offset: Double, contentHeight: Double, visibleHeight: Double, area: ScreenRect? = nil) {
+      self.area = area
       self.offset = offset
       self.contentHeight = contentHeight
       self.visibleHeight = visibleHeight

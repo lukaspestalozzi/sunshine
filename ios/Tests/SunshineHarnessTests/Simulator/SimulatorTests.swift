@@ -660,7 +660,13 @@ struct SimulatorTests {
     SimulatorScreen.add(reading, to: &all)
     #expect(all.map(\.role) == ["window", "page", "heading", "adjustable control", "button", "option", "text", "link"])
     #expect(all[3].actions == ["Earlier", "Later"] && all[5].lines == ["second"] && all[4].lines.isEmpty)
-    #expect(all[1].scroll == .init(offset: 12, contentHeight: 1600, visibleHeight: 800) && all[0].scroll == nil)
+    #expect(all[1].scroll == .init(offset: 12, contentHeight: 1600, visibleHeight: 800, area: whole))
+    #expect(all[0].scroll == nil)
+    // Between the bars, where the list says so.
+    let visible = ScreenRect(x: 0, y: 60, width: 400, height: 700)
+    reading.scrollers[0].visible = visible
+    SimulatorScreen.add(reading, to: &all)
+    #expect(all[1].scroll?.area == visible && Snapshot(all).visibleArea(of: 1) == visible)
     #expect(all[6].links.first?.frame == ScreenRect(x: 50, y: 300, width: 60, height: 20))
   }
 

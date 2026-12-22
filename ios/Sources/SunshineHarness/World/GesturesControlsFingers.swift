@@ -117,7 +117,9 @@ extension Snapshot {
     let i = elements.indices.last { i in
       let e = elements[i]
       guard i > 0, !e.id.isEmpty, !Self.mapLayers.contains(e.id), isShown(i) else { return false }
-      return (e.touchFrame ?? e.frame).contains(p) && !isInside(i, door) && !isInside(door, i)
+      // A row that is scrolled out of its list lies over nothing.
+      let isSeen = scroller(of: i).flatMap { visibleArea(of: $0) }?.contains(p) ?? true
+      return isSeen && (e.touchFrame ?? e.frame).contains(p) && !isInside(i, door) && !isInside(door, i)
     }
     return i.map { elements[$0].id }
   }

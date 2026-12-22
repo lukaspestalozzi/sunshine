@@ -130,33 +130,13 @@ extension World {
       guard let scroller = snapshot.scroller(of: i) else {
         throw StepError("\(target) is on the screen, but no part of it can be tapped")
       }
-      try await scrollIntoView(i, by: scroller, snapshot)
+      try await scroll(scroller, until: target)
       snapshot = try await Snapshot(of: self)
       i = try snapshot.element(target, within: try container.map { try snapshot.element($0) })
     }
     guard let point = snapshot.tappablePoint(of: i) else { throw StepError("no part of \(target) can be tapped") }
     try await device.touch.tap(point, count: 1, fingers: 1)
     return snapshot.idAround(i)
-  }
-
-  /// Drags the scrolling element until the element's nearer edge is inside it.
-  private func scrollIntoView(_ i: Int, by scroller: Int, _ snapshot: Snapshot) async throws {
-    let area = snapshot.elements[scroller].frame
-    let frame = snapshot.elements[i].frame
-    let distance = frame.y >= area.y ? area.maxY - frame.maxY : area.y - frame.y
-    var left = distance
-    // A finger stays inside the element, 10 pt from its edges, and moves at most half of it.
-    while abs(left) > 0.01 {
-      let part = max(-area.height / 2, min(area.height / 2, left))
-      let from = ScreenPoint(x: area.centre.x, y: area.centre.y - part / 2)
-      try await device.touch.path([
-        [
-          TimedPoint(x: from.x, y: from.y, ms: 0), TimedPoint(x: from.x, y: from.y + part, ms: 300),
-          TimedPoint(x: from.x, y: from.y + part, ms: 500),
-        ]
-      ])
-      left -= part
-    }
   }
 
   /// A `{text}` with the placeholders of STEPS 3.2 filled: `<version>` and `<bundle id>`.
@@ -178,7 +158,7 @@ extension Snapshot {
     var visible: ScreenRect? = elements[i].touchFrame ?? elements[i].frame
     var at = scroller(of: i)
     while let s = at {
-      visible = visible?.intersection(elements[s].frame)
+      visible = visibleArea(of: s).flatMap { visible?.intersection($0) }
       at = scroller(of: s)
     }
     if let window = elements.first?.frame { visible = visible?.intersection(window) }

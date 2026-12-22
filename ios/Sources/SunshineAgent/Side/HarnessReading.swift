@@ -43,6 +43,8 @@ public struct ScreenReading: Sendable, Codable, Equatable {
   }
   public struct Scroller: Sendable, Codable, Equatable {
     public var frame: ScreenRect
+    /// The part of it that no bar and no inset covers.
+    public var visible: ScreenRect?
     public var offset, contentHeight, visibleHeight: Double
     public init(frame: ScreenRect, offset: Double, contentHeight: Double, visibleHeight: Double) {
       self.frame = frame

@@ -107,11 +107,12 @@ extension ScreenAgent {
     let insets = view.adjustedContentInset
     let height = view.contentSize.height + insets.top + insets.bottom
     guard height > view.bounds.height + 0.5, view.bounds.height > 0 else { return }
-    reading.scrollers.append(
-      ScreenReading.Scroller(
-        frame: ScreenRect(view.convert(view.bounds, to: window)),
-        offset: Double(view.contentOffset.y + insets.top), contentHeight: Double(height),
-        visibleHeight: Double(view.bounds.height)))
+    var scroller = ScreenReading.Scroller(
+      frame: ScreenRect(view.convert(view.bounds, to: window)),
+      offset: Double(view.contentOffset.y + insets.top), contentHeight: Double(height),
+      visibleHeight: Double(view.bounds.height))
+    scroller.visible = ScreenRect(view.convert(view.bounds.inset(by: insets), to: window))
+    reading.scrollers.append(scroller)
   }
 
   /// Steps 87 and 188's action, called on the element that VoiceOver would call it on.
