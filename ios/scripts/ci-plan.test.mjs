@@ -49,7 +49,7 @@ test('the workflow asks for every job of the list, and for no other', () => {
   readPlan();
   const workflow = readFileSync(path.join(DEFAULT_ROOT, '.github/workflows/ci.yml'), 'utf8');
   const asked = [
-    ...[...workflow.matchAll(/contains\(needs\.ios-build\.outputs\.jobs, ',([\w-]+),'\)/g)].map((m) => m[1]),
+    ...[...workflow.matchAll(/contains\((?:needs\.ios-build|steps\.plan)\.outputs\.jobs, ',([\w-]+),'\)/g)].map((m) => m[1]),
     ...[...workflow.matchAll(/ci-plan\.mjs --has ([\w-]+)/g)].map((m) => m[1]),
   ];
   assert.deepEqual([...new Set(asked)].sort(), [...JOBS].sort());
