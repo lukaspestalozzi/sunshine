@@ -1,0 +1,4 @@
+module CWebPDecoder {
+  header "CWebPDecoder.h"
+  export *
+}
