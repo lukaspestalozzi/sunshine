@@ -461,21 +461,32 @@ class EmuWindow(
         // launcher's intent and single top: the platform moves the app's task into the free window and keeps its
         // activity; another intent made a new activity on top of the old one, which the platform stopped later
         // (round 6: its `onStop` after the scenario's end).
+        // The window manager reads `enable_freeform_support` in an observer of the setting, after the write
+        // returns; a start before that puts the task in full screen (PR run 50982321933: the start 100 ms after
+        // the write left it at 1280 × 800 dp). So the start is repeated until the app is in a free window, for up
+        // to [FREE_TRIES] starts of [FREE_WAIT_MS] each.
         val component = "${host.packageName}/$MAIN_ACTIVITY"
-        val started = shell.run(
-            "am",
-            "start",
-            "--windowingMode",
-            "$WINDOWING_MODE_FREEFORM",
-            "-a",
-            "android.intent.action.MAIN",
-            "-c",
-            "android.intent.category.LAUNCHER",
-            "-f",
-            "$FREE_START_FLAGS",
-            "-n",
-            component
-        )
+        var started = EmuShell.Output("", "")
+        for (n in 1..FREE_TRIES) {
+            started = shell.run(
+                "am",
+                "start",
+                "--windowingMode",
+                "$WINDOWING_MODE_FREEFORM",
+                "-a",
+                "android.intent.action.MAIN",
+                "-c",
+                "android.intent.category.LAUNCHER",
+                "-f",
+                "$FREE_START_FLAGS",
+                "-n",
+                component
+            )
+            val until = System.nanoTime() + FREE_WAIT_MS * 1_000_000
+            while (!host.inMultiWindow() && System.nanoTime() - until < 0) Thread.sleep(POLL_MS)
+            if (host.inMultiWindow()) break
+            android.util.Log.w(TAG, "start $n in a free window left the app in full screen")
+        }
         val w = ceil(widthPt * dpi / BASE_DPI).toInt()
         val h = ceil(heightPt * dpi / BASE_DPI).toInt()
         val left = 0
@@ -802,6 +813,8 @@ class EmuWindow(
 
         /** `FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_SINGLE_TOP | FLAG_ACTIVITY_RESET_TASK_IF_NEEDED`, as hex for `am start -f`. */
         private const val FREE_START_FLAGS = "0x30200000"
+        private const val FREE_TRIES = 3
+        private const val FREE_WAIT_MS = 1_500L
 
         /** How many lines of the shell's answer a failed split screen names. */
         private const val SPLIT_ANSWER_LINES = 3
