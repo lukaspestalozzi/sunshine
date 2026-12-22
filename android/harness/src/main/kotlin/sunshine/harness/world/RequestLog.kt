@@ -24,7 +24,7 @@ class RequestLog {
 
     /**
      * The app's process that sends a request, as a number from 1 (step 175: "within each launch");
-     * 0 where it cannot be told. Package 05's rules set it for each world (`RequestChecks.processes`).
+     * 0 where it cannot be told. The app's side sets it for each world (`AppSide.prepare`).
      */
     @Volatile var process: () -> Int = { 0 }
 

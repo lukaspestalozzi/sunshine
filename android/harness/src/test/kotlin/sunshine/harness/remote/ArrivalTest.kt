@@ -72,6 +72,19 @@ class ArrivalTest {
     }
 
     @Test
+    fun aRequestIsTaggedWithTheProcessThatSendsIt() {
+        var number = 1
+        val agent = Rpc.Endpoint { _, _ -> Bundle() }
+        val side = RemoteAppSide(agent, staysLocal = null, connectSeam = {}, epoch = { number })
+        side.prepare(world) { _, e -> throw e }
+
+        fun process() = world.log.add(0, "https://tile.opentopomap.org/13/4274/2891.png", "GET", emptyMap()).process
+        assertEquals(1, process())
+        number = 2
+        assertEquals("step 175 counts within each launch", 2, process())
+    }
+
+    @Test
     fun theTimersOfAProcessThatEndedNeverFire() {
         val s = world.clock.s
         schedule(1, 1_000)

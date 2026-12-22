@@ -16,10 +16,18 @@ import sunshine.harness.world.World
  * reports anew. No saved state of the app's activity is carried: after a restart the platform holds
  * none (STEPS.md step 60). Every other part of the world that holds something at that moment (a
  * rule of the servers, a held request, a stated terrain other than a plain, a stated horizon, a
- * storage condition) is not carried: the step fails and names it.
+ * storage condition) is not carried, nor is what a step set on the device ([ON_THE_DEVICE]), which
+ * the end of the phase sets back: the step fails and names it.
  */
 object Carry {
     const val FORMAT = 2L
+
+    /**
+     * The steps whose state the device part sets back at a phase's end and the next phase does not
+     * set again: the location switch, the positions and the heading, the window with its density,
+     * text size, settings and language, and the refusal of foreground jobs.
+     */
+    val ON_THE_DEVICE = setOf(25, 27, 28, 44, 45, 46, 48, 49, 203, 210, 213, 252, 253)
 
     /** The checkpoint of [run] after its step [step] restarted the device; the next phase goes on with the step after it. */
     fun checkpoint(run: ScenarioRun, step: CompiledStep, elapsedMs: Long): Map<String, Any?> {
@@ -38,6 +46,9 @@ object Carry {
         if (!world.rules.untouched() || world.servers.override != null) throw StepFailed("the servers' rules ${cannot()}")
         if (world.servers.heldRequests().isNotEmpty()) throw StepFailed("a held request ${cannot()}")
         if (!world.horizons.isEmpty()) throw StepFailed("a stated horizon or sun ${cannot()}")
+        run.ranSteps.filter { it in ON_THE_DEVICE }.sorted().let { steps ->
+            if (steps.isNotEmpty()) throw StepFailed("what step ${steps.joinToString(" and step ")} set on the device ${cannot()}")
+        }
         part("the terrain") { terrain(world.terrain) }
         part("the clock") { world.clock.carry() }
         part("the request log") { world.log.carry(world.clock.s.nowMs()) }

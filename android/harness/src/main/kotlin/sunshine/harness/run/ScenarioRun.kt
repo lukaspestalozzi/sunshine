@@ -257,14 +257,14 @@ class ScenarioRun(
     private fun restart(step: CompiledStep): FailedStep? {
         val message =
             try {
-                throwIfAppEnded()
-                val faults = world.takeFaults()
-                if (faults.isNotEmpty()) throw StepFailed(faults.joinToString("; "))
+                checkEveryScenario()
                 val sink = onRestart ?: throw StepFailed("the device restarts only on the driver, which runs the scenario in phases")
                 sink(Carry.checkpoint(this, step, elapsedMs()))
                 restarted = true
                 null
             } catch (e: StepFailed) {
+                e.message
+            } catch (e: NotIdle) {
                 e.message
             } catch (e: AppEnded) {
                 e.message

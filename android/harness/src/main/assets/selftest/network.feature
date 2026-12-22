@@ -552,6 +552,18 @@ Feature: selftest-network
     And 1 s passes
     Then at most 5 requests to `tiles.mapterhorn.com` were sent in any 1.001 s window
 
+  # On the emulator only: the JVM tells launches apart by the app's object graph, which the stub does
+  # not build (`LocalGraphTest` covers it there); the driver tells them apart by the app's process.
+  @android @emulator @stage-network
+  Scenario: Step 175 counts within each launch
+    Given the app is launched
+    And the user taps `#now-button`
+    When the app's process ends
+    And the app is launched
+    And the user taps `#now-button`
+    Then exactly 2 requests to `tile.opentopomap.org` have been sent
+    And at most 1 requests to `tile.opentopomap.org` were sent in any 60 min window
+
   @android @stage-network
   Scenario: Step 176 allows a coordinate with one decimal
     Given the app is launched

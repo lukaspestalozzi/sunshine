@@ -164,7 +164,7 @@ class RemoteAppSide(
      */
     driverMotion: () -> String? = { null },
     /** The attach number of the app's process that answers now (stage 4, L3); 0 in the loopback. */
-    epoch: () -> Int = { 0 }
+    private val epoch: () -> Int = { 0 }
 ) : AppSide {
     private val agent = Tracked(endpoint)
 
@@ -194,6 +194,8 @@ class RemoteAppSide(
             (time as RemoteAppTime).reportsReceived = { server.reportsReceived.get() }
             connect(server)
         }
+        // Each request is tagged with the app's process that sends it (step 175); a side that stays local tags its own.
+        if (staysLocal == null) world.log.process = epoch
         staysLocal?.prepare(world, uncaught)
     }
 
