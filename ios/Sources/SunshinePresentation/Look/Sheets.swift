@@ -58,7 +58,7 @@ public struct SheetPlace: Sendable, Hashable {
         share = 1
         return
       }
-      motion.move(from: 0, to: 1, { [weak self] in self?.share = $0 })
+      motion.move(from: share, to: 1, { [weak self] in self?.share = $0 })
     } else {
       motion.move(
         from: share, to: 0, { [weak self] in self?.share = $0 },

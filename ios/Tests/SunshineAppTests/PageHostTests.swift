@@ -58,6 +58,22 @@ struct PageHostTests {
     fake.cleanUp()
   }
 
+  @Test func goesOnFromWhereAPageIsWhenTheUserTurnsBack() {
+    graph.router.open(.settings)
+    fake.advance(60)
+    let entered = pages.layers[1].offset
+    graph.router.back()
+    #expect(pages.layers.map(\.offset) == [0, entered])
+    fake.advance(60)
+    let left = pages.layers[1].offset
+    #expect(left > entered)
+    graph.router.open(.settings)
+    #expect(pages.layers.map(\.offset) == [0, left])
+    fake.advance(300)
+    #expect(pages.layers == [PageLayer(page: .settings, offset: 0, isCurrent: true)])
+    fake.cleanUp()
+  }
+
   @Test func followsASwipeFromTheLeftEdgeAndGoesBack() {
     graph.router.open(.settings)
     fake.advance(300)

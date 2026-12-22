@@ -1,5 +1,6 @@
 // The app's motions (LOOK-4) on its own clock (design D5.2): one at a time for each thing that moves,
 // ended within 300 ms, and at once where the device asks for reduced motion.
+import Foundation
 import SunshinePlatform
 
 @MainActor public final class Motion {
@@ -49,4 +50,13 @@ import SunshinePlatform
     let left = 1 - min(1, max(0, progress))
     return 1 - left * left * left
   }
+
+  /// The pulse of the waiting location button: the opacity of its icon, `ms` after it began. It ends
+  /// with the waiting; with reduced motion the icon stands at `Metrics.dimmed` instead.
+  public nonisolated static func pulse(after ms: Double) -> Double {
+    let swing = (1 + cos(2 * Double.pi * ms / pulseMs)) / 2
+    return Metrics.dimmed + (1 - Metrics.dimmed) * swing
+  }
+
+  public nonisolated static let pulseMs = 1200.0
 }

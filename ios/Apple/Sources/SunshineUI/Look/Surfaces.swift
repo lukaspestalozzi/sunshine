@@ -2,6 +2,7 @@
 // (VIEW-1, VIEW-2).
 import SunshinePresentation
 import SwiftUI
+import UIKit
 
 extension EnvironmentValues {
   /// What the system's bars, the device's shape and the keyboard take from the window. The pages fill
@@ -81,7 +82,7 @@ struct Announcer: View {
       .accessibilityHidden(true)
       .onChange(of: screen.announcements) { before, now in
         for text in newAnnouncements(before, now) {
-          AccessibilityNotification.Announcement(text).post()
+          UIAccessibility.post(notification: .announcement, argument: text)
         }
       }
   }

@@ -53,7 +53,9 @@ public struct PageLayer: Sendable, Hashable, Identifiable {
       return rest()
     }
     if next.depth > last.depth {
-      move(from: 1, to: 0) {
+      // One that was just leaving comes back from where it is.
+      let start = layers.first { $0.page == next }?.offset ?? 1
+      move(from: start, to: 0) {
         [PageLayer(page: last, offset: 0, isCurrent: false), PageLayer(page: next, offset: $0, isCurrent: true)]
       }
     } else {

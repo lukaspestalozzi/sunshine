@@ -236,6 +236,12 @@ struct LookMotionTests {
     #expect(isDone && !motion.isRunning)
   }
 
+  @Test func pulsesBetweenFullAndDimmed() {
+    #expect(Motion.pulse(after: 0) == 1)
+    #expect(abs(Motion.pulse(after: Motion.pulseMs / 2) - Metrics.dimmed) < 1e-9)
+    #expect(abs(Motion.pulse(after: Motion.pulseMs * 3) - 1) < 1e-9)
+  }
+
   @Test func givesWayToTheNext() {
     let fake = FakePlatform()
     let motion = Motion(fake.platform, label: "test")
