@@ -103,8 +103,9 @@ enum SunPeriodsKind: CaseKind {
   static func variants(_ periods: [Period], sliver: Double, limit: Int = 20_000) -> Set<[Period]> {
     var all: Set<[Period]> = [periods]
     var open = [periods]
-    while let list = open.popLast(), all.count < limit {
+    while let list = open.popLast() {
       for i in list.indices {
+        if all.count >= limit { return all }
         if Double(list[i].end - list[i].start) < sliver {
           var shorter = list
           shorter.remove(at: i)

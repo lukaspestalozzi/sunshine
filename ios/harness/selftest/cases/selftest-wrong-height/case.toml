@@ -1,0 +1,14 @@
+ref = ""
+description = "A case whose expected height is wrong on purpose: the self-test shows that step 201 can fail"
+rules = ["TERR-1"]
+kind = "terrarium-decode"
+dem = []
+
+[input]
+rgb = ["#823800"]
+
+[expected]
+heights_m = [567.0]  # #823800 is 568 m (TERR-1)
+
+[tolerance]
+# none: exact

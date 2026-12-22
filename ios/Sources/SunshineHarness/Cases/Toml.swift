@@ -107,7 +107,9 @@ struct TomlReader {
         } while skip(".")
         try expect("]")
         guard headers.insert(path).inserted else { throw failure("[\(path.joined(separator: "."))] stands twice") }
-        if value(in: root, at: path[...]) == nil { try set(.table(TomlTable()), in: &root, at: path[...]) }
+        if !headers.contains(where: { $0.count > path.count && $0.starts(with: path) }) {
+          try set(.table(TomlTable()), in: &root, at: path)
+        }
       } else {
         let name = try key()
         skipSpaces()
@@ -120,15 +122,8 @@ struct TomlReader {
     }
   }
 
-  private func value(in table: TomlTable, at path: ArraySlice<String>) -> TomlValue? {
-    guard let first = path.first, let found = table[first] else { return nil }
-    if path.count == 1 { return found }
-    guard case .table(let inner) = found else { return nil }
-    return value(in: inner, at: path.dropFirst())
-  }
-
-  private func set<Path: Collection>(_ value: TomlValue, in table: inout TomlTable, at path: Path) throws(TomlFailure)
-  where Path.Element == String {
+  /// Puts a value at a path of names; a name that is there already stands twice.
+  private func set(_ value: TomlValue, in table: inout TomlTable, at path: [String]) throws(TomlFailure) {
     guard let name = path.first else { return }
     let index = table.fields.firstIndex { $0.name == name }
     if path.count == 1 {
