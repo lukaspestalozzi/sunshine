@@ -117,8 +117,13 @@ final class SimulatedHttp: HttpEngine {
 
 /// Steps 5 to 7: a network without internet access is a connection to the platform (STATE-2).
 final class SimulatedConnectivity: ConnectivitySource {
-  private let state: Mutex<(network: ConnectivityState, listener: (@MainActor (Bool) -> Void)?)>
-  init(_ network: ConnectivityState) { state = Mutex((network, nil)) }
+  // A type of its own, not a tuple: every access would wrap a bare closure once more (`Guarded`).
+  private struct State {
+    var network: ConnectivityState
+    var listener: (@MainActor (Bool) -> Void)?
+  }
+  private let state: Mutex<State>
+  init(_ network: ConnectivityState) { state = Mutex(State(network: network)) }
 
   var isOnline: Bool { state.withLock { $0.network != .offline } }
   func onChange(_ f: @escaping @MainActor (Bool) -> Void) { state.withLock { $0.listener = f } }

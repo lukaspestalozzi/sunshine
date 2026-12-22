@@ -4,7 +4,10 @@ import SunshinePlatform
 import UIKit
 
 public final class DeviceSystemServices: SystemServices {
-  private let changed = Guarded<(@MainActor @Sendable () -> Void)?>(nil)
+  private struct Listener {
+    var tell: (@MainActor @Sendable () -> Void)?
+  }
+  private let changed = Guarded(Listener())
 
   @MainActor public init() {
     let changed = changed
@@ -12,14 +15,14 @@ public final class DeviceSystemServices: SystemServices {
       UIAccessibility.reduceMotionStatusDidChangeNotification, UIAccessibility.voiceOverStatusDidChangeNotification,
     ] {
       _ = NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { _ in
-        if let tell = changed.with({ $0 }) { onMain(tell) }
+        if let tell = changed.with({ $0.tell }) { onMain(tell) }
       }
     }
   }
 
   public var reduceMotion: Bool { MainActor.assumeIsolated { UIAccessibility.isReduceMotionEnabled } }
   public var screenReaderOn: Bool { MainActor.assumeIsolated { UIAccessibility.isVoiceOverRunning } }
-  public func onSettingsChange(_ f: @escaping @MainActor () -> Void) { changed.with { $0 = f } }
+  public func onSettingsChange(_ f: @escaping @MainActor () -> Void) { changed.with { $0.tell = f } }
   public func keepScreenOn(_ on: Bool) { MainActor.assumeIsolated { UIApplication.shared.isIdleTimerDisabled = on } }
   public func open(_ address: String) {
     guard let url = URL(string: address) else { return }
