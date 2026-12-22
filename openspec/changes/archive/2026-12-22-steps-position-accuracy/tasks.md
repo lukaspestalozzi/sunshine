@@ -22,5 +22,6 @@
 
 ## 4. Release
 
-- [ ] 4.1 `BASE_REF=origin/main ./scripts/verify-local.sh` passes but for the lock (QA-5,
-  expected on a STEPS change); draft PR for the product owner.
+- [x] 4.1 `BASE_REF=origin/main ./scripts/verify-local.sh` passes but for the lock (QA-5,
+  expected on a STEPS change); draft PR for the product owner. Pull request 50, whose CI passed but
+  for the lock.

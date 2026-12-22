@@ -11,4 +11,4 @@
 ## 3. Verification
 
 - [x] 3.1 android-targeted runs of my-location: 2 (before), 3, 4 (after), 5 (animation scales 0, not kept); same results (57 passed, 3 known limits).
-- [ ] 3.2 CI on the draft pull request passes (GEN-9 as the product owner decided on 2026-12-18).
+- [x] 3.2 CI on the draft pull request passes (GEN-9 as the product owner decided on 2026-12-18).

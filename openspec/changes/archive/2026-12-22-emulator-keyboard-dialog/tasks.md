@@ -5,4 +5,4 @@
 ## 2. Verification
 
 - [x] 2.1 `run.mjs style` and `run.mjs apks` pass.
-- [ ] 2.2 CI on the draft pull request passes, with the self-test part that holds selftest-controls.
+- [x] 2.2 CI on the draft pull request passes, with the self-test part that holds selftest-controls.

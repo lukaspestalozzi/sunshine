@@ -76,6 +76,6 @@ The steps follow design-stages-4-5.md section 6 (L1 to L11), adjusted by its sec
 
 ## 6. Stage 6: close
 
-- [ ] 6.1 STEPS.md 1.6 (D10), approved by the product owner in the pull request.
+- [x] 6.1 STEPS.md 1.6 (D10), approved by the product owner in the pull request (56, merged 2026-12-22).
 - [x] 6.2 With the list empty, the known-limits gate removed (decision 4).
-- [ ] 6.3 CI on the pull request passes.
+- [x] 6.3 CI on the pull request passes (run 51001260347: 1313 of 1313 tests, the self-test 609 of 609; the lock check fails by design).
