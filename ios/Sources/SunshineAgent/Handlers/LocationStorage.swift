@@ -75,9 +75,9 @@ enum LocationStorageHandlers {
     case .storedBytes(let kind): return .number(try storedBytes(kind, agent.platform.storage))
     case .savedPlaces:
       let stores = AppStores(agent.platform)
-      let titles = await stores.savedPlaces().map(\.title)
+      let titles = Result { try stores.savedTitles() }
       await stores.close()
-      return .texts(titles)
+      return .texts(try titles.get())
     case .other(name: "saved-answer", let values):
       guard values.count == 3, let lat = Double(values[1]), let lon = Double(values[2]) else { return nil }
       let stores = AppStores(agent.platform)
@@ -184,31 +184,35 @@ private final class AppStores {
   /// Step 258. A place comes with an answer; the answers are then written again without places.
   private func generate(places count: Int, answers: Int, newestAt: Instant) throws {
     guard answers > 0 || count == 0 else { throw SideError(.refused, "generated places come with generated answers") }
+    guard let database = databases.places else { throw SideError(.broken, "there is no database of places") }
     // Tens of thousands of writes, of which none has to survive a loss of power before the launch.
-    try databases.places?.execute("PRAGMA synchronous = OFF")
-    let places = Places(platform: platform, database: databases.places)
+    try database.execute("PRAGMA synchronous = OFF")
+    try PlacesTables.create(in: database)
     let bias = LatLon(lat: 46.8, lon: 8.2)
-    for i in stride(from: 1, through: count, by: 1) {
-      let place = Place(
-        osmID: "N\(9_000_000_000 + i)", title: "Generated place \(i)", line: "Locality · CH",
-        position: LatLon(lat: 46, lon: 8))
-      places.save(
-        answer: [place], to: "generated \(min(i, answers))", bias: bias, receivedAt: newestAt - Int64(count - i) * 1000)
+    try database.transaction {
+      for i in stride(from: 1, through: count, by: 1) {
+        let place = Place(
+          osmID: "N\(9_000_000_000 + i)", title: "Generated place \(i)", line: "Locality · CH",
+          position: LatLon(lat: 46, lon: 8))
+        try PlacesTables.save(
+          [place], to: "generated \(min(i, answers))", bias: bias, receivedAt: newestAt - Int64(count - i) * 1000,
+          in: database)
+      }
+      for i in stride(from: 1, through: answers, by: 1) {
+        try PlacesTables.save(
+          [], to: "generated \(i)", bias: bias, receivedAt: newestAt - Int64(answers - i) * 1000, in: database)
+      }
+      try PlacesTables.trim(in: database)
     }
-    for i in stride(from: 1, through: answers, by: 1) {
-      places.save(answer: [], to: "generated \(i)", bias: bias, receivedAt: newestAt - Int64(answers - i) * 1000)
-    }
-    places.shutDown()
   }
 
-  /// Every saved place: without a typed word, every title fits (FIND-5).
-  func savedPlaces() async -> [Place] {
-    let places = Places(platform: platform, database: databases.places)
-    let all = await withCheckedContinuation { done in
-      places.matching("", near: LatLon(lat: 0, lon: 0)) { done.resume(returning: $0) }
-    }
-    places.shutDown()
-    return all
+  /// The title of every saved place, the one saved last first. Read from the table: the app's own list
+  /// needs a typed word and ends at 10 (FIND-3).
+  func savedTitles() throws -> [String] {
+    guard let database = databases.places else { return [] }
+    let tables = try database.query("SELECT name FROM sqlite_master WHERE name = 'places'") { $0[0].text }
+    guard !tables.isEmpty else { return [] }
+    return try database.query("SELECT title FROM places ORDER BY saved DESC, id DESC") { $0[0].text ?? "" }
   }
 
   func hasAnswer(to text: String, bias: LatLon) async -> Bool {
