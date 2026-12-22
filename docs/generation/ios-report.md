@@ -122,9 +122,10 @@ is the user or the tests.
 | INFO-8, CLOCK-3 | A day can end at 01:00 where a clock change skips midnight. | The last sun period still ends at `00:00`. | `PointModelTests` |
 | INFO-3 | A zone can skip a whole date (Apia, 30 December 2011). | The date dialog's choice gives the next day at the same time. | `SelectionTests` |
 | INFO-3 | A clock change can fall exactly on the start of a day (Beirut, 30 March 2025). | The time chip does not mark it. | `PanelTests` |
-| STATE-2, NETW-6 | iOS can report a network that reaches nothing. | Two silent servers of three count as offline. In front, one map tile is then asked for every 4 s. | `ConnectivityTests` |
+| STATE-2, NETW-6 | iOS can report a network that reaches nothing. | Two silent servers of three count as offline. In front, one request then goes out every 4 s, to the three servers in turn. | `ConnectivityTests` |
 | NETW-8 | Waits should grow, but STATE-2 wants the return of the network noticed within 5 s. | The 4 s of the row above do not grow. | `ConnectivityTests` |
 | POS-4, POS-5 | With approximate access iOS gives a new position only rarely. | A first position up to 20 min old is accepted. That iOS behaves so is an assumption that no test could check. | `LocationStateTests` |
+| NETW-6 | URLSession says nothing of an answer before some of its body has come. | Headers without any body count as no data. A server that sends its headers and then waits for seconds is given up too early by the time that the headers took. | `HttpTests` |
 | REG-4 | The margin around a region has no shape. | A region takes every elevation tile that holds a height within the margin of the area's rectangle. | `RegionsTests` |
 | REG-3 | The estimate gives a duration; the servers' limits hold for each kind of tile. | A small region can take longer than the estimate, because its elevation tiles follow its map tiles. | – |
 
@@ -135,7 +136,7 @@ None is known on Linux. On the simulator: TODO(final run)
 ## 5 Decisions a user could notice
 
 All are in [`../implementation-overview.md`](../implementation-overview.md): the column iOS for the
-website's 40 decisions, and the table "iOS's own decisions" (I1 to I32).
+website's 40 decisions, and the table "iOS's own decisions" (I1 to I39).
 
 Decisions of earlier generations that iOS does not follow, because the platform or the draft
 differs: 1 (version), 8 (date and clock dialogs), 10 (keys, panning by assistive technology), 13
@@ -210,9 +211,53 @@ wait (`ec7d35b6`); nothing on the map covers another element at the largest text
 `Offline maps` no longer holds on to an app that ended (`595289f5`); the harness reads stored data
 while the app is closed (`1fd06a84`).
 
-The final review and its findings: TODO(final run)
+### 6.4 Findings of the final review
 
-### 6.4 Known limits
+Five reviewers with a fresh context (Fable) read the app and its tests in the evening of 22 December, at
+`5bcf8187` and `77c0f083`: two read the app, two the tests, one both. They found no wrong result, loss of data
+or crash in the app, and two test steps that proved nothing. Every finding was fixed or is listed under
+"left as it is".
+
+| Finding in the app | Rule | Fixed in |
+| --- | --- | --- |
+| One server down and one lost request to another put the app offline until the first server came back. | STATE-2, NETW-8 | `adc6d2ea`, `217fb9ad` |
+| Every request told the servers the languages of the device, and Photon named the places in the first of them. | NETW-7, PRIVACY-2 | `6748c753` |
+| At 310 % text in small and low windows the offline notice lay over the crosshair or ran out of the window, buttons lay over the toggle, and in landscape the panel showed only its chips. | LOOK-5, VIEW-11 | `d6bb0276` |
+| A slow answer on a kept connection counted as a missing connection after 10 s. | NETW-6 | `1a8d8e04` |
+| Waits did not count the time that the device slept. | NETW-8, NETW-9 | `512487d8` |
+| A flung time tape stopped within half a second. | INFO-5 | `678680a5` |
+| The background task's names did not follow the bundle identifier. | APPLE-1, APPLE-3 | `1f046c90` |
+| Offline, a search text with a saved answer used up one internet check. | STATE-2 | `550c136b` |
+| At 310 % the notice line of `Search` left the list almost no room in a low window. | LOOK-5 | `c265a9ca` |
+| A finger that landed during a double tap's zoom ended it between two levels. | VIEW-6 | `977737c2` |
+
+| Finding in the tests | Fixed in |
+| --- | --- |
+| The steps for the drawn frames, the turn and the tilt read what the model had asked for, not what the view drew; one of them could not fail. | `25174ddb` |
+| The overlay's expected colours came from the app's own setting. | `25174ddb`, `6b416aee` |
+| The date and clock dialogs were judged by the model's value. | `73589d03` |
+| No test sent two real fingers or a short drag through the map view. | `900b1f49` |
+| A question for notifications passed unseen. | `1a5bc46d` |
+| The delivered app never started in a check. | `519a2c20` |
+| A pull request could be green while a test job was switched off. | `fcb6538f` |
+| Two-finger steps looked for cover only in the middle of the fingers. | `731f49c3` |
+| From the 16th change on, a changed map tile had the same picture. | `6b416aee` |
+| Modelled steps were missing in the documents (GEN-19). | `231d533c`, `77c0f083` |
+
+Left as it is:
+
+- A tap that stops a fling also centres the map on that point (decision I39): VIEW-6 names no exception
+  for it.
+- Touch targets are read as accessibility frames (6.2).
+- The timed calculations that end on the main actor share it with the harness's messages. That can only
+  make a time longer.
+- A scenario's tolerance for a time of day also holds across midnight.
+
+Nobody read these parts: the region downloader, some of the overlay day's details, the headline, the badge
+and the panel's details, the pages `Settings`, `Offline maps` and `Custom resolution`, the dialogs, and the
+harness's check of the network requests in part.
+
+### 6.5 Known limits
 
 - **Memory (BUDGET-6).** An iPad in full screen at zoom 11 can need 491 elevation tiles for one step
   and 570 for a day. Memory holds 256, so tiles are read again from storage.
@@ -223,7 +268,7 @@ The final review and its findings: TODO(final run)
 - **Timers**: a cancelled timer's system timer still runs out, without effect. The timer for New
   Year adds one more at each return to the app.
 
-### 6.5 Tests thought wrong
+### 6.6 Tests thought wrong
 
 None so far. After the last run: TODO(final run)
 
