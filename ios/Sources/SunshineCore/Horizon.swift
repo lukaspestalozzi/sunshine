@@ -414,6 +414,7 @@ private struct SquareWalk {
   private let start: (x: Double, y: Double)
   private let startDistance: Double
   private let end: Double
+  private let lastSquare: (column: Int, row: Int)
 
   init(from p: (x: Double, y: Double), at a: Double, to q: (x: Double, y: Double), at b: Double) {
     start = p
@@ -423,6 +424,7 @@ private struct SquareWalk {
     perMetre = ((q.x - p.x) / (b - a), (q.y - p.y) / (b - a))
     let (left, top) = (p.x.rounded(.down), p.y.rounded(.down))
     (column, row) = (Int(left), Int(top))
+    lastSquare = (Int(q.x.rounded(.down)), Int(q.y.rounded(.down)))
     // The metres to the first line on the way; never, on a line that keeps its column or row.
     let ahead = { (at: Double, low: Double, perMetre: Double) -> Double in
       if perMetre == 0 { return .infinity }
@@ -458,8 +460,14 @@ private struct SquareWalk {
 
   /// Goes through the squares that lie wholly in a tile without looking at them; true at the end.
   mutating func skip(size: Int, left: Int, top: Int) -> Bool {
-    let inside = UInt(size - 1)
-    while UInt(bitPattern: column - left) < inside, UInt(bitPattern: row - top) < inside {
+    let inside = { (column: Int, row: Int) in
+      (left..<left + size - 1).contains(column) && (top..<top + size - 1).contains(row)
+    }
+    if inside(lastSquare.column, lastSquare.row) {
+      distance = end
+      return true
+    }
+    while inside(column, row) {
       if advance() { return true }
     }
     return false
@@ -475,7 +483,7 @@ private struct SquareWalk {
   /// Goes through the squares that lie wholly in a tile and raises `highest` to the largest tangent
   /// in them. This is the loop where a horizon spends its time. A square that lies under the line of
   /// sight is passed after four comparisons; the line of sight is a little curved downwards between
-  /// the ends of a square, at most 0.1 mm in the squares of zoom 10, hence the margin.
+  /// the ends of a square, at most 0.2 mm in one of zoom 10, and `Float` rounds it: hence the margin.
   mutating func cross(
     _ heights: UnsafeBufferPointer<Float>, size: Int, left: Int, top: Int, _ sight: Sight, _ highest: inout Double
   ) -> Stop {
