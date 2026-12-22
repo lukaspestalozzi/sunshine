@@ -47,9 +47,14 @@ and Android's.
   capture, and the self-test's pixel steps prove it on the simulator.
 - Decided from 10's question: transitions of pages and dialogs and the expanding details run
   without moving S and the step waits for them (STEPS 5.1, 5.2); only the camera's motions run on S.
-- In progress: a harness round (`helper/h1`: the merge's failures, transitions, macOS round 3), 11
-  and 12, 20, 22.
-- Next: 13, 21, 23, 24; gates 3.16 and 3.17.
+- 20 `core-sunshine-overlay`, 22 `map-view`, 11 and 12, harness round h1 merged (16:10 UTC): 730 unit
+  tests, 96 of 96 cases, self-test 194 and 206 as expected, 0 with another outcome, 47 need the
+  simulator.
+- macOS round 3 (run 51093992027 on `aed99a6f`): `ios-build` waited 33 min on `macos-26` and got no
+  runner. Since then the self-test runs inside `ios-build` (one runner a round), and
+  `.github/workflows/ios-runners.yml` measures which macOS label gives a runner.
+- In progress: macOS round 4; 13 and 21, 23, 24, 26.
+- Next: 25, 27, 28, 29; gates 3.16 and 3.17 (with 13 merged).
 - `/home/user/bin/watch-ci.mjs` (container only) starts CI jobs again that got no runner; its log is
   `/tmp/watch-ci.log`.
 - Machine state outside the repository: Swift 6.4.4 in `/opt/swift-6.4.4` (from swift.org, linked

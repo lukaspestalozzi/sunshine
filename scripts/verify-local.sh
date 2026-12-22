@@ -97,7 +97,7 @@
 #   ios/harness/ci.json does not have say so and pass (ios/scripts/ci-plan.mjs):
 #   - node ios/scripts/run.mjs app            - the app, the harness app, Hands (CI job `ios-build`)
 #   - node ios/scripts/run.mjs sim selftest, scenarios, process, timing, cases, devices, gallery
-#                                               (CI jobs `ios-selftest`, `ios-scenarios`,
+#                                               (CI jobs `ios-build`, `ios-scenarios`,
 #                                               `ios-process`, `ios-timing`, `ios-devices`)
 #   - node tools/checks/merge-reports.mjs and report-check.mjs - the iOS test report (CI job
 #                                               `report-ios`). The job `ios26` needs another Xcode and

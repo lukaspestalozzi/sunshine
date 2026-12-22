@@ -1447,10 +1447,10 @@ jobs:
   # run; `plan` hands its list to them (ios/scripts/ci-plan.mjs). A job that GitHub drops without a
   # runner is started again by `node ios/scripts/ci-rerun.mjs <run>`.
   ios-build:
-    name: "iOS: build and check the app"
+    name: "iOS: build and check the app, self-test of the harness"
     if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: macos-26
-    timeout-minutes: 40
+    timeout-minutes: 80
     outputs:
       jobs: ${{ steps.plan.outputs.jobs }}
     steps:
@@ -1485,23 +1485,15 @@ jobs:
           name: ios-app-build-log
           path: ios/build/logs/
           if-no-files-found: ignore
-
-  # The harness proves itself on the simulator (GEN-13 point 2): the XCTests of ios/Apple, then the
-  # self-test against the stub.
-  ios-selftest:
-    name: "iOS: self-test of the harness on the simulator"
-    needs: ios-build
-    if: contains(needs.ios-build.outputs.jobs, ',selftest,')
-    runs-on: macos-26
-    timeout-minutes: 50
-    steps:
-      - name: Check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Run on the simulator
+      # The harness proves itself on the simulator (GEN-13 point 2): the XCTests of ios/Apple, then the
+      # self-test against the stub. In this job, because a job of its own waits for a second runner.
+      - name: Self-test of the harness on the simulator
+        if: contains(steps.plan.outputs.jobs, ',selftest,')
         uses: ./.github/actions/ios-simulator
         with:
-          command: selftest ${{ contains(needs.ios-build.outputs.jobs, ',selftest-complete,') && '--complete' || '' }}
+          command: selftest ${{ contains(steps.plan.outputs.jobs, ',selftest-complete,') && '--complete' || '' }}
           part: selftest
+          products: 'false'
 
   # The behaviour scenarios on the iPhone 17 that neither end the process nor need another device.
   ios-scenarios:

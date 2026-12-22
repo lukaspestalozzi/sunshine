@@ -1,6 +1,6 @@
 # iOS: the harness on the simulator, round by round
 
-Each round of the jobs `ios-build` and `ios-selftest` (and later of the scenario jobs) on GitHub's
+Each round of the jobs `ios-build` and `ios-selftest` (since round 4 the self-test is a step of `ios-build`; and later of the scenario jobs) on GitHub's
 macOS runners: the run, the commit, the counts, the causes of what failed, and the fixes. A
 self-test problem is a scenario that did not end as its tag `@expect-fail` says. What the spikes
 measured is in [`ios-spikes.md`](ios-spikes.md).

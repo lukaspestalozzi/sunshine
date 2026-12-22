@@ -35,7 +35,7 @@ against a stub and a skeleton, on Linux and on the simulator, and with the harne
 - [x] 2.3 Package 04 `app-skeleton`: every interface of design D4 as a compiling stub, `AppGraph`, every screen's element models with every test id, the generic element view. Verify: its brief's checks.
 - [x] 2.4 Gate, Linux: merge 02, 03, 04. `node ios/scripts/run.mjs selftest` passes; `run.mjs scenarios --name "<one scenario of VIEW-1>" --allow-missing` launches the skeleton on the model and fails at a check step, not at the launch; `run.mjs cases` runs 96 cases, of which `terrarium-decode` passes and the others fail only with `no calculation`. Verify: the three outputs.
 - [x] 2.5 Package 05 `simulator-run` (after 2.4): the Apple package, the project, the app targets, Hands, the agent in the app, the simulator's base device parts, `simulator.mjs`, `app.mjs`, `ci-rerun.mjs`, every job of design D7.1. Verify: its brief's checks.
-- [ ] 2.6 Gate, macOS round 1: merge 05 and push. Verify, from CI: `ios-build` builds both apps, Hands and the driver, and `app.mjs` passes; `ios-selftest` runs the base self-test and the isolation pairs on the simulator with their expected outcomes; one scenario of VIEW-1 against the skeleton fails at a check step on the simulator; the scenario's real time and the build's minutes are written into `docs/generation/progress.md`. Fix rounds go to 05 (and to 04 for `SunshineUI`'s compile errors).
+- [ ] 2.6 Gate, macOS round 1: merge 05 and push. Verify, from CI: `ios-build` builds both apps, Hands and the driver, and `app.mjs` passes; the self-test in `ios-build` runs the base self-test and the isolation pairs on the simulator with their expected outcomes; one scenario of VIEW-1 against the skeleton fails at a check step on the simulator; the scenario's real time and the build's minutes are written into `docs/generation/progress.md`. Fix rounds go to 05 (and to 04 for `SunshineUI`'s compile errors).
 
 ## 3. Wave 3: steps, calculations, data, look, the real platform, the simulator's device (15, 4 at a time)
 
@@ -50,20 +50,20 @@ Start 42, 19, 06 and 14 first: 42 and 19 need the most macOS rounds. Packages 06
 - [x] 3.6 Package 08 `steps-location-storage`: steps of 6.4, 6.5 and 6.14. Verify: its brief's checks.
 - [x] 3.7 Package 09 `steps-device-lifecycle`: step 2 and the steps of 6.6 but 51, 52, 54. Verify: its brief's checks.
 - [x] 3.8 Package 10 `steps-gestures-controls`: steps of 6.7, 6.8 and 6.9 but 79. Verify: its brief's checks.
-- [ ] 3.9 Package 11 `steps-elements-a11y`: steps of 6.10 but 100 and 102, and of 6.15. Verify: its brief's checks.
-- [ ] 3.10 Package 12 `steps-layout-pixels`: steps of 6.11. Verify: its brief's checks.
+- [x] 3.9 Package 11 `steps-elements-a11y`: steps of 6.10 but 100 and 102, and of 6.15. Verify: its brief's checks.
+- [x] 3.10 Package 12 `steps-layout-pixels`: steps of 6.11. Verify: its brief's checks.
 - [ ] 3.11 Package 13 `steps-map-timing`: steps of 6.12 and 6.16, the timing command. Verify: its brief's checks.
 - [x] 3.12 Package 15 `core-terrain-horizon`: TERR and its case kinds. Verify: its cases pass; its brief's checks.
 - [x] 3.13 Package 16 `core-search-stores`: the pure parts of search and regions with their case kind; the settings, places and regions stores. Verify: its cases pass; its brief's checks.
 - [x] 3.14 Package 17 `data-net`: scheduler, connectivity, tile store, elevation store, map tiles, Photon client. Verify: its brief's checks.
 - [x] 3.15 Package 18 `look-shell`: tokens, fonts, symbols, primitives, motion, router, saved state, page and sheet hosts. Verify: its brief's checks.
 - [ ] 3.16 Gate, Linux: merge all 15. `run.mjs selftest --complete` passes on the model without `--allow-missing`: every step on iOS has exactly one definition, and every `model: true` step ran with a passing and a failing scenario; `run.mjs cases` passes every case of the kinds of 03, 14, 15 and 16 (65 of 96); style and unit pass. Verify: the outputs.
-- [ ] 3.17 Gate, macOS round 2: push. Verify, from CI: `ios-build` green (`SunshineApple`'s XCTests included); `ios-selftest` complete on the simulator: every step on iOS ran with its expected outcomes, the modelled ones as design D6.6 says; every device of `simulators.json` boots on its runtime and runs one scenario (`ios-devices`), a missing one recorded as design G7 says; `sim cases` passes the same 65 cases in the simulator; `ios26` builds and runs its list's first scenario. Fix rounds go to 42, 19, 18 or the step's package.
+- [ ] 3.17 Gate, macOS round 2: push. Verify, from CI: `ios-build` green (`SunshineApple`'s XCTests included); the self-test in `ios-build` complete on the simulator: every step on iOS ran with its expected outcomes, the modelled ones as design D6.6 says; every device of `simulators.json` boots on its runtime and runs one scenario (`ios-devices`), a missing one recorded as design G7 says; `sim cases` passes the same 65 cases in the simulator; `ios26` builds and runs its list's first scenario. Fix rounds go to 42, 19, 18 or the step's package.
 
 ## 4. Wave 4: features on the base (7, 4 at a time)
 
-- [ ] 4.1 Package 20 `core-sunshine-overlay`: LIGHT, SKY-4, OVL-3, OVL-4 and their case kinds. Verify: `run.mjs cases` passes 96 of 96 and prints its duration.
-- [ ] 4.2 Package 22 `map-view`: camera, gestures, tile layout, the map view, crosshair, start view. Verify: its brief's checks.
+- [x] 4.1 Package 20 `core-sunshine-overlay`: LIGHT, SKY-4, OVL-3, OVL-4 and their case kinds. Verify: `run.mjs cases` passes 96 of 96 and prints its duration.
+- [x] 4.2 Package 22 `map-view`: camera, gestures, tile layout, the map view, crosshair, start view. Verify: its brief's checks.
 - [ ] 4.3 Package 24 `time-panel`: selected time and day, chips, pickers, tape, details. Verify: its brief's checks.
 - [ ] 4.4 Package 26 `map-chrome`: the layout of the floating elements, hint, attribution, offline notice. Verify: its brief's checks.
 - [ ] 4.5 Package 21 `engine`: compute jobs, altitude, statistics, the works that need no sunshine. Verify: its brief's checks.

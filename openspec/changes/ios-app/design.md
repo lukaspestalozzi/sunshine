@@ -962,11 +962,10 @@ requests and on `main`.
 | `ios-cases` | Linux | push | `cases` (96 cases, report check `--only cases`) | 3 |
 | `ios-model-selftest` | Linux | push | `selftest` | 3 |
 | `ios-model` (2 shards) | Linux | PR | `scenarios --shard i/2`, then `verify-model-report.mjs` in `ios-model-report` | 5 each |
-| `ios-build` | `xcode-27` | PR | `app`; uploads the harness app, Hands' runner, the delivered app's zip, the driver; `SunshineApple`'s XCTests | 9 (12 cold) |
+| `ios-build` | `xcode-27` | PR | `app`; uploads the harness app, Hands' runner, the delivered app's zip, the driver; `SunshineApple`'s XCTests; `sim selftest --complete` | 9 (12 cold) |
 | `ios-scenarios` (4 shards) | `xcode-27` | PR, after `ios-build` | `sim scenarios --shard i/4` | 19 each |
 | `ios-process` | `xcode-27` | PR, after `ios-build` | `sim process` (the 72 process scenarios but step 60's) | 18 |
 | `ios-timing` | `xcode-27` | PR, after `ios-build` | `sim timing`, `sim cases` (part `cases-simulator`, checked `--only cases`, not part of the report) | 12 |
-| `ios-selftest` | `xcode-27` | PR, after `ios-build` | `sim selftest --complete` | 10 |
 | `ios-devices` | `xcode-27` | PR, after `ios-build` | `sim devices` (the tagged windows, step 60's restarts, the gallery) | 20 |
 | `ios26` | `macos-26` | PR | builds with Xcode 26.6 for iOS 26.5 and runs `harness/ios26.txt` | 14 |
 | `report-ios` | Linux | PR, after the simulator jobs | merges the parts, `report-check.mjs --platform ios` (docs/test-report.md section 6) | 2 |
@@ -985,6 +984,12 @@ dominate; (3) a DerivedData cache for the build; (4) `ios-selftest` and `ios26` 
 and on pull requests that touch `ios/Sources/SunshineHarness`, `SunshineAgent*`, `Hands/` or the
 workflow, which needs no rule's consent; (5) more concurrent macOS jobs, which only the product
 owner can buy.
+
+**As built (22 December 2026):** macOS runners were so scarce on the first day (a job waited 5 to 46
+min, and about half of them were dropped) that the plan above changed in two points. The self-test
+runs inside `ios-build`, so a round needs one runner and not two. The jobs run on the image that
+gets runners, `ios/.xcode-version` and `runs-on` in `ci.yml`; which one the final run uses is
+decided before wave 6 closes and is written here.
 
 Why build once: the simulator jobs download one artifact (the two `.app` folders, the
 `Hands-Runner.app` with its `.xctestrun`, the driver's binary) and run `xcodebuild
@@ -1126,14 +1131,15 @@ owner sees them in one place.
   tile cursor (no lock per sample), `Float` heights and `Double` geometry. Azimuth ranges run in
   parallel on the compute threads. Alternative considered: a sweep over tiles in polar order;
   the notes measured the march as faster for a single point.
-- **Overlay** (`computeOverlay`): for one sun direction the cells are swept along the sun's
-  azimuth in strips, carrying the running maximum of the blocking angle (the convex hull of the
-  profile), with far terrain taken once per bundle of strips at coarser zoom; one step costs
-  O(cells) instead of O(cells × ray length). A pan reuses the cells of the kept lattice
-  (`reuse:`), and a day's steps share the decoded tiles. Strips run in parallel on the
-  background lane; the selected instant's step runs first on the selected lane (OVL-7).
-  Alternative considered: a horizon per cell (exact but about 100 times the work at the
-  reference view, by the notes' numbers).
+- **Overlay** (`computeOverlay`): each cell follows its own line to the sun, as TERR-4 defines it,
+  and skips blocks of terrain by their maxima; cancellation is checked every 64 cells. A pan
+  reuses the cells of the kept lattice (`reuse:`), and a day's steps share the decoded tiles.
+  Parts of the grid run in parallel on the background lane; the selected instant's step runs
+  first on the selected lane (OVL-7). Measured in release on one thread with the tiles in memory:
+  a whole day at the reference view 10.3 s (December) and 12.6 s (June) against 110 s, a step in
+  `Normal` 81 to 118 ms against 500 ms. Planned first and not needed: sweeping the cells in
+  strips along the sun's azimuth with far terrain taken once per bundle, which is faster but no
+  longer exact.
 - **Decoding and memory.** A tile decodes in about 3 ms on Linux (measured); decoded tiles are
   1 MiB each (`Float32`), kept in an LRU of the size that the reference view's day needs plus a
   third, dropped on a memory warning (I15). Tile images for the map are decoded by ImageIO off

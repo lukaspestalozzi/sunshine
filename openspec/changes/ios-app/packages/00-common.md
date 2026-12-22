@@ -142,6 +142,18 @@ Kept by the orchestrator, newest last. These names exist in the code; use them.
   stays filled while the page is closed (package 32). A point that something covers fails the step.
 - **Clock.transition** (harness round h1): pages, sheets and the details move on it, the camera on
   `animate` (design D5.2).
+- **11, 12:** step definitions of 6.10, 6.11 and 6.15. `Layout.countsOnMap` and `Pixels` serve other
+  steps too.
+- **20:** `OverlayGrid.parts(_:)` and `OverlayCells(_:parts:)` split a grid over threads. `reuse`
+  computes unknown cells again: pass the old cells when the network returns. `computeOverlay` asks
+  for its tiles in 3 to 6 rounds and holds them all (1 MiB each): on an iPad at zoom 11 compute the
+  parts in turn. Without a horizon the periods are unknown.
+- **22:** `MapTiles` has `setVisible`, not `needChanged`. A layer over the map (27 to 29) implements
+  `place(in: MapFrame)` in its model, which the scene calls each frame, adds a `MapMark` in
+  `MapView` and is left out of the generic list in `MapScreen.swift`. `CameraState.isPlaced`,
+  `destination`, `isInMotion`. The skeleton's `ScrollView` still lies over the map: 26 removes it.
+- **h1:** `HostedApp.hostedTouch(_:_:in:)`, `hostedSavedState()`; `LocationState.dismissNotice()` and
+  `NoticeModel.dismiss()` (POS-3's swipe; 29 builds on them). The app has no key commands yet.
 
 ## Files
 

@@ -1,0 +1,27 @@
+# Which of GitHub's macOS labels gives a runner, and after how long (change `ios-app`). Throwaway:
+# package 41 deletes it. It starts when this file changes on the generation's branch.
+name: iOS runners
+
+on:
+  push:
+    branches: [claude/project-thread-c05k33]
+    paths: [.github/workflows/ios-runners.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: ${{ matrix.label }}
+    strategy:
+      fail-fast: false
+      matrix:
+        label: [macos-15, macos-15-intel, macos-26-intel, macos-26]
+    runs-on: ${{ matrix.label }}
+    timeout-minutes: 10
+    steps:
+      - name: What the image has
+        run: |
+          sw_vers; uname -m; sysctl -n hw.ncpu hw.memsize
+          ls -d /Applications/Xcode*.app
+          xcrun simctl list runtimes
