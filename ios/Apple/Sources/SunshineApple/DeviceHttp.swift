@@ -27,18 +27,18 @@ public final class DeviceHttp: HttpEngine {
   deinit { session.invalidateAndCancel() }
 
   public func start(_ r: HttpRequest, _ events: @escaping @MainActor (HttpEvent) -> Void) -> Cancel {
+    let isCancelled = Guarded(false)
+    let tell: @Sendable (HttpEvent) -> Void = { event in
+      onMain { if !isCancelled.with({ $0 }) { events(event) } }
+    }
     guard let url = URL(string: r.url), let server = HttpAnswers.server(of: url) else {
-      let isCancelled = Guarded(false)
-      onMain { if !isCancelled.with({ $0 }) { events(.failed(.network)) } }
+      tell(.failed(.network))
       return Cancel { isCancelled.with { $0 = true } }
     }
     var request = URLRequest(url: url)
     for (name, value) in r.headers { request.setValue(value, forHTTPHeaderField: name) }
     let task = session.dataTask(with: request)
-    let isCancelled = Guarded(false)
-    answers.expect(task.taskIdentifier, from: server) { event in
-      onMain { if !isCancelled.with({ $0 }) { events(event) } }
-    }
+    answers.expect(task.taskIdentifier, from: server, tell)
     task.resume()
     return Cancel {
       isCancelled.with { $0 = true }

@@ -6,7 +6,8 @@ import SunshinePlatform
 /// The session does not say that a request got a connection. What it says of one is the server's
 /// certificate, once per new connection. So a request counts as connected (NETW-6) as soon as the app
 /// has a connection to its server: at the certificate or the answer of any request to it, and at once
-/// while the server was heard of in the last 30 s, because the session keeps its connections open.
+/// while the server was heard of in the last 30 s and no request to it has failed since, because the
+/// session keeps its connections open.
 final class HttpAnswers: NSObject, URLSessionDataDelegate, Sendable {
   private struct Request: Sendable {
     var server: String
@@ -104,7 +105,13 @@ final class HttpAnswers: NSObject, URLSessionDataDelegate, Sendable {
 
   func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
     let id = task.taskIdentifier
-    guard let request = state.with({ $0.requests.removeValue(forKey: id) }) else { return }
+    let isLost = error != nil && (error as? URLError)?.code != .cancelled
+    let request = state.with { state -> Request? in
+      guard let request = state.requests.removeValue(forKey: id) else { return nil }
+      if isLost { state.heard[request.server] = nil }
+      return request
+    }
+    guard let request else { return }
     if let error {
       request.tell(.failed(Self.failure(error)))
     } else {

@@ -156,9 +156,8 @@ final class HttpTests: XCTestCase {
     let connectedCame = DispatchSemaphore(value: 0)
     let server = try LoopbackServer { head, write in
       if head.hasPrefix("GET /slow "), connectedCame.wait(timeout: .now() + 10) != .success { return }
-      write(answerHead("200 OK", 2) + "ok")
+      if !head.hasPrefix("GET /gone ") { write(answerHead("200 OK", 2) + "ok") }
     }
-    defer { server.stop() }
     let http = DeviceHttp()
     XCTAssertEqual(get(http, server.address + "/first").body, "ok")
     let receiver = Receiver()
@@ -167,5 +166,10 @@ final class HttpTests: XCTestCase {
     wait(for: [receiver.ended], timeout: 20)
     XCTAssertEqual(receiver.body, "ok", "\(receiver.events)")
     XCTAssertEqual(receiver.events.filter { $0 == .connected }.count, 1)
+
+    // The server has gone: the next request has no connection, and does not say so.
+    server.stop()
+    _ = get(http, server.address + "/gone")
+    XCTAssertEqual(get(http, server.address + "/gone").events, [.failed(.network)])
   }
 }
