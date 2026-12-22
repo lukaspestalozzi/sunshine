@@ -92,13 +92,22 @@ Changed with it, found by reading and **not yet seen on a simulator**:
 | The cursor of a text field blinks, so the screen would never have been still. | `ScreenAgent.animation(in:)` leaves the cursor out. |
 | Two scenarios of `layout-pixels.feature` (steps 128 and 130) expect a message that names the window, and named the model's 400 × 850 pt. | They state the window that they mean, 402 × 874 pt with its own insets, on both devices; the failures that they demand are the same. |
 
+## Round 6: run 51122854684 on `1b75598a`
+
+`ios-build` (`macos-26-intel`) waited 14 min for its runner, from 17:27:10 to 17:41:26 UTC on 22
+December 2026, and was building when this was written: **no result yet**. The iOS jobs on Linux were
+green: the self-test on the model, the unit tests, the cases, both parts of the scenarios on the model.
+
+After it, not in this run: `ios-build` builds the driver beside the two `xcodebuild` runs
+(`ios/scripts/app.mjs`), so a round shows the errors of all three at once. No Mac has run that yet; how
+much time it saves is open.
+
 ## What the next round should look at first
 
-1. `ios-build`: errors in the changed lines of `AgentController.swift` and `ScreenAgent.swift`
-   (`ios/Apple/Sources/SunshineAgentApple/`); then whether the driver builds, and its time.
+1. `ios-build` of round 6: errors in the changed lines of `AgentController.swift` and
+   `ScreenAgent.swift` (`ios/Apple/Sources/SunshineAgentApple/`), the only ones there that no compiler
+   has seen; then whether the driver builds, and its time.
 2. `ios-selftest`: whether Hands connects and the first scenario starts, the seconds per scenario,
-   then the failures by cause.
-
-Round 6 is the run on `1b75598a`. After it, `ios-build` builds the driver beside the two
-`xcodebuild` runs (`ios/scripts/app.mjs`): it takes about 5 min of its own, and a round then shows the
-errors of all three at once.
+   then the failures by cause. With a time per scenario, check that four parts are the right number.
+3. The self-test's scenarios for other windows than the iPhone 17's (an iPad, a small iPhone) are "not
+   run" there; no job runs the self-test on another device.

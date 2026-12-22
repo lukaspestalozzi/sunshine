@@ -990,8 +990,8 @@ min, and about half of them were dropped) that the jobs run on the image that ge
 `ios/.xcode-version` and `runs-on` in `ci.yml`; which one the final run uses is decided before wave 6
 closes and is written here. The self-test, about 500 scenarios, is a job of its own after
 `ios-build`, `ios-selftest`, in four parts (`sim selftest --shard i/4`): inside `ios-build` one
-simulator had to run all of them, and a round showed nothing before its end. Intel runners start
-within seconds, so the parts cost no wait.
+simulator had to run all of them, and a round showed nothing before its end. The price: each part
+waits for a runner of its own, on 22 December between 33 s and 14 min for an Intel one.
 
 Why build once: the simulator jobs download one artifact (the two `.app` folders, the
 `Hands-Runner.app` with its `.xctestrun`, the driver's binary) and run `xcodebuild
