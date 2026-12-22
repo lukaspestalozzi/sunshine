@@ -26,7 +26,7 @@ import UIKit
     _ = NotificationCenter.default.addObserver(
       forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: nil
     ) { [weak self] _ in
-      onMain { self?.graph?.memoryWarning() }
+      onMain { [weak self] in self?.graph?.memoryWarning() }
     }
   }
 
