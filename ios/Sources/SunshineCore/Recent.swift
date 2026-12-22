@@ -15,13 +15,13 @@ public enum RecentEntry: Hashable, Sendable, Codable {
 }
 
 /// The recent entries, the most recent first, after one more was recorded: at most 5, each once. An
-/// entry that is there already moves to the top as it was first recorded; an empty text changes
-/// nothing.
+/// entry that is there already moves to the top as it was first recorded; an empty text and typed
+/// coordinates change nothing.
 public func recording(_ entry: RecentEntry, in entries: [RecentEntry]) -> [RecentEntry] {
   var entry = entry
   if case .text(let text) = entry {
     let text = collapsedWhitespace(text)
-    guard !text.isEmpty else { return entries }
+    guard !text.isEmpty, parseCoordinates(text) == nil else { return entries }
     entry = .text(text)
   }
   let first = entries.first { $0.isSame(as: entry) } ?? entry

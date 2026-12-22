@@ -145,7 +145,7 @@ struct SearchTests {
     }
   }
 
-  @Test func alargeOneGetsTheLargestZoomAtWhichItFits() {
+  @Test func aLargeOneGetsTheLargestZoomAtWhichItFits() {
     let wide = Place.Extent(west: 7.45, south: 46.65, east: 8.55, north: 46.75)
     #expect(abs(zoomFor(wide, current: 12) - log2(402 * 360 / (512 * 1.1))) < 1e-9)
     // It is seen whole although its position is not its middle.
@@ -166,7 +166,9 @@ struct SearchTests {
     #expect(entries == ["f", "e", "d", "c", "b"].map(RecentEntry.text))
     entries = recording(.text("  C "), in: entries)
     #expect(entries == ["c", "f", "e", "d", "b"].map(RecentEntry.text))
-    #expect(recording(.text(" \n"), in: entries) == entries)
+    for text in [" \n", "46.6863, 7.8632", "2'632'479, 1'170'652"] {
+      #expect(recording(.text(text), in: entries) == entries)
+    }
   }
 
   @Test func aPlaceOrTextThatIsThereMovesToTheTopAsItWasFirst() {

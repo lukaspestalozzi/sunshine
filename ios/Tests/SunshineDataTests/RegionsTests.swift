@@ -213,12 +213,22 @@ struct RegionsTests {
     fake.settle()
     let added = stopwatch()
     #expect(all().first?.tiles == count)
-    let counted = stopwatch()
-    var first: [TileKey] = []
-    regions.missing(of: try #require(id), limit: 5000) { first = $0.map(\.key) }
+    // The app's order is the plan's: the map's tiles, then the elevation's.
+    var order: [TileKey] = []
+    regions.missing(of: try #require(id), limit: count) { order = $0.map(\.key) }
     fake.settle()
-    // The app's order is the plan's.
-    #expect(first == Array(plan.mapTiles.prefix(5000)))
-    print("timing: \(count) tiles added in \(Int(added)) ms, counted in \(Int(counted - added)) ms")
+    #expect(order == plan.mapTiles + plan.elevationTiles)
+
+    let database = try fake.storage.database("tiles.sqlite")
+    try database.run(
+      """
+      INSERT INTO tiles (kind, z, x, y, not_published, bytes, fresh_until, used, claims)
+        SELECT kind, z, x, y, 0, 1000, 0, 0, 1 FROM claims
+      """)
+    let stored = stopwatch()
+    #expect(all().first?.tilesDone == count && all().first?.bytes == Int64(count) * 1000)
+    let counted = (stopwatch() - stored) / 2
+    #expect(missing(try #require(id)).isEmpty)
+    print("timing: \(count) tiles added in \(Int(added)) ms, counted in \(Int(counted)) ms")
   }
 }
