@@ -91,9 +91,15 @@ struct TestWindow: Sendable, CustomTestStringConvertible {
         sizes[element] = padded(besideSymbol ? whole : text(coordinates, 16, in: width - 32), 16, 8)
       case .settingsButton, .locationButton, .attributionButton: sizes[element] = LayoutSize(width: 48, height: 48)
       case .overlayToggle:
+        // The two options stand below each other where one line has no room for both.
         let off = padded(text("Off", 16, in: .infinity), 16, 8)
-        let sun = padded(text("Sun & shade", 16, in: width - off.width - 32), 16, 8)
-        sizes[element] = LayoutSize(width: off.width + sun.width, height: max(off.height, sun.height))
+        let sun = padded(text("Sun & shade", 16, in: .infinity), 16, 8)
+        if off.width + sun.width <= width {
+          sizes[element] = LayoutSize(width: off.width + sun.width, height: max(off.height, sun.height))
+        } else {
+          let sun = padded(text("Sun & shade", 16, in: width - 32), 16, 8)
+          sizes[element] = LayoutSize(width: max(off.width, sun.width), height: off.height + sun.height)
+        }
       case .statusCard: sizes[element] = padded(text("Zoom in to see sun and shade", 16, in: width - 32), 16, 16)
       case .offlineNotice:
         sizes[element] = padded(text("You are offline. Map tiles may be missing.", 14, in: width - 32), 16, 8)
@@ -148,8 +154,9 @@ struct LayoutTests {
       topCardStays: stays, debugLines: Self.lines)
   }
 
-  /// What the rule asks of every layout. `isClear`: also that the margin around the crosshair is clear on
-  /// a narrow window. The distance to the safe area's edge may shrink at the largest text.
+  /// What the rule asks of every layout. `isClear`: also that the crosshair and the margin around it are
+  /// clear on a narrow window; otherwise only the position that it marks. The distance to the safe area's
+  /// edge may shrink at the largest text.
   private func check(
     _ input: ChromeInput, isClear: Bool = true, _ window: TestWindow, _ place: SourceLocation = #_sourceLocation
   ) {
@@ -158,7 +165,7 @@ struct LayoutTests {
     let safe = LayoutRect(
       x: insets.left + 8, y: insets.top + 8, width: size.width - insets.left - insets.right - 16,
       height: size.height - insets.top - insets.bottom - 16)
-    let margin = isClear ? 36.0 : 12
+    let margin = isClear ? 36.0 : 6
     let clear = LayoutRect(
       x: size.width / 2 - margin, y: size.height / 2 - margin, width: 2 * margin, height: 2 * margin)
     let top = isClear ? safe.y : insets.top
@@ -199,8 +206,8 @@ struct LayoutTests {
   /// Everything that a user sees without a notice, with the details open and closed.
   @Test(arguments: TestWindow.allAtEveryText)
   func keepTheElementsApartAndTheCrosshairClear(_ window: TestWindow) {
-    // At the largest text the pill and the toggle alone reach into the margin around the crosshair on the
-    // smallest iPhone.
+    // At the largest text the pill and the toggle alone are higher than the room over the crosshair on the
+    // smallest iPhone, which is then a very low window: they may come close to it.
     let isSmallest = window.text > 3 && window.width == 375
     for details in [false, true] {
       for isHint in [false, true] {
