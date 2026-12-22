@@ -55,10 +55,9 @@ import sunshine.harness.world.World
  * Step 3b.2 holds what scenarios without input need: the launch, the process's state, the
  * screen's size and shots, and the network before the launch (the start state); step 3b.3 adds
  * the keys that only the platform delivers ([injectKey], [pressKey]), the touch mode ([fingerDown]) and the
- * insets of the app's window; the window's size, rotation and settings are the in-process run's
- * [EmuWindow], which reads the app through the agent ([DriverWindowApp]); location and its
- * dialogs are the in-process run's [EmuPositions] over [DriverLocationApp]; the installed app is the
- * in-process run's [EmuInstalled] over [DriverInstalledApp], and the app's files and the storage's
+ * insets of the app's window; the window's size, rotation and settings are [EmuWindow], which
+ * reads the app through the agent ([DriverWindowApp]); location and its dialogs are
+ * [EmuPositions] over [DriverLocationApp]; the installed app is [EmuInstalled] over [DriverInstalledApp], and the app's files and the storage's
  * conditions are [DriverFiles].
  */
 class DriverDevice : Device {
@@ -229,8 +228,7 @@ class DriverDevice : Device {
     }
 
     /**
-     * Before a touch of the app (`Device.fingerDown`), as the former in-process runner did:
-     * the platform's touch mode, which a touch through the platform's input would set, since the
+     * Before a touch of the app (`Device.fingerDown`): the platform's touch mode, which a touch through the platform's input would set, since the
      * agent's touches reach the app's views directly. The app's window learns it on its main
      * thread; the step waits for that briefly, without failing after it.
      */
@@ -267,7 +265,7 @@ class DriverDevice : Device {
     }
 
     override fun finish() {
-        // The rotation first, while the app may still be in front (as the former in-process runner did, round 11).
+        // The rotation first, while the app may still be in front (round 11).
         window.leaving()
         process.expectEnd()
         store.end()
@@ -293,7 +291,7 @@ class DriverDevice : Device {
         /** How long the device's own network may take to reach the world's state ([mirror]), in real ms. */
         private const val NETWORK_MS = 15_000L
 
-        /** How long a touch waits for the app's window to be in touch mode, as in the in-process run. */
+        /** How long a touch waits for the app's window to be in touch mode. */
         private const val TOUCH_MODE_MS = 1_000L
     }
 }
@@ -401,8 +399,7 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
      * process without an activity is cached (adj 905), and the platform freezes a cached process
      * about 10 s after it became cached; the seam's calls of a measurement keep it from freezing,
      * and the platform then ends it ("excessive binder traffic during cached", exit reason 9,
-     * subreason 7, seen on API 37 in spike run 50733542918). The in-process runner's
-     * instrumentation held its process out of the cached state the same way.
+     * subreason 7, seen on API 37 in spike run 50733542918).
      */
     override fun startWithoutActivity() {
         if (running) return
@@ -467,7 +464,7 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
         }
         expects.remove(ACTIVITY_START)
         shell.join(LAUNCH_MS)
-        // Google Play services' own warning that location is off, as in the in-process run's launch.
+        // Google Play services' own warning that location is off.
         // It comes over the app's new activity and pauses it, so it is closed before the wait for
         // RESUMED (4.8's comparison: the activity stayed STARTED behind it for the step's 10 s).
         device.positions.closeLocationWarning()
@@ -1100,7 +1097,7 @@ class DriverProcess(private val device: DriverDevice) : Device.AppProcess {
 /**
  * The screen as the platform reports it: the default display and its shots.
  *
- * A shot is of a still screen, as the in-process run's `EmuScreen` takes it (STEPS.md 5.2): the
+ * A shot is of a still screen (STEPS.md 5.2): the
  * app's main thread is drained first, so that its frame is drawn before the platform composes the
  * screen, and shots are taken until two in a row are equal, for at most [STILL_MS]; then the last
  * one is read. A single shot caught the frame before the app's last change (step 139: the symbol
@@ -1153,7 +1150,7 @@ class DriverScreen(private val appRunning: () -> Boolean) : Device.Screen {
         get() = checkNotNull(probe) { "the driver's screen reads the app's insets only within a run" }.windowInsets()
 
     private companion object {
-        /** How long a shot waits for the screen to stand still (as `EmuScreen`). */
+        /** How long a shot waits for the screen to stand still. */
         const val STILL_MS = 4_000L
 
         /** The pause between two shots of a still screen's wait. */
@@ -1162,7 +1159,7 @@ class DriverScreen(private val appRunning: () -> Boolean) : Device.Screen {
 }
 
 /**
- * The network as the scenario states it, as the in-process run's `EmuRadio` sets it: the app's
+ * The network as the scenario states it, for the app's own view of it: the app's
  * `SimulatedConnectivity`, since the emulator's radio cannot be made offline or "connected without
  * internet" within the scenario's time. Before the launch it is the start state that the app's
  * platform is built from; while the app runs it goes to the agent with S ([send], R8).

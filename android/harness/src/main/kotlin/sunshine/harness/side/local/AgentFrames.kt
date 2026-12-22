@@ -22,7 +22,6 @@ import sunshine.harness.ui.UiHost
  * ([MapPixels]) over the agent's own reading of the user interface, before the next frame, which
  * waits for it. Only the verdict crosses the seam ([send]): the times of the frames that it judges,
  * the counted pixels and the first one of no overlay class, or why the frame could not be read.
- * The in-process run's `Frames` judges alike in its own process.
  */
 class AgentFrames(
     private val device: LocalDevice,

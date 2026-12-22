@@ -18,15 +18,15 @@ import sunshine.harness.side.local.LocalDevice
 
 /**
  * The app's background work in the agent's process (change emulator-driver, stage 4, L6): the
- * real WorkManager on the platform's job scheduler, with no test mode. The device is in airplane
- * mode, so neither the platform nor WorkManager's own scheduler starts the work by itself; the
- * driver, the scheduler's clock, starts and stops the platform's job (`DriverJobs`). This part
+ * real WorkManager on the platform's job scheduler, with no test mode. The device's network
+ * follows the world's; the driver, the scheduler's clock, starts the platform's job when S reaches
+ * its time (`DriverJobs`). This part
  * reports each change of the app's work to the driver ([report]: whether work is owed, and what
  * runs), and answers what runs now.
  *
  * Step 38 from the driver ([listenStorage], [storageHeard]) waits until this process has heard the
- * storage monitor's broadcast, as the in-process run's `EmuFiles.low` does. The driver answers step
- * 213 with [refuseForeground], the in-process run's injected refusal (`EmuApplication`); its
+ * storage monitor's broadcast. The driver answers step
+ * 213 with [refuseForeground], the injected refusal ([AgentApplication]); its
  * `appops` way runs in the driver's shell.
  */
 class AgentJobs(

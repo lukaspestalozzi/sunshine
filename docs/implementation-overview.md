@@ -196,13 +196,14 @@ Every effect that a test must control goes through one object, `Platform`
 
 Two implementations exist. The delivered app builds `RealPlatform`. A scenario run starts the
 harness's application instead (`HarnessApplication`: by Robolectric's configuration on the JVM,
-by the instrumentation's runner `HarnessRunner` on the emulator), whose platform gives the
+in the agent build on the emulator, as `AgentApplication`), whose platform gives the
 simulated clock S of `openspec/STEPS.md` section 5, the simulated servers, storage that can
 fail, and the hook; the other parts are the real ones, over Robolectric's model of the platform
 on the JVM and over the device's own on the emulator, where only connectivity is simulated at
 the seam (design D5.2, D9 gap 2). Every wait, age, window and timeout of the app runs on
-`clock`, so it runs on S under test (QA-6); only the app's own work takes real time. The harness
-ends "the process" by dropping the graph and building it again (design D3, D9 gap 1).
+`clock`, so it runs on S under test (QA-6); only the app's own work takes real time. On the JVM the harness
+ends "the process" by dropping the graph and building it again (design D3, D9 gap 1); on the
+emulator the platform ends the app's own process.
 
 What the seam keeps out: no file outside `platform/` reads the time or the zone, starts a thread
 or a timer, uses coroutines' dispatchers or `delay`, names OkHttp, `java.net`, `android.net`,

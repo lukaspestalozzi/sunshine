@@ -11,7 +11,7 @@ import sunshine.harness.device.ForegroundTypes
 /**
  * What the platform shows of the app's notifications and its foreground job, read in the app's
  * process (STEPS.md 4.8: steps 30, 181, 182, 244, 245); the platform gives each caller only its
- * own, so the in-process run reads them here directly and the driver through the agent's probe.
+ * own, so the driver reads them through the agent's probe.
  */
 object AppNotices {
     /**

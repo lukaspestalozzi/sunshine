@@ -4,8 +4,7 @@ import android.content.pm.ServiceInfo
 
 /**
  * The types of a foreground service as the platform names them (STEPS.md 4.8, steps 244 and 245),
- * from the platform's record of the app's services or from the manifest's declaration; shared by
- * the in-process run and the driver.
+ * from the platform's record of the app's services or from the manifest's declaration.
  */
 object ForegroundTypes {
     /** `ServiceInfo.FOREGROUND_SERVICE_TYPE_…`: the platform's names of the types, by their bit. */

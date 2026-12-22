@@ -174,7 +174,7 @@ internal object StubLifecycle {
     /**
      * A watch that an earlier process of the scenario registered ([action]), registered again in
      * this process's new stub (change emulator-driver D9): before its activity is created, as the
-     * stub of the in-process run keeps its watches across an end that a ghost models.
+     * JVM's stub keeps its watches across the end that the model makes.
      */
     fun rewatch(stub: StubApp, action: JsonObject, context: Context) {
         val into = action.string("into")

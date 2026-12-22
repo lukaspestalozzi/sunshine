@@ -3,17 +3,12 @@ package sunshine.emulator.device
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
-import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
-import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
 import android.os.UserHandle
 import android.util.Log
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
-import kotlin.math.abs
 import sunshine.harness.device.Device
 import sunshine.harness.device.ElapsedStamps
 import sunshine.harness.geo.Position
@@ -28,7 +23,7 @@ import sunshine.harness.steps.PositionsPlatform
  *
  * - **The positions.** At the scenario's start the providers `gps`, `network` and (where the
  *   platform has it) `fused` are replaced by test providers, so that the emulator's own satellite
- *   position reaches nothing. The test APK's [PositionFeeder] adds them in its own process (the
+ *   position reaches nothing. The driver adds them in its own process ([LocationApp.Feed]; the
  *   app op `android:mock_location` for the test package), never the app: the platform records the
  *   package that adds a provider as its owner, and the permission controller grants a request of
  *   a provider's package for approximate access alone without its dialog (steps 29, 256).
@@ -40,7 +35,7 @@ import sunshine.harness.steps.PositionsPlatform
  *   (round 7): [ElapsedStamps] starts a minute in the past and stamps a gap of S of more than 5 s
  *   as 5 s; where a stamp would still lie ahead, the step waits that long. The platform delivers it to the app's requests as its own; the step waits
  *   until the platform has delivered it, and, while the app's request runs, until the app has
- *   taken it or [TAKE_MS] have passed (the platform's delivery to the app is a call of its own,
+ *   taken it or [DELIVERY_MS] have passed (the platform's delivery to the app is a call of its own,
  *   which may come after the harness's: round 6). The platform takes no test position without
  *   an accuracy. The last known position (step 28) is set the same way, that long before S. The
  *   scenario's end removes the test providers and sets the app op back.
@@ -49,12 +44,12 @@ import sunshine.harness.steps.PositionsPlatform
  * - **The access** (step 26): granted by the shell (`UiAutomation.grantRuntimePermission`); a
  *   refusal and a remembered refusal are the platform's own flags of the permissions
  *   (`FLAG_PERMISSION_USER_SET`, `FLAG_PERMISSION_USER_FIXED`), set with the shell's permission.
- *   Withdrawing a granted access cannot be modelled: the platform ends the app's process when a
- *   runtime permission is revoked, and with it the instrumentation; the step fails and says so.
+ *   The platform ends the app's process when a granted access is withdrawn
+ *   ([LocationApp.changeInSettings]).
  * - **The requests** (steps 32, 205): `dumpsys location`, the platform's registrations of the app
  *   (`Request[@+1s0ms HIGH_ACCURACY, minUpdateInterval=…]` from Android 12, `Request[ACCURACY_FINE
  *   gps requested=+1s0ms fastest=…]` before); the permissions that the app asked for
- *   ([EmuOpened]) and those its manifest declares (`PackageManager`).
+ *   ([LocationApp.Asks]) and those its manifest declares (`PackageManager`).
  * - **The heading** (step 203): the sensor service's data injection mode ([EmuCompass]).
  */
 class EmuPositions(private val device: LocationApp) :
@@ -185,24 +180,18 @@ class EmuPositions(private val device: LocationApp) :
         val nowMs = device.world?.clock?.s?.nowMs() ?: System.currentTimeMillis()
         val hook = device.world?.hook
         val takenBefore = hook?.positions?.size ?: 0
-        // The app's request runs: the platform delivers to it as to the harness's listener.
+        // The app's request runs: the platform delivers to it.
         val appListens = hook?.positionRequests?.lastOrNull()?.request != null
-        val heard = if (device.listens) listen(position) else null
         val elapsed = stamp(nowMs)
         for (name in testProviders) {
             feeder.set(name, position.lat, position.lon, accuracyM.toFloat(), nowMs, elapsed)
         }
-        if (heard != null) {
-            heard.first.await(DELIVERY_MS, TimeUnit.MILLISECONDS)
-            device.onMain { manager.removeUpdates(heard.second) }
-        }
         device.drain()
-        val mayTake = if (device.listens) heard != null else granted(COARSE)
-        if (mayTake && appListens) {
+        if (granted(COARSE) && appListens) {
             // The platform may withhold it from the app (POS-5), and the app may drop it: then only the wait ends.
-            // Without a listener of this process, the app's taking is the only delivery that can be seen.
-            val takeMs = if (device.listens) TAKE_MS else DELIVERY_MS
-            val until = System.nanoTime() + takeMs * 1_000_000
+            // The driver is a background process, whose own listener the platform would throttle to no
+            // delivery at all: the app's taking is the only delivery that can be seen.
+            val until = System.nanoTime() + DELIVERY_MS * 1_000_000
             while (hook.positions.size == takenBefore && System.nanoTime() - until < 0) {
                 Thread.sleep(POLL_MS)
                 device.drain()
@@ -288,7 +277,7 @@ class EmuPositions(private val device: LocationApp) :
 
     /**
      * The app's location permissions as the platform holds them now: granted or not, and their
-     * flags (for the messages of the dialog's steps and the log, [EmuOpened], [EmuDialog]).
+     * flags (for the messages of the dialog's steps and the log, [EmuDialog]).
      */
     fun locationGrants(): List<Grant> = LOCATION.map { Grant(it, granted(it), flags(it)) }
 
@@ -341,29 +330,6 @@ class EmuPositions(private val device: LocationApp) :
     // --- helpers ---------------------------------------------------------------------------------
 
     private fun addProvider(name: String) = feeder.add(name)
-
-    /**
-     * A listener of this process for the position, when the app may receive positions: the platform's delivery is awaited.
-     * Only where this process hears deliveries ([LocationApp.listens]).
-     */
-    private fun listen(position: Position): Pair<CountDownLatch, LocationListener>? {
-        if (!granted(COARSE)) return null
-        val provider = testProviders.firstOrNull { it == LocationManager.GPS_PROVIDER } ?: testProviders.first()
-        val latch = CountDownLatch(1)
-        val listener = LocationListener { l ->
-            if (abs(l.latitude - position.lat) < 1e-7 &&
-                abs(l.longitude - position.lon) < 1e-7
-            ) {
-                latch.countDown()
-            }
-        }
-        return try {
-            device.onMain { manager.requestLocationUpdates(provider, 0L, 0f, listener, Looper.getMainLooper()) }
-            latch to listener
-        } catch (e: SecurityException) {
-            null
-        }
-    }
 
     private fun granted(permission: String): Boolean = device.granted(permission)
 
@@ -460,10 +426,9 @@ class EmuPositions(private val device: LocationApp) :
         private const val WARNING_DUMP_EVERY = 4
         private const val GMS = "com.google.android.gms"
         private const val WARNING = "LocationOffWarningActivity"
-        private const val DELIVERY_MS = 5_000L
 
         /** How long a position waits for the app to take it, while the app's request runs. */
-        private const val TAKE_MS = 1_000L
+        private const val DELIVERY_MS = 5_000L
 
         /** The platform takes a grant "only this time" back 5 s after its app has no process (`OneTimePermissionUserManager`); the wait allows for 15 s. */
         private const val ONCE_MS = 15_000L

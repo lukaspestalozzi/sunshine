@@ -7,9 +7,8 @@ import sunshine.harness.device.ForegroundTypes
 
 /**
  * The app's process as [EmuNotices] reads it (change emulator-driver, step 3b): the platform
- * gives each caller only its own notifications and channels, so the in-process run reads them in
- * its own process (`EmuNoticesApp`) and the driver through the agent's probe (`DriverNoticesApp`);
- * both read them with `AppNotices`.
+ * gives each caller only its own notifications and channels, so the driver reads them through the
+ * agent's probe (`DriverNoticesApp`), which reads them with `AppNotices`.
  */
 interface NoticesApp {
     /** The app's package. */

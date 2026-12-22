@@ -13,7 +13,7 @@ import sunshine.harness.cases.CasesPart
 import sunshine.harness.cases.Json
 
 /**
- * The cases on the emulator (design D6.1, D7: the job `android-device-cases`): the same case
+ * The cases on the emulator (design D6.1, D7: a part of the job `android-timing`): the same case
  * runner as the JVM's suite `Cases`, with the app's calculations and the app's tile decoder, on
  * ART and the platform's own libwebp, over the files that the host pushed to `sunshine.root`
  * (`spec/cases/`, `spec/extra-cases/`, `spec/testdata/`). It proves the decoder and the arithmetic

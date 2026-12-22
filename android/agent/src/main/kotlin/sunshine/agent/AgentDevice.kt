@@ -164,7 +164,7 @@ class AgentDevice(
     private companion object {
         const val TAG = "SunshineAgent"
 
-        /** How long a keyboard's motion is waited out at most, as in the in-process run. */
+        /** How long a keyboard's motion is waited out at most. */
         const val KEYBOARD_MS = 4_000L
     }
 }
@@ -228,7 +228,7 @@ class AgentProcess(override val app: HarnessApplication, private val main: Loope
 
     /**
      * Waits until the platform has ended the moves of the app's activity that the last key or back
-     * started, as the in-process run's `EmuAppProcess.awaitMoves` does: with [leaving] first until
+     * started: with [leaving] first until
      * the platform's move begins (at most [LEAVE_MS]), then until a finishing activity is destroyed
      * and a paused one is stopped or resumed again (at most [MOVES_MS]; no failure after either).
      * A start of another app that the app asked for does not hold the wait here: the driver

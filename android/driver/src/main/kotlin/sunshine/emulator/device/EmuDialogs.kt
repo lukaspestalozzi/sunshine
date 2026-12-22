@@ -29,7 +29,7 @@ import sunshine.harness.steps.PermissionTexts
  *   platform's own flag of a remembered refusal (`FLAG_PERMISSION_USER_FIXED`, [EmuPositions]),
  *   since the platform remembers a refusal only at the second one. Closes: the back key.
  *
- * A dialog appears some time after the app asked: when a request is open ([EmuOpened]),
+ * A dialog appears some time after the app asked: when a request is open ([LocationApp.Asks]),
  * [shown] waits for it up to [APPEAR_MS].
  */
 class EmuDialog(private val device: LocationApp, private val positions: EmuPositions, private val kind: DialogKind) :

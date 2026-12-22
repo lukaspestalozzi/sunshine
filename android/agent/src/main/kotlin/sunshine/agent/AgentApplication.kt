@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Process
 import android.os.SystemClock
+import android.util.AndroidRuntimeException
 import android.util.Log
 import androidx.core.app.ActivityCompat
 import sunshine.harness.app.HarnessApplication
@@ -154,12 +155,11 @@ class AgentApplication : HarnessApplication() {
     }
 
     /**
-     * What the app asks the platform to open outside it (`Device.Opened`, steps 111 to 113), as
-     * the in-process run's `EmuOpened` keeps it with its `ActivityMonitor`, which needs an
-     * instrumentation that this process does not have: the app opens links and the system
+     * What the app asks the platform to open outside it (`Device.Opened`, steps 111 to 113):
+     * the app opens links and the system
      * settings through its application's context (`AndroidDeviceState.start`), so the start of an
      * activity outside the app is reported to the driver and not made, and the app's screen stays
-     * in front, as the monitor's cancelled result leaves it. The app's own activities, and the
+     * in front. The app's own activities, and the
      * platform's permission request (which an activity starts), go on.
      */
     override fun startActivity(intent: Intent) = startActivity(intent, null)
@@ -169,6 +169,10 @@ class AgentApplication : HarnessApplication() {
         if (seam == null || own(intent)) {
             super.startActivity(intent, options)
             return
+        }
+        // The platform's own check (`ContextImpl.startActivity`), which the start that is not made never reaches.
+        if (intent.flags and Intent.FLAG_ACTIVITY_NEW_TASK == 0) {
+            throw AndroidRuntimeException("startActivity() from outside of an Activity context requires FLAG_ACTIVITY_NEW_TASK: $intent")
         }
         seam.opened(Intent(intent))
     }
@@ -182,7 +186,7 @@ class AgentApplication : HarnessApplication() {
     }
 
     /**
-     * Step 213's injected refusal (`AgentJobs`), as the in-process run's `EmuApplication` makes it:
+     * Step 213's injected refusal (`AgentJobs`), as the platform would make it:
      * the app's start of a foreground service fails as Android 12 and newer fail it for an app in
      * the background, with `ForegroundServiceStartNotAllowedException`.
      */
@@ -198,7 +202,7 @@ class AgentApplication : HarnessApplication() {
 
     /**
      * Each request of permissions that the app makes reaches the driver before the platform sees
-     * it (`LocationApp.Asks`), as the in-process run's `EmuOpened` keeps it: androidx's
+     * it (`LocationApp.Asks`): androidx's
      * `ActivityCompat.requestPermissions`, which every request of an activity's result contract
      * passes, asks this delegate first; it lets the request go on to the platform.
      */
@@ -237,7 +241,7 @@ class AgentApplication : HarnessApplication() {
 
     /**
      * The app's exception inside the platform's `RuntimeException("Unable to … activity …", cause)`,
-     * so that the failure names the app's own exception, as the in-process run's `MainRescue` does
+     * so that the failure names the app's own exception
      * (CI run 50592770446: step 51 named the platform's wrapper).
      */
     private fun unwrap(e: Throwable): Throwable {

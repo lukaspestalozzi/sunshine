@@ -7,10 +7,7 @@ import android.net.Uri
 import android.os.Binder
 import android.os.Bundle
 import android.os.IBinder
-import android.os.SystemClock
 import java.io.File
-import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import sunshine.harness.remote.Rpc
 import sunshine.harness.remote.StartState
@@ -36,12 +33,9 @@ class WorldProvider : ContentProvider() {
         if (current == null) {
             // Stage 5, L12: a phase ended with a restart of the device and the next has not yet begun.
             if (checkpoint(context!!).exists()) return StartState.write(StartState.Answer.Resuming)
-            noRuns.offer(SystemClock.elapsedRealtime())
             return StartState.write(StartState.Answer.NoRun)
         }
-        val answer = current.attach(agent, attaches.incrementAndGet())
-        attached.offer(agent)
-        return StartState.write(answer)
+        return StartState.write(current.attach(agent, attaches.incrementAndGet()))
     }
 
     private fun checkCaller() {
@@ -71,8 +65,6 @@ class WorldProvider : ContentProvider() {
     companion object {
         const val APP = "com.sunshine.app"
 
-        private val attached = LinkedBlockingQueue<IBinder>()
-        private val noRuns = LinkedBlockingQueue<Long>()
         private val attaches = AtomicInteger()
 
         @Volatile private var run: Run? = null
@@ -82,8 +74,6 @@ class WorldProvider : ContentProvider() {
 
         /** A run begins: the app's processes attach to it from now on, numbered from 1. */
         fun begin(run: Run) {
-            attached.clear()
-            noRuns.clear()
             attaches.set(0)
             this.run = run
         }
@@ -91,14 +81,6 @@ class WorldProvider : ContentProvider() {
         /** The run ends: a process that attaches from now on is told that no run is in progress. */
         fun end() {
             run = null
-            attached.clear()
-            noRuns.clear()
         }
-
-        /** The next agent that attaches, within [ms]; null when none does. */
-        fun awaitAgent(ms: Long): IBinder? = attached.poll(ms, TimeUnit.MILLISECONDS)
-
-        /** When the next "no run" answer was given (`SystemClock.elapsedRealtime`), within [ms]; null when none was. */
-        fun awaitNoRun(ms: Long): Long? = noRuns.poll(ms, TimeUnit.MILLISECONDS)
     }
 }

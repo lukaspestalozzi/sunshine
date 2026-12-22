@@ -36,7 +36,7 @@ class FaultyStorage(private val context: Context, private val view: StorageView)
     /**
      * Step 61's cut or step 219's loss of power was reached (the product owner, 2026-12-21, for
      * both): the process ended on the writing thread, so no code of the app runs after it. Where the
-     * process cannot end on that thread (the JVM, the in-process runner, the loopback), the
+     * process cannot end on that thread (the JVM and its loopback), the
      * self-test's stub reads this and does nothing more.
      */
     @Volatile var cut: Boolean = false

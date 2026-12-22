@@ -10,15 +10,13 @@ import sunshine.harness.side.StoreOp
 import sunshine.harness.steps.DataClearing
 
 /**
- * The app's files and the storage's conditions from the driver (`Device.Files`; the in-process
- * run's `EmuFiles`):
+ * The app's files and the storage's conditions from the driver (`Device.Files`):
  *
  * - **The app's files and its cache** (step 43): operations on the app's files ([StoreOp]), in the
  *   app's process while it runs, else in its process `:store` (O6).
  * - **Clearing the data** (step 42, while the app is closed): `pm clear`, the platform's own: it
  *   deletes the app's data folder, cancels its jobs and resets its runtime permissions. The
- *   in-process run cannot use it, since it would end the instrumented process; the driver's
- *   process is not the app's. The positions' part forgets what it granted (`EmuPositions.reset`).
+ *   positions' part forgets what it granted (`EmuPositions.reset`).
  * - **Low storage** (step 38): the platform's device storage monitor is forced into its low state
  *   and out of it, from the driver's shell; the scenario's end resets it. While the app runs, the
  *   step waits until the app's process has heard the monitor's broadcast (at most
@@ -82,7 +80,7 @@ class DriverFiles(private val device: DriverDevice, private val store: () -> App
     private companion object {
         const val TAG = "DriverFiles"
 
-        /** How long step 38 waits for the storage monitor's broadcast to reach the app, in real ms (as `EmuFiles`). */
+        /** How long step 38 waits for the storage monitor's broadcast to reach the app, in real ms. */
         const val BROADCAST_MS = 5_000L
     }
 }

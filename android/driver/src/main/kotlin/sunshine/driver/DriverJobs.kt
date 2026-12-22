@@ -27,15 +27,16 @@ import sunshine.harness.world.StorageCondition
  *   waits for the agent's report of the stop, at most [FORCED_MS], else the step fails by name.
  * - work is owed, due on S, and the conditions hold: while a process lives the platform or the
  *   app's in-process scheduler may start it by itself, for [BY_ITSELF_MS]; then `cmd jobscheduler
- *   run` (soft, without `-f`: the platform still judges the constraints) on the app's job, whose id
- *   is read from `dumpsys jobscheduler` each time. Without a process the soft run comes at once, and
+ *   run` on the app's job, whose id is read from `dumpsys jobscheduler` each time. That run is soft:
+ *   the platform judges the network constraint and passes over the job's time, which is S's, and over
+ *   low storage (`JobStatus.SOFT_OVERRIDE_CONSTRAINTS`), so [conditionsHold] judges the storage before it. Without a process the soft run comes at once, and
  *   the process it starts is expected. The work must run within [FORCED_MS], else the step fails and
  *   names the job's line of the dump; an answer of unmet constraints fails at once.
  * - no job of the app is registered (after a force stop, step 254): nothing; WorkManager schedules
  *   it again at the app's next start.
  *
  * On API 34 and later WorkManager's jobs are in the namespace [NAMESPACE]. Step 213 has the
- * in-process run's two ways: the injected refusal (the default) in the agent, or `appops set
+ * two ways: the injected refusal (the default) in the agent, or `appops set
  * com.sunshine.app START_FOREGROUND ignore` in the driver's shell (`sunshine.foregroundRefusal=appops`),
  * restored at the scenario's end.
  */

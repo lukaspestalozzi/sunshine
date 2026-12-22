@@ -29,7 +29,7 @@ import sunshine.harness.world.World
  * ([Asks]); the driver does not listen for positions itself: the platform throttles a background
  * process's listener to no delivery at all (its `dumpsys location` shows the driver's request
  * active for 0 ms and 0 locations, while the app's has them), so a position's step waits for the
- * app to take it ([listens]).
+ * app to take it.
  */
 class DriverLocationApp(private val device: DriverDevice) : LocationApp {
     override val instrumentation: Instrumentation get() = InstrumentationRegistry.getInstrumentation()
@@ -44,8 +44,6 @@ class DriverLocationApp(private val device: DriverDevice) : LocationApp {
 
     override val inFront: Boolean get() = device.process.inFront
 
-    override val listens: Boolean get() = false
-
     override fun granted(permission: String): Boolean =
         context.packageManager.checkPermission(permission, WorldProvider.APP) == PackageManager.PERMISSION_GRANTED
 
@@ -53,10 +51,7 @@ class DriverLocationApp(private val device: DriverDevice) : LocationApp {
         if (device.process.running) device.screen.probe?.drainMain()
     }
 
-    /** Nothing of the driver's needs its main thread. */
-    override fun <T> onMain(block: () -> T): T = block()
-
-    /** Runs [block] on a thread of its own and waits for it at most [WATCH_MS], as the former in-process runner did. */
+    /** Runs [block] on a thread of its own and waits for it at most [WATCH_MS]. */
     override fun <T> watch(what: String, block: () -> T): T {
         val result = CompletableFuture<T>()
         Thread({
@@ -79,7 +74,7 @@ class DriverLocationApp(private val device: DriverDevice) : LocationApp {
 
     private val manager: LocationManager get() = context.getSystemService(LocationManager::class.java)
 
-    /** As the in-process run's `PositionFeeder`, in the driver's own process. */
+    /** The test providers, added by the driver's own process. */
     override val feed: LocationApp.Feed =
         object : LocationApp.Feed {
             @Suppress("DEPRECATION")
@@ -135,7 +130,7 @@ class DriverLocationApp(private val device: DriverDevice) : LocationApp {
     /**
      * The app's requests of permissions, as the agent reports them before the platform sees each
      * ([sunshine.harness.remote.WorldServer.permissionsAsked]), and the dialogs' answers. A
-     * request is open for a dialog [OPEN_NS] after it, as in the in-process run's `EmuOpened`.
+     * request is open for a dialog [OPEN_NS] after it.
      */
     inner class Asks : LocationApp.Asks {
         private val asked = CopyOnWriteArrayList<List<String>>()

@@ -91,7 +91,6 @@ object Rpc {
                     // full (CI run 50584903129: 10 000 reports from four threads at once); it was not
                     // delivered, so it is sent again once the receiver has read some, in the same order.
                     if (!binder.isBinderAlive || System.nanoTime() - until > 0) throw Ended(method, e)
-                    onewayRetries.incrementAndGet()
                     Thread.sleep(1)
                 }
             }
@@ -99,9 +98,6 @@ object Rpc {
             data.recycle()
         }
     }
-
-    /** How often a one-way call of this process was sent again because the receiver's buffer was full. */
-    val onewayRetries = java.util.concurrent.atomic.AtomicLong()
 
     /** How long a one-way call waits for room in the receiver's buffer before it counts the receiver as ended. */
     private const val ONEWAY_FULL_MS = 10_000L

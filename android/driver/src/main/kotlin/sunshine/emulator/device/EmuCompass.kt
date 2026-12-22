@@ -332,8 +332,7 @@ class EmuCompass(private val app: CompassApp, private val shell: EmuShell) {
 }
 
 /**
- * The app's process as [EmuCompass] reads it: in the in-process run the app is the harness's own
- * process (`EmuCompassApp`); from the driver the injection is the driver's and the app's
+ * The app's process as [EmuCompass] reads it: the injection is the driver's, and the app's
  * listeners are read from the sensor service's record (`DriverCompassApp`).
  */
 interface CompassApp {

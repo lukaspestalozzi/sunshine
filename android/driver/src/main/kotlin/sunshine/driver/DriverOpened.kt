@@ -7,8 +7,7 @@ import sunshine.harness.device.Device
 /**
  * What the app asked the platform to open outside it, from the driver (`Device.Opened`, steps 111
  * to 113): the agent reports each such start instead of making it (`AgentApplication
- * .startActivity`), over the seam's `world.opened`, as the in-process run's `EmuOpened` blocks it
- * with its monitor. Kept in order for the whole scenario.
+ * .startActivity`), over the seam's `world.opened`. Kept in order for the whole scenario.
  */
 class DriverOpened : Device.Opened {
     private val opened = CopyOnWriteArrayList<Intent>()

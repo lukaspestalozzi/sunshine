@@ -6,10 +6,8 @@ import sunshine.harness.world.World
 
 /**
  * The app and the test package as [EmuPositions] and [EmuDialog] reach them (change
- * emulator-driver, step 3b): in the in-process run the app is the harness's own process
- * (`EmuLocationApp`); from the driver the agent answers for it and the driver is the test package
- * (`DriverLocationApp`). Everything that location's steps read of the app goes through here, so
- * they are the same code in both runners.
+ * emulator-driver, step 3b): the agent answers for the app, and the driver is the test package
+ * (`DriverLocationApp`). Everything that location's steps read of the app goes through here.
  */
 interface LocationApp {
     /** A context for the platform's services and its package manager, which name the app by [packageName]. */
@@ -35,17 +33,6 @@ interface LocationApp {
     /** Runs what the app's main thread has queued, up to now. */
     fun drain()
 
-    /**
-     * Whether a listener of this process hears the platform's deliveries of positions: in the
-     * in-process run it is part of the app, in front; the driver is a background process, whose
-     * listener the platform throttles to no delivery at all, so there the step waits for the app
-     * to take the position instead.
-     */
-    val listens: Boolean
-
-    /** Runs [block] on the main thread of this process, where a listener of the harness's is registered. */
-    fun <T> onMain(block: () -> T): T
-
     /** Runs [block], a wait for the platform, and fails the step when [what] does not end. */
     fun <T> watch(what: String, block: () -> T): T
 
@@ -61,8 +48,7 @@ interface LocationApp {
     /**
      * Step 26 after the launch: [change] is made where the user makes it, in the system settings
      * (design L4). Where it withdraws [withdrawn], which the app holds, the platform ends the app's
-     * process for it: in the in-process run that end is the run's own, so the step fails and says
-     * so. The driver puts the app in the background first when it is in front, makes the change,
+     * process for it. The driver puts the app in the background first when it is in front, makes the change,
      * takes the end where there is one, and brings the app back to the front.
      */
     fun changeInSettings(withdrawn: List<String>, what: String, change: () -> Unit)

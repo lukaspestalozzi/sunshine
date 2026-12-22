@@ -18,8 +18,8 @@ import sunshine.harness.ui.WindowShot
  * which runs it after the frame that it is drawing and reads the window's last queued buffer, the
  * frame just drawn. The copy holds the app's window only (no dialog of the platform, no system
  * bar, which 6.12 leaves out anyway), placed at the window's place on a screen of
- * [screenWidthPx] × [screenHeightPx] px ([WindowShot]). The in-process run's screen and the
- * driver's agent take it alike (change emulator-driver, O4).
+ * [screenWidthPx] × [screenHeightPx] px ([WindowShot]). The agent takes it
+ * (change emulator-driver, O4).
  */
 object FrameCopy {
     fun of(activity: Activity, screenWidthPx: Int, screenHeightPx: Int): Bitmap {

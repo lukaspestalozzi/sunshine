@@ -24,7 +24,7 @@ interface AppSide {
     fun close()
 
     /**
-     * Whether the app's code runs in this process (the in-process runs, and the JVM's loopback,
+     * Whether the app's code runs in this process (the JVM's run, and its loopback,
      * where both sides share the process): then whatever escapes on any thread, or out of a call
      * of the app's code, is the app's (STEPS.md 4.7). From the driver only what the agent reports
      * as the app's ([sunshine.harness.run.AppEnded]) and the end of the app's process are; any

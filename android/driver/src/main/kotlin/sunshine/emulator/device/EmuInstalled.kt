@@ -15,8 +15,7 @@ import sunshine.harness.steps.SystemPackages
 
 /**
  * The installed app as the platform holds it (design D6.2; STEPS.md 4.8: steps 183, 184, 263,
- * 259), read from `PackageManager` ([InstalledApp]: in the app's process in the in-process run, in the
- * driver's from the driver):
+ * 259), read from `PackageManager` ([InstalledApp]) in the driver's process:
  *
  * - **The identity** (step 183): the application id, the name (the application's label) and the
  *   version (name and code).

@@ -77,10 +77,6 @@ object SeamMethods {
     const val DIE = "seam.die"
     const val CONNECTIVITY = "seam.connectivity"
     const val STACKS = "seam.stacks"
-    const val PROOF_REPORTS = "seam.proofReports"
-
-    /** The kind of the reports that [PROOF_REPORTS] sends; only the driver's proof of the barrier receives them. */
-    const val PROOF = "proof"
     const val HTTP_EVENT = "seam.httpEvent"
 
     /** In every call of the driver into the agent: S as the driver has it (O3, R3.1). */
@@ -111,8 +107,6 @@ object SeamMethods {
     const val FLAGS = "flags"
     const val STRINGS = "strings"
     const val THREAD = "thread"
-    const val THREADS = "threads"
-    const val EACH = "each"
     const val CLASS = "class"
     const val STACK = "stack"
 }
@@ -639,12 +633,6 @@ class AgentSeam(
                 args.getBoolean(SeamMethods.FLAGS)
             )
 
-            // The harness's proof of R3.4 (the driver's `SpikeTest`): numbered reports from several threads at once.
-            SeamMethods.PROOF_REPORTS -> return Bundle().apply {
-                putLong(SeamMethods.VALUE, proofReports(args.getInt(SeamMethods.THREADS), args.getInt(SeamMethods.EACH)))
-                putLong(SeamMethods.EACH, Rpc.onewayRetries.get())
-            }
-
             // Steps 58 and 61 (stage 4, L4): the process ends itself by signal 9 on a Binder thread; no code of the app runs.
             SeamMethods.DIE -> android.os.Process.sendSignal(android.os.Process.myPid(), android.os.Process.SIGNAL_KILL)
 
@@ -675,29 +663,6 @@ class AgentSeam(
         if (n % REPORT_WINDOW == 0L) {
             world.call(SeamMethods.REPORTS_REACHED, Bundle().apply { putLong(SeamMethods.VALUE, n - REPORT_WINDOW) })
         }
-    }
-
-    /**
-     * Sends [each] numbered reports of the kind [SeamMethods.PROOF] from each of [threads] threads
-     * at once, through the hook's way (R3.4); answers the count of reports sent so far.
-     */
-    private fun proofReports(threads: Int, each: Int): Long {
-        val senders = (0 until threads).map { t ->
-            Thread({
-                for (i in 0 until each) {
-                    val args =
-                        Bundle().apply {
-                            putString(SeamMethods.KIND, SeamMethods.PROOF)
-                            putInt(SeamMethods.THREAD, t)
-                            putInt(SeamMethods.ID, i)
-                        }
-                    sendReport(args)
-                }
-            }, "proof-$t")
-        }
-        senders.forEach { it.start() }
-        senders.forEach { it.join() }
-        return reportsSent.get()
     }
 
     private fun <T> app(block: () -> T): T {
