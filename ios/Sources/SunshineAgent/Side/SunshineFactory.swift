@@ -9,9 +9,12 @@ import SunshineState
 extension AppFactory {
   /// Sunshine itself, over the app's own graph and elements. Step 52's last view is written here; the
   /// handlers of the storage steps write the rest.
-  public static var sunshine: AppFactory {
+  public static var sunshine: AppFactory { sunshine(licences: Data()) }
+
+  /// `licences`: the content of the app's `licences.json` (CFG-3).
+  public static func sunshine(licences: Data) -> AppFactory {
     AppFactory(
-      name: "Sunshine", make: { GraphApp(platform: $0, window: $1) },
+      name: "Sunshine", make: { GraphApp(platform: $0, window: $1, licences: licences) },
       seed: { platform, seed in
         guard case .lastView(let centre, let zoom) = seed else { return false }
         let settings = Settings(platform: platform)
@@ -28,8 +31,8 @@ public final class GraphApp: HostedApp {
   /// For the handlers of the areas, which read and operate what `HostedApp` does not name.
   public let graph: AppGraph
 
-  init(platform: Platform, window: WindowMetrics) {
-    graph = AppGraph(platform: platform)
+  init(platform: Platform, window: WindowMetrics, licences: Data) {
+    graph = AppGraph(platform: platform, licences: licences)
     hostedResize(window)
   }
 
