@@ -25,7 +25,9 @@ extension ScreenAgent {
     let traits = scene.traitCollection
     reading.textSize = traits.preferredContentSizeCategory.rawValue
       .replacingOccurrences(of: "UICTContentSizeCategory", with: "")
-    reading.isDark = traits.userInterfaceStyle == .dark
+    // The app declares the light appearance alone, which its scene then keeps; the screen has the device's.
+    reading.isDark =
+      traits.userInterfaceStyle == .dark || scene.screen.traitCollection.userInterfaceStyle == .dark
     reading.reduceMotion = UIAccessibility.isReduceMotionEnabled
     reading.window = ScreenRect(place)
     reading.screen = ScreenRect(scene.screen.bounds)
@@ -84,7 +86,14 @@ extension ScreenAgent {
       declared[element.hostedID] = element
     }
     let origin = place.origin
-    for node in nodes() {
+    let nodes = nodes()
+    let links = nodes.compactMap { node -> ScreenReading.Link? in
+      guard node.accessibilityTraits.contains(.link), let text = node.accessibilityLabel, !text.isEmpty else {
+        return nil
+      }
+      return .init(text: text, frame: ScreenRect(node.accessibilityFrame.offsetBy(dx: -origin.x, dy: -origin.y)))
+    }
+    for node in nodes {
       if let view = node as? UIScrollView, !(view is UITextView) { add(view, to: &reading) }
       let id = identifier(of: node)
       if id.isEmpty { continue }
@@ -97,6 +106,14 @@ extension ScreenAgent {
         item.declaredRole = element.hostedRole
         item.lines = element.hostedLines
         item.stops = element.hostedStops
+        for text in element.hostedLinks {
+          // The same link can stand in several lines: the one next to this element is its own.
+          func distance(_ l: ScreenReading.Link) -> Double {
+            abs(l.frame.y + l.frame.height / 2 - item.frame.y - item.frame.height / 2) + abs(l.frame.x - item.frame.x)
+          }
+          let same = links.filter { $0.text == text }
+          if let own = same.min(by: { distance($0) < distance($1) }) { item.links.append(own) }
+        }
       }
       reading.items.append(item)
     }

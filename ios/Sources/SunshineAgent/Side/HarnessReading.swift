@@ -36,8 +36,19 @@ public struct ScreenReading: Sendable, Codable, Equatable {
     /// The parts of its text that stand on lines of their own, and a slider's stops.
     public var lines: [String] = []
     public var stops: [String] = []
+    /// The links that the app declares in its line, where UIKit's accessibility has them. XCTest hangs a
+    /// link on whatever view holds it, and calls one that is a button a button.
+    public var links: [Link] = []
     public init(id: String, frame: ScreenRect) {
       self.id = id
+      self.frame = frame
+    }
+  }
+  public struct Link: Sendable, Codable, Equatable {
+    public var text: String
+    public var frame: ScreenRect
+    public init(text: String, frame: ScreenRect) {
+      self.text = text
       self.frame = frame
     }
   }

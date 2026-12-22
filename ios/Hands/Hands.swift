@@ -22,7 +22,8 @@
 //                                       such element, or none when it does not come in time
 //     touch (type, is, has, seconds)    taps the middle of an element of the app or of the screen: an
 //                                       icon, a button of an alert; answers `exists`
-//     look (type, is, has, seconds)     waits so long for an element and describes it
+//     look (type, is, has, seconds)     waits so long for an element and describes it; `hittable`: a
+//                                       finger would reach it now
 //     swipe (to)                        across the screen: left, right, up, down
 import XCTest
 
@@ -140,7 +141,7 @@ private func numbers(_ rect: CGRect) -> [Double] {
     case "snapshot": return snapshot(m)
     case "touch":
       let element = find(m)
-      guard element.waitForExistence(timeout: number(m, "seconds", 0)) else { return ["exists": false] }
+      guard isThere(element, m) else { return ["exists": false] }
       // By its place: `tap()` of the element failed once in 20 tries to say whether an icon can be hit.
       element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
       return ["exists": true]
@@ -187,13 +188,23 @@ private func numbers(_ rect: CGRect) -> [Double] {
     return query.element(boundBy: Int(number(m, "index")))
   }
 
+  /// `waitForExistence` alone asks for the first time after a second.
+  private func isThere(_ element: XCUIElement, _ m: Message) -> Bool {
+    element.exists || element.waitForExistence(timeout: number(m, "seconds", 0))
+  }
+
   private func look(_ m: Message) -> Message {
     let element = find(m)
-    guard element.waitForExistence(timeout: number(m, "seconds", 0)) else { return ["exists": false] }
-    let frame = element.frame
+    guard isThere(element, m) else { return ["exists": false] }
+    // Not by the frame: an icon of another page of the Home Screen has one on the screen.
+    let before = issues.take()
+    var isHittable = element.isHittable
+    // XCTest now and then fails to say it, and says it the next time (spike S4).
+    if !issues.take().isEmpty { isHittable = element.isHittable }
+    for text in before { issues.add(text) }
     return [
-      "exists": true, "onScreen": app(m).frame.contains(CGPoint(x: frame.midX, y: frame.midY)),
-      "label": element.label, "identifier": element.identifier, "frame": numbers(frame),
+      "exists": true, "hittable": isHittable, "label": element.label, "identifier": element.identifier,
+      "frame": numbers(element.frame),
     ]
   }
 
@@ -238,7 +249,7 @@ private func numbers(_ rect: CGRect) -> [Double] {
     var root: XCUIElement = app(m)
     if m["type"] != nil {
       root = find(m)
-      guard root.waitForExistence(timeout: number(m, "seconds", 0)) else { return ["elements": [Message]()] }
+      guard isThere(root, m) else { return ["elements": [Message]()] }
     }
     guard let top = try? root.snapshot() else { return ["error": "the app has no accessibility tree"] }
     var elements: [Message] = []

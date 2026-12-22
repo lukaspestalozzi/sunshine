@@ -44,6 +44,7 @@ private final class FakePhone: Sendable {
         slow*) sleep 5 ;;
         "get_app_container U1 com.sunshine.app data") echo "$here/Containers/Data/Application/A"; exit ;;
         "get_app_container U1 com.sunshine.app app") echo "$here/installed.app"; exit ;;
+        "ui U1 appearance") grep "^ui U1 appearance ." "$here/calls" | tail -n 1; exit ;;
         install*) rm -rf "$here/installed.app"; cp -R "$3" "$here/installed.app" ;;
       esac
       echo done
@@ -92,7 +93,7 @@ private final class FakePhone: Sendable {
       if let size = SimulatorSystem.textSizes.first(where: { call == "ui U1 content_size \($0.name)" }) {
         reading.textSize = size.category
       }
-      if call.hasPrefix("ui U1 appearance") { reading.isDark = call.hasSuffix("dark") }
+      if call.hasPrefix("ui U1 appearance ") { reading.isDark = call.hasSuffix("dark") }
       if call.contains("ReduceMotionEnabled") { reading.reduceMotion = call.hasSuffix("true") }
     }
     return reading
@@ -259,7 +260,7 @@ struct SimulatorTests {
       var answer = HandsAnswer(ms: 1)
       if command.command == "look" {
         answer.exists = true
-        answer.onScreen = phone.commands.withLock { $0.contains { $0.command == "swipe" } }
+        answer.hittable = phone.commands.withLock { $0.contains { $0.command == "swipe" } }
       }
       return answer
     }
@@ -277,6 +278,43 @@ struct SimulatorTests {
     try await phone.process.start()
     #expect(try phone.calls().last?.contains("--discard-restoration") == true)
     withExtendedLifetime((first, second, third)) {}
+  }
+
+  @Test("a new scenario starts by simctl, also where the last one ended the process and kept its state")
+  func startsForAScenario() async throws {
+    let phone = try FakePhone()
+    try phone.handsConnects { _ in HandsAnswer(ms: 1) }
+    let first = try phone.appConnects()
+    try await phone.process.start()
+    try await phone.process.end(.killed)
+    try await phone.system.prepare(window: .standard)
+    let second = try phone.appConnects()
+    try await phone.process.start()
+    #expect(phone.commands.withLock { $0.map(\.command) } == ["ping", "ping"])
+    #expect(try phone.calls().map { $0.prefix(9) } == ["launch --", "terminate", "launch --"])
+    withExtendedLifetime((first, second)) {}
+  }
+
+  @Test("an app that does not start from its icon is an error that says where the taps went, and no more after two")
+  func noAppFromIcon() async throws {
+    let phone = try FakePhone(limit: 0.3)
+    try phone.handsConnects { _ in HandsAnswer(ms: 1, number: 1, exists: true, hittable: true, frame: [27, 90, 64, 64])
+    }
+    let app = try phone.appConnects()
+    try await phone.process.start()
+    for _ in 0..<2 {
+      try await phone.process.end(.killed)
+      let error = await #expect(throws: SideError.self) { try await phone.process.start() }
+      #expect(error?.description.contains("tapped at 27 90 64 64, state 1; 27 90 64 64, state 1; ") == true)
+    }
+    let third = await #expect(throws: SideError.self) { try await phone.process.start() }
+    #expect(third?.description.contains("does not start from its icon") == true)
+    // The next scenario is not without an app for it.
+    await phone.process.beginScenario()
+    let next = try phone.appConnects()
+    try await phone.process.start()
+    #expect(await phone.process.isRunning)
+    withExtendedLifetime((app, next)) {}
   }
 
   @Test("an app that does not connect is an error")
@@ -345,6 +383,31 @@ struct SimulatorTests {
     #expect(all[3].text == "Place" && all[3].value.isEmpty)
     #expect(
       all[4].text == "Map" && all[4].id == "title" && all[4].frame == ScreenRect(x: 1, y: 2, width: 30, height: 40))
+  }
+
+  @Test("a line has the links that the app declares in it, also where XCTest hangs them on another view")
+  func links() throws {
+    func e(_ type: String, _ id: String, _ label: String, x: Double, in parent: Int) -> HandsElement {
+      HandsElement(
+        type: type, identifier: id, label: label, value: "", placeholder: "", frame: [x, 10, 40, 30], enabled: true,
+        selected: false, focus: false, parent: parent)
+    }
+    var all = SimulatorScreen.snapshots([
+      e("application", "", "Sunshine", x: 0, in: -1), e("other", "", "", x: 0, in: 0),
+      e("text", "line", "By", x: 0, in: 1), e("button", "", "CC-BY", x: 50, in: 1),
+      e("button", "", "CC-BY", x: 300, in: 0), e("text", "own", "By", x: 0, in: 0), e("link", "", "ODbL", x: 90, in: 5),
+    ])
+    var reading = ScreenReading()
+    reading.items = [
+      .init(id: "line", frame: ScreenRect(x: 0, y: 10, width: 40, height: 30)),
+      .init(id: "own", frame: ScreenRect(x: 0, y: 10, width: 40, height: 30)),
+    ]
+    reading.items[0].links = [.init(text: "CC-BY", frame: ScreenRect(x: 50, y: 10, width: 40, height: 30))]
+    reading.items[1].links = [.init(text: "ODbL", frame: ScreenRect(x: 91, y: 10, width: 40, height: 30))]
+    SimulatorScreen.add(reading, to: &all)
+    #expect(all[2].links == [.init(text: "CC-BY", frame: ScreenRect(x: 50, y: 10, width: 40, height: 30))])
+    #expect(all[3].role == "link" && all[4].role == "button")
+    #expect(all[5].links == [.init(text: "ODbL", frame: ScreenRect(x: 90, y: 10, width: 40, height: 30))])
   }
 
   @Test("a finger's path becomes XCTest's drag, with a hold where it rests")
@@ -435,6 +498,7 @@ struct SimulatorTests {
     #expect(
       try phone.calls().dropFirst(before) == [
         "privacy U1 reset location com.sunshine.app", "ui U1 content_size large", "ui U1 appearance light",
+        "ui U1 appearance",
         "spawn U1 defaults write com.apple.Accessibility ReduceMotionEnabled -bool false",
         "spawn U1 notifyutil -p com.apple.accessibility.cache.reduce.motion",
       ])
@@ -534,7 +598,7 @@ struct SimulatorTests {
     let first = try phone.appConnects()
     try await phone.process.start()
     // The next Hands, which the restart waits for.
-    try phone.handsConnects { _ in HandsAnswer(ms: 1, exists: true, onScreen: true) }
+    try phone.handsConnects { _ in HandsAnswer(ms: 1, exists: true, hittable: true) }
     try await phone.process.end(.powerLoss)
     #expect(try phone.calls().suffix(3) == ["terminate U1 com.sunshine.app", "shutdown U1", "bootstatus U1 -b"])
     #expect(phone.commands.withLock { $0.last?.command } == "ping")

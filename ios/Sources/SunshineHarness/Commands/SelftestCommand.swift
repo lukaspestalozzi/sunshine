@@ -38,6 +38,9 @@ public enum SelftestCommand {
     runnerOptions.freshProcess = options.freshProcess
     let runner = Runner(device: device, book: book, modes: modes, options: runnerOptions)
     let part = options.shard.map { "selftest-\($0.index)" } ?? "selftest"
+    // What the screen showed at a failure that nobody expected; the others need no picture.
+    runnerOptions.artifacts = device.kind.isModel ? nil : "ios/reports/\(part)"
+    let watched = Runner(device: device, book: book, modes: modes, options: runnerOptions)
     let report = ReportWriter(path: "ios/reports/\(part).json", part: part, commit: try ReportFile.currentCommit())
 
     // The pairs of `isolation.feature` need their order; a seed shuffles them on purpose.
@@ -45,7 +48,7 @@ public enum SelftestCommand {
     var asExpected = (passing: 0, failing: 0)
     var tally = Tally()
     for scenario in ordered {
-      let result = Self.judged(await runner.run(scenario))
+      let result = Self.judged(await (scenario.expectedFailure == nil ? watched : runner).run(scenario))
       try report.add(result, device: device.kind, seed: options.seed ?? 0)
       tally.add(result)
       if result.outcome == .passed {

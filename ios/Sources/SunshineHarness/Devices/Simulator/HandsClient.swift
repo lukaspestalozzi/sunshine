@@ -36,8 +36,8 @@ struct HandsAnswer: Codable, Sendable, Hashable {
   var error: String?
   var number: Double?
   var exists: Bool?
-  /// Whether the element's centre lies on the screen.
-  var onScreen: Bool?
+  /// Whether a finger would reach the element now: an icon of another page of the Home Screen exists too.
+  var hittable: Bool?
   var label, identifier: String?
   var frame: [Double]?
   var elements: [HandsElement]?

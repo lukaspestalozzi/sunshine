@@ -40,6 +40,7 @@ struct SimulatorSystem: DeviceSystem {
       throw SideError(
         .notOnThisDevice, "\(settings.type) has no window of \(Int(window.width)) x \(Int(window.height))")
     }
+    await process.beginScenario()
     try await takeBack()
     if await process.isRunning, try await !appIsInFront() { try await returnToApp() }
     let orientation: Orientation = window.width > window.height ? .landscape : .portrait
@@ -223,8 +224,12 @@ struct SimulatorSystem: DeviceSystem {
     switch setting {
     case .darkMode:
       changes.with { $0.dark = on }
-      try await simctl.run("ui", ["appearance", on ? "dark" : "light"])
-      try await waitForApp("the dark mode") { $0.isDark == on }
+      let name = on ? "dark" : "light"
+      try await simctl.run("ui", ["appearance", name])
+      // The app declares the light appearance alone, so its own traits stay light: the device says it.
+      try await wait("the device did not take the \(name) appearance") {
+        String(decoding: try await simctl.run("ui", ["appearance"]), as: UTF8.self).contains(name)
+      }
     case .reduceMotion:
       changes.with { $0.reduceMotion = on }
       try await simctl.run(
