@@ -29,6 +29,8 @@ actor SimulatorProcess: AppProcess {
   private var isWarm = false
   /// Whether the process that runs was started from the icon.
   private var isFromIcon = false
+  /// How often the simulator was restarted because its own system had hung.
+  private var rescues = 0
 
   /// What the system must give the next process of the scene: it took the state of the one that ended.
   private var isStateKept = false
@@ -119,7 +121,9 @@ actor SimulatorProcess: AppProcess {
       try await simctl.run("terminate", [settings.bundle])
     } catch {
       // Without a process there is nothing to end; a process that stays is a fault.
-      if wasOpen { throw error }
+      if wasOpen { try await rescueDevice(from: error) }
+      // The end between two scenarios has its purpose all the same; any other belongs to a step.
+      if wasOpen, how != .discarded { throw error }
     }
     link.close()
     if isStateKept { sceneFiles.append("after the end \(filesOfScene())") }
@@ -193,6 +197,16 @@ actor SimulatorProcess: AppProcess {
     next = .fromIcon
     // The device is of use again once Hands is back, which belongs to this step and not to the next one.
     try await hands.send(HandsCommand("ping"))
+  }
+
+  /// The simulator's own system can hang: in round 9 SpringBoard was gone after a start from the icon, no end
+  /// reached the app any more, and the 31 scenarios after it failed. A restart lets the next one begin well.
+  private func rescueDevice(from error: any Error) async throws {
+    guard rescues < 2 else { throw error }
+    rescues += 1
+    print("note  the simulator no longer ends the app and is restarted: \(error)")
+    try await restartDevice()
+    next = .fresh
   }
 
   /// Whether the process that was started has connected.

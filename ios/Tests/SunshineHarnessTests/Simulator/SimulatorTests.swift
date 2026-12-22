@@ -55,6 +55,8 @@ private final class FakePhone: Sendable {
       echo "$@" >> "$here/calls"
       case "$*" in
         broken*) echo "no such device" >&2; exit 149 ;;
+        terminate*) [ ! -f "$here/hangs" ] || { echo "Simulator device failed to terminate" >&2; exit 3; } ;;
+        shutdown*) rm -f "$here/hangs" ;;
         slow*) sleep 5 ;;
         "get_app_container U1 com.sunshine.app data") echo "$here/Containers/Data/Application/A"; exit ;;
         "get_app_container U1 com.sunshine.app app") echo "$here/installed.app"; exit ;;
@@ -771,6 +773,37 @@ struct SimulatorTests {
     try await phone.process.start()
     #expect(phone.commands.withLock { $0.last?.command } == "touch")
     withExtendedLifetime((first, second)) {}
+  }
+
+  @Test("a simulator that ends no app any more is restarted: between scenarios nothing fails, in a step the step does")
+  func revives() async throws {
+    let phone = try FakePhone()
+    func hang() throws { try Data().write(to: phone.folder.appending(path: "hangs")) }
+    try phone.handsConnects { _ in HandsAnswer(ms: 1) }
+    var apps = [try phone.appConnects()]
+    try await phone.process.start()
+    try hang()
+    // The Hands that comes after the restart.
+    try phone.handsConnects { _ in HandsAnswer(ms: 1) }
+    try await phone.process.end(.discarded)
+    #expect(try phone.calls().suffix(3) == ["terminate U1 com.sunshine.app", "shutdown U1", "bootstatus U1 -b"])
+    apps.append(try phone.appConnects())
+    try await phone.process.start()
+    #expect(try phone.calls().last?.contains("--discard-restoration") == true)
+
+    try hang()
+    try phone.handsConnects { _ in HandsAnswer(ms: 1) }
+    let error = await #expect(throws: SideError.self) { try await phone.process.end(.closedByUser) }
+    #expect(error?.description.contains("failed to terminate") == true)
+    #expect(await !phone.process.isRunning)
+    apps.append(try phone.appConnects())
+    try await phone.process.start()
+
+    // A third time it is not worth the minutes.
+    try hang()
+    await #expect(throws: SideError.self) { try await phone.process.end(.discarded) }
+    #expect(try phone.calls().filter { $0.hasPrefix("shutdown") }.count == 2)
+    withExtendedLifetime(apps) {}
   }
 
   @Test("the system gets its time to store the scene before the process ends in the background")
