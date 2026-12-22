@@ -33,7 +33,7 @@ final class LoopbackServer: Sendable {
     }
     port = UInt16(bigEndian: place.sin_port)
     guard isBound else { throw HttpFailure.network }
-    Thread { self.accept() }.start()
+    Thread { self.takeConnections() }.start()
   }
 
   /// Takes no connection any more. Call it at the end of the test: the listening thread keeps the
@@ -43,9 +43,9 @@ final class LoopbackServer: Sendable {
     close(listener)
   }
 
-  private func accept() {
+  private func takeConnections() {
     while true {
-      let connection = Foundation.accept(listener, nil, nil)
+      let connection = accept(listener, nil, nil)
       guard connection >= 0 else { return }
       Thread { self.serve(connection) }.start()
     }

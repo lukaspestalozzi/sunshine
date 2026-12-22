@@ -3,6 +3,11 @@ import SunshineApple
 import SunshinePlatform
 import XCTest
 
+/// The first line and the headers of an answer.
+private func answerHead(_ status: String, _ length: Int, _ more: String = "") -> String {
+  "HTTP/1.1 \(status)\r\nContent-Length: \(length)\r\n\(more)\r\n"
+}
+
 final class HttpTests: XCTestCase {
   /// What a request was told, and the end of waiting for it.
   @MainActor private final class Receiver {
@@ -27,10 +32,6 @@ final class HttpTests: XCTestCase {
     }
   }
 
-  private static func head(_ status: String, _ length: Int, _ more: String = "") -> String {
-    "HTTP/1.1 \(status)\r\nContent-Length: \(length)\r\n\(more)\r\n"
-  }
-
   @MainActor private func get(
     _ http: DeviceHttp, _ address: String, _ headers: [String: String] = [:]
   ) -> Receiver {
@@ -45,7 +46,7 @@ final class HttpTests: XCTestCase {
     // The server holds the body back until the client has heard of the headers.
     let headersCame = DispatchSemaphore(value: 0)
     let server = try LoopbackServer { _, write in
-      write(Self.head("200 OK", 6, "ETag: \"a\"\r\n"))
+      write(answerHead("200 OK", 6, "ETag: \"a\"\r\n"))
       guard headersCame.wait(timeout: .now() + 10) == .success else { return }
       write("abc")
       Thread.sleep(forTimeInterval: 0.2)
@@ -73,7 +74,7 @@ final class HttpTests: XCTestCase {
   @MainActor func testNoEventComesAfterTheCancel() throws {
     let headersCame = DispatchSemaphore(value: 0)
     let server = try LoopbackServer { _, write in
-      write(Self.head("200 OK", 3))
+      write(answerHead("200 OK", 3))
       guard headersCame.wait(timeout: .now() + 10) == .success else { return }
       write("abc")
     }
@@ -98,7 +99,7 @@ final class HttpTests: XCTestCase {
 
   @MainActor func testEveryRequestGoesToTheServerWithTheAppsHeadersAlone() throws {
     let server = try LoopbackServer { _, write in
-      write(Self.head("200 OK", 2, "Cache-Control: max-age=3600\r\nETag: \"a\"\r\nSet-Cookie: a=b\r\n") + "ok")
+      write(answerHead("200 OK", 2, "Cache-Control: max-age=3600\r\nETag: \"a\"\r\nSet-Cookie: a=b\r\n") + "ok")
     }
     defer { server.stop() }
     let http = DeviceHttp()
@@ -115,10 +116,10 @@ final class HttpTests: XCTestCase {
 
   @MainActor func testAnErrorStatusIsAnAnswerAndABrokenOneAFailure() throws {
     let server = try LoopbackServer { head, write in
-      if head.hasPrefix("GET /missing ") { write(Self.head("404 Not Found", 0)) }
+      if head.hasPrefix("GET /missing ") { write(answerHead("404 Not Found", 0)) }
       if head.hasPrefix("GET /unchanged ") { write("HTTP/1.1 304 Not Modified\r\n\r\n") }
       if head.hasPrefix("GET /short ") {
-        write(Self.head("200 OK", 100) + "abc")
+        write(answerHead("200 OK", 100) + "abc")
       }
     }
     let http = DeviceHttp()
@@ -135,11 +136,11 @@ final class HttpTests: XCTestCase {
   @MainActor func testARedirectIsFollowedOnTheSameServerOnly() throws {
     let server = try LoopbackServer { head, write in
       if head.hasPrefix("GET /here ") {
-        write(Self.head("302 Found", 0, "Location: /there\r\n"))
+        write(answerHead("302 Found", 0, "Location: /there\r\n"))
       } else if head.hasPrefix("GET /away ") {
-        write(Self.head("302 Found", 0, "Location: http://elsewhere.invalid/\r\n"))
+        write(answerHead("302 Found", 0, "Location: http://elsewhere.invalid/\r\n"))
       } else {
-        write(Self.head("200 OK", 2) + "ok")
+        write(answerHead("200 OK", 2) + "ok")
       }
     }
     defer { server.stop() }
@@ -155,7 +156,7 @@ final class HttpTests: XCTestCase {
     let connectedCame = DispatchSemaphore(value: 0)
     let server = try LoopbackServer { head, write in
       if head.hasPrefix("GET /slow "), connectedCame.wait(timeout: .now() + 10) != .success { return }
-      write(Self.head("200 OK", 2) + "ok")
+      write(answerHead("200 OK", 2) + "ok")
     }
     defer { server.stop() }
     let http = DeviceHttp()
