@@ -47,8 +47,9 @@ version code 101 for step 209) and the driver (`android/driver/build/outputs/apk
 BSD-3-Clause), checks that `applib/src/main/assets/licences.json` matches the libraries, then
 checks the APK with `android/scripts/apk.mjs`: the application id `com.sunshine.app`, the name,
 the version, Android 10 and newer, the permissions of ANDROID-2 and nothing else, no class of the
-harness; and the agent build against the delivered APK: it differs only by the agent's classes
-and manifest entries, with every library in the delivered version. After a change of a library, `node android/scripts/run.mjs licences` writes the notices
+harness; and the agent build against the delivered APK: it differs only by the agent's classes,
+files and manifest entries, with every library in the delivered version and every file and
+resource of the delivered APK unchanged. After a change of a library, `node android/scripts/run.mjs licences` writes the notices
 again. CI runs the two halves in two jobs (design D7): the emulator's jobs wait only for the APKs.
 
 CI's job `android-build` uploads the APK of each push as the artifact

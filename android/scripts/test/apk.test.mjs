@@ -9,7 +9,7 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { deflateRawSync } from 'node:zlib';
 
-import { agentDifference, check, dexClasses, EXPECTED, expectedPermissions, parseBadging, parsePermissions, parseXmltree, zipEntries } from '../apk.mjs';
+import { agentDifference, check, comparedEntry, contentDifference, dexClasses, EXPECTED, expectedPermissions, lockDifference, parseBadging, parsePermissions, parseResources, parseXmltree, zipEntries } from '../apk.mjs';
 
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 
@@ -243,5 +243,42 @@ describe("the agent build's difference from the delivered APK (change emulator-d
     assert.match(of(agentClasses, agentManifest({ extra: component('service', 'sunshine.app.work.Other') })).join(), /adds AndroidManifest.xml > manifest > application sunshine.app.SunshineApplication > service sunshine.app.work.Other, which is not the agent's/);
     assert.match(of(agentClasses, agentManifest({ app: 'sunshine.app.Other' })).join(), /application sunshine.app.SunshineApplication android:name="sunshine.app.Other", the delivered APK.s "sunshine.app.SunshineApplication"/);
     assert.match(of(agentClasses.filter((c) => !c.startsWith('Landroidx/core/')), agentManifest()).join(), /lacks 1 library classes of the delivered APK \(a library in another version\): Landroidx\/core\/app\/CoreComponentFactory;/);
+  });
+
+  const table = (first, color = '#ff000000') => `Binary APK
+Package name=com.sunshine.app id=7f
+  type style id=0c entryCount=2
+    resource ${first} style/AppTheme
+      () (style) size=1
+        0x01010054=@${first.replace(/.$/, '1')}
+    resource ${first.replace(/.$/, '1')} style/Other
+      () ${color}
+`;
+  const side = ({ first = '0x7f0c0000', color, entries = {} } = {}) => ({
+    entries: new Map(Object.entries({ 'assets/dem.bin': 'dem', 'res/a.xml': first, 'META-INF/services/x': 'a.Factory\n', ...entries }).filter(([, v]) => v !== null).map(([k, v]) => [k, Buffer.from(v)])),
+    table: parseResources(table(first, color)),
+    xml: () => `E: vector\n  A: style=@${entries['res/a.xml'] ?? first}`,
+  });
+  const contents = (agent) => contentDifference({ delivered: side(), agent: side(agent) });
+
+  it("passes the same files and resources under shifted ids, the agent's own files and its clock's services", () => {
+    assert.deepEqual(contents({ first: '0x7f0c0010', entries: { 'assets/selftest/base.feature': 'x', 'META-INF/services/x': 'kotlinx.coroutines.test.Factory\na.Factory\n' } }), []);
+    assert.deepEqual(['classes2.dex', 'AndroidManifest.xml', 'resources.arsc', 'assets/dexopt/baseline.prof', 'lib/x86_64/a.so', 'res/xml/backup.xml'].filter(comparedEntry), ['lib/x86_64/a.so', 'res/xml/backup.xml']);
+  });
+
+  it('fails on a file or a resource that is missing or another', () => {
+    assert.match(contents({ entries: { 'assets/dem.bin': 'other' } }).join(), /lacks or changes 1 files of the delivered APK: assets\/dem\.bin$/);
+    assert.match(contents({ entries: { 'assets/dem.bin': null } }).join(), /assets\/dem\.bin \(missing\)/);
+    assert.match(contents({ entries: { 'res/a.xml': '0x7f0c0001' } }).join(), /1 files of the delivered APK: res\/a\.xml/);
+    assert.match(contents({ entries: { 'META-INF/services/x': 'b.Factory\na.Factory\n' } }).join(), /META-INF\/services\/x/);
+    assert.match(contents({ color: '#ffffffff' }).join(), /lacks or changes 1 resources of the delivered APK: style\/Other/);
+  });
+
+  it('fails on a library in another version, or none, on the agent\'s classpath', () => {
+    const both = 'a:b:1.0=agentRuntimeClasspath,releaseRuntimeClasspath';
+    assert.deepEqual(lockDifference(`# x\n${both}\nc:d:2.0=agentRuntimeClasspath`), []);
+    assert.match(lockDifference(`${both}\nc:d:2.0=agentRuntimeClasspath\nc:d:1.0=releaseRuntimeClasspath`).join(), /1 libraries in another version than delivered: c:d 2\.0 instead of 1\.0/);
+    assert.match(lockDifference(`${both}\nc:d:1.0=releaseRuntimeClasspath`).join(), /c:d none instead of 1\.0/);
+    assert.match(lockDifference('').join(), /names no library/);
   });
 });

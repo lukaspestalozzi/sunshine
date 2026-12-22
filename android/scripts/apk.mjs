@@ -18,7 +18,13 @@
 //   the agent's and the harness's (sunshine.agent, sunshine.harness) and those of libraries;
 //   it holds every library class of the delivered APK too, so no library runs in another
 //   version than delivered (app/build.gradle.kts resolves the agent's classpath consistently
-//   with the release's);
+//   with the release's), and the app's lockfile gives both classpaths the same version of each;
+// - every resource, asset, native library and other file of the delivered APK is in it with the
+//   same content. Resource ids are compared by name, since the agent's libraries shift them; of the
+//   services' files the agent may add lines of kotlinx-coroutines-test (its clock, D3), before
+//   the delivered ones. Not compared: the baseline profile, which lists the dex files' methods.
+//   The code inside a class is not compared either: both builds compile the same sources, with the
+//   same options (`initWith(release)`) and libraries;
 // - its manifest (aapt2 dump xmltree) is the delivered APK's but for the application's class and
 //   component factory, which are the agent's, and elements the agent adds: `queries`, and the
 //   components of sunshine.agent and of AndroidX Test (androidx.test).
@@ -238,7 +244,69 @@ function compareElements(delivered, agent, where, findings) {
   for (const a of left) if (!agentAdds(a)) findings.push(`the agent build's manifest adds ${where} > ${labelOf(a)}, which is not the agent's`);
 }
 
-/** The findings of the agent build against the delivered APK: [] when it differs only by the agent. */
+/** The resources of `aapt2 dump resources` by name (`style/AppTheme`), with ids in their values replaced by names, and the names by id. */
+export function parseResources(text) {
+  const names = new Map([...text.matchAll(/^ *resource (0x[0-9a-f]{8}) (\S+)/gm)].map((m) => [m[1], m[2]]));
+  const resources = new Map();
+  let values = null;
+  for (const line of text.split('\n')) {
+    const m = /^ *resource 0x[0-9a-f]{8} (\S+)(.*)$/.exec(line);
+    if (m) {
+      values = [m[2]];
+      resources.set(m[1], values);
+    } else if (/^ *(type|Package|Binary)\b/.test(line)) values = null;
+    else if (values !== null) values.push(byName(line, names));
+  }
+  return { names, resources: new Map([...resources].map(([name, lines]) => [name, lines.join('\n')])) };
+}
+
+/** [text] with each of the app's resource ids replaced by the resource's name. */
+const byName = (text, names) => text.replace(/0x7f[0-9a-f]{6}/g, (id) => names.get(id) ?? id);
+
+/** The entries of an APK whose content [contentDifference] compares: not the code, the manifest and the resource table (compared apart), nor the baseline profile. */
+export const comparedEntry = (name) => !/^(classes\d*\.dex|AndroidManifest\.xml|resources\.arsc|assets\/dexopt\/.*)$/.test(name);
+
+/**
+ * The findings of the agent build's files and resources against the delivered APK's. Each side has
+ * its `entries` (name to content), its `table` ([parseResources]) and `xml(name)`, the dump of a
+ * compiled XML file.
+ */
+export function contentDifference({ delivered, agent }) {
+  const findings = [];
+  const other = [];
+  for (const [name, data] of delivered.entries) {
+    const mine = agent.entries.get(name);
+    if (mine === undefined) other.push(`${name} (missing)`);
+    else if (data.equals(mine)) continue;
+    else if (name.startsWith('META-INF/services/')) {
+      const lines = (b) => b.toString('utf8').split('\n').filter((l) => l.trim() !== '');
+      const kept = lines(mine).filter((l) => !l.startsWith('kotlinx.coroutines.test.'));
+      if (kept.join('\n') !== lines(data).join('\n')) other.push(name);
+    } else if (/^res\/.*\.xml$/.test(name)) {
+      if (byName(delivered.xml(name), delivered.table.names) !== byName(agent.xml(name), agent.table.names)) other.push(name);
+    } else other.push(name);
+  }
+  if (other.length > 0) findings.push(`the agent build lacks or changes ${other.length} files of the delivered APK: ${other.slice(0, 5).join(', ')}`);
+  const changed = [...delivered.table.resources].filter(([name, values]) => agent.table.resources.get(name) !== values).map(([name]) => name);
+  if (changed.length > 0) findings.push(`the agent build lacks or changes ${changed.length} resources of the delivered APK: ${changed.slice(0, 5).join(', ')}`);
+  return findings;
+}
+
+/** The findings of the app's lockfile: every library of the delivered app is on the agent's classpath, in that version only. */
+export function lockDifference(text) {
+  const versions = { agentRuntimeClasspath: new Map(), releaseRuntimeClasspath: new Map() };
+  for (const line of text.split('\n')) {
+    const m = /^([^#:]+:[^:]+):([^=]+)=(.*)$/.exec(line);
+    if (!m) continue;
+    for (const [classpath, of] of Object.entries(versions)) if (m[3].split(',').includes(classpath)) of.set(m[1], m[2]);
+  }
+  const delivered = versions.releaseRuntimeClasspath;
+  if (delivered.size === 0) return ["the app's lockfile names no library of releaseRuntimeClasspath"];
+  const skew = [...delivered].filter(([name, version]) => versions.agentRuntimeClasspath.get(name) !== version);
+  return skew.length === 0 ? [] : [`the agent build has ${skew.length} libraries in another version than delivered: ${skew.slice(0, 5).map(([n, v]) => `${n} ${versions.agentRuntimeClasspath.get(n) ?? 'none'} instead of ${v}`).join(', ')}`];
+}
+
+/** The findings of the agent build's classes and manifest against the delivered APK's: [] when they differ only by the agent. */
 export function agentDifference({ delivered, agent }) {
   const findings = [];
   const missing = [...delivered.classes].filter((c) => !agent.classes.has(c) && c.startsWith('Lsunshine/'));
@@ -289,12 +357,16 @@ function main(argv) {
   const permissions = parsePermissions(permissionsText);
   const findings = check({ badging, permissions, expected: expectedPermissions(listing), dex: dexOf(apk), versionCode, agent });
   if (delivered !== null) {
+    const dump = (...args) => execFileSync(aapt2, ['dump', ...args], { encoding: 'utf8', maxBuffer: 1 << 28 });
     const read = (file) => ({
       classes: dexClasses(zipEntries(readFileSync(file), (name) => /^classes\d*\.dex$/.test(name))),
+      entries: new Map(zipEntries(readFileSync(file), comparedEntry).map((e) => [e.name, e.data])),
+      table: parseResources(dump('resources', file)),
+      xml: (name) => dump('xmltree', '--file', name, file),
       manifest: parseXmltree(execFileSync(aapt2, ['dump', 'xmltree', '--file', 'AndroidManifest.xml', file], { encoding: 'utf8', maxBuffer: 1 << 26 })),
     });
     const pair = { delivered: read(delivered), agent: read(apk) };
-    findings.push(...agentDifference(pair));
+    findings.push(...agentDifference(pair), ...contentDifference(pair), ...lockDifference(readFileSync(path.join(ROOT, 'android/app/gradle.lockfile'), 'utf8')));
   }
   console.log(`${path.relative(ROOT, apk)} (${aapt2})`);
   console.log(`  package ${badging.packageName}, label ${badging.label}, version ${badging.versionName} (${badging.versionCode}), minSdkVersion ${badging.minSdkVersion}, targetSdkVersion ${badging.targetSdkVersion}`);
