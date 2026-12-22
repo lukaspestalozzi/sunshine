@@ -241,6 +241,19 @@ struct OverlayEngineTests {
     #expect(engine.readySteps(of: Self.winter) == 24 && engine.readySteps(of: Self.nextDay) == 0)
   }
 
+  /// OVL-8, BUDGET-4: a window that is made larger or smaller by a finger passes many areas.
+  @Test func theAreasPassedByPushOutNoKeptDay() async {
+    show(12)
+    await rig.answer()
+    for n in 1...40 {
+      show(12, east: 1000 + Double(n))
+      await rig.fake.settled()
+    }
+    show(12)
+    #expect(engine.notice == nil && isUniform(.sun) && engine.readySteps == 24)
+    #expect(engine.dayStats.keptDays == 1)
+  }
+
   private func grid(east: Double) -> OverlayGrid {
     let area = area(east: east)
     return OverlayGrid(

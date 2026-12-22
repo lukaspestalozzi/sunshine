@@ -198,7 +198,8 @@ public enum OverlayNotice: Sendable, Hashable {
     // A day with unknown cells is computed again when it is shown (OVL-8).
     attempt += 1
     let next = kept.first { $0.key == key } ?? OverlayDay(key)
-    kept.removeAll { $0 === next }
+    // An area that was left before one of its steps was there takes no place of another day.
+    kept.removeAll { $0 === next || $0.readySteps == 0 }
     kept.insert(next, at: 0)
     day = next
     dayTime = nil
