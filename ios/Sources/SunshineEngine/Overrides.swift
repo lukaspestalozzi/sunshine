@@ -1,5 +1,5 @@
 // The stated horizon and the stated sun of a scenario (STEPS 4.3, step 202), from the hook of a
-// test build; the delivered app has none. Stub: package 21 writes the body.
+// test build, and from there only: the delivered app has no hook.
 import SunshineCore
 import SunshinePlatform
 

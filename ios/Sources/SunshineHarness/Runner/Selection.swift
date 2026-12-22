@@ -85,8 +85,11 @@ public struct RunOptions: Sendable {
 enum Selection {
   /// Case scenarios are the case runner's and timing scenarios the timing run's (DX-4); neither is
   /// ever in here, also when it is chosen by name.
-  static func scenarios(of features: [Feature], _ options: RunOptions, weights: Weights) throws -> [Scenario] {
-    var all = features.flatMap(\.scenarios).filter { !$0.isCase && !$0.isTiming }
+  /// The timing run asks for its own with `timing`.
+  static func scenarios(
+    of features: [Feature], _ options: RunOptions, weights: Weights, timing: Bool = false
+  ) throws -> [Scenario] {
+    var all = features.flatMap(\.scenarios).filter { !$0.isCase && $0.isTiming == timing }
     switch options.only {
     case .rule(let rule): all = all.filter { $0.rules.contains(rule) }
     case .scenario(let name): all = all.filter { $0.name == name || $0.id == name }

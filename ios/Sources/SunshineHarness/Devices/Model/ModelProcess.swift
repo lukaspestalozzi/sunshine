@@ -43,6 +43,9 @@ final class ModelProcess: AppProcess {
     leftovers += await agent.endProcess()
   }
 
+  /// A new scenario finds the running process in front, also where the last one had left it.
+  func prepare() { isInFront = isRunning }
+
   func leave() throws {
     try agent?.leaveFront()
     isInFront = false

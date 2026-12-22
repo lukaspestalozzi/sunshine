@@ -97,6 +97,7 @@ public final class Runner {
     }
 
     let begin = ContinuousClock.now
+    var watch = MapWatch(calls.map(\.number))
     for (i, call) in calls.enumerated() {
       guard let body = call.body else { return failed(i, "step \(call.number) has no definition yet: \(call.pattern)") }
       let limit =
@@ -107,8 +108,10 @@ public final class Runner {
       }
       world.beginStep(limitMs: i + 1 < options.stepMsFrom ? StepLimits.step : options.stepMs)
       do {
+        try await watch.before(world)
         try await body(world, device, call.arguments)
         try await world.settle()
+        try await watch.after(call.number, world)
         if let violation = world.violations.first { throw StepError(violation) }
       } catch let error as SideError where error.kind == .notOnThisDevice {
         return .notRun("\(error.description) (step \(call.number))")

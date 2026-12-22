@@ -1,4 +1,5 @@
-// The latest numbers of the debug box (CFG-4). Stub: package 21 writes the body.
+// The latest numbers of the debug box (CFG-4): the engines write the durations, and the store of the
+// elevation tiles counts the tiles by their source.
 import SunshineData
 import SunshinePlatform
 

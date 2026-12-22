@@ -50,12 +50,20 @@ public struct TileCounts: Sendable, Hashable {
     var ticket: Ticket?
   }
 
+  /// A need that waits on the main thread.
+  private struct Read {
+    var keys: [TileKey]
+    var reader: any TerrainReader
+    var then: @MainActor ([TileHeights]) -> Void
+  }
+
   private let platform: Platform
   private let tiles: TileStore
   private let scheduler: Scheduler
   private let shared: Guarded<Shared>
   /// By tile; a tile that is `open` has at most one, so it is requested once (NETW-3).
   private var loads: [TileKey: Load] = [:]
+  private var reads: [NeedID: Read] = [:]
   private var hasEnded = false
 
   /// `memoryLimit`: the bytes of the decoded tiles that stay in memory, the last used ones; a tile
@@ -78,11 +86,29 @@ public struct TileCounts: Sendable, Hashable {
     Reader(need, platform, shared) { [weak self] in self?.load($0) }
   }
 
+  /// Gives what the need's reader would, all tiles together and without a thread that waits for them:
+  /// before this returns when none has to be loaded. A newer call for the need, and `needChanged`, take
+  /// the place of an older one, whose `then` is not called any more.
+  public func read(_ keys: [TileKey], for need: NeedID, then: @escaping @MainActor ([TileHeights]) -> Void) {
+    let reader = reader(for: need)
+    reader.want(keys)
+    reads[need] = Read(keys: keys, reader: reader, then: then)
+    answerReads()
+  }
+
+  private func answerReads() {
+    for (need, read) in reads where !shared.with({ $0.isAwaited(read.keys, by: need) }) {
+      reads[need] = nil
+      read.then(read.keys.map(read.reader.heights))
+    }
+  }
+
   /// The need has another location or area: the requests that wait for it alone are dropped, and the
   /// failures that it met are forgotten, so that those tiles are asked for again (NETW-8). A request
   /// that was sent already goes on, and its tile is kept: it has cost the server its work. Not for
   /// every move of the camera: it `rests` at another place.
   public func needChanged(_ need: NeedID) {
+    reads[need] = nil
     let (latches, alone) = shared.with { $0.end(need) }
     for latch in latches { latch.open(.unavailable) }
     for key in alone.sorted(by: Self.order) {
@@ -103,6 +129,7 @@ public struct TileCounts: Sendable, Hashable {
 
   public func shutDown() {
     hasEnded = true
+    reads = [:]
     for load in loads.values { load.ticket?.cancel.cancel() }
     loads = [:]
     for latch in shared.with({ $0.endAll() }) { latch.open(.unavailable) }
@@ -219,6 +246,7 @@ public struct TileCounts: Sendable, Hashable {
       shared.close(key, heights, freshUntil: freshUntil, now: now, from: source, afterFailure: afterFailure)
     }
     for latch in latches { latch.open(heights) }
+    answerReads()
   }
 
   /// What a 404 stands for (TERR-2).
@@ -311,6 +339,9 @@ private struct Shared: Sendable {
   func mayUseExpired(_ key: TileKey, _ now: Instant) -> Bool {
     failures[key] != nil || open[key]?.keys.allSatisfy { wasJustRead(key, by: $0, now) } == true
   }
+
+  /// Whether one of the tiles is still to come for the need.
+  func isAwaited(_ keys: [TileKey], by need: NeedID) -> Bool { keys.contains { open[$0]?[need] != nil } }
 
   private func wasJustRead(_ key: TileKey, by need: NeedID, _ now: Instant) -> Bool {
     readAt[need]?[key].map { (0..<Self.useOfExpired).contains(now - $0) } ?? false

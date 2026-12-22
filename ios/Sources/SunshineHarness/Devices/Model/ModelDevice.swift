@@ -53,6 +53,7 @@ final class ModelSystem: DeviceSystem {
       throw ModelDevice.cannot("no device has a window of \(Int(window.width)) × \(Int(window.height)) pt")
     }
     screen.reset()
+    process.prepare()
   }
 
   func leaveApp() async throws { try process.leave() }

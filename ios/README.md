@@ -36,7 +36,7 @@ output is in `ios/build/logs/`.
 | `build` (`--release`) | The portable package and its tests; `--release`: the test program, as `cases` and the others use it. |
 | `unit` (`--module SunshineCore,CWebP`, `--filter <regular expression>`) | The unit tests, by module and by name. It fails when nothing matches. |
 | `cases` (`--case <id>`) | The case runner and the report check of the cases. |
-| `selftest` (`--complete`), `scenarios` (`--rule`, `--name`, `--capability`, `--failed <part>`, `--shard i/n`), `timing` | The harness's self-test, the scenarios and the timing scenarios on the model device. *`timing` is not built yet (package 13).* |
+| `selftest` (`--complete`), `scenarios` (`--rule`, `--name`, `--capability`, `--failed <part>`, `--shard i/n`), `timing` | The harness's self-test, the scenarios and the timing scenarios on the model device. |
 | `app`, `sim <what>`, `run` | On a Mac: the next section. |
 | `verify` | Every iOS step of `scripts/verify-local.sh` that this machine can run. |
 
