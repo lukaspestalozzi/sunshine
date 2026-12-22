@@ -37,9 +37,10 @@ final class ModelScreen: Screen {
     root.frame = ScreenRect(x: 0, y: 0, width: window.width, height: window.height)
     var all = [Placed(element: nil, snapshot: root)]
     var list = List(y: window.top, app: app, window: window)
-    let page = add(app.hostedRoot, to: &all, &list, isShown: true)
-    all[0].snapshot.children = [page]
-    scroll(page, &all, contentEnd: list.y, window)
+    // The page, then the dialog over it: its rows follow the page's.
+    let roots = app.hostedRoots.map { add($0, to: &all, &list, isShown: true) }
+    all[0].snapshot.children = roots
+    if let page = roots.first { scroll(page, &all, contentEnd: list.y, window) }
     return all
   }
 

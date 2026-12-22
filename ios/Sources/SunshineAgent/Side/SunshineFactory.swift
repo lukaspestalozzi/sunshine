@@ -19,7 +19,7 @@ extension AppFactory {
 @MainActor
 private final class NoApp: HostedApp {
   private let root = StubElement("map-screen", "page")
-  var hostedRoot: any HostedElement { root }
+  var hostedRoots: [any HostedElement] { [root] }
   func hostedStart(restoring saved: Data?) {}
   func hostedEnteredBackground() -> Data { Data() }
   func hostedEnteredForeground() {}

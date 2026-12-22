@@ -324,14 +324,14 @@ func caseName(_ value: Any) -> String {
 }
 
 extension HostedApp {
-  /// Every element of the screen in reading order, the root first.
+  /// Every element of the screen in reading order, the page first.
   public var hostedElements: [any HostedElement] {
     var all: [any HostedElement] = []
     func add(_ e: any HostedElement) {
       all.append(e)
       for child in e.hostedChildren { add(child) }
     }
-    add(hostedRoot)
+    for root in hostedRoots { add(root) }
     return all
   }
 

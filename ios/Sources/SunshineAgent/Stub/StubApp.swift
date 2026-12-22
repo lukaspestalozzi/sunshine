@@ -131,7 +131,7 @@ public final class StubApp: HostedApp {
 
   // MARK: HostedApp
 
-  public var hostedRoot: any HostedElement { root }
+  public var hostedRoots: [any HostedElement] { [root] }
 
   public func hostedStart(restoring saved: Data?) {
     let parts = (platform.storage.local.value("view")?.text ?? "").split(separator: " ").compactMap { Double($0) }

@@ -53,8 +53,8 @@ extension HostedElement {
 
 /// The app while it runs, as `AppGraph` gives it.
 @MainActor public protocol HostedApp: AnyObject {
-  /// The current screen: the page and, over it, the open dialog.
-  var hostedRoot: any HostedElement { get }
+  /// The current screen, as `ScreenModel.roots`: the page and, over it, the open dialog.
+  var hostedRoots: [any HostedElement] { get }
   /// `.launch`, or the state that `enteredBackground` gave.
   func hostedStart(restoring saved: Data?)
   func hostedEnteredBackground() -> Data
