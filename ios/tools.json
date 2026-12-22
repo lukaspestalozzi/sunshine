@@ -1,0 +1,15 @@
+{
+  "swift": {
+    "version": "6.4.4",
+    "linux-x64": {
+      "url": "https://download.swift.org/swift-6.4.4-release/ubuntu2404/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE-ubuntu24.04.tar.gz",
+      "sha256": "d43c5cd756284117b617ffc7a2bfa262073c2777eb13c26ef5f2fc68b6e28ef6"
+    }
+  },
+  "xcodegen": {
+    "version": "2.49.1",
+    "url": "https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip",
+    "sha256": "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b",
+    "binary": "xcodegen/bin/xcodegen"
+  }
+}

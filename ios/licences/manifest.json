@@ -1,0 +1,12 @@
+{
+  "works": [
+    {
+      "name": "libwebp",
+      "version": "1.6.0",
+      "licence": "BSD-3-Clause",
+      "address": "https://github.com/webmproject/libwebp",
+      "vendor": "libwebp",
+      "texts": ["Vendor/libwebp/COPYING", "Vendor/libwebp/PATENTS"]
+    }
+  ]
+}
