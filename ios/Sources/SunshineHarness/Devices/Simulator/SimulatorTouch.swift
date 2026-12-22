@@ -131,6 +131,14 @@ struct SimulatorTouch: Touch {
     try await hands.send(command)
   }
 
+  func track(ofSliderIn frame: ScreenRect) async throws -> SliderTrack? {
+    let middle = [frame.centre.x, frame.centre.y]
+    guard case .texts(let texts) = try await side.harness("harness-slider", middle) else { return nil }
+    let n = texts.compactMap(Double.init)
+    guard n.count == 4, n[1] > n[0] else { return nil }
+    return SliderTrack(first: n[0], last: n[1], now: n[2], y: n[3])
+  }
+
   /// In one change, as a paste over the selected text makes it: typing is a change per character.
   func replaceText(with text: String) async throws {
     _ = try await side.read(.other(name: "harness-replace-text", values: [text]))

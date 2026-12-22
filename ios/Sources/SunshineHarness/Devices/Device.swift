@@ -65,12 +65,27 @@ public protocol Touch: Sendable {
   func type(_ text: String) async throws
   /// Replaces the focused field's whole text in one change (85).
   func replaceText(with text: String) async throws
+  /// Where the thumb of the slider with these bounds stands at its first stop, at its last one and now;
+  /// nil: the device does not know it (89).
+  func track(ofSliderIn frame: ScreenRect) async throws -> SliderTrack?
   /// Presses a key on the focused element (86).
   func key(_ k: Key) async throws
   /// Sets the open date dialog's date with its own controls, without confirming (92, 95).
   func pick(date: CivilDate) async throws
   /// Sets the open clock dialog's hour and minute, without confirming (93, 96).
   func pick(time: WallTime) async throws
+}
+
+extension Touch {
+  public func track(ofSliderIn frame: ScreenRect) async throws -> SliderTrack? { nil }
+}
+
+/// The middle of a slider's thumb across the window, in pt, and the height at which it stands.
+public struct SliderTrack: Sendable, Hashable {
+  public var first, last, now, y: Double
+  public init(first: Double, last: Double, now: Double, y: Double) {
+    (self.first, self.last, self.now, self.y) = (first, last, now, y)
+  }
 }
 
 /// The keys of step 86, by the names of STEPS.

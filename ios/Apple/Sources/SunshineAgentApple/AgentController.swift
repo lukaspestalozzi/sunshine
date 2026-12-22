@@ -176,6 +176,8 @@ struct AgentStart: Codable {
     case "harness-size": screen.setSize(numbers)
     case "harness-pick-date": try screen.pick(day: numbers.map { Int($0) })
     case "harness-picked-time": return .answer(.texts([try screen.pickedTime()]))
+    case "harness-slider":
+      return .answer(.texts(screen.track(ofSliderAt: numbers).map { "\($0)" }))
     case "harness-edits-text": return .answer(.bool(screen.editsText))
     case "harness-replace-text": try screen.replaceText(with: values.first ?? "")
     case "harness-key": try screen.press(values.first ?? "")

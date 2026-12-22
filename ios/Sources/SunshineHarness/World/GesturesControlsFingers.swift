@@ -10,6 +10,11 @@ enum Finger {
   /// How fast a drag moves, in pt/s, and how long the finger rests at its end: so no fling follows.
   static let speed = 1000.0
   static let restMs = 200.0
+  /// A slider's thumb: a list around it gives it the finger only after 150 ms, and iOS lets it go on by
+  /// itself when it is let go in motion.
+  static let sliderSpeed = 200.0
+  static let sliderPressMs = 350.0
+  static let sliderRestMs = 500.0
   /// How far a path with a bend swerves: far more than the few pt within which a touch is still a tap.
   static let swerve = 24.0
 
@@ -29,14 +34,21 @@ enum Finger {
     return path([a, middle, b], speed: speed, rest: restMs)
   }
 
+  /// A drag of a slider's thumb, which has the finger before it moves and stands before it leaves.
+  static func slide(from a: ScreenPoint, to b: ScreenPoint, speed: Double) -> [TimedPoint] {
+    path([a, b], speed: speed, rest: sliderRestMs, press: sliderPressMs)
+  }
+
   /// A swipe whose finger leaves at full speed.
   static func fling(from a: ScreenPoint, to b: ScreenPoint, speed: Double) -> [TimedPoint] {
     path([a, b], speed: speed, rest: 0)
   }
 
-  /// A place every 8 ms on the way through the corners, after 50 ms on the first one.
-  private static func path(_ corners: [ScreenPoint], speed: Double, rest: Double) -> [TimedPoint] {
-    var ms = 50.0
+  /// A place every 8 ms on the way through the corners, after `press` ms on the first one.
+  private static func path(
+    _ corners: [ScreenPoint], speed: Double, rest: Double, press: Double = 50
+  ) -> [TimedPoint] {
+    var ms = press
     var path = [
       TimedPoint(x: corners[0].x, y: corners[0].y, ms: 0), TimedPoint(x: corners[0].x, y: corners[0].y, ms: ms),
     ]

@@ -137,10 +137,13 @@ extension World {
     return frame.x + inset + stop / Double(max(1, count - 1)) * (frame.width - 2 * inset)
   }
 
-  /// Drags a slider's thumb until the slider stands at the stop, and lets go each time.
+  /// Drags a slider's thumb until the slider stands at the stop, and lets go each time. The finger comes
+  /// down on the thumb where it really is, rests on it, and rests again at the stop before it leaves.
   func moveSlider(_ target: Target, to text: String) async throws {
-    // How far beside the stop the finger must end, as the last rounds have shown, in stops.
-    var correction = 0.0
+    // What the last drag aimed at and how far beside it the slider then stood, in stops.
+    var aimed: Int?
+    var missed = 0
+    var speed = Finger.sliderSpeed
     var shown = ""
     for round in 0...Self.rounds {
       var snapshot = try await Snapshot(of: self)
@@ -161,12 +164,25 @@ extension World {
       guard let now = slider.stops.firstIndex(of: shown) else {
         throw StepError("\(target) stands at `\(shown)`, which is none of its stops")
       }
-      if round > 0 { correction += Double(wanted - now) }
       let count = slider.stops.count
-      let aim = min(max(Double(wanted) + correction, 0), Double(count - 1))
-      let from = ScreenPoint(x: Self.thumb(of: Double(now), count: count, in: slider.frame), y: slider.frame.centre.y)
-      let to = ScreenPoint(x: Self.thumb(of: aim, count: count, in: slider.frame), y: from.y)
-      try await device.touch.path([Finger.drag(from: from, to: to)])
+      var correction = 0
+      if let aimed, now != aimed {
+        // The next finger is slower, since a thumb that is let go in motion goes on by itself. Only what two
+        // drags have missed alike is made up for, by whole stops.
+        speed = max(speed / 2, 50)
+        if now - aimed == missed { correction = -missed }
+        missed = now - aimed
+      }
+      let aim = min(max(wanted + correction, 0), count - 1)
+      aimed = aim
+      let track = try await device.touch.track(ofSliderIn: slider.frame)
+      let place = { (stop: Int) -> Double in
+        guard let track else { return Self.thumb(of: Double(stop), count: count, in: slider.frame) }
+        return track.first + Double(stop) / Double(max(1, count - 1)) * (track.last - track.first)
+      }
+      let from = ScreenPoint(x: track?.now ?? place(now), y: track?.y ?? slider.frame.centre.y)
+      let to = ScreenPoint(x: place(aim), y: from.y)
+      try await device.touch.path([Finger.slide(from: from, to: to, speed: speed)])
       try await settle()
     }
     throw StepError("after \(Self.rounds) drags \(target) stands at `\(shown)`, not at `\(text)`")
