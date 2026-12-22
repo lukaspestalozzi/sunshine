@@ -69,10 +69,11 @@ final class TimeTapeView: UIView {
     accessibilityValue = model.tape.value
     _ = model.ticks
     _ = model.strip.pieces
-    stripMark.frame = strip
+    stripMark.show(model.strip.strip, strip)
     let width = CGFloat(TapeMetrics.needle + 2 * TapeMetrics.needleEdge)
-    needleMark.frame = CGRect(
-      x: bounds.midX - width / 2, y: 0, width: width, height: CGFloat(TapeMetrics.strip + TapeMetrics.tick))
+    needleMark.show(
+      model.needle,
+      CGRect(x: bounds.midX - width / 2, y: 0, width: width, height: CGFloat(TapeMetrics.strip + TapeMetrics.tick)))
     setNeedsDisplay()
   }
 
