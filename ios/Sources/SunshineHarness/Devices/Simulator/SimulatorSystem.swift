@@ -270,7 +270,7 @@ struct SimulatorSystem: DeviceSystem {
   /// The clock's form is always stated: the simulator's own is that of its region, 12 hours in the
   /// United States, and a scenario begins with 24 (STEPS 4.1).
   static func startArguments(language: [String] = [], twelveHours: Bool = false) -> [String] {
-    language + [twelveHours ? "-AppleICUForce12HourTime" : "-AppleICUForce24HourTime", "YES"]
+    language + [twelveHours ? "-AppleICUForce12HourTime" : "-AppleICUForce24HourTime", "<true/>"]
   }
 
   /// `German (Switzerland)` as the language `de-CH` and the region's formats `de_CH`.
@@ -443,7 +443,11 @@ struct SimulatorSystem: DeviceSystem {
     return Set(said.keys).union(written.keys).filter { said[$0] != written[$0] }.sorted()
   }
 
-  func restart() async throws { try await process.restartDevice() }
+  /// `simctl shutdown` ends the system's processes at once, an iPhone in order: the settings are written first.
+  func restart() async throws {
+    try await settingsReachTheDisk()
+    try await process.restartDevice()
+  }
 
   // MARK: What the system shows of the app (119, 182, 183, 204, 259, 263)
 

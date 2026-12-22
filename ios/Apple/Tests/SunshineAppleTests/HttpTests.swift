@@ -3,13 +3,15 @@ import SunshineApple
 import SunshinePlatform
 import XCTest
 
-/// The first line and the headers of an answer. It states a type, as every server of the app does: without
-/// one, and with one that says nothing such as `application/octet-stream`, URLSession holds the headers back
-/// until it has seen enough of the body to guess it.
+/// The first line and the headers of an answer.
 private func answerHead(_ status: String, _ length: Int, _ more: String = "") -> String {
   "HTTP/1.1 \(status)\r\nContent-Type: application/json\r\nX-Content-Type-Options: nosniff\r\n"
     + "Content-Length: \(length)\r\n\(more)\r\n"
 }
+
+/// The first part of a body. URLSession tells of the headers only with some of the body, whatever type the
+/// server states (rounds 7 and 9: not after 10 s without any).
+private let firstPart = String(repeating: "a", count: 2048)
 
 final class HttpTests: XCTestCase {
   /// What a request was told, and the end of waiting for it.
@@ -45,11 +47,11 @@ final class HttpTests: XCTestCase {
     return receiver
   }
 
-  @MainActor func testTheEventsComeInOrderAndTheHeadersBeforeTheBody() throws {
-    // The server holds the body back until the client has heard of the headers.
+  @MainActor func testTheEventsComeInOrderAndTheHeadersBeforeTheWholeBody() throws {
+    // The server holds the rest of the body back until the client has heard of the headers.
     let headersCame = DispatchSemaphore(value: 0)
     let server = try LoopbackServer { _, write in
-      write(answerHead("200 OK", 6, "ETag: \"a\"\r\n"))
+      write(answerHead("200 OK", firstPart.utf8.count + 6, "ETag: \"a\"\r\n") + firstPart)
       guard headersCame.wait(timeout: .now() + 10) == .success else { return }
       write("abc")
       Thread.sleep(forTimeInterval: 0.2)
@@ -68,16 +70,16 @@ final class HttpTests: XCTestCase {
     }
     XCTAssertEqual(status, 200)
     XCTAssertEqual(headers.first { $0.key.lowercased() == "etag" }?.value, "\"a\"")
-    XCTAssertEqual(receiver.events.last, .done(Data("abcdef".utf8)))
+    XCTAssertEqual(receiver.events.last, .done(Data((firstPart + "abcdef").utf8)))
     let counts = receiver.events.dropFirst(2).dropLast()
-    XCTAssertEqual(counts.last, .progress(bytes: 6))
+    XCTAssertEqual(counts.last, .progress(bytes: firstPart.utf8.count + 6))
     XCTAssertEqual(counts.count, receiver.events.count - 3)
   }
 
   @MainActor func testNoEventComesAfterTheCancel() throws {
     let headersCame = DispatchSemaphore(value: 0)
     let server = try LoopbackServer { _, write in
-      write(answerHead("200 OK", 3))
+      write(answerHead("200 OK", firstPart.utf8.count + 3) + firstPart)
       guard headersCame.wait(timeout: .now() + 10) == .success else { return }
       write("abc")
     }

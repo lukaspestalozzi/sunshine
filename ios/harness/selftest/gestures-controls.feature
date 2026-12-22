@@ -65,8 +65,9 @@ Then `#coordinates-text` shows `46.6243° N, 8.0415° E`
 Scenario: Step 64 converges where a drag loses its first pt
 Given the app is launched showing Interlaken at map zoom 5
 And the stub does `slop 8`
-When the user pans the map to 78.2232° N, 15.6267° E
-Then `#coordinates-text` shows `78.2232° N, 15.6267° E`
+# To the south: a finger that goes down would begin on the stub's list, which takes it.
+When the user pans the map to 33.9249° S, 18.4241° E
+Then `#coordinates-text` shows `33.9249° S, 18.4241° E`
 
 @ios
 @expect-fail: after 6 rounds of drags the map centre is 46.6863°, 7.8632°

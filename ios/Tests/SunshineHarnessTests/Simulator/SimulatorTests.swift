@@ -293,7 +293,7 @@ struct SimulatorTests {
     #expect(await phone.process.isRunning)
     let call = try #require(try phone.calls().first)
     #expect(call.hasPrefix("launch --terminate-running-process U1 com.sunshine.app --port "))
-    #expect(call.hasSuffix(" --discard-restoration --stub -AppleICUForce24HourTime YES"))
+    #expect(call.hasSuffix(" --discard-restoration --stub -AppleICUForce24HourTime <true/>"))
     app.close()
     // The process has gone: a message says so, and the next start makes a new one.
     await #expect(throws: LinkError.self) { try await phone.link.idle(limitMs: 1) }
@@ -356,7 +356,7 @@ struct SimulatorTests {
     #expect(await !phone.process.isRunning)
     let third = try phone.appConnects()
     try await phone.process.start()
-    #expect(try phone.calls().last?.contains("-AppleICUForce24HourTime YES") == true)
+    #expect(try phone.calls().last?.contains("-AppleICUForce24HourTime <true/>") == true)
     // The process with the arguments stays.
     try await phone.process.beginScenario()
     #expect(await phone.process.isRunning)
@@ -680,13 +680,13 @@ struct SimulatorTests {
     try phone.handsConnects { _ in HandsAnswer(ms: 1) }
     let first = try phone.appConnects()
     try await phone.process.start()
-    #expect(try phone.calls().last?.hasSuffix(" -AppleICUForce24HourTime YES") == true)
+    #expect(try phone.calls().last?.hasSuffix(" -AppleICUForce24HourTime <true/>") == true)
     try await phone.system.setLanguage("German (Switzerland)")
     #expect(await !phone.process.isRunning)
     try await phone.system.set(.twelveHourClock, on: true)
     let second = try phone.appConnects()
     try await phone.process.start()
-    let start = "-AppleLanguages (de-CH) -AppleLocale de_CH -AppleICUForce12HourTime YES"
+    let start = "-AppleLanguages (de-CH) -AppleLocale de_CH -AppleICUForce12HourTime <true/>"
     #expect(try phone.calls().last?.hasSuffix(start) == true)
     phone.told.withLock { $0.hasApp = true }
     let late = await #expect(throws: SideError.self) { try await phone.system.setLanguage("French (France)") }
@@ -696,7 +696,7 @@ struct SimulatorTests {
     try await phone.process.start()
     // As every scenario begins: the region's own form would have 12 hours.
     let usual = try #require(try phone.calls().last)
-    #expect(usual.hasSuffix(" -AppleICUForce24HourTime YES") && usual.components(separatedBy: "-Apple").count == 2)
+    #expect(usual.hasSuffix(" -AppleICUForce24HourTime <true/>") && usual.components(separatedBy: "-Apple").count == 2)
     #expect(try SimulatorSystem.languageArguments("English (United States)").last == "en_US")
     #expect(throws: SideError.self) { try SimulatorSystem.languageArguments("Klingon (Kronos)") }
     withExtendedLifetime((first, second, third)) {}
@@ -928,6 +928,9 @@ struct SimulatorTests {
     let late = await #expect(throws: SideError.self) { try await system.installUpdate() }
     #expect(late?.description == "iOS has not written the settings in 0 s: debug, opacity, resolution")
     #expect(try !phone.calls().contains { $0.hasPrefix("install ") })
+    // The same before the device restarts.
+    await #expect(throws: SideError.self) { try await system.restart() }
+    #expect(try !phone.calls().contains { $0.hasPrefix("shutdown") })
     try phone.write(new, to: plist)
     try await system.installUpdate()
     #expect(try phone.calls().contains { $0.hasPrefix("install ") })

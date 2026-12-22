@@ -289,7 +289,20 @@ A scenario took 6.5 s in the mean (10.4 s in round 8), half of them under 3.6 s:
 
 The restarts take 5 to 7 min each until Hands is back, and each new device 8 min until its first scenario:
 the devices and the restarts are now two jobs, and the gallery is made on the simulators that they have.
-`ios-process` runs in two parts. The self-test's results are not read yet.
+`ios-process` runs in two parts.
+
+The self-test had 105 as expected, 39 with another outcome, 3 not run. One hang made 31 of the 39.
+
+| Self-test | Cause | Fix |
+|---|---|---|
+| 31 scenarios in a row, from step 60 on (part 2) | The simulator's SpringBoard was gone after a start from the icon: 22:58:27 the last sign of it, then a white screen. No end or start reached the app any more. | The driver restarts such a simulator, twice at most in a run, and says so in the log. |
+| 58 after 55, and 59 (3): `launched` | As in the scenarios below. | |
+| Step 60: a stored setting was gone after the restart | `simctl shutdown` ends the system's processes at once, and they had not written the setting. | As before an update, the driver waits until the setting is on the disk. |
+| "The clock has 24 hours where nothing is stated": `12-hour` | The launch argument `YES` is a text; Foundation asks for a boolean. Read in its source, not measured. | `<true/>`. |
+| Step 48: `light mode` | UIKit keeps the device's appearance from an app that declares the light one alone. That answers the question of round 6. | The self-test asks the device. |
+| Step 116: the wheels show 12:00 | The wheels were read from their accessibility texts. | Read from the picker (merged before). |
+| Step 64 "where a drag loses its first pt" | The drags began beside the stub's rows, on its list, which took them. | It pans the other way. |
+| 2 XCTests of `DeviceHttp` | URLSession says nothing of an answer until some of its body has come, whatever its type. So "no data, headers included, for 10 s" (NETW-6) counts headers without any body as nothing. | The test's server sends a part of the body with the headers. The app stays as it is: only a server that sends its headers, then nothing for seconds, is given up too early by the time that the headers took. |
 
 ### Round 9: the failures of the process
 
