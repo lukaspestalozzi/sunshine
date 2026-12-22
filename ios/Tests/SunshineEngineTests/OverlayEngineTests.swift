@@ -241,6 +241,29 @@ struct OverlayEngineTests {
     #expect(engine.readySteps(of: Self.winter) == 24 && engine.readySteps(of: Self.nextDay) == 0)
   }
 
+  /// VIEW-8: no elevation tile is requested for the overlay while the camera moves.
+  @Test func whileTheCameraMovesNoTileIsAskedFor() async {
+    show(12)
+    await rig.fake.settled()
+    // Its first tiles, which lead to more.
+    let asked = rig.requests.count
+    #expect(asked > 0 && count(.started) == 1)
+    engine.cameraMoves()
+    engine.cameraMoves()
+    #expect(count(.abandoned) == 1)
+    await rig.answer()
+    #expect(rig.requests.count == asked && count(.started) == 1 && engine.shown == nil)
+    // At rest at the same place it goes on where it was.
+    show(12)
+    await rig.answer()
+    #expect(isUniform(.sun) && engine.notice == nil && engine.readySteps == 24 && rig.requests.count > asked)
+    #expect(Set(rig.requests).count == rig.requests.count)
+    engine.cameraMoves()
+    show(12)
+    await rig.answer()
+    #expect(isUniform(.sun) && engine.notice == nil && World.isWithoutRepeat(events))
+  }
+
   /// OVL-8, BUDGET-4: a window that is made larger or smaller by a finger passes many areas.
   @Test func theAreasPassedByPushOutNoKeptDay() async {
     show(12)

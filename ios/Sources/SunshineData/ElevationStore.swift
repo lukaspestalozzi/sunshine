@@ -116,6 +116,13 @@ public struct TileCounts: Sendable, Hashable {
     drop(shared.with { $0.end(need) })
   }
 
+  /// Nobody waits for the need's tiles for now, but it is the same need: a request that was not sent yet
+  /// is dropped, and a failure still counts. A tile that is read after this is asked for again.
+  public func stopWaiting(_ need: NeedID) {
+    reads[need] = nil
+    drop(shared.with { $0.leave(need, but: []) })
+  }
+
   /// Ends the waiting of a need for tiles, and the requests of those that nobody else waits for.
   private func drop(_ left: (latches: [Latch<TileHeights>], alone: [TileKey])) {
     let (latches, alone) = left
