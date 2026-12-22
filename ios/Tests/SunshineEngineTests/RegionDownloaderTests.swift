@@ -131,18 +131,18 @@ struct RegionDownloaderTests {
 
   // MARK: Progress
 
-  @Test func aRegionDownloadsFromBothServersAtOnceUntilItIsComplete() {
+  @Test func aRegionDownloadsItsMapThenItsElevationUntilItIsComplete() {
     var told = 0
     rig.downloader.observe { told += 1 }
     rig.add(0..<10, 0..<4)
-    // 5 requests in a second to each server.
-    #expect(rig.requests.filter { $0.hasPrefix("map") }.count == 5)
-    #expect(rig.requests.filter { $0.hasPrefix("elevation") }.count == 4)
-    #expect(rig.statuses == [.downloading(percent: 64)])
+    // 5 requests in a second.
+    #expect(rig.requests == (0..<5).map { "map \($0)" })
+    #expect(rig.statuses == [.downloading(percent: 35)])
     #expect(rig.downloader.isDownloading)
     fake.advance(999)
-    #expect(rig.requests.count == 9)
+    #expect(rig.requests.count == 5)
     fake.advance(1)
+    #expect(rig.requests.firstIndex(of: "elevation 0") ?? 0 >= 7)
     #expect(rig.statuses == [.complete(on: Self.today, bytes: 10 * Self.map + 4 * Self.elevation)])
     #expect(!rig.downloader.isDownloading)
     #expect(rig.requests.count == 14 && Set(rig.requests).count == 14)
@@ -151,10 +151,24 @@ struct RegionDownloaderTests {
 
   @Test func atMostTwoRequestsAreInProgressAtAServer() {
     fake.http.answer { _ in nil }
-    rig.add(0..<10, 0..<10)
+    rig.add(0..<2, 0..<10)
     fake.advance(3000)
     #expect(rig.requests.sorted() == ["elevation 0", "elevation 1", "map 0", "map 1"])
     #expect(rig.statuses == [.downloading(percent: 0)])
+  }
+
+  /// NETW-9: the other server's requests go on.
+  @Test func theElevationDoesNotWaitForAMapServerThatHasTrouble() {
+    fake.http.answer { request in
+      request.url.hasSuffix(".png")
+        ? .answer(status: 429, headers: ["Retry-After": "60"]) : DownloadRig.normally(request)
+    }
+    rig.add(0..<20, 0..<20)
+    fake.advance(10_000)
+    // Two were in progress when the first answer came.
+    #expect(rig.requests.filter { $0.hasPrefix("map") } == ["map 0", "map 1"])
+    #expect(rig.requests.filter { $0.hasPrefix("elevation") }.count == 20)
+    #expect(rig.statuses == [.downloading(percent: 50)])
   }
 
   @Test func aStoredTileCountsWithoutARequestAlsoOneThatTheMapStoresMeanwhile() {
@@ -262,6 +276,8 @@ struct RegionDownloaderTests {
     rig.add(0..<9, 0..<9)
     #expect(!rig.connectivity.isOnline && fake.connectivity.isOnline)
     #expect(rig.statuses == [.waitingForNetwork(percent: 0)])
+    // What had to wait for the limit of 5 in a second fails too.
+    fake.advance(2000)
     rig.goToTheBackground()
     var count = rig.requests.count
     var times: [Int] = []
