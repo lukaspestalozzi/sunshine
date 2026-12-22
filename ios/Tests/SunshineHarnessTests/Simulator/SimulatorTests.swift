@@ -12,7 +12,8 @@ private final class FakePhone: Sendable {
   let folder: URL
   let settings: SimulatorSettings
   let hands: HandsClient
-  let link = SimulatorSide()
+  let still: Stillness?
+  let link: SimulatorSide
   let process: SimulatorProcess
   let system: SimulatorSystem
   let simctl: Simctl
@@ -30,9 +31,17 @@ private final class FakePhone: Sendable {
   private let appPort: UInt16
   let isInFront = Mutex(true)
 
-  init(isStub: Bool = false, limit: Double = 5, type: String = "iPhone 17", width: Double = 402, height: Double = 874)
-    throws
-  {
+  /// How often the harness app was asked for a wait, and with which `isLast`; whether it says that it worked.
+  let waits = Mutex<[Bool]>([])
+  let works = Mutex(false)
+
+  /// `remembers`: the driver knows whether the screen can have changed, as with a real simulator.
+  init(
+    isStub: Bool = false, limit: Double = 5, type: String = "iPhone 17", width: Double = 402, height: Double = 874,
+    remembers: Bool = false
+  ) throws {
+    still = remembers ? Stillness() : nil
+    link = SimulatorSide(still: still)
     folder = FileManager.default.temporaryDirectory.appending(path: "sunshine-phone-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let script = folder.appending(path: "simctl")
@@ -64,7 +73,8 @@ private final class FakePhone: Sendable {
       try Data(#"{"CFBundleVersion": "100"}"#.utf8).write(to: app.appending(path: "Info.plist"))
     }
     simctl = Simctl(
-      tool: ["/bin/sh", script.path], udid: "U1", prefix: ["/bin/sh", folder.appending(path: "plutil").path])
+      tool: ["/bin/sh", script.path], udid: "U1", prefix: ["/bin/sh", folder.appending(path: "plutil").path],
+      still: still)
     let forHands = try ListeningSocket()
     let forApp = try ListeningSocket()
     (handsPort, appPort) = (forHands.port, forApp.port)
@@ -75,12 +85,12 @@ private final class FakePhone: Sendable {
       $0.screen = ScreenRect(x: 0, y: 0, width: width, height: height)
       $0.window = $0.screen
     }
-    hands = HandsClient(forHands, bundle: settings.bundle, connectSeconds: limit, answerSeconds: 1)
+    hands = HandsClient(forHands, bundle: settings.bundle, connectSeconds: limit, answerSeconds: 1, still: still)
     process = SimulatorProcess(settings, simctl: simctl, hands: hands, link: link, listener: forApp, limit: limit)
     system = SimulatorSystem(
       settings: settings, simctl: simctl, hands: hands, side: link, process: process,
       screen: SimulatorScreen(
-        hands: hands, side: link, simctl: simctl, origin: WindowOrigin(ScreenPoint(x: 0, y: 0))),
+        hands: hands, side: link, simctl: simctl, origin: WindowOrigin(ScreenPoint(x: 0, y: 0)), still: still),
       seconds: 1)
   }
 
@@ -112,8 +122,12 @@ private final class FakePhone: Sendable {
     server.serve { [self] request in
       switch request {
       case .hello: .hello(processID: 7)
+      case .idle(_, let isLast): idle(isLast)
+      case .setTime: .due(DueReport(fired: 0))
       case .read(.other(name: "harness-front", values: _)): .answer(.bool(isInFront.withLock { $0 }))
       case .read(.other(name: "harness-background", values: _)): .answer(.bool(!isInFront.withLock { $0 }))
+      case .read(.other(name: "harness-window", values: _)):
+        .answer(.texts(["402", "874", "62", "34", "0", "0", "3"]))
       case .read(.other(name: "harness-device", values: _)): Self.json(device())
       case .read(.other(name: "harness-elements", values: _)): Self.json(elements.withLock { $0 })
       case .read(.other(name: "harness-files", values: _)): Self.json(files.withLock { $0 })
@@ -126,6 +140,11 @@ private final class FakePhone: Sendable {
       }
     }
     return server
+  }
+
+  private func idle(_ isLast: Bool) -> SideResponse {
+    waits.withLock { $0.append(isLast) }
+    return .idle(IdleReport(outcome: .idle, didWork: works.withLock { $0 }))
   }
 
   private func note(_ text: String) -> SideResponse {
@@ -483,6 +502,46 @@ struct SimulatorTests {
     #expect(screen.visibleText(1) == "By Photon, OSM" && screen.visibleText(3) == "By Photon, OSM")
     #expect(all[3].links.map(\.text) == ["Photon", "OSM"] && all[3].links.allSatisfy { $0.frame.height == 24 })
     #expect(all[3].children == [4, 5] && all[4].role == "link" && all[5].role == "link")
+  }
+
+  @Test("a screen at rest is read once, and anew after everything that can change it")
+  func rest() async throws {
+    let phone = try FakePhone(remembers: true)
+    try phone.handsConnects { command in
+      let window = HandsElement(
+        type: "application", identifier: "", label: "", value: "", placeholder: "", frame: [0, 0, 402, 874],
+        enabled: true, selected: false, focus: false, parent: -1)
+      return command.command == "snapshot" ? HandsAnswer(elements: [window]) : HandsAnswer(ms: 1)
+    }
+    let app = try phone.appConnects()
+    try await phone.process.start()
+    let screen = phone.system.screen
+    /// How often Hands reads the tree for two snapshots with a wait between them, after `f`.
+    func readings(_ f: () async throws -> Void) async throws -> Int {
+      try await f()
+      let before = phone.commands.withLock { $0.filter { $0.command == "snapshot" }.count }
+      for _ in 0..<2 {
+        _ = try await phone.link.idle(limitMs: 100)
+        _ = try await screen.snapshot()
+      }
+      return phone.commands.withLock { $0.filter { $0.command == "snapshot" }.count } - before
+    }
+    #expect(try await readings {} == 1)
+    // Only reading: neither the tree nor a display frame is asked for again.
+    phone.waits.withLock { $0 = [] }
+    #expect(try await readings { _ = try await screen.window() } == 0)
+    #expect(phone.waits.withLock { $0 } == [false, false])
+    #expect(try await readings { try await phone.touch.tap(ScreenPoint(x: 1, y: 1), count: 1, fingers: 1) } == 1)
+    #expect(phone.waits.withLock { $0 } == [false, false, true, false])
+    #expect(try await readings { try await phone.link.setTime(Instant(ms: 5)) } == 1)
+    #expect(try await readings { try await phone.link.stub("text a b") } == 1)
+    #expect(try await readings { try await phone.simctl.run("ui", ["appearance", "dark"]) } == 1)
+    let field = ScreenRect(x: 1, y: 2, width: 3, height: 4)
+    #expect(try await readings { phone.elements.withLock { $0.focus = field } } == 1)
+    // An app that works while it is waited for may draw something each time.
+    phone.works.withLock { $0 = true }
+    #expect(try await readings {} == 2)
+    withExtendedLifetime(app) {}
   }
 
   @Test("a finger's path becomes XCTest's drag, with a hold where it rests")

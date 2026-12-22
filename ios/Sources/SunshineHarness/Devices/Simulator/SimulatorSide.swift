@@ -13,18 +13,24 @@ final class SimulatorSide: Side {
   private enum Wait { case open, over, late }
 
   private let spending: Spending?
+  private let still: Stillness?
 
-  init(limitMs: Int = 60_000, spending: Spending? = nil) {
+  init(limitMs: Int = 60_000, spending: Spending? = nil, still: Stillness? = nil) {
     self.limitMs = limitMs
     self.spending = spending
+    self.still = still
   }
 
   /// Whether a process is connected, as far as the last message has shown.
   var isOpen: Bool { link.withLock { $0 != nil } }
 
-  func open(_ side: LinkSide) { link.withLock { $0 = side } }
+  func open(_ side: LinkSide) {
+    still?.changed()
+    link.withLock { $0 = side }
+  }
 
   func close() {
+    still?.changed()
     link.withLock {
       $0?.close()
       $0 = nil
@@ -32,6 +38,38 @@ final class SimulatorSide: Side {
   }
 
   func send(_ r: SideRequest) async throws -> SideResponse {
+    guard let still else { return try await exchange(r) }
+    guard case .idle(let limit, let isLast) = r else {
+      if Stillness.changes(r) { still.changed() }
+      return try await exchange(r)
+    }
+    // Where nothing has happened since the screen was last waited for, it shows all already; the app is
+    // asked all the same whether it is idle.
+    if isLast, still.isShown {
+      let response = try await exchange(.idle(limitMs: limit, isLast: false))
+      guard case .idle(let report) = response, report.outcome == .idle, report.didWork, report.events.isEmpty else {
+        return note(response, still)
+      }
+      still.changed()
+    }
+    let response = note(try await exchange(r), still)
+    // The work of this wait, if any, ended before the frame that it waited for.
+    if isLast, case .idle(let report) = response, report.outcome == .idle, report.events.isEmpty {
+      still.shows(still.changes)
+    }
+    return response
+  }
+
+  /// What the app did in a wait may have changed the screen.
+  private func note(_ response: SideResponse, _ still: Stillness) -> SideResponse {
+    if case .idle(let report) = response, report.outcome == .idle, !report.didWork, report.events.isEmpty {
+      return response
+    }
+    still.changed()
+    return response
+  }
+
+  private func exchange(_ r: SideRequest) async throws -> SideResponse {
     guard let side = link.withLock({ $0 }) else { throw LinkError.closed }
     let since = ContinuousClock.now
     defer { spending?.add("app \(Self.name(r))", since: since) }

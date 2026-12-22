@@ -9,8 +9,13 @@ struct SimulatorScreen: Screen {
   let side: SimulatorSide
   let simctl: Simctl
   let origin: WindowOrigin
+  var still: Stillness?
 
   func snapshot() async throws -> [ElementSnapshot] {
+    if let still, still.hasReading, let known = still.elements(said: try await side.reading("harness-elements")) {
+      return known
+    }
+    let changes = still?.changes ?? 0
     guard let elements = try await hands.send(HandsCommand("snapshot")).elements, !elements.isEmpty else {
       throw SideError(.broken, "Hands gave no elements")
     }
@@ -26,6 +31,9 @@ struct SimulatorScreen: Screen {
         return e
       }
       if !alert.isEmpty { all[0].children.append(first) }
+    } else {
+      // The system's question is not the app's: nothing says when it comes or goes.
+      still?.keep(all, said: reading, since: changes)
     }
     return all
   }

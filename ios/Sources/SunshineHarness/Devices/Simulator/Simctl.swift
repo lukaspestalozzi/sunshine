@@ -41,12 +41,14 @@ struct Simctl: Sendable {
   var udid: String
   var prefix: [String] = []
   var spending: Spending?
+  var still: Stillness?
 
   /// `simctl <command> <options> <udid> <arguments>`.
   @discardableResult
   func run(
     _ command: String, options: [String] = [], _ arguments: [String] = [], seconds: Double = 60
   ) async throws -> Data {
+    if !Stillness.reads.contains(command) { still?.changed() }
     let line = tool + [command] + options + [udid] + arguments
     let since = ContinuousClock.now
     defer { spending?.add("simctl \(command)", since: since) }
