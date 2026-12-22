@@ -177,15 +177,21 @@ extension ScreenRect {
 }
 
 extension World {
-  /// What the app's date or clock dialog stands at, as its view draws it: the texts that
-  /// `ElementsA11yHandlers` gives.
+  /// What the app's date or clock dialog stands at: on the simulator what the system's own picker in it
+  /// says, by which it draws itself, and which must agree with the app's; on the model, which has no picker,
+  /// the texts that `ElementsA11yHandlers` gives.
   func picker(_ dialog: String) async throws -> (index: Int, snapshot: Snapshot, texts: [String]) {
     let snapshot = try await Snapshot(of: self)
     guard let index = try snapshot.find(.id(dialog)) else { throw StepError("#\(dialog) is not open") }
     guard case .texts(let texts) = try await device.side.read(.other(name: "picker", values: [dialog])) else {
       throw StepError("#\(dialog) does not say what it stands at")
     }
-    return (index, snapshot, texts)
+    guard !device.kind.isModel else { return (index, snapshot, texts) }
+    guard case .texts(let drawn) = try await device.side.read(.other(name: "harness-picker", values: [dialog])) else {
+      throw StepError("#\(dialog) shows no picker of the system")
+    }
+    guard drawn == texts else { throw StepError("the picker of #\(dialog) shows \(drawn), the app says \(texts)") }
+    return (index, snapshot, drawn)
   }
 
   /// Steps 110 and 264: the rows of the table are the entries `<id>-1` onwards and no others.

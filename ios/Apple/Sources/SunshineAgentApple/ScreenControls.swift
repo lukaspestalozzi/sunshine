@@ -55,6 +55,19 @@ extension ScreenAgent {
     return String(format: "%02d:%02d", parts.hour ?? -1, parts.minute ?? -1)
   }
 
+  /// What the system's picker in a dialog stands at (115 to 117): of the calendar the day and the first and
+  /// the last one that it offers, as `YYYY-MM-DD`, or `none` where it has no such limit; of the wheels the
+  /// time, as `HH:MM`.
+  func picker(in dialog: String) throws -> [String] {
+    guard dialog == "date-dialog" else { return [try pickedTime()] }
+    let (picker, calendar) = try openPicker { $0 == .date }
+    return [picker.date, picker.minimumDate, picker.maximumDate].map { (date: Date?) -> String in
+      guard let date else { return "none" }
+      let parts = calendar.dateComponents([.year, .month, .day], from: date)
+      return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+    }
+  }
+
   // MARK: Sliders (89)
 
   /// The middle of the thumb of the slider under a point at its lowest value, at its highest one and

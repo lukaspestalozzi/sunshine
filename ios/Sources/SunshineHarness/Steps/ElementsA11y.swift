@@ -138,25 +138,30 @@ extension Registry {
       guard let shown = texts.first, shown == "\(expected)" else {
         throw StepError("the date dialog is open at \(texts.first ?? "no date")")
       }
-      // Where the screen has the system's calendar, it marks that day.
+      // Where XCTest says which day the system's calendar marks, it is that one. The calendar's own date is
+      // among `texts`.
       for day in snapshot.markedDays(in: dialog) where !day.numbers.contains(expected.day) {
         throw StepError("the calendar marks `\(day)`")
       }
     }
-    define(116, "clock") { world, _, args in
+    define(116, "clock") { world, device, args in
       let expected = try args.clock(0)
       let written = try args.raw(0)
       let (dialog, snapshot, texts) = try await world.picker("time-dialog")
       guard texts.first == written else { throw StepError("the clock dialog is open at \(texts.first ?? "no time")") }
       guard !snapshot.offersHalves(in: dialog) else { throw StepError("the clock dialog offers AM and PM") }
-      // Where the screen has the system's wheels: two, the hours of a 24-hour clock and the minutes.
+      // The system's wheels: two, the hours of a 24-hour clock and the minutes. The model has none.
       let wheels = snapshot.wheels(in: dialog)
-      guard wheels.isEmpty || wheels.map({ $0.numbers.first }) == [expected.hour, expected.minute] else {
-        throw StepError("the clock's wheels show \(wheels.map { "`\($0)`" }.joined(separator: ", "))")
+      guard
+        wheels.isEmpty && device.kind.isModel || wheels.map({ $0.numbers.first }) == [expected.hour, expected.minute]
+      else {
+        let shown = wheels.map { "`\($0)`" }.joined(separator: ", ")
+        throw StepError("the clock's wheels show \(shown.isEmpty ? "nothing" : shown)")
       }
     }
     define(117, "date", "date") { world, _, args in
       let texts = try await world.picker("date-dialog").texts
+      // On the simulator the limits of the system's calendar itself.
       guard texts.count == 3, let first = try? StepValues.date(texts[1]), let last = try? StepValues.date(texts[2])
       else { throw StepError("the date dialog does not say which dates it offers") }
       let (from, to) = (try args.date(0), try args.date(1))
