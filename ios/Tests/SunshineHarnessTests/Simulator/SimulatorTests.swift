@@ -438,6 +438,7 @@ struct SimulatorTests {
       e("text", "", "Shade resolution", in: 1), e("text", "", "Normal", in: 1), e("text", "", "New", in: 1),
       e("other", "badge", "Sun", in: 0), e("text", "", "Shade", in: 5), e("text", "", "Sun", in: 5),
       e("other", "panel", "Sun", in: 0), e("text", "", "Night", in: 8),
+      e("button", "details", "Show details", in: 0), e("text", "", "Details", in: 10),
     ])
     var reading = ScreenReading()
     reading.items = ["badge", "panel"].map { id in
@@ -451,6 +452,8 @@ struct SimulatorTests {
     #expect(all[5].role == "text" && screen.visibleText(5) == "Sun")
     // Its name is written nowhere in it: it stays as XCTest gives it.
     #expect(all[8].role == "group" && screen.visibleText(8) == "Night")
+    // Round 8: the name is what VoiceOver says, the text what stands there.
+    #expect(all[10].name == "Show details" && screen.visibleText(10) == "Details")
   }
 
   @Test("a line has the links that the app declares in it, also where XCTest hangs them on another view")
@@ -502,6 +505,8 @@ struct SimulatorTests {
     #expect(screen.visibleText(1) == "By Photon, OSM" && screen.visibleText(3) == "By Photon, OSM")
     #expect(all[3].links.map(\.text) == ["Photon", "OSM"] && all[3].links.allSatisfy { $0.frame.height == 24 })
     #expect(all[3].children == [4, 5] && all[4].role == "link" && all[5].role == "link")
+    // Not also those of the view that holds the line.
+    #expect(all[2].links.isEmpty)
   }
 
   @Test("a screen at rest is read once, and anew after everything that can change it")

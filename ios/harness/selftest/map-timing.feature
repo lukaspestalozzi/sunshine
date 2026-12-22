@@ -61,7 +61,7 @@ Scenario: Step 144 fails for one cell of another class
 Given the app is launched
 And the stub does `white`
 And the stub does `cell 0 0 402 874 shade`
-And the stub does `cell 300 420 4 4 sun`
+And the stub does `cell 300 430 4 4 sun`
 Then the overlay shows shade around (100, 0) pt from the crosshair
 
 @ios

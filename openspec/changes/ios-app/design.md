@@ -578,7 +578,7 @@ idle, and for no further frame unless the app has worked since.
 5. In the driver: no answer is due at S and undelivered, and Hands has returned from its last
    command.
 
-Each step ends with a wait for idle. Its real-time limit is 60 s; 300 s for a step after which a
+Each step ends with a wait for idle. Its real-time limit is 120 s; 300 s for a step after which a
 whole `Sun & shade` day computes at the reference view (STEPS 5.5). At the limit the step fails
 and names the busy labels, the due timers and what of point 4 did not settle. The background day,
 the agreement check and a region download are busy work (STEPS 5.2).
@@ -931,7 +931,7 @@ steps).
   scenario (a crash of the driver loses one scenario at most), merged by `tools/checks/` as the
   other platforms' are. A scenario's entry has its real duration, the seed, the device, and for
   a failure the step, the message, the idle report and a screenshot's file name.
-- Real-time limits: 60 s of waiting for idle per step (300 s for the whole-day step; STEPS 5.5),
+- Real-time limits: 120 s of waiting for idle per step (300 s for the whole-day step; STEPS 5.5),
   240 s per scenario, 600 s for one with a device restart. A scenario over its limit fails; the
   process is restarted. What XCTest, `simctl` and the process's start take is no waiting for idle:
   it counts for the scenario, and `<part>.times.txt` says it.

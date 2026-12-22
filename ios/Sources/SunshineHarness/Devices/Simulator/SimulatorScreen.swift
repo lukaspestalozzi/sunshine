@@ -116,9 +116,16 @@ struct SimulatorScreen: Screen {
   }
 
   /// XCTest also gives what an element is drawn of. Assistive technology reads the element alone, and a
-  /// text of its name that stands in it a second time is not on the screen twice. Its links stay.
+  /// text of its name that stands in it a second time is not on the screen twice. Its links stay. Where
+  /// something is drawn that the name does not have, as `Details` for `Show details`, the screen shows what
+  /// is drawn, and the name is only spoken.
   private static func readAlone(_ i: Int, _ all: inout [ElementSnapshot]) {
-    for k in drawing(i, all) where all[k].role == "text" && all[i].name.contains(all[k].text) { all[k].text = "" }
+    let texts = drawing(i, all).filter { all[$0].role == "text" && !all[$0].text.isEmpty }
+    if texts.allSatisfy({ all[i].name.contains(all[$0].text) }) {
+      for k in texts { all[k].text = "" }
+    } else {
+      all[i].text = ""
+    }
   }
 
   /// The parts of an element down to those that have an identifier of their own.
@@ -130,10 +137,15 @@ struct SimulatorScreen: Screen {
   /// nearest one.
   static func add(_ reading: ScreenReading, to all: inout [ElementSnapshot], scrollers: [Int] = []) {
     func distance(_ a: ScreenRect, _ b: ScreenRect) -> Double { abs(a.x - b.x) + abs(a.y - b.y) }
-    /// XCTest hangs a link that is a view of its own beside its line, not into it.
+    /// XCTest hangs a link that is a view of its own beside its line, not into it: the link is the line's
+    /// alone.
     func hang(_ j: Int, into i: Int) {
       guard j != i, !all[i].children.contains(j) else { return }
-      for k in all.indices { all[k].children.removeAll { $0 == j } }
+      let link = all[j]
+      for k in all.indices where all[k].children.contains(j) {
+        all[k].children.removeAll { $0 == j }
+        all[k].links.removeAll { $0.text == link.name && $0.frame == link.frame }
+      }
       all[i].children.append(j)
     }
     for item in reading.items {
