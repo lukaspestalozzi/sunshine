@@ -227,7 +227,9 @@ struct AgentTests {
     // Return and Backspace.
     #expect(reading("eiger", "eiger").hasTaken("\n", since: reading("eiger", "eiger")))
     #expect(!reading("eige", "eiger").hasTaken("\u{8}", since: reading("eiger", "eiger")))
+    #expect(!reading("e", "e").hasTaken("\u{8}", since: reading("e", "e")))
     #expect(reading("", "Search").hasTaken("\u{8}", since: reading("e", "e")))
+    #expect(reading("", "Search").hasTaken("\u{8}", since: reading("", "Search")))
   }
 
   @Test("the text of the edited field in the model, by its id or by the focus")

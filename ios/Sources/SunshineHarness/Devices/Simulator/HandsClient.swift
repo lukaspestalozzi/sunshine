@@ -86,9 +86,13 @@ final class HandsClient: Sendable {
 
   @discardableResult
   func send(_ command: HandsCommand) async throws -> HandsAnswer {
-    if !Stillness.looks.contains(command.command) { still?.changed() }
+    let moves = !Stillness.looks.contains(command.command)
+    if moves { still?.changed() }
     let since = ContinuousClock.now
-    defer { spending?.add("hands \(command.command)", since: since) }
+    defer {
+      spending?.add("hands \(command.command)", since: since)
+      if moves { still?.touched() }
+    }
     return try await blocking(on: queue) { try self.exchange(command) }
   }
 

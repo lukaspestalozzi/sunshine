@@ -41,6 +41,7 @@ final class SimulatorSide: Side {
     guard let still else { return try await exchange(r) }
     guard case .idle(let limit, let isLast) = r else {
       if Stillness.changes(r) { still.changed() }
+      if case .pixels = r, let rest = still.looksPressed { try await Task.sleep(for: rest) }
       return try await exchange(r)
     }
     // Where nothing has happened since the screen was last waited for, it shows all already; the app is

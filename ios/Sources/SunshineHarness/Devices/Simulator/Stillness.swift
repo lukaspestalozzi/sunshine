@@ -11,6 +11,8 @@ final class Stillness: Sendable {
     /// The number of changes when the screen last showed everything.
     var shown: Int?
     var last: Reading?
+    /// When Hands last moved something.
+    var touched: ContinuousClock.Instant?
   }
   /// The elements of the screen with what the app's process said of them.
   private struct Reading {
@@ -24,6 +26,17 @@ final class Stillness: Sendable {
 
   /// Something may have changed what the screen shows.
   func changed() { state.with { $0.changes += 1 } }
+
+  /// Hands has done something to the screen just now.
+  func touched() { state.with { $0.touched = .now } }
+
+  /// How long a control may still look pressed. SwiftUI shows it so for a moment after the finger has left, by
+  /// a clock of its own that no layer's animation tells of (round 9: Sun with 8 % of the ground under it).
+  static let pressed = Duration.milliseconds(500)
+  var looksPressed: Duration? {
+    guard let left = state.with({ $0.touched })?.advanced(by: Self.pressed), left > .now else { return nil }
+    return ContinuousClock.now.duration(to: left)
+  }
 
   /// Whether nothing has changed since the simulator showed what the app had drawn.
   var isShown: Bool { state.with { $0.shown == $0.changes } }

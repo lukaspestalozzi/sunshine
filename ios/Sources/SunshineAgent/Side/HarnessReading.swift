@@ -87,8 +87,10 @@ public struct TypedReading: Sendable, Codable, Equatable {
     guard let shown else { return true }
     let isText = !text.unicodeScalars.contains { $0.value < 0x20 }
     guard !isText || shown != before.shown && shown.contains(text) else { return false }
+    // Backspace takes a character where there is one.
+    if text == "\u{8}", let old = before.shown, !old.isEmpty, shown == old { return false }
     // An empty field has its placeholder in the model.
-    return known == nil || known == shown || shown.isEmpty && known != before.known
+    return known == nil || known == shown || shown.isEmpty && (known != before.known || before.shown == shown)
   }
 }
 
