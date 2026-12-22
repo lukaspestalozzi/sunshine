@@ -1044,9 +1044,13 @@ async function reset(adb, profile, scenario, warn) {
   return null;
 }
 
+/** What `am instrument` prints when the platform's system process ended under it. */
+const SYSTEM_CRASHED = 'INSTRUMENTATION_ABORTED: System has crashed';
+
 /**
  * Pulls the artifacts of a failed scenario and adds the host's: the log and the instrumentation's
- * output, and after a restart of the device the events buffer since the boot (`bootEvents`).
+ * output, and after a restart of the device the events buffer since the boot (`bootEvents`), and after
+ * the end of the platform's system process its watchdog's traces, which name the thread that hung.
  */
 async function keepArtifacts(adb, root, { id, slugName, reportsOnDevice, entry, output, log, screenshot, bootEvents = null }) {
   const reports = path.join(root, 'android/reports');
@@ -1059,6 +1063,10 @@ async function keepArtifacts(adb, root, { id, slugName, reportsOnDevice, entry, 
   writeFileSync(path.join(dir, 'logcat.txt'), log);
   if (bootEvents !== null) writeFileSync(path.join(dir, 'logcat-events.txt'), bootEvents);
   if (screenshot && !existsSync(path.join(dir, 'screenshot.png'))) writeFileSync(path.join(dir, 'screenshot.png'), screenshot);
+  if (output.includes(SYSTEM_CRASHED)) {
+    const traces = (await adb.shell('ls -t /data/anr', { timeoutMs: 10_000 })).out.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 3);
+    for (const t of traces) await adb.run(['pull', `/data/anr/${t}`, path.join(dir, `${t}.txt`)], { timeoutMs: 60_000 });
+  }
   const kept = readdirSync(dir)
     .sort()
     .map((n) => `artifacts/${slugName}/${n}`);

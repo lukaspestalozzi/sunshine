@@ -2174,6 +2174,29 @@ it shows many more, so 33 at once are not expected; this is read from the source
 emulator now also writes the guest's kernel log into its own log (`-show-kernel`), which CI keeps, so
 that another hang names its cause.
 
+### 5o.15 The sensor service that froze, and the platform with it
+
+PR run 51073368079, part 3 of the self-test: "the app is not installed after the scenario: cmd: Can't
+find service: package". The log names what happened:
+
+- At the scenario's start the driver asked the sensor service for its injection mode (`dumpsys
+  sensorservice hal_bypass_replay_data_injection`, `EmuCompass.start`). The command never returned,
+  and no command to the service did after it. From the same moment the sensors' HAL found nobody
+  to read its events.
+- When the driver then turned all sensors off to reach the normal mode, the platform's thread
+  `android.fg` called the frozen service and waited too. After 66 s the platform's watchdog ended the
+  system process.
+
+So the switch into the mode, or something at the same moment, locked the service. Which lock is not
+known: the threads' stacks were not kept. Switching alone does not do it: 25 288 switches in and
+out on six emulators passed (run 51079516485).
+
+**Fix.** The driver switched the mode twice in every scenario. Now it switches once: the service stays
+in the injection mode between the scenarios, and `start` only checks that it is there. That is one
+switch for each start of the device instead of about two hundred for a shard. Should the
+platform's system process still end, the scenario's artifacts now hold the watchdog's traces
+(`/data/anr`), which name the locks.
+
 ## 6. The order of the build
 
 Each step is green on CI (API 37 and 31) before the next; the JVM suite stays green throughout.

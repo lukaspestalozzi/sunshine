@@ -22,7 +22,9 @@ import sunshine.harness.run.StepFailed
  * heading, as the JVM's model gives them: the heading sensor where the device has one, the
  * orientation sensor, the accelerometer and the magnetometer, every [PERIOD_MS] until the
  * scenario's end, so that a listener registered later gets it too. The scenario's end stops the
- * injection and sets the service back to normal (`dumpsys sensorservice enable`).
+ * injection; the service stays in its mode for the next scenario, which finds it there: a switch
+ * into the mode froze the service once, and with it the platform (design-stages-4-5.md 5o.15 of
+ * the change emulator-driver).
  *
  * The same code in both runners (change emulator-driver, step 3b): what it needs of the app's
  * process is [CompassApp]'s.
@@ -39,7 +41,7 @@ class EmuCompass(private val app: CompassApp, private val shell: EmuShell) {
     /** The sensor service's mode for this scenario: [HAL_BYPASS] where the platform has it, else [DATA_INJECTION]. */
     private var mode = DATA_INJECTION
 
-    /** The scenario begins: the hardware's sensor events stop. */
+    /** The scenario begins: the hardware's sensor events stop, unless an earlier scenario stopped them. */
     fun start() {
         headingDeg = null
         injecting = false
@@ -53,15 +55,21 @@ class EmuCompass(private val app: CompassApp, private val shell: EmuShell) {
         } else {
             listOf(DATA_INJECTION to "data_injection")
         }
+        // The mode counts only with the app's package: a mode left without one (a reset that
+        // the HAL refused) takes no injected events.
+        val lineOf = { m: Int -> "Mode : ${if (m == HAL_BYPASS) "HAL_BYPASS_REPLAY_DATA_INJECTION" else "DATA_INJECTION"} : $pkg" }
+        val now = modeLine()
+        tries.firstOrNull { (m, _) -> now == lineOf(m) }?.let { (m, _) ->
+            mode = m
+            injecting = true
+            return
+        }
         normal("start")
         for ((m, arg) in tries) {
             try {
                 shell.run("dumpsys", "sensorservice", arg, pkg)
                 val line = modeLine()
-                val word = if (m == HAL_BYPASS) "HAL_BYPASS_REPLAY_DATA_INJECTION" else "DATA_INJECTION"
-                // The mode counts only with the app's package: a mode left without one (a reset that
-                // the HAL refused) takes no injected events.
-                if (line == "Mode : $word : $pkg") {
+                if (line == lineOf(m)) {
                     mode = m
                     injecting = true
                     Log.i(TAG, "the sensor service is in mode $arg: $line")
@@ -152,7 +160,7 @@ class EmuCompass(private val app: CompassApp, private val shell: EmuShell) {
         return dump.substring(from, to).trim().lineSequence().joinToString(" | ") { it.trim() }
     }
 
-    /** The scenario has ended: no more injected events, and the hardware's come back. */
+    /** The scenario has ended: no more injected events. The service stays in its mode (see the class). */
     fun finish() {
         headingDeg = null
         injector?.let {
@@ -165,7 +173,6 @@ class EmuCompass(private val app: CompassApp, private val shell: EmuShell) {
         } catch (e: Throwable) {
             Log.w(TAG, "the injection could not be closed: $e")
         }
-        normal("finish")
         injecting = false
     }
 
