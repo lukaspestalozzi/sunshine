@@ -11,6 +11,7 @@ import Observation
     scene = MapSceneModel(app)
     chrome = ChromeModel(app)
     panel = PanelModel(app)
+    scene.sunLine.stop(before: chrome)
     root = Element(.mapScreen, .page, children: scene.elements + chrome.elements + [panel.panel])
   }
 }

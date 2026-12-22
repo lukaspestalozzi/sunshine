@@ -19,7 +19,7 @@ struct AppGraphTests {
   }
 
   @Test func opensTheMapAtALaunch() {
-    let fake = FakePlatform()
+    let fake = FakePlatform().withStatedHorizon()
     defer { fake.cleanUp() }
     let graph = AppGraph(platform: fake.platform)
     graph.start(.launch)
@@ -34,7 +34,7 @@ struct AppGraphTests {
   }
 
   @Test func leadsToEveryPageAndBack() throws {
-    let fake = FakePlatform()
+    let fake = FakePlatform().withStatedHorizon()
     defer { fake.cleanUp() }
     let graph = AppGraph(platform: fake.platform)
     let screen = graph.screen
@@ -59,7 +59,7 @@ struct AppGraphTests {
   }
 
   @Test func showsADialogOverItsPageUntilItIsDismissed() throws {
-    let fake = FakePlatform()
+    let fake = FakePlatform().withStatedHorizon()
     defer { fake.cleanUp() }
     let graph = AppGraph(platform: fake.platform)
     let screen = graph.screen
@@ -75,7 +75,7 @@ struct AppGraphTests {
   }
 
   @Test func returnsToWhereTheUserWas() async {
-    let fake = FakePlatform()
+    let fake = FakePlatform().withStatedHorizon()
     defer { fake.cleanUp() }
     let first = AppGraph(platform: fake.platform)
     first.start(.launch)

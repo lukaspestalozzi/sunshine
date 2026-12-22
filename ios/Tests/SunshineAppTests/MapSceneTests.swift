@@ -11,7 +11,7 @@ import Testing
 /// What the map draws, frame by frame (VIEW-5 to VIEW-7, EARTH-4).
 @MainActor
 struct MapSceneTests {
-  private let fake = FakePlatform()
+  private let fake = FakePlatform().withStatedHorizon()
 
   /// The frames of a PNG of 256 × 256 px.
   private nonisolated static let png: Data = {

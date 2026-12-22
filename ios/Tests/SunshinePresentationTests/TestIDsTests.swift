@@ -54,7 +54,7 @@ struct TestIDsTests {
   }
 
   @Test func belongEachToOneElementOfItsScreen() {
-    let fake = FakePlatform()
+    let fake = FakePlatform().withStatedHorizon()
     defer { fake.cleanUp() }
     let graph = AppGraph(platform: fake.platform)
     let screen = graph.screen

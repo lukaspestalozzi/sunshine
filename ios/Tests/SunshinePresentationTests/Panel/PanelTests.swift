@@ -35,7 +35,7 @@ struct PanelTests {
   private static func start(
     _ now: Instant, _ zone: any ZoneRules = zurich, expanded: Bool = false
   ) -> (FakePlatform, AppGraph) {
-    let fake = FakePlatform(now: now, zone: zone)
+    let fake = FakePlatform(now: now, zone: zone).withStatedHorizon()
     fake.platform.storage.local.set("details-expanded", .bool(expanded))
     let graph = AppGraph(platform: fake.platform)
     graph.start(.launch)
