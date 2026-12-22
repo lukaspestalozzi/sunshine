@@ -64,8 +64,8 @@ them are trust-critical (QA-8, D7.6).
 
 | Part | Choice | Pinned by | Alternatives considered |
 | --- | --- | --- | --- |
-| Language | Swift, language mode 6 (complete concurrency checking). Toolchain 6.4.4 on Linux; on macOS the Swift of Xcode 27.1. | `ios/.swift-version`, `ios/.xcode-version`, `// swift-tools-version` of both packages | Language mode 5 (the probe needed it for speed of writing; the app's own code is written for 6 from the start, so the compiler finds data races that no test would). Spike S5 reads Xcode 27.1's Swift version: if it is older than 6.4, both tools versions and the Linux toolchain go down to it. |
-| SDK and lowest version | Xcode 27.1 with the iOS 27 SDK; deployment target iOS 26.0; iPhone and iPad; all orientations (APPLE-1). The scenarios run on the iOS 27 simulator, one smaller job on iOS 26. | `ios/project.yml` | Xcode 26: Apple asks for the iOS 27 SDK from April 2027 (preparation). |
+| Language | Swift, language mode 6 (complete concurrency checking). Toolchain 6.4.4 on Linux; on macOS the Swift 6.3 of Xcode 26.6, so everything the Mac builds must compile with both (S5). | `ios/.swift-version`, `ios/.xcode-version`, `// swift-tools-version` of both packages | Language mode 5 (the probe needed it for speed of writing; the app's own code is written for 6 from the start, so the compiler finds data races that no test would). Spike S5 reads Xcode 27.1's Swift version: if it is older than 6.4, both tools versions and the Linux toolchain go down to it. |
+| SDK and lowest version | Xcode 26.6 with the iOS 26.5 SDK (`ios/.xcode-version`); deployment target iOS 26.0; iPhone and iPad; all orientations (APPLE-1). The scenarios run on the iOS 26.5 simulator. | `ios/project.yml` | Xcode 27.1 with iOS 27: the choice of the first design. On 22 December 2026 GitHub's runners with it started late or never, those with an Intel chip and Xcode 26.6 within seconds; STEPS section 3 lets the definitions pin any iOS from 26 on. Apple asks for the iOS 27 SDK from April 2027 (preparation), so the pin moves before a release in the App Store. |
 | UI | SwiftUI for the floating elements, the panel, the pages and every sheet. UIKit for three things only: the app and scene delegates (launch, return, scene restoration, the window that the harness replaces), the map view and the time tape. The last two take raw touches and carry their own accessibility, so that their gesture timing runs on the app's clock and not on UIKit's (D5.5). | – | SwiftUI alone: its gesture recognisers and `@SceneStorage` run on timers and rules the app cannot drive or read (STEPS 4.6 items 1, 15, 16). UIKit alone: three times the view code, written blind on Linux. |
 | Map | Our own renderer: one `CALayer` per 256 px raster tile under one `UIView`, the overlay as one layer with nearest-neighbour magnification, the crosshair, sun line and dot as shape layers above. No map library. | – | MapLibre Native 7.1.0: a Metal view whose camera animations, tile retries, tile cache and HTTP stack run on its own clock and threads; NETW-4 to NETW-9, VIEW-8 and STEPS 4.6 items 1 and 9 (every frame with its camera, tiles and pixels) would each need to defeat a library feature, and it adds 20 MB and the heaviest licence notice. A raster map that is always north-up and flat needs none of it. MapKit: cannot show OpenTopoMap alone without Apple's base map rules and attribution, and the same clock problem. The website and Android took the same decision (overview, stack lines 4). |
 | Elevation tiles | libwebp 1.6.0, its sources vendored under `ios/Vendor/libwebp/` and built as the C target `CWebP` (decoder and, for the harness's synthetic terrain, the lossless encoder). `SunshineCore` decodes with `WebPDecodeRGBInto`: no colour management, no premultiplied alpha, no resampling. The app, the case runner and the timing tests call the same function on Linux and on iOS. | `ios/Vendor/libwebp/VENDOR.json` (tag, commit, the SHA-256 of every file), checked by `node ios/scripts/vendor-libwebp.mjs --check` | ImageIO: converts colours and premultiplies, and does not exist on Linux, so the case runner would use another decoder than the app (QA-4). `libwebp-Xcode` as a package dependency: a wrapper around a submodule at another host, and it does not link on Linux as it is (measured). The delivered app must not hold the encoder: `CWebP` has two products, `CWebPDecoder` (dec, dsp's decoder files, utils) and `CWebPEncoder` (the rest); only the harness links the second, and `app.mjs` checks the delivered binary for `WebPEncode`. |
@@ -134,7 +134,7 @@ its release build type for the same reason). `app.mjs` checks that the delivered
 symbol of `SunshineAgent`, `SunshineHarness` or `WebPEncode`.
 
 Commands, all `node ios/scripts/run.mjs <command>`; each prints what it runs and writes long output
-to `ios/build/logs/`. "Linux" means Linux and macOS; "macOS" needs Xcode 27.1.
+to `ios/build/logs/`. "Linux" means Linux and macOS; "macOS" needs the Xcode of `ios/.xcode-version`.
 
 | Command | Where | What |
 | --- | --- | --- |
@@ -735,9 +735,9 @@ probe measured a coordinate tap at 0.4 s and a query by identifier at more.
   accessibility element that the driver places and sizes around the point; Hands pinches on it.
   The app's own views are unchanged. If S1 shows the pinch's centre to be off by more than 4 pt,
   pinches come as touch samples through the door of D5.5 (fall-back B for this step alone).
-- Two-finger rotate (69): `rotate(_:withVelocity:)`. Tilt (a two-finger vertical drag) has no
-  public XCUITest gesture: the driver sends it as touch samples through the door of D5.5 and
-  the report's legend says so (D6.6).
+- Two-finger rotate (69): XCUITest's `rotate(_:withVelocity:)` also pinches (round 7), and tilt (a
+  two-finger vertical drag) has no public XCUITest gesture: the driver sends both as touch samples
+  through the door of D5.5 and the report's legend says so (D6.6).
 - Text (84, 85, 94): Hands taps the field and uses `typeText`; "replaces" selects all first.
   The software keyboard is shown (step 119 reads it from Hands). Keys of step 86 that a phone
   has (Return/Search) are tapped on the keyboard; the others are hardware keys, sent with
@@ -876,7 +876,7 @@ of QA-6 where the spec has one.
 | 209 updated | host: install the same build with a higher `CFBundleVersion` (`app.mjs` makes it from the built app) over the running install, then start | Real install over real data. |
 | 255 platform stops the region download | seam: `BackgroundWork`'s simulated task calls `onStop` | `BGContinuedProcessingTask` is not available in the simulator (measured). Unproven: the real task's submission and its Live Activity; `SunshineApple`'s code for it is compiled and unit-tested up to the system's call, and it is a manual check (G2). |
 | 62 to 68, 74 to 99 touches | real (D6.3) | |
-| 69 rotate, tilt | rotate real; tilt as touch samples | No public gesture. |
+| 69 rotate, tilt | both as touch samples | XCUITest's turn also pinches; for the tilt it has no public gesture. |
 | 87, 188 accessibility actions | in-process: the agent reads `accessibilityCustomActions` of the real view and calls the action's handler | XCUITest cannot invoke a custom action. Unproven: VoiceOver's rotor showing them (manual check). |
 | 111 to 113 opened outside | seam (`SystemServices.open` records) | Opening Safari or Settings would leave the app. |
 | 161 keep screen on | seam records `keepScreenOn`; `SunshineApple` sets `isIdleTimerDisabled` | |
@@ -962,14 +962,14 @@ requests and on `main`.
 | `ios-cases` | Linux | push | `cases` (96 cases, report check `--only cases`) | 3 |
 | `ios-model-selftest` | Linux | push | `selftest` | 3 |
 | `ios-model` (2 shards) | Linux | PR | `scenarios --shard i/2`, then `verify-model-report.mjs` in `ios-model-report` | 5 each |
-| `ios-build` | `xcode-27` | PR | `app`; uploads the harness app, Hands' runner, the delivered app's zip, the driver; `SunshineApple`'s XCTests; `sim selftest --complete` | 9 (12 cold) |
-| `ios-scenarios` (4 shards) | `xcode-27` | PR, after `ios-build` | `sim scenarios --shard i/4` | 19 each |
-| `ios-process` | `xcode-27` | PR, after `ios-build` | `sim process` (the 72 process scenarios but step 60's) | 18 |
-| `ios-timing` | `xcode-27` | PR, after `ios-build` | `sim timing`, `sim cases` (part `cases-simulator`, checked `--only cases`, not part of the report) | 12 |
-| `ios-devices` | `xcode-27` | PR, after `ios-build` | `sim devices` (the tagged windows, step 60's restarts, the gallery) | 20 |
+| `ios-build` | `macos-26-intel` | PR | `app`; uploads the harness app, Hands' runner, the delivered app's zip, the driver; `SunshineApple`'s XCTests; `sim selftest --complete` | 9 (12 cold) |
+| `ios-scenarios` (4 shards) | `macos-26-intel` | PR, after `ios-build` | `sim scenarios --shard i/4` | 19 each |
+| `ios-process` | `macos-26-intel` | PR, after `ios-build` | `sim process` (the 72 process scenarios but step 60's) | 18 |
+| `ios-timing` | `macos-26-intel` | PR, after `ios-build` | `sim timing`, `sim cases` (part `cases-simulator`, checked `--only cases`, not part of the report) | 12 |
+| `ios-devices` | `macos-26-intel` | PR, after `ios-build` | `sim devices` (the tagged windows, step 60's restarts, the gallery) | 20 |
 | `ios26` | `macos-26-intel` | PR | builds with Xcode 26.6 for iOS 26.5 and runs `harness/ios26.txt` | 14 |
 | `report-ios` | Linux | PR, after the simulator jobs | merges the parts, `report-check.mjs --platform ios` (docs/test-report.md section 6) | 2 |
-| `ios-targeted` | `xcode-27` | by hand | DX-2, D7.4 | 12 + what it runs |
+| `ios-targeted` | `macos-26-intel` | by hand | DX-2, D7.4 | 12 + what it runs |
 
 Sum on macOS: about 159 runner minutes for a pull request. GitHub runs 5 macOS jobs at once on
 this plan, so the wall time is: build 9, then the four scenario shards and `ios-process` together
@@ -1080,7 +1080,7 @@ expects, and where the Android app took a reading of the same sentence, the same
 | # | Decision | Why |
 | --- | --- | --- |
 | I1 | Version 0.1.0, build 100; name Sunshine; bundle identifier `com.sunshine.app`. | The product owner's terms; as Android. |
-| I2 | Pages slide in from the right and leave by the back button of their top bar or a swipe from the left edge; dialogs are sheets from the bottom on a phone and centred cards on an iPad, dismissed by their buttons, a tap outside, or a swipe down. | APPLE-3's back; the platform's habits. The page host is our own so that its motion runs on the app's clock. |
+| I2 | Pages slide in from the right and leave by the back button of their top bar or a swipe from the left edge; dialogs are sheets from the bottom in a window less than 600 pt wide and centred cards in a wider one, dismissed by their buttons, a tap outside, or a swipe down. | APPLE-3's back; the platform's habits. The page host is our own so that its motion runs on the app's clock. |
 | I3 | The date dialog holds the system's calendar, the clock dialog the system's wheels in 24-hour form whatever the device's setting; both have Cancel and OK and change nothing before OK. | INFO-4; the spec's times are 24-hour. |
 | I4 | The map moves under the finger with the app's own drag, fling, pinch, double tap and two-finger tap; it never rotates or tilts. | VIEW-7, VIEW-8; overview decisions 6 and 7 for the timings. |
 | I5 | No haptics, no sounds, no notifications; the app asks for no notification permission. | The spec names none; step 182. |
@@ -1111,7 +1111,7 @@ owner sees them in one place.
 | G5 | Steps 42 ("clears the app's data") and 60 ("the device restarts") have no iOS meaning in the spec. | 42 = the app is removed and installed again (how an iPhone's user clears data). 60 = the simulator shuts down and boots, the app is started from its icon; what is restored is what iOS restores. |
 | G6 | "Allow Once" ends when iOS says the session has ended, which is not an instant a test can state. | The scenario's next launch after a process end asks again, as iOS does; S3 confirms. |
 | G7 | A stated window may have no device on a runtime (375 × 667 on iOS 27). | `not run` with the reason on that runtime; never a scaled window, which would prove nothing about the device. |
-| G8 | DX-1 asks that a new session can run the app locally; an iOS app needs a Mac with Xcode 27, and this run's machine is Linux. | `ios/README.md` gives both: everything on Linux (build, unit, cases, model run) and the Mac's commands; CI's artifact is the runnable app. |
+| G8 | DX-1 asks that a new session can run the app locally; an iOS app needs a Mac with Xcode, and this run's machine is Linux. | `ios/README.md` gives both: everything on Linux (build, unit, cases, model run) and the Mac's commands; CI's artifact is the runnable app. |
 | G9 | GEN-9's local check cannot run the macOS jobs on Linux. | `verify-local.sh` runs every Linux step and lists the skipped macOS steps by name; a pull request is ready only when CI is green, as GEN-9 says anyway. |
 | G10 | 6.15's steps read what a screen reader would announce; VoiceOver cannot run in the simulator. | The accessibility tree is read (real); "the screen reader is on" is a seam value. VoiceOver itself is a manual check. |
 | G11 | STEPS 4.6 item 15 asks that the UI toolkit's clock be S; UIKit has none to set. | The app times nothing through UIKit (D5.2); what remains on real time is drawing, as STEPS 5.1 allows. |
@@ -1154,7 +1154,7 @@ owner sees them in one place.
   the main thread and kept by `MapTiles`.
 - **Frames.** The map draws by moving layers; no drawing code runs per frame on the main
   thread. The hook's `FrameReport` (camera, time, layers) is what steps 238 to 240 read.
-- **Where timing is tested.** `ios-timing` on the simulator of the `xcode-27` runner (3 cores):
+- **Where timing is tested.** `ios-timing` on the simulator of the `macos-26-intel` runner (4 cores):
   each timing scenario runs alone, after a warm-up run that is not counted, as the median of 3
   (5 if S6 says so), with the tiles cold where step 194 says so. Its part of the report is the
   one that counts. `run.mjs timing` on Linux gives an implementer the same works in seconds, as

@@ -77,8 +77,15 @@ and Android's.
   `[skip ci]` in the head commit's message and start the iPhone app's jobs alone:
   `gh api -X POST repos/lukaspestalozzi/sunshine/actions/workflows/ci.yml/dispatches` with `ref` the
   branch and the inputs `platform` ios, `select` suite, `value` all. The last commit runs everything.
-- In progress: round 7; a second early review; iOS's part of the documents; performance on Linux.
-- Next: the closers 34 to 40 by what the simulator shows.
+- The simulator round after round 7 (repairs of the harness, faster preparation of the jobs), a second
+  early review with its repairs, the first half of 41 `release` and the Linux half of 34 `performance`
+  merged (20:10 UTC): 1034 unit tests. Round 7: self-test 288 of 315 as expected, 144 of 187 real
+  scenarios passed, 16.7 s for one in the mean; a whole run needs about half of that.
+- The timing tests crashed on Linux after 15 of 25 scenarios: a closure that lies bare in a `Mutex` is
+  wrapped once more by every access (`Guarded.swift`), here once for every tile. Repaired with a test.
+- In progress: round 8 (run 51156077434 on `aa3e26bc`), the time of a scenario on the simulator.
+- Next: the closers 34 to 40 by what the simulator shows; then the jobs `process`, `devices`, `timing`
+  and `ios26` in `ios/harness/ci.json`.
 - `/home/user/bin/watch-ci.mjs` (container only) starts CI jobs again that got no runner; its log is
   `/tmp/watch-ci.log`.
 - Machine state outside the repository: Swift 6.4.4 in `/opt/swift-6.4.4` (from swift.org, linked

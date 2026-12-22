@@ -183,6 +183,14 @@ Kept by the orchestrator, newest last. These names exist in the code; use them.
   `runParts` count as busy: do not wait for tiles on the background lane with them.
 - **h2:** the driver must compile with Xcode's Swift 6.3 too (`/opt/swift-6.3.3` on the generation's
   machine): Linux's 6.4.4 accepts more.
+- **31, 32, 33:** the downloader takes map tiles first and elevation ahead of failing ones; a return
+  restores an open date or clock dialog with its pick, and collapses the attribution card.
+- **34, on Linux:** a tile that a region and the map need at once is requested once. `run.mjs timing`
+  measures; run it with nothing else on the machine.
+- **Locks:** a closure in a `Mutex` or `Guarded` lies in a struct, never bare or in a tuple (the
+  timing run crashed on it).
+- **The simulator:** what it showed so far, and how to start a round: `ios-simulator-rounds.md` and
+  the section of iOS in `progress.md`, both in `docs/generation/`.
 
 ## Files
 
