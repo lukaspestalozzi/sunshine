@@ -87,28 +87,42 @@ struct Measured: ViewModifier {
   /// The lines that the debug box draws.
   var lines = 0
 
+  /// Also another number of lines of the same height is told.
+  private struct Drawn: Equatable, Sendable {
+    var size: CGSize
+    var lines: Int
+  }
+
   func body(content: Content) -> some View {
     content
       .fixedSize(horizontal: false, vertical: true)
-      .onGeometryChange(for: CGSize.self) { proxy in
-        proxy.size
-      } action: { size in
-        place.measured(size, lines: lines)
+      .onGeometryChange(for: Drawn.self) { [lines] proxy in
+        Drawn(size: proxy.size, lines: lines)
+      } action: { drawn in
+        place.measured(drawn.size, lines: drawn.lines)
       }
   }
 }
 
-/// Puts an element at its place. One without a place is there to be measured, unseen.
+/// Puts an element at its place. One without a place is there to be measured alone: it is not drawn, and
+/// no element for assistive technology (`isOnlyMeasured`; `accessibilityHidden` around a group with an
+/// identifier left it in the tree in the simulator).
 private struct Placed: ViewModifier {
   let place: ChromePlace
 
   func body(content: Content) -> some View {
-    content
-      .frame(width: CGFloat(place.width), height: place.frame.map { CGFloat($0.height) }, alignment: .topLeading)
-      .offset(x: CGFloat(place.frame?.x ?? 0), y: CGFloat(place.frame?.y ?? 0))
-      .opacity(place.frame == nil ? 0 : 1)
-      .allowsHitTesting(place.frame != nil)
-      .accessibilityHidden(place.frame == nil)
+    if let frame = place.frame {
+      content
+        .frame(width: CGFloat(place.width), height: CGFloat(frame.height), alignment: .topLeading)
+        .offset(x: CGFloat(frame.x), y: CGFloat(frame.y))
+    } else {
+      content
+        .frame(width: CGFloat(place.width), alignment: .topLeading)
+        .environment(\.isOnlyMeasured, true)
+        .hidden()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
   }
 }
 

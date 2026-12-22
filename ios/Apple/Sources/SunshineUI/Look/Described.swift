@@ -48,19 +48,37 @@ extension Element {
   var spokenValue: String? { value ?? isOn.map { $0 ? "1" : "0" } }
 }
 
+extension EnvironmentValues {
+  /// Whether a view is there to be measured alone, because its element has no room now (VIEW-11): then it
+  /// is no element, neither for assistive technology nor for the tests.
+  @Entry var isOnlyMeasured = false
+}
+
 extension View {
   /// The identifier, name, value, traits and named actions of an element.
-  @ViewBuilder func described(by element: Element) -> some View {
-    if element.isContainer {
-      accessibilityElement(children: .contain)
+  func described(by element: Element) -> some View { modifier(Described(element: element)) }
+}
+
+private struct Described: ViewModifier {
+  let element: Element
+  @Environment(\.isOnlyMeasured) private var isOnlyMeasured
+
+  func body(content: Content) -> some View {
+    if isOnlyMeasured {
+      content.accessibilityHidden(true)
+    } else if element.isContainer {
+      content
+        .accessibilityElement(children: .contain)
         .modifier(Named(name: element.name))
         .modifier(Identified(element: element))
     } else if element.isPlain {
-      accessibilityElement(children: .ignore)
+      content
+        .accessibilityElement(children: .ignore)
         .modifier(Spoken(element: element))
         .modifier(Identified(element: element))
     } else {
-      modifier(Spoken(element: element))
+      content
+        .modifier(Spoken(element: element))
         .modifier(Identified(element: element))
     }
   }
