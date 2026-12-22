@@ -59,6 +59,9 @@ extension HostedElement {
   func hostedStart(restoring saved: Data?)
   func hostedEnteredBackground() -> Data
   func hostedEnteredForeground()
+  /// What `hostedEnteredBackground` would give, without telling the app that it leaves the front: the
+  /// system may ask while the app goes on.
+  func hostedSavedState() -> Data
   /// Ends every timer, job, request and database, and then calls `done`.
   func hostedShutDown(_ done: @escaping @MainActor () -> Void)
   func hostedResize(_ window: WindowMetrics)

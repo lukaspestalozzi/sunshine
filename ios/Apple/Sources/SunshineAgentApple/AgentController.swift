@@ -36,7 +36,7 @@ struct AgentStart: Codable {
   private var agent: Agent?
   private var screen: ScreenAgent?
   private var server: LinkServer?
-  /// What the system keeps of the scene, from the moment the app leaves the front until it is back.
+  /// What the system keeps of the scene: made when the app went to the background, until it is back.
   private var kept: NSUserActivity?
   /// When the system asked for it: only then it stores it.
   private var takenAt: Double?
@@ -189,7 +189,9 @@ struct AgentStart: Codable {
         MainActor.assumeIsolated { self?.endBackgroundTime() }
       }
     }
-    _ = keep()
+    guard kept == nil, let agent, agent.app != nil else { return }
+    try? agent.leaveFront()
+    kept = agent.savedState.map { SceneActivity.make($0) }
   }
 
   public func enteredForeground() {
@@ -209,17 +211,11 @@ struct AgentStart: Codable {
     backgroundTime = .invalid
   }
 
-  /// The system asks when the scene leaves the front, before or after it says so.
+  /// The system asks when the scene leaves the front, and may ask before it says so: the app then goes
+  /// on, and only its state is read, as in `SceneController`.
   public func restorationActivity() -> NSUserActivity? {
-    let activity = keep()
+    let activity = isInBackground ? kept : (agent?.app?.hostedSavedState()).map { SceneActivity.make($0) }
     if activity != nil { takenAt = CACurrentMediaTime() }
     return activity
-  }
-
-  private func keep() -> NSUserActivity? {
-    guard kept == nil, let agent, agent.app != nil else { return kept }
-    try? agent.leaveFront()
-    kept = agent.savedState.map { SceneActivity.make($0) }
-    return kept
   }
 }

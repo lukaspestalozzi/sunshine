@@ -2,6 +2,7 @@ import Foundation
 import SunshineApp
 import SunshineCore
 import SunshinePresentation
+import SunshineState
 import Testing
 
 @testable import SunshineAgent
@@ -272,6 +273,20 @@ struct GesturesControlsGraphTests {
       #expect(tape.map { $0.map(\.x) } == [[100], [150]] && tape.map { $0.map(\.y) } == [[20], [21]])
       #expect(tape.map { $0.map(\.phase) } == [[.began], [.ended]] && tape[0][0].at == now)
       #expect(GraphApp.events([path, path], in: nil, at: now).map { $0.map(\.x) } == [[110, 110], [160, 160]])
+    }
+  }
+
+  @Test("the state for the system is read while the app goes on in front")
+  func savedState() async throws {
+    try await launched { world, device in
+      let app = try #require(try (device.process as! ModelProcess).app() as? GraphApp)
+      try await world.tap(.id("settings-button"))
+      try await world.settle()
+      let saved = try JSONDecoder().decode(SavedState.self, from: app.hostedSavedState())
+      #expect(saved.page == .settings && saved == app.graph.savedState())
+      let background = try JSONDecoder().decode(SavedState.self, from: app.hostedEnteredBackground())
+      #expect(background == saved)
+      app.hostedEnteredForeground()
     }
   }
 

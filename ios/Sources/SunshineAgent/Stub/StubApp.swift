@@ -147,7 +147,8 @@ public final class StubApp: HostedApp {
     moved()
   }
 
-  public func hostedEnteredBackground() -> Data {
+  public func hostedEnteredBackground() -> Data { hostedSavedState() }
+  public func hostedSavedState() -> Data {
     let log = root.all.first { $0.hostedID == "stub-log" }
     return Data((log?.text ?? "").utf8)
   }

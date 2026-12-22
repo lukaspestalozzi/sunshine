@@ -45,6 +45,7 @@ public final class GraphApp: HostedApp {
   public func hostedEnteredBackground() -> Data {
     (try? JSONEncoder().encode(graph.enteredBackground())) ?? Data()
   }
+  public func hostedSavedState() -> Data { (try? JSONEncoder().encode(graph.savedState())) ?? Data() }
   public func hostedEnteredForeground() { graph.enteredForeground() }
   public func hostedShutDown(_ done: @escaping @MainActor () -> Void) { graph.shutDown(done) }
 
