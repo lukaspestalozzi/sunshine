@@ -167,7 +167,7 @@ reasons, is the table of design D6.6 (`openspec/changes/ios-app/design.md`); thi
 | Screen off and on (57) | The app goes to the background and returns. | |
 | Loss of power while storing (61, 219) | The process ends at a chosen instant. | Data that the device had not yet written to its flash. |
 | iOS stops the background download (255) | Simulated task. | The real task has never run: the simulator refuses it. |
-| A pinch, a turn and a tilt with two fingers (66, 69), a drag shorter than 24 pt or one that leaves the window | Touch samples given to the app's map or tape. | That iOS gives the view such touches; a unit test on the simulator covers what the map view makes of two touches. |
+| A pinch, a turn and a tilt with two fingers (66, 69), a drag shorter than 24 pt or one that leaves the window | Touch samples given to the app's map or tape. | That iOS gives the views such touches. What the map and the tape make of them is shown by the XCTest `TouchTests` of `Apple/`, which hands both views `UITouch`es of its own: two fingers, 12 pt, a cancelled touch. |
 | Enter, Escape and Backspace (86) | Input given to the app. | |
 | A day in the calendar (92, 95) | The calendar's value is set in the app. `Cancel` and `OK` are real taps. | |
 | Actions for assistive technology (87, 188) | Called in the app. | VoiceOver, which the simulator does not have. |

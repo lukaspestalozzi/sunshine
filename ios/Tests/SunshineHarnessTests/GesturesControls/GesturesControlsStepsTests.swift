@@ -194,6 +194,38 @@ struct GesturesControlsStepsTests {
     #expect(phone.fingers.events == 0)
   }
 
+  @Test(
+    "a gesture of two fingers fails where something lies over one of them",
+    arguments: [
+      ("the user pinches the map to zoom out by 1 level", 80.0),
+      ("the user pinches the map to zoom in by 1 level", -40),
+      ("the user tries to rotate the map with two fingers", -80),
+      ("the user tries to tilt the map with two fingers", 40),
+    ])
+  func coveredFinger(_ text: String, _ aside: Double) async throws {
+    let rig = try Rig()
+    let world = try await launched(rig, ["text location-notice No"])
+    try await perform(text, rig, world)
+    // A small notice over one finger, and not over the middle of the two.
+    let crosshair = try await world.crosshair()
+    try await rig.device.side.stub("frame location-notice \(crosshair.x + aside - 10) \(crosshair.y - 10) 20 20")
+    try await world.settle()
+    let error = await #expect(throws: StepError.self) { try await perform(text, rig, world) }
+    #expect(error?.description.contains("covered by #location-notice") == true)
+  }
+
+  @Test("no finger comes down outside the window")
+  func fingerOutside() async throws {
+    let rig = try Rig()
+    let world = try await launched(rig)
+    let (near, far) = (ScreenPoint(x: 100, y: 400), ScreenPoint(x: 200, y: 400))
+    _ = try await world.door(about: far, fingers: SimulatorTouch.pinch(about: far, scale: 0.25))
+    let error = await #expect(throws: StepError.self) {
+      _ = try await world.door(about: near, fingers: SimulatorTouch.pinch(about: near, scale: 0.25))
+    }
+    #expect(error?.description.contains("outside the window") == true)
+  }
+
   @Test("texts and bounds are noted for later steps")
   func noted() async throws {
     let rig = try Rig()

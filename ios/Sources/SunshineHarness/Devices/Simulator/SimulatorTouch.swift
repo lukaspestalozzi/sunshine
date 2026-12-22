@@ -111,12 +111,16 @@ struct SimulatorTouch: Touch {
   }
 
   func tilt(about p: ScreenPoint, by dy: Double) async throws {
-    let paths = [-40.0, 40].map { dx in
+    try await fingersOnMap(Self.tilt(about: p, by: dy))
+  }
+
+  /// Two fingers side by side that go up or down together.
+  static func tilt(about p: ScreenPoint, by dy: Double) -> [[TimedPoint]] {
+    [-40.0, 40].map { dx in
       (0...10).map { i in
         TimedPoint(x: p.x + dx, y: p.y + dy * Double(i) / 10, ms: Double(i) * 30)
       }
     }
-    try await fingersOnMap(paths)
   }
 
   private func fingersOnMap(_ fingers: [[TimedPoint]]) async throws { try await side.touches(fingers, on: "map") }

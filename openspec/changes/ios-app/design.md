@@ -114,7 +114,7 @@ ios/
     Sources/SunshineUI/         the SwiftUI views, the map view, the time tape (D4.7)
     Sources/SunshineApple/      the real platform: URLSession, Core Location, scenes, background task (D5.7)
     Sources/SunshineAgentApple/ test builds only: window reset, capture, accessibility, the location wrapper
-    Tests/SunshineAppleTests/   XCTest on the simulator (the real HTTP engine against a loopback server)
+    Tests/SunshineAppleTests/   XCTest on the simulator (the real HTTP engine against a loopback server, touches on the map view and the tape)
   App/                          the app target: main.swift, Resources/ (fonts, licences.json), Assets.xcassets, PrivacyInfo.xcprivacy
   Hands/                        the UI test target: one XCUITest that serves the driver's commands (D6.3)
   harness/                      selftest/*.feature, steps/*.json, weights.json, simulators.json, ios27.txt, gallery.json
@@ -901,8 +901,8 @@ check of QA-7 where the spec has one.
 | 219 loses power while storing | as 61, and the driver then also shuts the simulator down and boots it | A power loss also drops unsynced file data; the simulator's files are the Mac's and survive. The database's journal mode and `synchronous=FULL` on commits are asserted by unit tests instead (KEEP-2). |
 | 209 updated | host: install the same build with a higher `CFBundleVersion` (`app.mjs` makes it from the built app) over the running install, then start | Real install over real data. |
 | 255 platform stops the region download | seam: `BackgroundWork`'s simulated task calls `onStop` | `BGContinuedProcessingTask` is not available in the simulator (measured). Unproven: the real task's submission and its Live Activity; `SunshineApple`'s code for it is compiled and unit-tested up to the system's call, and it is a manual check (G2). |
-| 62 to 65, 67, 68, 74 to 85, 88 to 91, 93, 94, 96 to 99 touches | real (D6.3); a drag shorter than 24 pt or one that ends outside the window: touch samples given to the app's map or tape | Unproven for those: that UIKit gives the view such a touch. |
-| 66 pinch, 69 rotate and tilt | touch samples given to the app's map | XCUITest's pinch is off its centre by 5 pt (S1), its turn also pinches, and for the tilt it has no public gesture. Unproven: that UIKit gives the map the two fingers so. |
+| 62 to 65, 67, 68, 74 to 85, 88 to 91, 93, 94, 96 to 99 touches | real (D6.3); a drag shorter than 24 pt or one that ends outside the window: touch samples given to the app's map or tape | Unproven for those: that UIKit gives the view such a touch. What the map view and the tape make of one, and of a cancelled one, is shown by the XCTest `TouchTests`. |
+| 66 pinch, 69 rotate and tilt | touch samples given to the app's map | XCUITest's pinch is off its centre by 5 pt (S1), its turn also pinches, and for the tilt it has no public gesture. Unproven: that UIKit gives the map the two fingers so. What the map view makes of two is shown by the XCTest `TouchTests`. |
 | 86 keys | real, but `Enter`, `Escape` and `Backspace` as input to the app | They did not reach the app from outside (S5). |
 | 92, 95 a day of the calendar | the picker's own value and event, set in the app; `Cancel` and `OK` are real taps | A tap on a day took over 3 s on one runner (S5). The clock's wheels (93, 96) are turned for real. |
 | 87, 188 accessibility actions | in-process: the agent reads `accessibilityCustomActions` of the real view and calls the action's handler | XCUITest cannot invoke a custom action. Unproven: VoiceOver's rotor showing them (manual check). |
@@ -1197,7 +1197,7 @@ owner sees them in one place.
 | G11 | STEPS 4.6 item 15 asks that the UI toolkit's clock be S; UIKit has none to set. | The app times nothing through UIKit (D5.2); what remains on real time is drawing, as STEPS 5.1 allows. |
 | G12 | 16 steps on iOS are used by no iOS scenario. | They get definitions and self-test scenarios: the vocabulary is the contract (QA-1), and the next spec may use them. |
 | G13 | Step 86's keys assume a hardware keyboard on a phone. | Return/Search on the software keyboard; other keys through a connected hardware keyboard as the simulator has it (S5). |
-| G14 | Real touches cannot reach a point that a floating element covers; some scenarios state map points near the panel. | The step fails with "covered by <test id>" rather than tapping through: a user could not tap there either. If a spec scenario does that, it is reported, not worked around. |
+| G14 | Real touches cannot reach a point that a floating element covers; some scenarios state map points near the panel. | The step fails with "covered by <test id>" rather than tapping through: a user could not tap there either. Of two fingers (66, 69) the place of each counts, and the middle between them. If a spec scenario does that, it is reported, not worked around. |
 | G15 | The time zone of step 2 cannot be set per app on a simulator. | The clock seam gives the zone (D5.2). |
 | G16 | DX-3's 20 min for a pull request's checks. | Not met on this plan (D7.1): reported with the numbers after the first full run. |
 
