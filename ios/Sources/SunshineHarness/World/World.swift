@@ -193,6 +193,7 @@ public final class World {
     // zone as steps 1 and 2 have stated them since.
     state.now = now
     try await device.side.resume(state)
+    try await writeStoredData()
     for seed in seeds { try await device.side.storage(.seed(seed)) }
     seeds = []
     appZone = state.zone
