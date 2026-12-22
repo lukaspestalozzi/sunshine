@@ -172,8 +172,8 @@ export function verifySteps(script) {
   return steps;
 }
 
-/** Whether a step of the verify script needs macOS. */
-export const needsMacOS = (step) => Object.keys(COMMANDS).some((c) => COMMANDS[c].macOS && new RegExp(`run\\.mjs ${c}\\b`).test(step));
+/** Whether a step of the verify script needs macOS: a simulator, or the report of its runs. */
+export const needsMacOS = (step) => /\bios-test-report\.json\b/.test(step) || Object.keys(COMMANDS).some((c) => COMMANDS[c].macOS && new RegExp(`run\\.mjs ${c}\\b`).test(step));
 
 // --- running programs ------------------------------------------------------------------------
 
@@ -184,7 +184,7 @@ const relative = (file) => path.relative(ROOT, file) || '.';
  * Runs a program from the repository's root and gives { code, output, seconds }. With `log`, its
  * output goes to that file under ios/build/logs/ and not to the screen.
  */
-function execute(argv, { cwd = ROOT, log = null, env = {} } = {}) {
+export function execute(argv, { cwd = ROOT, log = null, env = {} } = {}) {
   console.log(`$ ${cwd === ROOT ? '' : `cd ${relative(cwd)} && `}${shown(argv)}${log ? `  > ${relative(path.join(LOGS, log))}` : ''}`);
   const start = Date.now();
   return new Promise((resolve, reject) => {
@@ -377,7 +377,7 @@ async function unit(options) {
 }
 
 /** What the test program reads beside the repository: the scenarios of the app and the steps. */
-async function writeInputs() {
+export async function writeInputs() {
   const generated = await execute(['node', 'tools/spec/generate.mjs', '--platform', 'ios', '--out', 'ios/build/features']);
   if (generated.code !== 0) return EXIT.failed;
   const vocabulary = spawnSync('node', ['tools/spec/vocabulary.mjs', '--json'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28 });

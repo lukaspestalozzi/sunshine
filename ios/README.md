@@ -1,10 +1,9 @@
 # Sunshine for iPhone and iPad
 
 The iOS app, built by the change `ios-app` (`openspec/changes/ios-app/`; its `design.md` gives the
-reasons, D-numbers below are its sections). It is in work: this folder holds the portable Swift
-package, which builds and is tested on Linux and on macOS. So far it has the toolchain, the seam,
-the simulated clock and the vendored libwebp; the other modules hold a placeholder. The Apple
-package, the app targets and the simulator's run follow (package 05).
+reasons, D-numbers below are its sections). It is in work. `Package.swift` is the portable package,
+which builds and is tested on Linux and on macOS; `Apple/`, `App/` and `Hands/` need Xcode and are
+built in CI, because this run has no Mac.
 
 ## Install, build and test on Linux
 
@@ -36,9 +35,9 @@ output is in `ios/build/logs/`.
 | `style` (`--fix`) | The boundary check, `swift format lint --strict`, the licence notices and the vendored sources. `--fix` formats and writes the notices first. |
 | `build` (`--release`) | The portable package and its tests; `--release`: the test program, as `cases` and the others use it. |
 | `unit` (`--module SunshineCore,CWebP`, `--filter <regular expression>`) | The unit tests, by module and by name. It fails when nothing matches. |
-| `cases` (`--case <id>`) | The case runner and the report check of the cases. *Not built yet (package 03).* |
-| `selftest` (`--complete`), `scenarios` (`--rule`, `--name`, `--capability`, `--failed <part>`, `--shard i/n`), `timing` | The harness's self-test, the scenarios and the timing scenarios on the model device. *Not built yet (package 02).* |
-| `app`, `sim <what>`, `run` | On macOS with Xcode: the app, its scenarios in the simulator, and the app opened in one. *Not built yet (package 05).* |
+| `cases` (`--case <id>`) | The case runner and the report check of the cases. |
+| `selftest` (`--complete`), `scenarios` (`--rule`, `--name`, `--capability`, `--failed <part>`, `--shard i/n`), `timing` | The harness's self-test, the scenarios and the timing scenarios on the model device. *`timing` is not built yet (package 13).* |
+| `app`, `sim <what>`, `run` | On a Mac: the next section. |
 | `verify` | Every iOS step of `scripts/verify-local.sh` that this machine can run. |
 
 Compile jobs: 2 at once, because several builds share the generation's machine;
@@ -46,7 +45,54 @@ Compile jobs: 2 at once, because several builds share the generation's machine;
 fresh clone (2026-12-22, 90 unit tests): `setup` with the toolchain's download 30 s, the first
 `build` 23 s, `unit` after it 5 s, `style` under 1 s.
 
-CI runs the same commands on every push, in the jobs `ios-checks` and `ios-unit-core`.
+## Build, run and test on a Mac
+
+Needed: Xcode as `.xcode-version` names it, with its iOS simulator, and Node and pnpm as above.
+
+```
+pnpm install --frozen-lockfile
+node ios/scripts/run.mjs setup           # checks Xcode, installs XcodeGen, writes ios/Sunshine.xcodeproj
+node ios/scripts/run.mjs run             # builds Sunshine and opens it in a simulator that stays
+node ios/scripts/run.mjs app             # both apps, Hands and the driver, for the commands below
+node ios/scripts/run.mjs sim selftest    # the harness proves itself against its stub
+node ios/scripts/run.mjs sim scenarios --rule VIEW-1
+```
+
+| Command | What |
+| --- | --- |
+| `app` | Builds everything in Release, checks the delivered app (identity, keys, no symbol of the test build) and packs `build/products/`: `test-products.tar` for `sim`, and `Sunshine-simulator.zip`. |
+| `sim scenarios` (selectors as above, `--runtime 26`) | The scenarios that no other job has. With a selector: the chosen ones, each on the device of its window. With `--runtime 26` alone: those of `harness/ios26.txt`. |
+| `sim process`, `sim devices` | The scenarios that end the app's process; those of the other windows or that restart the device. |
+| `sim timing`, `sim cases`, `sim gallery` | The timing scenarios; the cases with the simulator's code; pictures of the views of `harness/gallery.json` in `build/gallery/`. |
+
+Each `sim` command makes a new simulator and deletes it at its end. To see the app without building
+it: download the artifact `ios-simulator-app` of a CI run, unzip `Sunshine-simulator.zip`, boot a
+simulator with iOS 26 or later, and `xcrun simctl install booted Sunshine.app`.
+
+How a scenario runs there (D6.1): `scripts/simulator.mjs` starts Hands, a UI test that stays
+connected to the driver, and then the driver `sunshine-test`. The driver starts the harness app, whose
+agent connects to it too; it gives the app its simulated world through the agent, and touches and
+reads the screen through Hands.
+
+## CI
+
+On every push, on Linux: `ios-checks`, `ios-unit-core`, `ios-unit-app`, `ios-unit-harness`,
+`ios-cases` and `ios-model-selftest`. For a pull request and on `main` also `ios-model`, and on macOS
+`ios-build`, which builds everything once, and the jobs that wait for it alone: `ios-selftest`,
+`ios-scenarios`, `ios-process`, `ios-timing`, `ios-devices` and `ios26`; `report-ios` makes the test
+report of them.
+
+`harness/ci.json` says which of these run: a job is off until its scenarios can pass, and its log says
+so. To switch one on, add its name there: `cases`, `model`, `selftest-complete`, `scenarios`,
+`process`, `timing`, `devices`, `ios26`. `report-ios` runs with `scenarios` and is complete only with
+`cases`, `process`, `timing`, `devices` and `ios26` too.
+
+A macOS job can wait 15 min and be dropped without a runner. `node ios/scripts/ci-rerun.mjs <run>`
+starts such jobs again, and refuses when a job really failed.
+
+One rule, scenario, capability or case (DX-2):
+`gh workflow run ci.yml --ref <branch> -f platform=ios -f select=rule -f value=VIEW-1`; with
+`-f build_run=<run>` it takes the app that this run's `ios-build` built.
 
 ## What is where
 
@@ -57,13 +103,18 @@ CI runs the same commands on every push, in the jobs `ios-checks` and `ios-unit-
 | `Sources/SunshinePlatform/` | The seam (D5.1): protocols and values, and the portable parts behind it: `ThreadTasks`, `SQLiteDatabase`, `Latch`, `Guarded`, `TimerQueue`. `Testing.swift`: the fake platform. |
 | `Sources/SunshineData/`, `SunshineEngine/`, `SunshineState/`, `SunshinePresentation/`, `SunshineApp/` | The app by layers: data, compute jobs, state, what each screen shows, `AppGraph`. |
 | `Sources/SunshineAgent/` | Test builds only: the simulated platform in the app's process. `Simulated/SimulatedClock.swift` is the clock S (D5.2). |
-| `Sources/SunshineHarness/`, `sunshine-test/` | The driver of the scenarios and cases, and the one program that starts it. |
+| `Sources/SunshineHarness/`, `sunshine-test/` | The driver of the scenarios and cases, and the one program that starts it. `Devices/Simulator/`: the app on a simulator, through `simctl`, Hands and the agent. |
 | `Sources/CWebPDecoder/`, `CWebPEncoder/`, `CSQLite/` | C targets: libwebp's decoder, its lossless encoder (tests only), the system's SQLite. |
 | `Tests/<module>Tests/` | Unit tests, with Swift Testing. |
 | `Vendor/libwebp/` | The vendored sources and `VENDOR.json`. Never edited. |
+| `project.yml` | The Xcode project (D1, D2), from which XcodeGen writes `Sunshine.xcodeproj`: the app, the harness app, Hands, the XCTests of `Apple/`. |
+| `App/` | The two app targets' own files: `main.swift` with the delegates, the assets, the privacy manifest. `HARNESS` is the only condition. |
+| `Apple/` | The package of what needs Apple's frameworks: `SunshineUI` (the views), `SunshineApple` (the scene and the real `Platform`), `SunshineAgentApple` (the agent's part in the harness app), and their XCTests. |
+| `Hands/` | The UI test that performs the driver's touches and reads the screen. Its head lists the commands. |
+| `harness/` | What the tests read: `steps/` (which steps need the simulator), `selftest/`, `weights.json`, `simulators.json` (the device of each window), `ios26.txt`, `gallery.json`, `ci.json` (the switch above). |
 | `App/Resources/licences.json` | What `Open-source licences` shows. Written by `scripts/notices.mjs`. |
 | `licences/manifest.json` | Every work that is bundled in the app, with its licence texts. |
-| `scripts/` | `run.mjs`, `check-boundaries.mjs`, `vendor-libwebp.mjs`, `notices.mjs` and their tests (`node --test ios/scripts/`). |
+| `scripts/` | `run.mjs` and what it starts: `check-boundaries.mjs`, `vendor-libwebp.mjs`, `notices.mjs`, `app.mjs`, `simulator.mjs`; for CI `ci-plan.mjs` (the switch), `ci-rerun.mjs`, `shards.mjs`, `weights.mjs`, `verify-model-report.mjs`, `verify-ios26-report.mjs`; `features.mjs`; and their tests (`node --test ios/scripts/`). |
 | `.build/`, `build/`, `reports/`, `Sunshine.xcodeproj/` | Written by builds and runs; ignored by git. |
 
 ## What is pinned
@@ -73,7 +124,8 @@ CI runs the same commands on every push, in the jobs `ios-checks` and `ios-unit-
 | `.swift-version` | Swift on Linux; its formatter is the one that decides. |
 | `.xcode-version` | Xcode, and with it Swift on macOS. `SUNSHINE_XCODE` names another one for CI's iOS 26 job. |
 | `tools.json` | Address and SHA-256 of the Swift toolchain for Linux and of XcodeGen. |
-| `Package.swift` | The language mode (6), the lowest systems (iOS 26, macOS 15) and the tools version, 6.2: the lowest that knows iOS 26, so that the older Xcode of the iOS 26 job reads it. |
+| `project.yml` | The identity, version 0.1.0 (100), the `Info.plist` and the lowest system of the apps. |
+| `Package.swift`, `Apple/Package.swift` | The language mode (6), the lowest systems (iOS 26, macOS 15) and the tools version, 6.2: the lowest that knows iOS 26, so that the older Xcode of the iOS 26 job reads it. |
 | `Vendor/libwebp/VENDOR.json` | libwebp's tag, commit and the SHA-256 of every file. |
 
 No Swift package comes from outside.

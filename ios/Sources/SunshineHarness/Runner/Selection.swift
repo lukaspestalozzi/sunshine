@@ -11,6 +11,15 @@ public struct RunOptions: Sendable {
   public var only: Only?
   /// A report: its scenarios that did not pass.
   public var failedIn: String?
+  /// A file with one scenario per line, `<capability>: <name>`: a part of the whole that one CI job
+  /// runs (`ios/scripts/simulator.mjs`). A line with `#` in front says something else.
+  public var scenariosFile: String?
+  /// The name of the part in the report and of its file.
+  public var part: String?
+  /// Another folder of features than the app's scenarios: the gallery's.
+  public var features: String?
+  /// Where a picture of the screen at the end of each scenario goes.
+  public var pictures: String?
   public var shard: (index: Int, of: Int)?
   public var seed: UInt64?
   public var allowMissing = false
@@ -41,6 +50,10 @@ public struct RunOptions: Sendable {
         default: throw StepError("--only \(written): rule=, scenario=, capability= or case=")
         }
       case "--failed-in": failedIn = try value(option)
+      case "--scenarios": scenariosFile = try value(option)
+      case "--part": part = try value(option)
+      case "--features": features = try value(option)
+      case "--pictures": pictures = try value(option)
       case "--shard":
         let parts = try value(option).split(separator: "/").compactMap { Int($0) }
         guard parts.count == 2, parts[0] >= 1, parts[0] <= parts[1] else {
@@ -80,6 +93,13 @@ enum Selection {
     case .capability(let name): all = all.filter { $0.capability == name }
     case .caseName(let name): throw StepError("--only case=\(name): the command cases runs cases")
     case nil: break
+    }
+    if let file = options.scenariosFile {
+      let lines = String(decoding: try DriverFiles.data(file), as: UTF8.self).split(separator: "\n").map(String.init)
+      let wanted = Set(lines.filter { !$0.hasPrefix("#") })
+      let unknown = wanted.subtracting(features.flatMap(\.scenarios).map(\.id))
+      guard unknown.isEmpty else { throw StepError("\(file) names no scenario: \(unknown.sorted())") }
+      all = all.filter { wanted.contains($0.id) }
     }
     if let file = options.failedIn {
       let failed = try ReportFile.notPassed(in: file)

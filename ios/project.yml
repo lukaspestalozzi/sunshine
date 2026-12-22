@@ -1,0 +1,119 @@
+# The Xcode project of the iPhone app (design D1, D2). XcodeGen of ios/tools.json writes
+# ios/Sunshine.xcodeproj from it (`node ios/scripts/run.mjs setup` or `app`); the project is not
+# committed. Trust-critical (QA-8).
+#
+# Sunshine is the delivered app. SunshineHarnessApp is the same app with the agent of the tests: the
+# same sources, identity, version and Info.plist, and the condition HARNESS, which only
+# App/main.swift reads. Hands is the UI test that performs the driver's touches. Everything is built
+# with the configuration Release, so that the tests run the optimised code of the delivered app.
+# The name, the version and the bundle identifier are those of Sources/SunshineData/Identity.swift
+# (ios/scripts/app.test.mjs compares them).
+name: Sunshine
+options:
+  deploymentTarget: { iOS: "26.0" }
+  createIntermediateGroups: true
+  generateEmptyDirectories: false
+packages:
+  SunshineApple: { path: Apple }
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    ARCHS: arm64
+    CODE_SIGNING_ALLOWED: "NO"
+    GENERATE_INFOPLIST_FILE: "NO"
+    DEBUG_INFORMATION_FORMAT: dwarf
+    MARKETING_VERSION: 0.1.0
+    CURRENT_PROJECT_VERSION: "100"
+targetTemplates:
+  App:
+    type: application
+    platform: iOS
+    sources: [App]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.sunshine.app
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # app.mjs reads the symbols of the binary.
+        COPY_PHASE_STRIP: "NO"
+    info:
+      path: build/generated/Info-${target_name}.plist
+      properties:
+        CFBundleName: Sunshine
+        CFBundleDisplayName: Sunshine
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: en
+        CFBundleLocalizations: [en]
+        LSRequiresIPhoneOS: true
+        ITSAppUsesNonExemptEncryption: false
+        # APPLE-2's text; no other location key (step 204).
+        NSLocationWhenInUseUsageDescription: Sunshine shows where you are on the map and can move the map there.
+        # The download of a region goes on in the background (APPLE-3).
+        BGTaskSchedulerPermittedIdentifiers: [com.sunshine.app.download.*]
+        UIBackgroundModes: [processing]
+        # The state of the scene that the system keeps (VIEW-4, design D5.6).
+        NSUserActivityTypes: [com.sunshine.app.state]
+        UILaunchScreen: { UIColorName: LaunchBackground }
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleApplication:
+              - UISceneConfigurationName: Default
+                UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).SceneDelegate
+        # Every orientation on both (APPLE-1), and on the iPad every window: no UIRequiresFullScreen.
+        UISupportedInterfaceOrientations: &orientations
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad: *orientations
+targets:
+  Sunshine:
+    templates: [App]
+    dependencies:
+      - { package: SunshineApple, product: SunshineUI }
+      - { package: SunshineApple, product: SunshineApple }
+  SunshineHarnessApp:
+    templates: [App]
+    settings:
+      base:
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: HARNESS
+    dependencies:
+      - { package: SunshineApple, product: SunshineUI }
+      - { package: SunshineApple, product: SunshineApple }
+      - { package: SunshineApple, product: SunshineAgentApple }
+  Hands:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Hands]
+    settings:
+      base:
+        # XCTest's classes are of the main actor in some SDKs and not in others: mode 5 compiles with
+        # both Xcodes. Hands holds no code of the app.
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: "YES"
+        PRODUCT_BUNDLE_IDENTIFIER: com.sunshine.hands
+    dependencies: [{ target: SunshineHarnessApp }]
+  SunshineAppleTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Apple/Tests/SunshineAppleTests]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: "YES"
+        PRODUCT_BUNDLE_IDENTIFIER: com.sunshine.apple-tests
+    dependencies:
+      - { package: SunshineApple, product: SunshineApple }
+schemes:
+  Sunshine:
+    build: { targets: { Sunshine: all } }
+    run: { config: Release }
+  Harness:
+    build: { targets: { SunshineHarnessApp: all, Hands: [test], SunshineAppleTests: [test] } }
+    run: { config: Release }
+    test:
+      config: Release
+      targets: [Hands, SunshineAppleTests]
+      gatherCoverageData: false
+      captureScreenshotsAutomatically: false

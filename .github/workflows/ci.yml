@@ -14,8 +14,10 @@
 #   only for pull requests and `main` (DX-4): add
 #     if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
 # - A targeted run (DX-2) is a `workflow_dispatch` of this workflow: only `web-targeted` runs,
-#   and `android-targeted` with the input `platform` set to android. Its inputs reach a script
-#   through the environment, never inside the script's text.
+#   and `android-targeted` with the input `platform` set to android, or `ios-targeted` alone with
+#   ios. Its inputs reach a script through the environment, never inside the script's text.
+# - The iPhone app's jobs on macOS wait for `ios-build` alone, and ios/harness/ci.json switches them
+#   on (ios/scripts/ci-plan.mjs).
 # - A job that compares a pull request with its base branch (`lock`, `review-list`) runs only
 #   for pull requests, checks out the whole history and takes the base from `github.base_ref`
 #   through the environment, never inside the script's text.
@@ -48,10 +50,10 @@ on:
         required: true
       platform:
         description: >-
-          The platform whose runners run it: web (the job web-targeted) or android (the job
-          android-targeted, as well)
+          The platform whose runners run it: web (the job web-targeted), android (the job
+          android-targeted, as well) or ios (the job ios-targeted alone)
         type: choice
-        options: [web, android]
+        options: [web, android, ios]
         default: web
       profile:
         description: >-
@@ -60,6 +62,12 @@ on:
         type: choice
         options: [default, android-10, android-12, android-13, no-play]
         default: default
+      build_run:
+        description: >-
+          iOS only: the id of a run of this workflow whose job ios-build built the app; empty builds
+          it here
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -1250,6 +1258,490 @@ jobs:
           path: ios/build/logs/
           if-no-files-found: ignore
 
+  ios-unit-app:
+    name: "iOS: unit tests of the app's layers"
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up the pinned tools
+        uses: ./.github/actions/setup-tools
+      - name: Install SQLite's header where the image lacks it
+        run: pkg-config --exists sqlite3 || (sudo apt-get update && sudo apt-get install --yes libsqlite3-dev pkg-config)
+      - name: Check the toolchain and install the pinned one
+        run: node ios/scripts/run.mjs setup
+      - name: Run the unit tests of the data, the engine, the state, the presentation and the app
+        run: node ios/scripts/run.mjs unit --module SunshineData,SunshineEngine,SunshineState,SunshinePresentation,SunshineApp
+      - name: Upload the log (DX-5)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-unit-app-log
+          path: ios/build/logs/
+          if-no-files-found: ignore
+
+  ios-unit-harness:
+    name: "iOS: unit tests of the harness"
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up the pinned tools
+        uses: ./.github/actions/setup-tools
+      - name: Install SQLite's header where the image lacks it
+        run: pkg-config --exists sqlite3 || (sudo apt-get update && sudo apt-get install --yes libsqlite3-dev pkg-config)
+      - name: Check the toolchain and install the pinned one
+        run: node ios/scripts/run.mjs setup
+      - name: Run the unit tests of the agent and the driver
+        run: node ios/scripts/run.mjs unit --module SunshineAgent,SunshineHarness
+      - name: Upload the log (DX-5)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-unit-harness-log
+          path: ios/build/logs/
+          if-no-files-found: ignore
+
+  # Every case on Linux, and its report check (docs/test-report.md section 6). Like every job of a
+  # switch in ios/harness/ci.json, it ends green at once while it is switched off.
+  ios-cases:
+    name: "iOS: cases (QA-4)"
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up the pinned tools
+        uses: ./.github/actions/setup-tools
+      - name: Read whether the job is switched on (ios/harness/ci.json)
+        id: plan
+        run: node ios/scripts/ci-plan.mjs --has cases >> "$GITHUB_OUTPUT"
+      - name: Install SQLite's header where the image lacks it
+        if: steps.plan.outputs.run == 'true'
+        run: pkg-config --exists sqlite3 || (sudo apt-get update && sudo apt-get install --yes libsqlite3-dev pkg-config)
+      - name: Check the toolchain and install the pinned one
+        if: steps.plan.outputs.run == 'true'
+        run: node ios/scripts/run.mjs setup
+      - name: Run every case and check its report
+        if: steps.plan.outputs.run == 'true'
+        run: node ios/scripts/run.mjs cases
+      - name: Upload the report part
+        if: steps.plan.outputs.run == 'true' && always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-report-part-cases
+          path: ios/reports/cases.json
+          if-no-files-found: ignore
+      - name: Upload the log (DX-5)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-cases-log
+          path: ios/build/logs/
+          if-no-files-found: ignore
+
+  ios-model-selftest:
+    name: "iOS: self-test of the harness on the model"
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up the pinned tools
+        uses: ./.github/actions/setup-tools
+      - name: Install SQLite's header where the image lacks it
+        run: pkg-config --exists sqlite3 || (sudo apt-get update && sudo apt-get install --yes libsqlite3-dev pkg-config)
+      - name: Check the toolchain and install the pinned one
+        run: node ios/scripts/run.mjs setup
+      - name: Run the self-test on the model device
+        run: node ios/scripts/run.mjs selftest
+      - name: Upload the log (DX-5)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-model-selftest-log
+          path: ios/build/logs/
+          if-no-files-found: ignore
+
+  # The scenarios that need no simulator, against the app in the driver's own process: a failure of
+  # the logic shows here in minutes. Their report is no evidence of QA-3 (design D6.4).
+  ios-model:
+    name: "iOS: scenarios on the model (${{ matrix.shard }}/2)"
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    env:
+      SHARD: ${{ matrix.shard }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up the pinned tools
+        uses: ./.github/actions/setup-tools
+      - name: Read whether the job is switched on (ios/harness/ci.json)
+        id: plan
+        run: node ios/scripts/ci-plan.mjs --has model >> "$GITHUB_OUTPUT"
+      - name: Install SQLite's header where the image lacks it
+        if: steps.plan.outputs.run == 'true'
+        run: pkg-config --exists sqlite3 || (sudo apt-get update && sudo apt-get install --yes libsqlite3-dev pkg-config)
+      - name: Check the toolchain and install the pinned one
+        if: steps.plan.outputs.run == 'true'
+        run: node ios/scripts/run.mjs setup
+      - name: Run the shard on the model device
+        if: steps.plan.outputs.run == 'true'
+        run: node ios/scripts/run.mjs scenarios --shard "$SHARD/2"
+      - name: Upload the report part
+        if: steps.plan.outputs.run == 'true' && always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-model-part-${{ matrix.shard }}
+          path: ios/reports/model-shard-*.json
+          if-no-files-found: ignore
+      - name: Upload the log (DX-5)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-model-${{ matrix.shard }}-log
+          path: ios/build/logs/
+          if-no-files-found: ignore
+
+  ios-model-report:
+    name: "iOS: report of the model"
+    needs: ios-model
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up the pinned tools
+        uses: ./.github/actions/setup-tools
+      - name: Read whether the job is switched on (ios/harness/ci.json)
+        id: plan
+        run: node ios/scripts/ci-plan.mjs --has model >> "$GITHUB_OUTPUT"
+      - name: Download the shards' parts
+        if: steps.plan.outputs.run == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ios-model-part-*
+          path: parts
+          merge-multiple: true
+      - name: Every scenario that the model can run has run and passed
+        if: steps.plan.outputs.run == 'true'
+        run: |
+          node tools/spec/generate.mjs --platform ios --out ios/build/features
+          node ios/scripts/verify-model-report.mjs parts/*.json
+
+  # The simulator's jobs run on GitHub's macOS images, which bring the app's Xcode
+  # (ios/.xcode-version). Such runners are scarce, and five jobs run at once: everything is built
+  # once here, and the jobs after it wait for this one alone. ios/harness/ci.json says which of them
+  # run; `plan` hands its list to them (ios/scripts/ci-plan.mjs). A job that GitHub drops without a
+  # runner is started again by `node ios/scripts/ci-rerun.mjs <run>`.
+  ios-build:
+    name: "iOS: build and check the app"
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: xcode-27
+    timeout-minutes: 40
+    outputs:
+      jobs: ${{ steps.plan.outputs.jobs }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up the pinned tools
+        uses: ./.github/actions/setup-tools
+      - name: Read which jobs are switched on
+        id: plan
+        run: node ios/scripts/ci-plan.mjs >> "$GITHUB_OUTPUT"
+      - name: Check Xcode and make the project
+        run: node ios/scripts/run.mjs setup
+      - name: Build the app, the harness app and Hands, and check the delivered app
+        run: node ios/scripts/run.mjs app
+      - name: Upload what the simulator's jobs run
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-test-products
+          path: ios/build/products/test-products.tar
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload the app for a Mac's simulator
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-simulator-app
+          path: ios/build/products/Sunshine-simulator.zip
+          if-no-files-found: error
+      - name: Upload the builds' logs (DX-5)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-app-build-log
+          path: ios/build/logs/
+          if-no-files-found: ignore
+
+  # The harness proves itself on the simulator (GEN-13 point 2): the XCTests of ios/Apple, then the
+  # self-test against the stub.
+  ios-selftest:
+    name: "iOS: self-test of the harness on the simulator"
+    needs: ios-build
+    if: contains(needs.ios-build.outputs.jobs, ',selftest,')
+    runs-on: xcode-27
+    timeout-minutes: 50
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Run on the simulator
+        uses: ./.github/actions/ios-simulator
+        with:
+          command: selftest ${{ contains(needs.ios-build.outputs.jobs, ',selftest-complete,') && '--complete' || '' }}
+          part: selftest
+
+  # The behaviour scenarios on the iPhone 17 that neither end the process nor need another device.
+  ios-scenarios:
+    name: "iOS: scenarios (${{ matrix.shard }}/4)"
+    needs: ios-build
+    if: contains(needs.ios-build.outputs.jobs, ',scenarios,')
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Run on the simulator
+        uses: ./.github/actions/ios-simulator
+        with:
+          command: scenarios --shard ${{ matrix.shard }}/4
+          part: shard-${{ matrix.shard }}
+
+  ios-process:
+    name: "iOS: scenarios of the process"
+    needs: ios-build
+    if: contains(needs.ios-build.outputs.jobs, ',process,')
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Run on the simulator
+        uses: ./.github/actions/ios-simulator
+        with:
+          command: process
+          part: process
+
+  ios-timing:
+    name: "iOS: timing scenarios (DX-4), cases on the simulator"
+    needs: ios-build
+    if: contains(needs.ios-build.outputs.jobs, ',timing,')
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Run on the simulator
+        uses: ./.github/actions/ios-simulator
+        with:
+          # The cases again with the code of the simulator's build (design D10); their part is checked
+          # by the command itself and is not in the report.
+          command: |
+            timing
+            cases
+          part: timing
+
+  ios-devices:
+    name: "iOS: other windows, restarts of the device, the gallery"
+    needs: ios-build
+    if: contains(needs.ios-build.outputs.jobs, ',devices,')
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Run on the simulator
+        uses: ./.github/actions/ios-simulator
+        with:
+          command: |
+            devices
+            gallery
+          part: devices
+      - name: Upload the gallery
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-gallery
+          path: ios/build/gallery/
+          if-no-files-found: ignore
+          retention-days: 30
+
+  # APPLE-1's lowest version: about 65 scenarios (ios/harness/ios26.txt) with the app that Xcode 26.6
+  # builds. It waits for ios-build only for the switch, and so that a broken build costs one runner.
+  ios26:
+    name: "iOS: scenarios on iOS 26"
+    needs: ios-build
+    if: contains(needs.ios-build.outputs.jobs, ',ios26,')
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      SUNSHINE_XCODE: '26.6'
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up the pinned tools
+        uses: ./.github/actions/setup-tools
+      - name: Check Xcode and make the project
+        run: node ios/scripts/run.mjs setup
+      - name: Build the app, the harness app and Hands
+        run: node ios/scripts/run.mjs app
+      - name: Run on the simulator
+        uses: ./.github/actions/ios-simulator
+        with:
+          command: scenarios --runtime 26
+          part: ios26
+          products: 'false'
+
+  # The platform's report (QA-3), from the simulator's parts and the cases. It is complete only with
+  # the jobs scenarios, process, timing, devices and ios26 switched on together.
+  report-ios:
+    name: iOS test report (QA-3)
+    needs: [ios-cases, ios-build, ios-scenarios, ios-process, ios-timing, ios-devices, ios26]
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && contains(needs.ios-build.outputs.jobs, ',scenarios,') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up the pinned tools
+        uses: ./.github/actions/setup-tools
+      - name: Download the report parts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ios-report-part-*
+          path: parts
+      - name: Merge the parts
+        run: >-
+          node tools/checks/merge-reports.mjs --out ios-test-report.json parts/ios-report-part-cases/cases.json
+          parts/ios-report-part-shard-*/shard-*.json parts/ios-report-part-process/process.json
+          parts/ios-report-part-timing/timing.json parts/ios-report-part-devices/devices*.json
+      - name: The report is complete (QA-3)
+        id: report
+        run: |
+          code=0
+          node tools/checks/report-check.mjs --platform ios --report ios-test-report.json \
+            --summary "$GITHUB_STEP_SUMMARY" || code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          [ "$code" -eq 0 ] || [ "$code" -eq 3 ]
+      - name: Every scenario of the list for iOS 26 passed there
+        if: ${{ !cancelled() }}
+        run: node ios/scripts/verify-ios26-report.mjs parts/ios-report-part-ios26/ios26.json
+      - name: Every test passed (QA-2)
+        run: test "${{ steps.report.outputs.code }}" -eq 0
+      - name: Upload the test report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-test-report
+          path: ios-test-report.json
+          if-no-files-found: ignore
+
+  # DX-2 for iOS: a targeted run, started by hand with the input `platform` set to ios
+  # (`gh workflow run ci.yml --ref <branch> -f platform=ios -f select=rule -f value=MAP-1
+  # [-f build_run=<run>]`). Scenarios run on the simulator of each one's window, with the app built
+  # here or by `ios-build` of the run named in `build_run`; cases run on Linux, where all of them take
+  # seconds. The inputs reach the commands through the environment, never inside the script's text.
+  # Its part is not complete and is not checked (docs/test-report.md 6).
+  ios-targeted:
+    name: "iOS: targeted run (DX-2)"
+    if: github.event_name == 'workflow_dispatch' && inputs.platform == 'ios'
+    runs-on: ${{ (inputs.select == 'case' || inputs.select == 'failed-cases') && 'ubuntu-24.04' || 'xcode-27' }}
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      # To download the report parts or the built app of another run.
+      actions: read
+    env:
+      SELECT: ${{ inputs.select }}
+      VALUE: ${{ inputs.value }}
+      BUILD_RUN: ${{ inputs.build_run }}
+      SCENARIOS: ${{ inputs.select != 'case' && inputs.select != 'failed-cases' }}
+    steps:
+      - name: Check the inputs
+        run: |
+          case "$SELECT" in
+            rule | name | capability | case)
+              if [ -z "$VALUE" ]; then echo "The input value is empty: it names what to run." >&2; exit 2; fi ;;
+            failed-scenarios | failed-cases)
+              if ! [[ "$VALUE" =~ ^[1-9][0-9]*$ ]]; then echo "The input value must be the id of a run of this workflow." >&2; exit 2; fi ;;
+            *)
+              echo "The input select must be one of: rule, name, capability, case, failed-scenarios, failed-cases." >&2
+              exit 2 ;;
+          esac
+          if [ -n "$BUILD_RUN" ] && ! [[ "$BUILD_RUN" =~ ^[1-9][0-9]*$ ]]; then echo "The input build_run must be the id of a run of this workflow." >&2; exit 2; fi
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up the pinned tools
+        uses: ./.github/actions/setup-tools
+      - name: Install SQLite's header where the image lacks it
+        if: runner.os == 'Linux'
+        run: pkg-config --exists sqlite3 || (sudo apt-get update && sudo apt-get install --yes libsqlite3-dev pkg-config)
+      - name: Check the toolchain
+        run: node ios/scripts/run.mjs setup
+      - name: Download the report parts of the run named
+        if: inputs.select == 'failed-scenarios'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ios-report-part-*
+          path: earlier
+          run-id: ${{ inputs.value }}
+          github-token: ${{ github.token }}
+      - name: Download the app of the run named
+        if: env.SCENARIOS == 'true' && inputs.build_run != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ios-test-products
+          path: ios/build/products
+          run-id: ${{ inputs.build_run }}
+          github-token: ${{ github.token }}
+      - name: Build the app, the harness app and Hands
+        if: env.SCENARIOS == 'true' && inputs.build_run == ''
+        run: node ios/scripts/run.mjs app
+      - name: Run what the inputs name
+        run: |
+          case "$SELECT" in
+            rule | name | capability) node ios/scripts/run.mjs sim scenarios "--$SELECT" "$VALUE" --allow-missing ;;
+            case) node ios/scripts/run.mjs cases --case "$VALUE" ;;
+            failed-cases)
+              echo "All cases run: together they take seconds."
+              node ios/scripts/run.mjs cases ;;
+            failed-scenarios)
+              code=0
+              # One report after the other: each holds the failures of its own scenarios.
+              for report in earlier/*/*.json; do
+                node -e 'process.exit(JSON.parse(require("fs").readFileSync(process.argv[1])).scenarios.some((s) => s.result === "failed") ? 0 : 1)' "$report" || continue
+                case "$report" in */cases.json | */cases-simulator.json | */selftest.json | */timing.json | */gallery-*.json) continue ;; esac
+                node ios/scripts/run.mjs sim scenarios --failed "$report" --allow-missing || code=1
+                mkdir -p ios/reports/failed && mv ios/reports/targeted*.json ios/reports/failed/ || true
+              done
+              exit "$code" ;;
+          esac
+      - name: Upload the report part, the logs and the screenshots of failed steps (DX-5)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-targeted-artifacts
+          path: |
+            ios/reports/
+            ios/build/logs/
+          if-no-files-found: ignore
+
   # DX-2 for Android: a targeted run, started by hand with the input `platform` set to android
   # (`gh workflow run ci.yml --ref <branch> -f platform=android -f select=rule -f value=MAP-1
   # [-f profile=android-10]`). Scenarios run on the emulator of the profile (`default` unless
@@ -1374,7 +1866,7 @@ jobs:
   # begin with `web-report-part-`, so that a later targeted run can take its failures.
   web-targeted:
     name: "Web: targeted run (DX-2)"
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.platform != 'ios'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
