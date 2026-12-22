@@ -251,8 +251,14 @@ class EmuCompass(private val app: CompassApp, private val shell: EmuShell) {
     }
 
     /** The sensor service's `Mode :` line, for the log. */
-    private fun modeLine(): String = shell.run("dumpsys", "sensorservice").out.lineSequence()
-        .firstOrNull { it.trimStart().startsWith("Mode :") }?.trim() ?: "no Mode line"
+    private fun modeLine(): String {
+        val lines = shell.run("dumpsys", "sensorservice").out.lines()
+        val from = lines.indexOfFirst { it.startsWith("Previous Registrations") }
+        val record = lines.filter { "active-count" in it || "WakeLockRefCount" in it || "| first flush pending" in it } +
+            (if (from >= 0) lines.drop(from + 1).take(10) else emptyList())
+        record.forEach { Log.i(TAG, "RECORD ${it.trim()}") }
+        return lines.firstOrNull { it.trimStart().startsWith("Mode :") }?.trim() ?: "no Mode line"
+    }
 
     /** Starts or ends this process's injection; returns null, or why it could not start. */
     private fun initInjection(enable: Boolean): String? = asShell {

@@ -172,7 +172,7 @@ class EmuCompass(private val app: CompassApp, private val shell: EmuShell) {
             override fun onAccuracyChanged(s: Sensor, a: Int) = Unit
         }
         if (reported) {
-            val ok = sensors.registerListener(listener, sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER), 20_000)
+            val ok = sensors.registerListener(listener, sensors.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD), 20_000)
             Log.i(TAG, "PROBE registered $ok; idle: ${shell.run("cmd", "sensorservice", "set-uid-state", "sunshine.driver", "idle")}")
             Thread.sleep(300)
             if (CONTROL) {
@@ -189,7 +189,7 @@ class EmuCompass(private val app: CompassApp, private val shell: EmuShell) {
             Thread.sleep(1_000)
             val dump = shell.run("dumpsys", "sensorservice").out.lines()
             dump.filter { "selected = " in it || it.startsWith("Mode :") }.forEach { Log.i(TAG, "PROBE $it") }
-            shell.run("top", "-b", "-n", "1", "-m", "4", "-o", "PID,%CPU,NAME").out.lines().takeLast(5).forEach { Log.i(TAG, "PROBE top $it") }
+            shell.run("ps", "-A", "-o", "PID,TIME+,NAME").out.lines().filter { "sensors" in it }.forEach { Log.i(TAG, "PROBE top $it") }
             sensors.unregisterListener(listener)
             Log.i(TAG, "PROBE reset ${shell.run("cmd", "sensorservice", "reset-uid-state", "sunshine.driver")}")
         }
@@ -273,8 +273,14 @@ class EmuCompass(private val app: CompassApp, private val shell: EmuShell) {
     }
 
     /** The sensor service's `Mode :` line, for the log. */
-    private fun modeLine(): String = shell.run("dumpsys", "sensorservice").out.lineSequence()
-        .firstOrNull { it.trimStart().startsWith("Mode :") }?.trim() ?: "no Mode line"
+    private fun modeLine(): String {
+        val lines = shell.run("dumpsys", "sensorservice").out.lines()
+        val from = lines.indexOfFirst { it.startsWith("Previous Registrations") }
+        val record = lines.filter { "active-count" in it || "WakeLockRefCount" in it || "| first flush pending" in it } +
+            (if (from >= 0) lines.drop(from + 1).take(10) else emptyList())
+        record.forEach { Log.i(TAG, "RECORD ${it.trim()}") }
+        return lines.firstOrNull { it.trimStart().startsWith("Mode :") }?.trim() ?: "no Mode line"
+    }
 
     /** Starts or ends this process's injection; returns null, or why it could not start. */
     private fun initInjection(enable: Boolean): String? = asShell {

@@ -37,6 +37,12 @@ jobs:
           cp android/scripts/spike-EmuCompass-forced.kt.txt $f
           if [ "${{ matrix.n }}" = 2 ]; then sed -i 's/CONTROL = false/CONTROL = true/' $f; fi
           grep -n "CONTROL = " $f
+      - name: No wait on the runners 3 to 5
+        if: matrix.n >= 3 && matrix.n <= 5
+        run: |
+          f=android/driver/src/main/kotlin/sunshine/emulator/device/EmuCompass.kt
+          sed -i '/^ *app.awaitReleased()$/d' $f
+          ! grep -n "app.awaitReleased()" $f
       - name: Build the APKs
         run: node android/scripts/run.mjs apks
       - name: Give the runner KVM
@@ -77,7 +83,7 @@ jobs:
           $adb root || true; sleep 3; $adb wait-for-device
           $adb push /tmp/watch.sh /data/local/tmp/watch.sh
           $adb shell sh /data/local/tmp/watch.sh > android/reports/emulator/watch.txt 2>&1 &
-          $adb logcat -s DriverCompassApp:V EmuCompass:V > android/reports/emulator/compass.txt 2>&1 &
+          $adb logcat -b main -G 16M; $adb logcat -s DriverCompassApp:V EmuCompass:V > android/reports/emulator/compass.txt 2>&1 &
           code=0; node android/scripts/emulator-run.mjs --selftest || code=$?
           grep -E "HUNG|#####" android/reports/emulator/watch.txt || echo "no hang seen"
           grep -c "still holds" android/reports/emulator/compass.txt || true
