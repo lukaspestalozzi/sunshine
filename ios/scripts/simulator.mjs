@@ -10,7 +10,8 @@
 //               ios/harness/ios27.txt; with --only or --failed-in the chosen ones of every job, each
 //               on the device of its window (DX-2)
 //   process     the scenarios that end, update or start the app's process
-//   devices     the scenarios of the other windows and those that restart the device
+//   devices     the scenarios of the other windows; with --gallery then the gallery's views in each
+//   restarts    the scenarios that restart the device; with --gallery then the views on an iPhone 17
 //   timing      the timing scenarios
 //   cases       the cases, with the code of the simulator's build
 //   gallery     a picture of every view of ios/harness/gallery.json, in ios/build/gallery/
@@ -45,7 +46,7 @@ const HANDS_PORT = 8097;
 export const IOS27 = 'ios/harness/ios27.txt';
 const GALLERY = 'ios/harness/gallery.json';
 
-const WHAT = ['cases', 'devices', 'gallery', 'process', 'run', 'scenarios', 'selftest', 'start', 'timing'];
+const WHAT = ['cases', 'devices', 'gallery', 'process', 'restarts', 'run', 'scenarios', 'selftest', 'start', 'timing'];
 /** Options that choose scenarios out of every job's. */
 const CHOOSING = ['--only', '--failed-in'];
 const VALUES = [...CHOOSING, '--runtime', '--seed', '--shard'];
@@ -68,10 +69,11 @@ const TWELVE_HOURS = "the device's 12-hour clock is on";
 
 /**
  * The job of D7.1 that runs a scenario of `features.mjs`, whose steps' numbers are `numbers`:
- * `devices`, `process` or `scenarios`. Every scenario has one.
+ * `devices`, `restarts`, `process` or `scenarios`. Every scenario has one.
  */
 export function jobOf(scenario, numbers, devices = table()) {
-  if (windowOf(scenario, devices) !== devices.default || numbers.includes(60)) return 'devices';
+  if (windowOf(scenario, devices) !== devices.default) return 'devices';
+  if (numbers.includes(60)) return 'restarts';
   if (numbers.some((n) => PROCESS.includes(n)) || scenario.steps.includes(TWELVE_HOURS)) return 'process';
   return 'scenarios';
 }
@@ -236,8 +238,8 @@ export function timeLeft(deadline = process.env.SUNSHINE_DEADLINE, now = Date.no
   return { options: ['--minutes', (ms / 60_000).toFixed(2)], limitMs: ms + LAST_SCENARIO_MS };
 }
 
-/** Runs the test program on a new simulator with Hands; gives its exit code. */
-async function drive({ tools, products, window, major, isStub = false, before }, argv) {
+/** Runs the test program on a new simulator with Hands, once for each of `runs`; gives the worst exit code. */
+async function drive({ tools, products, window, major, isStub = false, before }, ...runs) {
   return withSimulator({ tools, window, major }, async (device) => {
     const since = Date.now();
     mkdirSync(LOGS, { recursive: true });
@@ -252,10 +254,12 @@ async function drive({ tools, products, window, major, isStub = false, before },
     rmSync(log, { force: true });
     const hands = new Hands(tools, products, device.udid, log);
     try {
-      const { options, limitMs } = timeLeft();
-      const r = await execute([path.join(products, 'sunshine-test'), ...argv, '--device', 'simulator', ...options], { env: { SUNSHINE_SIMULATOR: path.relative(DEFAULT_ROOT, settings) }, limitMs });
-      if (r.signal) console.log(`sunshine-test: ended by ${r.signal}`);
-      code ||= r.code;
+      for (const argv of runs) {
+        const { options, limitMs } = timeLeft();
+        const r = await execute([path.join(products, 'sunshine-test'), ...argv, '--device', 'simulator', ...options], { env: { SUNSHINE_SIMULATOR: path.relative(DEFAULT_ROOT, settings) }, limitMs });
+        if (r.signal) console.log(`sunshine-test: ended by ${r.signal}`);
+        code ||= r.code;
+      }
     } finally {
       if (code !== EXIT.fine) collect(tools, device, since);
       await hands.stop();
@@ -294,6 +298,8 @@ async function scenarios({ tools, products, what, major, runtime, selection, res
   const devices = table();
   let ids;
   let part = what;
+  const withGallery = rest.includes('--gallery');
+  rest = rest.filter((o) => o !== '--gallery');
   let options = rest;
   if (selection.length > 0) {
     ids = chosen(products, selection);
@@ -315,12 +321,15 @@ async function scenarios({ tools, products, what, major, runtime, selection, res
     return EXIT.fine;
   }
   const windows = Map.groupBy(all.filter((s) => ids.includes(s.id)), (s) => windowOf(s, devices));
+  const views = withGallery ? galleryRuns() : new Map();
   let code = EXIT.fine;
   for (const [window, own] of windows) {
     const name = windows.size > 1 ? `${part}-${window}` : part;
     const list = writeList(name, `the job ${what}, ${window}`, own.map((s) => s.id));
-    code = Math.max(code, await drive({ tools, products, window, major }, ['scenarios', '--scenarios', list, '--part', name, ...options]));
+    const pictures = views.has(window) ? [views.get(window)] : [];
+    code = Math.max(code, await drive({ tools, products, window, major }, ['scenarios', '--scenarios', list, '--part', name, ...options], ...pictures));
   }
+  if (withGallery) galleryPage();
   return code;
 }
 
@@ -354,24 +363,38 @@ export function galleryFeature(views) {
   return `Feature: gallery\n${views.map((v) => `\n@ios${v.window ? ` @window-${v.window}` : ''}\nScenario: ${v.name}\n${v.steps.map((s) => `Given ${s}`).join('\n')}\n`).join('')}`;
 }
 
-async function gallery({ tools, products, major, rest }) {
+const PICTURES = path.join(BUILD, 'gallery');
+
+/** What the test program runs for the gallery's views of each window, into an empty folder. */
+function galleryRuns() {
   const { views } = JSON.parse(readFileSync(path.join(DEFAULT_ROOT, GALLERY), 'utf8'));
-  const out = path.join(BUILD, 'gallery');
-  rmSync(out, { recursive: true, force: true });
+  rmSync(PICTURES, { recursive: true, force: true });
   const standard = table().default;
-  let code = EXIT.fine;
+  const runs = new Map();
   for (const [window, own] of Map.groupBy(views, (v) => v.window ?? standard)) {
     const folder = path.join(BUILD, 'gallery-features', window);
     mkdirSync(folder, { recursive: true });
     writeFileSync(path.join(folder, 'gallery.feature'), galleryFeature(own));
-    code = Math.max(code, await drive({ tools, products, window, major }, ['scenarios', '--features', path.relative(DEFAULT_ROOT, folder), '--part', `gallery-${window}`, '--pictures', path.relative(DEFAULT_ROOT, out), ...rest]));
+    runs.set(window, ['scenarios', '--features', path.relative(DEFAULT_ROOT, folder), '--part', `gallery-${window}`, '--pictures', path.relative(DEFAULT_ROOT, PICTURES)]);
   }
+  return runs;
+}
+
+async function gallery({ tools, products, major, rest }) {
+  let code = EXIT.fine;
+  for (const [window, run] of galleryRuns()) code = Math.max(code, await drive({ tools, products, window, major }, [...run, ...rest]));
+  galleryPage();
+  return code;
+}
+
+/** The page that shows the pictures that there are. */
+function galleryPage() {
+  const out = PICTURES;
   const images = existsSync(out) ? readdirSync(out).filter((f) => f.endsWith('.png')).sort() : [];
   const page = images.map((f) => `<figure><img src="${f}" alt=""><figcaption>${path.basename(f, '.png')}</figcaption></figure>`).join('\n');
   mkdirSync(out, { recursive: true });
   writeFileSync(path.join(out, 'index.html'), `<!doctype html><meta charset="utf-8"><title>Sunshine</title><style>body{font:14px system-ui;display:flex;flex-wrap:wrap;gap:24px}figure{margin:0}img{width:300px;border:1px solid #ccc}</style>\n${page}\n`);
-  console.log(`gallery: ${images.length} of ${views.length} views in ${path.relative(DEFAULT_ROOT, out)}/`);
-  return code;
+  console.log(`gallery: ${images.length} views in ${path.relative(DEFAULT_ROOT, out)}/`);
 }
 
 /** What `start` asks of the network, its folders and how long it watches; a test puts its own in their place. */

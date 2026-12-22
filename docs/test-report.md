@@ -244,7 +244,7 @@ file. The check has no option that accepts a finding.
    | --- | --- | --- |
    | `cases` | `node ios/scripts/run.mjs cases`, on Linux | `report-check.mjs --only cases` |
    | `shard-<n>` | `node ios/scripts/run.mjs sim scenarios --shard <n>/<count>`, on the simulator | after the merge, `report-check.mjs`: this report is the platform's (QA-3) |
-   | `process`, `devices` or `devices-<window>`, `timing` | `node ios/scripts/run.mjs sim process`, `sim devices`, `sim timing` | with the shards: they are parts of the same report |
+   | `process-<n>`, `devices-<window>`, `restarts`, `timing` | `node ios/scripts/run.mjs sim process`, `sim devices`, `sim restarts`, `sim timing` | with the shards: they are parts of the same report |
    | `ios27` | `sim scenarios --runtime 27`, the scenarios of `ios/harness/ios27.txt` on the newest iOS | `node ios/scripts/verify-ios27-report.mjs <part>`; not merged, because the report holds a scenario once |
    | `cases-simulator` | `sim cases` | `report-check.mjs --only cases`, by the command itself; not merged |
    | `model`, `model-shard-<n>` | `node ios/scripts/run.mjs scenarios`, on Linux without a simulator | `node ios/scripts/verify-model-report.mjs <parts>`; never merged into the platform's report |
@@ -257,7 +257,7 @@ file. The check has no option that accepts a finding.
      change `ios-app`). `verify-model-report.mjs` fails when a scenario is missing, ran although a
      step of it needs the simulator, or was not run without such a reason; its exit codes are those of
      section 5.
-   - The job `report-ios` merges `cases`, the shards, `process`, `devices` and `timing` into
+   - The job `report-ios` merges `cases`, the shards, `process`, `devices`, `restarts` and `timing` into
      `ios-test-report.json` and checks it, and checks `ios27` on its own. It fails while
      `ios/harness/ci.json` has a job switched off, and names the job (`ios/scripts/ci-plan.mjs --all`).
    - The simulator has iOS 26.5 on a `macos-26-intel` runner with Xcode 26.6 (`ios/.xcode-version`,

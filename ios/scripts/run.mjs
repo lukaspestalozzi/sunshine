@@ -55,7 +55,7 @@ const LOGS = path.join(IOS, 'build', 'logs');
 
 const PASSED_ON = { values: ['seed'], flags: ['allow-missing', 'fresh-process', 'list', 'list-missing'] };
 const SELECTORS = ['rule', 'name', 'capability', 'failed', 'shard'];
-const SIM = ['cases', 'selftest', 'scenarios', 'timing', 'devices', 'process', 'gallery', 'start'];
+const SIM = ['cases', 'selftest', 'scenarios', 'timing', 'devices', 'restarts', 'process', 'gallery', 'start'];
 
 /** What each command takes. `macOS`: it needs Xcode. */
 export const COMMANDS = {

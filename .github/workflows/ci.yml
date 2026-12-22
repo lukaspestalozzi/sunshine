@@ -1543,19 +1543,23 @@ jobs:
           minutes: '50'
 
   ios-process:
-    name: "iOS: scenarios of the process"
+    name: "iOS: scenarios of the process (${{ matrix.shard }}/2)"
     needs: ios-build
     if: contains(needs.ios-build.outputs.jobs, ',process,')
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
-    timeout-minutes: 60
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Run on the simulator
         uses: ./.github/actions/ios-simulator
         with:
-          command: process
-          part: process
+          command: process --shard ${{ matrix.shard }}/2
+          part: process-${{ matrix.shard }}
 
   ios-timing:
     name: "iOS: timing scenarios (DX-4), cases on the simulator"
@@ -1577,14 +1581,39 @@ jobs:
           part: timing
           minutes: '28'
 
+  ios-devices:
+    name: "iOS: other windows, with their gallery"
+    needs: ios-build
+    if: contains(needs.ios-build.outputs.jobs, ',devices,')
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
+    timeout-minutes: 65
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Run on the simulator
+        uses: ./.github/actions/ios-simulator
+        with:
+          command: devices --gallery
+          part: devices
+      - name: Upload the gallery
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-gallery-devices
+          path: ios/build/gallery/
+          if-no-files-found: ignore
+          retention-days: 30
+
+  # Each restart of the simulator takes 3 to 10 min until Hands is back (round 9), so these four scenarios
+  # have a job of their own.
   # Its last command starts the delivered app, which no scenario does, with no way to the map servers
   # (ios/scripts/app-start.mjs, QA-6): it changes this machine's /etc/hosts and packet filter for good, so
   # nothing may follow it that needs those servers. It is here and not in ios-build because it boots a
   # simulator (1 to 5 min), and every other job on macOS waits for ios-build.
-  ios-devices:
-    name: "iOS: other windows, restarts of the device, the gallery, the delivered app's start"
+  ios-restarts:
+    name: "iOS: restarts of the device, the gallery, the delivered app's start"
     needs: ios-build
-    if: contains(needs.ios-build.outputs.jobs, ',devices,')
+    if: contains(needs.ios-build.outputs.jobs, ',restarts,')
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 80
     steps:
@@ -1599,10 +1628,10 @@ jobs:
         uses: ./.github/actions/ios-simulator
         with:
           command: |
-            devices
-            gallery
+            restarts --gallery
             start
-          part: devices
+          part: restarts
+          minutes: '55'
       - name: Upload the delivered app's screen after each start
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1615,7 +1644,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ios-gallery
+          name: ios-gallery-restarts
           path: ios/build/gallery/
           if-no-files-found: ignore
           retention-days: 30
@@ -1655,7 +1684,7 @@ jobs:
   # skipped with nothing run. After a build that failed or got no runner there is nothing to report.
   report-ios:
     name: iOS test report (QA-3)
-    needs: [ios-cases, ios-build, ios-scenarios, ios-process, ios-timing, ios-devices, ios27]
+    needs: [ios-cases, ios-build, ios-scenarios, ios-process, ios-timing, ios-devices, ios-restarts, ios27]
     if: ${{ !cancelled() && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && needs.ios-build.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -1672,8 +1701,9 @@ jobs:
       - name: Merge the parts
         run: >-
           node tools/checks/merge-reports.mjs --out ios-test-report.json parts/ios-report-part-cases/cases.json
-          parts/ios-report-part-shard-*/shard-*.json parts/ios-report-part-process/process.json
+          parts/ios-report-part-shard-*/shard-*.json parts/ios-report-part-process-*/process-*.json
           parts/ios-report-part-timing/timing.json parts/ios-report-part-devices/devices*.json
+          parts/ios-report-part-restarts/restarts.json
       - name: The report is complete (QA-3)
         id: report
         run: |

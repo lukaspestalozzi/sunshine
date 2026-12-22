@@ -896,7 +896,7 @@ check of QA-7 where the spec has one.
 | 57 screen off/on | modelled as 55 and 56 | The simulator's lock is a device button that XCUITest cannot press on every runtime; the app sees the same scene events. |
 | 58 process ends | real: host `simctl terminate` after the agent flushed nothing (a kill), then `launch` | State restoration follows as the system does it. Where iOS had taken the state and the next process does not get it, the step that starts it fails and says where the state was lost. |
 | 59 platform ends the app in the background | real: background (55), wait for the scene's saved state (the agent reports it written), then `simctl terminate`, then start; a lost state fails as in 58 | Jetsam itself cannot be asked for. |
-| 60 device restarts | host: `simctl shutdown`, `boot`, wait for boot, start the app from its icon through Hands | 140 to 179 s each: 4 scenarios, in `ios-devices`. What iOS restores after a restart is what the simulator does (G5). |
+| 60 device restarts | host: `simctl shutdown`, `boot`, wait for boot, start the app from its icon through Hands | 5 to 7 min each on the Intel runner, most of it until Hands is back (round 9): 4 scenarios, in `ios-restarts`. What iOS restores after a restart is what the simulator does (G5). |
 | 61 process ends while storing | seam + real: `checkpoint` blocks at the stated tile, tells the driver, the driver kills the process (`simctl terminate`), then starts it | The kill is real; the instant is chosen. |
 | 219 loses power while storing | as 61, and the driver then also shuts the simulator down and boots it | A power loss also drops unsynced file data; the simulator's files are the Mac's and survive. The database's journal mode and `synchronous=FULL` on commits are asserted by unit tests instead (KEEP-2). |
 | 209 updated | host: install the same build with a higher `CFBundleVersion` (`app.mjs` makes it from the built app) over the install, then start. Before it the driver waits until the preferences file holds the settings that the app had at its end, at most 60 s | Real install over real data. Unproven: an update within seconds of a setting, before iOS has written it. |
@@ -954,8 +954,8 @@ steps).
   scenario (a crash of the driver loses one scenario at most), merged by `tools/checks/` as the
   other platforms' are. A scenario's entry has its real duration, the seed, the device, and for
   a failure the step, the message, the idle report and a screenshot's file name.
-- Real-time limits: 120 s of waiting for idle per step (300 s for the whole-day step; STEPS 5.5),
-  240 s per scenario, 600 s for one with a device restart and for a timing scenario. A scenario over its limit fails; the
+- Real-time limits: 240 s of waiting for idle per step (300 s for the whole-day step; STEPS 5.5),
+  360 s per scenario, 600 s for one with a device restart and for a timing scenario. A scenario over its limit fails; the
   process is restarted. What XCTest, `simctl` and the process's start take is no waiting for idle:
   it counts for the scenario, and `<part>.times.txt` says it.
 - `--only <rule|scenario|capability|case>`, `--failed-in <report>`, `--shard i/n`
@@ -994,7 +994,8 @@ says so in its summary.
 
 Minutes are estimates: the Linux jobs' from the measurements on Linux (Context), the macOS jobs' from
 rounds 6 to 8 (`docs/generation/ios-simulator-rounds.md`: 12 to 14 min before a job's first scenario,
-10.4 s for a scenario). `ios-process`, `ios-timing`, `ios-devices` and `ios27` have not been measured.
+10.4 s for a scenario). Round 9: `ios-process` 48 min, `ios-timing` 19; the devices and the restarts in one job
+did not end within 60, so they are two. `ios27` has not been measured.
 The first full run replaces them in `ios/README.md`. "Push" jobs run on every push; "PR" jobs on pull
 requests and on `main`.
 
@@ -1010,16 +1011,17 @@ requests and on `main`.
 | `ios-build` | `macos-26-intel` | PR | `app`; uploads the harness app, Hands' runner, the delivered app's zip, the driver | 12 |
 | `ios-selftest` (2 parts) | `macos-26-intel` | PR, after `ios-build` | `sim selftest --shard i/2 --complete`; part 1 also the XCTests | 37 each |
 | `ios-scenarios` (5 shards) | `macos-26-intel` | PR, after `ios-build` | `sim scenarios --shard i/5` (892 scenarios) | 45 each at round 8's speed |
-| `ios-process` | `macos-26-intel` | PR, after `ios-build` | `sim process` (the 63 scenarios that start a process, but step 60's) | 35 |
+| `ios-process` (2 parts) | `macos-26-intel` | PR, after `ios-build` | `sim process --shard i/2` (the 63 scenarios that start a process, but step 60's) | 35 each |
 | `ios-timing` | `macos-26-intel` | PR, after `ios-build` | `sim timing`, `sim cases` (part `cases-simulator`, checked `--only cases`, not part of the report) | 30 |
-| `ios-devices` | `macos-26-intel` | PR, after `ios-build` | `sim devices` (the 14 scenarios of the tagged windows and of step 60's restarts, on four devices), `sim gallery`, `sim start` | 60 |
+| `ios-devices` | `macos-26-intel` | PR, after `ios-build` | `sim devices --gallery`: the 10 scenarios of the tagged windows on three devices, and the gallery's views there | 40 |
+| `ios-restarts` | `macos-26-intel` | PR, after `ios-build` | `sim restarts --gallery` (the 4 scenarios of step 60 and the views on the iPhone 17), `sim start` | 55 |
 | `ios27` | `xcode-27` (Apple chip) | PR, after `ios-build` | builds with Xcode 27.1 for iOS 26.0 and later, and runs `harness/ios27.txt` on iOS 27 | 35 |
 | `report-ios` | Linux | PR, after the simulator jobs | merges the parts, `report-check.mjs --platform ios` (docs/test-report.md section 6), `verify-ios27-report.mjs`, `ci-plan.mjs --all` | 2 |
 | `ios-targeted` | `macos-26-intel` | by hand | DX-2, D7.4 | 12 + what it runs |
 
 Sum on macOS: about 470 runner minutes for a pull request. GitHub runs 5 macOS jobs at once, so the
 wall time is about: the build 12, then the five scenario parts together 45, then the two parts of the
-self-test, `ios-process`, `ios-timing`, `ios-devices` and `ios27` in the places that become free, 60.
+self-test, `ios-process`, `ios-timing`, `ios-devices`, `ios-restarts` and `ios27` in the places that become free, 60.
 **About 1 h to the scenarios' verdict and about 2 h to `report-ios`, without the wait for a runner.
 DX-3's aim of 20 min is not met by this plan**, and cannot be with 5 concurrent macOS jobs and a build
 of 12 min (G16). What keeps the everyday loop short instead: the Linux jobs (every push, each within 5
@@ -1066,7 +1068,7 @@ runs for every pull request whose build succeeded, and fails while a job is off,
 (`ci-plan.mjs --all`).
 
 The delivered app's start, `sim start`: every scenario runs the harness app, so nothing else would show
-that `Sunshine.app` starts. It is the last command of `ios-devices` and not a step of `ios-build`,
+that `Sunshine.app` starts. It is the last command of `ios-restarts` and not a step of `ios-build`,
 because it boots a simulator (1 to 5 min) and every macOS job waits for `ios-build`. It installs the app
 that `ios-build` packed, starts it, and wants after 20 s that its process lives and that at least 1 % of
 the screen between the bars of iOS has another colour than the commonest (a slow Mac gets 120 s to
@@ -1135,7 +1137,7 @@ environment only, as the other platforms' do.
 
 There is no Apple Developer account and no iPhone in this run, so the product owner sees the app
 through CI: (1) every failed step's screenshot, in the shard's artifact, named in the report;
-(2) `ios-devices` runs `sim gallery`: the list `harness/gallery.json` (about 40 views: every page, every dialog, the panel's states, the device in dark mode (the app stays light, LOOK-1), the smallest phone, the largest, iPad
+(2) `ios-devices` and `ios-restarts` make the gallery with `--gallery` (alone: `sim gallery`): the list `harness/gallery.json` (about 40 views: every page, every dialog, the panel's states, the device in dark mode (the app stays light, LOOK-1), the smallest phone, the largest, iPad
 full and windowed, text size 310 %) as PNG files with an `index.html`, and one screen recording
 (`simctl io recordVideo`) of a scripted minute; the artifact `ios-gallery` is kept 30 days;
 (3) `ios-build` uploads the delivered simulator build, which runs in any Mac's simulator

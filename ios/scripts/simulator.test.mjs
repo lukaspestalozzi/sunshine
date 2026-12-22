@@ -30,7 +30,7 @@ describe('what runs where', () => {
     assert.equal(job(['ios'], [51, 100]), 'scenarios');
     assert.equal(job(['ios', 'window-402x874'], [44, 51]), 'scenarios');
     assert.equal(job(['ios', 'window-820x1180'], [51, 54]), 'devices');
-    assert.equal(job(['ios'], [51, 58, 60]), 'devices');
+    assert.equal(job(['ios'], [51, 58, 60]), 'restarts');
     assert.equal(job(['ios'], [51, 54]), 'process');
     assert.equal(job(['ios'], [48, 51], "the device's 12-hour clock is on"), 'process');
     assert.equal(job(['ios'], [48, 51], "the device's dark mode is on"), 'scenarios');
@@ -43,11 +43,11 @@ describe('what runs where', () => {
     for (const s of all) assert.ok(devices[windowOf(s)], `${s.id}: ${windowOf(s)}`);
   });
 
-  test('a scenario that resizes the window runs on the iPad, one that restarts the device among the devices', () => {
+  test('a scenario that resizes the window runs on the iPad, one that restarts the device in a job of its own', () => {
     for (const s of all.filter(isBehaviour)) {
       const numbers = numbersOf(s);
       if (numbers.includes(251)) assert.equal(windowOf(s), '820x1180', s.id);
-      if (numbers.includes(60)) assert.equal(jobOf(s, numbers), 'devices', s.id);
+      if (numbers.includes(60)) assert.equal(jobOf(s, numbers), 'restarts', s.id);
     }
   });
 

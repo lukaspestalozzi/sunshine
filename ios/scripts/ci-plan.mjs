@@ -14,7 +14,7 @@
 // having run anything, and a pull request would pass without its evidence (QA-3).
 //
 // The jobs: cases, model, selftest, selftest-complete (the self-test asks for a scenario of every
-// step), scenarios, process, timing, devices, ios27.
+// step), scenarios, process, timing, devices, restarts, ios27.
 //
 // Exit codes: 0 printed, or switched off; with --run the command's own; 1 with --all a job is off; 2 the
 // file is not readable or names an unknown job.
@@ -25,7 +25,7 @@ import path from 'node:path';
 import { DEFAULT_ROOT, parseArgs, run, UsageError } from '../../tools/spec/lib/cli.mjs';
 
 export const PLAN = 'ios/harness/ci.json';
-export const JOBS = ['cases', 'model', 'selftest', 'selftest-complete', 'scenarios', 'process', 'timing', 'devices', 'ios27'];
+export const JOBS = ['cases', 'model', 'selftest', 'selftest-complete', 'scenarios', 'process', 'timing', 'devices', 'restarts', 'ios27'];
 
 /** The jobs that are switched on. */
 export function readPlan(root = DEFAULT_ROOT) {

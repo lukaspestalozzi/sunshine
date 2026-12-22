@@ -90,7 +90,7 @@ node ios/scripts/run.mjs sim scenarios --rule VIEW-1
 | --- | --- |
 | `app` | Builds everything in Release, checks the delivered app (identity, keys, no symbol of the test build) and packs `build/products/`: `test-products.tar` for `sim`, and `Sunshine-simulator.zip`. |
 | `sim scenarios` (selectors as above, `--runtime 27`) | The scenarios that no other job has. With a selector: the chosen ones, each on the device of its window. With `--runtime 27` alone: those of `harness/ios27.txt`; it needs Xcode 27, named in `SUNSHINE_XCODE`, for `app` too. |
-| `sim process`, `sim devices` | The scenarios that end the app's process; those of the other windows or that restart the device. |
+| `sim process`, `sim devices`, `sim restarts` | The scenarios that end the app's process; those of the other windows; those that restart the device. The last two take `--gallery`: then the views of the gallery on the same devices too. |
 | `sim timing`, `sim cases`, `sim gallery` | The timing scenarios; the cases with the simulator's code; pictures of the views of `harness/gallery.json` in `build/gallery/`. |
 | `sim start` | The delivered app that `app` built, without the harness: it starts twice, must live and show something, and leaves its screen in `build/start/`. A test calls no live server (QA-6), so it starts nothing while the Mac reaches the map servers: switch the network off first. CI's machine cuts itself off (`scripts/app-start.mjs`). |
 
@@ -114,22 +114,22 @@ It needs a Mac with Xcode and a simulator with iOS 26 or later, and nothing of t
 4. `xcrun simctl install booted Sunshine.app`, then `xcrun simctl launch booted com.sunshine.app`.
 
 This is the delivered app with the real servers, not the harness's app. Without a Mac, look at the
-artifact `ios-gallery`: pictures of the app's views. The job `ios-devices` makes them, when
-`harness/ci.json` has `devices` switched on.
+artifacts `ios-gallery-restarts` (on the iPhone 17) and `ios-gallery-devices` (smallest and largest iPhone,
+iPad): pictures of the app's views, which the jobs `ios-restarts` and `ios-devices` make.
 
 ## CI
 
 On every push, on Linux: `ios-checks`, `ios-unit-core`, `ios-unit-app`, `ios-unit-harness`,
 `ios-cases` and `ios-model-selftest`. For a pull request and on `main` also `ios-model`, and on macOS
 `ios-build`, which builds everything once, and the jobs that wait for it alone: `ios-selftest` (the
-harness's self-test on the simulator, in two parts), `ios-scenarios` (five parts), `ios-process`, `ios-timing`,
-`ios-devices` and `ios27`. They run on iOS 26.5, but `ios27`, which builds with Xcode 27 and runs the
-scenarios of `harness/ios27.txt` on the newest iOS. `ios-devices` also starts the delivered app (`sim
+harness's self-test on the simulator, in two parts), `ios-scenarios` (five parts), `ios-process` (two), `ios-timing`,
+`ios-devices`, `ios-restarts` and `ios27`. They run on iOS 26.5, but `ios27`, which builds with Xcode 27 and
+runs the scenarios of `harness/ios27.txt` on the newest iOS. `ios-restarts` also starts the delivered app (`sim
 start`; its screens are the artifact `ios-app-start`). `report-ios` makes the test report.
 
 `harness/ci.json` says which of these run: a job is off until its scenarios can pass, and its log says
 so. To switch one on, add its name there: `cases`, `model`, `selftest`, `selftest-complete`, `scenarios`,
-`process`, `timing`, `devices`, `ios27`. `report-ios` fails for a pull request while one of them is off,
+`process`, `timing`, `devices`, `restarts`, `ios27`. `report-ios` fails for a pull request while one of them is off,
 and names it: a job that is off has run nothing.
 
 One round of every macOS job, without the other platforms (`-f select=suite -f value=all -f
@@ -163,7 +163,7 @@ reasons, is the table of design D6.6 (`openspec/changes/ios-app/design.md`); thi
 | Positions and heading (27, 28, 203) | Simulated. | Core Location's own positions, how often they come and how old the first one is. |
 | What the app asks of Core Location (32, 205) | Simulated: the seam notes the calls. | The calls of `Apple/`. |
 | Low storage, a removal that fails (38, 39, 41) | Simulated. | |
-| The app is launched (51, 52) | A new app inside the process that is there. | A start of the process, except in the scenarios of `sim process` and `sim devices`. |
+| The app is launched (51, 52) | A new app inside the process that is there. | A start of the process, except in the scenarios of `sim process`, `sim devices` and `sim restarts`. |
 | The app is closed (54) | The app starts with a flag that drops its saved state. | A user's swipe in the app switcher. A spike showed that iOS drops the state then, 5 of 5. |
 | Screen off and on (57) | The app goes to the background and returns. | |
 | Loss of power while storing (61, 219) | The process ends at a chosen instant. | Data that the device had not yet written to its flash. |
