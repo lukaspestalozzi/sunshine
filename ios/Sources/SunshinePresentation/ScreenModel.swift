@@ -18,6 +18,8 @@ import SunshineState
   /// How the page and the dialog in front are drawn while they come and go (LOOK-4).
   public let pages: PagesModel
   public let sheet: SheetModel
+  /// What VoiceOver is told when a page or a dialog comes and goes, and with it the status messages.
+  public let voice: VoiceModel
 
   @ObservationIgnored private let app: AppState
 
@@ -35,9 +37,12 @@ import SunshineState
     licences = LicencesDialogModel(app)
     pages = PagesModel(app)
     sheet = SheetModel(app)
+    voice = VoiceModel(app, pages: pages, sheet: sheet)
     app.router.onDialog { [weak self] in
       if let dialog = $0 { self?.model(of: dialog).opened() }
     }
+    voice.opener = { [weak self] in self?.opener(of: $0) }
+    voice.standing = { [weak self] in self?.announcements.map(\.text) ?? [] }
   }
 
   public var page: Page { app.router.page }
@@ -79,6 +84,26 @@ import SunshineState
 
   /// A tap outside a dialog, or a swipe down: as its `Cancel` (decision I2).
   public func dismissDialog() { app.router.dismissDialog() }
+
+  /// VoiceOver's escape, the two-finger Z: as the back arrow of the page, or the `Cancel` of an open dialog.
+  /// false: there is nothing to go back from.
+  @discardableResult
+  public func escape() -> Bool {
+    guard dialog != nil || page.up != nil else { return false }
+    back()
+    return true
+  }
+
+  /// What opened a dialog, where it still is.
+  private func opener(of dialog: Dialog) -> TestID? {
+    switch dialog {
+    case .date: .dateButton
+    case .clock: .selectedTime
+    case .choice(let name): settings.row(of: name)?.id
+    case .deleteRegion(let region): offlineMaps.delete(of: region)?.id
+    case .licences: .aboutOpenSourceLicences
+    }
+  }
 
   /// The window has this size and these insets; at the start and at every change (VIEW-4).
   public func windowChanged(_ window: LayoutSize, insets: LayoutInsets) {

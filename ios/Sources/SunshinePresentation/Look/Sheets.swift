@@ -35,6 +35,8 @@ public struct SheetPlace: Sendable, Hashable {
   @ObservationIgnored private let router: Router
   @ObservationIgnored private let platform: Platform
   @ObservationIgnored private let motion: Motion
+  /// Called when a dialog stands in its place, and when it has gone.
+  @ObservationIgnored var onRest: (@MainActor () -> Void)?
   @ObservationIgnored private var pull: (id: Int, startY: Double, lastY: Double, lastMs: Double, speed: Double)?
 
   init(_ app: AppState) {
@@ -48,6 +50,9 @@ public struct SheetPlace: Sendable, Hashable {
   /// Whether the dialog that is drawn is open; one that is leaving takes no touch.
   public var isOpen: Bool { dialog != nil && router.dialog == dialog }
 
+  /// Whether a dialog is on its way.
+  var isMoving: Bool { motion.isRunning }
+
   private func show(_ next: Dialog?) {
     pull = nil
     if let next {
@@ -58,13 +63,14 @@ public struct SheetPlace: Sendable, Hashable {
         share = 1
         return
       }
-      motion.move(from: share, to: 1, { [weak self] in self?.share = $0 })
+      motion.move(from: share, to: 1, { [weak self] in self?.share = $0 }, then: { [weak self] in self?.onRest?() })
     } else {
       motion.move(
         from: share, to: 0, { [weak self] in self?.share = $0 },
         then: { [weak self] in
           self?.dialog = nil
           self?.pulled = 0
+          self?.onRest?()
         })
     }
   }

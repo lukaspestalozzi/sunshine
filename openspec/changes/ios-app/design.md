@@ -442,6 +442,12 @@ window, the insets and the elements' measured sizes and return each element's fr
   element each (`ElementText`, `ElementButton`, `ElementToggle`, `ElementSlider`,
   `ElementField`, `ElementLinkLine`, `ElementRow`), `SheetHost`, `PageHost` with the edge swipe,
   `Motion` (the only place that animates; it reads reduce motion from the model).
+- `RootController` is the root of the window: it posts to UIKit what `VoiceModel` says (a page or a
+  dialog has come or gone, where the focus goes, the messages that waited) and takes VoiceOver's
+  escape (`ScreenModel.escape()`) where no SwiftUI view has.
+- `ElementLinkLine` draws through `LinkText`, a UIKit view that sets its lines with Core Text:
+  SwiftUI's links are as high as their letters. `LinkLineLayout` (portable) gives each link its
+  24 × 24 pt without two of them overlapping.
 - Each primitive applies, from its element: the accessibility identifier (the test id), label,
   value, traits by role, selected, disabled; a hit area of at least 48 × 48 pt (LOOK-5); and
   nothing that the element does not say. A view never formats a value and never decides a state.

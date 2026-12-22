@@ -4,7 +4,6 @@
 // both.
 import SunshineApple
 import SunshineUI
-import SwiftUI
 import UIKit
 
 #if HARNESS
@@ -25,9 +24,9 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
   var window: UIWindow?
   #if HARNESS
-    private let app = AgentController { app in UIHostingController(rootView: RootView(screen: app.graph.screen)) }
+    private let app = AgentController { app in RootController(screen: app.graph.screen) }
   #else
-    private let app = SceneController { graph in UIHostingController(rootView: RootView(screen: graph.screen)) }
+    private let app = SceneController { graph in RootController(screen: graph.screen) }
   #endif
 
   func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {

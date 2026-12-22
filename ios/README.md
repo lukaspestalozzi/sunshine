@@ -204,6 +204,8 @@ processor and has no VoiceOver.
 | LOOK-2 (3), PRIN-6, APPLE-3 controls and pickers | Install afresh. Go through the map, every page, every dialog and both pickers. Tap the location button. | The app's text is Atkinson Hyperlegible and its symbols are its own. The calendar, the wheels and the permission dialog are the system's. |
 | LOOK-5 text size, APPLE-3 Dynamic Type, VIEW-11 text, INFO-8 wrapping | Settings of iOS, Accessibility, Larger Text: go through every size on a small iPhone, held upright and sideways. | No text is cut; the headline wraps between two periods. |
 | LOOK-5 status messages | VoiceOver on. Go offline, search, download a region. | VoiceOver says each message, and its focus stays where it was. |
+| LOOK-5 pages and dialogs | VoiceOver on. Open and leave `Settings`, `Search` offline and the date dialog, each once with the back arrow or `Cancel` and once with the two-finger Z. | The focus moves into what opens and back to the control that opened it. Nothing behind a dialog can be reached. `Offline · showing saved places` is read although the page has just opened. |
+| LOOK-5 links | VoiceOver on. Swipe through the attribution card. | The line is read, then each of its links as a link; a double tap opens it. |
 | LOOK-4 | Screen recording: open the details, tap and double-tap the map, open and leave `Settings`. | Each motion ends within 300 ms. Only the waiting location button moves by itself. |
 | VIEW-8 | Drag the map slowly. | Coordinates and altitude follow the finger. |
 | VIEW-2 | On the map swipe from the left edge, then go Home. | Nothing happens at the edge; the app is left as other apps are. |
