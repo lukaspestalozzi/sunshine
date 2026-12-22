@@ -69,6 +69,8 @@ public struct ScreenReading: Sendable, Codable, Equatable {
   /// Where the text field stands that takes what is typed.
   public var focus: ScreenRect?
   public var asksForLocation = false
+  /// The debug box's lines that are not drawn, because they have given way for lack of room (VIEW-11).
+  public var givenWay: [String] = []
   public init() {}
 }
 

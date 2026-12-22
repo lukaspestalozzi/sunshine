@@ -168,6 +168,7 @@ struct SimulatorScreen: Screen {
         all[i].role = item.declaredRole.flatMap { declared[$0] } ?? all[i].role
       }
     }
+    addGivenWay(reading.givenWay, to: &all)
     // XCTest does not say which field takes what is typed.
     if let frame = reading.focus {
       let fields = all.indices.filter { all[$0].role == "text field" && all[$0].isShown }
@@ -199,6 +200,27 @@ struct SimulatorScreen: Screen {
       // Of two of one size, the inner one, which stands later.
       guard let i = around.reversed().min(by: { area($0) < area($1) }) else { continue }
       all[i].scroll = scroll(of: scroller)
+    }
+  }
+
+  /// The debug box's lines without room (overview decision 15): not shown, in the box, which is not shown
+  /// itself when none has room. A step that asks what is shown does not see them.
+  private static func addGivenWay(_ lines: [String], to all: inout [ElementSnapshot]) {
+    guard !lines.isEmpty, !all.isEmpty else { return }
+    func add(_ e: ElementSnapshot, to parent: Int) {
+      all[parent].children.append(all.count)
+      all.append(e)
+    }
+    if !all.contains(where: { $0.id == "debug-box" }) {
+      var box = ElementSnapshot()
+      (box.id, box.role, box.isShown) = ("debug-box", "group", false)
+      add(box, to: 0)
+    }
+    guard let box = all.firstIndex(where: { $0.id == "debug-box" }) else { return }
+    for text in lines {
+      var line = ElementSnapshot()
+      (line.role, line.text, line.isShown) = ("text", text, false)
+      add(line, to: box)
     }
   }
 

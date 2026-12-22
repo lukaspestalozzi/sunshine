@@ -177,10 +177,14 @@ extension Registry {
       }
     }
     // The box writes its `Tiles` group as overview decision 15 says: the lines `Overlay tiles` and
-    // `Horizon tiles` with `network <n>, storage <n>, memory <n>, unavailable <n>`.
+    // `Horizon tiles` with `network <n>, storage <n>, memory <n>, unavailable <n>`. A line that has given
+    // way for lack of room (VIEW-11) is read as well: what the box shows is for other steps.
     define(225, "count") { world, _, args in
       let snapshot = try await Snapshot(of: world)
-      let text = snapshot.visibleText(try snapshot.element(.id("debug-box")))
+      let box = snapshot.elements.firstIndex { $0.id == "debug-box" }
+      let text = box.map { DebugTiles.text(of: $0, in: snapshot.elements) } ?? ""
+      // While no switch is on there is no box and no line.
+      if text.isEmpty { _ = try snapshot.element(.id("debug-box")) }
       let (source, need) = (args.word(0), args.word(2))
       let found = DebugTiles.count(source, for: need, in: text)
       guard try args.count(0).holds(found ?? 0) else {
@@ -271,6 +275,12 @@ extension Registry {
 
 /// The tile counts of the debug box.
 enum DebugTiles {
+  /// The lines of the box, also those that have no room.
+  static func text(of i: Int, in elements: [ElementSnapshot]) -> String {
+    let e = elements[i]
+    return ([e.text] + e.children.map { text(of: $0, in: elements) }).filter { !$0.isEmpty }.joined(separator: " ")
+  }
+
   /// nil: the line, or the source in it, is not there.
   static func count(_ source: String, for need: String, in text: String) -> Int? {
     let line = need == "overlay" ? "Overlay tiles" : "Horizon tiles"
