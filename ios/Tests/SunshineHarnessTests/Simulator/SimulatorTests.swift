@@ -20,6 +20,8 @@ private final class FakePhone: Sendable {
   let commands = Mutex<[HandsCommand]>([])
   /// What the harness app says of the device; `device()` adds what `simctl` and Hands have changed.
   let told = Mutex(DeviceReading())
+  /// How often the driver has read it.
+  let reads = Mutex(0)
   let elements = Mutex(ScreenReading())
   let files = Mutex<[FileReading]>([])
   /// The harness app's own commands and the seam's, by name and values.
@@ -85,6 +87,7 @@ private final class FakePhone: Sendable {
 
   private func device() -> DeviceReading {
     var reading = told.withLock { $0 }
+    reads.withLock { $0 += 1 }
     for call in (try? calls()) ?? [] {
       if let size = SimulatorSystem.textSizes.first(where: { call == "ui U1 content_size \($0.name)" }) {
         reading.textSize = size.category
@@ -529,9 +532,11 @@ struct SimulatorTests {
     let app = try phone.appConnects()
     try await phone.process.start()
     phone.told.withLock { $0.savedForMs = SimulatorProcess.storesStateMs - 300 }
+    let before = phone.reads.withLock { $0 }
     let clock = ContinuousClock.now
     async let end: Void = phone.process.end(.endedInBackground)
-    try await Task.sleep(for: .milliseconds(150))
+    // From the first reading on it waits, however long the reading took to come.
+    while phone.reads.withLock({ $0 }) == before { try await Task.sleep(for: .milliseconds(5)) }
     #expect(try !phone.calls().contains { $0.hasPrefix("terminate") })
     phone.told.withLock { $0.savedForMs = SimulatorProcess.storesStateMs }
     try await end
