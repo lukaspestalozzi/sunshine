@@ -141,6 +141,20 @@ struct PointModelTests {
 
   // MARK: The headline
 
+  /// The end of a day is `00:00` also where the clocks skip that time (INFO-8, CLOCK-3).
+  @Test func aDayWhoseMidnightIsSkippedEndsAtMidnight() {
+    let zone = TableZone(
+      id: "Africa/Cairo", initialOffset: 2 * 3600,
+      rows: [TableZone.Transition(at: at(2025, 4, 24, 22), offset: 3 * 3600)])
+    let day = day(of: CivilDate(year: 2025, month: 4, day: 24), in: zone)
+    #expect(day.end == at(2025, 4, 24, 22))
+    let periods = Loadable.known(SunPeriods(periods: [(at(2025, 4, 24, 10), day.end)]))
+    #expect(periodParts(periods, in: zone, selected: at(2025, 4, 24, 10), day: day) == ["12:00–00:00"])
+    let next = SunshineCore.day(of: CivilDate(year: 2025, month: 4, day: 25), in: zone)
+    let later = Loadable.known(SunPeriods(periods: [(next.start, next.end)]))
+    #expect(periodParts(later, in: zone, selected: at(2025, 4, 25, 10), day: next) == ["01:00–00:00"])
+  }
+
   @Test func theHeadlineGivesThePeriodsWithTheirOffsets() {
     // The clocks go forward at 02:00 of this day.
     let zone = TableZone(
