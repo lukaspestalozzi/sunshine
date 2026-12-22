@@ -5,8 +5,7 @@ import Testing
 
 @testable import SunshineState
 
-/// The view of a launch and the last view (VIEW-9). The move to the first position waits for package 29,
-/// which receives positions.
+/// The view of a launch and the last view (VIEW-9).
 @MainActor
 struct StartViewTests {
   private let fake = FakePlatform()
@@ -35,6 +34,30 @@ struct StartViewTests {
     let (_, camera, _) = start()
     #expect(camera.camera == (isLast ? Camera(centre: interlaken.centre, zoom: 12) : .alpsOverview))
     #expect(!camera.isInMotion)
+  }
+
+  @Test func myLocationMovesTheMapOnceAndNotAfterTheUser() {
+    let settings = Settings(platform: fake.platform)
+    settings.set(.lastView, interlaken)
+    settings.set(.startAt, .myLocation)
+    func position(_ lat: Double, _ lon: Double) -> Position {
+      Position(place: LatLon(lat: lat, lon: lon), accuracy: 10, takenAt: fake.clock.now)
+    }
+    let (view, camera, _) = start()
+    view.received(position(46.5935, 7.9091))
+    #expect(camera.camera == Camera(centre: LatLon(lat: 46.5935, lon: 7.9091), zoom: 12) && !camera.isInMotion)
+    view.received(position(46.6242, 8.0414))
+    #expect(camera.camera.centre.lat == 46.5935)
+
+    let (moved, still, _) = start()
+    moved.cancelPendingMove()
+    moved.received(position(46.5935, 7.9091))
+    #expect(still.camera.centre == interlaken.centre)
+
+    settings.set(.startAt, .lastView)
+    let (last, other, _) = start()
+    last.received(position(46.5935, 7.9091))
+    #expect(other.camera.centre == interlaken.centre)
   }
 
   /// EARTH-2.
