@@ -27,8 +27,8 @@ public enum OverlayChoice: String, Sendable, Codable, CaseIterable {
   @ObservationIgnored private let platform: Platform
   @ObservationIgnored private let settings: Settings
   @ObservationIgnored private let changes = Observers<Void>()
-  /// Waits for the next New Year while the app is in front.
-  @ObservationIgnored private var newYear: Cancel?
+  /// Waits for a New Year while the app is in front.
+  @ObservationIgnored private var newYear: (at: Instant, timer: Cancel)?
 
   private nonisolated static let plainStep = 5
   private nonisolated static let minuteMs: Int64 = 60_000
@@ -138,10 +138,14 @@ public enum OverlayChoice: String, Sendable, Codable, CaseIterable {
     let now = platform.clock.now
     let year = civilDate(of: now, in: zone).year
     let end = SunshineCore.day(of: CivilDate(year: year + 1, month: 1, day: 1), in: zone).start
-    stopWaiting()
-    newYear = platform.clock.after(end - now, "new year") { [weak self] in
-      guard let self else { return }
-      if readYear() { changes.tell() }
+    if newYear?.at != end {
+      stopWaiting()
+      let timer = platform.clock.after(end - now, "new year") { [weak self] in
+        guard let self else { return }
+        newYear = nil
+        if readYear() { changes.tell() }
+      }
+      newYear = (end, timer)
     }
     guard year != currentYear else { return false }
     currentYear = year
@@ -149,7 +153,7 @@ public enum OverlayChoice: String, Sendable, Codable, CaseIterable {
   }
 
   private func stopWaiting() {
-    newYear?.cancel()
+    newYear?.timer.cancel()
     newYear = nil
   }
 }

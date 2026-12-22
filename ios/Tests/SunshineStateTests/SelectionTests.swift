@@ -170,6 +170,7 @@ struct SelectionTests {
     fake.advance(366 * 86_400_000)
     #expect(selection.currentYear == 2026)
     selection.enteredForeground()
+    selection.now()
     #expect(selection.currentYear == 2027 && fake.clock.waiting == ["new year"])
     selection.shutDown()
     #expect(fake.clock.waiting == [])
