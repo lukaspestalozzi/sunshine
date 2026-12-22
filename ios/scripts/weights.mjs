@@ -5,22 +5,41 @@
 //   node ios/scripts/weights.mjs <report.json>... [--folder <dir>]
 //
 // A scenario that did not run keeps its weight; one that no longer exists loses it. A scenario
-// without a weight counts as the median of those that have one. Writes ios/harness/weights.json.
+// without a weight counts as the median of those that have one. Where the report has its times beside
+// it (`<part>.times.txt`), what a scenario waited for the job's preparation is not its own: the start of
+// Hands, and with it the first start of the app. Writes ios/harness/weights.json.
 // Exit codes: 0 written; 2 the command could not run.
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { RAN_AS_WRITTEN, readReport } from '../../tools/checks/lib/report.mjs';
 import { parseArgs, run, UsageError } from '../../tools/spec/lib/cli.mjs';
 import { FOLDER, isBehaviour, readFeatures } from './features.mjs';
 import { WEIGHTS } from './shards.mjs';
 
-/** The new weights: before, the reports, and the ids of today's scenarios. */
+/** Only the wait for Hands takes so long: the job's first one, or one after Hands or the device had gone. */
+const HANDS_STARTS_MS = 10_000;
+
+/** The ms that each scenario waited for the job's preparation, by its id, from the text of `<part>.times.txt`. */
+export function preparation(times) {
+  const out = new Map();
+  for (const line of times.split('\n')) {
+    const [, , id, , spent = ''] = line.split('\t');
+    const ms = Object.fromEntries([...spent.matchAll(/([a-z]+ [\w-]+) \d+x (\d+)/gi)].map(([, name, n]) => [name, Number(n)]));
+    if (!(ms['hands ping'] >= HANDS_STARTS_MS)) continue;
+    out.set(id, ['hands ping', 'simctl launch', 'simctl install', 'simctl get_app_container'].reduce((sum, name) => sum + (ms[name] ?? 0), 0));
+  }
+  return out;
+}
+
+/** The new weights: before, the reports (each may have the `waited` of `preparation`), and the ids of today's scenarios. */
 export function weights(before, reports, ids) {
   const measured = new Map(Object.entries(before.scenarios));
   for (const report of reports) {
     for (const s of report.scenarios) {
-      if (RAN_AS_WRITTEN.includes(s.result)) measured.set(`${s.capability}: ${s.name}`, Math.max(10, Math.round(s.durationMs / 10) * 10));
+      const id = `${s.capability}: ${s.name}`;
+      const ms = s.durationMs - (report.waited?.get(id) ?? 0);
+      if (RAN_AS_WRITTEN.includes(s.result)) measured.set(id, Math.max(10, Math.round(ms / 10) * 10));
     }
   }
   const kept = [...ids].sort().filter((id) => measured.has(id));
@@ -37,6 +56,8 @@ async function main(argv) {
   const reports = args.positional.map((file) => {
     const { report, problems } = readReport(readFileSync(file, 'utf8'));
     if (problems.length) throw new UsageError(`${file}: ${problems[0]}`);
+    const times = file.replace(/\.json$/, '.times.txt');
+    if (existsSync(times)) report.waited = preparation(readFileSync(times, 'utf8'));
     return report;
   });
   const file = path.join(args.root, WEIGHTS);

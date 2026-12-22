@@ -976,8 +976,9 @@ requests and on `main`.
 | `ios-cases` | Linux | push | `cases` (96 cases, report check `--only cases`) | 3 |
 | `ios-model-selftest` | Linux | push | `selftest` | 3 |
 | `ios-model` (2 shards) | Linux | PR | `scenarios --shard i/2`, then `verify-model-report.mjs` in `ios-model-report` | 5 each |
-| `ios-build` | `macos-26-intel` | PR | `app`; uploads the harness app, Hands' runner, the delivered app's zip, the driver; `SunshineApple`'s XCTests; `sim selftest --complete` | 9 (12 cold) |
-| `ios-scenarios` (4 shards) | `macos-26-intel` | PR, after `ios-build` | `sim scenarios --shard i/4` | 19 each |
+| `ios-build` | `macos-26-intel` | PR | `app`; uploads the harness app, Hands' runner, the delivered app's zip, the driver | 12 |
+| `ios-selftest` (2 parts) | `macos-26-intel` | PR, after `ios-build` | `sim selftest --shard i/2 --complete`; part 1 also the XCTests | 37 each |
+| `ios-scenarios` (5 shards) | `macos-26-intel` | PR, after `ios-build` | `sim scenarios --shard i/5` (892 scenarios) | 45 each at round 8's speed |
 | `ios-process` | `macos-26-intel` | PR, after `ios-build` | `sim process` (the 72 process scenarios but step 60's) | 18 |
 | `ios-timing` | `macos-26-intel` | PR, after `ios-build` | `sim timing`, `sim cases` (part `cases-simulator`, checked `--only cases`, not part of the report) | 12 |
 | `ios-devices` | `macos-26-intel` | PR, after `ios-build` | `sim devices` (the tagged windows, step 60's restarts, the gallery) | 20 |
@@ -1003,9 +1004,17 @@ owner can buy.
 min, and about half of them were dropped) that the jobs run on the image that gets runners,
 `ios/.xcode-version` and `runs-on` in `ci.yml`; which one the final run uses is decided before wave 6
 closes and is written here. The self-test, about 500 scenarios, is a job of its own after
-`ios-build`, `ios-selftest`, in four parts (`sim selftest --shard i/4`): inside `ios-build` one
+`ios-build`, `ios-selftest`, in two parts (`sim selftest --shard i/2`): inside `ios-build` one
 simulator had to run all of them, and a round showed nothing before its end. The price: each part
 waits for a runner of its own, on 22 December between 33 s and 14 min for an Intel one.
+
+Round 8 measured the scenarios at 10.4 s each in the mean, after 12 to 14 min of preparation (the
+boot, the install, the start of Hands), so the estimates in the paragraphs above are too low. With
+the jobs' 892 scenarios that is 155 min: five parts of 31 min, which take the five places that GitHub
+gives at once and end after about 45 min. The two parts of the self-test and the other jobs follow
+in the places that become free. Six parts would end 5 min sooner each, but one of them would wait
+for a place. No scenario begins after 50 min, and GitHub ends the job after 65: between them lie the
+last scenario, the logs and the upload.
 
 Why build once: the simulator jobs download one artifact (the two `.app` folders, the
 `Hands-Runner.app` with its `.xctestrun`, the driver's binary) and run `xcodebuild

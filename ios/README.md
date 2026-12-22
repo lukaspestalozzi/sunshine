@@ -121,7 +121,7 @@ artifact `ios-gallery`: pictures of the app's views. The job `ios-devices` makes
 On every push, on Linux: `ios-checks`, `ios-unit-core`, `ios-unit-app`, `ios-unit-harness`,
 `ios-cases` and `ios-model-selftest`. For a pull request and on `main` also `ios-model`, and on macOS
 `ios-build`, which builds everything once, and the jobs that wait for it alone: `ios-selftest` (the
-harness's self-test on the simulator, in four parts), `ios-scenarios`, `ios-process`, `ios-timing`,
+harness's self-test on the simulator, in two parts), `ios-scenarios` (five parts), `ios-process`, `ios-timing`,
 `ios-devices` and `ios26`; `report-ios` makes the test report of the last five.
 
 `harness/ci.json` says which of these run: a job is off until its scenarios can pass, and its log says
