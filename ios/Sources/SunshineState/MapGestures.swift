@@ -153,7 +153,7 @@ public struct TouchSample: Sendable, Hashable, Codable {
 
   private func land(_ s: TouchSample) {
     // A finger on the map holds it.
-    camera.stop()
+    camera.hold()
     tap?.timer.cancel()
     switch fingers.count {
     case 0:
