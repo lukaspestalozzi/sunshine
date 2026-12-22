@@ -1,11 +1,12 @@
 // The tests of app.mjs: its checks of the delivered app, and that ios/project.yml gives the app the
 // identity of the code.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { DEFAULT_ROOT } from '../../tools/spec/lib/cli.mjs';
-import { checkFiles, checkInfo, checkSymbols, errorsOf, identity } from './app.mjs';
+import { beside, checkFiles, checkInfo, checkSymbols, errorsOf, identity } from './app.mjs';
 
 const read = (name) => readFileSync(path.join(DEFAULT_ROOT, 'ios', name), 'utf8');
 const wanted = { name: 'Sunshine', version: '0.1.0', bundleID: 'com.sunshine.app' };
@@ -83,4 +84,18 @@ test('gives the errors of a build once each', () => {
     '** BUILD FAILED **',
   ].join('\n');
   assert.deepEqual(errorsOf(log), ['/a/B.swift:3:4: error: cannot find x in scope', 'ld: framework not found X', '** BUILD FAILED **']);
+});
+
+test('a build beside the others keeps its log and tells its failure when it is waited for', async (t) => {
+  const logs = mkdtempSync(path.join(tmpdir(), 'app-test-'));
+  t.after(() => rmSync(logs, { recursive: true, force: true }));
+  const start = (code, log) => beside([process.execPath, '-e', code], { cwd: logs, log, logs });
+  const fine = start('console.log("built")', 'fine.log');
+  const failed = start('console.error("/a/B.swift:3:4: error: no x"); process.exit(1)', 'failed.log');
+  const missing = beside([path.join(logs, 'no-such-program')], { cwd: logs, log: 'missing.log', logs });
+  await fine();
+  assert.equal(readFileSync(path.join(logs, 'fine.log'), 'utf8'), 'built\n');
+  await assert.rejects(failed(), /ended with 1 after/);
+  assert.equal(readFileSync(path.join(logs, 'failed.log'), 'utf8'), '/a/B.swift:3:4: error: no x\n');
+  await assert.rejects(missing(), /ENOENT/);
 });

@@ -98,3 +98,7 @@ Changed with it, found by reading and **not yet seen on a simulator**:
    (`ios/Apple/Sources/SunshineAgentApple/`); then whether the driver builds, and its time.
 2. `ios-selftest`: whether Hands connects and the first scenario starts, the seconds per scenario,
    then the failures by cause.
+
+Round 6 is the run on `1b75598a`. After it, `ios-build` builds the driver beside the two
+`xcodebuild` runs (`ios/scripts/app.mjs`): it takes about 5 min of its own, and a round then shows the
+errors of all three at once.
