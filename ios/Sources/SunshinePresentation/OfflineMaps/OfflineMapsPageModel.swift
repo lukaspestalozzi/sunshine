@@ -1,5 +1,8 @@
-// The page `Offline maps` (REG-2, REG-3, REG-6, KEEP-4). Stub: package 32 writes the body.
+// The page `Offline maps` (REG-2, REG-3, REG-6, KEEP-4): the area that can be added, the regions and
+// the storage used, as `RegionsState` has them.
 import Observation
+import SunshineCore
+import SunshineState
 
 /// A region of the list.
 @MainActor @Observable public final class RegionRow: Element {
@@ -25,9 +28,10 @@ import Observation
   public let info = Element(.downloadInfo, .text)
   public let regionsHeading = Element(.regionsHeading, .heading, text: "Regions")
   public let noRegions = Element(.noRegions, .text, text: "No offline regions yet")
+  /// The regions, the last added first; filled while the page is closed too.
   public let regions = ListElement<RegionRow>(.unnamed)
-  public let mapStorage = Element(.storageMap, .text, text: "Map tiles: 0 MiB")
-  public let elevationStorage = Element(.storageElevation, .text, text: "Elevation tiles: 0 MiB")
+  public let mapStorage = Element(.storageMap, .text)
+  public let elevationStorage = Element(.storageElevation, .text)
 
   @ObservationIgnored private let app: AppState
 
@@ -38,7 +42,41 @@ import Observation
     root.children = [
       back, title, download, info, regionsHeading, noRegions, regions, mapStorage, elevationStorage,
     ]
-    download.isEnabled = false
     download.onActivate = { [app] in app.regions.addArea() }
+    app.follow("offline maps") { [weak self] in self?.show() }
+    // The names follow the format, which is no observable state.
+    app.settings.observe { [weak self] in self?.showRegions() }
   }
+
+  private func show() {
+    let offer = app.regions.offer
+    download.isEnabled = offer?.isReady == true
+    info.text = offer?.line ?? Self.loading
+    // What the tap did is a status message; the line that comes with the page is none (LOOK-5).
+    info.isAnnounced = offer == .added
+    showRegions()
+    let sizes = app.regions.sizes
+    mapStorage.text = "Map tiles: \(sizes.map { mebibytesText($0[.map] ?? 0) } ?? Self.loading)"
+    elevationStorage.text = "Elevation tiles: \(sizes.map { mebibytesText($0[.elevation] ?? 0) } ?? Self.loading)"
+  }
+
+  /// A row for each region: a row keeps its place while the region in it changes.
+  private func showRegions() {
+    let shown = app.regions.regions
+    var rows = regions.rows
+    if rows.count != shown.count {
+      rows = Array(rows.prefix(shown.count))
+      while rows.count < shown.count { rows.append(RegionRow(rows.count + 1)) }
+      regions.rows = rows
+    }
+    for (row, region) in zip(rows, shown) {
+      row.title.text = app.name(of: region)
+      row.status.text = region.status.line
+      row.delete.onActivate = { [app] in app.router.present(.deleteRegion(region.id)) }
+    }
+    noRegions.isShown = shown.isEmpty
+  }
+
+  /// What stands in place of a value that is not known yet (STATE-1).
+  private static let loading = "…"
 }
