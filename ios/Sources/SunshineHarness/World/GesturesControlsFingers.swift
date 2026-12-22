@@ -224,6 +224,21 @@ extension World {
     return device.touch
   }
 
+  /// The fingers for a gesture of several on the map: the point that it is about and the place where each
+  /// finger comes down are the map's own, and in the window.
+  func door(about p: ScreenPoint, fingers: [[TimedPoint]]) async throws -> any Touch {
+    var touch = try await door("map", at: p)
+    let window = try await device.screen.window()
+    for first in fingers.compactMap(\.first) {
+      let place = ScreenPoint(x: first.x, y: first.y)
+      guard ScreenRect(x: 0, y: 0, width: window.width, height: window.height).contains(place) else {
+        throw StepError("a finger comes down outside the window, at (\(Self.short(place.x)), \(Self.short(place.y)))")
+      }
+      touch = try await door("map", at: place)
+    }
+    return touch
+  }
+
   /// One drag without a fling. No finger goes further than the window: a drag that ends outside it goes
   /// to the map or the tape as touch samples.
   func drag(on id: String, from a: ScreenPoint, to b: ScreenPoint) async throws {

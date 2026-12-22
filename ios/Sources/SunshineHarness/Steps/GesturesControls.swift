@@ -46,7 +46,9 @@ extension Registry {
     define(66, "n", "point") { world, _, args in
       let about = args.has(1) ? try await world.point(try args.point(1)) : try await world.crosshair()
       let levels = try args.number(0)
-      try await world.door("map", at: about).pinch(about: about, scale: exp2(args.word(0) == "in" ? levels : -levels))
+      let scale = exp2(args.word(0) == "in" ? levels : -levels)
+      let touch = try await world.door(about: about, fingers: SimulatorTouch.pinch(about: about, scale: scale))
+      try await touch.pinch(about: about, scale: scale)
       try await world.settleSecond()
     }
     define(67, "point") { world, _, args in
@@ -61,11 +63,12 @@ extension Registry {
     }
     define(69) { world, _, args in
       let about = try await world.crosshair()
-      let touch = try await world.door("map", at: about)
       if args.word(0) == "rotate" {
-        try await touch.rotate(about: about, degrees: 45)
+        let fingers = SimulatorTouch.turn(about: about, degrees: 45)
+        try await world.door(about: about, fingers: fingers).rotate(about: about, degrees: 45)
       } else {
-        try await touch.tilt(about: about, by: -100)
+        let fingers = SimulatorTouch.tilt(about: about, by: -100)
+        try await world.door(about: about, fingers: fingers).tilt(about: about, by: -100)
       }
       try await world.settleSecond()
     }

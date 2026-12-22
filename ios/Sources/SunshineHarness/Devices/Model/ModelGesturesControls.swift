@@ -128,23 +128,12 @@ final class ModelDoor: Touch {
     try await path(SimulatorTouch.pinch(about: p, scale: scale))
   }
 
-  /// Two fingers on a circle of 60 pt around the point.
   func rotate(about p: ScreenPoint, degrees: Double) async throws {
-    try await path(
-      [0.0, 180].map { side in
-        (0...20).map { i in
-          let angle = (side + degrees * Double(i) / 20) * .pi / 180
-          return TimedPoint(x: p.x + 60 * cos(angle), y: p.y + 60 * sin(angle), ms: Double(i) * 16)
-        }
-      })
+    try await path(SimulatorTouch.turn(about: p, degrees: degrees))
   }
 
-  /// Two fingers side by side, both moving by `dy`.
   func tilt(about p: ScreenPoint, by dy: Double) async throws {
-    try await path(
-      [-40.0, 40].map { dx in
-        (0...20).map { i in TimedPoint(x: p.x + dx, y: p.y + dy * Double(i) / 20, ms: Double(i) * 16) }
-      })
+    try await path(SimulatorTouch.tilt(about: p, by: dy))
   }
 
   func type(_ text: String) async throws { try await touch.type(text) }
