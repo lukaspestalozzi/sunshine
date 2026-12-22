@@ -1143,8 +1143,14 @@ owner sees them in one place.
   strips along the sun's azimuth with far terrain taken once per bundle, which is faster but no
   longer exact.
 - **Decoding and memory.** A tile decodes in about 3 ms on Linux (measured); decoded tiles are
-  1 MiB each (`Float32`), kept in an LRU of the size that the reference view's day needs plus a
-  third, dropped on a memory warning (I15). Tile images for the map are decoded by ImageIO off
+  1 MiB each (`Float32`), kept in an LRU of 256 MiB, dropped on a memory warning (I15). While a
+  day is shown that needs more, the LRU grows to what the day needs and 64 MiB beside it, up to
+  672 MiB; after a memory warning it stays at 256 MiB. A phone's day at zoom 11 needs up to 221
+  tiles, one on the largest iPad up to 584. Measured there on Linux (1032 × 1376 pt, zoom 11, 21
+  December, 4 cores): with 256 MiB a day decoded 46 590 tiles and peaked at 696 MiB, with room for
+  the day 532 tiles, each once, and 602 MiB; a step after a pan by half the view decoded 214.
+  Considered and not taken: heights in 16 bits, which every part would unpack into 1 MiB of its
+  own. Tile images for the map are decoded by ImageIO off
   the main thread and kept by `MapTiles`.
 - **Frames.** The map draws by moving layers; no drawing code runs per frame on the main
   thread. The hook's `FrameReport` (camera, time, layers) is what steps 238 to 240 read.
