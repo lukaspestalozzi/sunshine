@@ -141,9 +141,11 @@ struct TileFiles {
       let head = [UInt8](chunks.prefix(13))
       guard head.count == 13, head[8] == 0x2f else { return nil }
       // Width and height less 1 in 14 bits each (the lossless format's header).
-      let bits = UInt32(head[9]) | UInt32(head[10]) << 8 | UInt32(head[11]) << 16 | UInt32(head[12]) << 24
+      let bits = head[9...12].reversed().reduce(UInt32(0)) { $0 << 8 | UInt32($1) }
       let (width, height) = (bits & 0x3fff, bits >> 14 & 0x3fff)
-      let canvas = [width, height].flatMap { [UInt8($0 & 0xff), UInt8($0 >> 8 & 0xff), UInt8($0 >> 16)] }
+      let canvas = [width, height].flatMap { (side: UInt32) -> [UInt8] in
+        [UInt8(side & 0xff), UInt8(side >> 8 & 0xff), UInt8(side >> 16)]
+      }
       chunks = Self.chunk("VP8X", Data([0, 0, 0, 0] + canvas)) + chunks
     }
     guard chunks.starts(with: Data("VP8X".utf8)) else { return nil }

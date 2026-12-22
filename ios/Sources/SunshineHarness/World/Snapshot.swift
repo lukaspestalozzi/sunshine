@@ -61,10 +61,11 @@ public struct Snapshot: Sendable {
       let fits = candidates.filter { visibleText($0) == text }
       let innermost = fits.filter { i in !fits.contains { $0 != i && isInside($0, i) } }
       guard innermost.count <= 1 else {
-        let parents = innermost.map { i in
-          sequence(first: i, next: { parents[$0] }).map { elements[$0].id }.first { !$0.isEmpty } ?? "?"
+        let places = innermost.map { (i: Int) -> String in
+          let id = sequence(first: i, next: { self.parents[$0] }).map { elements[$0].id }.first { !$0.isEmpty }
+          return "#\(id ?? "?")"
         }
-        throw StepError("\(target) is there \(innermost.count) times, in \(parents.map { "#\($0)" })")
+        throw StepError("\(target) is there \(innermost.count) times, in \(places)")
       }
       return innermost.first
     }

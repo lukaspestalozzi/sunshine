@@ -49,11 +49,10 @@ struct Pixels: Sendable {
     guard block.width > 0, block.height > 0, bytes.count == block.width * block.height * 4 else {
       throw StepError("\(bytes.count) bytes are no \(block.width) × \(block.height) pixels")
     }
-    self.init(
-      width: block.width, height: block.height,
-      colours: stride(from: 0, to: bytes.count, by: 4).map {
-        Colour8(Int(bytes[$0]), Int(bytes[$0 + 1]), Int(bytes[$0 + 2]))
-      })
+    let colours = stride(from: 0, to: bytes.count, by: 4).map { (at: Int) -> Colour8? in
+      Colour8(Int(bytes[at]), Int(bytes[at + 1]), Int(bytes[at + 2]))
+    }
+    self.init(width: block.width, height: block.height, colours: colours)
   }
 
   subscript(x: Int, y: Int) -> Colour8? {
@@ -96,7 +95,10 @@ struct Pixels: Sendable {
         return way >= -2 && way <= (seed[k] - from[k]) * up + 8
       }
     }
-    let farthest = (0..<3).map { k in blends.map { $0[k] }.max { abs($0 - from[k]) < abs($1 - from[k]) } ?? seed[k] }
+    let farthest = (0..<3).map { (k: Int) -> Int in
+      let values: [Int] = blends.map { $0[k] }
+      return values.max { abs($0 - from[k]) < abs($1 - from[k]) } ?? seed[k]
+    }
     return Colour8(farthest[0], farthest[1], farthest[2])
   }
 
