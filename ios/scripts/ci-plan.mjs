@@ -2,12 +2,12 @@
 // Which of the iPhone app's test jobs CI runs now, from ios/harness/ci.json. Trust-critical (QA-8):
 // a job that is not named there does not run, and the job's log says so.
 //
-//   node ios/scripts/ci-plan.mjs [--all | --has <job> [--run <command line>]]
+//   node ios/scripts/ci-plan.mjs [--all | --only <job> | --has <job> [--run <command line>]]
 //
 // While the app is in work, most of its scenarios cannot pass yet, and macOS runners are scarce. The
 // workflow has every job of design D7.1 from the start, and this list switches them on. Without an
 // option it prints `jobs=,…,` for GITHUB_OUTPUT: the job `ios-build` hands it to the jobs that wait
-// for it. With --has it prints `run=true` or `run=false`, for a job on Linux that waits for none.
+// for it; with --only that job alone, when it is on. With --has it prints `run=true` or `run=false`, for a job on Linux that waits for none.
 // With --run it runs the command line when the job is on and gives its exit code, else it says that
 // the job is off: the steps of scripts/verify-local.sh. With --all it fails unless every job is on, and
 // names those that are off: `report-ios` asks so, because a job that is off is green or skipped without
@@ -39,10 +39,10 @@ export function readPlan(root = DEFAULT_ROOT) {
 export const missing = (jobs) => JOBS.filter((job) => !jobs.includes(job));
 
 async function main(argv) {
-  const args = parseArgs(argv, { values: ['has', 'run'], flags: ['all'] });
+  const args = parseArgs(argv, { values: ['has', 'only', 'run'], flags: ['all'] });
   const jobs = readPlan(args.root);
   if (args.all) {
-    if (args.has !== undefined || args.run !== undefined) throw new UsageError('--all goes with no other option');
+    if ([args.has, args.only, args.run].some((o) => o !== undefined)) throw new UsageError('--all goes with no other option');
     const off = missing(jobs);
     if (off.length > 0) console.log(`${PLAN} switches these test jobs off, so this run is no evidence for them (QA-3): ${off.join(', ')}. Add them to its list "jobs".`);
     else console.log(`every test job is switched on: ${jobs.join(', ')}`);
@@ -51,7 +51,8 @@ async function main(argv) {
   if (args.has === undefined) {
     if (args.run !== undefined) throw new UsageError('--run needs --has <job>');
     // Commas around each name, so that the workflow finds `,selftest,` and not a part of another.
-    console.log(`jobs=,${jobs.join(',')},`);
+    if (args.only !== undefined && !JOBS.includes(args.only)) throw new UsageError(`--only ${args.only}: one of ${JOBS.join(', ')}`);
+    console.log(`jobs=,${jobs.filter((job) => job === (args.only ?? job)).join(',')},`);
     return 0;
   }
   if (!JOBS.includes(args.has)) throw new UsageError(`--has ${args.has}: one of ${JOBS.join(', ')}`);

@@ -856,7 +856,8 @@ How isolation is proven rather than assumed:
    (`--seed`); a failure that depends on order reproduces with the seed.
 5. **By one audit**, in wave 7: the whole suite once with `--fresh-process` (a process per
    scenario, about 4 h of macOS time over the shards) and the two reports compared scenario by
-   scenario. Any difference is a finding and is fixed or reported before the release.
+   scenario. Any difference is a finding and is fixed or reported before the release. CI runs it by hand
+   (`-f platform=ios -f select=suite -f value=fresh-process`); `ios/scripts/compare-reports.mjs` compares.
 
 #### D6.6 What the simulator cannot perform, and what is modelled (GEN-19)
 

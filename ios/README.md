@@ -133,7 +133,9 @@ so. To switch one on, add its name there: `cases`, `model`, `selftest`, `selftes
 and names it: a job that is off has run nothing.
 
 One round of every macOS job, without the other platforms (`-f select=suite -f value=all -f
-platform=ios`): what a pull request runs there, started by hand.
+platform=ios`): what a pull request runs there, started by hand. With `value=fresh-process`
+only the scenarios run, each in a process of its own: the audit of isolation, which
+`scripts/compare-reports.mjs` compares with a usual run.
 
 A macOS job can wait 15 min and be dropped without a runner. `node ios/scripts/ci-rerun.mjs <run>`
 starts such jobs again, and refuses when a job really failed.
@@ -262,7 +264,7 @@ cut off; and the first position with approximate access (I10 of `docs/implementa
 | `spikes/` | The measurements that chose how the harness works (`docs/generation/ios-spikes.md`). They are removed at the end of the change. |
 | `App/Resources/licences.json` | What `Open-source licences` shows. Written by `scripts/notices.mjs`. |
 | `licences/manifest.json` | Every work that is bundled in the app, with its licence texts. |
-| `scripts/` | `run.mjs` and what it starts: `check-boundaries.mjs`, `vendor-libwebp.mjs`, `notices.mjs`, `app.mjs`, `simulator.mjs`, `app-start.mjs`; for CI `ci-plan.mjs` (the switch), `ci-rerun.mjs`, `shards.mjs`, `weights.mjs`, `verify-model-report.mjs`, `verify-ios27-report.mjs`; `features.mjs`; and their tests (`node --test ios/scripts/`). |
+| `scripts/` | `run.mjs` and what it starts: `check-boundaries.mjs`, `vendor-libwebp.mjs`, `notices.mjs`, `app.mjs`, `simulator.mjs`, `app-start.mjs`; for CI `ci-plan.mjs` (the switch), `ci-rerun.mjs`, `shards.mjs`, `weights.mjs`, `verify-model-report.mjs`, `verify-ios27-report.mjs`; `compare-reports.mjs` (the audit of isolation); `features.mjs`; and their tests (`node --test ios/scripts/`). |
 | `.build/`, `build/`, `reports/`, `Sunshine.xcodeproj/` | Written by builds and runs; ignored by git. |
 
 ## What is pinned

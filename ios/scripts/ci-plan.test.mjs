@@ -24,6 +24,9 @@ test('prints the jobs between commas, and whether one runs', () => {
   const root = rootWith('{"jobs": ["selftest", "ios27"]}');
   try {
     assert.equal(plan(root)[1], 'jobs=,selftest,ios27,');
+    assert.equal(plan(root, '--only', 'ios27')[1], 'jobs=,ios27,');
+    assert.equal(plan(root, '--only', 'model')[1], 'jobs=,,');
+    assert.equal(plan(root, '--only', 'nothing')[0], 2);
     assert.equal(plan(root, '--has', 'ios27')[1], 'run=true');
     const [code, out, err] = plan(root, '--has', 'cases');
     assert.deepEqual([code, out], [0, 'run=false']);

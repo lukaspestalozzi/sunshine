@@ -47,7 +47,8 @@ on:
         description: >-
           The rule id (VIEW-11), the scenario's exact name, the capability (map-screen) or the
           case's id, its folder name (ref-60); for failed-scenarios and failed-cases the id of the
-          run whose report parts name the failures (the number in the run's address); for suite: all
+          run whose report parts name the failures (the number in the run's address); for suite: all,
+          or fresh-process: the scenarios alone, each in a process of its own (the audit of isolation)
         type: string
         required: true
       platform:
@@ -1471,7 +1472,7 @@ jobs:
         uses: ./.github/actions/setup-tools
       - name: Read which jobs are switched on
         id: plan
-        run: node ios/scripts/ci-plan.mjs >> "$GITHUB_OUTPUT"
+        run: node ios/scripts/ci-plan.mjs ${{ inputs.value == 'fresh-process' && '--only scenarios' || '' }} >> "$GITHUB_OUTPUT"
       - name: Check Xcode and make the project
         run: node ios/scripts/run.mjs setup
       - name: Build the app, the harness app and Hands, and check the delivered app
@@ -1531,16 +1532,17 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4, 5]
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
-    timeout-minutes: 65
+    # The audit starts a process for each scenario, which doubles their time.
+    timeout-minutes: ${{ inputs.value == 'fresh-process' && 120 || 65 }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Run on the simulator
         uses: ./.github/actions/ios-simulator
         with:
-          command: scenarios --shard ${{ matrix.shard }}/5
+          command: scenarios --shard ${{ matrix.shard }}/5 ${{ inputs.value == 'fresh-process' && '--fresh-process' || '' }}
           part: shard-${{ matrix.shard }}
-          minutes: '50'
+          minutes: ${{ inputs.value == 'fresh-process' && '100' || '50' }}
 
   ios-process:
     name: "iOS: scenarios of the process (${{ matrix.shard }}/2)"
