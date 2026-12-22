@@ -20,15 +20,17 @@ function plan(root, ...args) {
   return [r.status, r.stdout.trimEnd(), r.stderr];
 }
 
-test('prints the jobs between spaces, and whether one runs', () => {
+test('prints the jobs between commas, and whether one runs', () => {
   const root = rootWith('{"jobs": ["selftest", "ios26"]}');
   try {
-    assert.equal(plan(root)[1], 'jobs= selftest ios26');
+    assert.equal(plan(root)[1], 'jobs=,selftest,ios26,');
     assert.equal(plan(root, '--has', 'ios26')[1], 'run=true');
     const [code, out, err] = plan(root, '--has', 'cases');
     assert.deepEqual([code, out], [0, 'run=false']);
     assert.match(err, /cases is switched off in ios\/harness\/ci.json/);
     assert.equal(plan(root, '--has', 'nothing')[0], 2);
+    assert.deepEqual(plan(root, '--has', 'ios26', '--run', 'echo it runs; exit 3').slice(0, 2), [3, 'it runs']);
+    assert.deepEqual(plan(root, '--has', 'cases', '--run', 'echo it runs; exit 3').slice(0, 2), [0, '']);
   } finally {
     rmSync(root, { recursive: true });
   }
@@ -43,12 +45,12 @@ test('refuses a list with an unknown job', () => {
   }
 });
 
-test('the workflow asks only for jobs of the list', () => {
+test('the workflow asks for every job of the list, and for no other', () => {
   readPlan();
   const workflow = readFileSync(path.join(DEFAULT_ROOT, '.github/workflows/ci.yml'), 'utf8');
   const asked = [
-    ...[...workflow.matchAll(/contains\(needs\.ios-build\.outputs\.jobs, ' ([\w-]+) '\)/g)].map((m) => m[1]),
+    ...[...workflow.matchAll(/contains\(needs\.ios-build\.outputs\.jobs, ',([\w-]+),'\)/g)].map((m) => m[1]),
     ...[...workflow.matchAll(/ci-plan\.mjs --has ([\w-]+)/g)].map((m) => m[1]),
   ];
-  for (const job of asked) assert.ok(JOBS.includes(job), job);
+  assert.deepEqual([...new Set(asked)].sort(), [...JOBS].sort());
 });

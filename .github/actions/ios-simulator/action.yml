@@ -1,0 +1,54 @@
+# One job of the iPhone app on a simulator (design D7.1 of the change `ios-app`): takes what the job
+# `ios-build` built, runs `node ios/scripts/run.mjs sim <command>`, and uploads the parts of the
+# report and the logs, also when a test failed (DX-5).
+# Actions are pinned by commit SHA; the comment names the release tag the SHA was read from.
+name: Run the iPhone app on a simulator
+description: Downloads ios-test-products, runs run.mjs sim, uploads the reports and the logs.
+inputs:
+  command:
+    description: What run.mjs sim takes, such as `scenarios --shard 1/4`; several, one per line
+    required: true
+  part:
+    description: The name of the uploaded parts, ios-report-part-<part>, and of the logs
+    required: true
+  products:
+    description: Whether the run's ios-build built the app; false when this job did
+    default: 'true'
+runs:
+  using: composite
+  steps:
+    - name: Set up the pinned tools
+      uses: ./.github/actions/setup-tools
+    - name: Download what ios-build built
+      if: inputs.products == 'true'
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: ios-test-products
+        path: ios/build/products
+    - name: Run on the simulator
+      shell: bash
+      env:
+        COMMANDS: ${{ inputs.command }}
+      run: |
+        # Every command runs, so that one round shows all failures.
+        code=0
+        while read -r -a words; do
+          [ "${#words[@]}" -eq 0 ] || node ios/scripts/run.mjs sim "${words[@]}" < /dev/null || code=1
+        done <<< "$COMMANDS"
+        exit "$code"
+    - name: Upload the report parts
+      if: always()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ios-report-part-${{ inputs.part }}
+        path: ios/reports/*.json
+        if-no-files-found: ignore
+    - name: Upload the logs and the screenshots of failed steps (DX-5)
+      if: always()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ios-artifacts-${{ inputs.part }}
+        path: |
+          ios/build/logs/
+          ios/reports/
+        if-no-files-found: ignore
