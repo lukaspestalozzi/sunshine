@@ -13,6 +13,8 @@ final class StubScreen: UIViewController {
   private let app: StubApp
   private var sheets: [StubSheet] = []
   private var laidOut: CGSize?
+  /// The field from which Tab took the focus: Shift+Tab gives it back.
+  private weak var left: UITextField?
   /// The left edge of a page, from which a swipe leads back (step 81).
   private var edge: UIView?
 
@@ -50,6 +52,9 @@ final class StubScreen: UIViewController {
         bottom: Double(insets.bottom), left: Double(insets.left), right: Double(insets.right),
         scale: Double(window.traitCollection.displayScale)))
   }
+
+  /// Whether a tap on the map may still become a double tap.
+  var waitsForTap: Bool { sheets.contains { $0.waitsForTap } }
 
   func refresh() {
     let roots = app.hostedRoots
@@ -111,6 +116,15 @@ final class StubScreen: UIViewController {
     guard let key = Self.keys.first(where: { $0.input == command.input && $0.flags == command.modifierFlags }) else {
       return
     }
+    // This controller takes Tab before the system would move the focus, so it moves it itself: from the
+    // field to nothing, and back (step 140).
+    if key.name == "Tab", let field = sheets.compactMap({ $0.focusedField }).first {
+      left = field
+      _ = becomeFirstResponder()
+    } else if key.name == "Shift+Tab", let field = left, field.window != nil {
+      left = nil
+      _ = field.becomeFirstResponder()
+    }
     act { _ = app.hostedKey(key.name) }
   }
 }
@@ -163,6 +177,8 @@ private final class StubSheet: UIView {
   required init?(coder: NSCoder) { return nil }
 
   // MARK: The parts
+
+  var waitsForTap: Bool { map?.waitsForTap ?? false }
 
   private func addCard() {
     let outside = StubTapView { [weak self] in
@@ -319,6 +335,14 @@ private final class StubSheet: UIView {
     ])
   }
 
+  /// The field that takes what is typed.
+  var focusedField: UITextField? {
+    for row in rows.values {
+      if let field = row.view as? UITextField, field.isFirstResponder { return field }
+    }
+    return nil
+  }
+
   /// The stub gives its field the focus once, as the search page does: as soon as it is in a window.
   private func focus(_ view: UIView, _ e: any HostedElement) {
     let id = ObjectIdentifier(e)
@@ -386,7 +410,15 @@ private final class StubSheet: UIView {
       field.autocapitalizationType = .none
       field.addAction(
         UIAction { [weak field] _ in e.hostedChangeText(field?.text ?? "") }, for: .editingChanged)
-      field.addAction(UIAction { _ in e.hostedActivate() }, for: .editingDidBegin)
+      // The cursor blinks, so it alone does not always show the focus (step 140).
+      field.layer.cornerRadius = 5
+      field.layer.borderColor = UIColor.systemBlue.cgColor
+      field.addAction(
+        UIAction { [weak field] _ in
+          field?.layer.borderWidth = 2
+          e.hostedActivate()
+        }, for: .editingDidBegin)
+      field.addAction(UIAction { [weak field] _ in field?.layer.borderWidth = 0 }, for: .editingDidEnd)
       prefer(field.widthAnchor.constraint(equalToConstant: 180))
       view = field
     case "choiceGroup", "group":
@@ -566,13 +598,26 @@ private final class StubTapView: UIView {
   override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { tapped() }
 }
 
-/// The map and the tape: a gesture, from its first finger to its last, goes to the stub as samples.
+/// The map and the tape: a gesture, from its first finger to its last, goes to the stub as samples. A tap on
+/// the map waits for a second one, and both then go to the stub together, as the driver's own samples of a
+/// double tap do.
 private final class StubTouchView: UIView {
+  /// Within what time and how near the second tap of two begins.
+  private static let secondTap = 0.4
+  /// How long the first one waits: longer, since a busy Mac brings the second one late.
+  private static let waits = 0.6
+  private static let nearby = 30.0
+  /// A finger that stayed within so many pt has tapped.
+  private static let still = 10.0
+
   private weak var app: StubApp?
   private let id: String
   private var order: [UITouch] = []
   private var paths: [[TimedPoint]] = []
   private var began = 0.0
+  /// The tap that waits for a second one.
+  private var tap: [TimedPoint]?
+  var waitsForTap: Bool { tap != nil }
 
   init(app: StubApp, id: String) {
     self.app = app
@@ -604,7 +649,13 @@ private final class StubTouchView: UIView {
   }
 
   override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-    if order.isEmpty { began = touches.first?.timestamp ?? 0 }
+    if order.isEmpty, let touch = touches.first {
+      // The second tap's samples go on in the time of the first one's.
+      if !isSecond(touch, of: touches.count) {
+        handOverTap()
+        began = touch.timestamp
+      }
+    }
     for touch in touches {
       order.append(touch)
       paths.append([sample(touch)])
@@ -632,6 +683,45 @@ private final class StubTouchView: UIView {
     let paths = paths
     self.paths = []
     order = []
+    let isTap = paths.count == 1 && Self.isTap(paths[0])
+    if let first = tap, isTap {
+      tap = nil
+      handOver([first, paths[0]])
+    } else if isTap, id == "map" {
+      tap = paths[0]
+      let since = began
+      DispatchQueue.main.asyncAfter(deadline: .now() + Self.waits) { [weak self] in
+        MainActor.assumeIsolated {
+          // Not while a second finger is down, nor for a later tap.
+          guard let self, self.began == since, self.order.isEmpty else { return }
+          self.handOverTap()
+        }
+      }
+    } else {
+      handOverTap()
+      handOver(paths)
+    }
+  }
+
+  private static func isTap(_ path: [TimedPoint]) -> Bool {
+    guard let first = path.first else { return false }
+    return path.allSatisfy { hypot($0.x - first.x, $0.y - first.y) <= still }
+  }
+
+  /// Whether a finger that comes down now begins the second tap of two.
+  private func isSecond(_ touch: UITouch, of count: Int) -> Bool {
+    guard count == 1, let last = tap?.last else { return false }
+    let now = sample(touch)
+    return now.ms - last.ms <= Self.secondTap * 1000 && hypot(now.x - last.x, now.y - last.y) <= Self.nearby
+  }
+
+  private func handOverTap() {
+    guard let tap else { return }
+    self.tap = nil
+    handOver([tap])
+  }
+
+  private func handOver(_ paths: [[TimedPoint]]) {
     app?.hostedTouch(id, paths, in: ScreenRect(convert(bounds, to: nil)))
   }
 }

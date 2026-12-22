@@ -131,6 +131,14 @@ struct SimulatorTouch: Touch {
     try await hands.send(command)
   }
 
+  func track(ofSliderIn frame: ScreenRect) async throws -> SliderTrack? {
+    let middle = [frame.centre.x, frame.centre.y]
+    guard case .texts(let texts) = try await side.harness("harness-slider", middle) else { return nil }
+    let n = texts.compactMap(Double.init)
+    guard n.count == 4, n[1] > n[0] else { return nil }
+    return SliderTrack(first: n[0], last: n[1], now: n[2], y: n[3])
+  }
+
   /// In one change, as a paste over the selected text makes it: typing is a change per character.
   func replaceText(with text: String) async throws {
     _ = try await side.read(.other(name: "harness-replace-text", values: [text]))
@@ -160,19 +168,30 @@ struct SimulatorTouch: Touch {
   /// The two wheels of the 24-hour form, by Hands.
   func pick(time: WallTime) async throws {
     let wanted = String(format: "%02d:%02d", time.hour, time.minute)
-    var shown = ""
-    // A wheel that still turns can lose the first try.
-    for _ in 0..<2 {
-      for (index, value) in [time.hour, time.minute].enumerated() {
+    var shown = try await pickedTime()
+    // A wheel that still turns can lose the first try. One that stands at its value already is left alone:
+    // a turn takes 2.8 s (round 8).
+    for _ in 0..<2 where shown != wanted {
+      let stands = shown.split(separator: ":").map { Int($0) }
+      for (index, value) in [time.hour, time.minute].enumerated()
+      where stands.count != 2 || stands[index] != value {
         var command = HandsCommand("wheel")
         command.index = index
         command.to = String(format: "%02d", value)
         try await hands.send(command)
       }
-      guard case .texts(let texts) = try await side.harness("harness-picked-time") else { break }
-      shown = texts.first ?? ""
-      if shown == wanted { return }
+      shown = try await pickedTime()
     }
-    throw SideError(.broken, "the clock's wheels show \(shown), not \(wanted)")
+    guard shown == wanted else {
+      throw SideError(.broken, "the clock's wheels show \(shown), not \(wanted)")
+    }
   }
+
+  private func pickedTime() async throws -> String {
+    guard case .texts(let texts) = try await side.harness("harness-picked-time") else { return "" }
+    return texts.first ?? ""
+  }
+
+  /// UIScrollView keeps the first 10 pt of a drag to itself.
+  var listSlop: Double { 10 }
 }

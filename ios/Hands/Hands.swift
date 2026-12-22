@@ -90,6 +90,9 @@ private func numbers(_ rect: CGRect) -> [Double] {
       print("HANDS no driver on port \(HandsLink.port)")
       return
     }
+    // The first look at the system's screen took over a minute in the middle of a step (round 8).
+    _ = board.alerts.element(boundBy: 0).exists
+    _ = issues.take()
     guard link.send(["hello": "hands"]) else { return }
     let inbox = Inbox()
     let reader = Thread {

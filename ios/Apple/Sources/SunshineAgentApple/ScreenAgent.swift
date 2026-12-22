@@ -52,6 +52,9 @@ import UIKit
     if let keyboardSince, CACurrentMediaTime() - keyboardSince < 1 { left.append("the keyboard moves") }
     if isInTransition(window.rootViewController) { left.append("a view controller is in a transition") }
     if isScrolling(window) { left.append("a scroll view moves") }
+    if let stub = window.rootViewController as? StubScreen, stub.waitsForTap {
+      left.append("the stub waits for a second tap")
+    }
     if let name = animation(in: window.layer) { left.append("the animation \(name)") }
     guard left.isEmpty else {
       calmSince = nil
@@ -64,7 +67,7 @@ import UIKit
     }
     if calmSince == nil { calmSince = frames }
     link?.isPaused = false
-    return ["a display frame"]
+    return [Agent.displayFrame]
   }
 
   private func isInTransition(_ controller: UIViewController?) -> Bool {

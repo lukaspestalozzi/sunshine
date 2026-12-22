@@ -1498,16 +1498,16 @@ jobs:
           if-no-files-found: ignore
 
   # The harness proves itself on the simulator (GEN-13 point 2): the XCTests of ios/Apple, then the
-  # self-test against the stub, in four parts on a simulator each, so that a round shows its result
-  # soon.
+  # self-test against the stub, in two parts on a simulator each (about 35 min, 14 of them the
+  # simulator's preparation).
   ios-selftest:
-    name: "iOS: self-test of the harness on the simulator (${{ matrix.shard }}/4)"
+    name: "iOS: self-test of the harness on the simulator (${{ matrix.shard }}/2)"
     needs: ios-build
     if: contains(needs.ios-build.outputs.jobs, ',selftest,')
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2]
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 60
     steps:
@@ -1516,28 +1516,31 @@ jobs:
       - name: Run on the simulator
         uses: ./.github/actions/ios-simulator
         with:
-          command: selftest --shard ${{ matrix.shard }}/4 ${{ contains(needs.ios-build.outputs.jobs, ',selftest-complete,') && '--complete' || '' }}
+          command: selftest --shard ${{ matrix.shard }}/2 ${{ contains(needs.ios-build.outputs.jobs, ',selftest-complete,') && '--complete' || '' }}
           part: selftest-${{ matrix.shard }}
 
-  # The behaviour scenarios on the iPhone 17 that neither end the process nor need another device.
+  # The behaviour scenarios on the iPhone 17 that neither end the process nor need another device, in as
+  # many parts as macOS jobs run at once: by round 8's durations (ios/harness/weights.json) each has 31 min
+  # of scenarios after 14 min of preparation. After 50 min none begins any more.
   ios-scenarios:
-    name: "iOS: scenarios (${{ matrix.shard }}/4)"
+    name: "iOS: scenarios (${{ matrix.shard }}/5)"
     needs: ios-build
     if: contains(needs.ios-build.outputs.jobs, ',scenarios,')
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
-    timeout-minutes: 60
+    timeout-minutes: 65
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Run on the simulator
         uses: ./.github/actions/ios-simulator
         with:
-          command: scenarios --shard ${{ matrix.shard }}/4
+          command: scenarios --shard ${{ matrix.shard }}/5
           part: shard-${{ matrix.shard }}
+          minutes: '50'
 
   ios-process:
     name: "iOS: scenarios of the process"

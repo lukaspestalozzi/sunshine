@@ -249,7 +249,7 @@ file. The check has no option that accepts a finding.
    | `cases-simulator` | `sim cases` | `report-check.mjs --only cases`, by the command itself; not merged |
    | `model`, `model-shard-<n>` | `node ios/scripts/run.mjs scenarios`, on Linux without a simulator | `node ios/scripts/verify-model-report.mjs <parts>`; never merged into the platform's report |
    | `targeted`, `targeted-…` | a run of one rule, scenario or capability, or of what failed | not checked (point 6) |
-   | `selftest` | `node ios/scripts/run.mjs selftest` on the model; `sim selftest` on the simulator, on CI in four parts (`--shard <n>/4`) | by itself: it fails unless every scenario of `ios/harness/selftest/` ends as its tag says; an expected failure is written as `passed`; not merged |
+   | `selftest` | `node ios/scripts/run.mjs selftest` on the model; `sim selftest` on the simulator, on CI in two parts (`--shard <n>/2`) | by itself: it fails unless every scenario of `ios/harness/selftest/` ends as its tag says; an expected failure is written as `passed`; not merged |
 
    - A scenario that the device cannot run is `skipped` with the message `not run: <reason>`, and so
      never counts as passed. On the model the reason names the step and its row in

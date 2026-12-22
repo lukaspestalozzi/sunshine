@@ -55,6 +55,24 @@ extension ScreenAgent {
     return String(format: "%02d:%02d", parts.hour ?? -1, parts.minute ?? -1)
   }
 
+  // MARK: Sliders (89)
+
+  /// The middle of the thumb of the slider under a point at its lowest value, at its highest one and
+  /// now, all across the window, and its height; empty where no slider of UIKit is.
+  func track(ofSliderAt point: [Double]) -> [Double] {
+    guard point.count == 2 else { return [] }
+    let place = CGPoint(x: point[0], y: point[1])
+    let sliders = all(in: window).compactMap { $0 as? UISlider }
+    guard let slider = sliders.last(where: { $0.convert($0.bounds, to: window).contains(place) }) else { return [] }
+    let bounds = slider.bounds
+    let track = slider.trackRect(forBounds: bounds)
+    let thumbs = [slider.minimumValue, slider.maximumValue, slider.value].map { value -> CGPoint in
+      let thumb = slider.thumbRect(forBounds: bounds, trackRect: track, value: value)
+      return slider.convert(CGPoint(x: thumb.midX, y: thumb.midY), to: window)
+    }
+    return thumbs.map { Double($0.x) } + [Double(thumbs[2].y)]
+  }
+
   // MARK: Text and keys (85, 86)
 
   private var focused: UIView? { all(in: window).first { $0.isFirstResponder } }

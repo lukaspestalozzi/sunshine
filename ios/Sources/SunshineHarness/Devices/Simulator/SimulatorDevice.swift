@@ -47,12 +47,14 @@ struct ConnectedSimulator: Device {
   init(_ settings: SimulatorSettings, simctl: Simctl) throws {
     var simctl = simctl
     simctl.spending = spending
-    let link = SimulatorSide(spending: spending)
+    let still = Stillness()
+    simctl.still = still
+    let link = SimulatorSide(spending: spending, still: still)
     let hands = HandsClient(
-      try ListeningSocket(port: settings.handsPort), bundle: settings.bundle, spending: spending)
+      try ListeningSocket(port: settings.handsPort), bundle: settings.bundle, spending: spending, still: still)
     let process = SimulatorProcess(settings, simctl: simctl, hands: hands, link: link, listener: try ListeningSocket())
     let origin = WindowOrigin(ScreenPoint(x: 0, y: 0))
-    let screen = SimulatorScreen(hands: hands, side: link, simctl: simctl, origin: origin)
+    let screen = SimulatorScreen(hands: hands, side: link, simctl: simctl, origin: origin, still: still)
     kind = .simulator(runtime: settings.runtime, type: settings.type)
     side = link
     touch = SimulatorTouch(hands: hands, side: link, screen: screen)

@@ -21,6 +21,8 @@ public enum SideRequest: Sendable, Codable {
   /// `isLast` false: S moves on at once, nothing touches or reads the screen before the next message.
   case idle(limitMs: Int, isLast: Bool)
   case deliver(HttpDelivery)
+  /// Several in this order, each complete before the next (STEPS 5.4).
+  case deliverAll([HttpDelivery])
   case setConnectivity(ConnectivityState)
   case location(LocationCommand)
   case storage(StorageCommand)
@@ -104,6 +106,7 @@ extension Side {
     return report
   }
   public func deliver(_ e: HttpDelivery) async throws { _ = try await send(.deliver(e)) }
+  public func deliver(_ all: [HttpDelivery]) async throws { _ = try await send(.deliverAll(all)) }
   public func setConnectivity(_ c: ConnectivityState) async throws { _ = try await send(.setConnectivity(c)) }
   public func location(_ c: LocationCommand) async throws { _ = try await send(.location(c)) }
   public func storage(_ c: StorageCommand) async throws { _ = try await send(.storage(c)) }

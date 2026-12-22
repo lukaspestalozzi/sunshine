@@ -358,7 +358,10 @@ public struct IdleReport: Sendable, Codable {
   public var busy: [String]
   /// What the app did since the last report, in order.
   public var events: [SideEvent]
-  public init(outcome: Outcome, busy: [String] = [], events: [SideEvent] = []) {
+  /// Whether the app did anything in this wait: a timer, a job, a redraw or a motion.
+  public var didWork: Bool
+  public init(outcome: Outcome, busy: [String] = [], events: [SideEvent] = [], didWork: Bool = true) {
+    self.didWork = didWork
     self.outcome = outcome
     self.busy = busy
     self.events = events

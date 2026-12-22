@@ -9,6 +9,7 @@ import UIKit
 ///
 ///     --port <n>               the driver's port on the loopback, which the simulator shares
 ///     --stub                   the stub of the self-test in place of Sunshine
+///     --warm-up                loads the keyboard and the pickers before it connects
 ///     --discard-restoration    the saved state of the scene is not used (step 54, spike S4)
 ///
 /// A start from the icon has none: it takes the port and the stub of the last start that had them.
@@ -16,6 +17,7 @@ struct AgentStart: Codable {
   var port: UInt16
   var isStub: Bool
   var discardsState = false
+  var warmsUp = false
 
   private static var file: URL { URL.libraryDirectory.appending(path: "harness-start.json") }
 
@@ -25,9 +27,41 @@ struct AgentStart: Codable {
       try? JSONEncoder().encode(start).write(to: file)
       var now = start
       now.discardsState = arguments.contains("--discard-restoration")
+      now.warmsUp = arguments.contains("--warm-up")
       return now
     }
     return (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(AgentStart.self, from: $0) }
+  }
+}
+
+/// What the system loads once after a boot, before the first scenario needs it: the first keyboard held
+/// the app's main thread for 66 s on a busy Mac, in which XCTest waited for it, and the first wheels of a
+/// clock took up to 26 s (round 8). The driver waits longer for a start than for a step.
+@MainActor private enum WarmUp {
+  static func run(in window: UIWindow, then: @escaping @MainActor () -> Void) {
+    let clock = UIDatePicker()
+    clock.datePickerMode = .time
+    clock.preferredDatePickerStyle = .wheels
+    let calendar = UIDatePicker()
+    calendar.datePickerMode = .date
+    calendar.preferredDatePickerStyle = .inline
+    let field = UITextField(frame: CGRect(x: 40, y: 80, width: 200, height: 40))
+    let views: [UIView] = [clock, calendar, field]
+    // The window takes part in the scene only after this call.
+    after(0.5) {
+      for view in views { window.addSubview(view) }
+      window.layoutIfNeeded()
+      _ = field.becomeFirstResponder()
+      after(3) {
+        _ = field.resignFirstResponder()
+        for view in views { view.removeFromSuperview() }
+        after(1, then)
+      }
+    }
+  }
+
+  private static func after(_ seconds: Double, _ f: @escaping @MainActor () -> Void) {
+    DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { MainActor.assumeIsolated(f) }
   }
 }
 
@@ -68,7 +102,11 @@ struct AgentStart: Codable {
     agent.viewFrame = { [weak screen] id in screen?.frame(of: id) }
     self.agent = agent
     self.screen = screen
-    connect(to: start.port)
+    if start.warmsUp {
+      WarmUp.run(in: window) { [weak self] in self?.connect(to: start.port) }
+    } else {
+      connect(to: start.port)
+    }
   }
 
   // MARK: The window (D6.5 steps 1 and 7)
@@ -176,6 +214,8 @@ struct AgentStart: Codable {
     case "harness-size": screen.setSize(numbers)
     case "harness-pick-date": try screen.pick(day: numbers.map { Int($0) })
     case "harness-picked-time": return .answer(.texts([try screen.pickedTime()]))
+    case "harness-slider":
+      return .answer(.texts(screen.track(ofSliderAt: numbers).map { "\($0)" }))
     case "harness-edits-text": return .answer(.bool(screen.editsText))
     case "harness-replace-text": try screen.replaceText(with: values.first ?? "")
     case "harness-key": try screen.press(values.first ?? "")

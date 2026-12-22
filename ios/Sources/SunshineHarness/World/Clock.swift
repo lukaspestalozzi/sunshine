@@ -101,9 +101,19 @@ extension World {
     return true
   }
 
-  /// Delivers every answer that is due at S; false: none was.
+  /// So many deliveries go to the app in one message.
+  private static let deliveriesAtOnce = 64
+
+  private func deliver(_ all: [HttpDelivery]) async throws {
+    for first in stride(from: 0, to: all.count, by: Self.deliveriesAtOnce) {
+      try await device.side.deliver(Array(all[first..<min(first + Self.deliveriesAtOnce, all.count)]))
+    }
+  }
+
+  /// Delivers every answer that is due at S, in the order of sending; false: none was.
   private func answerWhatIsDue() async throws -> Bool {
     var any = false
+    var due: [HttpDelivery] = []
     while let next = servers.takeDue(at: now) {
       any = true
       guard let id = sideIDs[next.request.index] else { continue }
@@ -117,12 +127,14 @@ extension World {
         what = .failure(failure)
       case .silence, .refused: continue
       }
-      try await device.side.deliver(HttpDelivery(request: id, what: what))
+      due.append(HttpDelivery(request: id, what: what))
     }
+    try await deliver(due)
     return any
   }
 
   private func take(_ events: [SideEvent]) async throws {
+    var deliveries: [HttpDelivery] = []
     for event in events {
       switch event {
       case .request(let id, let url, let headers, let at):
@@ -131,16 +143,16 @@ extension World {
         guard request.server != nil else {
           violations.append("the app sent a request to another host: \(url) (NETW-1, STEPS 4.7)")
           log.end(request.index, .failed(.network), at: now)
-          try await device.side.deliver(HttpDelivery(request: id, what: .failure(.network)))
+          deliveries.append(HttpDelivery(request: id, what: .failure(.network)))
           continue
         }
         do {
           if try servers.take(request, connectivity: state.connectivity, now: now) {
-            try await device.side.deliver(HttpDelivery(request: id, what: .connected))
+            deliveries.append(HttpDelivery(request: id, what: .connected))
           }
         } catch let error as StepError {
           violations.append(error.description)
-          try await device.side.deliver(HttpDelivery(request: id, what: .failure(.network)))
+          deliveries.append(HttpDelivery(request: id, what: .failure(.network)))
         }
       case .cancelled(let id, let at):
         // The latest request with that number: the numbers begin again with a new process.
@@ -152,6 +164,7 @@ extension World {
       case .processEnding(let tile): endingTile = tile
       }
     }
+    try await deliver(deliveries)
   }
 }
 

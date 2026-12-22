@@ -28,6 +28,11 @@ struct LinkTests {
     .idle(limitMs: 60_000, isLast: true),
     .deliver(HttpDelivery(request: 1, what: .answer(status: 200, headers: ["A": "b"], body: Blob(Data([0, 1, 255]))))),
     .deliver(HttpDelivery(request: 2, what: .failure(.timeout))), .setConnectivity(.offline),
+    .deliverAll([
+      HttpDelivery(request: 3, what: .answer(status: 200, headers: [:], body: Blob(Data([4])))),
+      HttpDelivery(request: 4, what: .connected),
+      HttpDelivery(request: 5, what: .answer(status: 200, headers: [:], body: Blob(Data([5, 6])))),
+    ]),
     .location(.access(.denied)), .storage(.freeBytes(1)),
     .storage(
       .seed(.tile(.map, TileKey(z: 1, x: 0, y: 1), status: 200, headers: [:], body: Blob(Data([7])), receivedAt: now))),
