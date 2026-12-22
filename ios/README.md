@@ -1,9 +1,17 @@
 # Sunshine for iPhone and iPad
 
-The iOS app, built by the change `ios-app` (`openspec/changes/ios-app/`; its `design.md` gives the
-reasons, D-numbers below are its sections). It is in work. `Package.swift` is the portable package,
-which builds and is tested on Linux and on macOS; `Apple/`, `App/` and `Hands/` need Xcode and are
-built in CI, because this run has no Mac.
+The iOS app, version 0.1.0, built by the change `ios-app` (`openspec/changes/ios-app/`; its
+`design.md` gives the reasons, D-numbers below are its sections). `Package.swift` is the portable
+package: nearly all of the app and of its test harness. It builds and is tested on Linux and on
+macOS. `Apple/`, `App/` and `Hands/` need Xcode; without a Mac, CI builds them.
+
+| You want to | Go to |
+| --- | --- |
+| see the app | "Open the app that CI built" |
+| change code and test it on Linux | "Install, build and test on Linux" |
+| build and run it on a Mac | "Build, run and test on a Mac" |
+| run one scenario on CI | "CI" |
+| try it on an iPhone | "The manual checks (QA-7)" |
 
 ## Install, build and test on Linux
 
@@ -16,7 +24,14 @@ node ios/scripts/run.mjs setup     # the toolchain, SQLite's header, the vendore
 node ios/scripts/run.mjs style     # boundary check, swift format, notices, vendored sources
 node ios/scripts/run.mjs build     # the portable package with its tests
 node ios/scripts/run.mjs unit      # all unit tests
+node ios/scripts/run.mjs cases     # the approved cases
+node ios/scripts/run.mjs scenarios --rule VIEW-1   # scenarios on the model of the device
+node ios/scripts/run.mjs verify    # every iOS check of scripts/verify-local.sh
 ```
+
+The app itself does not run on Linux. The model of the device (`ModelDevice`) runs the app's own
+code without its views, so it finds many mistakes without a Mac. It is no evidence for the test
+report: only the simulator's run is.
 
 `setup` uses the `swift` on the PATH when it is the version of `.swift-version`. Otherwise, on
 Ubuntu 24.04 on x86-64, it downloads that version from swift.org (1.1 GB, checked against
@@ -41,9 +56,22 @@ output is in `ios/build/logs/`.
 | `verify` | Every iOS step of `scripts/verify-local.sh` that this machine can run. |
 
 Compile jobs: 2 at once, because several builds share the generation's machine;
-`SUNSHINE_JOBS=8 node ios/scripts/run.mjs build` uses more. Measured on 4 cores with 2 jobs in a
-fresh clone (2026-12-22, 90 unit tests): `setup` with the toolchain's download 30 s, the first
-`build` 23 s, `unit` after it 5 s, `style` under 1 s.
+`SUNSHINE_JOBS=8 node ios/scripts/run.mjs build` uses more.
+
+How long the commands take, measured once on 22 December 2026 on 4 cores with 2 compile jobs, while
+other builds ran on the same machine:
+
+| Command | Time |
+| --- | --- |
+| `setup` with the toolchain's download | 30 s (at the start of the change) |
+| `style` | 7 s |
+| `node --test ios/scripts/` | 27 s, 169 tests |
+| `build`, the first one | 4 min |
+| `unit` after it | 2 min 10 s, 1019 tests |
+| `cases`, with the first release build of the test program | 2 min 42 s, of it 19 s for the 96 cases |
+| `selftest --complete` after it | 23 s |
+| `scenarios`, all that the model can run | 7 min 50 s, 784 scenarios |
+| `timing` | crashed after 15 of 25 scenarios and 2 min 30 s (`docs/generation/ios-report.md`, section 7) |
 
 ## Build, run and test on a Mac
 
@@ -65,14 +93,28 @@ node ios/scripts/run.mjs sim scenarios --rule VIEW-1
 | `sim process`, `sim devices` | The scenarios that end the app's process; those of the other windows or that restart the device. |
 | `sim timing`, `sim cases`, `sim gallery` | The timing scenarios; the cases with the simulator's code; pictures of the views of `harness/gallery.json` in `build/gallery/`. |
 
-Each `sim` command makes a new simulator and deletes it at its end. To see the app without building
-it: download the artifact `ios-simulator-app` of a CI run, unzip `Sunshine-simulator.zip`, boot a
-simulator with iOS 26 or later, and `xcrun simctl install booted Sunshine.app`.
+Each `sim` command makes a new simulator and deletes it at its end. In Xcode, open
+`ios/Sunshine.xcodeproj` after `setup` and run the scheme `Sunshine`; the project is generated, so
+change `ios/project.yml` and not the project.
 
 How a scenario runs there (D6.1): `scripts/simulator.mjs` starts Hands, a UI test that stays
 connected to the driver, and then the driver `sunshine-test`. The driver starts the harness app, whose
 agent connects to it too; it gives the app its simulated world through the agent, and touches and
 reads the screen through Hands.
+
+## Open the app that CI built
+
+It needs a Mac with Xcode and a simulator with iOS 26 or later, and nothing of this repository.
+
+1. Download the artifact `ios-simulator-app` of a CI run: on the run's page under Artifacts, or
+   `gh run download <run> -n ios-simulator-app`.
+2. Unzip `Sunshine-simulator.zip`. It holds `Sunshine.app`.
+3. Start a simulator: open Xcode's Simulator app, or `xcrun simctl boot "iPhone 17"`.
+4. `xcrun simctl install booted Sunshine.app`, then `xcrun simctl launch booted com.sunshine.app`.
+
+This is the delivered app with the real servers, not the harness's app. Without a Mac, look at the
+artifact `ios-gallery`: pictures of the app's views. The job `ios-devices` makes them, when
+`harness/ci.json` has `devices` switched on.
 
 ## CI
 
@@ -93,9 +135,87 @@ platform=ios`): what a pull request runs there, started by hand.
 A macOS job can wait 15 min and be dropped without a runner. `node ios/scripts/ci-rerun.mjs <run>`
 starts such jobs again, and refuses when a job really failed.
 
+How long the macOS jobs take: TODO(final run)
+
 One rule, scenario, capability or case (DX-2):
 `gh workflow run ci.yml --ref <branch> -f platform=ios -f select=rule -f value=VIEW-1`; with
 `-f build_run=<run>` it takes the app that this run's `ios-build` built.
+
+## What the simulator cannot show
+
+The step definitions run the app on the simulator as a user would. Some things the simulator cannot
+do, so the harness simulates them (GEN-19, design D6.6). "Simulated" means that the app's seam
+(`Platform`) answers in place of iOS.
+
+| What | How the scenarios do it | What stays unproved |
+| --- | --- | --- |
+| Time and time zone (steps 1 to 4) | Simulated: the clock S. | The device's own clock and zone. Unit tests of `Apple/` cover the code. |
+| Network (5 to 19) | Simulated servers and connectivity. | `URLSession` and `NWPathMonitor` against real servers. |
+| Location switched off (25) | Simulated. | |
+| Access to the location (26, 29, 31) | Real: iOS's own dialog and settings. | |
+| Approximate access | Simulated. | That iOS reports it as the app expects. |
+| Positions and heading (27, 28, 203) | Simulated. | Core Location's own positions, how often they come and how old the first one is. |
+| Low storage, a removal that fails (38, 39, 41) | Simulated. | |
+| The app is closed (54) | The app starts with a flag that drops its saved state. | A user's swipe in the app switcher. A spike showed that iOS drops the state then, 5 of 5. |
+| Screen off and on (57) | The app goes to the background and returns. | |
+| Loss of power while storing (61, 219) | The process ends at a chosen instant. | Data that the device had not yet written to its flash. |
+| iOS stops the background download (255) | Simulated task. | The real task has never run: the simulator refuses it. |
+| A pinch and a tilt (66, 69) | Touch samples given to the app's map. | |
+| Enter, Escape and Backspace (86) | Input given to the app. | |
+| A day in the calendar (92) | The calendar's value is set in the app where taps are too slow. `Cancel` and `OK` are real taps. | |
+| Actions for assistive technology (87, 188) | Called in the app. | VoiceOver, which the simulator does not have. |
+| A screen reader is on (48) | Simulated. | What VoiceOver says and when. |
+| Links and the settings page (111 to 113, 161) | The address is recorded, not opened. | |
+| An iPad window of 590 × 820 pt (251) | Simulated size. | |
+| Colours (135 to 137, 144 to 146, 230, 239, 240) | Read inside the app; exact on the iPhone 17. | |
+| Accuracy that the app asks for (256) | The app's settings do not ask for reduced accuracy. | What iOS answers. |
+
+Everything else is real: touches, the keyboard, turning the device, text size, dark mode, Reduce
+Motion, files and databases, an end of the process, an update, a restart of the simulator. Which
+steps need the simulator is in `harness/steps/*.json`.
+
+## The manual checks (QA-7)
+
+`docs/manual-checks.md` lists every manual check; 39 of them name iOS. All are open: this generation
+had no iPhone. A manual check needs a real device, because the simulator runs on the Mac's
+processor and has no VoiceOver.
+
+**Getting ready.**
+
+- The app on the iPhone: CI's build is for the simulator only, and the project builds without
+  signing (`CODE_SIGNING_ALLOWED` in `project.yml`). On a Mac open `ios/Sunshine.xcodeproj` (after
+  `setup`). In the target `Sunshine` set the build setting Code Signing Allowed to Yes and choose
+  your team under Signing & Capabilities. Connect the iPhone and press Run; the scheme builds
+  Release. The bundle id `com.sunshine.app` may be taken by someone else; then use another one for
+  the check. Do not commit these changes. No one has tried these steps yet.
+- The reference phone of BUDGET-1: an iPhone whose single-core speed is like that of the Android
+  reference phone. Each time budget is the median of 3 runs (BUDGET-2).
+- The debug box: `Settings`, section `Debug`, the switches `Timings`, `Tiles`, `Day state` and
+  `Agreement check` (CFG-4). `Timings` gives `Horizon`, `Sun periods`, `Overlay` and `Whole day`.
+- Frames: Instruments on the Mac with the template Animation Hitches, or a screen recording read
+  frame by frame. The app writes no timing records of its own (decision 36 of
+  `docs/implementation-overview.md`), so a duration that the debug box does not give is only bounded
+  by the time from the touch to the frame that shows its result.
+- Tiles in storage and not in memory: show the place online until the debug box gives the duration,
+  close the app in the app switcher, and start it again.
+
+| Manual checks | What to do | What to look for |
+| --- | --- | --- |
+| LOOK-2 (3), PRIN-6, APPLE-3 controls and pickers | Install afresh. Go through the map, every page, every dialog and both pickers. Tap the location button. | The app's text is Atkinson Hyperlegible and its symbols are its own. The calendar, the wheels and the permission dialog are the system's. |
+| LOOK-5 text size, APPLE-3 Dynamic Type, VIEW-11 text, INFO-8 wrapping | Settings of iOS, Accessibility, Larger Text: go through every size on a small iPhone, held upright and sideways. | No text is cut; the headline wraps between two periods. |
+| LOOK-5 status messages | VoiceOver on. Go offline, search, download a region. | VoiceOver says each message, and its focus stays where it was. |
+| LOOK-4 | Screen recording: open the details, tap and double-tap the map, open and leave `Settings`. | Each motion ends within 300 ms. Only the waiting location button moves by itself. |
+| VIEW-8 | Drag the map slowly. | Coordinates and altitude follow the finger. |
+| VIEW-2 | On the map swipe from the left edge, then go Home. | Nothing happens at the edge; the app is left as other apps are. |
+| INFO-5 | Fling the time tape and a list of iOS's Settings. | Both slow down alike. |
+| BUDGET-1, BUDGET-2, CFG-4 | Note the model of the iPhone. Turn on the debug switches. | The debug box shows on the map. |
+| BUDGET-3 (4), OVL-7 | Instruments running. Lauterbrunnen, zoom 12, `Normal`, `Sun & shade`. While the day computes: pan for 10 s, drag and fling the tape, tap the location button, open and leave each page. | No two frames more than 100 ms apart. The location button answers in one frame, a page within 100 ms. |
+| BUDGET-4 | `Timings` on. The places, dates and resolutions that each check names. | The debug box's medians within the budgets. The sun's position and the colour of one tape step cannot be read on a phone; the timing scenarios check them on the simulator. |
+| BUDGET-6 | Compute the day at two places on two dates, then choose each of the four days again. | iOS never ends the app; each day shows at once. |
+
+Beside these checks, look at three things that no test shows: a download that goes on while the app
+is in the background, with iOS's own display of it (REG-5, APPLE-3); a request that a suspension
+cut off; and the first position with approximate access (I10 of `docs/implementation-overview.md`).
 
 ## What is where
 
@@ -114,7 +234,8 @@ One rule, scenario, capability or case (DX-2):
 | `App/` | The two app targets' own files: `main.swift` with the delegates, the assets, the privacy manifest. `HARNESS` is the only condition. |
 | `Apple/` | The package of what needs Apple's frameworks: `SunshineUI` (the views), `SunshineApple` (the scene and the real `Platform`), `SunshineAgentApple` (the agent's part in the harness app), and their XCTests. |
 | `Hands/` | The UI test that performs the driver's touches and reads the screen. Its head lists the commands. |
-| `harness/` | What the tests read: `steps/` (which steps need the simulator), `selftest/`, `weights.json`, `simulators.json` (the device of each window), `ios26.txt`, `gallery.json`, `ci.json` (the switch above). |
+| `harness/` | What the tests read: `steps/` (which steps need the simulator), `selftest/` (the harness's own scenarios), `weights.json` (durations, by which the shards are balanced), `simulators.json` (the device of each window), `ios26.txt` (the scenarios of the job `ios26`), `gallery.json` (the views of the pictures), `ci.json` (the switch above). |
+| `spikes/` | The measurements that chose how the harness works (`docs/generation/ios-spikes.md`). They are removed at the end of the change. |
 | `App/Resources/licences.json` | What `Open-source licences` shows. Written by `scripts/notices.mjs`. |
 | `licences/manifest.json` | Every work that is bundled in the app, with its licence texts. |
 | `scripts/` | `run.mjs` and what it starts: `check-boundaries.mjs`, `vendor-libwebp.mjs`, `notices.mjs`, `app.mjs`, `simulator.mjs`; for CI `ci-plan.mjs` (the switch), `ci-rerun.mjs`, `shards.mjs`, `weights.mjs`, `verify-model-report.mjs`, `verify-ios26-report.mjs`; `features.mjs`; and their tests (`node --test ios/scripts/`). |
@@ -124,12 +245,13 @@ One rule, scenario, capability or case (DX-2):
 
 | File | Pins |
 | --- | --- |
-| `.swift-version` | Swift on Linux; its formatter is the one that decides. |
-| `.xcode-version` | Xcode, and with it Swift on macOS. `SUNSHINE_XCODE` names another one for CI's iOS 26 job. |
-| `tools.json` | Address and SHA-256 of the Swift toolchain for Linux and of XcodeGen. |
+| `.swift-version` | Swift on Linux: 6.4.4. Its formatter is the one that decides. |
+| `.xcode-version` | Xcode: 26.6, and with it Swift 6.3.3 on macOS and iOS 26.5 in the simulator. `SUNSHINE_XCODE` names another one. |
+| `.github/workflows/ci.yml` | The runner of the macOS jobs: `macos-26-intel`. Runners with an Apple chip mostly did not start (`docs/generation/ios-simulator-rounds.md`). |
+| `tools.json` | Address and SHA-256 of the Swift toolchain for Linux and of XcodeGen 2.49.1. |
 | `project.yml` | The identity, version 0.1.0 (100), the `Info.plist` and the lowest system of the apps. |
 | `Package.swift`, `Apple/Package.swift` | The language mode (6), the lowest systems (iOS 26, macOS 15) and the tools version, 6.2: the lowest that knows iOS 26, so that the older Xcode of the iOS 26 job reads it. |
-| `Vendor/libwebp/VENDOR.json` | libwebp's tag, commit and the SHA-256 of every file. |
+| `Vendor/libwebp/VENDOR.json` | libwebp 1.6.0: its tag, commit and the SHA-256 of every file. |
 
 No Swift package comes from outside.
 

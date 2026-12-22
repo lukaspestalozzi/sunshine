@@ -1,0 +1,276 @@
+# Generation report: the iPhone app (GEN-16)
+
+The iPhone and iPad app of Sunshine, version `0.1.0` (build 100), generated from spec draft 0.14 by
+the change `ios-app`. Generation branch `claude/project-thread-c05k33`, pull request
+[60](https://github.com/lukaspestalozzi/sunshine/pull/60), a draft so far, from `main` at `f90e60e`.
+The run used the shared requirements, scenarios, steps and checks and changed none of them. Its
+helpers may not read the code of the website or of the Android app (GEN-7).
+
+Package 41 wrote this report on 22 December 2026 at commit `1fd06a84`, before the simulator had run
+the app's scenarios. What still waits for the simulator's last run reads `TODO(final run)`.
+
+**In short**
+
+- The whole app is written: every package that builds a part of it is merged.
+- On Linux 1019 unit tests and 96 of 96 cases pass, and on the model of the device 784 scenarios,
+  with none failed. The model leaves out 185 that need the simulator. One run is broken: the timing
+  scenarios on the model crash after the 15th of 25 (section 7).
+- The model is no evidence for the app on an iPhone. The simulator's result is the test report:
+  TODO(final run).
+- No iPhone was used. All 39 manual checks are open. The code that asks iOS to go on with a download
+  in the background has never run, because the simulator refuses it.
+- The interface at Interlaken on 21 December 2025 with the pinned tiles, on the simulator:
+  TODO(final run).
+
+## 1 State against GEN-15
+
+| Point of GEN-15 | On Linux, at `1fd06a84` | In CI, on the last commit |
+| --- | --- | --- |
+| Every scenario and case passes, apart from conflicts (QA-2) | 96 of 96 cases. On the model 784 behaviour scenarios pass, 0 fail, 185 need the simulator. iOS has 994 behaviour scenarios, 25 of them timing scenarios. No conflict with the spec is known. | TODO(final run) |
+| Strict validation, scenario check, rule check, report check, lock | Strict validation, the scenario check and the rule check pass. The report check of the cases and of the model's run passes. | TODO(final run) |
+| The tests are shown stable in CI's configuration | – | TODO(final run) |
+| The app shows the two sun periods of `ref-60` at Interlaken on 21 December 2025, on the pinned tiles | Passes on the model. | TODO(final run) |
+| A review with a fresh context, each finding fixed or reported | An early review (r1) of the app's code found six defects; all are fixed (section 6.3). | The final review: TODO(final run) |
+| CI has built the deliverable (a simulator build) | – | The job `ios-build` makes the artifact `ios-simulator-app`. It was green at `330b7271` (run 51138048946). On the last commit: TODO(final run) |
+| The documents match the implementation | Written by package 41 against the code of `1fd06a84`. | TODO(final run) |
+| The pull request is ready for review, CI green apart from conflicts | – | TODO(final run) |
+| The generation report is written | This file. | – |
+
+## 2 Time and usage
+
+Times are UTC on 22 December 2026, from the merge commits (`merge: ios package NN`). A helper's
+start is not recorded, so a step runs from the merge before it to its own last merge.
+
+| Step | When | Wall clock | Packages | Usage |
+| --- | --- | --- | --- | --- |
+| Design D1 to D10, tasks, 43 briefs (architect i00, Fable) | 10:45–11:24 | 39 min | 1 | not recorded |
+| Wave 1: toolchain and seam (01), spikes (01b) | 11:24–12:12 | 48 min | 2 | not recorded |
+| Wave 2: harness, case runner, skeleton (02 to 04) | 12:12–13:05 | 53 min | 3 | not recorded |
+| Wave 3: simulator run, steps, calculations, network, look, Apple platform (05 to 19, 42), harness round h1, in five batches; wave 4's 20 and 22 beside it | 13:05–16:00 | 2 h 55 min | 17 | not recorded |
+| Rest of waves 3 and 4: map and timing steps, engine, settings, time, chrome (13, 21, 23, 24, 26) | 16:00–16:54 | 54 min | 5 | not recorded |
+| Wave 5, first part: search, sunshine at the crosshair, overlay, location, debug box (25, 27 to 30) | 16:54–17:52 | 58 min | 5 | not recorded |
+| Wave 5, second part: download, `Offline maps`, windows and restoration (31 to 33); the early review's repairs | 17:52–18:55 | 1 h 3 min | 3 | not recorded |
+| Wave 6: closing on the simulator (34 to 40) | TODO(final run) | TODO(final run) | 7 | TODO(final run) |
+| Wave 7: release and the final review | TODO(final run) | TODO(final run) | TODO(final run) | TODO(final run) |
+
+To the merge of 18:55 the run took 8 h 10 min of wall clock. The app has about 40 000 lines of Swift
+with its harness, and 19 000 lines of unit tests.
+
+Waiting for macOS runners cost more time than anything else on the simulator's side. GitHub runs at
+most 20 jobs of the account at once, 5 of them on macOS. Three of the first seven rounds got no
+runner for the self-test (`docs/generation/ios-simulator-rounds.md`).
+
+## 3 The questions of phase 1
+
+Asked before the run; answered by the product owner on 22 December 2026. The full text is in
+`docs/generation/ios-preparation.md`.
+
+| # | Question | Answer |
+| --- | --- | --- |
+| 1 | Spec 0.14 before the run? | Yes, merged before the go. |
+| 2 | How to try the app? | No Apple Developer account for now. CI gives pictures and the simulator build. The 39 manual checks stay open, and so does whether `com.sunshine.app` is free. |
+| 3 | What may `main` take during the run? | Merges that concern only the website or Android. |
+| 4 | The other terms | As for Android: no cap on usage; Opus for helpers, Fable for the design and the final review; version 0.1.0; one pull request. |
+
+The go came at 10:45 UTC. Your decisions during the run: TODO(final run).
+
+### What the spikes decided
+
+Six measurements on GitHub's macOS runners chose how the harness works on the simulator. The rules
+and the numbers are in `docs/generation/ios-spikes.md`.
+
+| Spike | Decision |
+| --- | --- |
+| S1 touches | Real touches by an XCUITest outside the app. A tap takes 0.52 s, a drag 0.76 s. A pinch goes into the app as touch samples, because XCUITest's pinch was 5 pt off its centre. |
+| S2 pixels | Read inside the app. On the iPhone 17 every colour was exact. |
+| S3 location | iOS's own permission dialog is real, 20 of 20 times on both systems. Approximate access is simulated: its switch could not be used in the dialog. |
+| S4 closing the app | The scene's activity restores the app, 10 of 10. After a user closes the app its state is gone, 5 of 5, as APPLE-3 expects. |
+| S5 settings and windows | Text size, Reduce Motion, bold text and contrast are set for real. The iPad's window of 590 × 820 pt is simulated, the others are real. |
+| S6 timing | One value can be 4 times another on the same Mac, so a timing scenario takes the median of 5 runs. |
+
+## 4 Contradictions and everyday gaps
+
+The website's report lists those that hold for every platform. Below are iOS's own. "Who meets it"
+is the user or the tests.
+
+### 4.1 Gaps found by the design, with their outcomes (G1 to G16)
+
+| # | Gap | Who meets it | Reading and outcome |
+| --- | --- | --- | --- |
+| G1 | A trial had seen iOS keep an app's state after the user closed it, against APPLE-3. | user | Settled by S4: the state is gone after a user's close. The step "the app is closed" uses a launch flag, because no command performs the swipe. |
+| G2 | The simulator refuses the background task that APPLE-3 asks for. | user | The app's side runs against a simulated task. The real task has never run. |
+| G3 | No command gives approximate access. | tests | Simulated (S3). |
+| G4 | The simulator gives positions without accuracy or age. | tests | Positions are simulated, the permission is real. |
+| G5 | "Clears the app's data" and "the device restarts" have no exact meaning on iOS. | tests | The first removes the app and installs it again. The second restarts the simulator and opens the app from its icon. |
+| G6 | "Allow Once" ends when iOS decides. | user | Confirmed by S3: the next launch asks again, 5 of 5. |
+| G7 | A window's size may have no device on a version of iOS. | tests | 375 × 667 has a device on both versions tried. The rule stays: without a device the scenario counts as not run. |
+| G8 | DX-1 wants the app to run locally; that needs a Mac. | developer | `ios/README.md` gives the commands for Linux and for a Mac, and how to open CI's build. |
+| G9 | The local check cannot run the macOS jobs on Linux. | developer | It runs every Linux step and names the skipped ones. |
+| G10 | VoiceOver does not run in the simulator. | user | The tree that VoiceOver reads is tested. VoiceOver itself is a manual check. |
+| G11 | UIKit's own clock cannot be simulated. | tests | The app times nothing through UIKit. |
+| G12 | 16 steps have no scenario on iOS. | tests | They have definitions and self-test scenarios. |
+| G13 | Some keys assume a hardware keyboard. | tests | Return is tapped on the screen's keyboard. Enter, Escape and Backspace go into the app as input (S5). |
+| G14 | A real touch cannot reach a point under a floating element. | tests | The step fails and names the element that covers the point. Scenarios that do this: TODO(final run) |
+| G15 | The simulator has the Mac's time zone. | tests | The zone is simulated. |
+| G16 | DX-3's 20 min for a pull request's checks. | developer | Not met, as the design expected (section 9). |
+
+### 4.2 Readings taken while building
+
+| Rules | Gap | Reading | Test |
+| --- | --- | --- | --- |
+| VIEW-8, OVL-7 | OVL-7 lists when the whole day's computation stops, and does not name a moving camera. VIEW-8 says that nothing is computed while the camera moves. | The day pauses while the camera moves. | `OverlayEngineTests` |
+| INFO-8, CLOCK-3 | A day can end at 01:00 where a clock change skips midnight. | The last sun period still ends at `00:00`. | `PointModelTests` |
+| INFO-3 | A zone can skip a whole date (Apia, 30 December 2011). | The date dialog's choice gives the next day at the same time. | `SelectionTests` |
+| INFO-3 | A clock change can fall exactly on the start of a day (Beirut, 30 March 2025). | The time chip does not mark it. | `PanelTests` |
+| STATE-2, NETW-6 | iOS can report a network that reaches nothing. | Two silent servers of three count as offline. In front, one map tile is then asked for every 4 s. | `ConnectivityTests` |
+| NETW-8 | Waits should grow, but STATE-2 wants the return of the network noticed within 5 s. | The 4 s of the row above do not grow. | `ConnectivityTests` |
+| POS-4, POS-5 | With approximate access iOS gives a new position only rarely. | A first position up to 20 min old is accepted. That iOS behaves so is an assumption that no test could check. | `LocationStateTests` |
+| REG-4 | The margin around a region has no shape. | A region takes every elevation tile that holds a height within the margin of the area's rectangle. | `RegionsTests` |
+| REG-3 | The estimate gives a duration; the servers' limits hold for each kind of tile. | A small region can take longer than the estimate, because its elevation tiles follow its map tiles. | – |
+
+### 4.3 Conflicts (QA-2)
+
+None is known on Linux. On the simulator: TODO(final run)
+
+## 5 Decisions a user could notice
+
+All are in [`../implementation-overview.md`](../implementation-overview.md): the column iOS for the
+website's 40 decisions, and the table "iOS's own decisions" (I1 to I32).
+
+Decisions of earlier generations that iOS does not follow, because the platform or the draft
+differs: 1 (version), 8 (date and clock dialogs), 10 (keys, panning by assistive technology), 13
+(compute threads), 14 (one message that cannot occur), 15 (three lines of the debug box), 20 (chips
+at large text), 24 (memory and storage), 25 (location switched off), 36 (timing records). Of
+Android's own, A13 (the opacity acts while its slider moves) and A18 (how tiles are stored).
+
+The two you may want to look at first:
+
+- For assistive technology the map offers zooming but no panning. Android offers both.
+- The notice for approximate location has no `Settings` button. Android's has one.
+
+## 6 What was not run, and what a test does not prove
+
+### 6.1 Checks not run
+
+- **The 39 manual checks** (QA-7, `docs/manual-checks.md`) are all open. They need an iPhone, and an
+  iPhone needs a signed app. How to run them: `ios/README.md`, "The manual checks (QA-7)".
+- **The background download on a real device.** The code asks iOS for the task and is tested up to
+  that call. What iOS then shows and when it stops the task is unknown.
+- **iOS 27.** The simulator's jobs run on iOS 26.5 with Xcode 26.6. The runners with Xcode 27 mostly
+  did not start. The design had planned iOS 27 for the main run and iOS 26 for a part of it.
+- **Three self-test scenarios** for the iPad's full-screen window run in no job.
+- **The Android steps** of the local check did not run in this container, which has no Android SDK.
+  CI runs them.
+
+### 6.2 What the simulator models
+
+[`../../ios/README.md`](../../ios/README.md), "What the simulator cannot show", lists every step that
+is simulated and what stays unproved (GEN-19). The most important are the network, positions,
+approximate access, low storage, the background task and VoiceOver. `docs/test-report.md`, section 7,
+says how the report names them.
+
+The model of the device on Linux is a fast check for the developer. No result of it is in the test
+report.
+
+One step proves less than its words: on the simulator, step 256 checks that the app does not ask for
+reduced accuracy by default, not what iOS answers.
+
+### 6.3 Findings of the early review (r1)
+
+A reviewer read the app's code at the end of wave 5. All six findings are fixed, each with a test.
+
+| Finding | Rule | Fixed in |
+| --- | --- | --- |
+| The overlay's day kept computing and asking for tiles while the camera moved. | VIEW-8 | `46a8058d` |
+| The last sun period ended at 01:00 where a clock change skips midnight. | INFO-8, CLOCK-3 | `2328e775` |
+| Resizing the window pushed computed days out of memory. | OVL-8, BUDGET-4 | `d6f2082c` |
+| While the map moved, the strip of a new date showed the last step of the day before. | PRIN-2, INFO-6 | `76879a78` |
+| A long pan queued the altitude tiles of every place it passed. | NETW-4, PRIN-4 | `054a1b94` |
+| On a network without internet each elevation tile waited for its own timeout. | NETW-6, STATE-2 | `748721a8` |
+
+Four more repairs came from other packages at the same time: a failed tile of a region keeps its own
+wait (`ec7d35b6`); nothing on the map covers another element at the largest text (`ca8c6aa0`);
+`Offline maps` no longer holds on to an app that ended (`595289f5`); the harness reads stored data
+while the app is closed (`1fd06a84`).
+
+The final review and its findings: TODO(final run)
+
+### 6.4 Known limits
+
+- **Memory (BUDGET-6).** An iPad in full screen at zoom 11 can need 491 elevation tiles for one step
+  and 570 for a day. Memory holds 256, so tiles are read again from storage.
+- **A tile can be fetched twice** when the map and a region need it at the same moment (NETW-3).
+- **After a suspension** a request that iOS cut off may end by its timeout. Only a device shows it.
+- **`Agreement check`**: while it is on, each check forgets which tiles had failed, so the overlay
+  may ask for them again.
+- **Timers**: a cancelled timer's system timer still runs out, without effect. The timer for New
+  Year adds one more at each return to the app.
+
+### 6.5 Tests thought wrong
+
+None so far. After the last run: TODO(final run)
+
+## 7 Stability, timing, and failures that came and went
+
+- **Stability**: the last commit's repeated runs, and the comparison with a new process for each
+  scenario: TODO(final run)
+- **Timing scenarios**: a scenario takes the median of 5 runs, in a job of its own (S6). Their
+  results on the simulator: TODO(final run)
+- **Open: the timing run on the model crashes.** `node ios/scripts/run.mjs timing` ended by SIGSEGV
+  both times that all 25 scenarios ran in one process (22 December, `1fd06a84`). Each time 15 had
+  passed and the 16th, `The altitude at Interlaken reads at most 4 elevation tiles of zoom 12`, had
+  not ended; alone it passes. The cause is not found. No CI job runs this command. The
+  simulator's timing job runs the same calculations in the app, so it may meet the same fault.
+- **Failures that came and went**: TODO(final run)
+- **Runners**: `ios-runners.yml` measured which macOS runner starts. Only the Intel ones did so
+  within seconds, so the jobs ask for `macos-26-intel`. `node ios/scripts/ci-rerun.mjs <run>` starts
+  a job again that got no runner, and refuses when a job really failed.
+- **Not iOS's own**: the website's property test for the sun's position (SKY-3,
+  `web/src/core/sun.test.ts:205`) failed once in CI (run 51074002456, seed 417391757, latitude
+  −79.996°). The website's timing job hung once for 30 min. Both are `main`'s code and were left as
+  they are.
+
+The simulator's rounds, each with its causes and repairs, are in
+`docs/generation/ios-simulator-rounds.md`. Rounds 1 to 3 gave no result of the simulator. Round 4
+failed to compile the app, round 5 the driver. Round 6 ran the first scenarios: 60 of 507 of the
+self-test ended as they must, and nearly all others had not started. Rounds from 7 on:
+TODO(final run)
+
+## 8 What you must still do
+
+1. Review the trust-critical files (`docs/trust-critical-files.md`) and the changed scenarios that
+   the job `Trust-critical files and scenarios changed` lists.
+2. Try the app. On a Mac open CI's simulator build (`ios/README.md`). Without one look at the
+   pictures in the artifact `ios-gallery`.
+3. Decide about an Apple Developer account. TestFlight and the App Store need one, and only it shows
+   whether `com.sunshine.app` is free.
+4. Run the 39 manual checks once an iPhone and a signed app are there. The project builds without
+   signing; `ios/README.md` says what to set. No one has tried that yet.
+5. Replace the placeholder icon if you want another one.
+6. Review and merge pull request 60.
+
+## 9 Where section 7 of the spec was not fully met
+
+| Rule | What | Numbers |
+| --- | --- | --- |
+| DX-3, a pull request's checks in 20 min | Not met. macOS jobs wait for runners, 5 at once, and the simulator takes 4 to 5 min to start. | TODO(final run) |
+| DX-3, the fast jobs in 5 min | | TODO(final run) |
+| DX-3, a clean build on CI in 10 min | `ios-build` built everything in 10 min in round 6 and 12 min in round 7. | TODO(final run) |
+| DX-3, the quick local check in 1 min | Took 167 s once, while other builds ran on the machine; it now checks three platforms. A run on an idle machine: TODO(final run) | – |
+| DX-3, a local build after one change in 1 min | ONE_FILE | – |
+| GEN-9, the local check runs what CI runs | On Linux without the macOS jobs (G9). | – |
+
+## 10 Suggestions for the spec and the first prompt (GEN-20)
+
+- **OVL-7**: name the moving camera among the things that stop the whole day's computation, as VIEW-8
+  implies.
+- **NETW-8 and STATE-2**: say how often an app may ask whether the internet is back. Growing waits
+  and a return noticed within 5 s do not fit together.
+- **REG-4**: give the shape of a region's margin.
+- **POS-4**: say how old a first position may be with approximate access.
+- **INFO-3, INFO-8**: name the days that begin or end with a clock change, and dates that a zone
+  skips.
+- **STEPS 4.6**: say for each platform what "the app is closed" and "the app's data is cleared" mean.
+- **GEN-19**: macOS runners are scarce. A run should ask first which runner starts, and start the
+  iOS jobs alone while only iOS changes.
+- More after the last run: TODO(final run)

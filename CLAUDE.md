@@ -8,14 +8,17 @@ iOS app) from `spec/SPEC.md`, without supervision; Q is the product owner.
 the change `web-app` (`openspec/changes/web-app/`), in work packages: `web/` holds the whole
 website (version 0.2.0) with its case runner, scenario harness, step definitions and timing tests,
 and CI publishes `main` to GitHub Pages; the change is in its last wave (release and review).
-`docs/implementation-overview.md` gives the parts of both implementations and the decisions a
+`docs/implementation-overview.md` gives the parts of each implementation and the decisions a
 user could notice. The Android app is built by the change `android-app`
 (`openspec/changes/android-app/`), in work packages: `android/` holds the whole app (version
 0.1.0) with its case runner, scenario harness, step definitions on the JVM and the emulator, and
 timing tests; CI builds the APK and runs the emulator; the change is in its last wave (release
 and review done), and `docs/generation/android-report.md` is its report. The iOS app is built by
-the change `ios-app` (`openspec/changes/ios-app/`), in work packages: `ios/` holds its portable
-package, the Apple package, the app and its harness, in work; it runs no feature yet.
+the change `ios-app` (`openspec/changes/ios-app/`), in work packages: `ios/` holds the whole app
+(version 0.1.0) with its case runner, scenario harness, step definitions for the model of the device
+on Linux and for the simulator, and timing tests; CI builds the app and runs the simulator on macOS;
+the change is in its closing wave (what the simulator shows), then release and review.
+`docs/generation/ios-report.md` is its report; `TODO(final run)` marks what waits for the simulator.
 `docs/roadmap.md` lists the planned work; `docs/generation/progress.md` says what the running
 generation has done, is doing and does next. Resume from that file.
 
@@ -78,12 +81,14 @@ generation has done, is doing and does next. Resume from that file.
 | `android/harness/` | The test harness: the simulated clock, the harness's application and platform, the runner, the world, the step definitions, the case runner, the report writer, the self-test's stub, and the shards' weights (`weights.json`). It reaches the app only through `side/`, in the same process on the JVM and from the driver on the emulator. |
 | `android/agent/`, `android/driver/` | The emulator's runner (change `emulator-driver`): `:agent`, the part of the agent build in the app's process, and `:driver`, the self-instrumenting test APK outside the app's process that holds the world, the clock and the scenario, with the emulator's devices (`sunshine/emulator/`). |
 | `android/scripts/` | `run.mjs` (every Android command; Gradle only through it), `check-boundaries.mjs` (the boundary check), `apk.mjs` (the APK's checks), `features.mjs`, `shards.mjs`, `weights.mjs`, `verify-jvm-report.mjs`, the emulator's run (`emulator.sh`, `emulator-run.mjs`, `emulator-images.json`), the delivered app's start on the emulator (`app-start.mjs`), and their tests. |
-| `ios/` | The iPhone app (change `ios-app`). `ios/README.md` says how to install, build and test it (DX-1) and what is where. |
+| `ios/` | The iPhone app (change `ios-app`). `ios/README.md` says how to install, build, run and test it (DX-1), what the simulator cannot show, and what is where. |
 | `ios/Package.swift`, `ios/.swift-version`, `ios/.xcode-version`, `ios/tools.json`, `ios/Vendor/libwebp/` | The portable Swift package with every module, the pinned toolchains and tools, and the vendored libwebp with its `VENDOR.json`. No package comes from outside. |
 | `ios/Sources/SunshinePlatform/` | The seam: the only portable code that touches threads, files and SQLite; `Testing.swift` is the fake platform for unit tests. |
 | `ios/Sources/SunshineCore/`, `SunshineData/`, `SunshineEngine/`, `SunshineState/`, `SunshinePresentation/`, `SunshineApp/` | The calculations, pure; then the app's data, engines, state, screens' models and `AppGraph`, by the layers of the design's D3. Unit tests in `ios/Tests/<module>Tests/`. |
 | `ios/Sources/SunshineAgent/`, `SunshineHarness/`, `sunshine-test/` | Test builds only: the simulated platform and clock, the driver with the steps and the case runner, and the one test program. |
-| `ios/scripts/`, `ios/licences/` | `run.mjs` (every iOS command), the boundary check, the vendoring of libwebp, the licence notices and their tests; the manifest of the bundled works. |
+| `ios/Apple/`, `ios/App/`, `ios/project.yml` | What needs Xcode: `SunshineUI` (the views), `SunshineApple` (the real platform) and the agent's part in the harness's app; the two delegates with assets and privacy manifest; the Xcode project, which XcodeGen writes from `project.yml`. |
+| `ios/Hands/`, `ios/harness/` | The UI test that touches the simulator's screen for the driver; what the tests read: the steps that need the simulator, the harness's self-test, the shards' weights, the devices, and `ci.json`, which says which of CI's iOS jobs run. |
+| `ios/scripts/`, `ios/licences/` | `run.mjs` (every iOS command), the boundary check, the vendoring of libwebp, the licence notices, the simulator's run, CI's plan and shards, and their tests; the manifest of the bundled works. |
 
 Each platform's first change creates its folder and adds its parts to this table; a change that
 adds, moves or removes a top-level folder updates it. A package of `web-app` that adds a folder
@@ -140,16 +145,19 @@ question). Useful CLI: `openspec list`, `openspec show <name>`,
   runs only through `run.mjs` (`android/README.md`), one build at a time in a worktree. This machine has no emulator (no KVM): never try to install or start one.
 - The iOS app, on Linux: once `node ios/scripts/run.mjs setup` (installs the Swift of
   `ios/.swift-version` when the PATH has another), then `node ios/scripts/run.mjs style` (the
-  boundary check, `swift format`, the notices; `--fix` formats), `build` and `unit`
-  (`--module SunshineCore,CWebP`, `--filter <test>`); all are steps of the verify script and of the
-  CI jobs `ios-checks` and `ios-unit-core`, `style` and `node --test ios/scripts/` also of the
-  quick check. Builds use 2 jobs unless `SUNSHINE_JOBS` says otherwise. The commands `app`, `sim`
-  and `run` need macOS with Xcode and exit with 3 here: never try to install either on Linux.
+  boundary check, `swift format`, the notices; `--fix` formats), `build`, `unit`
+  (`--module SunshineCore,CWebP`, `--filter <test>`), `cases` and `selftest --complete`; all are
+  steps of the verify script and of the CI jobs `ios-checks`, `ios-unit-core`, `ios-unit-app`,
+  `ios-unit-harness`, `ios-cases` and `ios-model-selftest`, `style` and `node --test ios/scripts/`
+  also of the quick check. `scenarios` (`--rule`, `--name`, `--capability`) runs the scenarios on the
+  model of the device: a fast check, never evidence; the test report comes from the simulator. Builds
+  use 2 jobs unless `SUNSHINE_JOBS` says otherwise. The commands `app`, `sim` and `run` need macOS with
+  Xcode and exit with 3 here: never try to install either on Linux.
 - Strict validation alone: `pnpm exec openspec validate --all --strict --no-interactive`.
 - CI runs on every push and pull request. Its file names how to add a job; every job's command
-  is also a step of the verify script. By hand, its jobs `web-targeted` and `android-targeted`
-  run one rule, scenario, capability or case, or what failed in an earlier run, on GitHub (DX-2,
-  `web/README.md`, `android/README.md`).
+  is also a step of the verify script. By hand, its jobs `web-targeted`, `android-targeted` and
+  `ios-targeted` run one rule, scenario, capability or case, or what failed in an earlier run, on
+  GitHub (DX-2, `web/README.md`, `android/README.md`, `ios/README.md`).
 - The OpenSpec CLI is pinned to 2.4.1 in `package.json` and `pnpm-lock.yaml`
   (`@fission-ai/openspec@2.4.1`). To change it: change both with pnpm, run
   `pnpm exec openspec update` with the global configuration below, and commit what it writes;
@@ -163,6 +171,6 @@ question). Useful CLI: `openspec list`, `openspec show <name>`,
 
 - Conventional commits: `type(scope): description`. Stage files by name, never `git add .`.
 - English for code, comments, specs, documents and commits.
-- The website's linter and formatter is Biome (`web/biome.json`); Android's and iOS's first
-  changes choose their own.
+- The website's linter and formatter is Biome (`web/biome.json`), Android's is ktlint, iOS's is
+  `swift format` (`ios/.swift-format`).
 - Calculations are tested by the cases within the case's tolerance and no other (QA-4).
