@@ -131,6 +131,14 @@ public struct Camera: Equatable, Sendable, Codable {
     destination = camera
   }
 
+  /// A finger holds the map where it is. A zoom step goes to its end first: a map between two levels is
+  /// what no double tap asks for (VIEW-6).
+  func hold() {
+    let end = destination
+    guard isInMotion, end.zoom != camera.zoom else { return stop() }
+    set(end, animated: false)
+  }
+
   private func place(_ c: Camera, destination end: Camera? = nil) {
     destination = end ?? c
     guard isPlaced else {

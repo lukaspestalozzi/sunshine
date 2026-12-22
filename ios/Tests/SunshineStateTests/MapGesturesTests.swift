@@ -177,6 +177,18 @@ struct MapGesturesTests {
     #expect(camera.camera == zoomed)
   }
 
+  @Test func twoQuickDoubleTapsZoomByTwoWholeLevels() {
+    tap(0, 0)
+    tap(0, 0, at: 100, id: 2)
+    fake.advance(80)
+    #expect(camera.isInMotion)
+    tap(0, 0, at: 230, id: 3)
+    #expect(camera.camera.zoom == 13)
+    tap(0, 0, at: 330, id: 4)
+    fake.advance(1000)
+    #expect(camera.camera.zoom == 14)
+  }
+
   @Test func aDoubleTapAtTheHighestZoomChangesNothing() {
     let highest = Camera(centre: start.centre, zoom: 17)
     camera.set(highest, animated: false)
