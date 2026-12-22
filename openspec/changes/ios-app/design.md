@@ -117,7 +117,7 @@ ios/
     Tests/SunshineAppleTests/   XCTest on the simulator (the real HTTP engine against a loopback server)
   App/                          the app target: main.swift, Resources/ (fonts, licences.json), Assets.xcassets, PrivacyInfo.xcprivacy
   Hands/                        the UI test target: one XCUITest that serves the driver's commands (D6.3)
-  harness/                      selftest/*.feature, weights.json, simulators.json, ios26.txt, gallery.json
+  harness/                      selftest/*.feature, steps/*.json, weights.json, simulators.json, ios26.txt, gallery.json
   licences/                     manifest.json and the licence texts
   scripts/                      run.mjs, check-boundaries.mjs, vendor-libwebp.mjs, notices.mjs, features.mjs,
                                 shards.mjs, simulator.mjs, app.mjs, verify-model-report.mjs, ci-rerun.mjs, their tests
@@ -194,7 +194,7 @@ default and reports it (`packages/00-common.md`). Times are `Instant` (milliseco
 Unix epoch, `Int64`) and durations are milliseconds (`Int64`) everywhere outside `SunshineCore`'s
 astronomy, which uses seconds as `Double`. Sizes on the screen are pt as `Double`.
 
-#### D4.1 `SunshineCore` (one file per line; packages 14, 15, 16, 20)
+#### D4.1 `SunshineCore` (one file per comment line; `Types.swift` package 01, `Terrarium.swift` package 03, the rest 14, 15, 16, 20)
 
 ```swift
 // Types.swift
@@ -303,7 +303,7 @@ public func regionEstimate(_ plan: RegionPlan, latitude: Double) -> (widthKm: Do
 The horizon and the overlay take the algorithms that `spec/notes.md` measured (D10); the notes
 bind nothing, the cases decide.
 
-#### D4.2 `SunshineData` (packages 17, 23, 25, 31)
+#### D4.2 `SunshineData` (packages 16 and 17)
 
 ```swift
 // Scheduler.swift   NETW-2, NETW-4, NETW-6, NETW-8, NETW-9: every request of the app goes through it
@@ -356,7 +356,7 @@ public enum Work: String, Sendable, Codable { case sunPosition, altitude, horizo
 // Overrides.swift  a stated horizon and a stated sun (STEPS 4.3, step 202), taken from Platform.hook's inputs in test builds; none in the delivered app
 ```
 
-#### D4.4 `SunshineState` (packages 18, 22, 24, 25, 29, 32)
+#### D4.4 `SunshineState` (packages 18, 22, 23, 24, 25, 29, 31, 33)
 
 ```swift
 // Router.swift, Saved.swift   VIEW-1 to VIEW-5, STATE-3: page, dialog, back; what a return restores
@@ -770,7 +770,7 @@ and the pages' own list geometry, calls `onActivate` or feeds `TouchSample`s to 
 classes; its `screen` returns the `Element` tree as snapshots. It has no pixels, no fonts and
 no system dialogs.
 
-What it can run: every step whose row in `harness/steps.json` (written by packages 06 to 13,
+What it can run: every step whose row in `harness/steps/*.json` (one file per package 02, 03 and 06 to 13,
 checked against the step definitions by a unit test) says `model: true`. A scenario runs on the
 model when all its steps do; the driver decides that before it starts, and reports the others as
 `not run: needs the simulator`. From the steps' kinds and the counts of the scenarios that use
@@ -912,7 +912,8 @@ steps).
   one with a device restart. A scenario over its limit fails; the process is restarted.
 - `--only <rule|scenario|capability|case>`, `--failed-in <report>`, `--shard i/n`
   (by `weights.json`, written from a run's durations by `weights.mjs`), `--device model|simulator`,
-  `--seed`, `--fresh-process`, `--list`.
+  `--seed`, `--fresh-process`, `--list`, `--list-missing` (steps on iOS without a definition) and
+  `--allow-missing` (until the gate of wave 3 only).
 
 #### D6.9 The spikes of wave 1
 
@@ -1042,8 +1043,7 @@ environment only, as the other platforms' do.
 
 There is no Apple Developer account and no iPhone in this run, so the product owner sees the app
 through CI: (1) every failed step's screenshot, in the shard's artifact, named in the report;
-(2) `ios-devices` runs `sim gallery`: the list `harness/gallery.json` (about 40 views: every
-page, every dialog, the panel's states, light and dark, the smallest phone, the largest, iPad
+(2) `ios-devices` runs `sim gallery`: the list `harness/gallery.json` (about 40 views: every page, every dialog, the panel's states, the device in dark mode (the app stays light, LOOK-1), the smallest phone, the largest, iPad
 full and windowed, text size 310 %) as PNG files with an `index.html`, and one screen recording
 (`simctl io recordVideo`) of a scripted minute; the artifact `ios-gallery` is kept 30 days;
 (3) `ios-build` uploads the delivered simulator build, which runs in any Mac's simulator
@@ -1147,6 +1147,12 @@ owner sees them in one place.
 
 ## Risks / Trade-offs
 
+- **Apple code is written without a compiler.** The helpers are on Linux; `SunshineUI`,
+  `SunshineApple`, `SunshineAgentApple`, `App/` and `Hands/` compile only in CI. → These hold
+  no decision (D4.7) and use a named subset of SwiftUI (`packages/00-common.md`); everything
+  else is portable and tested on Linux; each gate has a macOS round with fix tasks
+  (`tasks.md`); the packages with the most Apple code (05, 42, 19) start first in their waves.
+  This is the plan's largest risk: budget two to three compile rounds per wave.
 - **Nobody in the run can run macOS.** Every simulator fact arrives through CI, 30 to 50 min a
   round, 5 jobs at once. → The portable split and the model device move most failures to Linux;
   wave 2 ends with a real simulator run of the stub, so the link, Hands and the build are proven
@@ -1178,7 +1184,7 @@ owner sees them in one place.
 ## Migration Plan
 
 Nothing is migrated: `ios/` is new, and no other platform's file changes but the shared ones
-that the briefs name (`.github/workflows/ci.yml` by packages 01, 05 and the closers, in their own
+that the briefs name (`.github/workflows/ci.yml` by packages 01, 05 and 40, in their own
 job blocks; `scripts/verify-local.sh`; `CLAUDE.md`'s table; `docs/`). The change is built on the
 branch of the run in waves (`tasks.md`), merged by the orchestrator package by package; one pull
 request at the end, which the product owner reviews and merges (GEN-5). To back out: the branch
