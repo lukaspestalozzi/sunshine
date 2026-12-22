@@ -222,6 +222,22 @@ struct RegionDownloaderTests {
     #expect(rig.statuses == [.complete(on: Self.today, bytes: 3 * Self.map)])
   }
 
+  @Test func aFailedElevationTileDoesNotWaitForTheMapThatCameBack() {
+    let mapFails = Mutex(true)
+    fake.http.answer { request in
+      if request.url.contains("/12/0/") { return .answer(status: 500) }
+      let fails = request.url.hasSuffix(".png") && mapFails.withLock { $0 }
+      return fails ? .answer(status: 500) : DownloadRig.normally(request)
+    }
+    rig.add(0..<100, 0..<100)
+    #expect(rig.requests.contains("elevation 0"))
+    mapFails.withLock { $0 = false }
+    #expect(rig.times(of: "elevation 0", for: 40) == [5, 15, 35])
+    fake.http.answer { DownloadRig.normally($0) }
+    fake.advance(60_000)
+    #expect(rig.statuses == [.complete(on: Self.today, bytes: 100 * Self.map + 100 * Self.elevation)])
+  }
+
   /// The other app counted any 200: its region was complete with tiles of no use offline (C-R8).
   @Test(arguments: [
     Data(), Data("<html>Sign in to this network</html>".utf8), DownloadRig.mapTile.dropLast(10),

@@ -225,10 +225,13 @@ public struct RegionProgress: Sendable, Hashable, Identifiable {
     case .network: attempt(download)
     case nil:
       nextAttempt = nil
-      // First the map's tiles, then the elevation's (overview A17); but these do not wait for a map
-      // server that has trouble (NETW-9).
-      for kind in TileKind.allCases where kind == .map || download.lanes[.map]?.goesWell != true {
-        while hold == nil, let key = download.lanes[kind]?.take(at: platform.clock.now, atOnce: Self.tilesAtOnce) {
+      for kind in TileKind.allCases {
+        // First the map's tiles, then the elevation's (overview A17); but these do not wait for a map
+        // server that has trouble (NETW-9), and a failed one has a wait of its own (NETW-8).
+        let isItsTurn = kind == .map || download.lanes[.map]?.goesWell != true
+        while let key = download.lanes[kind]?.take(
+          at: platform.clock.now, atOnce: Self.tilesAtOnce, isItsTurn: isItsTurn)
+        {
           fetch(kind, key, download)
         }
       }
@@ -249,7 +252,9 @@ public struct RegionProgress: Sendable, Hashable, Identifiable {
     // The servers in turn: one of them may be down.
     let kinds = next.failures.isMultiple(of: 2) ? TileKind.allCases : TileKind.allCases.reversed()
     for kind in kinds {
-      if let key = download.lanes[kind]?.take(at: now, atOnce: 1) { return fetch(kind, key, download) }
+      if let key = download.lanes[kind]?.take(at: now, atOnce: 1, isItsTurn: true) {
+        return fetch(kind, key, download)
+      }
     }
   }
 
@@ -505,12 +510,13 @@ private struct Lane {
   /// Tiles are missing, and none of them has failed.
   var goesWell: Bool { count > 0 && failures.isEmpty }
 
-  /// The next tile, a failed one whose wait has ended before a new one; nil: none may start.
-  mutating func take(at now: Instant, atOnce limit: Int) -> TileKey? {
+  /// The next tile, a failed one whose wait has ended before a new one; nil: none may start. New ones
+  /// only when `isItsTurn`.
+  mutating func take(at now: Instant, atOnce limit: Int, isItsTurn: Bool) -> TileKey? {
     guard active.count < limit else { return nil }
     let due = toRetry.filter { failures[$0]!.retryAt <= now }.min(by: isEarlier)
     if let due { toRetry.remove(due) }
-    guard let key = due ?? untried.popLast() else { return nil }
+    guard let key = due ?? (isItsTurn ? untried.popLast() : nil) else { return nil }
     active[key] = .some(nil)
     return key
   }
