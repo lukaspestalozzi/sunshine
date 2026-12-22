@@ -134,7 +134,9 @@ extension World {
       snapshot = try await Snapshot(of: self)
       i = try snapshot.element(target, within: try container.map { try snapshot.element($0) })
     }
-    guard let point = snapshot.tappablePoint(of: i) else { throw StepError("no part of \(target) can be tapped") }
+    guard let point = snapshot.tappablePoint(of: i) else {
+      throw StepError("\(target) is on the screen, but no part of it can be tapped")
+    }
     try await device.touch.tap(point, count: 1, fingers: 1)
     return snapshot.idAround(i)
   }

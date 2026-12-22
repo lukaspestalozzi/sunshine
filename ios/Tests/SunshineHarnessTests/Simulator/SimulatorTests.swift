@@ -297,6 +297,26 @@ struct SimulatorTests {
     withExtendedLifetime((first, second)) {}
   }
 
+  @Test("a process from the icon has no arguments, so the next scenario starts another")
+  func startsAnewAfterIcon() async throws {
+    let phone = try FakePhone()
+    try phone.handsConnects { _ in HandsAnswer(ms: 1, exists: true, hittable: true, frame: [27, 90, 64, 64]) }
+    let first = try phone.appConnects()
+    try await phone.process.start()
+    try await phone.process.end(.killed)
+    let second = try phone.appConnects()
+    try await phone.process.start()
+    try await phone.process.beginScenario()
+    #expect(await !phone.process.isRunning)
+    let third = try phone.appConnects()
+    try await phone.process.start()
+    #expect(try phone.calls().last?.contains("-AppleICUForce24HourTime YES") == true)
+    // The process with the arguments stays.
+    try await phone.process.beginScenario()
+    #expect(await phone.process.isRunning)
+    withExtendedLifetime((first, second, third)) {}
+  }
+
   @Test("an app that does not start from its icon is an error that says where the taps went, and no more after two")
   func noAppFromIcon() async throws {
     let phone = try FakePhone(limit: 0.3)
@@ -312,7 +332,7 @@ struct SimulatorTests {
     let third = await #expect(throws: SideError.self) { try await phone.process.start() }
     #expect(third?.description.contains("does not start from its icon") == true)
     // The next scenario is not without an app for it.
-    await phone.process.beginScenario()
+    try await phone.process.beginScenario()
     let next = try phone.appConnects()
     try await phone.process.start()
     #expect(await phone.process.isRunning)

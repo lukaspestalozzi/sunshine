@@ -40,7 +40,7 @@ struct SimulatorSystem: DeviceSystem {
       throw SideError(
         .notOnThisDevice, "\(settings.type) has no window of \(Int(window.width)) x \(Int(window.height))")
     }
-    await process.beginScenario()
+    try await process.beginScenario()
     try await takeBack()
     if await process.isRunning, try await !appIsInFront() { try await returnToApp() }
     let orientation: Orientation = window.width > window.height ? .landscape : .portrait

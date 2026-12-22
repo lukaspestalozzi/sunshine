@@ -160,8 +160,8 @@ Then the floating elements are at least 0 pt apart and do not overlap
 Scenario: Step 130 sees the safe area
 Given the app is launched
 And the stub does `frame crosshair 180 405 40 40`
-And the stub does `frame coordinates-label 8 67 160 48`
-And the stub does `frame overlay-toggle 8 123 160 48`
+And the stub does `frame coordinates-label 8 70 160 48`
+And the stub does `frame overlay-toggle 8 126 160 48`
 And the stub does `frame location-button 344 540 48 48`
 And the stub does `frame sun-panel 230 100 162 400`
 Then every floating element lies inside the safe area, at least 8 pt from its edges

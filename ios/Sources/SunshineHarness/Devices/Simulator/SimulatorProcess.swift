@@ -25,6 +25,8 @@ actor SimulatorProcess: AppProcess {
   private var misses = 0
   /// The same for the starts from the icon, which take their own way to the app.
   private var iconMisses = 0
+  /// Whether the process that runs was started from the icon.
+  private var isFromIcon = false
 
   /// How long the system needs to store the scene's state after it has taken it (spike S4 waited so
   /// long, and the state came back 10 of 10 times on both runtimes).
@@ -53,8 +55,10 @@ actor SimulatorProcess: AppProcess {
   }
 
   /// A new scenario begins with a clean process: what the system holds of the last one's scene is of no
-  /// use to it, and a start by `simctl` needs no Home Screen.
-  func beginScenario() {
+  /// use to it, and a start by `simctl` needs no Home Screen. A process from the icon has the
+  /// simulator's language and clock, not those of `deviceArguments`.
+  func beginScenario() async throws {
+    if link.isOpen, isFromIcon { try await end(.discarded) }
     if !link.isOpen { next = .fresh }
   }
 
@@ -80,6 +84,7 @@ actor SimulatorProcess: AppProcess {
       throw SideError(.broken, "the harness app did not connect within \(Int(limit)) s")
     }
     misses = 0
+    isFromIcon = false
   }
 
   func end(_ how: EndKind) async throws {
@@ -156,6 +161,7 @@ actor SimulatorProcess: AppProcess {
 
   private func startedFromIcon() {
     iconMisses = 0
+    isFromIcon = true
     next = .fresh
   }
 
