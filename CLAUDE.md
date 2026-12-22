@@ -15,7 +15,7 @@ user could notice. The Android app is built by the change `android-app`
 timing tests; CI builds the APK and runs the emulator; the change is in its last wave (release
 and review done), and `docs/generation/android-report.md` is its report. The iOS app is built by
 the change `ios-app` (`openspec/changes/ios-app/`), in work packages: `ios/` holds its portable
-package, so far the toolchain, the seam and the simulated clock, with their unit tests on Linux.
+package, the Apple package, the app and its harness, in work; it runs no feature yet.
 `docs/roadmap.md` lists the planned work; `docs/generation/progress.md` says what the running
 generation has done, is doing and does next. Resume from that file.
 

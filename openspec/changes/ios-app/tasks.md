@@ -25,7 +25,7 @@ against a stub and a skeleton, on Linux and on the simulator, and with the harne
 
 - [x] 1.1 Package 01 `toolchain-seam`: the portable package with every target, the pins, vendored libwebp, the seam with `ThreadTasks` and SQLite, the simulated clock, the boundary check, `run.mjs`, the jobs `ios-checks` and `ios-unit-core`. Verify: the checks of `packages/01-toolchain-seam.md`.
 - [x] 1.2 Package 01b `spikes`: the scripts of S1 to S6 and the workflow `ios-spike.yml`. Verify: the checks of its brief.
-- [ ] 1.3 Gate, Linux: merge 01 and 01b; `./scripts/verify-local.sh` passes with the iOS steps; the orchestrator pushes the generation branch and opens the draft pull request. Verify: the script's last line reads `[PASS]`, and `ios-checks` and `ios-unit-core` are green on the push.
+- [x] 1.3 Gate, Linux: merge 01 and 01b; `./scripts/verify-local.sh` passes with the iOS steps; the orchestrator pushes the generation branch and opens the draft pull request. Verify: the script's last line reads `[PASS]`, and `ios-checks` and `ios-unit-core` are green on the push.
 - [ ] 1.4 Gate, spikes: the orchestrator runs `ios-spike.yml` for S1 to S6 on the runners that design D6.9 names, and writes each `DECISION` line with the run's id into `docs/generation/ios-spikes.md`. A spike whose script fails goes back to 01b with the log, at most 3 rounds; a spike still without a decision then takes its fall-back, and the file says so. If S4 shows that a user's close keeps the scene's state, the orchestrator notes it for the product owner (design G1) and the run goes on. Verify: the file has a decision for each of S1 to S6.
 
 ## 2. Wave 2: harness, cases, skeleton, then the simulator (3 in parallel, then 1)
@@ -34,7 +34,7 @@ against a stub and a skeleton, on Linux and on the simulator, and with the harne
 - [x] 2.2 Package 03 `case-runner`: the case runner with its comparisons and terrain, the part `cases`, the elevation tile decoder proven on every pinned tile, the harness proof for cases. Verify: its brief's checks.
 - [x] 2.3 Package 04 `app-skeleton`: every interface of design D4 as a compiling stub, `AppGraph`, every screen's element models with every test id, the generic element view. Verify: its brief's checks.
 - [x] 2.4 Gate, Linux: merge 02, 03, 04. `node ios/scripts/run.mjs selftest` passes; `run.mjs scenarios --name "<one scenario of VIEW-1>" --allow-missing` launches the skeleton on the model and fails at a check step, not at the launch; `run.mjs cases` runs 96 cases, of which `terrarium-decode` passes and the others fail only with `no calculation`. Verify: the three outputs.
-- [ ] 2.5 Package 05 `simulator-run` (after 2.4): the Apple package, the project, the app targets, Hands, the agent in the app, the simulator's base device parts, `simulator.mjs`, `app.mjs`, `ci-rerun.mjs`, every job of design D7.1. Verify: its brief's checks.
+- [x] 2.5 Package 05 `simulator-run` (after 2.4): the Apple package, the project, the app targets, Hands, the agent in the app, the simulator's base device parts, `simulator.mjs`, `app.mjs`, `ci-rerun.mjs`, every job of design D7.1. Verify: its brief's checks.
 - [ ] 2.6 Gate, macOS round 1: merge 05 and push. Verify, from CI: `ios-build` builds both apps, Hands and the driver, and `app.mjs` passes; `ios-selftest` runs the base self-test and the isolation pairs on the simulator with their expected outcomes; one scenario of VIEW-1 against the skeleton fails at a check step on the simulator; the scenario's real time and the build's minutes are written into `docs/generation/progress.md`. Fix rounds go to 05 (and to 04 for `SunshineUI`'s compile errors).
 
 ## 3. Wave 3: steps, calculations, data, look, the real platform, the simulator's device (15, 4 at a time)
@@ -44,8 +44,8 @@ Start 42, 19, 06 and 14 first: 42 and 19 need the most macOS rounds. Packages 06
 
 - [ ] 3.1 Package 42 `simulator-device`: every member of `Device` on the simulator, Hands' commands, the agent's Apple side. Verify: its brief's checks.
 - [ ] 3.2 Package 19 `apple-platform`: the real platform of design D5.7 and the scene with restoration. Verify: its brief's checks.
-- [ ] 3.3 Package 06 `steps-network`: steps of 6.2 and 6.13. Verify: its brief's checks.
-- [ ] 3.4 Package 14 `core-earth-time-sun`: EARTH, CLOCK, SKY and their case kinds. Verify: its cases pass; its brief's checks.
+- [x] 3.3 Package 06 `steps-network`: steps of 6.2 and 6.13. Verify: its brief's checks.
+- [x] 3.4 Package 14 `core-earth-time-sun`: EARTH, CLOCK, SKY and their case kinds. Verify: its cases pass; its brief's checks.
 - [ ] 3.5 Package 07 `steps-terrain`: steps of 6.3. Verify: its brief's checks.
 - [ ] 3.6 Package 08 `steps-location-storage`: steps of 6.4, 6.5 and 6.14. Verify: its brief's checks.
 - [ ] 3.7 Package 09 `steps-device-lifecycle`: step 2 and the steps of 6.6 but 51, 52, 54. Verify: its brief's checks.
@@ -53,7 +53,7 @@ Start 42, 19, 06 and 14 first: 42 and 19 need the most macOS rounds. Packages 06
 - [ ] 3.9 Package 11 `steps-elements-a11y`: steps of 6.10 but 100 and 102, and of 6.15. Verify: its brief's checks.
 - [ ] 3.10 Package 12 `steps-layout-pixels`: steps of 6.11. Verify: its brief's checks.
 - [ ] 3.11 Package 13 `steps-map-timing`: steps of 6.12 and 6.16, the timing command. Verify: its brief's checks.
-- [ ] 3.12 Package 15 `core-terrain-horizon`: TERR and its case kinds. Verify: its cases pass; its brief's checks.
+- [x] 3.12 Package 15 `core-terrain-horizon`: TERR and its case kinds. Verify: its cases pass; its brief's checks.
 - [ ] 3.13 Package 16 `core-search-stores`: the pure parts of search and regions with their case kind; the settings, places and regions stores. Verify: its cases pass; its brief's checks.
 - [ ] 3.14 Package 17 `data-net`: scheduler, connectivity, tile store, elevation store, map tiles, Photon client. Verify: its brief's checks.
 - [ ] 3.15 Package 18 `look-shell`: tokens, fonts, symbols, primitives, motion, router, saved state, page and sheet hosts. Verify: its brief's checks.

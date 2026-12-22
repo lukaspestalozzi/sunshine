@@ -23,11 +23,14 @@ and Android's.
   stops at step 118, which has no definition yet.
 - First push (`3987173f`): both iOS jobs were red because `ubuntu-latest` is 26.04 and the pinned
   Swift is built for 24.04; the iOS jobs now run on `ubuntu-24.04`.
-- Spikes, run 51054875075: 3 of 11 jobs evaluated, 4 dropped without a runner; what runs again is
-  in `ios/spikes/run.txt`.
-- In progress: 05 `simulator-run`; beside it, from wave 3, packages that need only waves 1 and 2:
-  06, 14, 15.
-- Next: macOS round 1 (gate 2.6), then the rest of wave 3.
+- 05 `simulator-run`, 06 `steps-network`, 14 `core-earth-time-sun`, 15 `core-terrain-horizon`
+  merged (13:50 UTC): 358 unit tests, self-test 64 and 54 as expected, 65 of 96 cases pass, the
+  other 31 have no calculation yet; `ios-checks` and `ios-unit-core` green on `67ca2a34`.
+- Spikes: S1 (option A, pinches as touch samples) and S6 (median of 5) decided; S2 has not had a
+  runner yet; S3, S4, S5 wait for the second runner's jobs of run 51064960149.
+- In progress: macOS round 1 (`ios-build`, `ios-selftest`, gate 2.6); 42 `simulator-device`,
+  19 `apple-platform`, 17 `data-net`, 18 `look-shell`.
+- Next: 16, 07, 08, 09, then 10 to 13; gates 3.16 and 3.17.
 - Machine state outside the repository: Swift 6.4.4 in `/opt/swift-6.4.4` (from swift.org, linked
   as `/usr/local/bin/swift`), Node 22.23.5 in `/opt/node-22.23.5` (linked in `/root/.local/bin`).
 

@@ -109,6 +109,17 @@ Kept by the orchestrator, newest last. These names exist in the code; use them.
   and reports it), `Shared.swift` in State and Presentation (typealiases, because D3 bars
   Presentation from Data and Engine and the UI from State), `ScreenModel.roots` and `shown(_:)`,
   `LayoutSize`, `LayoutRect`, `LayoutInsets`. `SettingsFormat.entries` gives `StoredValue`.
+- **05:** `ios/harness/ci.json` lists the test jobs that CI runs; `SideQuery.other` names
+  `harness-window`, `harness-background`, `harness-front`, `harness-anchor`. Device parts that
+  nobody has built throw `notOnThisDevice`, which makes a scenario `not run`.
+- **06:** `World.serverAnswer(kind, key)` and `SearchPlaces.geoJSON(table)` for steps 36, 37 and
+  257; `RequestLog.sentOrder` and `endOrder`; the stub's command `request <url>` takes one header.
+- **14:** `latLon(worldPtX:…)` neither wraps nor clamps: call `clampToMap`. `transitions(from:to:)`
+  also returns a change exactly at the day's start. A day can be empty (Apia, 2011-12-30).
+- **15:** outside `towards` the horizon's bounds are −90° and 90°: join parallel ranges by the
+  larger lower and the smaller upper bound. A trace asks for tiles in rounds (`want` for all, then
+  `heights` for each), each tile once. `TerrainTiles` (TERR-2's stand-ins), `PixelGrid` and
+  `DistanceBand.all` are internal to Core and may be used there.
 
 ## Files
 
