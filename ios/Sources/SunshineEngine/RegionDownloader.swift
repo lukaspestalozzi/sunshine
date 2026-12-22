@@ -238,7 +238,10 @@ public struct RegionProgress: Sendable, Hashable, Identifiable {
   private func attempt(_ download: Download) {
     guard !isInFront, platform.connectivity.isOnline, download.isIdle else { return }
     let now = platform.clock.now
-    guard let next = nextAttempt else { return nextAttempt = (now + Self.wait(after: 1), 1) }
+    guard let next = nextAttempt else {
+      nextAttempt = (now + Self.wait(after: 1), 1)
+      return
+    }
     guard next.at <= now else { return }
     nextAttempt = (now + Self.wait(after: next.failures + 1), next.failures + 1)
     // The servers in turn: one of them may be down.

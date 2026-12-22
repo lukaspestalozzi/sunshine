@@ -89,7 +89,10 @@ public enum DownloadOffer: Sendable, Hashable {
     plan = nil
     offer = nil
     guard let area else { return }
-    guard area.mapZoom >= RegionPlan.minimumMapZoom else { return offer = .zoomIn }
+    guard area.mapZoom >= RegionPlan.minimumMapZoom else {
+      offer = .zoomIn
+      return
+    }
     // Up to some 30 000 tiles: not on the main thread while the page comes in.
     planning = platform.tasks.compute(
       "plan a region", .selected,
