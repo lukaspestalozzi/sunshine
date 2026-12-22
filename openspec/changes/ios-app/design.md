@@ -82,7 +82,7 @@ them are trust-critical (QA-8, D7.6).
 Identity: name `Sunshine`, bundle identifier `com.sunshine.app`, version `0.1.0`, build `100`
 (D8 row 1). `Info.plist`, written by XcodeGen from `project.yml`: `NSLocationWhenInUseUsageDescription`
 with APPLE-2's text and no other location key (step 204); `BGTaskSchedulerPermittedIdentifiers`
-`com.sunshine.app.download.*` with `UIBackgroundModes: [processing]`;
+`<bundle id>.download.*` with `UIBackgroundModes: [processing]`;
 `UIApplicationSceneManifest` with one scene configuration and multiple scenes off;
 `UIAppFonts`; every orientation on both idioms; `UIRequiresFullScreen` absent (iPad windows);
 `ITSAppUsesNonExemptEncryption: false`; a launch screen of plain Fog. `PrivacyInfo.xcprivacy`
@@ -545,7 +545,8 @@ threads under test are the delivered ones.
   on S: a step without σ takes no S (STEPS 5.1), and a dialog that waits for S would lie outside
   the window for the next step. Under test the idle wait drives a transition's frames to its end
   without moving S, and the app is busy until then. The camera's motions stay on `animate`: the
-  steps that start them have a σ.
+  steps that start them have a σ. The tape's glide after a fling is a transition too: it slows down
+  as the platform's lists do (INFO-5), which takes longer than σ, and has to end in its step.
 - **The UI toolkit's clock (STEPS 4.6 item 15).** UIKit and SwiftUI have no clock that a test can
   advance. The app therefore gives them nothing to time: its own recognisers for the map and the
   tape, its own motions, its own notices. What is left on real time is what STEPS 5.1 allows:

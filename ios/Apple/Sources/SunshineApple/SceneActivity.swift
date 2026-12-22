@@ -3,7 +3,7 @@ import Foundation
 
 public enum SceneActivity {
   /// Also in the `Info.plist` (ios/project.yml).
-  public static let type = "com.sunshine.app.state"
+  public static let type = bundleName("state")
   private static let key = "state"
 
   public static func make(_ data: Data) -> NSUserActivity {
