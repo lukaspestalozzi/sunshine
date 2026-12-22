@@ -287,6 +287,8 @@ struct GesturesControlsGraphTests {
       let app = try #require(try (device.process as! ModelProcess).app() as? GraphApp)
       let map = try app.element("map")
       #expect(app.hostedFrame(of: map) == ScreenRect(x: 0, y: 0, width: 400, height: 850))
+      let crosshair = try app.element("crosshair")
+      #expect(app.hostedFrame(of: crosshair) == ScreenRect(x: 188, y: 413, width: 24, height: 24))
       let chrome = app.graph.screen.map.chrome
       #expect(app.hostedFrame(of: chrome.buttons.settings) == nil, "nobody has measured it")
       chrome.measured(.settingsButton, LayoutSize(width: 48, height: 48))

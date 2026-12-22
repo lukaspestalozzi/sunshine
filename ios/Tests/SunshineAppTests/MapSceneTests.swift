@@ -60,6 +60,23 @@ struct MapSceneTests {
     #expect(fake.hook.frames.last == last)
   }
 
+  /// The map view of a page's return is a new one: it draws a frame, of the camera that was left (VIEW-3).
+  @Test func theReturnFromAPageDrawsTheMapAsItWasLeft() throws {
+    let graph = launch { _ in .answer(body: Self.png) }
+    defer { shutDown(graph) }
+    let left = try #require(fake.hook.frames.last)
+    for page in [Page.settings, .search] {
+      graph.router.open(page)
+      fake.settle()
+      let before = fake.hook.frames.count
+      graph.router.back()
+      fake.settle()
+      let since = fake.hook.frames.dropFirst(before)
+      #expect(!since.isEmpty && since.allSatisfy { $0.centre == left.centre && $0.zoom == left.zoom })
+      #expect(since.last?.tiles == left.tiles)
+    }
+  }
+
   @Test func aLowerZoomStandsInWhileATileLoads() throws {
     let graph = launch { $0 == 13 ? .answer(body: Self.png) : nil }
     defer { shutDown(graph) }

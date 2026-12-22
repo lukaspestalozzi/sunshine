@@ -55,12 +55,17 @@ public final class GraphApp: HostedApp {
       insets: LayoutInsets(top: window.top, left: window.left, bottom: window.bottom, right: window.right))
   }
 
-  /// The map fills the window, and the floating elements stand where the app's own layout puts them,
+  /// The map fills the window, the crosshair marks its centre, and the floating elements stand where the app's own layout puts them,
   /// once their views have been measured. Everything else only the screen knows (D6.4).
   public func hostedFrame(of element: any HostedElement) -> ScreenRect? {
     let chrome = graph.screen.map.chrome
     if element.hostedID == TestID.map.raw {
       return ScreenRect(x: 0, y: 0, width: chrome.window.width, height: chrome.window.height)
+    }
+    if element.hostedID == TestID.crosshair.raw {
+      // As the map view marks it (`MapView.swift`).
+      let (crosshair, size) = (graph.screen.map.scene.crosshair, CrosshairModel.size)
+      return ScreenRect(x: crosshair.x - size / 2, y: crosshair.y - size / 2, width: size, height: size)
     }
     let floating: [(Element, FloatingElement)] = [
       (chrome.buttons.pill, .searchPill), (chrome.buttons.settings, .settingsButton),

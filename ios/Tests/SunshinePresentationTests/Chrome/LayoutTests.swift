@@ -91,9 +91,15 @@ struct TestWindow: Sendable, CustomTestStringConvertible {
         sizes[element] = padded(besideSymbol ? whole : text(coordinates, 16, in: width - 32), 16, 8)
       case .settingsButton, .locationButton, .attributionButton: sizes[element] = LayoutSize(width: 48, height: 48)
       case .overlayToggle:
+        // The two options stand below each other where one line has no room for both.
         let off = padded(text("Off", 16, in: .infinity), 16, 8)
-        let sun = padded(text("Sun & shade", 16, in: width - off.width - 32), 16, 8)
-        sizes[element] = LayoutSize(width: off.width + sun.width, height: max(off.height, sun.height))
+        let sun = padded(text("Sun & shade", 16, in: .infinity), 16, 8)
+        if off.width + sun.width <= width {
+          sizes[element] = LayoutSize(width: off.width + sun.width, height: max(off.height, sun.height))
+        } else {
+          let sun = padded(text("Sun & shade", 16, in: width - 32), 16, 8)
+          sizes[element] = LayoutSize(width: max(off.width, sun.width), height: off.height + sun.height)
+        }
       case .statusCard: sizes[element] = padded(text("Zoom in to see sun and shade", 16, in: width - 32), 16, 16)
       case .offlineNotice:
         sizes[element] = padded(text("You are offline. Map tiles may be missing.", 14, in: width - 32), 16, 8)
@@ -148,18 +154,21 @@ struct LayoutTests {
       topCardStays: stays, debugLines: Self.lines)
   }
 
-  /// What the rule asks of every layout. `isApart`: also that nothing meets anything else. `isClear`: and
-  /// that the crosshair is clear on a narrow window.
+  /// What the rule asks of every layout. `isClear`: also that the crosshair and the margin around it are
+  /// clear on a narrow window; otherwise only the position that it marks. The distance to the safe area's
+  /// edge may shrink at the largest text.
   private func check(
-    _ input: ChromeInput, isApart: Bool = true, isClear: Bool = true, _ window: TestWindow,
-    _ place: SourceLocation = #_sourceLocation
+    _ input: ChromeInput, isClear: Bool = true, _ window: TestWindow, _ place: SourceLocation = #_sourceLocation
   ) {
     let layout = chromeLayout(input)
     let (size, insets) = (input.window, input.insets)
     let safe = LayoutRect(
       x: insets.left + 8, y: insets.top + 8, width: size.width - insets.left - insets.right - 16,
       height: size.height - insets.top - insets.bottom - 16)
-    let clear = LayoutRect(x: size.width / 2 - 36, y: size.height / 2 - 36, width: 72, height: 72)
+    let margin = isClear ? 36.0 : 6
+    let clear = LayoutRect(
+      x: size.width / 2 - margin, y: size.height / 2 - margin, width: 2 * margin, height: 2 * margin)
+    let top = isClear ? safe.y : insets.top
     let comment = Comment(rawValue: "\(window) \(layout)")
     #expect(Set(layout.frames.keys).union(layout.hidden) == Set(input.sizes.keys), comment, sourceLocation: place)
     for (element, frame) in layout.frames {
@@ -167,16 +176,14 @@ struct LayoutTests {
         #expect(frame.x == 0 && frame.width == size.width && frame.maxY == size.height, comment, sourceLocation: place)
       } else {
         #expect(frame.x >= safe.x - 0.01 && frame.maxX <= safe.maxX + 0.01, comment, sourceLocation: place)
-        #expect(frame.y >= safe.y - 0.01, comment, sourceLocation: place)
-        if isApart { #expect(frame.maxY <= safe.maxY + 0.01, comment, sourceLocation: place) }
+        #expect(frame.y >= top - 0.01 && frame.maxY <= safe.maxY + 0.01, comment, sourceLocation: place)
       }
       if layout.kind == .wide {
         let isBeside = frame.maxX <= size.width / 2 - 44 + 0.01 || frame.x >= size.width / 2 + 44 - 0.01
         #expect(isBeside, comment, sourceLocation: place)
-      } else if isClear {
+      } else {
         #expect(!frame.meets(clear), "\(element) \(comment)", sourceLocation: place)
       }
-      guard isApart else { continue }
       for (other, its) in layout.frames where other != element {
         #expect(!frame.meets(its), "\(element) and \(other): \(comment)", sourceLocation: place)
       }
@@ -199,15 +206,14 @@ struct LayoutTests {
   /// Everything that a user sees without a notice, with the details open and closed.
   @Test(arguments: TestWindow.allAtEveryText)
   func keepTheElementsApartAndTheCrosshairClear(_ window: TestWindow) {
-    // At the largest text the pill and the toggle alone reach the crosshair on the smallest iPhone, and
-    // are higher than it when it is turned: a very low window.
-    let isSmallest = window.text > 3 && min(window.width, window.height) == 375
-    let isLow = isSmallest && window.height == 375
+    // At the largest text the pill and the toggle alone are higher than the room over the crosshair on the
+    // smallest iPhone, which is then a very low window: they may come close to it.
+    let isSmallest = window.text > 3 && window.width == 375
     for details in [false, true] {
       for isHint in [false, true] {
-        check(input(window, isHint: isHint, details: details), isApart: !isLow, isClear: !isSmallest, window)
+        check(input(window, isHint: isHint, details: details), isClear: !isSmallest, window)
       }
-      check(input(window, [.statusCard, .debugBox], details: details), isApart: !isLow, isClear: !isSmallest, window)
+      check(input(window, [.statusCard, .debugBox], details: details), isClear: !isSmallest, window)
     }
   }
 
@@ -306,6 +312,34 @@ struct LayoutTests {
     #expect(layout.frames[.panel]?.x == 469 && layout.frames[.panel]?.width == 314)
     #expect(layout.frames[.attributionButton] == LayoutRect(x: 67, y: 323, width: 48, height: 48))
     #expect(layout.frames[.locationButton] == LayoutRect(x: 333, y: 323, width: 48, height: 48))
+  }
+
+  /// The largest text on the smallest iPhone: nothing that never gives way is cut, covers another or
+  /// reaches the crosshair.
+  @Test func makeRoomForTheLargestText() throws {
+    let turned = chromeLayout(input(TestWindow(width: 667, height: 375, text: 3.1), isHint: true, details: true))
+    let toggle = try #require(turned.frames[.overlayToggle])
+    let panel = try #require(turned.frames[.panel])
+    #expect(toggle.y == 8 && toggle.x == panel.x && toggle.maxY + 8 <= panel.y)
+    #expect(turned.scrolling.contains(.panel) && panel.maxY == 367)
+    // At a usual size the toggle stands under the pill.
+    let usual = chromeLayout(input(TestWindow(width: 667, height: 375)))
+    #expect(usual.frames[.overlayToggle]?.x == usual.frames[.searchPill]?.x)
+
+    // On a narrow window the distances shrink as far as it takes, and no further.
+    func narrow(_ toggle: Double) -> ChromeLayout {
+      chromeLayout(
+        ChromeInput(
+          window: LayoutSize(width: 400, height: 800), insets: LayoutInsets(top: 20),
+          sizes: [
+            .searchPill: LayoutSize(width: 300, height: 100), .overlayToggle: LayoutSize(width: 300, height: toggle),
+          ]
+        ))
+    }
+    #expect(narrow(228).frames[.overlayToggle] == LayoutRect(x: 8, y: 136, width: 300, height: 228))
+    #expect(narrow(234).frames[.overlayToggle] == LayoutRect(x: 8, y: 130, width: 300, height: 234))
+    #expect(narrow(234).frames[.searchPill]?.y == 25)
+    #expect(narrow(260).frames[.overlayToggle] == LayoutRect(x: 8, y: 120, width: 300, height: 260))
   }
 
   @Test func placeNothingThatIsNotMeasured() {

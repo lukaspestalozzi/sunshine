@@ -122,6 +122,23 @@ struct ChromeAreas {
     }
   }
 
+  /// Whether the overlay toggle stands over the panel: on a wide window that is too low for it under the
+  /// pill. `first`: the height of the pill's row.
+  func toggleStandsBeside(first: Double?, _ sizes: [FloatingElement: LayoutSize]) -> Bool {
+    guard kind == .wide, let toggle = sizes[.overlayToggle], toggle.width <= panelWidth else { return false }
+    let heights = [first, toggle.height, sizes[.offlineNotice]?.height].compactMap { $0 }
+    return top + heights.reduce(-Metrics.gap) { $0 + $1 + Metrics.gap } > bottom
+  }
+
+  /// The distance to the safe area and between the controls of the column: 8 pt, and less where what
+  /// never gives way (`fixed`, under the pill's row) would come near the crosshair on a narrow window.
+  func gap(first: Double?, fixed: [Double]) -> Double {
+    let heights = ([first] + fixed).compactMap { $0 }
+    guard kind == .compact, !heights.isEmpty else { return Metrics.gap }
+    let room = clearTop - (top - Metrics.gap) - heights.reduce(0, +)
+    return min(Metrics.gap, max(0, room / Double(heights.count)))
+  }
+
   /// The most that the panel takes, so that the crosshair, what never gives way and what stands over the
   /// panel keep their places. `fixedEnd`: how far down reaches what never gives way over it.
   func panelRoom(above: Double, fixedEnd: Double) -> Double {
@@ -159,22 +176,30 @@ public func chromeLayout(_ input: ChromeInput) -> ChromeLayout {
   var layout = ChromeLayout(kind: areas.kind, frames: [:])
 
   let first = [sizes[.searchPill]?.height, sizes[.settingsButton]?.height].compactMap { $0 }.max()
-  let columnTop = areas.top + (first.map { $0 + Metrics.gap } ?? 0)
   let buttons = [sizes[.locationButton]?.height, sizes[.attributionButton]?.height].compactMap { $0 }.max() ?? 0
   let rowRoom = buttons > 0 ? buttons + Metrics.gap : 0
 
+  // What never gives way, at the largest text sizes in the smallest windows. On a wide window the overlay
+  // toggle then stands over the panel, in the other column; on a narrow one the distances shrink before
+  // anything comes near the crosshair.
+  let toggleIsBeside = areas.toggleStandsBeside(first: first, sizes)
+  let fixed = [toggleIsBeside ? nil : sizes[.overlayToggle]?.height, sizes[.offlineNotice]?.height]
+    .compactMap { $0 }
+  let gap = areas.gap(first: first, fixed: fixed)
+  let top = areas.top - Metrics.gap + gap
+  let columnTop = top + (first.map { $0 + gap } ?? 0)
+  let fixedEnd = columnTop + fixed.reduce(-gap) { $0 + $1 + gap }
   // The row of the two buttons stands over the panel, on a wide window at the foot of the controls'
   // column. There it leaves the column where the text is so large that what never gives way needs it.
-  let fixed = [sizes[.overlayToggle]?.height, sizes[.offlineNotice]?.height].compactMap { $0 }
-  let fixedEnd = columnTop + fixed.reduce(-Metrics.gap) { $0 + $1 + Metrics.gap }
   let rowIsInColumn = areas.kind == .wide && fixedEnd + rowRoom <= areas.bottom
+  let besideEnd = toggleIsBeside ? areas.top + (sizes[.overlayToggle]?.height ?? 0) + Metrics.gap : 0
 
   // The panel. Without one its place is the safe area's edge.
   let noticeRoom = sizes[.locationNotice].map { $0.height + Metrics.gap } ?? 0
   // On a narrow window the row may stand beside the crosshair, at the window's sides.
   layout.panelRoom = areas.panelRoom(
     above: noticeRoom + (areas.kind == .compact || rowIsInColumn ? 0 : rowRoom),
-    fixedEnd: areas.kind == .compact ? fixedEnd + Metrics.gap + rowRoom : 0)
+    fixedEnd: areas.kind == .compact ? fixedEnd + gap + rowRoom : besideEnd)
   var panelTop = areas.bottom + Metrics.gap
   if let panel = sizes[.panel] {
     let height = min(panel.height, layout.panelRoom)
@@ -206,18 +231,22 @@ public func chromeLayout(_ input: ChromeInput) -> ChromeLayout {
   // The column.
   if let pill = sizes[.searchPill] {
     layout.frames[.searchPill] = LayoutRect(
-      x: areas.left, y: areas.top, width: widths[.searchPill] ?? 0, height: pill.height)
+      x: areas.left, y: top, width: widths[.searchPill] ?? 0, height: pill.height)
   }
   if let settings = sizes[.settingsButton] {
     layout.frames[.settingsButton] = LayoutRect(
-      x: areas.left + areas.width - settings.width, y: areas.top, width: settings.width, height: settings.height)
+      x: areas.left + areas.width - settings.width, y: top, width: settings.width, height: settings.height)
+  }
+  if toggleIsBeside, let toggle = sizes[.overlayToggle] {
+    layout.frames[.overlayToggle] = LayoutRect(
+      x: areas.panelLeft, y: areas.top, width: toggle.width, height: toggle.height)
   }
   let end =
     switch areas.kind {
     case .compact: min(areas.clearTop, row - Metrics.gap)
     case .wide: rowIsInColumn ? areas.bottom - rowRoom : areas.bottom
     }
-  let column = ChromeColumn(input, room: end - columnTop)
+  let column = ChromeColumn(input, without: toggleIsBeside ? .overlayToggle : nil, room: end - columnTop, gap: gap)
   var y = columnTop
   layout.hidden = column.hidden
   if sizes[.debugBox] != nil, column.heights[.debugBox] == nil { layout.hidden.insert(.debugBox) }
@@ -228,7 +257,7 @@ public func chromeLayout(_ input: ChromeInput) -> ChromeLayout {
     let width = ChromeColumn.cards.contains(element) ? areas.width : min(size.width, areas.width)
     layout.frames[element] = LayoutRect(x: areas.left, y: y, width: width, height: height)
     if element != .debugBox, height < size.height - ChromeMetrics.tolerance { layout.scrolling.insert(element) }
-    y += height + Metrics.gap
+    y += height + gap
   }
   return layout
 }
@@ -243,11 +272,15 @@ private struct ChromeColumn {
   private(set) var debugLines: Int?
 
   private let input: ChromeInput
-  private let room: Double
+  private let elements: [FloatingElement]
+  private let room, gap: Double
 
-  init(_ input: ChromeInput, room: Double) {
+  /// `without`: an element that stands elsewhere.
+  init(_ input: ChromeInput, without: FloatingElement?, room: Double, gap: Double) {
     self.input = input
     self.room = room
+    self.gap = gap
+    elements = Self.order.filter { $0 != without }
     fit()
     if isTooHigh, heights[.topCard] != nil, !input.topCardStays { hide(.topCard) }
     if isTooHigh, heights[.statusCard] != nil { hide(.statusCard) }
@@ -257,7 +290,7 @@ private struct ChromeColumn {
 
   /// How much higher the elements are than their room.
   private var excess: Double {
-    heights.isEmpty ? 0 : heights.values.reduce(-Metrics.gap) { $0 + $1 + Metrics.gap } - room
+    heights.isEmpty ? 0 : heights.values.reduce(-gap) { $0 + $1 + gap } - room
   }
   private var isTooHigh: Bool { excess > ChromeMetrics.tolerance }
 
@@ -270,7 +303,7 @@ private struct ChromeColumn {
   /// The debug lines give way first, then the top card scrolls, then the status card.
   private mutating func fit() {
     heights = [:]
-    for element in Self.order where !hidden.contains(element) { heights[element] = input.sizes[element]?.height }
+    for element in elements where !hidden.contains(element) { heights[element] = input.sizes[element]?.height }
     debugLines = nil
     cutDebugLines()
     shrink(.topCard, to: ChromeMetrics.leastCard)

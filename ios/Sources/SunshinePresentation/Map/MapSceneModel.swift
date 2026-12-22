@@ -98,6 +98,8 @@ extension PositionDotModel: MapLayerModel {}
       self?.redraw()
     }
     app.mapTiles.onChange = { [weak self] in self?.redraw() }
+    // At a return from a page the map view is a new one, which draws the map as it was left (VIEW-3).
+    app.router.onPage { [weak self] in if $0 == .map { self?.redraw() } }
     pictures.onReady = { [weak self] in self?.redraw() }
   }
 
