@@ -188,11 +188,11 @@ public final class World {
   }
 
   private func startProcess(_ start: LaunchRequest.Start) async throws {
-    if await !device.process.isRunning {
-      try await device.process.start()
-      state.now = now
-      try await device.side.resume(state)
-    }
+    if await !device.process.isRunning { try await device.process.start() }
+    // Also a process that runs since before the scenario's first step: the app starts with S and the
+    // zone as steps 1 and 2 have stated them since.
+    state.now = now
+    try await device.side.resume(state)
     for seed in seeds { try await device.side.storage(.seed(seed)) }
     seeds = []
     appZone = state.zone
