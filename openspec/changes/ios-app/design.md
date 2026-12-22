@@ -185,3 +185,427 @@ Threads: `SunshineState`, `SunshinePresentation`, `SunshineApp` and `SunshineUI`
 thread. The app uses no `Task`, no `async` function and no actor of its own: Swift's shared
 executor cannot be counted or paused, and "idle" (D5.3) must be decidable. The harness may use
 `async` freely.
+
+### D4 Interfaces
+
+Package 04 writes every type and member below as a compiling stub; later packages keep the names
+and signatures and replace the bodies. Where a package needs more, it adds a member with a
+default and reports it (`packages/00-common.md`). Times are `Instant` (milliseconds since the
+Unix epoch, `Int64`) and durations are milliseconds (`Int64`) everywhere outside `SunshineCore`'s
+astronomy, which uses seconds as `Double`. Sizes on the screen are pt as `Double`.
+
+#### D4.1 `SunshineCore` (one file per line; packages 14, 15, 16, 20)
+
+```swift
+// Types.swift
+public struct LatLon: Hashable, Sendable, Codable { public var lat, lon: Double }
+public struct TileKey: Hashable, Sendable, Codable { public var z, x, y: Int }      // "z/x/y"
+public struct Instant: Hashable, Comparable, Sendable, Codable { public var ms: Int64 }
+public struct CivilDate: Hashable, Comparable, Sendable, Codable { public var year, month, day: Int }
+public struct WallTime: Hashable, Sendable, Codable { public var hour, minute: Int }
+public protocol ZoneRules: Sendable {                      // the device's zone, given through the seam
+  var id: String { get }
+  func offsetSeconds(at: Instant) -> Int
+  func transitions(from: Instant, to: Instant) -> [Instant]   // offset changes in [from, to)
+}
+public struct FixedZone: ZoneRules                          // for tests and cases without a zone
+public struct TableZone: ZoneRules                          // a zone as a table of transitions (cases, the harness)
+
+// Earth.swift   EARTH-1 to EARTH-4, EARTH-6
+public enum Earth { static let radius = 6_371_000.0; static let refraction = 0.13; static let latitudeLimit = 85.0511287798 }
+public func clampToMap(_ p: LatLon) -> LatLon
+public func groundMetresPerPt(latitude: Double, mapZoom: Double) -> Double
+public func mapTileZoom(forMapZoom z: Double) -> Int                       // min(17, z + 1 rounded half up)
+public func worldPt(_ p: LatLon, mapZoom: Double) -> (x: Double, y: Double) // 512 · 2^z wide
+public func latLon(worldPtX: Double, y: Double, mapZoom: Double) -> LatLon
+public func demPixel(_ p: LatLon, demZoom: Int) -> (x: Double, y: Double)   // TERR-1's pixel centres
+public func distanceMetres(_ a: LatLon, _ b: LatLon) -> Double
+public func destination(from: LatLon, bearingDegrees: Double, metres: Double) -> LatLon
+public func initialBearingDegrees(from: LatLon, to: LatLon) -> Double
+public func wgs84ToLV95(_ p: LatLon) -> (east: Double, north: Double)
+public func lv95ToWGS84(east: Double, north: Double) -> LatLon
+public func isInLV95Area(_ p: LatLon) -> Bool
+
+// Coords.swift, CoordsParse.swift   EARTH-5, FIND-6
+public enum CoordinateFormat: String, Sendable, Codable, CaseIterable { case decimal, dms, lv95 }
+public func coordinatesText(_ p: LatLon, format: CoordinateFormat) -> String
+public struct TypedCoordinates: Sendable { public var position: LatLon; public var title: String }
+public func parseCoordinates(_ text: String) -> TypedCoordinates?
+
+// Time.swift   CLOCK-1 to CLOCK-4, INFO-4, INFO-5
+public struct Day: Sendable { public var date: CivilDate; public var start, end: Instant }
+public func day(of date: CivilDate, in zone: any ZoneRules) -> Day
+public func civilDate(of t: Instant, in zone: any ZoneRules) -> CivilDate
+public func wallTime(of t: Instant, in zone: any ZoneRules) -> (WallTime, second: Int)
+public func resolve(_ date: CivilDate, _ time: WallTime, in zone: any ZoneRules, keeping old: Instant?) -> Instant  // CLOCK-2, INFO-4
+public func steps(of day: Day, stepMinutes: Int) -> [Instant]
+public func nearestStep(to t: Instant, of day: Day, stepMinutes: Int) -> Instant
+public func hourTicks(of day: Day, in zone: any ZoneRules) -> [(Instant, label: String)]
+public func dateChipText(_ date: CivilDate, currentYear: Int) -> String
+public func timeText(_ t: Instant, in zone: any ZoneRules, offsetIfDiffersFrom ref: Instant?, alwaysOffset: Bool) -> String
+public func utcOffsetText(seconds: Int) -> String
+public func addDays(_ d: CivilDate, _ n: Int) -> CivilDate;  public func weekday(_ d: CivilDate) -> Int
+
+// Sun.swift   SKY-1 to SKY-4
+public struct SunPosition: Sendable { public var azimuth, geometricElevation: Double }  // degrees
+public func sunPosition(at t: Instant, _ p: LatLon) -> SunPosition
+public func apparentElevation(geometric h: Double) -> Double;  public func upperEdge(geometric h: Double) -> Double
+public struct SunEvents: Sendable { public var civilDawn, sunrise, sunset, civilDusk: Instant?; public var dayLengthSeconds: Double }
+public func sunEvents(of day: Day, _ p: LatLon) -> SunEvents
+
+// Terrarium.swift, Terrain.swift   TERR-1 to TERR-3, TERR-5's bound
+public final class ElevationTile: Sendable { public let key: TileKey; public func height(column: Int, row: Int) -> Float }  // 512 × 512 Float32, exact
+public enum DecodeFailure: Error { case notWebP, wrongSize(Int, Int), heightOutOfRange }
+public func decodeElevationTile(_ webp: Data, key: TileKey) throws -> ElevationTile     // reads the size from the header before it decodes
+public func terrariumHeight(r: UInt8, g: UInt8, b: UInt8) -> Float
+public enum TileHeights: Sendable { case tile(ElevationTile), sea, notPublished, unavailable }
+public protocol TerrainReader: AnyObject, Sendable {       // given by the engine, by a case, by the harness
+  func heights(_ key: TileKey) -> TileHeights              // may block its calling compute thread until the tile is there
+  func want(_ keys: [TileKey])                             // a hint: these will be read soon
+}
+public struct TerrainSampler { public init(_ reader: any TerrainReader); public func height(_ p: LatLon, demZoom: Int) -> Double? }  // bilinear, across borders and the 180° meridian; TERR-2's fall-back
+public func altitude(at p: LatLon, _ reader: any TerrainReader) -> Double?;  public func altitudeTiles(at p: LatLon) -> [TileKey]
+public func heightBound(at p: LatLon) -> Double
+
+// Horizon.swift   TERR-4, TERR-5
+public struct Horizon: Sendable { public var lower: [Float]; public var upper: [Float]?; public var groundHeight: Double }  // 1440 azimuths; upper nil when complete
+public struct CancelFlag: Sendable { public var isCancelled: Bool { get } }
+public func traceHorizon(at p: LatLon, _ reader: any TerrainReader, towards azimuths: ClosedRange<Double>?, cancel: CancelFlag) -> Horizon?   // nil: no ground height, or cancelled
+public func horizonBounds(_ h: Horizon, azimuth: Double) -> (lower: Double, upper: Double)   // between grid azimuths
+
+// Sunshine.swift   LIGHT-1 to LIGHT-3
+public enum SunState: UInt8, Sendable, Codable { case sun, shade, unknown }
+public func sunState(sun: SunPosition, horizon: Horizon?) -> SunState
+public struct SunPeriods: Sendable, Equatable { public var periods: [(start: Instant, end: Instant)] }
+public func sunPeriods(of day: Day, at p: LatLon, horizon: Horizon?) -> SunPeriods?     // nil: unknown
+public enum StepState: UInt8, Sendable, Codable { case night, sun, shade, unknown, notComputed }
+public func isNight(at t: Instant, _ p: LatLon) -> Bool
+
+// Overlay.swift   OVL-3, OVL-4
+public struct OverlayGrid: Hashable, Sendable { /* the lattice fixed to the world: map zoom, cell in pt, the cells' index range over a view */ 
+  public init(centre: LatLon, mapZoom: Double, widthPt: Double, heightPt: Double, cellPt: Double) }
+public struct OverlayCells: Sendable { public let grid: OverlayGrid; public let states: [UInt8] }   // SunState per cell, row by row
+public func computeOverlay(_ grid: OverlayGrid, sun: SunPosition, _ reader: any TerrainReader, reuse: OverlayCells?, cancel: CancelFlag) -> OverlayCells?
+public func overlayTiles(_ grid: OverlayGrid, sun: SunPosition) -> [TileKey]
+
+// Search.swift, Recent.swift, Regions.swift   FIND-2 to FIND-8, NETW-7, EARTH-6, REG-3, REG-4
+public struct Place: Hashable, Sendable, Codable { /* osm id, title, line, position, extent */ }
+public func photonQuery(text: String, bias: LatLon) -> [(name: String, value: String)]
+public func parsePhotonAnswer(_ json: Data) throws -> [Place]
+public func mergeAndCap(_ places: [Place]) -> [Place];  public func distanceText(metres: Double) -> String
+public func matches(_ place: Place, words: String) -> Bool;  public func normalisedSearchText(_ text: String) -> String
+public func zoom(for place: Place, currentZoom: Double, viewPt: (Double, Double)) -> Double        // FIND-7
+public struct RegionPlan: Sendable { public var mapTiles: [TileKey]; public var elevationTiles: [TileKey] }
+public func regionPlan(centre: LatLon, mapZoom: Double, widthPt: Double, heightPt: Double) -> RegionPlan?  // nil across the 180° meridian
+public func regionEstimate(_ plan: RegionPlan, latitude: Double) -> (widthKm: Double, heightKm: Double, minutes: Int)
+```
+
+The horizon and the overlay take the algorithms that `spec/notes.md` measured (D10); the notes
+bind nothing, the cases decide.
+
+#### D4.2 `SunshineData` (packages 17, 23, 25, 31)
+
+```swift
+// Scheduler.swift   NETW-2, NETW-4, NETW-6, NETW-8, NETW-9: every request of the app goes through it
+public enum RequestClass: Sendable { case mapTile, elevationTile, regionTile, search }
+public struct Answer: Sendable { public var status: Int; public var headers: [String: String]; public var body: Data; public var receivedAt: Instant }
+public enum RequestFailure: Error, Sendable { case offline, timeout, network, status(Int), dropped }
+@MainActor public final class Scheduler {
+  public func request(_ url: String, _ c: RequestClass, headers: [String: String], _ done: @escaping @MainActor (Result<Answer, RequestFailure>) -> Void) -> Cancel
+  public func pausedUntil(host: String) -> Instant? }
+
+// Connectivity.swift   STATE-2:  isOnline, onChange (the offline notice, the 5 s of the return)
+// TileStore.swift      REG-1, REG-7, KEEP-2, KEEP-4, NETW-5: kept tiles and stored 404s in tiles.sqlite
+public enum TileKind: String, Sendable, Codable { case map, elevation }
+public struct KeptTile: Sendable { public var body: Data?; public var notPublished: Bool; public var freshUntil: Instant; public var etag, lastModified: String? }
+@MainActor public final class TileStore {
+  public func read(_ kind: TileKind, _ key: TileKey, _ done: @escaping @MainActor (KeptTile?) -> Void)
+  public func keep(_ kind: TileKind, _ key: TileKey, _ answer: Answer, _ done: @escaping @MainActor (Bool) -> Void)
+  public func refresh(_ kind: TileKind, _ key: TileKey, sentEtag: String?, sentLastModified: String?, _ answer: Answer)
+  public func sizes(_ done: @escaping @MainActor ([TileKind: Int64]) -> Void)
+  public func clearBrowsed(_ done: @escaping @MainActor (Bool) -> Void);  public func setLimit(mib: Int)
+  public func claim(region: Int64, _ kind: TileKind, _ keys: [TileKey]);  public func release(region: Int64) }
+// ElevationStore.swift NETW-3, TERR-2: memory, then TileStore, then Scheduler; one request per tile; gives TerrainReader to the engine
+@MainActor public final class ElevationStore { public func reader(for need: NeedID) -> any TerrainReader; public func needChanged(_ need: NeedID); public var counts: TileCounts { get } }
+// MapTiles.swift       VIEW-6, NETW-3, NETW-8: images for the tile layer, the retry waits, the stand-ins
+@MainActor public final class MapTiles { public func image(_ key: TileKey) -> MapTileImage; public func setVisible(_ keys: [TileKey]); public var onChange: (@MainActor () -> Void)? }
+// Photon.swift         FIND-2, NETW-7: one request in progress
+// Settings.swift, SettingsFormat.swift   CFG-1, STATE-4: typed settings over the two key-value stores; each value falls back on its own
+@MainActor public final class Settings { public var values: SettingsValues { get }; public func set<V>(_ key: SettingKey<V>, _ value: V); public func observe(_ f: @escaping @MainActor () -> Void) }
+public enum SettingsFormat { public static func entries(for row: (setting: String, value: String)) -> [(store: StoreName, key: String, value: Any)] }   // step 33 writes through it
+// Places.swift         FIND-5, FIND-8: places, answers and recent entries in places.sqlite; the limits of 20 000
+// Regions.swift        REG-3 to REG-6: the regions' records and their tiles' progress in tiles.sqlite
+```
+
+#### D4.3 `SunshineEngine` (packages 21, 27, 28, 30, 31)
+
+```swift
+// Compute.swift    jobs on the compute threads: selected work before background work (OVL-7, overview A20)
+// PointAltitude.swift, Point.swift   INFO-1, INFO-2, INFO-6 to INFO-8: altitude, horizon, periods, the strip's own states
+@MainActor public final class PointEngine { public var altitude: Loadable<Double> { get }; public var horizon: Loadable<Horizon> { get }; public var periods: Loadable<SunPeriods> { get }
+  public func moved(to p: LatLon); public func rested(at p: LatLon); public func networkReturned(); public func observe(_ f: @escaping @MainActor () -> Void) }
+public enum Loadable<T: Sendable>: Sendable { case loading, known(T), unknown }
+// OverlayEngine.swift   OVL-2, OVL-6 to OVL-9: the day's steps, kept days, reuse after a pan
+@MainActor public final class OverlayEngine { public func show(area: OverlayArea, day: Day, resolution: Resolution, selected: Instant); public func hide()
+  public var shown: OverlayImage? { get }; public var notice: OverlayNotice? { get }; public func stepState(at t: Instant) -> StepState; public var readySteps: Int { get } }
+// Agreement.swift, Stats.swift   CFG-4
+// Works.swift      the works of STEPS 6.16, run through the engines above (step 195)
+public enum Work: String, Sendable, Codable { case sunPosition, altitude, horizon, sunPeriods, overlay, freshDay, dayAfterPan, freshDayAfterPan }
+@MainActor public final class Works { public func run(_ work: Work, view: TimedView, _ done: @escaping @MainActor (WorkResult) -> Void) }   // real milliseconds and the tiles read cold
+// RegionDownloader.swift   REG-5, NETW-4, NETW-8, KEEP-3, APPLE-3: one region at a time, the background task, pause and resume
+// Overrides.swift  a stated horizon and a stated sun (STEPS 4.3, step 202), taken from Platform.hook's inputs in test builds; none in the delivered app
+```
+
+#### D4.4 `SunshineState` (packages 18, 22, 24, 25, 29, 32)
+
+```swift
+// Router.swift, Saved.swift   VIEW-1 to VIEW-5, STATE-3: page, dialog, back; what a return restores
+public enum Page: String, Sendable, Codable { case map, settings, search, customResolution, offlineMaps }
+public enum Dialog: Sendable, Codable, Equatable { case date, clock, choice(SettingName), deleteRegion(Int64), licences }
+@MainActor @Observable public final class Router { public private(set) var page: Page; public private(set) var dialog: Dialog?
+  public func open(_ p: Page); public func back(); public func present(_ d: Dialog); public func dismissDialog() }
+public struct SavedState: Codable, Sendable { /* page, camera, selected instant, overlay choice, the page's area, the dialog */ }
+// Camera.swift, StartView.swift, MapGestures.swift, TileLayout.swift   VIEW-6 to VIEW-9, EARTH-2, EARTH-4
+public struct Camera: Equatable, Sendable, Codable { public var centre: LatLon; public var zoom: Double }
+@MainActor @Observable public final class CameraState { public private(set) var camera: Camera; public private(set) var isAtRest: Bool
+  public func set(_ c: Camera, animated: Bool); public func viewChanged(widthPt: Double, heightPt: Double); public func onRest(_ f: @escaping @MainActor (Camera) -> Void) }
+public struct TouchSample: Sendable { public var id: Int; public var phase: TouchPhase; public var x, y: Double; public var at: Instant }   // pt in the map view
+@MainActor public final class MapGestures { public func touches(_ samples: [TouchSample]) }    // drag, fling, pinch, tap, double tap, two-finger tap; rotation and tilt do nothing
+public func tileLayout(_ camera: Camera, widthPt: Double, heightPt: Double) -> [PlacedTile]   // key and bounds in pt of every map tile in view
+// Selection.swift    INFO-4, INFO-5, CLOCK-1 to CLOCK-4: selected instant, day, step size, Now, the zone at start and return
+// TapeGestures.swift INFO-5: drag, fling and tap on the tape from TouchSamples; TapeGeometry (pt per hour, the strip's span)
+// LocationState.swift  POS-1 to POS-5, APPLE-2
+// SearchState.swift    FIND-1 to FIND-8
+// RegionsState.swift   REG-2 to REG-7
+// KeepScreenOn.swift   CFG-2
+```
+
+#### D4.5 `SunshinePresentation`: what a screen shows (package 04 for the types; each feature package for its screens)
+
+Every element that carries a test id of STEPS 10.2 is one object of an `Element` class. The views
+draw these objects and nothing else; the model device (D6.4) reads and operates the same objects.
+That is what makes a run on Linux mean something, and what keeps the views thin.
+
+```swift
+public struct TestID: Hashable, Sendable { public let raw: String }       // TestIDs.swift lists every id of STEPS 10.2 as a constant
+public enum Role: String, Sendable { case text, button, toggle, slider, adjustable, link, heading, field, choiceGroup, option, image, group, page, dialog }
+@MainActor @Observable open class Element {
+  public let id: TestID;  public let role: Role
+  public var isShown = true                       // on the current screen and not hidden (step 100)
+  public var text = ""                            // its own visible text (STEPS 3.4); a group's text is its children's
+  public var name: String?;  public var value: String?     // accessible name and value (LOOK-5)
+  public var isEnabled = true;  public var isSelected: Bool?;  public var isOn: Bool?
+  public var symbol: String?                      // the Material Symbol it shows (10.3)
+  public var states: [String: String] = [:]       // the readable states of 10.3
+  public var actions: [String] = []               // named accessibility actions
+  public var children: [Element] = []
+  public var onActivate: (@MainActor () -> Void)?            // a tap
+  public var onAction: (@MainActor (String) -> Void)?        // a named action
+}
+public final class FieldElement: Element { public var placeholder = ""; public var isFocused = false; public var onChange: (@MainActor (String) -> Void)? }
+public final class SliderElement: Element { public var stops: [String] = []; public var index = 0; public var onMove: (@MainActor (Int, _ letGo: Bool) -> Void)? }
+public final class LinkLineElement: Element { public var links: [(text: String, address: String)] = []; public var onOpen: (@MainActor (String) -> Void)? }
+public final class ListElement<Row: Element>: Element { public var rows: [Row] = [] }
+```
+
+One `@MainActor @Observable` class per screen holds its elements as properties and gives the tree
+as `root: Element`: `MapScreenModel` (with `PanelModel`, `ChromeModel`, `MapSceneModel`),
+`SettingsPageModel`, `CustomResolutionPageModel`, `SearchPageModel`, `OfflineMapsPageModel`, and
+the dialogs `DatePickerModel`, `ClockPickerModel`, `ChoiceDialogModel`, `DeleteDialogModel`,
+`LicencesDialogModel`. `ScreenModel` joins them: `page`, `dialog`, `notice`. `MapSceneModel` is not
+made of elements: it gives the map view its camera, the placed tiles with their images, the
+overlay image with its opacity, the crosshair, the sun line (end point, style, symbol fill) and
+the position dot with its accuracy circle, all in pt of the map view. The layout of the floating
+elements is arithmetic over measured sizes; its decisions that a test reads (compact or wide,
+what has given way, VIEW-11) are functions in `Presentation/Chrome/Layout.swift` that take the
+window, the insets and the elements' measured sizes and return each element's frame, so that
+`Tests/` can check VIEW-11's order on Linux and the views only measure and place.
+
+#### D4.6 `SunshineApp` (package 04; `AppGraph.swift` is changed only by the packages whose briefs say so)
+
+```swift
+@MainActor public final class AppGraph {
+  public init(platform: Platform)                                   // builds every service, in order; reads the settings before anything draws (STATE-4)
+  public let platform: Platform
+  public let settings: Settings, scheduler: Scheduler, tiles: TileStore, elevation: ElevationStore, mapTiles: MapTiles /* … every service of D4.2 to D4.4 */
+  public let screen: ScreenModel
+  public func start(_ how: Start)                                   // .launch (VIEW-5) or .return(SavedState) (VIEW-4)
+  public func enteredBackground() -> SavedState;  public func enteredForeground()
+  public func shutDown(_ done: @escaping @MainActor () -> Void)     // stops timers and jobs, closes the databases; the harness waits for it (D6.5)
+}
+```
+
+#### D4.7 `SunshineUI` (Apple only; packages 18, 22 to 33 for their views)
+
+- `RootView(screen: ScreenModel)`: the page host and the sheets. `Look/`: the palette, type and
+  spacing tokens, the fonts' registration, `Symbol`, `Hatching`, the primitives that draw one
+  element each (`ElementText`, `ElementButton`, `ElementToggle`, `ElementSlider`,
+  `ElementField`, `ElementLinkLine`, `ElementRow`), `SheetHost`, `PageHost` with the edge swipe,
+  `Motion` (the only place that animates; it reads reduce motion from the model).
+- Each primitive applies, from its element: the accessibility identifier (the test id), label,
+  value, traits by role, selected, disabled; a hit area of at least 48 × 48 pt (LOOK-5); and
+  nothing that the element does not say. A view never formats a value and never decides a state.
+- `MapView: UIView` (tile layers, overlay layer, shape layers; forwards `touchesBegan` and the
+  rest as `TouchSample`s; `accessibilityCustomActions` from the model) and `TimeTapeView: UIView`
+  (draws the strip from the model; forwards touches; adjustable, APPLE-3), each wrapped by a
+  `UIViewRepresentable`.
+- A view file imports `SunshinePresentation` and `SunshineCore` only (D3). So a view package's
+  logic is finished and tested on Linux before its first macOS build.
+
+### D5 The seam, the clock and idle
+
+#### D5.1 `Platform`
+
+Every effect that a test must control goes through one value that `App/main.swift` builds once
+and `AppGraph` holds. `SunshineApple` holds the real parts; `SunshineAgent` holds the simulated
+ones; `SunshinePlatform/Testing.swift` holds a fake platform for unit tests.
+
+```swift
+public struct Platform: Sendable {
+  public var clock: any Clock;  public var tasks: any Tasks;  public var http: any HttpEngine
+  public var connectivity: any ConnectivitySource;  public var storage: any Storage
+  public var location: any LocationSystem;  public var background: any BackgroundWork
+  public var system: any SystemServices;  public var hook: (any Hook)?        // nil in the delivered app
+}
+public protocol Clock: Sendable {
+  var now: Instant { get }                                        // S under test
+  var zone: any ZoneRules { get }                                  // as at the start or the last return (CLOCK-1)
+  func refreshZone()                                               // called at a return to the front
+  @discardableResult func after(_ ms: Int64, _ label: String, _ fire: @escaping @MainActor () -> Void) -> Cancel
+  func animate(_ ms: Int64, _ label: String, _ frame: @escaping @MainActor (_ progress: Double) -> Void) -> Cancel   // ends with progress 1
+  func onFrame(_ f: @escaping @MainActor () -> Void) -> Cancel     // the next display frame: redraws that follow input
+  func stopwatch() -> @Sendable () -> Double                       // real milliseconds, for the app's own durations (CFG-4)
+}
+public protocol Tasks: Sendable {
+  var computeThreads: Int { get }
+  func compute<T: Sendable>(_ label: String, _ lane: Lane, _ work: @escaping @Sendable (CancelFlag) -> T, then: @escaping @MainActor (T) -> Void) -> Cancel
+  func io<T: Sendable>(_ label: String, _ work: @escaping @Sendable () -> T, then: @escaping @MainActor (T) -> Void)
+  func main(_ label: String, _ f: @escaping @MainActor () -> Void)  // the next turn of the main thread
+  func busy(_ label: String) -> BusyToken                           // for work that the three above do not cover
+  func waiting<T>(_ label: String, _ block: () -> T) -> T           // a compute thread that blocks for a tile is not busy while it waits
+}
+public enum Lane: Sendable { case selected, background }
+public protocol HttpEngine: Sendable {
+  func start(_ r: HttpRequest, _ events: @escaping @MainActor (HttpEvent) -> Void) -> Cancel
+}
+public struct HttpRequest: Sendable { public var url: String; public var headers: [String: String] }   // GET only; the User-Agent is set by the Scheduler (NETW-2)
+public enum HttpEvent: Sendable { case connected, headers(status: Int, [String: String]), progress(bytes: Int), done(Data), failed(HttpFailure) }
+public protocol ConnectivitySource: Sendable { var isOnline: Bool { get }; func onChange(_ f: @escaping @MainActor (Bool) -> Void) }
+public protocol Storage: Sendable {
+  var settings: any KeyValueStore { get }          // follows the device's backup (PRIVACY-3): the settings of CFG-1
+  var local: any KeyValueStore { get }             // on the device only: last view, details, hint (overview A21)
+  func database(_ name: String) throws -> SQLiteDatabase            // in the folder that the system neither purges nor backs up (KEEP-1, APPLE-3)
+  func checkpoint(_ what: StoragePoint) throws     // Data calls it before each commit of a tile or a removal; the harness fails or ends the process here
+  var freeBytesForImportantUse: Int64? { get }     // APPLE-3's count
+}
+public protocol LocationSystem: Sendable {         // as thin as Core Location, so that the app's own rules are under test
+  var servicesEnabled: Bool { get };  var access: LocationAccess { get }   // notDetermined, denied, whenInUse(precise: Bool)
+  func requestWhenInUse();  func onAccessChange(_ f: @escaping @MainActor () -> Void)
+  func start(bestAccuracy: Bool, _ f: @escaping @MainActor (Position) -> Void);  func stop()
+}
+public protocol BackgroundWork: Sendable {         // APPLE-3's continued-processing task
+  func begin(title: String, onStop: @escaping @MainActor () -> Void) -> (any BackgroundTask)?     // nil: the platform refuses
+}
+public protocol SystemServices: Sendable {
+  var reduceMotion: Bool { get };  var screenReaderOn: Bool { get };  func onSettingsChange(_ f: @escaping @MainActor () -> Void)
+  func keepScreenOn(_ on: Bool);  func open(_ address: String);  func openAppSettings()
+}
+public protocol Hook: Sendable {                   // what the app reports to a harness (STEPS 4.6 items 3, 7 to 12)
+  func frame(_ f: FrameReport);  func computation(_ e: ComputationEvent);  func positionTaken(_ p: Position, at: Instant)
+  func tileRead(_ kind: TileKind, _ key: TileKey, at: Instant);  var overrides: any EngineOverrides { get }
+}
+```
+
+`SunshinePlatform` also holds `ThreadTasks` (the one implementation of `Tasks`: its own threads,
+`max(1, cores − 1)` compute threads of which the background lane uses at most half, one I/O
+thread per database and two for the rest, and the busy count), `SQLiteDatabase` (the only user
+of `CSQLite`) and `Cancel`. The real and the simulated platform both use `ThreadTasks`, so the
+threads under test are the delivered ones.
+
+#### D5.2 The clock S
+
+- Under test `Clock` is `SimulatedClock` (`SunshineAgent`): `now` is S; `after` and `animate`
+  put entries into one ordered queue; nothing fires by itself. The driver moves S (D5.4).
+  `animate` gets one entry per 1/60 s of S up to its end, so a motion of 300 ms is 18 frames of
+  S and has ended inside the settle second, whatever the machine's speed. `onFrame` fires at
+  the next idle check without S moving. `stopwatch` is real time.
+- Every timer whose effect a scenario can observe is the app's own, on `Clock` (STEPS 4.6 item
+  1): the camera's rest (200 ms, overview decision 6), the double-tap window (250 ms, decision
+  7), flings and every motion of LOOK-4 (through `Motion`), the attribution's 5 s, the notices'
+  8 s, the search pause, the freshness of a position, timeouts, retries, pauses, windows and
+  freshness. The boundary check keeps `Timer`, `DispatchQueue.asyncAfter`, `Task.sleep`,
+  `withAnimation` and UIKit's gesture recognisers out of the app (D3).
+- **The UI toolkit's clock (STEPS 4.6 item 15).** UIKit and SwiftUI have no clock that a test can
+  advance. The app therefore gives them nothing to time: its own recognisers for the map and the
+  tape, its own motions, its own notices. What is left on real time is what STEPS 5.1 allows:
+  drawing, the presentation of a sheet, the keyboard, a scroll view's own deceleration. The
+  harness waits for those in real time (D5.3) and shortens them where spike S1 says so.
+- The time zone is part of the seam: the simulator has the host's zone and cannot change it for
+  one app. The simulated clock gives the world's zone as a `TableZone` built by the driver from
+  Foundation's rules for the zone's id; the real clock wraps `TimeZone.current` after
+  `NSTimeZone.resetSystemTimeZone()`.
+
+#### D5.3 Idle
+
+The app is idle (STEPS 5.2) when all of these hold, read twice with one turn of the main thread
+and one display frame between the readings:
+
+1. `ThreadTasks`' busy count is 0: no compute or I/O job runs or waits to run, no result waits for
+   the main thread, no `main` post is pending, no `BusyToken` is held. A compute thread inside
+   `waiting` (blocked for a tile whose request is held or unanswered) is not busy.
+2. No entry of `SimulatedClock` is due at or before S, and no `onFrame` callback is pending.
+3. The app's side of the link has no message in work: no answer being delivered, no seed being
+   written.
+4. On the simulator only (`SunshineAgentApple`): the key window has no pending layout, no layer
+   under it has an animation (`animationKeys`), no view controller is in a transition, and the
+   keyboard is not moving. The location button's pulse is drawn by `Clock.onFrame` under test and
+   never counts.
+5. In the driver: no answer is due at S and undelivered, and Hands has returned from its last
+   command.
+
+Each step ends with a wait for idle. Its real-time limit is 60 s; 300 s for a step after which a
+whole `Sun & shade` day computes at the reference view (STEPS 5.5). At the limit the step fails
+and names the busy labels, the due timers and what of point 4 did not settle. The background day,
+the agreement check and a region download are busy work (STEPS 5.2).
+
+#### D5.4 Advancing S
+
+The driver owns S and the simulated servers; the app owns its timers. To advance from t to t + d
+the driver asks the app for its next due instant, takes the earlier of that and its own next due
+answer or pause end, sets S there through the link, lets everything due there happen in the order
+of scheduling (answers in the order of sending, each complete before the next: its `done` event
+has returned), waits for idle, and repeats (STEPS 5.4). A request counts as sent when the
+`Scheduler` hands it to `HttpEngine`: the simulated engine tells the driver at once, with S. More
+than 100 000 due instants in one advance fail the step. On the model device the same loop runs
+without a socket.
+
+#### D5.5 Touches enter at one door
+
+`MapView` and `TimeTapeView` forward every touch as `TouchSample`s, stamped with `Clock.now`, to
+`MapGestures` and `TapeGestures`. All recognition is there, in portable code under unit tests: the
+slop of 8 pt, drag, the release velocity (from the samples' real spacing: a sample also carries
+`realMs`), pinch about its focus, tap, the app's own double tap, the two-finger tap. So the same
+gesture can come from a finger, from XCUITest, or from the driver as samples (the model device,
+and the fall-back of D6.3), and a step's meaning does not depend on which.
+
+#### D5.6 Process, scene and restoration
+
+`App/main.swift` holds the `UIApplicationDelegate` and the `UIWindowSceneDelegate`. The scene
+delegate calls `SceneController` (`SunshineApple`), which builds the platform and the graph and
+calls `AppGraph.start(.launch)` or `.return(saved)`: a return when the scene session carries a
+state restoration activity with a `SavedState` that decodes, else a launch (APPLE-3, VIEW-4).
+`sceneDidEnterBackground` stores `AppGraph.enteredBackground()` in the scene's
+`stateRestorationActivity`. Spike S4 decides between this and the alternative it names. After a
+device restart the app starts as the platform's restoration gives it (preparation; STEPS step 60).
+
+#### D5.7 The real platform (`SunshineApple`, package 19)
+
+| Part | Real implementation |
+| --- | --- |
+| `Clock` | `Date`, `DispatchSourceTimer` on the main queue, `CADisplayLink` for `animate` and `onFrame`. |
+| `HttpEngine` | `URLSession` with a delegate for the events; `timeoutIntervalForRequest` 60 s and `timeoutIntervalForResource` 120 s as backstops; no cache, no cookies, `waitsForConnectivity` off. |
+| `ConnectivitySource` | `NWPathMonitor`: online while the path is satisfied (decision I7). |
+| `Storage` | `UserDefaults.standard`; a second suite for `local`, its file excluded from backups; databases in `Library/Application Support/Sunshine/local/`, the folder marked `isExcludedFromBackup`; free space from `volumeAvailableCapacityForImportantUsage`. |
+| `LocationSystem` | One `CLLocationManager`, `kCLLocationAccuracyBest`, `requestWhenInUseAuthorization` only; no heading (POS-4). |
+| `BackgroundWork` | `BGTaskScheduler` with a `BGContinuedProcessingTaskRequest` per download, submitted at the user's tap; its expiration handler is `onStop`. |
+| `SystemServices` | `UIAccessibility`, `isIdleTimerDisabled`, `UIApplication.open`, `UIApplication.openSettingsURLString`. |
