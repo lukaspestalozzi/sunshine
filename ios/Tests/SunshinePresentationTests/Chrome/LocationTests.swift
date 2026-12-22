@@ -65,6 +65,21 @@ struct LocationTests {
     #expect(model.button.states["icon"] == "steady" && model.iconOpacity == 1)
   }
 
+  /// `Zoom in` of assistive technology stands for a gesture: the user has moved the map (VIEW-9), and the
+  /// launch's card goes (VIEW-13).
+  @Test(arguments: ["Zoom in", "Zoom out"])
+  func aNamedActionOfTheMapCountsAsAGesture(_ action: String) {
+    let graph = launch(startAt: .myLocation)
+    defer { shutDown(graph) }
+    graph.settings.set(.hintDismissed, true)
+    graph.screen.map.scene.map.onAction?(action)
+    fake.advance(1000)
+    #expect(graph.camera.camera.zoom == (action == "Zoom in" ? 13 : 11))
+    #expect(!graph.screen.map.chrome.topCard.attribution.card.isShown)
+    report(LatLon(lat: 46.5935, lon: 7.9091))
+    #expect(graph.camera.camera.centre == interlaken)
+  }
+
   // MARK: The notice
 
   @Test(arguments: [
