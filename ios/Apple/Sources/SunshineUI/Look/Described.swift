@@ -1,5 +1,6 @@
 // What assistive technology and the tests read of an element (design D4.7, LOOK-5, LOOK-6): the
-// identifier, the name, the value, the traits and the named actions. Every primitive ends with it.
+// identifier, the name, the value, the traits and the named actions. Every primitive ends with it, but
+// a line with links, whose view has an element for each link (`LinkText.swift`).
 import SunshinePresentation
 import SwiftUI
 
@@ -23,7 +24,7 @@ extension Element {
   /// Whether it is one element for assistive technology, whatever it is drawn of.
   var isPlain: Bool {
     switch role {
-    case .text, .heading, .image: !(self is LinkLineElement)
+    case .text, .heading, .image: true
     default: false
     }
   }
@@ -54,9 +55,6 @@ extension View {
       accessibilityElement(children: .contain)
         .modifier(Named(name: element.name))
         .modifier(Identified(element: element))
-    } else if element is LinkLineElement {
-      // Its text and its links are elements of the system's own; a name would hide the links.
-      modifier(Identified(element: element))
     } else if element.isPlain {
       accessibilityElement(children: .ignore)
         .modifier(Spoken(element: element))
