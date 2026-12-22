@@ -220,7 +220,9 @@ struct SimulatorTests {
     let app = try StreamSocket.connect(port: listener.port)
     let side = SimulatorSide(limitMs: 100)
     side.open(LinkSide(try listener.accept(timeoutMs: 1000)))
-    await #expect { try await side.send(.idle(limitMs: 50)) } throws: { "\($0)".contains("did not answer idle") }
+    await #expect { try await side.send(.idle(limitMs: 50, isLast: true)) } throws: {
+      "\($0)".contains("did not answer idle")
+    }
     #expect(!side.isOpen)
     app.shutDown()
   }

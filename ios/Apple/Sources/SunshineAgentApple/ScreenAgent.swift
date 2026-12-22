@@ -40,8 +40,9 @@ import UIKit
   /// A message of the driver may have changed the screen: one more display frame must pass.
   func messageCame() { calmSince = nil }
 
-  /// What has not settled, by name.
-  func unsettled() -> [String] {
+  /// What has not settled, by name. The app's own layout and drawing end with the flush; the display
+  /// frame after it, which a touch and a picture need, is waited for only where `isLast` holds.
+  func unsettled(isLast: Bool) -> [String] {
     // In the background nothing is drawn.
     guard window.windowScene?.activationState != .background else { return [] }
     (window.rootViewController as? StubScreen)?.refresh()
@@ -56,6 +57,7 @@ import UIKit
       calmSince = nil
       return left
     }
+    guard isLast else { return [] }
     if let calmSince, frames > calmSince {
       link?.isPaused = true
       return []

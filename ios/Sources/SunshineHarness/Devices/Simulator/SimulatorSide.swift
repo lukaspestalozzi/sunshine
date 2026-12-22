@@ -36,7 +36,7 @@ final class SimulatorSide: Side {
     let since = ContinuousClock.now
     defer { spending?.add("app \(Self.name(r))", since: since) }
     var limitMs = limitMs
-    if case .idle(let own) = r { limitMs += own }
+    if case .idle(let own, _) = r { limitMs += own }
     let wait = Guarded(Wait.open)
     DispatchQueue.global().asyncAfter(deadline: .now() + .milliseconds(limitMs)) {
       let isLate = wait.with { wait -> Bool in

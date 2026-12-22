@@ -60,7 +60,7 @@ struct AgentStart: Codable {
       factory: start.isStub ? StubApp.factory : .sunshine(licences: licences), backing: DeviceBacking(),
       restored: start.discardsState ? nil : SceneActivity.data(of: activity))
     agent.show = { [weak self] app in self?.show(app, in: window) }
-    agent.screenIsBusy = { [weak screen] in screen?.unsettled() ?? [] }
+    agent.screenIsBusy = { [weak screen] isLast in screen?.unsettled(isLast: isLast) ?? [] }
     agent.readPixels = { [weak screen] area in
       guard let screen else { throw SideError(.broken, "the window has gone") }
       return try screen.pixels(area)

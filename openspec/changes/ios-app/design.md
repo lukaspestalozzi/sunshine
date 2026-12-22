@@ -553,7 +553,10 @@ threads under test are the delivered ones.
 #### D5.3 Idle
 
 The app is idle (STEPS 5.2) when all of these hold, read twice with one turn of the main thread
-and one display frame between the readings:
+between the readings. The app's drawing ends with its commit, which each reading flushes. Where S
+does not move on at once, the driver also waits for one display frame of the simulator, so that a
+touch or a picture that follows meets what the app drew; at every due instant inside an advance
+that frame would cost more than the work.
 
 1. `ThreadTasks`' busy count is 0: no compute or I/O job runs or waits to run, no result waits for
    the main thread, no `main` post is pending, no `BusyToken` is held. A compute thread inside

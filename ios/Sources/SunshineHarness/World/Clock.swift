@@ -37,24 +37,28 @@ extension World {
       guard passed <= Self.mostDueInstants else {
         throw StepError("more than \(Self.mostDueInstants) instants were due in one advance: a timer runs away")
       }
-      try await setTime(due)
+      try await setTime(due, isLast: false)
     }
-  }
-
-  private func setTime(_ s: Instant) async throws {
-    now = max(now, s)
-    state.now = now
-    if isRunning { try await device.side.setTime(now) }
     try await settle()
   }
 
+  private func setTime(_ s: Instant, isLast: Bool = true) async throws {
+    now = max(now, s)
+    state.now = now
+    if isRunning { try await device.side.setTime(now) }
+    try await settle(isLast: isLast)
+  }
+
   /// Waits, in real time, until the app is idle (STEPS 5.2, design D5.3), and answers on the way what
-  /// is due at S. Fails at the limit and names what the app was still doing.
-  public func settle() async throws {
+  /// is due at S. Fails at the limit and names what the app was still doing. `isLast` false: S moves on
+  /// next, so the simulator need not have shown what the app drew.
+  public func settle(isLast: Bool = true) async throws {
+    // The screen is waited for once, when nothing else is left.
+    var hasSettled = false
     while isRunning {
       let left = stepLimitMs - elapsedMs()
       // One reading more after the limit: it names what is busy.
-      let report = try await device.side.idle(limitMs: max(0, left))
+      let report = try await device.side.idle(limitMs: max(0, left), isLast: isLast && hasSettled)
       try await take(report.events)
       if left <= 0, report.outcome == .idle {
         isAtLimit = true
@@ -70,9 +74,14 @@ extension World {
         try await processEndsWhileStoring()
         return
       case .idle:
-        guard try await answerWhatIsDue() || !report.events.isEmpty else {
-          if let violation = violations.first { throw StepError(violation) }
+        if try await answerWhatIsDue() || !report.events.isEmpty {
+          hasSettled = false
+        } else if let violation = violations.first {
+          throw StepError(violation)
+        } else if hasSettled || !isLast {
           return
+        } else {
+          hasSettled = true
         }
       }
     }

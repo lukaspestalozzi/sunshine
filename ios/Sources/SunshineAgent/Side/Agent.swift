@@ -9,7 +9,7 @@ import SunshinePlatform
 @MainActor
 public final class Agent {
   /// What of the screen has not settled, by name (point 4 of D5.3); empty where there is no screen.
-  public var screenIsBusy: @MainActor () -> [String] = { [] }
+  public var screenIsBusy: @MainActor (_ isLast: Bool) -> [String] = { _ in [] }
   /// Shows a new app, or none, in the window; the simulator's agent sets it.
   public var show: @MainActor ((any HostedApp)?) -> Void = { _ in }
   /// Reads pixels; nil where the device has none.
@@ -84,7 +84,7 @@ public final class Agent {
         throw SideError(.broken, runaway.description)
       }
     case .nextDue: return .instant(parts.clock.nextDue)
-    case .idle(let limitMs): return .idle(try await idle(limitMs: limitMs))
+    case .idle(let limitMs, let isLast): return .idle(try await idle(limitMs: limitMs, isLast: isLast))
     case .deliver(let delivery):
       parts.http.deliver(delivery)
       return .done
@@ -259,7 +259,7 @@ public final class Agent {
 
   // MARK: Idle (D5.3)
 
-  private func idle(limitMs: Int) async throws -> IdleReport {
+  private func idle(limitMs: Int, isLast: Bool) async throws -> IdleReport {
     let elapsed = monotonicStopwatch()
     var quietReadings = 0
     while true {
@@ -273,7 +273,7 @@ public final class Agent {
       }
       let drawn = parts.clock.runFrame()
       let busy = parts.tasks.busyCount
-      let screen = busy == 0 ? screenIsBusy() : []
+      let screen = busy == 0 ? screenIsBusy(isLast) : []
       if busy == 0, drawn == 0, parts.clock.isQuiet, screen.isEmpty {
         // Twice, with a turn of the main thread between the readings.
         quietReadings += 1

@@ -18,7 +18,8 @@ public enum SideRequest: Sendable, Codable {
   /// Moves S and fires what is due up to there. The driver never passes a due instant (STEPS 5.4).
   case setTime(Instant)
   case nextDue
-  case idle(limitMs: Int)
+  /// `isLast` false: S moves on at once, nothing touches or reads the screen before the next message.
+  case idle(limitMs: Int, isLast: Bool)
   case deliver(HttpDelivery)
   case setConnectivity(ConnectivityState)
   case location(LocationCommand)
@@ -96,8 +97,10 @@ extension Side {
     guard case .instant(let due) = try await send(.nextDue) else { throw unexpected("nextDue") }
     return due
   }
-  public func idle(limitMs: Int) async throws -> IdleReport {
-    guard case .idle(let report) = try await send(.idle(limitMs: limitMs)) else { throw unexpected("idle") }
+  public func idle(limitMs: Int, isLast: Bool = true) async throws -> IdleReport {
+    guard case .idle(let report) = try await send(.idle(limitMs: limitMs, isLast: isLast)) else {
+      throw unexpected("idle")
+    }
     return report
   }
   public func deliver(_ e: HttpDelivery) async throws { _ = try await send(.deliver(e)) }

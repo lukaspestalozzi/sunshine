@@ -24,7 +24,8 @@ struct LinkTests {
   /// One message of every case.
   static let requests: [SideRequest] = [
     .hello, .newScenario(ScenarioSeed(name: "a", state: state())), .resume(state()),
-    .launch(LaunchRequest(start: .restore, window: window)), .setTime(now), .nextDue, .idle(limitMs: 60_000),
+    .launch(LaunchRequest(start: .restore, window: window)), .setTime(now), .nextDue,
+    .idle(limitMs: 60_000, isLast: true),
     .deliver(HttpDelivery(request: 1, what: .answer(status: 200, headers: ["A": "b"], body: Blob(Data([0, 1, 255]))))),
     .deliver(HttpDelivery(request: 2, what: .failure(.timeout))), .setConnectivity(.offline),
     .location(.access(.denied)), .storage(.freeBytes(1)),
