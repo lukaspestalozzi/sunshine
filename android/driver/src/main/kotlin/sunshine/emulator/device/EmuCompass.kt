@@ -349,9 +349,9 @@ class EmuCompass(private val app: CompassApp, private val shell: EmuShell) {
  */
 interface CompassApp {
     /**
-     * The package that the sensor service's injection mode names. The service lets a connection
-     * whose package contains it ( `SensorService::isAllowListedPackage`: a substring match) take
-     * part: the app's listeners and the injecting process.
+     * The name that the sensor service's injection mode is given. The service lets a connection
+     * whose name, its listener's class, contains it (`SensorService::isAllowListedPackage`: a
+     * substring match) take part: the app's listeners and the injecting process.
      */
     val modePackage: String
 
