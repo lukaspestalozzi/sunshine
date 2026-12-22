@@ -1,4 +1,4 @@
-// The page `Custom resolution` (OVL-9). Skeleton: package 23 writes it.
+// The page `Custom resolution` (OVL-9).
 import SunshinePresentation
 import SwiftUI
 
@@ -7,8 +7,9 @@ struct CustomResolutionPage: View {
 
   var body: some View {
     ElementPage(model.root) {
-      ScrollView {
-        VStack(alignment: .leading, spacing: 0) { ElementViews(elements: model.root.children) }
+      SettingsList(back: model.back, title: model.title) {
+        SliderRow(model.cell, value: model.cellValue)
+        SliderRow(model.step, value: model.stepValue)
       }
     }
   }

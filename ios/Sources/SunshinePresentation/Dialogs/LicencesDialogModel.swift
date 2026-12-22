@@ -10,6 +10,8 @@ import Observation
   public let works = ListElement<Element>(.unnamed)
   public let close = Element(.licencesDialogClose, .button, text: "Close")
 
+  private let missing = Element(.unnamed, .text, text: "The licence notices could not be loaded.")
+
   @ObservationIgnored private let app: AppState
 
   public init(_ app: AppState) {
@@ -24,7 +26,7 @@ import Observation
     let notices = (try? JSONDecoder().decode(Notices.self, from: app.licences))?.works ?? []
     works.rows =
       notices.isEmpty
-      ? [Element(.unnamed, .text, text: "The licence notices could not be loaded.")] : notices.map(row)
+      ? [Element(.unnamed, .group, children: [missing])] : notices.map(row)
   }
 
   private func row(_ work: Notices.Work) -> Element {
