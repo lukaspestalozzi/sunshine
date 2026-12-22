@@ -16,7 +16,7 @@ struct SimulatorScreen: Screen {
     }
     var all = Self.snapshots(elements, origin: origin.with { $0 })
     let reading: ScreenReading = try await side.reading("harness-elements")
-    Self.add(reading, to: &all)
+    Self.add(reading, to: &all, scrollers: elements.indices.filter { elements[$0].type == "scroller" })
     if reading.asksForLocation {
       let alert = Self.snapshots(try await alert(seconds: 10))
       let first = all.count
@@ -99,23 +99,35 @@ struct SimulatorScreen: Screen {
     }
     for (i, e) in elements.enumerated() where elements.indices.contains(e.parent) {
       all[e.parent].children.append(i)
-      // XCTest also gives what a control is drawn of. Assistive technology reads the control alone.
-      let around = elements[e.parent]
-      if e.identifier.isEmpty, e.type == "text", e.label == around.label,
-        ["button", "switch", "link"].contains(around.type)
-      {
-        all[i].text = ""
-      }
       if e.type == "link" { all[e.parent].links.append(.init(text: e.label, frame: all[i].frame)) }
       if !all[e.parent].isShown, e.parent == 0 { all[0].isShown = true }
     }
+    for (i, e) in elements.enumerated()
+    where ["button", "switch", "link", "text"].contains(e.type) && !e.label.isEmpty { readAlone(i, &all) }
     return all
+  }
+
+  /// XCTest also gives what an element is drawn of. Assistive technology reads the element alone, and a
+  /// text of its name that stands in it a second time is not on the screen twice. Its links stay.
+  private static func readAlone(_ i: Int, _ all: inout [ElementSnapshot]) {
+    for k in drawing(i, all) where all[k].role == "text" && all[i].name.contains(all[k].text) { all[k].text = "" }
+  }
+
+  /// The parts of an element down to those that have an identifier of their own.
+  private static func drawing(_ i: Int, _ all: [ElementSnapshot]) -> [Int] {
+    all[i].children.filter { all[$0].id.isEmpty }.flatMap { [$0] + drawing($0, all) }
   }
 
   /// Adds what the app's process says of the same elements: of several with one identifier, to the
   /// nearest one.
-  static func add(_ reading: ScreenReading, to all: inout [ElementSnapshot]) {
+  static func add(_ reading: ScreenReading, to all: inout [ElementSnapshot], scrollers: [Int] = []) {
     func distance(_ a: ScreenRect, _ b: ScreenRect) -> Double { abs(a.x - b.x) + abs(a.y - b.y) }
+    /// XCTest hangs a link that is a view of its own beside its line, not into it.
+    func hang(_ j: Int, into i: Int) {
+      guard j != i, !all[i].children.contains(j) else { return }
+      for k in all.indices { all[k].children.removeAll { $0 == j } }
+      all[i].children.append(j)
+    }
     for item in reading.items {
       let same = all.indices.filter { all[$0].id == item.id }
       guard let i = same.min(by: { distance(all[$0].frame, item.frame) < distance(all[$1].frame, item.frame) }) else {
@@ -132,7 +144,19 @@ struct SimulatorScreen: Screen {
           distance(all[j].frame, link.frame) < 4
         {
           all[j].role = "link"
+          // Its text is the line's already.
+          all[j].text = ""
+          hang(j, into: i)
         }
+      }
+      // SwiftUI's element for a text that is drawn of several has no type for XCTest, only its name.
+      if all[i].role == "group", ["text", "heading"].contains(item.declaredRole), !all[i].name.isEmpty,
+        drawing(i, all).contains(where: { all[$0].text == all[i].name })
+      {
+        all[i].role = "text"
+        all[i].text = all[i].name
+        // The others hold the element's size and are not seen.
+        for k in drawing(i, all) where all[k].role == "text" { all[k].text = "" }
       }
       if item.isHeading, all[i].role == "text" {
         all[i].role = "heading"
@@ -142,18 +166,42 @@ struct SimulatorScreen: Screen {
         all[i].role = item.declaredRole.flatMap { declared[$0] } ?? all[i].role
       }
     }
-    // A list that scrolls belongs to the smallest element with an identifier that holds it.
+    // XCTest does not say which field takes what is typed.
+    if let frame = reading.focus {
+      let fields = all.indices.filter { all[$0].role == "text field" && all[$0].isShown }
+      if let i = fields.min(by: { distance(all[$0].frame, frame) < distance(all[$1].frame, frame) }),
+        all[i].frame.intersection(frame) != nil
+      {
+        all[i].hasFocus = true
+      }
+    }
+    // A list that scrolls is XCTest's own element of that kind in the same place: what stands beside it on
+    // its page, such as the page's header, does not scroll. Where XCTest has none, it belongs to the
+    // smallest element with an identifier that holds it; one without parts, such as the map behind a list,
+    // holds none.
     for scroller in reading.scrollers {
+      func isThere(_ f: ScreenRect) -> Bool {
+        distance(f, scroller.frame) < 3 && abs(f.width - scroller.frame.width) < 2
+          && abs(f.height - scroller.frame.height) < 2
+      }
+      if let i = scrollers.last(where: { isThere(all[$0].frame) && all[$0].scroll == nil }) {
+        all[i].scroll = scroll(of: scroller)
+        continue
+      }
       let around = all.indices.filter { i in
-        guard !all[i].id.isEmpty, let shared = all[i].frame.intersection(scroller.frame) else { return false }
+        guard !all[i].id.isEmpty, !all[i].children.isEmpty, let shared = all[i].frame.intersection(scroller.frame)
+        else { return false }
         return abs(shared.width - scroller.frame.width) < 2 && abs(shared.height - scroller.frame.height) < 2
       }
       func area(_ i: Int) -> Double { all[i].frame.width * all[i].frame.height }
       // Of two of one size, the inner one, which stands later.
       guard let i = around.reversed().min(by: { area($0) < area($1) }) else { continue }
-      all[i].scroll = .init(
-        offset: scroller.offset, contentHeight: scroller.contentHeight, visibleHeight: scroller.visibleHeight,
-        area: scroller.visible ?? scroller.frame)
+      all[i].scroll = scroll(of: scroller)
     }
+  }
+
+  private static func scroll(of s: ScreenReading.Scroller) -> ElementSnapshot.Scroll {
+    .init(
+      offset: s.offset, contentHeight: s.contentHeight, visibleHeight: s.visibleHeight, area: s.visible ?? s.frame)
   }
 }

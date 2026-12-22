@@ -1567,6 +1567,7 @@ jobs:
             timing
             cases
           part: timing
+          minutes: '28'
 
   ios-devices:
     name: "iOS: other windows, restarts of the device, the gallery"
@@ -1618,6 +1619,7 @@ jobs:
           command: scenarios --runtime 26
           part: ios26
           products: 'false'
+          minutes: '28'
 
   # The platform's report (QA-3), from the simulator's parts and the cases. It is complete only with
   # the jobs scenarios, process, timing, devices and ios26 switched on together.

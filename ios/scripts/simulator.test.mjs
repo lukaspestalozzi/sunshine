@@ -9,7 +9,7 @@ import { after, before, describe, test } from 'node:test';
 import { DEFAULT_ROOT } from '../../tools/spec/lib/cli.mjs';
 import { loadVocabulary, matchStep } from '../../tools/spec/lib/steps-doc.mjs';
 import { isBehaviour, readFeature, readFeatures, stepNumbers } from './features.mjs';
-import { chooseRuntime, deviceType, galleryFeature, IOS26, jobOf, listed, readArguments, simulate, table, windowOf } from './simulator.mjs';
+import { chooseRuntime, deviceType, galleryFeature, IOS26, jobOf, listed, readArguments, simulate, table, timeLeft, windowOf } from './simulator.mjs';
 
 const vocabulary = loadVocabulary(DEFAULT_ROOT);
 const numbersOf = stepNumbers(vocabulary);
@@ -69,6 +69,12 @@ describe('what runs where', () => {
       for (const step of s.steps) assert.equal(matchStep(vocabulary, step).length, 1, `${s.name}: ${step}`);
     }
   });
+});
+
+test('the program ends before the job does, and has no limit without a job', () => {
+  assert.deepEqual(timeLeft('', 0), { options: [], limitMs: null });
+  assert.deepEqual(timeLeft('600', 0), { options: ['--minutes', '10.00'], limitMs: 960_000 });
+  assert.deepEqual(timeLeft('600', 700_000), { options: ['--minutes', '0.00'], limitMs: 360_000 });
 });
 
 test('chooses the newest usable runtime of the version', () => {
@@ -141,7 +147,7 @@ describe('a run with programs in place of Xcode\'s', () => {
       assert.ok(i >= 0, `${pattern}\n${lines.join('\n')}`);
       return i;
     };
-    const order = [/simctl create sunshine-402x874 t17 \S*iOS-27-1/, /bootstatus UDID -b/, /install UDID .*SunshineHarnessApp\.app/, /-only-testing:SunshineAppleTests/, /-only-testing:Hands\/Hands\/testServe/, /simctl shutdown UDID/, /simctl delete UDID/].map(at);
+    const order = [/simctl create sunshine-402x874 t17 \S*iOS-27-1/, /bootstatus UDID -b/, /-only-testing:SunshineAppleTests/, /-only-testing:Hands\/Hands\/testServe/, /simctl shutdown UDID/, /simctl delete UDID/].map(at);
     assert.deepEqual(order, order.toSorted((a, b) => a - b));
     at(/^sunshine-test selftest --device simulator$/);
     const settings = JSON.parse(readFileSync(path.join(folder, 'settings.json'), 'utf8'));

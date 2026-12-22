@@ -29,6 +29,9 @@ public struct RunOptions: Sendable {
   /// `selftest`: every step on iOS has a scenario that passes and one that fails.
   public var complete = false
   public var device = "model"
+  /// After so long no further scenario begins, so that a job ends within its limit and with its report.
+  /// Those that did not begin are missing in it, and the run fails.
+  public var minutes: Double?
 
   public init(_ arguments: [String]) throws {
     var rest = arguments[...]
@@ -67,6 +70,10 @@ public struct RunOptions: Sendable {
       case "--device":
         device = try value(option)
         guard ["model", "simulator"].contains(device) else { throw StepError("--device model or simulator") }
+      case "--minutes":
+        let written = try value(option)
+        guard let n = Double(written), n >= 0 else { throw StepError("--minutes \(written): a number") }
+        minutes = n
       case "--allow-missing": allowMissing = true
       case "--fresh-process": freshProcess = true
       case "--list": list = true
@@ -79,6 +86,23 @@ public struct RunOptions: Sendable {
 
   /// Whether this run is a part of the whole, not a choice of scenarios (DX-2).
   var isWhole: Bool { only == nil && failedIn == nil }
+}
+
+/// The end of a run's time (`--minutes`).
+struct Deadline {
+  private let end: ContinuousClock.Instant?
+  private(set) var missed = 0
+
+  init(minutes: Double?) { end = minutes.map { .now + .seconds($0 * 60) } }
+
+  /// Whether another scenario may begin; one that may not counts as missed.
+  mutating func allowsAnother() -> Bool {
+    guard let end, ContinuousClock.now >= end else { return true }
+    missed += 1
+    return false
+  }
+
+  var summary: String { "\(missed) scenarios did NOT begin: the time of this run is over (--minutes)" }
 }
 
 /// Which scenarios run, and in which order.

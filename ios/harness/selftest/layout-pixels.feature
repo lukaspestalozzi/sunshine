@@ -81,12 +81,13 @@ Then `#a` is at least 48 × 48 pt to touch
 
 @ios
 Scenario: Step 128 sees the compact layout
-Given the app is launched
+Given the window is 402 × 874 pt
+And the app is launched
 And the stub does `frame crosshair 180 405 40 40`
 And the stub does `frame coordinates-label 8 67 320 48`
 And the stub does `frame overlay-toggle 8 123 200 48`
 And the stub does `frame location-button 344 540 48 48`
-And the stub does `frame sun-panel 0 600 400 250`
+And the stub does `frame sun-panel 0 600 402 274`
 Then the compact layout is shown
 
 @ios

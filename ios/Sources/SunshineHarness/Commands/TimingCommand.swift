@@ -38,13 +38,16 @@ public enum TimingCommand {
     let runner = Runner(device: device, book: book, modes: try DriverFiles.modes(), options: runnerOptions)
     let report = ReportWriter(path: "ios/reports/\(name).json", part: name, commit: try ReportFile.currentCommit())
     var tally = Tally()
-    for scenario in options.seed.map({ Selection.shuffled(chosen, seed: $0) }) ?? chosen {
+    var deadline = Deadline(minutes: options.minutes)
+    for scenario in options.seed.map({ Selection.shuffled(chosen, seed: $0) }) ?? chosen where deadline.allowsAnother()
+    {
       let result = await runner.run(scenario)
       try report.add(result, device: device.kind, seed: options.seed ?? 0)
       tally.add(result)
     }
     print(tally.summary)
+    if deadline.missed > 0 { print(deadline.summary) }
     print("report: \(report.path)")
-    return tally.failed == 0 ? 0 : 1
+    return tally.failed == 0 && deadline.missed == 0 ? 0 : 1
   }
 }

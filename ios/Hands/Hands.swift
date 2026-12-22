@@ -77,7 +77,11 @@ private func numbers(_ rect: CGRect) -> [Double] {
   private let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
   private var apps: [String: XCUIApplication] = [:]
 
-  nonisolated override func record(_ issue: XCTIssue) { issues.add(issue.compactDescription) }
+  nonisolated override func record(_ issue: XCTIssue) {
+    // A remark of the system's performance checker on the threads of a process, not a command that failed.
+    if issue.compactDescription.contains("avoid priority inversions") { return }
+    issues.add(issue.compactDescription)
+  }
 
   func testServe() {
     continueAfterFailure = true
@@ -88,10 +92,13 @@ private func numbers(_ rect: CGRect) -> [Double] {
     }
     guard link.send(["hello": "hands"]) else { return }
     let inbox = Inbox()
-    Thread.detachNewThread {
+    let reader = Thread {
       while let message = link.next() { inbox.put(message) }
       inbox.put(["do": "quit"])
     }
+    // The main thread waits for it.
+    reader.qualityOfService = .userInteractive
+    reader.start()
     while true {
       guard let message = inbox.take(seconds: 0.02) else {
         _ = RunLoop.current.run(mode: .default, before: Date())

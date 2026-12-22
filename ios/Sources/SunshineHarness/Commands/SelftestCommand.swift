@@ -47,7 +47,8 @@ public enum SelftestCommand {
     let ordered = options.seed.map { Selection.shuffled(chosen, seed: $0) } ?? chosen
     var asExpected = (passing: 0, failing: 0)
     var tally = Tally()
-    for scenario in ordered {
+    var deadline = Deadline(minutes: options.minutes)
+    for scenario in ordered where deadline.allowsAnother() {
       let result = Self.judged(await (scenario.expectedFailure == nil ? watched : runner).run(scenario))
       try report.add(result, device: device.kind, seed: options.seed ?? 0)
       tally.add(result)
@@ -60,7 +61,8 @@ public enum SelftestCommand {
         + "\(tally.failed) with another outcome, \(tally.notRun) not run")
     let gaps = options.complete ? Self.gaps(in: features.flatMap(\.scenarios), book) : []
     for gap in gaps { print("selftest: \(gap)") }
-    return tally.failed == 0 && gaps.isEmpty ? 0 : 1
+    if deadline.missed > 0 { print("selftest: \(deadline.summary)") }
+    return tally.failed == 0 && gaps.isEmpty && deadline.missed == 0 ? 0 : 1
   }
 
   /// The scenarios of the other options; the parts are the self-test's own.

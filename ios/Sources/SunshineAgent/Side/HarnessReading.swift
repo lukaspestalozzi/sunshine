@@ -66,6 +66,8 @@ public struct ScreenReading: Sendable, Codable, Equatable {
   }
   public var items: [Item] = []
   public var scrollers: [Scroller] = []
+  /// Where the text field stands that takes what is typed.
+  public var focus: ScreenRect?
   public var asksForLocation = false
   public init() {}
 }

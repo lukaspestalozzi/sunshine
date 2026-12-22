@@ -22,6 +22,13 @@ public protocol Device: Sendable {
   var system: any DeviceSystem { get }
   /// The app's process.
   var process: any AppProcess { get }
+  /// What the device has spent its time on since the last call, for the report's times; empty where
+  /// nothing is worth it.
+  func spent() -> String
+}
+
+extension Device {
+  public func spent() -> String { "" }
 }
 
 public enum DeviceKind: Hashable, Sendable, CustomStringConvertible {

@@ -149,6 +149,8 @@ private final class StubSheet: UIView {
     super.init(frame: .zero)
     let holder: UIView = isDialog ? card : self
     holder.accessibilityIdentifier = root.hostedID
+    // Else XCTest leaves out a view that only holds others.
+    holder.accessibilityContainerType = .semanticGroup
     holder.backgroundColor = root.hostedID == "map-screen" ? .clear : .white
     if isDialog { addCard() }
     let hasMap = root.hostedChildren.contains { $0.hostedID == "map" }
@@ -397,7 +399,8 @@ private final class StubSheet: UIView {
       view = e.hostedID.hasSuffix("notice") ? notice(label, e) : label
     }
     describe(view, e)
-    prefer(view.heightAnchor.constraint(greaterThanOrEqualToConstant: 30))
+    // A page's rows are as high as the model's; the list over the map has less room.
+    prefer(view.heightAnchor.constraint(greaterThanOrEqualToConstant: map == nil ? 44 : 30))
     // An element without a text is on the screen all the same, as on the model.
     prefer(view.widthAnchor.constraint(greaterThanOrEqualToConstant: 20))
     return view
@@ -518,6 +521,12 @@ private final class StubSheet: UIView {
 /// follows the finger itself.
 private final class StubScrollView: UIScrollView {
   override func touchesShouldCancel(in view: UIView) -> Bool { !(view is UISlider || view is StubSwipeView) }
+
+  /// A list at its beginning stays there when the system's bar takes its place.
+  override func adjustedContentInsetDidChange() {
+    super.adjustedContentInsetDidChange()
+    if !isTracking, contentOffset.y <= 0 { contentOffset.y = -adjustedContentInset.top }
+  }
 }
 
 /// Hears of a finger that left at least 50 pt to the right of where it came down.

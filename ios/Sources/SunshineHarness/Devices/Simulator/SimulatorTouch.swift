@@ -4,8 +4,7 @@ import SunshineCore
 
 /// Real events by Hands (design D6.3, spike S1's option A). XCTest has no events for more fingers
 /// than one along a path, nor for a path with a bend: those reach the element as touch samples through
-/// the agent, as a pinch does, whose centre XCTest misses by 5 pt (spike S1). A turn goes to an anchor
-/// that the agent lays on its place.
+/// the agent, as a pinch does, whose centre XCTest misses by 5 pt (spike S1), and a turn.
 struct SimulatorTouch: Touch {
   let hands: HandsClient
   let side: SimulatorSide
@@ -96,23 +95,19 @@ struct SimulatorTouch: Touch {
     }
   }
 
+  /// Two fingers that go round `p` at one distance. XCTest's own turn brings them nearer on the way, which
+  /// is a pinch as well (round 7), so a turn comes as touch samples as a pinch does.
   func rotate(about p: ScreenPoint, degrees: Double) async throws {
-    var command = HandsCommand("turn")
-    command.degrees = degrees
-    command.speed = degrees < 0 ? -1 : 1
-    try await atAnchor(p, command)
+    try await fingersOnMap(Self.turn(about: p, degrees: degrees))
   }
 
-  /// The anchor: 200 pt wide where the window has the room, so that both fingers find a place.
-  private func atAnchor(_ p: ScreenPoint, _ command: HandsCommand) async throws {
-    let size = 200.0
-    _ = try await side.harness("harness-anchor", [p.x - size / 2, p.y - size / 2, size, size])
-    var command = command
-    command.named = "harness-anchor"
-    let result: Result<HandsAnswer, any Error>
-    do { result = .success(try await hands.send(command)) } catch { result = .failure(error) }
-    _ = try await side.harness("harness-anchor")
-    _ = try result.get()
+  static func turn(about p: ScreenPoint, degrees: Double) -> [[TimedPoint]] {
+    [0.0, .pi].map { side in
+      (0...20).map { i in
+        let angle = side + degrees * .pi / 180 * Double(i) / 20
+        return TimedPoint(x: p.x + 80 * cos(angle), y: p.y + 80 * sin(angle), ms: Double(i) * 16)
+      }
+    }
   }
 
   func tilt(about p: ScreenPoint, by dy: Double) async throws {

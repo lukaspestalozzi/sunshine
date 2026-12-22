@@ -14,6 +14,9 @@ inputs:
   products:
     description: Whether the run's ios-build built the app; false when this job did
     default: 'true'
+  minutes:
+    description: After so many minutes no further scenario begins, so that the job ends before its limit with its report
+    default: '45'
 runs:
   using: composite
   steps:
@@ -29,7 +32,9 @@ runs:
       shell: bash
       env:
         COMMANDS: ${{ inputs.command }}
+        MINUTES: ${{ inputs.minutes }}
       run: |
+        export SUNSHINE_DEADLINE=$(($(date +%s) + MINUTES * 60))
         # Every command runs, so that one round shows all failures.
         code=0
         while read -r -a words; do

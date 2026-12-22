@@ -1,5 +1,37 @@
 import Foundation
 import SunshineAgent
+import SunshinePlatform
+
+/// What a scenario's time went to, by command: how often and how long (`Device.spent`).
+final class Spending: Sendable {
+  private struct Entry: Sendable {
+    var name: String
+    var count = 0
+    var ms = 0.0
+  }
+  private let entries = Guarded<[Entry]>([])
+
+  func add(_ name: String, since: ContinuousClock.Instant) {
+    let d = since.duration(to: .now).components
+    let ms = Double(d.seconds) * 1000 + Double(d.attoseconds) / 1e15
+    entries.with { all in
+      let i = all.firstIndex { $0.name == name } ?? all.count
+      if i == all.count { all.append(Entry(name: name)) }
+      all[i].count += 1
+      all[i].ms += ms
+    }
+  }
+
+  /// The commands with their number and their ms, the dearest first, and none of them any more.
+  func take() -> String {
+    let all = entries.with { all -> [Entry] in
+      defer { all = [] }
+      return all
+    }
+    return all.sorted { $0.ms > $1.ms }.map { "\($0.name) \($0.count)x \(Int($0.ms.rounded()))" }
+      .joined(separator: ", ")
+  }
+}
 
 /// `xcrun simctl` for one simulator, each call with a limit in real time. A call that fails throws
 /// with the command and what it wrote.
@@ -8,6 +40,7 @@ struct Simctl: Sendable {
   var tool = ["/usr/bin/xcrun", "simctl"]
   var udid: String
   var prefix: [String] = []
+  var spending: Spending?
 
   /// `simctl <command> <options> <udid> <arguments>`.
   @discardableResult
@@ -15,6 +48,8 @@ struct Simctl: Sendable {
     _ command: String, options: [String] = [], _ arguments: [String] = [], seconds: Double = 60
   ) async throws -> Data {
     let line = tool + [command] + options + [udid] + arguments
+    let since = ContinuousClock.now
+    defer { spending?.add("simctl \(command)", since: since) }
     return try await blocking { try Self.execute(line, seconds: seconds) }
   }
 

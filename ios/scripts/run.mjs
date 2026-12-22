@@ -184,13 +184,14 @@ const relative = (file) => path.relative(ROOT, file) || '.';
  * Runs a program from the repository's root and gives { code, output, seconds }. With `log`, its
  * output goes to that file under ios/build/logs/ and not to the screen.
  */
-export function execute(argv, { cwd = ROOT, log = null, env = {} } = {}) {
+export function execute(argv, { cwd = ROOT, log = null, env = {}, limitMs = null } = {}) {
   console.log(`$ ${cwd === ROOT ? '' : `cd ${relative(cwd)} && `}${shown(argv)}${log ? `  > ${relative(path.join(LOGS, log))}` : ''}`);
   const start = Date.now();
   return new Promise((resolve, reject) => {
     const child = spawn(argv[0], argv.slice(1), { cwd, env: { ...process.env, ...env }, stdio: ['ignore', log ? 'pipe' : 'inherit', log ? 'pipe' : 'inherit'] });
     const chunks = [];
     let file = null;
+    const timer = limitMs === null ? null : setTimeout(() => child.kill('SIGKILL'), limitMs);
     if (log) {
       mkdirSync(LOGS, { recursive: true });
       file = createWriteStream(path.join(LOGS, log));
@@ -203,6 +204,7 @@ export function execute(argv, { cwd = ROOT, log = null, env = {} } = {}) {
     }
     child.on('error', (e) => reject(new Error(`${argv[0]}: ${e.message}`)));
     child.on('close', (code, signal) => {
+      clearTimeout(timer);
       const done = () => resolve({ code: code ?? 1, signal, output: Buffer.concat(chunks).toString('utf8'), seconds: (Date.now() - start) / 1000 });
       if (file) file.end(done);
       else done();

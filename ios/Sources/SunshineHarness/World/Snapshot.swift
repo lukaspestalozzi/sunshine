@@ -26,7 +26,12 @@ public struct Snapshot: Sendable {
     let e = elements[i]
     guard e.isShown else { return [] }
     let own = e.text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-    return (own.isEmpty ? [] : [own]) + e.children.flatMap(parts)
+    // A link that XCTest gives as a part of its line is written in the line's text already.
+    let further = e.children.flatMap { child -> [String] in
+      let parts = parts(child)
+      return elements[child].role == "link" && own.contains(parts.joined(separator: " ")) ? [] : parts
+    }
+    return (own.isEmpty ? [] : [own]) + further
   }
 
   func parent(of i: Int) -> Int? { parents[i] }
