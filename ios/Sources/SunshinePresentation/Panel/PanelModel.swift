@@ -1,5 +1,5 @@
 // The information panel (INFO-3): the row of the chips stays in place, everything below it scrolls when
-// the panel gets less room than it takes.
+// the panel gets less room than it takes. Where it has too little even for them, they scroll too (I38).
 import Observation
 
 @MainActor @Observable public final class PanelModel {
