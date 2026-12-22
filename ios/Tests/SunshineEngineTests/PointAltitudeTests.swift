@@ -20,12 +20,14 @@ final class EngineRig {
   let altitude: PointAltitude
   private var bodies: [Int: Data] = [:]
 
-  init(cores: Int = 4) throws {
+  /// `memoryLimit`: the bytes of the elevation tiles in memory where no view needs more.
+  init(cores: Int = 4, memoryLimit: Int64 = 256 << 20) throws {
     fake = FakePlatform(threads: ThreadTasks(cores: cores))
     tiles = TileStore(platform: fake.platform, database: try fake.storage.database("tiles.sqlite"))
     scheduler = Scheduler(platform: fake.platform)
     connectivity = Connectivity(platform: fake.platform)
-    elevation = ElevationStore(platform: fake.platform, tiles: tiles, scheduler: scheduler, connectivity: connectivity)
+    elevation = ElevationStore(
+      platform: fake.platform, tiles: tiles, scheduler: scheduler, connectivity: connectivity, memoryLimit: memoryLimit)
     compute = Compute(platform: fake.platform)
     altitude = PointAltitude(platform: fake.platform, compute: compute, elevation: elevation)
   }

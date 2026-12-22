@@ -196,6 +196,7 @@ public enum OverlayNotice: Sendable, Hashable {
 
   public func shutDown() {
     stop()
+    elevation.makeRoom(for: need, tiles: 0)
     day = nil
     kept = []
     changes.removeAll()
@@ -225,6 +226,7 @@ public enum OverlayNotice: Sendable, Hashable {
   private func leave() {
     stop()
     endReading()
+    elevation.makeRoom(for: need, tiles: 0)
     isPaused = false
     day = nil
     shown = nil
@@ -461,6 +463,8 @@ public enum OverlayNotice: Sendable, Hashable {
   /// What a computation of a step takes.
   private func work(on i: Int, of day: OverlayDay) -> OverlayWork? {
     guard let reader else { return nil }
+    // Every step reads most of the tiles of the one before: they stay in memory while the day is shown.
+    if !day.nights[i] { elevation.makeRoom(for: need, tiles: day.tiles) }
     let (grid, sun) = (day.grid, day.suns[i])
     if let own = day.computed[i] {
       // All but its unknown cells.
@@ -498,7 +502,8 @@ private struct OverlayWork: Sendable {
   let isOwn: Bool
   let sunShift: Double
 
-  /// A tile takes 1 MiB while it is in use: a wide view is computed in parts of about so many tiles.
+  /// A tile takes 1 MiB while it is in use, also one that the store does not hold any more: a wide view is
+  /// computed in parts of about so many tiles.
   private static let tilesAtOnce = 96
 
   /// In how many parts the grid is computed so that a part does not need too many tiles.

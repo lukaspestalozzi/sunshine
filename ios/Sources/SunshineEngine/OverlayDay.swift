@@ -129,6 +129,21 @@ struct ComputedStep: Sendable {
     computed = Array(repeating: nil, count: steps.count)
   }
 
+  /// How many elevation tiles the steps of the day read together, about: those under the view on its way
+  /// towards the sun, for some suns of the day and an outline of its cells. On an iPad in full screen at
+  /// map zoom 11 that is some 550. It takes a few milliseconds.
+  private(set) lazy var tiles: Int = {
+    let area = key.area
+    let outline = OverlayGrid(
+      centre: area.centre, mapZoom: area.mapZoom, widthPt: area.widthPt, heightPt: area.heightPt, cellPt: 64)
+    let inLight = suns.indices.filter { !nights[$0] }
+    let count = min(inLight.count, 12)
+    // Among them the first and the last one, whose lines reach furthest.
+    return (0..<count).reduce(into: Set<TileKey>()) { keys, n in
+      keys.formUnion(overlayTiles(outline, sun: suns[inLight[n * (inLight.count - 1) / max(1, count - 1)]]))
+    }.count
+  }()
+
   /// The step at an instant or the nearest one to it; nil: the day has none.
   func step(at t: Instant) -> Int? {
     guard !steps.isEmpty else { return nil }

@@ -46,38 +46,56 @@ public final class DeviceClock: Clock {
 }
 
 /// The entries of `after`. They are in one queue, as those of the simulated clock are, so that two
-/// that are due together fire in the order in which they were scheduled.
+/// that are due together fire in the order in which they were scheduled. One timer of the system wakes
+/// for the first of them: a cancelled entry leaves none behind that would wake the device for nothing.
 private final class DeviceTimers: Sendable {
   private let queue = Guarded(TimerQueue())
   /// The queue counts milliseconds of the device's uptime from here: a change of the device's date
   /// moves no timer.
   private let origin = DispatchTime.now().uptimeNanoseconds
+  /// Several threads may set it: Dispatch allows that.
+  nonisolated(unsafe) private let timer = DispatchSource.makeTimerSource(queue: .main)
+
+  init() {
+    // The handler keeps the timers for good: also those of a clock that nobody holds any more fire. The app
+    // has one clock.
+    timer.setEventHandler { [self] in
+      MainActor.assumeIsolated { fireDue() }
+    }
+    timer.schedule(deadline: .distantFuture)
+    timer.activate()
+  }
 
   func after(_ ms: Int64, _ label: String, _ fire: @escaping @MainActor () -> Void) -> Cancel {
     // The next whole millisecond: a timer fires late by a moment, never early.
     let start = Instant(ms: uptime() + 1)
-    let id = queue.with { $0.after(ms, from: start, label, fire) }
-    wake(at: start + max(0, ms))
-    return Cancel { [queue] in queue.with { $0.cancel(id) } }
+    let id = queue.with { queue in
+      let id = queue.after(ms, from: start, label, fire)
+      setTimer(queue)
+      return id
+    }
+    return Cancel { [self] in
+      queue.with { queue in
+        queue.cancel(id)
+        setTimer(queue)
+      }
+    }
   }
 
   private func uptime() -> Int64 { Int64((DispatchTime.now().uptimeNanoseconds - origin) / 1_000_000) }
 
-  private func wake(at due: Instant) {
+  /// Sets the timer for the entry that is due next. Called with the queue in hand, so that the last change
+  /// of the queue also sets the timer last.
+  private func setTimer(_ queue: TimerQueue) {
+    guard let due = queue.next?.due else { return timer.schedule(deadline: .distantFuture) }
     // A tenth of a millisecond more: the system may round a deadline down to its own ticks.
-    let deadline = DispatchTime(uptimeNanoseconds: origin + UInt64(due.ms) * 1_000_000 + 100_000)
-    nonisolated(unsafe) let timer = DispatchSource.makeTimerSource(queue: .main)
+    let deadline = DispatchTime(uptimeNanoseconds: origin + UInt64(max(0, due.ms)) * 1_000_000 + 100_000)
     timer.schedule(deadline: deadline, leeway: .milliseconds(1))
-    // The handler keeps the timer until it has fired.
-    timer.setEventHandler { [self] in
-      timer.cancel()
-      MainActor.assumeIsolated { fireDue() }
-    }
-    timer.resume()
   }
 
   @MainActor private func fireDue() {
     let now = Instant(ms: uptime())
     while let entry = queue.with({ $0.takeDue(at: now) }) { entry.call() }
+    queue.with { setTimer($0) }
   }
 }

@@ -59,12 +59,26 @@ public enum RequestFailure: Error, Sendable, Hashable {
 }
 
 @MainActor public final class Scheduler: Service {
+  /// One of those who wait for an answer.
+  @MainActor private final class Asker {
+    let c: RequestClass
+    let done: @MainActor (Result<Answer, RequestFailure>) -> Void
+    var isCancelled = false
+
+    init(_ c: RequestClass, _ done: @escaping @MainActor (Result<Answer, RequestFailure>) -> Void) {
+      self.c = c
+      self.done = done
+    }
+  }
+
   @MainActor private final class Request {
     let id: UInt64
     let url: String
-    let c: RequestClass
+    /// Where it waits and counts: a request that browsing shares with a region is one of browsing.
+    var c: RequestClass
     let headers: [String: String]
-    let done: @MainActor (Result<Answer, RequestFailure>) -> Void
+    /// Nobody: it was given up.
+    var askers: [Asker]
     var sent: Cancel?
     var status = 0
     var answerHeaders: [String: String] = [:]
@@ -72,17 +86,13 @@ public enum RequestFailure: Error, Sendable, Hashable {
     /// The search's one timeout; a tile's timeouts for data and for the connection.
     var timers: [Cancel] = []
     var isConnected = false
-    var isCancelled = false
 
-    init(
-      id: UInt64, url: String, c: RequestClass, headers: [String: String],
-      done: @escaping @MainActor (Result<Answer, RequestFailure>) -> Void
-    ) {
+    init(id: UInt64, url: String, headers: [String: String], asker: Asker) {
       self.id = id
       self.url = url
-      self.c = c
+      self.c = asker.c
       self.headers = headers
-      self.done = done
+      askers = [asker]
     }
   }
 
@@ -109,7 +119,8 @@ public enum RequestFailure: Error, Sendable, Hashable {
     self.platform = platform
   }
 
-  /// Sends a GET request when the limits allow it. `done` comes once, never inside this call, and
+  /// Sends a GET request when the limits allow it; a tile that is on its way already, or waits to be
+  /// sent, is not requested a second time (NETW-3). `done` comes once, never inside this call, and
   /// not after the `Cancel` was cancelled.
   public func request(
     _ url: String, _ c: RequestClass, headers: [String: String] = [:],
@@ -128,11 +139,20 @@ public enum RequestFailure: Error, Sendable, Hashable {
       let cancel = platform.clock.after(0, "a refused address") { done(.failure(.network)) }
       return Ticket(cancel: cancel, dropIfUnsent: { false })
     }
-    lastID += 1
-    let request = Request(id: lastID, url: url, c: c, headers: headers, done: done)
     let server = servers[host] ?? Server()
     servers[host] = server
-    server.waiting[c, default: []].append(request)
+    let asker = Asker(c, done)
+    let request: Request
+    if let same = sameTile(url, c, headers, server) {
+      request = same
+      same.askers.append(asker)
+      // Browsing never waits for a region (NETW-4).
+      if same.c == .regionTile, c != .regionTile { move(same, to: c, server) }
+    } else {
+      lastID += 1
+      request = Request(id: lastID, url: url, headers: headers, asker: asker)
+      server.waiting[c, default: []].append(request)
+    }
     // Not inside this call: a failure for want of a network comes later, as every answer does.
     if platform.connectivity.isOnline {
       sendWaiting(server)
@@ -141,15 +161,41 @@ public enum RequestFailure: Error, Sendable, Hashable {
     }
     // A `Cancel` may be cancelled on any thread, but the app's are all of the main actor.
     let cancel = Cancel { [weak self] in
-      MainActor.assumeIsolated { self?.cancel(request, server) }
+      MainActor.assumeIsolated { self?.cancel(asker, of: request, server) }
     }
     return Ticket(
       cancel: cancel,
       dropIfUnsent: {
-        guard server.waiting[c]?.contains(where: { $0 === request }) == true else { return false }
+        guard Self.isWaiting(request, server), !asker.isCancelled else { return false }
         cancel.cancel()
         return true
       })
+  }
+
+  /// The request that another one for the same tile can share.
+  private func sameTile(_ url: String, _ c: RequestClass, _ headers: [String: String], _ server: Server) -> Request? {
+    guard c != .search else { return nil }
+    for requests in [server.inProgress, server.waiting] {
+      for c in [RequestClass.mapTile, .elevationTile, .regionTile] {
+        if let same = requests[c]?.first(where: { $0.url == url && $0.headers == headers }) { return same }
+      }
+    }
+    return nil
+  }
+
+  private static func isWaiting(_ request: Request, _ server: Server) -> Bool {
+    server.waiting[request.c]?.contains { $0 === request } == true
+  }
+
+  /// Gives a request that waits its place in another class: behind those that came before it. One that was
+  /// sent stays where it counts.
+  private func move(_ request: Request, to c: RequestClass, _ server: Server) {
+    guard Self.isWaiting(request, server) else { return }
+    server.waiting[request.c]?.removeAll { $0 === request }
+    request.c = c
+    guard c == .regionTile else { return server.waiting[c, default: []].append(request) }
+    let place = server.waiting[c, default: []].firstIndex { $0.id > request.id }
+    server.waiting[c, default: []].insert(request, at: place ?? server.waiting[c, default: []].count)
   }
 
   /// The end of a server's pause (NETW-9); nil when it is not paused.
@@ -161,7 +207,13 @@ public enum RequestFailure: Error, Sendable, Hashable {
   func wentOffline() {
     for (_, server) in servers.sorted(by: { $0.key < $1.key }) {
       for c in [RequestClass.mapTile, .elevationTile] {
-        for request in server.waiting.removeValue(forKey: c) ?? [] { fail(request, .offline) }
+        for request in server.waiting[c] ?? [] {
+          let browsing = request.askers.filter { $0.c != .regionTile }
+          request.askers.removeAll { $0.c != .regionTile }
+          fail(browsing, .offline)
+          if !request.askers.isEmpty { move(request, to: .regionTile, server) }
+        }
+        server.waiting[c] = nil
       }
       sendWaiting(server)
     }
@@ -190,7 +242,7 @@ public enum RequestFailure: Error, Sendable, Hashable {
     guard platform.connectivity.isOnline else {
       let failed = server.waiting.values.joined().sorted { $0.id < $1.id }
       server.waiting = [:]
-      for request in failed { fail(request, .offline) }
+      for request in failed { fail(request.askers, .offline) }
       return
     }
     guard server.pause == nil else { return }
@@ -204,11 +256,13 @@ public enum RequestFailure: Error, Sendable, Hashable {
     }
   }
 
-  /// Fails a request outside the call that led here.
-  private func fail(_ request: Request, _ why: RequestFailure) {
-    platform.tasks.main("a request failed") { [weak self] in
-      guard let self, !hasEnded, !request.isCancelled else { return }
-      request.done(.failure(why))
+  /// Fails a request for those who asked, outside the call that led here.
+  private func fail(_ askers: [Asker], _ why: RequestFailure) {
+    for asker in askers {
+      platform.tasks.main("a request failed") { [weak self] in
+        guard let self, !hasEnded, !asker.isCancelled else { return }
+        asker.done(.failure(why))
+      }
     }
   }
 
@@ -323,8 +377,8 @@ public enum RequestFailure: Error, Sendable, Hashable {
     guard isInProgress(request, server) else { return }
     takeOut(request, server)
     if let sign = sign(of: request, result) { onSign?(sign, Source.host(of: request.url) ?? "") }
-    // Who heard of the sign may have given the request up.
-    if !request.isCancelled { request.done(result) }
+    // Who heard of the sign, or of the answer, may have given the request up.
+    for asker in request.askers where !hasEnded && !asker.isCancelled { asker.done(result) }
     sendWaiting(server)
   }
 
@@ -347,9 +401,16 @@ public enum RequestFailure: Error, Sendable, Hashable {
     request.sent = nil
   }
 
-  private func cancel(_ request: Request, _ server: Server) {
+  private func cancel(_ asker: Asker, of request: Request, _ server: Server) {
     guard !hasEnded else { return }
-    request.isCancelled = true
+    asker.isCancelled = true
+    request.askers.removeAll { $0 === asker }
+    if let other = request.askers.first {
+      // One that was sent goes on for the other and counts as before; one that waits for a region alone
+      // waits as a region's again.
+      if !request.askers.contains(where: { $0.c == request.c }) { move(request, to: other.c, server) }
+      return sendWaiting(server)
+    }
     if isInProgress(request, server) {
       takeOut(request, server)
       sendWaiting(server)

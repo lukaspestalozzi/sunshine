@@ -90,6 +90,84 @@ struct SchedulerTests {
     #expect(fake.http.calls.count == 12)
   }
 
+  // MARK: A tile that the map and a region need (NETW-3)
+
+  @Test(arguments: [
+    (map(1), RequestClass.mapTile, RequestClass.regionTile), (map(1), .regionTile, .mapTile),
+    (elevation(1), .elevationTile, .regionTile), (elevation(1), .regionTile, .elevationTile),
+  ])
+  func aTileThatBrowsingAndARegionNeedIsRequestedOnce(_ url: String, _ first: RequestClass, _ second: RequestClass) {
+    let (a, b) = (Log(), Log())
+    ask(url, first, a)
+    ask(url, second, b)
+    #expect(fake.http.calls.count == 1)
+    fake.http.open[0].answer(body: Data("tile".utf8))
+    fake.settle()
+    #expect(a.results.count == 1 && a.results == b.results && failures(a).isEmpty)
+    // Later it is another request.
+    ask(url, second)
+    #expect(fake.http.calls.count == 2)
+  }
+
+  @Test func aConditionalRequestIsNotSharedWithAPlainOne() {
+    _ = scheduler.request(Self.map(1), .mapTile, headers: ["If-None-Match": "v1"]) { _ in }
+    ask(Self.map(1), .regionTile)
+    #expect(fake.http.calls.count == 2)
+  }
+
+  @Test(arguments: [true, false]) func aSharedRequestThatWasSentGoesOnForTheOther(_ regionStays: Bool) {
+    let (map, region) = (Log(), Log())
+    let ofRegion = ask(Self.map(1), .regionTile, region)
+    let ofMap = ask(Self.map(1), .mapTile, map)
+    #expect(!ofMap.dropIfUnsent())
+    (regionStays ? ofMap : ofRegion).cancel.cancel()
+    #expect(fake.http.open.count == 1)
+    fake.http.open[0].answer()
+    fake.settle()
+    #expect(region.results.count == (regionStays ? 1 : 0) && map.results.count == (regionStays ? 0 : 1))
+    // Without the other one it ends.
+    let again = [ask(Self.map(2), .mapTile), ask(Self.map(2), .regionTile)]
+    for ticket in again { ticket.cancel.cancel() }
+    #expect(fake.http.open.isEmpty && fake.http.calls.count == 2)
+  }
+
+  /// NETW-4: the map does not wait behind the region's other tiles, and the region's limits hold.
+  @Test func theMapTakesATileOutOfTheRegionsQueueAndGivesItBack() {
+    for x in 0..<6 { ask(Self.map(x), .regionTile) }
+    #expect(fake.http.calls.map(\.request.url) == (0..<2).map(Self.map))
+    ask(Self.map(4), .mapTile)
+    #expect(fake.http.calls.last?.request.url == Self.map(4) && fake.http.open.count == 3)
+    // With all of the map's places taken it waits as one of the map's.
+    for x in 20..<39 { ask(Self.map(x), .mapTile) }
+    #expect(fake.http.open.count == 2 + 20)
+    let log = Log()
+    let waiting = ask(Self.map(3), .mapTile, log)
+    #expect(fake.http.open.count == 2 + 20)
+    #expect(waiting.dropIfUnsent() && !waiting.dropIfUnsent())
+    // The region has it again, at its old place and within its own limit.
+    #expect(fake.http.open.count == 2 + 20)
+    for x in 2...3 {
+      fake.http.open[0].answer()
+      fake.settle()
+      #expect(fake.http.calls.last?.request.url == Self.map(x))
+    }
+    #expect(log.results.isEmpty)
+  }
+
+  @Test func whenTheInternetGoesASharedRequestStillWaitsForTheRegion() {
+    for x in 20..<40 { ask(Self.map(x), .mapTile) }
+    for x in 0..<2 { ask(Self.map(x), .regionTile) }
+    let (map, region) = (Log(), Log())
+    ask(Self.map(2), .mapTile, map)
+    ask(Self.map(2), .regionTile, region)
+    scheduler.wentOffline()
+    fake.settle()
+    #expect(failures(map) == [.offline] && region.results.isEmpty)
+    fake.http.open.first { $0.request.url == Self.map(0) }?.answer()
+    fake.settle()
+    #expect(fake.http.calls.last?.request.url == Self.map(2))
+  }
+
   // MARK: Timeouts (NETW-6)
 
   @Test(arguments: [
