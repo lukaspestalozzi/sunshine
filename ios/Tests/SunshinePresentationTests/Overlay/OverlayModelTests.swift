@@ -122,6 +122,22 @@ struct OverlayModelTests {
     #expect(!status.card.isShown && scene.overlay.image?.version != version)
   }
 
+  /// INFO-6 and PRIN-2: the overlay's day begins when the camera rests; the strip does not show the day
+  /// before in its place.
+  @Test func anotherDateWhileTheMapMovesIsNotComputedYet() {
+    let graph = launch()
+    defer { shutDown(graph) }
+    let strip = graph.screen.map.panel.strip
+    graph.selection.choose(.sunShade)
+    fake.settle()
+    #expect(strip.pieces.map(\.state) == [.night] && strip.progress.text == "100 %")
+    graph.camera.set(Camera(centre: LatLon(lat: 78, lon: 15.01), zoom: 12), animated: false)
+    // There the sun does not set in June.
+    graph.selection.pick(date: CivilDate(year: 2025, month: 6, day: 21))
+    #expect(!graph.camera.isAtRest)
+    #expect(strip.pieces.map(\.state) == [.notComputed] && strip.progress.text == "0 %")
+  }
+
   @Test func thePatternGoesOnFromOneGridToTheNext() throws {
     let middle = worldPt(Self.north, mapZoom: 12)
     func isStripe(_ graph: AppGraph, at x: Double, _ y: Double) throws -> Bool {

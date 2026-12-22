@@ -66,7 +66,7 @@ public struct StripPiece: Sendable, Hashable {
     let pieces = Self.pieces(starts, states, end: cause.day.end)
     if pieces != self.pieces { self.pieces = pieces }
     strip.states["steps"] = zip(starts, states).map { "\($0.ms) \($1.stated)" }.joined(separator: ",")
-    let ready = isOverlay ? app.overlay.readySteps : states.count { $0 != .notComputed }
+    let ready = isOverlay ? app.overlay.readySteps(of: cause.day) : states.count { $0 != .notComputed }
     progress.show("\(min(ready, starts.count) * 100 / max(starts.count, 1)) %")
   }
 

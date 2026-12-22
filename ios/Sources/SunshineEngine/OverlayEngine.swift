@@ -161,11 +161,15 @@ public enum OverlayNotice: Sendable, Hashable {
     advanceSoon()
   }
 
-  /// The state of the cell under the crosshair at a step (INFO-6).
+  /// The state of the cell under the crosshair at a step (INFO-6). Of another day than the shown one
+  /// nothing is known: while the camera moves that is still the day before (PRIN-2).
   public func stepState(at t: Instant) -> StepState {
-    guard let day, let i = day.step(at: t) else { return .notComputed }
+    guard let day, day.key.day.start <= t, t < day.key.day.end, let i = day.step(at: t) else { return .notComputed }
     return day.centreState(at: i)
   }
+
+  /// The steps of a day that are ready; 0 where it is not the shown one.
+  public func readySteps(of day: Day) -> Int { self.day?.key.day == day ? readySteps : 0 }
 
   public func observe(_ f: @escaping @MainActor () -> Void) { changes.add { f() } }
 

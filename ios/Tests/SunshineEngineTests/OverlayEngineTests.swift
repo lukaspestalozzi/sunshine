@@ -230,6 +230,17 @@ struct OverlayEngineTests {
     #expect(engine.dayStats.reusedCells == 0 && isUniform(.sun))
   }
 
+  /// PRIN-2: while the camera moves the engine still holds the day before, which says nothing of another.
+  @Test func ofAnotherDayNothingIsKnown() async {
+    show(12)
+    await rig.answer()
+    #expect(engine.stepState(at: Self.winter.end - 1) == .night)
+    #expect(engine.stepState(at: Self.nextDay.start) == .notComputed)
+    #expect(engine.stepState(at: Self.nextDay.start + 12 * 3_600_000) == .notComputed)
+    #expect(engine.stepState(at: Self.winter.start - 1) == .notComputed)
+    #expect(engine.readySteps(of: Self.winter) == 24 && engine.readySteps(of: Self.nextDay) == 0)
+  }
+
   private func grid(east: Double) -> OverlayGrid {
     let area = area(east: east)
     return OverlayGrid(
