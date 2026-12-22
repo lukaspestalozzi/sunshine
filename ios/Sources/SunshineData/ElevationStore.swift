@@ -194,7 +194,11 @@ public struct TileCounts: Sendable, Hashable {
       } else {
         // The stored file is of no use: as if there were none.
         load.kept = nil
-        if afterFailure { failed(key, load) } else { request(key, load) }
+        if afterFailure {
+          failed(key, load)
+        } else if !gaveUp(key) {
+          request(key, load)
+        }
       }
     }
   }
