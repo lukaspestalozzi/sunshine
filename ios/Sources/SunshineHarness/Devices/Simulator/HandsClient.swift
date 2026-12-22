@@ -63,6 +63,7 @@ final class HandsClient: Sendable {
     var misses = 0
   }
   private let listener: ListeningSocket
+  private let spending: Spending?
   private let bundle: String
   private let connectSeconds: Double
   private let answerSeconds: Double
@@ -70,8 +71,12 @@ final class HandsClient: Sendable {
   private let queue = DispatchQueue(label: "sunshine.hands")
 
   /// A fresh simulator took up to 4 min to start a UI test (the spikes).
-  init(_ listener: ListeningSocket, bundle: String, connectSeconds: Double = 720, answerSeconds: Double = 120) {
+  init(
+    _ listener: ListeningSocket, bundle: String, connectSeconds: Double = 720, answerSeconds: Double = 120,
+    spending: Spending? = nil
+  ) {
     self.listener = listener
+    self.spending = spending
     self.bundle = bundle
     self.connectSeconds = connectSeconds
     self.answerSeconds = answerSeconds
@@ -79,7 +84,9 @@ final class HandsClient: Sendable {
 
   @discardableResult
   func send(_ command: HandsCommand) async throws -> HandsAnswer {
-    try await blocking(on: queue) { try self.exchange(command) }
+    let since = ContinuousClock.now
+    defer { spending?.add("hands \(command.command)", since: since) }
+    return try await blocking(on: queue) { try self.exchange(command) }
   }
 
   /// On `queue` alone.

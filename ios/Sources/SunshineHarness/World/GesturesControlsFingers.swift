@@ -14,7 +14,9 @@ enum Finger {
   static let swerve = 24.0
 
   /// A drag along a straight line that rests before the finger leaves.
-  static func drag(from a: ScreenPoint, to b: ScreenPoint) -> [TimedPoint] { path([a, b], speed: speed, rest: restMs) }
+  static func drag(from a: ScreenPoint, to b: ScreenPoint, speed: Double = Self.speed) -> [TimedPoint] {
+    path([a, b], speed: speed, rest: restMs)
+  }
 
   /// A drag with the same two ends that swerves aside on its way. The simulator gives a path with a bend
   /// to the map or the tape as touch samples (design D6.3), so it ends exactly where it is stated, also

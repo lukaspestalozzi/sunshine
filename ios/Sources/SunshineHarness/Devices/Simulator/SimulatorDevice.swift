@@ -42,10 +42,14 @@ struct ConnectedSimulator: Device {
   let screen: any Screen
   let system: any DeviceSystem
   let process: any AppProcess
+  private let spending = Spending()
 
   init(_ settings: SimulatorSettings, simctl: Simctl) throws {
-    let link = SimulatorSide()
-    let hands = HandsClient(try ListeningSocket(port: settings.handsPort), bundle: settings.bundle)
+    var simctl = simctl
+    simctl.spending = spending
+    let link = SimulatorSide(spending: spending)
+    let hands = HandsClient(
+      try ListeningSocket(port: settings.handsPort), bundle: settings.bundle, spending: spending)
     let process = SimulatorProcess(settings, simctl: simctl, hands: hands, link: link, listener: try ListeningSocket())
     let origin = WindowOrigin(ScreenPoint(x: 0, y: 0))
     let screen = SimulatorScreen(hands: hands, side: link, simctl: simctl, origin: origin)
@@ -57,6 +61,8 @@ struct ConnectedSimulator: Device {
       settings: settings, simctl: simctl, hands: hands, side: link, process: process, screen: screen)
     self.process = process
   }
+
+  func spent() -> String { spending.take() }
 }
 
 /// Where the window's top left corner lies on the screen: beside it only in a window of the iPad.

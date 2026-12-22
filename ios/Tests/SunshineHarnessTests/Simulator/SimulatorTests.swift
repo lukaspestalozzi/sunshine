@@ -385,6 +385,33 @@ struct SimulatorTests {
       all[4].text == "Map" && all[4].id == "title" && all[4].frame == ScreenRect(x: 1, y: 2, width: 30, height: 40))
   }
 
+  @Test("what an element is drawn of does not stand on the screen a second time")
+  func drawnOf() throws {
+    func e(_ type: String, _ id: String, _ label: String, in parent: Int) -> HandsElement {
+      HandsElement(
+        type: type, identifier: id, label: label, value: "", placeholder: "", frame: [0, 0, 90, 30], enabled: true,
+        selected: false, focus: false, parent: parent)
+    }
+    var all = SimulatorScreen.snapshots([
+      e("application", "", "Sunshine", in: -1), e("button", "resolution", "Shade resolution Normal", in: 0),
+      e("text", "", "Shade resolution", in: 1), e("text", "", "Normal", in: 1), e("text", "", "New", in: 1),
+      e("other", "badge", "Sun", in: 0), e("text", "", "Shade", in: 5), e("text", "", "Sun", in: 5),
+      e("other", "panel", "Sun", in: 0), e("text", "", "Night", in: 8),
+    ])
+    var reading = ScreenReading()
+    reading.items = ["badge", "panel"].map { id in
+      var item = ScreenReading.Item(id: id, frame: ScreenRect(x: 0, y: 0, width: 90, height: 30))
+      item.declaredRole = "text"
+      return item
+    }
+    SimulatorScreen.add(reading, to: &all)
+    let screen = Snapshot(all)
+    #expect(screen.visibleText(1) == "Shade resolution Normal New")
+    #expect(all[5].role == "text" && screen.visibleText(5) == "Sun")
+    // Its name is written nowhere in it: it stays as XCTest gives it.
+    #expect(all[8].role == "group" && screen.visibleText(8) == "Night")
+  }
+
   @Test("a line has the links that the app declares in it, also where XCTest hangs them on another view")
   func links() throws {
     func e(_ type: String, _ id: String, _ label: String, x: Double, in parent: Int) -> HandsElement {
@@ -748,6 +775,27 @@ struct SimulatorTests {
     SimulatorScreen.add(reading, to: &all)
     #expect(all[1].scroll?.area == visible && Snapshot(all).visibleArea(of: 1) == visible)
     #expect(all[6].links.first?.frame == ScreenRect(x: 50, y: 300, width: 60, height: 20))
+  }
+
+  @Test("a list's position belongs to XCTest's own list, not to the page with its header")
+  func listOfAPage() {
+    func e(_ type: String, _ id: String, _ frame: [Double], in parent: Int) -> HandsElement {
+      HandsElement(
+        type: type, identifier: id, label: id, value: "", placeholder: "", frame: frame, enabled: true,
+        selected: false, focus: false, parent: parent)
+    }
+    var all = SimulatorScreen.snapshots([
+      e("application", "", [0, 0, 400, 800], in: -1), e("other", "settings-page", [0, 0, 400, 800], in: 0),
+      e("button", "settings-back", [0, 60, 44, 44], in: 1), e("scroller", "", [0, 110, 400, 690], in: 1),
+      e("text", "first", [0, 90, 80, 20], in: 3),
+    ])
+    var reading = ScreenReading()
+    let list = ScreenRect(x: 0, y: 110, width: 400, height: 690)
+    reading.scrollers = [.init(frame: list, offset: 40, contentHeight: 1600, visibleHeight: 690)]
+    SimulatorScreen.add(reading, to: &all, scrollers: [3])
+    #expect(all[1].scroll == nil && all[3].scroll?.offset == 40)
+    let screen = Snapshot(all)
+    #expect(screen.scroller(of: 4) == 3 && screen.scroller(of: 2) == nil && screen.scroller(meantBy: 1) == 3)
   }
 
   @Test("the installed app is read from its Info.plist")

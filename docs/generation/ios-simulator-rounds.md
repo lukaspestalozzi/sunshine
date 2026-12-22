@@ -143,16 +143,57 @@ All iOS jobs on Linux were green.
 | `swift build` of the driver, beside them | 617 s, 129 s of them after the last `xcodebuild` |
 
 The job `scenarios` is switched on in `ios/harness/ci.json`, so that the round shows the time and the
-failures of the real scenarios too: in round 6 every self-test that had an app ended as expected but
-two, both with a cause named above. The four parts of the self-test and the four of the scenarios waited
-for their runners from 18:48:53 UTC when this was written: **no result of the simulator yet**. The job
-`report-ios` will be red, because the jobs `process`, `timing`, `devices` and `ios26` are switched off.
+failures of the real scenarios too. The simulator's jobs waited 10 to 15 min for their runners; those
+that found none started when others ended. **The run was cancelled 48 min after its build**, to free the runners for
+round 8 with the fixes below. The jobs that were running uploaded their reports all the same; the scenarios
+1/4 and 4/4 and the self-test 4/4 have no result.
 
-## What to look at first in round 7's results
+| Part | Ran | Outcome | Seconds per scenario |
+|---|---|---|---|
+| Self-test 1/4 | 124 | 115 as expected, 8 with another outcome, 1 not run | 0.8 in the median, 90 % within 9.6 |
+| Self-test 2/4 | 124 | 111 as expected, 12 with another outcome, 1 not run | 0.7, 90 % within 5.3 |
+| Self-test 3/4, cut short | 67 | 62 as expected, 5 with another outcome | 1.0, 90 % within 11.4 |
+| Scenarios 2/4, cut short | 116 | **90 passed, 26 failed** | 7.2, 75 % within 12.9, 90 % within 25.3 |
+| Scenarios 3/4, cut short | 71 | **54 passed, 17 failed** | 9.2, 75 % within 18.3, 90 % within 37.9 |
 
-1. The self-test: whether steps 58, 59, 61 and 219 start the app from its icon; whether the notes still
-   say "the app's graph is still alive" (then it is a leak and not a delay); the failures by cause.
-2. `ios-scenarios`: the seconds per scenario of the real app, then its classes of failures. The scenarios
-   of packages 31 to 33 fail there as on the model.
-3. The self-test's three scenarios for the iPad's window (820 × 1180 pt) are "not run"; no job runs the
+**Seconds.** The real scenarios took 3114 s for 187, **16.7 s in the mean**: 969 would take 4.5 h of one
+simulator, and five jobs of 30 min hold about half of them. A scenario that only starts the app takes 1.2 to
+2.5 s. Of 1486 s in the log of Hands of part 2/4, about 1000 s are gaps of more than 1 s, in which Hands had
+nothing to do: the driver waited for the app, 3 to 4 s after an action. The first opening of the time's
+dialog took 17 to 26 s. Before its first scenario a job spent about 14 min: 5 to 6 min for the boot, 1 min for
+the status bar, 0.5 to 2 min for the install and 5 to 6 min until Hands answered.
+
+| Cause (scenarios that failed) | Fix, seen on the model only |
+|---|---|
+| A list's position was given to the whole page, so the header above the list counted as clipped by it: "`#settings-back` does not come into view" (about 10). In the self-test, taps landed on clipped rows (92, 94, 96, 114, 116). | The position belongs to XCTest's own list in the same place. |
+| Texts read twice: a button's name and the texts it is drawn of, the badge's hidden sizes, a line and its links, a dialog's title (about 6). | What an element is drawn of is not read again (`SimulatorScreen`, `Snapshot`). |
+| XCTest does not say which field has the keyboard's focus (4). | The agent says it (`ScreenReading.focus`). |
+| A list flew on after a short drag, and the corrections did not end. | After such a flight the next drag is slower. |
+| A turn by XCTest also pinches (69). | The turn is sent as touch samples, as the pinch and the tilt are: **modelled**, and no longer real as D6.6 says. |
+| `URLSession` holds back the headers of `application/octet-stream` (2 XCTests). | The test's server states another type and `nosniff`. |
+| The job's preparation. | The status bar is set beside the rest, and `xcodebuild` alone installs the app. |
+| A job that runs out of time would lose what it had. | The driver knows the job's end (`--minutes`), counts the scenarios that did not begin and fails; `run.mjs` ends a program that hangs. |
+| Nothing said what a scenario waits for. | `<part>.times.txt` beside the report: per scenario, its steps and the time in Hands, in the app's idle and in `simctl`. |
+
+**Failures without a fix**
+
+| Class | Example |
+|---|---|
+| The download of regions, about 11: that work is merged since | `#region-1-status`, `#download-info` |
+| A link of 18 pt height, where 24 pt are asked (`ElementLinkLine`) | "The links of the attribution lines" |
+| The app does not leave the front within 20 s | "On iOS a region downloads in the background" |
+| Not idle within 60 s: "timer page, a display frame" | "A search without results says No places found" |
+| Self-test 58 after 55: the state is not kept | found `launched`, not `restored` |
+| Self-test: the clock where nothing is stated | found `12-hour` |
+| Self-test 67, 86 and 89 | a double tap seen as a tap; `-` for `ei-`; a slider that stays at 10 % |
+
+## Round 8: the first look at its results
+
+1. `<part>.times.txt` of the scenarios: how much of a scenario is the app's idle. Every message to the agent
+   begins the wait for a still screen anew, so each due instant of an advance costs a display frame; to wait
+   for it only at a step's last idle is the next thing to try.
+2. Whether the classes above with a fix are gone, and what the scenarios 1/4 and 4/4 show.
+3. The scenarios are too slow for five jobs: without a gain of about 2, `ios/harness/ci.json` needs more
+   parts. The jobs `process`, `devices`, `timing` and `ios26` are still switched off, so `report-ios` is red.
+4. The self-test's three scenarios for the iPad's window (820 × 1180 pt) are "not run"; no job runs the
    self-test on another device.

@@ -4,9 +4,11 @@ import SunshinePlatform
 import XCTest
 
 /// The first line and the headers of an answer. It states a type, as every server of the app does: without
-/// one URLSession holds the headers back until it has seen enough of the body to guess it.
+/// one, and with one that says nothing such as `application/octet-stream`, URLSession holds the headers back
+/// until it has seen enough of the body to guess it.
 private func answerHead(_ status: String, _ length: Int, _ more: String = "") -> String {
-  "HTTP/1.1 \(status)\r\nContent-Type: application/octet-stream\r\nContent-Length: \(length)\r\n\(more)\r\n"
+  "HTTP/1.1 \(status)\r\nContent-Type: application/json\r\nX-Content-Type-Options: nosniff\r\n"
+    + "Content-Length: \(length)\r\n\(more)\r\n"
 }
 
 final class HttpTests: XCTestCase {

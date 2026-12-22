@@ -6,7 +6,7 @@ import SunshineAgent
 ///     sunshine-test scenarios [--device model|simulator] [--only rule=|scenario=|capability=]
 ///       [--failed-in <report>] [--shard i/n] [--seed n] [--fresh-process] [--allow-missing]
 ///       [--list] [--list-missing] [--scenarios <file> --part <name>]
-///       [--features <folder> --pictures <folder>]
+///       [--features <folder> --pictures <folder>] [--minutes n]
 ///
 /// It runs in the repository's root and reads `ios/build/features/` and `ios/build/vocabulary.json`,
 /// which `run.mjs` writes. The report is `ios/reports/<part>.json`: `model` or `shard-<i>` for a
@@ -55,14 +55,16 @@ public enum ScenariosCommand {
     let runner = Runner(device: device, book: book, modes: try DriverFiles.modes(), options: runnerOptions)
     let report = ReportWriter(path: "ios/reports/\(name).json", part: name, commit: try ReportFile.currentCommit())
     var tally = Tally()
-    for scenario in Selection.shuffled(chosen, seed: seed) {
+    var deadline = Deadline(minutes: options.minutes)
+    for scenario in Selection.shuffled(chosen, seed: seed) where deadline.allowsAnother() {
       let result = await runner.run(scenario)
       try report.add(result, device: device.kind, seed: seed)
       tally.add(result)
     }
     print(tally.summary)
+    if deadline.missed > 0 { print(deadline.summary) }
     print("report: \(report.path)")
-    return tally.failed == 0 ? 0 : 1
+    return tally.failed == 0 && deadline.missed == 0 ? 0 : 1
   }
 }
 

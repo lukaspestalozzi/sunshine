@@ -192,6 +192,7 @@ extension World {
     var lost = 0.0
     var offset = 0.0
     var corrections = 0
+    var speed = Finger.speed
     while true {
       guard let scroll = snapshot.elements[list].scroll, let area = snapshot.visibleArea(of: list) else {
         throw StepError("the list is not there any more")
@@ -206,7 +207,8 @@ extension World {
       let part = min(abs(left) + lost, longest) * (left < 0 ? -1 : 1)
       let y = area.centre.y + part / 2
       let x = snapshot.freeX(y: y, in: area)
-      try await device.touch.path([Finger.drag(from: ScreenPoint(x: x, y: y), to: ScreenPoint(x: x, y: y - part))])
+      let (from, to) = (ScreenPoint(x: x, y: y), ScreenPoint(x: x, y: y - part))
+      try await device.touch.path([Finger.drag(from: from, to: to, speed: speed)])
       try await settle()
       let id = snapshot.elements[list].id
       snapshot = try await Snapshot(of: self)
@@ -214,6 +216,8 @@ extension World {
       else { throw StepError("the list is not there any more") }
       let moved = (now.offset - offset) * (left < 0 ? -1 : 1)
       if moved <= 0 { corrections += 1 }
+      // A list that went on by itself after the finger had gone: a slower finger gives it no swing.
+      if moved > abs(part) + 5 { speed = max(speed / 4, 60) }
       lost = min(max(abs(part) - moved, 0), 40)
     }
     throw StepError(

@@ -66,9 +66,15 @@ actor SimulatorProcess: AppProcess {
     try await hands.send(HandsCommand("ping"))
     var arguments = ["--port", "\(listener.port)", "--discard-restoration"]
     if settings.isStub { arguments.append("--stub") }
-    try await simctl.run(
-      "launch", options: ["--terminate-running-process"], [settings.bundle] + arguments + deviceArguments,
-      seconds: limit)
+    let launch = [settings.bundle] + arguments + deviceArguments
+    do {
+      try await simctl.run("launch", options: ["--terminate-running-process"], launch, seconds: limit)
+    } catch {
+      // The start of Hands installs the app; where it is not there all the same, the driver does it.
+      guard (try? await simctl.run("get_app_container", [settings.bundle, "app"])) == nil else { throw error }
+      try await simctl.run("install", [settings.app], seconds: limit)
+      try await simctl.run("launch", options: ["--terminate-running-process"], launch, seconds: limit)
+    }
     guard try await connect(within: limit) else {
       misses += 1
       throw SideError(.broken, "the harness app did not connect within \(Int(limit)) s")

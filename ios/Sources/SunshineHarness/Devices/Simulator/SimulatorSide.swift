@@ -12,7 +12,12 @@ final class SimulatorSide: Side {
 
   private enum Wait { case open, over, late }
 
-  init(limitMs: Int = 60_000) { self.limitMs = limitMs }
+  private let spending: Spending?
+
+  init(limitMs: Int = 60_000, spending: Spending? = nil) {
+    self.limitMs = limitMs
+    self.spending = spending
+  }
 
   /// Whether a process is connected, as far as the last message has shown.
   var isOpen: Bool { link.withLock { $0 != nil } }
@@ -28,6 +33,8 @@ final class SimulatorSide: Side {
 
   func send(_ r: SideRequest) async throws -> SideResponse {
     guard let side = link.withLock({ $0 }) else { throw LinkError.closed }
+    let since = ContinuousClock.now
+    defer { spending?.add("app \(Self.name(r))", since: since) }
     var limitMs = limitMs
     if case .idle(let own) = r { limitMs += own }
     let wait = Guarded(Wait.open)
@@ -46,9 +53,13 @@ final class SimulatorSide: Side {
       // The process has gone, or its messages are out of step: the next start makes a new one.
       close()
       guard wait.with({ $0 }) == .late else { throw error }
-      let name = Mirror(reflecting: r).children.first?.label ?? "\(r)"
-      throw SideError(.broken, "the app did not answer \(name) within \(limitMs / 1000) s")
+      throw SideError(.broken, "the app did not answer \(Self.name(r)) within \(limitMs / 1000) s")
     }
+  }
+
+  private static func name(_ r: SideRequest) -> String {
+    if case .read(.other(let name, _)) = r { return name }
+    return Mirror(reflecting: r).children.first?.label ?? "\(r)"
   }
 
   /// A reading of the harness app itself, which `AgentController` answers, not the app's.

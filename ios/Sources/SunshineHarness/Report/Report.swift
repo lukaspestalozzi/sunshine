@@ -8,6 +8,7 @@ public final class ReportWriter {
   /// Every entry as JSON: a write after each scenario must not encode all of them again.
   private var entries: [String] = []
   private var notes: [String] = []
+  private var times: [String] = []
 
   public init(path: String, part: String, commit: String) {
     self.path = path
@@ -32,6 +33,9 @@ public final class ReportWriter {
     }
     entries.append(String(decoding: try Self.encoder.encode(entry), as: UTF8.self))
     notes += result.notes.map { "\(result.scenario.id): \($0)" }
+    let parts = result.partsMs.map { String(Int($0.rounded())) }.joined(separator: " ")
+    times.append(
+      "\(Int(result.durationMs.rounded()))\t\(entry.result)\t\(result.scenario.id)\t\(parts)\t\(result.spent)")
     try write()
   }
 
@@ -43,7 +47,9 @@ public final class ReportWriter {
     return encoder
   }
 
-  /// Writes the report, and beside it `<report>.notes.txt` with what the teardowns found (D6.5).
+  /// Writes the report, and beside it `<report>.notes.txt` with what the teardowns found (D6.5) and
+  /// `<report>.times.txt`: per scenario its ms, result and id, the ms of its begin and of each step, and
+  /// what the device spent.
   public func write() throws {
     let url = URL(fileURLWithPath: path)
     try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -52,7 +58,10 @@ public final class ReportWriter {
     guard head.hasSuffix(Self.noScenarios) else { throw StepError("the report's head does not end in its scenarios") }
     let text = head.dropLast(2) + "\n" + entries.joined(separator: ",\n") + "\n]}\n"
     try Data(text.utf8).write(to: url, options: .atomic)
-    let beside = URL(fileURLWithPath: path.replacing(/\.json$/, with: "") + ".notes.txt")
+    let name = path.replacing(/\.json$/, with: "")
+    try Data((times.joined(separator: "\n") + "\n").utf8).write(
+      to: URL(fileURLWithPath: name + ".times.txt"), options: .atomic)
+    let beside = URL(fileURLWithPath: name + ".notes.txt")
     if notes.isEmpty {
       try? FileManager.default.removeItem(at: beside)
     } else {

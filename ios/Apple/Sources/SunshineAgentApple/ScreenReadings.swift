@@ -95,6 +95,9 @@ extension ScreenAgent {
     }
     for node in nodes {
       if let view = node as? UIScrollView, !(view is UITextView) { add(view, to: &reading) }
+      if let view = node as? UIView, view is any UITextInput, view.isFirstResponder {
+        reading.focus = ScreenRect(view.convert(view.bounds, to: window))
+      }
       let id = identifier(of: node)
       if id.isEmpty { continue }
       var item = ScreenReading.Item(

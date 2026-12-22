@@ -188,8 +188,9 @@ async function withSimulator({ tools, window, major, name = `sunshine-${window}`
     // The first boot took up to 8 min on GitHub's runners (the spikes).
     call([tools.xcrun, 'simctl', 'bootstatus', udid, '-b'], { seconds: 900 });
     console.log(`  booted after ${Math.round((Date.now() - start) / 1000)} s`);
-    // Every picture shows the same time in the status bar; the app does not read it.
-    spawnSync(tools.xcrun, ['simctl', 'status_bar', udid, 'override', '--time', '09:41'], { timeout: 60_000 });
+    // Every picture shows the same time in the status bar; the app does not read it. Beside the rest,
+    // because right after the boot it took a minute (round 7).
+    spawn(tools.xcrun, ['simctl', 'status_bar', udid, 'override', '--time', '09:41'], { stdio: 'ignore', timeout: 120_000 }).on('error', () => {});
     return await use({ udid, type, runtime: runtime.name, window, simctl });
   } finally {
     if (!keep) {
@@ -218,13 +219,28 @@ function collect(tools, { udid, window }, since) {
   }
 }
 
+/** After the end of the job's time the driver may still be in its last scenario, which has a limit of its own. */
+const LAST_SCENARIO_MS = 6 * 60_000;
+
+/**
+ * What is left of the time of the job, from `SUNSHINE_DEADLINE` in s since 1970, for a program that ends
+ * by itself at `minutes` and is killed at `limitMs`: the job then still uploads its report. Without the
+ * variable there is no limit.
+ */
+export function timeLeft(deadline = process.env.SUNSHINE_DEADLINE, now = Date.now()) {
+  if (!deadline) return { options: [], limitMs: null };
+  const ms = Math.max(0, Number(deadline) * 1000 - now);
+  return { options: ['--minutes', (ms / 60_000).toFixed(2)], limitMs: ms + LAST_SCENARIO_MS };
+}
+
 /** Runs the test program on a new simulator with Hands; gives its exit code. */
 async function drive({ tools, products, window, major, isStub = false, before }, argv) {
   return withSimulator({ tools, window, major }, async (device) => {
     const since = Date.now();
     mkdirSync(LOGS, { recursive: true });
     const app = path.join(products, 'Release-iphonesimulator', 'SunshineHarnessApp.app');
-    device.simctl('install', device.udid, app);
+    // xcodebuild installs the harness app with the tests; a call of our own beside it took 0.5 to 3 min
+    // right after the boot (rounds 6 and 7). The driver installs it if it is not there.
     let code = (await before?.(device)) ?? EXIT.fine;
     const [width, height] = window.split('x').map(Number);
     const settings = path.join(BUILD, 'simulator.json');
@@ -233,7 +249,8 @@ async function drive({ tools, products, window, major, isStub = false, before },
     rmSync(log, { force: true });
     const hands = new Hands(tools, products, device.udid, log);
     try {
-      const r = await execute([path.join(products, 'sunshine-test'), ...argv, '--device', 'simulator'], { env: { SUNSHINE_SIMULATOR: path.relative(DEFAULT_ROOT, settings) } });
+      const { options, limitMs } = timeLeft();
+      const r = await execute([path.join(products, 'sunshine-test'), ...argv, '--device', 'simulator', ...options], { env: { SUNSHINE_SIMULATOR: path.relative(DEFAULT_ROOT, settings) }, limitMs });
       if (r.signal) console.log(`sunshine-test: ended by ${r.signal}`);
       code ||= r.code;
     } finally {

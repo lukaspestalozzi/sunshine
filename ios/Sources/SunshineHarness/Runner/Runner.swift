@@ -23,6 +23,10 @@ public struct ScenarioResult: Sendable {
   public var notes: [String]
   /// The file of the screenshot of a failed step, if the device has a screen.
   public var screenshot: String?
+  /// Where the time went: the begin (teardown, device, process) and then each step that ran, in ms.
+  public var partsMs: [Double] = []
+  /// What the device took of it, by command (`Device.spent`).
+  public var spent = ""
 }
 
 /// Runs scenarios one after another on one device: each with a new world and a fresh app (D6.5,
@@ -62,16 +66,23 @@ public final class Runner {
     let clock = ContinuousClock.now
     var notes: [String] = []
     var screenshot: String?
-    let outcome = await outcome(of: scenario, &notes, &screenshot)
-    let d = clock.duration(to: .now).components
+    var partsMs: [Double] = []
+    _ = device.spent()
+    let outcome = await outcome(of: scenario, &notes, &screenshot, &partsMs)
+    let durationMs = Self.ms(since: clock)
     previous = scenario.id
     return ScenarioResult(
-      scenario: scenario, outcome: outcome,
-      durationMs: Double(d.seconds) * 1000 + Double(d.attoseconds) / 1e15, notes: notes, screenshot: screenshot)
+      scenario: scenario, outcome: outcome, durationMs: durationMs, notes: notes, screenshot: screenshot,
+      partsMs: partsMs, spent: device.spent())
+  }
+
+  private static func ms(since clock: ContinuousClock.Instant) -> Double {
+    let d = clock.duration(to: .now).components
+    return Double(d.seconds) * 1000 + Double(d.attoseconds) / 1e15
   }
 
   private func outcome(
-    of scenario: Scenario, _ notes: inout [String], _ screenshot: inout String?
+    of scenario: Scenario, _ notes: inout [String], _ screenshot: inout String?, _ partsMs: inout [Double]
   ) async -> ScenarioResult.Outcome {
     func failed(_ i: Int, _ message: String) -> ScenarioResult.Outcome {
       .failed(.init(index: i + 1, text: scenario.steps[i].text, message: message))
@@ -86,6 +97,8 @@ public final class Runner {
     }
 
     let world: World
+    let before = ContinuousClock.now
+    defer { if partsMs.isEmpty { partsMs = [Self.ms(since: before)] } }
     do {
       world = try World(device: device, scenario: scenario, window: scenario.window)
       try await device.system.prepare(window: scenario.window)
@@ -98,6 +111,7 @@ public final class Runner {
     }
 
     let begin = ContinuousClock.now
+    partsMs.append(Self.ms(since: before))
     var watch = MapWatch(calls.map(\.number))
     for (i, call) in calls.enumerated() {
       guard let body = call.body else { return failed(i, "step \(call.number) has no definition yet: \(call.pattern)") }
@@ -108,6 +122,8 @@ public final class Runner {
         return failed(i, "the scenario took longer than \(limit / 1000) s")
       }
       world.beginStep(limitMs: i + 1 < options.stepMsFrom ? StepLimits.step : options.stepMs)
+      let stepBegan = ContinuousClock.now
+      defer { partsMs.append(Self.ms(since: stepBegan)) }
       do {
         try await watch.before(world)
         try await body(world, device, call.arguments)
