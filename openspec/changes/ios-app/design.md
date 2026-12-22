@@ -1093,7 +1093,8 @@ when a run ends red; the closers too):
 
 1. It reads the run's jobs through `gh`. A job counts as runner-less when it failed or was
    cancelled with no step started and no runner name.
-2. If every failed job is runner-less or was skipped because it needed one that was, it runs
+2. If every failed job is runner-less, was skipped because it needed one that was, or is `report-ios`,
+   which then lacks a part (a scenario that failed makes its own job red as well), it runs
    GitHub's `rerun-failed-jobs` for the run, appends a row (run, jobs, time) to
    `docs/generation/ios-ci-notes.md`, and exits 0. At most 3 times per commit.
 3. If any job failed with a step started, it reruns nothing and exits 1: a real failure is never

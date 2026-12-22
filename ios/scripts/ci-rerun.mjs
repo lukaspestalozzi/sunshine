@@ -19,6 +19,8 @@ import { parseArgs, run, UsageError } from '../../tools/spec/lib/cli.mjs';
 
 const NOTES = 'docs/generation/ios-ci-notes.md';
 const TIMES = 3;
+/** The job that merges the parts. It runs also when a job of a part got no runner, and then fails for want of it. */
+export const REPORT = 'iOS test report (QA-3)';
 const HEAD = `# CI runs of the iPhone app that got no runner
 
 \`node ios/scripts/ci-rerun.mjs <run>\` adds a row for each run whose only failures were jobs that GitHub
@@ -38,11 +40,15 @@ export const hadNoRunner = (job) => ['failure', 'cancelled'].includes(job.conclu
 
 /**
  * What to do about a run's jobs, as GitHub's API gives them: { lost, failed }, the names of the jobs
- * without a runner and of those that failed by themselves.
+ * without a runner and of those that failed by themselves. The report is no failure of its own while a
+ * part has had no runner.
  */
 export function judge(jobs) {
   const red = jobs.filter((j) => RED.includes(j.conclusion));
-  return { lost: red.filter(hadNoRunner).map((j) => j.name), failed: red.filter((j) => !hadNoRunner(j)).map((j) => j.name) };
+  const lost = red.filter(hadNoRunner).map((j) => j.name);
+  // A scenario that failed makes its own job red too, so this leaves out no failure of a test.
+  const failed = red.filter((j) => !hadNoRunner(j) && !(j.name === REPORT && lost.length > 0)).map((j) => j.name);
+  return { lost, failed };
 }
 
 /** How often the notes say that a commit's jobs were started again. */

@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { hadNoRunner, judge, times } from './ci-rerun.mjs';
+import { hadNoRunner, judge, REPORT, times } from './ci-rerun.mjs';
 
 const recorded = [
   {"name": "s4-macos-26", "status": "completed", "conclusion": "success", "runner_id": 1000013834, "runner_name": "GitHub Actions 1000013834", "steps": [{"name": "Set up job", "status": "completed", "conclusion": "success", "started_at": "2026-12-22T12:16:27Z"}, {"name": "Run the spike", "status": "completed", "conclusion": "success", "started_at": "2026-12-22T12:16:50Z"}]},
@@ -25,6 +25,15 @@ test('tells a job without a runner from one that failed', () => {
   // Cancelled while it ran: no job of these.
   assert.deepEqual(judge([{ ...job('s6-xcode-27-2'), conclusion: 'cancelled' }]).failed, ['s6-xcode-27-2']);
   assert.deepEqual(judge([skipped, job('s4-macos-26')]), { lost: [], failed: [] });
+});
+
+test('the report that lacks the part of a dropped job is made again with it, and hides no other failure', () => {
+  const report = { ...job('s6-xcode-27-2'), name: REPORT };
+  const workflow = readFileSync(fileURLToPath(new URL('../../.github/workflows/ci.yml', import.meta.url)), 'utf8');
+  assert.ok(workflow.includes(`    name: ${REPORT}\n`));
+  assert.deepEqual(judge([job('s2-xcode-27'), report]), { lost: ['s2-xcode-27'], failed: [] });
+  assert.deepEqual(judge([job('s2-xcode-27'), report, job('s6-xcode-27-2')]).failed, ['s6-xcode-27-2']);
+  assert.deepEqual(judge([report]).failed, [REPORT]);
 });
 
 /** Runs the script in a folder of its own, against a `gh` that answers with these jobs. */
