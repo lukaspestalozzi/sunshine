@@ -4,7 +4,6 @@
 // both.
 import SunshineApple
 import SunshineUI
-import SwiftUI
 import UIKit
 
 #if HARNESS
@@ -14,7 +13,7 @@ import UIKit
 final class AppDelegate: UIResponder, UIApplicationDelegate {
   #if !HARNESS
     /// One for the process, whichever scene shows it.
-    let app = SceneController { graph in UIHostingController(rootView: RootView(screen: graph.screen)) }
+    let app = SceneController { graph in RootController(screen: graph.screen) }
 
     func application(_ application: UIApplication, didDiscardSceneSessions sessions: Set<UISceneSession>) {
       app.discarded(sessions)
@@ -34,9 +33,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
   var window: UIWindow?
   #if HARNESS
-    private let app: AgentController? = AgentController { app in
-      UIHostingController(rootView: RootView(screen: app.graph.screen))
-    }
+    private let app: AgentController? = AgentController { app in RootController(screen: app.graph.screen) }
   #else
     private var app: SceneController? { (UIApplication.shared.delegate as? AppDelegate)?.app }
   #endif

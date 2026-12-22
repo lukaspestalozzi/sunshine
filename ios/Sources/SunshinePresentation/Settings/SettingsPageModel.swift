@@ -109,6 +109,9 @@ import SunshineState
     ]
   }
 
+  /// The row that opens the choice of a setting.
+  func row(of name: SettingName) -> Element? { choices.first { $0.1 == name }?.0 }
+
   private var choices: [(RowElement, SettingName)] {
     [
       (coordinates, .coordinates), (startAt, .startAt), (shadeResolution, .shadeResolution),

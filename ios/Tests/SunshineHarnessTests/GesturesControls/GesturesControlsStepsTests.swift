@@ -254,6 +254,22 @@ struct GesturesControlsGraphTests {
     }
   }
 
+  /// Round 7 on the simulator: "not idle within 60 s; busy: timer page, a display frame". That is what the
+  /// wait says of an app that is not stuck when a tap has used up the time: it reads the app a single
+  /// time, just when the page begins to come.
+  @Test("the time that a finger takes is none of the wait for idle")
+  func slowTouch() async throws {
+    try await launched { world, _ in
+      world.beginStep(limitMs: 400)
+      try await Task.sleep(for: .milliseconds(500))
+      try await world.tap(.id("settings-button"))
+      try await world.settle()
+      // The waits of one step count together.
+      world.beginStep(limitMs: 0)
+      await #expect(throws: StepError.self) { try await world.settle() }
+    }
+  }
+
   @Test("a drag up or down from a slider scrolls its page, and one along it moves the thumb")
   func slider() async throws {
     try await launched { world, device in

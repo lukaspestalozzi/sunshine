@@ -1,5 +1,5 @@
-// The primitives that show text: a text or a heading, and a line with links (design D4.7). Text wraps
-// and is never cut (LOOK-5).
+// The primitives that show text: a text or a heading, and a line with links (design D4.7), which
+// `LinkText.swift` draws. Text wraps and is never cut (LOOK-5).
 import SunshinePresentation
 import SwiftUI
 
@@ -26,10 +26,11 @@ struct ElementText: View {
   }
 }
 
-/// A line of text with its links, each at least 24 pt high to touch. A link is underlined Ink.
+/// A line of text with its links, each at least 24 × 24 pt to touch. A link is underlined Ink.
 struct ElementLinkLine: View {
   let element: LinkLineElement
   let style: TypeStyle
+  @Environment(\.dynamicTypeSize) private var textSize
 
   init(_ element: LinkLineElement, _ style: TypeStyle = .small) {
     self.element = element
@@ -38,33 +39,13 @@ struct ElementLinkLine: View {
 
   var body: some View {
     if element.isShown {
-      Text(line)
-        .typeset(style)
-        .lineSpacing(CGFloat(style.linkSpacing))
-        .drawn(in: .plain)
-        .tint(Color(Palette.ink))
+      let font = style.font(at: textSize)
+      let margin = LinkLineLayout.margin(lineHeight: Double(font.lineHeight), spacing: style.linkSpacing)
+      LinkText(element: element, pieces: element.pieces, font: font, spacing: style.linkSpacing)
+        // The links reach over the text above and below, into the gap that stands there; the text keeps the
+        // place that it has without links.
+        .padding(.vertical, -CGFloat(margin))
         .fixedSize(horizontal: false, vertical: true)
-        .environment(
-          \.openURL,
-          OpenURLAction { url in
-            element.onOpen?(url.absoluteString)
-            return .handled
-          }
-        )
-        .described(by: element)
     }
-  }
-
-  private var line: AttributedString {
-    var line = AttributedString()
-    for piece in element.pieces {
-      var part = AttributedString(piece.text)
-      if let url = piece.address.flatMap({ URL(string: $0) }) {
-        part.link = url
-        part.underlineStyle = .single
-      }
-      line += part
-    }
-    return line
   }
 }

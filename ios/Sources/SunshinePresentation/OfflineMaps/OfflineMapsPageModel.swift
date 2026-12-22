@@ -60,6 +60,11 @@ import SunshineState
     elevationStorage.text = "Elevation tiles: \(sizes.map { mebibytesText($0[.elevation] ?? 0) } ?? Self.loading)"
   }
 
+  /// The delete button of a region; nil: the region has gone.
+  func delete(of region: Int64) -> Element? {
+    zip(regions.rows, app.regions.regions).first { $1.id == region }?.0.delete
+  }
+
   /// A row for each region: a row keeps its place while the region in it changes.
   private func showRegions() {
     let shown = app.regions.regions

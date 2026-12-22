@@ -31,6 +31,8 @@ public struct PageLayer: Sendable, Hashable, Identifiable {
   @ObservationIgnored private let motion: Motion
   @ObservationIgnored private var page: Page
   @ObservationIgnored private var swipe: EdgeSwipe?
+  /// Called whenever the page has come to rest in its place.
+  @ObservationIgnored var onRest: (@MainActor () -> Void)?
 
   init(_ app: AppState) {
     router = app.router
@@ -72,7 +74,13 @@ public struct PageLayer: Sendable, Hashable, Identifiable {
     motion.move(from: from, to: to, { [weak self] in self?.layers = layers($0) }, then: { [weak self] in self?.rest() })
   }
 
-  private func rest() { layers = [PageLayer(page: page, offset: 0, isCurrent: true)] }
+  private func rest() {
+    layers = [PageLayer(page: page, offset: 0, isCurrent: true)]
+    onRest?()
+  }
+
+  /// Whether a page is on its way.
+  var isMoving: Bool { motion.isRunning }
 
   // MARK: The swipe from the left edge
 

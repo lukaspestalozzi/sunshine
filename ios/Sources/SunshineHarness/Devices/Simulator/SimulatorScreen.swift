@@ -139,7 +139,9 @@ struct SimulatorScreen: Screen {
       // Those that XCTest has already given to the element itself stay.
       for link in item.links where !all[i].links.contains(where: { $0.text == link.text }) {
         all[i].links.append(.init(text: link.text, frame: link.frame))
-        let own = all.indices.filter { all[$0].id.isEmpty && all[$0].role == "button" && all[$0].name == link.text }
+        let own = all.indices.filter {
+          all[$0].id.isEmpty && ["button", "link"].contains(all[$0].role) && all[$0].name == link.text
+        }
         if let j = own.min(by: { distance(all[$0].frame, link.frame) < distance(all[$1].frame, link.frame) }),
           distance(all[j].frame, link.frame) < 4
         {

@@ -50,19 +50,23 @@ extension World {
   }
 
   /// Waits, in real time, until the app is idle (STEPS 5.2, design D5.3), and answers on the way what
-  /// is due at S. Fails at the limit and names what the app was still doing. `isLast` false: S moves on
-  /// next, so the simulator need not have shown what the app drew.
+  /// is due at S. Fails when the step has waited up to its limit, and names what the app was still doing.
+  /// `isLast` false: S moves on next, so the simulator need not have shown what the app drew.
   public func settle(isLast: Bool = true) async throws {
     // The screen is waited for once, when nothing else is left.
     var hasSettled = false
+    let before = waited
+    let begin = ContinuousClock.now
+    defer { waited = before + begin.duration(to: .now) }
     while isRunning {
-      let left = stepLimitMs - elapsedMs()
+      waited = before + begin.duration(to: .now)
+      let left = stepLimitMs - waitedMs()
       // One reading more after the limit: it names what is busy.
       let report = try await device.side.idle(limitMs: max(0, left), isLast: isLast && hasSettled)
       try await take(report.events)
       if left <= 0, report.outcome == .idle {
         isAtLimit = true
-        throw StepError("the step took longer than \(stepLimitMs / 1000) s")
+        throw StepError("the app took longer than \(stepLimitMs / 1000) s to be idle")
       }
       switch report.outcome {
       case .limit:

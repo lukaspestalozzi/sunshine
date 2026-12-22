@@ -439,6 +439,32 @@ struct SimulatorTests {
     #expect(all[5].links == [.init(text: "ODbL", frame: ScreenRect(x: 90, y: 10, width: 40, height: 30))])
   }
 
+  /// As `LinkTextView` gives them: a view without a name holds the line and, beside it, its links.
+  @Test("a link beside its line belongs to the line, and its text is there once")
+  func linksBeside() throws {
+    func e(_ type: String, _ id: String, _ label: String, _ frame: [Double], in parent: Int) -> HandsElement {
+      HandsElement(
+        type: type, identifier: id, label: label, value: "", placeholder: "", frame: frame, enabled: true,
+        selected: false, focus: false, parent: parent)
+    }
+    var all = SimulatorScreen.snapshots([
+      e("application", "", "Sunshine", [0, 0, 400, 800], in: -1), e("other", "card", "", [0, 0, 400, 80], in: 0),
+      e("other", "", "", [0, 7, 400, 24], in: 1), e("text", "line", "By Photon, OSM", [0, 10, 200, 18], in: 2),
+      e("link", "", "Photon", [20, 7, 60, 24], in: 2), e("link", "", "OSM", [90, 7, 40, 24], in: 2),
+    ])
+    var reading = ScreenReading()
+    reading.items = [.init(id: "line", frame: ScreenRect(x: 0, y: 10, width: 200, height: 18))]
+    reading.items[0].links = [
+      .init(text: "Photon", frame: ScreenRect(x: 20, y: 7, width: 60, height: 24)),
+      .init(text: "OSM", frame: ScreenRect(x: 90, y: 7, width: 40, height: 24)),
+    ]
+    SimulatorScreen.add(reading, to: &all)
+    let screen = Snapshot(all)
+    #expect(screen.visibleText(1) == "By Photon, OSM" && screen.visibleText(3) == "By Photon, OSM")
+    #expect(all[3].links.map(\.text) == ["Photon", "OSM"] && all[3].links.allSatisfy { $0.frame.height == 24 })
+    #expect(all[3].children == [4, 5] && all[4].role == "link" && all[5].role == "link")
+  }
+
   @Test("a finger's path becomes XCTest's drag, with a hold where it rests")
   func drags() throws {
     let fling = try #require(try SimulatorTouch.drag([.init(x: 10, y: 20, ms: 0), .init(x: 110, y: 20, ms: 200)]))

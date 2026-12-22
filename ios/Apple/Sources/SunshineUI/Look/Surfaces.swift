@@ -81,9 +81,20 @@ struct Announcer: View {
       .frame(width: 0, height: 0)
       .accessibilityHidden(true)
       .onChange(of: screen.announcements) { before, now in
-        for text in newAnnouncements(before, now) {
-          UIAccessibility.post(notification: .announcement, argument: text)
-        }
+        for message in screen.voice.say(newAnnouncements(before, now)) { message.post() }
       }
+  }
+}
+
+extension Speech {
+  /// Reads it out after what VoiceOver is saying, such as the name of what the user has just tapped. An
+  /// urgent one cannot be cut off by what VoiceOver says of a new screen.
+  @MainActor func post() {
+    let how: [NSAttributedString.Key: Any] =
+      isUrgent
+      ? [.accessibilitySpeechAnnouncementPriority: UIAccessibilityPriority.high.rawValue]
+      : [.accessibilitySpeechQueueAnnouncement: true]
+    UIAccessibility.post(
+      notification: .announcement, argument: NSAttributedString(string: text, attributes: how))
   }
 }
