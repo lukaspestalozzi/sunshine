@@ -1,0 +1,9 @@
+# What a spike's run writes.
+out/
+work/
+*.xcodeproj/
+Info.plist
+.build/
+Package.resolved
+s6/Loop/Sources/CWebP/src/
+s6/Loop/Sources/CWebP/sharpyuv/

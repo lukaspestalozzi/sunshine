@@ -1,0 +1,29 @@
+name: Spike
+options: { bundleIdPrefix: com.sunshine.spike, deploymentTarget: { iOS: "26.0" } }
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGNING_ALLOWED: "NO"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    ARCHS: arm64
+    GENERATE_INFOPLIST_FILE: "YES"
+targets:
+  SpikeLinks:
+    type: application
+    platform: iOS
+    sources: [App, ../shared/Link.swift, ../shared/AppLink.swift, ../shared/SceneApp.swift]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: com.sunshine.spike.links } }
+    info:
+      path: work/Links-Info.plist
+      properties:
+        UILaunchScreen: {}
+        UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false }
+  Hands:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [../shared/Hands.swift, ../shared/Link.swift]
+    dependencies: [{ target: SpikeLinks }]
+schemes:
+  Spike:
+    build: { targets: { SpikeLinks: all, Hands: [test] } }
+    test: { targets: [Hands], captureScreenshotsAutomatically: false }
