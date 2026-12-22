@@ -33,6 +33,15 @@
 #  21. node android/scripts/run.mjs lint      - Android Lint, Licensee, the notices (CI job `android-lint`)
 #  22. node android/scripts/run.mjs cases     - the Android cases on the JVM (CI job `android-cases`)
 #  23. node tools/checks/report-check.mjs --platform android --only cases - their part (CI job `android-cases`)
+#  24. node ios/scripts/run.mjs setup         - Swift as ios/.swift-version pins it, SQLite's header,
+#                                               the vendored sources (every iOS CI job)
+#  25. node ios/scripts/run.mjs style         - the iOS boundary check, swift format, the licence
+#                                               notices (CI job `ios-checks`)
+#  26. node --test ios/scripts/               - the tests of the iOS scripts (CI job `ios-checks`)
+#  27. node ios/scripts/run.mjs build         - the portable package of the iPhone app (CI job `ios-checks`)
+#  28. node ios/scripts/run.mjs unit          - the unit tests of all its modules (CI job
+#                                               `ios-unit-core` runs those of CWebP, SunshineCore
+#                                               and SunshinePlatform)
 #   and, as CI does for a pull request only, when BASE_REF names the pull request's base:
 #   - pnpm --dir web test:selftest            - the self-test of the scenario harness (CI job `web-scenarios`)
 #   - pnpm --dir web test:scenarios           - every scenario, as one shard (CI job `web-scenarios`);
@@ -85,8 +94,9 @@
 #                                      # all steps, as CI runs them for a pull request into main:
 #                                      # to reproduce CI's pull request run locally (GEN-9)
 #   ./scripts/verify-local.sh --quick  # the quick local check (DX-3: at most 1 min); the website's
-#                                      # dependencies (step 8) and the Android toolchain (step 15)
-#                                      # must be installed once before it
+#                                      # dependencies (step 8), the Android toolchain (step 15)
+#                                      # and the Swift toolchain (step 24) must be installed once
+#                                      # before it
 #
 # BASE_REF must be the base branch as the remote has it now (git fetch origin main): the lock and
 # the listing compare HEAD with its merge base with that commit.
@@ -98,7 +108,9 @@
 # installs. The website's tools are installed by step 8 from web/pnpm-lock.yaml. The Android steps
 # need JDK 21 and the Android SDK (ANDROID_HOME, else /opt/android-sdk); step 15 checks both and
 # installs the SDK platform when it is missing (android/README.md). The emulator's steps need KVM
-# and the SDK's emulator, which android/scripts/emulator.sh installs (android/README.md).
+# and the SDK's emulator, which android/scripts/emulator.sh installs (android/README.md). The iOS
+# steps need libsqlite3-dev and Swift; step 24 checks both and installs the pinned Swift when the
+# PATH has another (ios/README.md).
 #
 # Adding a step: one line in STEPS below (and in QUICK_STEPS if it belongs to the quick check),
 # or in PR_STEPS for a job that CI runs for pull requests only, in the same commit as its CI job.
@@ -147,6 +159,11 @@ STEPS=(
     "node android/scripts/run.mjs lint"
     "node android/scripts/run.mjs cases"
     "node tools/checks/report-check.mjs --platform android --report android/reports/cases.json --only cases"
+    "node ios/scripts/run.mjs setup"
+    "node ios/scripts/run.mjs style"
+    "node --test ios/scripts/"
+    "node ios/scripts/run.mjs build"
+    "node ios/scripts/run.mjs unit"
 )
 # The emulator's steps (design D6.3, D7), every one from the driver (change emulator-driver), in the
 # order of CI's jobs android-emulator, android-restarts (the restarts set), android-emulator-selftest
@@ -205,6 +222,8 @@ QUICK_STEPS=(
     "pnpm --dir web typecheck"
     "node --test android/scripts/"
     "node android/scripts/run.mjs style"
+    "node --test ios/scripts/"
+    "node ios/scripts/run.mjs style"
 )
 
 PR_STEPS_LEFT_OUT=0
