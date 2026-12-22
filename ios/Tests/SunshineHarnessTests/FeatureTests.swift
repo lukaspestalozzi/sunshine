@@ -52,10 +52,10 @@ struct GherkinTests {
     #expect(throws: FeatureError.self) { try Gherkin.read(text, file: "a.feature") }
   }
 
-  @Test("an expected failure takes the rest of its line")
-  func expectedFailure() throws {
+  @Test("an expected failure takes the rest of its line", arguments: ["\n", " "])
+  func expectedFailure(_ between: String) throws {
     let feature = try Gherkin.read(
-      "Feature: a\n@ios\n@expect-fail: found `x y`\nScenario: b\nGiven x", file: "a.feature")
+      "Feature: a\n@ios\(between)@expect-fail: found `x y`\nScenario: b\nGiven x", file: "a.feature")
     #expect(feature.scenarios[0].expectedFailure == "found `x y`")
     #expect(feature.scenarios[0].tags == ["ios"])
   }

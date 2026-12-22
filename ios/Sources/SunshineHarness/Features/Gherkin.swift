@@ -54,17 +54,15 @@ public enum Gherkin {
       let fail = { (what: String) in FeatureError(file, number, what) }
       if line.isEmpty || line.hasPrefix("#") { continue }
       if line.hasPrefix("@") {
-        if let prefix = line.firstRange(of: "@expect-fail:") {
-          let part = line[prefix.upperBound...].trimmingCharacters(in: .whitespaces)
-          guard !part.isEmpty else { throw fail("@expect-fail: needs a part of the message") }
-          tags = (tags?.tags ?? [], part, number)
-          guard line.hasPrefix("@expect-fail:") else { throw fail("@expect-fail: stands on a line of its own") }
-          continue
-        }
-        let words = line.split(separator: " ")
+        // An expected failure takes the rest of its line, on the tags' line or on one of its own.
+        let expected = line.firstRange(of: "@expect-fail:")
+        let words = line[..<(expected?.lowerBound ?? line.endIndex)].split(separator: " ")
         guard words.allSatisfy({ $0.hasPrefix("@") && $0.count > 1 }) else { throw fail("a tag line holds tags only") }
-        guard tags == nil else { throw fail("two tag lines") }
-        tags = (words.map { String($0.dropFirst()) }, nil, number)
+        guard words.isEmpty || tags == nil else { throw fail("two tag lines") }
+        let part = expected.map { line[$0.upperBound...].trimmingCharacters(in: .whitespaces) }
+        guard part != "" else { throw fail("@expect-fail: needs a part of the message") }
+        guard part == nil || tags?.expectedFailure == nil else { throw fail("two expected failures") }
+        tags = ((tags?.tags ?? []) + words.map { String($0.dropFirst()) }, part, number)
       } else if let name = line.after("Feature: ") {
         guard capability == nil else { throw fail("a second feature") }
         capability = name

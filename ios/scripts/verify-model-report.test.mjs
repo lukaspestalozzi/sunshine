@@ -51,11 +51,11 @@ test('finds what is missing, twice, unknown, without a reason, or of another run
 });
 
 test('two files must not both have a step', () => {
-  const steps = (name, value) => writeFileSync(path.join(folder, name), JSON.stringify({ package: name, steps: value }));
-  steps('a.json', { 1: { model: true, d66: '' } });
-  steps('b.json', { 2: { model: false, d66: '' } });
+  const steps = (name, value) => writeFileSync(path.join(folder, name), JSON.stringify(value));
+  steps('a.json', { 1: { model: true, row: null } });
+  steps('b.json', { 2: { model: false, row: null } });
   assert.deepEqual([...readModes(folder).keys()], [1, 2]);
-  steps('c.json', { 2: { model: true, d66: '' } });
+  steps('c.json', { 2: { model: true, row: null } });
   assert.throws(() => readModes(folder), /step 2 has a row in another file/);
 });
 

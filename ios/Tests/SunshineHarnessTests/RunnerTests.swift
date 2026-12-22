@@ -56,7 +56,7 @@ struct RunnerTests {
 
   @Test("a step that the model cannot do makes the scenario not run, and nothing of it runs")
   func notRun() async throws {
-    let rig = try Rig(modes: StepModes(rows: [54: .init(model: false, d66: "54 the state is discarded")]))
+    let rig = try Rig(modes: StepModes(rows: [54: .init(model: false, row: "54 the state is discarded")]))
     let result = await rig.runner.run(try Rig.scenario("Given the app is launched\nWhen the app is closed"))
     #expect(result.outcome == .notRun("needs the simulator for step 54 (D6.6: 54 the state is discarded)"))
     #expect(rig.process.agent?.app == nil)
@@ -109,7 +109,7 @@ struct RunnerTests {
     registry.define(1, "datetime") { _, _, _ in }
     registry.define(2, "text") { _, _, _ in }
     let modes = StepModes(rows: [
-      2: .init(model: true, d66: ""), 3: .init(model: true, d66: ""), 199: .init(model: true, d66: ""),
+      2: .init(model: true, row: ""), 3: .init(model: true, row: ""), 199: .init(model: true, row: ""),
     ])
     #expect(
       modes.findings(for: registry) == [

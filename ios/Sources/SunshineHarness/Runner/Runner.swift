@@ -185,20 +185,17 @@ extension WindowMetrics {
   ]
 }
 
-/// Which steps the model device can perform (D6.4): the rows of `ios/harness/steps/*.json`.
+/// Which steps the model device can perform (D6.4): the rows of `ios/harness/steps/*.json`, one file
+/// per package, each a map from a step's number to its row.
 ///
-///     { "package": "02 scenario-harness",
-///       "steps": { "1": { "model": true, "d66": "1 to 4 time: seam" } } }
+///     { "1": { "model": true, "row": "1 to 4 time: seam" } }
 ///
-/// `d66`: the row of the design's D6.6 that the step follows, and for `"model": false` the reason.
+/// `row`: the row of the design's D6.6 that the step follows, or null where D6.6 has none; for
+/// `"model": false` it is the reason that the report gives.
 struct StepModes: Sendable {
   struct Row: Sendable, Decodable {
     var model: Bool
-    var d66: String
-  }
-  private struct File: Decodable {
-    var package: String
-    var steps: [String: Row]
+    var row: String?
   }
   private(set) var rows: [Int: Row] = [:]
 
@@ -208,7 +205,7 @@ struct StepModes: Sendable {
   init(folder: String) throws {
     for name in try FileManager.default.contentsOfDirectory(atPath: folder).filter({ $0.hasSuffix(".json") }).sorted() {
       guard let data = FileManager.default.contents(atPath: "\(folder)/\(name)") else { continue }
-      for (key, row) in try JSONDecoder().decode(File.self, from: data).steps {
+      for (key, row) in try JSONDecoder().decode([String: Row].self, from: data) {
         guard let number = Int(key) else { throw StepError("\(name): \(key) is no step's number") }
         guard rows.updateValue(row, forKey: number) == nil else {
           throw StepError("\(name): step \(number) has two rows")
@@ -218,7 +215,7 @@ struct StepModes: Sendable {
   }
 
   func needsSimulator(_ number: Int) -> Bool { rows[number]?.model == false }
-  func reason(_ number: Int) -> String { rows[number]?.d66 ?? "" }
+  func reason(_ number: Int) -> String { rows[number]?.row ?? "no row" }
 
   /// Where the table and the definitions differ: every defined step has a row, and no other.
   func findings(for registry: Registry) -> [String] {

@@ -24,11 +24,11 @@ import { FOLDER, isBehaviour, readFeatures, stepNumbers } from './features.mjs';
 export const STEPS = 'ios/harness/steps';
 const NOT_RUN = 'not run: needs the simulator';
 
-/** The steps' rows of every package: Map from the number to { model, d66 }. */
+/** The steps' rows of every package: Map from the number to { model, row }. */
 export function readModes(folder) {
   const rows = new Map();
   for (const name of readdirSync(folder).filter((f) => f.endsWith('.json')).sort()) {
-    for (const [number, row] of Object.entries(JSON.parse(readFileSync(path.join(folder, name), 'utf8')).steps)) {
+    for (const [number, row] of Object.entries(JSON.parse(readFileSync(path.join(folder, name), 'utf8')))) {
       if (rows.has(Number(number))) throw new UsageError(`${name}: step ${number} has a row in another file too`);
       rows.set(Number(number), row);
     }
