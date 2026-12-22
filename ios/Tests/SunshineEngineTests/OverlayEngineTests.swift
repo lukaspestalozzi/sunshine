@@ -65,6 +65,39 @@ struct OverlayEngineTests {
     #expect(engine.dayStats.steps == 24 && engine.dayStats.keptDays == 1 && engine.dayStats.reusedCells == 0)
   }
 
+  /// BUDGET-6: the steps of a day share their tiles in memory, also where the day needs more of them than
+  /// usually stay: none is read from the storage or the network a second time.
+  @Test func aDayReadsEachOfItsTilesOnceHoweverManyItNeeds() async throws {
+    let rig = try EngineRig(memoryLimit: 4 << 20)
+    let engine = OverlayEngine(
+      platform: rig.fake.platform, compute: rig.compute, elevation: rig.elevation, connectivity: rig.connectivity,
+      stats: Stats(elevation: rig.elevation))
+    engine.show(
+      area: area(), day: Self.winter, resolution: Resolution(cellPt: 16, stepMinutes: 120),
+      selected: Self.winter.start + 12 * 3_600_000)
+    await rig.answer()
+    #expect(engine.readySteps == 12 && rig.requests.count > 8)
+    #expect(Set(rig.requests).count == rig.requests.count)
+    #expect(rig.fake.hook.tileReads.isEmpty)
+    #expect(rig.elevation.counts.memoryBytes == Int64(rig.requests.count) << 20)
+    engine.hide()
+    #expect(rig.elevation.counts.memoryBytes == 4 << 20)
+  }
+
+  /// The largest view, an iPad Pro in full screen at the lowest zoom: the store has room for all tiles of
+  /// its longest and its shortest day, and for a quarter of its usual limit beside them.
+  @Test(arguments: [6, 12]) func theLargestIPadsDayFitsIntoTheStoresBound(_ month: Int) {
+    let day = SunshineCore.day(of: CivilDate(year: 2025, month: month, day: 21), in: FixedZone())
+    let area = OverlayArea(centre: Self.interlaken, mapZoom: 11, widthPt: 1032, heightPt: 1376)
+    let shown = OverlayDay(OverlayDay.Key(area: area, day: day, resolution: .normal))
+    var needed: Set<TileKey> = []
+    for (sun, isNight) in zip(shown.suns, shown.nights) where !isNight {
+      needed.formUnion(overlayTiles(shown.grid, sun: sun))
+    }
+    #expect(needed.count > 500)
+    #expect(shown.tiles >= needed.count && shown.tiles + 64 <= ElevationStore.mostTiles)
+  }
+
   @Test func theNightNeedsNoTileAndAReadyStepIsShownAtOnce() async throws {
     show(2)
     await rig.fake.settled()

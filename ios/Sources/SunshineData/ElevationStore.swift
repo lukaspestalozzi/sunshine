@@ -67,17 +67,22 @@ public struct TileCounts: Sendable, Hashable {
   private var reads: [NeedID: Read] = [:]
   private var hasEnded = false
 
-  /// `memoryLimit`: the bytes of the decoded tiles that stay in memory, the last used ones; a tile
-  /// takes 1 MiB, and the overlay of a large window needs up to 200.
+  /// How many decoded tiles stay in memory at most, whatever a view needs. The largest one, an iPad Pro in
+  /// full screen at map zoom 11, needs up to 584 for a day; such an iPad has 4 GB and more. A phone's day
+  /// needs 221 at most, and gets no more room.
+  public nonisolated static let mostTiles = 672
+
+  /// `memoryLimit`: the bytes of the decoded tiles that stay in memory, the last used ones; a tile takes
+  /// 1 MiB. `makeRoom` raises it for a view that needs more, up to `mostMemory`.
   public init(
     platform: Platform, tiles: TileStore, scheduler: Scheduler, connectivity: Connectivity,
-    memoryLimit: Int64 = 256 << 20
+    memoryLimit: Int64 = 256 << 20, mostMemory: Int64 = Int64(mostTiles) << 20
   ) {
     self.platform = platform
     self.tiles = tiles
     self.scheduler = scheduler
     self.connectivity = connectivity
-    shared = Guarded(Shared(memoryLimit: memoryLimit))
+    shared = Guarded(Shared(memoryLimit: memoryLimit, mostMemory: mostMemory))
     connectivity.onChange { [weak self] in $0 ? self?.networkReturned() : self?.scheduler.wentOffline() }
   }
 
@@ -149,6 +154,12 @@ public struct TileCounts: Sendable, Hashable {
 
   public var counts: TileCounts { shared.with { $0.counts } }
 
+  /// The tiles that the need reads again and again, such as those of the steps of a day: so many stay in
+  /// memory, and a quarter of the usual limit beside them. With fewer, each step would drop what the next
+  /// one reads first. 0: the need is gone, and what exceeds the usual limit goes at once.
+  public func makeRoom(for need: NeedID, tiles: Int) { shared.with { $0.makeRoom(for: need, tiles) } }
+
+  /// From now on the usual limit holds for every view: the system has said that there is no more room.
   public func memoryWarning() { shared.with { $0.dropHeld() } }
 
   public func shutDown() {
@@ -313,7 +324,9 @@ private struct Shared: Sendable {
   /// for so long, and only for the same location or area.
   static let useOfExpired: Int64 = 600_000
 
-  let memoryLimit: Int64
+  private let memoryLimit: Int64
+  private var mostMemory: Int64
+  private var room: [NeedID: Int] = [:]
   private var held: [TileKey: Held] = [:]
   private var bytes: Int64 = 0
   private var uses: UInt64 = 0
@@ -326,8 +339,21 @@ private struct Shared: Sendable {
   private var generations: [NeedID: Int] = [:]
   private var hasEnded = false
 
-  init(memoryLimit: Int64) {
+  init(memoryLimit: Int64, mostMemory: Int64) {
     self.memoryLimit = memoryLimit
+    self.mostMemory = mostMemory
+  }
+
+  /// The bytes of the tiles that stay in memory now.
+  private var limit: Int64 {
+    let tile = Int64(ElevationTile.side * ElevationTile.side * MemoryLayout<Float>.stride)
+    let needed = room.values.reduce(0) { $0 + Int64($1) * tile }
+    return max(memoryLimit, min(mostMemory, needed + memoryLimit / 4))
+  }
+
+  mutating func makeRoom(for need: NeedID, _ tiles: Int) {
+    room[need] = tiles == 0 ? nil : tiles
+    dropOld()
   }
 
   func generation(of need: NeedID) -> Int { generations[need, default: 0] }
@@ -407,7 +433,12 @@ private struct Shared: Sendable {
     uses += 1
     let tile = Held(heights: heights, freshUntil: freshUntil, lastUse: uses)
     bytes += tile.bytes - (held.updateValue(tile, forKey: key)?.bytes ?? 0)
-    while bytes > memoryLimit, let last = held.min(by: { $0.value.lastUse < $1.value.lastUse }) {
+    dropOld()
+  }
+
+  private mutating func dropOld() {
+    let limit = limit
+    while bytes > limit, let last = held.min(by: { $0.value.lastUse < $1.value.lastUse }) {
       bytes -= last.value.bytes
       held[last.key] = nil
     }
@@ -453,6 +484,7 @@ private struct Shared: Sendable {
   mutating func dropHeld() {
     held = [:]
     bytes = 0
+    mostMemory = memoryLimit
   }
 
   var counts: TileCounts {

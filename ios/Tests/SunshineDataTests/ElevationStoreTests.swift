@@ -20,14 +20,14 @@ struct ElevationStoreTests {
     let store: ElevationStore
     private var readers: [NeedID: any TerrainReader] = [:]
 
-    init(threads: ThreadTasks? = nil, memoryLimit: Int64 = 256 << 20) throws {
+    init(threads: ThreadTasks? = nil, memoryLimit: Int64 = 256 << 20, mostMemory: Int64 = 672 << 20) throws {
       fake = FakePlatform(threads: threads)
       tiles = TileStore(platform: fake.platform, database: try fake.storage.database("tiles.sqlite"))
       scheduler = Scheduler(platform: fake.platform)
       connectivity = Connectivity(platform: fake.platform)
       store = ElevationStore(
         platform: fake.platform, tiles: tiles, scheduler: scheduler, connectivity: connectivity,
-        memoryLimit: memoryLimit)
+        memoryLimit: memoryLimit, mostMemory: mostMemory)
     }
 
     func reader(_ need: NeedID) -> any TerrainReader {
@@ -432,5 +432,30 @@ struct ElevationStoreTests {
     #expect(app.read(keys[0]) == "500" && app.fake.hook.tileReads.count == reads)
     #expect(app.read(keys[1]) == "500" && app.fake.hook.tileReads.count == reads + 1)
     #expect(app.requests == 3)
+  }
+
+  /// BUDGET-6: a view that needs more tiles than usual keeps them, within a bound, while it is shown.
+  @Test func memoryMakesRoomForAViewUpToItsBound() throws {
+    let app = try App(memoryLimit: 1 << 20, mostMemory: 3 << 20)
+    let body = Self.tile(500)
+    app.fake.http.answer { _ in .answer(body: body) }
+    let keys = Self.row(4)
+    func readAll() -> (held: Int64, reads: Int) {
+      let before = app.fake.hook.tileReads.count
+      for key in keys { #expect(app.read(key, for: .overlay) == "500") }
+      return (app.store.counts.memoryBytes >> 20, app.fake.hook.tileReads.count - before)
+    }
+    app.store.makeRoom(for: .overlay, tiles: 2)
+    #expect(readAll().held == 2)
+    app.store.makeRoom(for: .overlay, tiles: 40)
+    #expect(readAll().held == 3)
+    app.store.makeRoom(for: .overlay, tiles: 0)
+    #expect(app.store.counts.memoryBytes == 1 << 20)
+    // After a warning no view gets more than usual.
+    app.store.makeRoom(for: .overlay, tiles: 3)
+    #expect(readAll().held == 3)
+    app.store.memoryWarning()
+    app.store.makeRoom(for: .overlay, tiles: 3)
+    #expect(readAll().held == 1)
   }
 }
