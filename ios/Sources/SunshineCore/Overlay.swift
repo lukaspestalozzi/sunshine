@@ -516,23 +516,27 @@ private final class Relief {
   /// The highest pixels of the squares whose north-western pixel lies in a block: of the block and of
   /// the pixels beside it to the east and south. Infinite where a height is NaN.
   private static func blocks(of heights: [Float]) -> [Float] {
+    // Eight columns at a time: every overlay does this for each of its tiles.
+    typealias Columns = SIMD8<Float>
     let small = 1 << smallShift
-    return heights.withUnsafeBufferPointer { h in
+    precondition(small == Columns.scalarCount && heights.count == side * side)
+    return heights.withUnsafeBytes { h in
       [Float](unsafeUninitializedCapacity: largeBlocks * largeBlocks + smallBlocks * smallBlocks) { out, count in
         out.initialize(repeating: -.infinity)
-        withUnsafeTemporaryAllocation(of: Float.self, capacity: side) { highest in
+        // One more than the tile has, for the block that has no neighbour to the east.
+        withUnsafeTemporaryAllocation(of: Columns.self, capacity: smallBlocks + 1) { highest in
           for row in 0..<smallBlocks {
-            highest.initialize(repeating: -.infinity)
+            highest.initialize(repeating: Columns(repeating: -.infinity))
             for j in row * small..<min(side, (row + 1) * small + 1) {
-              for i in 0..<side {
-                let height = h[j * side + i]
-                let safe = height == height ? height : .infinity
-                highest[i] = safe > highest[i] ? safe : highest[i]
+              for column in 0..<smallBlocks {
+                let at = (j * side + column * small) * MemoryLayout<Float>.stride
+                var here = h.loadUnaligned(fromByteOffset: at, as: Columns.self)
+                here.replace(with: .infinity, where: here .!= here)
+                highest[column].replace(with: here, where: here .> highest[column])
               }
             }
             for column in 0..<smallBlocks {
-              var most = -Float.infinity
-              for i in column * small..<min(side, (column + 1) * small + 1) { most = max(most, highest[i]) }
+              let most = max(highest[column].max(), highest[column + 1][0])
               out[largeBlocks * largeBlocks + row * smallBlocks + column] = most
               let shift = largeShift - smallShift
               let large = row >> shift * largeBlocks + column >> shift
