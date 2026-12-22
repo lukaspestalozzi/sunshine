@@ -67,7 +67,7 @@ struct ChromeView: View {
 }
 
 /// What the layout gives an element.
-struct ChromePlace {
+@MainActor struct ChromePlace {
   let chrome: ChromeModel
   let element: FloatingElement
   /// The most that it may be wide.
