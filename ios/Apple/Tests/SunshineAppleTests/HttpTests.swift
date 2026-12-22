@@ -107,11 +107,15 @@ final class HttpTests: XCTestCase {
     defer { server.stop() }
     let http = DeviceHttp()
     for _ in 0..<2 {
-      XCTAssertEqual(get(http, server.address, ["User-Agent": "Sunshine/0 (iOS; test)"]).body, "ok")
+      let headers = ["User-Agent": "Sunshine/0 (iOS; test)", "Accept-Language": "*"]
+      XCTAssertEqual(get(http, server.address, headers).body, "ok")
     }
     XCTAssertEqual(server.requests.count, 2, "an answer came from a cache")
     for request in server.requests.map({ $0.lowercased() }) {
       XCTAssertTrue(request.contains("\r\nuser-agent: sunshine/0 (ios; test)"), request)
+      // The session adds no header with the languages of the device beside the app's own.
+      let languages = request.components(separatedBy: "\r\n").filter { $0.hasPrefix("accept-language:") }
+      XCTAssertEqual(languages, ["accept-language: *"], request)
       XCTAssertFalse(request.contains("\r\ncookie:"), request)
       XCTAssertFalse(request.contains("\r\nif-none-match:"), request)
     }

@@ -49,7 +49,9 @@ struct PhotonTests {
     let request = fake.http.open[0].request
     #expect(
       request.url == "https://photon.komoot.io/api/?q=kleine%20z%C3%BCrich%26co&lat=-41.3&lon=7.9&limit=10")
-    #expect(!request.headers.keys.contains { $0.lowercased() == "accept-language" || $0.lowercased().hasPrefix("if-") })
+    #expect(!request.headers.keys.contains { $0.lowercased().hasPrefix("if-") })
+    // No language: without the header the system would send those of the device.
+    #expect(request.headers.filter { $0.key.lowercased() == "accept-language" } == ["Accept-Language": "*"])
   }
 
   /// NETW-6: an unreadable answer is a failure, not an answer without places.

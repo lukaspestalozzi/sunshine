@@ -38,7 +38,9 @@ struct SchedulerTests {
       fake.http.calls.map(\.request) == [
         HttpRequest(
           url: Self.map(1),
-          headers: ["User-Agent": "Sunshine/0.1.0 (iOS; com.sunshine.app)", "If-None-Match": "v1"])
+          headers: [
+            "User-Agent": "Sunshine/0.1.0 (iOS; com.sunshine.app)", "Accept-Language": "*", "If-None-Match": "v1",
+          ])
       ])
   }
 

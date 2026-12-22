@@ -115,6 +115,11 @@ public enum RequestFailure: Error, Sendable, Hashable {
   /// NETW-2's User-Agent.
   static let userAgent = "\(Identity.name)/\(Identity.version) (iOS; \(Identity.bundleID))"
 
+  /// Any language, on every request. Without this header the system adds one with the languages of the
+  /// device: Photon would name the places in the first of them, though a search asks for no language
+  /// (NETW-7), and every server would learn them (PRIVACY-2).
+  static let acceptLanguage = "*"
+
   public init(platform: Platform) {
     self.platform = platform
   }
@@ -278,6 +283,7 @@ public enum RequestFailure: Error, Sendable, Hashable {
     }
     var headers = request.headers
     headers["User-Agent"] = Self.userAgent
+    headers["Accept-Language"] = Self.acceptLanguage
     startTimeouts(request, server)
     request.sent = platform.http.start(HttpRequest(url: request.url, headers: headers)) { [weak self] event in
       self?.received(event, request, server)
