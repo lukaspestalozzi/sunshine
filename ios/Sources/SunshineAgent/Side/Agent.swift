@@ -88,6 +88,9 @@ public final class Agent {
     case .deliver(let delivery):
       parts.http.deliver(delivery)
       return .done
+    case .deliverAll(let deliveries):
+      for delivery in deliveries { parts.http.deliver(delivery) }
+      return .done
     case .setConnectivity(let connectivity):
       state.connectivity = connectivity
       parts.connectivity.set(connectivity)
@@ -259,15 +262,19 @@ public final class Agent {
 
   // MARK: Idle (D5.3)
 
+  /// What `screenIsBusy` names when nothing is left but to show what is drawn.
+  public static let displayFrame = "a display frame"
+
   private func idle(limitMs: Int, isLast: Bool) async throws -> IdleReport {
     let elapsed = monotonicStopwatch()
     var quietReadings = 0
+    var didWork = false
     while true {
       if parts.storage.isEnding != nil {
         return IdleReport(outcome: .processEnding, events: parts.events.take())
       }
       do {
-        try parts.clock.fireDue()
+        if try parts.clock.fireDue() > 0 { didWork = true }
       } catch let runaway as SimulatedClock.Runaway {
         throw SideError(.broken, runaway.description)
       }
@@ -277,11 +284,14 @@ public final class Agent {
       if busy == 0, drawn == 0, parts.clock.isQuiet, screen.isEmpty {
         // Twice, with a turn of the main thread between the readings.
         quietReadings += 1
-        if quietReadings == 2 { return IdleReport(outcome: .idle, events: parts.events.take()) }
+        if quietReadings == 2 {
+          return IdleReport(outcome: .idle, events: parts.events.take(), didWork: didWork)
+        }
         await mainTurn()
         continue
       }
       quietReadings = 0
+      if busy > 0 || drawn > 0 || !parts.clock.isQuiet || screen != [Self.displayFrame] { didWork = true }
       if elapsed() > Double(limitMs) {
         let labels = parts.tasks.busyLabels + parts.clock.overdue.map { "timer \($0)" } + screen
         return IdleReport(outcome: .limit, busy: labels, events: parts.events.take())
