@@ -75,10 +75,13 @@ export function jobOf(scenario, numbers, devices = table()) {
 /** The names in a list of scenarios: a line each, without the lines that begin with `#`. */
 export const listed = (text) => text.split('\n').map((l) => l.trim()).filter((l) => l !== '' && !l.startsWith('#'));
 
-/** The newest usable runtime with a major version, from `simctl list runtimes --json`. */
+/**
+ * The newest usable runtime with a major version, from `simctl list runtimes --json`; a runtime with
+ * more in its identifier is for one device alone.
+ */
 export function chooseRuntime(list, major) {
   const order = (v) => v.split('.').reduce((sum, part, i) => sum + Number(part) / 1000 ** i, 0);
-  const all = list.runtimes.filter((r) => r.isAvailable && /^iOS /.test(r.name) && r.version.split('.')[0] === String(major));
+  const all = list.runtimes.filter((r) => r.isAvailable && /SimRuntime\.iOS(-\d+)+$/.test(r.identifier) && r.version.split('.')[0] === String(major));
   if (all.length === 0) throw new UsageError(`no simulator runtime of iOS ${major} here: ${list.runtimes.map((r) => r.name).join(', ') || 'none'}`);
   return all.reduce((a, b) => (order(b.version) > order(a.version) ? b : a));
 }
@@ -103,6 +106,14 @@ export function readArguments([what, ...rest]) {
 // --- one simulator ---------------------------------------------------------------------------
 
 class Failed extends Error {}
+
+/** A device type by its name, such as `iPad (A16)`, or by the identifier that has the same words. */
+export function deviceType(types, name) {
+  const words = name.match(/\w+/g).join('-');
+  const found = types.find((t) => t.name === name) ?? types.find((t) => t.identifier.endsWith(`.${words}`));
+  if (!found) throw new UsageError(`this Xcode has no simulator ${name}`);
+  return found.identifier;
+}
 
 /** The programs; a test puts its own in their place. */
 export const TOOLS = { xcrun: 'xcrun', xcodebuild: 'xcodebuild' };
@@ -158,9 +169,7 @@ async function withSimulator({ tools, window, major, name = `sunshine-${window}`
   const simctl = (...args) => call([tools.xcrun, 'simctl', ...args]);
   const runtime = chooseRuntime(JSON.parse(call([tools.xcrun, 'simctl', 'list', 'runtimes', '--json'], { quiet: true, seconds: 300 })), major);
   const types = JSON.parse(call([tools.xcrun, 'simctl', 'list', 'devicetypes', '--json'], { quiet: true, seconds: 300 })).devicetypes;
-  const found = types.find((t) => t.name === type);
-  if (!found) throw new UsageError(`this Xcode has no simulator ${type}`);
-  const udid = simctl('create', name, found.identifier, runtime.identifier).trim();
+  const udid = simctl('create', name, deviceType(types, type), runtime.identifier).trim().split('\n').at(-1);
   console.log(`simulator ${udid}: ${type}, ${runtime.name}`);
   try {
     const start = Date.now();

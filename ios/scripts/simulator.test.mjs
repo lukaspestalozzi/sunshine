@@ -9,7 +9,7 @@ import { after, before, describe, test } from 'node:test';
 import { DEFAULT_ROOT } from '../../tools/spec/lib/cli.mjs';
 import { loadVocabulary, matchStep } from '../../tools/spec/lib/steps-doc.mjs';
 import { isBehaviour, readFeature, readFeatures, stepNumbers } from './features.mjs';
-import { chooseRuntime, galleryFeature, IOS26, jobOf, listed, readArguments, simulate, table, windowOf } from './simulator.mjs';
+import { chooseRuntime, deviceType, galleryFeature, IOS26, jobOf, listed, readArguments, simulate, table, windowOf } from './simulator.mjs';
 
 const vocabulary = loadVocabulary(DEFAULT_ROOT);
 const numbersOf = stepNumbers(vocabulary);
@@ -73,10 +73,18 @@ describe('what runs where', () => {
 
 test('chooses the newest usable runtime of the version', () => {
   const runtimes = [['iOS 26.5', '26.5', true], ['iOS 27.2', '27.2', true], ['iOS 27.10', '27.10', true], ['iOS 27.11', '27.11', false], ['tvOS 27.12', '27.12', true]]
-    .map(([name, version, isAvailable]) => ({ name, version, isAvailable, identifier: name }));
+    .map(([name, version, isAvailable]) => ({ name, version, isAvailable, identifier: `com.apple.CoreSimulator.SimRuntime.${name.replace(/[ .]/g, '-')}` }));
+  runtimes.push({ name: 'iOS 27.12', version: '27.12', isAvailable: true, identifier: 'com.apple.CoreSimulator.SimRuntime.iOS-27-12-iPhone' });
   assert.equal(chooseRuntime({ runtimes }, '27').version, '27.10');
   assert.equal(chooseRuntime({ runtimes }, 26).version, '26.5');
   assert.throws(() => chooseRuntime({ runtimes }, '28'), /no simulator runtime of iOS 28 here: iOS 26.5/);
+});
+
+test('finds a device type by its name or by its identifier', () => {
+  const types = [{ name: 'iPad (A16)', identifier: 'a.b' }, { name: 'iPhone SE (3. Generation)', identifier: 'com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation' }];
+  assert.equal(deviceType(types, 'iPad (A16)'), 'a.b');
+  assert.equal(deviceType(types, 'iPhone SE (3rd generation)'), types[1].identifier);
+  assert.throws(() => deviceType(types, 'iPhone 17'), /no simulator iPhone 17/);
 });
 
 test('reads its options and hands the others on', () => {
@@ -116,7 +124,7 @@ describe('a run with programs in place of Xcode\'s', () => {
     program('test/sunshine-test', driver);
     assert.equal(spawnSync('tar', ['-cf', path.join(products, 'test-products.tar'), '-C', folder, 'test']).status, 0);
     const xcrun = program('xcrun', `case "$*" in
-      *"list runtimes"*) echo '{"runtimes": [{"name": "iOS 27.1", "version": "27.1", "isAvailable": true, "identifier": "r27"}]}' ;;
+      *"list runtimes"*) echo '{"runtimes": [{"name": "iOS 27.1", "version": "27.1", "isAvailable": true, "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-27-1"}]}' ;;
       *"list devicetypes"*) echo '{"devicetypes": [{"name": "iPhone 17", "identifier": "t17"}, {"name": "iPad (A16)", "identifier": "tpad"}]}' ;;
       *"simctl create"*) echo UDID ;;
     esac`);
@@ -133,7 +141,7 @@ describe('a run with programs in place of Xcode\'s', () => {
       assert.ok(i >= 0, `${pattern}\n${lines.join('\n')}`);
       return i;
     };
-    const order = [/simctl create sunshine-402x874 t17 r27/, /bootstatus UDID -b/, /install UDID .*SunshineHarnessApp\.app/, /-only-testing:SunshineAppleTests/, /-only-testing:Hands\/Hands\/testServe/, /simctl shutdown UDID/, /simctl delete UDID/].map(at);
+    const order = [/simctl create sunshine-402x874 t17 \S*iOS-27-1/, /bootstatus UDID -b/, /install UDID .*SunshineHarnessApp\.app/, /-only-testing:SunshineAppleTests/, /-only-testing:Hands\/Hands\/testServe/, /simctl shutdown UDID/, /simctl delete UDID/].map(at);
     assert.deepEqual(order, order.toSorted((a, b) => a - b));
     at(/^sunshine-test selftest --device simulator$/);
     const settings = JSON.parse(readFileSync(path.join(folder, 'settings.json'), 'utf8'));
@@ -153,7 +161,7 @@ describe('a run with programs in place of Xcode\'s', () => {
     assert.equal(code, 0);
     const lines = log();
     assert.ok(lines.includes('sunshine-test scenarios --list --allow-missing --only rule=APPLE-1'), lines.join('\n'));
-    assert.deepEqual(lines.filter((l) => /simctl (create|delete)/.test(l)).map((l) => l.replace('xcrun simctl ', '')).sort(), ['create sunshine-402x874 t17 r27', 'create sunshine-820x1180 tpad r27', 'delete UDID', 'delete UDID'].sort());
+    assert.deepEqual(lines.filter((l) => /simctl (create|delete)/.test(l)).map((l) => l.replace('xcrun simctl ', '').replace(/ \S*SimRuntime\S*/, '')).sort(), ['create sunshine-402x874 t17', 'create sunshine-820x1180 tpad', 'delete UDID', 'delete UDID'].sort());
     const runs = lines.filter((l) => /^sunshine-test scenarios --scenarios/.test(l));
     assert.equal(runs.length, 2);
     for (const window of ['820x1180', '402x874']) assert.ok(runs.some((l) => l.includes(`--part targeted-${window} --seed 3 --device simulator`)), runs.join('\n'));
