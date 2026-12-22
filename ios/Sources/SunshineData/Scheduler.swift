@@ -163,13 +163,13 @@ public enum RequestFailure: Error, Sendable, Hashable {
     for server in servers.values {
       server.pause?.end.cancel()
       for request in server.inProgress.values.joined() {
-        request.timers.forEach { $0.cancel() }
+        for timer in request.timers { timer.cancel() }
         request.sent?.cancel()
       }
       server.waiting = [:]
       server.inProgress = [:]
     }
-    timers.values.forEach { $0.cancel() }
+    for timer in timers.values { timer.cancel() }
     timers = [:]
   }
 
@@ -316,7 +316,7 @@ public enum RequestFailure: Error, Sendable, Hashable {
 
   private func takeOut(_ request: Request, _ server: Server) {
     server.inProgress[request.c]?.removeAll { $0 === request }
-    request.timers.forEach { $0.cancel() }
+    for timer in request.timers { timer.cancel() }
     request.timers = []
     request.sent?.cancel()
     request.sent = nil
@@ -387,7 +387,9 @@ func header(_ name: String, of headers: [String: String]) -> String? {
 /// A number of seconds as a header writes it, capped so that it can be added to an instant.
 func seconds(_ text: String) -> Int64? {
   let words = text.split { " \t".contains($0) }
-  guard words.count == 1, let digits = words.first, digits.utf8.allSatisfy({ (48...57).contains($0) }) else { return nil }
+  guard words.count == 1, let digits = words.first, digits.utf8.allSatisfy({ (48...57).contains($0) }) else {
+    return nil
+  }
   // RFC 9111 1.2.2: a number too large to hold counts as 2^31.
   return min(Int64(digits) ?? .max, 1 << 31)
 }

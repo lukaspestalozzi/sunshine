@@ -260,7 +260,9 @@ public enum TileTables {
   private func trim(_ kind: TileKind) {
     writeUses()
     let (limit, storage) = (limit, platform.storage)
-    job("trim the browsed tiles", false) { try Self.trim(kind, to: limit, $0, storage) } then: { [weak self] in
+    job("trim the browsed tiles", false) {
+      try Self.trim(kind, to: limit, $0, storage)
+    } then: { [weak self] in
       if $0 { self?.giveBackSpace() }
     }
   }
