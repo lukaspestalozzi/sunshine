@@ -7,7 +7,7 @@ import Synchronization
 /// Nothing fires by itself. The driver owns S: it reads `nextDue`, calls `advance(to:)` with that
 /// instant or an earlier one of its own, waits until the app is idle, and goes on (STEPS 5.4).
 /// While it waits it calls `fireDue()` and `runFrame()`, because a timer that is due at the current
-/// S and a redraw that follows input are work that needs no S (STEPS 5.2).
+/// S, a redraw that follows input and a transition are work that needs no S (STEPS 5.2).
 ///
 /// What the app calls (`Clock`) is safe from any thread; what the driver calls is on the main actor,
 /// where the app's callbacks run.
@@ -44,6 +44,7 @@ public final class SimulatedClock: Clock {
     var zone: any ZoneRules
     var deviceZone: any ZoneRules
     var timers = TimerQueue()
+    var transitions = TransitionQueue()
     var frames: [Callback] = []
     var decorations: [Callback] = []
     var lastID: UInt64 = 0
@@ -76,6 +77,13 @@ public final class SimulatedClock: Clock {
     return Cancel { [weak self] in self?.state.withLock { $0.timers.cancel(id) } }
   }
 
+  /// Its frames come with the frames that the wait for idle draws, so a step that opens a page or a
+  /// dialog ends with it in place and S unmoved (STEPS 5.1).
+  public func transition(_ ms: Int64, _ label: String, _ frame: @escaping @MainActor (Double) -> Void) -> Cancel {
+    let id = state.withLock { $0.transitions.add(ms, label, frame) }
+    return Cancel { [weak self] in self?.state.withLock { $0.transitions.cancel(id) } }
+  }
+
   public func onFrame(_ f: @escaping @MainActor () -> Void) -> Cancel {
     let id = state.withLock { state in
       state.lastID += 1
@@ -105,18 +113,19 @@ public final class SimulatedClock: Clock {
   public var isQuiet: Bool { overdue.isEmpty }
 
   /// What `isQuiet` waits for, for the message of a step that reaches its limit: the label of the
-  /// next entry that is due, and the redraws.
+  /// next entry that is due, the redraws and the transitions.
   public var overdue: [String] {
     state.withLock { state in
       var labels: [String] = []
       if let next = state.timers.next, next.due <= state.now { labels.append(next.label) }
       if !state.frames.isEmpty { labels.append("a redraw at the next frame") }
-      return labels
+      return labels + state.transitions.labels
     }
   }
 
-  /// Every timer and motion that waits, by its label, in the order in which they are due.
-  public var waiting: [String] { state.withLock { $0.timers.labels } }
+  /// Every timer and motion that waits, by its label, in the order in which they are due, and then
+  /// every transition.
+  public var waiting: [String] { state.withLock { $0.timers.labels + $0.transitions.labels } }
 
   /// Moves S to `s` through every instant at which something is due, and fires what is due there, in
   /// the order of scheduling; what a callback schedules for the same instant fires before S moves
@@ -138,19 +147,21 @@ public final class SimulatedClock: Clock {
     try fireDue(fired: 0)
   }
 
-  /// Draws one display frame: calls every pending `onFrame` once, and then the decorations. A
-  /// callback that asks for another frame waits for the next call. Gives the number of redraws, the
-  /// decorations not counted.
+  /// Draws one display frame: calls every pending `onFrame` once, moves every transition on by a frame,
+  /// and then calls the decorations. A callback that asks for another frame waits for the next call.
+  /// Gives the number of redraws and transitions, the decorations not counted.
   @MainActor @discardableResult
   public func runFrame() -> Int {
-    let due = state.withLock { state in
+    let (due, transitions) = state.withLock { state in
       defer { state.frames = [] }
-      return state.frames
+      return (state.frames, state.transitions.beginFrame())
     }
     // One callback can cancel another of the same frame only before the frame begins.
     for callback in due { callback.call() }
+    // One by one: a transition that another has cancelled gets no frame more.
+    for _ in 0..<transitions { state.withLock { $0.transitions.takeDue() }?() }
     for callback in state.withLock({ $0.decorations }) { callback.call() }
-    return due.count
+    return due.count + transitions
   }
 
   /// The device's zone from now on; the app sees it after its next `refreshZone()` (CLOCK-1).
@@ -166,6 +177,7 @@ public final class SimulatedClock: Clock {
       state.deviceZone = zone
       // The ids go on, so that a `Cancel` of the old world reaches nothing of the new one.
       state.timers.removeAll()
+      state.transitions.removeAll()
       state.frames = []
       state.decorations = []
     }

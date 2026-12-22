@@ -1,5 +1,6 @@
-// The app's motions (LOOK-4) on its own clock (design D5.2): one at a time for each thing that moves,
-// ended within 300 ms, and at once where the device asks for reduced motion.
+// The motions of the pages, the sheets and the details (LOOK-4) on the app's own clock, as transitions
+// (design D5.2): one at a time for each thing that moves, ended within 300 ms, and at once where the
+// device asks for reduced motion. The camera moves on `Clock.animate`.
 import Foundation
 import SunshinePlatform
 
@@ -30,7 +31,7 @@ import SunshinePlatform
       frame(to)
       return done()
     }
-    running = platform.clock.animate(Self.ms, label) { [weak self] progress in
+    running = platform.clock.transition(Self.ms, label) { [weak self] progress in
       guard let self else { return }
       if progress < 1 { return frame(from + (to - from) * Self.eased(progress)) }
       self.running = nil

@@ -109,6 +109,48 @@ struct SimulatedClockTests {
     #expect(clock.runFrame() == 0)
   }
 
+  @Test func aTransitionRunsOnFramesAndTakesNoTime() throws {
+    var progress: [Double] = []
+    _ = clock.transition(250, "page") { progress.append($0) }
+    #expect(clock.nextDue == nil && !clock.isQuiet)
+    #expect(clock.overdue == ["page"] && clock.waiting == ["page"])
+    try clock.advance(to: start)
+    #expect(progress.isEmpty, "S does not draw it")
+    var frames = 0
+    while clock.runFrame() > 0 { frames += 1 }
+    #expect(frames == 15 && progress.count == 15 && progress.last == 1)
+    #expect(progress == progress.sorted() && progress[0] > 0 && progress[0] < 0.1)
+    #expect(clock.isQuiet && clock.waiting.isEmpty && clock.now == start)
+  }
+
+  @Test func aTransitionThatIsCancelledGetsNoFrameMore() {
+    var log: [String] = []
+    var second: Cancel?
+    _ = clock.transition(50, "first") { _ in
+      log.append("first")
+      second?.cancel()
+    }
+    second = clock.transition(50, "second") { _ in log.append("second") }
+    clock.runFrame()
+    #expect(log == ["first"] && clock.waiting == ["first"])
+    while clock.runFrame() > 0 {}
+    #expect(log == ["first", "first", "first"] && clock.isQuiet)
+    _ = clock.transition(50, "of the old world") { _ in Issue.record("it was drawn") }
+    clock.reset(now: start, zone: FixedZone())
+    #expect(clock.runFrame() == 0)
+  }
+
+  @Test func aTransitionThatAnotherStartsWaitsForTheNextFrame() {
+    var log: [String] = []
+    _ = clock.transition(0, "a") { _ in
+      log.append("a")
+      _ = self.clock.transition(0, "b") { _ in log.append("b") }
+    }
+    #expect(clock.runFrame() == 1 && log == ["a"])
+    #expect(clock.runFrame() == 1 && log == ["a", "b"])
+    #expect(clock.runFrame() == 0)
+  }
+
   @Test func aDecorationIsDrawnAtEveryFrameAndNeverCounts() {
     var pulses = 0
     let cancel = clock.decorate { pulses += 1 }

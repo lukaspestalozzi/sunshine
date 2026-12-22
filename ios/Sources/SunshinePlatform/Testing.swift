@@ -102,6 +102,7 @@ public final class ManualClock: Clock {
     var zone: any ZoneRules
     var deviceZone: any ZoneRules
     var timers = TimerQueue()
+    var transitions = TransitionQueue()
     var frames: [(id: UInt64, call: @MainActor () -> Void)] = []
     var lastFrame: UInt64 = 0
   }
@@ -127,6 +128,12 @@ public final class ManualClock: Clock {
     return Cancel { [weak self] in self?.state.withLock { $0.timers.cancel(id) } }
   }
 
+  /// Takes none of this clock's time: `FakePlatform.settle` draws it to its end.
+  public func transition(_ ms: Int64, _ label: String, _ frame: @escaping @MainActor (Double) -> Void) -> Cancel {
+    let id = state.withLock { $0.transitions.add(ms, label, frame) }
+    return Cancel { [weak self] in self?.state.withLock { $0.transitions.cancel(id) } }
+  }
+
   public func onFrame(_ f: @escaping @MainActor () -> Void) -> Cancel {
     let id = state.withLock { state in
       state.lastFrame += 1
@@ -141,28 +148,37 @@ public final class ManualClock: Clock {
 
   public func stopwatch() -> @Sendable () -> Double { monotonicStopwatch() }
 
-  /// The labels of the timers and motions that wait, in the order in which they are due.
-  public var waiting: [String] { state.withLock { $0.timers.labels } }
+  /// The labels of the timers and motions that wait, in the order in which they are due, and then those
+  /// of the transitions.
+  public var waiting: [String] { state.withLock { $0.timers.labels + $0.transitions.labels } }
   public var nextDue: Instant? { state.withLock { $0.timers.next?.due } }
   /// The device's zone from now on; the app sees it after `refreshZone()`.
   public func setDeviceZone(_ zone: any ZoneRules) { state.withLock { $0.deviceZone = zone } }
   /// Moves the clock without firing anything; `FakePlatform.advance` is what a test calls.
   public func set(_ now: Instant) { state.withLock { $0.now = now } }
 
-  /// Fires the next due timer, or draws the pending redraws when none is due; false: nothing is
-  /// left to do.
+  /// Fires the next due timer, or draws a display frame when none is due; false: nothing is left to do.
   @MainActor
   public func fireNext() -> Bool {
     if let due = state.withLock({ state in state.timers.takeDue(at: state.now) }) {
       due.call()
       return true
     }
+    return drawFrame()
+  }
+
+  /// Draws one display frame, the pending redraws and one frame of each transition, whatever timer is
+  /// due; false: there was nothing to draw.
+  @MainActor @discardableResult
+  public func drawFrame() -> Bool {
     let frames = state.withLock { state in
       defer { state.frames = [] }
       return state.frames
     }
+    let transitions = state.withLock { $0.transitions.beginFrame() }
     for frame in frames { frame.call() }
-    return !frames.isEmpty
+    for _ in 0..<transitions { state.withLock { $0.transitions.takeDue() }?() }
+    return !frames.isEmpty || transitions > 0
   }
 }
 

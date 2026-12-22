@@ -111,3 +111,36 @@ public struct TimerQueue: Sendable {
     entries.insert(entry, at: low)
   }
 }
+
+/// The transitions of a clock that somebody else moves (`Clock.transition`): motions beside its time.
+/// Each display frame moves them on to the next 1/60 s of their own.
+public struct TransitionQueue: Sendable {
+  private var queue = TimerQueue()
+  /// Counts from 0 and moves with the frames only.
+  private var time = Instant(ms: 0)
+
+  public init() {}
+
+  public var isEmpty: Bool { queue.isEmpty }
+  public var labels: [String] { queue.labels }
+
+  public mutating func add(
+    _ ms: Int64, _ label: String, _ frame: @escaping @MainActor (Double) -> Void
+  ) -> TimerQueue.ID {
+    // Never due in the frame in which it is added.
+    queue.animate(max(1, ms), from: time, label, frame)
+  }
+
+  public mutating func cancel(_ id: TimerQueue.ID) { queue.cancel(id) }
+  public mutating func removeAll() { queue.removeAll() }
+
+  /// Begins a display frame. Gives how many calls of `takeDue` belong to it at most: a transition that
+  /// one of them starts waits for the next frame.
+  public mutating func beginFrame() -> Int {
+    if let next = queue.next { time = max(time, next.due) }
+    return queue.labels.count
+  }
+
+  /// What the frame calls next; nil: it is drawn.
+  public mutating func takeDue() -> (@MainActor () -> Void)? { queue.takeDue(at: time)?.call }
+}

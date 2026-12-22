@@ -17,6 +17,10 @@ public protocol Clock: Sendable {
   /// Calls `frame` at every display frame for `ms` milliseconds with the share that has passed; the
   /// last call has the progress 1. The first call comes after the start, not at it.
   func animate(_ ms: Int64, _ label: String, _ frame: @escaping @MainActor (_ progress: Double) -> Void) -> Cancel
+  /// As `animate`, for a motion that only shows a change that has already happened: a page, a sheet or
+  /// the details coming or going (LOOK-4). Under test it takes no S: the wait for idle draws its frames
+  /// to the end, and until then the app is busy (design D5.2).
+  func transition(_ ms: Int64, _ label: String, _ frame: @escaping @MainActor (_ progress: Double) -> Void) -> Cancel
   /// Calls `f` once, at the next display frame: for a redraw that follows input.
   func onFrame(_ f: @escaping @MainActor () -> Void) -> Cancel
   /// Calls `f` at every display frame until it is cancelled, for a decoration that never ends and
@@ -29,6 +33,13 @@ public protocol Clock: Sendable {
 }
 
 extension Clock {
+  /// The same motion: right for a clock whose time runs by itself, such as the device's.
+  public func transition(
+    _ ms: Int64, _ label: String, _ frame: @escaping @MainActor (_ progress: Double) -> Void
+  ) -> Cancel {
+    animate(ms, label, frame)
+  }
+
   /// By a chain of `onFrame`: right for a clock that nothing waits for, such as the device's.
   public func decorate(_ f: @escaping @MainActor () -> Void) -> Cancel {
     let chain = FrameChain(clock: self, f)
