@@ -20,7 +20,7 @@
 // process must then keep running (5 s), --network-s the wait for the network to be off (15 s).
 //
 // The emulator runs already (android/scripts/emulator.sh default); CI runs this at the end of the
-// job android-device-cases. What it saw goes to android/reports/emulator/: app-start.log (each
+// job android-timing, after the cases. What it saw goes to android/reports/emulator/: app-start.log (each
 // command's answer), app-start.ui.xml (the last dump of the UI) and app-start.logcat.txt (the log
 // from the start on). The network is turned on again at the end. --dry-run prints every adb
 // command without a device.

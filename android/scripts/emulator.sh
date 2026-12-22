@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The emulator of a profile (design D6.3): the same here and in CI (the jobs android-emulator,
-# android-devices, android-device-cases, android-timing), where CI adds only KVM's udev rule and a
+# android-devices, android-timing), where CI adds only KVM's udev rule and a
 # cache of the system image.
 #
 #   android/scripts/emulator.sh [--dry-run] <profile>          prepare, start headless, wait, set up

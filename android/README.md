@@ -99,7 +99,7 @@ file takes 2 to 15 s with Gradle's daemon running.
 The emulator's run is the Android test report (design D6.3, docs/test-report.md 6.5). It needs
 KVM (`/dev/kvm`) and the SDK's command-line tools; CI runs it for pull requests and `main` (jobs
 `android-emulator`, `android-restarts`, `android-emulator-selftest`,
-`android-emulator-selftest-complete`, `android-devices`, `android-device-cases`, `android-timing`, `report-android`). Without KVM,
+`android-emulator-selftest-complete`, `android-devices`, `android-timing` (with the cases), `report-android`). Without KVM,
 `./scripts/verify-local.sh` says so in a `[NOTE]` and leaves it to CI.
 
 ```
@@ -192,7 +192,7 @@ without a device. `run.mjs emulator` passes its options to `emulator-run.mjs`.
   network is turned on again at the end. It needs a running emulator (`emulator.sh default`) and
   `app/build/outputs/apk/release/app-release.apk` (`run.mjs apks`), or `--apk`; `--limit-s`,
   `--hold-s` and `--network-s` change its bounds. It writes `reports/emulator/app-start.log`,
-  `app-start.ui.xml` and `app-start.logcat.txt`. CI runs it at the end of `android-device-cases`.
+  `app-start.ui.xml` and `app-start.logcat.txt`. CI runs it at the end of `android-timing`, after the cases.
 - **If an app cannot read `/data/local/tmp`** on an image, `--device-root` names another folder
   that the app can read; the run pushes there.
 

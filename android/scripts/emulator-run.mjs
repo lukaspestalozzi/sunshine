@@ -1311,7 +1311,7 @@ async function scenariosRun(o, ctx) {
   const name = partName(o);
   if (selection(o)) {
     for (const s of elsewhere) log(`note: ${s.id} runs on the profile ${profileOf(s, config)} (--profile ${profileOf(s, config)})`);
-    if (cases.length) log(`note: ${cases.length} case scenarios of the selection run with their cases: --cases (the job android-device-cases)`);
+    if (cases.length) log(`note: ${cases.length} case scenarios of the selection run with their cases: --cases (the job android-timing)`);
   } else {
     log(`note: ${elsewhere.length} scenarios run on other profiles, ${cases.length} case scenarios with --cases`);
   }
@@ -1674,7 +1674,7 @@ function caseListing(root) {
   return JSON.parse(r.stdout).map((s) => ({ capability: s.capability, name: s.name, case: s.case }));
 }
 
-/** The cases on the emulator (D6.1, D7: android-device-cases). */
+/** The cases on the emulator (D6.1, D7: the job android-timing, after the timing scenarios). */
 async function casesRun(o, ctx) {
   const { root, adb, config, log } = ctx;
   const { headCommit } = await import('./features.mjs');

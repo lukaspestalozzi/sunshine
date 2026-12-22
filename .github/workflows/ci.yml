@@ -917,21 +917,26 @@ jobs:
             android/reports/emulator/
           if-no-files-found: ignore
 
-  # The timing scenarios on the emulator (BUDGET-2, D6.3) from the driver, one after another in a job of their own,
-  # one such job at a time.
-  # It waits only for `android-build` and stands before `android-devices` and `android-device-cases`
+  # The timing scenarios on the emulator (BUDGET-2, D6.3) from the driver, one after another, one
+  # such job at a time; then, on the same emulator, the cases (design D6.1): the same case runner on
+  # ART with the platform's own WebP decoder, in the driver's process. Their part `device-cases` is
+  # checked complete with `--only cases`; it is a check of CI, not a part of the platform's report,
+  # which takes the cases of `android-cases`. After them the delivered app's own start, offline
+  # (`app-start.mjs`, design D7). The cases run here, after the timing scenarios, so that they cost
+  # no boot and no runner of their own (switch, 5o.3: the 20 runners are the wall clock's limit).
+  # It waits only for `android-build` and stands before `android-devices`
   # (DX-3, emulator round 6): GitHub gives the free runners to the waiting jobs in the order in which
   # they became ready, and in round 6 the jobs that became ready together got them in the order of
   # this file. So the shards and the self-test's parts, defined above, take the free runners first,
-  # this job next, and the other profiles and the device cases, which wait also for `android-lint`,
+  # this job next, and the other profiles, which wait also for `android-lint`,
   # last: in round 6 it waited 12 min behind them for a runner and was the run's tail. It runs also
   # when the lint fails, and not when the APKs failed.
   android-timing:
-    name: "Android: timing on the emulator (BUDGET-2)"
+    name: "Android: timing and cases on the emulator (BUDGET-2)"
     if: ${{ !cancelled() && needs.android-build.result == 'success' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
     needs: [android-build]
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     concurrency:
       group: android-timing-${{ github.ref }}
       cancel-in-progress: false
@@ -955,6 +960,18 @@ jobs:
           test -f android/app/build/outputs/apk/agent/app-agent.apk
           test -f android/app/build/outputs/apk/agent-update/app-agent-update.apk
           test -f android/driver/build/outputs/apk/agent/driver-agent.apk
+      - name: Download the delivered APK of android-build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: sunshine-android-*.apk
+          path: apk
+          merge-multiple: true
+      - name: Put the delivered APK where app-start.mjs takes it
+        run: |
+          set -- apk/sunshine-android-*.apk
+          test "$#" -eq 1 && test -f "$1"
+          mkdir -p android/app/build/outputs/apk/release
+          cp "$1" android/app/build/outputs/apk/release/app-release.apk
       - name: Give the runner KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -972,6 +989,19 @@ jobs:
         run: bash android/scripts/emulator.sh default
       - name: Run the timing scenarios
         run: node android/scripts/emulator-run.mjs --timing
+      - name: Run the cases on the emulator
+        if: ${{ !cancelled() }}
+        run: node android/scripts/emulator-run.mjs --cases
+      - name: The part of the cases on the emulator is complete (QA-3)
+        if: ${{ !cancelled() }}
+        run: node tools/checks/report-check.mjs --platform android --report android/reports/device-cases.json --only cases
+      # The delivered APK alone, started offline by its launcher intent without instrumentation
+      # (review finding A-R5, design D7): its process lives, the log has no crash and no ANR of
+      # it, and the map screen is shown; its record goes to android/reports/emulator/.
+      - name: The delivered app starts on the emulator, offline
+        if: ${{ !cancelled() }}
+        timeout-minutes: 3
+        run: node android/scripts/app-start.mjs
       - name: Stop the emulator
         if: always()
         run: bash android/scripts/emulator.sh stop
@@ -989,6 +1019,15 @@ jobs:
           name: android-emulator-timing
           path: |
             android/reports/artifacts/
+            android/reports/emulator/
+          if-no-files-found: ignore
+      - name: Upload the part of the cases and the logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-device-cases
+          path: |
+            android/reports/device-cases.json
             android/reports/emulator/
           if-no-files-found: ignore
 
@@ -1086,91 +1125,6 @@ jobs:
           name: android-emulator-devices
           path: |
             android/reports/artifacts/
-            android/reports/emulator/
-          if-no-files-found: ignore
-
-  # The cases on the emulator (design D6.1): the same case runner on ART with the platform's own
-  # WebP decoder, in the driver's process. Its part `device-cases` is checked complete with `--only cases`; it is a check
-  # of CI, not a part of the platform's report, which takes the cases of `android-cases`. After
-  # them the delivered app's own start, offline (`app-start.mjs`, design D7).
-  # It waits also for `android-lint` (DX-3): the shards and the self-test's parts, which take
-  # longest, get the free runners first; it runs also when the lint fails, and not when the APKs
-  # failed.
-  android-device-cases:
-    name: "Android: cases on the emulator"
-    if: ${{ !cancelled() && needs.android-build.result == 'success' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
-    needs: [android-build, android-lint]
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - name: Check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Set up the pinned tools
-        uses: ./.github/actions/setup-tools
-      - name: Set up JDK 21
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: '21'
-      - name: Download the driver's APKs of android-build
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: android-driver-apks
-          path: android
-      - name: The driver's APKs are where the run takes them
-        run: |
-          test -f android/app/build/outputs/apk/agent/app-agent.apk
-          test -f android/app/build/outputs/apk/agent-update/app-agent-update.apk
-          test -f android/driver/build/outputs/apk/agent/driver-agent.apk
-      - name: Download the delivered APK of android-build
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: sunshine-android-*.apk
-          path: apk
-          merge-multiple: true
-      - name: Put the delivered APK where app-start.mjs takes it
-        run: |
-          set -- apk/sunshine-android-*.apk
-          test "$#" -eq 1 && test -f "$1"
-          mkdir -p android/app/build/outputs/apk/release
-          cp "$1" android/app/build/outputs/apk/release/app-release.apk
-      - name: Give the runner KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - name: Name the cache of the system image
-        id: image
-        run: bash android/scripts/emulator.sh cache default >> "$GITHUB_OUTPUT"
-      - name: Restore the system image
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.image.outputs.path }}
-          key: ${{ steps.image.outputs.key }}
-      - name: Start the emulator
-        run: bash android/scripts/emulator.sh default
-      - name: Run the cases on the emulator
-        run: node android/scripts/emulator-run.mjs --cases
-      - name: The part of the cases on the emulator is complete (QA-3)
-        if: ${{ !cancelled() }}
-        run: node tools/checks/report-check.mjs --platform android --report android/reports/device-cases.json --only cases
-      # The delivered APK alone, started offline by its launcher intent without instrumentation
-      # (review finding A-R5, design D7): its process lives, the log has no crash and no ANR of
-      # it, and the map screen is shown; its record goes to android/reports/emulator/.
-      - name: The delivered app starts on the emulator, offline
-        if: ${{ !cancelled() }}
-        timeout-minutes: 3
-        run: node android/scripts/app-start.mjs
-      - name: Stop the emulator
-        if: always()
-        run: bash android/scripts/emulator.sh stop
-      - name: Upload the part and the logs
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: android-device-cases
-          path: |
-            android/reports/device-cases.json
             android/reports/emulator/
           if-no-files-found: ignore
 
