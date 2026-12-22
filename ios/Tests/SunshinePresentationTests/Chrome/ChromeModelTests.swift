@@ -1,0 +1,182 @@
+import SunshineApp
+import SunshineCore
+import SunshineData
+import SunshinePlatform
+import SunshineState
+import Testing
+
+@testable import SunshinePresentation
+
+/// The floating elements over the app's own state (VIEW-10 to VIEW-13, STATE-2, STATE-3).
+@MainActor
+struct ChromeModelTests {
+  private let fake = FakePlatform()
+
+  private func launch(hintDismissed: Bool = true, _ settings: (Settings) -> Void = { _ in }) -> AppGraph {
+    let stored = Settings(platform: fake.platform)
+    stored.set(.lastView, StoredView(centre: LatLon(lat: 46.6863, lon: 7.8632), zoom: 12))
+    stored.set(.hintDismissed, hintDismissed)
+    settings(stored)
+    stored.shutDown()
+    let graph = AppGraph(platform: fake.platform)
+    graph.screen.windowChanged(LayoutSize(width: 400, height: 850), insets: LayoutInsets(top: 59, bottom: 34))
+    graph.start(.launch)
+    return graph
+  }
+
+  private func shutDown(_ graph: AppGraph) {
+    graph.shutDown {}
+    fake.settle()
+    fake.cleanUp()
+  }
+
+  private func tapMap(_ graph: AppGraph) {
+    let scene = graph.screen.map.scene
+    scene.touches([scene.sample(id: 1, phase: .began, x: 260, y: 425, realMs: 0)])
+    scene.touches([scene.sample(id: 1, phase: .ended, x: 260, y: 425, realMs: 50)])
+    fake.advance(400)
+  }
+
+  @Test func theLaunchedCardStays5Seconds() {
+    let graph = launch()
+    defer { shutDown(graph) }
+    let top = graph.screen.map.chrome.topCard
+    #expect(top.attribution.card.isShown && !top.hint.isShown)
+    fake.advance(4999)
+    #expect(top.attribution.card.isShown)
+    fake.advance(1)
+    #expect(!top.attribution.card.isShown && !top.hint.isShown)
+  }
+
+  @Test func theFirstTapOnTheMapCollapsesTheLaunchedCard() {
+    let graph = launch()
+    defer { shutDown(graph) }
+    let card = graph.screen.map.chrome.topCard.attribution
+    card.mapLine.onOpen?("https://opentopomap.org")
+    #expect(card.card.isShown)
+    tapMap(graph)
+    #expect(!card.card.isShown)
+    #expect(!fake.clock.waiting.contains("attribution card"))
+  }
+
+  @Test func nothingButItsButtonClosesTheCardThatItOpened() {
+    let graph = launch()
+    defer { shutDown(graph) }
+    let chrome = graph.screen.map.chrome
+    let card = chrome.topCard.attribution
+    chrome.buttons.attribution.activate()
+    #expect(!card.card.isShown && !card.isOpenedByButton)
+    chrome.buttons.attribution.activate()
+    #expect(card.card.isShown && card.isOpenedByButton)
+    fake.advance(60_000)
+    tapMap(graph)
+    #expect(card.card.isShown)
+    chrome.buttons.attribution.activate()
+    #expect(!card.card.isShown)
+  }
+
+  @Test func theButtonOpensACardThatHasNoRoom() {
+    let graph = launch()
+    defer { shutDown(graph) }
+    let chrome = graph.screen.map.chrome
+    chrome.measured(.overlayToggle, LayoutSize(width: 300, height: 280))
+    chrome.measured(.topCard, LayoutSize(width: 384, height: 200))
+    #expect(chrome.layout.hidden == [.topCard])
+    #expect(chrome.topCard.attribution.card.isShown, "a hidden card keeps its state")
+    chrome.buttons.attribution.activate()
+    #expect(chrome.topCard.attribution.isOpenedByButton && chrome.layout.hidden.isEmpty)
+    #expect(chrome.layout.scrolling == [.topCard])
+    chrome.buttons.attribution.activate()
+    #expect(!chrome.topCard.attribution.card.isShown)
+  }
+
+  @Test func theOpenedCardStandsInTheHintsPlace() {
+    let graph = launch(hintDismissed: false)
+    defer { shutDown(graph) }
+    let chrome = graph.screen.map.chrome
+    let top = chrome.topCard
+    #expect(top.hint.isShown && !top.attribution.card.isShown)
+    chrome.buttons.attribution.activate()
+    #expect(!top.hint.isShown && top.attribution.card.isShown)
+    chrome.buttons.attribution.activate()
+    #expect(top.hint.isShown && !top.attribution.card.isShown)
+  }
+
+  @Test func theHintLeavesWithSunAndShadeAndComesBackWithOff() {
+    let graph = launch(hintDismissed: false)
+    defer { shutDown(graph) }
+    let top = graph.screen.map.chrome.topCard
+    fake.advance(20_000)
+    #expect(top.hint.isShown)
+    // The launch's card takes the place, for 5 s from then on (overview A14).
+    graph.selection.choose(.sunShade)
+    #expect(!top.hint.isShown && top.attribution.card.isShown)
+    fake.advance(5000)
+    #expect(!top.hint.isShown && !top.attribution.card.isShown)
+    graph.selection.choose(.off)
+    #expect(top.hint.isShown && !top.attribution.card.isShown)
+  }
+
+  @Test func gotItDismissesTheHintForGoodAndLeavesTheCardCollapsed() {
+    let graph = launch(hintDismissed: false)
+    let top = graph.screen.map.chrome.topCard
+    top.gotIt.activate()
+    #expect(!top.hint.isShown && !top.attribution.card.isShown)
+    graph.selection.choose(.sunShade)
+    graph.selection.choose(.off)
+    #expect(!top.hint.isShown && !top.attribution.card.isShown)
+    #expect(graph.settings.values.hintDismissed)
+    graph.shutDown {}
+    fake.settle()
+    let second = AppGraph(platform: fake.platform)
+    defer { shutDown(second) }
+    #expect(!second.screen.map.chrome.topCard.hint.isShown)
+    #expect(second.screen.map.chrome.topCard.attribution.card.isShown)
+  }
+
+  @Test func thePillFollowsTheCrosshairAndTheFormat() {
+    let graph = launch()
+    defer { shutDown(graph) }
+    let text = graph.screen.map.chrome.buttons.coordinates
+    #expect(text.text == "46.6863° N, 7.8632° E")
+    graph.settings.set(.coordinates, .lv95)
+    #expect(text.text == "2'632'479, 1'170'652")
+    graph.settings.set(.coordinates, .dms)
+    let first = text.text
+    tapMap(graph)
+    #expect(text.text != first && text.text.contains("′"))
+    #expect(text.text == coordinatesText(graph.camera.camera.centre, format: .dms))
+  }
+
+  @Test func theOfflineNoticeFollowsTheNetworkAndHasAPlaceWhileItIsShown() {
+    let graph = launch()
+    defer { shutDown(graph) }
+    let chrome = graph.screen.map.chrome
+    chrome.measured(.offlineNotice, LayoutSize(width: 300, height: 34))
+    #expect(!chrome.offline.isShown && chrome.layout.frames[.offlineNotice] == nil)
+    fake.connectivity.set(online: false)
+    fake.settle()
+    #expect(chrome.offline.isShown && chrome.layout.frames[.offlineNotice] != nil)
+    fake.connectivity.set(online: true)
+    fake.settle()
+    #expect(!chrome.offline.isShown && chrome.layout.frames[.offlineNotice] == nil)
+  }
+
+  @Test func theDebugBoxTakesTheHeightOfItsLines() {
+    let graph = launch()
+    defer { shutDown(graph) }
+    let chrome = graph.screen.map.chrome
+    chrome.debug.box.rows = (1...10).map { Element(.unnamed, .text, text: "Line \($0)") }
+    chrome.debug.box.isShown = true
+    chrome.measured(.debugBox, LayoutSize(width: 384, height: 216), lines: 10)
+    #expect(chrome.layout.debugLines == nil && chrome.layout.frames[.debugBox]?.height == 216)
+    chrome.measured(.overlayToggle, LayoutSize(width: 300, height: 200))
+    // 114 pt are left over the crosshair: four lines of 20 pt and the box around them.
+    #expect(chrome.layout.debugLines == 4 && chrome.layout.frames[.debugBox]?.height == 96)
+    // The box that is drawn with fewer lines still counts as the whole one.
+    chrome.measured(.debugBox, LayoutSize(width: 384, height: 96), lines: 4)
+    #expect(chrome.layout.debugLines == 4)
+    chrome.measured(.overlayToggle, LayoutSize(width: 300, height: 48))
+    #expect(chrome.layout.debugLines == nil)
+  }
+}
