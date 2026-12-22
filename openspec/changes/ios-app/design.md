@@ -916,8 +916,10 @@ steps).
   scenario (a crash of the driver loses one scenario at most), merged by `tools/checks/` as the
   other platforms' are. A scenario's entry has its real duration, the seed, the device, and for
   a failure the step, the message, the idle report and a screenshot's file name.
-- Real-time limits: 60 s per step (300 s for the whole-day step), 240 s per scenario, 600 s for
-  one with a device restart. A scenario over its limit fails; the process is restarted.
+- Real-time limits: 60 s of waiting for idle per step (300 s for the whole-day step; STEPS 5.5),
+  240 s per scenario, 600 s for one with a device restart. A scenario over its limit fails; the
+  process is restarted. What XCTest, `simctl` and the process's start take is no waiting for idle:
+  it counts for the scenario, and `<part>.times.txt` says it.
 - `--only <rule|scenario|capability|case>`, `--failed-in <report>`, `--shard i/n`
   (by `weights.json`, written from a run's durations by `weights.mjs`), `--device model|simulator`,
   `--seed`, `--fresh-process`, `--list`, `--list-missing` (steps on iOS without a definition) and

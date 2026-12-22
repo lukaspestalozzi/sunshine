@@ -65,7 +65,9 @@ public final class World {
 
   /// The real-time limit of the step in work; the runner sets it (design D6.8).
   public var stepLimitMs = StepLimits.step
-  private var stepClock = ContinuousClock.now
+  /// How long the step has waited for idle: this alone has the limit (STEPS 5.5). What a finger or a reading
+  /// takes on the simulator is not the app's work; the limit of the scenario holds for it.
+  var waited = Duration.zero
   /// Whether a step has reached its limit: the app is then not at rest and its process of no use.
   public internal(set) var isAtLimit = false
 
@@ -89,12 +91,11 @@ public final class World {
 
   func beginStep(limitMs: Int) {
     stepLimitMs = limitMs
-    stepClock = .now
+    waited = .zero
   }
 
-  func elapsedMs() -> Int {
-    let d = stepClock.duration(to: .now)
-    return Int(d.components.seconds * 1000 + d.components.attoseconds / 1_000_000_000_000_000)
+  func waitedMs() -> Int {
+    Int(waited.components.seconds * 1000 + waited.components.attoseconds / 1_000_000_000_000_000)
   }
 
   // MARK: Stating the world
@@ -207,12 +208,9 @@ public final class World {
 
   /// Starts the process, if none runs, with the agent alone: the app in it is not started.
   private func runAgent() async throws {
-    guard await !device.process.isRunning else { return }
-    let began = ContinuousClock.now
-    try await device.process.start()
-    // The step's limit is the app's. The simulator's start of a process has a limit of its own, and
+    // None of the step's wait for idle: the simulator's start of a process has a limit of its own, and
     // takes minutes on a device that has just booted.
-    stepClock = stepClock.advanced(by: began.duration(to: .now))
+    if await !device.process.isRunning { try await device.process.start() }
   }
 
   /// Who reads the app's stored data, also while the app is not running (6.14): after step 61 the
