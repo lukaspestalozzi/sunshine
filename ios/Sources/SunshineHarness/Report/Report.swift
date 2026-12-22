@@ -98,18 +98,23 @@ struct ReportFile: Codable {
     return Set(read.scenarios.filter { $0.result == "failed" }.map { "\($0.capability): \($0.name)" })
   }
 
-  /// `git rev-parse HEAD` where the tests run.
+  /// `git rev-parse HEAD` where the tests run. A program in the simulator has no other program to
+  /// start: there the command line gives the commit (`cases --commit`).
   static func currentCommit() throws -> String {
-    let git = Process()
-    git.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-    git.arguments = ["git", "rev-parse", "HEAD"]
-    let out = Pipe()
-    git.standardOutput = out
-    try git.run()
-    let data = out.fileHandleForReading.readDataToEndOfFile()
-    git.waitUntilExit()
-    let commit = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-    guard git.terminationStatus == 0, commit.count >= 40 else { throw StepError("git rev-parse HEAD failed") }
-    return commit
+    #if os(Linux) || os(macOS)
+      let git = Process()
+      git.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+      git.arguments = ["git", "rev-parse", "HEAD"]
+      let out = Pipe()
+      git.standardOutput = out
+      try git.run()
+      let data = out.fileHandleForReading.readDataToEndOfFile()
+      git.waitUntilExit()
+      let commit = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+      guard git.terminationStatus == 0, commit.count >= 40 else { throw StepError("git rev-parse HEAD failed") }
+      return commit
+    #else
+      throw StepError("no git here: name the commit with --commit")
+    #endif
   }
 }
