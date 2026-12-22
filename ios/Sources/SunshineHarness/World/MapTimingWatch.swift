@@ -5,7 +5,8 @@ import SunshinePlatform
 
 // What steps 235, 238 and 242 need to know of the steps before them: how the dot looked at the end of
 // the last step 27, with which frame the map screen came back, and which records are of which launch.
-// The runner calls it around every step; it reads only what a later step of the scenario needs.
+// The runner calls it around every step; it reads only what a later step of the scenario needs. Step 111
+// needs the screens from before the step in which the app opened an address.
 // Package 13. Trust-critical (QA-8).
 @MainActor
 struct MapWatch {
@@ -14,10 +15,16 @@ struct MapWatch {
   private var wasOnMap = true
   private var frames = 0
   private var launches = 0
+  private var screens: [String] = []
+  private var opened = 0
 
   init(_ numbers: [Int]) { self.numbers = Set(numbers) }
 
   mutating func before(_ world: World) async throws {
+    if numbers.contains(111), world.life == .inFront {
+      screens = try await Snapshot(of: world).screens
+      opened = world.openedAddresses.count
+    }
     guard numbers.contains(238) else { return }
     wasOnMap = await world.mapIsShown()
     frames = try await world.records().frames.count
@@ -32,13 +39,39 @@ struct MapWatch {
     } else if numbers.contains(238), !wasOnMap, await world.mapIsShown() {
       world.mapReturnedAtFrame = frames
     }
+    if numbers.contains(111), world.openedAddresses.count > opened {
+      world.lastOpening = Opening(screens: screens, addresses: Array(world.openedAddresses[opened...]))
+      opened = world.openedAddresses.count
+    }
     if number == 27, numbers.contains(235), let area = try? await world.aroundDot() {
       world.dotAtLastPosition = try await world.pixels(in: area).pixels
     }
   }
 }
 
+/// The last step in which the app opened something outside itself (111).
+struct Opening: Sendable, Equatable {
+  /// What was open before it.
+  var screens: [String]
+  var addresses: [String]
+}
+
+extension Snapshot {
+  /// The page or the map screen that is shown, and the open dialogs.
+  var screens: [String] {
+    elements.indices.filter { i in
+      let id = elements[i].id
+      return isShown(i) && ["-screen", "-page", "-dialog"].contains { id.hasSuffix($0) }
+    }
+    .map { elements[$0].id }.sorted()
+  }
+}
+
 extension World {
+  var lastOpening: Opening? {
+    get { extras["opening"] as? Opening }
+    set { extras["opening"] = newValue }
+  }
   /// How many computations had been reported before each launch.
   var launchedAfterComputations: [Int] {
     get { extras["map-launches"] as? [Int] ?? [] }

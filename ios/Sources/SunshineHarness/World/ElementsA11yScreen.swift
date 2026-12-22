@@ -202,7 +202,16 @@ extension World {
     let expected = Array(table.dropFirst())
     var found: [[String]] = []
     while try text("\(id)-\(found.count + 1)") != nil {
-      found.append(try header.map { try text("\(id)-\(found.count + 1)-\($0)") ?? "" })
+      let (entry, wanted) = ("\(id)-\(found.count + 1)", found.count < expected.count ? expected[found.count] : [])
+      found.append(
+        try header.enumerated().map { column, part in
+          if let written = try text("\(entry)-\(part)") { return written }
+          // An empty cell says that the entry has nothing there: the part may be missing then, and only then.
+          guard column >= wanted.count || wanted[column].isEmpty else {
+            throw StepError("#\(entry)-\(part) is not on the screen, `\(wanted[column])` is expected")
+          }
+          return ""
+        })
     }
     let isSame = found.count == expected.count && zip(found, expected).allSatisfy { zip($0, $1).allSatisfy(isSameText) }
     guard isSame else {

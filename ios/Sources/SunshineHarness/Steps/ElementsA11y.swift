@@ -100,10 +100,16 @@ extension Registry {
   private mutating func outside() {
     define(111, "text") { world, _, args in
       let address = try args.text(0)
-      guard let last = world.openedAddresses.last else { throw StepError("no address was opened outside the app") }
-      guard WebAddress.isSame(last, address) else { throw StepError("the app opened \(last)") }
+      guard let opening = world.lastOpening else { throw StepError("no address was opened outside the app") }
+      guard opening.addresses.count == 1, WebAddress.isSame(opening.addresses[0], address) else {
+        throw StepError("the app opened \(opening.addresses.joined(separator: ", "))")
+      }
       // The seam opens nothing, so the app itself is what could leave its screen.
       guard world.life == .inFront else { throw StepError("the app is not in the foreground any more") }
+      let screens = try await Snapshot(of: world).screens
+      guard screens == opening.screens else {
+        throw StepError("the app now shows \(screens), before it opened the address it showed \(opening.screens)")
+      }
     }
     define(112) { world, _, _ in
       guard world.openedAddresses.isEmpty else {
