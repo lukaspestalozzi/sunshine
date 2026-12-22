@@ -79,7 +79,8 @@ extension Snapshot {
   }
 
   /// Whether an element lies over another one. A later one is drawn on top; one that holds the other,
-  /// or lies in it, does not cover it, nor does a label that stands on a control.
+  /// or lies in it, does not cover it, nor does a label that stands on a control, nor the part of a list's
+  /// content that has scrolled out of the list.
   private func covers(_ over: Int, _ i: Int, placed: Set<Int>?) -> Bool {
     guard over > i, isShown(over), !isInside(over, i), !isInside(i, over) else { return false }
     let e = elements[over]
@@ -88,7 +89,19 @@ extension Snapshot {
     // A group without a test id is the toolkit's own and draws nothing.
     if e.id.isEmpty, ["group", "text", "image", "window"].contains(e.role) { return false }
     let isLabel = ["text", "image"].contains(e.role) && elements[i].frame.holds(e.frame)
-    return !isLabel && overlap(e.touchFrame ?? e.frame, elements[i].frame)
+    guard !isLabel, let drawn = inView(e.touchFrame ?? e.frame, of: over) else { return false }
+    return overlap(drawn, elements[i].frame)
+  }
+
+  /// What the lists around an element leave to see of a part of it; nil: nothing.
+  func inView(_ part: ScreenRect, of i: Int) -> ScreenRect? {
+    var visible: ScreenRect? = part
+    var at = scroller(of: i)
+    while let s = at {
+      visible = visibleArea(of: s).flatMap { visible?.intersection($0) }
+      at = scroller(of: s)
+    }
+    return visible
   }
 
   private static let layers: Set<String> = [

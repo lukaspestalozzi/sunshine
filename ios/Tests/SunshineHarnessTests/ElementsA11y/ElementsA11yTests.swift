@@ -111,6 +111,21 @@ struct ElementsA11yScreenTests {
     #expect(Snapshot(all).hiddenPart(of: 2, placed: nil) == "another element covers it")
   }
 
+  @Test("what has scrolled out of its list covers nothing; what a list shows does")
+  func scrolledOut() {
+    var all = [
+      element("", "window", "", (0, 0, 400, 800), children: [1]),
+      element("map-screen", "page", "", (0, 0, 400, 800), children: [2, 3]),
+      element("date-button", "button", "", (10, 480, 200, 50)),
+      element("", "group", "", (0, 600, 400, 200), children: [4]),
+      element("details", "group", "", (10, 300, 380, 500)),
+    ]
+    all[3].scroll = ElementSnapshot.Scroll(offset: 300, contentHeight: 500, visibleHeight: 200)
+    #expect(Snapshot(all).hiddenPart(of: 2, placed: nil) == nil)
+    all[2].frame.y = 580
+    #expect(Snapshot(all).hiddenPart(of: 2, placed: nil) == "#details lies over it")
+  }
+
   @Test("on the model a row of the map screen has no place, but a dialog still lies over it")
   func rows() {
     var all = [

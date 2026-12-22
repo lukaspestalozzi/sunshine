@@ -199,15 +199,7 @@ struct Layout {
       let isGroundOnly = e.role == "group" && e.id.isEmpty
       return k != i && e.children.isEmpty && !isGroundOnly && snapshot.isInside(k, i) && snapshot.isShown(k)
     }
-    .compactMap { k in
-      var visible: ScreenRect? = try bounds(k)
-      var at = snapshot.scroller(of: k)
-      while let s = at {
-        visible = snapshot.visibleArea(of: s).flatMap { area in visible?.intersection(area) }
-        at = snapshot.scroller(of: s)
-      }
-      return visible
-    }
+    .compactMap { k in snapshot.inView(try bounds(k), of: k) }
   }
 
   // MARK: Scrolling (133, 134, 250)
@@ -254,7 +246,8 @@ extension World {
   /// at its end moves too and stands where it stood.
   func canBeScrolled(_ target: Target) async throws -> Bool {
     var layout = try await Layout(of: self)
-    let i = try layout.snapshot.element(target)
+    // The drag may also move the map, and the snapshot after it then has other elements before this one.
+    var i = try layout.snapshot.element(target)
     guard let area = layout.snapshot.elements[i].frame.intersection(layout.snapshot.elements[0].frame) else {
       throw StepError("\(target) is outside the window")
     }
@@ -268,7 +261,8 @@ extension World {
       try await device.touch.path([Finger.drag(from: from, to: to)])
       try await settle()
       layout = try await Layout(of: self)
-      guard try layout.snapshot.find(target) == i else { throw StepError("\(target) is not there after a drag") }
+      guard let now = try layout.snapshot.find(target) else { throw StepError("\(target) is not there after a drag") }
+      i = now
       let after = (try layout.list(target)?.offset, layout.parts(of: i))
       if let a = before.0, let b = after.0 {
         hasMoved = hasMoved || abs(a - b) > edgeTolerance
