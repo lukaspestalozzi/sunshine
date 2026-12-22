@@ -185,6 +185,7 @@ public final class Agent {
       if !ended { leaks.append("the app did not end its work in \(teardownLimitMs) ms: \(parts.tasks.busyLabels)") }
     }
     let graph = Weak(app)
+    let wasThere = app != nil
     app = nil
     parts.storage.endProcess()
     leaks += parts.tasks.end(timeoutMs: teardownLimitMs).map { "the job \($0) still runs" }
@@ -195,8 +196,16 @@ public final class Agent {
     parts = SimulatedPlatform(state: state, backing: backing, cores: 1)
     await mainTurn()
     await mainTurn()
+    if wasThere { await gone(graph) }
     if graph.value != nil { leaks.append("the app's graph is still alive") }
     return leaks
+  }
+
+  /// Waits until nothing holds the graph any more. UIKit lets go of a screen that it has taken away
+  /// only when the main thread comes to rest, which two turns right after one another do not give it.
+  private func gone(_ graph: Weak) async {
+    let limit = monotonicStopwatch()
+    while graph.value != nil, limit() < Double(teardownLimitMs) { await mainTurn(sleepingMs: 5) }
   }
 
   private func shutDown() async -> Bool {

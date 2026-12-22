@@ -93,6 +93,7 @@ public final class Runner {
     } catch let error as SideError where error.kind == .notOnThisDevice {
       return .notRun(error.description)
     } catch {
+      screenshot = await saveScreenshot(of: scenario.id, in: options.artifacts)
       return failed(0, "the scenario could not begin: \(error)")
     }
 

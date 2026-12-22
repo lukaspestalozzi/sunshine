@@ -125,6 +125,8 @@ struct Tally {
       failed += 1
       print("FAILED  \(r.scenario.id)\n      step \(step.index), `\(step.text)`:\n      \(step.message)")
     }
+    // Into a file or a pipe, too, at once: a job's log then says when each came, and a run that is stopped has said it.
+    fflush(nil)
   }
 
   var summary: String { "\(passed) passed, \(failed) failed, \(notRun) not run" }

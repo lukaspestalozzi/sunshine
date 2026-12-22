@@ -94,20 +94,65 @@ Changed with it, found by reading and **not yet seen on a simulator**:
 
 ## Round 6: run 51122854684 on `1b75598a`
 
-`ios-build` (`macos-26-intel`) waited 14 min for its runner, from 17:27:10 to 17:41:26 UTC on 22
-December 2026, and was building when this was written: **no result yet**. The iOS jobs on Linux were
-green: the self-test on the model, the unit tests, the cases, both parts of the scenarios on the model.
+**The first scenarios on a simulator.** `ios-build` (`macos-26-intel`) waited 14 min for its runner and
+was green after 10 min; the four parts of the self-test got theirs within 1 to 5 min.
 
-After it, not in this run: `ios-build` builds the driver beside the two `xcodebuild` runs
-(`ios/scripts/app.mjs`), so a round shows the errors of all three at once. No Mac has run that yet; how
-much time it saves is open.
+| Part of the self-test | 1/4 | 2/4 | 3/4 | 4/4 |
+|---|---|---|---|---|
+| Scenarios | 124 | 124 | 136 | 123 |
+| As expected | 16 | 16 | 15 | 13 |
+| With another outcome | 107 | 107 | 121 | 109 |
+| Not run | 1 | 1 | 0 | 1 |
+| Boot of the simulator | 270 s | 281 s | 235 s | 320 s |
+| Install of the app, right after the boot | 110 s | 149 s | 180 s | 80 s |
+| Whole job | 31 min | 32 min | 27 min | 33 min |
 
-## What the next round should look at first
+**Seconds per scenario:** 1.0 s in the median (0.6 to 2.4 s) for the 19 that ran in the process that was
+there and did not change the device; 9.4 s in the median (4.4 to 82 s) for the 28 that got a new process
+because the one before had left something behind; 4 to 21 s for the 8 that turn the device, leave the app
+or change what a process reads at its start, or that came early on a busy Mac. The first scenario of each
+part waited for Hands: 38 s after the XCTests, else 2 to 8.5 min. Two starts from the icon that never came
+took 6 min each, in every part.
 
-1. `ios-build` of round 6: errors in the changed lines of `AgentController.swift` and
-   `ScreenAgent.swift` (`ios/Apple/Sources/SunshineAgentApple/`), the only ones there that no compiler
-   has seen; then whether the driver builds, and its time.
-2. `ios-selftest`: whether Hands connects and the first scenario starts, the seconds per scenario,
-   then the failures by cause. With a time per scenario, check that four parts are the right number.
-3. The self-test's three scenarios for the iPad's window (820 × 1180 pt) will be "not
-   run" there; no job runs the self-test on another device.
+Of the 507 scenarios, 60 ended as expected and 444 did not. Nearly all of the 444 did not run at all:
+the harness gave the app up after two starts that had failed (first row below).
+
+The causes are read from the logs, the last screen and the code; that a fix works is for round 7 to show.
+
+| Cause | Fix |
+|---|---|
+| After an end by the system (steps 58, 59, 61, 219) the app is started from its icon. Hands took the icon for reachable by its frame, which an icon of another page of the Home Screen has too, and tapped beside it. Spike S4 had asked XCTest whether the icon can be hit. | Hands answers `hittable`, and the driver turns the pages until it is. A start that fails says where the taps went, after 1 to 4 min instead of 6. |
+| Every later scenario of the job then also started from the icon, failed twice, and the harness gave up. | A new scenario starts its process by `simctl`; starts from the icon are counted apart. |
+| Most scenarios left "the app's graph is still alive", and each such finding costs a new process, 7 to 12 s. The agent looked after two turns of the main thread; UIKit lets go of a screen only when the main thread comes to rest. | The agent waits for the graph, at rest, up to the 5 s of the other parts of the teardown. A graph that stays is still a finding. |
+| Step 79 found no link in the stub's line: XCTest calls the stub's link a button and hangs it on a view without an identifier. | The agent also reads the links that the app declares in a line, with their places (`ScreenReading.Item.links`). |
+| Step 48 waited for the app to hear of the dark mode; the app declares the light appearance alone. | The driver asks the device (`simctl ui appearance`). The self-test reads the screen's appearance; whether iOS gives the device's there is open. |
+| Part 4: Hands ended with "Timed out while loading Accessibility" and was started again, 8 min later. | None: the Mac is busy after the boot, and the second start came. |
+| 2 of the 19 XCTests of `ios/Apple` failed (`HttpTests`): the test's server stated no content type, and URLSession then holds the headers back until it has seen more of the body. | The server states a type, as the app's servers do. |
+| A job's log had every line of the driver at its end. | The driver writes each result at once; the self-test keeps a picture of the screen for a failure that nobody expected. |
+
+## Round 7: run 51138048946 on `330b7271`
+
+Has the fixes above and packages 25 and 27 to 30. `ios-build` (`macos-26-intel`) waited 30 s and was
+green after 12 min: **the Apple files of those packages compiled at the first try**, and so did the driver.
+All iOS jobs on Linux were green.
+
+| Part of `ios-build` | Time |
+|---|---|
+| `xcodebuild` of the app | 349 s |
+| `xcodebuild` of the harness app and Hands | 139 s |
+| `swift build` of the driver, beside them | 617 s, 129 s of them after the last `xcodebuild` |
+
+The job `scenarios` is switched on in `ios/harness/ci.json`, so that the round shows the time and the
+failures of the real scenarios too: in round 6 every self-test that had an app ended as expected but
+two, both with a cause named above. The four parts of the self-test and the four of the scenarios waited
+for their runners from 18:48:53 UTC when this was written: **no result of the simulator yet**. The job
+`report-ios` will be red, because the jobs `process`, `timing`, `devices` and `ios26` are switched off.
+
+## What to look at first in round 7's results
+
+1. The self-test: whether steps 58, 59, 61 and 219 start the app from its icon; whether the notes still
+   say "the app's graph is still alive" (then it is a leak and not a delay); the failures by cause.
+2. `ios-scenarios`: the seconds per scenario of the real app, then its classes of failures. The scenarios
+   of packages 31 to 33 fail there as on the model.
+3. The self-test's three scenarios for the iPad's window (820 × 1180 pt) are "not run"; no job runs the
+   self-test on another device.

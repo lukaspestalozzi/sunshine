@@ -23,6 +23,8 @@ actor SimulatorProcess: AppProcess {
   /// How often in a row a started process did not connect: after two times no further one is started,
   /// so that an app that crashes at its start gives a report and not the job's limit.
   private var misses = 0
+  /// The same for the starts from the icon, which take their own way to the app.
+  private var iconMisses = 0
 
   /// How long the system needs to store the scene's state after it has taken it (spike S4 waited so
   /// long, and the state came back 10 of 10 times on both runtimes).
@@ -50,28 +52,28 @@ actor SimulatorProcess: AppProcess {
     try await end(.discarded)
   }
 
+  /// A new scenario begins with a clean process: what the system holds of the last one's scene is of no
+  /// use to it, and a start by `simctl` needs no Home Screen.
+  func beginScenario() {
+    if !link.isOpen { next = .fresh }
+  }
+
   func start() async throws {
     guard !link.isOpen else { return }
+    if next == .fromIcon { return try await startFromIcon() }
     guard misses < 2 else { throw SideError(.broken, "the harness app does not start: see its log and crash reports") }
     // The start of Hands installs the app again, which would end a process that already runs.
     try await hands.send(HandsCommand("ping"))
-    let isConnected: Bool
-    switch next {
-    case .fresh:
-      var arguments = ["--port", "\(listener.port)", "--discard-restoration"]
-      if settings.isStub { arguments.append("--stub") }
-      try await simctl.run(
-        "launch", options: ["--terminate-running-process"], [settings.bundle] + arguments + deviceArguments,
-        seconds: limit)
-      isConnected = try await connect(within: limit)
-    case .fromIcon: isConnected = try await startFromIcon()
-    }
-    guard isConnected else {
+    var arguments = ["--port", "\(listener.port)", "--discard-restoration"]
+    if settings.isStub { arguments.append("--stub") }
+    try await simctl.run(
+      "launch", options: ["--terminate-running-process"], [settings.bundle] + arguments + deviceArguments,
+      seconds: limit)
+    guard try await connect(within: limit) else {
       misses += 1
       throw SideError(.broken, "the harness app did not connect within \(Int(limit)) s")
     }
     misses = 0
-    next = .fresh
   }
 
   func end(_ how: EndKind) async throws {
@@ -128,37 +130,53 @@ actor SimulatorProcess: AppProcess {
   }
 
   /// A tap on the Home Screen can be lost: without a process after a while there is another one.
-  private func startFromIcon() async throws -> Bool {
-    for _ in 0..<2 {
-      try await touchIcon()
-      if try await connect(within: min(limit, 20)) { return true }
+  private func startFromIcon() async throws {
+    guard iconMisses < 2 else {
+      throw SideError(.broken, "the harness app does not start from its icon: see the first such failure")
+    }
+    try await hands.send(HandsCommand("ping"))
+    var tapped: [String] = []
+    for _ in 0..<3 {
+      tapped.append(try await touchIcon())
+      if try await connect(within: min(limit, 20)) { return startedFromIcon() }
       // XCUIApplication.State: 0 unknown, 1 not running.
       let state = try await hands.send(HandsCommand("state")).number ?? 0
-      if state > 1 { return try await connect(within: limit) }
+      if state > 1, try await connect(within: min(limit, 60)) { return startedFromIcon() }
+      tapped[tapped.count - 1] += ", state \(Int(state))"
     }
-    try await touchIcon()
-    return try await connect(within: limit)
+    iconMisses += 1
+    throw SideError(.broken, "the harness app did not start from its icon; tapped at \(tapped.joined(separator: "; "))")
   }
 
-  /// The user starts the app from the Home Screen, wherever the icon lies on it.
-  private func touchIcon() async throws {
+  private func startedFromIcon() {
+    iconMisses = 0
+    next = .fresh
+  }
+
+  /// The user starts the app from the Home Screen, on whatever page of it the icon lies. Gives the
+  /// icon's place.
+  private func touchIcon() async throws -> String {
     try await hands.send(HandsCommand("home"))
     var icon = HandsCommand("look")
     icon.place = "board"
     icon.type = "icon"
     icon.named = "Sunshine"
     icon.seconds = 3
+    var seen: [String] = []
     for _ in 0..<5 {
       let found = try await hands.send(icon)
-      if found.exists == true, found.onScreen == true {
+      let place = (found.frame ?? []).map { "\(Int($0))" }.joined(separator: " ")
+      if found.exists == true, found.hittable == true {
         icon.command = "touch"
         try await hands.send(icon)
-        return
+        return place
       }
+      seen.append(found.exists == true ? place : "no icon")
       var swipe = HandsCommand("swipe")
       swipe.to = "left"
       try await hands.send(swipe)
     }
-    throw SideError(.broken, "the Home Screen shows no icon of Sunshine")
+    throw SideError(
+      .broken, "the Home Screen shows no icon of Sunshine that a finger reaches: \(seen.joined(separator: "; "))")
   }
 }
