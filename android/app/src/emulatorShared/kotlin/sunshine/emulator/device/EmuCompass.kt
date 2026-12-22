@@ -53,7 +53,7 @@ class EmuCompass(private val app: CompassApp, private val shell: EmuShell) {
         } else {
             listOf(DATA_INJECTION to "data_injection")
         }
-        normal("start", START_NORMAL_MS)
+        normal("start")
         for ((m, arg) in tries) {
             try {
                 shell.run("dumpsys", "sensorservice", arg, pkg)
@@ -76,24 +76,80 @@ class EmuCompass(private val app: CompassApp, private val shell: EmuShell) {
     }
 
     /**
-     * Sets the sensor service back to its normal mode. The emulator's HAL refuses that now and then
-     * (`setOperationMode failed for SubHal`; CI try 3 of change `emulator-compass`), which leaves
-     * the service in its injection mode without a package, so it is asked again. The goldfish HAL
-     * refuses while any sensor is active, so at the start, while the last scenario's process and
-     * its listeners may still be going, it is asked again for up to [START_NORMAL_MS] (PR 53's CI:
-     * five quick requests all failed, and the scenario ran without injection).
+     * Sets the sensor service back to its normal mode. The goldfish HAL refuses the switch while
+     * any sensor is active in it (`MultihalSensors::setOperationMode`), and in an injection mode
+     * the sensor service lets every client activate sensors, the system's own among them (AOSP
+     * `SensorService::enable` restricts only the RESTRICTED mode). A refused switch leaves the
+     * service in its injection mode without a package, while `SensorDevice` has already left the
+     * HAL bypass, so injected events go to the HAL, which drops them (`emulator-compass` try 3; PR
+     * runs 50775973904 and 50782475679: 27 to 30 requests over 3 s, all refused). AOSP clears the
+     * HAL before the same switch out of the replay mode (`dev.disableAllSensors()`), not out of the
+     * HAL bypass. So after [NORMAL_TRIES] quick requests the platform's "sensors off" (the
+     * all-sensor privacy, as the shell) clears the HAL, the requests go on for up to
+     * [NORMAL_LIMIT_MS], and the sensors are turned on again.
      */
-    private fun normal(why: String, limitMs: Long = 0) {
-        val until = System.nanoTime() + limitMs * 1_000_000
+    private fun normal(why: String) {
         var line = modeLine()
         var n = 0
-        while (line != "Mode : NORMAL" && (n < NORMAL_TRIES || System.nanoTime() - until < 0)) {
-            if (n >= NORMAL_TRIES) Thread.sleep(NORMAL_PAUSE_MS)
+        while (line != NORMAL_LINE && n < NORMAL_TRIES) {
             shell.run("dumpsys", "sensorservice", "enable")
             n++
             line = modeLine()
         }
+        if (line != NORMAL_LINE) {
+            Log.w(TAG, "the sensor service refused the normal mode ($why) $n time(s): $line; ${activeSensors()}")
+            line = sensorsOff {
+                val until = System.nanoTime() + NORMAL_LIMIT_MS * 1_000_000
+                var l = modeLine()
+                while (l != NORMAL_LINE && System.nanoTime() - until < 0) {
+                    shell.run("dumpsys", "sensorservice", "enable")
+                    n++
+                    l = modeLine()
+                    if (l != NORMAL_LINE) Thread.sleep(NORMAL_PAUSE_MS)
+                }
+                l
+            }
+        }
         Log.i(TAG, "normal mode ($why): $line after $n request(s)")
+    }
+
+    /**
+     * Runs [block] with the platform's sensors off (the all-sensor privacy, `setAllSensorPrivacy`,
+     * before API 31 `setSensorPrivacy`), and turns them on again; without that switch, just [block].
+     */
+    private fun <T> sensorsOff(block: () -> T): T {
+        val privacy = app.instrumentation.context.getSystemService(SENSOR_PRIVACY_SERVICE)
+        val set = privacy?.javaClass?.methods?.firstOrNull {
+            (it.name == "setAllSensorPrivacy" || it.name == "setSensorPrivacy") &&
+                it.parameterTypes.contentEquals(arrayOf(Boolean::class.javaPrimitiveType))
+        }
+        if (set == null) {
+            Log.w(TAG, "the platform has no switch for all sensors")
+            return block()
+        }
+        val automation = app.instrumentation.uiAutomation
+        automation.adoptShellPermissionIdentity(MANAGE_SENSOR_PRIVACY)
+        try {
+            set.invoke(privacy, true)
+            try {
+                return block()
+            } finally {
+                set.invoke(privacy, false)
+            }
+        } catch (e: java.lang.reflect.InvocationTargetException) {
+            throw e.cause ?: e
+        } finally {
+            automation.dropShellPermissionIdentity()
+        }
+    }
+
+    /** The sensor service's active sensors, for the log: which client keeps the HAL busy. */
+    private fun activeSensors(): String {
+        val dump = shell.run("dumpsys", "sensorservice").out
+        val from = dump.indexOf("Active sensors:")
+        if (from < 0) return "no active sensors' list"
+        val to = dump.indexOf("Socket Buffer size", from).let { if (it < 0) dump.length else it }
+        return dump.substring(from, to).trim().lineSequence().joinToString(" | ") { it.trim() }
     }
 
     /** The scenario has ended: no more injected events, and the hardware's come back. */
@@ -224,11 +280,16 @@ class EmuCompass(private val app: CompassApp, private val shell: EmuShell) {
         private const val DELIVERY_MS = 50L
         private const val JOIN_MS = 1_000L
         private const val NORMAL_TRIES = 5
+        private const val NORMAL_LINE = "Mode : NORMAL"
 
-        /** How long the start asks for the normal mode at most, and the pause between two requests after the first [NORMAL_TRIES]. */
-        private const val START_NORMAL_MS = 3_000L
+        /** How long the sensor service is asked for the normal mode with the sensors off, at most, and the pause between two requests. */
+        private const val NORMAL_LIMIT_MS = 3_000L
         private const val NORMAL_PAUSE_MS = 100L
         private const val LOCATION_HARDWARE = "android.permission.LOCATION_HARDWARE"
+        private const val MANAGE_SENSOR_PRIVACY = "android.permission.MANAGE_SENSOR_PRIVACY"
+
+        /** Context.SENSOR_PRIVACY_SERVICE (hidden). */
+        private const val SENSOR_PRIVACY_SERVICE = "sensor_privacy"
 
         /** The heading sensor's accuracy in degrees, as the JVM's model reports it. */
         private const val HEADING_ACCURACY_DEG = 10f

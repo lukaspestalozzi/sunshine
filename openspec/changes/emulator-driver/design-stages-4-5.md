@@ -2035,6 +2035,31 @@ of the 13 shards, and 769 s to 770 s for each of the 5 self-test parts. The in-p
 predicted 698 s to 708 s for the shards, against the 597 s to 1168 s measured. The next PR run
 checks the ±15 % and the wall clock.
 
+### 5o.9 The compass's normal mode: the cause and the fix
+
+PR run 50782475679 failed steps 203 and 235 in self-test parts 1 and 3 the same way as S1's run:
+the sensor service stayed in `HAL_BYPASS_REPLAY_DATA_INJECTION` without a package through 27 to
+30 requests for `NORMAL`, at the scenario's start, with no compass scenario before it in the part.
+Every scenario's start and end switch the mode (`EmuCompass.start`, `finish`), so a refusal at any
+end leaves it stuck. The cause, read in AOSP (`main`, `android16-qpr2-release`):
+
+- The goldfish HAL refuses `setOperationMode` while any sensor is active in it
+  (`MultihalSensors::setOperationMode`).
+- In an injection mode `SensorService::enable` lets every client activate sensors; only the
+  RESTRICTED mode checks the package. The system's own clients (the window manager's orientation
+  listener, Play services) can hold a sensor in the HAL across the switch, not only the app.
+- AOSP clears the HAL (`dev.disableAllSensors()`) before leaving the replay mode, not before
+  leaving the HAL bypass.
+- A refused switch is not harmless: `SensorDevice::setMode(NORMAL)` and the HAL wrapper have
+  already left the bypass when the HAL refuses, so injected events go to the HAL, which drops
+  them. The stuck mode cannot be used, which matches `emulator-compass` try 3.
+
+The fix (`EmuCompass.normal`): after 5 quick requests, the platform's "sensors off" (the
+all-sensor privacy, `SensorPrivacyManager.setAllSensorPrivacy`, under the shell's
+`MANAGE_SENSOR_PRIVACY`) clears the HAL (`SensorService::disableAllSensors`), the requests go on
+for up to 3 s, and the sensors are turned on again. A refusal logs the active sensors, so a red
+that remains names the client. The same code runs in both runners.
+
 ## 6. The order of the build
 
 Each step is green on CI (API 37 and 31) before the next; the JVM suite stays green throughout.
