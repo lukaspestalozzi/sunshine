@@ -35,7 +35,9 @@ struct HandsAnswer: Codable, Sendable, Hashable {
   var ms: Double?
   var error: String?
   var number: Double?
-  var exists, hittable: Bool?
+  var exists: Bool?
+  /// Whether the element's centre lies on the screen.
+  var onScreen: Bool?
   var label, identifier: String?
   var frame: [Double]?
   var elements: [HandsElement]?
@@ -109,6 +111,14 @@ final class HandsClient: Sendable {
       state.withLock { $0.socket = nil }
       throw SideError(
         .broken, "Hands ended in the command \(command.command) or took over \(Int(answerSeconds)) s: \(error)")
+    }
+  }
+
+  /// The device has gone, and Hands with it: the next command waits for the one that comes after it.
+  func forget() {
+    state.withLock {
+      $0.socket?.shutDown()
+      $0.socket = nil
     }
   }
 

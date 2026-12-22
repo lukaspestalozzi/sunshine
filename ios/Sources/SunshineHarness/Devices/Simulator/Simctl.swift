@@ -7,6 +7,7 @@ struct Simctl: Sendable {
   /// The program with its first arguments; a test gives its own.
   var tool = ["/usr/bin/xcrun", "simctl"]
   var udid: String
+  var prefix: [String] = []
 
   /// `simctl <command> <options> <udid> <arguments>`.
   @discardableResult
@@ -17,9 +18,10 @@ struct Simctl: Sendable {
     return try await blocking { try Self.execute(line, seconds: seconds) }
   }
 
-  /// Runs a program of the Mac, such as `plutil`.
-  static func program(_ line: [String], seconds: Double = 60) async throws -> Data {
-    try await blocking { try execute(line, seconds: seconds) }
+  /// Runs another program of the Mac, such as `plutil`; `prefix` is what a test puts before it.
+  func program(_ line: [String], seconds: Double = 60) async throws -> Data {
+    let line = prefix + line
+    return try await blocking { try Self.execute(line, seconds: seconds) }
   }
 
   private static func execute(_ line: [String], seconds: Double) throws -> Data {

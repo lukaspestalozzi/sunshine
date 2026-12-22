@@ -1,3 +1,4 @@
+import Foundation
 import SunshineAgent
 import Synchronization
 
@@ -32,6 +33,16 @@ final class SimulatorSide: Side {
   func harness(_ name: String, _ values: [Double] = []) async throws -> SideAnswer {
     try await read(.other(name: name, values: values.map { "\($0)" }))
   }
+
+  /// A reading of `Side/HarnessReading.swift`.
+  func reading<T: Decodable>(_ name: String, as type: T.Type = T.self) async throws -> T {
+    guard case .texts(let texts) = try await harness(name), let json = texts.first,
+      let reading = try? JSONDecoder().decode(T.self, from: Data(json.utf8))
+    else { throw SideError(.broken, "\(name): the harness app gave no \(T.self)") }
+    return reading
+  }
+
+  func device() async throws -> DeviceReading { try await reading("harness-device") }
 
   func harnessBool(_ name: String) async throws -> Bool {
     guard case .bool(let answer) = try await harness(name) else { throw SideError(.broken, "\(name): no answer") }

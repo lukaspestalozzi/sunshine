@@ -45,7 +45,9 @@ public enum ScenariosCommand {
     let folder = NSTemporaryDirectory() + "sunshine-model-\(ProcessInfo.processInfo.processIdentifier)"
     defer { try? FileManager.default.removeItem(atPath: folder) }
     let device: any Device =
-      options.device == "model" ? ModelDevice(factory: .sunshine, folder: folder) : try SimulatorDevice.connect()
+      options.device == "model"
+      ? ModelDevice(factory: .sunshine(licences: try DriverFiles.data(DriverFiles.licences)), folder: folder)
+      : try SimulatorDevice.connect()
     var runnerOptions = Runner.Options()
     runnerOptions.freshProcess = options.freshProcess
     runnerOptions.pictures = options.pictures
@@ -79,6 +81,8 @@ enum DriverFiles {
   static let features = "ios/build/features"
   static let vocabulary = "ios/build/vocabulary.json"
   static let harness = "ios/harness"
+  /// The delivered app's own file, which the model's app has no bundle for.
+  static let licences = "ios/App/Resources/licences.json"
 
   static func data(_ path: String) throws -> Data {
     guard let data = FileManager.default.contents(atPath: path) else {

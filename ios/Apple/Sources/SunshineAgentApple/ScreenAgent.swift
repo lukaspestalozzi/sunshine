@@ -1,5 +1,6 @@
 // What the agent reads of the window (design D5.3 point 4, D6.3): whether it has settled, its size,
-// its pixels; and the element that a pinch is performed on.
+// its pixels; and the element that a turn is performed on. The other readings are in
+// `ScreenReadings.swift`, what the driver does in the app's process in `ScreenControls.swift`.
 import Foundation
 import SunshineAgent
 import UIKit
@@ -122,9 +123,9 @@ import UIKit
       width: width, height: height, scale: scale, rgba: Blob(Data(bytes: data, count: width * height * 4)))
   }
 
-  // MARK: The pinch
+  // MARK: The turn of two fingers
 
-  /// Puts the transparent element of the pinch at `x, y, width, height`, or takes it away. Its touches
+  /// Puts the transparent element of the turn at `x, y, width, height`, or takes it away. Its touches
   /// go to what lies under it.
   func placeAnchor(_ frame: [Double]) {
     anchor?.removeFromSuperview()

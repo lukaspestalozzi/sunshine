@@ -18,35 +18,84 @@ private final class FakePhone: Sendable {
   let simctl: Simctl
   /// The commands that Hands got.
   let commands = Mutex<[HandsCommand]>([])
+  /// What the harness app says of the device; `device()` adds what `simctl` and Hands have changed.
+  let told = Mutex(DeviceReading())
+  /// How often the driver has read it.
+  let reads = Mutex(0)
+  let elements = Mutex(ScreenReading())
+  let files = Mutex<[FileReading]>([])
+  /// The harness app's own commands and the seam's, by name and values.
+  let asked = Mutex<[String]>([])
   private let handsPort: UInt16
   private let appPort: UInt16
   let isInFront = Mutex(true)
 
-  init(isStub: Bool = false, limit: Double = 5) throws {
+  init(isStub: Bool = false, limit: Double = 5, type: String = "iPhone 17", width: Double = 402, height: Double = 874)
+    throws
+  {
     folder = FileManager.default.temporaryDirectory.appending(path: "sunshine-phone-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let script = folder.appending(path: "simctl")
     let text = """
-      #!/bin/sh
-      echo "$@" >> "$(dirname "$0")/calls"
-      [ "$1" != broken ] || { echo "no such device" >&2; exit 149; }
-      [ "$1" != slow ] || sleep 5
+      here="$(dirname "$0")"
+      echo "$@" >> "$here/calls"
+      case "$*" in
+        broken*) echo "no such device" >&2; exit 149 ;;
+        slow*) sleep 5 ;;
+        "get_app_container U1 com.sunshine.app data") echo "$here/Containers/Data/Application/A"; exit ;;
+        "get_app_container U1 com.sunshine.app app") echo "$here/installed.app"; exit ;;
+        install*) rm -rf "$here/installed.app"; cp -R "$3" "$here/installed.app" ;;
+      esac
       echo done
       """
     try Data(text.utf8).write(to: script)
-    try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
-    simctl = Simctl(tool: ["/bin/sh", script.path], udid: "U1")
+    // `plutil` over a file that is JSON already.
+    let plutil = """
+      case "$2" in
+        -convert) cat "$6" ;;
+        -replace) echo "{\\"CFBundleVersion\\": \\"$5\\"}" > "$6" ;;
+      esac
+      """
+    try Data(plutil.utf8).write(to: folder.appending(path: "plutil"))
+    for app in ["built/Sunshine.app", "installed.app"] {
+      let app = folder.appending(path: app)
+      try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
+      try Data(#"{"CFBundleVersion": "100"}"#.utf8).write(to: app.appending(path: "Info.plist"))
+    }
+    simctl = Simctl(
+      tool: ["/bin/sh", script.path], udid: "U1", prefix: ["/bin/sh", folder.appending(path: "plutil").path])
     let forHands = try ListeningSocket()
     let forApp = try ListeningSocket()
     (handsPort, appPort) = (forHands.port, forApp.port)
     settings = SimulatorSettings(
-      udid: "U1", runtime: "iOS 27.1", type: "iPhone 17", bundle: "com.sunshine.app", width: 402, height: 874,
-      handsPort: forHands.port, isStub: isStub)
+      udid: "U1", runtime: "iOS 27.1", type: type, bundle: "com.sunshine.app", width: width, height: height,
+      handsPort: forHands.port, isStub: isStub, app: folder.appending(path: "built/Sunshine.app").path)
+    told.withLock {
+      $0.screen = ScreenRect(x: 0, y: 0, width: width, height: height)
+      $0.window = $0.screen
+    }
     hands = HandsClient(forHands, bundle: settings.bundle, connectSeconds: limit, answerSeconds: 1)
     process = SimulatorProcess(settings, simctl: simctl, hands: hands, link: link, listener: forApp, limit: limit)
     system = SimulatorSystem(
       settings: settings, simctl: simctl, hands: hands, side: link, process: process,
-      screen: SimulatorScreen(hands: hands, side: link, simctl: simctl), seconds: 1)
+      screen: SimulatorScreen(
+        hands: hands, side: link, simctl: simctl, origin: WindowOrigin(ScreenPoint(x: 0, y: 0))),
+      seconds: 1)
+  }
+
+  var touch: SimulatorTouch { SimulatorTouch(hands: hands, side: link, screen: system.screen) }
+
+  private func device() -> DeviceReading {
+    var reading = told.withLock { $0 }
+    reads.withLock { $0 += 1 }
+    for call in (try? calls()) ?? [] {
+      if let size = SimulatorSystem.textSizes.first(where: { call == "ui U1 content_size \($0.name)" }) {
+        reading.textSize = size.category
+      }
+      if call.hasPrefix("ui U1 appearance") { reading.isDark = call.hasSuffix("dark") }
+      if call.contains("ReduceMotionEnabled") { reading.reduceMotion = call.hasSuffix("true") }
+    }
+    return reading
   }
 
   deinit { try? FileManager.default.removeItem(at: folder) }
@@ -64,10 +113,34 @@ private final class FakePhone: Sendable {
       case .hello: .hello(processID: 7)
       case .read(.other(name: "harness-front", values: _)): .answer(.bool(isInFront.withLock { $0 }))
       case .read(.other(name: "harness-background", values: _)): .answer(.bool(!isInFront.withLock { $0 }))
+      case .read(.other(name: "harness-device", values: _)): Self.json(device())
+      case .read(.other(name: "harness-elements", values: _)): Self.json(elements.withLock { $0 })
+      case .read(.other(name: "harness-files", values: _)): Self.json(files.withLock { $0 })
+      case .read(.other(name: "harness-edits-text", values: _)): .answer(.bool(false))
+      case .read(.other(name: "harness-picked-time", values: _)): .answer(.texts([wheels()]))
+      case .read(.other(let name, let values)): note(([name] + values).joined(separator: " "))
+      case .system(let command): note("\(command)")
+      case .touches(let id, let fingers): note("touches \(id) \(fingers.count)")
       default: .done
       }
     }
     return server
+  }
+
+  private func note(_ text: String) -> SideResponse {
+    asked.withLock { $0.append(text) }
+    return .answer(.none)
+  }
+
+  /// What Hands has turned the two wheels to.
+  private func wheels() -> String {
+    commands.withLock { commands in
+      [0, 1].map { i in commands.last { $0.command == "wheel" && $0.index == i }?.to ?? "" }.joined(separator: ":")
+    }
+  }
+
+  private static func json(_ reading: some Encodable) -> SideResponse {
+    .answer(.texts([String(decoding: (try? JSONEncoder().encode(reading)) ?? Data(), as: UTF8.self)]))
   }
 
   /// Hands connects and answers each command by `answer`, until it gives nil: then Hands ends.
@@ -175,7 +248,7 @@ struct SimulatorTests {
       var answer = HandsAnswer(ms: 1)
       if command.command == "look" {
         answer.exists = true
-        answer.hittable = phone.commands.withLock { $0.contains { $0.command == "swipe" } }
+        answer.onScreen = phone.commands.withLock { $0.contains { $0.command == "swipe" } }
       }
       return answer
     }
@@ -262,18 +335,330 @@ struct SimulatorTests {
 
   @Test("a finger's path becomes XCTest's drag, with a hold where it rests")
   func drags() throws {
-    let fling = try SimulatorTouch.drag([.init(x: 10, y: 20, ms: 0), .init(x: 110, y: 20, ms: 200)])
+    let fling = try #require(try SimulatorTouch.drag([.init(x: 10, y: 20, ms: 0), .init(x: 110, y: 20, ms: 200)]))
     #expect(fling.press == 0 && fling.speed == 500 && fling.hold == 0 && fling.toX == 110)
-    let resting = try SimulatorTouch.drag([
-      .init(x: 0, y: 0, ms: 0), .init(x: 0, y: 0, ms: 50), .init(x: 0, y: 50, ms: 150), .init(x: 0, y: 100, ms: 250),
-      .init(x: 0, y: 100, ms: 400),
-    ])
+    let resting = try #require(
+      try SimulatorTouch.drag([
+        .init(x: 0, y: 0, ms: 0), .init(x: 0, y: 0, ms: 50), .init(x: 0, y: 50, ms: 150), .init(x: 0, y: 100, ms: 250),
+        .init(x: 0, y: 100, ms: 400),
+      ]))
     #expect(resting.press == 0.05 && resting.speed == 500)
     #expect(abs((resting.hold ?? 0) - 0.15) < 1e-9)
-    #expect(throws: SideError.self) {
-      try SimulatorTouch.drag([.init(x: 0, y: 0, ms: 0), .init(x: 50, y: 50, ms: 9), .init(x: 0, y: 100, ms: 20)])
-    }
+    let bent = [TimedPoint(x: 0, y: 0, ms: 0), TimedPoint(x: 50, y: 50, ms: 9), TimedPoint(x: 0, y: 100, ms: 20)]
+    #expect(try SimulatorTouch.drag(bent) == nil)
     #expect(throws: SideError.self) { try SimulatorTouch.drag([.init(x: 0, y: 0, ms: 0), .init(x: 0, y: 0, ms: 9)]) }
+  }
+
+  @Test("a path with a bend and a pinch reach the app as samples, on the map or on the tape")
+  func samples() async throws {
+    func e(_ id: String, _ role: String, _ frame: ScreenRect) -> ElementSnapshot {
+      var s = ElementSnapshot()
+      (s.id, s.role, s.frame) = (id, role, frame)
+      return s
+    }
+    let screen = [
+      e("map", "image", ScreenRect(x: 0, y: 0, width: 400, height: 800)),
+      e("time-tape", "adjustable control", ScreenRect(x: 0, y: 700, width: 400, height: 60)),
+      e("now-button", "button", ScreenRect(x: 0, y: 700, width: 48, height: 48)),
+    ]
+    #expect(try SimulatorTouch.door(at: ScreenPoint(x: 100, y: 100), in: screen) == "map")
+    #expect(try SimulatorTouch.door(at: ScreenPoint(x: 100, y: 720), in: screen) == "time-tape")
+    let error = #expect(throws: SideError.self) {
+      try SimulatorTouch.door(at: ScreenPoint(x: 10, y: 710), in: screen)
+    }
+    #expect(error?.kind == .refused)
+
+    for scale in [0.25, 0.5, 2, 8] {
+      let fingers = SimulatorTouch.pinch(about: ScreenPoint(x: 200, y: 300), scale: scale)
+      let gaps = zip(fingers[0], fingers[1]).map { $1.x - $0.x }
+      #expect(abs(gaps[gaps.count - 1] / gaps[0] - scale) < 1e-9)
+      #expect(zip(fingers[0], fingers[1]).allSatisfy { abs(($0.x + $1.x) / 2 - 200) < 1e-9 && $0.y == 300 })
+      #expect(gaps.min() ?? 0 >= 20)
+    }
+    let phone = try FakePhone()
+    try phone.handsConnects { _ in HandsAnswer(ms: 1) }
+    let app = try phone.appConnects()
+    try await phone.process.start()
+    try await phone.touch.pinch(about: ScreenPoint(x: 200, y: 300), scale: 2)
+    #expect(phone.asked.withLock { $0 } == ["touches map 2"])
+    withExtendedLifetime(app) {}
+  }
+
+  @Test("the pickers, the text in one change and the keys that XCTest loses")
+  func controls() async throws {
+    let phone = try FakePhone()
+    try phone.handsConnects { _ in HandsAnswer(ms: 1) }
+    let app = try phone.appConnects()
+    try await phone.process.start()
+    try await phone.touch.pick(time: WallTime(hour: 9, minute: 5))
+    #expect(phone.commands.withLock { $0.compactMap(\.to) } == ["09", "05"])
+    try await phone.touch.pick(date: CivilDate(year: 2026, month: 1, day: 9))
+    try await phone.touch.replaceText(with: "46.7, 7.8")
+    try await phone.touch.key(.escape)
+    try await phone.touch.key(.shiftTab)
+    #expect(
+      phone.asked.withLock { $0 }
+        == ["harness-pick-date 2026.0 1.0 9.0", "harness-replace-text 46.7, 7.8", "harness-key Escape"])
+    #expect(phone.commands.withLock { $0.last?.key == "Tab" && $0.last?.shift == true })
+    withExtendedLifetime(app) {}
+  }
+
+  @Test("what a scenario changes of the device goes back before the next one, and nothing else does")
+  func settings() async throws {
+    let phone = try FakePhone()
+    try phone.handsConnects { _ in HandsAnswer(ms: 1) }
+    let app = try phone.appConnects()
+    try await phone.process.start()
+    #expect(try await phone.system.setTextSize(percent: 310) == 53 / 17 * 100)
+    #expect(try await phone.system.setTextSize(percent: 200) == 33 / 17 * 100)
+    try await phone.system.set(.darkMode, on: true)
+    try await phone.system.set(.reduceMotion, on: true)
+    try await phone.system.set(.screenReader, on: true)
+    try await phone.system.setLocationAccess(.refusedForGood)
+    #expect(phone.asked.withLock { $0 } == ["reduceMotion(true)", "screenReader(true)"])
+    let before = try phone.calls().count
+    try await phone.system.prepare(window: .standard)
+    #expect(
+      try phone.calls().dropFirst(before) == [
+        "privacy U1 reset location com.sunshine.app", "ui U1 content_size large", "ui U1 appearance light",
+        "spawn U1 defaults write com.apple.Accessibility ReduceMotionEnabled -bool false",
+        "spawn U1 notifyutil -p com.apple.accessibility.cache.reduce.motion",
+      ])
+    let after = try phone.calls().count
+    try await phone.system.prepare(window: .standard)
+    #expect(try phone.calls().count == after)
+    withExtendedLifetime(app) {}
+  }
+
+  @Test("the language and the clock's form are arguments of the next start")
+  func language() async throws {
+    let phone = try FakePhone()
+    try phone.handsConnects { _ in HandsAnswer(ms: 1) }
+    let first = try phone.appConnects()
+    try await phone.process.start()
+    try await phone.system.setLanguage("German (Switzerland)")
+    #expect(await !phone.process.isRunning)
+    try await phone.system.set(.twelveHourClock, on: true)
+    let second = try phone.appConnects()
+    try await phone.process.start()
+    let start = "-AppleLanguages (de-CH) -AppleLocale de_CH -AppleICUForce12HourTime YES"
+    #expect(try phone.calls().last?.hasSuffix(start) == true)
+    phone.told.withLock { $0.hasApp = true }
+    let late = await #expect(throws: SideError.self) { try await phone.system.setLanguage("French (France)") }
+    #expect(late?.kind == .notOnThisDevice)
+    try await phone.system.prepare(window: .standard)
+    let third = try phone.appConnects()
+    try await phone.process.start()
+    #expect(try phone.calls().last?.contains("-Apple") == false)
+    #expect(try SimulatorSystem.languageArguments("English (United States)").last == "en_US")
+    #expect(throws: SideError.self) { try SimulatorSystem.languageArguments("Klingon (Kronos)") }
+    withExtendedLifetime((first, second, third)) {}
+  }
+
+  @Test("the system's question is read and answered, and one that a scenario leaves open is closed")
+  func locationQuestion() async throws {
+    let phone = try FakePhone()
+    try phone.handsConnects { command in
+      if command.command == "touch" { phone.told.withLock { $0.asksForLocation = false } }
+      func e(_ type: String, _ label: String, _ parent: Int) -> HandsElement {
+        HandsElement(
+          type: type, identifier: "", label: label, value: "", placeholder: "", frame: [41, 298, 320, 48],
+          enabled: true, selected: false, focus: false, parent: parent)
+      }
+      return HandsAnswer(
+        ms: 1, exists: true,
+        elements: [
+          e("alert", "Allow “Sunshine” to use your location?", -1),
+          e("text", "Allow “Sunshine” to use your location?", 0), e("text", "Sunshine shows where you are.", 0),
+          e("button", "Allow Once", 0), e("button", "Don’t Allow", 0),
+        ])
+    }
+    let app = try phone.appConnects()
+    try await phone.process.start()
+    #expect(try await phone.system.locationDialog() == nil)
+    await #expect(throws: SideError.self) { try await phone.system.answerLocationDialog(.once) }
+    phone.told.withLock { $0.asksForLocation = true }
+    let dialog = try #require(try await phone.system.locationDialog())
+    #expect(dialog.text == "Sunshine shows where you are." && dialog.offersPreciseAndApproximate)
+    try await phone.system.answerLocationDialog(.once)
+    phone.told.withLock { $0.asksForLocation = true }
+    try await phone.system.prepare(window: .standard)
+    let touched = phone.commands.withLock { $0.filter { $0.command == "touch" }.map(\.has) }
+    #expect(touched == ["Allow Once", "Don"])
+    #expect(try phone.calls().last == "privacy U1 reset location com.sunshine.app")
+    withExtendedLifetime(app) {}
+  }
+
+  @Test("the app is removed, updated and put back, and its caches are emptied from outside")
+  func installations() async throws {
+    let phone = try FakePhone()
+    try await phone.system.clearData()
+    #expect(try phone.calls().map { $0.split(separator: " ")[0] } == ["terminate", "uninstall", "install"])
+    try await phone.system.installUpdate()
+    let plist = phone.folder.appending(path: "installed.app/Info.plist")
+    #expect(try String(contentsOf: plist, encoding: .utf8).contains("101"))
+    try await phone.system.prepare(window: .standard)
+    #expect(try String(contentsOf: plist, encoding: .utf8).contains("100"))
+
+    let container = phone.folder.appending(path: "Containers/Data/Application/A")
+    for name in ["Library/Caches/a", "tmp/b", "Library/Preferences/c"] {
+      try FileManager.default.createDirectory(at: container.appending(path: name), withIntermediateDirectories: true)
+    }
+    try await phone.system.clearCache()
+    #expect(try FileManager.default.contentsOfDirectory(atPath: container.appending(path: "tmp").path).isEmpty)
+    let left = try FileManager.default.subpathsOfDirectory(atPath: container.appending(path: "Library").path)
+    #expect(left.sorted() == ["Caches", "Preferences", "Preferences/c"])
+  }
+
+  @Test("after a restart of the device Hands comes anew and the app starts from its icon")
+  func restarts() async throws {
+    let phone = try FakePhone()
+    try phone.handsConnects { _ in HandsAnswer(ms: 1) }
+    let first = try phone.appConnects()
+    try await phone.process.start()
+    try await phone.process.end(.powerLoss)
+    #expect(try phone.calls().suffix(3) == ["terminate U1 com.sunshine.app", "shutdown U1", "bootstatus U1 -b"])
+    try phone.handsConnects { _ in HandsAnswer(ms: 1, exists: true, onScreen: true) }
+    let second = try phone.appConnects()
+    try await phone.process.start()
+    #expect(phone.commands.withLock { $0.last?.command } == "touch")
+    withExtendedLifetime((first, second)) {}
+  }
+
+  @Test("the system gets its time to store the scene before the process ends in the background")
+  func storedState() async throws {
+    let phone = try FakePhone()
+    try phone.handsConnects { _ in HandsAnswer(ms: 1) }
+    let app = try phone.appConnects()
+    try await phone.process.start()
+    phone.told.withLock { $0.savedForMs = SimulatorProcess.storesStateMs - 300 }
+    let before = phone.reads.withLock { $0 }
+    let clock = ContinuousClock.now
+    async let end: Void = phone.process.end(.endedInBackground)
+    // From the first reading on it waits, however long the reading took to come.
+    while phone.reads.withLock({ $0 }) == before { try await Task.sleep(for: .milliseconds(5)) }
+    #expect(try !phone.calls().contains { $0.hasPrefix("terminate") })
+    phone.told.withLock { $0.savedForMs = SimulatorProcess.storesStateMs }
+    try await end
+    #expect(clock.duration(to: .now) >= .milliseconds(300))
+    #expect(try phone.calls().last?.hasPrefix("terminate") == true)
+    withExtendedLifetime(app) {}
+  }
+
+  @Test("the device turns, and the small iPhone's landscape window is its own screen turned")
+  func turns() async throws {
+    let phone = try FakePhone(type: "iPhone SE (3rd generation)", width: 375, height: 667)
+    try phone.handsConnects { command in
+      if command.command == "rotate" {
+        let isWide = command.to == "landscape"
+        phone.told.withLock {
+          $0.screen = ScreenRect(x: 0, y: 0, width: isWide ? 667 : 375, height: isWide ? 375 : 667)
+          $0.window = $0.screen
+        }
+      }
+      return HandsAnswer(ms: 1)
+    }
+    let app = try phone.appConnects()
+    try await phone.system.prepare(window: .device(width: 667, height: 375))
+    #expect(phone.commands.withLock { $0.last?.to } == "landscape")
+    try await phone.system.setWindow(width: 375, height: 667, aboutThatSize: false)
+    #expect(phone.commands.withLock { $0.last?.to } == "portrait")
+    let other = await #expect(throws: SideError.self) {
+      try await phone.system.setWindow(width: 402, height: 874, aboutThatSize: false)
+    }
+    #expect(other?.kind == .notOnThisDevice)
+    let small = await #expect(throws: SideError.self) {
+      try await phone.system.setWindow(width: 300, height: 600, aboutThatSize: true)
+    }
+    #expect(small?.kind == .notOnThisDevice)
+    withExtendedLifetime(app) {}
+  }
+
+  @Test("the iPad's window is dragged by its corner in portrait and is the seam's in landscape")
+  func iPadWindows() async throws {
+    let phone = try FakePhone(type: "iPad (A16)", width: 820, height: 1180)
+    try phone.handsConnects { command in
+      phone.told.withLock {
+        if command.command == "rotate" {
+          $0.screen = ScreenRect(x: 0, y: 0, width: $0.screen.height, height: $0.screen.width)
+          $0.window = $0.screen
+        }
+        // The system puts a narrower window into the middle.
+        if command.command == "drag", command.place == "board" {
+          let width = (command.toX ?? 0) + 15 - $0.window.x
+          let isFull = (command.toX ?? 0) + 15 >= $0.screen.width
+          $0.window = isFull ? $0.screen : ScreenRect(x: 222.5, y: 0, width: width - 35, height: $0.screen.height)
+        }
+      }
+      return HandsAnswer(ms: 1)
+    }
+    let app = try phone.appConnects()
+    try await phone.system.prepare(window: .device(width: 820, height: 1180))
+    try await phone.process.start()
+    try await phone.system.setWindow(width: 410, height: 1180, aboutThatSize: true)
+    try await phone.touch.tap(ScreenPoint(x: 10, y: 20), count: 1, fingers: 1)
+    let tap = try #require(phone.commands.withLock { $0.last })
+    #expect(tap.x == 232.5 && tap.y == 20 && tap.place == "board")
+    try await phone.system.setWindow(width: 820, height: 1180, aboutThatSize: true)
+    #expect(phone.system.screen.origin.with { $0 } == ScreenPoint(x: 0, y: 0))
+    try await phone.system.rotate(to: .landscape)
+    phone.told.withLock { $0.window = ScreenRect(x: 0, y: 0, width: 590, height: 820) }
+    try await phone.system.setWindow(width: 590, height: 820, aboutThatSize: true)
+    #expect(phone.asked.withLock { $0 } == ["harness-size 590.0 820.0"])
+    withExtendedLifetime(app) {}
+  }
+
+  @Test("a backup holds a kind of data by the files that keep it, and says so only of files that exist")
+  func backup() throws {
+    let files = [
+      FileReading(path: "Library/Preferences/com.sunshine.app.plist", isBackedUp: true),
+      FileReading(path: "Library/Preferences/com.sunshine.app.local.plist", isBackedUp: true),
+      FileReading(path: "Library/Application Support/Sunshine/local/tiles.sqlite", isBackedUp: false),
+    ]
+    func holds(_ data: KeptData) throws -> Bool {
+      try SimulatorSystem.backupHolds(data, files: files, bundle: "com.sunshine.app")
+    }
+    #expect(try holds(.settings) && !holds(.storedTiles) && !holds(.offlineRegions))
+    #expect(throws: SideError.self) { try holds(.savedPlaces) }
+  }
+
+  @Test("the app's process adds what XCTest does not say of an element")
+  func addedReadings() {
+    func e(_ type: String, _ id: String, _ frame: [Double], in parent: Int) -> HandsElement {
+      HandsElement(
+        type: type, identifier: id, label: id, value: "", placeholder: "", frame: frame, enabled: true,
+        selected: false, focus: false, parent: parent)
+    }
+    var all = SimulatorScreen.snapshots(
+      [
+        e("application", "", [100, 0, 400, 800], in: -1), e("other", "settings-page", [100, 0, 400, 800], in: 0),
+        e("text", "title", [110, 10, 80, 20], in: 1), e("other", "time-tape", [100, 700, 400, 60], in: 1),
+        e("button", "option", [100, 100, 400, 48], in: 1), e("button", "option", [100, 200, 400, 48], in: 1),
+        e("text", "line", [100, 300, 400, 20], in: 1), e("link", "", [150, 300, 60, 20], in: 6),
+      ], origin: ScreenPoint(x: 100, y: 0))
+    var reading = ScreenReading()
+    func item(_ id: String, _ y: Double, _ change: (inout ScreenReading.Item) -> Void) {
+      var item = ScreenReading.Item(id: id, frame: ScreenRect(x: 0, y: y, width: 400, height: 48))
+      change(&item)
+      reading.items.append(item)
+    }
+    item("settings-page", 0) { $0.declaredRole = "page" }
+    item("title", 10) { $0.isHeading = true }
+    item("time-tape", 700) {
+      $0.isAdjustable = true
+      $0.actions = ["Earlier", "Later"]
+    }
+    item("option", 201) {
+      $0.declaredRole = "option"
+      $0.lines = ["second"]
+    }
+    let whole = ScreenRect(x: 0, y: 0, width: 400, height: 800)
+    reading.scrollers = [.init(frame: whole, offset: 12, contentHeight: 1600, visibleHeight: 800)]
+    SimulatorScreen.add(reading, to: &all)
+    #expect(all.map(\.role) == ["window", "page", "heading", "adjustable control", "button", "option", "text", "link"])
+    #expect(all[3].actions == ["Earlier", "Later"] && all[5].lines == ["second"] && all[4].lines.isEmpty)
+    #expect(all[1].scroll == .init(offset: 12, contentHeight: 1600, visibleHeight: 800) && all[0].scroll == nil)
+    #expect(all[6].links.first?.frame == ScreenRect(x: 50, y: 300, width: 60, height: 20))
   }
 
   @Test("the installed app is read from its Info.plist")

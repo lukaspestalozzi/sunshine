@@ -17,10 +17,11 @@
 //                                       two fingers on the element with that identifier
 //     type (text) · key (key, shift)    into what has the focus
 //     wheel (index, to)                 turns a picker's wheel to a value
-//     snapshot                          every element of the app as `elements`, a parent before its
-//                                       children, each with `parent`
-//     touch (type, is, has)             taps an element of the app or of the screen: an icon, a button
-//                                       of an alert; answers `exists`
+//     snapshot (type, seconds)          every element of the app as `elements`, a parent before its
+//                                       children, each with `parent`; with a type that of the first
+//                                       such element, or none when it does not come in time
+//     touch (type, is, has, seconds)    taps the middle of an element of the app or of the screen: an
+//                                       icon, a button of an alert; answers `exists`
 //     look (type, is, has, seconds)     waits so long for an element and describes it
 //     swipe (to)                        across the screen: left, right, up, down
 import XCTest
@@ -140,7 +141,8 @@ private func numbers(_ rect: CGRect) -> [Double] {
     case "touch":
       let element = find(m)
       guard element.waitForExistence(timeout: number(m, "seconds", 0)) else { return ["exists": false] }
-      element.tap()
+      // By its place: `tap()` of the element failed once in 20 tries to say whether an icon can be hit.
+      element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
       return ["exists": true]
     case "look": return look(m)
     case "swipe":
@@ -188,9 +190,10 @@ private func numbers(_ rect: CGRect) -> [Double] {
   private func look(_ m: Message) -> Message {
     let element = find(m)
     guard element.waitForExistence(timeout: number(m, "seconds", 0)) else { return ["exists": false] }
+    let frame = element.frame
     return [
-      "exists": true, "hittable": element.isHittable, "label": element.label, "identifier": element.identifier,
-      "frame": numbers(element.frame),
+      "exists": true, "onScreen": app(m).frame.contains(CGPoint(x: frame.midX, y: frame.midY)),
+      "label": element.label, "identifier": element.identifier, "frame": numbers(frame),
     ]
   }
 
@@ -232,7 +235,12 @@ private func numbers(_ rect: CGRect) -> [Double] {
   }
 
   private func snapshot(_ m: Message) -> Message {
-    guard let top = try? app(m).snapshot() else { return ["error": "the app has no accessibility tree"] }
+    var root: XCUIElement = app(m)
+    if m["type"] != nil {
+      root = find(m)
+      guard root.waitForExistence(timeout: number(m, "seconds", 0)) else { return ["elements": [Message]()] }
+    }
+    guard let top = try? root.snapshot() else { return ["error": "the app has no accessibility tree"] }
     var elements: [Message] = []
     var waiting: [(element: any XCUIElementSnapshot, parent: Int)] = [(top, -1)]
     while let (element, parent) = waiting.popLast() {

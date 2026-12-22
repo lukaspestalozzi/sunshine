@@ -119,7 +119,7 @@ describe('a run with programs in place of Xcode\'s', () => {
     rmSync(folder, { recursive: true, force: true });
   });
 
-  const run = async (argv, driver) => {
+  const run = async (argv, driver, hands = 'echo "Executed 3 tests"; sleep 0.2') => {
     writeFileSync(calls, '');
     program('test/sunshine-test', driver);
     assert.equal(spawnSync('tar', ['-cf', path.join(products, 'test-products.tar'), '-C', folder, 'test']).status, 0);
@@ -128,7 +128,7 @@ describe('a run with programs in place of Xcode\'s', () => {
       *"list devicetypes"*) echo '{"devicetypes": [{"name": "iPhone 17", "identifier": "t17"}, {"name": "iPad (A16)", "identifier": "tpad"}]}' ;;
       *"simctl create"*) echo UDID ;;
     esac`);
-    const xcodebuild = program('xcodebuild', 'echo "Executed 3 tests"; sleep 0.2');
+    const xcodebuild = program('xcodebuild', hands);
     return simulate([...argv, '--runtime', '27'], { xcrun, xcodebuild });
   };
 
@@ -145,6 +145,7 @@ describe('a run with programs in place of Xcode\'s', () => {
     assert.deepEqual(order, order.toSorted((a, b) => a - b));
     at(/^sunshine-test selftest --device simulator$/);
     const settings = JSON.parse(readFileSync(path.join(folder, 'settings.json'), 'utf8'));
+    assert.match(settings.app, /^\/.*Release-iphonesimulator\/SunshineHarnessApp\.app$/);
     assert.deepEqual([settings.udid, settings.runtime, settings.type, settings.width, settings.height, settings.isStub], ['UDID', 'iOS 27.1', 'iPhone 17', 402, 874, true]);
   });
 
@@ -153,6 +154,12 @@ describe('a run with programs in place of Xcode\'s', () => {
     const lines = log();
     const screen = lines.findIndex((l) => /io UDID screenshot/.test(l));
     assert.ok(screen >= 0 && screen < lines.findIndex((l) => /simctl delete UDID/.test(l)));
+  });
+
+  test('Hands that ends is started again once the simulator is up, and given up when it never works', async () => {
+    assert.equal(await run(['scenarios', '--only', 'rule=APPLE-1'], `case "$*" in *--list*) echo 'map-screen: The map fills the whole screen of an iPhone' ;; *) sleep 1 ;; esac`, 'exit 65'), 0);
+    const lines = log().filter((l) => /testServe|bootstatus/.test(l)).map((l) => (/testServe/.test(l) ? 'Hands' : 'boot'));
+    assert.deepEqual(lines, ['boot', 'Hands', 'boot', 'Hands', 'boot', 'Hands', 'boot', 'Hands']);
   });
 
   test('chosen scenarios of two windows run on two devices, one after the other', async () => {

@@ -7,6 +7,7 @@ import UIKit
 final class StubScreen: UIViewController {
   private let app: StubApp
   private var shown = ""
+  private var laidOut: CGSize?
 
   init(app: StubApp) {
     self.app = app
@@ -20,6 +21,20 @@ final class StubScreen: UIViewController {
     super.viewDidLoad()
     view.backgroundColor = .white
     refresh()
+  }
+
+  /// The stub hears of a window that changes, as Sunshine does from its own views.
+  override func viewDidLayoutSubviews() {
+    super.viewDidLayoutSubviews()
+    let before = laidOut
+    laidOut = view.bounds.size
+    guard let before, before != view.bounds.size, let window = view.window else { return }
+    let insets = window.safeAreaInsets
+    app.hostedResize(
+      WindowMetrics(
+        width: Double(window.bounds.width), height: Double(window.bounds.height), top: Double(insets.top),
+        bottom: Double(insets.bottom), left: Double(insets.left), right: Double(insets.right),
+        scale: Double(window.traitCollection.displayScale)))
   }
 
   /// Everything that a view shows, as one text: the screen is built anew when it differs.
