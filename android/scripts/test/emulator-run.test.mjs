@@ -927,6 +927,22 @@ function bootedRules({ sdk = '37', gms = true } = {}) {
 const instrumentOf = (s) => `am instrument .*sunshine.scenario64 ${scenarioArg(s.id)} `;
 
 describe('a run against a fake adb', { concurrency: true }, () => {
+  it('keeps the watchdog\'s newest traces when the platform\'s system process ended', async () => {
+    const root = repository();
+    const [opens] = SCENARIOS;
+    const crashed = 'INSTRUMENTATION_STATUS_CODE: 1\nonError: commandError=false message=INSTRUMENTATION_ABORTED: System has crashed.\nINSTRUMENTATION_ABORTED: System has crashed.\n';
+    const rules = [
+      ...bootedRules(),
+      { match: instrumentOf(opens), stdout: crashed },
+      { match: '^shell ls -t /data/anr$', stdout: 'anr_4\nanr_3\nanr_2\nanr_1\n' },
+    ];
+    const r = await runWithFakeAdb(root, ['--name', opens.name], rules);
+    assert.equal(r.code, 1, r.out + r.err);
+    const pulled = r.calls.filter((c) => c[0] === 'pull' && c[1].startsWith('/data/anr/')).map((c) => [c[1], path.relative(path.join(root, 'android/reports/artifacts'), c[2])]);
+    const dir = slug(opens);
+    assert.deepEqual(pulled, [['/data/anr/anr_4', `${dir}/anr_4.txt`], ['/data/anr/anr_3', `${dir}/anr_3.txt`], ['/data/anr/anr_2', `${dir}/anr_2.txt`]]);
+  });
+
   it('runs each scenario in its own instrumentation and joins the device\'s entries into the part', async () => {
     const root = repository();
     const [opens, pinch, small] = SCENARIOS;

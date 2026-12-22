@@ -41,6 +41,7 @@ class EmuCompass(private val app: CompassApp, private val shell: EmuShell) {
 
     /** The scenario begins: the hardware's sensor events stop. */
     fun start() {
+        app.awaitReleased()
         headingDeg = null
         injecting = false
         val pkg = app.modePackage
@@ -152,7 +153,11 @@ class EmuCompass(private val app: CompassApp, private val shell: EmuShell) {
         return dump.substring(from, to).trim().lineSequence().joinToString(" | ") { it.trim() }
     }
 
-    /** The scenario has ended: no more injected events, and the hardware's come back. */
+    /**
+     * The scenario has ended: no more injected events, and the hardware's come back. Before that the
+     * sensor service lets go of the ended app's listeners ([CompassApp.awaitReleased]): closing the
+     * injection sets the service back to its normal mode, which activates every client's sensors again.
+     */
     fun finish() {
         headingDeg = null
         injector?.let {
@@ -160,6 +165,7 @@ class EmuCompass(private val app: CompassApp, private val shell: EmuShell) {
             it.join(JOIN_MS)
         }
         injector = null
+        app.awaitReleased()
         try {
             initInjection(false)
         } catch (e: Throwable) {
@@ -337,9 +343,9 @@ class EmuCompass(private val app: CompassApp, private val shell: EmuShell) {
  */
 interface CompassApp {
     /**
-     * The package that the sensor service's injection mode names. The service lets a connection
-     * whose package contains it ( `SensorService::isAllowListedPackage`: a substring match) take
-     * part: the app's listeners and the injecting process.
+     * The name that the sensor service's injection mode is given. The service lets a connection
+     * whose name, its listener's class, contains it (`SensorService::isAllowListedPackage`: a
+     * substring match) take part: the app's listeners and the injecting process.
      */
     val modePackage: String
 
@@ -351,4 +357,14 @@ interface CompassApp {
 
     /** The app's sensor listeners now, each by an identity that stays while it stays registered. */
     fun listeners(): Set<Any>
+
+    /**
+     * Once the app's process has ended: waits until the sensor service has let go of its listeners;
+     * while it runs, returns at once. A mode switch before that can freeze the platform: for a sensor
+     * whose only client is idle, `SensorDevice::enableAllSensors` asks the HAL for the period
+     * `INT64_MAX`; the goldfish HAL adds it to the event's time, which overflows, so its thread
+     * posts events without end and never gives its lock back (design-stages-4-5.md 5o.15 of the
+     * change emulator-driver).
+     */
+    fun awaitReleased()
 }
