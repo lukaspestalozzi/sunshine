@@ -9,6 +9,7 @@ public protocol Storage: Sendable {
   var local: any KeyValueStore { get }
   /// Opens a database, such as `tiles.sqlite`, in the folder that the system neither purges nor
   /// backs up (KEEP-1, APPLE-3), and creates it when it is missing. The app opens each once.
+  /// A damaged file is replaced by an empty one (`SQLiteDatabase.openOrReplace`).
   func database(_ name: String) throws -> SQLiteDatabase
   /// `SunshineData` calls it inside a transaction, after its writes and before its commit. It does
   /// nothing in the delivered app; a harness throws here, or ends the process (steps 38, 41, 61).

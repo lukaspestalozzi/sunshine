@@ -194,6 +194,7 @@ public enum LocationNotice: Sendable, Hashable {
     isAllowed = false
     if platform.location.servicesEnabled, case .whenInUse = platform.location.access { isAllowed = true }
     if isAccessMissing == isAllowed { isAccessMissing = !isAllowed }
+    dropOutdatedNotice()
     if !isAllowed {
       position = nil
       isFresh = false
@@ -203,6 +204,20 @@ public enum LocationNotice: Sendable, Hashable {
       changes.tell()
     }
     follow()
+  }
+
+  /// The user has changed in the Settings app what the notice speaks of: it has been acted on, and it
+  /// would be wrong for the rest of its 8 s (POS-3).
+  private func dropOutdatedNotice() {
+    let access = platform.location.access
+    let holds =
+      switch notice {
+      case nil: true
+      case .accessOff: access == .denied
+      case .locationOff: !platform.location.servicesEnabled
+      case .approximateOnly: access != .whenInUse(precise: true)
+      }
+    if !holds { dismissNotice() }
   }
 
   // MARK: Positions

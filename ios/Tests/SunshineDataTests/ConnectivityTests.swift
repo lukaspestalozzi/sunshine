@@ -154,6 +154,49 @@ struct WithoutInternetTests {
     fake.cleanUp()
   }
 
+  /// Where nothing waits for the internet nothing is asked for; afterwards the checks go on, still at
+  /// least 4 s apart.
+  @Test func nothingIsAskedForWhileNothingWaitsForTheInternet() {
+    lose()
+    let isAwaited = Guarded(false)
+    connectivity.isAwaited = { isAwaited.with { $0 } }
+    connectivity.needChanged()
+    let before = fake.http.calls.count
+    fake.advance(60_000)
+    #expect(fake.http.calls.count == before && !connectivity.isOnline)
+    #expect(!fake.clock.waiting.contains("internet check"))
+    isAwaited.with { $0 = true }
+    connectivity.needChanged()
+    fake.settle()
+    fake.advance(0)
+    #expect(fake.http.calls.count == before + 1, "the last check is long ago")
+    for _ in 0..<5 {
+      isAwaited.with { $0 = false }
+      connectivity.needChanged()
+      isAwaited.with { $0 = true }
+      connectivity.needChanged()
+      fake.advance(700)
+    }
+    #expect(fake.http.calls.count == before + 1, "not at every change")
+    fake.advance(500)
+    #expect(fake.http.calls.count == before + 2)
+    fake.cleanUp()
+  }
+
+  @Test func withoutAPathNothingIsAskedForAndNoTimerRuns() {
+    fake.connectivity.set(online: false)
+    connectivity.heard(.noConnection, from: "a")
+    connectivity.heard(.silence, from: "a")
+    connectivity.heard(.silence, from: "b")
+    #expect(!fake.clock.waiting.contains("internet check"))
+    maps.setVisible([TileKey(z: 12, x: 2137, y: 1451)])
+    fake.advance(60_000)
+    #expect(fake.http.calls.isEmpty)
+    fake.connectivity.set(online: true)
+    #expect(connectivity.isOnline && log.states == [false, true])
+    fake.cleanUp()
+  }
+
   @Test func theSystemsWordBeginsAnew() {
     lose(.offline)
     #expect(!connectivity.isOnline && log.states == [false])

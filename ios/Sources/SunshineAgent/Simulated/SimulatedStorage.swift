@@ -32,7 +32,7 @@ public final class FileBacking: StorageBacking {
   public var local: any KeyValueStore { stores.local }
 
   public func database(_ name: String) throws -> SQLiteDatabase {
-    try SQLiteDatabase(path: "\(folder)/databases/\(name)")
+    try SQLiteDatabase.openOrReplace(path: "\(folder)/databases/\(name)")
   }
 
   public func wipe() -> [String] {

@@ -38,6 +38,8 @@ import SunshineState
       app.point.networkReturned()
       app.overlay.networkReturned()
     }
+    app.connectivity.isAwaited = { [weak app] in app.map(Self.awaitsInternet) ?? false }
+    app.downloader.observe { [weak app] in app?.connectivity.needChanged() }
     app.gestures.onGesture { [weak app] in app?.startView.cancelPendingMove() }
     app.router.onPage { [weak self, weak app] in
       guard let self, let app else { return }
@@ -68,6 +70,14 @@ import SunshineState
     case .offlineMaps: app.regions.pageOpened()
     default: break
     }
+    app.connectivity.needChanged()
+  }
+
+  /// The map's tiles, the search's text (NETW-8) and a region (REG-5) go on when the internet is back; on
+  /// the other pages nothing does.
+  private static func awaitsInternet(_ app: AppGraph) -> Bool {
+    if [.map, .search].contains(app.router.page) { return true }
+    return app.downloader.regions.contains { if case .waitingForNetwork = $0.status { true } else { false } }
   }
 
   private static func showOverlay(_ app: AppGraph) {

@@ -30,7 +30,7 @@ public final class DeviceStorage: Storage {
 
   public func database(_ name: String) throws -> SQLiteDatabase {
     try Self.make(folder)
-    return try SQLiteDatabase(path: folder.appending(path: name).path(percentEncoded: false))
+    return try SQLiteDatabase.openOrReplace(path: folder.appending(path: name).path(percentEncoded: false))
   }
 
   public func checkpoint(_ what: StoragePoint) throws {}

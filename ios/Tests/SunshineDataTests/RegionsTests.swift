@@ -35,15 +35,15 @@ struct RegionsTests {
   }
 
   private func all(in regions: Regions? = nil) -> [RegionRecord] {
-    var records: [RegionRecord] = []
+    var records: [RegionRecord]?
     (regions ?? self.regions).all { records = $0 }
     fake.settle()
-    return records
+    return records!
   }
 
   private func missing(_ region: Int64, limit: Int = 100) -> [String] {
     var keys: [String] = []
-    regions.missing(of: region, limit: limit) { keys = $0.map { "\($0.kind.rawValue) \($0.key.x)" } }
+    regions.missing(of: region, limit: limit) { keys = $0!.map { "\($0.kind.rawValue) \($0.key.x)" } }
     fake.settle()
     return keys
   }
@@ -135,6 +135,22 @@ struct RegionsTests {
     #expect(remove(region) == true)
   }
 
+  /// A read that fails says nothing: neither that there is no region, nor that one misses no tile.
+  @Test func aReadThatFailsIsNoAnswer() throws {
+    let region = try #require(add([1, 2]))
+    let database = try fake.storage.database("tiles.sqlite")
+    try database.execute("ALTER TABLE tiles RENAME TO hidden")
+    var (answers, isRead): ([Bool], Bool) = ([], false)
+    regions.all { answers.append($0 != nil) }
+    regions.missing(of: region, limit: 10) { answers.append($0 != nil) }
+    fake.settle()
+    #expect(answers == [false, false])
+    try database.execute("ALTER TABLE hidden RENAME TO tiles")
+    regions.all { isRead = $0?.map(\.id) == [region] }
+    fake.settle()
+    #expect(isRead && missing(region) == ["map 1", "map 2"])
+  }
+
   /// C-R5 of the Android report: a new region never gets the id of a removed one.
   @Test func theIDOfARemovedRegionIsNeverGivenAgain() throws {
     let first = try #require(add([1]))
@@ -156,7 +172,7 @@ struct RegionsTests {
     let other = try #require(add([3]))
     var (records, keys): ([RegionRecord]?, [TileKey]?)
     regions.all { records = $0 }
-    regions.missing(of: region, limit: 10) { keys = $0.map(\.key) }
+    regions.missing(of: region, limit: 10) { keys = $0!.map(\.key) }
     // Both are read; their results have not arrived when the user deletes the region.
     let inline = try #require(fake.tasks)
     while inline.busyLabels.contains(where: { !$0.hasSuffix(": then") }) { _ = inline.runNext() }
@@ -215,7 +231,7 @@ struct RegionsTests {
     #expect(all().first?.tiles == count)
     // The app's order is the plan's: the map's tiles, then the elevation's.
     var order: [TileKey] = []
-    regions.missing(of: try #require(id), limit: count) { order = $0.map(\.key) }
+    regions.missing(of: try #require(id), limit: count) { order = $0!.map(\.key) }
     fake.settle()
     #expect(order == plan.mapTiles + plan.elevationTiles)
 

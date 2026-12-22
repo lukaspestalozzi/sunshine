@@ -1,4 +1,5 @@
 // Whether the device is online, for every part of the app (STATE-2, decision I7).
+import SunshineCore
 import SunshinePlatform
 
 /// What the end of a request says of the internet.
@@ -18,6 +19,11 @@ enum NetworkSign {
 /// matter. From then on, every 4 s, one map tile in view is asked for; the first answer of any server
 /// says that the internet is back. So nothing is sent only to see, and no server gets a request while
 /// none can be reached.
+///
+/// The 4 s do not grow, as the waits of a tile do (NETW-8): the return has to show within 5 s
+/// (STATE-2), however long the internet was missing. Each check asks for the tile that failed longest
+/// ago, so a single tile waits longer the more of them are in view. Nothing is asked for without a path,
+/// in the background, or while nothing on the screen waits for the internet (`isAwaited`).
 @MainActor public final class Connectivity: Service {
   private let platform: Platform
   private let changes = Observers<Bool>()
@@ -29,6 +35,10 @@ enum NetworkSign {
   private var isInFront = true
   /// Asks a server for one thing that the app needs anyway; false: it needs nothing.
   var onCheck: (@MainActor () -> Bool)?
+
+  private var checkedAt: Instant?
+  /// Whether the screen or a download waits for the internet. `needChanged` follows each change of it.
+  public var isAwaited: @MainActor () -> Bool = { true }
 
   /// The return of the network shows within 5 s (STATE-2).
   static let checkMs: Int64 = 4000
@@ -46,6 +56,8 @@ enum NetworkSign {
 
   /// How a request to a server went.
   func heard(_ sign: NetworkSign, from server: String) {
+    // Without a path a failure says nothing of the internet, and the next path begins anew.
+    guard sign == .answer || platform.connectivity.isOnline else { return }
     switch sign {
     case .answer:
       silent = []
@@ -68,6 +80,12 @@ enum NetworkSign {
     if lacksInternet { checkNow() }
   }
 
+  /// What `isAwaited` says may have changed: the checks end, or go on with the time that had passed.
+  public func needChanged() {
+    guard isAwaited() else { return endCheck() }
+    if lacksInternet, check == nil { checkLater() }
+  }
+
   public func shutDown() {
     endCheck()
     onCheck = nil
@@ -85,6 +103,7 @@ enum NetworkSign {
   private func assume(internet: Bool) {
     guard lacksInternet == internet else { return }
     lacksInternet = !internet
+    checkedAt = platform.clock.now
     if internet { endCheck() } else { checkLater() }
     tell()
   }
@@ -98,12 +117,16 @@ enum NetworkSign {
 
   private func checkLater() {
     endCheck()
-    guard isInFront else { return }
-    check = platform.clock.after(Self.checkMs, "internet check") { [weak self] in self?.checkNow() }
+    guard isInFront, isAwaited() else { return }
+    let passed = checkedAt.map { platform.clock.now - $0 } ?? 0
+    let wait = (0...Self.checkMs).contains(passed) ? Self.checkMs - passed : 0
+    check = platform.clock.after(wait, "internet check") { [weak self] in self?.checkNow() }
   }
 
   /// Where nothing is needed, nothing says any more that the internet is missing.
   private func checkNow() {
+    guard isAwaited() else { return endCheck() }
+    checkedAt = platform.clock.now
     checkLater()
     if platform.connectivity.isOnline, onCheck?() != true { assume(internet: true) }
   }

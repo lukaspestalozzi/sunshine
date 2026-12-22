@@ -33,6 +33,38 @@ struct AppGraphTests {
     #expect(fake.location.questions == 0)
   }
 
+  /// STATE-2, NETW-8: while the internet is missing, a check goes out only where the screen or a region
+  /// waits for it: the map and the search, not `Settings`.
+  @Test func asksForTheInternetOnlyWhereItIsAwaited() {
+    let fake = FakePlatform().withStatedHorizon()
+    defer { fake.cleanUp() }
+    fake.http.answer { _ in .failure(.network) }
+    let graph = AppGraph(platform: fake.platform)
+    graph.start(.launch)
+    graph.screen.windowChanged(LayoutSize(width: 393, height: 852), insets: LayoutInsets(top: 59, bottom: 34))
+    graph.screen.map.scene.viewChanged(widthPt: 393, heightPt: 852)
+    fake.advance(1000)
+    #expect(!graph.connectivity.isOnline)
+    func asked(on page: Page) -> Int {
+      graph.router.open(page)
+      fake.settle()
+      let before = fake.http.calls.count
+      fake.advance(40_000)
+      return fake.http.calls.count - before
+    }
+    #expect(asked(on: .settings) == 0 && asked(on: .customResolution) == 0 && asked(on: .offlineMaps) == 0)
+    #expect((10...11).contains(asked(on: .search)))
+    #expect((10...11).contains(asked(on: .map)))
+    // A region that waits for the network goes on by itself (REG-5).
+    graph.regionRecords.add(
+      centre: LatLon(lat: 46.6863, lon: 7.8632), mapZoom: 12, widthPt: 393, heightPt: 852,
+      plan: RegionPlan(mapTiles: [TileKey(z: 6, x: 33, y: 22)])
+    ) { _ in }
+    #expect((10...11).contains(asked(on: .offlineMaps)))
+    graph.shutDown {}
+    fake.settle()
+  }
+
   @Test func leadsToEveryPageAndBack() throws {
     let fake = FakePlatform().withStatedHorizon()
     defer { fake.cleanUp() }

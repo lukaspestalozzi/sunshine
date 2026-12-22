@@ -28,6 +28,80 @@ final class SQLiteDatabaseTests {
     #expect(try database.query("PRAGMA checkpoint_fullfsync") { $0[0].integer } == [1])
   }
 
+  // MARK: A damaged file (STATE-4)
+
+  /// Writes over the file of `a.sqlite`, which holds one row, from `offset` on.
+  private func damage(at offset: UInt64, _ bytes: Int) throws {
+    let database = try table()
+    try database.run("INSERT INTO t VALUES (7)")
+    storage.closeAll()
+    let file = try #require(FileHandle(forWritingAtPath: database.path))
+    try file.seek(toOffset: offset)
+    file.write(Data(repeating: 0xA5, count: bytes))
+    try file.close()
+  }
+
+  private var files: [String] {
+    (try? FileManager.default.contentsOfDirectory(atPath: storage.folder).sorted()) ?? []
+  }
+
+  /// The header; the header and the schema; the schema alone.
+  @Test(arguments: [(0, 100), (0, 4096), (100, 3996)])
+  func aDamagedFileIsMadeAnewAndWorks(_ offset: UInt64, _ bytes: Int) throws {
+    try damage(at: offset, bytes)
+    #expect(try numbers(table()) == [], "the first opening works, without the old rows")
+    try table().run("INSERT INTO t VALUES (8)")
+    storage.closeAll()
+    #expect(try numbers(table()) == [8], "it is made anew once, not at every opening")
+    #expect(!files.contains("a.sqlite-damaged"))
+  }
+
+  @Test func aFileThatWasCutOffIsMadeAnew() throws {
+    let database = try table()
+    try database.run("INSERT INTO t VALUES (7)")
+    storage.closeAll()
+    try #require(FileHandle(forWritingAtPath: database.path)).truncate(atOffset: 4096)
+    #expect(try numbers(table()) == [])
+  }
+
+  /// Damage beyond the schema shows only in a statement: the next opening makes the file anew.
+  @Test func damageThatAStatementFindsIsMadeGoodAtTheNextOpening() throws {
+    try damage(at: 4096, 4096)
+    let database = try table()
+    #expect(throws: SQLiteError.self) { try self.numbers(database) }
+    #expect(files.contains("a.sqlite-damaged"))
+    storage.closeAll()
+    #expect(try numbers(table()) == [])
+    #expect(!files.contains("a.sqlite-damaged"))
+  }
+
+  /// What may pass deletes nothing: another user of the file, a full disk, a file that cannot be opened.
+  @Test func aFailureThatMayPassLeavesTheFileAsItIs() throws {
+    let database = try table()
+    try database.run("INSERT INTO t VALUES (7)")
+    try database.execute("PRAGMA max_page_count = 2")
+    #expect(throws: SQLiteError.self) { try database.run("INSERT INTO t VALUES (zeroblob(100000))") }
+    #expect(!files.contains("a.sqlite-damaged"))
+    storage.closeAll()
+    #expect(try numbers(table()) == [7])
+
+    let folder = "\(storage.folder)/b.sqlite"
+    try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: false)
+    #expect(throws: SQLiteError.self) { try self.storage.database("b.sqlite") }
+    #expect(FileManager.default.fileExists(atPath: folder))
+  }
+
+  /// SQLite's numbers: 11 and 26 say damage, with their extended codes; the others may pass.
+  @Test func onlyTwoCodesSayDamage() {
+    let damage = (0..<100).filter { SQLiteError(code: $0, message: "", sql: "").isDamage }
+    #expect(damage == [11, 26])
+    #expect(SQLiteError(code: 11 | 2 << 8, message: "", sql: "").isDamage)
+    // SQLITE_IOERR_READ, SQLITE_IOERR_AUTH, SQLITE_BUSY_SNAPSHOT, SQLITE_CANTOPEN_FULLPATH.
+    for code: Int32 in [10 | 1 << 8, 10 | 28 << 8, 5 | 2 << 8, 14 | 3 << 8] {
+      #expect(!SQLiteError(code: code, message: "", sql: "").isDamage)
+    }
+  }
+
   @Test func givesEveryValueBackAsItWas() throws {
     let database = try storage.database("values.sqlite")
     try database.execute("CREATE TABLE v (value)")

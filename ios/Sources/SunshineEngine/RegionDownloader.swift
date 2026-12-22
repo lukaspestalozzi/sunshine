@@ -64,6 +64,10 @@ public struct RegionProgress: Sendable, Hashable, Identifiable {
   private var wake: Cancel?
   /// In the background nothing else asks whether the internet is back (`Connectivity`).
   private var nextAttempt: (at: Instant, failures: Int)?
+  /// A read of the regions or of what one misses has failed, which says nothing of them: they are read
+  /// again then, and until then no download begins.
+  private var rereadAt: Instant?
+  private var failedReads = 0
   private var hasEnded = false
 
   /// APPLE-3: storage is low below 500 MiB.
@@ -119,7 +123,10 @@ public struct RegionProgress: Sendable, Hashable, Identifiable {
     update()
     records.remove(region) { [weak self] isGone in
       guard let self else { return }
-      if isGone { tiles.release(region: region) }
+      if isGone {
+        tiles.release(region: region)
+        stored.removeAll { $0.id == region }
+      }
       // A region that could not be removed comes back, and goes on.
       reload { [weak self] in
         self?.leaving.remove(region)
@@ -150,6 +157,7 @@ public struct RegionProgress: Sendable, Hashable, Identifiable {
     nextAttempt = nil
     checkStorage()
     update()
+    if rereadAt != nil { reload() }
   }
 
   public func shutDown() {
@@ -177,13 +185,15 @@ public struct RegionProgress: Sendable, Hashable, Identifiable {
     stored.reversed().filter { $0.completedOn == nil && !leaving.contains($0.id) }
   }
 
+  /// After a read that fails, `stored` stays as it was.
   private func reload(_ then: @escaping @MainActor () -> Void = {}) {
+    rereadAt = nil
     records.all { [weak self] all in
       guard let self, !hasEnded else { return }
-      stored = all
+      if let all { stored = all } else { readFailed() }
       then()
       update()
-      guard !areRead else { return }
+      guard all != nil, !areRead else { return }
       areRead = true
       changes.tell()
     }
@@ -194,7 +204,7 @@ public struct RegionProgress: Sendable, Hashable, Identifiable {
     let next = incomplete.first
     if download?.region != next?.id {
       stopDownload()
-      if let next { begin(next.id) }
+      if let next, rereadAt == nil { begin(next.id) }
     }
     if hold == nil { askForTask() }
     work()
@@ -209,11 +219,23 @@ public struct RegionProgress: Sendable, Hashable, Identifiable {
     // All of them: at most some 30 000 keys (REG-3's map zoom 11 on the largest screen).
     records.missing(of: region, limit: .max) { [weak self] missing in
       guard let self, self.download === download else { return }
+      guard let missing else {
+        self.download = nil
+        readFailed()
+        return update()
+      }
+      failedReads = 0
       for kind in TileKind.allCases {
         download.lanes[kind] = Lane(missing.filter { $0.kind == kind }.map(\.key))
       }
       update()
     }
+  }
+
+  /// The waits are those of a tile (NETW-8).
+  private func readFailed() {
+    failedReads += 1
+    rereadAt = platform.clock.now + Self.wait(after: failedReads)
   }
 
   private func stopDownload() {
@@ -279,10 +301,11 @@ public struct RegionProgress: Sendable, Hashable, Identifiable {
     case .network: next = nextAttempt?.at
     case nil: next = download?.lanes.values.compactMap { $0.nextRetry(atOnce: Self.tilesAtOnce) }.min()
     }
-    guard let next else { return }
-    wake = platform.clock.after(next - now, "region download") { [weak self] in
+    guard let next = [next, rereadAt].compactMap({ $0 }).min() else { return }
+    wake = platform.clock.after(max(next - now, 0), "region download") { [weak self] in
       guard let self else { return }
       wake = nil
+      if let rereadAt, rereadAt <= platform.clock.now { reload() }
       if isStorageLow { checkStorage() }
       update()
     }
@@ -370,14 +393,15 @@ public struct RegionProgress: Sendable, Hashable, Identifiable {
 
   /// Notes the date. Its status changes when that is stored, with the size of all its tiles.
   private func complete(_ download: Download) {
-    guard !download.isEnding, hold != .storage else { return }
+    guard !download.isEnding, hold != .storage, rereadAt == nil else { return }
     download.isEnding = true
     records.complete(download.region, on: civilDate(of: platform.clock.now, in: platform.clock.zone))
     reload { [weak self] in
       guard let self, self.download === download, incomplete.first?.id == download.region else { return }
-      // The date could not be written: tried again when there is space.
       download.isEnding = false
-      isStorageLow = true
+      // The date could not be written: tried again when there is space. After a read that failed nobody
+      // knows: the next one decides.
+      if rereadAt == nil { isStorageLow = true }
     }
   }
 
