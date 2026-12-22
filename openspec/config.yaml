@@ -45,8 +45,9 @@ context: |
     Node 22.20 or newer); given by the generation's orchestrator, the latest release at setup.
   - CI is GitHub Actions on the repository lukaspestalozzi/sunshine (GEN-8, GEN-9). Agents are
     Claude Code (GEN-19).
-  - Android scenarios run on the JVM locally and on an emulator in CI (GEN-19). iOS builds and
-    tests run where Xcode runs, on the product owner's Mac (GEN-9, GEN-19).
+  - Android scenarios run on the JVM locally and on an emulator in CI (GEN-19). iOS code
+    without Apple frameworks is tested with Swift on Linux; the app is built and its scenarios run
+    on GitHub's macOS runners (GEN-9, GEN-19).
   - Not decided, and decided in the design of each platform's first change: the language,
     frameworks, build tool, test runners and linter of web/, android/ and ios/; the host of the
     website (DX-6).
@@ -103,7 +104,7 @@ rules:
 operations:
   apply:
     guidance:
-      - Run ./scripts/verify-local.sh before opening a pull request or pushing to a branch that has one (GEN-9); report failures with the raw error, do not silently retry.
+      - Before opening a pull request as a draft, run the quick check (./scripts/verify-local.sh --quick) and the targeted tests of the touched parts; mark it ready only when CI passes on its last commit (GEN-9); report failures with the raw error, do not silently retry.
   archive:
     guidance:
       - Run the verify workflow before archiving, and update the change's status in docs/roadmap.md.

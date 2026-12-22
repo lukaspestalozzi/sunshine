@@ -35,7 +35,7 @@ the same commit.
 | Document | What |
 |----------|------|
 | [`generation/progress.md`](generation/progress.md) | The progress record: done, in progress, next (GEN-13). |
-| [`generation/ios-preparation.md`](generation/ios-preparation.md) | The preparation of the iPhone app's generation: where it runs, what was checked by trying, the plan, the proposed spec wording and the open questions. |
+| [`generation/ios-preparation.md`](generation/ios-preparation.md) | The preparation of the iPhone app's generation: where it runs, what was checked by trying, the plan and the product owner's answers. |
 | [`generation/helper-rules.md`](generation/helper-rules.md) | The rules for helper agents. |
 | [`generation/findings.md`](generation/findings.md) | The gaps, readings and missing steps that the helpers delivered; the checkers' findings are in [`generation/checks/`](generation/checks/). |
 | [`generation/openspec-2.4.1-validation.md`](generation/openspec-2.4.1-validation.md) | What strict validation checks in OpenSpec 2.4.1, against `openspec/STEPS.md` 2.8. |

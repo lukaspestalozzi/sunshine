@@ -1,8 +1,8 @@
 # Preparation of the iPhone app's generation
 
 State on 22 December 2026. The run has not started: it waits for the product owner's go
-(GEN-12). This file holds what phase 1 checked by trying, the plan that follows from it, the spec
-wording it needs and the questions. The run copies the answers into its report (GEN-16) and
+(GEN-12). This file holds what phase 1 checked by trying, the plan that follows from it and the
+product owner's answers. The run copies the answers into its report (GEN-16) and
 resumes from `progress.md`.
 
 ## Where it runs
@@ -104,41 +104,20 @@ Choices the run takes unless the product owner objects:
 - Bundle identifier `com.sunshine.app`, as the scenarios expect. Whether it is free shows only when
   it is registered with an Apple Developer account.
 
-## Proposed spec wording (draft 0.14)
+## The spec
 
-GEN-19 puts an iPhone run on the product owner's Mac, which the decision above replaces. GEN-9's new
-wording was decided on 18 December and is not in the spec yet.
+Draft 0.14 holds what this run needs: GEN-19 (the run in a cloud session with GitHub's macOS
+runners), GEN-9 and the first prompt (the pull request opens as a draft; decided on 18 December)
+and GEN-11 (what `main` may take during the run, answer 3). For iOS, the local loops of DX-2 and
+DX-3 hold for what builds on Linux.
 
-**GEN-19**, the sentence "An iOS generation runs where Xcode runs: on the product owner's Mac,
-directly or through Remote Control." becomes:
+## The product owner's answers (22 December 2026)
 
-> An iOS generation runs in a cloud session too: the code that needs no Apple framework builds and
-> is tested there with Swift on Linux, and GitHub's macOS runners build the app and run its
-> scenarios on the simulator. The step definitions say which steps the simulator cannot perform and
-> what they model instead.
+| # | Question | Answer |
+| --- | --- | --- |
+| 1 | Spec 0.14 before the run? | Yes, merged before the go. |
+| 2 | How to try the app? | No Apple Developer account for now: CI's screenshots and the simulator build. The 39 manual checks stay open, and so does whether `com.sunshine.app` is free. |
+| 3 | `main` during the run? | Merges that concern only the website or Android are allowed. The run merges `main` into its branch at the end of each wave. |
+| 4 | The other terms | As for Android: no cap on usage, Opus helpers with Fable for the design and the final review, version 0.1.0, one pull request. |
 
-**GEN-9** becomes:
-
-> GitHub Actions runs on every pull request and on `main`, and builds and tests every
-> implementation, iOS on its macOS runners. One script runs locally every check of CI that the
-> machine can run, with the same pinned tools and browser builds. An agent opens a pull request as a
-> draft once the checks of what it changed pass locally (the quick check and the targeted tests of
-> the touched parts); CI on the draft runs every check. The agent marks a pull request ready for
-> review only when CI passes on its last commit. Branches are pushed often.
-
-The first prompt (GEN-20) changes with GEN-9: the pull request opens as a draft and is marked ready
-once CI passes. For iOS, DX-2's and DX-3's local loops hold for what builds on Linux.
-
-## Questions for the product owner
-
-1. **Spec 0.14 first?** a) Yes: a pull request with the wording above, merged before the go
-   (recommended). b) Run on 0.13 and report the difference.
-2. **How do you want to try the app?** A simulator build does not install on an iPhone, and your
-   Mac has no Xcode (it could take 26.3 at most; whether that runs this app is not checked). a) Apple Developer Program (USD 99 a year): CI signs the app
-   and TestFlight installs it on your iPhone; needed by the end of the run, not at its start
-   (recommended if you have an iPhone). b) No account for now: you get CI's screenshots and the
-   simulator build, and the 39 manual checks stay open.
-3. **`main` during the run.** GEN-11 keeps it unchanged until the iOS pull request is merged.
-   a) Keep to that (recommended). b) Allow merges that touch only `web/` or `android/`.
-4. **The rest as for Android?** No cap on usage, Opus helpers with Fable for the design and the
-   final review, version 0.1.0, one pull request. a) Yes (recommended). b) Other terms.
+Still needed: the merge of draft 0.14 and the go.

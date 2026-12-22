@@ -83,7 +83,7 @@
 #   ./scripts/verify-local.sh          # the steps that CI runs on every push
 #   BASE_REF=origin/main ./scripts/verify-local.sh
 #                                      # all steps, as CI runs them for a pull request into main:
-#                                      # run this before a pull request is opened or pushed (GEN-9)
+#                                      # to reproduce CI's pull request run locally (GEN-9)
 #   ./scripts/verify-local.sh --quick  # the quick local check (DX-3: at most 1 min); the website's
 #                                      # dependencies (step 8) and the Android toolchain (step 15)
 #                                      # must be installed once before it
@@ -298,6 +298,6 @@ fi
 echo "${GREEN}[PASS]${NC} All ${#STEPS[@]} steps passed"
 if [ "$PR_STEPS_LEFT_OUT" -gt 0 ]; then
     echo "${YELLOW}[NOTE]${NC} The $PR_STEPS_LEFT_OUT steps that CI runs for a pull request only (the website's scenarios," \
-        "its timing scenarios and its test report, the Android self-test and JVM scenarios, the lock of QA-5, the listing of QA-8) did not run: no BASE_REF. Before a pull request is opened or pushed, run" \
+        "its timing scenarios and its test report, the Android self-test and JVM scenarios, the lock of QA-5, the listing of QA-8) did not run: no BASE_REF. CI runs them on the draft pull request; to run them here:" \
         "BASE_REF=origin/main $0 (GEN-9)."
 fi

@@ -107,8 +107,9 @@ question). Useful CLI: `openspec list`, `openspec show <name>`,
   `packageManager` in `package.json` says).
 - `./scripts/verify-local.sh`: every check that CI runs on a push, in CI's order.
   `BASE_REF=origin/main ./scripts/verify-local.sh` also runs what CI runs for a pull request only:
-  the lock (QA-5) and the listing of changed trust-critical files and scenarios (QA-8). It must
-  pass, with `BASE_REF`, before a pull request is opened or a branch with one is pushed (GEN-9).
+  the lock (QA-5) and the listing of changed trust-critical files and scenarios (QA-8). A pull
+  request opens as a draft once the quick check and the targeted tests of the touched parts pass
+  locally; it is marked ready for review only when CI passes on its last commit (GEN-9).
   `BASE_REF` must be the base as the remote has it now; a stale `origin/main` compares with the
   wrong commit.
 - `./scripts/verify-local.sh --quick`: the quick check, at most 1 min (DX-3).
