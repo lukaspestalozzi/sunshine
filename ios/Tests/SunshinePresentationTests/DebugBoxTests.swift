@@ -10,7 +10,7 @@ import Testing
 /// The lines of the debug box (CFG-4, overview decision 15).
 @MainActor
 struct DebugBoxTests {
-  private let fake = FakePlatform()
+  private let fake = FakePlatform().withStatedHorizon()
 
   private func launch(_ switches: [SettingKey<Bool>]) -> AppGraph {
     let stored = Settings(platform: fake.platform)
@@ -58,6 +58,8 @@ struct DebugBoxTests {
   @Test func theDurationsAreTheLatest() {
     let graph = launch([.debugTimings])
     defer { shutDown(graph) }
+    // The launch has computed the sun periods from the stated horizon.
+    graph.stats.timings.sunPeriods = nil
     let rows = graph.screen.map.chrome.debug.box.rows
     #expect(rows.map(\.text) == ["Horizon", "Sun periods", "Overlay", "Whole day"].map { $0 + ": none yet" })
     graph.stats.timings.horizon = 123.4
@@ -75,6 +77,7 @@ struct DebugBoxTests {
     let graph = launch([.debugTimings, .debugTiles])
     defer { shutDown(graph) }
     let model = graph.screen.map.chrome.debug
+    graph.stats.timings.sunPeriods = nil
     graph.stats.timings.overlay = 80
     #expect(names(model.rows(in: 3)) == ["Horizon", "Overlay", "Memory"])
     #expect(names(model.rows(in: 1)) == ["Overlay"])

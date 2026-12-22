@@ -10,7 +10,7 @@ import Testing
 /// What the screen shows of the user's location (POS-1 to POS-4, LOOK-4).
 @MainActor
 struct LocationTests {
-  private let fake = FakePlatform()
+  private let fake = FakePlatform().withStatedHorizon()
   private let interlaken = LatLon(lat: 46.6863, lon: 7.8632)
 
   private func launch(

@@ -9,7 +9,7 @@ import Testing
 /// The page `Search` over a whole app (FIND-1, FIND-3, FIND-4, FIND-7, FIND-8).
 @MainActor
 struct SearchPageTests {
-  private let fake = FakePlatform()
+  private let fake = FakePlatform().withStatedHorizon()
   private let graph: AppGraph
   private var screen: ScreenModel { graph.screen }
   private var page: SearchPageModel { graph.screen.search }

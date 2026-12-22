@@ -11,7 +11,7 @@ import Testing
 /// OVL-6). At the pole's night no step needs a tile.
 @MainActor
 struct OverlayModelTests {
-  private let fake = FakePlatform()
+  private let fake = FakePlatform().withStatedHorizon()
   /// The sun stays below the horizon there at the fake clock's 2025-12-21.
   private static let north = LatLon(lat: 78, lon: 15)
 
