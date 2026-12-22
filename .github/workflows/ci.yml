@@ -1250,6 +1250,51 @@ jobs:
           path: ios/build/logs/
           if-no-files-found: ignore
 
+  # The simulator's jobs run on GitHub's macOS images, which bring the app's Xcode
+  # (ios/.xcode-version). Such runners are scarce, and five jobs run at once: everything is built
+  # once here, and the jobs after it wait for this one alone. ios/harness/ci.json says which of them
+  # run; `plan` hands its list to them (ios/scripts/ci-plan.mjs). A job that GitHub drops without a
+  # runner is started again by `node ios/scripts/ci-rerun.mjs <run>`.
+  ios-build:
+    name: "iOS: build and check the app"
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: xcode-27
+    timeout-minutes: 40
+    outputs:
+      jobs: ${{ steps.plan.outputs.jobs }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up the pinned tools
+        uses: ./.github/actions/setup-tools
+      - name: Read which jobs are switched on
+        id: plan
+        run: node ios/scripts/ci-plan.mjs >> "$GITHUB_OUTPUT"
+      - name: Check Xcode and make the project
+        run: node ios/scripts/run.mjs setup
+      - name: Build the app, the harness app and Hands, and check the delivered app
+        run: node ios/scripts/run.mjs app
+      - name: Upload what the simulator's jobs run
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-test-products
+          path: ios/build/products/test-products.tar
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload the app for a Mac's simulator
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-simulator-app
+          path: ios/build/products/Sunshine-simulator.zip
+          if-no-files-found: error
+      - name: Upload the builds' logs (DX-5)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-app-build-log
+          path: ios/build/logs/
+          if-no-files-found: ignore
+
   # DX-2 for Android: a targeted run, started by hand with the input `platform` set to android
   # (`gh workflow run ci.yml --ref <branch> -f platform=android -f select=rule -f value=MAP-1
   # [-f profile=android-10]`). Scenarios run on the emulator of the profile (`default` unless
