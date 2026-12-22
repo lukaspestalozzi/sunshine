@@ -237,6 +237,32 @@ file. The check has no option that accepts a finding.
 6. **Runs of one scenario or one case (DX-2)** write a report like any other run; it is not
    complete and is not checked.
 
+7. **iOS.** The driver `sunshine-test` (`ios/Sources/SunshineHarness/Report/`) writes the parts to
+   `ios/reports/` after every scenario, so an end of the driver loses one scenario at most.
+
+   | Part | Written by | Checked by |
+   | --- | --- | --- |
+   | `cases` | `node ios/scripts/run.mjs cases`, on Linux | `report-check.mjs --only cases` |
+   | `shard-<n>` | `node ios/scripts/run.mjs sim scenarios --shard <n>/<count>`, on the simulator | after the merge, `report-check.mjs`: this report is the platform's (QA-3) |
+   | `model`, `model-shard-<n>` | `node ios/scripts/run.mjs scenarios`, on Linux without a simulator | `node ios/scripts/verify-model-report.mjs <parts>`; never merged into the platform's report |
+   | `targeted`, `targeted-…` | a run of one rule, scenario or capability, or of what failed | not checked (point 6) |
+   | `selftest` | `node ios/scripts/run.mjs selftest` | by itself: it fails unless every scenario of `ios/harness/selftest/` ends as its tag says; an expected failure is written as `passed` |
+
+   - A scenario that the device cannot run is `skipped` with the message `not run: <reason>`, and so
+     never counts as passed. On the model the reason names the step and its row in
+     `ios/harness/steps/*.json`, which says what the step needs of the simulator (design D6.6 of the
+     change `ios-app`). `verify-model-report.mjs` fails when a scenario is missing, ran although a
+     step of it needs the simulator, or was not run without such a reason; its exit codes are those of
+     section 5.
+   - The `message` of every scenario that ran holds the device and the seed of the order:
+     `--seed <n>` repeats the order.
+   - What a scenario left behind in the app's process, such as a timer or a request, is a line of
+     `<part>.notes.txt` beside the report. It fails no scenario: the next one runs in a new process.
+   - The files under `ios/reports/` are not committed. `node ios/scripts/weights.mjs <reports>`
+     writes the durations to `ios/harness/weights.json`, by which the shards are balanced;
+     `node ios/scripts/shards.mjs --count <n> --program <sunshine-test>` proves that every scenario
+     is in exactly one shard.
+
 The harness proof that a scenario missing from a report fails the check (GEN-13 point 2) is the
 test "harness proof (GEN-13 point 2): a scenario missing from a report fails the report check" in
 `tools/checks/test/harness-proof.test.mjs`.
