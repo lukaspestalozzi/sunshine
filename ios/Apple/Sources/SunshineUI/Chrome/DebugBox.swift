@@ -14,8 +14,9 @@ struct DebugBoxView: View {
           ElementText(child.element, .mono)
         }
       }
+      .padding(.horizontal, CGFloat(Metrics.smallPadding))
       // The layout counts with this padding above and below the lines.
-      .padding(CGFloat(Metrics.smallPadding))
+      .padding(.vertical, CGFloat(Metrics.debugPadding))
       .frame(maxWidth: .infinity, alignment: .leading)
       .floating()
     }

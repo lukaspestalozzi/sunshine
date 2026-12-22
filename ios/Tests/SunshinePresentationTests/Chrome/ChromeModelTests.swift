@@ -90,6 +90,37 @@ struct ChromeModelTests {
     #expect(!chrome.topCard.attribution.card.isShown)
   }
 
+  /// The sizes that the simulator showed on an iPhone 17: at the first start the hint leaves 39 pt over the
+  /// crosshair. The latest horizon's counts, a line of two rows, have to stand there (CFG-4, VIEW-11).
+  @Test func theDebugBoxHasRoomUnderTheHint() throws {
+    let graph = launch(hintDismissed: false)
+    defer { shutDown(graph) }
+    graph.screen.windowChanged(LayoutSize(width: 402, height: 874), insets: LayoutInsets(top: 62, bottom: 34))
+    let chrome = graph.screen.map.chrome
+    chrome.measured(.searchPill, LayoutSize(width: 330, height: 48))
+    chrome.measured(.settingsButton, LayoutSize(width: 48, height: 48))
+    chrome.measured(.overlayToggle, LayoutSize(width: 180, height: 48))
+    chrome.measured(.topCard, LayoutSize(width: 386, height: 172))
+    // `Overlay tiles` without a value has given way before.
+    chrome.debug.box.rows = [
+      "Horizon tiles: network 12, storage 0, memory 0, unavailable 0", "Memory: 12.0 MiB of elevation tiles",
+    ].map { Element(.unnamed, .text, text: $0) }
+    chrome.debug.box.isShown = true
+    let row = TypeStyle.mono.size * Typeface.lineShare
+    // As the views do it: what has room is drawn, and what is drawn is measured.
+    var drawn: [Element] = chrome.debug.box.rows
+    for _ in 0..<5 {
+      let rows = drawn.reduce(0) { $0 + ($1.text.count > 48 ? 2 : 1) }
+      chrome.measured(
+        .debugBox, LayoutSize(width: 386, height: 2 * Metrics.debugPadding + Double(rows) * row), lines: drawn.count)
+      drawn = chrome.debug.rows(in: chrome.layout.debugLines)
+    }
+    #expect(drawn.map { String($0.text.prefix(13)) } == ["Horizon tiles"])
+    let box = try #require(chrome.layout.frames[.debugBox])
+    #expect(box.y + box.height <= 401.5 && box.height >= 2 * row)
+    #expect(!chrome.layout.hidden.contains(.debugBox) && !chrome.layout.scrolling.contains(.topCard))
+  }
+
   @Test func theOpenedCardStandsInTheHintsPlace() {
     let graph = launch(hintDismissed: false)
     defer { shutDown(graph) }
@@ -172,13 +203,13 @@ struct ChromeModelTests {
     let chrome = graph.screen.map.chrome
     chrome.debug.box.rows = (1...10).map { Element(.unnamed, .text, text: "Line \($0)") }
     chrome.debug.box.isShown = true
-    chrome.measured(.debugBox, LayoutSize(width: 384, height: 216), lines: 10)
-    #expect(chrome.layout.debugLines == nil && chrome.layout.frames[.debugBox]?.height == 216)
+    chrome.measured(.debugBox, LayoutSize(width: 384, height: 246), lines: 10)
+    #expect(chrome.layout.debugLines == nil && chrome.layout.frames[.debugBox]?.height == 246)
     chrome.measured(.overlayToggle, LayoutSize(width: 300, height: 200))
-    // 114 pt are left over the crosshair: four lines of 20 pt and the box around them.
-    #expect(chrome.layout.debugLines == 4 && chrome.layout.frames[.debugBox]?.height == 96)
+    // 114 pt are left over the crosshair: four lines of 24 pt and the box around them.
+    #expect(chrome.layout.debugLines == 4 && chrome.layout.frames[.debugBox]?.height == 102)
     // The box that is drawn with fewer lines still counts as the whole one.
-    chrome.measured(.debugBox, LayoutSize(width: 384, height: 96), lines: 4)
+    chrome.measured(.debugBox, LayoutSize(width: 384, height: 102), lines: 4)
     #expect(chrome.layout.debugLines == 4)
     chrome.measured(.overlayToggle, LayoutSize(width: 300, height: 48))
     #expect(chrome.layout.debugLines == nil)

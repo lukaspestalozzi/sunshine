@@ -80,7 +80,7 @@ enum ChromeMetrics {
   /// The least height in which a card or the panel scrolls; with less room a card hides.
   static let leastCard = 2 * Metrics.touchTarget
   /// What the debug box takes beside its lines.
-  static let debugPadding = 2 * Metrics.smallPadding
+  static let debugPadding = 2 * Metrics.debugPadding
   /// Measured sizes are rounded to the display's pixels.
   static let tolerance = 0.5
 }
@@ -314,7 +314,9 @@ private struct ChromeColumn {
   private mutating func cutDebugLines() {
     guard isTooHigh, let height = heights[.debugBox] else { return }
     let line = (height - ChromeMetrics.debugPadding) / Double(max(input.debugLines, 1))
-    let lines = line > 0 ? Int(((height - excess - ChromeMetrics.debugPadding) / line + 0.001).rounded(.down)) : 0
+    // As everywhere, half a point too much is no lack of room.
+    let left = height - excess + ChromeMetrics.tolerance - ChromeMetrics.debugPadding
+    let lines = line > 0 ? Int((left / line).rounded(.down)) : 0
     debugLines = max(lines, 0)
     heights[.debugBox] = lines > 0 ? ChromeMetrics.debugPadding + Double(lines) * line : nil
   }

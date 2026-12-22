@@ -10,6 +10,9 @@ public enum Metrics {
   /// Inside a card, a row or a page, from its edge to its text.
   public static let padding = 16.0
   public static let smallPadding = 8.0
+  /// Over and under the lines of the debug box: with it a line of two rows stands between the first-run
+  /// hint and the crosshair of an iPhone of 402 × 874 pt.
+  public static let debugPadding = 3.0
   /// Between a symbol and its text, and between two lines that belong together.
   public static let symbolGap = 8.0
   public static let lineGap = 4.0
