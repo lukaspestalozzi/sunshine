@@ -254,6 +254,33 @@ struct GesturesControlsGraphTests {
     }
   }
 
+  @Test("a drag up or down from a slider scrolls its page, and one along it moves the thumb")
+  func slider() async throws {
+    try await launched { world, device in
+      let app = try #require(try (device.process as! ModelProcess).app() as? GraphApp)
+      app.graph.router.open(.settings)
+      try await world.settle()
+      let opacity = app.graph.screen.settings.opacity
+      func shown(_ id: String) async throws -> ElementSnapshot {
+        try #require(try await device.screen.snapshot().first { $0.id == id })
+      }
+      func drag(right x: Double, down y: Double) async throws {
+        let c = try await shown("setting-overlay-opacity").frame.centre
+        // Not where the thumb is.
+        let start = TimedPoint(x: c.x - 100, y: c.y, ms: 0)
+        try await device.touch.path([[start, TimedPoint(x: start.x + x, y: c.y + y, ms: 300)]])
+        try await world.settle()
+      }
+      let before = opacity.index
+      try await drag(right: 40, down: -200)
+      #expect(opacity.index == before)
+      #expect(try await shown("settings-page").scroll?.offset == 200)
+      try await drag(right: 250, down: 20)
+      #expect(opacity.index > before)
+      #expect(try await shown("settings-page").scroll?.offset == 200)
+    }
+  }
+
   @Test("the map fills the window, and a finger's samples are in pt of the view that it touches")
   func views() async throws {
     try await launched { world, device in
