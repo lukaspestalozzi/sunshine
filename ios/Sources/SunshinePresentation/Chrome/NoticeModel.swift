@@ -1,5 +1,5 @@
-// The short notice of the location button, above the panel (POS-2, POS-3): one text and the action
-// `Settings`. A swipe to a side takes it away.
+// The short notice of the location button, above the panel (POS-2, POS-3): one text, and the action
+// `Settings` where access or the location is off. A swipe to a side takes it away.
 import Observation
 import SunshinePlatform
 import SunshineState
@@ -46,6 +46,9 @@ import SunshineState
       case .approximateOnly: "Approximate location only. Allow precise location for your exact position."
       }
     if text.text != next { text.text = next }
+    // The approximate access works, and its notice is the text alone (APPLE-2's scenarios).
+    let hasAction = shown != .approximateOnly
+    if action.isShown != hasAction { action.isShown = hasAction }
   }
 
   // MARK: The swipe

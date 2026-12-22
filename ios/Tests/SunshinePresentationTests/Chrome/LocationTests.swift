@@ -75,16 +75,18 @@ struct LocationTests {
       "Approximate location only. Allow precise location for your exact position."
     ),
   ])
-  func theNoticeHasItsTextAndOpensTheAppsPage(_ access: LocationAccess, _ isOn: Bool, _ text: String) {
+  func theNoticeHasItsTextAndItsAction(_ access: LocationAccess, _ isOn: Bool, _ text: String) {
     let graph = launch(access)
     defer { shutDown(graph) }
     fake.location.change(servicesEnabled: isOn)
     let model = graph.screen.map.chrome.notice
     #expect(!model.notice.isShown)
     graph.screen.map.chrome.location.button.activate()
-    #expect(model.notice.isShown && model.text.text == text && model.action.text == "Settings")
+    let hasAction = access == .denied
+    #expect(model.notice.isShown && model.notice.visibleText == text + (hasAction ? " Settings" : ""))
     #expect(graph.screen.announcements.contains(Announcement(id: .unnamed, text: text)))
     #expect(graph.router.dialog == nil)
+    guard hasAction else { return }
     model.action.activate()
     #expect(!model.notice.isShown && fake.system.appSettingsOpened == 1)
   }
