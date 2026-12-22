@@ -216,6 +216,7 @@ public final class Agent {
     window = request.window
     let app = factory.make(parts.platform, request.window)
     self.app = app
+    if request.start == .built { return }
     let saved = request.start == .restore ? savedState : nil
     savedState = nil
     app.hostedStart(restoring: saved)

@@ -324,6 +324,9 @@ public struct LaunchRequest: Sendable, Codable {
     case launch
     /// The system gives back the state that it kept (VIEW-4); a launch where it kept none.
     case restore
+    /// The app is built and not started: it shows, computes and asks for nothing. The timing steps run
+    /// its works alone (STEPS 6.16).
+    case built
   }
   public var start: Start
   public var window: WindowMetrics
