@@ -31,37 +31,36 @@ views and the platform seam to macOS.
 
 ### The macOS probe
 
-A throwaway app and its UI tests ran on GitHub's image `xcode-27` (run 51022885088; commit
-`b001c8e` holds the code, which is no longer in the tree). The runner has 3 cores and 7 GB.
+A throwaway app and its UI tests ran once on each of GitHub's images `xcode-27` (Xcode 27.1, iOS 27)
+and `macos-26` (Xcode 26.6, iOS 26.5) (run 51022885088; commit
+`b001c8e` holds the code, which is no longer in the tree). Both runners have 3 cores and 7 GB. Each value is from one run.
 
-| Measured | Value |
-| --- | --- |
-| Wait for a runner | 4 s, 1 min and 21 min; twice GitHub dropped the job after 15 min without a runner ("capacity constraints") |
-| Clean build / build after one change (small app) | 37 s / 7 s |
-| Boot of a new iPhone / iPad simulator, restart | 179 s / 71 s, 116 s |
-| Start of the app by a UI test, one tap, two reads | 14 s each; most of it is XCTest's own setup |
-| A tap / a read / a screenshot from outside the app | 0.4 s / 0.02 s / 0.2 s |
-| A fresh screen built inside the running app | 0.05 s |
-| Two simulators at once on one runner | About the same time per start as one, so nearly twice the work |
+| Measured | iOS 27 | iOS 26 |
+| --- | --- | --- |
+| Wait for a runner | 4 s; one job dropped by GitHub after 15 min without a runner | 1 min and 21 min; one job dropped the same way ("capacity constraints") |
+| Clean build / build after one change (small app) | 37 s / 7 s | 27 s / 7 s |
+| Boot of a new iPhone / iPad simulator, restart | 179 s / 71 s, 116 s | 140 s / 71 s, 47 s |
+| Start of the app by a UI test, one tap, two reads; most of it is XCTest's own setup | 14 s | 9 s |
+| A tap / a read / a screenshot from outside the app | 0.4 s / 0.02 s / 0.2 s | 0.4 s / 0.03 s / 0.2 s |
+| A fresh screen built inside the running app | 0.05 s | 0.04 s |
+| Two simulators at once on one runner | Worked, 14 s and 19 s per start | Failed: both timed out while reading the screen |
 
 | Platform behaviour | In the simulator |
 | --- | --- |
 | Location dialog, positions, access granted and withdrawn (steps 25, 26, 29, 31) | Real. The dialog's switch for the precise location was not found by the probe's query, so approximate access is unproven. |
 | The system ends the app in the background, the app returns (steps 58, 59) | Real: the scene's state came back after an end by XCTest, by `simctl` and by SIGKILL. |
-| The user closes the app (step 54) | The probe's swipe in the app switcher did not close it. STEPS 4.6 (16) already allows discarding the restoration data instead. |
+| The user closes the app (step 54) | **Open.** On iOS 26 a swipe in the app switcher ended the app, but the next start, made by XCTest, still had the scene's state. APPLE-3 and STEPS 4.6 (16) expect iOS to discard it. On iOS 27 the swipe did not close the app. Wave 1 checks this again with a start from the app's icon; if the state stays, the app cannot tell the user's close from the system's, and the product owner hears of it. |
 | Text size (step 46), rotation, iPad window by dragging its corner (step 251) | Real. |
 | Device restart (step 60) | Real, about 2 min each, for 4 scenarios. |
-| Continued-processing task (APPLE-3, step 255) | Not available: "BGTaskScheduler is not available on this platform". The 5 scenarios with step 255 use the seam of STEPS 4.6 (17); the real task needs a manual check on an iPhone. |
+| Continued-processing task (APPLE-3, step 255) | Not available on either version: the scheduler refuses the task (on iOS 27 with "BGTaskScheduler is not available on this platform"). The 5 scenarios with step 255 use the seam of STEPS 4.6 (17); the real task needs a manual check on an iPhone. |
 | Compass heading (step 203) | Not available; through the location seam, as step 203's scenario allows. |
-
-The same probe on the image `macos-26` (Xcode 26.6, iOS 26.5) had not finished when this was
-written.
 
 ### What follows for the scenarios
 
-- **One start of the app for each scenario is too slow.** 994 starts at 14 s are 3.9 h before any
-  other step. GitHub's Free plan runs 5 macOS jobs at once. With 4 jobs of 2 simulators that is
-  about 30 min for the starts alone (calculated).
+- **One start of the app for each scenario is too slow.** 994 starts at 9 to 14 s are 2.5 to 3.9 h
+  before any other step. GitHub's Free plan runs 5 macOS jobs at once; with 4 of them for the
+  scenarios that is about 37 to 58 min for the starts alone (calculated).
+- **One simulator per runner.** Two at once failed on iOS 26.
 - **So the harness keeps the app running** and builds a fresh app graph, store and screen inside it
   for each scenario. Only scenarios that observe the process itself (steps 54, 58 to 61, 209, 219
   and the like) start it anew. The harness proof must show that nothing carries over between two
