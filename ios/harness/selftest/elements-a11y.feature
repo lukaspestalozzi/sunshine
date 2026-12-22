@@ -214,6 +214,16 @@ Then the search results are:
 | Eiger | 17 km    |
 
 @ios
+@expect-fail: #search-result-1-distance is not on the screen
+Scenario: Step 110 names the part of a result that is missing
+Given the app is launched
+And the stub does `text search-result-1 1`
+And the stub does `text search-result-1-title Eiger`
+Then the search results are:
+| title | distance |
+| Eiger | 17 km    |
+
+@ios
 Scenario: Step 264 compares the recent entries
 Given the app is launched
 And the stub does `text search-recent-heading Recent`
@@ -252,6 +262,14 @@ Then the address `https://opentopomap.org/` is opened outside the app
 @expect-fail: no address was opened outside the app
 Scenario: Step 111 fails without an address
 Given the app is launched
+Then the address `https://opentopomap.org/` is opened outside the app
+
+@ios
+@expect-fail: before it opened the address it showed ["map-screen"]
+Scenario: Step 111 fails when the app has left its screen with the address
+Given the app is launched
+When the stub does `open https://opentopomap.org/`
+And the stub does `page settings-page`
 Then the address `https://opentopomap.org/` is opened outside the app
 
 @ios

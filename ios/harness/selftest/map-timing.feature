@@ -367,6 +367,26 @@ And the stub does `camera 46.6863 7.8632 12`
 Then the map has drawn no frame with another camera since the return
 
 @ios
+@expect-fail: since the launch has another camera: the map glides (position)
+Scenario: Step 238 fails for a map whose layers glide to their places
+Given the app is launched
+And the stub does `map-glides`
+Then the map has drawn no frame with another camera since the launch
+
+@ios
+Scenario: Step 238 sees a tile where the camera puts it
+Given the app is launched
+And the stub does `map-beside 0.4`
+Then the map has drawn no frame with another camera since the launch
+
+@ios
+@expect-fail: lies 2 pt beside its place
+Scenario: Step 238 fails for a tile that is not where the camera puts it
+Given the app is launched
+And the stub does `map-beside 2`
+Then the map has drawn no frame with another camera since the launch
+
+@ios
 Scenario: Step 239 sees one overlay with hard edges
 Given the app is launched
 And the stub does `white`
@@ -393,6 +413,20 @@ And the stub does `map-overlays soft 1`
 Then every map frame drawn since 0 s shows only sun, shade and unknown overlay pixels
 
 @ios
+@expect-fail: blends or moves what it draws: the map glides (position)
+Scenario: Step 239 fails for a frame in which something is still on its way
+Given the app is launched
+And the stub does `map-glides`
+Then every map frame drawn since 0 s shows only sun, shade and unknown overlay pixels
+
+@ios
+@expect-fail: draws the overlay at the opacity 0.3
+Scenario: Step 239 fails for an overlay that fades in
+Given the app is launched
+And the stub does `map-faint 0.3`
+Then every map frame drawn since 0 s shows only sun, shade and unknown overlay pixels
+
+@ios
 Scenario: Step 240 sees the tiles in the window
 Given the app is launched
 And the stub does `map-tile 13/4274/2891 0 0 256 256`
@@ -407,6 +441,14 @@ Scenario: Step 240 fails for a tile of another zoom
 Given the app is launched
 And the stub does `map-tile 13/4274/2891 0 0 256 256`
 And the stub does `map-tile 12/2137/1445 256 0 512 512`
+Then the map shows only map tiles of zoom 13, each drawn 256 pt wide
+
+@ios
+@expect-fail: does not draw what its camera shows: the map glides (position)
+Scenario: Step 240 fails while the tiles are still on their way
+Given the app is launched
+And the stub does `map-tile 13/4274/2891 0 0 256 256`
+And the stub does `map-glides`
 Then the map shows only map tiles of zoom 13, each drawn 256 pt wide
 
 @ios

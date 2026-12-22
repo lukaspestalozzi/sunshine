@@ -1,5 +1,6 @@
 # The pairs of D6.5 point 3: the first scenario of a pair leaves state of one kind behind, the second
-# fails when it sees any. They run in this order; `--seed` shuffles them.
+# fails when it sees any. They run in this order; `--seed` shuffles them. They are all in this file, which
+# is never divided: of a pair whose parts run on two simulators, the second proves nothing.
 Feature: isolation
 
 @ios
@@ -61,6 +62,36 @@ Scenario: The next scenario shows no dialog
 Given the app is launched
 Then `#choice-dialog` is not shown
 And `#now-button` is shown
+
+@ios
+Scenario: Step 26 grants access, and leaves it granted
+Given the app's location access is precise
+And the app is launched
+When the stub does `positions`
+And the device reports the position Interlaken
+Then `#stub-log` shows `at 46.6863° N, 7.8632° E`
+
+@ios
+Scenario: The next scenario has no access, no position and no request
+Given the app is launched
+Then the app is not receiving position updates
+When the stub does `positions`
+Then `#stub-log` is not shown
+When the device reports the position Interlaken
+Then `#stub-log` is not shown
+When the stub does `question`
+Then the location permission dialog is shown
+
+@ios
+Scenario: Isolation: the text size is changed
+Given the app is launched
+When the text size is 310 %
+Then UIKit gives the app `text size AccessibilityXXXL`
+
+@ios
+Scenario: Isolation: the next scenario has the text size 100 %
+Given the app is launched
+Then UIKit gives the app `text size L`
 
 @ios
 Scenario: The app leaves its graph alive

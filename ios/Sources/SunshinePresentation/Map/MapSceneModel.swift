@@ -30,7 +30,9 @@ public struct SceneTile: Sendable, Hashable, Identifiable {
   }
 
   /// The bounds that the whole image has at this size.
-  var whole: LayoutRect {
+  var whole: LayoutRect { Self.whole(of: part, in: frame) }
+
+  static func whole(of part: LayoutRect, in frame: LayoutRect) -> LayoutRect {
     let (width, height) = (frame.width / part.width, frame.height / part.height)
     return LayoutRect(x: frame.x - part.x * width, y: frame.y - part.y * height, width: width, height: height)
   }
@@ -79,6 +81,7 @@ extension PositionDotModel: MapLayerModel {}
   @ObservationIgnored private var asked: [TileKey] = []
   @ObservationIgnored private var isDrawing = false
   @ObservationIgnored private var watchesOverlay = false
+  @ObservationIgnored private var layers: (@MainActor () -> DrawnMap?)?
 
   public init(_ app: AppState) {
     self.app = app
@@ -127,6 +130,32 @@ extension PositionDotModel: MapLayerModel {}
   /// The picture of a tile of `tiles`; nil: there is none.
   public func picture(of key: TileKey) -> (any Sendable)? { pictures.picture(of: key) }
 
+  /// The map view tells a test build what its layers show (STEPS 4.6 item 9): `read` lays out what is
+  /// pending and reads the layers; nil: the view is on no screen. Without a view, as on the model device,
+  /// the scene's own values stand in. The delivered app has no hook, and nothing is ever read.
+  public func drawn(by read: @escaping @MainActor () -> DrawnMap?) {
+    guard app.platform.hook != nil else { return }
+    layers = read
+  }
+
+  /// A new view begins with the map as it is now, and not as it was when the last frame was drawn (VIEW-3):
+  /// a page may have moved it since, and the next display frame comes after the view's first one.
+  public func viewBegins() {
+    guard nextFrame != nil, !isDrawing else { return }
+    isDrawing = true
+    defer { isDrawing = false }
+    _ = place()
+  }
+
+  /// The view has drawn the scene for the first time: a frame of the map without a redraw of the scene.
+  public func viewIsNew() {
+    guard !isDrawing, let frame = placedFrame() else { return }
+    report(frame)
+  }
+
+  /// What the map shows at this moment, for a test build; nil: no map is on the screen.
+  public func frameNow() -> FrameReport? { placedFrame().flatMap(frameReport) }
+
   /// The elements on the map, from the lowest to the top one.
   public var elements: [Element] {
     [
@@ -145,12 +174,22 @@ extension PositionDotModel: MapLayerModel {}
     }
   }
 
+  /// nil: the map has no place or no size yet.
+  private func placedFrame() -> MapFrame? {
+    let state = app.camera
+    guard state.isPlaced, state.widthPt > 0, state.heightPt > 0 else { return nil }
+    return MapFrame(camera: state.camera, widthPt: state.widthPt, heightPt: state.heightPt)
+  }
+
   private func draw() {
     isDrawing = true
     defer { isDrawing = false }
-    let state = app.camera
-    guard state.isPlaced, state.widthPt > 0, state.heightPt > 0 else { return }
-    let frame = MapFrame(camera: state.camera, widthPt: state.widthPt, heightPt: state.heightPt)
+    if let frame = place() { report(frame) }
+  }
+
+  /// Puts everything on the map where the camera has it now.
+  private func place() -> MapFrame? {
+    guard let frame = placedFrame() else { return nil }
     centre = frame.camera.centre
     zoom = frame.camera.zoom
     let layout = tileLayout(frame.camera, widthPt: frame.widthPt, heightPt: frame.heightPt)
@@ -160,7 +199,7 @@ extension PositionDotModel: MapLayerModel {}
     crosshair.y = frame.heightPt / 2
     for layer in [overlay, sunLine, position] as [any MapLayerModel] { layer.place(in: frame) }
     watchOverlay()
-    report(frame)
+    return frame
   }
 
   /// During a motion only its end is worth a request (NETW-3); a finger may stop anywhere.
@@ -205,26 +244,37 @@ extension PositionDotModel: MapLayerModel {}
     return nil
   }
 
+  /// One call per drawn frame, with what the view's layers then show.
   private func report(_ frame: MapFrame) {
-    guard let hook = app.platform.hook else { return }
-    var drawn: [DrawnTile] = []
+    guard let hook = app.platform.hook, let drawn = frameReport(frame) else { return }
+    hook.frame(drawn)
+  }
+
+  private func frameReport(_ frame: MapFrame) -> FrameReport? {
+    guard app.platform.hook != nil, let drawn = layers.map({ $0() }) ?? ownDrawing() else { return nil }
+    return FrameReport(
+      at: app.platform.clock.now, centre: frame.camera.centre, zoom: frame.camera.zoom, bearing: drawn.attitude.bearing,
+      tilt: drawn.attitude.tilt, tiles: drawn.tiles, overlays: drawn.overlays, widthPt: frame.widthPt,
+      heightPt: frame.heightPt, motions: drawn.motions)
+  }
+
+  /// What a view that does as the scene says would show.
+  private func ownDrawing() -> DrawnMap? {
+    var drawn = DrawnMap()
     for tile in tiles {
       let whole = tile.whole
       // A tile that stands in for several is one image.
-      guard tile.place == tile.key || !drawn.contains(where: { $0.key == tile.key }) else { continue }
-      drawn.append(DrawnTile(key: tile.key, x: whole.x, y: whole.y, width: whole.width, height: whole.height))
+      guard tile.place == tile.key || !drawn.tiles.contains(where: { $0.key == tile.key }) else { continue }
+      drawn.tiles.append(
+        DrawnTile(key: tile.key, x: whole.x, y: whole.y, width: whole.width, height: whole.height))
     }
-    var overlays: [DrawnOverlay] = []
     if overlay.image != nil {
       let place = overlay.frame
-      overlays.append(
+      drawn.overlays.append(
         DrawnOverlay(
           x: place.x, y: place.y, width: place.width, height: place.height, opacity: overlay.opacity, hardEdges: true))
     }
-    hook.frame(
-      FrameReport(
-        at: app.platform.clock.now, centre: frame.camera.centre, zoom: frame.camera.zoom, tiles: drawn,
-        overlays: overlays))
+    return drawn
   }
 
   /// Another overlay is another frame of the map, also while the camera stands.

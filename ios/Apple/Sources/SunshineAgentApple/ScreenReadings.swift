@@ -94,6 +94,10 @@ extension ScreenAgent {
       return .init(text: text, frame: ScreenRect(node.accessibilityFrame.offsetBy(dx: -origin.x, dy: -origin.y)))
     }
     for node in nodes {
+      let (label, value) = (node.accessibilityLabel ?? "", node.accessibilityValue ?? "")
+      if !label.isEmpty || !value.isEmpty {
+        reading.words.append("\(label)|\(value)|\(node.accessibilityTraits.rawValue)")
+      }
       if let view = node as? UIScrollView, !(view is UITextView) { add(view, to: &reading) }
       if let view = node as? UIView, view is any UITextInput, view.isFirstResponder {
         reading.focus = ScreenRect(view.convert(view.bounds, to: window))

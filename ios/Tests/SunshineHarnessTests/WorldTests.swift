@@ -179,4 +179,19 @@ struct ReportTests {
     let answer = String(decoding: try Repository.node(["-e", script, path]), as: UTF8.self)
     #expect(answer.contains(#""problems":[]"#), "\(answer)")
   }
+
+  /// Only the check that fails is shown to fail; the checks that pass before it are not.
+  @Test("a step has a failing scenario only where it is the one that fails, or leads to it")
+  @MainActor func gapsOfTheSelftest() throws {
+    let book = try StepBook(vocabulary: Repository.vocabulary(), registry: Registry.all(), allowMissing: true)
+    let steps = "Given the app is launched\nThen no dialog is shown\nAnd the map is north-up and flat"
+    let failing = try Rig.scenario(steps, tags: "@ios\n@expect-fail: x")
+    func withoutFailure(_ failedAt: [String: Int]) -> [Int] {
+      let gaps = SelftestCommand.gaps(in: [failing], book, failedAt: failedAt)
+      return [51, 118, 143].filter { n in gaps.contains { $0.hasPrefix("no scenario fails with step \(n):") } }
+    }
+    #expect(withoutFailure([failing.id: 2]) == [143])
+    // The device could not run it: it is meant for its last step.
+    #expect(withoutFailure([:]) == [118])
+  }
 }

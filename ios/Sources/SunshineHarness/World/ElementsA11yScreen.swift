@@ -177,15 +177,21 @@ extension ScreenRect {
 }
 
 extension World {
-  /// What the app's date or clock dialog stands at, as its view draws it: the texts that
-  /// `ElementsA11yHandlers` gives.
+  /// What the app's date or clock dialog stands at: on the simulator what the system's own picker in it
+  /// says, by which it draws itself, and which must agree with the app's; on the model, which has no picker,
+  /// the texts that `ElementsA11yHandlers` gives.
   func picker(_ dialog: String) async throws -> (index: Int, snapshot: Snapshot, texts: [String]) {
     let snapshot = try await Snapshot(of: self)
     guard let index = try snapshot.find(.id(dialog)) else { throw StepError("#\(dialog) is not open") }
     guard case .texts(let texts) = try await device.side.read(.other(name: "picker", values: [dialog])) else {
       throw StepError("#\(dialog) does not say what it stands at")
     }
-    return (index, snapshot, texts)
+    guard !device.kind.isModel else { return (index, snapshot, texts) }
+    guard case .texts(let drawn) = try await device.side.read(.other(name: "harness-picker", values: [dialog])) else {
+      throw StepError("#\(dialog) shows no picker of the system")
+    }
+    guard drawn == texts else { throw StepError("the picker of #\(dialog) shows \(drawn), the app says \(texts)") }
+    return (index, snapshot, drawn)
   }
 
   /// Steps 110 and 264: the rows of the table are the entries `<id>-1` onwards and no others.
@@ -196,7 +202,16 @@ extension World {
     let expected = Array(table.dropFirst())
     var found: [[String]] = []
     while try text("\(id)-\(found.count + 1)") != nil {
-      found.append(try header.map { try text("\(id)-\(found.count + 1)-\($0)") ?? "" })
+      let (entry, wanted) = ("\(id)-\(found.count + 1)", found.count < expected.count ? expected[found.count] : [])
+      found.append(
+        try header.enumerated().map { column, part in
+          if let written = try text("\(entry)-\(part)") { return written }
+          // An empty cell says that the entry has nothing there: the part may be missing then, and only then.
+          guard column >= wanted.count || wanted[column].isEmpty else {
+            throw StepError("#\(entry)-\(part) is not on the screen, `\(wanted[column])` is expected")
+          }
+          return ""
+        })
     }
     let isSame = found.count == expected.count && zip(found, expected).allSatisfy { zip($0, $1).allSatisfy(isSameText) }
     guard isSame else {

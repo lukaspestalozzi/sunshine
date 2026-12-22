@@ -135,6 +135,10 @@ extension Registry {
       guard scrolls != args.hasPart(0) else {
         throw StepError("the content of \(target) \(scrolls ? "scrolls" : "fits")")
       }
+      // What no list holds fits only where nothing of it is cut off.
+      if list == nil, let part = try layout.cutOff(in: target) {
+        throw StepError("the content of \(target) does not fit, and no list holds it: \(part)")
+      }
     }
     define(250, "target") { world, _, args in
       let target = try args.target(0)

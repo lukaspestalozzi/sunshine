@@ -71,6 +71,9 @@ public struct ScreenReading: Sendable, Codable, Equatable {
   public var asksForLocation = false
   /// The debug box's lines that are not drawn, because they have given way for lack of room (VIEW-11).
   public var givenWay: [String] = []
+  /// The label, the value and the traits of every node that has a label or a value: by them the driver sees
+  /// that a snapshot which it has kept is out of date.
+  public var words: [String] = []
   public init() {}
 }
 

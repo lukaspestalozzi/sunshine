@@ -172,6 +172,7 @@ extension World {
   func clearData() async throws {
     guard !isRunning else { throw StepError("the app's data are cleared while the app is closed") }
     try await device.system.clearData()
+    choosesOpacity(nil)
     storedData = []
     seeds = []
     systemHoldsState = false

@@ -26,26 +26,6 @@ And the stub does `positions`
 And the device reports the position Interlaken
 Then `#stub-log` shows `at 46.6863° N, 7.8632° E`
 
-# The isolation pair of a granted permission (design D6.5 point 3): these two run in this order.
-@ios
-Scenario: Step 26 grants access, and leaves it granted
-Given the app's location access is precise
-And the app is launched
-When the stub does `positions`
-And the device reports the position Interlaken
-Then `#stub-log` shows `at 46.6863° N, 7.8632° E`
-
-@ios
-Scenario: The next scenario has no access, no position and no request
-Given the app is launched
-Then the app is not receiving position updates
-When the stub does `positions`
-Then `#stub-log` is not shown
-When the device reports the position Interlaken
-Then `#stub-log` is not shown
-When the stub does `question`
-Then the location permission dialog is shown
-
 @ios
 @expect-fail: #stub-log is not on the screen
 Scenario: Step 26 is seen when refused access gives no position

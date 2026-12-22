@@ -255,6 +255,16 @@ Then the content of `#settings-page` does not scroll
 And `#settings-page` cannot be scrolled
 
 @ios
+@expect-fail: does not fit, and no list holds it: #row-1 at (0, 840, 400 × 44) reaches out of
+Scenario: Step 133 fails for content that is cut off without a list
+Given the app is launched
+And the stub does `page settings-page`
+And the stub does `frame settings-page 0 0 400 850`
+And the stub does `text row-1 Row 1`
+And the stub does `frame row-1 0 840 400 44`
+Then the content of `#settings-page` does not scroll
+
+@ios
 @expect-fail: the content of #settings-page fits
 Scenario: Step 133 fails for a list that has room
 Given the app is launched

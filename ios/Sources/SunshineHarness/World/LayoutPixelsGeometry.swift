@@ -221,6 +221,24 @@ struct Layout {
     return list.flatMap { snapshot.elements[$0].scroll }
   }
 
+  /// The first part of an element that is taller than its room: it reaches out of the element above or below
+  /// (133). nil: none does.
+  func cutOff(in target: Target) throws -> String? {
+    let i = try snapshot.element(target)
+    let room = try bounds(i)
+    let parts = snapshot.elements.indices.filter { k in
+      k != i && snapshot.isInside(k, i) && snapshot.isShown(k) && placed?.contains(k) ?? true
+    }
+    return parts.first { k in
+      let frame = snapshot.elements[k].frame
+      return frame.y < room.y - edgeTolerance || frame.maxY > room.maxY + edgeTolerance
+    }
+    .map { k in
+      let e = snapshot.elements[k]
+      return "\(e.id.isEmpty ? "a \(e.role)" : "#\(e.id)") at \(e.frame.written) reaches out of \(room.written)"
+    }
+  }
+
   /// Where the parts of an element stand within it, by their order; what a scroll changes.
   func parts(of i: Int) -> [ScreenRect] {
     let frame = snapshot.elements[i].frame

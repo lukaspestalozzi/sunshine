@@ -2,6 +2,7 @@ import Foundation
 import SunshineCore
 import SunshineEngine
 import SunshinePlatform
+import SunshineState
 import Testing
 
 @testable import SunshineAgent
@@ -90,6 +91,66 @@ struct MapTimingStepsTests {
   func colours() {
     let colours = OverlayColours(opacity: 0.6)
     #expect("\(colours.shade) \(colours.fog) \(colours.hatch)" == "#89A2C0 #EDF0F3 #A3AAB1")
+  }
+
+  /// The app is never asked: one that draws with another opacity than the scenario chose is wrong.
+  @Test("the opacity is the one that the scenario's steps have chosen")
+  func opacity() async throws {
+    let rig = try Rig()
+    let scenario = try Rig.scenario(
+      """
+      Given the stored settings are:
+        | setting         | value |
+        | Overlay opacity | 20 %  |
+      And the stored settings cannot be read as a whole
+      And the stored settings are:
+        | setting          | value |
+        | Overlay opacity  | 90 %  |
+        | Shade resolution | Fast  |
+      And the stored settings are:
+        | setting         | value      |
+        | Overlay opacity | unreadable |
+      """)
+    let world = try World(device: rig.device, scenario: scenario)
+    _ = try await rig.device.side.newScenario(ScenarioSeed(name: "a", state: world.state))
+    var chosen = [world.overlayOpacity.value]
+    for step in scenario.steps {
+      let call = try rig.runner.book.call(step)
+      let body = try #require(call.body)
+      try await body(world, rig.device, call.arguments)
+      chosen.append(world.overlayOpacity.value)
+    }
+    #expect(chosen == [0.6, 0.2, 0.6, 0.9, 0.6])
+    for (written, value) in [("80 %", 0.8), ("25 %", 0.6), ("90 %", 0.9), ("100 %", 0.6), ("20 %", 0.2), (nil, 0.6)] {
+      world.choosesOpacity(written)
+      #expect(
+        world.overlayOpacity.value == value && world.overlayColours().shade == OverlayColours(opacity: value).shade)
+    }
+  }
+
+  @Test("a frame is astray where something glides, or a drawn tile is not where the camera puts it")
+  func astray() {
+    let centre = LatLon(lat: 46.6863, lon: 7.8632)
+    let camera = Camera(centre: centre, zoom: 12.4)
+    var frame = FrameReport(
+      at: Instant(ms: 0), centre: centre, zoom: 12.4,
+      tiles: tileLayout(camera, widthPt: 402, heightPt: 874).map {
+        DrawnTile(key: $0.key, x: $0.x, y: $0.y, width: $0.width, height: $0.height)
+      }, widthPt: 402, heightPt: 874)
+    #expect(!frame.tiles.isEmpty && frame.astray == nil)
+    frame.tiles[1].width += 0.6
+    #expect(frame.astray?.contains("0.6 pt beside its place") == true)
+    // Of a tile that stands in, what is drawn of it is judged.
+    frame.tiles[1].share = 0.5
+    #expect(frame.astray == nil)
+    frame.motions = ["bounds"]
+    #expect(frame.astray == "the map glides (bounds)")
+    // A stand-in of a lower zoom on the other side of the 180° meridian.
+    let east = FrameReport(
+      at: Instant(ms: 0), centre: LatLon(lat: 0, lon: 180), zoom: 2,
+      tiles: [DrawnTile(key: TileKey(z: 1, x: 0, y: 0), x: 200, y: 400 - 1024, width: 1024, height: 1024)],
+      widthPt: 400, heightPt: 800)
+    #expect(east.astray == nil)
   }
 
   @Test("the unknown class needs both colours of its hatching")

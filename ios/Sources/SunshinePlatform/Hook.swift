@@ -27,10 +27,16 @@ public struct FrameReport: Sendable, Hashable, Codable {
   public var tiles: [DrawnTile]
   /// Every overlay image that the frame draws: never more than one (OVL-5).
   public var overlays: [DrawnOverlay]
+  /// The map view's size, in whose middle the camera's centre lies; 0 × 0: the frame is of no real map.
+  public var widthPt, heightPt: Double
+  /// What of the map is still on its way to where it belongs, by the names of the animations that run on
+  /// its layers: none, since a map that glides shows cameras that the app does not have (steps 238, 239).
+  public var motions: [String]
 
   public init(
     at: Instant, centre: LatLon, zoom: Double, bearing: Double = 0, tilt: Double = 0,
-    tiles: [DrawnTile] = [], overlays: [DrawnOverlay] = []
+    tiles: [DrawnTile] = [], overlays: [DrawnOverlay] = [], widthPt: Double = 0, heightPt: Double = 0,
+    motions: [String] = []
   ) {
     self.at = at
     self.centre = centre
@@ -39,15 +45,22 @@ public struct FrameReport: Sendable, Hashable, Codable {
     self.tilt = tilt
     self.tiles = tiles
     self.overlays = overlays
+    self.widthPt = widthPt
+    self.heightPt = heightPt
+    self.motions = motions
   }
 }
 
-/// A map tile in a frame, with its bounds in pt of the map view.
+/// A map tile in a frame, with the bounds that all of it has there, in pt of the map view.
 public struct DrawnTile: Sendable, Hashable, Codable {
   public var key: TileKey
   public var x, y, width, height: Double
+  /// The share of its width that is drawn: 1, or less where a part of it stands in for another tile. The
+  /// bounds are reckoned from that part, whose edges lie on whole pixels.
+  public var share: Double
 
-  public init(key: TileKey, x: Double, y: Double, width: Double, height: Double) {
+  public init(key: TileKey, x: Double, y: Double, width: Double, height: Double, share: Double = 1) {
+    self.share = share
     self.key = key
     self.x = x
     self.y = y

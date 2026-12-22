@@ -5,8 +5,8 @@ import SunshineAgent
 /// of `ios/harness/selftest/*.feature` must have the outcome that it states: to pass, or with
 /// `@expect-fail: <part of the message>` to fail with that part in the message (QA-2).
 ///
-/// `--complete` also asks that every step on iOS has a scenario that passes and one that fails. The
-/// report is `ios/reports/selftest.json`, where a scenario with its expected outcome is `passed`; with
+/// `--complete` also asks that every step on iOS has a scenario that passes and one that fails at that
+/// step. The report is `ios/reports/selftest.json`, where a scenario with its expected outcome is `passed`; with
 /// `--shard i/n`, which CI's simulators take, it is the part `selftest-i`.
 public enum SelftestCommand {
   /// Runs with the options after the command's name and gives the exit code of the program.
@@ -48,8 +48,12 @@ public enum SelftestCommand {
     var asExpected = (passing: 0, failing: 0)
     var tally = Tally()
     var deadline = Deadline(minutes: options.minutes)
+    /// The place of the step at which a scenario has failed, by the scenario's id.
+    var failedAt: [String: Int] = [:]
     for scenario in ordered where deadline.allowsAnother() {
-      let result = Self.judged(await (scenario.expectedFailure == nil ? watched : runner).run(scenario))
+      let outcome = await (scenario.expectedFailure == nil ? watched : runner).run(scenario)
+      if case .failed(let step) = outcome.outcome { failedAt[scenario.id] = step.index }
+      let result = Self.judged(outcome)
       try report.add(result, device: device.kind, seed: options.seed ?? 0)
       tally.add(result)
       if result.outcome == .passed {
@@ -59,8 +63,13 @@ public enum SelftestCommand {
     print(
       "selftest: \(asExpected.passing) passed and \(asExpected.failing) failed as they must; "
         + "\(tally.failed) with another outcome, \(tally.notRun) not run")
-    let gaps = options.complete ? Self.gaps(in: features.flatMap(\.scenarios), book) : []
+    let gaps = options.complete ? Self.gaps(in: features.flatMap(\.scenarios), book, failedAt: failedAt) : []
     for gap in gaps { print("selftest: \(gap)") }
+    if options.complete {
+      for (number, reason) in Self.shownElsewhere {
+        print("selftest: no scenario fails with step \(number): \(reason)")
+      }
+    }
     if deadline.missed > 0 { print("selftest: \(deadline.summary)") }
     return tally.failed == 0 && gaps.isEmpty && deadline.missed == 0 ? 0 : 1
   }
@@ -118,18 +127,35 @@ public enum SelftestCommand {
     return judged
   }
 
-  /// The steps without a scenario that passes, or without one that fails at that step's kind.
-  private static func gaps(in scenarios: [Scenario], _ book: StepBook) -> [String] {
+  /// The checks that no scenario can make fail, with where it is shown that they can.
+  static let shownElsewhere = [
+    182: "nothing in the stub can show a notification; the unit tests of LocationStorageChecks show that it fails"
+  ]
+
+  /// The steps without a scenario that passes, or without one that fails for them. A check fails itself: it is
+  /// the step where the scenario has failed (`failedAt`, counted from 1), or the last one of a scenario that
+  /// this device cannot run. A step under Given or When is seen by the check after it that fails.
+  static func gaps(in scenarios: [Scenario], _ book: StepBook, failedAt: [String: Int]) -> [String] {
     var passing: Set<Int> = []
     var failing: Set<Int> = []
     for scenario in scenarios {
-      let numbers = scenario.steps.compactMap { try? book.call($0).number }
-      if scenario.expectedFailure == nil { passing.formUnion(numbers) } else { failing.formUnion(numbers) }
+      guard scenario.expectedFailure != nil else {
+        passing.formUnion(scenario.steps.compactMap { try? book.call($0).number })
+        continue
+      }
+      let place = (failedAt[scenario.id] ?? scenario.steps.count) - 1
+      var isCheck = false
+      for (i, step) in scenario.steps.enumerated().prefix(place + 1) {
+        if step.keyword != "And" { isCheck = step.keyword == "Then" }
+        if i == place || !isCheck, let number = try? book.call(step).number { failing.insert(number) }
+      }
     }
     var gaps: [String] = []
     for step in book.entries.map(\.step).sorted(by: { $0.number < $1.number }) where step.number < 9000 {
       if !passing.contains(step.number) { gaps.append("no scenario passes with step \(step.number): \(step.pattern)") }
-      if !failing.contains(step.number) { gaps.append("no scenario fails with step \(step.number): \(step.pattern)") }
+      if !failing.contains(step.number), shownElsewhere[step.number] == nil {
+        gaps.append("no scenario fails with step \(step.number): \(step.pattern)")
+      }
     }
     return gaps
   }

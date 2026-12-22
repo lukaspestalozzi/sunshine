@@ -152,6 +152,9 @@ private final class StubSheet: UIView {
   /// The view of each element, with everything that it shows as one text.
   private var rows: [ObjectIdentifier: (text: String, view: UIView)] = [:]
   private var placed: [UIView] = []
+  private var systemPicker: UIDatePicker?
+  /// The state that the picker follows already.
+  private var statedPicker: String?
   private var focusedRow: ObjectIdentifier?
 
   init(app: StubApp, root: any HostedElement, isDialog: Bool, act: @escaping (() -> Void) -> Void) {
@@ -254,12 +257,14 @@ private final class StubSheet: UIView {
     if let picker = picker() {
       list.addArrangedSubview(picker)
       placed.append(picker)
+      systemPicker = picker
     }
   }
 
   // MARK: What changes
 
   func refresh() {
+    followPicker()
     let shown = Set(root.hostedChildren.filter(\.hostedIsShown).map(\.hostedID))
     map?.isHidden = !shown.contains("map")
     tape?.isHidden = !shown.contains("time-tape")
@@ -531,6 +536,27 @@ private final class StubSheet: UIView {
       }, for: .valueChanged)
     prefer(picker.widthAnchor.constraint(equalToConstant: Self.cardWidth - 20))
     return picker
+  }
+
+  /// Puts the system's picker where the state `picker` of its dialog says (115 to 117): at a time, or at a
+  /// day between the first and the last one.
+  private func followPicker() {
+    guard let picker = systemPicker, let stated = root.hostedStates["picker"], stated != statedPicker else { return }
+    statedPicker = stated
+    let calendar: Calendar = picker.calendar
+    let dates = stated.split(separator: " ").map { text -> Date? in
+      let numbers = text.split(whereSeparator: { $0 == "-" || $0 == ":" }).compactMap { Int($0) }
+      switch numbers.count {
+      case 2: return calendar.date(bySettingHour: numbers[0], minute: numbers[1], second: 0, of: picker.date)
+      case 3: return calendar.date(from: DateComponents(year: numbers[0], month: numbers[1], day: numbers[2]))
+      default: return nil
+      }
+    }
+    if dates.count == 3 {
+      picker.minimumDate = dates[1]
+      picker.maximumDate = dates[2]
+    }
+    if let first = dates.first, let date = first { picker.setDate(date, animated: false) }
   }
 
   /// What assistive technology reads of an element.

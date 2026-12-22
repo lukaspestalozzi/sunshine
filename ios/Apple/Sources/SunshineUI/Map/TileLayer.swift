@@ -7,6 +7,8 @@ final class TileLayer: CALayer {
   private struct Shown {
     let layer: CALayer
     var picture: UIImage?
+    /// The tile whose picture it is.
+    var key: TileKey
   }
 
   /// By the place that each fills.
@@ -21,11 +23,12 @@ final class TileLayer: CALayer {
       shown[place] = nil
     }
     for tile in tiles {
-      var one = shown[tile.place] ?? Shown(layer: CALayer(), picture: nil)
+      var one = shown[tile.place] ?? Shown(layer: CALayer(), picture: nil, key: tile.key)
       if one.layer.superlayer == nil { addSublayer(one.layer) }
       one.layer.frame = onPixels(tile.frame, scale: scale)
       one.layer.contentsRect = CGRect(
         x: tile.part.x, y: tile.part.y, width: tile.part.width, height: tile.part.height)
+      one.key = tile.key
       let picture = scene.picture(of: tile.key) as? UIImage
       if one.picture !== picture {
         one.picture = picture
@@ -33,6 +36,23 @@ final class TileLayer: CALayer {
       }
       shown[tile.place] = one
     }
+  }
+
+  /// The tiles as their layers show them, in pt of the map's layer.
+  @MainActor func drawn(in map: CALayer) -> [DrawnTile] {
+    var drawn: [DrawnTile] = []
+    for one in shown.values where one.layer.contents != nil && !one.layer.isHidden && one.layer.opacity > 0 {
+      let place = map.convert(one.layer.bounds, from: one.layer)
+      let part = one.layer.contentsRect
+      drawn.append(
+        SceneTile.drawn(
+          one.key,
+          LayoutRect(
+            x: Double(part.minX), y: Double(part.minY), width: Double(part.width), height: Double(part.height)),
+          in: LayoutRect(
+            x: Double(place.minX), y: Double(place.minY), width: Double(place.width), height: Double(place.height))))
+    }
+    return drawn
   }
 
   /// Neighbours share an edge that lies between two pixels: no line of the ground shows between them.
