@@ -741,6 +741,10 @@ describe('the instrumentation output', () => {
     assert.equal(outcomeOf(s, parsed).failedStep.message, 'the process died: Process crashed.');
     assert.equal(outcomeOf(s, parseInstrumentation('')).failedStep.index, 1);
     assert.match(outcomeOf(s, parseInstrumentation(''), { timedOut: true, limitS: 300 }).failedStep.message, /did not end within 300 s/);
+    // The entry that the driver still sends after the app was stopped at the limit: the limit is named first.
+    const late = outcomeOf(s, parseInstrumentation(recorded('instrument-failed.txt', s)), { timedOut: true, limitS: 300 });
+    assert.equal(late.failedStep.index, 2);
+    assert.match(late.failedStep.message, /^the scenario did not end within 300 s .*the app was stopped, then: expected the text "Off", found "On"$/);
   });
 
   it('counts a passed entry as failed when JUnit\'s test did not pass after it', () => {
@@ -1048,7 +1052,10 @@ describe('a run against a fake adb', { concurrency: true }, () => {
     const part = JSON.parse(readFileSync(path.join(root, 'android/reports/targeted.json'), 'utf8'));
     assert.match(part.scenarios[0].failedStep.message, /did not end within 1 s of real time/);
     const calls = r.calls.map((c) => c.join(' '));
-    assert.ok(calls.indexOf('exec-out screencap -p') < calls.indexOf('shell am force-stop com.sunshine.app'));
+    // The app is stopped first and the driver may end by itself; then the driver is stopped too.
+    const stops = calls.filter((c) => c.startsWith('shell am force-stop'));
+    assert.deepEqual(stops, ['shell am force-stop com.sunshine.app', 'shell am force-stop sunshine.driver; am force-stop com.sunshine.app']);
+    assert.ok(calls.indexOf('exec-out screencap -p') < calls.indexOf(stops[0]));
     assert.ok(existsSync(path.join(root, 'android/reports/artifacts', slug(SCENARIOS[0]), 'screenshot.png')));
   });
 

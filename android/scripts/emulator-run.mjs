@@ -602,6 +602,8 @@ export function outcomeOf(scenario, parsed, { timedOut = false, limitS = 300, el
       const why = timedOut ? `did not end within ${limitS} s` : ended ? `failed: ${junit.stack.split('\n')[0]}` : `died: ${deathReason(parsed, crash)}`;
       return failedAt(scenario.steps.length, `the scenario passed, then its instrumentation ${why}`);
     }
+    // The app was stopped at the limit, and the driver's own message names what followed from it.
+    if (timedOut) return failedAt(entry.failedStep.index, `the scenario did not end within ${limitS} s of real time (D6.3): the app was stopped, then: ${entry.failedStep.message}`);
     return entry;
   }
   const last = steps.at(-1)?.value.index ?? 1;
@@ -1062,6 +1064,34 @@ async function keepArtifacts(adb, root, { id, slugName, reportsOnDevice, entry, 
   return id;
 }
 
+/** How long the driver has, after the real limit, to end by itself and set the device back, in s. */
+const DRIVER_END_S = 30;
+
+/**
+ * Runs an instrumentation of the driver, at most [limitS] of real time. At the limit the app is
+ * stopped, not the driver: the driver finds the app gone, fails its step and sets back what it
+ * changed on the device (the free windows, the language, the sensors, ...), which the resets
+ * before a scenario do not know. Then the driver is stopped too, so that nothing of it acts on the
+ * device beside the next scenario. Resolves the command's result, `timedOut` once the limit
+ * passed, with the screenshot of that moment.
+ */
+async function instrument(adb, command, limitS) {
+  let limit = null;
+  const timer = setTimeout(() => {
+    limit = (async () => {
+      const { bytes } = await adb.run(['exec-out', 'screencap', '-p'], { timeoutMs: 10_000 });
+      await adb.shell(`am force-stop ${APP}`);
+      return bytes;
+    })();
+  }, limitS * 1000);
+  const r = await adb.shell(command, { timeoutMs: (limitS + DRIVER_END_S) * 1000 });
+  clearTimeout(timer);
+  if (limit === null) return { ...r, screenshot: null };
+  const screenshot = await limit;
+  await adb.shell(`am force-stop ${DRIVER.testApp}; am force-stop ${APP}`);
+  return { ...r, timedOut: true, screenshot };
+}
+
 /**
  * Runs one instrumentation of one scenario; returns { entry, events, parsed, output, ms }. A failed
  * scenario keeps its artifacts; `keep(entry, events)` decides instead where it is given.
@@ -1094,13 +1124,10 @@ async function runScenario(ctx, scenario, { suite, extra = {}, first = false, ke
   let screenshot = null;
   for (let phase = 1; ; phase++) {
     const instrumentStarted = Date.now();
-    r = await adb.shell(next, { timeoutMs: limitS * 1000 });
+    r = await instrument(adb, next, limitS);
     instrumentMs += Date.now() - instrumentStarted;
     if (adb.dryRun) return { entry: null, events: [], parsed: null, output: '', ms: 0 };
-    if (r.timedOut) {
-      screenshot = (await adb.run(['exec-out', 'screencap', '-p'], { timeoutMs: 30_000 })).bytes;
-      await adb.shell(`am force-stop ${APP}`);
-    }
+    screenshot = r.screenshot;
     const phaseOutput = r.out + (r.err ? `\n[stderr]\n${r.err}` : '');
     output += phase > 1 ? `\n[emulator-run] phase ${phase}\n${phaseOutput}` : phaseOutput;
     appendFileSync(logFile, `${phase === 1 ? `\n===== ${scenario.id}\n${isolation}` : `\n----- phase ${phase}\n`}$ adb shell ${next}\n${phaseOutput}${r.timedOut ? `\n[emulator-run] stopped after ${limitS} s\n` : ''}`);
@@ -1692,12 +1719,11 @@ async function casesRun(o, ctx) {
   const command = instrumentCommand({ cls: CASES_CLASS, deviceRoot: o.deviceRoot ?? DEVICE_ROOT, extra });
   const limitS = o.limitS ?? config.casesLimitS;
   const started = Date.now();
-  const r = await adb.shell(command, { timeoutMs: limitS * 1000 });
+  const r = await instrument(adb, command, limitS);
   if (adb.dryRun) {
     log(`[dry-run] the cases would run into android/reports/${name}.json; nothing was written`);
     return 0;
   }
-  if (r.timedOut) await adb.shell(`am force-stop ${APP}`);
   const emuDir = path.join(root, 'android/reports/emulator');
   mkdirSync(emuDir, { recursive: true });
   writeFileSync(path.join(emuDir, `${name}.log`), `$ adb shell ${command}\n${r.out}${r.err}`);
