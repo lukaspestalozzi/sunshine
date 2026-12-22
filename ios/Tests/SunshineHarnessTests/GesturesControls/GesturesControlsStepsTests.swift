@@ -88,7 +88,9 @@ struct GesturesControlsStepsTests {
     let rig = try Rig()
     let mine = Set(62...69).union([74, 75, 77, 78]).union(80...89).union(92...99).union([221])
     var seen: Set<String> = []
-    let steps = try Repository.features().flatMap(\.scenarios).flatMap(\.steps).filter { seen.insert($0.text).inserted }
+    // Off the main actor: the generator takes longer than the limit of a step that another test measures.
+    let features = try await Task.detached { try Repository.features() }.value
+    let steps = features.flatMap(\.scenarios).flatMap(\.steps).filter { seen.insert($0.text).inserted }
     let calls = steps.compactMap { try? rig.runner.book.call($0) }.filter { mine.contains($0.number) }
     #expect(calls.count > 150)
     // What the stub does not have. Any other message would say that a text was not read.
