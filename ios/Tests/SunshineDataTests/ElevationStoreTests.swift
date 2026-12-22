@@ -286,6 +286,34 @@ struct ElevationStoreTests {
     #expect(newer?.etag == "v2" && app.stored(Self.near) == newer)
   }
 
+  /// STATE-2 and decision I7: behind a network without internet a request would only wait for its timeout.
+  @Test func withoutInternetBehindTheNetworkNothingIsAskedFor() throws {
+    let app = try App()
+    let expired = TileKey(z: 12, x: 2138, y: 1445)
+    app.keep(expired, height: 300, ["Cache-Control": "max-age=60"], daysAgo: 1)
+    let keys = Self.row(7)
+    app.reader(.overlay).want(keys)
+    app.fake.settle()
+    #expect(app.fake.http.open.count == 5)
+    for server in ["one", "two"] { app.connectivity.heard(.silence, from: server) }
+    app.fake.settle()
+    #expect(!app.connectivity.isOnline && app.fake.platform.connectivity.isOnline)
+    // What waited for a place is not sent any more, and what is stored is used at once.
+    let reader = app.reader(.altitude)
+    reader.want([expired, Self.near])
+    app.fake.settle()
+    for call in app.fake.http.open { call.fail(.network) }
+    app.fake.settle()
+    try #require(app.requests == 5)
+    #expect(app.read(keys[6], for: .overlay) == "unavailable")
+    #expect(app.read(expired) == "300")
+    #expect(app.read(Self.near) == "unavailable")
+    // Back on the internet they are asked for.
+    app.connectivity.heard(.answer, from: "one")
+    #expect(app.read(Self.near) == nil && app.read(keys[6], for: .overlay) == nil)
+    #expect(app.requests == 7)
+  }
+
   // MARK: Needs (NETW-3, NETW-4)
 
   private static func row(_ count: Int) -> [TileKey] { (0..<count).map { TileKey(z: 14, x: 8549 + $0, y: 5783) } }

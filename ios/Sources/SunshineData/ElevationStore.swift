@@ -60,6 +60,7 @@ public struct TileCounts: Sendable, Hashable {
   private let platform: Platform
   private let tiles: TileStore
   private let scheduler: Scheduler
+  private let connectivity: Connectivity
   private let shared: Guarded<Shared>
   /// By tile; a tile that is `open` has at most one, so it is requested once (NETW-3).
   private var loads: [TileKey: Load] = [:]
@@ -75,6 +76,7 @@ public struct TileCounts: Sendable, Hashable {
     self.platform = platform
     self.tiles = tiles
     self.scheduler = scheduler
+    self.connectivity = connectivity
     shared = Guarded(Shared(memoryLimit: memoryLimit))
     connectivity.onChange { [weak self] in $0 ? self?.networkReturned() : self?.scheduler.wentOffline() }
   }
@@ -170,6 +172,8 @@ public struct TileCounts: Sendable, Hashable {
   }
 
   private func request(_ key: TileKey, _ load: Load) {
+    // Also behind a network without internet, where a request would wait for its timeout (decision I7).
+    guard connectivity.isOnline else { return failed(key, load) }
     load.ticket = scheduler.ask(
       Source.address(.elevation, key), .elevationTile, headers: load.kept?.conditions ?? [:]
     ) { [weak self] in
