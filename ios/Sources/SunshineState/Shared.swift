@@ -5,6 +5,7 @@ import SunshineEngine
 
 public typealias Agreement = SunshineEngine.Agreement
 public typealias Connectivity = SunshineData.Connectivity
+public typealias Identity = SunshineData.Identity
 public typealias Loadable = SunshineEngine.Loadable
 public typealias MapTileImage = SunshineData.MapTileImage
 public typealias MapTiles = SunshineData.MapTiles

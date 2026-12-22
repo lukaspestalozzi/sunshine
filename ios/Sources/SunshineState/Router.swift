@@ -24,6 +24,7 @@ public enum Dialog: Sendable, Codable, Equatable {
   public private(set) var dialog: Dialog?
 
   @ObservationIgnored private let changes = Observers<Page>()
+  @ObservationIgnored private let dialogs = Observers<Dialog?>()
 
   public init() {}
 
@@ -39,24 +40,36 @@ public enum Dialog: Sendable, Codable, Equatable {
     }
   }
 
-  public func present(_ d: Dialog) { dialog = d }
-  public func dismissDialog() { dialog = nil }
+  public func present(_ d: Dialog) { show(dialog: d) }
+  public func dismissDialog() { show(dialog: nil) }
 
   /// Puts back what a return restores (VIEW-4), before anything draws.
   public func restore(page: Page, dialog: Dialog?) {
-    self.page = page
-    self.dialog = dialog
+    show(page)
+    show(dialog: dialog)
   }
 
   /// Calls `f` with the new page after every change of the page.
   public func onPage(_ f: @escaping @MainActor (Page) -> Void) { changes.add(f) }
 
-  public func shutDown() { changes.removeAll() }
+  /// Calls `f` after every change of the dialog.
+  public func onDialog(_ f: @escaping @MainActor (Dialog?) -> Void) { dialogs.add(f) }
+
+  public func shutDown() {
+    changes.removeAll()
+    dialogs.removeAll()
+  }
 
   private func show(_ p: Page) {
-    dialog = nil
+    show(dialog: nil)
     guard page != p else { return }
     page = p
     changes.tell(p)
+  }
+
+  private func show(dialog d: Dialog?) {
+    guard dialog != d else { return }
+    dialog = d
+    dialogs.tell(d)
   }
 }
