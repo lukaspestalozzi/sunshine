@@ -197,13 +197,14 @@ extension SettingKey where V == Bool {
   public static var hintDismissed: Self { .init(flag: "hint-dismissed", .local, \.hintDismissed) }
 }
 extension SettingKey where V == StoredView? {
-  /// `<latitude> <longitude> <zoom>`: one value, so that the three are always of one view.
+  /// `<latitude> <longitude> <zoom>`: one value, so that the three are always of one view. A centre beyond
+  /// the map's limit is one: the camera moves it to the nearest latitude of the map (EARTH-2).
   public static var lastView: Self {
     .init("last-view", .local, \.lastView) {
       guard case .string(let text) = $0 else { return nil }
       let numbers = text.split(separator: " ", omittingEmptySubsequences: false).map { Double($0) }
       guard numbers.count == 3, let lat = numbers[0], let lon = numbers[1], let zoom = numbers[2],
-        abs(lat) <= Earth.latitudeLimit, abs(lon) <= 180, (5...17).contains(zoom)
+        abs(lat) <= 90, abs(lon) <= 180, (5...17).contains(zoom)
       else { return nil }
       return StoredView(centre: LatLon(lat: lat, lon: lon), zoom: zoom)
     } write: {

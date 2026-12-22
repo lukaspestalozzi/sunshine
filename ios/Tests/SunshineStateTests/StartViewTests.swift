@@ -37,6 +37,16 @@ struct StartViewTests {
     #expect(!camera.isInMotion)
   }
 
+  /// EARTH-2.
+  @Test(arguments: [89.0, -89.0])
+  func aStoredViewBeyondTheLimitOpensAtTheNearestLatitude(_ stored: Double) {
+    let opened = stored > 0 ? Earth.latitudeLimit : -Earth.latitudeLimit
+    let settings = Settings(platform: fake.platform)
+    settings.set(.lastView, StoredView(centre: LatLon(lat: stored, lon: 10), zoom: 12))
+    let (_, camera, _) = start()
+    #expect(camera.camera == Camera(centre: LatLon(lat: opened, lon: 10), zoom: 12))
+  }
+
   @Test func storesWhereTheMapIsOrGoes() {
     let (view, camera, settings) = start()
     camera.set(Camera(centre: interlaken.centre, zoom: 12.4), animated: false)
