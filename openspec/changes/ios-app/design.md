@@ -720,7 +720,7 @@ documented form. On iOS:
 | --- | --- | --- |
 | Presence, bounds, text, accessible name, value, role, enabled, selected, focus (steps 100 to 110, 124 to 134, 185 to 187, 226 to 229) | Hands' snapshot of the accessibility tree: what a user's assistive technology gets | the `Element` tree; bounds only where `Layout.swift` computes them (D6.4) |
 | The readable states of 10.3, the camera, strip steps, the sun line, the dot, the button's state, symbols (6.12, 139) | the hook, from the same `Element.states` and `MapSceneModel` that the views draw | the same objects |
-| Pixels (135, 136, 137, 144 to 146, 230, 235; 239 for the present frame) | the app's own window drawn to sRGB (S2) | not on this device |
+| Pixels (135, 136, 137, 144 to 146, 230, 235; 239 also for the present frame) | the app's own window drawn to sRGB (S2) | not on this device |
 | The map's frames (143, 238 to 240) | what the map view's layers hold in each frame, by the agent | the hook's records |
 | Computations, tile reads, positions taken (241, 242, 248, 206) | the hook's records | the hook's records |
 | Requests (6.13) | the driver's request log | the same log |
@@ -901,7 +901,7 @@ check of QA-7 where the spec has one.
 | 219 loses power while storing | as 61, and the driver then also shuts the simulator down and boots it | A power loss also drops unsynced file data; the simulator's files are the Mac's and survive. The database's journal mode and `synchronous=FULL` on commits are asserted by unit tests instead (KEEP-2). |
 | 209 updated | host: install the same build with a higher `CFBundleVersion` (`app.mjs` makes it from the built app) over the running install, then start | Real install over real data. |
 | 255 platform stops the region download | seam: `BackgroundWork`'s simulated task calls `onStop` | `BGContinuedProcessingTask` is not available in the simulator (measured). Unproven: the real task's submission and its Live Activity; `SunshineApple`'s code for it is compiled and unit-tested up to the system's call, and it is a manual check (G2). |
-| 62 to 65, 67, 68, 74 to 85, 88 to 91, 93, 94, 96 to 99 touches | real (D6.3) | |
+| 62 to 65, 67, 68, 74 to 85, 88 to 91, 93, 94, 96 to 99 touches | real (D6.3); a drag shorter than 24 pt or one that ends outside the window: touch samples given to the app's map or tape | Unproven for those: that UIKit gives the view such a touch. |
 | 66 pinch, 69 rotate and tilt | touch samples given to the app's map | XCUITest's pinch is off its centre by 5 pt (S1), its turn also pinches, and for the tilt it has no public gesture. Unproven: that UIKit gives the map the two fingers so. |
 | 86 keys | real, but `Enter`, `Escape` and `Backspace` as input to the app | They did not reach the app from outside (S5). |
 | 92, 95 a day of the calendar | the picker's own value and event, set in the app; `Cancel` and `OK` are real taps | A tap on a day took over 3 s on one runner (S5). The clock's wheels (93, 96) are turned for real. |
@@ -910,7 +910,7 @@ check of QA-7 where the spec has one.
 | 104 lines, 225 the debug box's counts | read in the app: the element's own `lines`; which of the box's lines had no room is told by comparing with the labels on the screen | A line that is drawn in another order or on the line of another passes. |
 | 109 keyboard focus | read in the app: UIKit's first responder and its frame | XCTest does not say which field has the focus. |
 | 115 to 117 date and clock dialogs | read from the view: the day, the wheels and the range of the system's `UIDatePicker` that is on the screen | |
-| 127, 129, 130, 229 touch targets | TODO(ix2) | |
+| 127, 129, 130, 229 touch targets | the accessibility frame of the control in Hands' snapshot | A hit area smaller than its frame passes: SwiftUI's hosting view answers a hit test for all its controls itself, so asking it proves nothing. |
 | 139, 147 to 160, 236, 237, 261 readable states | read in the app: `Element.states` and `symbol`, which the views draw from | A view that draws something else than its element says passes these steps; pixels (135 to 137, 144 to 146, 230) and the self-test's scenario per state (D6.2) stand against it. |
 | 135 to 137, 140, 144 to 146, 230, 235 pixels | the app's own window drawn to sRGB, in the app (S2) | Exact on the iPhone 17; the iPad was not measured. |
 | 141, 142, 247 camera | read in the app | |

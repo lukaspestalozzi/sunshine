@@ -182,7 +182,9 @@ the simulator cannot show", has it shorter. The most important:
 - **Text** is the label that assistive technology gets: text that is drawn cut off passes.
 - **The harness's app** stands for the delivered app in every scenario. Its code is the same but for the
   start and the platform behind it.
-- **Touch targets:** TODO(ix2)
+- **Touch targets** are the accessibility frames of the controls: a hit area smaller than its frame
+  passes.
+- **Short drags** (under 24 pt) and drags that leave the window are touch samples given to the app.
 
 The model of the device on Linux is a fast check for the developer. No result of it is in the test
 report.
