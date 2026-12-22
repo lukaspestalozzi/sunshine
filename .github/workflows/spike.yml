@@ -1,0 +1,97 @@
+name: Spike
+on:
+  push:
+permissions:
+  contents: read
+jobs:
+  reboots:
+    name: "Spike: the restarts set, runner ${{ matrix.n }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EMULATOR_FEATURE: "${{ matrix.n > 4 && '-GLAsyncSwap' || '' }}"
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up the pinned tools
+        uses: ./.github/actions/setup-tools
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Set up Gradle and its cache
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: true
+      - name: Check the toolchain and fetch the pinned dependencies
+        run: node android/scripts/run.mjs setup
+      - name: Build the APKs
+        run: node android/scripts/run.mjs apks
+      - name: Give the runner KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Name the cache of the system image
+        id: image
+        run: bash android/scripts/emulator.sh cache default >> "$GITHUB_OUTPUT"
+      - name: Restore the system image
+        id: restore
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.image.outputs.path }}
+          key: ${{ steps.image.outputs.key }}
+      - name: Install the system image and make the AVD (prints the revisions to pin)
+        run: bash android/scripts/emulator.sh prepare default
+      - name: Start the emulator
+        run: bash android/scripts/emulator.sh default
+      - name: What the guest uses for graphics sync
+        run: |
+          adb="$ANDROID_HOME/platform-tools/adb -s emulator-5554"
+          ls "$ANDROID_HOME/emulator/lib/" | grep -i feature || true
+          grep -vE "^#|^$" "$ANDROID_HOME/emulator/lib/advancedFeatures.ini" || true
+          $adb root; sleep 3; $adb wait-for-device
+          $adb shell 'uptime; cat /proc/interrupts | grep -iE "goldfish|virtio" ; getprop | grep -iE "egl|vulkan|hwui|renderengine|gltransport|qemu"'
+      - name: The restarts set, twice, and its self-tests
+        run: |
+          adb="$ANDROID_HOME/platform-tools/adb -s emulator-5554"
+          failed=0
+          sync() { $adb root >/dev/null; sleep 2; $adb wait-for-device; echo "SYNC $($adb shell 'uptime; grep -i goldfish_sync /proc/interrupts' | tr '\n' ' ')"; }
+          for i in 1 2; do
+            node android/scripts/emulator-run.mjs --restarts || failed=1
+            sync
+            mkdir -p "android/reports/kept/$i"; cp -r android/reports/artifacts android/reports/emulator/restarts.log "android/reports/kept/$i/" || true
+          done
+          node android/scripts/emulator-run.mjs --selftest --restarts || failed=1
+          sync
+          exit $failed
+      - name: What a hung device looks like
+        if: failure()
+        timeout-minutes: 4
+        run: |
+          adb="$ANDROID_HOME/platform-tools/adb"
+          date -u +%T
+          "$adb" devices -l
+          timeout 10 "$adb" -s emulator-5554 emu avd status || echo "console: no answer"
+          timeout 10 "$adb" -s emulator-5554 shell 'uptime; getprop init.svc.zygote; getprop sys.boot_completed; ps -A | head -80' || echo "shell: no answer"
+          pid=$(pgrep -d, qemu-system)
+          ps -L -o tid,stat,pcpu,time,wchan:24,comm -p "$pid" | sort -k4 | tail -15
+          sleep 15
+          ps -L -o tid,stat,pcpu,time,wchan:24,comm -p "$pid" | sort -k4 | tail -15
+          free -m; df -h / | tail -1; nproc; lscpu | grep "Model name"
+          sudo dmesg | tail -20
+          tail -60 android/reports/emulator/emulator-default.log
+      - name: Upload the logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spike-reboots-${{ matrix.n }}
+          path: |
+            android/reports/emulator/
+            android/reports/artifacts/
+            android/reports/kept/

@@ -214,7 +214,7 @@ start() {
   prepare
   run mkdir -p "$LOG_DIR"
   local cmd=("$SDK/emulator/emulator" -avd "$AVD" -port "$PORT" -no-window -no-audio -no-boot-anim -no-snapshot
-    -gpu swiftshader_indirect -camera-back none -camera-front none -timezone Europe/Zurich -accel on -memory "$P_RAM")
+    -gpu swiftshader_indirect -camera-back none -camera-front none -timezone Europe/Zurich -accel on -memory "$P_RAM" -show-kernel ${EMULATOR_FEATURE:+-feature "$EMULATOR_FEATURE"})
   echo "\$ $(printf '%q ' "${cmd[@]}")> $log 2>&1 &"
   started="$(date +%s)"
   if [[ $DRY_RUN -eq 1 ]]; then
