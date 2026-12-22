@@ -917,8 +917,8 @@ steps).
 
 #### D6.9 The spikes of wave 1
 
-The orchestrator runs each on macOS CI from the branch `spike/ios-<n>` (workflow
-`ios-spike.yml`, by hand, deleted in wave 7), on `xcode-27` and, where marked, on `macos-26`.
+The orchestrator runs each on macOS CI from the generation branch (workflow `ios-spike.yml`, started
+by a push that changes `ios/spikes/run.txt`, deleted in wave 7), on `xcode-27` and, where marked, on `macos-26`.
 Package 01b writes them under `ios/spikes/` (deleted in wave 7), each a script that prints one
 JSON line per measurement and a last line `DECISION S<n>: <A|B|…>` computed by the rule below;
 the orchestrator records the line in `docs/generation/ios-spikes.md` and tells the packages of

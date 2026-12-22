@@ -11,8 +11,11 @@ measurements and its decision by the rule of D6.9.
 ## Files you own
 
 - `ios/spikes/**` (throwaway: deleted by package 41; outside every module of `ios/Package.swift`)
-- `.github/workflows/ios-spike.yml` (by hand only: inputs `spike` = `s1` … `s6` or `all`, `runner`
-  = `xcode-27` or `macos-26`)
+- `.github/workflows/ios-spike.yml`, started by a push to `claude/project-thread-c05k33` that changes
+  `ios/spikes/run.txt` and by nothing else (GitHub offers `workflow_dispatch` only for a workflow
+  file that is on `main`). `run.txt` holds one line per job, `<spike> <runner>`, such as
+  `s1 xcode-27`; a first job on Ubuntu turns it into the matrix, and a line that is no known pair
+  fails it. The file you deliver holds every pair that D6.9 names.
 - `docs/generation/ios-spikes.md` (the table of decisions, empty, with the rule of each row copied
   from D6.9)
 
@@ -27,7 +30,7 @@ measurements and its decision by the rule of D6.9.
    `DECISION S<n>: …` computed by the script from D6.9's rule, never by hand. Raw output is
    uploaded as an artifact.
 3. S1 to S5 as their rows say, on the runners their rows name. The workflow has a timeout of 45
-   min per job and never runs on push.
+   min per job.
 
 ## Rules and cases
 
