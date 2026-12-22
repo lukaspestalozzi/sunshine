@@ -120,6 +120,19 @@ Kept by the orchestrator, newest last. These names exist in the code; use them.
   larger lower and the smaller upper bound. A trace asks for tiles in rounds (`want` for all, then
   `heights` for each), each tile once. `TerrainTiles` (TERR-2's stand-ins), `PixelGrid` and
   `DistanceBand.all` are internal to Core and may be used there.
+- **17:** `tileAddress`, `isMapTile`, `TileTables` (documents the tables: `Regions` writes only
+  `claims`, leaves `user_version` alone and never reuses a region id), `MapTiles.standIn(for:)`.
+  Call `needChanged` when the camera rests, not on each move, then take a new `reader`: an old one
+  answers `unavailable`. `setLimit` is called while the graph is built; until then 512 MiB applies.
+- **18:** tokens, `Motion`, `PagesModel` and `SheetModel` in `SunshinePresentation/Look/`; every
+  page is an `ElementPage`, `ScreenModel.pages` and `.sheet` are what the hosts draw;
+  `ElementPartsButton` for a button whose parts have ids of their own; `Page.up`, `Page.depth`,
+  `Router.isRestoring`, `Router.onShutDown`.
+- **19:** `AppGraph.savedState()` reads the state without pausing the services. `local` is the file
+  `Library/Application Support/Sunshine/local/local.plist`, not a second defaults suite. A
+  background task that reports no steady progress is stopped by iOS (package 31).
+- **42:** device parts of every row of D6.6; `HarnessReading` holds the agent's JSON readings.
+  Language and the 12-hour clock are launch arguments and are lost at a start from the icon.
 
 ## Files
 

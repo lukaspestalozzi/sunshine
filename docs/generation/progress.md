@@ -26,11 +26,21 @@ and Android's.
 - 05 `simulator-run`, 06 `steps-network`, 14 `core-earth-time-sun`, 15 `core-terrain-horizon`
   merged (13:50 UTC): 358 unit tests, self-test 64 and 54 as expected, 65 of 96 cases pass, the
   other 31 have no calculation yet; `ios-checks` and `ios-unit-core` green on `67ca2a34`.
-- Spikes: S1 (option A, pinches as touch samples) and S6 (median of 5) decided; S2 has not had a
-  runner yet; S3, S4, S5 wait for the second runner's jobs of run 51064960149.
-- In progress: macOS round 1 (`ios-build`, `ios-selftest`, gate 2.6); 42 `simulator-device`,
-  19 `apple-platform`, 17 `data-net`, 18 `look-shell`.
-- Next: 16, 07, 08, 09, then 10 to 13; gates 3.16 and 3.17.
+- 17 `data-net`, 18 `look-shell`, 19 `apple-platform`, 42 `simulator-device` merged (14:35 UTC):
+  484 unit tests. 42 and 19 are written but have not run on a Mac.
+- macOS round 1 on `53c9c3cf` (run 51074013661): `ios-build` green at its first compile;
+  `ios-selftest` was dropped without a runner after 24 min, so gate 2.6 is still open.
+- Spikes: S1, S3, S4, S6 decided, S5 for xcode-27; S2 has had no runner in two runs. S2 and S5 for
+  macos-26 run again.
+- Found beside the work: the website's property test of SKY-3 (`web/src/core/sun.test.ts:205`)
+  failed once in CI (run 51074002456) with seed 417391757, latitude −79.996°: main's code, not this
+  change's; for the product owner.
+- In progress: macOS round 2 (`ios-build` with 17, 18, 19, 42; `ios-selftest`); 16, 07, 08, 09.
+- Next: 10 to 13; gates 3.16 and 3.17. To fix with the first simulator log: the harness app's
+  `restorationActivity()` pauses the services when iOS asks while the app is in front (19's
+  `SceneController` does not).
+- `/home/user/bin/watch-ci.mjs` (container only) starts CI jobs again that got no runner; its log is
+  `/tmp/watch-ci.log`.
 - Machine state outside the repository: Swift 6.4.4 in `/opt/swift-6.4.4` (from swift.org, linked
   as `/usr/local/bin/swift`), Node 22.23.5 in `/opt/node-22.23.5` (linked in `/root/.local/bin`).
 

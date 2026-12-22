@@ -55,6 +55,9 @@ targetTemplates:
         # The state of the scene that the system keeps (VIEW-4, design D5.6).
         NSUserActivityTypes: [com.sunshine.app.state]
         UILaunchScreen: { UIColorName: LaunchBackground }
+        # LOOK-2's fonts, and LOOK-1's one appearance.
+        UIAppFonts: [AtkinsonHyperlegibleNext.ttf, AtkinsonHyperlegibleMono.ttf, NotoSansMarks.ttf]
+        UIUserInterfaceStyle: Light
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
           UISceneConfigurations:

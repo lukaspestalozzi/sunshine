@@ -56,7 +56,7 @@ test('starts dropped jobs again and notes it, at most three times for a commit',
   for (let i = 1; i <= 3; i++) {
     const r = rerun(jobs, { notes });
     assert.equal(r.code, 0, r.out);
-    assert.match(r.calls, /^run rerun 77 --failed --repo a\/b$/m);
+    assert.match(r.calls, /^api -X POST repos\/a\/b\/actions\/runs\/77\/rerun-failed-jobs$/m);
     assert.equal(times(r.notes, '0123456789abcdef'), i);
     assert.match(r.notes, /\| 77 \| 01234567 \| s2-xcode-27 \| 20\d\d-/);
     notes = r.notes;

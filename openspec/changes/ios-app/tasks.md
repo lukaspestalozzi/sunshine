@@ -42,8 +42,8 @@ against a stub and a skeleton, on Linux and on the simulator, and with the harne
 Start 42, 19, 06 and 14 first: 42 and 19 need the most macOS rounds. Packages 06 to 13 need only
 02's interfaces; 14 to 18 only 04's.
 
-- [ ] 3.1 Package 42 `simulator-device`: every member of `Device` on the simulator, Hands' commands, the agent's Apple side. Verify: its brief's checks.
-- [ ] 3.2 Package 19 `apple-platform`: the real platform of design D5.7 and the scene with restoration. Verify: its brief's checks.
+- [x] 3.1 Package 42 `simulator-device`: every member of `Device` on the simulator, Hands' commands, the agent's Apple side. Verify: its brief's checks.
+- [x] 3.2 Package 19 `apple-platform`: the real platform of design D5.7 and the scene with restoration. Verify: its brief's checks.
 - [x] 3.3 Package 06 `steps-network`: steps of 6.2 and 6.13. Verify: its brief's checks.
 - [x] 3.4 Package 14 `core-earth-time-sun`: EARTH, CLOCK, SKY and their case kinds. Verify: its cases pass; its brief's checks.
 - [ ] 3.5 Package 07 `steps-terrain`: steps of 6.3. Verify: its brief's checks.
@@ -55,8 +55,8 @@ Start 42, 19, 06 and 14 first: 42 and 19 need the most macOS rounds. Packages 06
 - [ ] 3.11 Package 13 `steps-map-timing`: steps of 6.12 and 6.16, the timing command. Verify: its brief's checks.
 - [x] 3.12 Package 15 `core-terrain-horizon`: TERR and its case kinds. Verify: its cases pass; its brief's checks.
 - [ ] 3.13 Package 16 `core-search-stores`: the pure parts of search and regions with their case kind; the settings, places and regions stores. Verify: its cases pass; its brief's checks.
-- [ ] 3.14 Package 17 `data-net`: scheduler, connectivity, tile store, elevation store, map tiles, Photon client. Verify: its brief's checks.
-- [ ] 3.15 Package 18 `look-shell`: tokens, fonts, symbols, primitives, motion, router, saved state, page and sheet hosts. Verify: its brief's checks.
+- [x] 3.14 Package 17 `data-net`: scheduler, connectivity, tile store, elevation store, map tiles, Photon client. Verify: its brief's checks.
+- [x] 3.15 Package 18 `look-shell`: tokens, fonts, symbols, primitives, motion, router, saved state, page and sheet hosts. Verify: its brief's checks.
 - [ ] 3.16 Gate, Linux: merge all 15. `run.mjs selftest --complete` passes on the model without `--allow-missing`: every step on iOS has exactly one definition, and every `model: true` step ran with a passing and a failing scenario; `run.mjs cases` passes every case of the kinds of 03, 14, 15 and 16 (65 of 96); style and unit pass. Verify: the outputs.
 - [ ] 3.17 Gate, macOS round 2: push. Verify, from CI: `ios-build` green (`SunshineApple`'s XCTests included); `ios-selftest` complete on the simulator: every step on iOS ran with its expected outcomes, the modelled ones as design D6.6 says; every device of `simulators.json` boots on its runtime and runs one scenario (`ios-devices`), a missing one recorded as design G7 says; `sim cases` passes the same 65 cases in the simulator; `ios26` builds and runs its list's first scenario. Fix rounds go to 42, 19, 18 or the step's package.
 

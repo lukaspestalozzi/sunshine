@@ -605,7 +605,7 @@ device restart the app starts as the platform's restoration gives it (preparatio
 | `Clock` | `Date`, `DispatchSourceTimer` on the main queue, `CADisplayLink` for `animate` and `onFrame`. |
 | `HttpEngine` | `URLSession` with a delegate for the events; `timeoutIntervalForRequest` 60 s and `timeoutIntervalForResource` 120 s as backstops; no cache, no cookies, `waitsForConnectivity` off. |
 | `ConnectivitySource` | `NWPathMonitor`: online while the path is satisfied (decision I7). |
-| `Storage` | `UserDefaults.standard`; a second suite for `local`, its file excluded from backups; databases in `Library/Application Support/Sunshine/local/`, the folder marked `isExcludedFromBackup`; free space from `volumeAvailableCapacityForImportantUsage`. |
+| `Storage` | `UserDefaults.standard`; for `local` a property list, `local.plist`, in the folder that backups leave out (a second suite's file would lose the exclusion when the system writes it again); databases in `Library/Application Support/Sunshine/local/`, the folder marked `isExcludedFromBackup`; free space from `volumeAvailableCapacityForImportantUsage`. |
 | `LocationSystem` | One `CLLocationManager`, `kCLLocationAccuracyBest`, `requestWhenInUseAuthorization` only; no heading (POS-4). |
 | `BackgroundWork` | `BGTaskScheduler` with a `BGContinuedProcessingTaskRequest` per download, submitted at the user's tap; its expiration handler is `onStop`. |
 | `SystemServices` | `UIAccessibility`, `isIdleTimerDisabled`, `UIApplication.open`, `UIApplication.openSettingsURLString`. |
@@ -1002,7 +1002,7 @@ when a run ends red; the closers too):
 1. It reads the run's jobs through `gh`. A job counts as runner-less when it failed or was
    cancelled with no step started and no runner name.
 2. If every failed job is runner-less or was skipped because it needed one that was, it runs
-   `gh run rerun <id> --failed`, appends a row (run, jobs, time) to
+   GitHub's `rerun-failed-jobs` for the run, appends a row (run, jobs, time) to
    `docs/generation/ios-ci-notes.md`, and exits 0. At most 3 times per commit.
 3. If any job failed with a step started, it reruns nothing and exits 1: a real failure is never
    retried into green (QA-3: a scenario has one result per run).

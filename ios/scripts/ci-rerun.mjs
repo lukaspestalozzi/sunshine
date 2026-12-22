@@ -6,7 +6,7 @@
 //
 // It reads the run's jobs through `gh`. A job has had no runner when it failed or was cancelled with
 // no step started and no runner's name. When every failed job is one of those, or was left out because
-// of one, it runs `gh run rerun <id> --failed` and appends a row to docs/generation/ios-ci-notes.md,
+// of one, it starts the failed jobs again through GitHub's REST API and appends a row to docs/generation/ios-ci-notes.md,
 // at most 3 times for a commit.
 //
 // Exit codes: 0 started again, or nothing failed; 1 a job really failed, or it was the fourth time;
@@ -81,7 +81,7 @@ async function main(argv) {
     console.log(`ci-rerun: ${about.head_sha.slice(0, 8)} was started again ${before} times: no more`);
     return 1;
   }
-  gh(['run', 'rerun', id, '--failed', '--repo', repo]);
+  gh(['api', '-X', 'POST', `repos/${repo}/actions/runs/${id}/rerun-failed-jobs`]);
   const now = new Date().toISOString().slice(0, 16).replace('T', ' ');
   writeFileSync(file, `${notes.trimEnd()}\n| ${id} | ${about.head_sha.slice(0, 8)} | ${lost.join(', ')} | ${now} |\n`);
   console.log(`ci-rerun: ${lost.length} jobs started again (${before + 1} of ${TIMES} times); noted in ${NOTES}`);
