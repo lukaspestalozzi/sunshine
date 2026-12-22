@@ -2114,6 +2114,27 @@ growth limit of 16 MB. The same job passed in the pull request's runs.
 - **Fix.** On API 29 `emulator.sh` restarts the platform's runtime once after the boot, when the
   property stands, and waits for the boot again. It prints the zygote's heap before and after.
 
+### 5o.12 Step 60 with work owed: the boot's start, given up before the driver ran
+
+PR run 51010483783: "The platform resumes a region download after the device restarts" failed with
+"the platform did not start the app's process for its owed work within 120 s". The kept events name
+the cause:
+
+- The platform did start the app for WorkManager's `RescheduleReceiver`, 29 s after the boot
+  completed (10:03:17). The process asked the driver, was answered `resuming` and waited.
+- Android 17 ends a process that has not completed its startup within 15 s (`am_anr … failed to
+  complete startup`; `BIND_APPLICATION_TIMEOUT` in AOSP's `ActivityManagerService`). It started the
+  app once more for the broadcast, ended it the same way at 10:03:48 and gave the broadcast up. The
+  limit of 60 s that 5l assumed is the receiver's, not the startup's.
+- The resumed phase started at 10:03:50. The host had waited 42 s for SystemUI to have run 40 s
+  (5n.2), against 10 to 19 s in most restarts, because SystemUI had been started again in that
+  boot. So the scenario failed whenever 5n.2's case met a restart with work owed.
+
+**Fix.** The wait moves from the host into the driver (`DriverProcess.awaitSystemUi`). The host
+starts the resumed phase as soon as the network is set up (11 to 19 s after the boot completed in
+that run). The driver takes the boot's start first, then waits until SystemUI has run 40 s, then
+dismisses the keyguard. No step runs earlier than before.
+
 ## 6. The order of the build
 
 Each step is green on CI (API 37 and 31) before the next; the JVM suite stays green throughout.
