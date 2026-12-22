@@ -166,8 +166,13 @@ interface, is design D3 and D4. `applib/…` stands for `android/applib/src/main
 The unit tests are beside their modules (`*/src/test/`). The harness is `android/harness/`
 (design D6): the simulated clock, the world, the runner, the step definitions, the case runner,
 the report writer and the self-test's stub; the JVM's suites and device are in
-`android/app/src/test/`, the emulator's runner and device in `android/app/src/androidTest/`
-(`android/README.md`, "What is where").
+`android/app/src/test/`. On the emulator the runner is the driver in its own APK
+(`android/driver/`, change `emulator-driver`): a self-instrumenting test APK outside the app's
+process that holds the world, the clock and the scenario, and drives the app's agent build. The
+agent (`android/agent/`) is the agent build's part in the app's process; the harness reaches the
+app only through its `side/` interfaces. The scenarios on the emulator therefore test the app
+through the platform's real process life: a process that ends, a permission taken back, an
+update, a restart of the device (`android/README.md`, "What is where").
 
 ### The seam
 
