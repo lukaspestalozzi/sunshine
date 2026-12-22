@@ -23,7 +23,8 @@ import Synchronization
 ///     fill <x> <y> <w> <h> <#RRGGBB>  a rectangle of the scene (drawn on the simulator)
 ///     timer <ms> <text>         writes the text to the log after so many ms of S
 ///     motion <ms>               a motion, whose progress is the state `progress` of `stub-log`
-///     request <url>             sends a GET; `stub-answer` shows the status and size, or the failure
+///     request <url> <Name: value>  sends a GET, with that header if one is given; `stub-answer` shows
+///                               the status and size, or the failure
 ///     cancel                    gives up the requests in progress
 ///     job <ms>                  computes so long in real time, then writes `job done` to the log
 ///     setting <name> <text>     stores a setting; `stub-setting` shows the one named `shown`
@@ -256,7 +257,7 @@ public final class StubApp: HostedApp {
       }
       cancels.append(motion)
     case "run-away": runAway()
-    case "request": send(target)
+    case "request": send(target, header: rest(2))
     case "cancel":
       for one in requests { one.cancel() }
       requests = []
@@ -333,8 +334,12 @@ public final class StubApp: HostedApp {
     platform.clock.after(0, "the timer that runs away") { [weak self] in self?.runAway() }
   }
 
-  private func send(_ url: String) {
-    let request = platform.http.start(HttpRequest(url: url, headers: ["User-Agent": "stub/1"])) { [weak self] event in
+  private func send(_ url: String, header: String) {
+    var headers = ["User-Agent": "stub/1"]
+    if let colon = header.firstRange(of: ": ") {
+      headers[String(header[..<colon.lowerBound])] = String(header[colon.upperBound...])
+    }
+    let request = platform.http.start(HttpRequest(url: url, headers: headers)) { [weak self] event in
       switch event {
       case .connected: self?.find("stub-answer").text = "connected"
       case .headers(let status, _): self?.find("stub-answer").text = "\(status)"

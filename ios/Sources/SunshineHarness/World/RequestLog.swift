@@ -26,6 +26,10 @@ public struct LoggedRequest: Sendable, Hashable {
   public var subject: RequestSubject?
   public var end: End?
   public var endedAt: Instant?
+  /// Its sending and its end among all sendings and ends of the log, counted from 1: what tells the
+  /// order at one instant of S (step 174).
+  public var sentOrder = 0
+  public var endOrder: Int?
 
   /// The query's parameters after percent-decoding, in their order.
   public var query: [(name: String, value: String)] {
@@ -41,21 +45,26 @@ public struct LoggedRequest: Sendable, Hashable {
 /// Every request of the scenario, across launches (STEPS 4.2, 6.13).
 public struct RequestLog: Sendable {
   public private(set) var entries: [LoggedRequest] = []
+  private var lastOrder = 0
 
   public init() {}
 
   mutating func add(url: String, headers: [String: String], at: Instant, launch: Int) -> LoggedRequest {
     let (server, subject) = Self.read(url)
+    lastOrder += 1
     let request = LoggedRequest(
-      index: entries.count, launch: launch, url: url, headers: headers, sentAt: at, server: server, subject: subject)
+      index: entries.count, launch: launch, url: url, headers: headers, sentAt: at, server: server, subject: subject,
+      sentOrder: lastOrder)
     entries.append(request)
     return request
   }
 
   mutating func end(_ index: Int, _ end: LoggedRequest.End, at: Instant) {
     guard entries[index].end == nil else { return }
+    lastOrder += 1
     entries[index].end = end
     entries[index].endedAt = at
+    entries[index].endOrder = lastOrder
   }
 
   /// Those that a kind of STEPS 3.6 names, in the order of their sending.
