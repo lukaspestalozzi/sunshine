@@ -53,11 +53,14 @@ struct ElementButton: View {
   let element: Element
   let look: ButtonLook
   let style: TypeStyle
+  /// Less than 1 while the location button waits (LOOK-4).
+  let symbolOpacity: Double
 
-  init(_ element: Element, _ look: ButtonLook = .plain, _ style: TypeStyle = .label) {
+  init(_ element: Element, _ look: ButtonLook = .plain, _ style: TypeStyle = .label, symbolOpacity: Double = 1) {
     self.element = element
     self.look = look
     self.style = style
+    self.symbolOpacity = symbolOpacity
   }
 
   var body: some View {
@@ -66,7 +69,7 @@ struct ElementButton: View {
       Button(action: { element.activate() }) {
         HStack(spacing: CGFloat(Metrics.symbolGap)) {
           if let symbol = element.symbol {
-            Symbol(symbol)
+            Symbol(symbol).opacity(symbolOpacity)
           }
           if !text.isEmpty {
             Text(text)
