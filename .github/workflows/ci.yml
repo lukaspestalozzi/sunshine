@@ -67,9 +67,14 @@ on:
       build_run:
         description: >-
           iOS only: the id of a run of this workflow whose job ios-build built the app; empty builds
-          it here
+          it here. It must have been built on the same kind of runner
         type: string
         default: ''
+      runner:
+        description: iOS only, the kind of Mac; those with an Apple chip are often not to be had
+        type: choice
+        options: [macos-26-intel, macos-26]
+        default: macos-26-intel
 
 permissions:
   contents: read
@@ -1455,7 +1460,7 @@ jobs:
     if: >-
       github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
       || (github.event_name == 'workflow_dispatch' && inputs.platform == 'ios' && inputs.select == 'suite')
-    runs-on: macos-26-intel
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 40
     outputs:
       jobs: ${{ steps.plan.outputs.jobs }}
@@ -1503,7 +1508,7 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
-    runs-on: macos-26-intel
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 60
     steps:
       - name: Check out
@@ -1523,7 +1528,7 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
-    runs-on: macos-26-intel
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 60
     steps:
       - name: Check out
@@ -1538,7 +1543,7 @@ jobs:
     name: "iOS: scenarios of the process"
     needs: ios-build
     if: contains(needs.ios-build.outputs.jobs, ',process,')
-    runs-on: macos-26-intel
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 60
     steps:
       - name: Check out
@@ -1553,7 +1558,7 @@ jobs:
     name: "iOS: timing scenarios (DX-4), cases on the simulator"
     needs: ios-build
     if: contains(needs.ios-build.outputs.jobs, ',timing,')
-    runs-on: macos-26-intel
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 40
     steps:
       - name: Check out
@@ -1573,7 +1578,7 @@ jobs:
     name: "iOS: other windows, restarts of the device, the gallery"
     needs: ios-build
     if: contains(needs.ios-build.outputs.jobs, ',devices,')
-    runs-on: macos-26-intel
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 60
     steps:
       - name: Check out
@@ -1600,7 +1605,7 @@ jobs:
     name: "iOS: scenarios on iOS 26"
     needs: ios-build
     if: contains(needs.ios-build.outputs.jobs, ',ios26,')
-    runs-on: macos-26-intel
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 60
     env:
       SUNSHINE_XCODE: '26.6'
@@ -1674,7 +1679,7 @@ jobs:
   ios-targeted:
     name: "iOS: targeted run (DX-2)"
     if: github.event_name == 'workflow_dispatch' && inputs.platform == 'ios' && inputs.select != 'suite'
-    runs-on: ${{ (inputs.select == 'case' || inputs.select == 'failed-cases') && 'ubuntu-24.04' || 'macos-26-intel' }}
+    runs-on: ${{ (inputs.select == 'case' || inputs.select == 'failed-cases') && 'ubuntu-24.04' || inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 90
     permissions:
       contents: read
