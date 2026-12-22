@@ -967,7 +967,7 @@ requests and on `main`.
 | `ios-process` | `xcode-27` | PR, after `ios-build` | `sim process` (the 72 process scenarios but step 60's) | 18 |
 | `ios-timing` | `xcode-27` | PR, after `ios-build` | `sim timing`, `sim cases` (part `cases-simulator`, checked `--only cases`, not part of the report) | 12 |
 | `ios-devices` | `xcode-27` | PR, after `ios-build` | `sim devices` (the tagged windows, step 60's restarts, the gallery) | 20 |
-| `ios26` | `macos-26` | PR | builds with Xcode 26.6 for iOS 26.5 and runs `harness/ios26.txt` | 14 |
+| `ios26` | `macos-26-intel` | PR | builds with Xcode 26.6 for iOS 26.5 and runs `harness/ios26.txt` | 14 |
 | `report-ios` | Linux | PR, after the simulator jobs | merges the parts, `report-check.mjs --platform ios` (docs/test-report.md section 6) | 2 |
 | `ios-targeted` | `xcode-27` | by hand | DX-2, D7.4 | 12 + what it runs |
 

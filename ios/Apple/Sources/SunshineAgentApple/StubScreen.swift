@@ -138,7 +138,7 @@ private final class StubSheet: UIView {
   /// The view of each element, with everything that it shows as one text.
   private var rows: [ObjectIdentifier: (text: String, view: UIView)] = [:]
   private var placed: [UIView] = []
-  private var focused: ObjectIdentifier?
+  private var focusedRow: ObjectIdentifier?
 
   init(app: StubApp, root: any HostedElement, isDialog: Bool, act: @escaping (() -> Void) -> Void) {
     self.app = app
@@ -321,9 +321,9 @@ private final class StubSheet: UIView {
   private func focus(_ view: UIView, _ e: any HostedElement) {
     let id = ObjectIdentifier(e)
     if !e.hostedHasFocus {
-      if focused == id { focused = nil }
-    } else if focused != id {
-      if view.isFirstResponder || view.becomeFirstResponder() { focused = id }
+      if focusedRow == id { focusedRow = nil }
+    } else if focusedRow != id {
+      if view.isFirstResponder || view.becomeFirstResponder() { focusedRow = id }
     }
   }
 

@@ -34,6 +34,18 @@ The run's jobs on Linux:
 After the fixes the self-test on the model has 154 passed and 140 failed as they must, none with
 another outcome and 32 not run (they need the simulator).
 
+## Round 4: run 51105241989 on `43f84c93`
+
+`ios-build` got a runner (`macos-26`) after 15 min and failed after 3 min: the stub's screen, never
+compiled before, named a property `focused` as `UIView` does. Everything else compiled: the platform
+of package 19, the fonts and motion of 18, the map view of 22. No scenario ran. Fixed: the property
+is `focusedRow`.
+
+`ios-runners.yml` (run 51105135203) asked for each macOS label once: `macos-15-intel` and
+`macos-26-intel` started within 6 s, `macos-15` and `macos-26` got no runner in 15 to 20 min. The
+Intel image has the same Xcode 26.6 and iOS 26.5. So from round 5 on the jobs ask for
+`macos-26-intel`, and the build makes the simulator's programs for the architecture of its Mac.
+
 ## Repaired before the simulator's first self-test
 
 Found by reading the code against `openspec/STEPS.md` and the design, not by a run. **What is under

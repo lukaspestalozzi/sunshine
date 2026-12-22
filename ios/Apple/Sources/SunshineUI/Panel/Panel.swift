@@ -5,6 +5,7 @@ import SwiftUI
 
 struct PanelView: View {
   let model: PanelModel
+  @Environment(\.panelInset) private var inset
 
   var body: some View {
     VStack(alignment: .leading, spacing: CGFloat(Metrics.gap)) {
@@ -15,6 +16,7 @@ struct PanelView: View {
       }
     }
     .padding(12)
+    .padding(.bottom, inset)
     .frame(maxWidth: .infinity, alignment: .leading)
     .floating()
     .described(by: model.panel)

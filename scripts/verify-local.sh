@@ -44,7 +44,7 @@
 #                                               `ios-unit-harness`, by module)
 #  29. node ios/scripts/run.mjs cases         - the iOS cases and their report check (CI job
 #                                               `ios-cases`), when ios/harness/ci.json has the job
-#  30. node ios/scripts/run.mjs selftest      - the self-test of the iOS harness on the model device
+#  30. node ios/scripts/run.mjs selftest --complete - the self-test of the iOS harness on the model device
 #                                               (CI job `ios-model-selftest`)
 #   and, as CI does for a pull request only, when BASE_REF names the pull request's base:
 #   - pnpm --dir web test:selftest            - the self-test of the scenario harness (CI job `web-scenarios`)
@@ -182,7 +182,7 @@ STEPS=(
     "node ios/scripts/run.mjs build"
     "node ios/scripts/run.mjs unit"
     "node ios/scripts/ci-plan.mjs --has cases --run 'node ios/scripts/run.mjs cases'"
-    "node ios/scripts/run.mjs selftest"
+    "node ios/scripts/run.mjs selftest --complete"
 )
 # The emulator's steps (design D6.3, D7), every one from the driver (change emulator-driver), in the
 # order of CI's jobs android-emulator, android-restarts (the restarts set), android-emulator-selftest

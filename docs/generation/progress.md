@@ -43,8 +43,6 @@ and Android's.
   within 8 min. So the simulator's jobs run on `macos-26` with Xcode 26.6 and iOS 26.5 for now
   (`ios/.xcode-version`, `ci.yml`); STEPS section 3 lets the definitions pin any iOS from 26 on.
   Decide before wave 6 closes: the main runs on iOS 27 again, or a small job there.
-- Spikes: only S2 is open (no runner in four tries); its fall-back is what is built, the in-process
-  capture, and the self-test's pixel steps prove it on the simulator.
 - Decided from 10's question: transitions of pages and dialogs and the expanding details run
   without moving S and the step waits for them (STEPS 5.1, 5.2); only the camera's motions run on S.
 - 20 `core-sunshine-overlay`, 22 `map-view`, 11 and 12, harness round h1 merged (16:10 UTC): 730 unit
@@ -53,8 +51,15 @@ and Android's.
 - macOS round 3 (run 51093992027 on `aed99a6f`): `ios-build` waited 33 min on `macos-26` and got no
   runner. Since then the self-test runs inside `ios-build` (one runner a round), and
   `.github/workflows/ios-runners.yml` measures which macOS label gives a runner.
-- In progress: macOS round 4; 13 and 21, 23, 24, 26.
-- Next: 25, 27, 28, 29; gates 3.16 and 3.17 (with 13 merged).
+- macOS round 4 (run 51105241989 on `43f84c93`): `ios-build` red, one name clash in the stub's
+  screen, fixed. The simulator's jobs run on `macos-26-intel` from now on: it started within 6 s
+  when no Mac with an Apple chip was to be had (`docs/generation/ios-simulator-rounds.md`).
+- S2 decided: pixels are read in-process (exact on the iPhone 17). All spikes are done.
+- 13 `steps-map-timing`, 21 `engine`, 23 `settings`, 24 `time-panel`, 26 `map-chrome` merged
+  (17:05 UTC): 842 unit tests; gate 3.16 holds: every step has a definition and `selftest --complete`
+  has 207 and 248 as expected, 0 with another outcome, 52 need the simulator.
+- In progress: macOS round 5 (gates 2.6 and 3.17); 25, 27, 28, 29.
+- Next: 30, 31, 32, 33; gate 4.8.
 - `/home/user/bin/watch-ci.mjs` (container only) starts CI jobs again that got no runner; its log is
   `/tmp/watch-ci.log`.
 - Machine state outside the repository: Swift 6.4.4 in `/opt/swift-6.4.4` (from swift.org, linked

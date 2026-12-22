@@ -26,7 +26,7 @@ against a stub and a skeleton, on Linux and on the simulator, and with the harne
 - [x] 1.1 Package 01 `toolchain-seam`: the portable package with every target, the pins, vendored libwebp, the seam with `ThreadTasks` and SQLite, the simulated clock, the boundary check, `run.mjs`, the jobs `ios-checks` and `ios-unit-core`. Verify: the checks of `packages/01-toolchain-seam.md`.
 - [x] 1.2 Package 01b `spikes`: the scripts of S1 to S6 and the workflow `ios-spike.yml`. Verify: the checks of its brief.
 - [x] 1.3 Gate, Linux: merge 01 and 01b; `./scripts/verify-local.sh` passes with the iOS steps; the orchestrator pushes the generation branch and opens the draft pull request. Verify: the script's last line reads `[PASS]`, and `ios-checks` and `ios-unit-core` are green on the push.
-- [ ] 1.4 Gate, spikes: the orchestrator runs `ios-spike.yml` for S1 to S6 on the runners that design D6.9 names, and writes each `DECISION` line with the run's id into `docs/generation/ios-spikes.md`. A spike whose script fails goes back to 01b with the log, at most 3 rounds; a spike still without a decision then takes its fall-back, and the file says so. If S4 shows that a user's close keeps the scene's state, the orchestrator notes it for the product owner (design G1) and the run goes on. Verify: the file has a decision for each of S1 to S6.
+- [x] 1.4 Gate, spikes: the orchestrator runs `ios-spike.yml` for S1 to S6 on the runners that design D6.9 names, and writes each `DECISION` line with the run's id into `docs/generation/ios-spikes.md`. A spike whose script fails goes back to 01b with the log, at most 3 rounds; a spike still without a decision then takes its fall-back, and the file says so. If S4 shows that a user's close keeps the scene's state, the orchestrator notes it for the product owner (design G1) and the run goes on. Verify: the file has a decision for each of S1 to S6.
 
 ## 2. Wave 2: harness, cases, skeleton, then the simulator (3 in parallel, then 1)
 
@@ -52,22 +52,22 @@ Start 42, 19, 06 and 14 first: 42 and 19 need the most macOS rounds. Packages 06
 - [x] 3.8 Package 10 `steps-gestures-controls`: steps of 6.7, 6.8 and 6.9 but 79. Verify: its brief's checks.
 - [x] 3.9 Package 11 `steps-elements-a11y`: steps of 6.10 but 100 and 102, and of 6.15. Verify: its brief's checks.
 - [x] 3.10 Package 12 `steps-layout-pixels`: steps of 6.11. Verify: its brief's checks.
-- [ ] 3.11 Package 13 `steps-map-timing`: steps of 6.12 and 6.16, the timing command. Verify: its brief's checks.
+- [x] 3.11 Package 13 `steps-map-timing`: steps of 6.12 and 6.16, the timing command. Verify: its brief's checks.
 - [x] 3.12 Package 15 `core-terrain-horizon`: TERR and its case kinds. Verify: its cases pass; its brief's checks.
 - [x] 3.13 Package 16 `core-search-stores`: the pure parts of search and regions with their case kind; the settings, places and regions stores. Verify: its cases pass; its brief's checks.
 - [x] 3.14 Package 17 `data-net`: scheduler, connectivity, tile store, elevation store, map tiles, Photon client. Verify: its brief's checks.
 - [x] 3.15 Package 18 `look-shell`: tokens, fonts, symbols, primitives, motion, router, saved state, page and sheet hosts. Verify: its brief's checks.
-- [ ] 3.16 Gate, Linux: merge all 15. `run.mjs selftest --complete` passes on the model without `--allow-missing`: every step on iOS has exactly one definition, and every `model: true` step ran with a passing and a failing scenario; `run.mjs cases` passes every case of the kinds of 03, 14, 15 and 16 (65 of 96); style and unit pass. Verify: the outputs.
+- [x] 3.16 Gate, Linux: merge all 15. `run.mjs selftest --complete` passes on the model without `--allow-missing`: every step on iOS has exactly one definition, and every `model: true` step ran with a passing and a failing scenario; `run.mjs cases` passes every case of the kinds of 03, 14, 15 and 16 (65 of 96); style and unit pass. Verify: the outputs.
 - [ ] 3.17 Gate, macOS round 2: push. Verify, from CI: `ios-build` green (`SunshineApple`'s XCTests included); the self-test in `ios-build` complete on the simulator: every step on iOS ran with its expected outcomes, the modelled ones as design D6.6 says; every device of `simulators.json` boots on its runtime and runs one scenario (`ios-devices`), a missing one recorded as design G7 says; `sim cases` passes the same 65 cases in the simulator; `ios26` builds and runs its list's first scenario. Fix rounds go to 42, 19, 18 or the step's package.
 
 ## 4. Wave 4: features on the base (7, 4 at a time)
 
 - [x] 4.1 Package 20 `core-sunshine-overlay`: LIGHT, SKY-4, OVL-3, OVL-4 and their case kinds. Verify: `run.mjs cases` passes 96 of 96 and prints its duration.
 - [x] 4.2 Package 22 `map-view`: camera, gestures, tile layout, the map view, crosshair, start view. Verify: its brief's checks.
-- [ ] 4.3 Package 24 `time-panel`: selected time and day, chips, pickers, tape, details. Verify: its brief's checks.
-- [ ] 4.4 Package 26 `map-chrome`: the layout of the floating elements, hint, attribution, offline notice. Verify: its brief's checks.
-- [ ] 4.5 Package 21 `engine`: compute jobs, altitude, statistics, the works that need no sunshine. Verify: its brief's checks.
-- [ ] 4.6 Package 23 `settings`: `Settings`, `Custom resolution`, About, licences, keep screen on. Verify: its brief's checks.
+- [x] 4.3 Package 24 `time-panel`: selected time and day, chips, pickers, tape, details. Verify: its brief's checks.
+- [x] 4.4 Package 26 `map-chrome`: the layout of the floating elements, hint, attribution, offline notice. Verify: its brief's checks.
+- [x] 4.5 Package 21 `engine`: compute jobs, altitude, statistics, the works that need no sunshine. Verify: its brief's checks.
+- [x] 4.6 Package 23 `settings`: `Settings`, `Custom resolution`, About, licences, keep screen on. Verify: its brief's checks.
 - [ ] 4.7 Package 25 `search`: the search page, saved places and answers, recent entries. Verify: its brief's checks.
 - [ ] 4.8 Gate, Linux: merge all 7. `run.mjs cases`: 96 of 96; the model run of the rules of waves 3 and 4 (`run.mjs scenarios`, in the background, both shards): the counts per rule go into `docs/generation/progress.md`. Verify: the outputs.
 - [ ] 4.9 Gate, macOS round 3: push. Verify, from CI: `ios-build` green; `sim cases` 96 of 96 in the simulator (`cases-simulator`); the scenario shards and `ios-process` run to their end and write their parts (failures are expected: wave 5 is missing); every scenario's real time is in the report, and `weights.mjs` writes the first measured weights; `ios-timing` gives its first measurements, compared with design D10 and S6. Compile errors go back to the view's package.

@@ -115,9 +115,12 @@ function must(argv, { cwd = DEFAULT_ROOT, log = null } = {}) {
   return r.stdout;
 }
 
+/** The simulator runs programs of the Mac's own architecture, so everything is built for that one. */
+const ARCH = process.arch === 'x64' ? 'x86_64' : 'arm64';
+
 const xcodebuild = (action, scheme) => must([
   'xcodebuild', action, '-project', 'ios/Sunshine.xcodeproj', '-scheme', scheme, '-configuration', 'Release',
-  '-destination', 'generic/platform=iOS Simulator', '-derivedDataPath', DERIVED, 'ARCHS=arm64', 'CODE_SIGNING_ALLOWED=NO',
+  '-destination', 'generic/platform=iOS Simulator', '-derivedDataPath', DERIVED, `ARCHS=${ARCH}`, 'CODE_SIGNING_ALLOWED=NO',
 ], { log: `xcodebuild-${scheme}.log` });
 
 const infoOf = (app) => JSON.parse(must(['plutil', '-convert', 'json', '-o', '-', path.join(app, 'Info.plist')]));
@@ -147,7 +150,7 @@ function program(extra, log) {
 /** For `simctl spawn`, which runs a program in the simulator (design D10). */
 function casesProgram() {
   const sdk = must(['xcrun', '--sdk', 'iphonesimulator', '--show-sdk-path']).trim();
-  return program(['--triple', 'arm64-apple-ios26.0-simulator', '--sdk', sdk, '--scratch-path', path.join(BUILD, 'simulator')], 'swift-simulator.log');
+  return program(['--triple', `${ARCH}-apple-ios26.0-simulator`, '--sdk', sdk, '--scratch-path', path.join(BUILD, 'simulator')], 'swift-simulator.log');
 }
 
 function pack(withCases) {

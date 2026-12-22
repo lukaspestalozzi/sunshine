@@ -154,6 +154,21 @@ Kept by the orchestrator, newest last. These names exist in the code; use them.
   `destination`, `isInMotion`. The skeleton's `ScrollView` still lies over the map: 26 removes it.
 - **h1:** `HostedApp.hostedTouch(_:_:in:)`, `hostedSavedState()`; `LocationState.dismissNotice()` and
   `NoticeModel.dismiss()` (POS-3's swipe; 29 builds on them). The app has no key commands yet.
+- **13:** every step has a definition: run scenarios without `--allow-missing`. `#time-tape-strip`'s
+  `steps` is `<ms since 1970> <state>`, comma-separated; `hour-labels` are joined by one space.
+  Timing scenarios run through `run.mjs timing --rule <ID>`, not through `scenarios`.
+- **21:** `Compute.threads`, `runParts`, `traceHorizon` (parallel); `Works.last`, `forget()`;
+  `PointAltitude.rested(at:)`, which 27 calls from `PointEngine.rested` (else NETW-8's retry at a new
+  location is missing). `ElevationStore.read(_:for:then:)` reads without blocking a thread.
+- **23:** the `Start at` note follows `LocationState.isAccessMissing`, choosing `My location` calls
+  `startAtChosen()` (29); `Clear browsed tiles` follows `RegionsState.isDownloading` (31, 32). The
+  package that fills these in adds the tests.
+- **24:** `AppState.sun` for 27's sun line; `Selection.currentYear`, `lastStep`, `zone`,
+  `stepMinutes`; `TapeModel` and `TapeMetrics`. The strip, the badge and the headline are 27's.
+- **26:** the generic list of `MapScreen` is gone: a layer shows only through `MapView`. A floating
+  element is measured at the width that `chromeLayout` gives it (`ChromePlace`); 28 uses
+  `ChromeCard` for the status card, 30 draws only `lines` rows, 33 calls
+  `AttributionModel.collapse()` on a return. The docked panel keeps `panelInset` free below.
 
 ## Files
 

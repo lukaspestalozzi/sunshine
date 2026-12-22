@@ -1360,7 +1360,7 @@ jobs:
       - name: Check the toolchain and install the pinned one
         run: node ios/scripts/run.mjs setup
       - name: Run the self-test on the model device
-        run: node ios/scripts/run.mjs selftest
+        run: node ios/scripts/run.mjs selftest --complete
       - name: Upload the log (DX-5)
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1442,14 +1442,16 @@ jobs:
           node ios/scripts/verify-model-report.mjs parts/*.json
 
   # The simulator's jobs run on GitHub's macOS images, which bring the app's Xcode
-  # (ios/.xcode-version). Such runners are scarce, and five jobs run at once: everything is built
-  # once here, and the jobs after it wait for this one alone. ios/harness/ci.json says which of them
-  # run; `plan` hands its list to them (ios/scripts/ci-plan.mjs). A job that GitHub drops without a
-  # runner is started again by `node ios/scripts/ci-rerun.mjs <run>`.
+  # (ios/.xcode-version). They ask for an Intel Mac: runners with an Apple chip are scarce (on
+  # 22 December 2026 `macos-26` waited 15 min for one or got none, `macos-26-intel` 5 s). Five jobs
+  # run at once: everything is built once here, and the jobs after it wait for this one alone.
+  # ios/harness/ci.json says which of them run; `plan` hands its list to them
+  # (ios/scripts/ci-plan.mjs). A job that GitHub drops without a runner is started again by
+  # `node ios/scripts/ci-rerun.mjs <run>`.
   ios-build:
     name: "iOS: build and check the app, self-test of the harness"
     if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 80
     outputs:
       jobs: ${{ steps.plan.outputs.jobs }}
@@ -1504,7 +1506,7 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 60
     steps:
       - name: Check out
@@ -1519,7 +1521,7 @@ jobs:
     name: "iOS: scenarios of the process"
     needs: ios-build
     if: contains(needs.ios-build.outputs.jobs, ',process,')
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 60
     steps:
       - name: Check out
@@ -1534,7 +1536,7 @@ jobs:
     name: "iOS: timing scenarios (DX-4), cases on the simulator"
     needs: ios-build
     if: contains(needs.ios-build.outputs.jobs, ',timing,')
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 40
     steps:
       - name: Check out
@@ -1553,7 +1555,7 @@ jobs:
     name: "iOS: other windows, restarts of the device, the gallery"
     needs: ios-build
     if: contains(needs.ios-build.outputs.jobs, ',devices,')
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 60
     steps:
       - name: Check out
@@ -1580,7 +1582,7 @@ jobs:
     name: "iOS: scenarios on iOS 26"
     needs: ios-build
     if: contains(needs.ios-build.outputs.jobs, ',ios26,')
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 60
     env:
       SUNSHINE_XCODE: '26.6'
@@ -1653,7 +1655,7 @@ jobs:
   ios-targeted:
     name: "iOS: targeted run (DX-2)"
     if: github.event_name == 'workflow_dispatch' && inputs.platform == 'ios'
-    runs-on: ${{ (inputs.select == 'case' || inputs.select == 'failed-cases') && 'ubuntu-24.04' || 'macos-26' }}
+    runs-on: ${{ (inputs.select == 'case' || inputs.select == 'failed-cases') && 'ubuntu-24.04' || 'macos-26-intel' }}
     timeout-minutes: 90
     permissions:
       contents: read
