@@ -1,7 +1,8 @@
 // :app, the delivered app (design D1, D2): its manifest, identity, version, backup rules and
-// launcher icon; the app's code is :applib. Its test source sets hold the entry points of the
-// JVM run (src/test) and of the emulator run (src/androidTest). Trust-critical (QA-8): it decides
-// which tests run, with which forks, heap and properties.
+// launcher icon; the app's code is :applib. Its test source set holds the entry points of the
+// JVM run (src/test); the emulator run is :driver's. Trust-critical (QA-8): it decides which
+// tests run, with which forks, heap and properties.
+import com.android.build.api.variant.DeviceTestBuilder
 import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
 
@@ -12,9 +13,6 @@ plugins {
 
 android {
     namespace = "com.sunshine.app"
-    // The emulator's parts that need no code of the app (the arguments, the statuses, the shell),
-    // compiled by both runners: this test APK's and the driver's (change emulator-driver, 3b.2).
-    sourceSets.getByName("androidTest").kotlin.srcDir("src/emulatorShared/kotlin")
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }
@@ -27,8 +25,6 @@ android {
         // version code 101, built by `run.mjs apks` with -Psunshine.versionCode=101.
         versionCode = (findProperty("sunshine.versionCode") as String?)?.toInt() ?: 100
         versionName = "0.1.0"
-        // The emulator run's runner returns HarnessApplication (design D6.3; package 33).
-        testInstrumentationRunner = "sunshine.emulator.HarnessRunner"
     }
     buildTypes {
         // The one delivered build (ANDROID-1, DX-6): release, signed with the debug key, not
@@ -67,6 +63,9 @@ android {
 
 androidComponents {
     beforeVariants(selector().withBuildType("debug")) { it.enable = false }
+    // No instrumented test APK: the emulator's runner is the driver in an APK of its own (:driver,
+    // change emulator-driver). The unit tests of the test build type stay.
+    beforeVariants { it.deviceTests[DeviceTestBuilder.ANDROID_TEST_TYPE]?.enable = false }
 }
 
 // --- Licences (design D1, D8 14) ----------------------------------------------------------------
@@ -173,8 +172,4 @@ dependencies {
     testImplementation(libs.robolectric)
 
     "agentImplementation"(project(":agent"))
-
-    androidTestImplementation(project(":harness"))
-    androidTestImplementation(libs.androidx.test.runner)
-    androidTestImplementation(libs.uiautomator)
 }

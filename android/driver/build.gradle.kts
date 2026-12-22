@@ -7,8 +7,6 @@ plugins {
 
 android {
     namespace = "sunshine.driver"
-    // The emulator's parts that need no code of the app, shared with :app's test APK (3b.2).
-    sourceSets.getByName("main").kotlin.srcDir("../app/src/emulatorShared/kotlin")
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }

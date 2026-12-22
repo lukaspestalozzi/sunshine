@@ -6,7 +6,7 @@ const APP = 'applib/src/main/kotlin/sunshine/app';
 const CORE = 'core/src/main/kotlin/sunshine/core';
 const HARNESS = 'harness/src/main/kotlin/sunshine/harness/run';
 const UNIT = 'app/src/test/kotlin/sunshine/jvm';
-const EMULATOR = 'app/src/androidTest/kotlin/sunshine/emulator';
+const EMULATOR = 'driver/src/main/kotlin/sunshine/emulator';
 
 /** A file of the data layer that does one thing outside platform/. */
 const data = (rule, line) => ({ rule, dir: `${APP}/data`, code: `package sunshine.app.data\n\nfun fixture() {\n    ${line}\n}\n` });

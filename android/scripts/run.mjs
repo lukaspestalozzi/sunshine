@@ -10,13 +10,17 @@
 //                                                        node --test android/scripts/ (`scripts`);
 //                                                        --modules names some of them (CI's three
 //                                                        jobs, design D7)
-//   node android/scripts/run.mjs build                   both APKs, Android Lint, Licensee and the
+//   node android/scripts/run.mjs build                   the APKs, Android Lint, Licensee and the
 //                                                        notices, then the APK's checks (apk.mjs)
-//   node android/scripts/run.mjs apks                    both APKs and the APK's checks: the part of
-//                                                        build that the emulator's jobs wait for;
+//   node android/scripts/run.mjs apks                    the APKs and the APK's checks: the part of
+//                                                        build that the emulator's jobs wait for
+//                                                        (the delivered APK, the app's agent build
+//                                                        and the driver);
 //                                                        build and apks also write the driver's
 //                                                        update APK (the agent build, version code
 //                                                        101, app/build/outputs/apk/agent-update/)
+//                                                        and check the agent build against the
+//                                                        delivered APK (apk.mjs --delivered)
 //   node android/scripts/run.mjs lint                    Android Lint, Licensee and the notices: the
 //                                                        rest of build (CI runs the two in parallel)
 //   node android/scripts/run.mjs cases [--case <name>] [--failed]
@@ -107,7 +111,7 @@ export const UNIT_MODULES = {
 export const UNIT_TASKS = [...new Set(Object.values(UNIT_MODULES).flatMap((m) => (m === null ? [] : [m.task])))];
 /** `build` is `apks` and `lint` in one Gradle run; CI runs them in two jobs (design D7). */
 // The agent build of the app and the driver (change emulator-driver) are built beside them.
-export const APK_TASKS = [':app:assembleRelease', ':app:assembleReleaseAndroidTest', ':app:assembleAgent', ':driver:assembleAgent'];
+export const APK_TASKS = [':app:assembleRelease', ':app:assembleAgent', ':driver:assembleAgent'];
 export const LINT_TASKS = [':app:lintRelease', ':app:checkLicences'];
 export const BUILD_TASKS = [...APK_TASKS, ...LINT_TASKS];
 /**
@@ -119,7 +123,7 @@ export const BUILD_TASKS = [...APK_TASKS, ...LINT_TASKS];
  */
 export const SETUP_ARGS = ['--no-build-cache', 'help', 'resolveDependencies', ':applib:compileReleaseLibraryResources'];
 // The tasks whose configurations the lock files hold, beside every module's resolveDependencies.
-const LOCK_TASKS = ['resolveDependencies', ':app:assembleRelease', ':app:assembleReleaseAndroidTest', ':app:assembleAgent', ':driver:assembleAgent', ':app:lintRelease', ':app:licenseeAndroidRelease'];
+const LOCK_TASKS = ['resolveDependencies', ':app:assembleRelease', ':app:assembleAgent', ':driver:assembleAgent', ':app:lintRelease', ':app:licenseeAndroidRelease'];
 
 export class UsageError extends Error {}
 
@@ -576,6 +580,10 @@ async function build(tasks = BUILD_TASKS) {
   if (code !== 0) return code;
   const checked = (await exec(process.execPath, ['android/scripts/apk.mjs'])).code;
   if (!withUpdate || checked !== 0) return checked;
+  // The agent build, which the scenarios on the emulator test, differs from the delivered APK only by the agent (4.8).
+  const delivered = path.join(ANDROID, 'app/build/outputs/apk/release/app-release.apk');
+  const compared = (await exec(process.execPath, ['android/scripts/apk.mjs', '--apk', agent, '--agent', '--delivered', delivered])).code;
+  if (compared !== 0) return compared;
   return (await exec(process.execPath, ['android/scripts/apk.mjs', '--apk', update, '--agent', '--version-code', UPDATE_VERSION_CODE])).code;
 }
 

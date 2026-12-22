@@ -61,8 +61,8 @@ class AgentDevice(
     private var requestedReadable: Boolean? = null
 
     /**
-     * The on-screen keyboard's motion on any window of the app, as the in-process run's
-     * `EmuDevice.keyboard` has it (every window counts fully), bounded by [KEYBOARD_MS]. The
+     * The on-screen keyboard's motion on any window of the app, as the former in-process
+     * runner had it (every window counts fully), bounded by [KEYBOARD_MS]. The
      * compass's next reading does not come to the agent (see the class's comment).
      */
     override fun platformMotion(): String? {

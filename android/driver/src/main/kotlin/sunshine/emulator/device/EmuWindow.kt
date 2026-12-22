@@ -282,7 +282,7 @@ class EmuWindow(
     }
 
     /**
-     * The scenario ends, before the app's process does (EmuDevice.finish): a rotation of the
+     * The scenario ends, before the app's process does (DriverDevice.finish): a rotation of the
      * scenario is set back to 0 while the app may still be in front. Round 11: the scenario after
      * one that ended in landscape began in landscape although the end and the start had both set
      * the rotation 0 with the launcher in front. The launcher asks for no sensor

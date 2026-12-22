@@ -63,7 +63,7 @@ object SideMethods {
     const val LISTEN_ZONE = "probe.listenZone"
     const val ZONE_HEARD = "probe.zoneHeard"
 
-    /** The scheduler of the app's work in the agent's process (`AppJobs`, `Device.Jobs`): the agent's own, not the app side's. */
+    /** The scheduler of the app's work in the agent's process (`Device.Jobs`): the agent's own, not the app side's. */
     const val JOBS_CONSTRAINTS = "jobs.constraints"
     const val JOBS_RUNNING = "jobs.running"
     const val JOBS_REFUSE_FOREGROUND = "jobs.refuseForeground"

@@ -174,7 +174,7 @@ class EmuCompass(private val app: CompassApp, private val shell: EmuShell) {
 
     /**
      * The compass's next reading on its way to a listener that registered while a heading is
-     * reported, named, or null (STEPS.md 5.2, [EmuDevice.platformMotion]): a new listener gets the
+     * reported, named, or null (STEPS.md 5.2, `Device.platformMotion`): a new listener gets the
      * reading of the next injection, at most [PERIOD_MS] later, on real time; a step waits for it.
      * Bounded: [PERIOD_MS] and [DELIVERY_MS] after the harness first saw the listener.
      */

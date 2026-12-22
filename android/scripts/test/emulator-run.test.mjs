@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import {
   airplaneCommand,
   busyOf,
+  CASES_CLASS,
   CONFIG,
   casesOf,
   crashOf,
@@ -52,6 +53,7 @@ import {
   systemUiAge,
   rootAdb,
   TASK_WAIT,
+  SCENARIO_CLASS,
   scenarioArg,
   select,
   SETTLE,
@@ -300,18 +302,19 @@ describe('the selection', () => {
     const power = withSteps('A power loss', [52, 61, 219]);
     const elsewhere = withSteps('On Android 10', [52, 54], { tags: ['@android-10'] });
     const all = [...SCENARIOS, restart, update, withdrawn, reboot, power, elsewhere];
-    assert.deepEqual(ids(select(all, parseArgs(['--driver']), config)), ['The map opens', 'A pinch zooms', 'A small window', 'The dialog shows', 'A restart', 'An update', 'Access withdrawn after the launch']);
-    assert.deepEqual(ids(select(all, parseArgs(['--driver', '--restarts']), config)), ['A restart of the device', 'A power loss']);
-    assert.deepEqual(ids(select(all, parseArgs(['--driver', '--profile', 'android-10']), config)), ['Android 10 works', 'On Android 10']);
-    const shards = [1, 2, 3].flatMap((n) => ids(select(all, parseArgs(['--driver', '--shard', `${n}/3`]), config)));
-    assert.deepEqual([...shards].sort(), ids(select(all, parseArgs(['--driver']), config)).sort());
+    assert.deepEqual(ids(select(all, parseArgs([]), config)), ['The map opens', 'A pinch zooms', 'A small window', 'The dialog shows', 'A restart', 'An update', 'Access withdrawn after the launch']);
+    assert.deepEqual(ids(select(all, parseArgs(['--restarts']), config)), ['A restart of the device', 'A power loss']);
+    assert.deepEqual(ids(select(all, parseArgs(['--profile', 'android-10']), config)), ['Android 10 works', 'On Android 10']);
+    const shards = [1, 2, 3].flatMap((n) => ids(select(all, parseArgs(['--shard', `${n}/3`]), config)));
+    assert.deepEqual([...shards].sort(), ids(select(all, parseArgs([]), config)).sort());
     const p = plan(all, config);
     assert.deepEqual(p.problems, []);
     assert.deepEqual(p.jobs, { shards: 7, timing: 1, restarts: 2, devices: 3, cases: 1 });
-    assert.throws(() => parseArgs(['--driver', '--lifecycle']), /unknown argument "--lifecycle"/);
+    assert.throws(() => parseArgs(['--lifecycle']), /unknown argument "--lifecycle"/);
+    assert.throws(() => parseArgs(['--driver']), /unknown argument "--driver"/);
   });
 
-  it('runs the restarts set only from the driver, with --driver --restarts (change emulator-driver, stage 5)', () => {
+  it('runs the restarts set alone, with --restarts (change emulator-driver, stage 5)', () => {
     const withSteps = (name, numbers, opts) => {
       const s = scenario('restarts', name, opts);
       s.steps = numbers.map((number, i) => ({ index: i + 1, keyword: 'And', text: `step ${number}`, number, args: [] }));
@@ -321,15 +324,14 @@ describe('the selection', () => {
     const power = withSteps('A power loss', [219, 52, 141]);
     const end = withSteps('An end', [52, 61]);
     assert.deepEqual([reboot, power, end].map(restartsOf), [true, true, false]);
-    assert.deepEqual(ids(select([reboot, power, end], parseArgs(['--driver', '--restarts']), config)), ['A restart of the device', 'A power loss']);
-    assert.equal(partName(parseArgs(['--driver', '--restarts'])), 'restarts');
-    assert.equal(partName(parseArgs(['--driver', '--restarts', '--selftest'])), 'emulator-selftest-restarts');
+    assert.deepEqual(ids(select([reboot, power, end], parseArgs(['--restarts']), config)), ['A restart of the device', 'A power loss']);
+    assert.equal(partName(parseArgs(['--restarts'])), 'restarts');
+    assert.equal(partName(parseArgs(['--restarts', '--selftest'])), 'emulator-selftest-restarts');
     assert.deepEqual(selftestSelection([reboot, power, end], { restarts: true }).map((s) => s.name), ['A restart of the device', 'A power loss']);
-    assert.throws(() => parseArgs(['--restarts']), /needs --driver/);
-    assert.throws(() => parseArgs(['--driver', '--restarts', '--name', 'x']), /whole restarts set/);
-    assert.throws(() => parseArgs(['--driver', '--restarts', '--shard', '1/2']), /whole restarts set/);
-    assert.throws(() => parseArgs(['--driver', '--restarts', '--profile', 'android-10']), /profile default/);
-    assert.throws(() => parseArgs(['--driver', '--restarts', '--timing']), /do not go together/);
+    assert.throws(() => parseArgs(['--restarts', '--name', 'x']), /whole restarts set/);
+    assert.throws(() => parseArgs(['--restarts', '--shard', '1/2']), /whole restarts set/);
+    assert.throws(() => parseArgs(['--restarts', '--profile', 'android-10']), /profile default/);
+    assert.throws(() => parseArgs(['--restarts', '--timing']), /do not go together/);
   });
 
   it('restarts the device when a phase asks for it, and only then (L12)', () => {
@@ -347,7 +349,7 @@ describe('the selection', () => {
     assert.equal(systemUiAge('pidof: no process'), null);
     assert.deepEqual(rebootCommands(37, true), ['cmd connectivity airplane-mode enable', 'reboot']);
     assert.match(rebootCommands(29)[0], /^settings put global airplane_mode_on 1/);
-    const resumed = instrumentCommand({ suite: 'scenarios', scenarioId: 'a: b', extra: { 'sunshine.resume': 'true' }, driver: true, cls: 'x' });
+    const resumed = instrumentCommand({ suite: 'scenarios', scenarioId: 'a: b', extra: { 'sunshine.resume': 'true' }, cls: 'x' });
     assert.match(resumed, /-e sunshine\.resume true/);
   });
 
@@ -569,33 +571,23 @@ describe('the device commands', () => {
     assert.equal(shQuote("it's here"), `'it'\\''s here'`);
   });
 
-  it('passes the scenario as base64url, the runner and the class', () => {
+  it('passes the scenario as base64url, the driver\'s runner and the class', () => {
     const id = "map-screen: The map's “first” frame — 5 °";
-    const command = instrumentCommand({ cls: 'sunshine.emulator.ScenarioOnDevice', suite: 'scenarios', scenarioId: id });
+    const command = instrumentCommand({ cls: SCENARIO_CLASS, suite: 'scenarios', scenarioId: id });
     assert.equal(Buffer.from(scenarioArg(id), 'base64url').toString('utf8'), id);
     assert.match(scenarioArg(id), /^[A-Za-z0-9_-]+$/);
     assert.equal(
       command,
-      `am instrument -w -r --no-hidden-api-checks -e class sunshine.emulator.ScenarioOnDevice -e sunshine.root /data/local/tmp/sunshine -e sunshine.suite scenarios -e sunshine.scenario64 ${scenarioArg(id)} com.sunshine.app.test/sunshine.emulator.HarnessRunner`,
+      `am instrument -w -r --no-hidden-api-checks -e class sunshine.driver.DriverScenario -e sunshine.root /data/local/tmp/sunshine -e sunshine.suite scenarios -e sunshine.scenario64 ${scenarioArg(id)} sunshine.driver/sunshine.driver.DriverRunner`,
     );
-    assert.match(instrumentCommand({ cls: 'C', extra: { 'sunshine.case': 'ref 1' } }), /-e sunshine.case 'ref 1' com\.sunshine/);
-  });
-
-  it('starts a scenario from the driver with --driver', () => {
-    const command = instrumentCommand({ cls: 'sunshine.emulator.ScenarioOnDevice', suite: 'selftest', scenarioId: 'a: b', driver: true });
+    assert.match(instrumentCommand({ cls: 'C', extra: { 'sunshine.case': 'ref 1' } }), /-e sunshine.case 'ref 1' sunshine\.driver/);
+    // The cases run CasesOnDevice in the driver's own process.
     assert.equal(
-      command,
-      `am instrument -w -r --no-hidden-api-checks -e class sunshine.driver.DriverScenario -e sunshine.root /data/local/tmp/sunshine -e sunshine.suite selftest -e sunshine.scenario64 ${scenarioArg('a: b')} sunshine.driver/sunshine.driver.DriverRunner`,
-    );
-    assert.equal(parseArgs(['--driver', '--selftest']).driver, true);
-    assert.equal(parseArgs(['--driver', '--cases']).cases, true);
-    assert.throws(() => parseArgs(['--driver', '--plan']), /--driver/);
-    assert.throws(() => parseArgs(['--driver', '--selftest-union']), /--driver/);
-    assert.equal(
-      instrumentCommand({ cls: 'sunshine.emulator.CasesOnDevice', driver: true }),
+      instrumentCommand({ cls: CASES_CLASS }),
       'am instrument -w -r --no-hidden-api-checks -e class sunshine.emulator.CasesOnDevice -e sunshine.root /data/local/tmp/sunshine sunshine.driver/sunshine.driver.DriverRunner',
     );
-    assert.throws(() => parseArgs(['--driver', '--apk', 'x.apk']), /--driver/);
+    // The driver is the only runner: the in-process runner's options are gone.
+    for (const argv of [['--driver'], ['--apk', 'x.apk'], ['--test-apk', 'x.apk']]) assert.throws(() => parseArgs(argv), /unknown argument/, argv.join(' '));
   });
 
   it('resets the window to the profile, or to the @window size at its density', () => {
@@ -777,7 +769,7 @@ describe('the instrumentation output', () => {
 
   it('reads an instrumentation that cannot start', () => {
     const parsed = parseInstrumentation(readFileSync(path.join(RECORDED, 'instrument-not-found.txt'), 'utf8'));
-    assert.equal(parsed.failed, 'com.sunshine.app.test/sunshine.emulator.HarnessRunner');
+    assert.equal(parsed.failed, 'sunshine.driver/sunshine.driver.DriverRunner');
     assert.equal(junitOf(parsed), null);
     assert.deepEqual(eventsOf(parsed), []);
   });
@@ -852,8 +844,9 @@ function repository({ scenarios = SCENARIOS, selftest = [], limits = { scenarios
   const compiled = (source, list) => JSON.stringify({ ...selftestFile(list), source });
   write('android/build/scenarios.json', compiled('features', scenarios));
   write('android/build/selftest.json', compiled('selftest', selftest));
-  write('android/app/build/outputs/apk/release/app-release.apk', 'apk');
-  write('android/app/build/outputs/apk/androidTest/release/app-release-androidTest.apk', 'test apk');
+  write('android/app/build/outputs/apk/agent/app-agent.apk', 'agent apk');
+  write('android/driver/build/outputs/apk/agent/driver-agent.apk', 'driver apk');
+  write('android/app/build/outputs/apk/agent-update/app-agent-update.apk', 'update apk');
   write('android/harness/src/main/assets/selftest/stages/base.json', '{}');
   write('android/harness/src/main/assets/selftest/base.feature', 'Feature: selftest-base\n');
   write('spec/testdata/manifest.csv', 'z,x,y,status,bytes,sha256,sets\n12,1,1,200,3,x,T-INT T-LAU\n12,1,2,404,0,,T-INT\n12,2,2,200,3,x,T-RJU\n12,3,3,200,3,x,T-INT-O\n');
@@ -935,6 +928,11 @@ function bootedRules({ sdk = '37', gms = true } = {}) {
     { match: '^shell pm path com.google.android.gms$', stdout: gms ? 'package:/product/priv-app/PrebuiltGmsCore/PrebuiltGmsCore.apk\n' : '' },
     { match: '^uninstall ', stdout: 'Success\n' },
     { match: '^install -r -t ', stdout: 'Performing Streamed Install\nSuccess\n' },
+    // The driver's network (prepareNetwork): validated at once, nothing leaves the device.
+    { match: '^shell dumpsys connectivity$', stdout: '  NetworkAgentInfo{network{100} handle{1} ni{WIFI CONNECTED} Score{VALIDATED}}\n' },
+    { match: '^shell toybox nc ', stdout: 'REJECTED\n' },
+    // After each scenario: the agent build (version 100) is still installed (restoreVersion).
+    { match: '^shell pm list packages --show-versioncode com.sunshine.app$', stdout: 'package:com.sunshine.app versionCode:100\n' },
     { match: '^shell pm clear com.sunshine.app$', stdout: 'Success\n' },
     { match: '^shell \\{ wm size', stdout: 'reset failed: the dark mode\n' },
   ];
@@ -988,17 +986,23 @@ describe('a run against a fake adb', { concurrency: true }, () => {
     assert.deepEqual(readdirSync(smallDir).sort(), ['instrumentation.txt', 'logcat.txt', 'screenshot.png']);
     assert.match(readFileSync(path.join(smallDir, 'instrumentation.txt'), 'utf8'), /shortMsg=Process crashed\./);
 
-    // The order of the device's commands: the device checked, the APKs installed, the files pushed,
-    // then for each scenario pm clear, the resets and the instrumentation.
+    // The order of the device's commands: the device checked, the network set up as root, the
+    // agent build and the driver installed, the files and the update APK pushed, then for each
+    // scenario pm clear, the resets and the instrumentation.
     const calls = r.calls.map((c) => c.join(' '));
     const first = (re) => calls.findIndex((c) => re.test(c));
-    assert.ok(first(/^wait-for-device/) < first(/^uninstall com\.sunshine\.app\.test/));
-    assert.ok(first(/^uninstall com\.sunshine\.app$/) < first(/^install .*app-release\.apk$/));
-    assert.ok(first(/^install .*app-release\.apk$/) < first(/^install .*app-release-androidTest\.apk$/));
-    assert.ok(first(/^install .*androidTest/) < first(/^push /));
-    // API 37: the test APK is queryable, since the app's process calls its position feeder; the app is not.
-    assert.ok(calls.some((c) => /^install -r -t --force-queryable .*app-release-androidTest\.apk$/.test(c)));
-    assert.ok(calls.some((c) => /^install -r -t [^-].*app-release\.apk$/.test(c)));
+    assert.ok(first(/^shell getprop sys\.boot_completed/) < first(/^root$/));
+    assert.ok(first(/^root$/) < first(/^shell settings put global captive_portal_mode 0$/));
+    assert.ok(first(/^shell toybox nc /) < first(/^uninstall sunshine\.driver$/));
+    assert.ok(first(/^uninstall sunshine\.driver$/) < first(/^uninstall com\.sunshine\.app$/));
+    assert.ok(first(/^uninstall com\.sunshine\.app$/) < first(/^install .*app-agent\.apk$/));
+    assert.ok(first(/^install .*app-agent\.apk$/) < first(/^install .*driver-agent\.apk$/));
+    assert.ok(first(/^install .*driver-agent\.apk$/) < first(/^push .*emulator-push/));
+    assert.ok(first(/^push .*emulator-push/) < first(/^push .*app-agent-update\.apk \/data\/local\/tmp\/sunshine\/app-agent-update\.apk$/));
+    assert.ok(!calls.some((c) => /com\.sunshine\.app\.test|androidTest|app-release/.test(c)), 'no test APK of the app and no release APK');
+    // API 37: the driver is queryable; the app is not.
+    assert.ok(calls.some((c) => /^install -r -t --force-queryable .*driver-agent\.apk$/.test(c)));
+    assert.ok(calls.some((c) => /^install -r -t [^-].*app-agent\.apk$/.test(c)));
     const pushCall = r.calls.find((c) => c[0] === 'push');
     assert.deepEqual(
       pushCall.slice(1).map((p) => p.replace(root, '<root>')),
@@ -1127,7 +1131,7 @@ describe('a run against a fake adb', { concurrency: true }, () => {
     const rules = [...bootedRules(), { match: 'am instrument', stdoutFile: path.join(RECORDED, 'instrument-not-found.txt') }];
     const r = await runWithFakeAdb(root, ['--shard', '1/1'], rules);
     assert.equal(r.code, 1);
-    assert.match(r.err, /the instrumentation did not start: INSTRUMENTATION_FAILED: com\.sunshine\.app\.test\/sunshine\.emulator\.HarnessRunner/);
+    assert.match(r.err, /the instrumentation did not start: INSTRUMENTATION_FAILED: sunshine\.driver\/sunshine\.driver\.DriverRunner/);
     assert.equal(r.calls.filter((c) => c[1]?.startsWith('am instrument')).length, 1);
   });
 
@@ -1171,7 +1175,7 @@ describe('a run against a fake adb', { concurrency: true }, () => {
     const r = await runWithFakeAdb(root, ['--dry-run', '--shard', '1/2'], [], { path: false });
     assert.equal(r.code, 0, r.err);
     assert.match(r.out, /\[dry-run\] adb wait-for-device/);
-    assert.match(r.out, /\[dry-run\] adb shell "am instrument -w -r --no-hidden-api-checks -e class sunshine\.emulator\.ScenarioOnDevice/);
+    assert.match(r.out, /\[dry-run\] adb shell "am instrument -w -r --no-hidden-api-checks -e class sunshine\.driver\.DriverScenario/);
     assert.match(r.out, /\[dry-run\] would run /);
     assert.match(r.out, /\[dry-run\] 2 scenarios would run into android\/reports\/shard-1\.json; nothing was written/);
     assert.ok(!existsSync(path.join(root, 'android/reports')));
@@ -1224,7 +1228,8 @@ describe('a run against a fake adb', { concurrency: true }, () => {
     assert.equal(readFileSync(path.join(root, 'android/build/emulator-selftest/.selftest.steps'), 'utf8'), 'run-1\n7 51 100 199\n');
     assert.equal(readFileSync(path.join(root, 'android/build/emulator-selftest/selftest.selected'), 'utf8'), `${SELFTEST.map((s) => s.id).join('\n')}\n`);
     const pushed = r.calls.filter((c) => c[0] === 'push').map((c) => c.at(-1));
-    assert.deepEqual(pushed.slice(1), ['/data/local/tmp/sunshine/android/reports/selftest.json', '/data/local/tmp/sunshine/android/reports/.selftest.steps', '/data/local/tmp/sunshine/android/reports/selftest.selected']);
+    // The compiled files, the driver's update APK (L10), then the self-test's files for the checks after the suite.
+    assert.deepEqual(pushed.slice(1), ['/data/local/tmp/sunshine/app-agent-update.apk', '/data/local/tmp/sunshine/android/reports/selftest.json', '/data/local/tmp/sunshine/android/reports/.selftest.steps', '/data/local/tmp/sunshine/android/reports/selftest.selected']);
     const afterAll = r.calls.find((c) => c.join(' ').includes('sunshine.afterAll')).join(' ');
     assert.match(afterAll, /-e sunshine.suite selftest -e sunshine.afterAll true -e sunshine.selected android\/reports\/selftest.selected /);
     assert.doesNotMatch(afterAll, /sunshine.complete/);

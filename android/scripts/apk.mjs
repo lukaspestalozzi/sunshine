@@ -12,7 +12,17 @@
 // version code 101: `run.mjs apks` checks it with --agent --version-code 101. An agent build holds
 // the agent's and the harness's classes and is never delivered; every other check is the same.
 //
-// Usage: node android/scripts/apk.mjs [--apk <file>] [--agent] [--version-code <n>]
+// --delivered <apk> (with --agent; change emulator-driver 4.8) checks that the agent build, which
+// every scenario on the emulator tests, differs from the delivered APK only by the agent:
+// - it holds every class of the app's code (sunshine.*) of the delivered APK, and besides only
+//   the agent's and the harness's (sunshine.agent, sunshine.harness) and those of libraries;
+//   the libraries' classes that differ (another version that the agent's dependencies resolve)
+//   are named, not failed (`libraryDifference`);
+// - its manifest (aapt2 dump xmltree) is the delivered APK's but for the application's class and
+//   component factory, which are the agent's, and elements the agent adds: `queries`, and the
+//   components of sunshine.agent and of AndroidX Test (androidx.test).
+//
+// Usage: node android/scripts/apk.mjs [--apk <file>] [--agent [--delivered <apk>]] [--version-code <n>]
 // Exit codes: 0 every check passed; 1 a check failed; 2 the checks could not run.
 
 import { execFileSync } from 'node:child_process';
@@ -149,24 +159,126 @@ export function dexOf(apk) {
   return { files: entries.length, app: has('Lsunshine/app/SunshineApplication;'), harness: has('Lsunshine/harness/'), agent: has('Lsunshine/agent/') };
 }
 
+/** The classes that the dex files of an APK define, as descriptors (`Lsunshine/app/X;`). */
+export function dexClasses(entries) {
+  const classes = new Set();
+  for (const { data } of entries) {
+    const stringOffset = (i) => data.readUInt32LE(data.readUInt32LE(0x3c) + 4 * i);
+    const typeString = (t) => data.readUInt32LE(data.readUInt32LE(0x44) + 4 * t);
+    const defs = data.readUInt32LE(0x60);
+    const defsAt = data.readUInt32LE(0x64);
+    for (let n = 0; n < defs; n++) {
+      let at = stringOffset(typeString(data.readUInt32LE(defsAt + 32 * n)));
+      while (data[at] & 0x80) at++; // the length, ULEB128
+      at++;
+      const end = data.indexOf(0, at);
+      classes.add(data.toString('utf8', at, end));
+    }
+  }
+  return classes;
+}
+
+/**
+ * The manifest's elements from `aapt2 dump xmltree --file AndroidManifest.xml`: a tree of
+ * { tag, attrs: { name: value }, children }, attributes named as `android:name`, without line
+ * numbers or the raw values.
+ */
+export function parseXmltree(text) {
+  const root = { tag: '', attrs: {}, children: [], depth: -1 };
+  const stack = [root];
+  for (const line of text.split('\n')) {
+    const m = /^(\s*)([EA]): (.*)$/.exec(line);
+    if (!m) continue;
+    const depth = m[1].length;
+    if (m[2] === 'E') {
+      while (stack.at(-1).depth >= depth) stack.pop();
+      const element = { tag: m[3].replace(/ \(line=\d+\)$/, ''), attrs: {}, children: [], depth };
+      stack.at(-1).children.push(element);
+      stack.push(element);
+    } else {
+      const a = /^(.*?)(?:\(0x[0-9a-f]+\))?=(.*?)(?: \(Raw: .*\))?$/.exec(m[3]);
+      if (a) stack.at(-1).attrs[a[1].replace('http://schemas.android.com/apk/res/android:', 'android:')] = a[2];
+    }
+  }
+  return root.children;
+}
+
+const unquote = (v) => (v ?? '').replace(/^"(.*)"$/, '$1');
+const keyOf = (e) => `${e.tag}${JSON.stringify(Object.entries(e.attrs).sort())}[${e.children.map(keyOf).sort().join(',')}]`;
+const labelOf = (e) => `${e.tag}${e.attrs['android:name'] ? ` ${unquote(e.attrs['android:name'])}` : ''}`;
+/** Elements that the agent may add to the manifest. */
+const agentAdds = (e) => e.tag === 'queries' || /^(sunshine\.agent|androidx\.test)\./.test(unquote(e.attrs['android:name']));
+/** The application's attributes that the agent replaces with classes of its own. */
+const AGENT_ATTRS = new Set(['android:name', 'android:appComponentFactory']);
+
+function compareElements(delivered, agent, where, findings) {
+  for (const name of new Set([...Object.keys(delivered.attrs), ...Object.keys(agent.attrs)])) {
+    if (delivered.attrs[name] === agent.attrs[name]) continue;
+    if (delivered.tag === 'application' && AGENT_ATTRS.has(name) && unquote(agent.attrs[name]).startsWith('sunshine.agent.')) continue;
+    findings.push(`the agent build's manifest has ${where} ${name}=${agent.attrs[name] ?? '(none)'}, the delivered APK's ${delivered.attrs[name] ?? '(none)'}`);
+  }
+  const left = [...agent.children];
+  const unmatched = [];
+  for (const d of delivered.children) {
+    const i = left.findIndex((a) => keyOf(a) === keyOf(d));
+    if (i >= 0) left.splice(i, 1);
+    else unmatched.push(d);
+  }
+  for (const d of unmatched) {
+    // The same element: the same tag and name; the application's name is the agent's.
+    const i = left.findIndex((a) => a.tag === d.tag && (d.tag === 'application' || a.attrs['android:name'] === d.attrs['android:name']));
+    if (i < 0) {
+      findings.push(`the agent build's manifest lacks ${where} > ${labelOf(d)}`);
+      continue;
+    }
+    compareElements(d, left[i], `${where} > ${labelOf(d)}`, findings);
+    left.splice(i, 1);
+  }
+  for (const a of left) if (!agentAdds(a)) findings.push(`the agent build's manifest adds ${where} > ${labelOf(a)}, which is not the agent's`);
+}
+
+/** The library classes (outside sunshine) of the delivered APK that the agent build lacks: another version of a library. */
+export function libraryDifference({ delivered, agent }) {
+  return [...delivered.classes].filter((c) => !agent.classes.has(c) && !c.startsWith('Lsunshine/'));
+}
+
+/** The findings of the agent build against the delivered APK: [] when it differs only by the agent. */
+export function agentDifference({ delivered, agent }) {
+  const findings = [];
+  const missing = [...delivered.classes].filter((c) => !agent.classes.has(c) && c.startsWith('Lsunshine/'));
+  if (missing.length > 0) findings.push(`the agent build lacks ${missing.length} classes of the app's code: ${missing.slice(0, 5).join(', ')}`);
+  const foreign = [...agent.classes].filter((c) => !delivered.classes.has(c) && c.startsWith('Lsunshine/') && !/^Lsunshine\/(agent|harness)\//.test(c));
+  if (foreign.length > 0) findings.push(`the agent build holds ${foreign.length} classes of sunshine that are neither the delivered APK's nor the agent's or the harness's: ${foreign.slice(0, 5).join(', ')}`);
+  compareElements({ tag: 'manifest file', attrs: {}, children: delivered.manifest }, { tag: 'manifest file', attrs: {}, children: agent.manifest }, 'AndroidManifest.xml', findings);
+  return findings;
+}
+
 function main(argv) {
   let apk = DEFAULT_APK;
   let versionCode = EXPECTED.versionCode;
   let agent = false;
+  let delivered = null;
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--apk' && argv[i + 1]) apk = path.resolve(argv[++i]);
+    else if (argv[i] === '--delivered' && argv[i + 1]) delivered = path.resolve(argv[++i]);
     else if (argv[i] === '--version-code' && /^\d+$/.test(argv[i + 1] ?? '')) versionCode = argv[++i];
     else if (argv[i] === '--agent') agent = true;
     else {
-      console.error(`usage error: unknown option ${argv[i]}\nusage: node android/scripts/apk.mjs [--apk <file>] [--agent] [--version-code <n>]`);
+      console.error(`usage error: unknown option ${argv[i]}\nusage: node android/scripts/apk.mjs [--apk <file>] [--agent [--delivered <apk>]] [--version-code <n>]`);
       return 2;
     }
   }
+  if (delivered !== null && !agent) {
+    console.error('usage error: --delivered compares an agent build with the delivered APK: it needs --agent');
+    return 2;
+  }
   const sdk = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT || '/opt/android-sdk';
   const aapt2 = aapt2Of(sdk);
-  if (!existsSync(apk)) {
-    console.error(`no APK at ${path.relative(ROOT, apk)}: run \`node android/scripts/run.mjs build\``);
-    return 2;
+  for (const file of delivered === null ? [apk] : [apk, delivered]) {
+    if (!existsSync(file)) {
+      console.error(`no APK at ${path.relative(ROOT, file)}: run \`node android/scripts/run.mjs build\``);
+      return 2;
+    }
   }
   if (aapt2 === null) {
     console.error(`no aapt2 in ${sdk}/build-tools/`);
@@ -178,6 +290,16 @@ function main(argv) {
   const badging = parseBadging(badgingText);
   const permissions = parsePermissions(permissionsText);
   const findings = check({ badging, permissions, expected: expectedPermissions(listing), dex: dexOf(apk), versionCode, agent });
+  if (delivered !== null) {
+    const read = (file) => ({
+      classes: dexClasses(zipEntries(readFileSync(file), (name) => /^classes\d*\.dex$/.test(name))),
+      manifest: parseXmltree(execFileSync(aapt2, ['dump', 'xmltree', '--file', 'AndroidManifest.xml', file], { encoding: 'utf8', maxBuffer: 1 << 26 })),
+    });
+    const pair = { delivered: read(delivered), agent: read(apk) };
+    findings.push(...agentDifference(pair));
+    const libraries = libraryDifference(pair);
+    if (libraries.length > 0) console.log(`  note: the agent build lacks ${libraries.length} library classes of the delivered APK (another version of a library): ${libraries.slice(0, 5).join(', ')}`);
+  }
   console.log(`${path.relative(ROOT, apk)} (${aapt2})`);
   console.log(`  package ${badging.packageName}, label ${badging.label}, version ${badging.versionName} (${badging.versionCode}), minSdkVersion ${badging.minSdkVersion}, targetSdkVersion ${badging.targetSdkVersion}`);
   console.log(`  permissions: ${permissions.requested.join(', ')}`);
@@ -186,7 +308,8 @@ function main(argv) {
     for (const f of findings) console.log(`FAIL ${f}`);
     return 1;
   }
-  console.log(`The APK's checks passed: identity, version, Android 10 and newer, the permissions of ANDROID-2, ${agent ? 'the agent build' : 'no harness'}.`);
+  const kind = agent ? (delivered === null ? 'the agent build' : `the agent build, which differs from ${path.relative(ROOT, delivered)} only by the agent`) : 'no harness';
+  console.log(`The APK's checks passed: identity, version, Android 10 and newer, the permissions of ANDROID-2, ${kind}.`);
   return 0;
 }
 

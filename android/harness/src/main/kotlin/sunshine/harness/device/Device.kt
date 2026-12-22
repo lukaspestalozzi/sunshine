@@ -18,7 +18,7 @@ import sunshine.harness.world.World
 /**
  * What stands for the device in a scenario run (design D6.2): everything of design D5.2's table
  * that differs between the JVM run (Robolectric, `JvmDevice` in `:app`'s `src/test`) and the
- * emulator run (`EmuDevice` in `src/androidTest`), and nothing else. The runner, the world and the
+ * emulator run (`DriverDevice` in `:driver`), and nothing else. The runner, the world and the
  * step definitions are the same code in both runs and reach the device only through this
  * interface. It names no class of the JVM run (no Robolectric), so that the emulator implements
  * it as it is.

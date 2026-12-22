@@ -29,7 +29,7 @@
 #  19. node android/scripts/run.mjs unit --modules harness,app - the unit tests of harness and app
 #                                               (CI job `android-unit-harness`); 17 to 19 are
 #                                               `run.mjs unit`
-#  20. node android/scripts/run.mjs apks      - both APKs and the APK's checks (CI job `android-build`)
+#  20. node android/scripts/run.mjs apks      - the APKs and their checks (CI job `android-build`)
 #  21. node android/scripts/run.mjs lint      - Android Lint, Licensee, the notices (CI job `android-lint`)
 #  22. node android/scripts/run.mjs cases     - the Android cases on the JVM (CI job `android-cases`)
 #  23. node tools/checks/report-check.mjs --platform android --only cases - their part (CI job `android-cases`)
@@ -58,19 +58,19 @@
 #   and does not fail on it: `[NOTE] no KVM: the emulator run, which is the Android test report,
 #   runs in CI only`:
 #   - android/scripts/emulator.sh default     - the emulator of the profile `default`
-#   every scenario, the self-test and the cases from the driver (`--driver`, change emulator-driver):
-#   - node android/scripts/emulator-run.mjs --driver --shard 1/1 - its scenarios as one part
+#   every scenario, the self-test and the cases from the driver (change emulator-driver):
+#   - node android/scripts/emulator-run.mjs --shard 1/1 - its scenarios as one part
 #                                               `shard-1` (CI job `android-emulator`, in shards)
-#   - node android/scripts/emulator-run.mjs --driver --restarts - the restarts set, whose scenarios
+#   - node android/scripts/emulator-run.mjs --restarts - the restarts set, whose scenarios
 #                                               restart the device (CI job `android-restarts`)
-#   - node android/scripts/emulator-run.mjs --driver --selftest --complete - the harness's whole
+#   - node android/scripts/emulator-run.mjs --selftest --complete - the harness's whole
 #                                               self-test on it and its checks with `--complete`
 #                                               (CI jobs `android-emulator-selftest`, in parts,
 #                                               `android-restarts`, its restarts set's part, and
 #                                               `android-emulator-selftest-complete`, their union)
-#   - node android/scripts/emulator-run.mjs --driver --timing - the timing scenarios (CI job `android-timing`)
+#   - node android/scripts/emulator-run.mjs --timing - the timing scenarios (CI job `android-timing`)
 #   - the other profiles one after another, into the part `shard-2` (CI job `android-devices`)
-#   - node android/scripts/emulator-run.mjs --driver --cases and its report check (CI job `android-device-cases`)
+#   - node android/scripts/emulator-run.mjs --cases and its report check (CI job `android-device-cases`)
 #   - node android/scripts/app-start.mjs      - the delivered APK alone, started offline by its
 #                                               launcher intent: its process lives, no crash or
 #                                               ANR, the map screen (same job, after the cases)
@@ -162,12 +162,12 @@ NO_KVM=0
 if [ -r "$KVM_DEVICE" ] && [ -w "$KVM_DEVICE" ]; then
     EMULATOR_STEPS=(
         "bash android/scripts/emulator.sh stop && bash android/scripts/emulator.sh default"
-        "rm -f android/reports/shard-*.json; node android/scripts/emulator-run.mjs --driver --shard 1/1"
-        "node android/scripts/emulator-run.mjs --driver --restarts --compiled"
-        "node android/scripts/emulator-run.mjs --driver --selftest --complete --compiled"
-        "node android/scripts/emulator-run.mjs --driver --timing --compiled"
-        'code=0; for p in $(node android/scripts/emulator-run.mjs --plan --compiled | sed -n "s/^device-profiles=//p"); do bash android/scripts/emulator.sh stop; if bash android/scripts/emulator.sh "$p"; then node android/scripts/emulator-run.mjs --driver --compiled --profile "$p" --part shard-2 --append || code=1; else code=1; fi; done; bash android/scripts/emulator.sh stop; exit "$code"'
-        "bash android/scripts/emulator.sh default && node android/scripts/emulator-run.mjs --driver --cases"
+        "rm -f android/reports/shard-*.json; node android/scripts/emulator-run.mjs --shard 1/1"
+        "node android/scripts/emulator-run.mjs --restarts --compiled"
+        "node android/scripts/emulator-run.mjs --selftest --complete --compiled"
+        "node android/scripts/emulator-run.mjs --timing --compiled"
+        'code=0; for p in $(node android/scripts/emulator-run.mjs --plan --compiled | sed -n "s/^device-profiles=//p"); do bash android/scripts/emulator.sh stop; if bash android/scripts/emulator.sh "$p"; then node android/scripts/emulator-run.mjs --compiled --profile "$p" --part shard-2 --append || code=1; else code=1; fi; done; bash android/scripts/emulator.sh stop; exit "$code"'
+        "bash android/scripts/emulator.sh default && node android/scripts/emulator-run.mjs --cases"
         "node tools/checks/report-check.mjs --platform android --report android/reports/device-cases.json --only cases"
         "node android/scripts/app-start.mjs"
         "bash android/scripts/emulator.sh stop"

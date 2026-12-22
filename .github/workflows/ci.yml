@@ -395,8 +395,9 @@ jobs:
           path: android/*/build/reports/tests/
           if-no-files-found: ignore
 
-  # The Android app's APKs (design D7, DX-6): the APK and the test APK, then the APK's checks
-  # (identity, version, the permissions of ANDROID-2). The APK is a debug-signed build of the
+  # The Android app's APKs (design D7, DX-6): the delivered APK, the app's agent build and the
+  # driver, then the APK's checks (identity, version, the permissions of ANDROID-2, the agent
+  # build's difference from the delivered APK). The APK is a debug-signed build of the
   # release type (ANDROID-1); each runner signs with its own debug key. The emulator's jobs wait
   # for this job alone, so Android Lint and Licensee run beside it in `android-lint` (DX-3:
   # together they took 8 min of the critical path, the APKs alone take about 4.5).
@@ -421,7 +422,7 @@ jobs:
           cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/claude/android-generation' }}
       - name: Check the toolchain and fetch the pinned dependencies
         run: node android/scripts/run.mjs setup
-      - name: Build both APKs and check the APK
+      - name: Build the APKs and check them
         run: node android/scripts/run.mjs apks
       - name: Name the APK by its version
         id: apk
@@ -436,12 +437,6 @@ jobs:
         with:
           name: sunshine-android-${{ steps.apk.outputs.version }}.apk
           path: apk/sunshine-android-${{ steps.apk.outputs.version }}.apk
-          if-no-files-found: error
-      - name: Upload the test APK
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: sunshine-android-test-apk
-          path: android/app/build/outputs/apk/androidTest/release/app-release-androidTest.apk
           if-no-files-found: error
       # The driver's APKs (change emulator-driver): the agent build, its update (version code 101,
       # step 209) and the driver, under android/ as the build wrote them.
@@ -689,7 +684,7 @@ jobs:
         id: emulator
         run: bash android/scripts/emulator.sh default
       - name: Run the scenarios of the shard
-        run: node android/scripts/emulator-run.mjs --driver --shard "$SHARD/$SHARDS"
+        run: node android/scripts/emulator-run.mjs --shard "$SHARD/$SHARDS"
       - name: Stop the emulator
         if: always()
         run: bash android/scripts/emulator.sh stop
@@ -773,9 +768,9 @@ jobs:
       - name: Run the part of the restarts set from the driver
         run: |
           if [ "$PART" = selftest ]; then
-            node android/scripts/emulator-run.mjs --driver --selftest --restarts
+            node android/scripts/emulator-run.mjs --selftest --restarts
           else
-            node android/scripts/emulator-run.mjs --driver --restarts
+            node android/scripts/emulator-run.mjs --restarts
           fi
       - name: Stop the emulator
         if: always()
@@ -864,7 +859,7 @@ jobs:
       - name: Start the emulator
         run: bash android/scripts/emulator.sh default
       - name: Run the part of the self-test
-        run: node android/scripts/emulator-run.mjs --driver --selftest --shard "$PART/$PARTS"
+        run: node android/scripts/emulator-run.mjs --selftest --shard "$PART/$PARTS"
       - name: Stop the emulator
         if: always()
         run: bash android/scripts/emulator.sh stop
@@ -976,7 +971,7 @@ jobs:
       - name: Start the emulator
         run: bash android/scripts/emulator.sh default
       - name: Run the timing scenarios
-        run: node android/scripts/emulator-run.mjs --driver --timing
+        run: node android/scripts/emulator-run.mjs --timing
       - name: Stop the emulator
         if: always()
         run: bash android/scripts/emulator.sh stop
@@ -1065,7 +1060,7 @@ jobs:
           for profile in "${profiles[@]}"; do
             echo "::group::$profile"
             if bash android/scripts/emulator.sh "$profile"; then
-              node android/scripts/emulator-run.mjs --driver --profile "$profile" --part "$PART" --append || code=1
+              node android/scripts/emulator-run.mjs --profile "$profile" --part "$PART" --append || code=1
             else
               echo "::error::the emulator of the profile $profile did not start: its scenarios are missing from the part $PART"
               code=1
@@ -1155,7 +1150,7 @@ jobs:
       - name: Start the emulator
         run: bash android/scripts/emulator.sh default
       - name: Run the cases on the emulator
-        run: node android/scripts/emulator-run.mjs --driver --cases
+        run: node android/scripts/emulator-run.mjs --cases
       - name: The part of the cases on the emulator is complete (QA-3)
         if: ${{ !cancelled() }}
         run: node tools/checks/report-check.mjs --platform android --report android/reports/device-cases.json --only cases
@@ -1279,7 +1274,7 @@ jobs:
           merge-multiple: true
           run-id: ${{ inputs.value }}
           github-token: ${{ github.token }}
-      - name: Build both APKs
+      - name: Build the APKs
         if: env.SCENARIOS == 'true'
         run: node android/scripts/run.mjs apks
       - name: Give the runner KVM
@@ -1304,13 +1299,13 @@ jobs:
       - name: Run what the inputs name
         run: |
           case "$SELECT" in
-            rule | name | capability) node android/scripts/emulator-run.mjs --driver --profile "$PROFILE" "--$SELECT" "$VALUE" ;;
+            rule | name | capability) node android/scripts/emulator-run.mjs --profile "$PROFILE" "--$SELECT" "$VALUE" ;;
             case) node android/scripts/run.mjs cases --case "$VALUE" ;;
             failed-scenarios)
               # The part of an earlier targeted run is read under another name, so that the part
               # uploaded below is always this run's own.
               if [ -f android/reports/targeted.json ]; then mv android/reports/targeted.json android/reports/earlier-targeted.json; fi
-              node android/scripts/emulator-run.mjs --driver --profile "$PROFILE" --failed ;;
+              node android/scripts/emulator-run.mjs --profile "$PROFILE" --failed ;;
             failed-cases) node android/scripts/run.mjs cases --failed ;;
           esac
       - name: Stop the emulator

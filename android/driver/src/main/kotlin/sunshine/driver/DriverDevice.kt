@@ -229,7 +229,7 @@ class DriverDevice : Device {
     }
 
     /**
-     * Before a touch of the app (`Device.fingerDown`), as the in-process run's `EmuDevice` does:
+     * Before a touch of the app (`Device.fingerDown`), as the former in-process runner did:
      * the platform's touch mode, which a touch through the platform's input would set, since the
      * agent's touches reach the app's views directly. The app's window learns it on its main
      * thread; the step waits for that briefly, without failing after it.
@@ -267,7 +267,7 @@ class DriverDevice : Device {
     }
 
     override fun finish() {
-        // The rotation first, while the app may still be in front (as EmuDevice.finish, round 11).
+        // The rotation first, while the app may still be in front (as the former in-process runner did, round 11).
         window.leaving()
         process.expectEnd()
         store.end()

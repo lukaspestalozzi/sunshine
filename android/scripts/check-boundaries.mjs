@@ -2,8 +2,8 @@
 // The boundary check of the Android app (design D3, D5.6). Trust-critical (QA-8).
 //
 // Reads every Kotlin file of the app (android/core/src/main/, android/applib/src/main/) and of the
-// tests (android/*/src/test/, android/*/src/androidTest/, and android/harness/src/main/, which is
-// test code), and fails, naming file, line and rule, on:
+// tests (android/*/src/test/, and android/harness/src/main/, android/agent/src/main/ and
+// android/driver/src/main/, which are test code), and fails, naming file, line and rule, on:
 //
 // - an import across the layers of D3 in the wrong direction. The layers, from the bottom:
 //   core, testhook, platform, data, engine, state, ui, work, app. A file imports only from its own
@@ -251,9 +251,8 @@ export function layerOfImport(name) {
 export function kindOf(rel) {
   if (/^(?:core|applib)\/src\/main\/.*\.kt$/.test(rel)) return 'app';
   if (/^harness\/src\/main\/.*\.kt$/.test(rel)) return 'test';
-  if (/^[^/]+\/src\/(?:test|androidTest)\/.*\.kt$/.test(rel)) return 'test';
-  // The emulator's parts that both runners compile, the agent and the driver (change emulator-driver, 3b.2).
-  if (/^app\/src\/emulatorShared\/.*\.kt$/.test(rel)) return 'test';
+  if (/^[^/]+\/src\/test\/.*\.kt$/.test(rel)) return 'test';
+  // The agent and the driver, with the emulator's parts (change emulator-driver).
   if (/^(?:agent|driver)\/src\/main\/.*\.kt$/.test(rel)) return 'test';
   return null;
 }

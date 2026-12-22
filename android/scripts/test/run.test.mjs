@@ -150,9 +150,8 @@ describe('the commands and their options', () => {
 
   it("runs D2's tasks for unit and build", () => {
     assert.deepEqual(UNIT_TASKS, [':core:test', ':applib:testReleaseUnitTest', ':harness:testReleaseUnitTest', ':app:testReleaseUnitTest']);
-    assert.deepEqual(BUILD_TASKS.slice(0, 5), [
+    assert.deepEqual(BUILD_TASKS.slice(0, 4), [
       ':app:assembleRelease',
-      ':app:assembleReleaseAndroidTest',
       ':app:assembleAgent',
       ':driver:assembleAgent',
       ':app:lintRelease',
@@ -161,7 +160,7 @@ describe('the commands and their options', () => {
 
   it('splits build into the APKs and the lint, which together are build (design D7)', () => {
     // The agent build and the driver (change emulator-driver) are built with the APKs.
-    assert.deepEqual(APK_TASKS, [':app:assembleRelease', ':app:assembleReleaseAndroidTest', ':app:assembleAgent', ':driver:assembleAgent']);
+    assert.deepEqual(APK_TASKS, [':app:assembleRelease', ':app:assembleAgent', ':driver:assembleAgent']);
     assert.deepEqual(LINT_TASKS, [':app:lintRelease', ':app:checkLicences']);
     assert.deepEqual([...APK_TASKS, ...LINT_TASKS], BUILD_TASKS);
     // The driver's update APK (L10): the agent build with the version code 101, beside the others.

@@ -1,5 +1,6 @@
 // The tests of the APK's checks (apk.mjs): the reading of aapt2's dumps, the permissions of
-// ANDROID-2 from the spec's own scenario, the reading of the APK's dex files.
+// ANDROID-2 from the spec's own scenario, the reading of the APK's dex files, the agent build's
+// difference from the delivered APK.
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -8,7 +9,7 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { deflateRawSync } from 'node:zlib';
 
-import { check, EXPECTED, expectedPermissions, parseBadging, parsePermissions, zipEntries } from '../apk.mjs';
+import { agentDifference, check, dexClasses, EXPECTED, expectedPermissions, libraryDifference, parseBadging, parsePermissions, parseXmltree, zipEntries } from '../apk.mjs';
 
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 
@@ -158,5 +159,93 @@ describe('the reading of the APK', () => {
 
   it('refuses a file that is no ZIP', () => {
     assert.throws(() => zipEntries(Buffer.alloc(100), () => true), /not a ZIP file/);
+  });
+});
+
+/** A dex file that defines [classes]: the header's tables of strings, types and class definitions, as far as dexClasses reads them. */
+function dexOfClasses(classes) {
+  const header = 0x70;
+  const n = classes.length;
+  const stringIds = header;
+  const typeIds = stringIds + 4 * n;
+  const classDefs = typeIds + 4 * n;
+  const data = classDefs + 32 * n;
+  const strings = classes.map((c) => Buffer.concat([Buffer.from([c.length]), Buffer.from(c, 'utf8'), Buffer.from([0])]));
+  const buffer = Buffer.alloc(data + strings.reduce((sum, b) => sum + b.length, 0));
+  buffer.write('dex\n035\0', 0, 'latin1');
+  buffer.writeUInt32LE(n, 0x38);
+  buffer.writeUInt32LE(stringIds, 0x3c);
+  buffer.writeUInt32LE(n, 0x40);
+  buffer.writeUInt32LE(typeIds, 0x44);
+  buffer.writeUInt32LE(n, 0x60);
+  buffer.writeUInt32LE(classDefs, 0x64);
+  let at = data;
+  for (let i = 0; i < n; i++) {
+    buffer.writeUInt32LE(at, stringIds + 4 * i);
+    buffer.writeUInt32LE(i, typeIds + 4 * i);
+    buffer.writeUInt32LE(i, classDefs + 32 * i);
+    strings[i].copy(buffer, at);
+    at += strings[i].length;
+  }
+  return buffer;
+}
+
+const ANDROID = 'http://schemas.android.com/apk/res/android:';
+/** A manifest as `aapt2 dump xmltree` prints it, with the application's name, factory and extra components. */
+function xmltree({ app = 'sunshine.app.SunshineApplication', factory = 'androidx.core.app.CoreComponentFactory', versionCode = 100, extra = '', permissions = ['android.permission.INTERNET'] } = {}) {
+  const uses = permissions.map((p, i) => `    E: uses-permission (line=${10 + i})\n      A: ${ANDROID}name(0x01010003)="${p}" (Raw: "${p}")\n`).join('');
+  return `N: android=http://schemas.android.com/apk/res/android (line=2)
+  E: manifest (line=2)
+    A: ${ANDROID}versionCode(0x0101021b)=${versionCode}
+    A: package="com.sunshine.app" (Raw: "com.sunshine.app")
+${uses}    E: application (line=20)
+      A: ${ANDROID}name(0x01010003)="${app}" (Raw: "${app}")
+      A: ${ANDROID}appComponentFactory(0x0101057a)="${factory}" (Raw: "${factory}")
+      E: activity (line=22)
+        A: ${ANDROID}theme(0x01010000)=@0x7f0c000b
+        A: ${ANDROID}name(0x01010003)="sunshine.app.ui.MainActivity" (Raw: "sunshine.app.ui.MainActivity")
+        A: ${ANDROID}exported(0x01010010)=true
+${extra}`;
+}
+const component = (tag, name) => `      E: ${tag} (line=40)\n        A: ${ANDROID}name(0x01010003)="${name}" (Raw: "${name}")\n`;
+const QUERIES = `    E: queries (line=8)\n      E: provider (line=9)\n        A: ${ANDROID}authorities(0x01010018)="com.sunshine.driver.world" (Raw: "com.sunshine.driver.world")\n`;
+
+describe("the agent build's difference from the delivered APK (change emulator-driver 4.8)", () => {
+  const APP_CLASSES = ['Lsunshine/app/SunshineApplication;', 'Lsunshine/core/Sun;', 'Landroidx/core/app/CoreComponentFactory;'];
+  const delivered = { classes: new Set(APP_CLASSES), manifest: parseXmltree(xmltree()) };
+  const agentManifest = (options = {}) =>
+    parseXmltree(xmltree({ app: 'sunshine.agent.AgentApplication', factory: 'sunshine.agent.AgentComponentFactory', ...options }).replace('    E: application', `${QUERIES}    E: application`));
+  const agentClasses = [...APP_CLASSES, 'Lsunshine/agent/AgentApplication;', 'Lsunshine/harness/run/Scenario;', 'Landroidx/test/core/app/ActivityScenario;'];
+
+  it('reads the classes of a dex file and the elements of a manifest', () => {
+    assert.deepEqual([...dexClasses([{ data: dexOfClasses(APP_CLASSES) }])], APP_CLASSES);
+    const [manifest] = parseXmltree(xmltree());
+    assert.equal(manifest.tag, 'manifest');
+    assert.equal(manifest.attrs['android:versionCode'], '100');
+    const application = manifest.children.find((e) => e.tag === 'application');
+    assert.equal(application.attrs['android:name'], '"sunshine.app.SunshineApplication"');
+    assert.deepEqual(application.children.map((e) => e.tag), ['activity']);
+  });
+
+  it("passes the agent's classes, application, queries and components, and AndroidX Test's", () => {
+    const extra = component('provider', 'sunshine.agent.StoreProvider') + component('service', 'sunshine.agent.AgentHost') + component('activity', 'androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity');
+    const agent = { classes: new Set(agentClasses), manifest: agentManifest({ extra }) };
+    assert.deepEqual(agentDifference({ delivered, agent }), []);
+    assert.deepEqual(libraryDifference({ delivered, agent }), []);
+  });
+
+  it('fails on any other difference of the code or the manifest', () => {
+    const of = (classes, manifest) => agentDifference({ delivered, agent: { classes: new Set(classes), manifest } });
+    assert.match(of(agentClasses.filter((c) => c !== 'Lsunshine/core/Sun;'), agentManifest()).join(), /lacks 1 classes of the app's code: Lsunshine\/core\/Sun;/);
+    assert.match(of([...agentClasses, 'Lsunshine/app/Extra;'], agentManifest()).join(), /holds 1 classes of sunshine .*Lsunshine\/app\/Extra;/);
+    assert.match(of(agentClasses, agentManifest({ versionCode: 101 })).join(), /android:versionCode=101, the delivered APK's 100/);
+    assert.match(of(agentClasses, agentManifest({ permissions: ['android.permission.INTERNET', 'android.permission.CAMERA'] })).join(), /adds AndroidManifest.xml > manifest > uses-permission android.permission.CAMERA/);
+    assert.match(of(agentClasses, agentManifest({ permissions: [] })).join(), /lacks AndroidManifest.xml > manifest > uses-permission android.permission.INTERNET/);
+    assert.match(of(agentClasses, agentManifest({ extra: component('service', 'sunshine.app.work.Other') })).join(), /adds AndroidManifest.xml > manifest > application sunshine.app.SunshineApplication > service sunshine.app.work.Other, which is not the agent's/);
+    assert.match(of(agentClasses, agentManifest({ app: 'sunshine.app.Other' })).join(), /application sunshine.app.SunshineApplication android:name="sunshine.app.Other", the delivered APK.s "sunshine.app.SunshineApplication"/);
+    // A library in another version is named, not failed.
+    const lib = { classes: new Set(agentClasses.filter((c) => !c.startsWith('Landroidx/core/'))), manifest: agentManifest() };
+    assert.deepEqual(agentDifference({ delivered, agent: lib }), []);
+    assert.deepEqual(libraryDifference({ delivered, agent: lib }), ['Landroidx/core/app/CoreComponentFactory;']);
   });
 });

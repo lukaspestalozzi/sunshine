@@ -56,7 +56,7 @@ class DriverLocationApp(private val device: DriverDevice) : LocationApp {
     /** Nothing of the driver's needs its main thread. */
     override fun <T> onMain(block: () -> T): T = block()
 
-    /** Runs [block] on a thread of its own and waits for it at most [WATCH_MS], as the in-process run's `EmuDevice.watch`. */
+    /** Runs [block] on a thread of its own and waits for it at most [WATCH_MS], as the former in-process runner did. */
     override fun <T> watch(what: String, block: () -> T): T {
         val result = CompletableFuture<T>()
         Thread({
