@@ -80,16 +80,20 @@ struct RunnerTests {
   @Test("a step over its limit fails with what is busy, and the next scenario is not touched by it")
   func limit() async throws {
     var options = Runner.Options()
+    // Only the step with the job, which runs until it is cancelled: no other step is timed here.
     options.stepMs = 200
+    options.stepMsFrom = 2
     let rig = try Rig(options: options)
     let slow = await rig.runner.run(
-      try Rig.scenario("Given the app is launched\nWhen the stub does `job 1500`"))
+      try Rig.scenario("Given the app is launched\nWhen the stub does `job 600000`"))
     guard case .failed(let step) = slow.outcome else {
       Issue.record("\(slow.outcome)")
       return
     }
     #expect(step.index == 2 && step.message.contains("the stub's job"), "\(step.message)")
-    let next = await rig.runner.run(try Rig.scenario("Given the app is launched\nThen `#stub-log` is not shown"))
+    // The same device, with the limits of a run.
+    let runner = Runner(device: rig.device, book: rig.runner.book, modes: StepModes())
+    let next = await runner.run(try Rig.scenario("Given the app is launched\nThen `#stub-log` is not shown"))
     #expect(next.outcome == .passed)
   }
 

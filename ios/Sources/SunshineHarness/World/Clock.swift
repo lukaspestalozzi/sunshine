@@ -52,13 +52,14 @@ extension World {
   /// is due at S. Fails at the limit and names what the app was still doing.
   public func settle() async throws {
     while isRunning {
-      let elapsed = elapsedMs()
-      guard elapsed < stepLimitMs else {
-        isAtLimit = true
-        throw StepError("not idle within \(stepLimitMs / 1000) s")
-      }
-      let report = try await device.side.idle(limitMs: stepLimitMs - elapsed)
+      let left = stepLimitMs - elapsedMs()
+      // One reading more after the limit: it names what is busy.
+      let report = try await device.side.idle(limitMs: max(0, left))
       try await take(report.events)
+      if left <= 0, report.outcome == .idle {
+        isAtLimit = true
+        throw StepError("the step took longer than \(stepLimitMs / 1000) s")
+      }
       switch report.outcome {
       case .limit:
         if try await computesADay() { continue }
