@@ -613,6 +613,7 @@ private struct LinesOfSight {
     let eye = cell.eye
     let bound = max(plan.columnBounds[column], plan.rowBounds[row])
     var d = cell.done
+    // A step ends with its stretch at the latest: the next one may read another zoom.
     for (n, stretch) in plan.stretches.enumerated() where d < stretch.to {
       let frame = plan.frames[stretch.band]
       let track = plan.tracks[row * plan.stretches.count + n]
@@ -638,7 +639,7 @@ private struct LinesOfSight {
         guard tileX >= 0, tileX < frame.columns, tileY >= 0, tileY < frame.rows else {
           // Beyond the map's edge elevation is unknown (EARTH-2).
           cell.gap = true
-          d += exit(side, 0) + track.nudge
+          d = min(d + exit(side, 0) + track.nudge, stretch.to)
           continue
         }
         let patch = patches + frame.first + tileY * frame.columns + tileX
@@ -651,23 +652,23 @@ private struct LinesOfSight {
           return .waits
         case .missing:
           cell.gap = true
-          d += exit(side, 0) + track.nudge
+          d = min(d + exit(side, 0) + track.nudge, stretch.to)
           continue
         case .known where inX == side - 1 || inY == side - 1:
           end = d + exit(1, 0)
         case .known:
           guard let blocks = patch.pointee.blocks, let heights = patch.pointee.heights else { return .waits }
           if Double(patch.pointee.highest) < sight {
-            d += exit(side, 1) + track.nudge
+            d = min(d + exit(side, 1) + track.nudge, stretch.to)
             continue
           }
           if Double(blocks[inY >> largeShift * largeBlocks + inX >> largeShift]) < sight {
-            d += exit(1 << largeShift, 1) + track.nudge
+            d = min(d + exit(1 << largeShift, 1) + track.nudge, stretch.to)
             continue
           }
           let small = largeBlocks * largeBlocks + inY >> smallShift * smallBlocks + inX >> smallShift
           if Double(blocks[small]) < sight {
-            d += exit(1 << smallShift, 1) + track.nudge
+            d = min(d + exit(1 << smallShift, 1) + track.nudge, stretch.to)
             continue
           }
           end = d + exit(1, 0)
@@ -675,14 +676,14 @@ private struct LinesOfSight {
           let square = Square(
             Double(heights[p]), Double(heights[p + 1]), Double(heights[p + side]), Double(heights[p + side + 1]))
           if square.isBelow(sight) {
-            d = end + track.nudge
+            d = min(end + track.nudge, stretch.to)
             continue
           }
           if square.isKnown {
             if rises(square, x - Double(i), y - Double(j), track, from: d, to: min(end, stretch.to), eye) {
               return .decided(.shade)
             }
-            d = end + track.nudge
+            d = min(end + track.nudge, stretch.to)
             continue
           }
         }
@@ -697,7 +698,7 @@ private struct LinesOfSight {
             return .decided(.shade)
           }
         }
-        d = end + track.nudge
+        d = min(end + track.nudge, stretch.to)
       }
     }
     return .decided(cell.gap ? .unknown : .sun)
