@@ -49,7 +49,7 @@ final class ModelTouch: Touch {
         return element.hostedOpenLink(link.text)
       }
       if Self.doors.contains(placed.snapshot.id) {
-        return try process.app().hostedTouch(placed.snapshot.id, Self.taps(p, count: count, fingers: fingers))
+        return try await door(over: placed.snapshot).tap(p, count: count, fingers: fingers)
       }
       if Self.controls.contains(placed.snapshot.role) {
         // A disabled control takes the touch and does nothing.
@@ -58,6 +58,8 @@ final class ModelTouch: Touch {
       }
     }
   }
+
+  private func door(over s: ElementSnapshot) -> ModelDoor { ModelDoor(id: s.id, frame: s.frame, touch: self) }
 
   /// One path per finger and tap: 50 ms down, 100 ms between two taps.
   static func taps(_ p: ScreenPoint, count: Int, fingers: Int) -> [[TimedPoint]] {
@@ -77,7 +79,7 @@ final class ModelTouch: Touch {
     if try swipes(fingers[0], over: hit) { return }
     for placed in hit {
       let s = placed.snapshot
-      if Self.doors.contains(s.id) { return try process.app().hostedTouch(s.id, fingers) }
+      if Self.doors.contains(s.id) { return try await door(over: s).path(fingers) }
       if s.role == "slider", s.stops.count > 1, let element = placed.element {
         let share = (last.x - s.frame.x) / s.frame.width
         let stop = min(max(Int((share * Double(s.stops.count - 1)).rounded()), 0), s.stops.count - 1)

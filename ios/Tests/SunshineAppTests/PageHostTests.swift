@@ -29,21 +29,27 @@ struct PageHostTests {
     }
   }
 
+  /// Part of a transition: 6 frames are 100 ms of its 250.
+  private func draw(frames: Int) { for _ in 0..<frames { fake.clock.drawFrame() } }
+
   @Test func slidesAPageInAndOut() {
+    let start = fake.clock.now
     #expect(pages.layers == [PageLayer(page: .map, offset: 0, isCurrent: true)])
     graph.router.open(.settings)
     #expect(pages.layers.map(\.page) == [.map, .settings])
     #expect(pages.layers.map(\.isCurrent) == [false, true])
     #expect(pages.layers.map(\.offset) == [0, 1])
-    fake.advance(100)
+    draw(frames: 6)
     #expect(pages.layers[1].offset > 0 && pages.layers[1].offset < 1)
-    fake.advance(200)
+    fake.settle()
     #expect(pages.layers == [PageLayer(page: .settings, offset: 0, isCurrent: true)])
     graph.router.back()
     #expect(pages.layers.map(\.page) == [.map, .settings])
     #expect(pages.layers.map(\.isCurrent) == [true, false])
-    fake.advance(300)
+    fake.settle()
     #expect(pages.layers == [PageLayer(page: .map, offset: 0, isCurrent: true)])
+    // A page takes none of the clock's time (design D5.2).
+    #expect(fake.clock.now == start)
     fake.cleanUp()
   }
 
@@ -60,23 +66,23 @@ struct PageHostTests {
 
   @Test func goesOnFromWhereAPageIsWhenTheUserTurnsBack() {
     graph.router.open(.settings)
-    fake.advance(60)
+    draw(frames: 4)
     let entered = pages.layers[1].offset
     graph.router.back()
     #expect(pages.layers.map(\.offset) == [0, entered])
-    fake.advance(60)
+    draw(frames: 4)
     let left = pages.layers[1].offset
     #expect(left > entered)
     graph.router.open(.settings)
     #expect(pages.layers.map(\.offset) == [0, left])
-    fake.advance(300)
+    fake.settle()
     #expect(pages.layers == [PageLayer(page: .settings, offset: 0, isCurrent: true)])
     fake.cleanUp()
   }
 
   @Test func followsASwipeFromTheLeftEdgeAndGoesBack() {
     graph.router.open(.settings)
-    fake.advance(300)
+    fake.settle()
     let held = swipe([(4, 400), (10, 401), (100, 402), (393 * 0.4 + 4, 402)], letGo: false)
     #expect(held == [false, false, true, true])
     #expect(pages.layers.map(\.page) == [.map, .settings])
@@ -86,18 +92,18 @@ struct PageHostTests {
     #expect(graph.screen.page == .map)
     // The page goes on from where the finger left it.
     #expect(pages.layers[1].offset >= 0.4)
-    fake.advance(300)
+    fake.settle()
     #expect(pages.layers == [PageLayer(page: .map, offset: 0, isCurrent: true)])
     fake.cleanUp()
   }
 
   @Test func staysAfterAShortSlowSwipe() {
     graph.router.open(.search)
-    fake.advance(300)
+    fake.settle()
     let way = stride(from: 0.0, through: 60, by: 1).map { (x: 4 + $0, y: 300.0) }
     #expect(swipe(way).last == false)
     #expect(graph.screen.page == .search)
-    fake.advance(300)
+    fake.settle()
     #expect(pages.layers == [PageLayer(page: .search, offset: 0, isCurrent: true)])
     fake.cleanUp()
   }
@@ -109,7 +115,7 @@ struct PageHostTests {
   ])
   func leavesOtherTouchesToThePage(way: [(Double, Double)]) {
     graph.router.open(.settings)
-    fake.advance(300)
+    fake.settle()
     #expect(swipe(way.map { (x: $0.0, y: $0.1) }).allSatisfy { !$0 })
     #expect(!pages.isWatching)
     #expect(graph.screen.page == .settings)
@@ -125,10 +131,10 @@ struct PageHostTests {
 
   @Test func givesUpAtASecondFinger() {
     graph.router.open(.settings)
-    fake.advance(300)
+    fake.settle()
     _ = swipe([(4, 400), (200, 400)], letGo: false)
     #expect(!pages.touches([pages.sample(id: 2, phase: .began, x: 200, y: 200, realMs: 30)], widthPt: 393))
-    fake.advance(300)
+    fake.settle()
     #expect(pages.layers == [PageLayer(page: .settings, offset: 0, isCurrent: true)])
     #expect(graph.screen.page == .settings)
     fake.cleanUp()
@@ -137,11 +143,11 @@ struct PageHostTests {
   @Test func bringsADialogUpAndDown() {
     graph.router.present(.date)
     #expect(sheet.dialog == .date && sheet.isOpen && sheet.share == 0)
-    fake.advance(300)
+    fake.settle()
     #expect(sheet.share == 1)
     graph.screen.dismissDialog()
     #expect(sheet.dialog == .date && !sheet.isOpen)
-    fake.advance(300)
+    fake.settle()
     #expect(sheet.dialog == nil && sheet.share == 0)
     fake.cleanUp()
   }
@@ -155,17 +161,17 @@ struct PageHostTests {
 
   @Test func dismissesASheetByASwipeDown() {
     graph.router.present(.clock)
-    fake.advance(300)
+    fake.settle()
     pull([440, 470, 490, 490], msApart: 100)
     #expect(graph.router.dialog == .clock)
-    fake.advance(300)
+    fake.settle()
     #expect(sheet.pulled == 0)
     pull([440, 500, 600, 640], msApart: 100)
     #expect(graph.router.dialog == nil)
-    fake.advance(300)
+    fake.settle()
     #expect(sheet.dialog == nil && sheet.pulled == 0)
     graph.router.present(.clock)
-    fake.advance(300)
+    fake.settle()
     pull([440, 460, 480], msApart: 10)
     #expect(graph.router.dialog == nil)
     fake.cleanUp()

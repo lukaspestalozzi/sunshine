@@ -14,6 +14,8 @@ public final class Agent {
   public var show: @MainActor ((any HostedApp)?) -> Void = { _ in }
   /// Reads pixels; nil where the device has none.
   public var readPixels: (@MainActor (PixelArea) async throws -> PixelBlock)?
+  /// Where the view of an element with a test id stands in the window; nil where there is no screen.
+  public var viewFrame: @MainActor (String) -> ScreenRect? = { _ in nil }
   /// How long the teardown waits for the threads and for the graph to go.
   public var teardownLimitMs = 5000
 
@@ -126,7 +128,7 @@ public final class Agent {
       element.hostedPerform(name)
       return .done
     case .touches(let id, let fingers):
-      try running().hostedTouch(id, fingers)
+      try running().hostedTouch(id, fingers, in: viewFrame(id))
       return .done
     case .resize(let window):
       self.window = window

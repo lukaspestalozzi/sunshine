@@ -31,6 +31,13 @@ public final class DeviceClock: Clock {
     return Cancel { isCancelled.with { $0 = true } }
   }
 
+  /// The device's time runs by itself, so a transition is a motion like the others.
+  public func transition(
+    _ ms: Int64, _ label: String, _ frame: @escaping @MainActor (_ progress: Double) -> Void
+  ) -> Cancel {
+    animate(ms, label, frame)
+  }
+
   public func onFrame(_ f: @escaping @MainActor () -> Void) -> Cancel {
     animate(0, "a display frame") { _ in f() }
   }

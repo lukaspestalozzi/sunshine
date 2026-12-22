@@ -1,9 +1,11 @@
 import Foundation
-import SunshineAgent
 import SunshineApp
 import SunshineCore
+import SunshinePresentation
+import SunshineState
 import Testing
 
+@testable import SunshineAgent
 @testable import SunshineHarness
 
 /// A device as the model but for its fingers: it is no `DoorTouch`, a list keeps the first pt of a drag
@@ -249,6 +251,58 @@ struct GesturesControlsGraphTests {
       try await world.pick(CivilDate(year: 2100, month: 12, day: 31))
       let app = try #require(try (device.process as! ModelProcess).app() as? GraphApp)
       #expect(app.graph.screen.datePicker.date == CivilDate(year: 2100, month: 12, day: 31))
+    }
+  }
+
+  @Test("the map fills the window, and a finger's samples are in pt of the view that it touches")
+  func views() async throws {
+    try await launched { world, device in
+      let app = try #require(try (device.process as! ModelProcess).app() as? GraphApp)
+      let map = try app.element("map")
+      #expect(app.hostedFrame(of: map) == ScreenRect(x: 0, y: 0, width: 400, height: 850))
+      let chrome = app.graph.screen.map.chrome
+      #expect(app.hostedFrame(of: chrome.buttons.settings) == nil, "nobody has measured it")
+      chrome.measured(.settingsButton, LayoutSize(width: 48, height: 48))
+      let place = try #require(chrome.layout.frames[.settingsButton])
+      #expect(
+        app.hostedFrame(of: chrome.buttons.settings) == ScreenRect(x: place.x, y: place.y, width: 48, height: 48))
+
+      let now = world.now
+      let path = [TimedPoint(x: 110, y: 720, ms: 0), TimedPoint(x: 160, y: 721, ms: 20)]
+      let tape = GraphApp.events([path], in: ScreenRect(x: 10, y: 700, width: 380, height: 44), at: now)
+      #expect(tape.map { $0.map(\.x) } == [[100], [150]] && tape.map { $0.map(\.y) } == [[20], [21]])
+      #expect(tape.map { $0.map(\.phase) } == [[.began], [.ended]] && tape[0][0].at == now)
+      #expect(GraphApp.events([path, path], in: nil, at: now).map { $0.map(\.x) } == [[110, 110], [160, 160]])
+    }
+  }
+
+  @Test("the state for the system is read while the app goes on in front")
+  func savedState() async throws {
+    try await launched { world, device in
+      let app = try #require(try (device.process as! ModelProcess).app() as? GraphApp)
+      try await world.tap(.id("settings-button"))
+      try await world.settle()
+      let saved = try JSONDecoder().decode(SavedState.self, from: app.hostedSavedState())
+      #expect(saved.page == .settings && saved == app.graph.savedState())
+      let background = try JSONDecoder().decode(SavedState.self, from: app.hostedEnteredBackground())
+      #expect(background == saved)
+      app.hostedEnteredForeground()
+    }
+  }
+
+  @Test("a tap outside the dialog closes it, and a key that the app does not take is not said to be taken")
+  func outsideAndKeys() async throws {
+    try await launched { world, device in
+      let app = try #require(try (device.process as! ModelProcess).app() as? GraphApp)
+      try await world.tap(.id("date-button"))
+      try await world.settle()
+      #expect(app.graph.screen.dialog == .date)
+      app.hostedTapOutsideDialog()
+      try await world.settle()
+      #expect(app.graph.screen.dialog == nil && app.graph.screen.sheet.dialog == nil)
+      // The dialog is gone without S (design D5.2).
+      #expect(world.now == world.start)
+      #expect(!app.hostedKey("Escape") && !app.hostedKey("Enter"))
     }
   }
 }

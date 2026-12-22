@@ -147,7 +147,8 @@ public final class StubApp: HostedApp {
     moved()
   }
 
-  public func hostedEnteredBackground() -> Data {
+  public func hostedEnteredBackground() -> Data { hostedSavedState() }
+  public func hostedSavedState() -> Data {
     let log = root.all.first { $0.hostedID == "stub-log" }
     return Data((log?.text ?? "").utf8)
   }
@@ -183,7 +184,7 @@ public final class StubApp: HostedApp {
     return element.frame
   }
 
-  public func hostedTouch(_ id: String, _ fingers: [[TimedPoint]]) { find(id).onTouch(fingers) }
+  public func hostedTouch(_ id: String, _ fingers: [[TimedPoint]], in view: ScreenRect?) { find(id).onTouch(fingers) }
   public func hostedBack() { wentBack() }
   public func hostedDismiss(_ element: any HostedElement) { dismissed(element) }
   public func hostedTapOutsideDialog() { dialog = nil }

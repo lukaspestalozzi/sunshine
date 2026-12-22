@@ -149,6 +149,8 @@ finding.
   that compute threads share** is in a `Guarded`.
 - **Time**: `clock.after`, `clock.animate` (18 frames in 300 ms under test), `clock.onFrame` for one
   redraw. A decoration that never ends uses `clock.decorate`, which never keeps the app busy.
+  A transition of a page, a dialog or details uses `clock.transition` (through `Motion`): it is drawn
+  frame by frame, but takes no simulated time (STEPS 5.1).
 - **Listeners** (`onChange` and the like) have one receiver: a second call replaces the first.
 
 Unit tests make the platform with `FakePlatform()`: nothing runs until `settle()`, `advance(ms)`

@@ -119,7 +119,7 @@ struct SimulatorScreen: Screen {
       all[i].stops = item.stops
       if item.isHeading, all[i].role == "text" {
         all[i].role = "heading"
-      } else if item.isAdjustable, all[i].role == "group" {
+      } else if item.isAdjustable, all[i].role == "group" || item.declaredRole == "adjustable" {
         all[i].role = "adjustable control"
       } else if all[i].role == "group" || item.declaredRole == "option" && all[i].role == "button" {
         all[i].role = item.declaredRole.flatMap { declared[$0] } ?? all[i].role
@@ -135,7 +135,8 @@ struct SimulatorScreen: Screen {
       // Of two of one size, the inner one, which stands later.
       guard let i = around.reversed().min(by: { area($0) < area($1) }) else { continue }
       all[i].scroll = .init(
-        offset: scroller.offset, contentHeight: scroller.contentHeight, visibleHeight: scroller.visibleHeight)
+        offset: scroller.offset, contentHeight: scroller.contentHeight, visibleHeight: scroller.visibleHeight,
+        area: scroller.visible ?? scroller.frame)
     }
   }
 }

@@ -44,7 +44,7 @@ extension Snapshot {
 
   /// The part of a scrolling element that is in the window: between its bars.
   func visibleArea(of scroller: Int) -> ScreenRect? {
-    var area: ScreenRect? = elements[scroller].frame
+    var area: ScreenRect? = elements[scroller].scroll?.area ?? elements[scroller].frame
     if let height = elements[scroller].scroll?.visibleHeight, let a = area, height < a.height {
       area?.height = height
     }
@@ -100,11 +100,15 @@ extension World {
     var snapshot = try await Snapshot(of: self)
     var i = try snapshot.element(target)
     if snapshot.elements[i].role == "text field" { return try await focus(target) }
+    var withoutFocus = 0
     for _ in 0..<snapshot.elements.count where !snapshot.elements[i].hasFocus {
       try await device.touch.key(.tab)
       try await settle()
       snapshot = try await Snapshot(of: self)
       i = try snapshot.element(target)
+      // Where Tab gives nothing the focus, more of it does not either.
+      withoutFocus = snapshot.elements.contains(where: \.hasFocus) ? 0 : withoutFocus + 1
+      if withoutFocus == 3 { break }
     }
     guard snapshot.elements[i].hasFocus else { throw StepError("Tab does not give \(target) the focus") }
   }
@@ -234,7 +238,7 @@ extension World {
 
   /// Scrolls until all of an element is in view, by the least movement. Rows that the list makes only
   /// when they come near are looked for down to its end, then up to its beginning.
-  private func scroll(_ list: Int, until target: Target) async throws {
+  func scroll(_ list: Int, until target: Target) async throws {
     var searches = [1.0, -1.0]
     for _ in 0..<100 {
       let snapshot = try await Snapshot(of: self)

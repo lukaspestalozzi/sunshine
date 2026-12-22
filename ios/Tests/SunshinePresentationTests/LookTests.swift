@@ -206,7 +206,7 @@ struct LookHatchingTests {
   }
 }
 
-/// LOOK-4: motions on the app's clock.
+/// LOOK-4: the motions of pages, sheets and details, which take none of the clock's time under test.
 @MainActor
 struct LookMotionTests {
   @Test func endsWithin300Milliseconds() {
@@ -216,11 +216,14 @@ struct LookMotionTests {
     var isDone = false
     motion.move(from: 0, to: 100, { places.append($0) }, then: { isDone = true })
     #expect(places.isEmpty)
-    fake.advance(100)
+    let start = fake.clock.now
+    // 6 frames are 100 ms, 18 are 300 ms.
+    for _ in 0..<6 { #expect(fake.clock.drawFrame()) }
     #expect(motion.isRunning)
     #expect(places.last.map { $0 > 0 && $0 < 100 } == true)
-    fake.advance(200)
+    for _ in 0..<12 { fake.clock.drawFrame() }
     #expect(places.last == 100)
+    #expect(fake.clock.now == start)
     #expect(places == places.sorted())
     #expect(isDone && !motion.isRunning)
   }
@@ -247,9 +250,9 @@ struct LookMotionTests {
     let motion = Motion(fake.platform, label: "test")
     var ends: [String] = []
     motion.move(from: 0, to: 1, { _ in }, then: { ends.append("first") })
-    fake.advance(50)
+    for _ in 0..<3 { fake.clock.drawFrame() }
     motion.move(from: 1, to: 0, { _ in }, then: { ends.append("second") })
-    fake.advance(300)
+    fake.settle()
     #expect(ends == ["second"])
   }
 }

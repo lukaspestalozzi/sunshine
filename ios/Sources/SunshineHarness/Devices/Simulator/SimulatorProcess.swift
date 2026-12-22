@@ -19,7 +19,7 @@ actor SimulatorProcess: AppProcess {
   private var next = Next.fresh
   /// What the system reads at the process's start: the language and the form of the clock (steps 48
   /// and 49), as launch arguments.
-  private var deviceArguments: [String] = []
+  private var deviceArguments = SimulatorSystem.startArguments()
   /// How often in a row a started process did not connect: after two times no further one is started,
   /// so that an app that crashes at its start gives a report and not the job's limit.
   private var misses = 0

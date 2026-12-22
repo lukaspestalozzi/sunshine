@@ -50,6 +50,9 @@ public enum LocationNotice: Sendable, Hashable {
   /// The notice's action `Settings`.
   public func tapNoticeAction() {}
 
+  /// The user has swiped the notice away (POS-3).
+  public func dismissNotice() { notice = nil }
+
   /// The user has chosen `Start at` `My location`: asks for access when it is not decided (POS-2).
   public func startAtChosen() {}
 

@@ -233,7 +233,7 @@ struct SimulatorTests {
     #expect(await phone.process.isRunning)
     let call = try #require(try phone.calls().first)
     #expect(call.hasPrefix("launch --terminate-running-process U1 com.sunshine.app --port "))
-    #expect(call.hasSuffix(" --discard-restoration --stub"))
+    #expect(call.hasSuffix(" --discard-restoration --stub -AppleICUForce24HourTime YES"))
     app.close()
     // The process has gone: a message says so, and the next start makes a new one.
     await #expect(throws: LinkError.self) { try await phone.link.idle(limitMs: 1) }
@@ -436,6 +436,7 @@ struct SimulatorTests {
     try phone.handsConnects { _ in HandsAnswer(ms: 1) }
     let first = try phone.appConnects()
     try await phone.process.start()
+    #expect(try phone.calls().last?.hasSuffix(" -AppleICUForce24HourTime YES") == true)
     try await phone.system.setLanguage("German (Switzerland)")
     #expect(await !phone.process.isRunning)
     try await phone.system.set(.twelveHourClock, on: true)
@@ -449,7 +450,9 @@ struct SimulatorTests {
     try await phone.system.prepare(window: .standard)
     let third = try phone.appConnects()
     try await phone.process.start()
-    #expect(try phone.calls().last?.contains("-Apple") == false)
+    // As every scenario begins: the region's own form would have 12 hours.
+    let usual = try #require(try phone.calls().last)
+    #expect(usual.hasSuffix(" -AppleICUForce24HourTime YES") && usual.components(separatedBy: "-Apple").count == 2)
     #expect(try SimulatorSystem.languageArguments("English (United States)").last == "en_US")
     #expect(throws: SideError.self) { try SimulatorSystem.languageArguments("Klingon (Kronos)") }
     withExtendedLifetime((first, second, third)) {}
@@ -657,7 +660,13 @@ struct SimulatorTests {
     SimulatorScreen.add(reading, to: &all)
     #expect(all.map(\.role) == ["window", "page", "heading", "adjustable control", "button", "option", "text", "link"])
     #expect(all[3].actions == ["Earlier", "Later"] && all[5].lines == ["second"] && all[4].lines.isEmpty)
-    #expect(all[1].scroll == .init(offset: 12, contentHeight: 1600, visibleHeight: 800) && all[0].scroll == nil)
+    #expect(all[1].scroll == .init(offset: 12, contentHeight: 1600, visibleHeight: 800, area: whole))
+    #expect(all[0].scroll == nil)
+    // Between the bars, where the list says so.
+    let visible = ScreenRect(x: 0, y: 60, width: 400, height: 700)
+    reading.scrollers[0].visible = visible
+    SimulatorScreen.add(reading, to: &all)
+    #expect(all[1].scroll?.area == visible && Snapshot(all).visibleArea(of: 1) == visible)
     #expect(all[6].links.first?.frame == ScreenRect(x: 50, y: 300, width: 60, height: 20))
   }
 

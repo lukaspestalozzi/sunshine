@@ -127,6 +127,10 @@ struct SimulatorTouch: Touch {
   private func fingersOnMap(_ fingers: [[TimedPoint]]) async throws { try await side.touches(fingers, on: "map") }
 
   func type(_ text: String) async throws {
+    // XCTest waits for a focus before it says that there is none.
+    guard try await side.harnessBool("harness-edits-text") else {
+      throw SideError(.refused, "no text field has the focus")
+    }
     var command = HandsCommand("type")
     command.text = text
     try await hands.send(command)

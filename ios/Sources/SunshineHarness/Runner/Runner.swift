@@ -34,6 +34,9 @@ public final class Runner {
     public var freshProcess = false
     /// Real-time limits; a unit test shortens them.
     public var stepMs = StepLimits.step
+    /// The first step of a scenario that `stepMs` holds for; those before it have the usual limit. For a
+    /// unit test that brings one step to its limit on a machine of any speed.
+    public var stepMsFrom = 1
     public var scenarioMs = StepLimits.scenario
     /// Where screenshots of failed steps go.
     public var artifacts: String?
@@ -102,7 +105,7 @@ public final class Runner {
         await discardProcess()
         return failed(i, "the scenario took longer than \(limit / 1000) s")
       }
-      world.beginStep(limitMs: options.stepMs)
+      world.beginStep(limitMs: i + 1 < options.stepMsFrom ? StepLimits.step : options.stepMs)
       do {
         try await body(world, device, call.arguments)
         try await world.settle()

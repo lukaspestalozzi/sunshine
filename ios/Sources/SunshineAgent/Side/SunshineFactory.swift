@@ -45,6 +45,7 @@ public final class GraphApp: HostedApp {
   public func hostedEnteredBackground() -> Data {
     (try? JSONEncoder().encode(graph.enteredBackground())) ?? Data()
   }
+  public func hostedSavedState() -> Data { (try? JSONEncoder().encode(graph.savedState())) ?? Data() }
   public func hostedEnteredForeground() { graph.enteredForeground() }
   public func hostedShutDown(_ done: @escaping @MainActor () -> Void) { graph.shutDown(done) }
 
@@ -54,22 +55,61 @@ public final class GraphApp: HostedApp {
       insets: LayoutInsets(top: window.top, left: window.left, bottom: window.bottom, right: window.right))
   }
 
-  /// One event per moment, with every finger that has a sample there.
-  public func hostedTouch(_ id: String, _ fingers: [[TimedPoint]]) {
-    let samples = fingers.enumerated().flatMap { finger, path in
-      path.enumerated().map { i, p in
-        TouchSample(
-          id: finger + 1, phase: i == 0 ? .began : i == path.count - 1 ? .ended : .moved, x: p.x, y: p.y,
-          at: graph.platform.clock.now, realMs: p.ms)
-      }
+  /// The map fills the window, and the floating elements stand where the app's own layout puts them,
+  /// once their views have been measured. Everything else only the screen knows (D6.4).
+  public func hostedFrame(of element: any HostedElement) -> ScreenRect? {
+    let chrome = graph.screen.map.chrome
+    if element.hostedID == TestID.map.raw {
+      return ScreenRect(x: 0, y: 0, width: chrome.window.width, height: chrome.window.height)
     }
-    for (_, event) in Dictionary(grouping: samples, by: \.realMs).sorted(by: { $0.key < $1.key }) {
+    let floating: [(Element, FloatingElement)] = [
+      (chrome.buttons.pill, .searchPill), (chrome.buttons.settings, .settingsButton),
+      (chrome.toggle.group, .overlayToggle), (chrome.status.card, .statusCard), (chrome.offline, .offlineNotice),
+      (chrome.topCard.hint, .topCard), (chrome.topCard.attribution.card, .topCard), (chrome.debug.box, .debugBox),
+      (chrome.buttons.attribution, .attributionButton), (chrome.location.button, .locationButton),
+      (chrome.notice.notice, .locationNotice), (graph.screen.map.panel.panel, .panel),
+    ]
+    guard let place = floating.first(where: { $0.0 === element })?.1, let frame = chrome.layout.frames[place] else {
+      return nil
+    }
+    return ScreenRect(x: frame.x, y: frame.y, width: frame.width, height: frame.height)
+  }
+
+  public func hostedTouch(_ id: String, _ fingers: [[TimedPoint]], in view: ScreenRect?) {
+    for event in Self.events(fingers, in: view, at: graph.platform.clock.now) {
       if id == TestID.timeTape.raw { graph.tape.touches(event) } else { graph.gestures.touches(event) }
     }
   }
 
+  /// One event per moment, with every finger that has a sample there, in pt of the view.
+  static func events(_ fingers: [[TimedPoint]], in view: ScreenRect?, at now: Instant) -> [[TouchSample]] {
+    let (left, top) = (view?.x ?? 0, view?.y ?? 0)
+    let samples = fingers.enumerated().flatMap { finger, path in
+      path.enumerated().map { i, p in
+        TouchSample(
+          id: finger + 1, phase: i == 0 ? .began : i == path.count - 1 ? .ended : .moved, x: p.x - left, y: p.y - top,
+          at: now, realMs: p.ms)
+      }
+    }
+    return Dictionary(grouping: samples, by: \.realMs).sorted { $0.key < $1.key }.map(\.value)
+  }
+
   public func hostedBack() { graph.screen.back() }
   public func hostedTapOutsideDialog() { graph.screen.dismissDialog() }
+
+  /// The location notice is the one that a swipe takes away (POS-3).
+  public func hostedDismiss(_ element: any HostedElement) {
+    if element.hostedID == TestID.locationNotice.raw { graph.screen.notice.dismiss() }
+  }
+
+  /// The app has no key commands of its own: Return in a field is its search key, and what else a
+  /// hardware keyboard does is the system's (Full Keyboard Access).
+  public func hostedKey(_ name: String) -> Bool {
+    let focused = hostedElements.lazy.compactMap { $0 as? FieldElement }.first(where: \.isFocused)
+    guard name == "Enter", let submit = focused?.onSubmit else { return false }
+    submit()
+    return true
+  }
 }
 
 extension Element: HostedElement {
