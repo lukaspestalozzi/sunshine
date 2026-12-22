@@ -187,7 +187,7 @@ the status bar, 0.5 to 2 min for the install and 5 to 6 min until Hands answered
 | Self-test: the clock where nothing is stated | found `12-hour` |
 | Self-test 67, 86 and 89 | a double tap seen as a tap; `-` for `ei-`; a slider that stays at 10 % |
 
-## Round 8: the first look at its results
+## Round 8: run 51156077434 on `aa3e26bc`, not read yet: what to look at first
 
 1. `<part>.times.txt` of the scenarios: how much of a scenario is the app's idle. Every message to the agent
    begins the wait for a still screen anew, so each due instant of an advance costs a display frame; to wait
