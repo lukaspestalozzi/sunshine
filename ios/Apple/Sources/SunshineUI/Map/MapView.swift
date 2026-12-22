@@ -13,10 +13,14 @@ final class MapView: UIView {
   private let positionDotLayer = PositionDotLayer()
   private let crosshairLayer = CrosshairLayer()
   private let crosshairMark: MapMark
+  private let dotMark: MapMark
+  private let accuracyMark: MapMark
 
   init(scene: MapSceneModel) {
     self.scene = scene
     crosshairMark = MapMark(scene.crosshair.element)
+    dotMark = MapMark(scene.position.dot)
+    accuracyMark = MapMark(scene.position.accuracy)
     super.init(frame: .zero)
     // A tile that is not there is Fog (VIEW-6).
     backgroundColor = UIColor(Palette.fog)
@@ -25,6 +29,8 @@ final class MapView: UIView {
     for sublayer in [tileLayer, overlayLayer, sunLineLayer, positionDotLayer, crosshairLayer] as [CALayer] {
       layer.addSublayer(sublayer)
     }
+    addSubview(accuracyMark)
+    addSubview(dotMark)
     addSubview(crosshairMark)
     // One element with its named actions; a swipe up or down zooms as well (LOOK-5).
     isAccessibilityElement = true
@@ -69,6 +75,7 @@ final class MapView: UIView {
     overlayLayer.show(scene.overlay)
     sunLineLayer.show(scene.sunLine)
     positionDotLayer.show(scene.position)
+    positionDotLayer.mark(scene.position, dot: dotMark, accuracy: accuracyMark)
     crosshairLayer.show(scene.crosshair)
     CATransaction.commit()
     let size = CrosshairModel.size
