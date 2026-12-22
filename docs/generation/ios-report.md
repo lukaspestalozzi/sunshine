@@ -156,18 +156,33 @@ The two you may want to look at first:
   iPhone needs a signed app. How to run them: `ios/README.md`, "The manual checks (QA-7)".
 - **The background download on a real device.** The code asks iOS for the task and is tested up to
   that call. What iOS then shows and when it stops the task is unknown.
-- **iOS 27.** The simulator's jobs run on iOS 26.5 with Xcode 26.6. The runners with Xcode 27 mostly
-  did not start. The design had planned iOS 27 for the main run and iOS 26 for a part of it.
+- **Most scenarios on iOS 27.** The report's scenarios run on iOS 26.5 with Xcode 26.6 (runner
+  `macos-26-intel`), which is APPLE-1's lowest version. The job `ios27` builds with Xcode 27 and runs
+  about 65 of them on iOS 27. The design had planned it the other way round; the runners with Xcode 27
+  mostly did not start. The result on iOS 27: TODO(final run)
+- **The delivered app with its state given back by iOS.** `Sunshine.app` itself is only started twice,
+  without a network, and must live and show something (`sim start` in the job `ios-devices`). The
+  scenarios, also those in which iOS gives the state back, run the harness's app.
 - **Three self-test scenarios** for the iPad's full-screen window run in no job.
 - **The Android steps** of the local check did not run in this container, which has no Android SDK.
   CI runs them.
 
 ### 6.2 What the simulator models
 
-[`../../ios/README.md`](../../ios/README.md), "What the simulator cannot show", lists every step that
-is simulated and what stays unproved (GEN-19). The most important are the network, positions,
-approximate access, low storage, the background task and VoiceOver. `docs/test-report.md`, section 7,
-says how the report names them.
+The full list of what is simulated, or read in the app instead of on the screen, is the table of design
+D6.6 (`openspec/changes/ios-app/design.md`, GEN-19); [`../../ios/README.md`](../../ios/README.md), "What
+the simulator cannot show", has it shorter. The most important:
+
+- **Simulated:** the network, positions, approximate access, low storage, the background task, a
+  screen reader, a pinch or turn with two fingers, the user closing the app.
+- **Read in the app:** the readable states (the strip, the tape, the position's dot, the location
+  button), the camera, the counts of computations and of tiles read, stored data, separate lines of
+  text, the keyboard's focus. A view that draws something else than its model says can pass such a step.
+  Colours and texts are read from what is drawn or from what assistive technology gets.
+- **Text** is the label that assistive technology gets: text that is drawn cut off passes.
+- **The harness's app** stands for the delivered app in every scenario. Its code is the same but for the
+  start and the platform behind it.
+- **Touch targets:** TODO(ix2)
 
 The model of the device on Linux is a fast check for the developer. No result of it is in the test
 report.
@@ -223,7 +238,8 @@ None so far. After the last run: TODO(final run)
   simulator's timing job runs the same calculations in the app, so it may meet the same fault.
 - **Failures that came and went**: TODO(final run)
 - **Runners**: `ios-runners.yml` measured which macOS runner starts. Only the Intel ones did so
-  within seconds, so the jobs ask for `macos-26-intel`. `node ios/scripts/ci-rerun.mjs <run>` starts
+  within seconds, so the jobs ask for `macos-26-intel`; `ios27`
+  alone needs `xcode-27`. `node ios/scripts/ci-rerun.mjs <run>` starts
   a job again that got no runner, and refuses when a job really failed.
 - **Not iOS's own**: the website's property test for the sun's position (SKY-3,
   `web/src/core/sun.test.ts:205`) failed once in CI (run 51074002456, seed 417391757, latitude

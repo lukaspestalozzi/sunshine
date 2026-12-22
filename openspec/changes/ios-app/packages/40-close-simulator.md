@@ -11,7 +11,7 @@ the devices, iOS 26, the gallery, the rerun rule, `report-ios` green when the sc
 ## Files you own
 
 - `.github/workflows/ci.yml` (the iOS jobs), `scripts/verify-local.sh` (the iOS steps)
-- `ios/harness/weights.json`, `simulators.json`, `ios26.txt`, `gallery.json`
+- `ios/harness/weights.json`, `simulators.json`, `ios27.txt`, `gallery.json`
 - `ios/scripts/simulator.mjs`, `shards.mjs`, `weights.mjs`, `ci-rerun.mjs`, `app.mjs` and their
   tests
 - `ios/Sources/SunshineHarness/Devices/Simulator/**`, `ios/Hands/**`,
@@ -22,7 +22,7 @@ the devices, iOS 26, the gallery, the rerun rule, `report-ios` green when the sc
 1. Weights from the last full run; no shard over 20 min; the levers of D7.1 in order, each with
    its measured effect. Every leak or restart that the reports' notes name: find the cause or
    report it.
-2. `ios26.txt` final (about 60 scenarios, every capability, all of `platform-ios` that the runtime
+2. `ios27.txt` final (about 60 scenarios, every capability, all of `platform-ios` that the runtime
    can run); `gallery.json` final with the recording; windows without a device listed as open
    (G7).
 3. The real numbers of every job into `ios/README.md`'s table (package 41 owns the file: give it

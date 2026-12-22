@@ -20,9 +20,10 @@ next in the running generation is in `docs/generation/progress.md`.
 What follows after `ios-app`. None of it has a change yet; each waits for something outside the
 repository:
 
-- **iOS 27 in CI.** The simulator's scenarios run on iOS 26.5, because GitHub's runners with Xcode 27
-  mostly did not start in December 2026. When they do, the main run moves to iOS 27, and the job
-  `ios26` keeps the lowest version (design D7 of `ios-app`).
+- **All scenarios on iOS 27.** The simulator's scenarios run on iOS 26.5, APPLE-1's lowest version, and
+  about 65 of them on iOS 27 in the job `ios27`, because GitHub's runners with Xcode 27 mostly did not
+  start in December 2026. When they do, the main run can move to iOS 27 and the small job to the lowest
+  version (design D7 of `ios-app`).
 - **An iPhone for the manual checks.** 39 checks of QA-7 are open, and the background download has
   never run on a device (`ios/README.md`, "The manual checks (QA-7)").
 - **An Apple Developer account.** Signing, TestFlight and the App Store need it, and it shows whether

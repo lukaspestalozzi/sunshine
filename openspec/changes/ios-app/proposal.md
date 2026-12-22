@@ -75,8 +75,8 @@ that hold iOS scenarios, as they stand: `common-states`, `data-sources`,
 - **Dependencies:** libwebp 1.6.0 (BSD-3-Clause), vendored; the system's SQLite; no Swift
   package from outside. The fonts and icons of LOOK-2. All listed in `design.md` (D1) and in
   the notices of CFG-3.
-- **The environment:** Swift 6.4.4 on Linux (`/opt/swift-6.4.4`); Xcode 27.1 on GitHub's image
-  `xcode-27`; one job on an iOS 26 simulator.
+- **The environment:** Swift 6.4.4 on Linux (`/opt/swift-6.4.4`); Xcode 26.6 on GitHub's image
+  `macos-26-intel` with iOS 26.5; one job with Xcode 27.1 on an iOS 27 simulator (`xcode-27`).
 
 ## Non-goals
 

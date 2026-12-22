@@ -245,7 +245,7 @@ file. The check has no option that accepts a finding.
    | `cases` | `node ios/scripts/run.mjs cases`, on Linux | `report-check.mjs --only cases` |
    | `shard-<n>` | `node ios/scripts/run.mjs sim scenarios --shard <n>/<count>`, on the simulator | after the merge, `report-check.mjs`: this report is the platform's (QA-3) |
    | `process`, `devices` or `devices-<window>`, `timing` | `node ios/scripts/run.mjs sim process`, `sim devices`, `sim timing` | with the shards: they are parts of the same report |
-   | `ios26` | `sim scenarios --runtime 26`, the scenarios of `ios/harness/ios26.txt` | `node ios/scripts/verify-ios26-report.mjs <part>`; not merged, because the report holds a scenario once |
+   | `ios27` | `sim scenarios --runtime 27`, the scenarios of `ios/harness/ios27.txt` on the newest iOS | `node ios/scripts/verify-ios27-report.mjs <part>`; not merged, because the report holds a scenario once |
    | `cases-simulator` | `sim cases` | `report-check.mjs --only cases`, by the command itself; not merged |
    | `model`, `model-shard-<n>` | `node ios/scripts/run.mjs scenarios`, on Linux without a simulator | `node ios/scripts/verify-model-report.mjs <parts>`; never merged into the platform's report |
    | `targeted`, `targeted-…` | a run of one rule, scenario or capability, or of what failed | not checked (point 6) |
@@ -258,16 +258,18 @@ file. The check has no option that accepts a finding.
      step of it needs the simulator, or was not run without such a reason; its exit codes are those of
      section 5.
    - The job `report-ios` merges `cases`, the shards, `process`, `devices` and `timing` into
-     `ios-test-report.json` and checks it, and checks `ios26` on its own. It is complete only when
-     `ios/harness/ci.json` has all their jobs switched on.
+     `ios-test-report.json` and checks it, and checks `ios27` on its own. It fails while
+     `ios/harness/ci.json` has a job switched off, and names the job (`ios/scripts/ci-plan.mjs --all`).
    - The simulator has iOS 26.5 on a `macos-26-intel` runner with Xcode 26.6 (`ios/.xcode-version`,
      `ios/harness/simulators.json`). The timing scenarios measure real time on that Mac; each takes
-     the median of 5 runs (spike S6). They do not show that a budget holds on an iPhone.
+     the median of 5 runs (spike S6). They do not show that a budget holds on an iPhone. The part
+     `ios27` alone comes from iOS 27, on an `xcode-27` runner.
    - Some steps are simulated because the simulator cannot perform them (GEN-19): the network, the
      time zone, positions, approximate access, low storage, the background download, closing the app
      and others. A scenario that uses one passes or fails like any other, so its result does not show
-     the simulation. The list, with what stays unproved, is in `ios/README.md`, "What the simulator
-     cannot show".
+     the simulation. The full list, with what the harness reads in the app instead of on the screen and
+     what stays unproved, is design D6.6 of the change `ios-app`; `ios/README.md`, "What the simulator
+     cannot show", has it shorter.
    - The `message` of every scenario that ran holds the device and the seed of the order:
      `--seed <n>` repeats the order.
    - What a scenario left behind in the app's process, such as a timer or a request, is a line of

@@ -96,7 +96,7 @@ last. Package 40 alone owns the workflow, the scripts and `ios/harness/`.
 - [ ] 6.5 Package 38 `close-offline-platform`. Verify: its brief's checks.
 - [ ] 6.6 Package 39 `close-look-navigation`. Verify: its brief's checks.
 - [ ] 6.7 Package 40 `close-simulator`. Verify: its brief's checks.
-- [ ] 6.8 Gate, macOS round 5 and after: push after each merged closer's fixes, or start `ios-targeted` for a closer's list. Verify, from CI on the last commit: `report-ios` passes its check: every behaviour scenario on iOS has one result, and each one not passed is listed with its rule and reason in `docs/generation/progress.md`; `ios-timing`, `ios26`, `ios-devices` with the gallery, and every Linux job are green or their red is such a listed scenario; no shard over 20 min.
+- [ ] 6.8 Gate, macOS round 5 and after: push after each merged closer's fixes, or start `ios-targeted` for a closer's list. Verify, from CI on the last commit: `report-ios` passes its check: every behaviour scenario on iOS has one result, and each one not passed is listed with its rule and reason in `docs/generation/progress.md`; `ios-timing`, `ios27`, `ios-devices` with the gallery, and every Linux job are green or their red is such a listed scenario; no shard over 20 min.
 
 ## 7. Wave 7: release and review (1, then the review)
 

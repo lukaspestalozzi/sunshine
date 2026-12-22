@@ -89,9 +89,10 @@ node ios/scripts/run.mjs sim scenarios --rule VIEW-1
 | Command | What |
 | --- | --- |
 | `app` | Builds everything in Release, checks the delivered app (identity, keys, no symbol of the test build) and packs `build/products/`: `test-products.tar` for `sim`, and `Sunshine-simulator.zip`. |
-| `sim scenarios` (selectors as above, `--runtime 26`) | The scenarios that no other job has. With a selector: the chosen ones, each on the device of its window. With `--runtime 26` alone: those of `harness/ios26.txt`. |
+| `sim scenarios` (selectors as above, `--runtime 27`) | The scenarios that no other job has. With a selector: the chosen ones, each on the device of its window. With `--runtime 27` alone: those of `harness/ios27.txt`; it needs Xcode 27, named in `SUNSHINE_XCODE`, for `app` too. |
 | `sim process`, `sim devices` | The scenarios that end the app's process; those of the other windows or that restart the device. |
 | `sim timing`, `sim cases`, `sim gallery` | The timing scenarios; the cases with the simulator's code; pictures of the views of `harness/gallery.json` in `build/gallery/`. |
+| `sim start` | The delivered app that `app` built, without the harness: it starts twice, must live and show something, and leaves its screen in `build/start/`. A test calls no live server (QA-6), so it starts nothing while the Mac reaches the map servers: switch the network off first. CI's machine cuts itself off (`scripts/app-start.mjs`). |
 
 Each `sim` command makes a new simulator and deletes it at its end. In Xcode, open
 `ios/Sunshine.xcodeproj` after `setup` and run the scheme `Sunshine`; the project is generated, so
@@ -122,12 +123,14 @@ On every push, on Linux: `ios-checks`, `ios-unit-core`, `ios-unit-app`, `ios-uni
 `ios-cases` and `ios-model-selftest`. For a pull request and on `main` also `ios-model`, and on macOS
 `ios-build`, which builds everything once, and the jobs that wait for it alone: `ios-selftest` (the
 harness's self-test on the simulator, in two parts), `ios-scenarios` (five parts), `ios-process`, `ios-timing`,
-`ios-devices` and `ios26`; `report-ios` makes the test report of the last five.
+`ios-devices` and `ios27`. They run on iOS 26.5, but `ios27`, which builds with Xcode 27 and runs the
+scenarios of `harness/ios27.txt` on the newest iOS. `ios-devices` also starts the delivered app (`sim
+start`; its screens are the artifact `ios-app-start`). `report-ios` makes the test report.
 
 `harness/ci.json` says which of these run: a job is off until its scenarios can pass, and its log says
 so. To switch one on, add its name there: `cases`, `model`, `selftest`, `selftest-complete`, `scenarios`,
-`process`, `timing`, `devices`, `ios26`. `report-ios` runs with `scenarios` and is complete only with
-`cases`, `process`, `timing`, `devices` and `ios26` too.
+`process`, `timing`, `devices`, `ios27`. `report-ios` fails for a pull request while one of them is off,
+and names it: a job that is off has run nothing.
 
 One round of every macOS job, without the other platforms (`-f select=suite -f value=all -f
 platform=ios`): what a pull request runs there, started by hand.
@@ -144,8 +147,11 @@ One rule, scenario, capability or case (DX-2):
 ## What the simulator cannot show
 
 The step definitions run the app on the simulator as a user would. Some things the simulator cannot
-do, so the harness simulates them (GEN-19, design D6.6). "Simulated" means that the app's seam
-(`Platform`) answers in place of iOS.
+do, so the harness simulates them, and some it reads in the app instead of on the screen (GEN-19).
+"Simulated" means that the app's seam (`Platform`) answers in place of iOS. "Read in the app" means that
+the harness's part in the app's process takes it from the app's own objects. The full list, with the
+reasons, is the table of design D6.6 (`openspec/changes/ios-app/design.md`); this one has the same rows,
+shorter.
 
 | What | How the scenarios do it | What stays unproved |
 | --- | --- | --- |
@@ -153,26 +159,42 @@ do, so the harness simulates them (GEN-19, design D6.6). "Simulated" means that 
 | Network (5 to 19) | Simulated servers and connectivity. | `URLSession` and `NWPathMonitor` against real servers. |
 | Location switched off (25) | Simulated. | |
 | Access to the location (26, 29, 31) | Real: iOS's own dialog and settings. | |
-| Approximate access | Simulated. | That iOS reports it as the app expects. |
+| Approximate access (26, 29) | Simulated. | That iOS reports it as the app expects. |
 | Positions and heading (27, 28, 203) | Simulated. | Core Location's own positions, how often they come and how old the first one is. |
+| What the app asks of Core Location (32, 205) | Simulated: the seam notes the calls. | The calls of `Apple/`. |
 | Low storage, a removal that fails (38, 39, 41) | Simulated. | |
+| The app is launched (51, 52) | A new app inside the process that is there. | A start of the process, except in the scenarios of `sim process` and `sim devices`. |
 | The app is closed (54) | The app starts with a flag that drops its saved state. | A user's swipe in the app switcher. A spike showed that iOS drops the state then, 5 of 5. |
 | Screen off and on (57) | The app goes to the background and returns. | |
 | Loss of power while storing (61, 219) | The process ends at a chosen instant. | Data that the device had not yet written to its flash. |
 | iOS stops the background download (255) | Simulated task. | The real task has never run: the simulator refuses it. |
-| A pinch and a tilt (66, 69) | Touch samples given to the app's map. | |
+| A pinch, a turn and a tilt with two fingers (66, 69) | Touch samples given to the app's map. | |
 | Enter, Escape and Backspace (86) | Input given to the app. | |
-| A day in the calendar (92) | The calendar's value is set in the app where taps are too slow. `Cancel` and `OK` are real taps. | |
+| A day in the calendar (92, 95) | The calendar's value is set in the app. `Cancel` and `OK` are real taps. | |
 | Actions for assistive technology (87, 188) | Called in the app. | VoiceOver, which the simulator does not have. |
 | A screen reader is on (48) | Simulated. | What VoiceOver says and when. |
+| Reduce Motion (48) | Switched on in iOS, and then simulated: the app reads the seam. | That the app hears of iOS's own switch. |
 | Links and the settings page (111 to 113, 161) | The address is recorded, not opened. | |
 | An iPad window of 590 × 820 pt (251) | Simulated size. | |
-| Colours (135 to 137, 144 to 146, 230, 239, 240) | Read inside the app; exact on the iPhone 17. | |
-| Accuracy that the app asks for (256) | The app's settings do not ask for reduced accuracy. | What iOS answers. |
+| Colours (135 to 137, 140, 144 to 146, 230, 235) | The app's window, drawn in the app; exact on the iPhone 17. The overlay (144, 145) is judged with the opacity that the scenario has set. | |
+| The map's frames, north-up and flat (143, 238 to 240) | Read from the map view. | The pixels of frames that are gone. |
+| Camera and readable states: the strip, the tape, the dot, the buttons, the symbols (139, 141, 142, 147 to 160, 236, 237, 247, 261) | Read in the app, from what the views draw from. | A view that draws something else than its model says. |
+| Computations, positions, tiles read (206, 241, 242, 248) | Counted in the app. | What the app's code does not report. |
+| Text (102, 103) | The label that assistive technology gets. | A text that is drawn cut off or cannot be seen. |
+| Separate lines, the debug box's counts (104, 225) | Read in the app. | The order of the lines on the screen. |
+| Keyboard focus (109) | Read in the app: UIKit's own focus. | |
+| What the date and clock dialogs show (115 to 117) | Read from the system's picker on the screen. | |
+| Touch targets (127, 129, 130, 229) | TODO(ix2) | |
+| Stored data (177 to 180, 260) | Read in the app, with the app's own code. | A fault that writes and reads alike. |
+| Identity, keys, backup (183, 204, 259, 263) | Read from the harness app's bundle and folders. `app` holds the `Info.plist` of the delivered app to the same values. | |
+| Precise and approximate in the permission dialog (256) | The app's settings do not ask for reduced accuracy. | What iOS offers. |
 
-Everything else is real: touches, the keyboard, turning the device, text size, dark mode, Reduce
-Motion, files and databases, an end of the process, an update, a restart of the simulator. Which
-steps need the simulator is in `harness/steps/*.json`.
+Everything else is real: other touches, the keyboard, turning the device, text size, dark mode, files and
+databases, an end of the process, an update, a restart of the simulator. Which steps need the simulator
+is in `harness/steps/*.json`.
+
+The scenarios run the harness's app, which has the delivered app's code and another start. The delivered
+app itself is started by `sim start` alone, twice and without a network: it must live and show something.
 
 ## The manual checks (QA-7)
 
@@ -236,11 +258,11 @@ cut off; and the first position with approximate access (I10 of `docs/implementa
 | `App/` | The two app targets' own files: `main.swift` with the delegates, the assets, the privacy manifest. `HARNESS` is the only condition. |
 | `Apple/` | The package of what needs Apple's frameworks: `SunshineUI` (the views), `SunshineApple` (the scene and the real `Platform`), `SunshineAgentApple` (the agent's part in the harness app), and their XCTests. |
 | `Hands/` | The UI test that performs the driver's touches and reads the screen. Its head lists the commands. |
-| `harness/` | What the tests read: `steps/` (which steps need the simulator), `selftest/` (the harness's own scenarios), `weights.json` (durations, by which the shards are balanced), `simulators.json` (the device of each window), `ios26.txt` (the scenarios of the job `ios26`), `gallery.json` (the views of the pictures), `ci.json` (the switch above). |
+| `harness/` | What the tests read: `steps/` (which steps need the simulator), `selftest/` (the harness's own scenarios), `weights.json` (durations, by which the shards are balanced), `simulators.json` (the device of each window), `ios27.txt` (the scenarios of the job `ios27`), `gallery.json` (the views of the pictures), `ci.json` (the switch above). |
 | `spikes/` | The measurements that chose how the harness works (`docs/generation/ios-spikes.md`). They are removed at the end of the change. |
 | `App/Resources/licences.json` | What `Open-source licences` shows. Written by `scripts/notices.mjs`. |
 | `licences/manifest.json` | Every work that is bundled in the app, with its licence texts. |
-| `scripts/` | `run.mjs` and what it starts: `check-boundaries.mjs`, `vendor-libwebp.mjs`, `notices.mjs`, `app.mjs`, `simulator.mjs`; for CI `ci-plan.mjs` (the switch), `ci-rerun.mjs`, `shards.mjs`, `weights.mjs`, `verify-model-report.mjs`, `verify-ios26-report.mjs`; `features.mjs`; and their tests (`node --test ios/scripts/`). |
+| `scripts/` | `run.mjs` and what it starts: `check-boundaries.mjs`, `vendor-libwebp.mjs`, `notices.mjs`, `app.mjs`, `simulator.mjs`, `app-start.mjs`; for CI `ci-plan.mjs` (the switch), `ci-rerun.mjs`, `shards.mjs`, `weights.mjs`, `verify-model-report.mjs`, `verify-ios27-report.mjs`; `features.mjs`; and their tests (`node --test ios/scripts/`). |
 | `.build/`, `build/`, `reports/`, `Sunshine.xcodeproj/` | Written by builds and runs; ignored by git. |
 
 ## What is pinned

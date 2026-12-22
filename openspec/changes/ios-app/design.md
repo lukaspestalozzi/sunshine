@@ -65,7 +65,7 @@ them are trust-critical (QA-8, D7.6).
 | Part | Choice | Pinned by | Alternatives considered |
 | --- | --- | --- | --- |
 | Language | Swift, language mode 6 (complete concurrency checking). Toolchain 6.4.4 on Linux; on macOS the Swift 6.3 of Xcode 26.6, so everything the Mac builds must compile with both (S5). | `ios/.swift-version`, `ios/.xcode-version`, `// swift-tools-version` of both packages | Language mode 5 (the probe needed it for speed of writing; the app's own code is written for 6 from the start, so the compiler finds data races that no test would). Spike S5 reads Xcode 27.1's Swift version: if it is older than 6.4, both tools versions and the Linux toolchain go down to it. |
-| SDK and lowest version | Xcode 26.6 with the iOS 26.5 SDK (`ios/.xcode-version`); deployment target iOS 26.0; iPhone and iPad; all orientations (APPLE-1). The scenarios run on the iOS 26.5 simulator. | `ios/project.yml` | Xcode 27.1 with iOS 27: the choice of the first design. On 22 December 2026 GitHub's runners with it started late or never, those with an Intel chip and Xcode 26.6 within seconds; STEPS section 3 lets the definitions pin any iOS from 26 on. Apple asks for the iOS 27 SDK from April 2027 (preparation), so the pin moves before a release in the App Store. |
+| SDK and lowest version | Xcode 26.6 with the iOS 26.5 SDK (`ios/.xcode-version`); deployment target iOS 26.0; iPhone and iPad; all orientations (APPLE-1). The scenarios run on the iOS 26.5 simulator, and about 65 of them also on iOS 27 (`ios27`, D7.1). | `ios/project.yml` | Xcode 27.1 with iOS 27: the choice of the first design. On 22 December 2026 GitHub's runners with it started late or never, those with an Intel chip and Xcode 26.6 within seconds; STEPS section 3 lets the definitions pin any iOS from 26 on. Apple asks for the iOS 27 SDK from April 2027 (preparation), so the pin moves before a release in the App Store. |
 | UI | SwiftUI for the floating elements, the panel, the pages and every sheet. UIKit for three things only: the app and scene delegates (launch, return, scene restoration, the window that the harness replaces), the map view and the time tape. The last two take raw touches and carry their own accessibility, so that their gesture timing runs on the app's clock and not on UIKit's (D5.5). | – | SwiftUI alone: its gesture recognisers and `@SceneStorage` run on timers and rules the app cannot drive or read (STEPS 4.6 items 1, 15, 16). UIKit alone: three times the view code, written blind on Linux. |
 | Map | Our own renderer: one `CALayer` per 256 px raster tile under one `UIView`, the overlay as one layer with nearest-neighbour magnification, the crosshair, sun line and dot as shape layers above. No map library. | – | MapLibre Native 7.1.0: a Metal view whose camera animations, tile retries, tile cache and HTTP stack run on its own clock and threads; NETW-4 to NETW-9, VIEW-8 and STEPS 4.6 items 1 and 9 (every frame with its camera, tiles and pixels) would each need to defeat a library feature, and it adds 20 MB and the heaviest licence notice. A raster map that is always north-up and flat needs none of it. MapKit: cannot show OpenTopoMap alone without Apple's base map rules and attribution, and the same clock problem. The website and Android took the same decision (overview, stack lines 4). |
 | Elevation tiles | libwebp 1.6.0, its sources vendored under `ios/Vendor/libwebp/` and built as the C target `CWebP` (decoder and, for the harness's synthetic terrain, the lossless encoder). `SunshineCore` decodes with `WebPDecodeRGBInto`: no colour management, no premultiplied alpha, no resampling. The app, the case runner and the timing tests call the same function on Linux and on iOS. | `ios/Vendor/libwebp/VENDOR.json` (tag, commit, the SHA-256 of every file), checked by `node ios/scripts/vendor-libwebp.mjs --check` | ImageIO: converts colours and premultiplies, and does not exist on Linux, so the case runner would use another decoder than the app (QA-4). `libwebp-Xcode` as a package dependency: a wrapper around a submodule at another host, and it does not link on Linux as it is (measured). The delivered app must not hold the encoder: `CWebP` has two products, `CWebPDecoder` (dec, dsp's decoder files, utils) and `CWebPEncoder` (the rest); only the harness links the second, and `app.mjs` checks the delivered binary for `WebPEncode`. |
@@ -117,7 +117,7 @@ ios/
     Tests/SunshineAppleTests/   XCTest on the simulator (the real HTTP engine against a loopback server)
   App/                          the app target: main.swift, Resources/ (fonts, licences.json), Assets.xcassets, PrivacyInfo.xcprivacy
   Hands/                        the UI test target: one XCUITest that serves the driver's commands (D6.3)
-  harness/                      selftest/*.feature, steps/*.json, weights.json, simulators.json, ios26.txt, gallery.json
+  harness/                      selftest/*.feature, steps/*.json, weights.json, simulators.json, ios27.txt, gallery.json
   licences/                     manifest.json and the licence texts
   scripts/                      run.mjs, check-boundaries.mjs, vendor-libwebp.mjs, notices.mjs, features.mjs,
                                 shards.mjs, simulator.mjs, app.mjs, verify-model-report.mjs, ci-rerun.mjs, their tests
@@ -147,7 +147,8 @@ to `ios/build/logs/`. "Linux" means Linux and macOS; "macOS" needs the Xcode of 
 | `scenarios` (`--rule`, `--name`, `--capability`, `--failed <part>`, `--shard i/n`) | Linux | The model run (D6.4). |
 | `timing` | Linux | The timing scenarios on the model device: a local reading, no verdict that counts. |
 | `app` | macOS | Generates the project, builds both apps and Hands for the simulator, runs `app.mjs`, zips the delivered app. |
-| `sim <what>` (`cases`, `selftest`, `scenarios`, `timing`, `devices`, `process`, `gallery`; the same selectors; `--runtime 26`) | macOS | Boots the simulator of `harness/simulators.json`, installs the harness app, starts Hands and runs the driver against them. |
+| `sim <what>` (`cases`, `selftest`, `scenarios`, `timing`, `devices`, `process`, `gallery`; the same selectors; `--runtime 27`) | macOS | Boots the simulator of `harness/simulators.json`, installs the harness app, starts Hands and runs the driver against them. |
+| `sim start` | macOS, cut off from the map servers | Boots a simulator, installs the delivered app and starts it twice (D7.1). |
 | `run` | macOS | Builds the delivered app, boots a simulator, installs and opens it (DX-1). |
 | `verify` | Linux; macOS | Every iOS step of `scripts/verify-local.sh` that the machine can run. |
 
@@ -718,8 +719,9 @@ documented form. On iOS:
 | --- | --- | --- |
 | Presence, bounds, text, accessible name, value, role, enabled, selected, focus (steps 100 to 110, 124 to 134, 185 to 187, 226 to 229) | Hands' snapshot of the accessibility tree: what a user's assistive technology gets | the `Element` tree; bounds only where `Layout.swift` computes them (D6.4) |
 | The readable states of 10.3, the camera, strip steps, the sun line, the dot, the button's state, symbols (6.12, 139) | the hook, from the same `Element.states` and `MapSceneModel` that the views draw | the same objects |
-| Pixels (135, 136, 137, 144 to 146, 230, 239, 240) | the app's own window drawn to sRGB (S2) | not on this device |
-| Frames, computations, tile reads, positions taken (238, 241, 242, 248, 206) | the hook's records | the hook's records |
+| Pixels (135, 136, 137, 144 to 146, 230, 235; 239 for the present frame) | the app's own window drawn to sRGB (S2) | not on this device |
+| The map's frames (143, 238 to 240) | what the map view's layers hold in each frame, by the agent | the hook's records |
+| Computations, tile reads, positions taken (241, 242, 248, 206) | the hook's records | the hook's records |
 | Requests (6.13) | the driver's request log | the same log |
 | Stored data (177 to 180, 260) | the agent reads the databases through `SunshineData` after idle | the same |
 | Identity, backup, lowest version (183, 259, 263) | the driver reads the installed bundle and its container on the host (`simctl get_app_container`, `Info.plist`, the resource values of the folders) | `notOnThisDevice` |
@@ -775,7 +777,8 @@ point after the agent's own hit test (`hitTest(_:with:)` from the window, so cov
 still cannot be operated). Hands then only reads snapshots and handles alerts. B is less of a
 user's touch; the report's legend states which one a run used.
 
-**Decision rule (spike S1):** A stays if, on the `xcode-27` runner, over 200 actions each, the
+**Decision rule (spike S1, run on `xcode-27`; it decided for A, with pinches as touch samples; the main
+run is on `macos-26-intel` since round 5):** A stays if, over 200 actions each, the
 median of a tap is at most 0.6 s and of a 300 pt drag at most 1.5 s, no action is lost, Hands
 stays connected for 30 min, and a scenario of usual size (counted from the scenarios: 7 steps, 1.3
 of them touches, about 3 snapshots) therefore fits 5 s. Else B for the actions over the limit, A for the rest.
@@ -857,9 +860,13 @@ How isolation is proven rather than assumed:
 #### D6.6 What the simulator cannot perform, and what is modelled (GEN-19)
 
 "Real" means the device or the system does it; "seam" means the simulated platform of D5.1
-states it; "host" means `simctl` from the driver. Each modelled step is listed in the report's
-legend (`docs/test-report.md`) and in `ios/README.md`, and its real counterpart is a manual check
-of QA-6 where the spec has one.
+states it; "host" means `simctl` from the driver; "read in the app" means that the agent reads it in
+the app's process, from the app's own objects, and that the step does not see it on the screen by
+itself. **This table is the one full list of what is modelled or read in the app (GEN-19).**
+`ios/README.md`, "What the simulator cannot show", has the same rows shorter, for whoever judges a
+result; `docs/generation/ios-report.md` 6.2 names the most important; `docs/test-report.md` 7 points
+here. A change of a row changes the README in the same commit. A step's real counterpart is a manual
+check of QA-7 where the spec has one.
 
 | Step | On the simulator | Why, and what stays unproven |
 | --- | --- | --- |
@@ -868,22 +875,23 @@ of QA-6 where the spec has one.
 | 25 location off | seam | No command switches Location Services off in the simulator. |
 | 26 access | real: host `simctl privacy grant/revoke/reset location`; `precise`/`approximate`: S3 | Revoking ends the process on a real system; the driver sets access before the launch of a scenario, and a change in mid-scenario follows S3's finding. |
 | 29, 31, 256 permission dialog | real: the system's alert, read and tapped by Hands | "Allow Once" is real. If S3 finds that the alert does not appear on a runner, the seam models the dialog and the three steps are listed as modelled. |
-| Approximate access | preferred real (the alert's Precise toggle, or the Settings app through Hands); fall-back seam: `access` reports `whenInUse(precise: false)` and positions carry the reduced accuracy that the world states | The probe found no switch. Unproven with the fall-back: that iOS reports reduced accuracy as the app expects. |
+| Approximate access (26, 29) | seam (S3): `access` reports `whenInUse(precise: false)` and positions carry the reduced accuracy that the world states | The alert has no Precise switch in the simulator, and the way through Settings took over 15 s. Unproven: that iOS reports reduced accuracy as the app expects. |
+| 256 the dialog offers both | read from the harness app's bundle: it does not ask for reduced accuracy by default | The switch does not appear in the simulator (S3). Unproven: what iOS's dialog offers. |
 | 27, 28 positions | seam | `simctl location set` gives no accuracy, no time under S and no last known position. The request itself is real code up to `LocationSystem`. |
 | 203 heading | seam: the world states it, nothing delivers it, since `LocationSystem` has no heading | The simulator has no compass. POS-4's scenarios assert that the dot shows no direction and that the app never asked; the boundary check forbids `startUpdatingHeading`. |
-| 204, 205 | real: the agent records the calls that `SunshineApple`'s `LocationSystem` would make, and the host reads `Info.plist` for the usage keys | The simulated `LocationSystem` records the same calls from the same app code. |
+| 32, 204, 205 | 204: the usage keys of the harness app's bundle. 32, 205: seam, which records the calls of the app's own code | `app.mjs` holds the keys of both apps' `Info.plist` to the same values. Unproven: what `SunshineApple`'s `LocationSystem` asks of Core Location with these calls. |
 | 33 to 37, 257, 258 stored data | real files and stores, written by the agent through `SunshineData`'s formats before launch | |
 | 38, 39 storage low, free space | seam (`Storage.checkpoint` fails, `freeBytesForImportantUse`) | A simulator's disk is the Mac's. |
 | 41 removal fails | seam (`checkpoint`) | |
 | 42 clear data | host: uninstall and install; then start | iOS has no "clear data": removing the app is how a user does it (G5). |
 | 43 cache cleared | host: the driver deletes `Library/Caches` and `tmp` in the app's container while the app is in the background | This is what the system's purge does. |
-| 44 window, 251 iPad window | host: the device type of the tag (D7.3); on iPad the window's size by S5's mechanism | A stated window that no device of the runner has is `not run` with that reason (G7). |
+| 44 window, 251 iPad window | host: the device type of the tag (D7.3); on the iPad 410 × 1180 and 820 × 1180 pt by Hands, 590 × 820 pt by the seam (S5) | A stated window that no device of the runner has is `not run` with that reason (G7). |
 | 45 rotate | real: `XCUIDevice.orientation` through Hands | |
 | 46 text size | host: `simctl ui content_size` | 100 to 310 % map to the content size categories; the table is in package 09's brief. |
-| 48 device settings | dark mode: host `simctl ui appearance`; reduce motion, bold text, increase contrast: S5 (preferred `simctl spawn defaults write` with the accessibility notification, else seam); screen reader: seam (`screenReaderOn`); 24-hour time: launch argument `-AppleICUForce24HourTime` | VoiceOver cannot be switched on in the simulator. The accessibility tree that VoiceOver reads is real (6.15). |
+| 48 device settings | dark mode: host `simctl ui appearance`; reduce motion: host (`simctl spawn defaults write` with the accessibility notification, S5), and then told to the seam as well, which is what the app reads; screen reader: seam (`screenReaderOn`); 24-hour time: launch argument `-AppleICUForce24HourTime` | VoiceOver cannot be switched on in the simulator. The accessibility tree that VoiceOver reads is real (6.15). Unproven: that `SunshineApple` hears of a change of reduce motion. |
 | 49 language | launch arguments `-AppleLanguages`, `-AppleLocale` | Read at process start: the step restarts the process. |
-| 51, 52 launch | real within the kept process: a fresh graph and window; 52 states the last view in storage | A start from the icon is a process scenario (step 54's). |
-| 54 the app is closed | The process ends and the saved state of the scene is discarded (STEPS 4.6 item 16). Mechanism by S4: preferred `requestSceneSessionDestruction` then `terminate`; fall-back the driver ends the process and starts it with `--discard-restoration`, which the harness app alone understands | No public command performs the user's swipe in the app switcher. The probe saw state survive a swipe on iOS 26 (G1). Manual check. |
+| 51, 52 launch | a fresh `AppGraph` and window in the process that is there; 52 states the last view in storage | No start of a process. The process scenarios (42, 49, 54, 58 to 61, 209, 219) start one, from the icon where the system must give the scene its state. All of them are the harness app's: `SceneController`, which gives the delivered app its graph, runs only in `sim start` (D7.1). |
+| 54 the app is closed | The process ends and the saved state of the scene is discarded (STEPS 4.6 item 16). The driver ends the process and starts it with `--discard-restoration`, which the harness app alone understands (S4: iOS refuses `requestSceneSessionDestruction` on an iPhone) | No public command performs the user's swipe in the app switcher. S4 saw iOS drop the state after it, 5 of 5 (G1). Manual check. |
 | 55, 56 background, foreground | real: Hands presses Home, then activates the app | |
 | 57 screen off/on | modelled as 55 and 56 | The simulator's lock is a device button that XCUITest cannot press on every runtime; the app sees the same scene events. |
 | 58 process ends | real: host `simctl terminate` after the agent flushed nothing (a kill), then `launch` | State restoration follows as the system does it. |
@@ -893,13 +901,28 @@ of QA-6 where the spec has one.
 | 219 loses power while storing | as 61, and the driver then also shuts the simulator down and boots it | A power loss also drops unsynced file data; the simulator's files are the Mac's and survive. The database's journal mode and `synchronous=FULL` on commits are asserted by unit tests instead (KEEP-2). |
 | 209 updated | host: install the same build with a higher `CFBundleVersion` (`app.mjs` makes it from the built app) over the running install, then start | Real install over real data. |
 | 255 platform stops the region download | seam: `BackgroundWork`'s simulated task calls `onStop` | `BGContinuedProcessingTask` is not available in the simulator (measured). Unproven: the real task's submission and its Live Activity; `SunshineApple`'s code for it is compiled and unit-tested up to the system's call, and it is a manual check (G2). |
-| 62 to 68, 74 to 99 touches | real (D6.3) | |
-| 69 rotate, tilt | both as touch samples | XCUITest's turn also pinches; for the tilt it has no public gesture. |
+| 62 to 65, 67, 68, 74 to 85, 88 to 91, 93, 94, 96 to 99 touches | real (D6.3) | |
+| 66 pinch, 69 rotate and tilt | touch samples given to the app's map | XCUITest's pinch is off its centre by 5 pt (S1), its turn also pinches, and for the tilt it has no public gesture. Unproven: that UIKit gives the map the two fingers so. |
+| 86 keys | real, but `Enter`, `Escape` and `Backspace` as input to the app | They did not reach the app from outside (S5). |
+| 92, 95 a day of the calendar | the picker's own value and event, set in the app; `Cancel` and `OK` are real taps | A tap on a day took over 3 s on one runner (S5). The clock's wheels (93, 96) are turned for real. |
 | 87, 188 accessibility actions | in-process: the agent reads `accessibilityCustomActions` of the real view and calls the action's handler | XCUITest cannot invoke a custom action. Unproven: VoiceOver's rotor showing them (manual check). |
+| 102, 103 text | the accessibility label in Hands' snapshot | A text that is drawn cut off, covered or in the colour of its ground passes. Step 132 is not for iOS. Manual check (LOOK-5 text size). |
+| 104 lines, 225 the debug box's counts | read in the app: the element's own `lines`; which of the box's lines had no room is told by comparing with the labels on the screen | A line that is drawn in another order or on the line of another passes. |
+| 109 keyboard focus | read in the app: UIKit's first responder and its frame | XCTest does not say which field has the focus. |
+| 115 to 117 date and clock dialogs | read from the view: the day, the wheels and the range of the system's `UIDatePicker` that is on the screen | |
+| 127, 129, 130, 229 touch targets | TODO(ix2) | |
+| 139, 147 to 160, 236, 237, 261 readable states | read in the app: `Element.states` and `symbol`, which the views draw from | A view that draws something else than its element says passes these steps; pixels (135 to 137, 144 to 146, 230) and the self-test's scenario per state (D6.2) stand against it. |
+| 135 to 137, 140, 144 to 146, 230, 235 pixels | the app's own window drawn to sRGB, in the app (S2) | Exact on the iPhone 17; the iPad was not measured. |
+| 141, 142, 247 camera | read in the app | |
+| 143 north-up and flat | read from the view: the turn and the tilt of what the map view shows | |
+| 144, 145 the overlay's classes | pixels, judged with the `Overlay opacity` that the scenario's own steps have set | |
+| 206, 241, 242, 248 records | read in the app: the hook counts positions, computations and reads of tiles where the app's code does them | Work that the app's code does not report is not counted. |
+| 238 to 240 the frames of the map | read from the view: what the map view's layers hold, noted in each frame | Not the pixels of past frames: a frame is gone when the step reads it. |
+| 177 to 180, 260 stored data | read in the app, through the app's own `SunshineData`; 260 from the list on the screen, or from the page's model while it is closed | A fault that writes and reads alike passes. The formats have unit tests. |
 | 111 to 113 opened outside | seam (`SystemServices.open` records) | Opening Safari or Settings would leave the app. |
 | 161 keep screen on | seam records `keepScreenOn`; `SunshineApple` sets `isIdleTimerDisabled` | |
 | 182 no progress notification | real: the app has no notification entitlement or call (boundary check) and the host reads the bundle | |
-| 183, 259, 263 | host reads the installed bundle and container | |
+| 183, 259, 263 | host reads the installed bundle and container | They are the harness app's. `app.mjs` holds the identity and the keys of both apps' `Info.plist` to the same values. |
 | 194 to 198 timing | real time on the simulator, the Release build (D10) | A simulator on a 3-core runner is not an iPhone. |
 | 199 to 201 cases | the driver, on Linux and on macOS, and once inside the simulator (D10) | |
 
@@ -969,8 +992,10 @@ says so in its summary.
 
 #### D7.1 Jobs
 
-Minutes are estimates from the Linux measurements (Context) and the probe's (preparation); the
-first full run replaces them in `ios/README.md`. "Push" jobs run on every push; "PR" jobs on pull
+Minutes are estimates: the Linux jobs' from the measurements on Linux (Context), the macOS jobs' from
+rounds 6 to 8 (`docs/generation/ios-simulator-rounds.md`: 12 to 14 min before a job's first scenario,
+10.4 s for a scenario). `ios-process`, `ios-timing`, `ios-devices` and `ios27` have not been measured.
+The first full run replaces them in `ios/README.md`. "Push" jobs run on every push; "PR" jobs on pull
 requests and on `main`.
 
 | Job | Runner | When | Command | Est. min |
@@ -985,38 +1010,38 @@ requests and on `main`.
 | `ios-build` | `macos-26-intel` | PR | `app`; uploads the harness app, Hands' runner, the delivered app's zip, the driver | 12 |
 | `ios-selftest` (2 parts) | `macos-26-intel` | PR, after `ios-build` | `sim selftest --shard i/2 --complete`; part 1 also the XCTests | 37 each |
 | `ios-scenarios` (5 shards) | `macos-26-intel` | PR, after `ios-build` | `sim scenarios --shard i/5` (892 scenarios) | 45 each at round 8's speed |
-| `ios-process` | `macos-26-intel` | PR, after `ios-build` | `sim process` (the 72 process scenarios but step 60's) | 18 |
-| `ios-timing` | `macos-26-intel` | PR, after `ios-build` | `sim timing`, `sim cases` (part `cases-simulator`, checked `--only cases`, not part of the report) | 12 |
-| `ios-devices` | `macos-26-intel` | PR, after `ios-build` | `sim devices` (the tagged windows, step 60's restarts, the gallery) | 20 |
-| `ios26` | `macos-26-intel` | PR | builds with Xcode 26.6 for iOS 26.5 and runs `harness/ios26.txt` | 14 |
-| `report-ios` | Linux | PR, after the simulator jobs | merges the parts, `report-check.mjs --platform ios` (docs/test-report.md section 6) | 2 |
+| `ios-process` | `macos-26-intel` | PR, after `ios-build` | `sim process` (the 63 scenarios that start a process, but step 60's) | 35 |
+| `ios-timing` | `macos-26-intel` | PR, after `ios-build` | `sim timing`, `sim cases` (part `cases-simulator`, checked `--only cases`, not part of the report) | 30 |
+| `ios-devices` | `macos-26-intel` | PR, after `ios-build` | `sim devices` (the 14 scenarios of the tagged windows and of step 60's restarts, on four devices), `sim gallery`, `sim start` | 60 |
+| `ios27` | `xcode-27` (Apple chip) | PR, after `ios-build` | builds with Xcode 27.1 for iOS 26.0 and later, and runs `harness/ios27.txt` on iOS 27 | 35 |
+| `report-ios` | Linux | PR, after the simulator jobs | merges the parts, `report-check.mjs --platform ios` (docs/test-report.md section 6), `verify-ios27-report.mjs`, `ci-plan.mjs --all` | 2 |
 | `ios-targeted` | `macos-26-intel` | by hand | DX-2, D7.4 | 12 + what it runs |
 
-Sum on macOS: about 159 runner minutes for a pull request. GitHub runs 5 macOS jobs at once on
-this plan, so the wall time is: build 9, then the four scenario shards and `ios-process` together
-19, then `ios-timing`, `ios-selftest`, `ios-devices` in the next slots 20; `ios26` takes a slot
-when one is free. **About 30 min to the scenarios' verdict and about 50 min to `report-ios`,
-without the wait for a runner. DX-3's aim of 20 min is not met by this plan**, and cannot be with
-5 concurrent macOS jobs and a 9 min build (G16). What keeps the everyday loop short instead: the
-Linux jobs (every push, each within 5 min) and `ios-model` show a logic failure before the first
-simulator boots. The levers, in the order the closers pull them when the first run shows the
-real numbers: (1) shards by measured weights; (2) fall-back B of D6.3 for taps if real taps
-dominate; (3) a DerivedData cache for the build; (4) `ios-selftest` and `ios26` only on `main`
-and on pull requests that touch `ios/Sources/SunshineHarness`, `SunshineAgent*`, `Hands/` or the
-workflow, which needs no rule's consent; (5) more concurrent macOS jobs, which only the product
-owner can buy.
+Sum on macOS: about 470 runner minutes for a pull request. GitHub runs 5 macOS jobs at once, so the
+wall time is about: the build 12, then the five scenario parts together 45, then the two parts of the
+self-test, `ios-process`, `ios-timing`, `ios-devices` and `ios27` in the places that become free, 60.
+**About 1 h to the scenarios' verdict and about 2 h to `report-ios`, without the wait for a runner.
+DX-3's aim of 20 min is not met by this plan**, and cannot be with 5 concurrent macOS jobs and a build
+of 12 min (G16). What keeps the everyday loop short instead: the Linux jobs (every push, each within 5
+min) and `ios-model` show a logic failure before the first simulator boots. The levers: (1) shards by
+measured weights (done); (2) fall-back B of D6.3 for taps if real taps dominate; (3) a DerivedData cache
+for the build; (4) `ios-selftest` and `ios27` only on `main` and on pull requests that touch
+`ios/Sources/SunshineHarness`, `SunshineAgent*`, `Hands/` or the workflow, which needs no rule's consent
+but a change of `ci-plan.mjs --all`; (5) more concurrent macOS jobs, which only the product owner can buy.
 
 **As built (22 December 2026):** macOS runners were so scarce on the first day (a job waited 5 to 46
-min, and about half of them were dropped) that the jobs run on the image that gets runners,
-`ios/.xcode-version` and `runs-on` in `ci.yml`; which one the final run uses is decided before wave 6
-closes and is written here. The self-test, about 500 scenarios, is a job of its own after
+min, and about half of them were dropped) that the jobs run on the image that gets runners. **The final
+run uses `macos-26-intel`**: Xcode 26.6 (`ios/.xcode-version`) and iOS 26.5, of APPLE-1's lowest version.
+Every scenario of the platform's report comes from there; `ios27` alone runs on `xcode-27`. The
+workflow's input `runner` can name `macos-26` for a run by hand, for every job but `ios27`.
+
+The self-test, about 500 scenarios, is a job of its own after
 `ios-build`, `ios-selftest`, in two parts (`sim selftest --shard i/2`): inside `ios-build` one
 simulator had to run all of them, and a round showed nothing before its end. The price: each part
 waits for a runner of its own, on 22 December between 33 s and 14 min for an Intel one.
 
 Round 8 measured the scenarios at 10.4 s each in the mean, after 12 to 14 min of preparation (the
-boot, the install, the start of Hands), so the estimates in the paragraphs above are too low. With
-the jobs' 892 scenarios that is 155 min: five parts of 31 min, which take the five places that GitHub
+boot, the install, the start of Hands). With the 892 scenarios of `ios-scenarios` that is 155 min: five parts of 31 min, which take the five places that GitHub
 gives at once and end after about 45 min. The two parts of the self-test and the other jobs follow
 in the places that become free. Six parts would end 5 min sooner each, but one of them would wait
 for a place. No scenario begins after 50 min, and GitHub ends the job after 65: between them lie the
@@ -1027,11 +1052,37 @@ Why build once: the simulator jobs download one artifact (the two `.app` folders
 test-without-building`; nothing compiles in a shard. Why `ios-process` is its own job: its
 scenarios cost a process start each (9 to 14 s) and would make the shards uneven.
 
-The small iOS 26 job (APPLE-1's lowest version): `harness/ios26.txt` lists about 60 scenarios by
-name, one or two per capability and every scenario of `platform-ios` that the runtime can run; a
-unit test of the scripts fails if a listed name no longer exists. Its report part is `ios26` and
-is not merged into the platform's report (one scenario, one result): `report-ios` checks it
-complete against the list.
+The small job on the newest iOS, `ios27`: the main run covers the lowest version of APPLE-1, so this one
+shows that the app also works on iOS 27. `harness/ios27.txt` lists about 65 scenarios by name, one to
+three per capability and those of `platform-ios` that an iPhone 17 can run; a unit test of the scripts
+fails if a listed name no longer exists. It builds the app itself, because Xcode 27 is on GitHub's image
+`xcode-27` alone, whose Macs have an Apple chip: the input `runner` does not change it. `SUNSHINE_XCODE`
+in the job names the image's version, and `setup` fails when the image has another one. Its report part
+is `ios27` and is not merged into the platform's report (one scenario, one result): `report-ios` checks
+it complete against the list. Considered: the main run on iOS 27 and the small one on iOS 26, as first
+planned; then all other macOS jobs would wait for the runners that hardly come.
+
+A job that is switched off in `harness/ci.json` is green or skipped with nothing run. So `report-ios`
+runs for every pull request whose build succeeded, and fails while a job is off, with its name
+(`ci-plan.mjs --all`).
+
+The delivered app's start, `sim start`: every scenario runs the harness app, so nothing else would show
+that `Sunshine.app` starts. It is the last command of `ios-devices` and not a step of `ios-build`,
+because it boots a simulator (1 to 5 min) and every macOS job waits for `ios-build`. It installs the app
+that `ios-build` packed, starts it, and wants after 20 s that its process lives and that at least 1 % of
+the screen between the bars of iOS has another colour than the commonest (a slow Mac gets 120 s to
+draw). Then another app comes in front, Sunshine is ended, and the same must hold for a second start,
+which finds what the first one stored. It does not get the scene's state: iOS gives that only to a start
+from the icon (S4), which the process scenarios have.
+
+The delivered app knows only the real servers, which a test must not call (QA-6), and a simulator uses
+its Mac's network. So the runner, which GitHub throws away, is first cut off from the three servers:
+`/etc/hosts` leads their names to the machine itself, and the packet filter refuses the addresses they
+had, because iOS may also take addresses from a name's HTTPS record in DNS, which `/etc/hosts` does not
+hide (`tiles.mapterhorn.com` has one). Before each start the script tries every name and every address;
+if one answers, the app is not started and the step fails. While the app runs, a connection that leads
+off the machine fails the step too. Considered: a proxy setting of the Mac (we do not know whether iOS
+goes around a dead proxy), and a filter for the whole network (the runner would lose GitHub).
 
 #### D7.2 A job that got no runner
 

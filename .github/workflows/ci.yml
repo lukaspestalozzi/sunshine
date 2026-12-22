@@ -1586,7 +1586,7 @@ jobs:
     needs: ios-build
     if: contains(needs.ios-build.outputs.jobs, ',devices,')
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
-    timeout-minutes: 70
+    timeout-minutes: 80
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
