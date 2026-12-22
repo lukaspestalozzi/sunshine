@@ -12,8 +12,8 @@ import SunshineState
 ///
 /// `run` begins a work and returns at once: its tiles come from the driver's servers. With
 /// `repetitions` 0 nothing is held in memory before it, the cold run. The driver then lets the app come
-/// to rest and reads `.other("work")`: `done`, the milliseconds and the tiles that were read; `failed`
-/// or `not built`.
+/// to rest and reads `.other("work")`: `done`, the milliseconds and the tiles that were read; or
+/// `failed`.
 ///
 /// Commands to the stub, beside those of `StubApp`:
 ///

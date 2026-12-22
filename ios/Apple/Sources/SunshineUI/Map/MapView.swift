@@ -16,6 +16,8 @@ final class MapView: UIView {
   private let overlayMark: MapMark
   private let sunLineMark: MapMark
   private let sunSymbolMark: MapMark
+  private let dotMark: MapMark
+  private let accuracyMark: MapMark
 
   init(scene: MapSceneModel) {
     self.scene = scene
@@ -23,6 +25,8 @@ final class MapView: UIView {
     overlayMark = MapMark(scene.overlay.element)
     sunLineMark = MapMark(scene.sunLine.line)
     sunSymbolMark = MapMark(scene.sunLine.symbol)
+    dotMark = MapMark(scene.position.dot)
+    accuracyMark = MapMark(scene.position.accuracy)
     super.init(frame: .zero)
     // A tile that is not there is Fog (VIEW-6).
     backgroundColor = UIColor(Palette.fog)
@@ -34,6 +38,8 @@ final class MapView: UIView {
     addSubview(overlayMark)
     addSubview(sunLineMark)
     addSubview(sunSymbolMark)
+    addSubview(accuracyMark)
+    addSubview(dotMark)
     addSubview(crosshairMark)
     // One element with its named actions; a swipe up or down zooms as well (LOOK-5).
     isAccessibilityElement = true
@@ -78,6 +84,7 @@ final class MapView: UIView {
     overlayLayer.show(scene.overlay, scale: Double(max(traitCollection.displayScale, 1)))
     sunLineLayer.show(scene.sunLine)
     positionDotLayer.show(scene.position)
+    positionDotLayer.mark(scene.position, dot: dotMark, accuracy: accuracyMark)
     crosshairLayer.show(scene.crosshair)
     CATransaction.commit()
     overlayMark.show(scene.overlay.element, scene.overlay.frame, in: bounds)
