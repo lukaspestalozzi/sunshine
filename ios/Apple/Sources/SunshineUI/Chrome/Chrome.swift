@@ -166,7 +166,8 @@ struct ChromeCard<Content: View>: View {
     VStack(alignment: .leading, spacing: CGFloat(Metrics.gap)) {
       content()
     }
-    .padding(CGFloat(Metrics.padding))
+    // As the panel's.
+    .padding(12)
     .frame(maxWidth: .infinity, alignment: .leading)
     .modifier(Measured(place: place))
   }

@@ -12,10 +12,22 @@ struct TopCardView: View {
       ChromeCard(model.hint, at: place) {
         ElementText(model.hintText)
         ElementLinkLine(model.attribution.mapLine)
-        ElementLinkLine(model.attribution.elevationLine)
-        ElementButton(model.gotIt, .sun)
+        // Beside the short line, so that the card stands whole over the crosshair of an iPhone.
+        ViewThatFits(in: .horizontal) {
+          HStack(spacing: CGFloat(Metrics.gap)) {
+            ElementLinkLine(model.attribution.elevationLine)
+            Spacer(minLength: 0)
+            gotIt
+          }
+          VStack(alignment: .leading, spacing: CGFloat(Metrics.gap)) {
+            ElementLinkLine(model.attribution.elevationLine)
+            gotIt
+          }
+        }
       }
       AttributionCard(model: model.attribution, place: place)
     }
   }
+
+  private var gotIt: some View { ElementButton(model.gotIt, .sun) }
 }
