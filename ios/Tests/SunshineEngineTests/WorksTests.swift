@@ -97,7 +97,15 @@ struct WorksTests {
     #expect(works.last?.tiles == tiles)
   }
 
-  @Test(arguments: [Work.sunPeriods, .overlay, .freshDay, .dayAfterPan, .freshDayAfterPan])
+  /// The horizon that they are computed from counts for the tiles, and not for the time.
+  @Test func theSunPeriodsComeFromAComputedHorizon() async throws {
+    let cold = try #require(duration(await run(.sunPeriods).first))
+    #expect(cold.ms > 0 && cold.coldTiles > 1)
+    let warm = try #require(duration(await run(.sunPeriods).first))
+    #expect(warm.ms > 0 && warm.coldTiles == 0)
+  }
+
+  @Test(arguments: [Work.overlay, .freshDay, .dayAfterPan, .freshDayAfterPan])
   func whatHasNoEngineYetSaysSo(work: Work) async {
     #expect(await run(work) == [.notBuilt])
     #expect(works.last?.result == .notBuilt)

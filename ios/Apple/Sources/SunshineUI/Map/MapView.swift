@@ -13,10 +13,14 @@ final class MapView: UIView {
   private let positionDotLayer = PositionDotLayer()
   private let crosshairLayer = CrosshairLayer()
   private let crosshairMark: MapMark
+  private let sunLineMark: MapMark
+  private let sunSymbolMark: MapMark
 
   init(scene: MapSceneModel) {
     self.scene = scene
     crosshairMark = MapMark(scene.crosshair.element)
+    sunLineMark = MapMark(scene.sunLine.line)
+    sunSymbolMark = MapMark(scene.sunLine.symbol)
     super.init(frame: .zero)
     // A tile that is not there is Fog (VIEW-6).
     backgroundColor = UIColor(Palette.fog)
@@ -25,6 +29,8 @@ final class MapView: UIView {
     for sublayer in [tileLayer, overlayLayer, sunLineLayer, positionDotLayer, crosshairLayer] as [CALayer] {
       layer.addSublayer(sublayer)
     }
+    addSubview(sunLineMark)
+    addSubview(sunSymbolMark)
     addSubview(crosshairMark)
     // One element with its named actions; a swipe up or down zooms as well (LOOK-5).
     isAccessibilityElement = true
@@ -74,6 +80,14 @@ final class MapView: UIView {
     let size = CrosshairModel.size
     crosshairMark.frame = CGRect(
       x: scene.crosshair.x - size / 2, y: scene.crosshair.y - size / 2, width: size, height: size)
+    place(sunLineMark, scene.sunLine.line, scene.sunLine.lineFrame)
+    place(sunSymbolMark, scene.sunLine.symbol, scene.sunLine.symbolFrame)
+  }
+
+  /// A mark that is not shown is no element for the tests either.
+  private func place(_ mark: MapMark, _ element: Element, _ frame: LayoutRect) {
+    mark.isHidden = !element.isShown
+    mark.frame = CGRect(x: frame.x, y: frame.y, width: frame.width, height: frame.height)
   }
 
   // MARK: Touches

@@ -10,7 +10,7 @@ import Testing
 /// The page `Settings` with its dialogs and `Custom resolution` over a whole app (CFG-1 to CFG-3, OVL-9).
 @MainActor
 struct SettingsPageTests {
-  private let fake = FakePlatform()
+  private let fake = FakePlatform().withStatedHorizon()
   private let graph: AppGraph
   private var screen: ScreenModel { graph.screen }
   private var page: SettingsPageModel { graph.screen.settings }

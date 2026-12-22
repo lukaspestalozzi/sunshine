@@ -21,7 +21,7 @@ import SunshineState
     }
     app.selection.onChange { [weak app] in
       guard let app else { return }
-      app.point.select(day: app.selection.day)
+      app.point.select(day: app.selection.day, at: app.selection.selected)
       Self.showOverlay(app)
     }
     app.settings.observe { [weak self, weak app] in
@@ -40,6 +40,7 @@ import SunshineState
       guard let self, let app else { return }
       changed(to: $0, app)
     }
+    app.point.select(day: app.selection.day, at: app.selection.selected)
     app.agreement.isOn = app.settings.values.debugAgreement
     limitBrowsedTiles(app)
   }

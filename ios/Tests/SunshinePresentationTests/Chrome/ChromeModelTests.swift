@@ -10,7 +10,7 @@ import Testing
 /// The floating elements over the app's own state (VIEW-10 to VIEW-13, STATE-2, STATE-3).
 @MainActor
 struct ChromeModelTests {
-  private let fake = FakePlatform()
+  private let fake = FakePlatform().withStatedHorizon()
 
   private func launch(hintDismissed: Bool = true, _ settings: (Settings) -> Void = { _ in }) -> AppGraph {
     let stored = Settings(platform: fake.platform)

@@ -1,5 +1,5 @@
 // The timed works of STEPS 6.16, run through the engine's own entry points (step 195).
-// Packages 27 and 28 add the sun periods and the overlay's works; until then these say `notBuilt`.
+// Package 28 adds the overlay's works; until then these say `notBuilt`.
 import SunshineCore
 import SunshineData
 import SunshinePlatform
@@ -92,7 +92,12 @@ public enum WorkResult: Sendable, Hashable, Codable {
     case .horizon:
       let elapsed = platform.clock.stopwatch()
       _ = compute.traceHorizon(at: p, tiles, for: Self.need, .selected) { _ in end(elapsed()) }
-    case .sunPeriods, .overlay, .freshDay, .dayAfterPan, .freshDayAfterPan:
+    case .sunPeriods:
+      let day = view.day
+      _ = compute.traceHorizon(at: p, tiles, for: Self.need, .selected) { [weak self] horizon in
+        self?.time(work, { _ in sunPeriods(of: day, at: p, horizon: horizon) }, then: { ms, _ in end(ms) })
+      }
+    case .overlay, .freshDay, .dayAfterPan, .freshDayAfterPan:
       platform.tasks.main("work") { [weak self] in
         self?.last = Run(result: .notBuilt, tiles: [])
         done(.notBuilt)

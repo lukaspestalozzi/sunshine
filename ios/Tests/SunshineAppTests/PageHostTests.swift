@@ -8,7 +8,7 @@ import Testing
 /// a page or a dialog comes and goes, and the swipes.
 @MainActor
 struct PageHostTests {
-  private let fake = FakePlatform()
+  private let fake = FakePlatform().withStatedHorizon()
   private let graph: AppGraph
   private var pages: PagesModel { graph.screen.pages }
   private var sheet: SheetModel { graph.screen.sheet }
