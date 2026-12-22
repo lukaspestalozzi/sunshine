@@ -191,13 +191,18 @@ function closeAndReturn(lines, need) {
   for (const [name, found] of [['activity', activity], ['storage', storage]]) {
     if (found.some(([, line]) => line.tries < 10 && line.returned === line.tries)) need(`fewer than 10 kills of ${name}`);
   }
-  const destroyed = lines.each('destruction', { app }, need, `the scene destruction of ${app}`);
+  // A request that the system refused destroyed nothing, whatever became of the counter after it.
+  const destroyed = lines.each('destruction', { app }, need, `the scene destruction of ${app}`).map(([runner, line]) => {
+    const refused = line.refused ?? (/UISceneErrorDomain/.test(line.refusal) ? line.tries : 0);
+    return [runner, { ...line, refused, gone: Math.max(0, line.gone - refused) }];
+  });
   if (destroyed.some(([, line]) => line.tries < 10 && line.gone === line.tries)) need(`fewer than 10 destructions of ${app}`);
   if (allOf(destroyed, runners, 'gone', 10)) {
     parts.push(`step 54 by scene destruction (gone ${counts(destroyed, 'gone')})`);
   } else {
     const flag = lines.each('discard-flag', { app }, need, `the launch flag of ${app}`);
-    parts.push(`step 54 by the launch flag (destruction ${counts(destroyed, 'gone')}; the flag ${counts(flag, 'gone')})`);
+    const refusals = destroyed.some(([, line]) => line.refused > 0) ? `, refused ${counts(destroyed, 'refused')}` : '';
+    parts.push(`step 54 by the launch flag (destruction ${counts(destroyed, 'gone')}${refusals}; the flag ${counts(flag, 'gone')})`);
   }
   for (const [runner, line] of lines.each('switcher', { app }, need, `the app switcher of ${app}`)) {
     if (line.closed === 0) parts.push(`the swipe in the app switcher cannot be performed on ${runner}`);

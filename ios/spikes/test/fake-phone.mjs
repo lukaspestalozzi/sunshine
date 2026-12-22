@@ -106,6 +106,10 @@ export class FakePhone {
   }
   simctl_boot() { this.reset(); }
   simctl_launch(...args) {
+    if (args.includes('com.apple.Preferences')) {
+      this.front = 'settings, front page';
+      return;
+    }
     if (args[0] === '--terminate-running-process') this.end();
     const [, bundle, ...rest] = args.filter((arg) => arg !== '--terminate-running-process');
     this.start(bundle, rest.includes('--discard-restoration'));
@@ -178,7 +182,7 @@ export class FakePhone {
   }
   app_where({ do: command }) {
     if (command === 'ask') this.alert = this.access === 0;
-    if (command === 'settings') this.front = 'settings';
+    if (command === 'settings') this.front = this.hooks.linkToFrontPage ? 'settings, front page' : 'settings';
     return { access: this.access, accuracy: this.accuracy };
   }
   app_activity({ do: command }, app) {
@@ -240,7 +244,7 @@ export class FakePhone {
   }
   hands_drag({ in: place, x, y, toX, toY }) {
     if (place !== 'board') return this.gesture([[x, y], [toX, toY]]);
-    if (this.app?.name === 'device') this.window = [0, 0, toX + 3, toY + 3];
+    if (this.app?.name === 'device') this.window = [0, 0, toX + 15, toY + 15];
     else this.front = 'switcher';
   }
   hands_pinch() {
@@ -283,6 +287,7 @@ export class FakePhone {
   hands_wait({ type, has }) {
     const seen = { exists: true, hittable: true, label: has ?? '', frame: [50, 200, 300, 400] };
     if (type === 'alert' && !this.alert) return { exists: false };
+    if (has === 'Location' && this.front !== 'settings') return { exists: false };
     if (has?.startsWith('card:') && this.front !== 'switcher') return { exists: false };
     return seen;
   }
@@ -294,12 +299,13 @@ export class FakePhone {
   }
   hands_touch({ type, is, has }) {
     if (type === 'icon') this.start(`com.sunshine.spike.${is.replace('Spike', '').toLowerCase()}`, false);
+    else if (is === 'SpikeWhere') this.front = 'settings';
     else if (this.alert && has === 'Precise') return { exists: false };
     else if (this.alert) {
       this.access = has === 'Don' ? 2 : 4;
       this.alert = false;
     } else if (/December|January/.test(has ?? '')) {
-      const [day, month] = has.split(' ');
+      const [month, day] = has.split(' ');
       this.date = Date.UTC(month === 'December' ? 2025 : 2026, month === 'December' ? 11 : 0, Number(day), 12) / 1000;
     }
     return { exists: true };

@@ -68,6 +68,11 @@ describe('every spike on the fake Mac', { concurrency: 4 }, () => {
     assert.match(run.last, /a revoke ends the process \(5 of 5 on xcode-27\)/);
   });
 
+  test('S3 goes through the list of Settings where the app’s link opens the front page', async () => {
+    const run = await dryRun('S3', { hooks: { linkToFrontPage: true } });
+    assert.match(run.out, /"what":"precise-in-settings".*"tries":10,"worked":10,"way":"list"/);
+  });
+
   test('S4 runs to its end', async () => {
     const run = await dryRun('S4');
     assert.deepEqual(run.errors, [], run.out.slice(-3000));

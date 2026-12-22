@@ -10,8 +10,8 @@ folder=$shared/../s${spike#S}
 out=${SPIKE_OUT:-$folder/out}
 rm -rf "$folder/work" "$out"
 mkdir -p "$out"
-# The run ends by itself after 40 min, so that its job (45 min) still uploads what it has.
-SPIKE_END=${SPIKE_END:-$(($(date +%s) + 40 * 60))}
+# The run ends by itself after 55 min, so that its job (60 min) still uploads what it has.
+SPIKE_END=${SPIKE_END:-$(($(date +%s) + 55 * 60))}
 export SPIKE_END
 
 status=0

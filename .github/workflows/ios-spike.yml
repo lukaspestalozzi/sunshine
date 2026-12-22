@@ -51,7 +51,8 @@ jobs:
       matrix:
         job: ${{ fromJSON(needs.plan.outputs.jobs) }}
     runs-on: ${{ matrix.job.runner }}
-    timeout-minutes: 45
+    # S1 watches Hands for 30 min, after a first boot that took 8 min.
+    timeout-minutes: 60
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -62,7 +63,7 @@ jobs:
           package-manager-cache: false
       - name: Run the spike
         # Less than the job's limit, so that a run that hangs still uploads its logs.
-        timeout-minutes: 42
+        timeout-minutes: 57
         shell: bash
         env:
           SPIKE: ${{ matrix.job.spike }}

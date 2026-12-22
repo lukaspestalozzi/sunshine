@@ -45,6 +45,10 @@ await drive('S3', import.meta.url, async (rig) => {
   rig.bundle = APP;
   await rig.startHands();
 
+  // The dialog of the first run had neither a map nor the switch on it, and the simulator had no
+  // position: the scenarios always give it one.
+  await rig.must('xcrun', ['simctl', 'location', rig.device, 'set', '46.6863,7.8632']);
+
   let dialogTree = '';
   await rig.part('the dialog on a fresh simulator', async () => {
     const alert = await ask({ reset: false });
@@ -110,46 +114,67 @@ await drive('S3', import.meta.url, async (rig) => {
     const settings = { bundle: 'com.apple.Preferences' };
     await privacy('grant');
     await rig.launchApp();
-    let known = false;
-    const series = await rig.series('Precise in Settings', 10, async (index) => {
-      const accuracy = index % 2 === 0 ? 1 : 0;
-      const start = Date.now();
-      await rig.app('settings');
-      if (!known) {
-        await rig.hands('wait', { ...settings, has: 'Location', seconds: 10 });
-        await rig.tree('settings-tree', settings);
-        await rig.shot('settings');
+    /** Taps a row of a list in Settings, which scrolls until the row is there. */
+    const row = async (name) => {
+      for (let page = 0; page < 6; page += 1) {
+        const seen = await rig.hands('wait', { ...settings, type: 'button', is: name, seconds: 1 });
+        if (seen.exists && seen.hittable) return rig.hands('touch', { ...settings, type: 'button', is: name });
+        await rig.hands('drag', { ...settings, x: 200, y: 700, toX: 200, toY: 250, velocity: 'fast' });
       }
+      throw new Error(`Settings shows no row "${name}"`);
+    };
+    const ways = {
+      // The app's own link to its page; iOS 27.2 opened the front page of Settings instead.
+      link: () => rig.app('settings'),
+      list: async () => {
+        await rig.must('xcrun', ['simctl', 'launch', '--terminate-running-process', rig.device, settings.bundle]);
+        await row('Apps');
+        await row('SpikeWhere');
+      },
+    };
+    const change = async (way) => {
+      // The app is in front first: in the background it is suspended and answers nothing.
+      await rig.must('xcrun', ['simctl', 'launch', rig.device, APP]);
+      await rig.sleep(500);
+      const accuracy = 1 - (await rig.app('state')).accuracy;
+      const start = Date.now();
+      await ways[way]();
       // The row "Location" of the app's page: which kind of element it is differs by the system.
-      let row = null;
+      let kind = null;
       for (const type of ['button', 'cell', 'any']) {
         const seen = await rig.hands('wait', { ...settings, has: 'Location', type, seconds: 2 });
         if (seen.exists && seen.hittable) {
-          row = type;
+          kind = type;
           break;
         }
       }
-      if (!row) throw new Error('the app’s page in Settings shows no row "Location"');
-      await rig.hands('touch', { ...settings, has: 'Location', type: row });
+      if (!kind) throw new Error('the app’s page in Settings shows no row "Location"');
+      await rig.hands('touch', { ...settings, has: 'Location', type: kind });
       const toggle = await rig.hands('wait', { ...settings, type: 'switch', has: PRECISE, seconds: 5 });
-      if (!known) {
-        await rig.tree('settings-location-tree', settings);
-        await rig.shot('settings-location');
-      }
       if (!toggle.exists) throw new Error('Settings shows no switch "Precise"');
       // The switch itself is at the row's right end.
       const [x, y, width, height] = toggle.frame;
       await rig.hands('tap', { ...settings, x: x + width - 30, y: y + height / 2 });
       const ms = Date.now() - start;
-      known = true;
       // Back to the app without a new start, to hear what it was told.
       await rig.must('xcrun', ['simctl', 'launch', rig.device, APP]);
       await rig.sleep(500);
       if (!rig.peers.app) await rig.nextHello('app', 20);
       await expectAccess(ACCESS.whenInUse, accuracy);
       return ms;
-    }, { giveUp: 3 });
-    rig.line('precise-in-settings', { ...stats(series.values), tries: series.tries, worked: series.values.length });
+    };
+    let way = null;
+    for (const candidate of Object.keys(ways)) {
+      const first = await rig.series(`Precise in Settings by the ${candidate}`, 1, () => change(candidate));
+      await rig.tree(`settings-tree-${candidate}`, settings);
+      if (first.lost === 0 && first.tries === 1) {
+        way = candidate;
+        break;
+      }
+    }
+    if (!way) return rig.line('precise-in-settings', { ...stats([]), tries: Object.keys(ways).length, worked: 0, way });
+    const series = await rig.series('Precise in Settings', 10, () => change(way), { giveUp: 3 });
+    rig.line('precise-in-settings', { ...stats(series.values), tries: series.tries, worked: series.values.length, way });
   });
 
   await rig.part('privacy while the app runs', async () => {

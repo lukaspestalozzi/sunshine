@@ -10,9 +10,9 @@ packages build the preferred option (design D6.9).
 | --- | --- | --- | --- | --- | --- |
 | **S1 links and Hands** | `xcode-27` | **A** (real events) if median tap ≤ 0.6 s, drag ≤ 1.5 s, snapshot ≤ 0.5 s, nothing lost, Hands alive after 30 min. Per action over its limit: **B** for that action. Snapshot > 0.5 s: snapshots are taken only when a step reads the tree, and bounds come from the hook's layout report checked against one snapshot per scenario. Pinch centre error > 4 pt: pinches as touch samples. |  |  |  |
 | **S2 pixels** | `xcode-27` | **In-process** if every colour is exact (±0 per channel) and the layer-backed map view is in the image. Else **host screenshot** if exact after conversion within ±1. Else in-process `CALayer.render` for the map and report the difference. Also records ms per read: > 300 ms means pixel steps read one area, not the screen. |  |  |  |
-| **S3 location** | `xcode-27`, `macos-26` | Dialog **real** if it appears and is tappable in 20 of 20 on both runners, else seam. Approximate **real** if the toggle in the alert works 20 of 20, else through Settings if ≤ 15 s, else **seam**. A revoke that ends the process: mid-scenario changes of access restart the app and the step says so. |  |  |  |
-| **S4 close and return** | `xcode-27`, `macos-26` | Restoration: **scene activity** if the counter returns after a background kill 10 of 10 on both runtimes, else `@SceneStorage`, else the app's own file read only when the scene session is one the system connected again. Step 54: **scene destruction** if the counter is gone 10 of 10 after it; else the launch flag. If the swipe can be performed and the counter survives it on either runtime, that is APPLE-3 against the platform: reported to the product owner with the numbers (G1), and the scenarios keep STEPS 4.6 item 16's meaning. |  |  |  |
-| **S5 device and toolchain** | `xcode-27`, `macos-26` | Each setting: **host** if it works 10 of 10, else **seam**. Window sizes without a device on a runtime: `not run` on that runtime with the reason, and the tag runs on the other runtime if it has one (G7). Pickers: Hands if ≤ 3 s a pick 20 of 20, else in-process value. Swift language version: the lower of the two runners' and the Linux container's (D1). Build cold > 6 min: `ios-build` caches DerivedData by the lock files' hash. |  |  |  |
+| **S3 location** | `xcode-27`, `macos-26` | Dialog **real** if it appears and is tappable in 20 of 20 on both runners, else seam. Approximate **real** if the toggle in the alert works 20 of 20, else through Settings if ≤ 15 s, else **seam**. A revoke that ends the process: mid-scenario changes of access restart the app and the step says so. | So far, one of two runners: dialog real (20 of 20 on xcode-27); a revoke keeps the process (0 of 5 on xcode-27 ended it); "Allow Once" is asked again at the next launch in 5 of 5 on xcode-27 [xcode-27 only; macos-26 is missing]. Approximate access is **not decided**: the "seam" that the run printed (alert 0 of 5, Settings 0 of 3) came from faults of the script, see below | 51054875075, `s3-xcode-27` | 22 Dec 2026 |
+| **S4 close and return** | `xcode-27`, `macos-26` | Restoration: **scene activity** if the counter returns after a background kill 10 of 10 on both runtimes, else `@SceneStorage`, else the app's own file read only when the scene session is one the system connected again. Step 54: **scene destruction** if the counter is gone 10 of 10 after it; else the launch flag. If the swipe can be performed and the counter survives it on either runtime, that is APPLE-3 against the platform: reported to the product owner with the numbers (G1), and the scenarios keep STEPS 4.6 item 16's meaning. | So far, one of two runners: restoration by the scene activity (10 of 10 on macos-26); step 54 by the launch flag (destruction 0 of 10 on macos-26, refused 10 of 10 on macos-26; the flag 10 of 10 on macos-26); the state was gone after 5 of 5 closes by the user on macos-26 [macos-26 only; xcode-27 is missing] | 51054875075, `s4-macos-26` | 22 Dec 2026 |
+| **S5 device and toolchain** | `xcode-27`, `macos-26` | Each setting: **host** if it works 10 of 10, else **seam**. Window sizes without a device on a runtime: `not run` on that runtime with the reason, and the tag runs on the other runtime if it has one (G7). Pickers: Hands if ≤ 3 s a pick 20 of 20, else in-process value. Swift language version: the lower of the two runners' and the Linux container's (D1). Build cold > 6 min: `ios-build` caches DerivedData by the lock files' hash. | So far, one of two runners: text size host (12 of 12 on xcode-27); reduce motion host (10 of 10 on xcode-27); bold text host (10 of 10 on xcode-27); increase contrast host (10 of 10 on xcode-27); iPad window 410x1180 by Hands (10 of 10 on xcode-27); iPad window 820x1180 by Hands (10 of 10 on xcode-27); 375x667 has a device on every runtime; wheels by Hands (within 3 s 20 of 20 on xcode-27, at most 355 ms); keys by typeKey but Enter, Escape, Backspace: those as input to the app; Swift 6.4 (the lowest of 6.4, 6.4.4); ios-build without a cache (cold 29 s) [xcode-27 only; macos-26 is missing]. The calendar and the iPad window 590x820 are **not decided**: 0 of 3 each came from faults of the script, see below | 51054875075, `s5-xcode-27` | 22 Dec 2026 |
 | **S6 timing noise** | `xcode-27`, three times | Sets the timing jobs' form (D10): bounds stay the spec's. If the spread max/min on one runner is > 1.5, a timing scenario takes the median of 5 instead of 3. If the simulator's median is over a bound that Linux meets by a factor 2, package 20 gets the finding before it starts. |  |  |  |
 
 ## Running a spike
@@ -32,6 +32,35 @@ packages build the preferred option (design D6.9).
 - The artifact `spike-<spike>-<runner>` holds the whole log (`spike.log`), the measurements
   (`lines.jsonl`), the logs of every build and of Hands, the accessibility trees and screenshots.
 
+## What the lines say beside the decisions
+
+- **S3, iOS 27.2 (run 51054875075, `s3-xcode-27`):** the dialog had three buttons and neither a map
+  nor a Precise switch (`dialog.png`), and the simulator had no position; whether a position brings
+  them is what the next run shows, which sets one first. The app's link to its settings opened the
+  front page of Settings, not the app's page (`settings.png`), and the next two tries asked an app
+  that was in the background. The script now brings the app to the front before each try and also
+  goes through Settings, Apps. `simctl privacy` revoke, grant and reset reached the running app
+  5 of 5 times each and the starting app 3 of 3 times each. `s3-macos-26` got no runner.
+- **S4, iOS 26.5 (run 51054875075, `s4-macos-26`):** `requestSceneSessionDestruction` answers "The
+  current device does not support multiple scenes" on an iPhone, and the scene session keeps its
+  identifier. The counter was gone all the same after a Home, `simctl launch`, a `terminate` in the
+  foreground and a start from the icon. It was also gone, before the app read the flag, in each
+  start by `simctl launch` after a kill in the background, where a start from the icon had brought
+  it back 10 of 10. So on this runtime a kill in the foreground or a start by `simctl` may lose the
+  state by itself; the parts "the same without the request" and "without the flag" measure that in
+  the next run (steps 58 and 59 depend on it).
+- **S4, the user's close on iOS 26.5:** a fast swipe on the card ends the app; the start from the
+  icon gets a new scene session without state, 5 of 5, for both ways of saving. That is what APPLE-3
+  expects (G1). The probe, which saw the state survive, had started the app by XCTest.
+- **S5, iOS 27.2 (run 51054875075, `s5-xcode-27`):** reduce motion and bold text by `defaults` with
+  the notification, text size and increase contrast by `simctl ui`; the running app heard of each.
+  The wheels take "09", not "9". The calendar calls a day "Wednesday, December 10" although the
+  picker's locale is `en_GB`; the script looked for "10 December". In landscape the first drag left
+  a window of 767 x 820 pt, and every later drag began beside its round corner. Enter, Escape and
+  Backspace did not reach `pressesBegan` in 10 of 10 rounds; the other ten keys did. The small
+  iPhone booted, but `simctl launch` took 116 s right after, over the script's 60 s.
+  `s5-macos-26` got no runner.
+
 ## Readings of the rules
 
 Taken by package 01b where the row leaves a choice (GEN-6). They are in
@@ -47,7 +76,9 @@ Taken by package 01b where the row leaves a choice (GEN-6). They are in
 - **S3:** "≤ 15 s" holds for every try, not for the median. A runner whose alert has no Precise
   toggle counts as 0 tries that worked.
 - **S4:** destruction, launch flag and app switcher are judged for the way of restoring that the
-  first half of the rule chose.
+  first half of the rule chose. A request that the system refuses is no destruction, even when the
+  counter is gone afterwards. The first run's own log therefore says "scene destruction (gone 10 of
+  10)", which its lines do not support; the row above holds what the corrected rule prints.
 - **S5:** a setting, an iPad window or a picker is `host` or "by Hands" only when it works on both
   runners. "≤ 3 s" holds for every pick. The iPad's windows are made by dragging the window's
   corner, as a user does, not by `defaults`.

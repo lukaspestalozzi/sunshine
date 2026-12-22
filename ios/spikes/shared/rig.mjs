@@ -95,7 +95,7 @@ export class Rig {
     this.work = env.SPIKE_WORK ?? join(folder, 'work');
     this.runner = env.SPIKE_RUNNER ?? 'local';
     this.copy = env.SPIKE_COPY ?? '';
-    this.end = Number(env.SPIKE_END ?? 0) * 1000 || Date.now() + 40 * 60_000;
+    this.end = Number(env.SPIKE_END ?? 0) * 1000 || Date.now() + 55 * 60_000;
     this.hurry = env.SPIKE_HURRY === '1'; // the dry run on Linux: no pauses
     this.port = Number(env.SPIKE_PORT ?? 8097); // as in Link.swift
     this.peers = { app: null, hands: null };
@@ -433,7 +433,8 @@ export class Rig {
   async launchApp(args = [], bundle = this.bundle) {
     this.bundle = bundle;
     const start = Date.now();
-    const hello = this.nextHello('app', 60).then((peer) => ({ peer, ms: Date.now() - start }));
+    // `simctl launch` alone took 116 s in a simulator that had just booted.
+    const hello = this.nextHello('app', 240).then((peer) => ({ peer, ms: Date.now() - start }));
     hello.catch(() => {});
     await this.must('xcrun', ['simctl', 'launch', '--terminate-running-process', this.device, bundle, ...args]);
     const { peer, ms } = await hello;

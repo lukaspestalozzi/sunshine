@@ -160,6 +160,15 @@ test('S4: step 54 by scene destruction, else by the launch flag', () => {
   const byStorage = ['background-kill', { app: 'activity' }, { returned: 0 }];
   assert.ok(says('S4', s4(byStorage, ['destruction', { app: 'activity' }, { gone: 0 }]), /@SceneStorage.*step 54 by scene destruction/));
 });
+test('S4: a destruction that the system refused is none, although the counter is gone', () => {
+  // As the first run printed it on macos-26 (run 51054875075), before the lines counted refusals.
+  const refusal = 'Error Domain=UISceneErrorDomain Code=0 "The current device does not support multiple scenes."';
+  const flag = /step 54 by the launch flag \(destruction 0 of 10 on xcode-27, 0 of 10 on macos-26, refused 10 of 10 on xcode-27, 10 of 10 on macos-26; the flag/;
+  assert.ok(says('S4', s4(['destruction', { app: 'activity' }, { refusal }]), flag));
+  assert.ok(says('S4', s4(['destruction', { app: 'activity' }, { refused: 10, refusal }]), flag));
+  // An app that ended before it could answer was not refused.
+  assert.ok(says('S4', s4(['destruction', { app: 'activity' }, { refused: 0, refusal: 'no answer: the app is not connected' }]), /step 54 by scene destruction/));
+});
 test('S4: a state that survives the user’s close is for the product owner', () => {
   assert.ok(says('S4', s4(), /the state was gone after 5 of 5 closes by the user on macos-26$/));
   assert.ok(says('S4', s4(['switcher', { runner: 'macos-26' }, { survived: 1 }]), /gone after 5 of 5 closes by the user on xcode-27; G1, for the product owner: the state survived 1 of 5 closes by the user on macos-26$/));
