@@ -609,3 +609,328 @@ device restart the app starts as the platform's restoration gives it (preparatio
 | `LocationSystem` | One `CLLocationManager`, `kCLLocationAccuracyBest`, `requestWhenInUseAuthorization` only; no heading (POS-4). |
 | `BackgroundWork` | `BGTaskScheduler` with a `BGContinuedProcessingTaskRequest` per download, submitted at the user's tap; its expiration handler is `onStop`. |
 | `SystemServices` | `UIAccessibility`, `isIdleTimerDisabled`, `UIApplication.open`, `UIApplication.openSettingsURLString`. |
+
+### D6 The test harness
+
+#### D6.1 The parts and who talks to whom
+
+```text
+ host (Linux or macOS)                          simulator (macOS only)
+┌─────────────────────────────────────┐        ┌───────────────────────────────────────────┐
+│ sunshine-test  (SunshineHarness)    │  TCP   │ SunshineHarnessApp  (one process, kept)   │
+│  features → runner → steps          │◄──────►│  SunshineAgent: simulated platform, hook, │
+│  World: S, servers, terrain,        │  Side  │  side server; builds a fresh AppGraph and │
+│   request log, device model         │        │  window per scenario                      │
+│  Device ── ModelDevice (in-process) │  TCP   ├───────────────────────────────────────────┤
+│         └─ SimulatorDevice ─────────┼◄──────►│ Hands: one XCUITest that stays running,   │
+│  simctl (xcrun) for the device      │ Hands  │  performs touches and reads the screen    │
+└─────────────────────────────────────┘        └───────────────────────────────────────────┘
+```
+
+- **The driver** (`sunshine-test`, `SunshineHarness`) is one program for both runs. It reads the
+  generated feature files, holds the world of STEPS 4 (S, the simulated servers with their
+  answers and defects, the synthetic terrain, the request log, the device's stated settings),
+  runs the step definitions and writes the report. It survives everything that ends the app, so
+  what a scenario stated before a process end still holds after it.
+- **`Device`** is the driver's only way to the app: a protocol of five parts (`side`, `touch`,
+  `screen`, `system`, `process`; D6.2). `ModelDevice` builds the app graph in the driver's own
+  process (Linux and macOS, no simulator). `SimulatorDevice` reaches the kept app process through
+  the agent, the screen through Hands and the device through `simctl`.
+- **The agent** (`SunshineAgent`, portable; `SunshineAgentApple` for what needs UIKit) is linked
+  into `SunshineHarnessApp` only. It holds the simulated platform, the hook, and the side server:
+  a TCP client that connects to the driver's port (given as a launch argument) on the Mac's
+  loopback, which the simulator shares with its host (measured by the probe).
+- **Hands** (`ios/Hands/`, an XCUITest bundle) is one test method that connects to the driver and
+  then serves commands until told to stop: tap, drag, pinch and typing at coordinates, the
+  element snapshot, the system's alerts, the device's orientation. It knows nothing of Sunshine.
+
+Step definitions are written once, against `Device` and the world. No step definition knows
+which device it runs on; where a step cannot be performed on one, the device answers
+`notOnThisDevice` and the scenario is reported `not run` with that reason, never passed (QA-3).
+
+Alternatives considered: (a) the scenario runner inside an XCUITest bundle, the world in the test
+process (the usual shape): one process on the simulator fewer, but the driver could not run on
+Linux, a crash of the runner loses the report, and `xcodebuild test` owns the app's life cycle,
+which the process scenarios need themselves; (b) the whole harness inside the app (an "inside"
+test build with no XCUITest): fastest, but every touch is then synthetic and the world dies with
+the process; (c) Appium or a WebDriverAgent fork: a large dependency for what 300 lines of Hands
+do. The host-side driver also ran in the probe (`host.py`).
+
+#### D6.2 `Device` and the `Side` protocol
+
+```swift
+public protocol Device: Sendable {
+  var kind: DeviceKind { get }                    // .model or .simulator(runtime, type)
+  var side: any Side { get };  var touch: any Touch { get };  var screen: any Screen { get }
+  var system: any DeviceSystem { get };  var process: any AppProcess { get }
+}
+public protocol Side: Sendable {                  // the agent, by messages; ModelDevice calls the same code directly
+  func newScenario(_ seed: ScenarioSeed) async throws -> IsolationReport       // tears the old graph down, wipes, seeds, does not launch
+  func launch(_ start: LaunchRequest) async throws                              // builds the graph and the screen
+  func setTime(_ s: Instant) async throws -> DueReport;  func nextDue() async throws -> Instant?
+  func idle(limitMs: Int) async throws -> IdleReport                            // D5.3; names what is busy on failure
+  func deliver(_ e: HttpDelivery) async throws;  func setConnectivity(_ c: ConnectivityState) async throws
+  func location(_ c: LocationCommand) async throws;  func storage(_ c: StorageCommand) async throws
+  func system(_ c: SystemCommand) async throws;  func background(_ c: BackgroundCommand) async throws
+  func overrides(_ c: OverrideCommand) async throws                             // steps 23, 24, 202
+  func read(_ q: SideQuery) async throws -> SideAnswer    // readable states, camera, frames, computations, stored tiles, opened addresses, position requests
+  func accessibilityAction(_ name: String, on: TestID) async throws           // steps 87, 188 (D6.6)
+  func pixels(_ area: PixelArea) async throws -> PixelBlock                     // sRGB, 8 bit, in pixels (S2)
+  func run(_ work: WorkRequest) async throws -> WorkResult                      // step 195
+  var events: AsyncStream<SideEvent> { get }      // request sent (with S), address opened, process about to end
+}
+public protocol Touch: Sendable { func tap(_ p: Point, count: Int, fingers: Int) async throws; func path(_ fingers: [[TimedPoint]]) async throws; func type(_ text: String) async throws; func key(_ k: Key) async throws }
+public protocol Screen: Sendable { func snapshot() async throws -> [ElementSnapshot]; func window() async throws -> WindowMetrics; func screenshot() async throws -> Data /* PNG, for the report */ }
+public protocol DeviceSystem: Sendable { /* window and insets, orientation, text size, appearance, the device's settings of step 48, location privacy, alerts, home, clear data, clear cache, install, restart */ }
+public protocol AppProcess: Sendable { func start(_ a: ProcessStart) async throws; func end(_ how: EndKind) async throws; var isRunning: Bool { get async } }
+public struct ElementSnapshot: Sendable { public var id: String; public var role: String; public var frame: Rect; public var text, name, value: String; public var isEnabled, isSelected, isShown: Bool; public var hasFocus: Bool; public var children: [Int] }
+```
+
+The link's messages are length-prefixed JSON (`Codable`), one request and one answer at a time
+per direction; tile bodies and pixel blocks go as a binary frame after their header. Both ends
+are `SunshineAgent/Link.swift`, written on POSIX sockets (Foundation on Linux has no
+`Network.framework`), so the link itself is tested on Linux. `ModelDevice` uses the same message
+handlers without the socket, and one unit test sends every message through a socket pair, so the
+two devices cannot drift apart in what a message means.
+
+**Which reading comes from where.** STEPS 10.1 lets a platform publish states by another
+documented form. On iOS:
+
+| What a step reads | Simulator | Model |
+| --- | --- | --- |
+| Presence, bounds, text, accessible name, value, role, enabled, selected, focus (steps 100 to 110, 124 to 134, 185 to 187, 226 to 229) | Hands' snapshot of the accessibility tree: what a user's assistive technology gets | the `Element` tree; bounds only where `Layout.swift` computes them (D6.4) |
+| The readable states of 10.3, the camera, strip steps, the sun line, the dot, the button's state, symbols (6.12, 139) | the hook, from the same `Element.states` and `MapSceneModel` that the views draw | the same objects |
+| Pixels (135, 136, 137, 144 to 146, 230, 239, 240) | the app's own window drawn to sRGB (S2) | not on this device |
+| Frames, computations, tile reads, positions taken (238, 241, 242, 248, 206) | the hook's records | the hook's records |
+| Requests (6.13) | the driver's request log | the same log |
+| Stored data (177 to 180, 260) | the agent reads the databases through `SunshineData` after idle | the same |
+| Identity, backup, lowest version (183, 259, 263) | the driver reads the installed bundle and its container on the host (`simctl get_app_container`, `Info.plist`, the resource values of the folders) | `notOnThisDevice` |
+
+A state read through the hook is also checked against the screen once per kind: the self-test
+(D6.7) has a scenario per readable state in which the stub draws the opposite of what it
+reports, and the pixel or snapshot step must fail it. That keeps the hook from being a second
+truth.
+
+#### D6.3 Touches, text and the screen on the simulator
+
+**Preferred (A): real events from outside.** Hands performs every tap, drag, pinch, fling and
+key press of 6.7 to 6.9 with XCUITest's coordinate API on the app's window, so a touch goes
+through the system's hit testing, and an element that is covered or off the screen cannot be
+operated. A step targets an element by its test id; the driver resolves it to the centre of its
+frame from the last snapshot (taken fresh after each idle) and sends coordinates, because the
+probe measured a coordinate tap at 0.4 s and a query by identifier at more.
+
+- Drags with a stated length: `press(forDuration:thenDragTo:withVelocity:thenHoldForDuration:)`
+  with a hold, so no fling follows; flings: without the hold. The app stamps samples with S and
+  keeps their real spacing (D5.5), so a real drag's velocity is real.
+- A drag "until the needle is at" a time (step 75), "pans the map to" (64) and the slider (89)
+  are closed loops: drag, read, correct, at most 6 rounds, then fail.
+- Pinch (66): `pinch(withScale:velocity:)` on an element; "about {point}" needs the pinch
+  centred there. `SunshineAgentApple` therefore adds, in the harness app only, a transparent
+  accessibility element that the driver places and sizes around the point; Hands pinches on it.
+  The app's own views are unchanged. If S1 shows the pinch's centre to be off by more than 4 pt,
+  pinches come as touch samples through the door of D5.5 (fall-back B for this step alone).
+- Two-finger rotate (69): `rotate(_:withVelocity:)`. Tilt (a two-finger vertical drag) has no
+  public XCUITest gesture: the driver sends it as touch samples through the door of D5.5 and
+  the report's legend says so (D6.6).
+- Text (84, 85, 94): Hands taps the field and uses `typeText`; "replaces" selects all first.
+  The software keyboard is shown (step 119 reads it from Hands). Keys of step 86 that a phone
+  has (Return/Search) are tapped on the keyboard; the others are hardware keys, sent with
+  `XCUIDevice`'s keyboard support where it exists, else as `UIKeyCommand` input to the app
+  (S5 says which).
+- The date and clock dialogs (92, 93, 95, 96) hold the system's `UIDatePicker`. Hands sets it by
+  its accessibility (`adjust(toPickerWheelValue:)` for the wheels, taps on the graphical
+  calendar's day cells and month arrows). If S5 finds that slower than 3 s per pick or
+  unreliable, the picker's value is set in-process (`setDate` and its value-changed action) and
+  the dialog's own Cancel and OK are still tapped for real.
+- System alerts (29, 31, 256): Hands reads and taps SpringBoard's alert.
+
+**Fall-back (B): events injected in the app.** If S1 fails rule A, taps and drags enter at
+`UIWindow.sendEvent`'s level where a public route exists, else at the two doors the app owns:
+`TouchSample`s for the map and the tape, and `accessibilityActivate()` on the element under the
+point after the agent's own hit test (`hitTest(_:with:)` from the window, so covered elements
+still cannot be operated). Hands then only reads snapshots and handles alerts. B is less of a
+user's touch; the report's legend states which one a run used.
+
+**Decision rule (spike S1):** A stays if, on the `xcode-27` runner, over 200 actions each, the
+median of a tap is at most 0.6 s and of a 300 pt drag at most 1.5 s, no action is lost, Hands
+stays connected for 30 min, and a scenario of median size (D7.2's estimate: 9 actions, 14
+readings) therefore fits 12 s. Else B for the actions over the limit, A for the rest.
+
+**Screenshots** for the report and the gallery come from the host: `simctl io screenshot` after
+a failed step and where the gallery's list asks (D7.5). **Pixels that a step judges** come from
+the app (S2), because a host screenshot of a P3 display is colour-managed and the spec's colours
+are sRGB.
+
+#### D6.4 The model run on Linux
+
+`ModelDevice` builds the same `AppGraph` with the same simulated platform, in the driver's
+process. Its `touch` resolves a point to the element at that point from `Layout.swift`'s frames
+and the pages' own list geometry, calls `onActivate` or feeds `TouchSample`s to the gesture
+classes; its `screen` returns the `Element` tree as snapshots. It has no pixels, no fonts and
+no system dialogs.
+
+What it can run: every step whose row in `harness/steps.json` (written by packages 06 to 13,
+checked against the step definitions by a unit test) says `model: true`. A scenario runs on the
+model when all its steps do; the driver decides that before it starts, and reports the others as
+`not run: needs the simulator`. From the steps' kinds and the counts of the scenarios that use
+them, about 800 of the 994 behaviour scenarios run on the model; the rest need pixels (122
+layout and pixel scenarios), the real permission dialog, the bundle or a real process.
+
+What the model run is for, and what it is not:
+
+- It is the implementers' test on Linux: a package's scenarios run in seconds, with the same step
+  definitions, world and clock as on the simulator. It is a CI job on every pull request
+  (`ios-model`), so a logic regression shows in 5 min without a Mac.
+- **It is not the product owner's evidence.** QA-3's report for iOS is the merged report of the
+  simulator's shards, and only that; `verify-model-report.mjs` checks the model's report on its
+  own terms (every scenario that the model can run has run; every other one is `not run` with the
+  reason) and it is never merged into the simulator's. A scenario green on the model and red on
+  the simulator is a finding about a view or the real platform, which is exactly what the split
+  is meant to show early.
+- The process on the model: "the app's process ends" discards the graph and every object of the
+  platform's memory, keeps the files, and builds anew. That models steps 58, 59 and 61; steps 42,
+  54, 60, 209 and 219 are `model: false`.
+
+Alternative considered: no model device, Linux runs unit tests only. Rejected: the generation
+runs on Linux with four parallel implementers and macOS minutes are the scarce resource (5
+concurrent jobs, 140 to 179 s of boot each); without the model an implementer's first feedback
+on a scenario would be a 15 min round through CI.
+
+#### D6.5 One process, a fresh app per scenario, and the proof
+
+Between scenarios the driver calls `newScenario`: the agent (1) dismisses every presented view
+controller and removes the window's root, (2) calls `AppGraph.shutDown` and waits for its
+callback and for the busy count 0, (3) drops the graph and checks that a weak reference to it is
+nil after two turns of the main thread, (4) closes and deletes the databases, removes both
+key-value stores' contents, empties the caches and temporary folders, (5) resets the simulated
+platform, the hook's records and the gesture door, (6) on the simulator, the driver resets the
+location privacy (`simctl privacy reset location`), the text size, the appearance, the
+orientation and the window, each only if the last scenario changed it, (7) seeds what the new
+scenario states before launch. `IsolationReport` says what was found. If the graph is still
+alive, a file could not be removed or a thread of `ThreadTasks` did not end within 5 s, the
+driver ends the process, starts it anew, and writes the leak with the two scenarios' names into
+the report's notes: the run goes on, the finding is not hidden.
+
+The process is ended and started only where a scenario observes it: steps 42, 54, 58 to 61, 209
+and 219, and steps 49 and the 12-hour setting of 48, which the system reads at process start.
+Those 72 scenarios run in their own shard (`ios-process`).
+
+How isolation is proven rather than assumed:
+
+1. **By construction.** The boundary check forbids a stored `static var`, a global `var`, a
+   `static let` of a class type and a singleton accessor (`.shared`, `.standard`, `.default`,
+   `.current`) outside `SunshineApple` and `App/` (D3). Everything lives in the `AppGraph`.
+2. **By the teardown's checks** above, on every scenario of every run.
+3. **By the self-test**: pairs of scenarios against the stub in which the first leaves state of
+   each kind (a setting, a stored tile, a held request, a running timer, a busy job, an open
+   dialog, a granted permission, a changed text size) and the second fails if it sees any.
+4. **By order**: each shard runs in an order shuffled by a seed that the report prints
+   (`--seed`); a failure that depends on order reproduces with the seed.
+5. **By one audit**, in wave 7: the whole suite once with `--fresh-process` (a process per
+   scenario, about 4 h of macOS time over the shards) and the two reports compared scenario by
+   scenario. Any difference is a finding and is fixed or reported before the release.
+
+#### D6.6 What the simulator cannot perform, and what is modelled (GEN-19)
+
+"Real" means the device or the system does it; "seam" means the simulated platform of D5.1
+states it; "host" means `simctl` from the driver. Each modelled step is listed in the report's
+legend (`docs/test-report.md`) and in `ios/README.md`, and its real counterpart is a manual check
+of QA-6 where the spec has one.
+
+| Step | On the simulator | Why, and what stays unproven |
+| --- | --- | --- |
+| 1 to 4 time, 2 zone | seam (S, `TableZone`) | The simulator has the host's clock and zone. Unproven: the real clock and `TimeZone`; covered by `SunshineApple`'s unit tests on macOS CI. |
+| 5 to 19 network | seam (`HttpEngine`, `ConnectivitySource`) | STEPS 4.1. Unproven: `URLSession` and `NWPathMonitor`; `SunshineApple`'s tests run them against a local server on macOS CI. |
+| 25 location off | seam | No command switches Location Services off in the simulator. |
+| 26 access | real: host `simctl privacy grant/revoke/reset location`; `precise`/`approximate`: S3 | Revoking ends the process on a real system; the driver sets access before the launch of a scenario, and a change in mid-scenario follows S3's finding. |
+| 29, 31, 256 permission dialog | real: the system's alert, read and tapped by Hands | "Allow Once" is real. If S3 finds that the alert does not appear on a runner, the seam models the dialog and the three steps are listed as modelled. |
+| Approximate access | preferred real (the alert's Precise toggle, or the Settings app through Hands); fall-back seam: `access` reports `whenInUse(precise: false)` and positions carry the reduced accuracy that the world states | The probe found no switch. Unproven with the fall-back: that iOS reports reduced accuracy as the app expects. |
+| 27, 28 positions | seam | `simctl location set` gives no accuracy, no time under S and no last known position. The request itself is real code up to `LocationSystem`. |
+| 203 heading | seam: the world states it, nothing delivers it, since `LocationSystem` has no heading | The simulator has no compass. POS-4's scenarios assert that the dot shows no direction and that the app never asked; the boundary check forbids `startUpdatingHeading`. |
+| 204, 205 | real: the agent records the calls that `SunshineApple`'s `LocationSystem` would make, and the host reads `Info.plist` for the usage keys | The simulated `LocationSystem` records the same calls from the same app code. |
+| 33 to 37, 257, 258 stored data | real files and stores, written by the agent through `SunshineData`'s formats before launch | |
+| 38, 39 storage low, free space | seam (`Storage.checkpoint` fails, `freeBytesForImportantUse`) | A simulator's disk is the Mac's. |
+| 41 removal fails | seam (`checkpoint`) | |
+| 42 clear data | host: uninstall and install; then start | iOS has no "clear data": removing the app is how a user does it (G5). |
+| 43 cache cleared | host: the driver deletes `Library/Caches` and `tmp` in the app's container while the app is in the background | This is what the system's purge does. |
+| 44 window, 251 iPad window | host: the device type of the tag (D7.3); on iPad the window's size by S5's mechanism | A stated window that no device of the runner has is `not run` with that reason (G7). |
+| 45 rotate | real: `XCUIDevice.orientation` through Hands | |
+| 46 text size | host: `simctl ui content_size` | 100 to 310 % map to the content size categories; the table is in package 09's brief. |
+| 48 device settings | dark mode: host `simctl ui appearance`; reduce motion, bold text, increase contrast: S5 (preferred `simctl spawn defaults write` with the accessibility notification, else seam); screen reader: seam (`screenReaderOn`); 24-hour time: launch argument `-AppleICUForce24HourTime` | VoiceOver cannot be switched on in the simulator. The accessibility tree that VoiceOver reads is real (6.15). |
+| 49 language | launch arguments `-AppleLanguages`, `-AppleLocale` | Read at process start: the step restarts the process. |
+| 51, 52 launch | real within the kept process: a fresh graph and window; 52 states the last view in storage | A start from the icon is a process scenario (step 54's). |
+| 54 the app is closed | The process ends and the saved state of the scene is discarded (STEPS 4.6 item 16). Mechanism by S4: preferred `requestSceneSessionDestruction` then `terminate`; fall-back the driver ends the process and starts it with `--discard-restoration`, which the harness app alone understands | No public command performs the user's swipe in the app switcher. The probe saw state survive a swipe on iOS 26 (G1). Manual check. |
+| 55, 56 background, foreground | real: Hands presses Home, then activates the app | |
+| 57 screen off/on | modelled as 55 and 56 | The simulator's lock is a device button that XCUITest cannot press on every runtime; the app sees the same scene events. |
+| 58 process ends | real: host `simctl terminate` after the agent flushed nothing (a kill), then `launch` | State restoration follows as the system does it. |
+| 59 platform ends the app in the background | real: background (55), wait for the scene's saved state (the agent reports it written), then `simctl terminate`, then start | Jetsam itself cannot be asked for. |
+| 60 device restarts | host: `simctl shutdown`, `boot`, wait for boot, start the app from its icon through Hands | 140 to 179 s each: 4 scenarios, in `ios-devices`. What iOS restores after a restart is what the simulator does (G5). |
+| 61 process ends while storing | seam + real: `checkpoint` blocks at the stated tile, tells the driver, the driver kills the process (`simctl terminate`), then starts it | The kill is real; the instant is chosen. |
+| 219 loses power while storing | as 61, and the driver then also shuts the simulator down and boots it | A power loss also drops unsynced file data; the simulator's files are the Mac's and survive. The database's journal mode and `synchronous=FULL` on commits are asserted by unit tests instead (KEEP-2). |
+| 209 updated | host: install the same build with a higher `CFBundleVersion` (`app.mjs` makes it from the built app) over the running install, then start | Real install over real data. |
+| 255 platform stops the region download | seam: `BackgroundWork`'s simulated task calls `onStop` | `BGContinuedProcessingTask` is not available in the simulator (measured). Unproven: the real task's submission and its Live Activity; `SunshineApple`'s code for it is compiled and unit-tested up to the system's call, and it is a manual check (G2). |
+| 62 to 68, 74 to 99 touches | real (D6.3) | |
+| 69 rotate, tilt | rotate real; tilt as touch samples | No public gesture. |
+| 87, 188 accessibility actions | in-process: the agent reads `accessibilityCustomActions` of the real view and calls the action's handler | XCUITest cannot invoke a custom action. Unproven: VoiceOver's rotor showing them (manual check). |
+| 111 to 113 opened outside | seam (`SystemServices.open` records) | Opening Safari or Settings would leave the app. |
+| 161 keep screen on | seam records `keepScreenOn`; `SunshineApple` sets `isIdleTimerDisabled` | |
+| 182 no progress notification | real: the app has no notification entitlement or call (boundary check) and the host reads the bundle | |
+| 183, 259, 263 | host reads the installed bundle and container | |
+| 194 to 198 timing | real time on the simulator, the Release build (D10) | A simulator on a 3-core runner is not an iPhone. |
+| 199 to 201 cases | the driver, on Linux and on macOS, and once inside the simulator (D10) | |
+
+Steps 30, 40, 47, 50, 53 and the others that STEPS marks as not for iOS have no definition. The
+16 iOS steps that no iOS scenario uses today (210, 65, 80, 98, 104, 125, 134, 140, 229, 153,
+162, 164, 166, 167, 171, 178) get definitions and a self-test scenario each (G12).
+
+#### D6.7 The stub and the self-test
+
+`SunshineAgent/Stub/` is a second, tiny "app" behind the same `Element` types and seam: a page
+with one element of every role, a map scene that draws stated colours, timers, requests and jobs
+on command. The harness app shows it instead of Sunshine when launched with `--stub`; the model
+device builds it directly. `ios/harness/selftest/*.feature` hold, for every step definition, at
+least one scenario that must pass and one that must fail against it (QA-2: a harness that cannot
+fail proves nothing), with the expected outcome in the scenario's tag (`@expect-fail: <message
+part>`). `sunshine-test selftest` runs them and fails unless every outcome is the expected one.
+It runs on the model on Linux (all model steps) and on the simulator (`ios-selftest`, all
+steps).
+
+#### D6.8 Runner, report and limits
+
+- Features: the driver reads `openspec/specs/**/features` as the generator wrote them for
+  `--platform ios` (the generated files are made by `tools/spec/` in CI and locally; D2).
+  `features.mjs` lists them; the driver's Gherkin reader takes exactly the format of STEPS 2.
+- A step definition is registered by its step number and pattern from `vocabulary.json`:
+  `steps.register(26) { world, device, args in … }`. At start the driver fails if a step on iOS
+  has no definition, has two, or if a definition's parameters differ from the vocabulary's.
+- The report is the format of `docs/test-report.md`, one part per shard, written after every
+  scenario (a crash of the driver loses one scenario at most), merged by `tools/checks/` as the
+  other platforms' are. A scenario's entry has its real duration, the seed, the device, and for
+  a failure the step, the message, the idle report and a screenshot's file name.
+- Real-time limits: 60 s per step (300 s for the whole-day step), 240 s per scenario, 600 s for
+  one with a device restart. A scenario over its limit fails; the process is restarted.
+- `--only <rule|scenario|capability|case>`, `--failed-in <report>`, `--shard i/n`
+  (by `weights.json`, written from a run's durations by `weights.mjs`), `--device model|simulator`,
+  `--seed`, `--fresh-process`, `--list`.
+
+#### D6.9 The spikes of wave 1
+
+The orchestrator runs each on macOS CI from the branch `spike/ios-<n>` (workflow
+`ios-spike.yml`, by hand, deleted in wave 7), on `xcode-27` and, where marked, on `macos-26`.
+Package 01b writes them under `ios/spikes/` (deleted in wave 7), each a script that prints one
+JSON line per measurement and a last line `DECISION S<n>: <A|B|…>` computed by the rule below;
+the orchestrator records the line in `docs/generation/ios-spikes.md` and tells the packages of
+wave 2. No spike's code becomes app code.
+
+| Spike | Builds and measures | Decision rule |
+| --- | --- | --- |
+| **S1 links and Hands** | A stub app with the agent's link, Hands, a Swift driver on the host. Measures: connect time of both links; 200 taps, 200 drags of 300 pt, 50 pinches, 50 `typeText` of 12 characters, 200 snapshots of a 120-element screen; Hands kept for 30 min; `simctl launch` to first message; a fresh window in the kept process; the pinch's centre error on the anchor element. | **A** (real events) if median tap ≤ 0.6 s, drag ≤ 1.5 s, snapshot ≤ 0.5 s, nothing lost, Hands alive after 30 min. Per action over its limit: **B** for that action. Snapshot > 0.5 s: snapshots are taken only when a step reads the tree, and bounds come from the hook's layout report checked against one snapshot per scenario. Pinch centre error > 4 pt: pinches as touch samples. |
+| **S2 pixels** | The stub draws the palette's colours, a 1 px line and an overlay image with hard cell edges. Reads them (a) in-process with `drawHierarchy` into an sRGB 8-bit context, (b) from `simctl io screenshot` converted to sRGB. On iPhone 17 and iPad. | **In-process** if every colour is exact (±0 per channel) and the layer-backed map view is in the image. Else **host screenshot** if exact after conversion within ±1. Else in-process `CALayer.render` for the map and report the difference. Also records ms per read: > 300 ms means pixel steps read one area, not the screen. |
+| **S3 location** (both runners) | An app that requests when-in-use. Measures: does the alert appear on a fresh simulator; can Hands tap each of its buttons, the Precise toggle included; what `simctl privacy grant/revoke/reset` do while the app runs (does it end the process?) and before start; does "Allow Once" end at the next launch; can the Settings app's Precise switch be reached by Hands in ≤ 15 s. | Dialog **real** if it appears and is tappable in 20 of 20 on both runners, else seam. Approximate **real** if the toggle in the alert works 20 of 20, else through Settings if ≤ 15 s, else **seam**. A revoke that ends the process: mid-scenario changes of access restart the app and the step says so. |
+| **S4 close and return** (both runners) | An app that saves a counter by `stateRestorationActivity`, and the same by SwiftUI's `@SceneStorage`. For each: Home then `simctl terminate` then icon; `requestSceneSessionDestruction` then start; `terminate` with `--discard-restoration`; the app switcher's swipe by Hands (drag from the bottom, swipe the card up). | Restoration: **scene activity** if the counter returns after a background kill 10 of 10 on both runtimes, else `@SceneStorage`, else the app's own file read only when the scene session is one the system connected again. Step 54: **scene destruction** if the counter is gone 10 of 10 after it; else the launch flag. If the swipe can be performed and the counter survives it on either runtime, that is APPLE-3 against the platform: reported to the product owner with the numbers (G1), and the scenarios keep STEPS 4.6 item 16's meaning. |
+| **S5 device and toolchain** (both runners) | Prints `xcodebuild -version`, `swift --version`, `xcrun simctl list devicetypes runtimes`. Tries: a 375 × 667 device on each runtime; iPad windows of step 251's sizes (Stage Manager or windowed apps by `defaults`, else Split View by Hands); `content_size` for every category; reduce motion, bold text, increase contrast by `defaults write` + notification and whether `UIAccessibility` reports them without a restart; `UIDatePicker` wheels and calendar by Hands (time per pick); hardware keys; XcodeGen, SwiftLint and SwiftFormat as pinned binaries (download + checksum, no brew); build time of an empty app and of the package with libwebp, cold and with the cache. | Each setting: **host** if it works 10 of 10, else **seam**. Window sizes without a device on a runtime: `not run` on that runtime with the reason, and the tag runs on the other runtime if it has one (G7). Pickers: Hands if ≤ 3 s a pick 20 of 20, else in-process value. Swift language version: the lower of the two runners' and the Linux container's (D1). Build cold > 6 min: `ios-build` caches DerivedData by the lock files' hash. |
+| **S6 timing noise** | The Linux-proven reference loop (a horizon and an overlay day on the pinned tile sets, from package 01b's own throwaway code, not app code) built Release for the simulator; 10 runs each on 3 runners. | Sets the timing jobs' form (D10): bounds stay the spec's. If the spread max/min on one runner is > 1.5, a timing scenario takes the median of 5 instead of 3. If the simulator's median is over a bound that Linux meets by a factor 2, package 20 gets the finding before it starts. |
+
+Until a spike is decided, packages build the preferred option; each fall-back is confined to the
+files that the table of D6.6 and the briefs name, so that a late decision moves one package.
