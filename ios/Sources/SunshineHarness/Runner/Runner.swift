@@ -1,0 +1,229 @@
+import Foundation
+import SunshineAgent
+import SunshineCore
+
+/// What a scenario gave (docs/test-report.md section 3).
+public struct ScenarioResult: Sendable {
+  public struct FailedStep: Sendable, Hashable {
+    /// From 1.
+    public var index: Int
+    public var text: String
+    public var message: String
+  }
+  public enum Outcome: Sendable, Hashable {
+    case passed
+    case failed(FailedStep)
+    /// The device cannot run it; the reason. Written as `skipped`, never as passed (QA-3).
+    case notRun(String)
+  }
+  public var scenario: Scenario
+  public var outcome: Outcome
+  public var durationMs: Double
+  /// What the teardown before it found of the scenario before (D6.5), and what else is worth a line.
+  public var notes: [String]
+  /// The file of the screenshot of a failed step, if the device has a screen.
+  public var screenshot: String?
+}
+
+/// Runs scenarios one after another on one device: each with a new world and a fresh app (D6.5,
+/// D6.8). Trust-critical (QA-8).
+@MainActor
+public final class Runner {
+  public struct Options: Sendable {
+    /// A process per scenario (D6.5 point 5).
+    public var freshProcess = false
+    /// Real-time limits; a unit test shortens them.
+    public var stepMs = StepLimits.step
+    public var scenarioMs = StepLimits.scenario
+    /// Where screenshots of failed steps go.
+    public var artifacts: String?
+    public init() {}
+  }
+
+  let device: any Device
+  let book: StepBook
+  let modes: StepModes
+  let options: Options
+  private var previous: String?
+
+  init(device: any Device, book: StepBook, modes: StepModes, options: Options = Options()) {
+    self.device = device
+    self.book = book
+    self.modes = modes
+    self.options = options
+  }
+
+  public func run(_ scenario: Scenario) async -> ScenarioResult {
+    let clock = ContinuousClock.now
+    var notes: [String] = []
+    var screenshot: String?
+    let outcome = await outcome(of: scenario, &notes, &screenshot)
+    let d = clock.duration(to: .now).components
+    previous = scenario.id
+    return ScenarioResult(
+      scenario: scenario, outcome: outcome,
+      durationMs: Double(d.seconds) * 1000 + Double(d.attoseconds) / 1e15, notes: notes, screenshot: screenshot)
+  }
+
+  private func outcome(
+    of scenario: Scenario, _ notes: inout [String], _ screenshot: inout String?
+  ) async -> ScenarioResult.Outcome {
+    func failed(_ i: Int, _ message: String) -> ScenarioResult.Outcome {
+      .failed(.init(index: i + 1, text: scenario.steps[i].text, message: message))
+    }
+
+    var calls: [StepBook.Call] = []
+    for (i, step) in scenario.steps.enumerated() {
+      do { calls.append(try book.call(step)) } catch { return failed(i, "\(error)") }
+    }
+    if device.kind.isModel, let call = calls.first(where: { modes.needsSimulator($0.number) }) {
+      return .notRun("needs the simulator: step \(call.number), \(modes.reason(call.number))")
+    }
+
+    let world: World
+    do {
+      world = try World(device: device, scenario: scenario, window: scenario.window)
+      try await device.system.prepare(window: scenario.window)
+      try await prepareProcess(for: scenario, world, &notes)
+    } catch let error as SideError where error.kind == .notOnThisDevice {
+      return .notRun(error.description)
+    } catch {
+      return failed(0, "the scenario could not begin: \(error)")
+    }
+
+    let begin = ContinuousClock.now
+    for (i, call) in calls.enumerated() {
+      guard let body = call.body else { return failed(i, "step \(call.number) has no definition yet: \(call.pattern)") }
+      let limit =
+        calls.contains { Self.restarts.contains($0.number) } ? StepLimits.scenarioWithRestart : options.scenarioMs
+      guard begin.duration(to: .now) < .milliseconds(limit) else {
+        await discardProcess()
+        return failed(i, "the scenario took longer than \(limit / 1000) s")
+      }
+      world.beginStep(limitMs: options.stepMs)
+      do {
+        try await body(world, device, call.arguments)
+        try await world.settle()
+        if let violation = world.violations.first { throw StepError(violation) }
+      } catch let error as SideError where error.kind == .notOnThisDevice {
+        return .notRun("\(error.description) (step \(call.number))")
+      } catch {
+        screenshot = await saveScreenshot(of: scenario)
+        // An app that did not come to rest would hold up the next scenario's teardown.
+        if world.isAtLimit { await discardProcess() }
+        return failed(i, Self.message(error))
+      }
+    }
+    return .passed
+  }
+
+  /// The steps that restart the device: 60 and 219.
+  private static let restarts: Set<Int> = [60, 219]
+
+  private static func message(_ error: any Error) -> String {
+    switch error {
+    case LinkError.closed: "the app ended unexpectedly"
+    case let error as SideError: error.description
+    default: "\(error)"
+    }
+  }
+
+  /// A clean process with the new scenario's world, and the last scenario torn down (D6.5). What the
+  /// teardown finds goes into the notes, and the process is then started anew.
+  private func prepareProcess(for scenario: Scenario, _ world: World, _ notes: inout [String]) async throws {
+    if options.freshProcess { try await device.process.end(.discarded) }
+    if await !device.process.isRunning { try await device.process.start() }
+    let seed = ScenarioSeed(name: scenario.id, state: world.state)
+    let report = try await device.side.newScenario(seed)
+    guard !report.isClean else { return }
+    notes.append("left behind by \(previous ?? "an earlier run"): \(report.leaks.joined(separator: "; "))")
+    try await device.process.end(.discarded)
+    try await device.process.start()
+    let second = try await device.side.newScenario(seed)
+    guard second.isClean else {
+      throw StepError("a new process is not clean: \(second.leaks.joined(separator: "; "))")
+    }
+  }
+
+  private func discardProcess() async {
+    try? await device.process.end(.discarded)
+  }
+
+  private func saveScreenshot(of scenario: Scenario) async -> String? {
+    guard let folder = options.artifacts, let image = try? await device.screen.screenshot() else { return nil }
+    let name = scenario.id.map { $0.isLetter || $0.isNumber ? $0 : "-" }
+    let file = "\(folder)/\(String(name)).png"
+    try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+    return (try? image.write(to: URL(fileURLWithPath: file))) == nil ? nil : file
+  }
+}
+
+extension Scenario {
+  /// The window of its device tag, such as `window-820x1180` (STEPS 2.7), else the default one.
+  var window: WindowMetrics {
+    for tag in tags {
+      guard let m = tag.wholeMatch(of: /window-(\d+)x(\d+)/), let w = Double(m.1), let h = Double(m.2) else { continue }
+      return WindowMetrics.device(width: w, height: h)
+    }
+    return .standard
+  }
+}
+
+extension WindowMetrics {
+  /// The full-screen window of the iPhone or iPad with that size (STEPS 7.6), with its insets. A size
+  /// of no such device has none: the device then refuses it.
+  static func device(width: Double, height: Double) -> WindowMetrics {
+    devices.first { $0.width == width && $0.height == height } ?? WindowMetrics(width: width, height: height)
+  }
+
+  static let devices: [WindowMetrics] = [
+    .standard, WindowMetrics(width: 375, height: 667, top: 20, scale: 2),
+    WindowMetrics(width: 440, height: 956, top: 62, bottom: 34),
+    WindowMetrics(width: 820, height: 1180, top: 24, bottom: 20, scale: 2),
+  ]
+}
+
+/// Which steps the model device can perform (D6.4): the rows of `ios/harness/steps/*.json`.
+///
+///     { "package": "02 scenario-harness",
+///       "steps": { "1": { "model": true, "d66": "1 to 4 time: seam" } } }
+///
+/// `d66`: the row of the design's D6.6 that the step follows, and for `"model": false` the reason.
+struct StepModes: Sendable {
+  struct Row: Sendable, Decodable {
+    var model: Bool
+    var d66: String
+  }
+  private struct File: Decodable {
+    var package: String
+    var steps: [String: Row]
+  }
+  private(set) var rows: [Int: Row] = [:]
+
+  init(rows: [Int: Row] = [:]) { self.rows = rows }
+
+  /// Reads the folder; throws when a file is no such table or two files have one step.
+  init(folder: String) throws {
+    for name in try FileManager.default.contentsOfDirectory(atPath: folder).filter({ $0.hasSuffix(".json") }).sorted() {
+      guard let data = FileManager.default.contents(atPath: "\(folder)/\(name)") else { continue }
+      for (key, row) in try JSONDecoder().decode(File.self, from: data).steps {
+        guard let number = Int(key) else { throw StepError("\(name): \(key) is no step's number") }
+        guard rows.updateValue(row, forKey: number) == nil else {
+          throw StepError("\(name): step \(number) has two rows")
+        }
+      }
+    }
+  }
+
+  func needsSimulator(_ number: Int) -> Bool { rows[number]?.model == false }
+  func reason(_ number: Int) -> String { rows[number]?.d66 ?? "" }
+
+  /// Where the table and the definitions differ: every defined step has a row, and no other.
+  func findings(for registry: Registry) -> [String] {
+    let defined = registry.numbers.filter { $0 < 9000 }
+    // Steps 199 to 201 are the case runner's: they have rows and no definition here.
+    let rowed = Set(rows.keys).subtracting(199...201)
+    return defined.subtracting(rowed).sorted().map { "step \($0) has a definition and no row in ios/harness/steps/" }
+      + rowed.subtracting(defined).sorted().map { "step \($0) has a row in ios/harness/steps/ and no definition" }
+  }
+}

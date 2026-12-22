@@ -1,0 +1,14 @@
+{
+  "package": "02 scenario-harness",
+  "steps": {
+    "1": { "model": true, "d66": "1 to 4 time, 2 zone: seam" },
+    "3": { "model": true, "d66": "1 to 4 time, 2 zone: seam" },
+    "4": { "model": true, "d66": "1 to 4 time, 2 zone: seam" },
+    "51": { "model": true, "d66": "51, 52 launch: a fresh graph" },
+    "52": { "model": true, "d66": "51, 52 launch: a fresh graph, the last view in the storage" },
+    "54": { "model": false, "d66": "54 the app is closed: the system discards the scene's state" },
+    "79": { "model": true, "d66": "62 to 68, 74 to 99 touches: the element at the point" },
+    "100": { "model": true, "d66": "the element tree" },
+    "102": { "model": true, "d66": "the element tree" }
+  }
+}
