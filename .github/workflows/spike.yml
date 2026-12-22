@@ -5,7 +5,7 @@ permissions:
   contents: read
 jobs:
   reboots:
-    name: "Spike: sensor mode, runner ${{ matrix.n }}"
+    name: "Spike: sensor backlog, runner ${{ matrix.n }}"
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -44,21 +44,34 @@ jobs:
           $adb root || true; sleep 3; $adb wait-for-device
           $adb shell 'getprop ro.build.fingerprint; settings put system accelerometer_rotation 1'
           cat > /tmp/loop.sh <<'S'
-          end=$(( $(date +%s) + 480 )); n=0; refused=0
+end=$(( $(date +%s) + 720 )); n=0; refused=0; full=0
+          stacks() {
+            echo "HUNG after $n rounds in: $1"
+            echo "##### system_server"; debuggerd -b $(pidof system_server)
+            for p in $(ps -A -o PID,NAME | grep -i sensor | while read a b; do echo $a; done); do echo "##### $p"; debuggerd -b $p; done
+            exit 3
+          }
+          mode() {
+            s=$(date +%s)
+            timeout 20 dumpsys -t 15 sensorservice $1 >/dev/null 2>&1
+            [ $(( $(date +%s) - s )) -lt 14 ] || stacks "$1"
+          }
           while [ $(date +%s) -lt $end ]; do
-            for m in "hal_bypass_replay_data_injection com.android.settings" enable; do
-              s=$(date +%s)
-              timeout 20 dumpsys -t 15 sensorservice $m >/dev/null 2>&1
-              if [ $(( $(date +%s) - s )) -ge 14 ]; then
-                echo "HUNG after $n rounds in: $m"
-                echo "##### system_server"; debuggerd -b $(pidof system_server)
-                for p in $(ps -A -o PID,NAME | grep -i sensor | while read a b; do echo $a; done); do echo "##### $p $(cat /proc/$p/cmdline | tr '\\0' ' ')"; debuggerd -b $p; done
-                exit 3
-              fi
+            mode "hal_bypass_replay_data_injection com.android.settings"
+            settings put system accelerometer_rotation 0; sleep 1; settings put system accelerometer_rotation 1
+            sleep 30
+            logcat -d -t 400 | grep -q "after blockingWrite failed" && full=$((full+1))
+            i=0
+            while [ $i -lt 12 ]; do
+              mode enable
+              mode "hal_bypass_replay_data_injection com.android.settings"
+              i=$((i+1)); n=$((n+1))
             done
-            timeout 20 dumpsys -t 15 sensorservice | grep -q 'Mode : NORMAL' || refused=$((refused+1))
-            n=$((n+1))
+            mode enable
+            timeout 20 dumpsys -t 15 sensorservice | grep -q 'Mode : NORMAL' || { refused=$((refused+1)); sleep 2; mode enable; }
           done
+          dumpsys sensorservice | grep -A12 "Active sensors"
+          echo "backlog seen in $full fillings"
           echo "no hang in $n rounds; normal mode refused $refused times"
           S
           $adb push /tmp/loop.sh /data/local/tmp/loop.sh
@@ -66,7 +79,7 @@ jobs:
           bg=$!
           code=0; $adb shell sh /data/local/tmp/loop.sh > android/reports/emulator/loop.txt 2>&1 || code=$?
           kill $bg || true
-          grep -E "HUNG|no hang|#####" android/reports/emulator/loop.txt || tail -5 android/reports/emulator/loop.txt
+          grep -E "HUNG|no hang|#####|backlog" android/reports/emulator/loop.txt || tail -5 android/reports/emulator/loop.txt
           $adb logcat -d > android/reports/emulator/logcat.txt || true
           exit $code
       - name: Upload the logs
