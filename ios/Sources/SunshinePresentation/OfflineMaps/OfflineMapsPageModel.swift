@@ -43,7 +43,7 @@ import SunshineState
       back, title, download, info, regionsHeading, noRegions, regions, mapStorage, elevationStorage,
     ]
     download.onActivate = { [app] in app.regions.addArea() }
-    app.follow("offline maps") { [weak self] in self?.show() }
+    follow(app.platform.tasks, "offline maps") { [weak self] in self?.show() }
     // The names follow the format, which is no observable state.
     app.settings.observe { [weak self] in self?.showRegions() }
   }

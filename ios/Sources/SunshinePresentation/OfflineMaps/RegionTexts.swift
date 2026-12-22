@@ -2,6 +2,7 @@
 // KEEP-4).
 import Observation
 import SunshineCore
+import SunshinePlatform
 import SunshineState
 
 /// `20 MiB`: whole MiB, rounded half up (KEEP-4).
@@ -50,12 +51,13 @@ extension AppState {
   func name(of region: RegionProgress) -> String {
     coordinatesText(region.record.centre, format: settings.values.coordinates)
   }
+}
 
-  /// Calls `show` now, and again after each change of what it read of an observable state.
-  func follow(_ label: String, _ show: @escaping @MainActor () -> Void) {
-    withObservationTracking(show) { [tasks = platform.tasks] in
-      // This comes just before the change.
-      tasks.main(label) { follow(label, show) }
-    }
+/// Calls `show` now, and again after each change of what it read of an observable state. What is observed
+/// holds `show` and `tasks`: `show` holds its model weakly.
+@MainActor func follow(_ tasks: any Tasks, _ label: String, _ show: @escaping @MainActor () -> Void) {
+  withObservationTracking(show) {
+    // This comes just before the change.
+    tasks.main(label) { follow(tasks, label, show) }
   }
 }

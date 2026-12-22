@@ -20,7 +20,7 @@ import SunshineState
       app.router.dismissDialog()
       app.regions.delete(region)
     }
-    app.follow("delete dialog") { [weak self] in self?.show() }
+    follow(app.platform.tasks, "delete dialog") { [weak self] in self?.show() }
   }
 
   /// Fills the question for the region that the router names.
