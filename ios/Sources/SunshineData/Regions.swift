@@ -71,10 +71,12 @@ public enum RegionTables {
     }
   }
 
-  /// Every region, the last added first. It counts the stored tiles, so a download that shows its
-  /// progress counts its own tiles in between.
-  public func all(_ done: @escaping @MainActor ([RegionRecord]) -> Void) {
-    job("the regions", []) { database in
+  /// Every region, the last added first; nil when they could not be read, which says nothing of them. It
+  /// counts the stored tiles, so a download that shows its progress counts its own tiles in between.
+  public func all(_ done: @escaping @MainActor ([RegionRecord]?) -> Void) {
+    // Without a database there is no region.
+    guard database != nil else { return answer("the regions") { done([]) } }
+    job("the regions", nil) { database -> [RegionRecord]? in
       try database.query(
         """
         SELECT r.id, r.lat, r.lon, r.map_zoom, r.width_pt, r.height_pt, r.tiles, r.completed_on,
@@ -91,7 +93,7 @@ public enum RegionTables {
           completedOn: row[7].text.flatMap(Self.date))
       }
     } then: { [weak self] records in
-      done(records.filter { self?.removed.contains($0.id) != true })
+      done(records?.filter { self?.removed.contains($0.id) != true })
     }
   }
 
@@ -125,11 +127,13 @@ public enum RegionTables {
   }
 
   /// The next tiles of a region that are neither stored nor known to be missing, in the app's order:
-  /// the map's, then the elevation's, each by zoom, column and row. None for a removed region.
+  /// the map's, then the elevation's, each by zoom, column and row. None for a removed region; nil when
+  /// they could not be read: the region may miss any.
   public func missing(
-    of region: Int64, limit: Int, _ done: @escaping @MainActor ([(kind: TileKind, key: TileKey)]) -> Void
+    of region: Int64, limit: Int, _ done: @escaping @MainActor ([(kind: TileKind, key: TileKey)]?) -> Void
   ) {
-    job("missing tiles", []) { database -> [(kind: TileKind, key: TileKey)] in
+    guard database != nil else { return answer("missing tiles") { done([]) } }
+    job("missing tiles", nil) { database -> [(kind: TileKind, key: TileKey)]? in
       var found: [(kind: TileKind, key: TileKey)] = []
       for kind in [TileKind.map, .elevation] where found.count < limit {
         // In the order of the table's key, so that it reads no further than it must.
@@ -187,6 +191,11 @@ public enum RegionTables {
   nonisolated private static func date(_ text: String) -> CivilDate? {
     let parts = text.split(separator: "-").compactMap { Int($0) }
     return parts.count == 3 ? CivilDate(year: parts[0], month: parts[1], day: parts[2]) : nil
+  }
+
+  /// The answer where there is no database.
+  private func answer(_ label: String, _ then: @escaping @MainActor () -> Void) {
+    if !hasEnded { platform.tasks.main(label, then) }
   }
 
   /// Runs `work` on the database's thread, after every job that was asked for before. `failed`: the

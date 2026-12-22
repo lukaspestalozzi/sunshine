@@ -249,9 +249,10 @@ private final class AppStores {
     let count = plan.mapTiles.count + plan.elevationTiles.count
     let missing = await withCheckedContinuation { done in
       regions.missing(of: id, limit: count) { tiles in
-        done.resume(returning: tiles.map { TileOfKind(kind: $0.kind, key: $0.key) })
+        done.resume(returning: tiles?.map { TileOfKind(kind: $0.kind, key: $0.key) })
       }
     }
+    guard let missing else { throw SideError(.broken, "the region's tiles could not be read") }
     then(id, regions)
     regions.shutDown()
     store.shutDown()

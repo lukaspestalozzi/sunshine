@@ -571,6 +571,48 @@ struct RegionDownloaderTests {
     #expect(rig.statuses == [.downloading(percent: 0)])
   }
 
+  // MARK: Reads that fail
+
+  /// Lets every read of the tiles fail, or work again.
+  private func hideTiles(_ isHidden: Bool) throws {
+    let database = try fake.storage.database("tiles.sqlite")
+    defer { database.close() }
+    try database.execute("ALTER TABLE \(isHidden ? "tiles RENAME TO hidden" : "hidden RENAME TO tiles")")
+  }
+
+  @Test func aFailedReadOfWhatIsMissingDoesNotCompleteARegion() throws {
+    // The regions are read; what the first one misses is not.
+    var isHidden = false
+    rig.downloader.observe {
+      guard !isHidden, rig.downloader.regions.count == 1 else { return }
+      isHidden = true
+      #expect(throws: Never.self) { try self.hideTiles(true) }
+    }
+    rig.add(0..<10)
+    #expect(isHidden && rig.requests.isEmpty)
+    #expect(rig.statuses == [.waiting])
+    fake.advance(60_000)
+    #expect(rig.requests.isEmpty && rig.statuses == [.waiting])
+    try hideTiles(false)
+    fake.advance(80_000)
+    #expect(rig.requests.count == 10)
+    #expect(rig.statuses == [.complete(on: Self.today, bytes: 10 * Self.map)])
+  }
+
+  @Test func aFailedReadOfTheRegionsDoesNotSayThatThereIsNone() throws {
+    rig.add(0..<3)
+    try hideTiles(true)
+    rig.downloader.refresh()
+    fake.settle()
+    #expect(rig.statuses == [.complete(on: Self.today, bytes: 3 * Self.map)], "the list stays as it was")
+    try rig.restart()
+    #expect(!rig.downloader.areRead && rig.downloader.regions.isEmpty)
+    try hideTiles(false)
+    fake.advance(5000)
+    #expect(rig.downloader.areRead)
+    #expect(rig.statuses == [.complete(on: Self.today, bytes: 3 * Self.map)])
+  }
+
   // MARK: The end
 
   @Test func afterTheEndNothingIsAskedForAndNoTimerIsLeft() {
