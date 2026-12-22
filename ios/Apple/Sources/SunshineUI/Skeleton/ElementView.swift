@@ -28,6 +28,9 @@ struct ElementView: View {
       Button(action: { element.activate() }) { parts }
         .buttonStyle(SkeletonButtonStyle())
         .disabled(!element.isEnabled)
+    } else if element.role == .image {
+      // What is drawn has no text: a mark stands for it, so that it can be seen and found.
+      Color.gray.frame(width: 24, height: 24)
     } else {
       parts
     }
@@ -66,6 +69,14 @@ extension Element {
     }
   }
 
+  /// Whether it is one element for assistive technology, whatever it is drawn of.
+  var isPlain: Bool {
+    switch role {
+    case .text, .heading, .image: !(self is LinkLineElement)
+    default: false
+    }
+  }
+
   var traits: AccessibilityTraits {
     var traits: AccessibilityTraits = []
     switch role {
@@ -89,25 +100,24 @@ extension View {
   /// The identifier, name, value, traits and named actions of an element.
   @ViewBuilder func described(by element: Element) -> some View {
     if element.isContainer {
-      identified(by: element)
-        .accessibilityElement(children: .contain)
+      accessibilityElement(children: .contain)
         .modifier(ElementDescription(element: element))
+    } else if element.isPlain {
+      accessibilityElement(children: .ignore)
+        .modifier(ElementDescription(element: element))
+        .spoken(as: element)
     } else {
-      identified(by: element)
+      // At least 48 × 48 pt for what takes taps (LOOK-5).
+      frame(minWidth: element.takesTaps ? 48 : nil, minHeight: element.takesTaps ? 48 : nil)
         .modifier(ElementDescription(element: element))
-        .accessibilityLabel(element.accessibleName)
-        .accessibilityValue(element.spokenValue)
-        .accessibilityAddTraits(element.traits)
+        .spoken(as: element)
     }
   }
 
-  /// At least 48 × 48 pt for what takes taps (LOOK-5).
-  @ViewBuilder private func identified(by element: Element) -> some View {
-    if element.takesTaps {
-      frame(minWidth: 48, minHeight: 48)
-    } else {
-      self
-    }
+  private func spoken(as element: Element) -> some View {
+    accessibilityLabel(element.accessibleName)
+      .accessibilityValue(element.spokenValue)
+      .accessibilityAddTraits(element.traits)
   }
 }
 
