@@ -19,6 +19,17 @@ struct ElementTests {
     #expect(field.visibleText == "Eiger")
   }
 
+  @Test func cutALineAtItsLinks() {
+    let line = LinkLineElement(
+      .attributionMap, text: AttributionLine.map.text, links: AttributionLine.map.links)
+    #expect(line.pieces.map(\.text).joined() == line.text)
+    #expect(
+      line.pieces.map(\.text) == [
+        "Map data: © ", "OpenStreetMap", " contributors, SRTM | Map style: © ", "OpenTopoMap", " (", "CC-BY-SA", ")",
+      ])
+    #expect(line.pieces.compactMap(\.address) == AttributionLine.map.links.map(\.address))
+  }
+
   @Test func answerATapOnlyWhileEnabled() {
     let button = Element(.downloadButton, .button)
     var taps = 0

@@ -1,6 +1,7 @@
 // What a screen shows, as objects (design D4.5). Every element with a test id of STEPS 10.2 is one
 // `Element`; the views draw these objects and nothing else, and the model device reads and operates
 // the same ones.
+import Foundation
 import Observation
 
 /// What an element is for assistive technology (step 187).
@@ -98,6 +99,12 @@ public enum Role: String, Sendable, Codable, CaseIterable {
     self.placeholder = placeholder
   }
 
+  /// The text as the platform's field edits it: what the user types goes to `onChange`.
+  public var typed: String {
+    get { text }
+    set { if newValue != text { onChange?(newValue) } }
+  }
+
   public override var visibleText: String { text.isEmpty ? placeholder : super.visibleText }
 }
 
@@ -125,6 +132,20 @@ public enum Role: String, Sendable, Codable, CaseIterable {
   public init(_ id: TestID, text: String, links: [(text: String, address: String)]) {
     super.init(id, .text, text: text)
     self.links = links
+  }
+
+  /// The text in pieces, in order: each link with its address, and what stands between them.
+  public var pieces: [(text: String, address: String?)] {
+    var pieces: [(text: String, address: String?)] = []
+    var rest = text[...]
+    for link in links {
+      guard let range = rest.range(of: link.text) else { continue }
+      if range.lowerBound > rest.startIndex { pieces.append((String(rest[..<range.lowerBound]), nil)) }
+      pieces.append((link.text, link.address))
+      rest = rest[range.upperBound...]
+    }
+    if !rest.isEmpty { pieces.append((String(rest), nil)) }
+    return pieces
   }
 }
 
