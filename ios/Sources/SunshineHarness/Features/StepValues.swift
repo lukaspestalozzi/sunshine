@@ -128,7 +128,7 @@ public enum WrittenPoint: Hashable, Sendable {
 }
 
 /// `{tolerance}`: its number and its unit (`°`, `pt`, `%`, `per channel`, … or empty).
-public struct Tolerance: Hashable, Sendable {
+public struct StepTolerance: Hashable, Sendable {
   public var value: Double
   public var unit: String
 }
@@ -260,11 +260,11 @@ public struct Arguments: Sendable {
     guard let n = UInt32(try raw(i).dropFirst(), radix: 16) else { throw StepError("no colour: \(try raw(i))") }
     return [UInt8(n >> 16 & 0xff), UInt8(n >> 8 & 0xff), UInt8(n & 0xff)]
   }
-  public func tolerance(_ i: Int) throws -> Tolerance {
+  public func tolerance(_ i: Int) throws -> StepTolerance {
     guard let m = try raw(i).wholeMatch(of: /\(±([\d.]+) ?(.*)\)/) else {
       throw StepError("no tolerance: \(try raw(i))")
     }
-    return Tolerance(value: try StepValues.number(m.1), unit: String(m.2))
+    return StepTolerance(value: try StepValues.number(m.1), unit: String(m.2))
   }
   public func count(_ i: Int) throws -> CountBound {
     let raw = try raw(i)

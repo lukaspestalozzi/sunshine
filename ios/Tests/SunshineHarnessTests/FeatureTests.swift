@@ -108,8 +108,9 @@ struct PatternTests {
     #expect(try arguments("{text-list}", "`a`, `b` and `c, d`").texts(0) == ["a", "b", "c, d"])
     #expect(try arguments("{count} x", "at most 4 x").count(0) == .atMost(4))
     #expect(try arguments("{count} x", "no x").count(0) == .exactly(0))
-    #expect(try arguments("{tolerance}", "(±2 per channel)").tolerance(0) == Tolerance(value: 2, unit: "per channel"))
-    #expect(try arguments("{tolerance}", "(±0.0001°)").tolerance(0) == Tolerance(value: 0.0001, unit: "°"))
+    #expect(
+      try arguments("{tolerance}", "(±2 per channel)").tolerance(0) == StepTolerance(value: 2, unit: "per channel"))
+    #expect(try arguments("{tolerance}", "(±0.0001°)").tolerance(0) == StepTolerance(value: 0.0001, unit: "°"))
     #expect(try arguments("{colour}", "#89A2C0").colour(0) == [0x89, 0xa2, 0xc0])
     #expect(
       try arguments("{request-kind}", "different elevation tiles of zoom 13 and 14").requestKind(0)
