@@ -1,4 +1,4 @@
-import Dispatch
+import Foundation
 import SunshineCore
 
 /// The app's time (design D5.2). Every wait, age, window and timeout of the app reads it, and every
