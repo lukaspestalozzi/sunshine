@@ -1,5 +1,5 @@
-// The one way to the network: the limits, timeouts, retries and pauses of NETW-2 to NETW-9. Stub:
-// package 17 writes the body.
+// The one way to the network: the limits, timeouts and pauses of NETW-2 to NETW-9. It repeats no
+// request by itself: who asked decides about that (NETW-8).
 import Foundation
 import SunshineCore
 import SunshinePlatform
@@ -10,6 +10,19 @@ public enum RequestClass: Sendable, Hashable, CaseIterable {
   case elevationTile
   case regionTile
   case search
+
+  /// How many may be in progress at a server (NETW-4).
+  var limit: Int {
+    switch self {
+    case .mapTile: 20
+    case .elevationTile: 5
+    case .regionTile: 2
+    case .search: 1
+    }
+  }
+
+  /// How many may start at a server in any second (NETW-4); nil: as many as `limit` lets through.
+  var startsPerSecond: Int? { self == .regionTile ? 5 : nil }
 }
 
 /// A whole answer with status 200, 304 or 404.
@@ -37,8 +50,57 @@ public enum RequestFailure: Error, Sendable, Hashable {
   case dropped
 }
 
+/// A request that a store has asked for: beside `cancel`, it can be given up only while it has cost
+/// the server nothing.
+@MainActor struct Ticket {
+  let cancel: Cancel
+  /// Drops the request if it was not sent yet; false: it is on its way, or has ended.
+  let dropIfUnsent: () -> Bool
+}
+
 @MainActor public final class Scheduler: Service {
+  @MainActor private final class Request {
+    let id: UInt64
+    let url: String
+    let c: RequestClass
+    let headers: [String: String]
+    let done: @MainActor (Result<Answer, RequestFailure>) -> Void
+    var sent: Cancel?
+    var status = 0
+    var answerHeaders: [String: String] = [:]
+    var receivedAt: Instant?
+    /// The search's one timeout; a tile's timeouts for data and for the connection.
+    var timers: [Cancel] = []
+    var isCancelled = false
+
+    init(
+      id: UInt64, url: String, c: RequestClass, headers: [String: String],
+      done: @escaping @MainActor (Result<Answer, RequestFailure>) -> Void
+    ) {
+      self.id = id
+      self.url = url
+      self.c = c
+      self.headers = headers
+      self.done = done
+    }
+  }
+
+  @MainActor private final class Server {
+    var waiting: [RequestClass: [Request]] = [:]
+    var inProgress: [RequestClass: [Request]] = [:]
+    /// The starts of the last second, for the classes that have a rate.
+    var recentStarts: [RequestClass: Int] = [:]
+    var pause: (until: Instant, end: Cancel)?
+  }
+
   private let platform: Platform
+  private var servers: [String: Server] = [:]
+  private var timers: [UInt64: Cancel] = [:]
+  private var lastID: UInt64 = 0
+  private var hasEnded = false
+
+  /// NETW-2's User-Agent.
+  static let userAgent = "\(Identity.name)/\(Identity.version) (iOS; \(Identity.bundleID))"
 
   public init(platform: Platform) {
     self.platform = platform
@@ -50,9 +112,323 @@ public enum RequestFailure: Error, Sendable, Hashable {
     _ url: String, _ c: RequestClass, headers: [String: String] = [:],
     _ done: @escaping @MainActor (Result<Answer, RequestFailure>) -> Void
   ) -> Cancel {
-    platform.clock.after(0, "request") { done(.failure(.dropped)) }
+    ask(url, c, headers: headers, done).cancel
+  }
+
+  func ask(
+    _ url: String, _ c: RequestClass, headers: [String: String] = [:],
+    _ done: @escaping @MainActor (Result<Answer, RequestFailure>) -> Void
+  ) -> Ticket {
+    guard !hasEnded else { return Ticket(cancel: .ended(), dropIfUnsent: { false }) }
+    guard let host = Source.host(of: url) else {
+      // NETW-1: nothing goes to another server, nor without TLS.
+      let cancel = platform.clock.after(0, "a refused address") { done(.failure(.network)) }
+      return Ticket(cancel: cancel, dropIfUnsent: { false })
+    }
+    lastID += 1
+    let request = Request(id: lastID, url: url, c: c, headers: headers, done: done)
+    let server = servers[host] ?? Server()
+    servers[host] = server
+    server.waiting[c, default: []].append(request)
+    // Not inside this call: a failure for want of a network comes later, as every answer does.
+    if platform.connectivity.isOnline {
+      sendWaiting(server)
+    } else {
+      platform.tasks.main("no network") { [weak self] in self?.sendWaiting(server) }
+    }
+    // A `Cancel` may be cancelled on any thread, but the app's are all of the main actor.
+    let cancel = Cancel { [weak self] in
+      MainActor.assumeIsolated { self?.cancel(request, server) }
+    }
+    return Ticket(
+      cancel: cancel,
+      dropIfUnsent: {
+        guard server.waiting[c]?.contains(where: { $0 === request }) == true else { return false }
+        cancel.cancel()
+        return true
+      })
   }
 
   /// The end of a server's pause (NETW-9); nil when it is not paused.
-  public func pausedUntil(host: String) -> Instant? { nil }
+  public func pausedUntil(host: String) -> Instant? { servers[host]?.pause?.until }
+
+  /// The device has lost its network: what waits for a free place or for the end of a pause fails
+  /// now, so that nothing seems to load while nothing can.
+  func wentOffline() {
+    for (_, server) in servers.sorted(by: { $0.key < $1.key }) { sendWaiting(server) }
+  }
+
+  public func shutDown() {
+    hasEnded = true
+    for server in servers.values {
+      server.pause?.end.cancel()
+      for request in server.inProgress.values.joined() {
+        for timer in request.timers { timer.cancel() }
+        request.sent?.cancel()
+      }
+      server.waiting = [:]
+      server.inProgress = [:]
+    }
+    for timer in timers.values { timer.cancel() }
+    timers = [:]
+  }
+
+  // MARK: Sending
+
+  private func sendWaiting(_ server: Server) {
+    guard !hasEnded else { return }
+    guard platform.connectivity.isOnline else {
+      let failed = server.waiting.values.joined().sorted { $0.id < $1.id }
+      server.waiting = [:]
+      for request in failed { fail(request, .offline) }
+      return
+    }
+    guard server.pause == nil else { return }
+    for c in RequestClass.allCases {
+      while let next = server.waiting[c]?.first, server.inProgress[c, default: []].count < c.limit,
+        server.recentStarts[c, default: 0] < c.startsPerSecond ?? .max
+      {
+        server.waiting[c]?.removeFirst()
+        send(next, server)
+      }
+    }
+  }
+
+  /// Fails a request outside the call that led here.
+  private func fail(_ request: Request, _ why: RequestFailure) {
+    platform.tasks.main("a request failed") { [weak self] in
+      guard let self, !hasEnded, !request.isCancelled else { return }
+      request.done(.failure(why))
+    }
+  }
+
+  private func send(_ request: Request, _ server: Server) {
+    let c = request.c
+    server.inProgress[c, default: []].append(request)
+    if c.startsPerSecond != nil {
+      server.recentStarts[c, default: 0] += 1
+      later(1000, "region requests") { [weak self] in
+        server.recentStarts[c, default: 1] -= 1
+        self?.sendWaiting(server)
+      }
+    }
+    var headers = request.headers
+    headers["User-Agent"] = Self.userAgent
+    startTimeouts(request, server)
+    request.sent = platform.http.start(HttpRequest(url: request.url, headers: headers)) { [weak self] event in
+      self?.received(event, request, server)
+    }
+  }
+
+  private func later(_ ms: Int64, _ label: String, _ f: @escaping @MainActor () -> Void) {
+    lastID += 1
+    let id = lastID
+    timers[id] = platform.clock.after(ms, label) { [weak self] in
+      self?.timers[id] = nil
+      f()
+    }
+  }
+
+  // MARK: Timeouts (NETW-6)
+
+  private func startTimeouts(_ request: Request, _ server: Server) {
+    guard request.c != .search else {
+      // The answer must be complete by then, whatever has arrived.
+      request.timers = [
+        platform.clock.after(10_000, "search timeout") { [weak self] in self?.end(request, server, .failure(.timeout)) }
+      ]
+      return
+    }
+    request.timers = [
+      waitForData(request, server),
+      platform.clock.after(10_000, "connection timeout") { [weak self] in
+        self?.end(request, server, .failure(.timeout))
+      },
+    ]
+  }
+
+  private func waitForData(_ request: Request, _ server: Server) -> Cancel {
+    // A region's tile has the timeout of its kind.
+    let silence: Int64 = request.url.hasPrefix(Source.elevation) ? 20_000 : 10_000
+    return platform.clock.after(silence, "data timeout") { [weak self] in
+      self?.end(request, server, .failure(.timeout))
+    }
+  }
+
+  // MARK: Answers
+
+  private func received(_ event: HttpEvent, _ request: Request, _ server: Server) {
+    guard isInProgress(request, server) else { return }
+    switch event {
+    case .connected:
+      if request.c != .search { request.timers[1].cancel() }
+    case .headers(let status, let headers):
+      request.status = status
+      request.answerHeaders = headers
+      request.receivedAt = platform.clock.now
+      dataArrived(request, server)
+      if let end = pauseEnd(status, headers) { pause(server, until: end) }
+    case .progress:
+      dataArrived(request, server)
+    case .done(let body):
+      end(request, server, result(of: request, body))
+    case .failed(let why):
+      let failure: RequestFailure =
+        switch why {
+        case .offline: .offline
+        case .timeout: .timeout
+        case .network: .network
+        }
+      end(request, server, .failure(failure))
+    }
+  }
+
+  private func dataArrived(_ request: Request, _ server: Server) {
+    guard request.c != .search else { return }
+    // Data came over a connection, also where the engine has not told of it.
+    request.timers[1].cancel()
+    request.timers[0].cancel()
+    request.timers[0] = waitForData(request, server)
+  }
+
+  private func result(of request: Request, _ body: Data) -> Result<Answer, RequestFailure> {
+    switch request.status {
+    case 200, 304, 404:
+      .success(
+        Answer(
+          status: request.status, headers: request.answerHeaders, body: body,
+          receivedAt: request.receivedAt ?? platform.clock.now))
+    default: .failure(.status(request.status))
+    }
+  }
+
+  private func isInProgress(_ request: Request, _ server: Server) -> Bool {
+    server.inProgress[request.c]?.contains { $0 === request } == true
+  }
+
+  /// Takes a request out, then tells of its end, then sends what waited for its place.
+  private func end(_ request: Request, _ server: Server, _ result: Result<Answer, RequestFailure>) {
+    guard isInProgress(request, server) else { return }
+    takeOut(request, server)
+    request.done(result)
+    sendWaiting(server)
+  }
+
+  private func takeOut(_ request: Request, _ server: Server) {
+    server.inProgress[request.c]?.removeAll { $0 === request }
+    for timer in request.timers { timer.cancel() }
+    request.timers = []
+    request.sent?.cancel()
+    request.sent = nil
+  }
+
+  private func cancel(_ request: Request, _ server: Server) {
+    guard !hasEnded else { return }
+    request.isCancelled = true
+    if isInProgress(request, server) {
+      takeOut(request, server)
+      sendWaiting(server)
+    } else {
+      server.waiting[request.c]?.removeAll { $0 === request }
+    }
+  }
+
+  // MARK: A server's pause (NETW-9)
+
+  private func pauseEnd(_ status: Int, _ headers: [String: String]) -> Instant? {
+    guard status == 429 || status == 503 else { return nil }
+    let now = platform.clock.now
+    let text = header("Retry-After", of: headers)
+    if let end = text.flatMap({ seconds($0).map { now + $0 * 1000 } ?? httpDate($0) }) { return end }
+    return status == 429 ? now + 5000 : nil
+  }
+
+  private func pause(_ server: Server, until end: Instant) {
+    // Of two pauses the later end counts.
+    guard end > server.pause?.until ?? platform.clock.now else { return }
+    server.pause?.end.cancel()
+    let timer = platform.clock.after(end.ms - platform.clock.now.ms, "server pause") { [weak self] in
+      server.pause = nil
+      self?.sendWaiting(server)
+    }
+    server.pause = (end, timer)
+  }
+}
+
+/// The fixed sources of SRC-1.
+enum Source {
+  static let map = "https://tile.opentopomap.org/"
+  static let elevation = "https://tiles.mapterhorn.com/"
+  static let search = "https://photon.komoot.io/"
+
+  static func address(_ kind: TileKind, _ key: TileKey) -> String {
+    switch kind {
+    case .map: "\(map)\(key).png"
+    case .elevation: "\(elevation)\(key).webp"
+    }
+  }
+
+  /// The server of an address; nil when it is none of the three (NETW-1).
+  static func host(of url: String) -> String? {
+    [map, elevation, search].first { url.hasPrefix($0) }.map { String($0.dropFirst("https://".count).dropLast()) }
+  }
+}
+
+/// The address of a tile (SRC-1), for the stores and the region download.
+public func tileAddress(_ kind: TileKind, _ key: TileKey) -> String { Source.address(kind, key) }
+
+// MARK: Headers
+
+/// A header's value, whatever the case of its name.
+func header(_ name: String, of headers: [String: String]) -> String? {
+  headers.first { $0.key.lowercased() == name.lowercased() }?.value
+}
+
+/// A number of seconds as a header writes it, capped so that it can be added to an instant.
+func seconds(_ text: String) -> Int64? {
+  let words = text.split { " \t".contains($0) }
+  guard words.count == 1, let digits = words.first, digits.utf8.allSatisfy({ (48...57).contains($0) }) else {
+    return nil
+  }
+  // RFC 9111 1.2.2: a number too large to hold counts as 2^31.
+  return min(Int64(digits) ?? .max, 1 << 31)
+}
+
+/// The instant of an HTTP date, in each of the three forms that RFC 9110 5.6.7 asks a reader to take.
+func httpDate(_ text: String) -> Instant? {
+  let words = text.split { " ,-".contains($0) }.map(String.init)
+  let parts: (day: String, month: String, year: String, time: String)
+  switch words.count {
+  // Sun, 06 Nov 1994 08:49:37 GMT, and Sunday, 06-Nov-94 08:49:37 GMT
+  case 6 where words[5] == "GMT": parts = (words[1], words[2], words[3], words[4])
+  // Sun Nov  6 08:49:37 1994
+  case 5: parts = (words[2], words[1], words[4], words[3])
+  default: return nil
+  }
+  let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+  let time = parts.time.split(separator: ":", omittingEmptySubsequences: false).map { Int($0) ?? -1 }
+  guard let date = Int(parts.day), (1...31).contains(date), let month = months.firstIndex(of: parts.month),
+    var year = Int(parts.year), (0...9999).contains(year), time.count == 3, (0...23).contains(time[0]),
+    (0...59).contains(time[1]), (0...60).contains(time[2])
+  else { return nil }
+  if parts.year.count == 2 { year += year < 70 ? 2000 : 1900 }
+  let start = day(of: CivilDate(year: year, month: month + 1, day: date), in: FixedZone()).start
+  return start + Int64(time[0] * 3600 + time[1] * 60 + time[2]) * 1000
+}
+
+/// Until when an answer is fresh (NETW-5): its `max-age` less its `Age`, else its `Expires`, else 7
+/// days.
+func freshUntil(_ answer: Answer) -> Instant {
+  let directives = (header("Cache-Control", of: answer.headers) ?? "").split(separator: ",")
+  for directive in directives {
+    let parts = directive.split(separator: "=", maxSplits: 1).map { $0.filter { !" \t\"".contains($0) } }
+    guard parts.count == 2, parts[0].lowercased() == "max-age", let maxAge = seconds(parts[1]) else { continue }
+    let age = header("Age", of: answer.headers).flatMap(seconds) ?? 0
+    return answer.receivedAt + (maxAge - age) * 1000
+  }
+  if let expires = header("Expires", of: answer.headers) {
+    // RFC 9111 5.3: a date that cannot be read, such as `0`, has passed.
+    return httpDate(expires) ?? answer.receivedAt
+  }
+  return answer.receivedAt + 7 * 86_400_000
 }

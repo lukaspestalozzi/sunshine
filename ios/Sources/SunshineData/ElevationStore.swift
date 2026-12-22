@@ -1,5 +1,7 @@
 // The elevation tiles for the computations: memory, then `TileStore`, then `Scheduler` (NETW-3,
-// TERR-2). Stub: package 17 writes the body.
+// NETW-5, NETW-8, TERR-2). A compute thread asks its reader and blocks; everything else happens on
+// the main actor. What both see is in `Shared`, under one lock.
+import Foundation
 import SunshineCore
 import SunshinePlatform
 
@@ -42,29 +44,407 @@ public struct TileCounts: Sendable, Hashable {
 }
 
 @MainActor public final class ElevationStore: Service {
+  /// A tile on its way from the store or the network to those who wait for it.
+  @MainActor private final class Load {
+    var kept: KeptTile?
+    var ticket: Ticket?
+  }
+
   private let platform: Platform
   private let tiles: TileStore
   private let scheduler: Scheduler
-  private let connectivity: Connectivity
+  private let shared: Guarded<Shared>
+  /// By tile; a tile that is `open` has at most one, so it is requested once (NETW-3).
+  private var loads: [TileKey: Load] = [:]
+  private var hasEnded = false
 
-  public init(platform: Platform, tiles: TileStore, scheduler: Scheduler, connectivity: Connectivity) {
+  /// `memoryLimit`: the bytes of the decoded tiles that stay in memory, the last used ones; a tile
+  /// takes 1 MiB, and the overlay of a large window needs up to 200.
+  public init(
+    platform: Platform, tiles: TileStore, scheduler: Scheduler, connectivity: Connectivity,
+    memoryLimit: Int64 = 256 << 20
+  ) {
     self.platform = platform
     self.tiles = tiles
     self.scheduler = scheduler
-    self.connectivity = connectivity
+    shared = Guarded(Shared(memoryLimit: memoryLimit))
+    connectivity.onChange { [weak self] in $0 ? self?.networkReturned() : self?.scheduler.wentOffline() }
   }
 
-  /// The tiles as a computation for this need reads them, from a compute thread.
-  public func reader(for need: NeedID) -> any TerrainReader { NoTerrain() }
+  /// The tiles as a computation for this need reads them, from a compute thread. A reader serves the
+  /// location or area for which it was made: after the next `needChanged` it knows no tile and asks
+  /// for none, so take a new one then.
+  public func reader(for need: NeedID) -> any TerrainReader {
+    Reader(need, platform, shared) { [weak self] in self?.load($0) }
+  }
 
-  /// The need has another location or area: its open requests are dropped, its failures forgotten.
-  public func needChanged(_ need: NeedID) {}
+  /// The need has another location or area: the requests that wait for it alone are dropped, and the
+  /// failures that it met are forgotten, so that those tiles are asked for again (NETW-8). A request
+  /// that was sent already goes on, and its tile is kept: it has cost the server its work. Not for
+  /// every move of the camera: it `rests` at another place.
+  public func needChanged(_ need: NeedID) {
+    let (latches, alone) = shared.with { $0.end(need) }
+    for latch in latches { latch.open(.unavailable) }
+    for key in alone.sorted(by: Self.order) {
+      if let load = loads[key] {
+        // Without a ticket it is being read or decoded, and looks for itself who still needs it.
+        guard load.ticket?.dropIfUnsent() == true else { continue }
+        load.ticket = nil
+        if !gaveUp(key) { request(key, load) }
+      } else {
+        _ = gaveUp(key)
+      }
+    }
+  }
 
-  public var counts: TileCounts { TileCounts() }
+  public var counts: TileCounts { shared.with { $0.counts } }
+
+  public func memoryWarning() { shared.with { $0.dropHeld() } }
+
+  public func shutDown() {
+    hasEnded = true
+    for load in loads.values { load.ticket?.cancel.cancel() }
+    loads = [:]
+    for latch in shared.with({ $0.endAll() }) { latch.open(.unavailable) }
+  }
+
+  // MARK: Loading a tile
+
+  private func networkReturned() {
+    // What was used without the network, whatever its age, is asked for when it is read again.
+    shared.with { $0.forgetFailures() }
+  }
+
+  /// Compute threads wait for these tiles, or will soon.
+  private func load(_ keys: [TileKey]) {
+    for key in keys where !hasEnded && loads[key] == nil && !gaveUp(key) {
+      let load = Load()
+      loads[key] = load
+      tiles.read(.elevation, key) { [weak self] in self?.wasRead(key, load, $0) }
+    }
+  }
+
+  /// Whether nobody needs an open tile any more; then it is not open any more either.
+  private func gaveUp(_ key: TileKey) -> Bool {
+    guard shared.with({ $0.closeIfUnneeded(key) }) else { return false }
+    loads[key] = nil
+    return true
+  }
+
+  private func wasRead(_ key: TileKey, _ load: Load, _ kept: KeptTile?) {
+    guard !hasEnded, !gaveUp(key) else { return }
+    load.kept = kept
+    let now = platform.clock.now
+    if let kept, kept.freshUntil > now || shared.with({ $0.mayUseExpired(key, now) }) {
+      use(kept, key, load)
+    } else {
+      request(key, load)
+    }
+  }
+
+  private func request(_ key: TileKey, _ load: Load) {
+    load.ticket = scheduler.ask(
+      Source.address(.elevation, key), .elevationTile, headers: load.kept?.conditions ?? [:]
+    ) { [weak self] in
+      load.ticket = nil
+      self?.answered(key, load, $0)
+    }
+  }
+
+  private func answered(_ key: TileKey, _ load: Load, _ result: Result<Answer, RequestFailure>) {
+    guard case .success(let answer) = result else { return failed(key, load) }
+    switch answer.status {
+    case 200:
+      decode(answer.body, key) { [weak self] tile in
+        guard let self else { return }
+        // An unreadable answer is a failure, and nothing of it is kept (NETW-6).
+        guard let tile else { return failed(key, load) }
+        tiles.keep(.elevation, key, answer) { _ in }
+        finish(key, .tile(tile), freshUntil: freshUntil(answer), from: .network)
+      }
+    case 404:
+      tiles.keep(.elevation, key, answer) { _ in }
+      finish(key, Self.missing(key), freshUntil: freshUntil(answer), from: .network)
+    default:
+      guard var kept = load.kept, !kept.conditions.isEmpty else { return failed(key, load) }
+      let sent = kept.sentValidators
+      tiles.refresh(.elevation, key, sentEtag: sent.etag, sentLastModified: sent.lastModified, answer)
+      kept.freshUntil = freshUntil(answer)
+      use(kept, key, load)
+    }
+  }
+
+  /// On a failure the stored tile is used whatever its age; without one the tile is unavailable.
+  private func failed(_ key: TileKey, _ load: Load) {
+    guard let kept = load.kept else {
+      return finish(key, .unavailable, freshUntil: platform.clock.now, from: .unavailable, afterFailure: true)
+    }
+    use(kept, key, load, afterFailure: true)
+  }
+
+  private func use(_ kept: KeptTile, _ key: TileKey, _ load: Load, afterFailure: Bool = false) {
+    guard let body = kept.body else {
+      return finish(
+        key, Self.missing(key), freshUntil: kept.freshUntil, from: .storage, afterFailure: afterFailure)
+    }
+    decode(body, key) { [weak self] tile in
+      guard let self else { return }
+      if let tile {
+        finish(key, .tile(tile), freshUntil: kept.freshUntil, from: .storage, afterFailure: afterFailure)
+      } else {
+        // The stored file is of no use: as if there were none.
+        load.kept = nil
+        if afterFailure {
+          failed(key, load)
+        } else if !gaveUp(key) {
+          request(key, load)
+        }
+      }
+    }
+  }
+
+  private func decode(_ body: Data, _ key: TileKey, _ done: @escaping @MainActor (ElevationTile?) -> Void) {
+    _ = platform.tasks.compute(
+      "decode an elevation tile", .selected, { _ in try? decodeElevationTile(body, key: key) },
+      then: { [weak self] in if self?.hasEnded == false { done($0) } })
+  }
+
+  private func finish(
+    _ key: TileKey, _ heights: TileHeights, freshUntil: Instant,
+    from source: TileSource, afterFailure: Bool = false
+  ) {
+    loads[key] = nil
+    let now = platform.clock.now
+    let latches = shared.with { shared in
+      shared.close(key, heights, freshUntil: freshUntil, now: now, from: source, afterFailure: afterFailure)
+    }
+    for latch in latches { latch.open(heights) }
+  }
+
+  /// What a 404 stands for (TERR-2).
+  private static func missing(_ key: TileKey) -> TileHeights { key.z <= 12 ? .sea : .notPublished }
+
+  private static func order(_ a: TileKey, _ b: TileKey) -> Bool { (a.z, a.x, a.y) < (b.z, b.x, b.y) }
 }
 
-/// The terrain of which nothing is known.
-private final class NoTerrain: TerrainReader {
-  func heights(_ key: TileKey) -> TileHeights { .unavailable }
-  func want(_ keys: [TileKey]) {}
+private enum TileSource: Sendable { case network, storage, memory, unavailable }
+
+/// What the compute threads and the main actor share.
+private struct Shared: Sendable {
+  struct Held: Sendable {
+    var heights: TileHeights
+    var freshUntil: Instant
+    var lastUse: UInt64
+
+    var bytes: Int64 {
+      guard case .tile(let tile) = heights else { return 0 }
+      return Int64(tile.heights.count * MemoryLayout<Float>.stride)
+    }
+  }
+
+  /// A tile that could not be had is not asked for again before one of the needs that met the
+  /// failure changes, or the network returns (NETW-8).
+  struct Failure: Sendable {
+    var met: Set<NeedID>
+    /// Whether an expired tile stands in for it.
+    var hasKept: Bool
+  }
+
+  enum Look: Sendable {
+    case there(TileHeights)
+    case coming(Latch<TileHeights>)
+  }
+
+  /// A computation that goes on for a while uses a tile again that has expired since it was read:
+  /// for so long, and only for the same location or area.
+  static let useOfExpired: Int64 = 600_000
+
+  let memoryLimit: Int64
+  private var held: [TileKey: Held] = [:]
+  private var bytes: Int64 = 0
+  private var uses: UInt64 = 0
+  /// The tiles on their way, with a latch for each need that waits.
+  private var open: [TileKey: [NeedID: Latch<TileHeights>]] = [:]
+  private var failures: [TileKey: Failure] = [:]
+  /// When each need read a tile that was fresh, or as fresh as it could be had.
+  private var readAt: [NeedID: [TileKey: Instant]] = [:]
+  private var sources: [NeedID: [TileKey: TileSource]] = [:]
+  private var generations: [NeedID: Int] = [:]
+  private var hasEnded = false
+
+  init(memoryLimit: Int64) {
+    self.memoryLimit = memoryLimit
+  }
+
+  func generation(of need: NeedID) -> Int { generations[need, default: 0] }
+
+  /// A compute thread needs a tile. `start`: whether it is the first to ask for it.
+  mutating func look(
+    _ key: TileKey, for need: NeedID, generation: Int, now: Instant, isOnline: Bool, start: inout [TileKey],
+    latch: () -> Latch<TileHeights>
+  ) -> Look {
+    guard !hasEnded, generation == self.generation(of: need) else { return .there(.unavailable) }
+    let failure = failures[key]
+    if let tile = held[key],
+      tile.freshUntil > now || !isOnline || failure != nil || wasJustRead(key, by: need, now)
+    {
+      failures[key]?.met.insert(need)
+      uses += 1
+      held[key]?.lastUse = uses
+      note(key, need, now, .memory)
+      return .there(tile.heights)
+    }
+    if let failure, !failure.hasKept {
+      failures[key]?.met.insert(need)
+      note(key, need, now, .unavailable)
+      return .there(.unavailable)
+    }
+    if let latch = open[key]?[need] { return .coming(latch) }
+    if open[key] == nil { start.append(key) }
+    let latch = latch()
+    open[key, default: [:]][need] = latch
+    return .coming(latch)
+  }
+
+  /// Whether an expired stored tile is used without a request: after a failure, or by those who have
+  /// read it already.
+  func mayUseExpired(_ key: TileKey, _ now: Instant) -> Bool {
+    failures[key] != nil || open[key]?.keys.allSatisfy { wasJustRead(key, by: $0, now) } == true
+  }
+
+  private func wasJustRead(_ key: TileKey, by need: NeedID, _ now: Instant) -> Bool {
+    readAt[need]?[key].map { (0..<Self.useOfExpired).contains(now - $0) } ?? false
+  }
+
+  private mutating func note(
+    _ key: TileKey, _ need: NeedID, _ now: Instant, _ source: TileSource
+  ) {
+    if source != .unavailable, readAt[need]?[key] == nil { readAt[need, default: [:]][key] = now }
+    let before = sources[need]?[key]
+    if before == nil || before == .unavailable { sources[need, default: [:]][key] = source }
+  }
+
+  mutating func closeIfUnneeded(_ key: TileKey) -> Bool {
+    guard open[key]?.isEmpty != false else { return false }
+    open[key] = nil
+    return true
+  }
+
+  /// A tile has arrived, or will not. Gives the latches of those who wait.
+  mutating func close(
+    _ key: TileKey, _ heights: TileHeights, freshUntil: Instant, now: Instant,
+    from source: TileSource, afterFailure: Bool
+  ) -> [Latch<TileHeights>] {
+    let waiting = open.removeValue(forKey: key) ?? [:]
+    let isUnavailable = if case .unavailable = heights { true } else { false }
+    failures[key] = afterFailure ? Failure(met: Set(waiting.keys), hasKept: !isUnavailable) : nil
+    for need in waiting.keys {
+      readAt[need]?[key] = nil
+      note(key, need, now, source)
+    }
+    if !isUnavailable { hold(key, heights, freshUntil) }
+    return Array(waiting.values)
+  }
+
+  private mutating func hold(_ key: TileKey, _ heights: TileHeights, _ freshUntil: Instant) {
+    uses += 1
+    let tile = Held(heights: heights, freshUntil: freshUntil, lastUse: uses)
+    bytes += tile.bytes - (held.updateValue(tile, forKey: key)?.bytes ?? 0)
+    while bytes > memoryLimit, let last = held.min(by: { $0.value.lastUse < $1.value.lastUse }) {
+      bytes -= last.value.bytes
+      held[last.key] = nil
+    }
+  }
+
+  /// The need changed: gives its latches, and the tiles that nobody else waits for.
+  mutating func end(_ need: NeedID) -> ([Latch<TileHeights>], alone: [TileKey]) {
+    generations[need, default: 0] += 1
+    readAt[need] = nil
+    sources[need] = nil
+    failures = failures.filter { !$0.value.met.contains(need) }
+    var latches: [Latch<TileHeights>] = []
+    var alone: [TileKey] = []
+    for (key, waiting) in open {
+      guard let latch = waiting[need] else { continue }
+      latches.append(latch)
+      open[key]?[need] = nil
+      if waiting.count == 1 { alone.append(key) }
+    }
+    return (latches, alone)
+  }
+
+  mutating func endAll() -> [Latch<TileHeights>] {
+    hasEnded = true
+    defer { open = [:] }
+    return open.values.flatMap(\.values)
+  }
+
+  mutating func forgetFailures() {
+    failures = [:]
+    readAt = [:]
+  }
+
+  mutating func dropHeld() {
+    held = [:]
+    bytes = 0
+  }
+
+  var counts: TileCounts {
+    TileCounts(
+      byNeed: sources.mapValues { tiles in
+        tiles.values.reduce(into: SourceCounts()) { counts, source in
+          switch source {
+          case .network: counts.network += 1
+          case .storage: counts.storage += 1
+          case .memory: counts.memory += 1
+          case .unavailable: counts.unavailable += 1
+          }
+        }
+      }, memoryBytes: bytes)
+  }
+}
+
+private final class Reader: TerrainReader {
+  private let need: NeedID
+  private let generation: Int
+  private let platform: Platform
+  private let shared: Guarded<Shared>
+  private let load: @MainActor ([TileKey]) -> Void
+
+  init(
+    _ need: NeedID, _ platform: Platform, _ shared: Guarded<Shared>, load: @escaping @MainActor ([TileKey]) -> Void
+  ) {
+    self.need = need
+    self.platform = platform
+    self.shared = shared
+    self.load = load
+    generation = shared.with { $0.generation(of: need) }
+  }
+
+  func heights(_ key: TileKey) -> TileHeights {
+    switch look([key])[0] {
+    case .there(let heights): heights
+    case .coming(let latch): latch.wait()
+    }
+  }
+
+  func want(_ keys: [TileKey]) { _ = look(keys) }
+
+  private func look(_ keys: [TileKey]) -> [Shared.Look] {
+    let (now, isOnline, tasks) = (platform.clock.now, platform.connectivity.isOnline, platform.tasks)
+    let (looks, start) = shared.with { [need, generation] shared in
+      var start: [TileKey] = []
+      let looks = keys.map { key in
+        shared.look(key, for: need, generation: generation, now: now, isOnline: isOnline, start: &start) {
+          Latch(tasks, "the elevation tile \(key)")
+        }
+      }
+      return (looks, start)
+    }
+    if !start.isEmpty {
+      let load = load
+      tasks.main("load elevation tiles") { load(start) }
+    }
+    return looks
+  }
 }
