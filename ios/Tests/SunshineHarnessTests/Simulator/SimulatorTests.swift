@@ -150,6 +150,7 @@ struct SimulatorTests {
   @Test("the first start is simctl's with the port and without a saved state")
   func firstStart() async throws {
     let phone = try FakePhone(isStub: true)
+    try phone.handsConnects { _ in HandsAnswer(ms: 1) }
     #expect(await !phone.process.isRunning)
     let app = try phone.appConnects()
     try await phone.process.start()
@@ -181,7 +182,8 @@ struct SimulatorTests {
     #expect(await !phone.process.isRunning)
     let second = try phone.appConnects()
     try await phone.process.start()
-    #expect(phone.commands.withLock { $0.map(\.command) } == ["home", "look", "swipe", "look", "touch"])
+    #expect(
+      phone.commands.withLock { $0.map(\.command) } == ["ping", "ping", "home", "look", "swipe", "look", "touch"])
     #expect(try phone.calls().map { $0.prefix(9) } == ["launch U1", "terminate"])
     try await phone.process.end(.closedByUser)
     let third = try phone.appConnects()
@@ -193,6 +195,7 @@ struct SimulatorTests {
   @Test("an app that does not connect is an error")
   func noApp() async throws {
     let phone = try FakePhone(limit: 0.3)
+    try phone.handsConnects { _ in HandsAnswer(ms: 1) }
     let error = await #expect(throws: SideError.self) { try await phone.process.start() }
     #expect(error?.description.contains("did not connect") == true)
   }

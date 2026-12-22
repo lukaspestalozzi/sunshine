@@ -37,6 +37,8 @@ public final class Runner {
     public var scenarioMs = StepLimits.scenario
     /// Where screenshots of failed steps go.
     public var artifacts: String?
+    /// Where a picture of the end of each scenario goes that passed: the gallery (D7.5).
+    public var pictures: String?
     public init() {}
   }
 
@@ -108,12 +110,13 @@ public final class Runner {
       } catch let error as SideError where error.kind == .notOnThisDevice {
         return .notRun("\(error.description) (step \(call.number))")
       } catch {
-        screenshot = await saveScreenshot(of: scenario)
+        screenshot = await saveScreenshot(of: scenario.id, in: options.artifacts)
         // An app that did not come to rest would hold up the next scenario's teardown.
         if world.isAtLimit { await discardProcess() }
         return failed(i, Self.message(error))
       }
     }
+    if let folder = options.pictures { _ = await saveScreenshot(of: scenario.name, in: folder) }
     return .passed
   }
 
@@ -149,9 +152,9 @@ public final class Runner {
     try? await device.process.end(.discarded)
   }
 
-  private func saveScreenshot(of scenario: Scenario) async -> String? {
-    guard let folder = options.artifacts, let image = try? await device.screen.screenshot() else { return nil }
-    let name = scenario.id.map { $0.isLetter || $0.isNumber ? $0 : "-" }
+  private func saveScreenshot(of title: String, in folder: String?) async -> String? {
+    guard let folder, let image = try? await device.screen.screenshot() else { return nil }
+    let name = title.map { $0.isLetter || $0.isNumber ? $0 : "-" }
     let file = "\(folder)/\(String(name)).png"
     try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
     return (try? image.write(to: URL(fileURLWithPath: file))) == nil ? nil : file

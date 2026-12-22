@@ -16,6 +16,10 @@ public struct RunOptions: Sendable {
   public var scenariosFile: String?
   /// The name of the part in the report and of its file.
   public var part: String?
+  /// Another folder of features than the app's scenarios: the gallery's.
+  public var features: String?
+  /// Where a picture of the screen at the end of each scenario goes.
+  public var pictures: String?
   public var shard: (index: Int, of: Int)?
   public var seed: UInt64?
   public var allowMissing = false
@@ -48,6 +52,8 @@ public struct RunOptions: Sendable {
       case "--failed-in": failedIn = try value(option)
       case "--scenarios": scenariosFile = try value(option)
       case "--part": part = try value(option)
+      case "--features": features = try value(option)
+      case "--pictures": pictures = try value(option)
       case "--shard":
         let parts = try value(option).split(separator: "/").compactMap { Int($0) }
         guard parts.count == 2, parts[0] >= 1, parts[0] <= parts[1] else {

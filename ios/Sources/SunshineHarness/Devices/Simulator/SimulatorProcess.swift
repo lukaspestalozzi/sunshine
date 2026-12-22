@@ -35,6 +35,8 @@ actor SimulatorProcess: AppProcess {
 
   func start() async throws {
     guard !link.isOpen else { return }
+    // The start of Hands installs the app again, which would end a process that already runs.
+    try await hands.send(HandsCommand("ping"))
     switch next {
     case .fresh:
       var arguments = ["--port", "\(listener.port)", "--discard-restoration"]

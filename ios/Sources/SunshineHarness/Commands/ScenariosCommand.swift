@@ -6,6 +6,7 @@ import SunshineAgent
 ///     sunshine-test scenarios [--device model|simulator] [--only rule=|scenario=|capability=]
 ///       [--failed-in <report>] [--shard i/n] [--seed n] [--fresh-process] [--allow-missing]
 ///       [--list] [--list-missing] [--scenarios <file> --part <name>]
+///       [--features <folder> --pictures <folder>]
 ///
 /// It runs in the repository's root and reads `ios/build/features/` and `ios/build/vocabulary.json`,
 /// which `run.mjs` writes. The report is `ios/reports/<part>.json`: `model` or `shard-<i>` for a
@@ -25,7 +26,7 @@ public enum ScenariosCommand {
       print("\(book.missing.count) steps on iOS have no definition")
       return 0
     }
-    let features = try Gherkin.readAll(in: DriverFiles.features)
+    let features = try Gherkin.readAll(in: options.features ?? DriverFiles.features)
     let chosen = try Selection.scenarios(of: features, options, weights: try DriverFiles.weights())
     if options.list {
       for scenario in chosen { print(scenario.id) }
@@ -47,6 +48,7 @@ public enum ScenariosCommand {
       options.device == "model" ? ModelDevice(factory: .sunshine, folder: folder) : try SimulatorDevice.connect()
     var runnerOptions = Runner.Options()
     runnerOptions.freshProcess = options.freshProcess
+    runnerOptions.pictures = options.pictures
     if !device.kind.isModel { runnerOptions.artifacts = "ios/reports/\(name)" }
     let runner = Runner(device: device, book: book, modes: try DriverFiles.modes(), options: runnerOptions)
     let report = ReportWriter(path: "ios/reports/\(name).json", part: name, commit: try ReportFile.currentCommit())

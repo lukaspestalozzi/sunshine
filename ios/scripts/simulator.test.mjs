@@ -1,0 +1,166 @@
+// The tests of simulator.mjs: which job and which device a scenario gets, and one run with programs
+// in place of Xcode's. What the real ones do, only macOS shows.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { after, before, describe, test } from 'node:test';
+import { DEFAULT_ROOT } from '../../tools/spec/lib/cli.mjs';
+import { loadVocabulary, matchStep } from '../../tools/spec/lib/steps-doc.mjs';
+import { isBehaviour, readFeature, readFeatures, stepNumbers } from './features.mjs';
+import { chooseRuntime, galleryFeature, IOS26, jobOf, listed, readArguments, simulate, table, windowOf } from './simulator.mjs';
+
+const vocabulary = loadVocabulary(DEFAULT_ROOT);
+const numbersOf = stepNumbers(vocabulary);
+const features = mkdtempSync(path.join(os.tmpdir(), 'ios-features-'));
+let all = [];
+before(() => {
+  const r = spawnSync(process.execPath, ['tools/spec/generate.mjs', '--platform', 'ios', '--out', features], { cwd: DEFAULT_ROOT, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  all = readFeatures(features);
+});
+after(() => rmSync(features, { recursive: true, force: true }));
+
+const scenario = (tags, ...steps) => ({ tags, steps });
+
+describe('what runs where', () => {
+  test('a scenario goes by its window and by its steps', () => {
+    const job = (tags, numbers, ...steps) => jobOf(scenario(tags, ...steps), numbers);
+    assert.equal(job(['ios'], [51, 100]), 'scenarios');
+    assert.equal(job(['ios', 'window-402x874'], [44, 51]), 'scenarios');
+    assert.equal(job(['ios', 'window-820x1180'], [51, 54]), 'devices');
+    assert.equal(job(['ios'], [51, 58, 60]), 'devices');
+    assert.equal(job(['ios'], [51, 54]), 'process');
+    assert.equal(job(['ios'], [48, 51], "the device's 12-hour clock is on"), 'process');
+    assert.equal(job(['ios'], [48, 51], "the device's dark mode is on"), 'scenarios');
+    assert.equal(windowOf(scenario(['window-667x375'])), '375x667');
+  });
+
+  test('every window that a scenario of the app states has a device', () => {
+    const { devices, default: standard } = table();
+    assert.ok(devices[standard]);
+    for (const s of all) assert.ok(devices[windowOf(s)], `${s.id}: ${windowOf(s)}`);
+  });
+
+  test('a scenario that resizes the window runs on the iPad, one that restarts the device among the devices', () => {
+    for (const s of all.filter(isBehaviour)) {
+      const numbers = numbersOf(s);
+      if (numbers.includes(251)) assert.equal(windowOf(s), '820x1180', s.id);
+      if (numbers.includes(60)) assert.equal(jobOf(s, numbers), 'devices', s.id);
+    }
+  });
+
+  test('the list for iOS 26 names scenarios of the app, each once, and of every capability', () => {
+    const names = listed(readFileSync(path.join(DEFAULT_ROOT, IOS26), 'utf8'));
+    assert.equal(new Set(names).size, names.length);
+    const known = new Map(all.filter(isBehaviour).map((s) => [s.id, s]));
+    for (const name of names) assert.ok(known.has(name), `${IOS26}: no scenario ${name}`);
+    const capabilities = new Set(names.map((n) => known.get(n).capability));
+    for (const s of known.values()) assert.ok(capabilities.has(s.capability), `${IOS26} has no scenario of ${s.capability}`);
+  });
+
+  test('the gallery is written with the steps of the vocabulary, for windows that have a device', () => {
+    const { views } = JSON.parse(readFileSync(path.join(DEFAULT_ROOT, 'ios/harness/gallery.json'), 'utf8'));
+    const read = readFeature(galleryFeature(views));
+    assert.equal(new Set(read.map((s) => s.name)).size, views.length);
+    for (const s of read) {
+      assert.ok(table().devices[windowOf(s)], s.name);
+      for (const step of s.steps) assert.equal(matchStep(vocabulary, step).length, 1, `${s.name}: ${step}`);
+    }
+  });
+});
+
+test('chooses the newest usable runtime of the version', () => {
+  const runtimes = [['iOS 26.5', '26.5', true], ['iOS 27.2', '27.2', true], ['iOS 27.10', '27.10', true], ['iOS 27.11', '27.11', false], ['tvOS 27.12', '27.12', true]]
+    .map(([name, version, isAvailable]) => ({ name, version, isAvailable, identifier: name }));
+  assert.equal(chooseRuntime({ runtimes }, '27').version, '27.10');
+  assert.equal(chooseRuntime({ runtimes }, 26).version, '26.5');
+  assert.throws(() => chooseRuntime({ runtimes }, '28'), /no simulator runtime of iOS 28 here: iOS 26.5/);
+});
+
+test('reads its options and hands the others on', () => {
+  const read = readArguments(['scenarios', '--runtime', '26', '--only', 'rule=VIEW-1', '--seed', '4', '--allow-missing']);
+  assert.deepEqual([read.what, read.major, read.runtime, read.selection, read.rest], ['scenarios', '26', true, ['--only', 'rule=VIEW-1'], ['--seed', '4', '--allow-missing']]);
+  assert.throws(() => readArguments(['all']), /one of cases, devices/);
+  assert.throws(() => readArguments(['scenarios', '--runtime']), /needs a value/);
+});
+
+describe('a run with programs in place of Xcode\'s', () => {
+  const folder = mkdtempSync(path.join(os.tmpdir(), 'ios-simulator-'));
+  const products = path.join(DEFAULT_ROOT, 'ios/build/products');
+  const kept = path.join(folder, 'products');
+  const calls = path.join(folder, 'calls');
+  const program = (name, body) => {
+    const file = path.join(folder, name);
+    writeFileSync(file, `#!/bin/sh\necho "${path.basename(name)} $*" >> "${calls}"\n${body}\n`);
+    chmodSync(file, 0o755);
+    return file;
+  };
+  const log = () => readFileSync(calls, 'utf8').trim().split('\n');
+
+  before(() => {
+    // A built app of a developer's Mac comes back afterwards.
+    if (existsSync(products)) renameSync(products, kept);
+    mkdirSync(path.join(folder, 'test/Release-iphonesimulator'), { recursive: true });
+    mkdirSync(products, { recursive: true });
+  });
+  after(() => {
+    rmSync(products, { recursive: true, force: true });
+    if (existsSync(kept)) renameSync(kept, products);
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  const run = async (argv, driver) => {
+    writeFileSync(calls, '');
+    program('test/sunshine-test', driver);
+    assert.equal(spawnSync('tar', ['-cf', path.join(products, 'test-products.tar'), '-C', folder, 'test']).status, 0);
+    const xcrun = program('xcrun', `case "$*" in
+      *"list runtimes"*) echo '{"runtimes": [{"name": "iOS 27.1", "version": "27.1", "isAvailable": true, "identifier": "r27"}]}' ;;
+      *"list devicetypes"*) echo '{"devicetypes": [{"name": "iPhone 17", "identifier": "t17"}, {"name": "iPad (A16)", "identifier": "tpad"}]}' ;;
+      *"simctl create"*) echo UDID ;;
+    esac`);
+    const xcodebuild = program('xcodebuild', 'echo "Executed 3 tests"; sleep 1');
+    return simulate([...argv, '--runtime', '27'], { xcrun, xcodebuild });
+  };
+
+  test('the self-test: a new simulator, the XCTests, Hands, the driver with the stub, and the end of it', async () => {
+    const code = await run(['selftest'], `cp "$SUNSHINE_SIMULATOR" "${folder}/settings.json"; sleep 0.3`);
+    assert.equal(code, 0);
+    const lines = log();
+    const at = (pattern) => {
+      const i = lines.findIndex((l) => pattern.test(l));
+      assert.ok(i >= 0, `${pattern}\n${lines.join('\n')}`);
+      return i;
+    };
+    const order = [/simctl create sunshine-402x874 t17 r27/, /bootstatus UDID -b/, /install UDID .*SunshineHarnessApp\.app/, /-only-testing:SunshineAppleTests/, /-only-testing:Hands\/Hands\/testServe/, /simctl shutdown UDID/, /simctl delete UDID/].map(at);
+    assert.deepEqual(order, order.toSorted((a, b) => a - b));
+    at(/^sunshine-test selftest --device simulator$/);
+    const settings = JSON.parse(readFileSync(path.join(folder, 'settings.json'), 'utf8'));
+    assert.deepEqual([settings.udid, settings.runtime, settings.type, settings.width, settings.height, settings.isStub], ['UDID', 'iOS 27.1', 'iPhone 17', 402, 874, true]);
+  });
+
+  test('a failure of the driver is the result, with the logs taken before the simulator goes', async () => {
+    assert.equal(await run(['selftest'], 'exit 1'), 1);
+    const lines = log();
+    const screen = lines.findIndex((l) => /io UDID screenshot/.test(l));
+    assert.ok(screen >= 0 && screen < lines.findIndex((l) => /simctl delete UDID/.test(l)));
+  });
+
+  test('chosen scenarios of two windows run on two devices, one after the other', async () => {
+    const ids = ['platform-ios: The app runs on an iPad in portrait and in landscape', 'map-screen: The map fills the whole screen of an iPhone'];
+    const code = await run(['scenarios', '--only', 'rule=APPLE-1', '--seed', '3'], `case "$*" in *--list*) echo "${ids.join('\n')}" ;; esac`);
+    assert.equal(code, 0);
+    const lines = log();
+    assert.ok(lines.includes('sunshine-test scenarios --list --allow-missing --only rule=APPLE-1'), lines.join('\n'));
+    assert.deepEqual(lines.filter((l) => /simctl (create|delete)/.test(l)).map((l) => l.replace('xcrun simctl ', '')).sort(), ['create sunshine-402x874 t17 r27', 'create sunshine-820x1180 tpad r27', 'delete UDID', 'delete UDID'].sort());
+    const runs = lines.filter((l) => /^sunshine-test scenarios --scenarios/.test(l));
+    assert.equal(runs.length, 2);
+    for (const window of ['820x1180', '402x874']) assert.ok(runs.some((l) => l.includes(`--part targeted-${window} --seed 3 --device simulator`)), runs.join('\n'));
+  });
+
+  test('without a build it says how to make one', async () => {
+    rmSync(path.join(products, 'test-products.tar'));
+    await assert.rejects(simulate(['selftest', '--runtime', '27']), /nothing is built: node ios\/scripts\/run.mjs app/);
+  });
+});
