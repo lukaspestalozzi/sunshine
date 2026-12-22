@@ -64,6 +64,8 @@ import SunshineState
     noneFound.isAnnounced = true
     field.onChange = { [app] in app.search.type($0) }
     field.onFocus = { [weak field] in field?.isFocused = $0 }
+    // The search runs by itself: its key takes the keyboard off the entries.
+    field.onSubmit = { [weak field] in field?.isFocused = false }
     clear.onActivate = { [weak self] in
       self?.app.search.type("")
       self?.field.isFocused = true

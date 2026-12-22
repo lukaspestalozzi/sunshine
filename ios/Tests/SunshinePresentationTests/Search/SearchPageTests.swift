@@ -67,6 +67,8 @@ struct SearchPageTests {
     #expect(text(.searchResultDistance(2)) == "1.5 km" && text(.searchResult(3)) == nil)
     #expect(text(.searchAttribution) == "Search: Photon by komoot, © OpenStreetMap contributors")
     #expect(text(.searchRecentHeading) == nil && text(.searchNotice) == nil)
+    page.field.onSubmit?()
+    #expect(!page.field.isFocused && page.results.rows.count == 2)
     let first = page.results.rows[0]
     type("eige")
     #expect(page.results.rows[0] === first)

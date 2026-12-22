@@ -28,11 +28,16 @@ struct SearchPage: View {
   private var bar: some View {
     HStack(spacing: CGFloat(Metrics.gap)) {
       ElementButton(model.back)
-      ElementField(model.field)
-        .frame(maxWidth: .infinity)
-      ElementButton(model.clear)
+      HStack(spacing: 0) {
+        ElementField(model.field)
+          .frame(maxWidth: .infinity)
+          .padding(.leading, CGFloat(Metrics.padding))
+        ElementButton(model.clear)
+      }
+      .floating()
     }
     .padding(.horizontal, CGFloat(Metrics.gap))
+    .padding(.vertical, CGFloat(Metrics.lineGap))
   }
 
   private var heading: some View {
