@@ -57,14 +57,14 @@ private final class DeviceTimers: Sendable {
   nonisolated(unsafe) private let timer = DispatchSource.makeTimerSource(queue: .main)
 
   init() {
-    timer.setEventHandler { [weak self] in
-      MainActor.assumeIsolated { self?.fireDue() }
+    // The handler keeps the timers for good: also those of a clock that nobody holds any more fire. The app
+    // has one clock.
+    timer.setEventHandler { [self] in
+      MainActor.assumeIsolated { fireDue() }
     }
     timer.schedule(deadline: .distantFuture)
     timer.activate()
   }
-
-  deinit { timer.cancel() }
 
   func after(_ ms: Int64, _ label: String, _ fire: @escaping @MainActor () -> Void) -> Cancel {
     // The next whole millisecond: a timer fires late by a moment, never early.
