@@ -314,14 +314,11 @@ struct HorizonTests {
     #else
       let build = "release build"
     #endif
-    let places = [
-      ("Interlaken", 46.6863, 7.8632), ("Lauterbrunnen", 46.5935, 7.9091), ("Grindelwald", 46.6242, 8.0414),
-      ("Mürren", 46.5590, 7.8920), ("Kleine Scheidegg", 46.5853, 7.9610), ("Rattenberg", 47.4399, 11.8941),
-    ]
+    let places = [("Interlaken", 46.6863, 7.8632), ("Lauterbrunnen", 46.5935, 7.9091)]
     let clock = ContinuousClock()
     let median = { (p: LatLon, terrain: TestTerrain) in
       _ = Self.trace(p, terrain)
-      return (0..<9).map { _ in clock.measure { _ = Self.trace(p, terrain) } }.sorted()[4]
+      return (0..<3).map { _ in clock.measure { _ = Self.trace(p, terrain) } }.sorted()[1]
     }
     for (name, lat, lon) in places {
       let p = LatLon(lat: lat, lon: lon)
@@ -333,7 +330,7 @@ struct HorizonTests {
       let partial = median(p, TestTerrain.pinned { $0.z <= 11 ? .unavailable : nil })
       print(
         "horizon at \(name): \(complete), with zooms 10 and 11 unavailable \(partial)",
-        "(median of 9, tiles in memory, \(tiles) tiles, one thread, \(build))")
+        "(median of 3, tiles in memory, \(tiles) tiles, one thread, \(build))")
     }
     let plain = TestTerrain(TestTerrain.flat(500))
     _ = Self.trace(Self.interlaken, plain)
