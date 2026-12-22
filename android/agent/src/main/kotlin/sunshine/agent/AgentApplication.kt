@@ -81,7 +81,8 @@ class AgentApplication : HarnessApplication() {
         var answer = ask()
         // Stage 5, L12: after a restart of the device the driver's next phase comes within seconds of
         // the boot (the host starts it at once); the process asks again, without running any code of
-        // the app, at most RESUME_MS, under the platform's limit of 60 s for a broadcast's receiver.
+        // the app, at most RESUME_MS. The platform ends a process whose startup takes longer than 15 s
+        // (API 37) and starts it once more for the broadcast, so the driver has about 30 s in all.
         // The instrumentation's start restarts the driver's process: a call that it cut is asked again too.
         if (answer == StartState.Answer.Resuming) {
             val until = SystemClock.elapsedRealtime() + RESUME_MS
