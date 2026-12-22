@@ -32,9 +32,18 @@ struct WorksTests {
       resolution: .normal)
   }
 
-  private func run(_ work: Work, _ height: (TileKey) -> Int? = { _ in 500 }) async -> [WorkResult] {
+  /// Few cells and 24 steps.
+  private var smallView: TimedView {
+    var small = view
+    (small.area.widthPt, small.area.heightPt) = (200, 160)
+    small.resolution = Resolution(cellPt: 8, stepMinutes: 60)
+    return small
+  }
+
+  private func run(_ work: Work, small: Bool = false, _ height: (TileKey) -> Int? = { _ in 500 }) async -> [WorkResult]
+  {
     var results: [WorkResult] = []
-    works.run(work, view: view) { results.append($0) }
+    works.run(work, view: small ? smallView : view) { results.append($0) }
     #expect(works.last == nil)
     await rig.answer(height)
     return results
@@ -105,11 +114,26 @@ struct WorksTests {
     #expect(warm.ms > 0 && warm.coldTiles == 0)
   }
 
-  @Test(arguments: [Work.overlay, .freshDay, .dayAfterPan, .freshDayAfterPan])
-  func whatHasNoEngineYetSaysSo(work: Work) async {
-    #expect(await run(work) == [.notBuilt])
-    #expect(works.last?.result == .notBuilt)
+  @Test func theOverlayReadsItsTilesOnceAndComputesNoOtherStep() async throws {
+    let cold = try #require(duration(await run(.overlay, small: true).first))
+    let tiles = try #require(works.last?.tiles)
+    #expect(cold.coldTiles == tiles.count && !tiles.isEmpty && Set(rig.requests).count == tiles.count)
+    let warm = try #require(duration(await run(.overlay, small: true).first))
+    #expect(warm.coldTiles == 0 && warm.ms > 0 && works.last?.tiles == tiles)
+    #expect(stepsStarted == 2)
   }
+
+  @Test func aDayComputesEveryStepInEachRunAndAfterAPanTakesOverWhatItHas() async throws {
+    #expect(duration(await run(.freshDay, small: true).first) != nil)
+    #expect(stepsStarted == 24)
+    #expect(duration(await run(.freshDayAfterPan, small: true).first) != nil)
+    #expect(stepsStarted == 2 * 24)
+    // The day before the pan, and the day after it.
+    #expect(duration(await run(.dayAfterPan, small: true).first) != nil)
+    #expect(stepsStarted == 4 * 24)
+  }
+
+  private var stepsStarted: Int { rig.fake.hook.computations.count { $0.phase == .started } }
 
   @Test func theDebugBoxHearsOfNewDurationsAndReadsTheTilesBySource() async throws {
     var told = 0

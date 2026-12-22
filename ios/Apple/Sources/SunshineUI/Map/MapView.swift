@@ -13,12 +13,14 @@ final class MapView: UIView {
   private let positionDotLayer = PositionDotLayer()
   private let crosshairLayer = CrosshairLayer()
   private let crosshairMark: MapMark
+  private let overlayMark: MapMark
   private let sunLineMark: MapMark
   private let sunSymbolMark: MapMark
 
   init(scene: MapSceneModel) {
     self.scene = scene
     crosshairMark = MapMark(scene.crosshair.element)
+    overlayMark = MapMark(scene.overlay.element)
     sunLineMark = MapMark(scene.sunLine.line)
     sunSymbolMark = MapMark(scene.sunLine.symbol)
     super.init(frame: .zero)
@@ -29,6 +31,7 @@ final class MapView: UIView {
     for sublayer in [tileLayer, overlayLayer, sunLineLayer, positionDotLayer, crosshairLayer] as [CALayer] {
       layer.addSublayer(sublayer)
     }
+    addSubview(overlayMark)
     addSubview(sunLineMark)
     addSubview(sunSymbolMark)
     addSubview(crosshairMark)
@@ -72,11 +75,12 @@ final class MapView: UIView {
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     tileLayer.show(scene, scale: Double(max(traitCollection.displayScale, 1)))
-    overlayLayer.show(scene.overlay)
+    overlayLayer.show(scene.overlay, scale: Double(max(traitCollection.displayScale, 1)))
     sunLineLayer.show(scene.sunLine)
     positionDotLayer.show(scene.position)
     crosshairLayer.show(scene.crosshair)
     CATransaction.commit()
+    overlayMark.show(scene.overlay.element, scene.overlay.frame, in: bounds)
     let size = CrosshairModel.size
     crosshairMark.frame = CGRect(
       x: scene.crosshair.x - size / 2, y: scene.crosshair.y - size / 2, width: size, height: size)
@@ -116,6 +120,13 @@ final class MapMark: UIView {
     isUserInteractionEnabled = false
     accessibilityIdentifier = element.id.raw
     accessibilityLabel = element.accessibleName
+  }
+
+  /// Marks the part of a frame that lies in the map view, while its element is shown.
+  func show(_ element: Element, _ frame: LayoutRect, in view: CGRect) {
+    isHidden = !element.isShown
+    let part = CGRect(x: frame.x, y: frame.y, width: frame.width, height: frame.height).intersection(view)
+    self.frame = part.isNull ? .zero : part
   }
 
   @available(*, unavailable)

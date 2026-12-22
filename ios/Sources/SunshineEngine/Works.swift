@@ -1,5 +1,4 @@
 // The timed works of STEPS 6.16, run through the engine's own entry points (step 195).
-// Package 28 adds the overlay's works; until then these say `notBuilt`.
 import SunshineCore
 import SunshineData
 import SunshinePlatform
@@ -33,8 +32,6 @@ public struct TimedView: Sendable, Hashable {
 public enum WorkResult: Sendable, Hashable, Codable {
   /// Real milliseconds, and the tiles that were read from the storage rather than from memory.
   case done(milliseconds: Double, coldTiles: Int)
-  /// Its engine is not there yet.
-  case notBuilt
   case failed(String)
 }
 
@@ -58,6 +55,8 @@ public enum WorkResult: Sendable, Hashable, Codable {
   private let point: PointEngine
   private let overlay: OverlayEngine
   private var reader: (any TerrainReader)?
+  /// The engine whose overlay is timed.
+  private var timed: OverlayEngine?
 
   public init(
     platform: Platform, compute: Compute, elevation: ElevationStore, point: PointEngine, overlay: OverlayEngine
@@ -97,16 +96,17 @@ public enum WorkResult: Sendable, Hashable, Codable {
       _ = compute.traceHorizon(at: p, tiles, for: Self.need, .selected) { [weak self] horizon in
         self?.time(work, { _ in sunPeriods(of: day, at: p, horizon: horizon) }, then: { ms, _ in end(ms) })
       }
-    case .overlay, .freshDay, .dayAfterPan, .freshDayAfterPan:
-      platform.tasks.main("work") { [weak self] in
-        self?.last = Run(result: .notBuilt, tiles: [])
-        done(.notBuilt)
-      }
+    case .overlay: timeOverlay([view], tiles, wholeDay: false, then: end)
+    case .freshDay: timeOverlay([view], tiles, wholeDay: true, then: end)
+    case .dayAfterPan: timeOverlay([view, Self.panned(view)], tiles, wholeDay: true, then: end)
+    case .freshDayAfterPan: timeOverlay([Self.panned(view)], tiles, wholeDay: true, then: end)
     }
   }
 
   /// The next run is a cold one: no elevation tile is held in memory, and none counts as failed.
   public func forget() {
+    timed?.shutDown()
+    timed = nil
     compute.drop(Self.need)
     elevation.needChanged(Self.need)
     elevation.memoryWarning()
@@ -114,7 +114,51 @@ public enum WorkResult: Sendable, Hashable, Codable {
     last = nil
   }
 
-  public func shutDown() { compute.drop(Self.need) }
+  public func shutDown() {
+    timed?.shutDown()
+    timed = nil
+    compute.drop(Self.need)
+  }
+
+  /// The time of the last one of several views that an overlay engine without a kept day shows one after
+  /// another, from the camera's rest there to its overlay or to the last step of its day.
+  private func timeOverlay(
+    _ views: [TimedView], _ tiles: any TerrainReader, wholeDay: Bool, then: @escaping @MainActor (Double) -> Void
+  ) {
+    let engine = overlay.another(for: Self.need, reader: tiles)
+    timed = engine
+    var waiting = views[...]
+    var elapsed: (@Sendable () -> Double)?
+    let show = { @MainActor [platform] in
+      guard let view = waiting.popFirst() else { return }
+      elapsed = platform.clock.stopwatch()
+      engine.show(area: view.area, day: view.day, resolution: view.resolution, selected: view.selected)
+    }
+    engine.observe { [weak self, weak engine] in
+      guard let engine, let time = elapsed else { return }
+      let isReady = wholeDay ? engine.readySteps == engine.dayStats.steps : engine.notice == nil && engine.shown != nil
+      guard isReady else { return }
+      elapsed = nil
+      let ms = time()
+      if waiting.isEmpty {
+        engine.shutDown()
+        self?.timed = nil
+        then(ms)
+      } else {
+        show()
+      }
+    }
+    show()
+  }
+
+  /// The view after the map has moved by half its width to the east (STEPS 6.16).
+  private static func panned(_ view: TimedView) -> TimedView {
+    var panned = view
+    let middle = worldPt(view.area.centre, mapZoom: view.area.mapZoom)
+    panned.area.centre = clampToMap(
+      latLon(worldPtX: middle.x + view.area.widthPt / 2, y: middle.y, mapZoom: view.area.mapZoom))
+    return panned
+  }
 
   /// The time of the computation alone, without the way to the thread and back.
   private func time<T: Sendable>(

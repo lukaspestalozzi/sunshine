@@ -103,7 +103,11 @@ struct ChromeModelTests {
   }
 
   @Test func theHintLeavesWithSunAndShadeAndComesBackWithOff() {
-    let graph = launch(hintDismissed: false)
+    // Below zoom 11, where the overlay computes nothing: this platform has no thread that could wait
+    // for an elevation tile.
+    let graph = launch(hintDismissed: false) {
+      $0.set(.lastView, StoredView(centre: LatLon(lat: 46.6863, lon: 7.8632), zoom: 10))
+    }
     defer { shutDown(graph) }
     let top = graph.screen.map.chrome.topCard
     fake.advance(20_000)

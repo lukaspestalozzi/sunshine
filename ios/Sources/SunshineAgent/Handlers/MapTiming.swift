@@ -118,7 +118,6 @@ enum MapTimingHandlers {
     guard let run else { return ["running"] }
     switch run.result {
     case .done(let ms, _): return ["done", "\(ms)"] + run.tiles.map(\.description)
-    case .notBuilt: return ["not built"]
     case .failed(let reason): return ["failed", reason]
     }
   }

@@ -93,7 +93,6 @@ extension World {
     case "done":
       guard result.count > 1, let ms = Double(result[1]) else { throw StepError("the work has no duration: \(result)") }
       return (ms, result.dropFirst(2).compactMap { TileKey($0) })
-    case "not built": throw StepError("the app's engine does not have the work `\(work)` yet")
     case "failed": throw StepError("the work `\(work)` failed: \(result.dropFirst().joined(separator: " "))")
     default: throw StepError("the work `\(work)` has not ended")
     }
