@@ -13,7 +13,10 @@ import SunshineState
 
   func connect(_ app: AppGraph) {
     // Every closure holds the graph weakly: the services outlive no graph.
-    app.camera.onMove { [weak app] in app?.point.moved(to: $0.centre) }
+    app.camera.onMove { [weak app] in
+      app?.point.moved(to: $0.centre)
+      app?.overlay.cameraMoves()
+    }
     app.camera.onRest { [weak app] camera in
       guard let app else { return }
       app.point.rested(at: camera.centre)

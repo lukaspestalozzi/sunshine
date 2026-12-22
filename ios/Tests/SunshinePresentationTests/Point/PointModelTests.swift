@@ -82,6 +82,25 @@ struct PointModelTests {
     #expect(strip.progress.text == "100 %")
   }
 
+  /// VIEW-8: while the finger moves the map no elevation tile of the overlay is asked for.
+  @Test func theOverlayAsksForNothingWhileTheMapMoves() async {
+    let (fake, graph) = await Self.startLoading(horizon: 0)
+    graph.selection.choose(.sunShade)
+    await fake.settled()
+    let elevation = { fake.http.calls.count { $0.request.url.contains("mapterhorn") } }
+    let before = elevation()
+    #expect(before >= 5)
+    graph.camera.set(
+      Camera(centre: LatLon(lat: Self.place.lat, lon: Self.place.lon + 0.0001), zoom: 12), animated: false)
+    for call in fake.http.open where call.request.url.contains("mapterhorn") { call.answer(500) }
+    await fake.settled()
+    #expect(!graph.camera.isAtRest && elevation() == before)
+    fake.clock.set(fake.clock.now + 300)
+    await fake.settled()
+    #expect(graph.camera.isAtRest && elevation() > before)
+    await Self.end(fake, graph)
+  }
+
   @Test func theProgressCountsTheStepsThatAreKnownRoundedDown() async {
     let (fake, graph) = await Self.startLoading()
     let strip = graph.screen.map.panel.strip
@@ -140,6 +159,20 @@ struct PointModelTests {
   }
 
   // MARK: The headline
+
+  /// The end of a day is `00:00` also where the clocks skip that time (INFO-8, CLOCK-3).
+  @Test func aDayWhoseMidnightIsSkippedEndsAtMidnight() {
+    let zone = TableZone(
+      id: "Africa/Cairo", initialOffset: 2 * 3600,
+      rows: [TableZone.Transition(at: at(2025, 4, 24, 22), offset: 3 * 3600)])
+    let day = day(of: CivilDate(year: 2025, month: 4, day: 24), in: zone)
+    #expect(day.end == at(2025, 4, 24, 22))
+    let periods = Loadable.known(SunPeriods(periods: [(at(2025, 4, 24, 10), day.end)]))
+    #expect(periodParts(periods, in: zone, selected: at(2025, 4, 24, 10), day: day) == ["12:00–00:00"])
+    let next = SunshineCore.day(of: CivilDate(year: 2025, month: 4, day: 25), in: zone)
+    let later = Loadable.known(SunPeriods(periods: [(next.start, next.end)]))
+    #expect(periodParts(later, in: zone, selected: at(2025, 4, 25, 10), day: next) == ["01:00–00:00"])
+  }
 
   @Test func theHeadlineGivesThePeriodsWithTheirOffsets() {
     // The clocks go forward at 02:00 of this day.

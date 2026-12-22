@@ -90,6 +90,8 @@ public enum OverlayNotice: Sendable, Hashable {
   private let begun = Guarded(Begun())
   private var lastJob = 0
   private var willAdvance = false
+  /// While the camera moves (VIEW-8).
+  private var isPaused = false
   /// Counts the causes to try unknown cells again: a day is shown, or the network returns.
   private var attempt = 0
   private var lastVersion = 0
@@ -136,9 +138,13 @@ public enum OverlayNotice: Sendable, Hashable {
       return changes.tell()
     }
     let key = OverlayDay.Key(area: area, day: day, resolution: resolution)
+    let wasPaused = isPaused
+    isPaused = false
     if self.day?.key != key {
       begin(key)
     } else if selected == self.selected {
+      // At rest where it was before: the work goes on.
+      if wasPaused { advanceSoon() }
       return
     }
     self.selected = selected
@@ -161,10 +167,23 @@ public enum OverlayNotice: Sendable, Hashable {
     advanceSoon()
   }
 
-  /// The state of the cell under the crosshair at a step (INFO-6).
+  /// The state of the cell under the crosshair at a step (INFO-6). Of another day than the shown one
+  /// nothing is known: while the camera moves that is still the day before (PRIN-2).
   public func stepState(at t: Instant) -> StepState {
-    guard let day, let i = day.step(at: t) else { return .notComputed }
+    guard let day, day.key.day.start <= t, t < day.key.day.end, let i = day.step(at: t) else { return .notComputed }
     return day.centreState(at: i)
+  }
+
+  /// The steps of a day that are ready; 0 where it is not the shown one.
+  public func readySteps(of day: Day) -> Int { self.day?.key.day == day ? readySteps : 0 }
+
+  /// The camera moves: until the next `show` nothing is computed and no tile is asked for (VIEW-8). What
+  /// is there stays.
+  public func cameraMoves() {
+    guard day != nil, !isPaused else { return }
+    isPaused = true
+    stop()
+    if givenReader == nil { elevation.stopWaiting(need) }
   }
 
   public func observe(_ f: @escaping @MainActor () -> Void) { changes.add { f() } }
@@ -194,7 +213,8 @@ public enum OverlayNotice: Sendable, Hashable {
     // A day with unknown cells is computed again when it is shown (OVL-8).
     attempt += 1
     let next = kept.first { $0.key == key } ?? OverlayDay(key)
-    kept.removeAll { $0 === next }
+    // An area that was left before one of its steps was there takes no place of another day.
+    kept.removeAll { $0 === next || $0.readySteps == 0 }
     kept.insert(next, at: 0)
     day = next
     dayTime = nil
@@ -205,6 +225,7 @@ public enum OverlayNotice: Sendable, Hashable {
   private func leave() {
     stop()
     endReading()
+    isPaused = false
     day = nil
     shown = nil
     notice = nil
@@ -289,7 +310,7 @@ public enum OverlayNotice: Sendable, Hashable {
 
   /// Starts what is next: the selected step, and once it is shown the others, nearer ones first (OVL-7).
   private func advance() {
-    guard let day, let selected = day.step(at: selected) else { return }
+    guard !isPaused, let day, let selected = day.step(at: selected) else { return }
     if let step = running?.step, step != selected { cancelRunning() }
     guard running == nil else { return }
     if isMissing(selected, of: day) {

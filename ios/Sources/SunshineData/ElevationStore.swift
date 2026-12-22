@@ -60,6 +60,7 @@ public struct TileCounts: Sendable, Hashable {
   private let platform: Platform
   private let tiles: TileStore
   private let scheduler: Scheduler
+  private let connectivity: Connectivity
   private let shared: Guarded<Shared>
   /// By tile; a tile that is `open` has at most one, so it is requested once (NETW-3).
   private var loads: [TileKey: Load] = [:]
@@ -75,6 +76,7 @@ public struct TileCounts: Sendable, Hashable {
     self.platform = platform
     self.tiles = tiles
     self.scheduler = scheduler
+    self.connectivity = connectivity
     shared = Guarded(Shared(memoryLimit: memoryLimit))
     connectivity.onChange { [weak self] in $0 ? self?.networkReturned() : self?.scheduler.wentOffline() }
   }
@@ -89,7 +91,9 @@ public struct TileCounts: Sendable, Hashable {
   /// Gives what the need's reader would, all tiles together and without a thread that waits for them:
   /// before this returns when none has to be loaded. A newer call for the need, and `needChanged`, take
   /// the place of an older one, whose `then` is not called any more.
+  /// The need waits for no other tile any more: a request for one that was not sent yet is dropped (NETW-4).
   public func read(_ keys: [TileKey], for need: NeedID, then: @escaping @MainActor ([TileHeights]) -> Void) {
+    drop(shared.with { $0.leave(need, but: keys) })
     let reader = reader(for: need)
     reader.want(keys)
     reads[need] = Read(keys: keys, reader: reader, then: then)
@@ -109,7 +113,19 @@ public struct TileCounts: Sendable, Hashable {
   /// every move of the camera: it `rests` at another place.
   public func needChanged(_ need: NeedID) {
     reads[need] = nil
-    let (latches, alone) = shared.with { $0.end(need) }
+    drop(shared.with { $0.end(need) })
+  }
+
+  /// Nobody waits for the need's tiles for now, but it is the same need: a request that was not sent yet
+  /// is dropped, and a failure still counts. A tile that is read after this is asked for again.
+  public func stopWaiting(_ need: NeedID) {
+    reads[need] = nil
+    drop(shared.with { $0.leave(need, but: []) })
+  }
+
+  /// Ends the waiting of a need for tiles, and the requests of those that nobody else waits for.
+  private func drop(_ left: (latches: [Latch<TileHeights>], alone: [TileKey])) {
+    let (latches, alone) = left
     for latch in latches { latch.open(.unavailable) }
     for key in alone.sorted(by: Self.order) {
       if let load = loads[key] {
@@ -170,6 +186,8 @@ public struct TileCounts: Sendable, Hashable {
   }
 
   private func request(_ key: TileKey, _ load: Load) {
+    // Also behind a network without internet, where a request would wait for its timeout (decision I7).
+    guard connectivity.isOnline else { return failed(key, load) }
     load.ticket = scheduler.ask(
       Source.address(.elevation, key), .elevationTile, headers: load.kept?.conditions ?? [:]
     ) { [weak self] in
@@ -388,14 +406,20 @@ private struct Shared: Sendable {
   }
 
   /// The need changed: gives its latches, and the tiles that nobody else waits for.
-  mutating func end(_ need: NeedID) -> ([Latch<TileHeights>], alone: [TileKey]) {
+  mutating func end(_ need: NeedID) -> (latches: [Latch<TileHeights>], alone: [TileKey]) {
     generations[need, default: 0] += 1
     readAt[need] = nil
     sources[need] = nil
     failures = failures.filter { !$0.value.met.contains(need) }
+    return leave(need, but: [])
+  }
+
+  /// The need waits for these tiles only: gives the latches of the others, and those of them that nobody
+  /// else waits for.
+  mutating func leave(_ need: NeedID, but keys: [TileKey]) -> (latches: [Latch<TileHeights>], alone: [TileKey]) {
     var latches: [Latch<TileHeights>] = []
     var alone: [TileKey] = []
-    for (key, waiting) in open {
+    for (key, waiting) in open where !keys.contains(key) {
       guard let latch = waiting[need] else { continue }
       latches.append(latch)
       open[key]?[need] = nil

@@ -77,10 +77,9 @@ extension Loadable: Equatable where T: Equatable {}
     show()
   }
 
-  /// Asks for the tiles that are missing.
+  /// Asks for the tiles that are missing, and for none of a place before any more.
   private func read() {
     let missing = keys.filter { held[$0] == nil }
-    guard !missing.isEmpty else { return }
     elevation.read(missing, for: .altitude) { [weak self] heights in
       guard let self else { return }
       for (key, heights) in zip(missing, heights) where keys.contains(key) { held[key] = heights }

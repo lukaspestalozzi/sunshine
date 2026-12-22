@@ -156,9 +156,15 @@ public enum RequestFailure: Error, Sendable, Hashable {
   public func pausedUntil(host: String) -> Instant? { servers[host]?.pause?.until }
 
   /// The device has lost its network: what waits for a free place or for the end of a pause fails
-  /// now, so that nothing seems to load while nothing can.
+  /// now, so that nothing seems to load while nothing can. Where only the internet is missing, that
+  /// holds for the tiles that the map screen waits for: the others ask again by themselves.
   func wentOffline() {
-    for (_, server) in servers.sorted(by: { $0.key < $1.key }) { sendWaiting(server) }
+    for (_, server) in servers.sorted(by: { $0.key < $1.key }) {
+      for c in [RequestClass.mapTile, .elevationTile] {
+        for request in server.waiting.removeValue(forKey: c) ?? [] { fail(request, .offline) }
+      }
+      sendWaiting(server)
+    }
   }
 
   public func shutDown() {
