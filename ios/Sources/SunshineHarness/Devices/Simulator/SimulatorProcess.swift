@@ -104,6 +104,8 @@ actor SimulatorProcess: AppProcess {
     hands.forget()
     try await simctl.run("bootstatus", ["-b"], seconds: 900)
     next = .fromIcon
+    // The device is of use again once Hands is back, which belongs to this step and not to the next one.
+    try await hands.send(HandsCommand("ping"))
   }
 
   /// Whether the process that was started has connected.

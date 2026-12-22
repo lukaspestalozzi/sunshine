@@ -94,6 +94,24 @@ struct SelectionTests {
     #expect(weights.shard(all.reversed(), 1, of: count).map(\.id) == shards[0].map(\.id))
   }
 
+  @Test("the self-test's parts take every scenario once, and the isolation's stay together in their order")
+  func selftestParts() throws {
+    let isolation = try Gherkin.read(
+      "Feature: isolation\n" + (0..<4).map { "@ios\nScenario: i\($0)\nGiven x" }.joined(separator: "\n"),
+      file: "isolation.feature")
+    let all = try scenarios(30) + isolation.scenarios + scenarios(60).suffix(30)
+    let cost = { (scenario: Scenario) in scenario.name == "s7" ? 200.0 : 5 }
+    let parts = (1...3).map { SelftestCommand.shard(all, $0, of: 3, cost: cost) }
+    #expect(parts.flatMap { $0 }.map(\.id).sorted() == all.map(\.id).sorted())
+    #expect(parts.filter { $0.contains { $0.capability == "isolation" } }.count == 1)
+    for part in parts {
+      let places = part.map { scenario in all.firstIndex(of: scenario)! }
+      #expect(places == places.sorted())
+    }
+    let loads = parts.map { $0.reduce(0) { $0 + cost($1) } }
+    #expect(loads.max()! == 200 && loads.min()! >= 145)
+  }
+
   @Test("a seed gives one order")
   func seeds() throws {
     let all = try scenarios(20)

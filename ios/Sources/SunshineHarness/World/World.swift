@@ -188,7 +188,13 @@ public final class World {
   }
 
   private func startProcess(_ start: LaunchRequest.Start) async throws {
-    if await !device.process.isRunning { try await device.process.start() }
+    if await !device.process.isRunning {
+      let began = ContinuousClock.now
+      try await device.process.start()
+      // The step's limit is the app's. The simulator's start of a process has a limit of its own, and
+      // takes minutes on a device that has just booted.
+      stepClock = stepClock.advanced(by: began.duration(to: .now))
+    }
     // Also a process that runs since before the scenario's first step: the app starts with S and the
     // zone as steps 1 and 2 have stated them since.
     state.now = now

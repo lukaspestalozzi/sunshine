@@ -213,6 +213,17 @@ struct SimulatorTests {
     await #expect(throws: SideError.self) { try await phone.hands.send(HandsCommand("snapshot")) }
   }
 
+  @Test("an app that hangs is an error after the message's limit, and its connection is given up")
+  func appHangs() async throws {
+    let listener = try ListeningSocket()
+    let app = try StreamSocket.connect(port: listener.port)
+    let side = SimulatorSide(limitMs: 100)
+    side.open(LinkSide(try listener.accept(timeoutMs: 1000)))
+    await #expect { try await side.send(.idle(limitMs: 50)) } throws: { "\($0)".contains("did not answer idle") }
+    #expect(!side.isOpen)
+    app.shutDown()
+  }
+
   @Test("Hands' absence is an error, not a wait without an end")
   func noHands() async throws {
     let phone = try FakePhone(limit: 0.3)
@@ -323,9 +334,12 @@ struct SimulatorTests {
     let all = SimulatorScreen.snapshots([
       e("application", "", "Sunshine", in: -1), e("other", "page", "", in: 0), e("switch", "dark", "Dark", "1", in: 1),
       e("field", "search", "Search", "Place", placeholder: "Place", in: 1), e("text", "title", "Map", in: 1),
-      e("77", "", "", in: 0),
+      e("77", "", "", in: 0), e("button", "now", "Now", in: 5), e("text", "", "Now", in: 6),
+      e("text", "x", "Now", in: 6),
     ])
-    #expect(all.map(\.role) == ["window", "group", "switch", "text field", "text", "group"])
+    #expect(all.map(\.role) == ["window", "group", "switch", "text field", "text", "group", "button", "text", "text"])
+    // The label that XCTest shows inside a button is the button's own text.
+    #expect(all[6].text == "Now" && all[7].text.isEmpty && all[8].text == "Now")
     #expect(all[0].children == [1, 5] && all[1].children == [2, 3, 4])
     #expect(all[2].isOn == true && all[1].isOn == nil)
     #expect(all[3].text == "Place" && all[3].value.isEmpty)
@@ -519,9 +533,11 @@ struct SimulatorTests {
     try phone.handsConnects { _ in HandsAnswer(ms: 1) }
     let first = try phone.appConnects()
     try await phone.process.start()
+    // The next Hands, which the restart waits for.
+    try phone.handsConnects { _ in HandsAnswer(ms: 1, exists: true, onScreen: true) }
     try await phone.process.end(.powerLoss)
     #expect(try phone.calls().suffix(3) == ["terminate U1 com.sunshine.app", "shutdown U1", "bootstatus U1 -b"])
-    try phone.handsConnects { _ in HandsAnswer(ms: 1, exists: true, onScreen: true) }
+    #expect(phone.commands.withLock { $0.last?.command } == "ping")
     let second = try phone.appConnects()
     try await phone.process.start()
     #expect(phone.commands.withLock { $0.last?.command } == "touch")

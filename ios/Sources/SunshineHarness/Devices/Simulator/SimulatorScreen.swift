@@ -99,6 +99,13 @@ struct SimulatorScreen: Screen {
     }
     for (i, e) in elements.enumerated() where elements.indices.contains(e.parent) {
       all[e.parent].children.append(i)
+      // XCTest also gives what a control is drawn of. Assistive technology reads the control alone.
+      let around = elements[e.parent]
+      if e.identifier.isEmpty, e.type == "text", e.label == around.label,
+        ["button", "switch", "link"].contains(around.type)
+      {
+        all[i].text = ""
+      }
       if e.type == "link" { all[e.parent].links.append(.init(text: e.label, frame: all[i].frame)) }
       if !all[e.parent].isShown, e.parent == 0 { all[0].isShown = true }
     }

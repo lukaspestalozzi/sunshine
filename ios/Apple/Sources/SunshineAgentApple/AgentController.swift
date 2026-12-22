@@ -121,6 +121,13 @@ struct AgentStart: Codable {
   private func answer(_ request: SideRequest) async -> SideResponse {
     guard let agent, let screen else { return .failed(SideError(.broken, "the agent has not begun")) }
     screen.messageCame()
+    var request = request
+    if case .launch(var launch) = request {
+      // The app begins in the window that is there. The driver has the one that the scenario states, and
+      // the reference window of 400 × 850 pt stands for the iPhone's own (design D7.3).
+      launch.window = screen.metrics()
+      request = .launch(launch)
+    }
     let response: SideResponse
     do {
       if let here = try answerHere(request, agent, screen) {
@@ -146,7 +153,9 @@ struct AgentStart: Codable {
     guard case .read(.other(let name, let values)) = request else { return nil }
     let numbers = values.compactMap(Double.init)
     switch name {
-    case "harness-window": return .answer(.texts(screen.metrics()))
+    case "harness-window":
+      let w = screen.metrics()
+      return .answer(.texts([w.width, w.height, w.top, w.bottom, w.left, w.right, w.scale].map { "\($0)" }))
     case "harness-background": return .answer(.bool(isInBackground && kept != nil && takenAt != nil))
     case "harness-front":
       let state = screen.window.windowScene?.activationState

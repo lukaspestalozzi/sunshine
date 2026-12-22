@@ -127,7 +127,7 @@ public final class Runner {
   }
 
   /// The steps that restart the device: 60 and 219.
-  private static let restarts: Set<Int> = [60, 219]
+  nonisolated static let restarts: Set<Int> = [60, 219]
 
   private static func message(_ error: any Error) -> String {
     switch error {

@@ -18,8 +18,8 @@
 //
 // Exit codes: 0 fine; 1 a build or a check failed; 2 the command could not run; 3 it needs macOS.
 
-import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { closeSync, cpSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { DEFAULT_ROOT, parseArgs, run } from '../../tools/spec/lib/cli.mjs';
 import { readPlan } from './ci-plan.mjs';
@@ -96,6 +96,14 @@ export const errorsOf = (log) => [...new Set(log.split('\n').filter((l) => /(?:^
 
 class Failed extends Error {}
 
+/** Throws with the errors in the output of a command that failed. */
+function check(name, ended, output, seconds) {
+  if (ended === 0) return;
+  const errors = errorsOf(output);
+  console.log(errors.length > 0 ? errors.slice(0, 200).join('\n') : output.split('\n').slice(-60).join('\n'));
+  throw new Failed(`${name} ended with ${ended} after ${seconds} s`);
+}
+
 /** Runs a command with its output in ios/build/logs/<log>; throws with its errors when it fails. */
 function must(argv, { cwd = DEFAULT_ROOT, log = null } = {}) {
   console.log(`$ ${argv.join(' ')}${log ? `  > ios/build/logs/${log}` : ''}`);
@@ -106,13 +114,34 @@ function must(argv, { cwd = DEFAULT_ROOT, log = null } = {}) {
     mkdirSync(path.join(BUILD, 'logs'), { recursive: true });
     writeFileSync(path.join(BUILD, 'logs', log), output);
   }
-  if (r.status !== 0) {
-    const errors = errorsOf(output);
-    console.log(errors.length > 0 ? errors.slice(0, 200).join('\n') : output.split('\n').slice(-60).join('\n'));
-    throw new Failed(`${argv[0]} ended with ${r.status ?? r.signal} after ${Math.round((Date.now() - start) / 1000)} s`);
-  }
-  console.log(`  ${Math.round((Date.now() - start) / 1000)} s`);
+  const seconds = Math.round((Date.now() - start) / 1000);
+  check(argv[0], r.status ?? r.signal ?? 'an error', output, seconds);
+  console.log(`  ${seconds} s`);
   return r.stdout;
+}
+
+/**
+ * Starts a command beside the others, with its output in ios/build/logs/<log>; gives a function that
+ * waits for its end and throws with its errors when it failed.
+ */
+export function beside(argv, { cwd, log, logs = path.join(BUILD, 'logs') }) {
+  console.log(`$ ${argv.join(' ')}  > ios/build/logs/${log}, beside what follows`);
+  const start = Date.now();
+  mkdirSync(logs, { recursive: true });
+  const file = path.join(logs, log);
+  const fd = openSync(file, 'w');
+  const child = spawn(argv[0], argv.slice(1), { cwd, stdio: ['ignore', fd, fd] });
+  closeSync(fd);
+  const end = new Promise((resolve) => {
+    child.on('error', (e) => resolve(e.message));
+    child.on('exit', (code, signal) => resolve(code ?? signal));
+  });
+  return async () => {
+    const ended = await end;
+    const seconds = Math.round((Date.now() - start) / 1000);
+    check(argv[0], ended, readFileSync(file, 'utf8'), seconds);
+    console.log(`  ${argv[0]}: ended within ${seconds} s`);
+  };
 }
 
 /** The simulator runs programs of the Mac's own architecture, so everything is built for that one. */
@@ -140,17 +169,18 @@ function checkBundles() {
   console.log('ok   the delivered app: its identity and keys, no symbol of the test build, its files');
 }
 
-/** Builds the test program for this Mac, or with a triple for the simulator; gives its path. */
-function program(extra, log) {
-  const argv = ['swift', 'build', '-c', 'release', '--product', 'sunshine-test', ...extra];
-  must([...argv, '--jobs', jobs({ SUNSHINE_JOBS: process.env.SUNSHINE_JOBS ?? '3' })], { cwd: IOS, log });
-  return path.join(must([...argv, '--show-bin-path'], { cwd: IOS }).trim(), 'sunshine-test');
-}
+const PROGRAM = ['swift', 'build', '-c', 'release', '--product', 'sunshine-test'];
+const JOBS = ['--jobs', jobs({ SUNSHINE_JOBS: process.env.SUNSHINE_JOBS ?? '3' })];
+
+/** Where `swift build` puts the test program. */
+const programAt = (extra = []) => path.join(must([...PROGRAM, ...extra, '--show-bin-path'], { cwd: IOS }).trim(), 'sunshine-test');
 
 /** For `simctl spawn`, which runs a program in the simulator (design D10). */
 function casesProgram() {
   const sdk = must(['xcrun', '--sdk', 'iphonesimulator', '--show-sdk-path']).trim();
-  return program(['--triple', `${ARCH}-apple-ios26.0-simulator`, '--sdk', sdk, '--scratch-path', path.join(BUILD, 'simulator')], 'swift-simulator.log');
+  const extra = ['--triple', `${ARCH}-apple-ios26.0-simulator`, '--sdk', sdk, '--scratch-path', path.join(BUILD, 'simulator')];
+  must([...PROGRAM, ...extra, ...JOBS], { cwd: IOS, log: 'swift-simulator.log' });
+  return programAt(extra);
 }
 
 function pack(withCases) {
@@ -165,7 +195,7 @@ function pack(withCases) {
   const run = readdirSync(path.dirname(BUILT)).find((n) => n.endsWith('.xctestrun'));
   if (!run) throw new Failed('the build made no .xctestrun');
   cpSync(path.join(path.dirname(BUILT), run), path.join(out, 'Harness.xctestrun'));
-  cpSync(program([], 'swift-driver.log'), path.join(out, 'sunshine-test'));
+  cpSync(programAt(), path.join(out, 'sunshine-test'));
   if (withCases) cpSync(casesProgram(), path.join(out, 'sunshine-test-simulator'));
   must(['tar', '-cf', path.join(PRODUCTS, 'test-products.tar'), '-C', PRODUCTS, 'test']);
   must(['ditto', '-c', '-k', '--keepParent', path.join(BUILT, 'Sunshine.app'), path.join(PRODUCTS, 'Sunshine-simulator.zip')]);
@@ -183,14 +213,20 @@ async function main(argv) {
       xcodebuild('build', 'Sunshine');
       return EXIT.fine;
     }
-    // Both before the checks, so that one round shows the errors of both apps.
+    // All before the checks, so that one round shows the errors of both apps and of the driver, which
+    // builds beside them: each of them leaves processors idle.
+    const driver = beside([...PROGRAM, ...JOBS], { cwd: IOS, log: 'swift-driver.log' });
     const failures = [];
-    for (const [action, scheme] of [['build', 'Sunshine'], ['build-for-testing', 'Harness']]) {
+    for (const [name, build] of [
+      ['Sunshine', () => xcodebuild('build', 'Sunshine')],
+      ['Harness', () => xcodebuild('build-for-testing', 'Harness')],
+      ['sunshine-test', driver],
+    ]) {
       try {
-        xcodebuild(action, scheme);
+        await build();
       } catch (e) {
         if (!(e instanceof Failed)) throw e;
-        failures.push(`${scheme}: ${e.message}`);
+        failures.push(`${name}: ${e.message}`);
       }
     }
     if (failures.length > 0) throw new Failed(failures.join('; '));

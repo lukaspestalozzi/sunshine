@@ -6,7 +6,8 @@ import SunshineAgent
 /// `@expect-fail: <part of the message>` to fail with that part in the message (QA-2).
 ///
 /// `--complete` also asks that every step on iOS has a scenario that passes and one that fails. The
-/// report is `ios/reports/selftest.json`, where a scenario with its expected outcome is `passed`.
+/// report is `ios/reports/selftest.json`, where a scenario with its expected outcome is `passed`; with
+/// `--shard i/n`, which CI's simulators take, it is the part `selftest-i`.
 public enum SelftestCommand {
   /// Runs with the options after the command's name and gives the exit code of the program.
   public static func run(_ options: [String]) async -> Int32 {
@@ -21,8 +22,8 @@ public enum SelftestCommand {
     let book = try DriverFiles.book(options)
     let modes = try DriverFiles.modes()
     let features = try Gherkin.readAll(in: "\(DriverFiles.harness)/selftest")
-    let weights = Weights(standard: 1, scenarios: [:])
-    let chosen = try Selection.scenarios(of: features, options, weights: weights)
+    var chosen = try selected(features, options)
+    if let shard = options.shard { chosen = Self.shard(chosen, shard.index, of: shard.of) { Self.cost($0, book) } }
     if options.list {
       for scenario in chosen { print(scenario.id) }
       return 0
@@ -36,8 +37,8 @@ public enum SelftestCommand {
     var runnerOptions = Runner.Options()
     runnerOptions.freshProcess = options.freshProcess
     let runner = Runner(device: device, book: book, modes: modes, options: runnerOptions)
-    let report = ReportWriter(
-      path: "ios/reports/selftest.json", part: "selftest", commit: try ReportFile.currentCommit())
+    let part = options.shard.map { "selftest-\($0.index)" } ?? "selftest"
+    let report = ReportWriter(path: "ios/reports/\(part).json", part: part, commit: try ReportFile.currentCommit())
 
     // The pairs of `isolation.feature` need their order; a seed shuffles them on purpose.
     let ordered = options.seed.map { Selection.shuffled(chosen, seed: $0) } ?? chosen
@@ -57,6 +58,38 @@ public enum SelftestCommand {
     let gaps = options.complete ? Self.gaps(in: features.flatMap(\.scenarios), book) : []
     for gap in gaps { print("selftest: \(gap)") }
     return tally.failed == 0 && gaps.isEmpty ? 0 : 1
+  }
+
+  /// The scenarios of the other options; the parts are the self-test's own.
+  private static func selected(_ features: [Feature], _ options: RunOptions) throws -> [Scenario] {
+    var options = options
+    options.shard = nil
+    return try Selection.scenarios(of: features, options, weights: Weights(standard: 1, scenarios: [:]))
+  }
+
+  /// The i-th of n parts: the dearest first, each to the part with the least so far, and in every part
+  /// the scenarios in the order of the files. The pairs of `isolation.feature` prove something only one
+  /// after the other, so that file is in one part.
+  static func shard(_ all: [Scenario], _ index: Int, of count: Int, cost: (Scenario) -> Double) -> [Scenario] {
+    let groups = Dictionary(grouping: all.indices) { all[$0].capability == "isolation" ? -1 : $0 }.values
+    let weighed = groups.map { (members: $0, cost: $0.reduce(0) { $0 + cost(all[$1]) }) }
+      .sorted { $0.cost != $1.cost ? $0.cost > $1.cost : $0.members[0] < $1.members[0] }
+    var loads = [Double](repeating: 0, count: count)
+    var mine: [Int] = []
+    for group in weighed {
+      let least = loads.indices.min { loads[$0] < loads[$1] }!
+      loads[least] += group.cost
+      if least == index - 1 { mine += group.members }
+    }
+    return mine.sorted().map { all[$0] }
+  }
+
+  /// About how many seconds a scenario takes on the simulator: its steps, a start of the process, a
+  /// restart of the device.
+  private static func cost(_ scenario: Scenario, _ book: StepBook) -> Double {
+    let numbers = scenario.steps.compactMap { try? book.call($0).number }
+    let starts = numbers.filter { [42, 49, 54, 58, 59, 61, 209].contains($0) }.count
+    return Double(numbers.count + 10 * starts + 240 * numbers.filter(Runner.restarts.contains).count)
   }
 
   /// Turns a scenario's outcome into that of the self-test: passed when it is the expected one.
