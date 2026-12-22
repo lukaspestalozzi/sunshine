@@ -1,16 +1,16 @@
 #!/usr/bin/env node
-// Checks the report of the job ios26 (design D7.1): every scenario of ios/harness/ios26.txt ran on
-// iOS 26 and passed, and no other. The report is not merged into the platform's, which holds each of
-// these scenarios once, from iOS 27. Trust-critical (QA-8).
+// Checks the report of the job ios27 (design D7.1): every scenario of ios/harness/ios27.txt ran on
+// the newest iOS and passed, and no other. The report is not merged into the platform's, which holds
+// each of these scenarios once, from iOS 26.5. Trust-critical (QA-8).
 //
-//   node ios/scripts/verify-ios26-report.mjs <report.json>
+//   node ios/scripts/verify-ios27-report.mjs <report.json>
 //
 // Exit codes: 0 fine; 1 a scenario is missing or did not pass; 2 the command could not run.
 
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs, run, UsageError } from '../../tools/spec/lib/cli.mjs';
-import { IOS26, listed } from './simulator.mjs';
+import { IOS27, listed } from './simulator.mjs';
 
 /** What is wrong with a report, by the names of the list: a line each. */
 export function findings(names, report) {
@@ -29,10 +29,10 @@ export function findings(names, report) {
 async function main(argv) {
   const args = parseArgs(argv, { positional: true });
   if (args.positional.length !== 1) throw new UsageError('one report');
-  const names = listed(readFileSync(path.join(args.root, IOS26), 'utf8'));
+  const names = listed(readFileSync(path.join(args.root, IOS27), 'utf8'));
   const found = findings(names, JSON.parse(readFileSync(args.positional[0], 'utf8')));
   for (const line of found) console.log(line);
-  console.log(`ios26: ${found.length === 0 ? `all ${names.length} scenarios passed` : `${found.length} findings`}`);
+  console.log(`ios27: ${found.length === 0 ? `all ${names.length} scenarios passed` : `${found.length} findings`}`);
   return found.length === 0 ? 0 : 1;
 }
 

@@ -1602,16 +1602,19 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
-  # APPLE-1's lowest version: about 65 scenarios (ios/harness/ios26.txt) with the app that Xcode 26.6
-  # builds. It waits for ios-build only for the switch, and so that a broken build costs one runner.
-  ios26:
-    name: "iOS: scenarios on iOS 26"
+  # The newest iOS: the jobs above run on iOS 26, APPLE-1's lowest version; this one runs about 65
+  # scenarios (ios/harness/ios27.txt) on iOS 27, with the app that the image's Xcode builds for iOS 26.0
+  # and later. GitHub has Xcode 27 on one image only, `xcode-27` (macOS 27, Apple chip), so the input
+  # `runner` does not change this job. It waits for ios-build only for the switch, and so that a broken
+  # build costs one runner. Its limit is that of a part of the scenarios and 20 min for its own build.
+  ios27:
+    name: "iOS: scenarios on the newest iOS (27)"
     needs: ios-build
-    if: contains(needs.ios-build.outputs.jobs, ',ios26,')
-    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
-    timeout-minutes: 60
+    if: contains(needs.ios-build.outputs.jobs, ',ios27,')
+    runs-on: xcode-27
+    timeout-minutes: 85
     env:
-      SUNSHINE_XCODE: '26.6'
+      SUNSHINE_XCODE: '27.1'
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1624,17 +1627,18 @@ jobs:
       - name: Run on the simulator
         uses: ./.github/actions/ios-simulator
         with:
-          command: scenarios --runtime 26
-          part: ios26
+          command: scenarios --runtime 27
+          part: ios27
           products: 'false'
-          minutes: '28'
+          minutes: '50'
 
-  # The platform's report (QA-3), from the simulator's parts and the cases. It is complete only with
-  # the jobs scenarios, process, timing, devices and ios26 switched on together.
+  # The platform's report (QA-3), from the simulator's parts and the cases. It runs whatever
+  # ios/harness/ci.json switches on, and fails unless that is every job: one that is off is green or
+  # skipped with nothing run. After a build that failed or got no runner there is nothing to report.
   report-ios:
     name: iOS test report (QA-3)
-    needs: [ios-cases, ios-build, ios-scenarios, ios-process, ios-timing, ios-devices, ios26]
-    if: ${{ !cancelled() && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && contains(needs.ios-build.outputs.jobs, ',scenarios,') }}
+    needs: [ios-cases, ios-build, ios-scenarios, ios-process, ios-timing, ios-devices, ios27]
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && needs.ios-build.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -1660,9 +1664,12 @@ jobs:
             --summary "$GITHUB_STEP_SUMMARY" || code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT"
           [ "$code" -eq 0 ] || [ "$code" -eq 3 ]
-      - name: Every scenario of the list for iOS 26 passed there
+      - name: Every scenario of the list for the newest iOS passed there
         if: ${{ !cancelled() }}
-        run: node ios/scripts/verify-ios26-report.mjs parts/ios-report-part-ios26/ios26.json
+        run: node ios/scripts/verify-ios27-report.mjs parts/ios-report-part-ios27/ios27.json
+      - name: Every test job is switched on (QA-3)
+        if: ${{ !cancelled() }}
+        run: node ios/scripts/ci-plan.mjs --all
       - name: Every test passed (QA-2)
         run: test "${{ steps.report.outputs.code }}" -eq 0
       - name: Upload the test report

@@ -9,7 +9,7 @@ import { after, before, describe, test } from 'node:test';
 import { DEFAULT_ROOT } from '../../tools/spec/lib/cli.mjs';
 import { loadVocabulary, matchStep } from '../../tools/spec/lib/steps-doc.mjs';
 import { isBehaviour, readFeature, readFeatures, stepNumbers } from './features.mjs';
-import { chooseRuntime, deviceType, galleryFeature, IOS26, jobOf, listed, readArguments, simulate, table, timeLeft, windowOf } from './simulator.mjs';
+import { chooseRuntime, deviceType, galleryFeature, IOS27, jobOf, listed, readArguments, simulate, table, timeLeft, windowOf } from './simulator.mjs';
 
 const vocabulary = loadVocabulary(DEFAULT_ROOT);
 const numbersOf = stepNumbers(vocabulary);
@@ -51,13 +51,13 @@ describe('what runs where', () => {
     }
   });
 
-  test('the list for iOS 26 names scenarios of the app, each once, and of every capability', () => {
-    const names = listed(readFileSync(path.join(DEFAULT_ROOT, IOS26), 'utf8'));
+  test('the list for the newest iOS names scenarios of the app, each once, and of every capability', () => {
+    const names = listed(readFileSync(path.join(DEFAULT_ROOT, IOS27), 'utf8'));
     assert.equal(new Set(names).size, names.length);
     const known = new Map(all.filter(isBehaviour).map((s) => [s.id, s]));
-    for (const name of names) assert.ok(known.has(name), `${IOS26}: no scenario ${name}`);
+    for (const name of names) assert.ok(known.has(name), `${IOS27}: no scenario ${name}`);
     const capabilities = new Set(names.map((n) => known.get(n).capability));
-    for (const s of known.values()) assert.ok(capabilities.has(s.capability), `${IOS26} has no scenario of ${s.capability}`);
+    for (const s of known.values()) assert.ok(capabilities.has(s.capability), `${IOS27} has no scenario of ${s.capability}`);
   });
 
   test('the gallery is written with the steps of the vocabulary, for windows that have a device', () => {
@@ -94,8 +94,8 @@ test('finds a device type by its name or by its identifier', () => {
 });
 
 test('reads its options and hands the others on', () => {
-  const read = readArguments(['scenarios', '--runtime', '26', '--only', 'rule=VIEW-1', '--seed', '4', '--allow-missing']);
-  assert.deepEqual([read.what, read.major, read.runtime, read.selection, read.rest], ['scenarios', '26', true, ['--only', 'rule=VIEW-1'], ['--seed', '4', '--allow-missing']]);
+  const read = readArguments(['scenarios', '--runtime', '27', '--only', 'rule=VIEW-1', '--seed', '4', '--allow-missing']);
+  assert.deepEqual([read.what, read.major, read.runtime, read.selection, read.rest], ['scenarios', '27', true, ['--only', 'rule=VIEW-1'], ['--seed', '4', '--allow-missing']]);
   assert.throws(() => readArguments(['all']), /one of cases, devices/);
   assert.throws(() => readArguments(['scenarios', '--runtime']), /needs a value/);
 });

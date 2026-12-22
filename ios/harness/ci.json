@@ -1,4 +1,4 @@
 {
   "about": "Which of the iPhone app's test jobs CI runs (ios/scripts/ci-plan.mjs). A job is switched on when its scenarios can be green: before that it would only spend runners.",
-  "jobs": ["cases", "model", "selftest", "selftest-complete", "scenarios", "process", "timing", "devices"]
+  "jobs": ["cases", "model", "selftest", "selftest-complete", "scenarios", "process", "timing", "devices", "ios27"]
 }

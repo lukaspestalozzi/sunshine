@@ -6,8 +6,8 @@
 //
 //   selftest    ios/Apple's XCTests, then the self-test of the harness against the stub; with
 //               --shard i/n a part of it, the first one with the XCTests
-//   scenarios   the scenarios that no other job has; with --runtime 26 those of
-//               ios/harness/ios26.txt; with --only or --failed-in the chosen ones of every job, each
+//   scenarios   the scenarios that no other job has; with --runtime 27 those of
+//               ios/harness/ios27.txt; with --only or --failed-in the chosen ones of every job, each
 //               on the device of its window (DX-2)
 //   process     the scenarios that end, update or start the app's process
 //   devices     the scenarios of the other windows and those that restart the device
@@ -39,7 +39,7 @@ const LOGS = path.join(BUILD, 'logs');
 const BUNDLE = 'com.sunshine.app';
 /** Where Hands looks for the driver. */
 const HANDS_PORT = 8097;
-export const IOS26 = 'ios/harness/ios26.txt';
+export const IOS27 = 'ios/harness/ios27.txt';
 const GALLERY = 'ios/harness/gallery.json';
 
 const WHAT = ['cases', 'devices', 'gallery', 'process', 'run', 'scenarios', 'selftest', 'timing'];
@@ -296,7 +296,7 @@ async function scenarios({ tools, products, what, major, runtime, selection, res
     ids = chosen(products, selection);
     part = 'targeted';
   } else if (what === 'scenarios' && runtime) {
-    ids = listed(readFileSync(path.join(DEFAULT_ROOT, IOS26), 'utf8'));
+    ids = listed(readFileSync(path.join(DEFAULT_ROOT, IOS27), 'utf8'));
     part = `ios${major}`;
   } else ids = all.filter((s) => jobOf(s, numbers(s), devices) === what).map((s) => s.id);
   const shard = rest.indexOf('--shard');

@@ -20,7 +20,7 @@
 //   timing                        the timing scenarios on the model device: a reading, no verdict
 //   app                           macOS: both apps and Hands, the delivered app checked and zipped
 //   sim <what>                    macOS: cases, selftest, scenarios, timing, devices, process or
-//                                 gallery on the simulator; the same selectors, --runtime 26
+//                                 gallery on the simulator; the same selectors, --runtime 27
 //   run                           macOS: builds the delivered app and opens it in a simulator
 //   verify                        every iOS step of scripts/verify-local.sh that this machine can run
 //
@@ -32,7 +32,7 @@
 //
 // Environment: SUNSHINE_JOBS, the number of parallel compile jobs (default 2, because several
 // builds share the generation's machine); SUNSHINE_XCODE, another Xcode version than
-// ios/.xcode-version (CI's iOS 26 job); XDG_CACHE_HOME, the folder that installed tools go under
+// ios/.xcode-version (CI's job ios27); XDG_CACHE_HOME, the folder that installed tools go under
 // (default ~/.cache).
 //
 // Exit codes: 0 fine; 1 a check or a test failed; 2 the command could not run; 3 it needs macOS.

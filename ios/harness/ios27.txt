@@ -1,6 +1,7 @@
-# The scenarios of the job ios26 (design D7.1): on the lowest version of APPLE-1, iOS 26. One to three
-# of every capability, and those of platform-ios that run on an iPhone 17: one simulator fits into the
-# job's time. `node ios/scripts/run.mjs sim scenarios --runtime 26` runs them.
+# The scenarios of the job ios27 (design D7.1): on the newest iOS, while every scenario runs on
+# iOS 26.5, the lowest version of APPLE-1. One to three of every capability, and those of platform-ios
+# that run on an iPhone 17: one simulator fits into the job's time.
+# `node ios/scripts/run.mjs sim scenarios --runtime 27` runs them.
 common-states: The headline, the altitude, the badge, the tape and the sun line show loading
 common-states: A search without results says No places found
 data-sources: Map tiles are requested from OpenTopoMap in the fixed form

@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { DEFAULT_ROOT } from '../../tools/spec/lib/cli.mjs';
-import { JOBS, PLAN, readPlan } from './ci-plan.mjs';
+import { JOBS, missing, PLAN, readPlan } from './ci-plan.mjs';
 
 function rootWith(content) {
   const root = mkdtempSync(path.join(os.tmpdir(), 'ci-plan-'));
@@ -21,19 +21,43 @@ function plan(root, ...args) {
 }
 
 test('prints the jobs between commas, and whether one runs', () => {
-  const root = rootWith('{"jobs": ["selftest", "ios26"]}');
+  const root = rootWith('{"jobs": ["selftest", "ios27"]}');
   try {
-    assert.equal(plan(root)[1], 'jobs=,selftest,ios26,');
-    assert.equal(plan(root, '--has', 'ios26')[1], 'run=true');
+    assert.equal(plan(root)[1], 'jobs=,selftest,ios27,');
+    assert.equal(plan(root, '--has', 'ios27')[1], 'run=true');
     const [code, out, err] = plan(root, '--has', 'cases');
     assert.deepEqual([code, out], [0, 'run=false']);
     assert.match(err, /cases is switched off in ios\/harness\/ci.json/);
     assert.equal(plan(root, '--has', 'nothing')[0], 2);
-    assert.deepEqual(plan(root, '--has', 'ios26', '--run', 'echo it runs; exit 3').slice(0, 2), [3, 'it runs']);
+    assert.deepEqual(plan(root, '--has', 'ios27', '--run', 'echo it runs; exit 3').slice(0, 2), [3, 'it runs']);
     assert.deepEqual(plan(root, '--has', 'cases', '--run', 'echo it runs; exit 3').slice(0, 2), [0, '']);
   } finally {
     rmSync(root, { recursive: true });
   }
+});
+
+test('with --all it fails while a job is off, and names it', () => {
+  const root = rootWith(JSON.stringify({ jobs: JOBS.filter((j) => j !== 'model' && j !== 'ios27') }));
+  try {
+    const [code, out] = plan(root, '--all');
+    assert.equal(code, 1);
+    assert.match(out, /switches these test jobs off.*: model, ios27\. Add them/);
+    writeFileSync(path.join(root, PLAN), JSON.stringify({ jobs: JOBS }));
+    assert.deepEqual(plan(root, '--all').slice(0, 2), [0, `every test job is switched on: ${JOBS.join(', ')}`]);
+    assert.equal(plan(root, '--all', '--has', 'model')[0], 2);
+  } finally {
+    rmSync(root, { recursive: true });
+  }
+});
+
+test('the report of a pull request asks for every job, whatever is switched on', () => {
+  const workflow = readFileSync(path.join(DEFAULT_ROOT, '.github/workflows/ci.yml'), 'utf8');
+  const job = /\n {2}report-ios:\n([\s\S]*?)\n {2}[\w-]+:\n/.exec(workflow)[1];
+  assert.match(job, /run: node ios\/scripts\/ci-plan\.mjs --all/);
+  const condition = /\n {4}if: (.*)/.exec(job)[1];
+  assert.match(condition, /github\.event_name == 'pull_request'/);
+  assert.doesNotMatch(condition, /outputs\.jobs/);
+  assert.deepEqual(missing(readPlan()), []);
 });
 
 test('refuses a list with an unknown job', () => {

@@ -1,7 +1,7 @@
-// The tests of verify-ios26-report.mjs.
+// The tests of verify-ios27-report.mjs.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { findings } from './verify-ios26-report.mjs';
+import { findings } from './verify-ios27-report.mjs';
 
 const result = (name, result) => ({ capability: 'a', name, result });
 

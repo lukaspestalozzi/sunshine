@@ -4,8 +4,8 @@
 // `project.yml` depend on it. Every module of the design is here from the start, so that no later
 // package of work changes this file. Trust-critical (QA-8).
 //
-// The tools version is the lowest that knows iOS 26: the app is built with Xcode 27.1 and, in the
-// job `ios26`, with Xcode 26.6, whose Swift is older than Linux's. The language mode is 6 for
+// The tools version is the lowest that knows iOS 26: the app is built with Xcode 26.6, whose Swift is
+// older than Linux's, and in the job `ios27` with Xcode 27.1. The language mode is 6 for
 // every target; the toolchain itself is pinned by `.swift-version` and `.xcode-version`.
 //
 // A module depends only on the modules left of it in D3's table; `scripts/check-boundaries.mjs`
