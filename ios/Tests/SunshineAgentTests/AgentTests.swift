@@ -141,7 +141,7 @@ struct AgentTests {
     "the teardown names what the app leaves behind",
     arguments: [
       ("leak timer", "timer 5000 x", "timer"), ("leak request", "request https://photon.komoot.io/api/?q=a", "request"),
-      ("leak graph", "text stub-log x", "graph"),
+      ("leak graph", "text stub-log x", "graph"), ("leak job", "text stub-log x", "a job that never ends"),
     ])
   func leaks(_ leak: String, _ command: String, _ named: String) async throws {
     let rig = try Rig()

@@ -81,3 +81,15 @@ Scenario: The next scenario runs in a new process
 Given the app is launched
 When 10 s pass
 Then `#stub-log` is not shown
+
+@ios
+Scenario: The app leaves a job that never ends
+Given the app is launched
+When the stub does `leak job`
+Then `#now-button` is shown
+
+@ios
+Scenario: The next scenario has the threads for itself
+Given the app is launched
+When the stub does `job 10`
+Then `#stub-log` shows `job done`
