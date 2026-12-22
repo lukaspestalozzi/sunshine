@@ -123,6 +123,14 @@ public struct TileCounts: Sendable, Hashable {
     drop(shared.with { $0.leave(need, but: []) })
   }
 
+  /// A computation for the need has ended, or was given up, and its place is still the same one: what it
+  /// read is forgotten, its reader knows no tile any more, and a request that was not sent yet is dropped.
+  /// A failure still counts, for this need and for every other one (NETW-8).
+  public func needEnded(_ need: NeedID) {
+    reads[need] = nil
+    drop(shared.with { $0.end(need, forgetsFailures: false) })
+  }
+
   /// Ends the waiting of a need for tiles, and the requests of those that nobody else waits for.
   private func drop(_ left: (latches: [Latch<TileHeights>], alone: [TileKey])) {
     let (latches, alone) = left
@@ -405,12 +413,15 @@ private struct Shared: Sendable {
     }
   }
 
-  /// The need changed: gives its latches, and the tiles that nobody else waits for.
-  mutating func end(_ need: NeedID) -> (latches: [Latch<TileHeights>], alone: [TileKey]) {
+  /// The need changed, or a computation for it has ended: gives its latches, and the tiles that nobody
+  /// else waits for.
+  mutating func end(
+    _ need: NeedID, forgetsFailures: Bool = true
+  ) -> (latches: [Latch<TileHeights>], alone: [TileKey]) {
     generations[need, default: 0] += 1
     readAt[need] = nil
     sources[need] = nil
-    failures = failures.filter { !$0.value.met.contains(need) }
+    if forgetsFailures { failures = failures.filter { !$0.value.met.contains(need) } }
     return leave(need, but: [])
   }
 

@@ -11,6 +11,7 @@ import Testing
 struct AgreementTests {
   private let rig: EngineRig
   private let agreement: Agreement
+  private let overlay: OverlayEngine
   private nonisolated static let interlaken = LatLon(lat: 46.6863, lon: 7.8632)
   /// 21 December 2025, 12:00 and 23:00 in Switzerland.
   private nonisolated static let noon = Instant(ms: 1_766_314_800_000)
@@ -19,7 +20,7 @@ struct AgreementTests {
   init() throws {
     rig = try EngineRig()
     let (platform, compute, elevation) = (rig.fake.platform, rig.compute, rig.elevation)
-    let overlay = OverlayEngine(
+    overlay = OverlayEngine(
       platform: platform, compute: compute, elevation: elevation, connectivity: rig.connectivity,
       stats: Stats(elevation: elevation))
     agreement = Agreement(platform: platform, compute: compute, elevation: elevation, overlay: overlay)
@@ -123,6 +124,34 @@ struct AgreementTests {
     agreement.isOn = false
     await rig.answer()
     #expect(rig.requests.isEmpty && agreement.share == nil)
+  }
+
+  /// NETW-8: each shown step is checked, but only another area asks again for a tile that failed.
+  @Test func aTileThatFailedIsAskedForOnceInAnAreaHoweverManyStepsAreChecked() async {
+    let grid = Self.grid(side: 40)
+    let states = Array(repeating: SunState.sun.rawValue, count: grid.columns * grid.rows)
+    let day = SunshineCore.day(of: CivilDate(year: 2025, month: 12, day: 21), in: FixedZone())
+    func rest(east: Double) {
+      let centre = LatLon(lat: Self.interlaken.lat, lon: Self.interlaken.lon + east)
+      let area = OverlayArea(centre: centre, mapZoom: 12, widthPt: 40, heightPt: 40)
+      overlay.show(area: area, day: day, resolution: .normal, selected: day.start)
+      // The day's own work would ask for tiles too.
+      overlay.cameraMoves()
+    }
+    func check(_ version: Int) async {
+      agreement.check(Self.image(grid, states, version: version))
+      // The ground is there, the terrain further on is not.
+      await rig.answer { $0.z == 14 ? 500 : nil }
+    }
+    rest(east: 0)
+    await check(1)
+    let asked = rig.requests.count
+    #expect(rig.requests.contains { !$0.hasPrefix("14/") })
+    for version in 2...4 { await check(version) }
+    #expect(rig.requests.count == asked)
+    rest(east: 0.01)
+    await check(5)
+    #expect(rig.requests.count > asked)
   }
 
   @Test func theChoiceIsSpreadAndTheSameForTheSameSeed() {

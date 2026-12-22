@@ -22,6 +22,8 @@ import SunshinePlatform
   private let changes = Observers<Void>()
   /// The number of the overlay that was checked last, or is being checked.
   private var version: Int?
+  /// The area of the check before.
+  private var area: OverlayArea?
 
   public init(platform: Platform, compute: Compute, elevation: ElevationStore, overlay: OverlayEngine) {
     self.platform = platform
@@ -55,7 +57,7 @@ import SunshinePlatform
   private func stop() {
     version = nil
     compute.drop(.agreement)
-    elevation.needChanged(.agreement)
+    elevation.needEnded(.agreement)
   }
 
   /// Compares cells of an overlay with the state at their own points, by the horizon towards the
@@ -63,6 +65,12 @@ import SunshinePlatform
   func check(_ image: OverlayImage) {
     stop()
     version = image.version
+    // Each step of a day is checked anew, but only another area asks again for a tile that failed: also
+    // the overlay, which met the same failure, would ask for it (NETW-8).
+    if overlay.dayStats.area != area {
+      area = overlay.dayStats.area
+      elevation.needChanged(.agreement)
+    }
     let reader = elevation.reader(for: .agreement)
     let sun = Self.sun(of: image)
     let seed = UInt64(bitPattern: image.at.ms) &+ UInt64(bitPattern: Int64(image.version))
@@ -78,7 +86,7 @@ import SunshinePlatform
   }
 
   private func found(_ compared: Compared) {
-    elevation.needChanged(.agreement)
+    elevation.needEnded(.agreement)
     // An overlay with so few known cells says nothing about them all.
     guard compared.cells >= Self.least else { return }
     share = Double(compared.agreeing) / Double(compared.cells)
