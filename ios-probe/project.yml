@@ -1,0 +1,34 @@
+name: Probe
+options: {bundleIdPrefix: com.sunshine, deploymentTarget: {iOS: "26.0"}}
+settings: {base: {SWIFT_VERSION: "6.0", SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor, CODE_SIGNING_ALLOWED: "NO", TARGETED_DEVICE_FAMILY: "1,2", GENERATE_INFOPLIST_FILE: "YES"}}
+targets:
+  Probe:
+    type: application
+    platform: iOS
+    sources: [App]
+    settings:
+      base: {PRODUCT_BUNDLE_IDENTIFIER: com.sunshine.probe}
+    info:
+      path: Info.plist
+      properties:
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight, UIInterfaceOrientationPortraitUpsideDown]
+        UIApplicationSceneManifest: {UIApplicationSupportsMultipleScenes: true}
+        NSLocationWhenInUseUsageDescription: Probe purpose text.
+        BGTaskSchedulerPermittedIdentifiers: [com.sunshine.probe.region]
+        UIBackgroundModes: [processing]
+        NSAppTransportSecurity: {NSAllowsLocalNetworking: true}
+  ProbeUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies: [{target: Probe}]
+  ProbeHostTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [HostTests]
+    dependencies: [{target: Probe}]
+schemes:
+  Probe:
+    build: {targets: {Probe: all, ProbeUITests: [test], ProbeHostTests: [test]}}
+    test: {targets: [ProbeUITests, ProbeHostTests]}
