@@ -220,9 +220,10 @@ struct StepModes: Sendable {
   /// Where the table and the definitions differ: every defined step has a row, and no other.
   func findings(for registry: Registry) -> [String] {
     let defined = registry.numbers.filter { $0 < 9000 }
-    // Steps 199 to 201 are the case runner's: they have rows and no definition here.
-    let rowed = Set(rows.keys).subtracting(199...201)
+    let rowed = Set(rows.keys)
+    // Steps 199 to 201 are the case runner's: their rows come without definitions until its merge.
+    let undefined = rowed.subtracting(defined).subtracting(199...201)
     return defined.subtracting(rowed).sorted().map { "step \($0) has a definition and no row in ios/harness/steps/" }
-      + rowed.subtracting(defined).sorted().map { "step \($0) has a row in ios/harness/steps/ and no definition" }
+      + undefined.sorted().map { "step \($0) has a row in ios/harness/steps/ and no definition" }
   }
 }
