@@ -30,19 +30,6 @@ jobs:
           cache-read-only: true
       - name: Check the toolchain and fetch the pinned dependencies
         run: node android/scripts/run.mjs setup
-      - name: The forced idle client on runner 1, its control on runner 2
-        if: matrix.n <= 2
-        run: |
-          f=android/driver/src/main/kotlin/sunshine/emulator/device/EmuCompass.kt
-          cp android/scripts/spike-EmuCompass-forced.kt.txt $f
-          if [ "${{ matrix.n }}" = 2 ]; then sed -i 's/CONTROL = false/CONTROL = true/' $f; fi
-          grep -n "CONTROL = " $f
-      - name: No wait on the runners 3 to 5
-        if: matrix.n >= 3 && matrix.n <= 5
-        run: |
-          f=android/driver/src/main/kotlin/sunshine/emulator/device/EmuCompass.kt
-          sed -i '/^ *app.awaitReleased()$/d' $f
-          ! grep -n "app.awaitReleased()" $f
       - name: Build the APKs
         run: node android/scripts/run.mjs apks
       - name: Give the runner KVM
