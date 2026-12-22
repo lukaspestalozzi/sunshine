@@ -1,0 +1,23 @@
+name: Spike
+options: { bundleIdPrefix: com.sunshine.spike, deploymentTarget: { iOS: "26.0" } }
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGNING_ALLOWED: "NO"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    ARCHS: arm64
+    GENERATE_INFOPLIST_FILE: "YES"
+targets:
+  SpikePixels:
+    type: application
+    platform: iOS
+    sources: [App, ../shared/Link.swift, ../shared/AppLink.swift, ../shared/SceneApp.swift]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: com.sunshine.spike.pixels } }
+    info:
+      path: work/Pixels-Info.plist
+      properties:
+        UILaunchScreen: {}
+        UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false }
+schemes:
+  Spike:
+    build: { targets: { SpikePixels: all } }
