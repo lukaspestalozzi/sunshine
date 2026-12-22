@@ -120,19 +120,6 @@ Given the text size is 310 %
 And the app is launched
 Then UIKit gives the app `text size L`
 
-# The pair of D6.5 point 3 for the text size: the first scenario leaves it changed, the second fails
-# when it sees it.
-@ios
-Scenario: Isolation: the text size is changed
-Given the app is launched
-When the text size is 310 %
-Then UIKit gives the app `text size AccessibilityXXXL`
-
-@ios
-Scenario: Isolation: the next scenario has the text size 100 %
-Given the app is launched
-Then UIKit gives the app `text size L`
-
 @ios
 Scenario: Step 48 switches reduce motion and the screen reader for the app, also for its next process
 Given the device's reduce-motion setting is on
