@@ -1,10 +1,10 @@
-// The clock dialog over the system's wheels, always in 24-hour form (INFO-4, decision I3). Stub:
-// package 24 writes the body.
+// The clock dialog over the system's wheels, always in 24-hour form (INFO-4, decision I3).
 import Observation
 import SunshineCore
 
 @MainActor @Observable public final class ClockPickerModel: DialogModel {
   public let root: Element
+  public let title = Element(.unnamed, .heading, text: "Select time")
   public let ok = Element(.timeDialogOk, .button, text: "OK")
   public let cancel = Element(.timeDialogCancel, .button, text: "Cancel")
   /// What the wheels show; it changes nothing before `OK`.
@@ -14,7 +14,7 @@ import SunshineCore
 
   public init(_ app: AppState) {
     self.app = app
-    root = Element(.timeDialog, .dialog, name: "Time", children: [cancel, ok])
+    root = Element(.timeDialog, .dialog, name: "Select time", children: [title, cancel, ok])
     cancel.onActivate = { [app] in app.router.dismissDialog() }
     ok.onActivate = { [weak self] in
       guard let self else { return }

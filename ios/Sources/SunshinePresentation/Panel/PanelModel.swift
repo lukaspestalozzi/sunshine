@@ -1,4 +1,5 @@
-// The information panel (INFO-3). Stub: package 24 writes the body.
+// The information panel (INFO-3): the row of the chips stays in place, everything below it scrolls when
+// the panel gets less room than it takes.
 import Observation
 
 @MainActor @Observable public final class PanelModel {
@@ -17,8 +18,9 @@ import Observation
     strip = StripModel(app)
     tape = TapeModel(app, strip: strip)
     details = DetailsModel(app)
+    // In reading order (LOOK-5); the name is overview decision 14's.
     panel = Element(
-      .sunPanel, .group,
+      .sunPanel, .group, name: "Sun information",
       children: [
         chips.date, chips.time, chips.now, badge.badge, headline.headline, tape.tape, details.toggle, strip.progress,
         details.details,
