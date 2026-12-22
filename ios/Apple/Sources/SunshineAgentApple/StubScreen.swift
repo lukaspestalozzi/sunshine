@@ -30,6 +30,13 @@ final class StubScreen: UIViewController {
     refresh()
   }
 
+  /// Only in a window can something have the focus: this controller for its keys, or the stub's field.
+  override func viewDidAppear(_ animated: Bool) {
+    super.viewDidAppear(animated)
+    _ = becomeFirstResponder()
+    refresh()
+  }
+
   /// The stub hears of a window that changes, as Sunshine does from its own views.
   override func viewDidLayoutSubviews() {
     super.viewDidLayoutSubviews()
@@ -92,7 +99,12 @@ final class StubScreen: UIViewController {
 
   /// A field with the focus takes the keys that write into it, before these are asked for.
   override var keyCommands: [UIKeyCommand]? {
-    Self.keys.map { UIKeyCommand(input: $0.input, modifierFlags: $0.flags, action: #selector(pressed(_:))) }
+    Self.keys.map { key in
+      let command = UIKeyCommand(input: key.input, modifierFlags: key.flags, action: #selector(pressed(_:)))
+      // Else the system keeps these for moving its own focus.
+      command.wantsPriorityOverSystemBehavior = key.name.hasSuffix("Tab") || key.name.hasPrefix("Arrow")
+      return command
+    }
   }
 
   @objc private func pressed(_ command: UIKeyCommand) {
@@ -235,6 +247,7 @@ private final class StubSheet: UIView {
     tape?.isHidden = !shown.contains("time-tape")
     var kept: Set<ObjectIdentifier> = []
     var order = placed
+    var fields: [(view: UIView, element: any HostedElement)] = []
     for e in root.hostedChildren where e.hostedIsShown {
       if e.hostedID == "map", let map {
         describe(map, e)
@@ -265,7 +278,7 @@ private final class StubSheet: UIView {
       } else {
         order.append(view)
       }
-      if e.hostedRole == "field" { focus(view, e) }
+      if e.hostedRole == "field" { fields.append((view, e)) }
     }
     for (id, row) in rows where !kept.contains(id) {
       row.view.removeFromSuperview()
@@ -276,6 +289,7 @@ private final class StubSheet: UIView {
       let there = list.arrangedSubviews
       if i >= there.count || there[i] !== view { list.insertArrangedSubview(view, at: i) }
     }
+    for field in fields { focus(field.view, field.element) }
   }
 
   /// At the bounds that a command of the self-test states, over everything else of the page.
@@ -303,14 +317,13 @@ private final class StubSheet: UIView {
     ])
   }
 
-  /// The stub gives its field the focus once, as the search page does.
+  /// The stub gives its field the focus once, as the search page does: as soon as it is in a window.
   private func focus(_ view: UIView, _ e: any HostedElement) {
     let id = ObjectIdentifier(e)
     if !e.hostedHasFocus {
       if focused == id { focused = nil }
     } else if focused != id {
-      focused = id
-      if !view.isFirstResponder { _ = view.becomeFirstResponder() }
+      if view.isFirstResponder || view.becomeFirstResponder() { focused = id }
     }
   }
 
