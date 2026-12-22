@@ -52,6 +52,29 @@ extension Snapshot {
     return area
   }
 
+  /// The list that an earlier snapshot had at `i`: the element there, or the one that scrolls in the same
+  /// place, where XCTest gives the elements in another order than before.
+  func list(at i: Int, of before: Snapshot) -> Int? {
+    guard i < before.elements.count else { return nil }
+    let old = before.elements[i]
+    if i < elements.count, elements[i].id == old.id, elements[i].scroll != nil { return i }
+    guard let place = old.scroll?.area else { return nil }
+    return elements.indices.first { j in
+      guard let area = elements[j].scroll?.area else { return false }
+      return abs(area.x - place.x) < 2 && abs(area.y - place.y) < 2 && abs(area.width - place.width) < 2
+        && abs(area.height - place.height) < 2
+    }
+  }
+
+  /// What scrolls, for a message.
+  var scrolling: String {
+    let all = elements.filter { $0.scroll != nil }.map { e in
+      let a = e.scroll?.area ?? e.frame
+      return "\(e.id.isEmpty ? "a list" : "#\(e.id)") at (\(Int(a.x)), \(Int(a.y)), \(Int(a.width)) × \(Int(a.height)))"
+    }
+    return all.isEmpty ? "nothing scrolls" : "there scrolls \(all.joined(separator: ", "))"
+  }
+
   /// The list that a step means with an element: it itself, one inside it, or the one around it.
   func scroller(meantBy i: Int) -> Int? {
     if elements[i].scroll != nil { return i }
@@ -205,10 +228,11 @@ extension World {
   /// drag to itself, before it takes the finger's movement for a scroll.
   private func scroll(_ list: Int, to goal: Double, _ first: Snapshot) async throws {
     var snapshot = first
-    var lost = 0.0
+    var list = list
+    var lost = device.touch.listSlop
     var offset = 0.0
     var corrections = 0
-    var speed = Finger.speed
+    var speed = Finger.listSpeed
     while true {
       guard let scroll = snapshot.elements[list].scroll, let area = snapshot.visibleArea(of: list) else {
         throw StepError("the list is not there any more")
@@ -224,12 +248,14 @@ extension World {
       let y = area.centre.y + part / 2
       let x = snapshot.freeX(y: y, in: area)
       let (from, to) = (ScreenPoint(x: x, y: y), ScreenPoint(x: x, y: y - part))
-      try await device.touch.path([Finger.drag(from: from, to: to, speed: speed)])
+      try await device.touch.path([Finger.drag(from: from, to: to, speed: speed, rest: Finger.listRestMs)])
       try await settle()
-      let id = snapshot.elements[list].id
+      let before = snapshot
       snapshot = try await Snapshot(of: self)
-      guard list < snapshot.elements.count, snapshot.elements[list].id == id, let now = snapshot.elements[list].scroll
-      else { throw StepError("the list is not there any more") }
+      guard let same = snapshot.list(at: list, of: before), let now = snapshot.elements[same].scroll else {
+        throw StepError("the list is not there any more: \(snapshot.scrolling)")
+      }
+      list = same
       let moved = (now.offset - offset) * (left < 0 ? -1 : 1)
       if moved <= 0 { corrections += 1 }
       // A list that went on by itself after the finger had gone: a slower finger gives it no swing.
@@ -260,11 +286,15 @@ extension World {
   /// when they come near are looked for down to its end, then up to its beginning.
   func scroll(_ list: Int, until target: Target) async throws {
     var searches = [1.0, -1.0]
+    var list = list
+    var before: Snapshot?
     for _ in 0..<100 {
       let snapshot = try await Snapshot(of: self)
-      guard list < snapshot.elements.count, let scroll = snapshot.elements[list].scroll,
-        let area = snapshot.visibleArea(of: list)
-      else { throw StepError("the list is not there any more") }
+      guard let same = snapshot.list(at: list, of: before ?? snapshot), let scroll = snapshot.elements[same].scroll,
+        let area = snapshot.visibleArea(of: same)
+      else { throw StepError("the list is not there any more: \(snapshot.scrolling)") }
+      list = same
+      before = snapshot
       let end = max(0, scroll.contentHeight - scroll.visibleHeight)
       if let i = try snapshot.find(target, within: list) {
         let distance = snapshot.distance(toShow: i, in: area)

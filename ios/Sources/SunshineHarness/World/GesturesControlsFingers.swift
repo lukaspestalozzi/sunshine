@@ -10,6 +10,10 @@ enum Finger {
   /// How fast a drag moves, in pt/s, and how long the finger rests at its end: so no fling follows.
   static let speed = 1000.0
   static let restMs = 200.0
+  /// A list goes on by itself after a finger at `speed` that rested for `restMs`: each such drag then cost
+  /// two more to come back (round 8).
+  static let listSpeed = 500.0
+  static let listRestMs = 500.0
   /// A slider's thumb: a list around it gives it the finger only after 150 ms, and iOS lets it go on by
   /// itself when it is let go in motion.
   static let sliderSpeed = 200.0
@@ -19,8 +23,10 @@ enum Finger {
   static let swerve = 24.0
 
   /// A drag along a straight line that rests before the finger leaves.
-  static func drag(from a: ScreenPoint, to b: ScreenPoint, speed: Double = Self.speed) -> [TimedPoint] {
-    path([a, b], speed: speed, rest: restMs)
+  static func drag(
+    from a: ScreenPoint, to b: ScreenPoint, speed: Double = Self.speed, rest: Double = Self.restMs
+  ) -> [TimedPoint] {
+    path([a, b], speed: speed, rest: rest)
   }
 
   /// A drag with the same two ends that swerves aside on its way. The simulator gives a path with a bend

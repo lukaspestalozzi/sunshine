@@ -68,6 +68,8 @@ public protocol Touch: Sendable {
   /// Where the thumb of the slider with these bounds stands at its first stop, at its last one and now;
   /// nil: the device does not know it (89).
   func track(ofSliderIn frame: ScreenRect) async throws -> SliderTrack?
+  /// How many pt of a drag a list keeps to itself before it scrolls (98, 99).
+  var listSlop: Double { get }
   /// Presses a key on the focused element (86).
   func key(_ k: Key) async throws
   /// Sets the open date dialog's date with its own controls, without confirming (92, 95).
@@ -78,6 +80,7 @@ public protocol Touch: Sendable {
 
 extension Touch {
   public func track(ofSliderIn frame: ScreenRect) async throws -> SliderTrack? { nil }
+  public var listSlop: Double { 0 }
 }
 
 /// The middle of a slider's thumb across the window, in pt, and the height at which it stands.
