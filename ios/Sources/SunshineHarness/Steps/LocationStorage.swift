@@ -50,10 +50,10 @@ extension Registry {
       guard args.word(0) == "location" else {
         // The app never asks for notifications: every alert but the location's would be that question.
         guard !args.has(0) else { throw StepError("iOS's question for notifications has no text of the app") }
-        let alerts = try await device.screen.snapshot().filter { $0.role == "alert" && $0.isShown }
-        let others = alerts.count - (try await device.system.locationDialog() == nil ? 0 : 1)
-        if isShown != (others > 0) {
-          throw StepError("the notification permission dialog is \(isShown ? "not " : "")shown")
+        let others = try await device.system.otherAlerts()
+        if isShown == others.isEmpty {
+          let seen = others.isEmpty ? "not shown" : "shown: \(others.joined(separator: ", "))"
+          throw StepError("the notification permission dialog is \(seen)")
         }
         return
       }
@@ -191,7 +191,9 @@ extension Registry {
 
   private mutating func installedAppChecks() {
     define(182) { _, device, _ in
-      try LocationStorageChecks.noNotification(try await device.system.notifications())
+      // Without the right to notify iOS shows no banner: an app that begins to notify asks for it first.
+      try LocationStorageChecks.noNotification(
+        try await device.system.notifications(), questions: try await device.system.otherAlerts())
     }
     define(183, "identity", "text") { _, device, args in
       try LocationStorageChecks.identity(

@@ -78,6 +78,9 @@ struct LocationStorageChecksTests {
   func notification() throws {
     try Checks.noNotification([])
     #expect(throws: StepError.self) { try Checks.noNotification(["Downloading offline map"]) }
+    #expect(throws: StepError("the system asks `“Sunshine” Would Like to Send You Notifications`")) {
+      try Checks.noNotification([], questions: ["“Sunshine” Would Like to Send You Notifications"])
+    }
   }
 
   @Test("the installed app's identity and lowest system")

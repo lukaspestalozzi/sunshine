@@ -25,11 +25,16 @@ private final class FakePhone: Sendable {
   let reads = Mutex(0)
   let elements = Mutex(ScreenReading())
   let files = Mutex<[FileReading]>([])
+  let scene = Mutex(SceneReading())
+  let typed = Mutex(TypedReading())
+  /// The property list of the app's settings, as the system's defaults have it.
+  let settingsList = Mutex(Data())
   /// The harness app's own commands and the seam's, by name and values.
   let asked = Mutex<[String]>([])
   private let handsPort: UInt16
   private let appPort: UInt16
   let isInFront = Mutex(true)
+  let editsText = Mutex(false)
 
   /// How often the harness app was asked for a wait, and with which `isLast`; whether it says that it worked.
   let waits = Mutex<[Bool]>([])
@@ -130,8 +135,12 @@ private final class FakePhone: Sendable {
         .answer(.texts(["402", "874", "62", "34", "0", "0", "3"]))
       case .read(.other(name: "harness-device", values: _)): Self.json(device())
       case .read(.other(name: "harness-elements", values: _)): Self.json(elements.withLock { $0 })
+      case .read(.other(name: "harness-scene", values: _)): Self.json(sceneNow())
+      case .read(.other(name: "harness-typed", values: _)): Self.json(typed.withLock { $0 })
+      case .read(.other(name: "harness-settings", values: _)):
+        .answer(.texts([settingsList.withLock { $0.base64EncodedString() }]))
       case .read(.other(name: "harness-files", values: _)): Self.json(files.withLock { $0 })
-      case .read(.other(name: "harness-edits-text", values: _)): .answer(.bool(false))
+      case .read(.other(name: "harness-edits-text", values: _)): .answer(.bool(editsText.withLock { $0 }))
       case .read(.other(name: "harness-picked-time", values: _)): .answer(.texts([wheels()]))
       case .read(.other(let name, let values)): note(([name] + values).joined(separator: " "))
       case .system(let command): note("\(command)")
@@ -140,6 +149,23 @@ private final class FakePhone: Sendable {
       }
     }
     return server
+  }
+
+  /// The app is in the background after the Home button.
+  private func sceneNow() -> SceneReading {
+    var reading = scene.withLock { $0 }
+    let last = commands.withLock { $0.last { ["home", "activate", "touch"].contains($0.command) } }
+    reading.isInBackground = last?.command == "home"
+    return reading
+  }
+
+  /// The app's container, as the Mac sees it.
+  var container: URL { folder.appending(path: "Containers/Data/Application/A/Library") }
+
+  func write(_ data: Data, to name: String) throws {
+    let file = container.appending(path: name)
+    try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try data.write(to: file)
   }
 
   private func idle(_ isLast: Bool) -> SideResponse {
@@ -765,6 +791,137 @@ struct SimulatorTests {
     #expect(clock.duration(to: .now) >= .milliseconds(300))
     #expect(try phone.calls().last?.hasPrefix("terminate") == true)
     withExtendedLifetime(app) {}
+  }
+
+  @Test("a return without its state says what the process gave, what the system had and what came")
+  func missingState() async throws {
+    let phone = try FakePhone()
+    try phone.handsConnects { _ in HandsAnswer(ms: 1, exists: true, hittable: true) }
+    let first = try phone.appConnects()
+    try await phone.process.start()
+    // An end in front, before the system asked for anything, promises no state.
+    #expect(try await phone.process.missingState() == nil)
+    try await phone.process.end(.killed)
+    let second = try phone.appConnects()
+    try await phone.process.start()
+    #expect(try await phone.process.missingState() == nil)
+
+    phone.told.withLock { $0.savedForMs = SimulatorProcess.storesStateMs }
+    let known = "Saved Application State/com.sunshine.app.savedState/KnownSceneSessions/data.data"
+    try phone.write(Data("bplist com.sunshine.app.state ...".utf8), to: known)
+    try await phone.process.end(.endedInBackground)
+    try phone.write(Data("bplist".utf8), to: known)
+    let third = try phone.appConnects()
+    try await phone.process.start()
+    let file = "com.sunshine.app.savedState/KnownSceneSessions/data.data"
+    let missing = try await phone.process.missingState()
+    #expect(
+      missing == "the system asked the process before for nothing; the scene  came with no activity; "
+        + "after the end the system had \(file) of 33 bytes with the activity; "
+        + "before the start the system had \(file) of 6 bytes without the activity")
+    phone.scene.withLock { $0.came = SceneReading.Activity(type: "com.sunshine.app.state", bytes: 9) }
+    #expect(try await phone.process.missingState() == nil)
+    // After a restart of the device it is the system's decision.
+    phone.scene.withLock { $0.came = nil }
+    try phone.handsConnects { _ in HandsAnswer(ms: 1, exists: true, hittable: true) }
+    try await phone.process.end(.killed)
+    try await phone.process.restartDevice()
+    #expect(try await phone.process.missingState() == nil)
+    withExtendedLifetime((first, second, third)) {}
+  }
+
+  @Test("the driver's own end of a process comes after the Home button, an end of the scenario's does not")
+  func endsInTheBackground() async throws {
+    let phone = try FakePhone()
+    try phone.handsConnects { _ in HandsAnswer(ms: 1, exists: true, hittable: true) }
+    let first = try phone.appConnects()
+    try await phone.process.start()
+    try await phone.process.end(.closedByUser)
+    #expect(phone.commands.withLock { $0.map(\.command) } == ["ping"])
+    let second = try phone.appConnects()
+    try await phone.process.start()
+    try await phone.process.end(.discarded)
+    #expect(phone.commands.withLock { $0.map(\.command) } == ["ping", "ping", "home"])
+    #expect(try phone.calls().last?.hasPrefix("terminate") == true)
+    withExtendedLifetime((first, second)) {}
+  }
+
+  @Test("typing ends when the app's model has the text")
+  func typing() async throws {
+    let phone = try FakePhone()
+    phone.typed.withLock { $0 = TypedReading(shown: "", known: "Search") }
+    try phone.handsConnects { command in
+      if command.command == "type" {
+        phone.typed.withLock { $0.shown = "eiger" }
+        DispatchQueue.global().asyncAfter(deadline: .now() + .milliseconds(200)) {
+          phone.typed.withLock { $0.known = "eiger" }
+        }
+      }
+      return HandsAnswer(ms: 1)
+    }
+    let app = try phone.appConnects()
+    try await phone.process.start()
+    phone.editsText.withLock { $0 = true }
+    try await phone.touch.type("eiger")
+    #expect(phone.typed.withLock { $0.known } == "eiger")
+    // A field that takes nothing ends the wait as well.
+    var touch = phone.touch
+    touch.typedSeconds = 0.05
+    phone.typed.withLock { $0.known = "eige" }
+    try await touch.type("x")
+    withExtendedLifetime(app) {}
+  }
+
+  @Test("an update waits until the system has written the app's settings")
+  func updateAfterSettings() async throws {
+    func list(_ values: [String: Any]) throws -> Data {
+      try PropertyListSerialization.data(fromPropertyList: values, format: .binary, options: 0)
+    }
+    let (old, new) = (try list(["debug": false]), try list(["debug": true, "opacity": 0.8, "resolution": "Fine"]))
+    #expect(try SimulatorSystem.unwritten(new, in: nil) == ["debug", "opacity", "resolution"])
+    #expect(try SimulatorSystem.unwritten(new, in: old) == ["debug", "opacity", "resolution"])
+    #expect(try SimulatorSystem.unwritten(old, in: new) == ["debug", "opacity", "resolution"])
+    #expect(try SimulatorSystem.unwritten(new, in: new) == [])
+
+    let phone = try FakePhone()
+    let plist = "Preferences/com.sunshine.app.plist"
+    try phone.write(old, to: plist)
+    phone.settingsList.withLock { $0 = new }
+    try phone.handsConnects { _ in HandsAnswer(ms: 1) }
+    let app = try phone.appConnects()
+    try await phone.process.start()
+    try await phone.process.end(.closedByUser)
+    var system = phone.system
+    system.settingsSeconds = 0.3
+    let late = await #expect(throws: SideError.self) { try await system.installUpdate() }
+    #expect(late?.description == "iOS has not written the settings in 0 s: debug, opacity, resolution")
+    #expect(try !phone.calls().contains { $0.hasPrefix("install ") })
+    try phone.write(new, to: plist)
+    try await system.installUpdate()
+    #expect(try phone.calls().contains { $0.hasPrefix("install ") })
+    withExtendedLifetime(app) {}
+  }
+
+  @Test("a question of the system but the location's is one for notifications, whatever the app says")
+  func otherAlerts() async throws {
+    let phone = try FakePhone()
+    let texts = Mutex<[(String, String)]>([])
+    try phone.handsConnects { command in
+      var answer = HandsAnswer(ms: 1)
+      guard command.command == "snapshot", command.place == "board", command.type == "alert" else { return answer }
+      answer.elements = texts.withLock { $0 }.enumerated().map { i, e in
+        HandsElement(
+          type: e.0, identifier: "", label: e.1, value: "", placeholder: "", frame: [0, 0, 1, 1], enabled: true,
+          selected: false, focus: false, parent: i - 1)
+      }
+      return answer
+    }
+    #expect(try await phone.system.otherAlerts() == [])
+    texts.withLock { $0 = [("alert", "Allow “Sunshine” to use your location?"), ("button", "Allow While Using App")] }
+    #expect(try await phone.system.otherAlerts() == [])
+    let title = "“Sunshine” Would Like to Send You Notifications"
+    texts.withLock { $0 = [("alert", title), ("button", "Allow")] }
+    #expect(try await phone.system.otherAlerts() == [title])
   }
 
   @Test("the device turns, and the small iPhone's landscape window is its own screen turned")

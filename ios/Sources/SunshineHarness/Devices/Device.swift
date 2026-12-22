@@ -234,6 +234,9 @@ public protocol DeviceSystem: Sendable {
 
   /// Step 119.
   func keyboardIsShown() async throws -> Bool
+  /// Steps 31 and 182: the titles of the system's open questions but the one for the location. The app
+  /// declares no other use that iOS asks about, so such a question would be the one for notifications.
+  func otherAlerts() async throws -> [String]
   /// Step 182: the texts of the notifications that the app shows.
   func notifications() async throws -> [String]
   /// Steps 183, 204, 263.
@@ -314,6 +317,13 @@ public protocol AppProcess: Sendable {
   func start() async throws
   /// Ends the process, or only the app in it where the kind allows that.
   func end(_ how: EndKind) async throws
+  /// Why the process that has started did not get back the state that the system had taken of the app
+  /// before; nil where it has it, or where nothing says that the system must have kept it.
+  func missingState() async throws -> String?
+}
+
+extension AppProcess {
+  func missingState() async throws -> String? { nil }
 }
 
 public enum EndKind: String, Sendable, CaseIterable {

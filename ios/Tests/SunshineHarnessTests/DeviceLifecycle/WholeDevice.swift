@@ -13,6 +13,8 @@ final class WholeDevice: Device, DeviceSystem, AppProcess, Side {
   private(set) var log: [String] = []
   /// What UIKit would say.
   private(set) var reading = DeviceReading()
+  /// Why the system would not give the app its state back.
+  var lost: String?
 
   init(folder: String) { model = ModelDevice.stub(folder: folder) }
 
@@ -34,6 +36,7 @@ final class WholeDevice: Device, DeviceSystem, AppProcess, Side {
 
   var isRunning: Bool { get async { await model.process.isRunning } }
   func start() async throws { try await model.process.start() }
+  func missingState() async throws -> String? { lost }
   func end(_ how: EndKind) async throws {
     log.append("end \(how.rawValue)")
     try await model.process.end(how == .powerLoss ? .whileStoring : how)
@@ -88,6 +91,7 @@ final class WholeDevice: Device, DeviceSystem, AppProcess, Side {
   func clearData() async throws { try await model.system.clearData() }
   func clearCache() async throws { try await model.system.clearCache() }
   func keyboardIsShown() async throws -> Bool { try await model.system.keyboardIsShown() }
+  func otherAlerts() async throws -> [String] { try await model.system.otherAlerts() }
   func notifications() async throws -> [String] { try await model.system.notifications() }
   func installedApp() async throws -> InstalledApp { try await model.system.installedApp() }
   func backupHolds(_ data: KeptData) async throws -> Bool { try await model.system.backupHolds(data) }

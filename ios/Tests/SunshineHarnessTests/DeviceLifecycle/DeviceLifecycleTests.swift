@@ -118,6 +118,30 @@ struct DeviceLifecycleStepsTests {
     }
   }
 
+  @Test("a return without the state that the system took fails, and says what the system had")
+  func lostState() async throws {
+    let folder = NSTemporaryDirectory() + "sunshine-lifecycle-\(UUID().uuidString)"
+    defer { try? FileManager.default.removeItem(atPath: folder) }
+    let device = WholeDevice(folder: folder)
+    let world = try Rig().world()
+    let own = try World(device: device, scenario: world.scenario)
+    _ = try await device.send(.newScenario(ScenarioSeed(name: "a", state: own.state)))
+    try await own.launch()
+    try await own.end(.endedInBackground)
+    device.lost = "no file"
+    await #expect(throws: StepError("the system did not give the app its state back: no file")) {
+      try await own.comeBack()
+    }
+    // A launch needs none.
+    try await own.launch()
+    try await own.end(.closedByUser)
+    try await own.comeBack()
+    try await own.end(.endedInBackground)
+    device.lost = nil
+    try await own.comeBack()
+    #expect(own.isRunning)
+  }
+
   @Test("the app starts with S and the zone as they are when it starts, in a process that ran before")
   func world() async throws {
     let rig = try Rig()

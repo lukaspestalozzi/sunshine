@@ -9,6 +9,8 @@ struct SimulatorTouch: Touch {
   let hands: HandsClient
   let side: SimulatorSide
   let screen: SimulatorScreen
+  /// How long the app may take to hear of a typed text.
+  var typedSeconds = 10.0
 
   /// A command with places of the window.
   @discardableResult
@@ -130,9 +132,19 @@ struct SimulatorTouch: Touch {
     guard try await side.harnessBool("harness-edits-text") else {
       throw SideError(.refused, "no text field has the focus")
     }
+    let before: TypedReading = try await side.reading("harness-typed")
     var command = HandsCommand("type")
     command.text = text
     try await hands.send(command)
+    // XCTest is done when it has sent the keys. On a slow Mac the app's model heard of them only after S had
+    // moved on, and the search that they begin then never came (round 9). A field that takes nothing, or
+    // less than was typed, is for the checks to judge.
+    let end = Date(timeIntervalSinceNow: typedSeconds)
+    while end.timeIntervalSinceNow > 0 {
+      let now: TypedReading = try await side.reading("harness-typed")
+      if now.hasTaken(text, since: before) { return }
+      try await Task.sleep(for: .milliseconds(20))
+    }
   }
 
   func track(ofSliderIn frame: ScreenRect) async throws -> SliderTrack? {

@@ -172,7 +172,14 @@ public final class World {
   public func comeBack() async throws {
     switch life {
     case .inFront: throw StepError("the app is in the foreground already")
-    case .notRunning: try await startProcess(systemHoldsState ? .restore : .launch)
+    case .notRunning:
+      try await runAgent()
+      // Without its state the app would begin with a launch, and a check that a launch meets as well would
+      // pass for the return.
+      if systemHoldsState, let missing = try await device.process.missingState() {
+        throw StepError("the system did not give the app its state back: \(missing)")
+      }
+      try await startProcess(systemHoldsState ? .restore : .launch)
     case .inBackground:
       appZone = state.zone
       life = .inFront

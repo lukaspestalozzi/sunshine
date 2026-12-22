@@ -38,9 +38,15 @@ public final class GraphApp: HostedApp {
 
   public var hostedRoots: [any HostedElement] { graph.screen.roots }
 
-  public func hostedStart(restoring saved: Data?) {
-    let state = saved.flatMap { try? JSONDecoder().decode(SavedState.self, from: $0) }
-    graph.start(state.map { .return($0) } ?? .launch)
+  public func hostedStart(restoring saved: Data?) throws {
+    guard let saved else { return graph.start(.launch) }
+    let state: SavedState
+    do {
+      state = try JSONDecoder().decode(SavedState.self, from: saved)
+    } catch {
+      throw SideError(.broken, "the app cannot read its saved state of \(saved.count) bytes: \(error)")
+    }
+    graph.start(.return(state))
   }
   public func hostedEnteredBackground() -> Data {
     (try? JSONEncoder().encode(graph.enteredBackground())) ?? Data()

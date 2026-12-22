@@ -34,6 +34,24 @@ struct AgentStart: Codable {
   }
 }
 
+/// What this process gave the system of its scene, in a file for the next one: it tells whether a state was
+/// lost by the app or by the system.
+private enum HandedState {
+  private static var file: URL { URL.libraryDirectory.appending(path: "harness-handed.json") }
+
+  /// What the process before this one left; it is read once.
+  static func take() -> SceneReading.Handed? {
+    defer { try? FileManager.default.removeItem(at: file) }
+    return (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(SceneReading.Handed.self, from: $0) }
+  }
+
+  static func leave(_ handed: SceneReading.Handed) { try? JSONEncoder().encode(handed).write(to: file) }
+
+  static func reading(_ activity: NSUserActivity?) -> SceneReading.Activity? {
+    activity.map { SceneReading.Activity(type: $0.activityType, bytes: SceneActivity.data(of: $0)?.count) }
+  }
+}
+
 /// What the system loads once after a boot, before the first scenario needs it: the first keyboard held
 /// the app's main thread for 66 s on a busy Mac, in which XCTest waited for it, and the first wheels of a
 /// clock took up to 26 s (round 8). The driver waits longer for a start than for a step.
@@ -75,6 +93,8 @@ struct AgentStart: Codable {
   /// When the system asked for it: only then it stores it.
   private var takenAt: Double?
   private var isInBackground = false
+  /// What came with the scene at the start.
+  private var scene = SceneReading()
   private let question = LocationQuestion()
   private var backgroundTime = UIBackgroundTaskIdentifier.invalid
 
@@ -86,6 +106,9 @@ struct AgentStart: Codable {
     window.backgroundColor = .white
     window.makeKeyAndVisible()
     guard let start = AgentStart.read(CommandLine.arguments) else { return }
+    scene.session = window.windowScene?.session.persistentIdentifier ?? ""
+    scene.came = HandedState.reading(activity)
+    scene.handed = HandedState.take()
     let screen = ScreenAgent(window: window)
     // The harness app has the delivered app's resources.
     let licences =
@@ -205,6 +228,15 @@ struct AgentStart: Codable {
       reading.asksForLocation = question.isOpen
       reading.savedForMs = isInBackground ? takenAt.map { (CACurrentMediaTime() - $0) * 1000 } : nil
       return try json(reading)
+    case "harness-scene":
+      scene.isInBackground = isInBackground
+      return try json(scene)
+    case "harness-typed": return try json(screen.typed(agent))
+    case "harness-settings":
+      // As the system's defaults have them now, which reach the disk later.
+      let values = UserDefaults.standard.persistentDomain(forName: Bundle.main.bundleIdentifier ?? "") ?? [:]
+      let data = try PropertyListSerialization.data(fromPropertyList: values, format: .binary, options: 0)
+      return .answer(.texts([data.base64EncodedString()]))
     case "harness-elements":
       var reading = screen.reading(of: agent.app)
       reading.asksForLocation = question.isOpen
@@ -266,6 +298,10 @@ struct AgentStart: Codable {
   public func restorationActivity() -> NSUserActivity? {
     let activity = isInBackground ? kept : (agent?.app?.hostedSavedState()).map { SceneActivity.make($0) }
     if activity != nil { takenAt = CACurrentMediaTime() }
+    HandedState.leave(
+      SceneReading.Handed(
+        processID: ProcessInfo.processInfo.processIdentifier, activity: HandedState.reading(activity),
+        isInBackground: isInBackground))
     return activity
   }
 }

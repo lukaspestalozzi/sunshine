@@ -153,6 +153,13 @@ public final class Agent {
     return app
   }
 
+  /// The text of the edited field in the app's model: by the field's test id where UIKit has it, else by
+  /// the focus.
+  public func knownText(of id: String?) -> String? {
+    let all = app?.hostedElements.filter(\.hostedIsShown) ?? []
+    return (all.first { $0.hostedID == id } ?? all.first(where: \.hostedHasFocus))?.hostedText
+  }
+
   private func read(_ q: SideQuery) throws -> SideAnswer {
     if let answer = app?.hostedRead(q) { return answer }
     switch q {
@@ -231,7 +238,7 @@ public final class Agent {
     if request.start == .built { return }
     let saved = request.start == .restore ? savedState : nil
     savedState = nil
-    app.hostedStart(restoring: saved)
+    try app.hostedStart(restoring: saved)
     show(app)
   }
 

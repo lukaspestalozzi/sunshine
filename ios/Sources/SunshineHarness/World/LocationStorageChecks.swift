@@ -87,8 +87,11 @@ enum LocationStorageChecks {
   // MARK: The installed app
 
   /// Step 182.
-  static func noNotification(_ shown: [String]) throws {
+  static func noNotification(_ shown: [String], questions: [String] = []) throws {
     guard shown.isEmpty else { throw StepError("the app shows \(shown.map { "`\($0)`" }.joined(separator: ", "))") }
+    guard questions.isEmpty else {
+      throw StepError("the system asks \(questions.map { "`\($0)`" }.joined(separator: ", "))")
+    }
   }
 
   /// Step 183. An application id is Android's word for what iOS calls the bundle identifier.

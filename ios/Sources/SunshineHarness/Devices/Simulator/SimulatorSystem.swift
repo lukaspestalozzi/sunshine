@@ -28,6 +28,8 @@ struct SimulatorSystem: DeviceSystem {
   let screen: SimulatorScreen
   /// How long the scene and the settings may take to follow.
   var seconds = 20.0
+  /// How long the system may take to write the user defaults.
+  var settingsSeconds = 60.0
   let changes = Guarded(Changes())
 
   // MARK: Between two scenarios
@@ -394,6 +396,7 @@ struct SimulatorSystem: DeviceSystem {
   /// The same build with the next number, over the one that is installed.
   func installUpdate() async throws {
     try await process.end(.discarded)
+    try await settingsReachTheDisk()
     let temporary = FileManager.default.temporaryDirectory.appending(path: "sunshine-update-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: temporary) }
@@ -408,12 +411,50 @@ struct SimulatorSystem: DeviceSystem {
     guard after == "\(before + 1)" else { throw SideError(.broken, "the installed build is \(after) after the update") }
   }
 
+  /// `simctl install` gives the app's data another folder. A process of the system, not the app, writes the
+  /// user defaults, and later than the app sets them: what it had not written by then was gone, while every
+  /// file of the app's own was there (round 9). A user's update comes long after.
+  private func settingsReachTheDisk() async throws {
+    guard let said = await process.settingsAtEnd else { return }
+    let file = "\(try await folder("data"))/Library/Preferences/\(settings.bundle).plist"
+    let end = Date(timeIntervalSinceNow: settingsSeconds)
+    while true {
+      let missing = try Self.unwritten(said, in: FileManager.default.contents(atPath: file))
+      if missing.isEmpty { return }
+      guard end.timeIntervalSinceNow > 0 else {
+        throw SideError(
+          .broken, "iOS has not written the settings in \(Int(settingsSeconds)) s: \(missing.joined(separator: ", "))")
+      }
+      try await Task.sleep(for: .milliseconds(100))
+    }
+  }
+
+  /// The settings that are not in the file as the system said, by their keys; both are property lists.
+  static func unwritten(_ said: Data, in file: Data?) throws -> [String] {
+    func values(_ data: Data) throws -> [String: Data] {
+      let list = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] ?? [:]
+      return try list.mapValues {
+        try PropertyListSerialization.data(fromPropertyList: ["value": $0], format: .xml, options: 0)
+      }
+    }
+    let (said, written) = (try values(said), try file.map(values) ?? [:])
+    return Set(said.keys).union(written.keys).filter { said[$0] != written[$0] }.sorted()
+  }
+
   func restart() async throws { try await process.restartDevice() }
 
   // MARK: What the system shows of the app (119, 182, 183, 204, 259, 263)
 
   func keyboardIsShown() async throws -> Bool {
     try await screen.snapshot().contains { $0.role == "keyboard" && $0.isShown }
+  }
+
+  /// They are SpringBoard's, whatever the app says of itself. The location's has a button of its own words.
+  func otherAlerts() async throws -> [String] {
+    let alert = try await screen.alert(seconds: 0)
+    guard let title = alert.first, !alert.contains(where: { $0.type == "button" && $0.label.contains("While Using") })
+    else { return [] }
+    return [title.label]
   }
 
   /// The banners on the screen; the app has never asked for the right to show one (D6.6).

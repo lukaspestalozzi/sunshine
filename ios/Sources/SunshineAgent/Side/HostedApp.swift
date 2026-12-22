@@ -55,8 +55,9 @@ extension HostedElement {
 @MainActor public protocol HostedApp: AnyObject {
   /// The current screen, as `ScreenModel.roots`: the page and, over it, the open dialog.
   var hostedRoots: [any HostedElement] { get }
-  /// `.launch`, or the state that `enteredBackground` gave.
-  func hostedStart(restoring saved: Data?)
+  /// `.launch`, or the state that `enteredBackground` gave. A state that the app cannot read is an error
+  /// here: the delivered app begins with a launch then, which would hide the fault from the tests.
+  func hostedStart(restoring saved: Data?) throws
   func hostedEnteredBackground() -> Data
   func hostedEnteredForeground()
   /// What `hostedEnteredBackground` would give, without telling the app that it leaves the front: the

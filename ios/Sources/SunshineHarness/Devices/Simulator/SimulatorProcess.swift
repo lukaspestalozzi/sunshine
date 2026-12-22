@@ -30,6 +30,15 @@ actor SimulatorProcess: AppProcess {
   /// Whether the process that runs was started from the icon.
   private var isFromIcon = false
 
+  /// What the system must give the next process of the scene: it took the state of the one that ended.
+  private var isStateKept = false
+  /// The system's files of the scene after that end and before the next start.
+  private var sceneFiles: [String] = []
+  /// The app's data on the Mac, where they are looked for.
+  private var container: String?
+  /// The app's settings when its process ended, as the system had them (`harness-settings`).
+  private(set) var settingsAtEnd: Data?
+
   /// How long the system needs to store the scene's state after it has taken it (spike S4 waited so
   /// long, and the state came back 10 of 10 times on both runtimes).
   static let storesStateMs = 2000.0
@@ -95,8 +104,16 @@ actor SimulatorProcess: AppProcess {
 
   func end(_ how: EndKind) async throws {
     let wasOpen = link.isOpen
+    isStateKept = false
+    sceneFiles = []
     // In the middle of a write the app answers nothing.
-    if wasOpen, how == .killed || how == .endedInBackground { try await waitForStoredState() }
+    if wasOpen, how == .killed || how == .endedInBackground { isStateKept = try await waitForStoredState() }
+    if isStateKept { container = await dataFolder() }
+    if wasOpen, how == .discarded { await leaveFront() }
+    if wasOpen { settingsAtEnd = nil }
+    if wasOpen, how == .killed || how == .endedInBackground || how == .closedByUser {
+      settingsAtEnd = await settingsNow()
+    }
     next = how == .closedByUser || how == .discarded ? .fresh : .fromIcon
     do {
       try await simctl.run("terminate", [settings.bundle])
@@ -105,20 +122,70 @@ actor SimulatorProcess: AppProcess {
       if wasOpen { throw error }
     }
     link.close()
+    if isStateKept { sceneFiles.append("after the end \(filesOfScene())") }
     if how == .powerLoss { try await restartDevice() }
   }
 
-  /// Where the app has left the front, until the system has stored what it took of the scene.
-  private func waitForStoredState() async throws {
-    while let ms = try await link.device().savedForMs, ms < Self.storesStateMs {
+  /// Where the app has left the front, until the system has stored what it took of the scene. Whether it
+  /// has taken anything.
+  private func waitForStoredState() async throws -> Bool {
+    while let ms = try await link.device().savedForMs {
+      if ms >= Self.storesStateMs { return true }
       try await Task.sleep(for: .milliseconds(Self.storesStateMs - ms + 10))
     }
+    return false
+  }
+
+  /// The driver's own ends come after the Home button. iOS takes an end in front for a crash, and after
+  /// some of those it gave no later process its scene's state (S4, and round 9: all seven returns after the
+  /// third such end). Where the app does not leave the front, its process ends all the same.
+  private func leaveFront() async {
+    guard hands.isConnected, (try? await hands.send(HandsCommand("home"))) != nil else { return }
+    let end = Date(timeIntervalSinceNow: 5)
+    while end.timeIntervalSinceNow > 0 {
+      guard let scene: SceneReading = try? await link.reading("harness-scene"), !scene.isInBackground else { return }
+      try? await Task.sleep(for: .milliseconds(50))
+    }
+  }
+
+  private func settingsNow() async -> Data? {
+    guard case .texts(let texts) = try? await link.harness("harness-settings") else { return nil }
+    return texts.first.flatMap { Data(base64Encoded: $0) }
+  }
+
+  // MARK: The state of the scene (steps 56, 58 and 59)
+
+  func missingState() async throws -> String? {
+    guard isStateKept else { return nil }
+    let scene: SceneReading = try await link.reading("harness-scene")
+    guard !scene.hasState else { return nil }
+    return "\(scene.description); \(sceneFiles.joined(separator: "; "))"
+  }
+
+  private func dataFolder() async -> String? {
+    guard let path = try? await simctl.run("get_app_container", [settings.bundle, "data"]) else { return nil }
+    return String(decoding: path, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+  }
+
+  /// The files in which iOS keeps the app's scenes, seen from the Mac: which of them hold the activity.
+  private func filesOfScene() -> String {
+    guard let container else { return "simctl gave no container" }
+    let folder = container + "/Library/Saved Application State"
+    let type = Data("\(settings.bundle).state".utf8)
+    let files = ((try? FileManager.default.subpathsOfDirectory(atPath: folder)) ?? []).sorted().compactMap {
+      name -> String? in
+      guard let data = FileManager.default.contents(atPath: "\(folder)/\(name)") else { return nil }
+      return "\(name) of \(data.count) bytes \(data.range(of: type) == nil ? "without" : "with") the activity"
+    }
+    return files.isEmpty ? "the system had no file of the scene" : "the system had \(files.joined(separator: ", "))"
   }
 
   /// Steps 60 and 219: the simulator shuts down and boots. Hands ends with it, and `simulator.mjs`
   /// starts it again. Whether the next start restores the app is the system's decision (G5).
   func restartDevice() async throws {
     link.close()
+    // Whether it gives the state back is its own decision then (G5).
+    isStateKept = false
     try await simctl.run("shutdown", seconds: 180)
     hands.forget()
     isWarm = false
@@ -153,6 +220,7 @@ actor SimulatorProcess: AppProcess {
       throw SideError(.broken, "the harness app does not start from its icon: see the first such failure")
     }
     try await hands.send(HandsCommand("ping"))
+    if isStateKept { sceneFiles.append("before the start \(filesOfScene())") }
     var tapped: [String] = []
     for _ in 0..<3 {
       tapped.append(try await touchIcon())

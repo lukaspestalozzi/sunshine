@@ -181,6 +181,66 @@ struct AgentTests {
     #expect(try next.running().element("stub-start").hostedText == "restored seen")
     #expect(next.savedState == nil)
   }
+
+  @Test("a saved state that the app cannot read is an error, not a launch")
+  func unreadableState() async throws {
+    let folder = NSTemporaryDirectory() + "sunshine-agent-\(UUID().uuidString)"
+    defer { try? FileManager.default.removeItem(atPath: folder) }
+    let agent = Agent(
+      factory: .sunshine, backing: FileBacking(folder: folder), restored: Data(#"{"page":"map"}"#.utf8), cores: 2)
+    agent.teardownLimitMs = 300
+    let side = DirectSide { agent }
+    let error = await #expect(throws: SideError.self) { try await side.launch(LaunchRequest(start: .restore)) }
+    #expect(error?.description.hasPrefix("the app cannot read its saved state of 14 bytes: ") == true)
+  }
+
+  @Test("what the system had of the scene says where a state was lost")
+  func sceneReading() {
+    var scene = SceneReading()
+    scene.session = "0741C760-6E46"
+    #expect(
+      scene.description
+        == "the system asked the process before for nothing; the scene 0741C760 came with no activity")
+    let activity = SceneReading.Activity(type: "com.sunshine.app.state", bytes: 312)
+    scene.handed = SceneReading.Handed(processID: 5, activity: activity, isInBackground: true)
+    #expect(!scene.hasState)
+    scene.came = SceneReading.Activity(type: "other", bytes: nil)
+    #expect(
+      scene.description == "process 5 gave the activity com.sunshine.app.state with 312 bytes in the background; "
+        + "the scene 0741C760 came with the activity other with no state")
+    #expect(!scene.hasState)
+    scene.came = activity
+    #expect(scene.hasState)
+  }
+
+  @Test("a typed text has arrived when the field and the app's model both have it")
+  func typed() {
+    let empty = TypedReading(shown: "", known: "Search for a place")
+    let reading = { TypedReading(shown: $0, known: $1) }
+    #expect(!empty.hasTaken("eiger", since: empty))
+    #expect(!reading("eig", "eig").hasTaken("eiger", since: empty))
+    #expect(!reading("eiger", "Search for a place").hasTaken("eiger", since: empty))
+    #expect(!reading("eiger", "eige").hasTaken("eiger", since: empty))
+    #expect(reading("eiger", "eiger").hasTaken("eiger", since: empty))
+    // Where the model has no such field, UIKit's text alone counts.
+    #expect(reading("eiger", nil).hasTaken("eiger", since: empty) && TypedReading().hasTaken("eiger", since: empty))
+    // Return and Backspace.
+    #expect(reading("eiger", "eiger").hasTaken("\n", since: reading("eiger", "eiger")))
+    #expect(!reading("eige", "eiger").hasTaken("\u{8}", since: reading("eiger", "eiger")))
+    #expect(reading("", "Search").hasTaken("\u{8}", since: reading("e", "e")))
+  }
+
+  @Test("the text of the edited field in the model, by its id or by the focus")
+  func knownText() async throws {
+    let rig = try Rig()
+    #expect(rig.agent.knownText(of: "search-field") == nil)
+    try await rig.launched()
+    let field = try rig.agent.running().element("search-field")
+    field.hostedChangeText("eiger")
+    #expect(rig.agent.knownText(of: "search-field") == "eiger" && rig.agent.knownText(of: nil) == nil)
+    field.hostedActivate()
+    #expect(rig.agent.knownText(of: nil) == "eiger")
+  }
 }
 
 /// The parts of the seam that the driver states.

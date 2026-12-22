@@ -29,6 +29,8 @@ extension ModelSystem {
 
   /// None: the seam gives the app no way to show one, and the boundary check forbids the system's.
   func notifications() async throws -> [String] { [] }
+  /// The seam has no way to ask.
+  func otherAlerts() async throws -> [String] { [] }
 
   func installedApp() async throws -> InstalledApp { throw ModelDevice.cannot("the installed bundle") }
   func backupHolds(_ data: KeptData) async throws -> Bool { throw ModelDevice.cannot("the device's backup") }

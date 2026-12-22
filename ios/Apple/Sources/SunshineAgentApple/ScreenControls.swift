@@ -91,6 +91,12 @@ extension ScreenAgent {
   private var focused: UIView? { all(in: window).first { $0.isFirstResponder } }
   var editsText: Bool { focused is any UITextInput }
 
+  /// What the edited field shows, and what the app's model has of it.
+  func typed(_ agent: Agent) -> TypedReading {
+    guard let field = focused as? UITextField else { return TypedReading() }
+    return TypedReading(shown: field.text ?? "", known: agent.knownText(of: field.accessibilityIdentifier))
+  }
+
   /// Selects everything and inserts the text: one change, as a paste makes it.
   func replaceText(with text: String) throws {
     guard let field = focused as? any UITextInput,

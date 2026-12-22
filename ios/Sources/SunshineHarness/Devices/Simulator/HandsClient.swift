@@ -124,6 +124,9 @@ final class HandsClient: Sendable {
     }
   }
 
+  /// Whether a command would go out at once.
+  var isConnected: Bool { state.withLock { $0.socket != nil } }
+
   /// The device has gone, and Hands with it: the next command waits for the one that comes after it.
   func forget() {
     state.withLock {
