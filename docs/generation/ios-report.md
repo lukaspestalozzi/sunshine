@@ -217,8 +217,8 @@ None so far. After the last run: TODO(final run)
 - **Timing scenarios**: a scenario takes the median of 5 runs, in a job of its own (S6). Their
   results on the simulator: TODO(final run)
 - **Open: the timing run on the model crashes.** `node ios/scripts/run.mjs timing` ended by SIGSEGV
-  both times that all 25 scenarios ran in one process (22 December, `1fd06a84`). Each time 15 had
-  passed and the 16th, `The altitude at Interlaken reads at most 4 elevation tiles of zoom 12`, had
+  in each of four runs of all 25 scenarios in one process (22 December, `1fd06a84`). 15 had passed
+  and the 16th, `The altitude at Interlaken reads at most 4 elevation tiles of zoom 12`, had
   not ended; alone it passes. The cause is not found. No CI job runs this command. The
   simulator's timing job runs the same calculations in the app, so it may meet the same fault.
 - **Failures that came and went**: TODO(final run)
@@ -257,7 +257,8 @@ TODO(final run)
 | DX-3, the fast jobs in 5 min | | TODO(final run) |
 | DX-3, a clean build on CI in 10 min | `ios-build` built everything in 10 min in round 6 and 12 min in round 7. | TODO(final run) |
 | DX-3, the quick local check in 1 min | Took 167 s once, while other builds ran on the machine; it now checks three platforms. A run on an idle machine: TODO(final run) | – |
-| DX-3, a local build after one change in 1 min | ONE_FILE | – |
+| DX-3, one scenario run locally in 30 s | 11 s on the model, with the app's start. The simulator needs a Mac. | – |
+| DX-3, a local build after one change in 1 min | Not met for a change in `SunshineCore`, on which every module depends: 4 min 54 s with 2 jobs. After a change in `SunshinePresentation` 62 s. Other builds used the machine meanwhile (load 10 to 14). On an idle machine: TODO(final run) | – |
 | GEN-9, the local check runs what CI runs | On Linux without the macOS jobs (G9). | – |
 
 ## 10 Suggestions for the spec and the first prompt (GEN-20)
