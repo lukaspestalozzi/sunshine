@@ -13,7 +13,9 @@ user could notice. The Android app is built by the change `android-app`
 (`openspec/changes/android-app/`), in work packages: `android/` holds the whole app (version
 0.1.0) with its case runner, scenario harness, step definitions on the JVM and the emulator, and
 timing tests; CI builds the APK and runs the emulator; the change is in its last wave (release
-and review done), and `docs/generation/android-report.md` is its report. There is no iOS code.
+and review done), and `docs/generation/android-report.md` is its report. The iOS app is built by
+the change `ios-app` (`openspec/changes/ios-app/`), in work packages: `ios/` holds its portable
+package, so far the toolchain, the seam and the simulated clock, with their unit tests on Linux.
 `docs/roadmap.md` lists the planned work; `docs/generation/progress.md` says what the running
 generation has done, is doing and does next. Resume from that file.
 
@@ -76,11 +78,18 @@ generation has done, is doing and does next. Resume from that file.
 | `android/harness/` | The test harness: the simulated clock, the harness's application and platform, the runner, the world, the step definitions, the case runner, the report writer, the self-test's stub, and the shards' weights (`weights.json`). It reaches the app only through `side/`, in the same process on the JVM and from the driver on the emulator. |
 | `android/agent/`, `android/driver/` | The emulator's runner (change `emulator-driver`): `:agent`, the part of the agent build in the app's process, and `:driver`, the self-instrumenting test APK outside the app's process that holds the world, the clock and the scenario, with the emulator's devices (`sunshine/emulator/`). |
 | `android/scripts/` | `run.mjs` (every Android command; Gradle only through it), `check-boundaries.mjs` (the boundary check), `apk.mjs` (the APK's checks), `features.mjs`, `shards.mjs`, `weights.mjs`, `verify-jvm-report.mjs`, the emulator's run (`emulator.sh`, `emulator-run.mjs`, `emulator-images.json`), the delivered app's start on the emulator (`app-start.mjs`), and their tests. |
+| `ios/` | The iPhone app (change `ios-app`). `ios/README.md` says how to install, build and test it (DX-1) and what is where. |
+| `ios/Package.swift`, `ios/.swift-version`, `ios/.xcode-version`, `ios/tools.json`, `ios/Vendor/libwebp/` | The portable Swift package with every module, the pinned toolchains and tools, and the vendored libwebp with its `VENDOR.json`. No package comes from outside. |
+| `ios/Sources/SunshinePlatform/` | The seam: the only portable code that touches threads, files and SQLite; `Testing.swift` is the fake platform for unit tests. |
+| `ios/Sources/SunshineCore/`, `SunshineData/`, `SunshineEngine/`, `SunshineState/`, `SunshinePresentation/`, `SunshineApp/` | The calculations, pure; then the app's data, engines, state, screens' models and `AppGraph`, by the layers of the design's D3. Unit tests in `ios/Tests/<module>Tests/`. |
+| `ios/Sources/SunshineAgent/`, `SunshineHarness/`, `sunshine-test/` | Test builds only: the simulated platform and clock, the driver with the steps and the case runner, and the one test program. |
+| `ios/scripts/`, `ios/licences/` | `run.mjs` (every iOS command), the boundary check, the vendoring of libwebp, the licence notices and their tests; the manifest of the bundled works. |
 
-`ios/` does not exist yet. Each platform's first change creates its folder and adds its parts to
-this table; a change that adds, moves or removes a top-level folder updates it. A package of
-`web-app` that adds a folder under `web/` adds its row here or in `web/README.md`; a package of
-`android-app` that adds a folder under `android/` adds its row here or in `android/README.md`.
+Each platform's first change creates its folder and adds its parts to this table; a change that
+adds, moves or removes a top-level folder updates it. A package of `web-app` that adds a folder
+under `web/` adds its row here or in `web/README.md`; a package of `android-app` that adds a folder
+under `android/` adds its row here or in `android/README.md`; a package of `ios-app` that adds a
+folder under `ios/` adds its row here or in `ios/README.md`.
 
 ## Workflow: no code without a change
 
@@ -129,6 +138,13 @@ question). Useful CLI: `openspec list`, `openspec show <name>`,
   `android-build` and `android-lint` (`build` runs `apks` and `lint` together), `style` and
   `node --test android/scripts/` also of the quick check. Gradle
   runs only through `run.mjs` (`android/README.md`), one build at a time in a worktree. This machine has no emulator (no KVM): never try to install or start one.
+- The iOS app, on Linux: once `node ios/scripts/run.mjs setup` (installs the Swift of
+  `ios/.swift-version` when the PATH has another), then `node ios/scripts/run.mjs style` (the
+  boundary check, `swift format`, the notices; `--fix` formats), `build` and `unit`
+  (`--module SunshineCore,CWebP`, `--filter <test>`); all are steps of the verify script and of the
+  CI jobs `ios-checks` and `ios-unit-core`, `style` and `node --test ios/scripts/` also of the
+  quick check. Builds use 2 jobs unless `SUNSHINE_JOBS` says otherwise. The commands `app`, `sim`
+  and `run` need macOS with Xcode and exit with 3 here: never try to install either on Linux.
 - Strict validation alone: `pnpm exec openspec validate --all --strict --no-interactive`.
 - CI runs on every push and pull request. Its file names how to add a job; every job's command
   is also a step of the verify script. By hand, its jobs `web-targeted` and `android-targeted`
