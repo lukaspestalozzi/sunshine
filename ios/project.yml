@@ -107,6 +107,7 @@ targets:
         GENERATE_INFOPLIST_FILE: "YES"
         PRODUCT_BUNDLE_IDENTIFIER: com.sunshine.apple-tests
     dependencies:
+      - { package: SunshineApple, product: SunshineUI }
       - { package: SunshineApple, product: SunshineApple }
 schemes:
   Sunshine:
