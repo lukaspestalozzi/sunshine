@@ -43,6 +43,40 @@ struct PhotonTests {
     #expect(fake.http.calls.count == 1)
   }
 
+  /// NETW-7: these parameters and no other, percent-encoded.
+  @Test func theAddressHasTheTextTheRoundedCentreAndTheLimit() {
+    _ = photon.search("  Kleine  ZÜRICH&co ", bias: LatLon(lat: -41.26, lon: 7.8632)) { _ in }
+    let request = fake.http.open[0].request
+    #expect(
+      request.url == "https://photon.komoot.io/api/?q=kleine%20z%C3%BCrich%26co&lat=-41.3&lon=7.9&limit=10")
+    #expect(!request.headers.keys.contains { $0.lowercased() == "accept-language" || $0.lowercased().hasPrefix("if-") })
+  }
+
+  /// NETW-6: an unreadable answer is a failure, not an answer without places.
+  @Test(arguments: ["", "<html>busy</html>", "{}", #"{"type":"FeatureCollection","features":["#])
+  func anUnreadableAnswerIsAFailure(_ body: String) {
+    let log = Log()
+    _ = search("eiger", log)
+    fake.http.open[0].answer(body: Data(body.utf8))
+    fake.advance(60_000)
+    #expect(log.results == [.failure(.network)])
+    #expect(fake.http.calls.count == 1)
+  }
+
+  @Test func anAnswerGivesItsPlacesInPhotonsOrder() {
+    let log = Log()
+    _ = search("eiger", log)
+    let features = [("N", 2, "Eigerstrasse"), ("W", 1, "Eiger")].map { type, id, name in
+      """
+      {"geometry":{"type":"Point","coordinates":[8.0,46.6]},
+       "properties":{"osm_type":"\(type)","osm_id":\(id),"name":"\(name)","osm_key":"natural","osm_value":"peak"}}
+      """
+    }
+    fake.http.open[0].answer(body: Data(#"{"features":[\#(features.joined(separator: ","))]}"#.utf8))
+    fake.settle()
+    #expect((try? log.results.first?.get())?.map(\.osmID) == ["N2", "W1"])
+  }
+
   @Test func aCancelledSearchAndTheEndSayNothing() {
     let log = Log()
     search("eiger", log).cancel()
