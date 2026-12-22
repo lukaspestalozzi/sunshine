@@ -705,13 +705,14 @@ jobs:
             android/reports/emulator/
           if-no-files-found: ignore
 
-  # The emulator's shards take the free runners first (DX-3). GitHub gives them to the waiting jobs
-  # in the order in which they became ready, and jobs that become ready together get them in no order
-  # of this file: in PR runs 50982321933 and 50992974534 shards, which take longest, waited 10 min
-  # behind shorter jobs and were the run's tail. This job becomes ready with the shards and does
-  # nothing; the self-test's parts, android-restarts, android-timing and android-devices wait for
-  # it, so they are queued after every shard. They run also when it fails, and not when the APKs
-  # failed.
+  # The emulator's shards take the free runners first, then the self-test's parts (DX-3). GitHub gives
+  # the runners to the waiting jobs in the order in which they became ready, and jobs that become
+  # ready together get them in no order of this file: in PR runs 50982321933 and 50992974534 shards
+  # waited 10 min behind shorter jobs, and in run 51001260347 two of the self-test's parts were the
+  # run's tail for the same reason. This job becomes ready with the shards and does nothing; the
+  # self-test's parts wait for it, so they are queued after every shard. android-selftest-queued does
+  # the same for the shorter jobs (android-restarts, android-timing, android-devices), after the
+  # self-test's parts.
   android-shards-queued:
     name: "Android: the emulator's shards are queued first"
     if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
@@ -720,6 +721,16 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: The shards are in the queue
+        run: "true"
+
+  android-selftest-queued:
+    name: "Android: the emulator's self-test is queued second"
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    needs: [android-build, android-emulator-plan, android-shards-queued]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: The self-test's parts are in the queue
         run: "true"
 
   # The restarts set (change emulator-driver, stage 5, L12) from the driver, on the profile
@@ -732,11 +743,11 @@ jobs:
   # 25 s), sets the network up again and starts the next phase, which goes on from the checkpoint.
   # The shards and the self-test's parts leave these scenarios out, so each runs once: a restart in
   # a shard would cost the shard's next scenarios the device's state.
-  # It waits for `android-shards-queued` (DX-3).
+  # It waits for `android-selftest-queued` (DX-3).
   android-restarts:
     name: "Android: the restarts set on the driver, ${{ matrix.part }}"
     if: ${{ !cancelled() && needs.android-build.result == 'success' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
-    needs: [android-build, android-shards-queued]
+    needs: [android-build, android-selftest-queued]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
@@ -943,11 +954,11 @@ jobs:
   # which takes the cases of `android-cases`. After them the delivered app's own start, offline
   # (`app-start.mjs`, design D7). The cases run here, after the timing scenarios, so that they cost
   # no boot and no runner of their own (switch, 5o.3: the 20 runners are the wall clock's limit).
-  # It waits for `android-shards-queued` (DX-3).
+  # It waits for `android-selftest-queued` (DX-3).
   android-timing:
     name: "Android: timing and cases on the emulator (BUDGET-2)"
     if: ${{ !cancelled() && needs.android-build.result == 'success' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
-    needs: [android-build, android-shards-queued]
+    needs: [android-build, android-selftest-queued]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     concurrency:
@@ -1046,11 +1057,11 @@ jobs:
 
   # The scenarios of the other profiles (D6.3: Android 10, 12 and 13, no Google Play services) from
   # the driver, one emulator after another, into one part named after the shards (`shard-<count + 1>`).
-  # It waits for `android-shards-queued` (DX-3).
+  # It waits for `android-selftest-queued` (DX-3).
   android-devices:
     name: "Android: the other profiles (part ${{ needs.android-emulator-plan.outputs.devices-part }})"
     if: ${{ !cancelled() && needs.android-build.result == 'success' && needs.android-emulator-plan.result == 'success' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
-    needs: [android-build, android-emulator-plan, android-shards-queued]
+    needs: [android-build, android-emulator-plan, android-selftest-queued]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
